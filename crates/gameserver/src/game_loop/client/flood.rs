@@ -200,10 +200,7 @@ pub fn action_for_opcode(opcode: u8) -> Option<FloodAction> {
         | cop::TRADE_DONE => FloodAction::Transaction,
 
         // --- PlayerAction ---------------------------------------------------
-        // `ATTACK` (0x01) and `ATTACK_REQUEST` (0x32) share one handler here;
-        // Java flood-protects `AttackRequest`, and the other opcode reaches the
-        // same code, so both are charged.
-        cop::ACTION | cop::ATTACK | cop::ATTACK_REQUEST => FloodAction::PlayerAction,
+        cop::ACTION | cop::ATTACK => FloodAction::PlayerAction,
 
         // --- CharacterSelect ------------------------------------------------
         cop::CHARACTER_DELETE | cop::CHARACTER_RESTORE | cop::CHARACTER_SELECT => {

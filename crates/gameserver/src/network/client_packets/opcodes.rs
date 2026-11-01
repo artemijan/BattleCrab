@@ -86,12 +86,16 @@ pub const REQUEST_ACQUIRE_SKILL_INFO: u8 = 0x73;
 /// `RequestEnchantItem` — perform the enchant (`objectId`, `supportId`).
 pub const REQUEST_ENCHANT_ITEM: u8 = 0x5F;
 pub const REQUEST_SKILL_LIST: u8 = 0x50;
-/// Force attack / target switch (Ctrl-click). Java's `ClientPackets`
-/// binds both this and `ATTACK_REQUEST` (0x32) to `AttackRequest`; the
-/// Interlude client sends this one on a Ctrl-click, so both must route to
-/// the same handler.
+/// Force attack / target switch (Ctrl-click), `AttackRequest`. Essence
+/// binds only this opcode to it.
 pub const ATTACK: u8 = 0x01;
-pub const ATTACK_REQUEST: u8 = 0x32;
+/// `PRIVATE_STORE_MANAGE_CANCEL` — a null handler in Essence (it was the
+/// second `AttackRequest` opcode before).
+pub const PRIVATE_STORE_MANAGE_CANCEL: u8 = 0x32;
+/// `StopMoveToward` — the keyboard-movement key released.
+pub const STOP_MOVE_TOWARD: u8 = 0x33;
+/// `MoveToward` — keyboard movement along a heading.
+pub const MOVE_TOWARD: u8 = 0x4A;
 pub const APPEARING: u8 = 0x3A;
 pub const REQUEST_RESTART_POINT: u8 = 0x7D;
 pub const REQUEST_SHORT_CUT_REG: u8 = 0x3D;

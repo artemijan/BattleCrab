@@ -80,6 +80,25 @@ pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &
         return;
     }
 
+    on_intention_move_to(
+        world,
+        client_id,
+        object_id,
+        cur,
+        (pkt.target_x, pkt.target_y, target_z),
+    );
+}
+
+/// `PlayerAI.onIntentionMoveTo` for a player's own move request: the
+/// movement-disabled, resting, dead and busy gates, then the move. Shared by
+/// the click (`MoveToLocation`) and the keyboard (`MoveToward`).
+fn on_intention_move_to(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    cur: components::space::Position,
+    target: (i32, i32, i32),
+) {
     // Stunned/asleep/paralyzed or rooted players can't move either — the rest
     // of `isMovementDisabled`'s effect-driven terms.
     if crate::game_loop::abnormal::is_movement_disabled(world, object_id) {
@@ -128,9 +147,9 @@ pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &
         world.objects.add_components(
             &object_id,
             components::combat::QueuedAction::Move {
-                x: pkt.target_x,
-                y: pkt.target_y,
-                z: target_z,
+                x: target.0,
+                y: target.1,
+                z: target.2,
             },
         );
         helpers::send_action_failed(world, client_id);
@@ -146,12 +165,82 @@ pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &
             .remove_component::<components::combat::Intent>(&object_id);
     }
 
-    intention_move_to(
+    intention_move_to(world, client_id, object_id, cur, target);
+}
+
+/// Port of Essence's `MoveToward` (0x4A) — keyboard movement: one step of
+/// the player's move speed along the client's heading, clamped by geodata
+/// inside the move itself, as a move intention.
+pub(crate) fn handle_move_toward(world: &mut World, client_id: u32, body: &[u8]) {
+    if !world.cfg.character.keyboard_movement {
+        return;
+    }
+    let Some(heading) = commons::network::PacketReader::new(body).read_i32() else {
+        return;
+    };
+    let Some(object_id) = world.player_oid(client_id) else {
+        return;
+    };
+    let tele_mode = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .map(|p| p.tele_mode);
+    if tele_mode != Some(crate::enums::AdminTeleportType::Normal)
+        || crate::game_loop::skills::abnormal::is_control_blocked(world, object_id)
+    {
+        return;
+    }
+    let Some(cur) = maybe_position(world, object_id) else {
+        return;
+    };
+    let front_distance = world
+        .objects
+        .get_component::<components::stats::Speeds>(&object_id)
+        .map_or(0.0, |s| s.move_speed());
+    // `LocationUtil.convertHeadingToDegree`, then Java's own trigonometry.
+    let radian = (heading as f64 / 182.044444444).to_radians();
+    let course = 180f64.to_radians();
+    let pi = std::f64::consts::PI;
+    let x1 = ((pi + radian + course).cos() * front_distance) as i32;
+    let y1 = ((pi + radian + course).sin() * front_distance) as i32;
+    on_intention_move_to(
         world,
         client_id,
         object_id,
         cur,
-        (pkt.target_x, pkt.target_y, target_z),
+        (cur.x + x1, cur.y + y1, cur.z),
+    );
+}
+
+/// Port of Essence's `StopMoveToward` (0x33) — the movement key released:
+/// `MoveToLocation` from where the player is to where it was headed, then
+/// `stopMove(getLocation())`, whose `StopMove` goes out moving or not.
+pub(crate) fn handle_stop_move_toward(world: &mut World, client_id: u32) {
+    let Some(object_id) = world.player_oid(client_id) else {
+        return;
+    };
+    let Some(cur) = maybe_position(world, object_id) else {
+        return;
+    };
+    let (dx, dy, dz) = world
+        .objects
+        .get_component::<components::space::Movement>(&object_id)
+        .map_or((cur.x, cur.y, cur.z), |m| {
+            (m.0.dest_x, m.0.dest_y, m.0.dest_z)
+        });
+    broadcast::broadcast_including_self(
+        world,
+        object_id,
+        &server_packets::move_to_location(object_id, dx, dy, dz, cur.x, cur.y, cur.z),
+    );
+    world
+        .objects
+        .remove_component::<components::space::Movement>(&object_id);
+    crate::game_loop::space::zones::revalidate_zone(world, object_id, true);
+    broadcast::broadcast_including_self(
+        world,
+        object_id,
+        &server_packets::stop_move(object_id, cur.x, cur.y, cur.z, cur.heading),
     );
 }
 

@@ -305,6 +305,16 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     is 0 until ranking is ported (E9). The visibility path now builds its
     view with `PlayerView::of_world`, like the broadcast path, so the water
     flag and AFK animation reach onlookers too.
+  - Done: G3. Client 0x32 is Essence's null `PRIVATE_STORE_MANAGE_CANCEL`;
+    attacks come only on 0x01. `MoveToward` (0x4A) steps one move speed
+    along the heading through the same intention gates as a click, and
+    `StopMoveToward` (0x33) sends MoveToLocation then StopMove.
+  - Deferred: the cursor-key movement flag. Java's `MoveToLocation` mode 0
+    and `MoveToward` set it, and `ValidatePosition` then trusts the client
+    position and broadcasts ValidateLocation. The R `MoveToLocation` never
+    read the movement mode, Salvation's included, so the keyboard path rides
+    the ordinary position reconciliation until the live client (D6) shows
+    whether it is needed.
 
 ### E5 — Stats and combat (2 weeks)
 - 58 new Stat keys; finalizer changes (accuracy and evasion lose their DEX and

@@ -201,6 +201,57 @@ fn move_to_location_interpolates_and_arrives() {
     assert!(!world.objects.has_component::<Movement>(&4001));
 }
 
+/// `MoveToward` steps one move speed along the heading (0 is +x, 16384 is
+/// +y); `StopMoveToward` sends `MoveToLocation` then `StopMove` and ends the
+/// walk; with `KeyboardMovement` off the step is ignored.
+#[test]
+fn keyboard_movement_steps_along_the_heading_and_stops() {
+    use crate::game_loop::space::position::{handle_move_toward, handle_stop_move_toward};
+    let (mut world, ..) = test_world();
+    let mut rx = ingame_player(&mut world, 1, 4001, 0, 0, 0);
+    {
+        let sp = world.objects.get_component_mut::<Speeds>(&4001).unwrap();
+        sp.run_spd = 100.0;
+        sp.running = true;
+    }
+    let dest = |p: &[u8]| {
+        (
+            i32::from_le_bytes(p[5..9].try_into().unwrap()),
+            i32::from_le_bytes(p[9..13].try_into().unwrap()),
+        )
+    };
+
+    handle_move_toward(&mut world, 1, &16384i32.to_le_bytes());
+    let out = drain(&mut rx);
+    assert_eq!(out[0][0], server_packets::opcodes::MOVE_TO_LOCATION);
+    let (x, y) = dest(&out[0]);
+    assert!(x.abs() <= 1 && y == 100, "+y: ({x}, {y})");
+
+    handle_stop_move_toward(&mut world, 1);
+    // The forced zone revalidation in between may add an ex packet.
+    let out = drain(&mut rx);
+    assert_eq!(
+        out.iter()
+            .map(|p| p[0])
+            .filter(|&op| op != server_packets::opcodes::EX)
+            .collect::<Vec<_>>(),
+        [
+            server_packets::opcodes::MOVE_TO_LOCATION,
+            server_packets::opcodes::STOP_MOVE
+        ]
+    );
+    assert!(!world.objects.has_component::<Movement>(&4001));
+
+    handle_move_toward(&mut world, 1, &0i32.to_le_bytes());
+    assert_eq!(dest(&drain(&mut rx)[0]), (100, 0), "heading 0 is +x");
+
+    world.cfg.character.keyboard_movement = false;
+    handle_stop_move_toward(&mut world, 1);
+    drain(&mut rx);
+    handle_move_toward(&mut world, 1, &0i32.to_le_bytes());
+    assert!(drain(&mut rx).is_empty());
+}
+
 /// Java's `MoveToLocation` early-returns with `StopMove` +
 /// `ActionFailed` when the client's echoed origin equals its target
 /// (used by the client as an explicit "stop" signal) — no movement state

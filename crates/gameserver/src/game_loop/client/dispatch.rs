@@ -80,16 +80,17 @@ pub(crate) fn on_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
         }
         return;
     }
-    // `Player.onActionRequest()` — Java calls it from exactly these five
-    // packets (its sixth caller, `AutoPlayTaskManager`, is post-Interlude).
-    // Kept as one hook rather than five scattered calls so the set stays
-    // greppable; see `game_loop::spawn_protection`.
+    // `Player.onActionRequest()` — Java calls it from these six packets; its
+    // other callers (`ExPetEquipItem`/`ExPetUnequipItem`, `AutoPlayTaskManager`)
+    // wait on Essence pets and auto-play (E9). Kept as one hook rather than
+    // scattered calls so the set stays greppable; see
+    // `game_loop::spawn_protection`.
     if matches!(
         opcode,
         cop::ACTION
             | cop::ATTACK
-            | cop::ATTACK_REQUEST
             | cop::MOVE_TO_LOCATION
+            | cop::MOVE_TOWARD
             | cop::REQUEST_MAGIC_SKILL_USE
             | cop::USE_ITEM
     ) && let Some(player) = world.player_oid(client_id)
@@ -178,11 +179,19 @@ pub(crate) fn on_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
             }
         }
         cop::ACTION => handle_action(world, client_id, body),
-        cop::ATTACK | cop::ATTACK_REQUEST => handle_attack_request(world, client_id, body),
+        cop::ATTACK => handle_attack_request(world, client_id, body),
+        // Essence's null handler.
+        cop::PRIVATE_STORE_MANAGE_CANCEL => {}
         cop::APPEARING => handle_appearing(world, client_id),
         cop::REQUEST_RESTART_POINT => handle_request_restart_point(world, client_id, body),
         cop::REQUEST_TARGET_CANCELD => handle_request_target_canceld(world, client_id, body),
         cop::MOVE_TO_LOCATION => handle_move_to_location(world, client_id, body),
+        cop::MOVE_TOWARD => {
+            crate::game_loop::space::position::handle_move_toward(world, client_id, body)
+        }
+        cop::STOP_MOVE_TOWARD => {
+            crate::game_loop::space::position::handle_stop_move_toward(world, client_id)
+        }
         cop::VALIDATE_POSITION => handle_validate_position(world, client_id, body),
         cop::CANNOT_MOVE_ANYMORE => {
             crate::game_loop::space::position::handle_cannot_move_anymore(world, client_id, body)
