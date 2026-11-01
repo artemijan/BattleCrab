@@ -3,8 +3,16 @@
 
 use super::*;
 
-/// Augmentation: confirm the life stone, refine (roll + consume + stamp), then
-/// cancel for the adena fee.
+fn refine_body(target: i32, mineral: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_i32(target);
+    w.write_i32(mineral);
+    w.write_u8(0); // is event
+    w.into_bytes()
+}
+
+/// Augmentation: confirm the life stone, refine (roll + stamp + consume), refine
+/// again over the old augment, then cancel for the adena fee.
 #[test]
 fn augment_make_and_cancel() {
     use crate::model::inventory::Inventory;
@@ -15,19 +23,21 @@ fn augment_make_and_cancel() {
     let mut rx = ingame_player_access(&mut world, 1, 9900, 0);
     drain(&mut rx);
 
-    // Crimson Sword (2551, augmentable D weapon), Life Stone Lv.46 (8723),
-    // Gemstone D (2130) ×20, and adena for the cancel fee (95000).
-    inventory::add_inventory_item(&mut world, 9900, 2551, 1).unwrap();
-    inventory::add_inventory_item(&mut world, 9900, 8723, 1).unwrap();
-    inventory::add_inventory_item(&mut world, 9900, 2130, 20).unwrap();
-    inventory::add_inventory_item(&mut world, 9900, 57, 200_000).unwrap();
-    let (weapon, lifestone, gem) = (
-        item_oid(&world, 9900, 2551),
-        item_oid(&world, 9900, 8723),
-        item_oid(&world, 9900, 2130),
+    // Bastard Sword (69, item group 0), two Life Stone Lv. 1 - Weapon (94185,
+    // 300,000 adena, 100,000 to cancel), a Low-grade Life Stone (90012, 50
+    // Gemstone D and no adena) with its gemstones, and the adena.
+    inventory::add_inventory_item(&mut world, 9900, 69, 1).unwrap();
+    inventory::add_inventory_item(&mut world, 9900, 94185, 2).unwrap();
+    inventory::add_inventory_item(&mut world, 9900, 90012, 1).unwrap();
+    inventory::add_inventory_item(&mut world, 9900, 2130, 50).unwrap();
+    inventory::add_inventory_item(&mut world, 9900, 57, 1_000_000).unwrap();
+    let (weapon, lifestone, low_grade) = (
+        item_oid(&world, 9900, 69),
+        item_oid(&world, 9900, 94185),
+        item_oid(&world, 9900, 90012),
     );
 
-    // Confirm the refiner → the make window echoes the gemstone fee.
+    // Confirm the refiner → the make window echoes the stone.
     let mut confirm = PacketWriter::new();
     confirm.write_i32(weapon);
     confirm.write_i32(lifestone);
@@ -40,34 +50,73 @@ fn augment_make_and_cancel() {
             &confirm.into_bytes(),
         ),
     );
-    let confirm_out = drain(&mut rx);
     assert!(
-        confirm_out.iter().any(|p| is_ex(
+        drain(&mut rx).iter().any(|p| is_ex(
             p,
             server_packets::opcodes::EX_PUT_INTENSIVE_RESULT_FOR_VARIATION_MAKE
         )),
-        "confirm echoes fee"
+        "confirm echoes the stone"
     );
 
-    // Refine: force low rolls so the augment always resolves.
-    world.force_rolls(std::iter::repeat_n(0, 8));
-    let mut refine = PacketWriter::new();
-    refine.write_i32(weapon);
-    refine.write_i32(lifestone);
-    refine.write_i32(gem);
-    refine.write_i64(20);
+    // A fee without adena is refused on Essence, gemstones and all.
     on_packet(
         &mut world,
         1,
-        ex_packet(cp::ex_opcodes::REQUEST_REFINE, &refine.into_bytes()),
+        ex_packet(
+            cp::ex_opcodes::REQUEST_REFINE,
+            &refine_body(weapon, low_grade),
+        ),
+    );
+    assert!(
+        ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::AUGMENTATION_FAILED_DUE_TO_INAPPROPRIATE_CONDITIONS)
+    );
+    let inv = world.objects.get_component::<Inventory>(&9900).unwrap();
+    assert!(!inv.is_augmented(weapon));
+    assert_eq!(inv.count_of(2130), 50, "nothing consumed");
+
+    // Refine: force low rolls so the augment always resolves.
+    world.force_rolls(std::iter::repeat_n(0, 8));
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(
+            cp::ex_opcodes::REQUEST_REFINE,
+            &refine_body(weapon, lifestone),
+        ),
+    );
+    let result = drain(&mut rx)
+        .into_iter()
+        .find(|p| is_ex(p, server_packets::opcodes::EX_VARIATION_RESULT))
+        .expect("ExVariationResult");
+    assert_eq!(
+        result.len(),
+        3 + 12 + 16 + 4,
+        "three options, two counts, success"
     );
 
     let inv = world.objects.get_component::<Inventory>(&9900).unwrap();
     assert!(inv.is_augmented(weapon), "weapon augmented");
-    assert_eq!(inv.count_of(8723), 0, "life stone consumed");
-    assert_eq!(inv.count_of(2130), 0, "20 gemstones consumed");
+    assert_eq!(inv.count_of(94185), 1, "one life stone consumed");
+    assert_eq!(inv.count_of(57), 700_000, "the adena fee charged");
+    let first = inv.augmentation_of(weapon).unwrap();
+    assert!(first[0] != 0 && first[1] != 0, "two options rolled");
+
+    // Essence refines an augmented item again: the new roll replaces the old.
+    world.force_rolls(std::iter::repeat_n(0, 8));
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(
+            cp::ex_opcodes::REQUEST_REFINE,
+            &refine_body(weapon, lifestone),
+        ),
+    );
+    let inv = world.objects.get_component::<Inventory>(&9900).unwrap();
+    assert_eq!(inv.count_of(94185), 0);
+    assert_eq!(inv.count_of(57), 400_000);
     let [o1, o2, o3] = inv.augmentation_of(weapon).unwrap();
-    assert!(o1 != 0 && o2 != 0, "two options rolled");
+    assert!(o1 != 0 && o2 != 0);
 
     // Persistence round-trip: the augment rides the item rows (→ item_variations)
     // and restores through `from_rows`.
@@ -84,7 +133,7 @@ fn augment_make_and_cancel() {
             wrow.augment_option2,
             wrow.augment_option3
         ),
-        (8723, o1, o2, o3),
+        (94185, o1, o2, o3),
         "augment persisted on the row"
     );
     let restored = Inventory::from_rows(&save.items);
@@ -106,7 +155,7 @@ fn augment_make_and_cancel() {
     assert!(!inv.is_augmented(weapon), "augment removed");
     assert_eq!(
         inv.count_of(57),
-        200_000 - 95_000,
+        400_000 - 100_000,
         "adena cancel fee charged"
     );
 }
@@ -252,13 +301,13 @@ fn the_augment_window_confirms_each_slot() {
     world.data.variations = crate::data::VariationData::load_from(crate::data::DIST_GAME);
     world.id_pool = 0x4700_0000..0x4700_0200;
     let mut rx = ingame_player_access(&mut world, 1, 9910, 0);
-    inventory::add_inventory_item(&mut world, 9910, 2551, 1).unwrap(); // Crimson Sword
-    inventory::add_inventory_item(&mut world, 9910, 8723, 1).unwrap(); // Life Stone 46
-    inventory::add_inventory_item(&mut world, 9910, 2130, 20).unwrap(); // Gemstone D
+    inventory::add_inventory_item(&mut world, 9910, 69, 1).unwrap(); // Bastard Sword
+    inventory::add_inventory_item(&mut world, 9910, 90012, 1).unwrap(); // Low-grade Life Stone
+    inventory::add_inventory_item(&mut world, 9910, 2130, 50).unwrap(); // Gemstone D
     inventory::add_inventory_item(&mut world, 9910, 1458, 1).unwrap(); // Crystal (D)
     let (weapon, lifestone, gem, crystal) = (
-        item_oid(&world, 9910, 2551),
-        item_oid(&world, 9910, 8723),
+        item_oid(&world, 9910, 69),
+        item_oid(&world, 9910, 90012),
         item_oid(&world, 9910, 2130),
         item_oid(&world, 9910, 1458),
     );
@@ -306,7 +355,7 @@ fn the_augment_window_confirms_each_slot() {
     w.write_i32(weapon);
     w.write_i32(lifestone);
     w.write_i32(gem);
-    w.write_i64(20);
+    w.write_i64(50);
     on_packet(
         &mut world,
         1,
@@ -335,7 +384,7 @@ fn the_augment_window_confirms_each_slot() {
 
     // …and an augmented one echoes with its options.
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&9910) {
-        inv.set_augmentation(weapon, 8723, [4001, 4002, 0]);
+        inv.set_augmentation(weapon, 90012, [4001, 4002, 0]);
     }
     let mut w = PacketWriter::new();
     w.write_i32(weapon);

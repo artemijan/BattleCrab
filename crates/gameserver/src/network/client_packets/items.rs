@@ -95,11 +95,9 @@ pub(crate) fn read_item_lines(r: &mut PacketReader, count: i32) -> Option<Vec<(i
 /// augment-window request carries: the weapon being augmented, the life stone,
 /// the gemstone offered as the fee, and how many.
 ///
-/// `RequestRefine` and `RequestConfirmGemStone` send exactly this and nothing
-/// else, which is why Java gives them a shared base class rather than two
-/// readers. The two handlers then diverge completely — one rolls the augment,
-/// the other only echoes the fee back — so what is shared is the body, not the
-/// behaviour.
+/// Essence sends it only with `RequestConfirmGemStone`; its `RequestRefine`
+/// carries the weapon, the life stone and an event byte, and finds the fee
+/// item in the bag itself.
 ///
 /// Note this is *not* the shape of every `dddq` in the protocol: the manor's
 /// crop-sale lines read the same four widths and mean something entirely

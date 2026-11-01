@@ -481,7 +481,7 @@ fn deferral_markers_match_the_recorded_inventory() {
     // `essence` marks what the Salvation → Essence move left on the Salvation
     // behaviour over Essence data, until the milestone that ports it
     // (docs/PLAN_ESSENCE.md).
-    let expected: &[(&str, usize)] = &[("antharas-cc", 1), ("essence", 1), ("salvation", 3)];
+    let expected: &[(&str, usize)] = &[("antharas-cc", 1), ("salvation", 3)];
     let actual: Vec<(String, usize)> = counts.into_iter().collect();
     let expected: Vec<(String, usize)> = expected
         .iter()

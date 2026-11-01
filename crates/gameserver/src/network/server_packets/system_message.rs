@@ -90,6 +90,10 @@ pub mod sm_ids {
     pub const THIS_IS_NOT_A_SUITABLE_ITEM: i16 = 1960;
     /// `Augmentation removal can only be done on an augmented item.`
     pub const AUGMENTATION_REMOVAL_ONLY_ON_AN_AUGMENTED_ITEM: i16 = 1964;
+    /// `Gemstone quantity is incorrect.`
+    pub const GEMSTONE_QUANTITY_IS_INCORRECT: i16 = 1961;
+    /// `Augmentation failed due to inappropriate conditions.`
+    pub const AUGMENTATION_FAILED_DUE_TO_INAPPROPRIATE_CONDITIONS: i16 = 2001;
     /// `Augmentation requirements are not fulfilled.` (Essence
     /// `RequestExAddEnchantScrollItem` refusals.)
     pub const AUGMENTATION_REQUIREMENTS_ARE_NOT_FULFILLED: i16 = 355;

@@ -328,6 +328,16 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     the scroll and opens the enchant request itself.
   - Deferred: the auto-use flag on a shortcut and `ExActivateAutoShortcut`
     (E9 auto-play); location sharing in chat (E9 shared teleport).
+  - Done (G4, refine): `RequestRefine` reads the item, the stone and the
+    event byte, and finds the fee item in the bag. A fee without adena is
+    refused, which on this datapack rules out every gemstone stone. An
+    augmented item can be refined again: the new roll replaces the old one,
+    except that a cloak keeps an old option the new roll left empty and never
+    gets a third. Old bonuses come off a worn item; as in Java, the new ones
+    apply on the next equip. `ExVariationResult`,
+    `ExPutIntensiveResultForVariationMake` and
+    `ExPutItemResultForVariationCancel` use the Essence layouts. The gemstone
+    confirm checks only the count.
 
 ### E5 — Stats and combat (2 weeks)
 - 58 new Stat keys; finalizer changes (accuracy and evasion lose their DEX and
