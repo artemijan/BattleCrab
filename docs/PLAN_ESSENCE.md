@@ -1,0 +1,264 @@
+# Plan — Salvation → Essence 10.1 Samurai Crow
+
+Branch `essense-samurai-crow` moves the port from L2J Mobius **Salvation**
+(protocol 140) to L2J Mobius **Essence 10.1 Samurai Crow** (protocol 542). It
+was forked from `salvation` at `232231b4f`, and `salvation` is merged in
+periodically.
+
+**Spec:** `../gitlab/L2J_Mobius/L2J_Mobius_Essence_10.1_SamuraiCrow` (`java/` +
+`dist/`), **as it is on disk**, uncommitted files included. There is no pinned
+revision. Salvation stays useful for one thing: diffing *why* the port does
+something before changing it.
+
+| Appendix | Covers |
+|---|---|
+| [essence/protocol.md](essence/protocol.md) | Handshake/login, opcode shifts, every changed layout on the lobby → world path, implementation gates G0–G5 |
+| [essence/engine.md](essence/engine.md) | Classes, formulas, skills, Essence systems, config loaders, removals and restorations |
+| [essence/datapack.md](essence/datapack.md) | File inventory, the 8 loader format breaks, value churn, scripts, DB delta, config keys, swap recipe |
+
+---
+
+## The shape of the job
+
+Essence is **not a superset of Salvation**. It drops the GoD layer (awakening,
+Ertheia, Balthus, dual class, cap 110) and goes back to a Classic-style
+four-tier tree with cap 99. On top of that it adds about 30 client-window
+systems. This time the change is chronicle, not drift: 13.3k changed engine
+lines plus 217 new files, against 6.2k lines of upstream drift since the
+Salvation pin.
+
+- **Same plumbing.** The game cipher, Blowfish keygen, RSA and the **entire
+  login server** are byte-identical. There is no opcode obfuscation. Only
+  `KeyPacket` gains 2 bytes and a server-type byte.
+- **The protocol moves a lot.**
+  - Server ex opcodes ≥ 0xB6 shift by +3; client ex opcodes shift by +2 or +3.
+  - The item encoding, `UserInfo` (29 components), `CharSelectionInfo` and
+    `ExUserInfoEquipSlot` (60 slots, artifacts 37–58) are rewritten.
+  - HP values become `long`.
+  - `CharInfo` becomes `ExCharInfo`.
+- **The content is replaced.**
+  - Only 4.6k of 20.5k data paths are shared.
+  - Only 895 item, 2,038 skill and 40 NPC definitions are unchanged.
+  - The class roster is 147, with only 95 shared ids. Samurai is 260–263.
+  - Race ids 192–263 do not fit a TINYINT.
+  - **Scripts have zero overlap.** All 311 quests run on the new
+    `NewQuestData.xml` engine.
+- **Some Salvation work is undone.**
+  - The S8 class-quest chain is obsolete: class change is a UI packet.
+  - CHA/LUC, Sayune and clan mastery are gone.
+  - Things deleted in S9 come back: the Interlude recipe model, race village
+    masters, clan reward and hunting points.
+
+| Area | Effort |
+|---|---|
+| Protocol to a playable session (G0–G5) | 11–15 dev-days |
+| Engine core: classes, stats, skills, class change, restorations | 55–70 dev-days |
+| Core Essence systems that EnterWorld sends ungated | 50–60 dev-days |
+| Optional systems (on by default / off by default) | 25–30 / 25–30 dev-days |
+| Quests and content | Open-ended |
+
+---
+
+## Decisions
+
+| # | Decision | Choice |
+|---|---|---|
+| D1 | Base branch | **`salvation`**. Same engine generation; S1–S10 work (config layout, ensoul, paperdoll 37, crit formulas, triggers, souls) carries over. |
+| D2 | Spec | Essence folder as-is (user, 2026-11-01). |
+| D3 | Salvation merges | **Periodic** (user, 2026-11-01). Files that Essence deletes stay deleted here; on a merge conflict over a removed system, keep the deletion. |
+| D4 | Business-logic deviations | **None**: the Salvation D8 rule carries over. Essence ini defaults ship untouched; only the infrastructure keys stay Rust-side (SQLite URL, `Dashboard`/`Logging`/`Monitor`/`Security.ini`, `ipconfig.xml`, `hexid.txt`, internal status, `LoginHostname = *`). |
+| D5 | Geodata | **Removed** (E0). The user supplies Essence geodata separately. The geodata-dependent tests stay red until then. |
+| D6 | Client | A real p542 client is needed for gates G0–G3. Until one is available, gates are byte-level tests against the Java writers. The `_Classic` dat names in the tools already suit Essence. |
+| D7 | Optional systems | Out of scope until the core is playable. "Optional" means config-gated in Java. The ones that ship **on** (relics, Aden lab, random craft, achievement box, prison, orc fortress) come before the ones that ship off. |
+| D8 | Quests | **Open.** Essence's 1st class change requires one of the 11 race tutorial quests, so the `NewQuestData` engine plus those 11 quests are in core scope (E9). Everything else is deferred, as on Salvation. |
+| D9 | Ported content Essence lacks | Delete it in the milestone that replaces it: the S8 class chain in E3, the Salvation quests and instances in E2. Don't keep dead modules compiling. |
+
+---
+
+## Milestones
+
+Each milestone ends with `cargo nextest run` and `cargo clippy` green, except
+for the suites it names as left red. Tests are re-baselined deliberately,
+against Java-derived values, never by blanket `--accept`.
+
+### E0 — Fork hygiene (½ day)
+- [x] Branch `essense-samurai-crow` from `salvation`.
+- [x] Remove `dist/game/data/geodata` (D5).
+- [x] Appendices `docs/essence/*.md` and this plan.
+- [ ] README / SCOPE / `docs/README.md`: state that this branch tracks Essence and link this plan.
+
+### E1 — Datapack swap, config layout, loader format fixes (≈1 week)
+Gate: **the gameserver boots on the Essence dist with zero loader warnings and
+zero missing-key warnings** (`config_boot_warnings`).
+- Swap with the recipe in [datapack.md §8](essence/datapack.md#8-datapack-swap-procedure),
+  then re-apply the Rust-owned infrastructure values.
+- **Config:**
+  - `ServerListType = Essence` (0x1000) in `parse_server_type`.
+  - `AllowedProtocolRevisions = 542`.
+  - Auto-play keys move from `Custom/AutoPlay.ini` to `General.ini`.
+  - The renamed and remodelled keys: the level-gap drop keys in Rates,
+    `MinutesBeforeJoinAClan`, `ExpertisePenalty`, Valakas, `AllowErtheia` and
+    the 8 new race flags.
+  - Drop the loaders of the 4 dead ini files.
+  - Every new key without a consumer is listed in `essence/config-keys.md`
+    with an owning milestone.
+- **The 8 format breaks:**
+  - `Recipes.xml` returns to the Interlude shape.
+  - `Variations.xml` uses `itemGroup`.
+  - `ensoulFees.xml` uses `stoneId`.
+  - `hennaList.xml` has no `<classId>`, and an empty list means all classes.
+  - The recursive multisell loader picks up `multisell/items/`.
+  - `FourSepulchers.xml` is removed.
+  - Spawns use a cron `respawnPattern`.
+  - NPC `<lucky>` becomes `<fortune>`.
+- The 31 new data files get loaders together with their systems, not up front.
+- **Left red:** the data-driven goldens. Ids and values change; they are
+  re-baselined in the milestone that owns each one.
+
+### E2 — Database (1–2 days)
+- One migration, `m2026110x_essence`:
+  - 29 new tables;
+  - 6 new columns: `characters.deaths`/`kills`, `clan_data.exp`,
+    `castle.dynamicTreasury`, `heroes.legend_count` and
+    `item_variations.option3`;
+  - 3 widened columns;
+  - class/race id columns widened beyond TINYINT.
+- Seeds: the Giran and Goddard castles, the Orc Fortress, and the Essence
+  grand-boss set (Zaken back, Queen Ant and Orfen moved, the 90+ bosses gone).
+- Paperdoll: the artifact slots 37–58 are appended, so no `loc_data` remap.
+- Regenerate the entities and extend `schema_parity`. Verify on SQLite and
+  PostgreSQL.
+- Delete the Salvation quest and instance modules that have no Essence
+  counterpart (D9).
+
+### E3 — Classes, races, levels; Salvation removals (1–1½ weeks)
+- **Roster and races:**
+  - The 147-class table (Samurai 260–263, Death Knight, Sylph, Vanguard,
+    Assassin, High Elf, Warg, Blood Rose).
+  - Race SYLPH=30 and HIGH_ELF=31.
+  - `CategoryType` down to 44 groups.
+- **Character creation:**
+  - 22 creatable bases.
+  - The race comes from the template; the client's race int is ignored.
+  - Essence face, hair and gender rules.
+- **Levels:**
+  - Cap 99/99 and the new experience table (with `trainingRate`).
+  - `MaxSp` 1e8.
+- **Templates:** no `baseCHA`/`baseLUC`, and the new spawn points.
+- **Removals:**
+  - The S8 class chain (Q10331, Q10360, Q10338, Q10341–6, Q10751–3,
+    AwakeningMaster, Harnak).
+  - The `SIXTH_CLASS_GROUP` checks, Sayune zones and CHA/LUC.
+  - `DragonWeaponDefence`.
+  - Dual class and ability points; subclass stays config-dead.
+  - The plans for clan mastery and the clan shop.
+- **Gate:** `e2e_create` creates every Essence starting class and enters the
+  world (byte-level, pre-client).
+
+### E4 — Protocol 542 (2–3 weeks)
+Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-rust-file-map):
+1. **G0 handshake:** the `KeyPacket` server-type byte plus 2 bytes; accept
+   D0:0x24D and D0:0x106 before IN_GAME.
+2. **G1 character list:** `CharSelectionInfo` with 60 paperdoll ints and the
+   57-byte tail; the paperdoll gains artifact slots 37–58; the lobby ex
+   renumbers.
+3. **G2 enter world:**
+   - `write_item_entry`: short mask and enchant, 3 augment ints, renumbered
+     bits.
+   - `UserInfo` with 29 components.
+   - `ExUserInfoEquipSlot` with 60 slots.
+   - `EtcStatusUpdate`, `ShortcutInit` (+`autoUse`) and `ExStorageMaxCount`.
+   - The +3 shift of server ex opcodes, covering 35 consts and 14 literals.
+   - Stubs for the ungated EnterWorld packets ([engine.md §4.1](essence/engine.md#41-what-enterworld-forces)).
+   - Drop QuestList from the burst.
+4. **G3 world and combat:**
+   - `NpcInfo`/`SummonInfo` (long HP).
+   - The `ExCharInfo` rewrite.
+   - `StatusUpdate` id renumber, `MagicSkillUse`, the `Die` rewrite and the
+     `CreatureSay` tail.
+5. **G4 client reads:** shortcut registration, `Say2`, `RequestAcquireSkill`,
+   multisell, the private stores, refine and crests; the remaining client ex
+   renumbers.
+6. **G5 long tail:**
+   - The rest of the §3b packets.
+   - Henna through the new-henna ex ops.
+   - The SM and NpcString tables from Essence's `SystemMessageId.java`
+     (7,070 ids), with the hand-kept `sm_ids` re-checked.
+- **Gate:** enter world with a real p542 client (D6).
+
+### E5 — Stats and combat (2 weeks)
+- 58 new Stat keys; finalizer changes (accuracy and evasion lose their DEX and
+  level terms).
+- Rewritten enchant and shot tables (blessed soulshot ×4).
+- The `Formulas` deltas.
+- The level-gap exp/SP rules, vitality at 3.5M (Sayha's Grace) and the
+  limited-Sayha multiplier.
+- Re-baseline `formula_parity` and the combat goldens from Essence Java.
+
+### E6 — Class transfer (1 week)
+- `ExRequestClassChange` 0x167, `ExRequestClassChangeVerifying` 0x168 and
+  `ExClassChange` 0x2CB.
+- `getNextClasses`, the level gates 18/38/76 and the hard-coded reward packs.
+- The alarm listeners, the class-change coupon, `canUseEquipment` and the
+  class point pools.
+- **Gate:** a level-18 character changes class through the UI packet.
+
+### E7 — Skills (5–6 weeks)
+- **Effects:** +91 and −12 handlers, plus param drift on the existing ones.
+- **Souls:** light/shadow.
+- **Conditions and targets:** the condition, target and affect deltas, and
+  the `BALAKAS_SCOPE` → `VALAKAS_SCOPE` latent bug.
+- **Enums:** regenerate `AbnormalType`/`AbnormalVisualEffect` and test them
+  against Essence, not interlude_classic.
+- **Other systems:** ammunition skills, the new skill trees and the
+  `SkillCaster` drift.
+- **Star skill enchant:** `SkillEnchantData`, sub-levels 1001–1003 and the
+  packets.
+- **Census:** `coverage_census` re-denominated on the Essence dataset.
+
+### E8 — Restorations (1 week)
+- The Interlude `RecipeList`/`RecipeManager` crafting model, with
+  `AltGameCreation*` and `CraftMasterwork*`.
+- Race village masters (6 subclasses).
+- Clan reward and hunting points (`ClanReward.xml`).
+- The clan level 6–10 config keys: check which source Essence's `Clan.java`
+  actually uses.
+- Pledge V2 → V3.
+
+Port from Essence Java; the `interlude` branch is only a hint.
+
+### E9 — Core Essence systems (10–12 weeks)
+These are the systems EnterWorld or the client UI assume, in order:
+1. Auto-play / auto-use: native packets on top of the existing loops.
+2. Teleport list / shared teleport.
+3. The `NewQuestData` engine and the 11 race tutorial quests (D8).
+4. Essence pets: acquire, evolve, extract, types.
+5. Daily missions and mission level.
+6. Timed hunting zones.
+7. Limit shop: L-Coin shop and craft.
+8. Collections.
+9. Subjugation.
+10. Enchant challenge points.
+11. Henna potential.
+12. Elemental spirits, including their damage terms.
+13. World exchange.
+
+Each one replaces its E4 stub.
+
+### E10 — Optional systems that ship on (5–6 weeks)
+Relics, Aden laboratory, random craft, achievement box, prison and orc
+fortress.
+
+### E11 — Optional systems that ship off (5–6 weeks)
+Ranking, damage meter, hunt pass, VIP, magic lamp, training camp, attendance,
+captcha, store/revenge history, and the mable/gacha/Balok events.
+
+### E12 — Content (open-ended)
+The remaining ~300 quests, the AI scripts and instances, and HTML parity.
+
+### Cross-cutting
+- **Salvation merges (D3).** After each merge, re-check that removed systems
+  stay removed. Re-run `config_boot_warnings` and `schema_parity`.
+- **Tooling.** Add an Essence dat-schema to the vendored set. Point
+  `gen-messages` at the Essence client once one is available.
+- **Geodata.** Restore the 8 geodata tests once the user's geodata lands.
