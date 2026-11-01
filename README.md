@@ -50,6 +50,10 @@ matter.
 > [`interlude`](https://github.com/artemijan/BattleCrab/tree/interlude) branch
 > (tag `interlude-final`) and deploys from there. The port is tracked in
 > [docs/PLAN_SALVATION.md](docs/PLAN_SALVATION.md).
+>
+> **This branch, `essense-samurai-crow`, tracks L2J Mobius Essence 10.1
+> Samurai Crow (protocol 542).** It branches off `salvation` and takes
+> periodic merges from it. The plan is [docs/PLAN_ESSENCE.md](docs/PLAN_ESSENCE.md).
 
 ## Status
 

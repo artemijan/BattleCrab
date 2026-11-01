@@ -16,7 +16,8 @@ is not expected to be.
 
 *(Being revised: `main` is moving to Salvation — see
 [PLAN_SALVATION.md](PLAN_SALVATION.md). This file is rewritten as each
-milestone settles what is in and out.)*
+milestone settles what is in and out. On the `essense-samurai-crow` branch,
+[PLAN_ESSENCE.md](PLAN_ESSENCE.md) decides scope instead.)*
 
 | Not ported | Why |
 |---|---|

@@ -85,7 +85,7 @@ against Java-derived values, never by blanket `--accept`.
 - [x] Branch `essense-samurai-crow` from `salvation`.
 - [x] Remove `dist/game/data/geodata` (D5).
 - [x] Appendices `docs/essence/*.md` and this plan.
-- [ ] README / SCOPE / `docs/README.md`: state that this branch tracks Essence and link this plan.
+- [x] README / SCOPE / `docs/README.md`: state that this branch tracks Essence and link this plan.
 
 ### E1 — Datapack swap, config layout, loader format fixes (≈1 week)
 Gate: **the gameserver boots on the Essence dist with zero loader warnings and
@@ -113,7 +113,11 @@ zero missing-key warnings** (`config_boot_warnings`).
   - NPC `<lucky>` becomes `<fortune>`.
 - The 31 new data files get loaders together with their systems, not up front.
 - **Left red:** the data-driven goldens. Ids and values change; they are
-  re-baselined in the milestone that owns each one.
+  re-baselined in the milestone that owns each one. The register is
+  [essence/red-tests.md](essence/red-tests.md).
+- **Status:** done. The boot has zero loader and zero missing-key warnings
+  apart from the three skill-parse warnings E7 owns. Spawns skip nothing.
+  The config pins are re-baselined on the Essence ini.
 
 ### E2 — Database (1–2 days)
 - One migration, `m2026110x_essence`:

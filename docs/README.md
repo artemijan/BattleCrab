@@ -10,6 +10,10 @@ where the server diverges from Java.
 [salvation/](salvation/). Until that lands, these documents describe the
 Interlude server, which lives on the `interlude` branch.
 
+**The `essense-samurai-crow` branch tracks Essence 10.1 Samurai Crow**
+(protocol 542) — see [PLAN_ESSENCE.md](PLAN_ESSENCE.md) and its appendices in
+[essence/](essence/).
+
 ## Architecture — why it looks like this
 
 | Document | What it answers |
