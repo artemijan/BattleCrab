@@ -59,6 +59,26 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
     {
         return;
     }
+    // Essence's `!player.canUseEquipment(item)` refusal, inside Java's
+    // `isEquipable()` branch, so it applies to taking an item off through
+    // this packet too. It runs before the cursed-weapon hand-slot guard,
+    // which is silent. The formal-wear half of that guard comes first in
+    // Java, but formal wear passes `canUseEquipment`, so the order is moot.
+    if let Some(item_id) = inventory::item_id_of(world, object_id, pkt.object_id)
+        && world
+            .data
+            .item_data
+            .get(item_id)
+            .is_some_and(|t| t.is_equipable())
+        && !crate::game_loop::character::class_change::can_use_equipment(world, object_id, item_id)
+    {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_DO_NOT_MEET_THE_REQUIRED_CONDITION_TO_EQUIP_THAT_ITEM,
+        );
+        return;
+    }
     if cursed_weapon_blocks_equip(world, object_id, pkt.object_id) {
         return; // Java returns with no packet at all.
     }

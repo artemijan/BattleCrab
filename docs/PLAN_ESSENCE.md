@@ -492,6 +492,30 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
 - The alarm listeners, the class-change coupon, `canUseEquipment` and the
   class point pools.
 - **Gate:** a level-18 character changes class through the UI packet.
+  - Done (the transfer window): `ExRequestClassChange` takes a next class of
+    the current one (`getNextClasses`, from the skill-tree parents) at 18
+    from the first group, 38 from the second and 76 from the third, moves
+    the base class or the active subclass slot, and, with the tutorial on,
+    gives the class's hard-coded 1st-transfer pack. Then the store, the
+    `quest_fanfare_2` sound and, with the tutorial off, the alarm for a
+    character already past the next gate. `ExRequestClassChangeVerifying`
+    lights the button for the current class at 40 (second group) or 76
+    (third), or, for a base class, once the race's tutorial quest is
+    completed (those quests land in E10, so it stays dark until then). The
+    `SecondClassChange`/`ThirdClassChange` alarms fire on level change and
+    login. `setPlayerClass` now sends Essence's transfer line (the
+    third-transfer message on a `level() == 3` class, 1308 otherwise) and
+    takes off the `STAT_SKILL_*` buffs in Java's order.
+    `Player.canUseEquipment` gates `UseItem` with the race and class rules
+    (no shields for Death Knights, Sylphs, Vanguards, Assassins, Element
+    Weavers or Samurai; no sigils for Divine Templars; pistols Sylph-only;
+    rapiers not for Dwarves or Orcs; the Vanguard pole, Assassin dagger,
+    Warg fist, Weaver two-handed blunt and Templar/Samurai one-handed sword;
+    ancient swords Kamael-only). The class lines (`isDeathKnight` and the
+    rest) are read from the base class's `*_ALL_CLASS` category in Java's
+    `else if` order. Not yet: the Assassin's `setAssassinationPoints(1)`
+    (with the point pools), and the elemental spirit upgrade on a
+    second-group transfer (E9).
 
 ### E7 — Skills (5–6 weeks)
 - **Effects:** +91 and −12 handlers, plus param drift on the existing ones.

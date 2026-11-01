@@ -13,6 +13,7 @@ pub mod opcodes;
 mod char_info;
 mod chat;
 mod clan;
+mod class_change;
 mod combat;
 mod command_channel;
 mod community_board;
@@ -66,6 +67,7 @@ pub use clan::{
     pledge_show_member_list_delete_all, pledge_show_member_list_send_all,
     pledge_show_member_list_update, pledge_skill_list, pledge_skill_list_add, surrender_pledge_war,
 };
+pub use class_change::ex_class_change_set_alarm;
 pub use combat::{
     AttackHit, DieOptions, SOCIAL_ACTION_LEVEL_UP, attack, auto_attack_start, auto_attack_stop,
     change_wait_type, damage_pop_up, dice, die, ex_damage_pop_up, ex_duel_ask_start, ex_duel_end,

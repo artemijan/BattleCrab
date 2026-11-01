@@ -79,6 +79,7 @@ mod chase_parity_tests;
 mod chat_guard_tests;
 mod clan_hall_tests;
 mod clans_tests;
+mod class_change_tests;
 mod combat_tests;
 mod command_channel_tests;
 mod community_board_tests;

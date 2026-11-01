@@ -17,6 +17,10 @@ pub const REQUEST_CHARACTER_NAME_CREATABLE: u16 = 0xAC;
 /// 1 accepts the awakening.
 pub const REQUEST_CHANGE_TO_AWAKENED_CLASS: u16 = 0xA5;
 pub const REQUEST_USER_BAN_INFO: u16 = 0x160;
+/// `ExRequestClassChange` — the class picked in the transfer window.
+pub const EX_REQUEST_CLASS_CHANGE: u16 = 0x167;
+/// `ExRequestClassChangeVerifying` — may the class-change button light?
+pub const EX_REQUEST_CLASS_CHANGE_VERIFYING: u16 = 0x168;
 /// `ExSendClientIni` (Essence `EX_CLIENT_INI`) — the client reports its
 /// `client.ini` after auth.
 /// Mobius registers a `null` handler (no packet class), so it is consumed

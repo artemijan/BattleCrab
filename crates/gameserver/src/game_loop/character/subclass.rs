@@ -23,6 +23,7 @@ use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::region_cell_of;
 use crate::model::components::skills::SkillBook;
 use crate::model::{Player, SubClass};
+use crate::network::server_packets::sm_ids;
 use crate::world::World;
 
 /// Why an add was refused, so callers can report it (Java returns a bare
@@ -493,5 +494,61 @@ pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) ->
             ),
         );
     }
+
+    // Essence's transfer line, keyed on `getPlayerClass().level() == 3`: the
+    // third-transfer quest message there, the plain class-change one for
+    // every other tier. (Java also seeds the elemental spirits on the former,
+    // which are E9.)
+    let message = if crate::game_loop::helpers::class_level(world, class_id) == 3 {
+        sm_ids::CONGRATULATIONS_YOU_VE_COMPLETED_YOUR_THIRD_CLASS_TRANSFER_QUEST
+    } else {
+        sm_ids::CONGRATULATIONS_YOU_VE_COMPLETED_THE_CLASS_CHANGE
+    };
+    crate::game_loop::helpers::send_sm_bare_to_player(world, player_oid, message);
+
+    strip_stat_skill_buffs(world, player_oid);
     true
+}
+
+/// The abnormal types Essence `setPlayerClass`'s `finally` block takes off, in
+/// its order. Each entry removes the *first* buff of that type, so the
+/// repeated `MATK`, `PATK` and `DEX` lines take a second one; `STAT_SKILL_MEN`
+/// is not on the list.
+const STAT_SKILL_ABNORMALS: [&str; 14] = [
+    "STAT_SKILL",
+    "STAT_SKILL_COMBAT",
+    "STAT_SKILL_PDEF",
+    "STAT_SKILL_MDEF",
+    "STAT_SKILL_PATK",
+    "STAT_SKILL_MATK",
+    "STAT_SKILL_MATK",
+    "STAT_SKILL_PATK",
+    "STAT_SKILL_STR",
+    "STAT_SKILL_DEX",
+    "STAT_SKILL_INT",
+    "STAT_SKILL_WIT",
+    "STAT_SKILL_DEX",
+    "STAT_SKILL_CON",
+];
+
+/// `getEffectList().remove(getFirstBuffInfoByAbnormalType(type), …)` over
+/// [`STAT_SKILL_ABNORMALS`]. The removal ignores `irreplaceableBuff`.
+fn strip_stat_skill_buffs(world: &mut World, player_oid: i32) {
+    use crate::game_loop::skills::effects::{buffs_snapshot, handle_buff_expire};
+
+    for abnormal in STAT_SKILL_ABNORMALS {
+        let first = buffs_snapshot(world, player_oid, |b| {
+            world
+                .data
+                .skill_data
+                .get(b.skill_id, b.skill_level)
+                .filter(|s| s.abnormal_type == abnormal)
+                .map(|_| b.skill_id)
+        })
+        .into_iter()
+        .next();
+        if let Some(skill_id) = first {
+            handle_buff_expire(world, player_oid, skill_id);
+        }
+    }
 }

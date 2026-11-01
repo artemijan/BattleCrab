@@ -9,6 +9,10 @@ use super::opcodes;
 /// ~6800 — added as handlers need them; the zero-parameter welcome message
 /// keeps using `enter_world::system_message`).
 pub mod sm_ids {
+    // Class transfer (Essence `setPlayerClass`, `UseItem`).
+    pub const CONGRATULATIONS_YOU_VE_COMPLETED_THE_CLASS_CHANGE: i16 = 1308;
+    pub const CONGRATULATIONS_YOU_VE_COMPLETED_YOUR_THIRD_CLASS_TRANSFER_QUEST: i16 = 1606;
+    pub const YOU_DO_NOT_MEET_THE_REQUIRED_CONDITION_TO_EQUIP_THAT_ITEM: i16 = 1518;
     /// `Clan leader privileges have been transferred to $c1.`
     pub const CLAN_LEADER_PRIVILEGES_HAVE_BEEN_TRANSFERRED_TO_C1: i16 = 1798;
     // Mounts / wyvern

@@ -370,3 +370,6 @@ pub const EX_NEW_HENNA_LIST: i16 = 0x2D9;
 pub const EX_NEW_HENNA_EQUIP: i16 = 0x2DA;
 /// `NewHennaUnequip` — the remove result for one slot.
 pub const EX_NEW_HENNA_UNEQUIP: i16 = 0x2DB;
+
+/// `ExClassChangeSetAlarm` — lights the HUD's class-change button.
+pub const EX_CLASS_CHANGE_SET_ALARM: i16 = 0x20B;
