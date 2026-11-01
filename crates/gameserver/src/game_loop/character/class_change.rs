@@ -152,6 +152,52 @@ fn weapon_allowed(
     }
 }
 
+/// `Player.disarmUnusableEquipment`: every worn item [`can_use_equipment`]
+/// refuses comes off, each with its "unequipped" line; then one
+/// `InventoryUpdate` and a `broadcastUserInfo` if anything moved.
+pub(crate) fn disarm_unusable_equipment(world: &mut World, oid: i32) {
+    use crate::model::inventory::Inventory;
+    use crate::network::server_packets::{SmParam, sm_ids};
+
+    let worn: Vec<(i32, i32, i32)> = world
+        .objects
+        .get_component::<Inventory>(&oid)
+        .map(|inv| {
+            inv.equipped_items()
+                .into_iter()
+                .map(|item| (item.object_id, item.item_id, item.enchant_level))
+                .collect()
+        })
+        .unwrap_or_default();
+    let client_id = helpers::client_for_player(world, oid).unwrap_or(0);
+    let mut changed = false;
+    for (item_oid, item_id, enchant) in worn {
+        if can_use_equipment(world, oid, item_id) {
+            continue;
+        }
+        crate::game_loop::items::unequip_if_worn(world, client_id, oid, item_oid);
+        changed = true;
+        if enchant > 0 {
+            helpers::send_sm_to_client(
+                world,
+                client_id,
+                sm_ids::THE_EQUIPMENT_S1_S2_HAS_BEEN_REMOVED,
+                &[SmParam::Int(enchant), SmParam::ItemName(item_id)],
+            );
+        } else {
+            helpers::send_sm_to_client(
+                world,
+                client_id,
+                sm_ids::S1_HAS_BEEN_UNEQUIPPED,
+                &[SmParam::ItemName(item_id)],
+            );
+        }
+    }
+    if changed {
+        crate::game_loop::character::player_info::broadcast_user_info(world, oid);
+    }
+}
+
 // ---------------------------------------------------------------------------
 // The class-change window.
 

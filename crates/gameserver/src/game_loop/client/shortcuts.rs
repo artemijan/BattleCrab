@@ -309,3 +309,29 @@ fn register_packet(world: &World, object_id: i32, sc: &Shortcut) -> Vec<u8> {
         .unwrap_or(&empty);
     server_packets::shortcut_register(sc, inventory)
 }
+
+/// `wipePlayer`'s explicit sweep: every SKILL shortcut, transform skills
+/// included, each through `deleteShortCut`; the panel is re-sent once.
+pub(crate) fn remove_all_skill_shortcuts(world: &mut World, object_id: i32) {
+    let Some(shortcuts) = world.objects.get_component_mut::<Shortcuts>(&object_id) else {
+        return;
+    };
+    let victims: Vec<(i32, i32)> = shortcuts
+        .0
+        .values()
+        .filter(|sc| sc.kind == ShortcutType::Skill)
+        .map(|sc| (sc.slot, sc.page))
+        .collect();
+    if victims.is_empty() {
+        return;
+    }
+    for &(slot, page) in &victims {
+        shortcuts.remove(slot, page);
+    }
+    if let (Some(client_id), Some(pkt)) = (
+        crate::game_loop::helpers::client_for_player(world, object_id),
+        init_packet(world, object_id),
+    ) {
+        send(world, client_id, pkt);
+    }
+}

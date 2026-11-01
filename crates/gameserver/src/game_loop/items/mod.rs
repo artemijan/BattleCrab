@@ -20,7 +20,7 @@ pub(crate) use conditions::{check_condition, check_item_restriction, is_conditio
 use equip::cursed_weapon_blocks_equip;
 
 pub(crate) use equip::{
-    destroy_item_by_id, destroy_item_by_object_id, finish_equip_change,
+    destroy_item_by_id, destroy_item_by_object_id, disarm_hands, finish_equip_change,
     finish_equipped_item_destroyed, refresh_after_paperdoll_change, refresh_equip_state,
     unequip_if_worn, unequipped_by_removal, use_equipable_item,
 };

@@ -531,6 +531,29 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     loses it and Paagrio's Grace on the next hit taken. The ASSASSIN_*_3
     transfer sets AP to 1. Left for E7: the `Modify*Points` effects and the
     `*PointsSkillCondition`s that spend the pools.
+  - Done (class-change coupon): the `ClassChangeCoupon` handler (103209)
+    checks `canCheckAction` (peace zone, not in combat, transformed, dead,
+    immobilised or in a store, each with its line), arms the coupon in the
+    variables and sends `ExClassChangeUiOpen` with the class history.
+    `ExClassChange` (0x2CB) is `PlayerClassChange`: armed coupon, peace zone
+    and coupon in the bag, or `ExClassChangeFail`. Then the four
+    history/extraction cases (`CLASS_CHANGE_HISTORY_<class>` strings,
+    commission paid once, rewards from `ClassChange/config.xml`, which now
+    loads). Then the wipe (both hands, `disarmUnusableEquipment`, every
+    skill with its shortcuts, clan skills), the new class, sex and race, the
+    tree skills, the coupon spent, `ExAcquireSkillResult`, and the restart to
+    character select (`RequestRestart`'s tail, now shared). High-grade skills
+    exist only for the Cardinal (Tranquility/Eventide). Every other class's
+    are its 4-star enchant-book skills, which need `SkillEnchantData` (E7),
+    so until then those classes have none to extract or remember. The
+    window's history is listed by class id, where Java uses its variable
+    map's hash order.
+- **Status:** done. The gate holds: a level-18 Fighter becomes a Warrior
+  through `ExRequestClassChange`, with the Warrior pack, the transfer line
+  and the fanfare (`class_change_tests`). Left for later milestones: the
+  pool-spending effects and conditions and the 4-star high-grade skills
+  (E7), the elemental spirit upgrade (E9), and the race tutorial quests the
+  first-transfer verify waits on (E10).
 
 ### E7 — Skills (5–6 weeks)
 - **Effects:** +91 and −12 handlers, plus param drift on the existing ones.

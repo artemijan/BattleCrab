@@ -141,8 +141,16 @@ pub(crate) fn handle_request_restart(world: &mut World, client_id: u32) {
     if crate::game_loop::commerce::offline_trade::enter_offline_mode(world, client_id) {
         return;
     }
+    restart_to_character_select(world, client_id);
+}
+
+/// The tail of `RequestRestart`, which the class-change coupon's
+/// `clientRestart` also runs: `Disconnection.storeAndDelete`, the session
+/// back to `AUTHENTICATED`, `RestartResponse.TRUE` and a fresh
+/// `CharSelectionInfo`. No-op for a client that is not in game.
+pub(crate) fn restart_to_character_select(world: &mut World, client_id: u32) {
     let Some(ClientSession::InGame(s)) = world.clients.remove(&client_id) else {
-        unreachable!("checked above");
+        return;
     };
     store_and_remove_player(world, s.player_object_id());
     info!(

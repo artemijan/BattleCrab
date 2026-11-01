@@ -375,3 +375,9 @@ pub const EX_NEW_HENNA_UNEQUIP: i16 = 0x2DB;
 pub const EX_CLASS_CHANGE_SET_ALARM: i16 = 0x20B;
 /// `ExMax` — rides along with the assassination-point maximum.
 pub const EX_MAX: i16 = 0x3C8;
+/// `ExClassChangeUiOpen` — the coupon's class-change window.
+pub const EX_CLASS_CHANGE_UI_OPEN: i16 = 0x3B3;
+/// `ExClassChangeFail` — the coupon change was refused.
+pub const EX_CLASS_CHANGE_FAIL: i16 = 0x3B4;
+/// `ExAcquireSkillResult` — a skill-acquire outcome with its message.
+pub const EX_ACQUIRE_SKILL_RESULT: i16 = 0x345;

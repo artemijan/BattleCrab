@@ -32,6 +32,30 @@ impl PlayerVariables {
         self.0.insert(key.to_string(), value.to_string());
     }
 
+    /// Java `AbstractVariables.getBoolean(key, default)`.
+    pub fn get_bool(&self, key: &str, default: bool) -> bool {
+        self.0
+            .get(key)
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(default)
+    }
+
+    /// Java `AbstractVariables.set(key, value)` for any value; stored as its
+    /// string form.
+    pub fn set(&mut self, key: &str, value: impl ToString) {
+        self.0.insert(key.to_string(), value.to_string());
+    }
+
+    /// Java `AbstractVariables.getString(key, null)`.
+    pub fn get_str(&self, key: &str) -> Option<&str> {
+        self.0.get(key).map(String::as_str)
+    }
+
+    /// Java `AbstractVariables.remove(key)`.
+    pub fn remove(&mut self, key: &str) {
+        self.0.remove(key);
+    }
+
     /// Java `AbstractVariables.getLong(key, default)`.
     pub fn get_long(&self, key: &str, default: i64) -> i64 {
         self.0
@@ -282,6 +306,16 @@ pub const BEAST_POINT_COUNT: &str = "BEAST_POINT_COUNT";
 pub const ASSASSINATION_POINT_COUNT: &str = "ASSASSINATION_POINT_COUNT";
 pub const LIGHT_POINT_COUNT: &str = "LIGHT_POINT_COUNT";
 pub const WOLF_POINT_COUNT: &str = "WOLF_POINT_COUNT";
+
+/// `PlayerVariables.CLASS_CHANGE_COUPON_ACTIVE` / `_ITEM_ID` — set when a
+/// class-change coupon opens the window, cleared when the change goes
+/// through.
+pub const CLASS_CHANGE_COUPON_ACTIVE: &str = "CLASS_CHANGE_COUPON_ACTIVE";
+pub const CLASS_CHANGE_COUPON_ITEM_ID: &str = "CLASS_CHANGE_COUPON_ITEM_ID";
+/// `PlayerVariables.CLASS_CHANGE_HISTORY` — the key prefix, followed by a
+/// class id, of the high-grade skills a coupon change left behind
+/// (`id,level,subLevel` entries joined by `|`).
+pub const CLASS_CHANGE_HISTORY: &str = "CLASS_CHANGE_HISTORY_";
 
 /// The Essence class point pools on Java's `Player`: Death Knight death
 /// points, Vanguard beast points, Assassin assassination points, Divine

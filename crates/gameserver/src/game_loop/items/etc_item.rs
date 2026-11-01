@@ -92,6 +92,11 @@ pub(super) fn use_etc_item(world: &mut World, client_id: u32, object_id: i32, it
                 );
             }
         }
+        ItemHandler::ClassChangeCoupon => {
+            if let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) {
+                crate::game_loop::character::class_coupon::use_coupon(world, object_id, item_id);
+            }
+        }
         ItemHandler::None => {}
     }
 }

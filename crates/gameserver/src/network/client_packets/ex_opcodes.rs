@@ -21,6 +21,8 @@ pub const REQUEST_USER_BAN_INFO: u16 = 0x160;
 pub const EX_REQUEST_CLASS_CHANGE: u16 = 0x167;
 /// `ExRequestClassChangeVerifying` — may the class-change button light?
 pub const EX_REQUEST_CLASS_CHANGE_VERIFYING: u16 = 0x168;
+/// `ExClassChange` — the class-change coupon window's confirm.
+pub const EX_CLASS_CHANGE: u16 = 0x2CB;
 /// `ExSendClientIni` (Essence `EX_CLIENT_INI`) — the client reports its
 /// `client.ini` after auth.
 /// Mobius registers a `null` handler (no packet class), so it is consumed

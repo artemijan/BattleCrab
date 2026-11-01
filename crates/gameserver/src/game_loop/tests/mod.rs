@@ -926,6 +926,7 @@ async fn character_create_inserts_into_real_schema() {
         routes: Default::default(),
         sayune: Default::default(),
         categories: crate::data::CategoryData::empty(),
+        class_change: crate::data::class_change_data::ClassChangeData::default(),
         collections: Default::default(),
         cursed_weapons: crate::data::CursedWeaponData::empty(),
         siege_towers: std::collections::HashMap::new(),

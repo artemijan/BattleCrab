@@ -20,9 +20,8 @@ use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::time::TICKS_PER_SECOND;
 use crate::model::Player;
 use crate::model::components::space::Collision;
-use crate::model::inventory::{Inventory, PaperdollSlot};
 use crate::model::skill::target::OperateType;
-use crate::network::server_packets::{self, SmParam, sm_ids};
+use crate::network::server_packets::{self, sm_ids};
 use crate::world::World;
 
 /// The fixed npc ids `AdminRide` mounts (Java `petRideId`), with their
@@ -112,7 +111,7 @@ pub(crate) fn mount_player(world: &mut World, target: i32, npc_id: i32, mount_ty
     {
         return false;
     }
-    if !disarm_hands(world, target) {
+    if !crate::game_loop::items::disarm_hands(world, target) {
         return false;
     }
     stop_all_toggles(world, target);
@@ -147,60 +146,6 @@ pub(crate) fn mount_player(world: &mut World, target: i32, npc_id: i32, mount_ty
     // around the mount model, or it is dropped with the old one — Java's
     // `updateAbnormalVisualEffects` schedules it 50 ms out for the same reason.
     crate::game_loop::abnormal::schedule_visual_refresh(world, target);
-    true
-}
-
-/// Java `Player.disarmWeapons()` + `disarmShield()` — unequip both hands
-/// before the `Ride` goes out, with the same client traffic as a manual
-/// unequip (InventoryUpdate/UserInfo/equip-slot via `finish_equip_change`)
-/// plus Java's per-item system message. Returns false when the weapon can't
-/// be removed: a cursed weapon refuses the whole mount (Java also refuses on
-/// an equipped Combat Flag and on force-equip weapons — neither state exists
-/// in the port yet). Java additionally calls `abortAttack()` here; the mount
-/// paths can't currently be reached mid-swing, so that leg is skipped.
-fn disarm_hands(world: &mut World, target: i32) -> bool {
-    if world
-        .objects
-        .get_component::<Player>(&target)
-        .is_some_and(|p| p.cursed_weapon_equipped_id != 0)
-    {
-        return false;
-    }
-    let client_id = super::helpers::client_for_player(world, target).unwrap_or(0);
-    for slot in [PaperdollSlot::RHand, PaperdollSlot::LHand] {
-        let Some((item_object_id, item_id, enchant)) = world
-            .objects
-            .get_component::<Inventory>(&target)
-            .and_then(|inv| {
-                let oid = inv.paperdoll_object_id(slot);
-                (oid != 0).then(|| {
-                    (
-                        oid,
-                        inv.paperdoll_item_id(slot),
-                        inv.paperdoll_enchant_level(slot),
-                    )
-                })
-            })
-        else {
-            continue;
-        };
-        crate::game_loop::items::unequip_if_worn(world, client_id, target, item_object_id);
-        if enchant > 0 {
-            super::helpers::send_sm_to_client(
-                world,
-                client_id,
-                sm_ids::THE_EQUIPMENT_S1_S2_HAS_BEEN_REMOVED,
-                &[SmParam::Int(enchant), SmParam::ItemName(item_id)],
-            );
-        } else {
-            super::helpers::send_sm_to_client(
-                world,
-                client_id,
-                sm_ids::S1_HAS_BEEN_UNEQUIPPED,
-                &[SmParam::ItemName(item_id)],
-            );
-        }
-    }
     true
 }
 

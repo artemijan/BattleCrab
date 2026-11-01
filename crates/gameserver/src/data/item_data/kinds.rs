@@ -297,6 +297,9 @@ pub enum ItemHandler {
     /// (`RequestPetUseItem`, already ported); this arm is Java's other branch,
     /// where a mounted rider feeds the mount they are sitting on.
     PetFood,
+    /// `handlers/items/ClassChangeCoupon` — Essence's class-change coupon:
+    /// arms the coupon and opens the class-change window.
+    ClassChangeCoupon,
 }
 
 impl ItemHandler {

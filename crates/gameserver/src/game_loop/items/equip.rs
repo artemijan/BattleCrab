@@ -4,7 +4,8 @@
 use super::use_etc_item;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_to_client;
-use crate::model::inventory::Inventory;
+use crate::model::inventory::{Inventory, PaperdollSlot};
+use crate::network::server_packets::{SmParam, sm_ids};
 use crate::world::World;
 /// The cursed-weapon half of `UseItem.runImpl`'s equipable branch: a wielder of
 /// Zariche/Akamanah may neither put on formal wear (6408) nor touch a hand slot
@@ -464,4 +465,58 @@ pub(crate) fn refresh_equip_state(world: &mut World, client_id: u32, object_id: 
         crate::network::enter_world::ex_user_info_equip_slot(object_id, inventory),
     );
     crate::game_loop::character::player_info::send_user_info(world, object_id);
+}
+
+/// Java `Player.disarmWeapons()` + `disarmShield()` — unequip both hands
+/// before the `Ride` goes out, with the same client traffic as a manual
+/// unequip (InventoryUpdate/UserInfo/equip-slot via `finish_equip_change`)
+/// plus Java's per-item system message. Returns false when the weapon can't
+/// be removed: a cursed weapon refuses the whole mount (Java also refuses on
+/// an equipped Combat Flag and on force-equip weapons — neither state exists
+/// in the port yet). Java additionally calls `abortAttack()` here; the mount
+/// paths can't currently be reached mid-swing, so that leg is skipped.
+pub(crate) fn disarm_hands(world: &mut World, target: i32) -> bool {
+    if world
+        .objects
+        .get_component::<crate::model::Player>(&target)
+        .is_some_and(|p| p.cursed_weapon_equipped_id != 0)
+    {
+        return false;
+    }
+    let client_id = crate::game_loop::helpers::client_for_player(world, target).unwrap_or(0);
+    for slot in [PaperdollSlot::RHand, PaperdollSlot::LHand] {
+        let Some((item_object_id, item_id, enchant)) = world
+            .objects
+            .get_component::<Inventory>(&target)
+            .and_then(|inv| {
+                let oid = inv.paperdoll_object_id(slot);
+                (oid != 0).then(|| {
+                    (
+                        oid,
+                        inv.paperdoll_item_id(slot),
+                        inv.paperdoll_enchant_level(slot),
+                    )
+                })
+            })
+        else {
+            continue;
+        };
+        unequip_if_worn(world, client_id, target, item_object_id);
+        if enchant > 0 {
+            crate::game_loop::helpers::send_sm_to_client(
+                world,
+                client_id,
+                sm_ids::THE_EQUIPMENT_S1_S2_HAS_BEEN_REMOVED,
+                &[SmParam::Int(enchant), SmParam::ItemName(item_id)],
+            );
+        } else {
+            crate::game_loop::helpers::send_sm_to_client(
+                world,
+                client_id,
+                sm_ids::S1_HAS_BEEN_UNEQUIPPED,
+                &[SmParam::ItemName(item_id)],
+            );
+        }
+    }
+    true
 }

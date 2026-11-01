@@ -24,7 +24,17 @@ const GIFT_BOX: i32 = 93496;
 /// A spawned Human player on `class_id` at `level`, over the Essence class,
 /// category, skill-tree and item tables.
 fn transfer_world(class_id: i32, level: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
-    let (mut world, _db, _l) = combat_test_world();
+    let (world, rx, _db) = transfer_world_db(class_id, level);
+    (world, rx)
+}
+
+/// [`transfer_world`] keeping the DB channel, for the flows that end in a
+/// save.
+fn transfer_world_db(
+    class_id: i32,
+    level: i32,
+) -> (World, UnboundedReceiver<bytes::Bytes>, db::CmdRx) {
+    let (mut world, db, _l) = combat_test_world();
     world.data.player_templates = dist::player_templates_owned();
     world.data.skill_trees = dist::skill_trees_owned();
     world.data.item_data = dist::items_owned();
@@ -36,7 +46,7 @@ fn transfer_world(class_id: i32, level: i32) -> (World, UnboundedReceiver<bytes:
     p.level = level;
     p.race = crate::enums::Race::Human as i32;
     drain(&mut rx);
-    (world, rx)
+    (world, rx, db)
 }
 
 fn class_change(world: &mut World, class_id: i32) {
@@ -408,4 +418,280 @@ fn a_death_knight_hit_on_a_monster_gains_two_points() {
     class_points::on_hit_target(&mut world, PLAYER, 9101);
 
     assert_eq!(class_points::points(&world, PLAYER).death, 12);
+}
+
+// ---------------------------------------------------------------------------
+// The class-change coupon
+
+use crate::model::components::player::{
+    CLASS_CHANGE_COUPON_ACTIVE, CLASS_CHANGE_COUPON_ITEM_ID, CLASS_CHANGE_HISTORY, PlayerVariables,
+};
+
+const COUPON: i32 = 103209;
+const HUMAN_MAGE: i32 = 10;
+const CARDINAL: i32 = 97;
+const TRANQUILITY: i32 = 45530;
+const EVENTIDE_MASTER: i32 = 88317;
+const TRANQUILITY_MASTER: i32 = 88318;
+const HEROIC_COUPON: i32 = 103051;
+const LEGENDARY_COUPON: i32 = 103052;
+/// Any stackable dist item serves as the extraction fee.
+const COMMISSION: i32 = 57;
+
+fn coupon_world(class_id: i32, level: i32) -> (World, UnboundedReceiver<bytes::Bytes>, db::CmdRx) {
+    let (mut world, rx, db) = transfer_world_db(class_id, level);
+    world.data.class_change =
+        crate::data::class_change_data::ClassChangeData::load_from(crate::data::DIST_GAME);
+    world
+        .objects
+        .get_component_mut::<crate::model::components::space::ZoneFlags>(&PLAYER)
+        .unwrap()
+        .mask |= crate::data::zone_data::ZoneKind::Peace.bit();
+    give_item(&mut world, PLAYER, 777_100, COUPON, 1);
+    (world, rx, db)
+}
+
+fn var(world: &World, key: &str) -> Option<String> {
+    world
+        .objects
+        .get_component::<PlayerVariables>(&PLAYER)
+        .and_then(|v| v.get_str(key).map(str::to_string))
+}
+
+fn exchange(world: &mut World, class_id: i32, sex: i32, extract: bool, commission: i32) {
+    let mut w = PacketWriter::new();
+    w.write_i32(class_id);
+    w.write_i32(0); // race
+    w.write_i32(sex);
+    w.write_i32(0); // job group
+    w.write_u8(extract as u8);
+    w.write_i32(commission);
+    on_packet(
+        world,
+        CID,
+        ex_packet(cp::ex_opcodes::EX_CLASS_CHANGE, &w.into_bytes()),
+    );
+}
+
+/// The last character save the DB thread was sent.
+fn last_save(db: &mut db::CmdRx) -> Box<db::PlayerSaveData> {
+    let mut last = None;
+    while let Ok(cmd) = db.try_recv() {
+        if let db::DbCommand::StorePlayer { save } = cmd {
+            last = Some(save);
+        }
+    }
+    last.expect("a StorePlayer")
+}
+
+fn use_coupon(world: &mut World) {
+    let mut w = PacketWriter::new();
+    w.write_i32(777_100);
+    w.write_i32(0);
+    let mut pkt = vec![cop::USE_ITEM];
+    pkt.extend(w.into_bytes());
+    on_packet(world, CID, pkt);
+}
+
+#[test]
+fn the_coupon_opens_the_window_in_a_peace_zone_only() {
+    let (mut world, mut rx, _db) = coupon_world(FIGHTER, 20);
+    world
+        .objects
+        .get_component_mut::<crate::model::components::space::ZoneFlags>(&PLAYER)
+        .unwrap()
+        .mask = 0;
+
+    use_coupon(&mut world);
+    let out = drain(&mut rx);
+    assert!(has_sm(
+        &out,
+        sm_ids::YOU_CAN_CHANGE_THE_CLASS_ONLY_IN_A_PEACEFUL_ZONE
+    ));
+    assert!(
+        out.iter()
+            .any(|p| is_ex(p, server_packets::opcodes::EX_CLASS_CHANGE_FAIL))
+    );
+    assert_eq!(var(&world, CLASS_CHANGE_COUPON_ACTIVE), None);
+
+    world
+        .objects
+        .get_component_mut::<crate::model::components::space::ZoneFlags>(&PLAYER)
+        .unwrap()
+        .mask |= crate::data::zone_data::ZoneKind::Peace.bit();
+    // Past the UseItem flood window.
+    world.tick += 10;
+    use_coupon(&mut world);
+    let ui = drain(&mut rx)
+        .into_iter()
+        .find(|p| is_ex(p, server_packets::opcodes::EX_CLASS_CHANGE_UI_OPEN))
+        .expect("the window opens");
+    // One previous class (the current one), type 1, one empty history entry,
+    // no extraction.
+    let mut expect = PacketWriter::new();
+    for v in [1, FIGHTER, 1, 1, FIGHTER, 0] {
+        expect.write_i32(v);
+    }
+    expect.write_u8(0);
+    assert_eq!(&ui[3..], &expect.into_bytes()[..]);
+    assert_eq!(
+        var(&world, CLASS_CHANGE_COUPON_ACTIVE).as_deref(),
+        Some("true")
+    );
+    assert_eq!(
+        var(&world, CLASS_CHANGE_COUPON_ITEM_ID).as_deref(),
+        Some("103209")
+    );
+    assert_eq!(count_of_item(&world, PLAYER, COUPON), 1, "not spent yet");
+}
+
+#[test]
+fn an_unarmed_class_change_is_refused() {
+    let (mut world, mut rx, _db) = coupon_world(FIGHTER, 20);
+
+    exchange(&mut world, HUMAN_MAGE, 1, false, 0);
+
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .any(|p| is_ex(p, server_packets::opcodes::EX_CLASS_CHANGE_FAIL))
+    );
+    assert_eq!(class_of(&world), (FIGHTER, FIGHTER));
+}
+
+/// The coupon rebuilds the character as the picked class and sex, with the
+/// new class's skills only, spends the coupon and sends the client back to
+/// character select.
+#[test]
+fn the_coupon_rebuilds_the_character_and_restarts_the_client() {
+    let (mut world, mut rx, mut db) = coupon_world(FIGHTER, 20);
+    use_coupon(&mut world);
+    drain(&mut rx);
+
+    exchange(&mut world, HUMAN_MAGE, 1, false, 0);
+
+    let out = drain(&mut rx);
+    assert!(
+        out.iter()
+            .any(|p| is_ex(p, server_packets::opcodes::EX_ACQUIRE_SKILL_RESULT))
+    );
+    assert!(
+        out.iter()
+            .any(|p| p[0] == server_packets::opcodes::RESTART_RESPONSE)
+    );
+    assert!(matches!(
+        world.clients.get(&CID),
+        Some(crate::session::ClientSession::Authenticated(_))
+    ));
+
+    let save = last_save(&mut db);
+    assert_eq!(
+        (save.base.class_id, save.base.base_class_id),
+        (HUMAN_MAGE, HUMAN_MAGE)
+    );
+    assert_eq!(save.base.sex, 1);
+    assert!(
+        save.items.iter().all(|i| i.item_id != COUPON),
+        "the coupon is spent"
+    );
+    assert!(
+        save.variables
+            .iter()
+            .all(|(k, _)| k != CLASS_CHANGE_COUPON_ACTIVE && k != CLASS_CHANGE_COUPON_ITEM_ID)
+    );
+    let expected: std::collections::HashSet<i32> = world
+        .data
+        .skill_trees
+        .all_available_skills(HUMAN_MAGE, 20, &Default::default(), true, false)
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect();
+    let saved: std::collections::HashSet<i32> = save.skills.iter().map(|s| s.0).collect();
+    assert_eq!(saved, expected, "the old skills are gone");
+}
+
+/// A Cardinal leaving without extracting keeps its Tranquility in history.
+#[test]
+fn a_cardinal_leaving_without_extraction_keeps_its_history() {
+    let (mut world, mut rx, mut db) = coupon_world(CARDINAL, 80);
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&PLAYER)
+        .unwrap()
+        .0
+        .insert(TRANQUILITY, 1);
+    use_coupon(&mut world);
+    drain(&mut rx);
+
+    exchange(&mut world, HUMAN_MAGE, 0, false, 0);
+
+    let save = last_save(&mut db);
+    let history = save
+        .variables
+        .iter()
+        .find(|(k, _)| k == &format!("{CLASS_CHANGE_HISTORY}{CARDINAL}"))
+        .map(|(_, v)| v.clone());
+    assert_eq!(history.as_deref(), Some("45530,1,0"));
+}
+
+/// Extracting a Cardinal's Eventide line pays the legendary coupon for
+/// Eventide and the heroic one for Tranquility Master, for one commission.
+#[test]
+fn a_cardinal_extracting_gets_a_coupon_per_skill() {
+    let (mut world, mut rx, mut db) = coupon_world(CARDINAL, 80);
+    {
+        let book = &mut world
+            .objects
+            .get_component_mut::<SkillBook>(&PLAYER)
+            .unwrap()
+            .0;
+        book.insert(TRANQUILITY_MASTER, 1);
+        book.insert(EVENTIDE_MASTER, 1);
+    }
+    give_item(&mut world, PLAYER, 777_101, COMMISSION, 3);
+    use_coupon(&mut world);
+    drain(&mut rx);
+
+    exchange(&mut world, HUMAN_MAGE, 0, true, COMMISSION);
+
+    let save = last_save(&mut db);
+    let count = |id: i32| -> i64 {
+        save.items
+            .iter()
+            .filter(|i| i.item_id == id)
+            .map(|i| i.count)
+            .sum()
+    };
+    assert_eq!(count(LEGENDARY_COUPON), 1);
+    assert_eq!(count(HEROIC_COUPON), 1);
+    assert_eq!(count(COMMISSION), 2, "one commission");
+    assert!(
+        save.variables
+            .iter()
+            .all(|(k, _)| !k.starts_with(CLASS_CHANGE_HISTORY)),
+        "extracted, so no history"
+    );
+}
+
+#[test]
+fn disarm_unusable_equipment_takes_off_what_the_class_cannot_hold() {
+    use crate::data::item_data::kinds::WeaponType;
+    let (mut world, mut rx) = transfer_world(WARRIOR, 40);
+    let ancient = weapon_of(&world, WeaponType::AncientSword);
+    give_item(&mut world, PLAYER, 777_002, ancient, 1);
+    let open = crate::model::inventory::OpenSlots::of_player(true, &Default::default());
+    {
+        let World { objects, data, .. } = &mut world;
+        objects
+            .get_component_mut::<Inventory>(&PLAYER)
+            .unwrap()
+            .equip_item(&data.item_data, 777_002, open);
+    }
+    drain(&mut rx);
+
+    crate::game_loop::character::class_change::disarm_unusable_equipment(&mut world, PLAYER);
+
+    let inv = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
+    assert!(inv.paperdoll_slot_of(777_002).is_none());
+    assert!(has_sm(&drain(&mut rx), sm_ids::S1_HAS_BEEN_UNEQUIPPED));
 }

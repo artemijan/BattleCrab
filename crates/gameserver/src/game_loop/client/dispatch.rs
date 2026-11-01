@@ -723,6 +723,12 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
                 world, client_id, ex_body,
             );
         }
+        // The class-change coupon's confirm (IN_GAME).
+        exop::EX_CLASS_CHANGE => {
+            crate::game_loop::character::class_coupon::handle_ex_class_change(
+                world, client_id, ex_body,
+            );
+        }
         // ExSendClientIni (AUTHENTICATED): the client reports its client.ini
         // after auth; Mobius registers a null handler, so consume it silently.
         exop::EX_SEND_CLIENT_INI => {}

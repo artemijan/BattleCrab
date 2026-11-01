@@ -67,7 +67,10 @@ pub use clan::{
     pledge_show_member_list_delete_all, pledge_show_member_list_send_all,
     pledge_show_member_list_update, pledge_skill_list, pledge_skill_list_add, surrender_pledge_war,
 };
-pub use class_change::{ex_class_change_set_alarm, ex_max};
+pub use class_change::{
+    HighGradeHistory, ex_acquire_skill_result, ex_class_change_fail, ex_class_change_set_alarm,
+    ex_class_change_ui_open, ex_max,
+};
 pub use combat::{
     AttackHit, DieOptions, SOCIAL_ACTION_LEVEL_UP, attack, auto_attack_start, auto_attack_stop,
     change_wait_type, damage_pop_up, dice, die, ex_damage_pop_up, ex_duel_ask_start, ex_duel_end,
