@@ -217,12 +217,15 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
 - **Census:** `coverage_census` re-denominated on the Essence dataset.
 
 ### E8 — Restorations (1 week)
-- The Interlude `RecipeList`/`RecipeManager` crafting model, with
-  `AltGameCreation*` and `CraftMasterwork*`.
-- Race village masters (6 subclasses).
-- Clan reward and hunting points (`ClanReward.xml`).
-- The clan level 6–10 config keys: check which source Essence's `Clan.java`
-  actually uses.
+- ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,
+  because `Recipes.xml` would not load otherwise.
+- Race village masters (6 subclasses): they spawn and route like
+  `VillageMaster` since E1. Their race and teach-type overrides only matter
+  to subclassing, which stays config-dead.
+- Clan reward and hunting points (`ClanReward.xml`), and the
+  `LevelUp*ReputationScore` keys.
+- ~~The clan level 6–10 config keys~~: Essence Java parses them and nothing
+  reads them ([config-keys.md](essence/config-keys.md)).
 - Pledge V2 → V3.
 
 Port from Essence Java; the `interlude` branch is only a hint.
