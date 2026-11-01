@@ -17,7 +17,6 @@ use commons::network::PacketReader;
 use tracing::warn;
 
 use crate::data::GameData;
-use crate::data::item_data::kinds::ItemKind;
 use crate::db::ItemRow;
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::character::inventory::{self, item_id_of};
@@ -418,7 +417,7 @@ fn send_disappeared(world: &World, client_id: u32, item_id: i32, count: i64) {
     }
 }
 
-/// `RequestItemEnsoul` (0xD0 0x108) — put soul crystals into a weapon.
+/// `RequestItemEnsoul` (0xD0 0x108) — put soul crystals into an item.
 ///
 /// Java's own quirks, kept:
 /// * Frozen sends its refusal and **carries on**: the `FREEZING` check has no
@@ -428,7 +427,7 @@ fn send_disappeared(world: &World, client_id: u32, item_id: i32, count: i64) {
 ///   earlier entries already did stays done, and nothing after it is sent: no
 ///   `InventoryUpdate`, no re-grant, no result.
 /// * A mystic entry at client position 2 indexes fee slot 3 and throws the
-///   same way, unless the grade has no fee block at all (then it is just an
+///   same way, unless the stone has no fee block at all (then it is just an
 ///   unknown fee).
 /// * The fee follows the entry's type, but the slot it fills follows the
 ///   stone's `slotType`, so a mismatched stone is paid for and then ignored by
@@ -518,8 +517,6 @@ pub(crate) fn handle_request_item_ensoul(world: &mut World, client_id: u32, body
         Some("non special ensoulable item")
     } else if template.body_part == crate::data::item_data::SLOT_NONE {
         Some("non equippable item")
-    } else if template.kind != ItemKind::Weapon {
-        Some("item that's not a weapon")
     } else if template.is_common() {
         Some("common item")
     } else if item_mana::is_shadow_item(item.mana_left) {
@@ -536,7 +533,6 @@ pub(crate) fn handle_request_item_ensoul(world: &mut World, client_id: u32, body
         );
         return;
     }
-    let grade = template.crystal_type;
     let Some(entries) = entries.filter(|e| !e.is_empty()) else {
         warn!(
             "Player: {player_oid} attempting to ensoul item without any special ability declared!"
@@ -563,6 +559,7 @@ pub(crate) fn handle_request_item_ensoul(world: &mut World, client_id: u32, body
         let Some(stone) = world.data.ensoul.stone(crystal.item_id) else {
             continue;
         };
+        let stone_id = stone.id;
         let stone_slot_type = stone.slot_type;
         if !stone.options.contains(&entry.option_id) {
             warn!(
@@ -584,19 +581,19 @@ pub(crate) fn handle_request_item_ensoul(world: &mut World, client_id: u32, body
         let ensoul = &world.data.ensoul;
         let fee = if entry.slot_type == 1 {
             if regular[position] != 0 {
-                ensoul.resoul_fee(grade, position)
+                ensoul.resoul_fee(stone_id, position)
             } else {
-                ensoul.ensoul_fee(grade, position)
+                ensoul.ensoul_fee(stone_id, position)
             }
         } else {
-            // `_ensoulFee[3]` on a grade that has a block.
-            if position + 2 > 2 && ensoul.has_fee_block(grade) {
+            // `_ensoulFee[3]` on a stone that has a block.
+            if position + 2 > 2 && ensoul.has_fee_block(stone_id) {
                 return;
             }
             if entry.position == 1 && special != 0 {
-                ensoul.resoul_fee(grade, position + 2)
+                ensoul.resoul_fee(stone_id, position + 2)
             } else {
-                ensoul.ensoul_fee(grade, position + 2)
+                ensoul.ensoul_fee(stone_id, position + 2)
             }
         };
         let Some((fee_id, fee_count)) = fee else {
@@ -656,11 +653,9 @@ pub(crate) fn handle_request_item_ensoul(world: &mut World, client_id: u32, body
 }
 
 /// `RequestTryEnSoulExtraction` (0xD0 0x128) — take one option back out as
-/// its soul crystal, for the grade's removal fee.
-///
-/// **No grade on this dist has a removal fee** (no `<remove>` in
-/// `ensoulFees.xml`), so every request stops at Java's empty-fee return before
-/// anything is checked or taken.
+/// its soul crystal, for that crystal's removal fee (`getRemovalFee(runeId)`).
+/// An option no stone grants has rune id 0 and no fee, so it stops at Java's
+/// empty-fee return.
 ///
 /// A position outside the slot type's array throws in Java: silently dropped
 /// here. Regular position 0 falls back to slot 1 when slot 0 is empty.
@@ -702,15 +697,8 @@ pub(crate) fn handle_request_try_ensoul_extraction(world: &mut World, client_id:
     if option == 0 {
         return;
     }
-    let Some(grade) = world
-        .data
-        .item_data
-        .get(item.item_id)
-        .map(|t| t.crystal_type)
-    else {
-        return;
-    };
-    let removal_fee = world.data.ensoul.removal_fee(grade).to_vec();
+    let rune_id = world.data.ensoul.stone_for_option(slot_type, option);
+    let removal_fee = world.data.ensoul.removal_fee(rune_id).to_vec();
     if removal_fee.is_empty() {
         return;
     }
@@ -734,7 +722,6 @@ pub(crate) fn handle_request_try_ensoul_extraction(world: &mut World, client_id:
 
     remove_special_ability(world, player_oid, item_oid, position, slot_type);
     let mut changes = inventory::modified_changes(world, player_oid, &[item_oid]);
-    let rune_id = world.data.ensoul.stone_for_option(slot_type, option);
     if rune_id > 0
         && let Some(added) = inventory::add_inventory_item_changes(world, player_oid, rune_id, 1)
     {

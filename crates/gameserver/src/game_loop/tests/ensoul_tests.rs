@@ -431,12 +431,12 @@ fn extraction_does_nothing_without_a_removal_fee() {
 /// removed and not re-granted (Java's quirk).
 #[test]
 fn extracting_slot_zero_returns_the_stone_and_moves_slot_one_down() {
-    use crate::data::item_data::kinds::CrystalType;
     let (mut world, mut rx) = ensoul_world();
+    let might_stone = world.data.ensoul.stone_for_option(1, MIGHT);
     world
         .data
         .ensoul
-        .insert_removal_fee_for_test(CrystalType::R99, vec![(57, 100)]);
+        .insert_removal_fee_for_test(might_stone, vec![(57, 100)]);
     set_expertise(&mut world, 10);
     give(&mut world, MACE_OID, HELIOS_SHAPER, 1);
     give(&mut world, GEMS_OID, 57, 100);

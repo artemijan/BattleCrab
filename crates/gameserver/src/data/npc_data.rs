@@ -154,6 +154,10 @@ pub struct NpcTemplate {
     /// (`DropType.SPOIL`) into `Attackable._sweepItems` only when the mob dies
     /// spoiled; also previewed by the shift-click "Show Spoil" NPC view.
     pub drop_list_spoil: Vec<DropHolder>,
+    /// `<dropLists><fortune>` — `_dropListFortune` (`DropType.FORTUNE`): what
+    /// the mob may drop while it carries `CommonSkill.FORTUNE_SEAKER_MARK`
+    /// (`Attackable.doItemDrop`). Not rolled yet; the mark's skill comes first.
+    pub drop_list_fortune: Vec<DropHolder>,
 
     // <equipment>
     pub rhand: i32,
@@ -589,6 +593,7 @@ pub fn default_template(id: i32) -> NpcTemplate {
         drop_list_death: Vec::new(),
         drop_groups: Vec::new(),
         drop_list_spoil: Vec::new(),
+        drop_list_fortune: Vec::new(),
         rhand: 0,
         lhand: 0,
         weapon_enchant: 0,
@@ -634,6 +639,7 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
         None,
         Death,
         Spoil,
+        Fortune,
     }
     let mut drop_scope = DropScope::None;
     let mut cur_group: Option<DropGroup> = None;
@@ -711,7 +717,7 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
                     "race" => in_race = false,
                     "clan" => in_clan = false,
                     "ignorenpcid" => in_ignore_npc_id = false,
-                    "drop" | "spoil" => drop_scope = DropScope::None,
+                    "drop" | "spoil" | "fortune" => drop_scope = DropScope::None,
                     "group" => {
                         if let (Some(t), Some(g)) = (cur.as_mut(), cur_group.take()) {
                             t.drop_groups.push(g);
@@ -926,10 +932,7 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
             "ignorenpcid" => in_ignore_npc_id = !self_closing,
             "drop" => drop_scope = DropScope::Death,
             "spoil" => drop_scope = DropScope::Spoil,
-            // TODO(salvation): `<lucky>` (DropType.LUCKY, 2,333 blocks) joins the
-            // drop list in Java but rolls through `Player.tryLuck`, which
-            // needs the LUC stat (S5); until then its items are not read, so
-            // they never reach the plain `<drop>` roll.
+            "fortune" => drop_scope = DropScope::Fortune,
             "group" => {
                 cur_group = Some(DropGroup {
                     chance: attr_f64(&e, "chance").unwrap_or(0.0),
@@ -949,10 +952,12 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
                     if let Some(t) = cur.as_mut() {
                         t.drop_list_death.push(holder);
                     }
-                } else if drop_scope == DropScope::Spoil
-                    && let Some(t) = cur.as_mut()
-                {
-                    t.drop_list_spoil.push(holder);
+                } else if let Some(t) = cur.as_mut() {
+                    match drop_scope {
+                        DropScope::Spoil => t.drop_list_spoil.push(holder),
+                        DropScope::Fortune => t.drop_list_fortune.push(holder),
+                        DropScope::None | DropScope::Death => {}
+                    }
                 }
             }
             "radius" => {
@@ -1197,6 +1202,16 @@ mod tests {
         let group = &t.drop_groups[0];
         assert_eq!(group.chance, 30.0);
         assert_eq!(group.items.len(), 1);
+    }
+
+    /// `<fortune>` items land in their own list, not in the death drops.
+    #[test]
+    fn fortune_drops_are_their_own_list() {
+        let data = dist::npcs();
+        let t = data.get(22800).expect("npc 22800");
+        assert_eq!(t.drop_list_fortune.len(), 3);
+        assert!(t.drop_list_fortune.iter().all(|d| d.item_id == 101963));
+        assert!(!t.drop_list_death.iter().any(|d| d.item_id == 101963));
     }
 
     #[test]

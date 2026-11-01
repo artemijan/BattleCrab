@@ -43,12 +43,14 @@ fn empty_slots(world: &World, oid: i32) -> i32 {
     (total - worn).max(0)
 }
 
-fn class_id_of(world: &World, oid: i32) -> i32 {
-    world
+/// `player.getPlayerClass().level()`, the key `Henna.isAllowedClass` matches.
+fn class_level_of(world: &World, oid: i32) -> i32 {
+    let class_id = world
         .objects
         .get_component::<Player>(&oid)
         .map(|p| p.class_id)
-        .unwrap_or(0)
+        .unwrap_or(0);
+    class_level(world, class_id)
 }
 
 // --- windows (SymbolMaker "Draw"/"Remove") --------------------------------
@@ -102,7 +104,7 @@ pub(crate) fn handle_item_info(world: &mut World, client_id: u32, symbol_id: i32
     let Some(henna) = world.data.hennas.get(symbol_id).cloned() else {
         return;
     };
-    let class_id = class_id_of(world, oid);
+    let class_level = class_level_of(world, oid);
     let Some(stats) = stat_preview(world, oid, 1) else {
         return;
     };
@@ -111,7 +113,7 @@ pub(crate) fn handle_item_info(world: &mut World, client_id: u32, symbol_id: i32
         client_id,
         sp::henna_item_draw_info(
             &henna,
-            henna.is_allowed_class(class_id),
+            henna.is_allowed_class(class_level),
             adena(world, oid),
             &stats,
         ),
@@ -130,7 +132,7 @@ pub(crate) fn handle_item_remove_info(world: &mut World, client_id: u32, symbol_
     let Some(henna) = world.data.hennas.get(symbol_id).cloned() else {
         return;
     };
-    let class_id = class_id_of(world, oid);
+    let class_level = class_level_of(world, oid);
     let Some(stats) = stat_preview(world, oid, -1) else {
         return;
     };
@@ -142,7 +144,7 @@ pub(crate) fn handle_item_remove_info(world: &mut World, client_id: u32, symbol_
             henna.dye_item_id,
             henna.cancel_count,
             henna.cancel_fee,
-            henna.is_allowed_class(class_id),
+            henna.is_allowed_class(class_level),
             adena(world, oid),
             &stats,
         ),
@@ -168,13 +170,13 @@ pub(crate) fn handle_equip(world: &mut World, client_id: u32, symbol_id: i32) {
     let Some(henna) = world.data.hennas.get(symbol_id).cloned() else {
         return;
     };
-    let class_id = class_id_of(world, oid);
+    let class_level = class_level_of(world, oid);
     let count = world
         .objects
         .get_component::<Inventory>(&oid)
         .map(|i| i.count_of(henna.dye_item_id))
         .unwrap_or(0);
-    let class_allowed = henna.is_allowed_class(class_id);
+    let class_allowed = henna.is_allowed_class(class_level);
     let ok = class_allowed && count >= henna.wear_count && adena(world, oid) >= henna.wear_fee;
     if !ok {
         send(
@@ -298,7 +300,7 @@ pub(crate) fn handle_remove(world: &mut World, client_id: u32, symbol_id: i32) {
 /// (Java sends `HennaInfo` inside the burst, ahead of the welcome message).
 pub(crate) fn henna_info_packet(
     data: &crate::data::GameData,
-    class_id: i32,
+    class_level: i32,
     slots: &components::skills::HennaSlots,
 ) -> Vec<u8> {
     let sums = data.hennas.stat_sums(&slots.0);
@@ -310,7 +312,7 @@ pub(crate) fn henna_info_packet(
                 id,
                 data.hennas
                     .get(id)
-                    .is_some_and(|hn| hn.is_allowed_class(class_id)),
+                    .is_some_and(|hn| hn.is_allowed_class(class_level)),
             )
         })
         .collect();
@@ -320,13 +322,13 @@ pub(crate) fn henna_info_packet(
 /// `HennaInfo` — the worn-dye panel. Sent after any dye change (the
 /// enter-world copy goes out through [`henna_info_packet`]).
 pub(crate) fn send_henna_info(world: &World, client_id: u32, oid: i32) {
-    let class_id = class_id_of(world, oid);
+    let class_level = class_level_of(world, oid);
     let slots = world
         .objects
         .get_component::<components::skills::HennaSlots>(&oid)
         .cloned()
         .unwrap_or_default();
-    let pkt = henna_info_packet(&world.data, class_id, &slots);
+    let pkt = henna_info_packet(&world.data, class_level, &slots);
     send(world, client_id, pkt);
 }
 
@@ -397,11 +399,11 @@ pub(crate) fn apply_henna_change(world: &mut World, client_id: u32, oid: i32) {
 }
 
 fn equip_henna_lines(world: &World, oid: i32) -> Vec<sp::HennaLine> {
-    let class_id = class_id_of(world, oid);
+    let class_level = class_level_of(world, oid);
     world
         .data
         .hennas
-        .list_for_class(class_id)
+        .list_for_class(class_level)
         .iter()
         .filter(|h| {
             world
@@ -445,10 +447,10 @@ fn stat_preview(world: &World, oid: i32, sign: i32) -> Option<StatPreview> {
 /// character never chose to remove it. Returns whether anything was taken off,
 /// so the caller can skip a redundant stat recompute.
 pub(crate) fn drop_hennas_the_class_cannot_wear(world: &mut World, oid: i32) -> bool {
-    let Some(class_id) = world
+    let Some(class_level) = world
         .objects
         .get_component::<Player>(&oid)
-        .map(|p| p.class_id)
+        .map(|p| class_level(world, p.class_id))
     else {
         return false;
     };
@@ -464,7 +466,7 @@ pub(crate) fn drop_hennas_the_class_cannot_wear(world: &mut World, oid: i32) -> 
             .data
             .hennas
             .get(dye_id)
-            .is_some_and(|h| h.is_allowed_class(class_id));
+            .is_some_and(|h| h.is_allowed_class(class_level));
         if !allowed
             && let Some(h) = world
                 .objects

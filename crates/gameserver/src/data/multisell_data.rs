@@ -1,5 +1,5 @@
-//! Port of `data/xml/MultisellData` — every `data/multisell/*.xml` exchange
-//! list (plus `data/multisell/custom/*` when `CustomMultisellLoad=True`, which
+//! Port of `data/xml/MultisellData` — every `data/multisell/*.xml` and
+//! `data/multisell/items/*.xml` exchange list (plus `data/multisell/custom/*` when `CustomMultisellLoad=True`, which
 //! it is on this dist: those are the `6000xx` community-board shop lists). The
 //! file name is the list id.
 //!
@@ -129,10 +129,15 @@ impl MultisellData {
         correct_prices: bool,
     ) -> Self {
         let mut by_id = HashMap::new();
-        // Retail lists first, then the custom overlay (`CustomMultisellLoad`,
-        // **True** on this dist — these are the `6000xx` community-board shop
-        // lists, so turning it off empties the CB shop).
-        let subs: &[&str] = if custom { &["", "/custom"] } else { &[""] };
+        // Retail lists first (`multisell`, then `multisell/items`), then the
+        // custom overlay (`CustomMultisellLoad`, **True** on this dist — these
+        // are the `6000xx` community-board shop lists, so turning it off
+        // empties the CB shop).
+        let subs: &[&str] = if custom {
+            &["", "/items", "/custom"]
+        } else {
+            &["", "/items"]
+        };
         for sub in subs {
             let dir = format!("{file_path}{MULTISELL_DIR}{sub}");
             for path in crate::data::xml::xml_files_in(&dir) {

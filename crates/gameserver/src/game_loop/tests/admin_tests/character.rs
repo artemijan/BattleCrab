@@ -761,25 +761,18 @@ fn setclass_drops_a_dye_the_new_class_cannot_wear() {
     world.data.player_templates = dist::player_templates_owned();
     let _rx = ingame_player_access(&mut world, 1, 7140, 100);
 
-    // Find a dye this dist restricts, and a class that may not wear it. Driven
-    // off `list_for_class`: a dye that some class can wear and another cannot is
-    // exactly the case the removal exists for.
-    let (dye_id, forbidden_class) = (0..88)
-        .filter(|c| world.data.player_templates.get(*c).is_some())
-        .find_map(|allowed_class| {
-            let dye = world
-                .data
-                .hennas
-                .list_for_class(allowed_class)
-                .first()?
-                .dye_id;
-            let h = world.data.hennas.get(dye)?;
-            let bad = (0..88).find(|c| {
-                world.data.player_templates.get(*c).is_some() && !h.is_allowed_class(*c)
-            })?;
-            Some((dye, bad))
+    // Essence ships no class-restricted dye, so restrict one to 3rd-transfer
+    // classes (level 2) and move the base-class player to a 1st-transfer class.
+    let mut dye = world.data.hennas.get(181).expect("henna 181").clone();
+    dye.wear_classes = vec![2];
+    let dye_id = dye.dye_id;
+    world.data.hennas.insert_for_test(dye);
+    let forbidden_class = (0..300)
+        .find(|c| {
+            world.data.player_templates.get(*c).is_some()
+                && crate::game_loop::helpers::class_level(&world, *c) == 1
         })
-        .expect("some dye is class-restricted on this dist");
+        .expect("a 1st-transfer class");
 
     world
         .objects

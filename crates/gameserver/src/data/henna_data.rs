@@ -7,6 +7,12 @@
 //! `isPremium` (21 dyes) and `<skill>` (141); neither has a consumer here yet
 //! (the premium slot, timed-henna expiry and henna skills are later gameplay
 //! work), so they are not parsed.
+//!
+//! Essence's `hennaList.xml` ships no `<classId>` at all, and its
+//! `Henna.isAllowedClass` treats an empty list as "every class" and matches the
+//! class **level** (`getPlayerClass().level()`), not the class id. Its
+//! `patternLevel` and the `l2coinfee`/`l2coinfee_cancel` fees belong to the
+//! new-henna (potential) windows, which are not ported yet.
 
 use std::collections::HashMap;
 
@@ -39,7 +45,8 @@ pub struct Henna {
     /// Dyes returned + adena consumed to remove the symbol.
     pub cancel_count: i64,
     pub cancel_fee: i64,
-    /// Class ids allowed to wear this dye (`<classId>` entries).
+    /// Class levels (0 = base class … 3 = 3rd transfer) allowed to wear this
+    /// dye (`<classId>` entries); empty means every class.
     pub wear_classes: Vec<i32>,
     /// `<duration time>` in minutes; -1 (Java's default) for a permanent dye.
     pub duration: i32,
@@ -60,9 +67,10 @@ impl Henna {
         }
     }
 
-    /// `Henna.isAllowedClass(classId)`.
-    pub fn is_allowed_class(&self, class_id: i32) -> bool {
-        self.wear_classes.contains(&class_id)
+    /// `Henna.isAllowedClass(player)`: `class_level` is
+    /// `player.getPlayerClass().level()`.
+    pub fn is_allowed_class(&self, class_level: i32) -> bool {
+        self.wear_classes.is_empty() || self.wear_classes.contains(&class_level)
     }
 }
 
@@ -127,13 +135,13 @@ impl HennaData {
         self.hennas.get(&dye_id)
     }
 
-    /// `HennaData.getHennaList(classId)` — the dyes a class may draw, dye-id
-    /// order (stable so the equip/remove windows list them consistently).
-    pub fn list_for_class(&self, class_id: i32) -> Vec<&Henna> {
+    /// `HennaData.getHennaList(player)` — the dyes a class level may draw,
+    /// dye-id order (stable so the equip/remove windows list them consistently).
+    pub fn list_for_class(&self, class_level: i32) -> Vec<&Henna> {
         let mut list: Vec<&Henna> = self
             .hennas
             .values()
-            .filter(|h| h.is_allowed_class(class_id))
+            .filter(|h| h.is_allowed_class(class_level))
             .collect();
         list.sort_by_key(|h| h.dye_id);
         list
@@ -233,7 +241,7 @@ impl HennaData {
                         _ => {}
                     }
                 }
-                // `<classId>N</classId>`: the text child is the allowed class id.
+                // `<classId>N</classId>`: the text child is an allowed class level.
                 Event::Text(t) => {
                     if let Some(h) = cur.as_mut()
                         && let s = t.into_inner()
@@ -264,32 +272,34 @@ mod tests {
     #[test]
     fn loads_real_dist_hennas() {
         let data = load();
-        // 462 `<henna>` elements, 461 distinct dye ids (a later duplicate
-        // replaces the earlier one, as Java's map put does).
-        assert_eq!(data.len(), 461);
+        assert_eq!(data.len(), 578);
 
-        // dye 1 (dye_s1c3_d): STR +1, CON -3, item 4445, wear 10/37000, cancel 5/7400.
-        let h = data.get(1).expect("henna 1");
-        assert_eq!(h.dye_item_id, 4445);
+        // dye 181 (Faded Best STR Pattern): STR +1, CON -3, item 49863,
+        // wear 10/87000, cancel 5/17400.
+        let h = data.get(181).expect("henna 181");
+        assert_eq!(h.dye_item_id, 49863);
         assert_eq!(h.str_, 1);
         assert_eq!(h.con, -3);
         assert_eq!(h.dex, 0);
         assert_eq!(h.wear_count, 10);
-        assert_eq!(h.wear_fee, 37000);
+        assert_eq!(h.wear_fee, 87000);
         assert_eq!(h.cancel_count, 5);
-        assert_eq!(h.cancel_fee, 7400);
-        assert!(h.is_allowed_class(11), "Human Wizard allowed");
-        assert!(
-            !h.is_allowed_class(0),
-            "Human Fighter not in this dye's list"
-        );
+        assert_eq!(h.cancel_fee, 17400);
 
-        // dye 366 (dye_luc1_w): LUC +1 and nothing else.
-        let luc = data.get(366).expect("henna 366");
-        assert_eq!((luc.luc, luc.cha, luc.str_), (1, 0, 0));
-        assert_eq!(luc.base_stat(BaseStat::Luc), 1);
+        // No `<classId>` on this dist: every class level may wear every dye.
+        assert!(h.wear_classes.is_empty());
+        assert!((0..=3).all(|level| h.is_allowed_class(level)));
+        assert_eq!(data.list_for_class(0).len(), 578);
+    }
 
-        // The class filter returns only allowed dyes.
-        assert!(data.list_for_class(11).iter().any(|h| h.dye_id == 1));
+    #[test]
+    fn a_class_list_matches_the_class_level() {
+        let mut data = HennaData::empty();
+        let mut h = load().get(181).expect("henna 181").clone();
+        h.wear_classes = vec![2, 3];
+        data.insert_for_test(h);
+        assert!(!data.get(181).unwrap().is_allowed_class(1));
+        assert!(data.get(181).unwrap().is_allowed_class(2));
+        assert!(data.list_for_class(1).is_empty());
     }
 }

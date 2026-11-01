@@ -1,13 +1,13 @@
 //! Port of `data/xml/EnsoulData` — `data/stats/ensoul/*.xml`: the soul crystal
-//! options a weapon can carry, the crystals (stones) that grant them, and the
-//! gemstone fee per weapon grade.
+//! options an item can carry, the crystals (stones) that grant them, and the
+//! fee per stone.
 //!
 //! * `<option id name desc skillId skillLevel/>` — one ability. It is nothing
 //!   but a skill the wearer gets while the weapon is equipped.
 //! * `<stone id slotType>` + `<option id/>` children — a soul crystal item and
 //!   the options it may grant. `slotType` 1 is a regular slot, 2 the special
 //!   (mystic) one.
-//! * `<fee crystalType>` — the gemstone cost of filling (`first`, `secondary`,
+//! * `<fee stoneId>` — the cost, for that soul crystal, of filling (`first`, `secondary`,
 //!   `third`) or replacing (`reNormal`, `reSecondary`, `reThird`) a slot, plus
 //!   any `remove` items. Index 2 (`third`/`reThird`) is the special slot.
 
@@ -16,7 +16,6 @@ use std::collections::HashMap;
 use quick_xml::events::Event;
 use tracing::info;
 
-use crate::data::item_data::kinds::CrystalType;
 use crate::data::xml;
 
 const ENSOUL_DIR: &str = "data/stats/ensoul";
@@ -41,7 +40,7 @@ pub struct EnsoulStone {
     pub options: Vec<i32>,
 }
 
-/// Java `EnsoulFee` — one grade's costs, each an `(item_id, count)`.
+/// Java `EnsoulFee` — one stone's costs, each an `(item_id, count)`.
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct EnsoulFee {
     ensoul: [Option<(i32, i64)>; 3],
@@ -51,7 +50,8 @@ pub struct EnsoulFee {
 
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct EnsoulData {
-    fees: HashMap<CrystalType, EnsoulFee>,
+    /// Keyed by `stoneId`, the soul crystal's item id.
+    fees: HashMap<i32, EnsoulFee>,
     options: HashMap<i32, EnsoulOption>,
     stones: HashMap<i32, EnsoulStone>,
 }
@@ -79,14 +79,14 @@ impl EnsoulData {
     /// The dist has no `<remove>` lines at all, so the extraction path is
     /// only reachable with one supplied by hand.
     #[doc(hidden)]
-    pub fn insert_removal_fee_for_test(&mut self, grade: CrystalType, fee: Vec<(i32, i64)>) {
-        self.fees.entry(grade).or_default().removal = fee;
+    pub fn insert_removal_fee_for_test(&mut self, stone_id: i32, fee: Vec<(i32, i64)>) {
+        self.fees.entry(stone_id).or_default().removal = fee;
     }
 
     fn parse(&mut self, content: &str) {
-        // The open `<fee>`: its grade, what has been read so far, and whether
+        // The open `<fee>`: its stone, what has been read so far, and whether
         // a `first`/`secondary`/`third` child has been seen.
-        let mut fee: Option<(CrystalType, EnsoulFee, bool)> = None;
+        let mut fee: Option<(i32, EnsoulFee, bool)> = None;
         let mut stone: Option<EnsoulStone> = None;
         for event in xml::events(content) {
             match event {
@@ -101,9 +101,8 @@ impl EnsoulData {
                     };
                     match name.as_ref() {
                         "fee" => {
-                            let grade =
-                                CrystalType::from_name(xml::attr_str(e, "crystalType").as_deref());
-                            fee = Some((grade, EnsoulFee::default(), false));
+                            let stone_id = xml::attr_i32(e, "stoneId").unwrap_or(0);
+                            fee = Some((stone_id, EnsoulFee::default(), false));
                         }
                         "first" | "secondary" | "third" => {
                             if let Some((_, f, put)) = fee.as_mut() {
@@ -166,16 +165,14 @@ impl EnsoulData {
                 Event::End(e) => match e.name().as_ref() {
                     // Java files the fee from `parseFee`, i.e. on each
                     // `first`/`secondary`/`third` child, with a `put` that
-                    // replaces whatever the grade held. So a block with none of
-                    // those is never filed, and a **second block for the same
-                    // grade replaces the first wholesale**. The shipped file
-                    // does exactly that for `C`: its second block, a lone
-                    // `first` of 10 Soul Crystal Practice Gemstones, wipes the
-                    // gemstone costs of the first and leaves C with no
-                    // `third` and no re-ensoul fees at all.
+                    // replaces whatever the stone held. So a block with none of
+                    // those is never filed, and a second block for the same
+                    // stone replaces the first wholesale. The shipped file has
+                    // neither: 70 blocks, 70 distinct stones, each with a
+                    // filling fee.
                     "fee" => {
-                        if let Some((grade, f, true)) = fee.take() {
-                            self.fees.insert(grade, f);
+                        if let Some((stone_id, f, true)) = fee.take() {
+                            self.fees.insert(stone_id, f);
                         }
                     }
                     "stone" => {
@@ -190,31 +187,43 @@ impl EnsoulData {
         }
     }
 
-    /// Java `getEnsoulFee(type, index)`. `None` for a grade with no fee block
+    /// Java `getEnsoulFee(stoneId, index)`. `None` for a stone with no fee block
     /// and for an index the block leaves empty.
     ///
     /// Java indexes a three-slot array, so any index past 2 throws. Callers
     /// that can reach one have to decide what that exception means at their
     /// site; here it is just `None`.
-    pub fn ensoul_fee(&self, grade: CrystalType, index: usize) -> Option<(i32, i64)> {
-        self.fees.get(&grade)?.ensoul.get(index).copied().flatten()
+    pub fn ensoul_fee(&self, stone_id: i32, index: usize) -> Option<(i32, i64)> {
+        self.fees
+            .get(&stone_id)?
+            .ensoul
+            .get(index)
+            .copied()
+            .flatten()
     }
 
-    /// Whether the grade has a fee block at all — the case where Java's
+    /// Whether the stone has a fee block at all — the case where Java's
     /// `getEnsoulFee` indexes the array (and so can throw) rather than
     /// returning `null`.
-    pub fn has_fee_block(&self, grade: CrystalType) -> bool {
-        self.fees.contains_key(&grade)
+    pub fn has_fee_block(&self, stone_id: i32) -> bool {
+        self.fees.contains_key(&stone_id)
     }
 
-    /// Java `getResoulFee(type, index)` — the cost of replacing a filled slot.
-    pub fn resoul_fee(&self, grade: CrystalType, index: usize) -> Option<(i32, i64)> {
-        self.fees.get(&grade)?.resoul.get(index).copied().flatten()
+    /// Java `getResoulFee(stoneId, index)` — the cost of replacing a filled slot.
+    pub fn resoul_fee(&self, stone_id: i32, index: usize) -> Option<(i32, i64)> {
+        self.fees
+            .get(&stone_id)?
+            .resoul
+            .get(index)
+            .copied()
+            .flatten()
     }
 
-    /// Java `getRemovalFee(type)`.
-    pub fn removal_fee(&self, grade: CrystalType) -> &[(i32, i64)] {
-        self.fees.get(&grade).map_or(&[], |f| f.removal.as_slice())
+    /// Java `getRemovalFee(stoneId)`.
+    pub fn removal_fee(&self, stone_id: i32) -> &[(i32, i64)] {
+        self.fees
+            .get(&stone_id)
+            .map_or(&[], |f| f.removal.as_slice())
     }
 
     /// Java `getOption(id)`.
@@ -252,35 +261,39 @@ mod tests {
     }
 
     #[test]
-    fn the_dist_loads_every_option_stone_and_grade() {
+    fn the_dist_loads_every_option_stone_and_fee() {
         let d = dist();
-        assert_eq!(d.options.len(), 742);
-        assert_eq!(d.stones.len(), 104);
-        // Eleven blocks, ten grades: C's two blocks file once.
-        assert_eq!(d.fees.len(), 10);
+        assert_eq!(d.options.len(), 960);
+        assert_eq!(d.stones.len(), 265);
+        assert_eq!(d.fees.len(), 70);
 
-        let might = d.option(1).unwrap();
-        assert_eq!((might.skill_id, might.skill_level), (13856, 1));
-        let stone = d.stone(46444).unwrap();
+        let health = d.option(1101).unwrap();
+        assert_eq!((health.skill_id, health.skill_level), (82000, 1));
+        let stone = d.stone(95783).unwrap();
         assert_eq!(stone.slot_type, 1);
-        assert_eq!(stone.options, vec![1, 16, 31, 46, 61, 76, 91]);
-        assert_eq!(d.stone_for_option(1, 16), 46444);
-        assert_eq!(d.stone_for_option(2, 16), 0, "wrong slot type");
+        assert_eq!(stone.options[..3], [1101, 1151, 1201]);
+        assert_eq!(d.stone_for_option(1, 1101), 95783);
+        assert_eq!(d.stone_for_option(2, 1101), 0, "wrong slot type");
     }
 
-    /// The second `C` block replaces the first, so C keeps only the practice
-    /// gemstone fee for the first slot and loses everything else.
+    /// Fees are per stone (`<fee stoneId>`): a regular crystal fills the two
+    /// regular indexes, a rare (special-slot) one only index 2, and each
+    /// carries its own extraction fee.
     #[test]
-    fn the_second_c_block_replaces_the_first() {
+    fn fees_are_keyed_by_stone() {
         let d = dist();
-        assert_eq!(d.ensoul_fee(CrystalType::C, 0), Some((36722, 10)));
-        assert_eq!(d.ensoul_fee(CrystalType::C, 2), None);
-        assert_eq!(d.resoul_fee(CrystalType::C, 0), None);
-        // A grade with a single block keeps all of it.
-        assert_eq!(d.ensoul_fee(CrystalType::B, 0), Some((2132, 112)));
-        assert_eq!(d.ensoul_fee(CrystalType::B, 1), None, "B has no secondary");
-        assert_eq!(d.resoul_fee(CrystalType::B, 2), Some((2132, 19)));
-        assert_eq!(d.ensoul_fee(CrystalType::D, 0), None, "D has no block");
-        assert_eq!(d.ensoul_fee(CrystalType::R, 3), None, "past the array");
+        assert_eq!(d.ensoul_fee(95783, 0), Some((57, 11000)));
+        assert_eq!(d.ensoul_fee(95783, 1), Some((57, 22000)));
+        assert_eq!(d.ensoul_fee(95783, 2), None);
+        assert_eq!(d.resoul_fee(95783, 0), Some((57, 22000)));
+        assert_eq!(d.removal_fee(95783), &[(57, 11000)]);
+
+        assert_eq!(d.ensoul_fee(95803, 0), None);
+        assert_eq!(d.ensoul_fee(95803, 2), Some((2132, 2)));
+        assert_eq!(d.resoul_fee(95803, 2), Some((2132, 2)));
+        assert_eq!(d.removal_fee(95803), &[(57, 440000)]);
+
+        assert!(!d.has_fee_block(57), "not a stone");
+        assert_eq!(d.ensoul_fee(95783, 3), None, "past the array");
     }
 }
