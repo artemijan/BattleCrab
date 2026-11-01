@@ -57,8 +57,7 @@ pub struct AllowedRacesConfig {
     /// Indexed like [`RACE_IDS`]. Java's own defaults are all `true`.
     races: [bool; 8],
     /// `AllowDeathKnight` … `AllowSamurai`: the class-family flags Java checks
-    /// by category after the race `switch`. Their gate lands with the Essence
-    /// character creation (E3).
+    /// by category after the race `switch` (`lobby::creation_allowed`).
     pub death_knight: bool,
     pub vanguard: bool,
     pub assassin: bool,

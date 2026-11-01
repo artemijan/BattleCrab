@@ -20,9 +20,10 @@ the desk tests went with the script, and the mana-clock tests now pass on a
 stamped Essence weapon. Then 5 more: the Sayune tests run on Salvation's
 maps as a fixture (Essence keeps the code but ships no maps), and the dragon
 weapon test went with `DragonWeaponDefence`. 236 left. The Essence class
-table, races and category groups re-baselined 2 more: 234 left.
+table, races and category groups re-baselined 2 more, and Essence character
+creation turned the `e2e_create` gate green: 233 left.
 
-## E3 (9)
+## E3 (8)
 
 | Module | Tests | Why |
 |---|---|---|
@@ -30,7 +31,6 @@ table, races and category groups re-baselined 2 more: 234 left.
 | `data::experience_loss_data::tests` | 1 | the new experience table |
 | `data::player_template::tests` | 2 | the new templates and spawn points |
 | `e2e_create` | 1 | creation, then the E4/E5 UserInfo stats block |
-| `e2e_create` | 1 | the 22 creatable bases |
 | `game_loop::tests::character_config_tests` | 2 | cap 99 and the new experience table |
 
 ## E4 (9)

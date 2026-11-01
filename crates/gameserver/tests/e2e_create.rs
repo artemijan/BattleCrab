@@ -473,9 +473,9 @@ async fn enter_lobby(
     g
 }
 
-/// The S5 gate: a level-1 character of every starting class (`FIRST_CLASS_GROUP`,
-/// all seven races) is created, persists, and enters the world, and its
-/// UserInfo carries the race and class, and LUC/CHA as 0.
+/// The E3 gate: a level-1 character of every Essence root class (the 22
+/// creatable bases, all eight races) is created, persists, and enters the
+/// world, and its UserInfo carries the race and class, and LUC/CHA as 0.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn every_starting_class_creates_and_enters_the_world() {
     let test_db = migrated_db("e2e_classes").await;
@@ -489,13 +489,13 @@ async fn every_starting_class_creates_and_enters_the_world() {
     .await;
     tokio::time::sleep(Duration::from_millis(600)).await;
 
-    for (n, &(class_id, race, _)) in gameserver::data::player_template::CREATABLE_CLASSES
-        .iter()
-        .enumerate()
-    {
-        let race = race as i32;
-        // Ertheia is female-only, and class 124 is the female Kamael soldier.
-        let female = race == 6 || class_id == 124;
+    for (n, class_id) in gameserver::model::class_names::root_classes().enumerate() {
+        let race = gameserver::model::class_names::race(class_id)
+            .unwrap()
+            .ordinal();
+        // The female Assassin, the Blood Rose and the Element Weaver are
+        // female-only; every other family takes a male.
+        let female = matches!(class_id, 225 | 236 | 251);
         let account = format!("cls{}x{n}", std::process::id() % 10000);
         let name = format!("C{}x{n}", std::process::id() % 10000);
 

@@ -1,6 +1,7 @@
 //! Port of `data/xml/PlayerTemplateData` — per-class base data from
 //! `data/stats/players/templates/**/*.xml` (`StartingClass`, `1stClass` …
-//! `4rthClass`, `Ertheia`, `BalthusKnights`). G3 needs the creation-screen
+//! `3rdClass`, and one directory per Essence family: `Kamael`, `DeathKnight`,
+//! `Sylph`, …). G3 needs the creation-screen
 //! stats (base STR/DEX/…), the level-1 HP/MP, and the creation spawn points.
 //!
 //! The per-level tables are sized by `ExperienceData.getMaxLevel()` (Java's
@@ -19,30 +20,10 @@ use crate::enums::Race;
 
 pub const TEMPLATES_DIR: &str = "data/stats/players/templates";
 
-/// The creatable base classes and their race / mage flag (from `ClassId`).
-/// Only these can be created; `NewCharacter` offers exactly this set.
-pub const CREATABLE_CLASSES: &[(i32, Race, bool)] = &[
-    (0, Race::Human, false),     // Human Fighter
-    (10, Race::Human, true),     // Human Mystic
-    (18, Race::Elf, false),      // Elven Fighter
-    (25, Race::Elf, true),       // Elven Mystic
-    (31, Race::DarkElf, false),  // Dark Fighter
-    (38, Race::DarkElf, true),   // Dark Mystic
-    (44, Race::Orc, false),      // Orc Fighter
-    (49, Race::Orc, true),       // Orc Mystic
-    (53, Race::Dwarf, false),    // Dwarven Fighter
-    (123, Race::Kamael, false),  // Male Soldier
-    (124, Race::Kamael, false),  // Female Soldier
-    (182, Race::Ertheia, false), // Ertheia Fighter
-    (183, Race::Ertheia, true),  // Ertheia Wizard
-];
-
-pub fn creatable_race(class_id: i32) -> Option<Race> {
-    CREATABLE_CLASSES
-        .iter()
-        .find(|(id, _, _)| *id == class_id)
-        .map(|(_, r, _)| *r)
-}
+/// The templates `NewCharacter` offers, in its order. Java hardcodes the ten;
+/// the newer root classes are creatable all the same (the client draws its
+/// own creation screen for them).
+pub const NEW_CHARACTER_CLASSES: [i32; 10] = [0, 10, 18, 25, 31, 38, 44, 49, 53, 192];
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct PlayerTemplate {
@@ -103,8 +84,9 @@ pub struct PlayerTemplate {
 }
 
 impl PlayerTemplate {
+    /// `PlayerTemplate.getRace()`, the class's race.
     pub fn race(&self) -> Option<Race> {
-        creatable_race(self.class_id)
+        crate::model::class_names::race(self.class_id)
     }
 
     /// `(radius, height)` for the given sex — Java

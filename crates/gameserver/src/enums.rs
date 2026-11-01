@@ -543,13 +543,15 @@ mod tests {
             (Race::Dwarf, 4),
             (Race::Kamael, 5),
             (Race::Ertheia, 6),
+            (Race::Sylph, 30),
+            (Race::HighElf, 31),
         ];
         for (race, ordinal) in playable {
             assert_eq!(race.ordinal(), ordinal, "{race:?}");
             assert_eq!(Race::from_ordinal(ordinal), Some(race));
         }
         assert_eq!(Race::Friend.ordinal(), 25);
-        assert_eq!(Race::from_ordinal(26), None);
+        assert_eq!(Race::from_ordinal(32), None);
         assert_eq!(Race::from_ordinal(-1), None);
     }
 }

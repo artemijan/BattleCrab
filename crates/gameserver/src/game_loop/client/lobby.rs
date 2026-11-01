@@ -8,6 +8,7 @@ use crate::game_loop::helpers::send_to_client;
 use tracing::info;
 
 use crate::db::{self, NewCharacter};
+use crate::enums::Race;
 use crate::loginlink::LoginLinkCommand;
 use crate::network::client_packets as cp;
 use crate::network::client_packets::session::{AuthLogin, CharacterCreate};
@@ -55,14 +56,11 @@ pub(crate) fn handle_new_character(world: &mut World, client_id: u32) {
     ) {
         return;
     }
-    let templates: Vec<_> = crate::data::player_template::CREATABLE_CLASSES
+    let templates: Vec<_> = crate::data::player_template::NEW_CHARACTER_CLASSES
         .iter()
-        .filter_map(|(class_id, race, _)| {
-            world
-                .data
-                .player_templates
-                .get(*class_id)
-                .map(|t| (*class_id, *race, t))
+        .filter_map(|&class_id| {
+            let t = world.data.player_templates.get(class_id)?;
+            Some((class_id, t.race()?, t))
         })
         .collect();
     send_to_client(
@@ -110,31 +108,28 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     if !name_ok {
         return send(world, fail(4));
     }
-    if !(0..=2).contains(&pkt.face)
+    if !(0..=4).contains(&pkt.face)
         || pkt.hair_style < 0
-        || (!pkt.is_female && pkt.hair_style > 4)
-        || (pkt.is_female && pkt.hair_style > 6)
+        || (!pkt.is_female && pkt.hair_style > 8)
+        || (pkt.is_female && pkt.hair_style > 11)
         || !(0..=3).contains(&pkt.hair_color)
     {
         return send(world, fail(0));
     }
-    if !(0..=6).contains(&pkt.race) {
-        return send(world, fail(0));
-    }
-    // Only base (creatable) classes; template must exist.
-    let Some(race) = crate::data::player_template::creatable_race(pkt.class_id) else {
-        return send(world, fail(0));
-    };
-    // `Custom/AllowedPlayerRaces.ini` — Java's per-race `switch` in
-    // `CharacterCreate`, each arm sending `REASON_CREATION_FAILED`. It
-    // switches on the race the client sent. Every race is allowed on this
-    // dist, so nothing bites unless an operator turns one off.
-    if !world.cfg.allowed_races.allows(pkt.race) {
-        return send(world, fail(0));
-    }
+    // Only a root class with a template; the race is the class's, and the
+    // one the client sends is ignored.
     let Some(template) = world.data.player_templates.get(pkt.class_id) else {
         return send(world, fail(0));
     };
+    let Some(race) = template
+        .race()
+        .filter(|_| crate::model::class_names::is_root(pkt.class_id))
+    else {
+        return send(world, fail(0));
+    };
+    if !creation_allowed(world, race, &pkt) {
+        return send(world, fail(0));
+    }
     let spawn = template
         .creation_points
         .first()
@@ -192,6 +187,48 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     let _ = world
         .db
         .send(db::DbCommand::CreateCharacter { client_id, data });
+}
+
+/// `CharacterCreate`'s `switch` on the template race and the class-family
+/// flags after it, all `REASON_CREATION_FAILED`: `Custom/AllowedPlayerRaces.ini`
+/// can turn off a race or a family, and some families are one sex only.
+fn creation_allowed(world: &World, race: Race, pkt: &CharacterCreate) -> bool {
+    let cfg = &world.cfg.allowed_races;
+    let is = |category: &str| world.data.categories.contains(category, pkt.class_id);
+    let female = pkt.is_female;
+    let race_ok = cfg.allows(race.ordinal())
+        && match race {
+            Race::Human => {
+                !(female
+                    && (is("DEATH_KNIGHT_ALL_CLASS")
+                        || is("ASSASSIN_ALL_CLASS")
+                        || is("WARG_ALL_CLASS")))
+            }
+            Race::Elf => !(female && is("DEATH_KNIGHT_ALL_CLASS")),
+            Race::DarkElf => {
+                !(female && is("DEATH_KNIGHT_ALL_CLASS"))
+                    && !(!female && (is("ASSASSIN_ALL_CLASS") || is("BLOOD_ROSE_ALL_CLASS")))
+            }
+            Race::Orc => !(female && is("VANGUARD_ALL_CLASS")),
+            Race::Kamael => !(female && is("SAMURAI_ALL_CLASS")),
+            Race::HighElf => {
+                !(!female && is("HIGH_ELF_WEAVER"))
+                    && !(is("HIGH_ELF_TEMPLAR")
+                        && (female || pkt.hair_style != 0 || pkt.hair_color != 0))
+            }
+            _ => true,
+        };
+    race_ok
+        && [
+            (cfg.death_knight, "DEATH_KNIGHT_ALL_CLASS"),
+            (cfg.vanguard, "VANGUARD_ALL_CLASS"),
+            (cfg.assassin, "ASSASSIN_ALL_CLASS"),
+            (cfg.warg, "WARG_ALL_CLASS"),
+            (cfg.blood_rose, "BLOOD_ROSE_ALL_CLASS"),
+            (cfg.samurai, "SAMURAI_ALL_CLASS"),
+        ]
+        .iter()
+        .all(|&(allowed, family)| allowed || !is(family))
 }
 
 /// Port of `CharacterCreate.initNewChar`'s equipment loop: replay

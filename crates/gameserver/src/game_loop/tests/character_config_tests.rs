@@ -833,6 +833,80 @@ fn character_create_refuses_a_forbidden_name() {
     );
 }
 
+/// Essence's `CharacterCreate` rules after the template check: the race is
+/// the class's, some families are one sex only, a Divine Templar keeps the
+/// default hair, and `AllowedPlayerRaces.ini` can turn off a race or a family.
+#[test]
+fn character_create_applies_the_essence_family_rules() {
+    use crate::game_loop::client::lobby::handle_character_create;
+    use crate::network::server_packets::opcodes;
+
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let human = world.data.player_templates.get(0).unwrap().clone();
+    world.data.player_templates = crate::data::PlayerTemplateData::from_vec(
+        [0, 193, 225, 240, 247]
+            .into_iter()
+            .map(|class_id| crate::data::player_template::PlayerTemplate {
+                class_id,
+                ..human.clone()
+            })
+            .collect(),
+    );
+    for (category, ids) in [
+        ("ASSASSIN_ALL_CLASS", &[225][..]),
+        ("HIGH_ELF_TEMPLAR", &[240]),
+        ("WARG_ALL_CLASS", &[247]),
+    ] {
+        world.data.categories.insert_for_test(category, ids);
+    }
+    let (out_tx, mut out_rx) = tokio::sync::mpsc::unbounded_channel();
+    world.clients.insert(
+        9,
+        ClientSession::InLobby(lobby_session(9, out_tx, "acct", vec![])),
+    );
+    let mut refused = |world: &mut World, class_id: i32, female: bool, hair: i32| {
+        let mut w = PacketWriter::new();
+        w.write_string("Kain");
+        w.write_i32(0); // race: ignored
+        w.write_i32(i32::from(female));
+        w.write_i32(class_id);
+        for _ in 0..6 {
+            w.write_i32(0);
+        }
+        w.write_i32(hair); // hairStyle
+        w.write_i32(0); // hairColor
+        w.write_i32(0); // face
+        handle_character_create(world, 9, &w.into_bytes());
+        drain(&mut out_rx)
+            .iter()
+            .any(|p| p[0] == opcodes::CHAR_CREATE_FAIL)
+    };
+
+    assert!(!refused(&mut world, 0, true, 11), "a female Human Fighter");
+    assert!(
+        refused(&mut world, 0, true, 12),
+        "female hair style past 11"
+    );
+    assert!(refused(&mut world, 193, false, 0), "not a root class");
+    assert!(
+        refused(&mut world, 225, false, 0),
+        "the Dark Elf Assassin is female"
+    );
+    assert!(!refused(&mut world, 225, true, 0));
+    assert!(
+        refused(&mut world, 240, false, 1),
+        "a Divine Templar keeps hair 0"
+    );
+    assert!(!refused(&mut world, 240, false, 0));
+    assert!(!refused(&mut world, 247, false, 0));
+    world.cfg.allowed_races.warg = false;
+    assert!(refused(&mut world, 247, false, 0), "AllowWarg = False");
+    world.cfg.allowed_races = crate::config::AllowedRacesConfig::with_allowed_for_test([
+        true, true, false, true, true, true, true, true,
+    ]);
+    assert!(refused(&mut world, 225, true, 0), "AllowDarkElf = False");
+}
+
 // ---------------------------------------------------------------------------
 // Cluster 8 — subclasses, and what may be learned
 // ---------------------------------------------------------------------------

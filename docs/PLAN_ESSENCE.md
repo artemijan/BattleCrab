@@ -186,6 +186,13 @@ zero missing-key warnings** (`config_boot_warnings`).
     gains `UNK_26`–`UNK_29`, `SYLPH` and `HIGH_ELF`. `CategoryType` needed no
     code: categories are keyed by name from `CategoryData.xml`, which E1
     already swapped for Essence's 44 groups.
+  - Done: creation. The class table carries Java's race and parent, so a
+    creatable class is a root class with a template (22 of them), and its
+    race is the class's; the client's race int is read and dropped.
+    `NewCharacter` offers Java's ten. Face 0–4, hair style ≤8 (male) or ≤11
+    (female), and the per-family sex rules and `Allow<Family>` flags
+    (`lobby::creation_allowed`). The gate, `e2e_create`'s
+    `every_starting_class_creates_and_enters_the_world`, is green on all 22.
   - **Sayune stays.** Essence's Java keeps `SayuneZone`, `SayuneData` and the
     fly-move packets, but comments out the Awakened check, so
     `FreeJumpsForAll` (False) is the only gate. The datapack ships no maps and
