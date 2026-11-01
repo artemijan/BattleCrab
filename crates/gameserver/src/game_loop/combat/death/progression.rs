@@ -545,11 +545,8 @@ pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
             .map(|&(id, _)| id)
             .collect::<std::collections::HashSet<_>>()
             .len();
-        if let Some(shortcuts) = world
-            .objects
-            .get_component::<crate::model::components::player::Shortcuts>(&player_oid)
-        {
-            helpers::send_to_client(world, client_id, server_packets::shortcut_init(shortcuts));
+        if let Some(pkt) = crate::game_loop::client::shortcuts::init_packet(world, player_oid) {
+            helpers::send_to_client(world, client_id, pkt);
         }
         helpers::send_sm_to_client(
             world,

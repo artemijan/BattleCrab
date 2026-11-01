@@ -3212,9 +3212,10 @@ fn ave_effect_count(pkts: &[Vec<u8>]) -> Option<i32> {
 }
 
 /// The `EtcStatusUpdate` mask byte (0xF9), or `None` if not present. The mask
-/// is the packet's last byte; bit 0x01 = message-refusal / silence.
+/// sits before the shadow and light soul bytes; bit 0x01 = message-refusal /
+/// silence.
 fn etc_status_mask(pkts: &[Vec<u8>]) -> Option<u8> {
-    pkts.iter().find(|p| p[0] == 0xF9).map(|p| p[p.len() - 1])
+    pkts.iter().find(|p| p[0] == 0xF9).map(|p| p[p.len() - 3])
 }
 
 /// Build a `//command` (SendBypassBuildCmd) packet from a full command line.

@@ -8,6 +8,7 @@
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::helpers::send_to_client as send;
 use crate::model::components::player::{Macros, Shortcuts};
+use crate::model::inventory::Inventory;
 use crate::model::shortcut::{MacroType, MacroUpdateType, Shortcut, ShortcutType};
 use crate::network::client_packets as cp;
 use crate::network::server_packets::{self, sm_ids, system_message_with};
@@ -52,7 +53,7 @@ pub(crate) fn handle_request_short_cut_reg(world: &mut World, client_id: u32, bo
     if sc.kind == ShortcutType::Item {
         let exists = world
             .objects
-            .get_component::<crate::model::inventory::Inventory>(&object_id)
+            .get_component::<Inventory>(&object_id)
             .is_some_and(|inv| inv.items().iter().any(|i| i.object_id == sc.id));
         if exists {
             // `item.getSharedReuseGroup()` — the template default (0);
@@ -66,7 +67,7 @@ pub(crate) fn handle_request_short_cut_reg(world: &mut World, client_id: u32, bo
         shortcuts.put(sc);
     }
 
-    send(world, client_id, server_packets::shortcut_register(&sc));
+    send(world, client_id, register_packet(world, object_id, &sc));
     refresh_skill_list(world, object_id);
 }
 
@@ -96,8 +97,8 @@ fn delete_shortcut(world: &mut World, client_id: u32, object_id: i32, slot: i32,
     if removed.is_none() {
         return;
     }
-    if let Some(shortcuts) = world.objects.get_component::<Shortcuts>(&object_id) {
-        send(world, client_id, server_packets::shortcut_init(shortcuts));
+    if let Some(pkt) = init_packet(world, object_id) {
+        send(world, client_id, pkt);
     }
 }
 
@@ -230,7 +231,7 @@ pub(crate) fn update_skill_shortcuts(
     let client_id = crate::game_loop::helpers::client_for_player(world, object_id);
     for sc in updated {
         if let Some(client_id) = client_id {
-            send(world, client_id, server_packets::shortcut_register(&sc));
+            send(world, client_id, register_packet(world, object_id, &sc));
         }
     }
 }
@@ -261,10 +262,31 @@ pub(crate) fn remove_skill_shortcuts(world: &mut World, object_id: i32, skill_id
             shortcuts.remove(slot, page);
         }
     }
-    if let (Some(client_id), Some(shortcuts)) = (
+    if let (Some(client_id), Some(pkt)) = (
         crate::game_loop::helpers::client_for_player(world, object_id),
-        world.objects.get_component::<Shortcuts>(&object_id),
+        init_packet(world, object_id),
     ) {
-        send(world, client_id, server_packets::shortcut_init(shortcuts));
+        send(world, client_id, pkt);
     }
+}
+
+/// `ShortCutInit` for the player's panel; `None` without a panel.
+pub(crate) fn init_packet(world: &World, object_id: i32) -> Option<Vec<u8>> {
+    let shortcuts = world.objects.get_component::<Shortcuts>(&object_id)?;
+    let empty = Inventory::default();
+    let inventory = world
+        .objects
+        .get_component::<Inventory>(&object_id)
+        .unwrap_or(&empty);
+    Some(server_packets::shortcut_init(shortcuts, inventory))
+}
+
+/// `ShortCutRegister` for one slot; an ITEM slot reads its item's options.
+fn register_packet(world: &World, object_id: i32, sc: &Shortcut) -> Vec<u8> {
+    let empty = Inventory::default();
+    let inventory = world
+        .objects
+        .get_component::<Inventory>(&object_id)
+        .unwrap_or(&empty);
+    server_packets::shortcut_register(sc, inventory)
 }

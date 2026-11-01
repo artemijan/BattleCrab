@@ -433,7 +433,9 @@ pub fn acquire_skill_list(
 /// `EtcStatusUpdate` (0xF9). The grade-penalty bytes are always 0 (Essence has
 /// no expertise) and death-penalty is not modeled; `charges` (G19,
 /// `Player.charges` — the Force resource), `souls` (`Player.souls`) and the
-/// weight penalty (`refresh_weight_penalty`) carry real state.
+/// weight penalty (`refresh_weight_penalty`) carry real state. Essence keeps
+/// shadow and light souls apart and writes them after the mask; R's single
+/// count is the light one, the type every soul effect defaults to.
 pub fn etc_status_update(
     charges: i32,
     souls: i32,
@@ -447,11 +449,13 @@ pub fn etc_status_update(
     w.write_u8(0); // weapon grade penalty
     w.write_u8(0); // armor grade penalty
     w.write_u8(0); // death penalty
-    w.write_u8(souls as u8);
+    w.write_u8(0); // the old soul count
     // Mask (Java `EtcStatusUpdate._mask`): bit 0x01 = message-refusal / silence
     // / chat-ban, 0x02 = danger area, 0x04 = charm of courage. Only silence is
     // modeled; this is what draws the chat-block icon.
     w.write_u8(if message_refusal { 1 } else { 0 });
+    w.write_u8(0); // shadow souls
+    w.write_u8(souls as u8); // light souls
     w.into_bytes()
 }
 
@@ -750,20 +754,17 @@ pub fn ex_user_info_inven_weight(
 /// the two limits this port actually enforces (`Inventory::non_quest_size`/
 /// `quest_size`). The inventory/warehouse/trade/recipe fields fold in the
 /// real `EnlargeSlot` passive bonuses (Expand Inventory/Warehouse/Trade/
-/// Common/Dwarven Craft) via `mods`; freight/clan-warehouse slots come from
-/// systems not implemented yet, so those two fields still carry Java's
-/// static config defaults. The numbers reported here are enforced at their
-/// use sites: the warehouse deposit's over-limit reject
+/// Common/Dwarven Craft) via `mods`; the clan-warehouse slots come from a
+/// system not implemented yet, so that field still carries Java's static
+/// config default. The numbers reported here are enforced at their use
+/// sites: the warehouse deposit's over-limit reject
 /// (`warehouse::handle_deposit`) and both private-store slot caps
 /// (`private_store::handle_set_list`/`handle_set_list_buy`).
 ///
-/// **Field order deviates from stock L2J Mobius**: upstream writes
-/// `_inventoryExtraSlots` *before* `_inventoryQuestItems`, which puts the belt
-/// bonus (0 for every character in this chronicle — no belt items exist) where
-/// the protocol-110 client reads the quest-tab capacity, so the Quest Items tab
-/// reported "N/0" and the real quest limit landed in the ignored belt field.
-/// The two are swapped here and in the Java reference tree
-/// (`ExStorageMaxCount.java`), which is the ground truth this port follows.
+/// Essence drops the freight field ("Removed with 152") and appends the fixed
+/// artifact capacity. The extra-slots bonus comes before the quest-tab
+/// capacity, as Essence Java writes them; the swap the Interlude port made
+/// for the protocol-110 client does not apply to this one.
 pub fn ex_storage_max_count(
     race: i32,
     is_gm: bool,
@@ -781,20 +782,18 @@ pub fn ex_storage_max_count(
         cfg.inventory_limit_for(race, is_gm),
     ));
     w.write_i32(f(Stat::StoragePrivate, if is_dwarf { 120 } else { 100 })); // warehouse (Java defaults)
-    w.write_i32(200); // freight (unimplemented; Java default)
     w.write_i32(150); // clan warehouse (unimplemented; Java default)
     w.write_i32(f(Stat::TradeSell, if is_dwarf { 4 } else { 3 })); // private sell (Java defaults)
     w.write_i32(f(Stat::TradeBuy, if is_dwarf { 5 } else { 4 })); // private buy (Java defaults)
     w.write_i32(f(Stat::RecipeDwarven, cfg.dwarf_recipe_limit)); // dwarf recipe book
     w.write_i32(f(Stat::RecipeCommon, cfg.common_recipe_limit)); // common recipe book
-    w.write_i32(cfg.inventory_max_quest_items); // quest-items tab capacity
     // Java `getStat().getValue(Stat.INVENTORY_NORMAL, 0)` — the *bonus alone*
-    // (the field above already includes it in the total). Belts don't exist in
-    // this chronicle, so the only contributor is the `EnlargeSlot` passive
-    // Expand Inventory (1372); it stays 0 until that skill is learned.
+    // (the first field already includes it in the total).
     w.write_i32(f(Stat::InventoryNormal, 0));
+    w.write_i32(cfg.inventory_max_quest_items); // quest-items tab capacity
     w.write_i32(40);
     w.write_i32(40);
+    w.write_i32(0x64); // artifact slots (fixed)
     w.into_bytes()
 }
 

@@ -43,10 +43,11 @@ fn fill_vitals(world: &mut World, oid: i32) {
     v.cur_mp = 10_000.0;
 }
 
-/// The souls byte of the last `EtcStatusUpdate` (0xF9) in `packets`: opcode,
-/// charges, weight int, weapon, armor, death, then souls.
+/// The light-souls byte of the last `EtcStatusUpdate` (0xF9) in `packets`:
+/// opcode, charges, weight int, weapon, armor, death, old souls, mask, shadow,
+/// then light.
 fn last_etc_souls(packets: &[Vec<u8>]) -> Option<u8> {
-    packets.iter().rev().find(|p| p[0] == 0xF9).map(|p| p[9])
+    packets.iter().rev().find(|p| p[0] == 0xF9).map(|p| p[12])
 }
 
 /// Soul Mastery (467) level 1: `maxSouls` 5, `expNeeded` 73. An exp gain of
