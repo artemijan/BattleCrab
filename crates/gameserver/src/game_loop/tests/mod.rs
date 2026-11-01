@@ -2030,7 +2030,17 @@ fn parse_creature_say(pkt: &[u8]) -> (i32, i32, String, String, Option<(u8, u8)>
     let name = r.read_string().unwrap();
     assert_eq!(r.read_i32().unwrap(), -1, "NpcString id slot");
     let text = r.read_string().unwrap();
-    let tail = r.read_u8().map(|mask| (mask, r.read_u8().unwrap_or(0)));
+    let tail = (ty == crate::enums::ChatType::Whisper.client_id())
+        .then(|| r.read_u8().map(|mask| (mask, r.read_u8().unwrap_or(0))))
+        .flatten();
+    // The Essence sender tail: one 0 byte for a non-player, else rank,
+    // castle, `d 0` share slot, mentee and background, after a 0 byte on
+    // clan and alliance chat.
+    let rest = r.remaining();
+    assert!(
+        rest == 1 || rest == 11 || rest == 12,
+        "unexpected CreatureSay tail of {rest} bytes"
+    );
     (oid, ty, name, text, tail)
 }
 

@@ -797,8 +797,14 @@ fn announce_boss_spawn(world: &World, object_id: i32) {
         return;
     }
     let text = format!("{} has spawned!", t.name);
-    let say =
-        server_packets::creature_say(0, crate::enums::ChatType::Announcement, "", &text, None);
+    let say = server_packets::creature_say(
+        0,
+        crate::enums::ChatType::Announcement,
+        "",
+        &text,
+        None,
+        None,
+    );
     let screen = server_packets::ex_show_screen_message(&text, 2, 5000);
     world.broadcast_to_all_online(&say);
     world.broadcast_to_all_online(&screen);
@@ -1196,7 +1202,15 @@ pub(crate) fn introduce_npc(world: &mut World, object_id: i32) {
     };
     let visuals = abnormal::visual_effects(world, object_id);
     let clan = visibility::npc_clan_block(world, object_id);
-    let pkt = server_packets::npc_info(&v, t, &world.cfg.npc, &world.cfg.champion, &visuals, clan);
+    let pkt = server_packets::npc_info(
+        &v,
+        t,
+        &world.cfg.npc,
+        &world.cfg.champion,
+        &visuals,
+        clan,
+        world.cfg.general.team_abnormal_effects(),
+    );
     broadcast::broadcast_near_region_in(world, region, instance_of(world, object_id), &pkt);
 }
 

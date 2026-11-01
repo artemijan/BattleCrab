@@ -68,10 +68,11 @@ fn store_war(world: &World, war: &ClanWar) {
 
 /// Java `RelationChanged`'s war bits, from `Player.getRelation(target)`:
 /// the subject's clan at war with the viewer's — one sword for a pending
-/// declaration *by the subject's side*, both swords for MUTUAL.
+/// declaration *by the subject's side*, both swords for MUTUAL. Essence's
+/// MUTUAL value already holds the single-sword bit.
 pub(crate) fn war_relation_bits(world: &World, subject_oid: i32, viewer_oid: i32) -> i32 {
-    const RELATION_DECLARED_WAR: i32 = 0x4000; // single sword
-    const RELATION_MUTUAL_WAR: i32 = 0x8000; // double swords
+    const RELATION_DECLARED_WAR: i32 = 0x2000; // single sword
+    const RELATION_MUTUAL_WAR: i32 = 0x6000; // double swords
     let subject_clan = clan_of_or_zero(world, subject_oid);
     let viewer_clan = clan_of_or_zero(world, viewer_oid);
     if subject_clan == 0 || viewer_clan == 0 || subject_clan == viewer_clan {
@@ -88,7 +89,7 @@ pub(crate) fn war_relation_bits(world: &World, subject_oid: i32, viewer_oid: i32
                 0
             }
         }
-        ClanWarState::Mutual => RELATION_DECLARED_WAR | RELATION_MUTUAL_WAR,
+        ClanWarState::Mutual => RELATION_MUTUAL_WAR,
         _ => 0,
     }
 }

@@ -343,7 +343,7 @@ fn broadcast_to_derby(world: &World, pkt: &[u8]) {
 }
 
 fn announce(world: &World, text: &str) {
-    let pkt = server_packets::creature_say(0, ChatType::Announcement, "", text, None);
+    let pkt = server_packets::creature_say(0, ChatType::Announcement, "", text, None, None);
     broadcast_to_derby(world, &pkt);
 }
 

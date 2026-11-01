@@ -76,6 +76,7 @@ pub fn npc_say_text(npc_object_id: i32, npc_id: i32, text: &str) -> Vec<u8> {
 /// Java `enums/Team`: `NONE(0)`, `BLUE(1)`, `RED(2)`. Only the two the
 /// champion aura needs are named here.
 const TEAM_NONE: u8 = 0;
+const TEAM_BLUE: u8 = 1;
 const TEAM_RED: u8 = 2;
 
 /// Port of `Creature.getTitle()`'s monster branch: with `ShowNpcLevel` /
@@ -187,7 +188,7 @@ impl<'a> Blocks<'a> {
     }
 }
 
-/// Port of `serverpackets/NpcInfo` (masked, 5 mask bytes / "mask_bits_37").
+/// Port of `serverpackets/NpcInfo` (masked, 5 mask bytes / "mask_bits_40").
 /// Component selection follows the Java constructor with the not-yet-modeled
 /// state at its defaults: no summon animation, no water/fly/clone/transform,
 /// no clan, reputation 0, pvp flag 0. The localisation
@@ -206,6 +207,9 @@ pub fn npc_info(
     // component, resolved by `visibility::npc_clan_block` (the tax-zone
     // castle-owner crest; `None` for the overwhelming case of no crest).
     clan_block: Option<[i32; 5]>,
+    // `GeneralConfig::team_abnormal_effects`: with both set, a team shows as
+    // an abnormal visual effect rather than the TEAM byte.
+    team_aves: Option<[i16; 2]>,
 ) -> Vec<u8> {
     let crate::model::npc::NpcView {
         npc,
@@ -242,8 +246,8 @@ pub fn npc_info(
     b.add(T::Relations);
     b.add(T::Id);
     b.add(T::Position);
-    b.add(T::StopMode);
-    b.add(T::MoveMode);
+    b.add(T::Alive);
+    b.add(T::Running);
     if pos.heading > 0 {
         b.add(T::Heading);
     }
@@ -271,6 +275,9 @@ pub fn npc_info(
     if t.server_side_name {
         b.add(T::Name);
     }
+    if t.show_name {
+        b.add(T::ShowName);
+    }
     // Java: `isUsingServerSideTitle() || (isMonster() && (SHOW_NPC_LEVEL ||
     // SHOW_NPC_AGGRESSION)) || npc.isChampion() || npc.isTrap()`. The champion
     // arm is load-bearing on its own: `npc_title` above has already resolved
@@ -294,8 +301,18 @@ pub fn npc_info(
     // — the aura and the model's visual state. Both are *stored* on the NPC, so
     // an observer who arrives later still sees them; broadcasting only the
     // change packet would leave them out of sync.
+    // The team's abnormal visual effect, when the config turns them on.
+    let team_ave = team_aves.and_then(|[blue, red]| match team {
+        TEAM_BLUE => Some(blue),
+        TEAM_RED => Some(red),
+        _ => None,
+    });
     if team != TEAM_NONE {
-        b.add(T::Team);
+        if team_aves.is_some() {
+            b.add(T::Abnormals);
+        } else {
+            b.add(T::Team);
+        }
     }
     if npc.display_effect > 0 {
         b.add(T::DisplayEffect);
@@ -315,8 +332,6 @@ pub fn npc_info(
         status_mask |= 0x08;
     }
     // Java: `if (!_abnormalVisualEffects.isEmpty() || npc.isInvisible())`.
-    // Declared before VISUAL_STATE because that is the order the blocks are
-    // written in below, and the client reads them positionally.
     if !abnormal_visuals.is_empty() {
         b.add(T::Abnormals);
     }
@@ -330,13 +345,13 @@ pub fn npc_info(
     w.write_u8(opcodes::NPC_INFO);
     w.write_i32(npc.object_id);
     w.write_u8(0); // 0=teleported 1=default 2=summoned
-    w.write_i16(37); // mask_bits_37
+    w.write_i16(40); // mask_bits_40
     w.write_bytes(&b.mask_bytes);
 
     // Block 1.
     w.write_u8(b.init_size as u8);
     w.write_u8(u8::from(t.is_attackable_class() && t.type_name != "Guard"));
-    w.write_i32(0); // relations
+    w.write_i64(0); // relations
     if b.contains(T::Title) {
         w.write_string(&title);
     }
@@ -381,13 +396,13 @@ pub fn npc_info(
         w.write_i32(npc.display_effect);
     }
     if b.contains(T::CurrentHp) {
-        w.write_i32(vitals.cur_hp as i32);
+        w.write_i64(vitals.cur_hp as i64);
     }
     if b.contains(T::CurrentMp) {
         w.write_i32(vitals.cur_mp as i32);
     }
     if b.contains(T::MaxHp) {
-        w.write_i32(vitals.max_hp);
+        w.write_i64(vitals.max_hp as i64);
     }
     if b.contains(T::MaxMp) {
         w.write_i32(vitals.max_mp);
@@ -401,14 +416,20 @@ pub fn npc_info(
             w.write_i32(v);
         }
     }
+    if b.contains(T::VisualState) {
+        w.write_u8(status_mask);
+    }
+    if b.contains(T::ShowName) {
+        w.write_u8(1);
+    }
     if b.contains(T::Abnormals) {
-        w.write_i16(abnormal_visuals.len() as i16);
+        w.write_i16((abnormal_visuals.len() + usize::from(team_ave.is_some())) as i16);
         for id in abnormal_visuals {
             w.write_i16(*id);
         }
-    }
-    if b.contains(T::VisualState) {
-        w.write_u8(status_mask);
+        if let Some(id) = team_ave {
+            w.write_i16(id);
+        }
     }
     w.into_bytes()
 }
@@ -451,7 +472,7 @@ pub(super) fn clip_html(html: &str) -> &str {
     }
 }
 
-/// Port of `serverpackets/SummonInfo` (masked, same 37-bit `NpcInfoType`
+/// Port of `serverpackets/SummonInfo` (masked, same 40-bit `NpcInfoType`
 /// format as [`npc_info`]) — a servitor as seen by players **other than** its
 /// owner. The owner gets `PetSummonInfo` (`PET_INFO`) instead, which is a flat
 /// packet with the fed/lifetime bar.
@@ -493,9 +514,10 @@ pub fn summon_info(
     b.add(T::Title);
     b.add(T::Id);
     b.add(T::Position);
-    b.add(T::StopMode);
-    b.add(T::MoveMode);
+    b.add(T::Alive);
+    b.add(T::Running);
     b.add(T::PvpFlag);
+    b.add(T::ShowName);
     if t.display_id != t.id {
         b.add(T::Name);
     }
@@ -545,7 +567,7 @@ pub fn summon_info(
     w.write_u8(opcodes::SUMMON_INFO);
     w.write_i32(object_id);
     w.write_u8(if summoned { 2 } else { 1 }); // 0=teleported 1=default 2=summoned
-    w.write_i16(37); // mask_bits_37
+    w.write_i16(40); // mask_bits_40
     w.write_bytes(&b.mask_bytes);
 
     // Block 1.
@@ -553,7 +575,7 @@ pub fn summon_info(
     // `isAutoAttackable(attacker)` — a servitor is only auto-attackable in a
     // PvP state this port doesn't resolve per-viewer yet, so 0.
     w.write_u8(0);
-    w.write_i32(relation);
+    w.write_i64(relation as u32 as i64);
     w.write_string(owner_name);
 
     // Block 2.
@@ -580,13 +602,13 @@ pub fn summon_info(
     }
     w.write_i32(0); // PET_EVOLUTION_ID
     if b.contains(T::CurrentHp) {
-        w.write_i32(vitals.cur_hp as i32);
+        w.write_i64(vitals.cur_hp as i64);
     }
     if b.contains(T::CurrentMp) {
         w.write_i32(vitals.cur_mp as i32);
     }
     if b.contains(T::MaxHp) {
-        w.write_i32(vitals.max_hp);
+        w.write_i64(vitals.max_hp as i64);
     }
     if b.contains(T::MaxMp) {
         w.write_i32(vitals.max_mp);
@@ -599,6 +621,7 @@ pub fn summon_info(
     }
     w.write_u8(0); // PVP_FLAG
     w.write_u8(status_mask); // VISUAL_STATE
+    w.write_u8(1); // SHOW_NAME
     w.into_bytes()
 }
 
@@ -762,16 +785,16 @@ mod tests {
         w.write_u8(0x0C); // NPC_INFO
         w.write_i32(0x4000_0001);
         w.write_u8(0); // no summon animation
-        w.write_i16(37);
+        w.write_i16(40);
         // Components: Id, Attackable, Relations, Name, Position, Heading,
-        // AtkCastSpeed | SpeedMultiplier, StopMode, MoveMode (+ pre-set
+        // AtkCastSpeed | SpeedMultiplier, Alive, Running (+ pre-set
         // 0x0C/0x0D) | PetEvolutionId (+ pre-set 0x14/0x15) | CurrentHp,
-        // CurrentMp, MaxHp, MaxMp | VisualState(37).
-        w.write_bytes(&[0xFD, 0xBC, 0x1C, 0xF0, 0x04]);
-        w.write_u8(5); // init size: attackable(1) + relations(4)
+        // CurrentMp, MaxHp, MaxMp | VisualState, ShowName.
+        w.write_bytes(&[0xFD, 0xBC, 0x1C, 0xF0, 0x06]);
+        w.write_u8(9); // init size: attackable(1) + relations(8)
         w.write_u8(0); // Folk is not in the Attackable subtree
-        w.write_i32(0); // relations
-        w.write_i16(69); // block 2 size
+        w.write_i64(0); // relations
+        w.write_i16(78); // block 2 size
         w.write_i32(1_030_001); // display id + 1000000
         w.write_i32(100);
         w.write_i32(200);
@@ -784,12 +807,13 @@ mod tests {
         w.write_u8(1); // stop mode: alive
         w.write_u8(0); // move mode: walking
         w.write_i32(0); // pet evolution id
-        w.write_i32(100); // cur hp
+        w.write_i64(100); // cur hp
         w.write_i32(50); // cur mp
-        w.write_i32(100); // max hp
+        w.write_i64(100); // max hp
         w.write_i32(50); // max mp
         w.write_string("Gina");
         w.write_u8(0x0C); // visual state: targetable | show name
+        w.write_u8(1); // SHOW_NAME
         let expected = w.into_bytes();
 
         assert_eq!(
@@ -799,6 +823,7 @@ mod tests {
                 &crate::config::NpcConfig::default(),
                 &crate::config::ChampionConfig::default(),
                 &[],
+                None,
                 None
             ),
             expected
@@ -832,14 +857,14 @@ mod tests {
         w.write_u8(0x0C); // NPC_INFO
         w.write_i32(0x4000_0001);
         w.write_u8(0);
-        w.write_i16(37);
+        w.write_i16(40);
         // Byte 2 gains 0x80 over the no-glow layout: ENCHANT is component
         // 0x10, i.e. bit 0 of byte 2, and the mask order is reversed.
-        w.write_bytes(&[0xFD, 0xBC, 0x9C, 0xF0, 0x04]);
-        w.write_u8(5);
+        w.write_bytes(&[0xFD, 0xBC, 0x9C, 0xF0, 0x06]);
+        w.write_u8(9);
         w.write_u8(0);
-        w.write_i32(0);
-        w.write_i16(73); // block 2 size: 69 + the 4-byte ENCHANT block
+        w.write_i64(0);
+        w.write_i16(82); // block 2 size: 78 + the 4-byte ENCHANT block
         w.write_i32(1_030_001);
         w.write_i32(100);
         w.write_i32(200);
@@ -853,12 +878,13 @@ mod tests {
         w.write_u8(0); // move mode
         w.write_i32(12); // ENCHANT — before pet evolution id, like Java
         w.write_i32(0); // pet evolution id
-        w.write_i32(100);
+        w.write_i64(100);
         w.write_i32(50);
-        w.write_i32(100);
+        w.write_i64(100);
         w.write_i32(50);
         w.write_string("Gina");
         w.write_u8(0x0C);
+        w.write_u8(1);
         let expected = w.into_bytes();
 
         assert_eq!(
@@ -868,10 +894,46 @@ mod tests {
                 &crate::config::NpcConfig::default(),
                 &crate::config::ChampionConfig::default(),
                 &[],
+                None,
                 None
             ),
             expected
         );
+    }
+
+    /// With both team abnormal effects configured, a team shows as one more
+    /// ABNORMALS entry and the TEAM byte is not sent; without them, the
+    /// byte.
+    #[test]
+    fn npc_info_team_rides_the_abnormals_when_configured() {
+        let t = crate::data::npc_data::default_template(30001);
+        let (mut npc, (pos, _region, vitals, speeds, _collision, _attack, _ai, _aggro, _buffs)) =
+            crate::model::npc::Npc::for_test(0x4000_0001, 30001, 0, 0, 0, 100, 50);
+        npc.team = super::TEAM_RED;
+        let v = crate::model::npc::NpcView {
+            npc: &npc,
+            pos: &pos,
+            vitals: &vitals,
+            speeds: &speeds,
+        };
+        let build = |aves| {
+            super::npc_info(
+                &v,
+                &t,
+                &crate::config::NpcConfig::default(),
+                &crate::config::ChampionConfig::default(),
+                &[7],
+                None,
+                aves,
+            )
+        };
+        let with = build(Some([477, 29]));
+        assert_eq!(with[with.len() - 6..], [2, 0, 7, 0, 29, 0]);
+        let without = build(None);
+        assert_eq!(without[without.len() - 4..], [1, 0, 7, 0]);
+        // TEAM is mask bit 0x0F: mask byte 1 (packet offset 9), lowest bit.
+        assert_eq!(with[9] & 0x01, 0);
+        assert_eq!(without[9] & 0x01, 0x01);
     }
 
     /// `Creature.getTitle()` monster branch, per config combination.

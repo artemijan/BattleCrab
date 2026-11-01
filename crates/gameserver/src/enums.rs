@@ -338,8 +338,8 @@ pub enum NpcInfoType {
     AtkCastSpeed = 0x07,
     SpeedMultiplier = 0x08,
     Equipped = 0x09,
-    StopMode = 0x0A,
-    MoveMode = 0x0B,
+    Alive = 0x0A,
+    Running = 0x0B,
     SwimOrFly = 0x0E,
     Team = 0x0F,
     Enchant = 0x10,
@@ -362,6 +362,7 @@ pub enum NpcInfoType {
     Clan = 0x23,
     Abnormals = 0x24,
     VisualState = 0x25,
+    ShowName = 0x26,
 }
 
 impl NpcInfoType {
@@ -376,7 +377,7 @@ impl NpcInfoType {
         match self {
             Self::Id => 4,
             Self::Attackable => 1,
-            Self::Relations => 4,
+            Self::Relations => 8,
             Self::Name => 2,
             Self::Position => 12,
             Self::Heading => 4,
@@ -384,8 +385,8 @@ impl NpcInfoType {
             Self::AtkCastSpeed => 8,
             Self::SpeedMultiplier => 8,
             Self::Equipped => 12,
-            Self::StopMode => 1,
-            Self::MoveMode => 1,
+            Self::Alive => 1,
+            Self::Running => 1,
             Self::SwimOrFly => 1,
             Self::Team => 1,
             Self::Enchant => 4,
@@ -394,9 +395,9 @@ impl NpcInfoType {
             Self::PetEvolutionId => 4,
             Self::DisplayEffect => 4,
             Self::Transformation => 4,
-            Self::CurrentHp => 4,
+            Self::CurrentHp => 8,
             Self::CurrentMp => 4,
-            Self::MaxHp => 4,
+            Self::MaxHp => 8,
             Self::MaxMp => 4,
             Self::Summoned => 1,
             Self::FollowInfo => 8,
@@ -408,6 +409,7 @@ impl NpcInfoType {
             Self::Clan => 20,
             Self::Abnormals => 0,
             Self::VisualState => 1,
+            Self::ShowName => 1,
         }
     }
 }

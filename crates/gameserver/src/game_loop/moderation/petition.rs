@@ -38,7 +38,7 @@ fn any_gm_online(world: &World) -> bool {
 /// Java `AdminData.broadcastToGMs(new CreatureSay(...))` — a `HeroVoice` line to
 /// every online GM, authored by `author`.
 fn broadcast_to_gms(world: &World, author: &str, text: &str) {
-    let say = sp::creature_say(0, ChatType::HeroVoice, author, text, None);
+    let say = sp::creature_say(0, ChatType::HeroVoice, author, text, None, None);
     for cs in world.clients.values() {
         if let ClientSession::InGame(s) = cs
             && is_gm(world, s.player_object_id())
@@ -240,7 +240,14 @@ pub(crate) fn send_active_petition_message(world: &mut World, speaker: i32, text
     } else {
         ChatType::PetitionGm
     };
-    let cs = sp::creature_say(speaker, chat_type, &name, text, None);
+    let cs = sp::creature_say(
+        speaker,
+        chat_type,
+        &name,
+        text,
+        None,
+        crate::game_loop::social::chat::player_say_tail(world, speaker, chat_type),
+    );
     let (petitioner, responder) = {
         let p = world.petitions.pending.get_mut(&id).expect("found above");
         p.log.push(cs.clone());

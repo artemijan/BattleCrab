@@ -1057,7 +1057,7 @@ fn ave_menu_pager_is_the_numbered_default_handler() {
         .filter_map(|p| decode_npc_html(p))
         .next()
         .expect("menu html");
-    // 206 effects at 100 per page = 3 pages, all three linked from page one
+    // 1,305 effects at 100 per page = 14 pages; page one links the next two
     // (`DefaultPageHandler`'s window is the current page ± 2).
     assert!(
         page0.contains("<td>1</td>"),
@@ -1074,7 +1074,7 @@ fn ave_menu_pager_is_the_numbered_default_handler() {
     }
     assert!(
         !page0.contains("admin_ave_abnormal 3"),
-        "no link past the last page (index 2)"
+        "no link past the window (index 2)"
     );
     assert!(
         !page0.contains("Page: 1/") && !page0.contains("value=\"Last\""),
@@ -1088,18 +1088,18 @@ fn ave_menu_pager_is_the_numbered_default_handler() {
     );
 
     // The final page is reachable and populated.
-    on_packet(&mut world, 1, build_admin("ave_abnormal 2"));
+    on_packet(&mut world, 1, build_admin("ave_abnormal 13"));
     let last = drain(&mut rx)
         .iter()
         .filter_map(|p| decode_npc_html(p))
         .next()
         .expect("last page html");
     assert!(
-        last.contains("bypass admin_ave_abnormal BR_Y_3_ACCESSORY_NECKRACE"),
+        last.contains("bypass admin_ave_abnormal SHINING_TRIANGLE"),
         "the last page holds the tail of the enum"
     );
     assert!(
-        last.contains("<td>3</td>") && last.contains("admin_ave_abnormal 0"),
+        last.contains("<td>14</td>") && last.contains("admin_ave_abnormal 0"),
         "and pages back to the first"
     );
 }

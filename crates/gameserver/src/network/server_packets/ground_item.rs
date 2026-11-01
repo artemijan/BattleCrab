@@ -1,4 +1,4 @@
-//! Ground-item packets (Classic layouts): `SpawnItem` (an item already lying in
+//! Ground-item packets (Essence layouts): `SpawnItem` (an item already lying in
 //! view when you enter its region), `DropItem` (a fresh drop, with the toss
 //! animation from a dropper), and `GetItem` (the pickup animation). A ground
 //! item keeps neither augmentation nor soul crystal options (the instance is
@@ -37,6 +37,7 @@ pub fn spawn_item(it: &GroundItemView) -> Vec<u8> {
     w.write_u8(it.enchant as u8);
     w.write_u8(0); // augmentation present
     w.write_u8(0); // regular soul crystal option count
+    w.write_u8(0);
     w.into_bytes()
 }
 
@@ -52,10 +53,13 @@ pub fn drop_item(dropper_object_id: i32, it: &GroundItemView) -> Vec<u8> {
     w.write_i32(it.z);
     w.write_u8(it.stackable as u8);
     w.write_i64(it.count);
-    w.write_u8(0);
+    w.write_i32(0);
+    w.write_u8((it.enchant > 0) as u8);
+    w.write_i32(0);
     w.write_u8(it.enchant as u8);
     w.write_u8(0); // augmentation present
     w.write_u8(0); // regular soul crystal option count
+    w.write_u8(0);
     w.into_bytes()
 }
 
@@ -69,4 +73,35 @@ pub fn get_item(player_object_id: i32, item_object_id: i32, x: i32, y: i32, z: i
     w.write_i32(y);
     w.write_i32(z);
     w.into_bytes()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn view(enchant: i32) -> GroundItemView {
+        GroundItemView {
+            object_id: 1,
+            display_id: 57,
+            x: 0,
+            y: 0,
+            z: 0,
+            stackable: true,
+            count: 10,
+            enchant,
+        }
+    }
+
+    /// `DropItem`: after the count, `d 0, c isEnchanted, d 0`, the
+    /// enchant/augment/soul bytes and a closing 0; `SpawnItem` gains the 0.
+    #[test]
+    fn essence_tails() {
+        let drop = drop_item(9, &view(4));
+        assert_eq!(drop.len(), 1 + 6 * 4 + 1 + 8 + 4 + 1 + 4 + 4);
+        assert_eq!(drop[34..], [0, 0, 0, 0, 1, 0, 0, 0, 0, 4, 0, 0, 0]);
+        assert_eq!(drop_item(9, &view(0))[38], 0);
+        let spawn = spawn_item(&view(4));
+        assert_eq!(spawn.len(), 1 + 5 * 4 + 4 + 8 + 4 + 4);
+        assert_eq!(spawn[spawn.len() - 4..], [4, 0, 0, 0]);
+    }
 }

@@ -327,7 +327,7 @@ pub(super) fn toggle_flag_on_target(
 }
 
 /// Entries per page of the effect list — Java's `PageBuilder.newBuilder(…, 100,
-/// …)`. The 206 effects page as 100/100/6, and a full page of Java's markup
+/// …)`. The 1,305 effects page as thirteen 100s and a 5, and a full page of Java's markup
 /// renders to ~11k characters, clear of the ~17k a `NpcHtmlMessage` may not
 /// exceed.
 const AVE_PAGE_SIZE: usize = 100;

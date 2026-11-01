@@ -232,6 +232,7 @@ pub(crate) fn npc_info_bytes(world: &World, npc_id: i32) -> Option<bytes::Bytes>
         &world.cfg.champion,
         &visuals,
         clan,
+        world.cfg.general.team_abnormal_effects(),
     )))
 }
 

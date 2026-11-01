@@ -252,6 +252,12 @@ pub struct GeneralConfig {
     /// instance's exit location.
     pub restore_player_instance: bool,
 
+    /// `BlueTeamAbnormalEffect` / `RedTeamAbnormalEffect` (dist
+    /// `H_B_SPIRITWIND_AVE` / `VP_KEEP`) as client ids: with both set, a
+    /// creature on a team shows the colour as an abnormal visual effect
+    /// instead of the TEAM byte. An empty value disables it.
+    pub blue_team_abnormal_effect: Option<i16>,
+    pub red_team_abnormal_effect: Option<i16>,
     // --- Quests ---
     /// `OrderQuestListByQuestId` (dist **True**) — sort the NPC's quest-choice
     /// window by quest id. Java builds a `TreeMap` keyed by id, so it also
@@ -643,6 +649,15 @@ pub struct GeneralConfig {
 }
 
 impl GeneralConfig {
+    /// `[blue, red]` team abnormal effects, `None` unless both are set —
+    /// Java tests both before using either.
+    pub fn team_abnormal_effects(&self) -> Option<[i16; 2]> {
+        Some([
+            self.blue_team_abnormal_effect?,
+            self.red_team_abnormal_effect?,
+        ])
+    }
+
     pub fn load() -> Self {
         Self::load_from("")
     }
@@ -736,6 +751,12 @@ impl GeneralConfig {
             eject_dead_player_time_min: p.get_int("EjectDeadPlayerTime", 1),
             instance_finish_time_min: p.get_int("DefaultFinishTime", 5),
             restore_player_instance: p.get_bool("RestorePlayerInstance", false),
+            blue_team_abnormal_effect: crate::model::skill::abnormal::abnormal_visual_client_id(
+                p.get_string("BlueTeamAbnormalEffect", "").trim(),
+            ),
+            red_team_abnormal_effect: crate::model::skill::abnormal::abnormal_visual_client_id(
+                p.get_string("RedTeamAbnormalEffect", "").trim(),
+            ),
             order_quest_list_by_quest_id: p.get_bool("OrderQuestListByQuestId", true),
             auto_delete_invalid_quest_data: p.get_bool("AutoDeleteInvalidQuestData", false),
             no_quests: false,

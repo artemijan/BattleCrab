@@ -70,7 +70,14 @@ pub(super) fn admin_gmchat(world: &mut World, client_id: u32, object_id: i32, ar
         return;
     };
     // Java passes a null sender (object id 0); the name carries the display.
-    let say = server_packets::creature_say(0, crate::enums::ChatType::Alliance, &name, &text, None);
+    let say = server_packets::creature_say(
+        0,
+        crate::enums::ChatType::Alliance,
+        &name,
+        &text,
+        None,
+        None,
+    );
     for cs in world.clients.values() {
         if let ClientSession::InGame(s) = cs
             && world

@@ -79,7 +79,7 @@ fn clan_war_declare_and_mutual() {
     assert!(!clans::mutual_war_between(&world, 5000, 5001));
     assert_eq!(
         clans::war_relation_bits(&world, 3001, 3003),
-        0x4000,
+        0x2000,
         "attacker shows the declared sword"
     );
     assert_eq!(
@@ -105,8 +105,8 @@ fn clan_war_declare_and_mutual() {
     assert!(clans::mutual_war_between(&world, 5000, 5001));
     assert!(pvp::check_if_pvp(&world, 3001, 3003));
     assert!(pvp::is_player_auto_attackable(&world, 3001, 3003));
-    assert_eq!(clans::war_relation_bits(&world, 3001, 3003), 0xC000);
-    assert_eq!(clans::war_relation_bits(&world, 3003, 3001), 0xC000);
+    assert_eq!(clans::war_relation_bits(&world, 3001, 3003), 0x6000);
+    assert_eq!(clans::war_relation_bits(&world, 3003, 3001), 0x6000);
 
     // Redeclaring against a mutual war is refused (plain-text SM 1983).
     clans::handle_request_start_pledge_war(&mut world, 1, &name_body("Clan5001"));

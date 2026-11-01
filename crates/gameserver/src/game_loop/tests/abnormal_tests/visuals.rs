@@ -147,6 +147,7 @@ fn npc_info_carries_the_mobs_abnormal_visuals() {
             &world.cfg.champion,
             &abnormal::visual_effects(world, NPC_OID),
             None,
+            world.cfg.general.team_abnormal_effects(),
         )
     };
 
@@ -177,8 +178,9 @@ fn npc_info_carries_the_mobs_abnormal_visuals() {
         4,
         "an i16 count and one i16 id"
     );
-    // The tail carries the count and the id, little-endian.
-    let tail = &stunned[stunned.len() - 5..];
+    // ABNORMALS is the last block (after VISUAL_STATE and SHOW_NAME): the
+    // count and the id, little-endian.
+    let tail = &stunned[stunned.len() - 4..];
     assert_eq!(i16::from_le_bytes([tail[0], tail[1]]), 1, "one effect");
     assert_eq!(i16::from_le_bytes([tail[2], tail[3]]), 1, "its client id");
 
@@ -213,7 +215,15 @@ fn npc_info_carries_the_team_and_display_effect() {
     let build = |world: &World| {
         let v = NpcView::of(&world.objects, NPC_OID).expect("a live mob");
         let t = v.npc.template(world).expect("its template");
-        server_packets::npc_info(&v, t, &world.cfg.npc, &world.cfg.champion, &[], None)
+        server_packets::npc_info(
+            &v,
+            t,
+            &world.cfg.npc,
+            &world.cfg.champion,
+            &[],
+            None,
+            world.cfg.general.team_abnormal_effects(),
+        )
     };
     let clean = build(&world);
 

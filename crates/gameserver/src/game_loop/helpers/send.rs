@@ -89,8 +89,14 @@ pub(crate) fn send_message(world: &World, client_id: u32, text: &str) {
 /// Java `Broadcast.toAllOnlinePlayers(text, false)` — a yellow announcement
 /// line to every player in the world.
 pub(crate) fn announce_to_all_online(world: &World, text: &str) {
-    let packet =
-        server_packets::creature_say(0, crate::enums::ChatType::Announcement, "", text, None);
+    let packet = server_packets::creature_say(
+        0,
+        crate::enums::ChatType::Announcement,
+        "",
+        text,
+        None,
+        None,
+    );
     world.broadcast_to_all_online(&packet);
 }
 

@@ -1153,6 +1153,7 @@ pub(crate) fn on_raid_attacked_loot_rights(world: &mut World, npc_oid: i32, atta
                     "",
                     "You have looting rights!",
                     None,
+                    None,
                 ),
             );
         }

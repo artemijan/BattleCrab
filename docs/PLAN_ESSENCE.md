@@ -285,6 +285,19 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     `sendDamageMessage` sends on every hit, miss and immune target, along
     with that method's elemental-damage line. Resurrection by payment (the
     `Die` payment block) is an E9 item.
+  - Done (G3, second part): DropItem and SpawnItem carry the Essence tails.
+    CreatureSay appends the player-sender tail (clan-chat byte, rank tier,
+    castle, the share slot, mentee, chat background) or one 0 byte. Ranking,
+    mentoring, character styles and location sharing are not ported, so
+    those fields read as none. NpcInfo and SummonInfo send 40 mask bits, a
+    long relation and long HP, and SHOW_NAME. `BlueTeamAbnormalEffect` and
+    `RedTeamAbnormalEffect` are read, and with both set, an NPC's team rides
+    ABNORMALS rather than TEAM. The `AbnormalVisualEffect` table is
+    regenerated from Essence (1,305 names; no shared id moved), because the
+    team defaults name effects the Salvation table lacked. NpcInfo now writes
+    VISUAL_STATE before ABNORMALS, as Java always has. The war relation bits
+    take Essence's values (DECLARED 0x2000, MUTUAL 0x6000); the surveillance
+    bit waits on the surveillance list (E9).
 
 ### E5 — Stats and combat (2 weeks)
 - 58 new Stat keys; finalizer changes (accuracy and evasion lose their DEX and
@@ -308,8 +321,8 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
 - **Souls:** light/shadow.
 - **Conditions and targets:** the condition, target and affect deltas, and
   the `BALAKAS_SCOPE` → `VALAKAS_SCOPE` latent bug.
-- **Enums:** regenerate `AbnormalType`/`AbnormalVisualEffect` and test them
-  against Essence, not interlude_classic.
+- **Enums:** regenerate `AbnormalType` and test it against Essence, not
+  interlude_classic. (`AbnormalVisualEffect` was regenerated in E4 G3.)
 - **Other systems:** ammunition skills, the new skill trees and the
   `SkillCaster` drift.
 - **Star skill enchant:** `SkillEnchantData`, sub-levels 1001–1003 and the

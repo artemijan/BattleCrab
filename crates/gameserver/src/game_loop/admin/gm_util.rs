@@ -141,8 +141,18 @@ pub(super) fn admin_targetsay(world: &mut World, client_id: u32, object_id: i32,
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
     };
-    let say =
-        server_packets::creature_say(target, crate::enums::ChatType::General, &name, &text, None);
+    let say = server_packets::creature_say(
+        target,
+        crate::enums::ChatType::General,
+        &name,
+        &text,
+        None,
+        crate::game_loop::social::chat::player_say_tail(
+            world,
+            target,
+            crate::enums::ChatType::General,
+        ),
+    );
     broadcast::broadcast_including_self(world, target, &say);
 }
 

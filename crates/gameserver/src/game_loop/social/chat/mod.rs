@@ -343,8 +343,14 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
     match chat_type {
         ChatType::General => {
             // ChatGeneral: everyone within 1250 units + the speaker.
-            let say =
-                server_packets::creature_say(sender_oid, chat_type, &sender_name, &pkt.text, None);
+            let say = server_packets::creature_say(
+                sender_oid,
+                chat_type,
+                &sender_name,
+                &pkt.text,
+                None,
+                player_say_tail(world, sender_oid, chat_type),
+            );
             let Some(&from_pos) = world.objects.get_component::<Position>(&sender_oid) else {
                 return;
             };
@@ -428,8 +434,14 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
             // map-region *tile group* (`MapRegionManager.getMapRegionLocId`),
             // speaker included. Region identity = the region entry; two off-map
             // players share Java's `0` bucket (both `None` here).
-            let say =
-                server_packets::creature_say(sender_oid, chat_type, &sender_name, &pkt.text, None);
+            let say = server_packets::creature_say(
+                sender_oid,
+                chat_type,
+                &sender_name,
+                &pkt.text,
+                None,
+                player_say_tail(world, sender_oid, chat_type),
+            );
             let Some(from_pos) = world.objects.get_component::<Position>(&sender_oid) else {
                 return;
             };
@@ -514,6 +526,7 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                     &sender_name,
                     &pkt.text,
                     Some((mask, sender_level)),
+                    player_say_tail(world, sender_oid, chat_type),
                 ),
             );
             helpers::send_to_client(
@@ -525,13 +538,20 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                     &format!("->{receiver_name}"),
                     &pkt.text,
                     Some((mask, sender_level)),
+                    player_say_tail(world, sender_oid, chat_type),
                 ),
             );
         }
         ChatType::Party => {
             // ChatParty — `party.broadcastCreatureSay` (speaker included).
-            let say =
-                server_packets::creature_say(sender_oid, chat_type, &sender_name, &pkt.text, None);
+            let say = server_packets::creature_say(
+                sender_oid,
+                chat_type,
+                &sender_name,
+                &pkt.text,
+                None,
+                player_say_tail(world, sender_oid, chat_type),
+            );
             if !super::super::party::party_say(world, sender_oid, &say) {
                 helpers::send_sm_bare_to_client(world, client_id, sm_ids::YOU_ARE_NOT_IN_A_PARTY);
             }
@@ -565,15 +585,27 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
             if !may_speak {
                 return;
             }
-            let say =
-                server_packets::creature_say(sender_oid, chat_type, &sender_name, &pkt.text, None);
+            let say = server_packets::creature_say(
+                sender_oid,
+                chat_type,
+                &sender_name,
+                &pkt.text,
+                None,
+                player_say_tail(world, sender_oid, chat_type),
+            );
             super::super::party::command_channel::broadcast_to_cc(world, cc_id, &say);
         }
         ChatType::PartyMatchRoom => {
             // ChatPartyMatchRoom — `CreatureSay` to every member of the room the
             // speaker is in (speaker included), G30.
-            let say =
-                server_packets::creature_say(sender_oid, chat_type, &sender_name, &pkt.text, None);
+            let say = server_packets::creature_say(
+                sender_oid,
+                chat_type,
+                &sender_name,
+                &pkt.text,
+                None,
+                player_say_tail(world, sender_oid, chat_type),
+            );
             if let Some(room_id) = world.matching_rooms.room_id_of(sender_oid) {
                 let members = world
                     .matching_rooms
@@ -595,6 +627,7 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                     &sender_name,
                     &pkt.text,
                     None,
+                    player_say_tail(world, sender_oid, chat_type),
                 );
                 super::super::clans::broadcast_to_clan(world, clan_id, &say);
             } else {
@@ -735,7 +768,14 @@ fn world_chat(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
     // (`!player.getBlockList().isBlockAll() &&
     // !player.getBlockList().isInBlockList(this)`), so it is the listener's
     // list here exactly as on every other channel. The method name is the trap.
-    let say = server_packets::creature_say(sender_oid, ChatType::World, sender_name, text, None);
+    let say = server_packets::creature_say(
+        sender_oid,
+        ChatType::World,
+        sender_name,
+        text,
+        None,
+        player_say_tail(world, sender_oid, ChatType::World),
+    );
     let listeners: Vec<u32> = world
         .clients
         .iter()
@@ -811,8 +851,14 @@ fn hero_voice(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
     }
     // `!BlockList.isBlocked(player, activeChar)` — the *listener's* list, one
     // way only, speaker included (`World.getPlayers` is everyone).
-    let say =
-        server_packets::creature_say(sender_oid, ChatType::HeroVoice, sender_name, text, None);
+    let say = server_packets::creature_say(
+        sender_oid,
+        ChatType::HeroVoice,
+        sender_name,
+        text,
+        None,
+        player_say_tail(world, sender_oid, ChatType::HeroVoice),
+    );
     let listeners: Vec<u32> = world
         .clients
         .iter()
@@ -832,6 +878,26 @@ fn hero_voice(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
 /// The `CreatureSay` whisper-tail relation mask (receiver's view of the
 /// sender). Only the friend bit (0x01) is representable so far — the
 /// clan/mentor/ally bits need their systems.
+/// The `CreatureSay` tail for `sender` speaking on `chat_type`, `None` when the
+/// sender is not a player. Ranking, mentoring and character styles are not
+/// ported, so the tier, the mentee flag and the background are those of a
+/// player with none.
+pub(crate) fn player_say_tail(
+    world: &World,
+    sender: i32,
+    chat_type: ChatType,
+) -> Option<server_packets::PlayerSayTail> {
+    if !world.objects.has_component::<Player>(&sender) {
+        return None;
+    }
+    let clan = world.clans.get(&clan_of_or_zero(world, sender));
+    Some(server_packets::PlayerSayTail {
+        clan_chat: clan.is_some() && matches!(chat_type, ChatType::Clan | ChatType::Alliance),
+        castle_id: clan.map_or(0, |c| c.castle_id as u8),
+        ..Default::default()
+    })
+}
+
 fn whisper_relation_mask(world: &World, sender_oid: i32, receiver_oid: i32) -> u8 {
     if helpers::is_friend(world, sender_oid, receiver_oid) {
         0x01
