@@ -839,7 +839,7 @@ fn round_end_banks_trade_points() {
         .get_component::<PlayerVariables>(&100)
         .unwrap()
         .get_int(crate::game_loop::olympiad::UNCLAIMED_POINTS_VAR, 0);
-    assert_eq!(banked, 90, "hero (30) + rank-1 (60) trade points");
+    assert_eq!(banked, 500, "hero (300) + rank-1 (200) trade points");
 }
 
 #[test]
@@ -868,7 +868,7 @@ fn round_end_banks_offline_nobles_to_the_db() {
         })
         .expect("offline noble's points written to character_variables");
     assert_eq!(char_id, 200);
-    assert_eq!(value, "90", "hero (30) + rank-1 (60)");
+    assert_eq!(value, "500", "hero (300) + rank-1 (200)");
 }
 
 #[test]
