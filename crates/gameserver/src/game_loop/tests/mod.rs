@@ -98,7 +98,6 @@ mod death_buff_tests;
 mod death_drop_tests;
 mod defence_crit_tests;
 mod dev_grid_config_tests;
-mod dr_chaos_tests;
 mod drop_parity_tests;
 mod duel_tests;
 mod effect_level_tests;
@@ -182,7 +181,6 @@ mod reduce_current_hp_tests;
 mod reflect_tests;
 mod resist_tests;
 mod resurrection_tests;
-mod sailren_tests;
 mod sayune_tests;
 mod script_hook_tests;
 mod second_class_transfer_tests;
@@ -1668,32 +1666,6 @@ fn register_npc_vitals(
     world.data.npc_data.insert_for_test(t);
 }
 
-/// The quest-drop beat: spawn `npc_id` at `(x, y, 0)` with `level`, arm `roll`
-/// as the next forced random — the drop/chance roll the kill then consumes —
-/// and kill it for the fixture player, 3001. `mob_oid` must be fresh: a corpse
-/// stays in the world, so a reused id would land the second kill on the first
-/// carcass.
-fn kill_mob_at(
-    world: &mut World,
-    mob_oid: i32,
-    npc_id: i32,
-    level: i32,
-    x: i32,
-    y: i32,
-    roll: i32,
-) {
-    add_test_npc(world, mob_oid, npc_id, "Monster", level, x, y, 0);
-    world.force_roll(roll);
-    game_loop::npc::npc_do_die(world, mob_oid, 3001);
-}
-
-/// [`kill_mob_at`] at the spot these fixtures put a mob by default, `(30, 0, 0)`
-/// — far enough from the player at the origin not to aggro, close enough to
-/// stay in the same region.
-fn kill_mob(world: &mut World, mob_oid: i32, npc_id: i32, level: i32, roll: i32) {
-    kill_mob_at(world, mob_oid, npc_id, level, 30, 0, roll);
-}
-
 fn add_test_npc(
     world: &mut World,
     object_id: i32,
@@ -3036,6 +3008,85 @@ fn add_quest_items(world: &mut World, ids: &[(i32, &str, bool)]) {
     }
 }
 
+/// A collection quest for the engine tests, shaped like Salvation's Q623 The
+/// Finest Food. Talking to [`Self::NPC`] creates the state and the `start`
+/// event starts it. Each [`Self::MOB`] kill then pays one [`Self::ITEM`]
+/// through `giveItemRandomly`. Essence's own quests arrive in E9 and E12.
+struct CollectionTestQuest;
+
+impl CollectionTestQuest {
+    const ID: i32 = 900;
+    const NAME: &'static str = "CollectionTest";
+    const NPC: i32 = 31521;
+    const MOB: i32 = 21315;
+    const ITEM: i32 = 7200;
+
+    /// Registers the quest and its item in `world`, alone.
+    fn install(world: &mut World) {
+        world.quests = Arc::new(crate::game_loop::quests::QuestRegistry::new(vec![
+            Arc::new(CollectionTestQuest),
+        ]));
+        add_quest_items(world, &[(Self::ITEM, "Buffalo Meat", true)]);
+    }
+
+    /// Talks `cid` into the quest through the NPC at `npc_oid`.
+    fn start(world: &mut World, cid: u32, npc_oid: i32) {
+        handle_request_bypass_to_server(
+            world,
+            cid,
+            &bypass_body(&format!("npc_{npc_oid}_Script {}", Self::NAME)),
+        );
+        handle_request_bypass_to_server(
+            world,
+            cid,
+            &bypass_body(&format!("npc_{npc_oid}_Script {} start", Self::NAME)),
+        );
+    }
+}
+
+impl crate::game_loop::quests::QuestScript for CollectionTestQuest {
+    fn id(&self) -> i32 {
+        Self::ID
+    }
+    fn name(&self) -> &'static str {
+        Self::NAME
+    }
+    fn html_dir(&self) -> &'static str {
+        ""
+    }
+    fn start_npcs(&self) -> &[i32] {
+        &[Self::NPC]
+    }
+    fn talk_npcs(&self) -> &[i32] {
+        &[Self::NPC]
+    }
+    fn kill_npcs(&self) -> &[i32] {
+        &[Self::MOB]
+    }
+    fn quest_items(&self) -> &[i32] {
+        &[Self::ITEM]
+    }
+    fn on_talk(&self, ctx: &mut crate::game_loop::quests::QuestCtx) -> Option<String> {
+        ctx.ensure_qs();
+        None
+    }
+    fn on_event(
+        &self,
+        ctx: &mut crate::game_loop::quests::QuestCtx,
+        event: &str,
+    ) -> Option<String> {
+        if event == "start" && ctx.has_qs() && ctx.is_created() {
+            ctx.start_quest();
+        }
+        None
+    }
+    fn on_kill(&self, ctx: &mut crate::game_loop::quests::QuestCtx) {
+        if ctx.has_qs() && ctx.is_cond(1) {
+            ctx.give_item_randomly(Self::ITEM, 1, 100, 1.0, true);
+        }
+    }
+}
+
 /// Register a stackable shot item with a specific `ItemHandler` (e.g. a fishing
 /// shot) and a `default_action`.
 fn add_shot_item(
@@ -3091,11 +3142,6 @@ fn quest_started(world: &World, player: i32, quest: &str) -> bool {
 /// a missing var and an unparseable one all read 0.
 fn quest_var_int(world: &World, player: i32, quest: &str, var: &str) -> i32 {
     quest_of(world, player, quest).map_or(0, |qs| qs.get_int(var))
-}
-
-/// The stored `state` byte of `player`'s `quest` (`model::quest::state::*`).
-fn quest_state(world: &World, player: i32, quest: &str) -> Option<u8> {
-    quest_of(world, player, quest).map(|qs| qs.state)
 }
 
 fn quest_cond(world: &World, player: i32, quest: &str) -> Option<i32> {

@@ -142,6 +142,13 @@ zero missing-key warnings** (`config_boot_warnings`).
   `underground_coliseum` is dropped. The Orc Fortress seed writes `owner` 0,
   because Java's row puts a timestamp there. The paperdoll needs no
   migration: slots 37–58 are new values in `items.loc_data`, not a remap.
+  D9 is done for the 28 Salvation quests Essence lacks, along with Sailren
+  (and its altar) and Dr. Chaos, the bosses Essence dropped. The engine tests
+  that rode on Q623 now use a test-only collection quest. The five instances
+  (Labyrinth of Belis, Harnak, Evil Incubator, Fortress of the Dead, Chamber
+  of Prophecies) are left for E3: each one belongs to an S8 class-chain quest
+  that E3 removes. The area AI Essence lacks (Primeval Isle, Pagan Temple,
+  Beast Farm and others) is E12's.
 
 ### E3 — Classes, races, levels; Salvation removals (1–1½ weeks)
 - **Roster and races:**

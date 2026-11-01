@@ -175,7 +175,6 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             // was down. Must run *here*, once the data has landed — the
             // static world (`spawn_all`, geo) is already up before the loop.
             crate::game_loop::grand_boss::resolve_at_boot(world);
-            crate::game_loop::dr_chaos::resolve_at_boot(world);
         }
         // `CursedWeaponsManager.load()` returns before reading anything when
         // `AllowCursedWeapons` is off, so the manager holds no weapons and the

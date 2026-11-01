@@ -33,7 +33,6 @@ pub mod clan_hall_door_manager;
 pub mod clan_hall_manager;
 pub mod clan_master;
 mod den_of_evil;
-mod dr_chaos_talk;
 mod elroki_teleporters;
 mod evil_incubator;
 pub mod feedable_beasts;
@@ -59,34 +58,6 @@ mod pagan_teleporters;
 mod plains_of_dion;
 pub mod primeval_isle;
 mod pytan;
-pub mod q00032_an_obvious_lie;
-pub mod q00033_make_a_pair_of_dress_shoes;
-pub mod q00034_in_search_of_cloth;
-pub mod q00035_find_glittering_jewelry;
-pub mod q00036_make_a_sewing_kit;
-pub mod q00037_make_formal_wear;
-pub mod q00042_help_the_uncle;
-pub mod q00043_help_the_sister;
-pub mod q00044_help_the_son;
-pub mod q00109_in_search_of_the_nest;
-pub mod q00110_to_the_primeval_isle;
-pub mod q00111_elrokian_hunters_proof;
-pub mod q00124_meeting_the_elroki;
-pub mod q00125_the_name_of_evil_1;
-pub mod q00126_the_name_of_evil_2;
-pub mod q00210_obtain_a_wolf_pet;
-pub mod q00344_1000_years_the_end_of_lamentation;
-pub mod q00420_little_wing;
-pub mod q00421_little_wings_big_adventure;
-pub mod q00617_gather_the_flames;
-pub mod q00620_four_goblets;
-pub mod q00622_specialty_liquor_delivery;
-pub mod q00623_the_finest_food;
-pub mod q00641_attack_sailren;
-pub mod q00642_a_powerful_primeval_creature;
-pub mod q00643_rise_and_fall_of_the_elroki_tribe;
-pub mod q00662_a_game_of_cards;
-pub mod q00688_defeat_the_elrokian_raiders;
 pub mod q10331_start_of_fate;
 pub mod q10338_seize_your_destiny;
 pub mod q10360_certification_of_fate;
@@ -94,7 +65,6 @@ pub mod q10751_winds_of_fate_encounters;
 pub mod q10752_winds_of_fate_a_promise;
 pub mod q10753_winds_of_fate_choices;
 pub mod quest_common;
-pub mod sailren_altar;
 pub mod shadow_weapons;
 pub(crate) mod sin_eater;
 mod teleport_to_race_track;
@@ -114,36 +84,6 @@ use crate::game_loop::quests::{QuestRegistry, QuestScript};
 /// constructor self-registration, collapsed into one boot-time list.
 pub fn build_registry() -> QuestRegistry {
     let scripts: Vec<Arc<dyn QuestScript>> = vec![
-        Arc::new(q00032_an_obvious_lie::Q00032AnObviousLie),
-        Arc::new(q00033_make_a_pair_of_dress_shoes::Q00033MakeAPairOfDressShoes),
-        Arc::new(q00034_in_search_of_cloth::Q00034InSearchOfCloth),
-        Arc::new(q00035_find_glittering_jewelry::Q00035FindGlitteringJewelry),
-        Arc::new(q00036_make_a_sewing_kit::Q00036MakeASewingKit),
-        Arc::new(q00037_make_formal_wear::Q00037MakeFormalWear),
-        Arc::new(q00042_help_the_uncle::Q00042HelpTheUncle),
-        Arc::new(q00043_help_the_sister::Q00043HelpTheSister),
-        Arc::new(q00044_help_the_son::Q00044HelpTheSon),
-        Arc::new(q00109_in_search_of_the_nest::Q00109InSearchOfTheNest),
-        Arc::new(q00210_obtain_a_wolf_pet::Q00210ObtainAWolfPet),
-        Arc::new(q00620_four_goblets::Q00620FourGoblets),
-        Arc::new(q00623_the_finest_food::Q00623TheFinestFood),
-        Arc::new(q00617_gather_the_flames::Q00617GatherTheFlames),
-        Arc::new(q00622_specialty_liquor_delivery::Q00622SpecialtyLiquorDelivery),
-        Arc::new(q00688_defeat_the_elrokian_raiders::Q00688DefeatTheElrokianRaiders),
-        Arc::new(q00641_attack_sailren::Q00641AttackSailren),
-        Arc::new(q00642_a_powerful_primeval_creature::Q00642APowerfulPrimevalCreature),
-        Arc::new(q00110_to_the_primeval_isle::Q00110ToThePrimevalIsle),
-        Arc::new(q00124_meeting_the_elroki::Q00124MeetingTheElroki),
-        Arc::new(q00125_the_name_of_evil_1::Q00125TheNameOfEvil1),
-        Arc::new(q00126_the_name_of_evil_2::Q00126TheNameOfEvil2),
-        Arc::new(
-            q00643_rise_and_fall_of_the_elroki_tribe::Q00643RiseAndFallOfTheElrokiTribe::new(),
-        ),
-        Arc::new(q00111_elrokian_hunters_proof::Q00111ElrokianHuntersProof),
-        Arc::new(q00344_1000_years_the_end_of_lamentation::Q003441000YearsTheEndOfLamentation),
-        Arc::new(q00420_little_wing::Q00420LittleWing),
-        Arc::new(q00421_little_wings_big_adventure::Q00421LittleWingsBigAdventure),
-        Arc::new(q00662_a_game_of_cards::Q00662AGameOfCards),
         Arc::new(alliance_master::AllianceMaster),
         Arc::new(clan_master::ClanMaster),
         Arc::new(newbie_guide::NewbieGuide),
@@ -178,13 +118,11 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(teleport_to_race_track::TeleportToRaceTrack),
         Arc::new(antharas_heart::AntharasHeart),
         Arc::new(last_imperial_tomb::LastImperialTomb),
-        Arc::new(sailren_altar::SailrenAltar),
         Arc::new(baium::Baium),
         Arc::new(castle_chamberlain::CastleChamberlain),
         Arc::new(clan_hall_auctioneer::ClanHallAuctioneer),
         Arc::new(clan_hall_door_manager::ClanHallDoorManager),
         Arc::new(clan_hall_manager::ClanHallManager),
-        Arc::new(dr_chaos_talk::DrChaosTalk),
         Arc::new(teleport_with_charm::TeleportWithCharm),
         Arc::new(tvt::Tvt),
         // ai/areas — slice 1: talk/teleporter NPCs.

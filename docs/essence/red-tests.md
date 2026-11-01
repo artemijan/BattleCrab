@@ -12,6 +12,8 @@ Java and its datapack, never against what the port happens to produce.
 Recorded at the end of E1 (`cargo nextest run --workspace`): 3800 run,
 3515 passed, 285 failed (284 distinct names), 9 skipped.
 
+E2 deleted 6 of them with the Salvation quests they covered (D9): 279 left.
+
 ## E3 (39)
 
 | Module | Tests | Why |
@@ -127,7 +129,7 @@ Recorded at the end of E1 (`cargo nextest run --workspace`): 3800 run,
 | `game_loop::tests::teleport_cmds_tests` | 1 | the teleport list |
 | `game_loop::tests::wyvern_tests` | 2 | Essence pets and mounts |
 
-## E12 (84)
+## E12 (78)
 
 | Module | Tests | Why |
 |---|---|---|
@@ -161,9 +163,6 @@ Recorded at the end of E1 (`cargo nextest run --workspace`): 3800 run,
 | `game_loop::tests::npc_regen_tests` | 1 | NPC templates |
 | `game_loop::tests::others_scripts_tests` | 9 | AI scripts and html |
 | `game_loop::tests::player_actions_tests` | 2 | content |
-| `game_loop::tests::quests_tests::high_level` | 1 | quests |
-| `game_loop::tests::quests_tests::story` | 4 | quests |
-| `game_loop::tests::quests_tests::trials::pet_quest` | 1 | quests |
 | `game_loop::tests::quests_tests::tutorial` | 1 | quests |
 | `game_loop::tests::raid_curse_tests` | 1 | raid content |
 | `game_loop::tests::shop_stock_tests` | 3 | buy lists |

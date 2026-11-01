@@ -164,33 +164,26 @@ fn ex_send_selected_quest_zone_id_sets_field() {
 #[test]
 fn quest_abort_wipes_state_and_items() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    add_test_npc(&mut world, NPC_OID, 31521, "Folk", 70, 100, 0, 0);
+    CollectionTestQuest::install(&mut world);
+    add_test_npc(
+        &mut world,
+        NPC_OID,
+        CollectionTestQuest::NPC,
+        "Folk",
+        70,
+        100,
+        0,
+        0,
+    );
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 71;
 
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script Q00623_TheFinestFood")),
-    );
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!(
-            "npc_{NPC_OID}_Script Q00623_TheFinestFood 31521-03.htm"
-        )),
-    );
-    // Buffalo Meat, one of the quest's three ingredients.
-    inventory::add_inventory_item(&mut world, 3001, 7200, 5).unwrap();
+    CollectionTestQuest::start(&mut world, 1, NPC_OID);
+    inventory::add_inventory_item(&mut world, 3001, CollectionTestQuest::ITEM, 5).unwrap();
     drain(&mut rx);
     drain_db(&mut db_rx);
 
     let mut w = PacketWriter::new();
-    w.write_i32(623);
+    w.write_i32(CollectionTestQuest::ID);
     on_packet(&mut world, 1, {
         let mut v = vec![cop::REQUEST_QUEST_ABORT];
         v.extend(w.into_bytes());
@@ -204,7 +197,7 @@ fn quest_abort_wipes_state_and_items() {
             .get_component::<model::components::social::Quests>(&3001)
             .unwrap()
             .0
-            .contains_key("Q00623_TheFinestFood"),
+            .contains_key(CollectionTestQuest::NAME),
         "abort forgets the quest"
     );
     assert_eq!(
@@ -212,7 +205,7 @@ fn quest_abort_wipes_state_and_items() {
             .objects
             .get_component::<Inventory>(&3001)
             .unwrap()
-            .count_of(7200),
+            .count_of(CollectionTestQuest::ITEM),
         0,
         "quest items destroyed"
     );

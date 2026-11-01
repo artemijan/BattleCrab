@@ -168,25 +168,3 @@ pub struct TamedBeastOf {
     /// check, +20 s per feeding, capped at 20 min. ≤ 0 → despawn.
     pub remaining_ticks: i32,
 }
-
-/// Dr. Chaos's paranoia timer (Java `_pissedOffTimer`, starts at 30). Lives on
-/// the Dr. Chaos NPC (32033); lingering players drain it, and at ≤0 he becomes
-/// the Gigantic Chaos Golem. (G23 slice 22, PLAN_G23_DR_CHAOS.md.)
-#[derive(Component, Debug, Clone, Copy)]
-pub struct DrChaosState {
-    pub pissed_off: i32,
-}
-
-/// The Gigantic Chaos Golem's idle clock (Java `_lastAttackVsGolem`). Lives on
-/// the golem NPC (25512); 30 minutes with no refresh despawns it back to Dr.
-/// Chaos.
-#[derive(Component, Debug, Clone, Copy)]
-pub struct DrChaosGolem {
-    pub last_attack_tick: u64,
-}
-
-/// Marks an NPC as part of the active Sailren wave encounter (its
-/// velociraptors, pterosaur, trex, and Sailren himself). The wave mobs also
-/// spawn in the open world, so the kill-chain only advances for tagged ones.
-#[derive(Component, Debug, Clone, Copy)]
-pub struct SailrenWaveMob;

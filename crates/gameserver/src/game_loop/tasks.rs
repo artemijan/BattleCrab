@@ -43,12 +43,10 @@ use crate::game_loop::npc::bosses::antharas;
 use crate::game_loop::npc::bosses::baium;
 use crate::game_loop::npc::bosses::boss_respawn;
 use crate::game_loop::npc::bosses::core_boss;
-use crate::game_loop::npc::bosses::dr_chaos;
 use crate::game_loop::npc::bosses::frintezza;
 use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::orfen;
 use crate::game_loop::npc::bosses::queen_ant;
-use crate::game_loop::npc::bosses::sailren;
 use crate::game_loop::npc::doors;
 use crate::game_loop::npc::minions;
 use crate::scheduler::ScheduledTask;
@@ -238,23 +236,6 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::BaiumCinematic { step } => baium::handle_cinematic_step(world, step),
             ScheduledTask::BaiumCheckAttack => baium::handle_check_attack(world),
             ScheduledTask::BaiumClearZone => baium::clear_zone(world),
-            ScheduledTask::SailrenBeginFight => sailren::begin_fight(world),
-            ScheduledTask::SailrenSpawn => sailren::handle_spawn_sailren(world),
-            ScheduledTask::SailrenAttackEnable { sailren_oid } => {
-                sailren::handle_attack_enable(world, sailren_oid)
-            }
-            ScheduledTask::DrChaosParanoia { dr_chaos_oid } => {
-                dr_chaos::handle_paranoia(world, dr_chaos_oid);
-            }
-            ScheduledTask::DrChaosTransform { dr_chaos_oid, step } => {
-                dr_chaos::handle_transform(world, dr_chaos_oid, step);
-            }
-            ScheduledTask::DrChaosGolemDespawn { golem_oid } => {
-                dr_chaos::handle_golem_despawn(world, golem_oid);
-            }
-            ScheduledTask::DrChaosReset => {
-                dr_chaos::handle_reset(world);
-            }
             ScheduledTask::AntharasSpawn => {
                 antharas::handle_spawn_timer(world);
             }

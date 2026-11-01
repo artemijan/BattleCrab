@@ -130,30 +130,6 @@ pub enum ScheduledTask {
     /// 15 minutes after Baium dies: despawn the exit cube and oust any
     /// stragglers still in the lair (Java's post-kill `CLEAR_ZONE`).
     BaiumClearZone,
-    /// The first Velociraptors enter, 60 s after the party is admitted.
-    SailrenBeginFight,
-    /// Sailren enters, 3 minutes after the Tyrannosaurus falls.
-    SailrenSpawn,
-    /// Sailren's intro invulnerability lifts — the fight begins.
-    SailrenAttackEnable {
-        sailren_oid: i32,
-    },
-    /// Dr. Chaos's paranoia tick (1 s while NORMAL) — drains the timer by the
-    /// nearby-player count and transforms at ≤0 (G23 slice 22).
-    DrChaosParanoia {
-        dr_chaos_oid: i32,
-    },
-    /// One beat of Dr. Chaos's transformation cinematic (beat 5 spawns golem).
-    DrChaosTransform {
-        dr_chaos_oid: i32,
-        step: u8,
-    },
-    /// The golem's 60 s idle check — reverts to Dr. Chaos after 30 idle min.
-    DrChaosGolemDespawn {
-        golem_oid: i32,
-    },
-    /// `reset_drchaos` — the golem's death window elapsed; Dr. Chaos returns.
-    DrChaosReset,
     /// One of Antharas's five-minute minion waves.
     AntharasMinionWave {
         antharas_oid: i32,
