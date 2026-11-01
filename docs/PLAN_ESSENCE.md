@@ -177,6 +177,10 @@ zero missing-key warnings** (`config_boot_warnings`).
   - Done: the S8 class chain, its five instances and Shadow Weapons. The
     shadow-item mana clock stays, because Essence's Java keeps it.
   - Done: the `SIXTH_CLASS_GROUP` checks and `DragonWeaponDefence`.
+  - Done: CHA and LUC. The stats, the template and dye fields, and the
+    `chaBonus` factor in the attack, defence, speed and max-vital finalizers
+    are gone. The packets that still carry the two slots (`UserInfo`
+    BASE_STATS, `GMViewCharacterInfo` and the four henna packets) write 0.
   - **Sayune stays.** Essence's Java keeps `SayuneZone`, `SayuneData` and the
     fly-move packets, but comments out the Awakened check, so
     `FreeJumpsForAll` (False) is the only gate. The datapack ships no maps and

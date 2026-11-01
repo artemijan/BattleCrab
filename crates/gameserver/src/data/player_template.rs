@@ -53,8 +53,6 @@ pub struct PlayerTemplate {
     pub base_int: i32,
     pub base_wit: i32,
     pub base_men: i32,
-    pub base_luc: i32,
-    pub base_cha: i32,
     /// Per-level max HP/MP/CP (`lvlUpgainData`), indexed by level.
     pub hp_table: Vec<f64>,
     pub mp_table: Vec<f64>,
@@ -407,8 +405,6 @@ fn parse_template(path: &std::path::Path, max_level: usize) -> Option<PlayerTemp
                     "baseINT" => t.base_int = int(),
                     "baseWIT" => t.base_wit = int(),
                     "baseMEN" => t.base_men = int(),
-                    "baseLUC" => t.base_luc = int(),
-                    "baseCHA" => t.base_cha = int(),
                     "basePAtk" => t.base_p_atk = int(),
                     "basePAtkSpd" => t.base_p_atk_spd = int(),
                     "baseMAtk" => t.base_m_atk = int(),
@@ -483,13 +479,12 @@ mod tests {
         for id in [190, 191] {
             assert!(data.get(id).is_some(), "Balthus class {id}");
         }
-        // LUC and CHA come from every template; `basePSkillCritRate` from none.
-        let evisc = data.get(190).unwrap();
-        assert_eq!((evisc.base_luc, evisc.base_cha), (34, 41));
-        assert!(data.class_ids().iter().all(|&id| {
-            let t = data.get(id).unwrap();
-            t.base_luc > 0 && t.base_cha > 0 && t.base_p_skill_crit_rate == 5
-        }));
+        // `basePSkillCritRate` comes from no template.
+        assert!(
+            data.class_ids()
+                .iter()
+                .all(|&id| data.get(id).unwrap().base_p_skill_crit_rate == 5)
+        );
     }
 
     /// Every class ships **both** collision boxes and they differ, so reading

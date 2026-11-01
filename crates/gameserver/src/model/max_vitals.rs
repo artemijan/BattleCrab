@@ -35,19 +35,18 @@ fn equipped_stat_sum(inventory: &Inventory, data: &GameData, stat: Stat) -> f64 
         .sum()
 }
 
-/// `conBonus · chaBonus` (or `menBonus · chaBonus`): the Max{Hp,Mp,Cp}
-/// finalizers read the player's **current** CON/MEN/CHA (`getCON()`, dyes and
+/// `conBonus` (or `menBonus`): the Max{Hp,Mp,Cp}
+/// finalizers read the player's **current** CON/MEN (`getCON()`, dyes and
 /// armor sets included), and a stat of 0 counts as a bonus of 1.
 fn vital_bonus(data: &GameData, base: &BaseStats, stat: BaseStat) -> f64 {
-    let own = if base.get(stat) > 0 {
+    if base.get(stat) > 0 {
         data.stat_bonus.bonus(stat, base.get(stat))
     } else {
         1.0
-    };
-    own * data.stat_bonus.bonus(BaseStat::Cha, base.cha)
+    }
 }
 
-/// `MaxHpFinalizer`: `mul·(baseHpMax(level)·CON·CHA bonus) + add`, plus each
+/// `MaxHpFinalizer`: `mul·(baseHpMax(level)·CON bonus) + add`, plus each
 /// equipped item's flat `maxHp` bonus (added *after* the buff `mul`, per Java —
 /// items aren't scaled by the buff). `inventory = None` for the pre-equip
 /// char-creation preview. The `mul`/`add` come from the buff modifier maps —
@@ -117,7 +116,7 @@ fn enchanted_armour_hp(inventory: &Inventory, data: &GameData) -> f64 {
         .sum()
 }
 
-/// `MaxMpFinalizer`: `mul·(baseMpMax(level)·MEN·CHA bonus) + add` + equipped `maxMp`.
+/// `MaxMpFinalizer`: `mul·(baseMpMax(level)·MEN bonus) + add` + equipped `maxMp`.
 pub fn calc_max_mp(
     data: &GameData,
     t: &PlayerTemplate,
@@ -135,7 +134,7 @@ pub fn calc_max_mp(
     mul * base + add + item
 }
 
-/// `MaxCpFinalizer`: `mul·(baseCpMax(level)·CON·CHA bonus) + add`. No item
+/// `MaxCpFinalizer`: `mul·(baseCpMax(level)·CON bonus) + add`. No item
 /// bonus — Java's `MaxCpFinalizer` has no paperdoll loop.
 pub fn calc_max_cp(
     data: &GameData,

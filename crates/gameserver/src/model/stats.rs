@@ -1,12 +1,12 @@
 //! Port of `model/stats/Stat.java` (`BaseStat`/`Stat` enums) — scoped to the
 //! subset G6 actually computes/modifies. Java's `Stat` has ~230 entries and
-//! `BaseStat` wraps 8 of them (`STR`/`INT`/`DEX`/`WIT`/`CON`/`MEN`/`CHA`/`LUC`);
+//! `BaseStat` wraps 6 of them (`STR`/`INT`/`DEX`/`WIT`/`CON`/`MEN`);
 //! grow both as later milestones need more names, exactly like the existing
 //! `UserInfoType`/`InventorySlot` enums in `enums.rs`.
 
 use enum_ordinalize::Ordinalize;
 
-/// The eight primary stats (Java `BaseStat`).
+/// The six primary stats (Java `BaseStat`; Essence has no CHA or LUC).
 ///
 /// `SkillMastery` round-trips a stat through a stored number, so this enum
 /// needs an ordinal both ways — but **this enum's**, not Java's (see
@@ -24,16 +24,14 @@ pub enum BaseStat {
     Int = 3,
     Wit = 4,
     Men = 5,
-    Cha = 6,
-    Luc = 7,
 }
 
 impl BaseStat {
     /// Parse the `<stat>` name a `SkillMastery` effect declares.
     ///
     /// **Deliberately by name, never by ordinal.** Java's `BaseStat` is
-    /// `STR, INT, DEX, WIT, CON, MEN, CHA, LUC`; this enum is
-    /// `Str, Dex, Con, Int, Wit, Men, Cha, Luc`. `SkillMastery` stores the *ordinal* and
+    /// `STR, INT, DEX, WIT, CON, MEN`; this enum is
+    /// `Str, Dex, Con, Int, Wit, Men`. `SkillMastery` stores the *ordinal* and
     /// `calcSkillMastery` reads it back with `BaseStat.values()[val]`, so
     /// copying Java's number across would silently select the wrong stat —
     /// Skill Mastery 331 (INT) would come out as DEX.
@@ -45,8 +43,6 @@ impl BaseStat {
             "INT" => Self::Int,
             "WIT" => Self::Wit,
             "MEN" => Self::Men,
-            "CHA" => Self::Cha,
-            "LUC" => Self::Luc,
             _ => return None,
         })
     }
@@ -60,8 +56,6 @@ impl BaseStat {
             BaseStat::Int => "INT",
             BaseStat::Wit => "WIT",
             BaseStat::Men => "MEN",
-            BaseStat::Cha => "CHA",
-            BaseStat::Luc => "LUC",
         }
     }
 }
@@ -631,7 +625,7 @@ mod tests {
     /// enum's, deliberately not Java's — see [`BaseStat::from_name`].
     #[test]
     fn base_stat_ordinals_round_trip() {
-        for name in ["STR", "DEX", "CON", "INT", "WIT", "MEN", "CHA", "LUC"] {
+        for name in ["STR", "DEX", "CON", "INT", "WIT", "MEN"] {
             let stat = BaseStat::from_name(name).expect(name);
             assert_eq!(BaseStat::from_ordinal(stat.ordinal()), Some(stat), "{name}");
         }

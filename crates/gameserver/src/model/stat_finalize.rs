@@ -123,8 +123,6 @@ pub(crate) fn compose_base_stats_from(
         int_: t.base_int + hs.int_ + sets.int_ as i32,
         wit: t.base_wit + hs.wit + sets.wit as i32,
         men: t.base_men + hs.men + sets.men as i32,
-        luc: t.base_luc + hs.luc + sets.luc as i32,
-        cha: t.base_cha + hs.cha + sets.cha as i32,
     }
 }
 

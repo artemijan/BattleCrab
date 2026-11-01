@@ -16,19 +16,19 @@ pub type HennaLine = (i32, i32, i64, i64, bool, i32);
 pub type HennaRemoveLine = (i32, i32, i64, i64);
 
 /// The order every henna packet (and `GMHennaInfo`) writes the base stats in.
-pub const HENNA_STAT_ORDER: [BaseStat; 8] = [
+/// Two more slots follow on the wire, LUC and CHA, which Essence no longer has
+/// and writes as 0.
+pub const HENNA_STAT_ORDER: [BaseStat; 6] = [
     BaseStat::Int,
     BaseStat::Str,
     BaseStat::Con,
     BaseStat::Men,
     BaseStat::Dex,
     BaseStat::Wit,
-    BaseStat::Luc,
-    BaseStat::Cha,
 ];
 
-/// The player's eight worn-henna stat sums, in [`HENNA_STAT_ORDER`].
-pub type HennaStatWire = [i16; 8];
+/// The player's six worn-henna stat sums, in [`HENNA_STAT_ORDER`].
+pub type HennaStatWire = [i16; 6];
 
 /// Port of `serverpackets/HennaInfo` — the worn-dye panel: per-stat totals, the
 /// worn slot count, and the worn dye ids. `dyes` = `(dye_id, allowed_for_class)`.
@@ -38,6 +38,8 @@ pub fn henna_info(sums: HennaStatWire, worn_slots: i32, dyes: &[(i32, bool)]) ->
     for v in sums {
         w.write_i16(v);
     }
+    w.write_i16(0); // LUC
+    w.write_i16(0); // CHA
     w.write_i32(worn_slots); // 3 - empty slots
     w.write_i32(dyes.len() as i32);
     for &(dye_id, allowed) in dyes {
@@ -89,9 +91,9 @@ pub fn henna_remove_list(adena: i64, worn_slots: i32, lines: &[HennaRemoveLine])
     w.into_bytes()
 }
 
-/// Eight `(current: i32, preview: i16)` stat pairs, in [`HENNA_STAT_ORDER`],
+/// Six `(current: i32, preview: i16)` stat pairs, in [`HENNA_STAT_ORDER`],
 /// for the item-info previews.
-pub type StatPreview = [(i32, i16); 8];
+pub type StatPreview = [(i32, i16); 6];
 
 /// Port of `serverpackets/HennaItemDrawInfo` — the "draw this dye" preview:
 /// costs + the current vs. after-adding stat columns.
@@ -112,6 +114,10 @@ pub fn henna_item_draw_info(
     for &(current, preview) in stats {
         w.write_i32(current);
         w.write_i16(preview);
+    }
+    for _luc_cha in 0..2 {
+        w.write_i32(0);
+        w.write_i16(0);
     }
     w.write_i32(dye.duration);
     w.into_bytes()
@@ -138,6 +144,10 @@ pub fn henna_item_remove_info(
     for &(current, preview) in stats {
         w.write_i32(current);
         w.write_i16(preview);
+    }
+    for _luc_cha in 0..2 {
+        w.write_i32(0);
+        w.write_i16(0);
     }
     w.write_i32(0);
     w.into_bytes()

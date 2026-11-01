@@ -305,9 +305,6 @@ impl Player {
         let dex_bonus = sb.bonus(BaseStat::Dex, base.dex);
         let int_bonus = sb.bonus(BaseStat::Int, base.int_);
         let wit_bonus = sb.bonus(BaseStat::Wit, base.wit);
-        // Salvation's `chaBonus`, a player-only factor in the P/M attack,
-        // P/M defence and both attack-speed finalizers.
-        let cha_bonus = sb.bonus(BaseStat::Cha, base.cha);
         // Java's stat display getters (`getPAtk`/`getPDef`/…) return `(int)
         // getValue()` — a truncation toward zero, *not* a round. The engine
         // stores the finalized double and the packet layer truncates (`as i32`
@@ -361,24 +358,22 @@ impl Player {
         combat.p_atk = finalize(
             mods,
             Stat::PhysicalAttack,
-            (p_atk_base + eq.enchant_p_atk + eq.body_p_atk) * str_bonus * level_mod * cha_bonus,
+            (p_atk_base + eq.enchant_p_atk + eq.body_p_atk) * str_bonus * level_mod,
         )
         .clamp(0.0, cap(caps.max_p_atk));
         combat.m_atk = finalize(
             mods,
             Stat::MagicalAttack,
-            (m_atk_base + eq.enchant_m_atk + eq.body_m_atk)
-                * (int_bonus * level_mod * cha_bonus).powf(2.2072),
+            (m_atk_base + eq.enchant_m_atk + eq.body_m_atk) * (int_bonus * level_mod).powf(2.2072),
         )
         .clamp(0.0, cap(caps.max_m_atk));
 
         // P/MDefenseFinalizer: (naked base + summed gear def − the naked defense
-        // of every occupied slot) × CHA bonus × levelMod (mDef also × MEN
+        // of every occupied slot) × levelMod (mDef also × MEN
         // bonus), then the `defaultValue` mul(≥0.5)/add and the `base × 0.2`
         // floor.
-        let p_def_pre = (t.base_p_def as f64 + eq.enchant_p_def + eq.p_def - eq.p_def_slot_sub)
-            * cha_bonus
-            * level_mod;
+        let p_def_pre =
+            (t.base_p_def as f64 + eq.enchant_p_def + eq.p_def - eq.p_def_slot_sub) * level_mod;
         combat.p_def = finalize_def(
             mods,
             Stat::PhysicalDefence,
@@ -391,7 +386,6 @@ impl Player {
             1.0
         };
         let m_def_pre = (t.base_m_def as f64 + eq.enchant_m_def + eq.m_def - eq.m_def_slot_sub)
-            * cha_bonus
             * men_bonus
             * level_mod;
         combat.m_def = finalize_def(
@@ -410,16 +404,13 @@ impl Player {
             eq.weapon_p_atk_spd,
             t.base_p_atk_spd as f64,
         );
-        combat.p_atk_spd = finalize_speed(
-            mods,
-            Stat::PhysicalAttackSpeed,
-            p_atk_spd_base * dex_bonus * cha_bonus,
-        )
-        .clamp(1.0, cap(caps.max_p_atk_speed)) as i32;
+        combat.p_atk_spd =
+            finalize_speed(mods, Stat::PhysicalAttackSpeed, p_atk_spd_base * dex_bonus)
+                .clamp(1.0, cap(caps.max_p_atk_speed)) as i32;
         combat.m_atk_spd = finalize_speed(
             mods,
             Stat::MagicAttackSpeed,
-            t.base_m_atk_spd as f64 * wit_bonus * cha_bonus,
+            t.base_m_atk_spd as f64 * wit_bonus,
         )
         .clamp(1.0, cap(caps.max_m_atk_speed)) as i32;
 

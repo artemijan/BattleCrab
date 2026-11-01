@@ -475,7 +475,7 @@ async fn enter_lobby(
 
 /// The S5 gate: a level-1 character of every starting class (`FIRST_CLASS_GROUP`,
 /// all seven races) is created, persists, and enters the world, and its
-/// UserInfo carries the race, class and the template's LUC/CHA.
+/// UserInfo carries the race and class, and LUC/CHA as 0.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn every_starting_class_creates_and_enters_the_world() {
     let test_db = migrated_db("e2e_classes").await;
@@ -488,7 +488,6 @@ async fn every_starting_class_creates_and_enters_the_world() {
     })
     .await;
     tokio::time::sleep(Duration::from_millis(600)).await;
-    let templates = gameserver::data::player_template::PlayerTemplateData::load();
 
     for (n, &(class_id, race, _)) in gameserver::data::player_template::CREATABLE_CLASSES
         .iter()
@@ -537,7 +536,7 @@ async fn every_starting_class_creates_and_enters_the_world() {
         assert_eq!(ui[0], 0x32, "class {class_id}: UserInfo");
 
         // RELATION (4) then BASIC_INFO: len, name, gm, race, sex, base class,
-        // class, level; then BASE_STATS: len and eight shorts, LUC/CHA last.
+        // class, level; then BASE_STATS: len and eight shorts, LUC/CHA last (0).
         let short = |p: usize| i16::from_le_bytes([ui[p], ui[p + 1]]);
         let basic = 18;
         let name_units = short(basic + 2) as usize;
@@ -548,10 +547,9 @@ async fn every_starting_class_creates_and_enters_the_world() {
         assert_eq!((class(3), class(7)), (class_id, class_id));
         assert_eq!(ui[p + 11], 1, "class {class_id}: level 1");
         let stats = basic + short(basic) as usize;
-        let t = templates.get(class_id).unwrap();
         assert_eq!(
             (short(stats + 14), short(stats + 16)),
-            (t.base_luc as i16, t.base_cha as i16),
+            (0, 0),
             "class {class_id}: LUC/CHA"
         );
         drop(g);
@@ -741,16 +739,16 @@ async fn full_login_to_character_create() {
     assert_eq!(ui[0], 0x32, "UserInfo");
     // The enter-world UserInfo STATS block, worked by hand from Salvation's
     // finalizers for a level-1 Human Mystic (STR 38 → 0.699, WIT 78 → 1.197,
-    // CHA 41 → 1.002, level mod (1 + 89)/100 = 0.9) in its starting gear:
-    // - p_atk: Apprentice's Wand 5 · 0.699 · 0.9 · 1.002 = 3.15 → 3;
+    // level mod (1 + 89)/100 = 0.9) in its starting gear:
+    // - p_atk: Apprentice's Wand 5 · 0.699 · 0.9 = 3.15 → 3;
     // - p_def: tunic 17 + stockings 10 + the template's head 12, feet 7,
-    //   gloves 8, underwear 3, cloak 1 = 58, · 0.9 · 1.002 = 52.3 → 52;
-    // - casting speed: 333 · 1.197 · 1.002 · Spellcraft's +50 % in a MAGIC
-    //   robe = 599.09 → 599.
+    //   gloves 8, underwear 3, cloak 1 = 58, · 0.9 = 52.2 → 52;
+    // - casting speed: 333 · 1.197 · Spellcraft's +50 % in a MAGIC
+    //   robe = 597.9 → 597.
     let (p_atk, p_def, cast_speed) = parse_userinfo_stats(&ui);
     assert_eq!(
         (p_atk, p_def, cast_speed),
-        (3, 52, 599),
+        (3, 52, 597),
         "enter-world UserInfo STATS block"
     );
     // Walk the masked blocks to MAX_HPCPMP and check the computed HP/MP match the

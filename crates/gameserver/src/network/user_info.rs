@@ -1,10 +1,10 @@
 //! Port of `serverpackets/UserInfo` (protocol 140) — the masked, multi-block
 //! packet that tells the client everything about its own character. We send
 //! **all 23 `UserInfoType` blocks** (Java `new UserInfo(player)`), so the mask
-//! is `[0xFF, 0xFF, 0xFE]` (reversed bit order, see `masks`). The values Rust
-//! cannot fill yet are the ones whose systems are unported: LUC/CHA (class
-//! templates, S5) and item attributes, which leave the element blocks to the
-//! stat modifiers alone.
+//! is `[0xFF, 0xFF, 0xFE]` (reversed bit order, see `masks`). LUC and CHA are
+//! written as 0: Essence has neither. The values Rust cannot fill yet are the
+//! ones whose systems are unported: item attributes, which leave the element
+//! blocks to the stat modifiers alone.
 
 use commons::network::PacketWriter;
 
@@ -124,8 +124,8 @@ pub fn user_info(
     w.write_i16(base.int_ as i16);
     w.write_i16(base.wit as i16);
     w.write_i16(base.men as i16);
-    w.write_i16(base.luc as i16);
-    w.write_i16(base.cha as i16);
+    w.write_i16(0); // LUC
+    w.write_i16(0); // CHA
 
     // MAX_HPCPMP
     w.write_i16(UserInfoType::MaxHpCpMp.block_length() as i16);

@@ -212,7 +212,7 @@ impl CombatStats {
     }
 }
 
-/// STR/DEX/CON/INT/WIT/MEN/LUC/CHA (player-only for now — NPC base stats stay
+/// STR/DEX/CON/INT/WIT/MEN (player-only for now — NPC base stats stay
 /// on the template until something buffs them). Inputs to the stat finalizers
 /// and the regen bonuses.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -223,12 +223,10 @@ pub struct BaseStats {
     pub int_: i32,
     pub wit: i32,
     pub men: i32,
-    pub luc: i32,
-    pub cha: i32,
 }
 
 impl BaseStats {
-    /// A class template's own eight values, before dyes and armor sets.
+    /// A class template's own six values, before dyes and armor sets.
     pub fn from_template(t: &crate::data::player_template::PlayerTemplate) -> Self {
         Self {
             str_: t.base_str,
@@ -237,12 +235,10 @@ impl BaseStats {
             int_: t.base_int,
             wit: t.base_wit,
             men: t.base_men,
-            luc: t.base_luc,
-            cha: t.base_cha,
         }
     }
 
-    /// The value of one base stat (Java `getSTR()` … `getCHA()`).
+    /// The value of one base stat (Java `getSTR()` … `getMEN()`).
     pub fn get(&self, stat: crate::model::stats::BaseStat) -> i32 {
         use crate::model::stats::BaseStat;
         match stat {
@@ -252,8 +248,6 @@ impl BaseStats {
             BaseStat::Int => self.int_,
             BaseStat::Wit => self.wit,
             BaseStat::Men => self.men,
-            BaseStat::Cha => self.cha,
-            BaseStat::Luc => self.luc,
         }
     }
 }
