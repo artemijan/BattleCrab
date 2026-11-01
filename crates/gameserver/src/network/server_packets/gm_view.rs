@@ -7,16 +7,16 @@
 //! changes state, and the GM's own client renders whichever window it asked
 //! for.
 //!
-//! Java's `EX_GM_VIEW_CHARACTER_INFO` (FE:0x155) is **not** ported — an
-//! extended opcode far past anything an Interlude client parses. Only the base
-//! `GM_VIEW_CHARACTER_INFO` (0x95) below is reachable here.
+//! Java's `EX_GM_VIEW_CHARACTER_INFO` (FE:0x155) is **not** ported: Essence
+//! registers the opcode but no packet class writes it, and `RequestGMCommand`
+//! answers with the base `GM_VIEW_CHARACTER_INFO` (0x95) below.
 
 use commons::network::PacketWriter;
 
-use super::{PAPERDOLL_ORDER, opcodes};
+use super::{PAPERDOLL_ITEM_SLOTS, opcodes};
 use crate::data::GameData;
 use crate::model::PlayerView;
-use crate::model::inventory::ItemInstance;
+use crate::model::inventory::{ItemInstance, PaperdollSlot};
 
 /// Port of `serverpackets/GMViewCharacterInfo` (0x95) — the GM's read-only
 /// twin of `UserInfo`, flat rather than block-masked.
@@ -29,6 +29,7 @@ pub fn gm_view_character_info(
     exp_percent: f64,
     load: (i64, i32),
     is_gm: bool,
+    open_slots: crate::model::inventory::OpenSlots,
 ) -> Vec<u8> {
     let PlayerView {
         p,
@@ -73,21 +74,31 @@ pub fn gm_view_character_info(
     w.write_i32(load.0 as i32);
     w.write_i32(load.1);
     w.write_i32(p.pk_kills);
-    for slot in PAPERDOLL_ORDER {
+    for slot in PAPERDOLL_ITEM_SLOTS {
         w.write_i32(inventory.paperdoll_object_id(slot));
     }
-    for slot in PAPERDOLL_ORDER {
+    for slot in PAPERDOLL_ITEM_SLOTS {
         w.write_i32(inventory.paperdoll_item_id(slot));
     }
-    for slot in PAPERDOLL_ORDER {
-        // `getPaperdollAugmentation` — both option ids, 0 when unaugmented.
-        let [o1, o2, _] = inventory.paperdoll_augmentation(slot).unwrap_or_default();
+    // `getPaperdollAugmentation(slot)` for the raw paperdoll indices 0–10
+    // (Under … Gloves), two option ids each; Java comments the third out.
+    for index in 0..11 {
+        let [o1, o2, _] = PaperdollSlot::from_index(index)
+            .and_then(|slot| inventory.paperdoll_augmentation(slot))
+            .unwrap_or_default();
         w.write_i32(o1);
         w.write_i32(o2);
     }
-    w.write_u8(0); // talisman slots (CT2.3)
-    w.write_u8(0); // canEquipCloak (CT2.3)
-    w.write_i32(0);
+    for _ in 0..98 {
+        w.write_i32(0);
+    }
+    w.write_u8(0);
+    w.write_u8(0);
+    w.write_u8(open_slots.talisman as u8);
+    // `canEquipCloak()`: `PlayerStat._cloakSlot`, set only by the
+    // `EnableCloak` effect, which no skill on this dist carries.
+    w.write_u8(0);
+    w.write_u8(0);
     w.write_i16(0);
     w.write_i32(combat.p_atk as i32);
     w.write_i32(combat.p_atk_spd);

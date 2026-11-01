@@ -37,6 +37,10 @@ pub struct PledgeSkillLearn {
     /// Java `getLevelUpSp` — for pledge skills this is the **clan reputation**
     /// cost the leader pays at the village master (`levelUpSp` attribute).
     pub level_up_sp: i64,
+    /// The `<item id count>` children (Java `getRequiredItems`), consumed with
+    /// the reputation when `LifeCrystalNeeded` is on: adena for Clan Luck and
+    /// Clan Fortune, Clan Reputation tokens (49758) for the rest.
+    pub required_items: Vec<(i32, i64)>,
 }
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
@@ -217,6 +221,7 @@ fn new_learn(e: &quick_xml::events::BytesStart) -> PledgeSkillLearn {
         level_up_sp: attr_str(e, "levelUpSp")
             .and_then(|s| s.parse().ok())
             .unwrap_or(0),
+        required_items: Vec::new(),
     }
 }
 
@@ -238,6 +243,15 @@ fn parse(content: &str, tree_type: &str) -> Vec<PledgeSkillLearn> {
                 "residenceId" if cur.is_some() => in_residence = true,
                 _ => {}
             },
+            Event::Empty(e) if e.name().as_ref() == "item" && cur.is_some() => {
+                if let (Some(c), Some(id), Some(count)) = (
+                    cur.as_mut(),
+                    attr_i32(&e, "id"),
+                    attr_str(&e, "count").and_then(|s| s.parse().ok()),
+                ) {
+                    c.required_items.push((id, count));
+                }
+            }
             Event::Empty(e) if in_tree && e.name().as_ref() == "skill" => {
                 let learn = new_learn(&e);
                 if learn.skill_id > 0 {

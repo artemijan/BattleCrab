@@ -644,6 +644,23 @@ fn the_gm_view_panes_answer_and_honour_allow_alt_g() {
         has_opcode(&out, server_packets::opcodes::GM_HENNA_INFO),
         "with the dye panel beside it"
     );
+    // The Essence status layout: 60 paperdoll ids and display ids, 11
+    // augment pairs, 98 reserved ints and six bytes of slot flags, then P.Atk.
+    let status = out
+        .iter()
+        .find(|p| p[0] == server_packets::opcodes::GM_VIEW_CHARACTER_INFO)
+        .unwrap();
+    let mut r = commons::network::PacketReader::new(&status[1..]);
+    r.read_bytes(4 * 5);
+    assert_eq!(r.read_string().as_deref(), Some(target_name.as_str()));
+    r.read_bytes(4 * 4 + 8 + 8 + 4 * 8 + 4 * 4 + 8 + 4 * 3);
+    r.read_bytes(4 * 60 * 2 + 8 * 11 + 4 * 98 + 5 + 2);
+    let p_atk = world
+        .objects
+        .get_component::<crate::model::components::stats::CombatStats>(&3002)
+        .unwrap()
+        .p_atk as i32;
+    assert_eq!(r.read_i32(), Some(p_atk), "P.Atk after the paperdoll block");
 
     pane(&mut world, 3, &target_name);
     assert!(

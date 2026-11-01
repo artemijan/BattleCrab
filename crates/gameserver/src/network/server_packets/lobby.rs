@@ -63,72 +63,6 @@ pub fn login_success() -> Vec<u8> {
     login_fail(-1, 0)
 }
 
-/// `CharSelectionInfo.PAPERDOLL_ITEM_SLOTS` — this packet's own 60-slot
-/// order: the agathions sit after the bracelets, and the artifact book and
-/// its 21 slots close the list.
-const CHAR_SELECT_PAPERDOLL_ORDER: [PaperdollSlot; 60] = [
-    PaperdollSlot::Under,
-    PaperdollSlot::REar,
-    PaperdollSlot::LEar,
-    PaperdollSlot::Neck,
-    PaperdollSlot::RFinger,
-    PaperdollSlot::LFinger,
-    PaperdollSlot::Head,
-    PaperdollSlot::RHand,
-    PaperdollSlot::LHand,
-    PaperdollSlot::Gloves,
-    PaperdollSlot::Chest,
-    PaperdollSlot::Legs,
-    PaperdollSlot::Feet,
-    PaperdollSlot::Cloak,
-    PaperdollSlot::RHand,
-    PaperdollSlot::Hair,
-    PaperdollSlot::Hair2,
-    PaperdollSlot::RBracelet,
-    PaperdollSlot::LBracelet,
-    PaperdollSlot::Agathion1,
-    PaperdollSlot::Agathion2,
-    PaperdollSlot::Agathion3,
-    PaperdollSlot::Agathion4,
-    PaperdollSlot::Agathion5,
-    PaperdollSlot::Deco1,
-    PaperdollSlot::Deco2,
-    PaperdollSlot::Deco3,
-    PaperdollSlot::Deco4,
-    PaperdollSlot::Deco5,
-    PaperdollSlot::Deco6,
-    PaperdollSlot::Belt,
-    PaperdollSlot::Brooch,
-    PaperdollSlot::BroochJewel1,
-    PaperdollSlot::BroochJewel2,
-    PaperdollSlot::BroochJewel3,
-    PaperdollSlot::BroochJewel4,
-    PaperdollSlot::BroochJewel5,
-    PaperdollSlot::BroochJewel6,
-    PaperdollSlot::ArtifactBook,
-    PaperdollSlot::Artifact1,
-    PaperdollSlot::Artifact2,
-    PaperdollSlot::Artifact3,
-    PaperdollSlot::Artifact4,
-    PaperdollSlot::Artifact5,
-    PaperdollSlot::Artifact6,
-    PaperdollSlot::Artifact7,
-    PaperdollSlot::Artifact8,
-    PaperdollSlot::Artifact9,
-    PaperdollSlot::Artifact10,
-    PaperdollSlot::Artifact11,
-    PaperdollSlot::Artifact12,
-    PaperdollSlot::Artifact13,
-    PaperdollSlot::Artifact14,
-    PaperdollSlot::Artifact15,
-    PaperdollSlot::Artifact16,
-    PaperdollSlot::Artifact17,
-    PaperdollSlot::Artifact18,
-    PaperdollSlot::Artifact19,
-    PaperdollSlot::Artifact20,
-    PaperdollSlot::Artifact21,
-];
-
 /// `CharSelectionInfo.PAPERDOLL_ORDER_VISUAL_ID` — this packet overrides the
 /// `ServerPacket` default with its own 9-slot visual-id order.
 const CHAR_SELECT_PAPERDOLL_VISUAL_ORDER: [PaperdollSlot; 9] = [
@@ -255,7 +189,7 @@ pub fn char_selection_info(
         // Per-character paperdoll (Java `CharacterInfoHolder`), read from the
         // `items` rows loaded alongside the character.
         let inv = crate::model::inventory::Inventory::from_rows(&c.items);
-        for slot in CHAR_SELECT_PAPERDOLL_ORDER {
+        for slot in super::PAPERDOLL_ITEM_SLOTS {
             let item_id = inv.paperdoll_item_id(slot);
             w.write_i32(item_id);
         }
@@ -572,7 +506,7 @@ mod tests {
         r.read_i32(); // object id
         assert_eq!(r.read_string().as_deref(), Some("acct"));
         r.read_bytes(4 * 10 + 8 * 2 + 8 * 3 + 4 * 4 + 4 * 9); // through the reserved ints
-        let paperdoll = super::CHAR_SELECT_PAPERDOLL_ORDER.len();
+        let paperdoll = super::super::PAPERDOLL_ITEM_SLOTS.len();
         assert_eq!(paperdoll, 60, "Essence sends all 60 paperdoll slots");
         r.read_bytes(4 * paperdoll);
         r.read_bytes(4 * 9 + 2 * 5 + 4 * 3 + 8 * 2); // visual ids .. max MP

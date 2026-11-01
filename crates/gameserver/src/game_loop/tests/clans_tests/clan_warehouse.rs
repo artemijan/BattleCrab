@@ -140,8 +140,10 @@ fn clan_warehouse_shared_deposit_withdraw_and_privilege() {
         .unwrap()
         .clan_privs = 0;
 
-    // Leader deposits 500 adena into the shared clan warehouse.
+    // Leader deposits 500 adena into the shared clan warehouse, paying
+    // Essence's 100 L-Coin per line.
     inventory::add_inventory_item(&mut world, 3001, 57, 500).unwrap();
+    inventory::add_inventory_item(&mut world, 3001, crate::data::item_data::LCOIN_ID, 100).unwrap();
     let adena_oid = item_oid(&world, 3001, 57);
     warehouse::open_clan(&mut world, 1, 3001, false); // keeper bypass → active = clan
     let deposit = {

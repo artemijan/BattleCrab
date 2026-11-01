@@ -442,6 +442,7 @@ pub mod sm_ids {
     pub const YOU_CANNOT_MAKE_A_PATTERN: i16 = 899;
     pub const YOU_DO_NOT_HAVE_ENOUGH_ADENA_TO_REGISTER_THE_ITEM: i16 = 3364;
     pub const YOU_DO_NOT_HAVE_ENOUGH_L2_COINS_ADD_MORE_L2_COINS_AND_TRY_AGAIN: i16 = 6800;
+    pub const NOT_ENOUGH_L2_COINS: i16 = 7113;
     // User commands (G15.5)
     /// "Current Location: $s1" — the `/loc` fallback when the map region has
     /// no `locId` message.
@@ -714,6 +715,7 @@ pub mod sm_ids {
     pub const S1_POINTS_HAVE_BEEN_DEDUCTED_FROM_THE_CLAN_S_REPUTATION: i16 = 1787;
     pub const THE_CONDITIONS_TO_INCREASE_THE_CLAN_S_LEVEL_HAVE_NOT_BEEN_MET: i16 = 1790;
     pub const SKILL_ACQUIRE_FAILED_INSUFFICIENT_CLAN_REPUTATION: i16 = 1852;
+    pub const NOT_ENOUGH_ITEMS_TO_LEARN_THE_SKILL: i16 = 276;
     // Mail / post (G30)
     pub const IT_S_A_PAYMENT_REQUEST_TRANSACTION_PLEASE_ATTACH_THE_ITEM: i16 = 2966;
     pub const THE_MAIL_LIMIT_240_HAS_BEEN_EXCEEDED_AND_THIS_CANNOT_BE_FORWARDED: i16 = 2968;

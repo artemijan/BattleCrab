@@ -32,6 +32,7 @@ fn give_clan_skills_grants_gates_and_persists() {
         residencial: false,
         residence_ids: Vec::new(),
         level_up_sp: 0,
+        required_items: Vec::new(),
     };
     world
         .data
@@ -184,6 +185,7 @@ fn give_clan_skills_purges_residence_and_reapplies() {
             residencial: false,
             residence_ids: Vec::new(),
             level_up_sp: 0,
+            required_items: Vec::new(),
         },
         false,
     );
@@ -196,6 +198,7 @@ fn give_clan_skills_purges_residence_and_reapplies() {
             residencial: true,
             residence_ids: Vec::new(),
             level_up_sp: 0,
+            required_items: Vec::new(),
         },
         false,
     );
@@ -473,6 +476,7 @@ fn clan_skills_move_max_hp_mp_cp() {
                 residencial: false,
                 residence_ids: Vec::new(),
                 level_up_sp: 0,
+                required_items: Vec::new(),
             },
             false,
         );
@@ -678,6 +682,7 @@ fn clan_skills_reapply_on_member_login() {
             residencial: false,
             residence_ids: Vec::new(),
             level_up_sp: 0,
+            required_items: Vec::new(),
         },
         false,
     );
@@ -758,6 +763,7 @@ fn pledge_skill_learning_spends_reputation() {
         residencial: false,
         residence_ids: Vec::new(),
         level_up_sp: sp,
+        required_items: Vec::new(),
     };
     world
         .data
@@ -865,6 +871,71 @@ fn pledge_skill_learning_spends_reputation() {
     clans::handle_learn_pledge_skill(&mut world, 1, 370, 2);
     assert_eq!(world.clans[&5000].skills.get(&370), Some(&2));
     assert_eq!(world.clans[&5000].reputation_score, 5_500);
+}
+
+/// Essence's pledge tree prices some levels in items (`LifeCrystalNeeded`):
+/// `AcquireSkillInfo` lists them as `Req(99, id, count, 50)`, the learn
+/// destroys them, and a leader short of them is refused with SM 276.
+#[test]
+fn pledge_skill_learning_spends_the_required_items() {
+    use crate::data::pledge_skill_tree::PledgeSkillLearn;
+    use commons::network::PacketReader;
+
+    let (mut world, ..) = quest_test_world();
+    add_test_npc(&mut world, NPC_OID, 30026, "VillageMaster", 5, 100, 0, 0);
+    world
+        .data
+        .skill_data
+        .insert_for_test(passive_clan_test_skill(370));
+    world.data.pledge_skill_trees.insert_for_test(
+        PledgeSkillLearn {
+            skill_id: 370,
+            skill_level: 1,
+            get_level: 3,
+            social_class: None,
+            residencial: false,
+            residence_ids: Vec::new(),
+            level_up_sp: 0,
+            required_items: vec![(57, 10_000)],
+        },
+        false,
+    );
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001]);
+    world.clans.get_mut(&5000).unwrap().level = 3;
+    drain(&mut a_rx);
+
+    clans::handle_request_pledge_skill_info(&world, 1, 370, 1);
+    let out = drain(&mut a_rx);
+    let info = out
+        .iter()
+        .find(|p| p[0] == server_packets::opcodes::ACQUIRE_SKILL_INFO)
+        .expect("AcquireSkillInfo");
+    let mut r = PacketReader::new(&info[1..]);
+    r.read_bytes(4 + 4 + 8 + 4);
+    assert_eq!(r.read_i32(), Some(1), "one requirement");
+    assert_eq!(r.read_i32_array::<2>(), Some([99, 57]));
+    assert_eq!(r.read_i64(), Some(10_000));
+    assert_eq!(r.read_i32(), Some(50));
+
+    clans::handle_learn_pledge_skill(&mut world, 1, 370, 1);
+    assert!(world.clans[&5000].skills.is_empty(), "no adena, no skill");
+    assert!(
+        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::NOT_ENOUGH_ITEMS_TO_LEARN_THE_SKILL)
+    );
+
+    give_item(&mut world, 3001, 9001, 57, 15_000);
+    clans::handle_learn_pledge_skill(&mut world, 1, 370, 1);
+    assert_eq!(world.clans[&5000].skills.get(&370), Some(&1));
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Inventory>(&3001)
+            .unwrap()
+            .adena(),
+        5_000
+    );
 }
 
 // --- G18 slice 3: ranks & power grades ---

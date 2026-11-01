@@ -13,6 +13,7 @@ use crate::data::item_data::ADENA_ID;
 use crate::game_loop::helpers::client_for_player;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::send_to_player;
+use crate::game_loop::helpers::{send_sm_bare_to_client, send_sm_to_client};
 use crate::game_loop::items;
 use crate::model;
 use crate::model::inventory::Inventory;
@@ -567,6 +568,66 @@ pub(crate) fn take_items(
     // `takeItems` → `destroyItemByItemId` sends only the `InventoryUpdate`, and
     // the change-type-3 entries below are what retire the client's rows.
     send_inventory_update(world, player, changes);
+    true
+}
+
+/// Java `Player.destroyItemByItemId(…, sendMessage)`: adena through
+/// `reduceAdena` (a count of 0 succeeds, a short purse sends "Not enough
+/// adena"); any other item needs a positive count it can cover (a negative
+/// count takes the whole stack). The messages are the destroy lines.
+pub(crate) fn destroy_item_by_item_id(
+    world: &mut World,
+    client_id: u32,
+    oid: i32,
+    item_id: i32,
+    count: i64,
+    send_message: bool,
+) -> bool {
+    if item_id == ADENA_ID {
+        if count > adena(world, oid) {
+            if send_message {
+                send_sm_bare_to_client(world, client_id, sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA);
+            }
+            return false;
+        }
+        if count > 0 {
+            take_items(world, client_id, oid, ADENA_ID, count);
+            if send_message {
+                send_sm_to_client(
+                    world,
+                    client_id,
+                    sm_ids::S1_ADENA_DISAPPEARED,
+                    &[SmParam::Long(count)],
+                );
+            }
+        }
+        return true;
+    }
+    let held = count_of(world, oid, item_id);
+    let take = if count < 0 { held } else { count };
+    if held <= 0 || take <= 0 || held < take || !take_items(world, client_id, oid, item_id, take) {
+        if send_message {
+            send_sm_bare_to_client(world, client_id, sm_ids::INCORRECT_ITEM_COUNT_2);
+        }
+        return false;
+    }
+    if send_message {
+        if take > 1 {
+            send_sm_to_client(
+                world,
+                client_id,
+                sm_ids::S2_S1_S_DISAPPEARED,
+                &[SmParam::ItemName(item_id), SmParam::Long(take)],
+            );
+        } else {
+            send_sm_to_client(
+                world,
+                client_id,
+                sm_ids::S1_DISAPPEARED,
+                &[SmParam::ItemName(item_id)],
+            );
+        }
+    }
     true
 }
 

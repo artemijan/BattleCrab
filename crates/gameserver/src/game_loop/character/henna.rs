@@ -218,7 +218,7 @@ pub(crate) fn handle_new_henna_equip(
             LCOIN_ID => henna.l2coin_fee,
             _ => 0,
         };
-        destroy_item_by_item_id(
+        inventory::destroy_item_by_item_id(
             world,
             client_id,
             oid,
@@ -226,7 +226,7 @@ pub(crate) fn handle_new_henna_equip(
             henna.wear_count,
             true,
         );
-        destroy_item_by_item_id(world, client_id, oid, cost_item_id, fee, true);
+        inventory::destroy_item_by_item_id(world, client_id, oid, cost_item_id, fee, true);
         send(
             world,
             client_id,
@@ -287,7 +287,7 @@ pub(crate) fn handle_new_henna_unequip(
         LCOIN_ID => henna.cancel_l2coin_fee,
         _ => 0,
     };
-    if destroy_item_by_item_id(world, client_id, oid, cost_item_id, fee, false) {
+    if inventory::destroy_item_by_item_id(world, client_id, oid, cost_item_id, fee, false) {
         remove_henna(world, oid, slot, true);
         send(world, client_id, sp::new_henna_unequip(wire_slot, true));
         super::player_info::send_user_info(world, oid);
@@ -374,70 +374,6 @@ fn remove_henna(world: &mut World, oid: i32, slot: i32, restore_dye: bool) -> bo
     }
     send_sm_bare_to_client(world, client_id, sm_ids::PATTERN_WAS_DELETED);
     refresh_henna_skills(world, oid);
-    true
-}
-
-/// Java `Player.destroyItemByItemId(…, sendMessage)`: adena through
-/// `reduceAdena` (a count of 0 succeeds, a short purse sends "Not enough
-/// adena"); any other item needs a positive count it can cover (a negative
-/// count takes the whole stack). The messages are the destroy lines.
-fn destroy_item_by_item_id(
-    world: &mut World,
-    client_id: u32,
-    oid: i32,
-    item_id: i32,
-    count: i64,
-    send_message: bool,
-) -> bool {
-    if item_id == ADENA_ID {
-        if count > adena(world, oid) {
-            if send_message {
-                send_sm_bare_to_client(world, client_id, sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA);
-            }
-            return false;
-        }
-        if count > 0 {
-            inventory::take_items(world, client_id, oid, ADENA_ID, count);
-            if send_message {
-                send_sm_to_client(
-                    world,
-                    client_id,
-                    sm_ids::S1_ADENA_DISAPPEARED,
-                    &[SmParam::Long(count)],
-                );
-            }
-        }
-        return true;
-    }
-    let held = inventory::count_of(world, oid, item_id);
-    let take = if count < 0 { held } else { count };
-    if held <= 0
-        || take <= 0
-        || held < take
-        || !inventory::take_items(world, client_id, oid, item_id, take)
-    {
-        if send_message {
-            send_sm_bare_to_client(world, client_id, sm_ids::INCORRECT_ITEM_COUNT_2);
-        }
-        return false;
-    }
-    if send_message {
-        if take > 1 {
-            send_sm_to_client(
-                world,
-                client_id,
-                sm_ids::S2_S1_S_DISAPPEARED,
-                &[SmParam::ItemName(item_id), SmParam::Long(take)],
-            );
-        } else {
-            send_sm_to_client(
-                world,
-                client_id,
-                sm_ids::S1_DISAPPEARED,
-                &[SmParam::ItemName(item_id)],
-            );
-        }
-    }
     true
 }
 

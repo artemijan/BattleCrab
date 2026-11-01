@@ -149,9 +149,15 @@ pub(crate) fn open_deposit_window(world: &mut World, client_id: u32) {
     )> = inv
         .unequipped_with_templates(&world.data.item_data)
         .collect();
-    let adena = inventory::adena(world, player_oid);
-    let packets =
-        [1, 2].map(|send_type| sp::warehouse_deposit_list(send_type, wh_type(tgt), adena, &items));
+    // Essence's header currency: the L-Coin count for a clan (or castle)
+    // warehouse, adena for the personal one.
+    let currency = if wh_type(tgt) == sp::WH_TYPE_CLAN {
+        inventory::count_of(world, player_oid, crate::data::item_data::LCOIN_ID)
+    } else {
+        inventory::adena(world, player_oid)
+    };
+    let packets = [1, 2]
+        .map(|send_type| sp::warehouse_deposit_list(send_type, wh_type(tgt), currency, &items));
     for packet in packets {
         send_to_client(world, client_id, packet);
     }
@@ -228,12 +234,26 @@ pub(crate) fn handle_deposit(world: &mut World, client_id: u32, body: &[u8]) {
         );
         return;
     }
+    // Essence's fee: 30 adena per line into the personal warehouse, 100
+    // L-Coin per line into any other (Java's `isPrivate` is "a
+    // `PlayerWarehouse`"). Currency moving in the deposit itself does not
+    // count towards paying it.
+    let tgt = target(world, player_oid);
+    let is_private = tgt == WhTarget::Private;
+    let (fee, currency) = if is_private {
+        (pkt.items.len() as i64 * 30, ADENA_ID)
+    } else {
+        (
+            pkt.items.len() as i64 * 100,
+            crate::data::item_data::LCOIN_ID,
+        )
+    };
+    let mut current_currency = inventory::count_of(world, player_oid, currency);
     // Java's "Item Max Limit Check": count the slots this deposit needs — one
     // per unit for a non-stackable, one for a stackable the warehouse doesn't
     // hold yet — against the active container's cap, refusing the whole list
     // with SM 1036.
     {
-        let tgt = target(world, player_oid);
         let limit = warehouse_limit(world, player_oid, tgt);
         let mut slots: i64 = 0;
         for &(obj_id, count) in &pkt.items {
@@ -251,6 +271,9 @@ pub(crate) fn handle_deposit(world: &mut World, client_id: u32, body: &[u8]) {
             else {
                 continue;
             };
+            if item_id == currency {
+                current_currency -= count;
+            }
             if !stackable {
                 slots += count.max(1);
             } else if container_ref(world, player_oid, tgt)
@@ -271,6 +294,20 @@ pub(crate) fn handle_deposit(world: &mut World, client_id: u32, body: &[u8]) {
             );
             return;
         }
+    }
+    if current_currency < fee
+        || !inventory::destroy_item_by_item_id(world, client_id, player_oid, currency, fee, false)
+    {
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            if is_private {
+                sp::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA
+            } else {
+                sp::sm_ids::NOT_ENOUGH_L2_COINS
+            },
+        );
+        return;
     }
     let mut moved = false;
     for (obj_id, count) in pkt.items {

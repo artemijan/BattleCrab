@@ -10,7 +10,7 @@ use crate::db::ItemRow;
 /// Port of the `Inventory.PAPERDOLL_*` constants — the 59 equipment-slot
 /// indices of the paperdoll array. The numeric values are storage/DB indices
 /// (`items.loc_data`), **not** the client wire order; packets order slots via
-/// `InventorySlot` / `PAPERDOLL_ORDER`.
+/// `InventorySlot` / `PAPERDOLL_ITEM_SLOTS`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(usize)]
 pub enum PaperdollSlot {

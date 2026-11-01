@@ -204,16 +204,13 @@ pub use warehouse::{
     warehouse_withdrawal_list,
 };
 
-/// Java `ServerPacket.PAPERDOLL_ORDER` — the 38-slot equipment write order the
-/// client expects, mapped from the `InventorySlot` wire order.
-///
-/// It is the base-class default, so it lives here rather than in a packet that
-/// inherits it: `GMViewCharacterInfo` (`gm_view`) writes it because it does not
-/// override `getPaperdollOrder()`. `CharSelectionInfo` and `CharInfo` override
-/// it, and those orders stay private to their own files.
-///
-/// `RHand` appears twice (the slot the LRHAND display component reads).
-pub const PAPERDOLL_ORDER: [crate::model::inventory::PaperdollSlot; 38] = {
+/// The `PAPERDOLL_ITEM_SLOTS` list `CharSelectionInfo` and
+/// `GMViewCharacterInfo` each declare, slot for slot the same: 60 equipment
+/// slots with the agathions after the bracelets and the artifact book and its
+/// 21 slots closing the list. `RHand` appears twice (the slot the LRHAND
+/// display component reads). Essence has no `ServerPacket.PAPERDOLL_ORDER`
+/// default any more.
+pub const PAPERDOLL_ITEM_SLOTS: [crate::model::inventory::PaperdollSlot; 60] = {
     use crate::model::inventory::PaperdollSlot;
     [
         PaperdollSlot::Under,
@@ -254,6 +251,28 @@ pub const PAPERDOLL_ORDER: [crate::model::inventory::PaperdollSlot; 38] = {
         PaperdollSlot::BroochJewel4,
         PaperdollSlot::BroochJewel5,
         PaperdollSlot::BroochJewel6,
+        PaperdollSlot::ArtifactBook,
+        PaperdollSlot::Artifact1,
+        PaperdollSlot::Artifact2,
+        PaperdollSlot::Artifact3,
+        PaperdollSlot::Artifact4,
+        PaperdollSlot::Artifact5,
+        PaperdollSlot::Artifact6,
+        PaperdollSlot::Artifact7,
+        PaperdollSlot::Artifact8,
+        PaperdollSlot::Artifact9,
+        PaperdollSlot::Artifact10,
+        PaperdollSlot::Artifact11,
+        PaperdollSlot::Artifact12,
+        PaperdollSlot::Artifact13,
+        PaperdollSlot::Artifact14,
+        PaperdollSlot::Artifact15,
+        PaperdollSlot::Artifact16,
+        PaperdollSlot::Artifact17,
+        PaperdollSlot::Artifact18,
+        PaperdollSlot::Artifact19,
+        PaperdollSlot::Artifact20,
+        PaperdollSlot::Artifact21,
     ]
 };
 

@@ -16,14 +16,15 @@ pub const WH_TYPE_PRIVATE: i16 = 1;
 pub const WH_TYPE_CLAN: i16 = 2;
 
 /// `serverpackets/WareHouseDepositList` — the deposit window: the inventory
-/// items that can go into the warehouse and the player's adena. `wh_type` is
+/// items that can go into the warehouse and the player's currency (adena, or
+/// L-Coin for a clan warehouse). `wh_type` is
 /// `WH_TYPE_PRIVATE`/`_CLAN`. Protocol 140 sends it as `send_type` 1 (the
 /// header, with the stackable count in place of Interlude's id list) and then
 /// 2 (the items).
 pub fn warehouse_deposit_list(
     send_type: u8,
     wh_type: i16,
-    adena: i64,
+    currency: i64,
     items: &[(&ItemInstance, &ItemTemplate)],
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
@@ -38,7 +39,7 @@ pub fn warehouse_deposit_list(
         }
     } else {
         w.write_i16(wh_type);
-        w.write_i64(adena);
+        w.write_i64(currency);
         w.write_i32(items.iter().filter(|(_, t)| t.is_stackable).count() as i32);
         w.write_i32(items.len() as i32);
     }

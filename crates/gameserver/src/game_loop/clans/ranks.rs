@@ -182,9 +182,17 @@ pub(crate) fn show_pledge_skill_list(world: &World, client_id: u32, player_oid: 
         }
         return;
     }
-    let rows: Vec<(i32, i32, i32, i64)> = available
+    let rows: Vec<(i32, i32, i32, i64, u8)> = available
         .iter()
-        .map(|l| (l.skill_id, l.skill_level, l.get_level, l.level_up_sp))
+        .map(|l| {
+            (
+                l.skill_id,
+                l.skill_level,
+                l.get_level,
+                l.level_up_sp,
+                l.required_items.len() as u8,
+            )
+        })
         .collect();
     send_to_client(
         world,
@@ -234,6 +242,11 @@ pub(crate) fn handle_request_pledge_skill_info(
             learn.skill_level,
             learn.level_up_sp,
             ACQUIRE_TYPE_PLEDGE as i32,
+            if world.cfg.character.life_crystal_needed {
+                &learn.required_items
+            } else {
+                &[]
+            },
         ),
     );
 }
@@ -242,8 +255,9 @@ pub(crate) fn handle_request_pledge_skill_info(
 /// learn — validate it is the clan's next level of a tree entry the clan
 /// level qualifies for, spend clan reputation, and grant through
 /// `add_clan_skill` (which broadcasts `PledgeSkillListAdd` + applies the
-/// passive to qualifying members). No required items on this dist's pledge
-/// tree, so `LifeCrystalNeeded`'s item loop has nothing to consume.
+/// passive to qualifying members). With `LifeCrystalNeeded` on, the required
+/// items are destroyed one by one first; a missing one stops the learn with
+/// the earlier ones already gone, as in Java.
 pub(crate) fn handle_learn_pledge_skill(
     world: &mut World,
     client_id: u32,
@@ -284,6 +298,24 @@ pub(crate) fn handle_learn_pledge_skill(
         );
         show_pledge_skill_list(world, client_id, player);
         return;
+    }
+    if world.cfg.character.life_crystal_needed {
+        for &(item_id, count) in &learn.required_items {
+            let held = crate::game_loop::character::inventory::count_of(world, player, item_id);
+            if held < count
+                || !crate::game_loop::character::inventory::destroy_item_by_item_id(
+                    world, client_id, player, item_id, count, true,
+                )
+            {
+                helpers::send_sm_bare_to_player(
+                    world,
+                    player,
+                    sm_ids::NOT_ENOUGH_ITEMS_TO_LEARN_THE_SKILL,
+                );
+                show_pledge_skill_list(world, client_id, player);
+                return;
+            }
+        }
     }
     // `takeReputationScore` (negative add: clamp + persist + pledge-window
     // refresh to every online member).

@@ -161,19 +161,28 @@ pub fn pledge_show_member_list_send_all(
 }
 
 /// Port of `serverpackets/PledgeShowMemberListUpdate` — one member's
-/// online-status/level/unit refresh, pushed to the rest of the clan.
+/// online-status/level/unit refresh, pushed to the rest of the clan. An
+/// offline member goes out with object id and unit 0; the sponsor flag is
+/// set only for an academy member with a sponsor. The online status 2 (past
+/// `AltClanMembersTimeForBonus`) is not tracked, as in the roster.
 pub fn pledge_show_member_list_update(m: &crate::model::clan::ClanMember, online: bool) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::PLEDGE_SHOW_MEMBER_LIST_UPDATE);
     w.write_string(&m.name);
     w.write_i32(m.level);
     w.write_i32(m.class_id);
-    w.write_i32(0); // sex
-    w.write_i32(0); // race
-    w.write_i32(if online { m.char_id } else { 0 });
-    w.write_i32(m.pledge_type);
-    w.write_i32(0); // has sponsor
-    w.write_u8(0);
+    w.write_i32(m.sex);
+    w.write_i32(m.race);
+    if online {
+        w.write_i32(m.char_id);
+        w.write_i32(m.pledge_type);
+    } else {
+        w.write_i32(0);
+        w.write_i32(0);
+    }
+    let academy = m.pledge_type == crate::model::clan::SUBUNIT_ACADEMY;
+    w.write_i32(i32::from(academy && m.sponsor != 0));
+    w.write_u8(u8::from(online));
     w.into_bytes()
 }
 

@@ -379,6 +379,19 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     one the client named, ignoring a failed charge.
   - Deferred to E9: the dye potentials (enchant, compose, slot unlock, the
     daily counters and reset items).
+  - Done (G5, third part): GMViewCharacterInfo writes the 60-slot paperdoll
+    list it shares with CharSelectionInfo, 11 augment pairs by raw slot, 98
+    reserved ints and the talisman count. Essence has no 38-slot default
+    order any more. The warehouse deposit charges Java's fee: 30 adena per
+    line into the personal warehouse, 100 L-Coin per line into any other.
+    The fee was never ported before. The clan deposit window shows the L-Coin
+    count. The pledge tree's `<item>` costs (adena, Clan Reputation tokens)
+    are parsed, listed in AcquireSkillInfo and the acquirable list, and
+    destroyed on learn under `LifeCrystalNeeded`. PledgeShowMemberListUpdate
+    sends sex, race, the academy sponsor flag and the online byte, and zeroes
+    the unit for an offline member.
+  - Unchanged on the wire until `ReplaceSkillBySkill` lands (E7):
+    `getReplacementSkill` in AcquireSkillInfo and ExEnchantSkillInfo.
 
 ### E5 — Stats and combat (2 weeks)
 - 58 new Stat keys; finalizer changes (accuracy and evasion lose their DEX and

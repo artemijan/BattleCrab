@@ -30,14 +30,14 @@ fn warehouse_deposit_withdraw_and_persist() {
     };
     let adena_oid = item_oid(&world, 9400, 57);
 
-    // Deposit 400.
+    // Deposit 400, paying Essence's 30-adena-per-line fee.
     let mut w = PacketWriter::new();
     w.write_u8(cop::SEND_WARE_HOUSE_DEPOSIT_LIST);
     w.write_i32(1);
     w.write_i32(adena_oid);
     w.write_i64(400);
     on_packet(&mut world, 1, w.into_bytes());
-    assert_eq!(inv_adena(&world), 600, "400 left inventory");
+    assert_eq!(inv_adena(&world), 570, "400 left inventory, 30 paid");
     assert_eq!(wh_adena(&world), 400, "400 in warehouse");
 
     // The whole persisted set carries both containers with distinct locs.
@@ -52,7 +52,7 @@ fn warehouse_deposit_withdraw_and_persist() {
         .iter()
         .find(|r| r.item_id == 57 && r.loc == "WAREHOUSE")
         .expect("wh adena row");
-    assert_eq!((inv_row.count, wh_row.count), (600, 400));
+    assert_eq!((inv_row.count, wh_row.count), (570, 400));
 
     // Withdraw 150 back.
     let wh_oid = world
@@ -72,7 +72,7 @@ fn warehouse_deposit_withdraw_and_persist() {
     w.write_i64(150);
     on_packet(&mut world, 1, w.into_bytes());
     assert_eq!(wh_adena(&world), 250, "150 withdrawn");
-    assert_eq!(inv_adena(&world), 750, "back in inventory");
+    assert_eq!(inv_adena(&world), 720, "back in inventory");
 }
 
 /// Crystallizing a D-grade item destroys it and yields its `crystal_count` of

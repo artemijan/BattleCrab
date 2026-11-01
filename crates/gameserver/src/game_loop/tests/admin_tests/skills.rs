@@ -429,6 +429,7 @@ fn admin_give_clan_skills_command_grants_targeted_clan() {
             residencial: false,
             residence_ids: Vec::new(),
             level_up_sp: 0,
+            required_items: Vec::new(),
         },
         false,
     );

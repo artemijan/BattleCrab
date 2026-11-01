@@ -468,9 +468,8 @@ pub struct CharacterConfig {
     /// `AltCommandChannelFriends` — **True**: two parties in the same command
     /// channel cannot attack each other.
     pub alt_command_channel_friends: bool,
-    /// `LifeCrystalNeeded` — **True**, and inert: it gates whether a pledge
-    /// skill's required items are consumed and shown, and no entry in this
-    /// dist's pledge tree declares any.
+    /// `LifeCrystalNeeded` — **True**: a pledge skill's required items are
+    /// shown in `AcquireSkillInfo` and consumed on learn.
     pub life_crystal_needed: bool,
 
     // --- Interruption and fake death --------------------------------------
