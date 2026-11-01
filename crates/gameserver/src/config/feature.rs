@@ -251,7 +251,7 @@ mod row14_tests {
     #[test]
     fn the_reputation_block_matches_the_shipped_ini() {
         let f = FeatureConfig::load_from(crate::data::DIST_GAME);
-        assert_eq!(f.siege_hour_list, vec![16, 20]);
+        assert_eq!(f.siege_hour_list, vec![16]);
         assert_eq!(f.take_castle_points, 1500);
         assert_eq!(f.castle_defended_points, 750);
         assert_eq!(f.loose_castle_points, 3000);

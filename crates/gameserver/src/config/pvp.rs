@@ -27,10 +27,11 @@ pub struct PvpConfig {
     /// `PvPVsPvPTime` (ms) — the shorter flag when the target is already a PK
     /// or flagged (`checkIfPvP`).
     pub pvp_pvp_time_ms: i32,
-    /// `MaxReputation` — the ceiling `Player.setReputation` clamps to (500).
+    /// `MaxReputation` — the ceiling `Player.setReputation` clamps to (**0**
+    /// here: reputation never goes positive).
     pub max_reputation: i32,
     /// `ReputationIncrease` — what killing a PK within ±10 levels pays back
-    /// (100).
+    /// (0).
     pub reputation_increase: i32,
     /// `CanGMDropEquipment` (Java `KARMA_DROP_GM`) — whether a GM's corpse
     /// drops like anyone else's. False here, so a GM never drops.
@@ -51,8 +52,8 @@ impl Default for PvpConfig {
         Self {
             pvp_normal_time_ms: 120_000,
             pvp_pvp_time_ms: 60_000,
-            max_reputation: 500,
-            reputation_increase: 100,
+            max_reputation: 0,
+            reputation_increase: 0,
             karma_drop_gm: false,
             antifeed_enable: false,
             antifeed_dualbox: true,
@@ -104,7 +105,7 @@ mod tests {
         let loaded = PvpConfig::load_from(crate::data::DIST_GAME);
         assert_eq!(loaded, PvpConfig::default());
         // The two that decide observable behaviour today.
-        assert_eq!(loaded.max_reputation, 500, "reputation can go positive");
+        assert_eq!(loaded.max_reputation, 0, "reputation never goes positive");
         assert!(
             !loaded.antifeed_enable,
             "the anti-feed manager is inert here"

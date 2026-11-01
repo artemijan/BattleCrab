@@ -241,9 +241,9 @@ mod tests {
         assert!(spawns.enabled);
         assert_eq!(spawns.max_range, 150);
         // The multi-line `\`-continued list parses whole.
-        assert_eq!(spawns.never_random.len(), 102, "every id on the list");
+        assert_eq!(spawns.never_random.len(), 95, "every id on the list");
         assert!(spawns.never_random.contains(&18812));
-        assert!(spawns.never_random.contains(&27457), "the last one too");
+        assert!(spawns.never_random.contains(&23235), "the last one too");
     }
 
     /// The ladder: below the first rung nothing applies; each threshold is

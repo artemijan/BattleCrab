@@ -880,7 +880,7 @@ mod tests {
             "/../../dist/game/config/General.ini"
         );
         let g = GeneralConfig::from_parser(&PropertiesParser::load(path));
-        assert_eq!(g.alt_birthday_gift, 22187, "AltBirthdayGift");
+        assert_eq!(g.alt_birthday_gift, 72078, "AltBirthdayGift");
         assert_eq!(g.alt_birthday_mail_subject, "Happy Birthday!");
         assert!(
             g.alt_birthday_mail_text.starts_with("Hello Adventurer!!"),
@@ -891,7 +891,7 @@ mod tests {
         assert!(g.correct_prices, "CorrectPrices=True");
     }
 
-    /// Salvation ships `HtmCache = False`: the lazy branch, which reads html
+    /// Essence ships `HtmCache = False`: the lazy branch, which reads html
     /// from disk on first use.
     #[test]
     fn dist_loads_html_lazily() {
@@ -913,14 +913,14 @@ mod tests {
         );
         let g = GeneralConfig::from_parser(&PropertiesParser::load(path));
         assert!(!g.gm_hero_aura, "GMHeroAura=False");
-        assert!(!g.gm_startup_builder_hide, "GMStartupBuilderHide=False");
+        assert!(g.gm_startup_builder_hide, "GMStartupBuilderHide=True");
         assert!(g.gm_startup_invulnerable, "GMStartupInvulnerable=True");
-        assert!(!g.gm_startup_invisible, "GMStartupInvisible=False");
+        assert!(g.gm_startup_invisible, "GMStartupInvisible=True");
         assert!(!g.gm_startup_silence, "GMStartupSilence=False");
         assert!(!g.gm_startup_auto_list, "GMStartupAutoList=False");
         assert!(!g.gm_startup_diet_mode, "GMStartupDietMode=False");
         assert!(!g.gm_give_special_skills, "GMGiveSpecialSkills=False");
-        assert!(g.allow_manor, "AllowManor=True on this dist");
+        assert!(!g.allow_manor, "AllowManor=False on this dist");
         // Manor cutover times (guards the key names against a config rename).
         assert_eq!(g.alt_manor_refresh_time, 20, "AltManorRefreshTime=20");
         assert_eq!(g.alt_manor_refresh_min, 0, "AltManorRefreshMin=0");
@@ -929,8 +929,8 @@ mod tests {
         assert_eq!(g.alt_manor_approve_min, 30, "AltManorApproveMin=30");
         assert!(!g.allow_race, "AllowRace=False on this dist");
         assert!(
-            g.alt_item_auction_enabled,
-            "AltItemAuctionEnabled=True on this dist"
+            !g.alt_item_auction_enabled,
+            "AltItemAuctionEnabled=False on this dist"
         );
     }
 

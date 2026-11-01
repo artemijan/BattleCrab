@@ -126,12 +126,12 @@ impl Default for OlympiadConfig {
             weekly_points: 10,
             max_points: 10,
             classed_participants: 20,
-            nonclassed_participants: 10,
+            nonclassed_participants: 20,
             comp_reward_item: 45584,
             mark_per_point: 20,
             min_matches_for_points: 10,
-            hero_points: 30,
-            rank_points: [60, 50, 45, 40, 30],
+            hero_points: 300,
+            rank_points: [200, 80, 50, 30, 15],
             divider_classed: 5,
             divider_nonclassed: 5,
             max_weekly_matches: 30,
@@ -145,8 +145,8 @@ impl Default for OlympiadConfig {
             weapon_enchant_limit: -1,
             armor_enchant_limit: -1,
             restricted_items: Vec::new(),
-            win_reward: vec![(45584, 12)],
-            loser_reward: vec![(45584, 7)],
+            win_reward: vec![],
+            loser_reward: vec![],
         }
     }
 }

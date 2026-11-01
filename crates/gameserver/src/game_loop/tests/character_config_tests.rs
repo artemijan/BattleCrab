@@ -16,13 +16,13 @@ fn the_cap_keys_parse_to_the_shipped_values() {
     let c = CharacterConfig::load_from(crate::data::DIST_GAME);
     assert_eq!(c.max_run_speed_summon, 350.0, "MaxRunSpeedSummon");
     assert_eq!(c.max_hp, 150_000.0, "MaxHP");
-    assert_eq!(c.max_sp, 50_000_000_000, "MaxSp");
+    assert_eq!(c.max_sp, 100_000_000, "MaxSp");
     assert_eq!(c.min_abnormal_state_success_rate, 10.0);
     assert_eq!(c.max_abnormal_state_success_rate, 90.0);
     assert_eq!(c.warehouse_slots_dwarf, 120);
     assert_eq!(c.warehouse_slots_no_dwarf, 100);
     assert_eq!(c.max_num_of_clans_in_ally, 3);
-    assert_eq!(c.clan_members_for_war, 15);
+    assert_eq!(c.clan_members_for_war, 1);
 }
 
 /// Java: `getLong("MaxSp", …) >= 0 ? value : Long.MAX_VALUE`. A negative value
@@ -142,7 +142,7 @@ fn the_protection_and_karma_keys_parse_to_the_shipped_values() {
     assert!(!c.alt_karma_player_can_be_killed_in_peace_zone);
     assert!(c.alt_karma_player_can_teleport, "criminals teleport freely");
     assert!(c.alt_karma_player_can_trade, "criminals trade freely");
-    assert!(!c.disconnect_after_death);
+    assert!(c.disconnect_after_death);
     assert_eq!(c.teleport_offset(), 50, "enabled → the radius");
 }
 
@@ -232,7 +232,7 @@ fn the_enchant_and_augment_keys_parse_to_the_shipped_values() {
     assert!(c.over_enchant_protection);
     assert_eq!(c.over_enchant_punishment, IllegalActionPunishment::Jail);
     assert!(!c.alt_allow_augment_pvp_items);
-    assert!(!c.alt_allow_augment_trade);
+    assert!(c.alt_allow_augment_trade);
     assert!(c.alt_allow_augment_destroy);
     assert!(
         c.enchant_black_list.len() >= 19,
@@ -241,11 +241,9 @@ fn the_enchant_and_augment_keys_parse_to_the_shipped_values() {
     );
     assert!(c.enchant_black_list.contains(&7816), "a listed id");
     assert!(
-        c.augmentation_black_list.len() >= 60,
-        "AugmentationBlackList ships a real list, got {}",
-        c.augmentation_black_list.len()
+        c.augmentation_black_list.is_empty(),
+        "AugmentationBlackList ships empty"
     );
-    assert!(c.augmentation_black_list.contains(&6656));
     // Java sorts both so it can `binarySearch`; the port relies on that too.
     assert!(c.enchant_black_list.windows(2).all(|w| w[0] < w[1]));
     assert!(c.augmentation_black_list.windows(2).all(|w| w[0] < w[1]));
@@ -518,10 +516,10 @@ fn the_interruption_keys_parse_to_the_shipped_values() {
     let c = CharacterConfig::load_from(crate::data::DIST_GAME);
     assert!(c.alt_game_cancel_cast, "`cast` enables the cast branch");
     assert!(!c.alt_game_cancel_bow, "…and leaves the bow branch off");
-    assert!(!c.alt_game_stun_break, "BreakStun");
-    assert!(!c.fake_death_damage_stand);
-    // Shipped as `FakeDeathUntarget = True ` (trailing space), which
-    // `Boolean.parseBoolean` reads as false.
+    assert!(c.alt_game_stun_break, "BreakStun");
+    assert!(c.fake_death_damage_stand);
+    // Shipped as `FakeDeathUntarget = False ` (trailing space), which
+    // `Boolean.parseBoolean` reads as false either way.
     assert!(!c.fake_death_untarget);
     assert_eq!(c.player_fake_death_up_protection, 0, "never arms");
     assert_eq!(c.effect_tick_ratio_ms, 666);
@@ -904,9 +902,9 @@ fn a_subclass_stops_at_its_own_ceiling_and_the_base_class_does_not() {
 #[test]
 fn the_last_character_keys_parse_to_the_shipped_values() {
     let c = CharacterConfig::load_from(crate::data::DIST_GAME);
-    assert_eq!(c.max_personal_fame_points, 100_000);
+    assert_eq!(c.max_personal_fame_points, 0, "fame is clamped to nothing");
     assert_eq!(c.fortress_zone_fame_task_frequency, 300);
-    assert_eq!(c.fortress_zone_fame_acquire_points, 31);
+    assert_eq!(c.fortress_zone_fame_acquire_points, 0);
     assert_eq!(c.max_bonus_exp, 0.0, "Java's `> 0` guard never fires");
     assert_eq!(c.max_bonus_sp, 0.0);
     assert_eq!(c.player_movement_block_time_ms, 0, "seconds x 1000");
@@ -961,13 +959,13 @@ fn capped_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 
 /// Java reads the key and increments it on the very next line
 /// (`PLAYER_MAXIMUM_LEVEL++`), and every comparison in the tree is written
-/// against the incremented value — so the field carries 111 for a shipped 110.
+/// against the incremented value — so the field carries 100 for a shipped 99.
 #[test]
 fn maximum_player_level_is_stored_incremented_as_java_stores_it() {
     let c = CharacterConfig::load_from(crate::data::DIST_GAME);
     assert_eq!(
-        c.maximum_player_level, 111,
-        "`MaximumPlayerLevel = 110` in Player.ini, plus Java's `++`"
+        c.maximum_player_level, 100,
+        "`MaximumPlayerLevel = 99` in Player.ini, plus Java's `++`"
     );
 }
 

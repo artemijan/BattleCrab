@@ -195,7 +195,7 @@ mod tests {
         let c = CommunityBoardConfig::from_parsers(&general, &cb);
         assert!(c.enabled, "EnableCommunityBoard=True");
         assert_eq!(c.bbs_default, "_bbshome", "BBSDefault=_bbshome");
-        assert!(c.custom_enabled, "CustomCommunityBoard=True");
+        assert!(!c.custom_enabled, "CustomCommunityBoard=False");
         assert_eq!(c.currency_id, 57, "CommunityCurrencyId=57");
         assert!(c.enable_heal, "CommunityEnableHeal=True");
         assert!(!c.enable_delevel, "CommunityEnableDelevel=False");
@@ -205,10 +205,10 @@ mod tests {
         // A couple of the whitelisted buff ids from the dist list.
         assert_eq!(
             c.available_buffs.len(),
-            10,
-            "the ten 15642-15653 community buffs"
+            20,
+            "the twenty classic buffs from 1077 Focus on"
         );
-        assert!(c.available_buffs.contains(&15642));
+        assert!(c.available_buffs.contains(&1077));
     }
 
     #[test]
