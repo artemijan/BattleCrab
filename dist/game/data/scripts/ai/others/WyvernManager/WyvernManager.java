@@ -20,14 +20,14 @@ import java.util.HashMap;
 import java.util.Map;
 
 import org.l2jmobius.gameserver.config.FeatureConfig;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.enums.player.MountType;
+import org.l2jmobius.gameserver.entity.clan.Clan;
 import org.l2jmobius.gameserver.managers.CastleManager;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.enums.player.MountType;
-import org.l2jmobius.gameserver.model.clan.Clan;
-import org.l2jmobius.gameserver.model.script.Script;
-import org.l2jmobius.gameserver.model.siege.Castle;
-import org.l2jmobius.gameserver.model.siege.Fort;
+import org.l2jmobius.gameserver.mechanics.script.Script;
+import org.l2jmobius.gameserver.mechanics.siege.Castle;
+import org.l2jmobius.gameserver.mechanics.siege.Fort;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 import org.l2jmobius.gameserver.util.ArrayUtil;
 
@@ -46,7 +46,7 @@ public class WyvernManager extends Script
 	
 	// Misc
 	private static final int CRYSTAL_B_GRADE = 1460;
-	private static final int WYVERN = 12621;
+	private static final int WYVERN = 15955;
 	private static final int WYVERN_FEE = 25;
 	private static final int STRIDER_LEVEL = 55;
 	private static final int[] STRIDERS =
@@ -76,28 +76,6 @@ public class WyvernManager extends Script
 		MANAGERS.put(35536, ManagerType.CASTLE);
 		MANAGERS.put(35556, ManagerType.CASTLE);
 		MANAGERS.put(35419, ManagerType.CLAN_HALL);
-		MANAGERS.put(35638, ManagerType.CLAN_HALL);
-		MANAGERS.put(36457, ManagerType.FORT);
-		MANAGERS.put(36458, ManagerType.FORT);
-		MANAGERS.put(36459, ManagerType.FORT);
-		MANAGERS.put(36460, ManagerType.FORT);
-		MANAGERS.put(36461, ManagerType.FORT);
-		MANAGERS.put(36462, ManagerType.FORT);
-		MANAGERS.put(36463, ManagerType.FORT);
-		MANAGERS.put(36464, ManagerType.FORT);
-		MANAGERS.put(36465, ManagerType.FORT);
-		MANAGERS.put(36466, ManagerType.FORT);
-		MANAGERS.put(36467, ManagerType.FORT);
-		MANAGERS.put(36468, ManagerType.FORT);
-		MANAGERS.put(36469, ManagerType.FORT);
-		MANAGERS.put(36470, ManagerType.FORT);
-		MANAGERS.put(36471, ManagerType.FORT);
-		MANAGERS.put(36472, ManagerType.FORT);
-		MANAGERS.put(36473, ManagerType.FORT);
-		MANAGERS.put(36474, ManagerType.FORT);
-		MANAGERS.put(36475, ManagerType.FORT);
-		MANAGERS.put(36476, ManagerType.FORT);
-		MANAGERS.put(36477, ManagerType.FORT);
 	}
 	
 	private WyvernManager()
@@ -125,7 +103,7 @@ public class WyvernManager extends Script
 		
 		if (player.getMountType() != MountType.STRIDER)
 		{
-			player.sendPacket(SystemMessageId.YOU_MAY_ONLY_RIDE_A_WYVERN_WHILE_YOU_RE_RIDING_A_STRIDER);
+			player.sendPacket(SystemMessageId.YOU_MAY_ONLY_RIDE_A_WYVERN_WHILE_YOU_ARE_RIDING_A_STRIDER);
 		}
 		
 		return replacePart(player, "wyvernmanager-05.html");

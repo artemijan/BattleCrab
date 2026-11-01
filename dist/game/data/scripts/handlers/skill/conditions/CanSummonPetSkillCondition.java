@@ -18,14 +18,14 @@ package handlers.skill.conditions;
 
 import org.l2jmobius.gameserver.config.PlayerConfig;
 import org.l2jmobius.gameserver.data.sql.CharSummonTable;
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.WorldObject;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.skill.ISkillCondition;
-import org.l2jmobius.gameserver.model.skill.Skill;
+import org.l2jmobius.gameserver.entity.WorldObject;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.mechanics.skill.ISkillCondition;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 import org.l2jmobius.gameserver.taskmanagers.AttackStanceTaskManager;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * @author Sdw
@@ -48,27 +48,27 @@ public class CanSummonPetSkillCondition implements ISkillCondition
 		boolean canSummon = true;
 		if (PlayerConfig.RESTORE_PET_ON_RECONNECT && CharSummonTable.getInstance().getPets().containsKey(player.getObjectId()))
 		{
-			player.sendPacket(SystemMessageId.YOU_MAY_NOT_SUMMON_MULTIPLE_PETS_AT_THE_SAME_TIME);
+			player.sendPacket(SystemMessageId.YOU_CANNOT_SUMMON_MULTIPLE_GUARDIANS_AT_THE_SAME_TIME);
 			canSummon = false;
 		}
 		else if (player.hasPet())
 		{
-			player.sendPacket(SystemMessageId.YOU_MAY_NOT_SUMMON_MULTIPLE_PETS_AT_THE_SAME_TIME);
+			player.sendPacket(SystemMessageId.YOU_CANNOT_SUMMON_MULTIPLE_GUARDIANS_AT_THE_SAME_TIME);
 			canSummon = false;
 		}
 		else if ((player.getActiveTradeList() != null) || player.hasItemRequest() || player.isInStoreMode())
 		{
-			player.sendPacket(SystemMessageId.YOU_CANNOT_SUMMON_DURING_A_TRADE_OR_WHILE_USING_A_PRIVATE_STORE);
+			player.sendPacket(SystemMessageId.CANNOT_BE_SUMMONED_WHILE_TRADING);
 			canSummon = false;
 		}
 		else if (AttackStanceTaskManager.getInstance().hasAttackStanceTask(player))
 		{
-			player.sendPacket(SystemMessageId.YOU_CANNOT_SUMMON_DURING_COMBAT);
+			player.sendPacket(SystemMessageId.CANNOT_BE_SUMMONED_WHILE_IN_COMBAT);
 			canSummon = false;
 		}
 		else if (player.isInAirShip())
 		{
-			player.sendPacket(SystemMessageId.A_SERVITOR_OR_PET_CANNOT_BE_SUMMONED_WHILE_ON_AN_AIRSHIP);
+			player.sendPacket(SystemMessageId.YOU_CANNOT_SUMMON_A_SERVITOR_WHILE_MOUNTED);
 			canSummon = false;
 		}
 		else if (player.isFlyingMounted() || player.isMounted() || player.inObserverMode() || player.isTeleporting())

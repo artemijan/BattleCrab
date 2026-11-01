@@ -56,6 +56,7 @@
 									<xs:attribute name="exp" type="xs:decimal" />
 									<xs:attribute name="sp" type="xs:decimal" />
 									<xs:attribute name="raidPoints" type="xs:decimal" />
+									<xs:attribute name="attributeExp" type="xs:decimal" />
 								</xs:complexType>
 							</xs:element>
 							<xs:element name="mpReward" minOccurs="0" maxOccurs="1">
@@ -322,6 +323,24 @@
 												</xs:sequence>
 											</xs:complexType>
 										</xs:element>
+										<xs:element name="lucky" minOccurs="0">
+											<xs:complexType>
+												<xs:sequence>
+													<xs:element name="item" maxOccurs="unbounded" minOccurs="0">
+														<xs:complexType>
+															<xs:simpleContent>
+																<xs:extension base="xs:string">
+																	<xs:attribute type="xs:int" name="id" use="optional" />
+																	<xs:attribute type="xs:long" name="min" use="optional" />
+																	<xs:attribute type="xs:long" name="max" use="optional" />
+																	<xs:attribute type="xs:double" name="chance" use="optional" />
+																</xs:extension>
+															</xs:simpleContent>
+														</xs:complexType>
+													</xs:element>
+												</xs:sequence>
+											</xs:complexType>
+										</xs:element>
 										<xs:element name="spoil" minOccurs="0">
 											<xs:complexType>
 												<xs:sequence>
@@ -340,7 +359,7 @@
 												</xs:sequence>
 											</xs:complexType>
 										</xs:element>
-										<xs:element name="lucky" minOccurs="0">
+										<xs:element name="fortune" minOccurs="0">
 											<xs:complexType>
 												<xs:sequence>
 													<xs:element name="item" maxOccurs="unbounded" minOccurs="0">
@@ -388,6 +407,7 @@
 						<xs:attribute name="usingServerSideName" type="xs:boolean" />
 						<xs:attribute name="title" type="xs:string" />
 						<xs:attribute name="usingServerSideTitle" type="xs:boolean" />
+						<xs:attribute name="element" type="xs:string" />
 					</xs:complexType>
 				</xs:element>
 			</xs:sequence>

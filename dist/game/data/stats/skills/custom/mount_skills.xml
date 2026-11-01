@@ -17,8 +17,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="49992" displayId="4715" toLevel="1" name="Wind Dragon">
-		<icon>icon.skill1373</icon>
+	<skill id="49992" displayId="40140" toLevel="1" name="Mount Wyvern">
+		<icon>icon.skill0327</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -30,7 +30,7 @@
 		</conditions>
 		<effects>
 			<effect name="Ride">
-				<npcId>12621</npcId>
+				<npcId>15955</npcId> <!-- Wyvern -->
 			</effect>
 		</effects>
 	</skill>

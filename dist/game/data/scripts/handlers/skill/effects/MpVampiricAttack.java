@@ -20,11 +20,11 @@
  */
 package handlers.skill.effects;
 
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.effects.AbstractEffect;
-import org.l2jmobius.gameserver.model.skill.Skill;
-import org.l2jmobius.gameserver.model.stats.Stat;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.mechanics.effects.AbstractEffect;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.stats.Stat;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * @author Mobius
@@ -37,7 +37,7 @@ public class MpVampiricAttack extends AbstractEffect
 	public MpVampiricAttack(StatSet params)
 	{
 		_amount = params.getDouble("amount");
-		_sum = _amount * params.getDouble("chance", 100);
+		_sum = _amount * params.getDouble("chance", 30); // Classic: 30% chance.
 	}
 	
 	@Override

@@ -17,12 +17,13 @@
 package handlers.items;
 
 import org.l2jmobius.gameserver.config.PlayerConfig;
-import org.l2jmobius.gameserver.data.holders.RecipeHolder;
 import org.l2jmobius.gameserver.data.xml.RecipeData;
+import org.l2jmobius.gameserver.entity.actor.Playable;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.item.enums.ItemProcessType;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
+import org.l2jmobius.gameserver.entity.item.recipe.RecipeList;
 import org.l2jmobius.gameserver.handler.IItemHandler;
-import org.l2jmobius.gameserver.model.actor.Playable;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.item.instance.Item;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 import org.l2jmobius.gameserver.network.serverpackets.SystemMessage;
 
@@ -36,7 +37,7 @@ public class Recipes implements IItemHandler
 	{
 		if (!playable.isPlayer())
 		{
-			playable.sendPacket(SystemMessageId.YOUR_PET_CANNOT_CARRY_THIS_ITEM);
+			playable.sendPacket(SystemMessageId.THIS_ITEM_CANNOT_BE_TRANSFERRED_TO_A_GUARDIAN);
 			return false;
 		}
 		
@@ -53,10 +54,9 @@ public class Recipes implements IItemHandler
 			return false;
 		}
 		
-		final RecipeHolder rp = RecipeData.getInstance().getRecipeByRecipeItemId(item.getId());
+		final RecipeList rp = RecipeData.getInstance().getRecipeByItemId(item.getId());
 		if (rp == null)
 		{
-			player.sendPacket(SystemMessageId.THE_RECIPE_IS_INCORRECT);
 			return false;
 		}
 		
@@ -71,14 +71,14 @@ public class Recipes implements IItemHandler
 		boolean recipeLimit = false;
 		if (rp.isDwarvenRecipe())
 		{
-			canCraft = player.getCreateItemLevel() > 0;
-			recipeLevel = (rp.getLevel() > player.getCreateItemLevel());
+			canCraft = player.hasDwarvenCraft();
+			recipeLevel = (rp.getLevel() > player.getDwarvenCraft());
 			recipeLimit = (player.getDwarvenRecipeBook().size() >= player.getDwarfRecipeLimit());
 		}
 		else
 		{
-			canCraft = player.getCreateCommonItemLevel() > 0;
-			recipeLevel = (rp.getLevel() > player.getCreateCommonItemLevel());
+			canCraft = player.hasCommonCraft();
+			recipeLevel = (rp.getLevel() > player.getCommonCraft());
 			recipeLimit = (player.getCommonRecipeBook().size() >= player.getCommonRecipeLimit());
 		}
 		
@@ -90,7 +90,7 @@ public class Recipes implements IItemHandler
 		
 		if (recipeLevel)
 		{
-			player.sendPacket(SystemMessageId.YOUR_CREATE_ITEM_LEVEL_IS_TOO_LOW_TO_REGISTER_THIS_RECIPE);
+			player.sendPacket(SystemMessageId.THE_LEVEL_OF_CREATE_ITEM_IS_TOO_LOW_FOR_REGISTERING_THE_RECIPE);
 			return false;
 		}
 		
@@ -111,8 +111,8 @@ public class Recipes implements IItemHandler
 			player.registerCommonRecipeList(rp, true);
 		}
 		
-		player.destroyItem(null, item.getObjectId(), 1, null, false);
-		final SystemMessage sm = new SystemMessage(SystemMessageId.S1_HAS_BEEN_ADDED);
+		player.destroyItem(ItemProcessType.NONE, item.getObjectId(), 1, null, false);
+		final SystemMessage sm = new SystemMessage(SystemMessageId.S1_ADDED);
 		sm.addItemName(item);
 		player.sendPacket(sm);
 		return true;

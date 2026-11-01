@@ -72,8 +72,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7004" toLevel="2" name="Dispel Petrification">
-		<!-- Cures petrification with the effect of 2 or less. -->
+	<skill id="7004" toLevel="2" name="Remove Petrification">
+		<!-- Removes a Petrification debuff. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -90,8 +90,7 @@
 		</effects>
 	</skill>
 	<skill id="7005" toLevel="4" name="Greater Chant of Vampire">
-		<!-- Momentarily allows party members to partially restore HP using damage inflicted upon the enemy with a certain probability. Effect 4. -->
-		<icon>icon.skill0000</icon>
+		<!-- Temporarily increases the amount of party members' HP restored while absorbing part of the inflicted damage as HP. -->
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>4</abnormalLevel>
@@ -118,13 +117,12 @@
 		<effects>
 			<effect name="VampiricAttack">
 				<amount>9</amount>
-				<chance>30</chance>
+				<chance>80</chance>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="7006" toLevel="13" name="The Love of Pa'agrio">
-		<!-- Momentarily increases target's allies HP Recovery Bonus. Effect 6. -->
-		<icon>icon.skill0000</icon>
+		<!-- Momentarily increases target's allies HP recovery bonus. -->
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>6</abnormalLevel>
@@ -148,8 +146,7 @@
 		</conditions>
 	</skill>
 	<skill id="7007" toLevel="4" name="Greater Seal of Flame">
-		<!-- Sets the target's allies on fire. Momentarily and continuously decreases the enemies' HP. Effect 8. -->
-		<icon>icon.skill0000</icon>
+		<!-- Sets nearby enemies and their clan members on fire. ?ontinuously decreases the enemies' HP. -->
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>8</abnormalLevel>
@@ -176,7 +173,7 @@
 		<reuseDelay>20000</reuseDelay>
 	</skill>
 	<skill id="7008" toLevel="1" name="Feather of Blessing">
-		<!-- Once used, the Feather of Blessing cannot be reused for another 5 minutes. -->
+		<!-- Once used, the Feather of Blessing cannot be reused for another 5 min. -->
 		<icon>icon.blessed_feather_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -193,96 +190,84 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>-2</magicLevel>
 		<specialLevel>-2</specialLevel>
+		<stayAfterDeath>true</stayAfterDeath>
 	</skill>
 	<skill id="7009" toLevel="1" name="not_used">
-		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="7010" toLevel="1" name="not_used">
-		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="7011" toLevel="1" name="not_used">
-		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="7012" toLevel="1" name="not_used">
-		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="7013" toLevel="1" name="not_used">
-		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="7014" toLevel="1" name="Test - Critical Damage Up">
-		<!-- Increases received Critical damage. -->
-		<icon>icon.skill0000</icon>
+	<skill id="7014" toLevel="1" name="Test - P. Critical Damage Increase">
+		<!-- Received P. Critical Damage +10%. -->
 		<operateType>T</operateType>
 		<targetType>SELF</targetType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 	</skill>
-	<skill id="7015" toLevel="1" name="Test - Critical Damage Down">
-		<!-- Decreases received Critical Damage. -->
-		<icon>icon.skill0000</icon>
+	<skill id="7015" toLevel="1" name="Test - P. Critical Damage Weakness">
+		<!-- Received P. Critical Damage -50%. -->
 		<operateType>T</operateType>
 		<targetType>SELF</targetType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 	</skill>
-	<skill id="7016" toLevel="1" name="Test - Critical Damage Up">
-		<!-- Increases received Critical damage. -->
-		<icon>icon.skill0000</icon>
+	<skill id="7016" toLevel="1" name="Test - P. Critical Damage Boost">
+		<!-- Received P. Critical Damage +100. -->
 		<operateType>T</operateType>
 		<targetType>SELF</targetType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 	</skill>
-	<skill id="7017" toLevel="1" name="Test - Critical Damage Down">
-		<!-- Decreases received Critical Damage. -->
-		<icon>icon.skill0000</icon>
+	<skill id="7017" toLevel="1" name="Test - P. Critical Damage Weakness">
+		<!-- Received P. Critical Damage -200. -->
 		<operateType>T</operateType>
 		<targetType>SELF</targetType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 	</skill>
-	<skill id="7018" toLevel="1" name="Test - Critical Rate Up">
-		<!-- Increases received Critical damage. -->
-		<icon>icon.skill0000</icon>
+	<skill id="7018" toLevel="1" name="Test - P. Critical Rate Boost">
+		<!-- Received P. Critical Rate +10%. -->
 		<operateType>T</operateType>
 		<targetType>SELF</targetType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 	</skill>
-	<skill id="7019" toLevel="1" name="Test - Critical Rate Down">
-		<!-- Decreases received Critical Damage. -->
-		<icon>icon.skill0000</icon>
+	<skill id="7019" toLevel="1" name="Test - P. Critical Rate Weakness">
+		<!-- Received P. Critical Rate -50%. -->
 		<operateType>T</operateType>
 		<targetType>SELF</targetType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 	</skill>
-	<skill id="7020" toLevel="1" name="Test - Critical Rate Up">
-		<!-- Increases received Critical damage. -->
-		<icon>icon.skill0000</icon>
+	<skill id="7020" toLevel="1" name="Test - P. Critical Rate Boost">
+		<!-- Received P. Critical Rate +100. -->
 		<operateType>T</operateType>
 		<targetType>SELF</targetType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 	</skill>
-	<skill id="7021" toLevel="1" name="Test - Critical Rate Down">
-		<!-- Decreases received Critical Damage. -->
-		<icon>icon.skill0000</icon>
+	<skill id="7021" toLevel="1" name="Test - P. Critical Rate Weakness">
+		<!-- Received P. Critical Rate -200. -->
 		<operateType>T</operateType>
 		<targetType>SELF</targetType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -290,7 +275,6 @@
 	</skill>
 	<skill id="7022" toLevel="1" name="Test - Find Hidden Door">
 		<!-- Look for hidden door. -->
-		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectLimit>6-12</affectLimit>
@@ -304,31 +288,26 @@
 		<magicLevel>85</magicLevel>
 	</skill>
 	<skill id="7023" toLevel="1" name="not_used">
-		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="7024" toLevel="1" name="not_used">
-		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="7025" toLevel="1" name="not_used">
-		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="7026" toLevel="1" name="not_used">
-		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="7027" toLevel="1" name="not_used">
-		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -344,11 +323,15 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7029" toLevel="4" name="Super Haste">
-		<!-- Level 1: Speed is increased. -->
-		<!-- Level 2: speed is increased significantly. -->
-		<!-- Level 3: Speed is increased dramatically. -->
-		<!-- Level 4: Grants the combined power of two warriors. -->
+	<skill id="7029" toLevel="8" name="Super Haste">
+		<!-- Level 1: Speed is increased greatly. -->
+		<!-- Level 2: Speed is greatly increased. Atk. Spd. +200%. Casting Spd. +200%. Speed +200%. Max HP +100,000. Max MP +100,000. Skill cooldown -99%. Skill MP Consumption -99%. Absorbs 50% of inflicted damage as HP. Absorbs 50% of inflicted damage as MP. -->
+		<!-- Level 3: Speed and power are greatly increased. Atk. Spd. +2000. Casting Spd. +2000. Speed +500. P. Atk. +200,000. M. Atk. +200,000. P. Def. +100,000. M. Def. +100,000. Max HP +200,000. Max MP +200,000. Max CP +200,000. Skill cooldown -99%. Skill MP Consumption -99%. Absorbs 50% of inflicted damage as HP. Absorbs 50% of inflicted damage as MP. Received damage -70%. Damage +70% -->
+		<!-- Level 4: Test skill QA -->
+		<!-- Level 5: P. Atk./ M. Atk./ P. Def./ M. Def. +70,000 -->
+		<!-- Level 6: P. Atk./ M. Atk./ P. Def./ M. Def. +100,000 -->
+		<!-- Level 7: P. Atk./ M. Atk./ P. Def./ M. Def. +1,000,000,000 -->
+		<!-- Level 8: P. Atk./ M. Atk./ P. Def./ M. Def. +25,000,000,000 -->
 		<icon>icon.skill7029</icon>
 		<operateType>T</operateType>
 		<targetType>NONE</targetType>
@@ -369,6 +352,10 @@
 					<value level="2">0</value>
 					<value level="3">999900</value>
 					<value level="4">999999</value> <!-- Retail value: 0 -->
+					<value level="5">999999</value> <!-- Retail value: 0 --> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="6">999999</value> <!-- Retail value: 0 --> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="7">999999</value> <!-- Retail value: 0 --> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="8">999999</value> <!-- Retail value: 0 --> <!-- FIXME: AUTO GENERATED LEVEL -->
 				</amount>
 				<mode>PER</mode>
 			</effect>
@@ -378,6 +365,10 @@
 					<value level="2">200</value>
 					<value level="3">200</value>
 					<value level="4">300</value> <!-- Retail value: 0 -->
+					<value level="5">300</value> <!-- Retail value: 0 --> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="6">300</value> <!-- Retail value: 0 --> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="7">300</value> <!-- Retail value: 0 --> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="8">300</value> <!-- Retail value: 0 --> <!-- FIXME: AUTO GENERATED LEVEL -->
 				</amount>
 				<mode>PER</mode>
 			</effect>
@@ -387,6 +378,10 @@
 					<value level="2">200</value>
 					<value level="3">200</value>
 					<value level="4">300</value> <!-- Retail value: 100 -->
+					<value level="5">300</value> <!-- Retail value: 100 --> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="6">300</value> <!-- Retail value: 100 --> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="7">300</value> <!-- Retail value: 100 --> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="8">300</value> <!-- Retail value: 100 --> <!-- FIXME: AUTO GENERATED LEVEL -->
 				</amount>
 				<mode>PER</mode>
 			</effect>
@@ -396,6 +391,10 @@
 					<value level="2">200</value>
 					<value level="3">200</value>
 					<value level="4">300</value> <!-- Retail value: 100 -->
+					<value level="5">300</value> <!-- Retail value: 100 --> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="6">300</value> <!-- Retail value: 100 --> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="7">300</value> <!-- Retail value: 100 --> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="8">300</value> <!-- Retail value: 100 --> <!-- FIXME: AUTO GENERATED LEVEL -->
 				</amount>
 				<mode>PER</mode>
 			</effect>
@@ -405,6 +404,10 @@
 					<value level="2">0</value>
 					<value level="3">0</value>
 					<value level="4">100</value>
+					<value level="5">100</value> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="6">100</value> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="7">100</value> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="8">100</value> <!-- FIXME: AUTO GENERATED LEVEL -->
 				</amount>
 				<mode>PER</mode>
 			</effect>
@@ -414,6 +417,10 @@
 					<value level="2">0</value>
 					<value level="3">0</value>
 					<value level="4">100</value>
+					<value level="5">100</value> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="6">100</value> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="7">100</value> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="8">100</value> <!-- FIXME: AUTO GENERATED LEVEL -->
 				</amount>
 				<mode>PER</mode>
 			</effect>
@@ -423,6 +430,10 @@
 					<value level="2">0</value>
 					<value level="3">0</value>
 					<value level="4">100</value>
+					<value level="5">100</value> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="6">100</value> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="7">100</value> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="8">100</value> <!-- FIXME: AUTO GENERATED LEVEL -->
 				</amount>
 				<mode>PER</mode>
 			</effect>
@@ -432,6 +443,10 @@
 					<value level="2">-99</value>
 					<value level="3">-99</value>
 					<value level="4">-99</value> <!-- Retail value: 0 -->
+					<value level="5">-99</value> <!-- Retail value: 0 --> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="6">-99</value> <!-- Retail value: 0 --> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="7">-99</value> <!-- Retail value: 0 --> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="8">-99</value> <!-- Retail value: 0 --> <!-- FIXME: AUTO GENERATED LEVEL -->
 				</amount>
 				<mode>PER</mode>
 				<magicType>0</magicType>
@@ -442,19 +457,13 @@
 					<value level="2">-99</value>
 					<value level="3">-99</value>
 					<value level="4">-99</value> <!-- Retail value: 0 -->
+					<value level="5">-99</value> <!-- Retail value: 0 --> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="6">-99</value> <!-- Retail value: 0 --> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="7">-99</value> <!-- Retail value: 0 --> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="8">-99</value> <!-- Retail value: 0 --> <!-- FIXME: AUTO GENERATED LEVEL -->
 				</amount>
 				<mode>PER</mode>
 				<magicType>1</magicType>
-			</effect>
-			<effect name="Reuse">
-				<amount>
-					<value level="1">-99</value>
-					<value level="2">-99</value>
-					<value level="3">-99</value>
-					<value level="4">-99</value> <!-- Retail value: 0 -->
-				</amount>
-				<mode>PER</mode>
-				<magicType>22</magicType>
 			</effect>
 			<effect name="MagicalAttack"> <!-- custom -->
 				<amount>
@@ -462,13 +471,16 @@
 					<value level="2">0</value>
 					<value level="3">999900</value>
 					<value level="4">999999</value>
+					<value level="5">999999</value> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="6">999999</value> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="7">999999</value> <!-- FIXME: AUTO GENERATED LEVEL -->
+					<value level="8">999999</value> <!-- FIXME: AUTO GENERATED LEVEL -->
 				</amount>
 				<mode>PER</mode>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="7030" toLevel="1" name="Summon King Bugbear">
-		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -488,7 +500,6 @@
 		</effects>
 	</skill>
 	<skill id="7031" toLevel="1" name="Summon Skeleton Royal Guard">
-		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -502,7 +513,6 @@
 		<reuseDelay>4500</reuseDelay>
 	</skill>
 	<skill id="7032" toLevel="1" name="Summon Hunter Gargoyle">
-		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -516,61 +526,55 @@
 		<reuseDelay>4500</reuseDelay>
 		<effects>
 			<effect name="Summon">
-				<npcId>20241</npcId> <!-- Hunter Gargoyle -->
+				<npcId>20241</npcId> <!-- Gargoyle Hunter -->
 				<lifeTime>1200</lifeTime>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="7033" toLevel="1" name="not_used">
-		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="7034" toLevel="1" name="not_used">
-		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="7035" toLevel="1" name="not_used">
-		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="7036" toLevel="1" name="not_used">
-		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="7037" toLevel="1" name="not_used">
-		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="7038" toLevel="1" name="not_used">
-		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="7039" toLevel="1" name="not_used">
-		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="7040" toLevel="1" name="not_used">
-		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="7041" toLevel="1" name="Master's Blessing - Focus">
-		<!-- The GM is always by your side. Increases Critical attack rate by 30% for 1 hour. -->
+	<skill id="7041" toLevel="3" name="Master's Blessing - Focus">
+		<!-- Level 1: The GM is always by your side. For 1 h., P. Critical Rate +40. -->
+		<!-- Level 2: The GM is always by your side. For 4 h., P. Critical Rate +40. -->
+		<!-- Level 3: The GM is always by your side. For 8 h., P. Critical Rate +40. -->
 		<icon>icon.skill1077</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -586,7 +590,7 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>52</magicLevel>
-		<mpConsume>2</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="CriticalRate">
@@ -595,8 +599,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7042" toLevel="1" name="Master's Blessing - Death Whisper">
-		<!-- The GM is always by your side. Increases Critical P. Atk. by 35% for 1 hour. -->
+	<skill id="7042" toLevel="3" name="Master's Blessing - Death Whisper">
+		<!-- Level 1: The GM is always by your side. For 1 h., P. Critical Damage +35%. -->
+		<!-- Level 2: The GM is always by your side. For 4 h., P. Critical Damage +35%. -->
+		<!-- Level 3: The GM is always by your side. For 8 h., P. Critical Damage +35%. -->
 		<icon>icon.skill1242</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -612,7 +618,7 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>56</magicLevel>
-		<mpConsume>2</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="CriticalDamage">
@@ -621,8 +627,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7043" toLevel="1" name="Master's Blessing - Haste">
-		<!-- The GM is always by your side. Increases Atk. Spd. by 33% for 1 hour. -->
+	<skill id="7043" toLevel="3" name="Master's Blessing - Haste">
+		<!-- Level 1: The GM is always by your side. For 1 h., Atk. Spd. +33%. -->
+		<!-- Level 2: The GM is always by your side. For 4 h., Atk. Spd. +33%. -->
+		<!-- Level 3: The GM is always by your side. For 8 h., Atk. Spd. +33%. -->
 		<icon>icon.skill1086</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -638,7 +646,7 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>52</magicLevel>
-		<mpConsume>2</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="PhysicalAttackSpeed">
@@ -647,8 +655,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7044" toLevel="1" name="Master's Blessing - Guidance">
-		<!-- The GM is always by your side. Increases Accuracy by 4 for 1 hour. -->
+	<skill id="7044" toLevel="3" name="Master's Blessing - Guidance">
+		<!-- Level 1: The GM is always by your side. For 1 h., P. Accuracy +4. -->
+		<!-- Level 2: The GM is always by your side. For 4 h., P. Accuracy +4. -->
+		<!-- Level 3: The GM is always by your side. For 8 h., P. Accuracy +4. -->
 		<icon>icon.skill1240</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -664,7 +674,7 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>56</magicLevel>
-		<mpConsume>2</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="Accuracy">
@@ -673,8 +683,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7045" toLevel="1" name="Master's Blessing - Blessed Body">
-		<!-- The GM is always by your side. Increases Max HP by 35% for 1 hour. -->
+	<skill id="7045" toLevel="3" name="Master's Blessing - Blessed Body">
+		<!-- Level 1: The GM is always by your side. For 1 h., Max HP +35%. -->
+		<!-- Level 2: The GM is always by your side. For 4 h., Max HP +35%. -->
+		<!-- Level 3: The GM is always by your side. For 8 h., Max HP +35%. -->
 		<icon>icon.skill1045</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -690,7 +702,7 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>72</magicLevel>
-		<mpConsume>2</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="MaxHp">
@@ -699,8 +711,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7046" toLevel="1" name="Master's Blessing - Blessed Soul">
-		<!-- The GM is always by your side. Increases Max MP by 35% for 1 hour. -->
+	<skill id="7046" toLevel="3" name="Master's Blessing - Blessed Soul">
+		<!-- Level 1: The GM is always by your side. For 1 h., Max MP +35%. -->
+		<!-- Level 2: The GM is always by your side. For 4 h., Max MP +35%. -->
+		<!-- Level 3: The GM is always by your side. For 8 h., Max MP +35%. -->
 		<icon>icon.skill1048</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -716,7 +730,7 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>70</magicLevel>
-		<mpConsume>2</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="MaxMp">
@@ -725,8 +739,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7047" toLevel="1" name="Master's Blessing - Agility">
-		<!-- The GM is always by your side. Increase Evasion by 4 for 1 hour. -->
+	<skill id="7047" toLevel="3" name="Master's Blessing - Agility">
+		<!-- Level 1: The GM is always by your side. For 1 h., P. Evasion +4. -->
+		<!-- Level 2: The GM is always by your side. For 4 h., P. Evasion +4. -->
+		<!-- Level 3: The GM is always by your side. For 8 h., P. Evasion +4. -->
 		<icon>icon.skill1087</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -742,7 +758,7 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>52</magicLevel>
-		<mpConsume>2</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="PhysicalEvasion">
@@ -751,8 +767,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7048" toLevel="1" name="Master's Blessing - Acumen">
-		<!-- The GM is always by your side. Increases Casting Spd. by 30% for 1 hour. -->
+	<skill id="7048" toLevel="3" name="Master's Blessing - Acumen">
+		<!-- Level 1: The GM is always by your side. For 1 h., Casting Spd. +30%. -->
+		<!-- Level 2: The GM is always by your side. For 4 h., Casting Spd. +30%. -->
+		<!-- Level 3: The GM is always by your side. For 8 h., Casting Spd. +30%. -->
 		<icon>icon.skill1085</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -768,7 +786,7 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>48</magicLevel>
-		<mpConsume>2</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="MagicalAttackSpeed">
@@ -777,8 +795,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7049" toLevel="1" name="Master's Blessing - Decrease Weight">
-		<!-- The GM is always by your side. Increases the weight penalty interval by 9000 for 1 hour. -->
+	<skill id="7049" toLevel="3" name="Master's Blessing - Decrease Weight">
+		<!-- Level 1: The GM is always by your side. For 1 h., overweight limit +9000. -->
+		<!-- Level 2: The GM is always by your side. For 4 h., overweight limit +9000. -->
+		<!-- Level 3: The GM is always by your side. For 8 h., overweight limit +9000. -->
 		<icon>icon.skill1257</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -794,7 +814,7 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>52</magicLevel>
-		<mpConsume>2</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="WeightPenalty">
@@ -802,8 +822,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7050" toLevel="1" name="Master's Blessing - Might">
-		<!-- The GM is always by your side. Increases P. Atk. by 15% for 1 hour. -->
+	<skill id="7050" toLevel="3" name="Master's Blessing - Might">
+		<!-- Level 1: The GM is always by your side. For 1 h., P. Atk. +230. -->
+		<!-- Level 2: The GM is always by your side. For 4 h., P. Atk. +230. -->
+		<!-- Level 3: The GM is always by your side. For 8 h., P. Atk. +230. -->
 		<icon>icon.skill1068</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -819,7 +841,7 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>40</magicLevel>
-		<mpConsume>2</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="PhysicalAttack">
@@ -828,8 +850,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7051" toLevel="1" name="Master's Blessing - Shield">
-		<!-- The GM is always by your side. Increases P. Def. by 15% for 1 hour. -->
+	<skill id="7051" toLevel="3" name="Master's Blessing - Shield">
+		<!-- Level 1: The GM is always by your side. For 1 h., P. Def. +300. -->
+		<!-- Level 2: The GM is always by your side. For 4 h., P. Def. +300. -->
+		<!-- Level 3: The GM is always by your side. For 8 h., P. Def. +300. -->
 		<icon>icon.skill1040</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -845,7 +869,7 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>44</magicLevel>
-		<mpConsume>2</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="PhysicalDefence">
@@ -854,8 +878,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7052" toLevel="1" name="Master's Blessing - Magic Barrier">
-		<!-- The GM is always by your side. Increases M. Def. by 30% for 1 hour. -->
+	<skill id="7052" toLevel="3" name="Master's Blessing - Magic Barrier">
+		<!-- Level 1: The GM is always by your side. For 1 h., M. Def. +350. -->
+		<!-- Level 2: The GM is always by your side. For 4 h., M. Def. +350. -->
+		<!-- Level 3: The GM is always by your side. For 8 h., M. Def. +350. -->
 		<icon>icon.skill1036</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -871,7 +897,7 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>52</magicLevel>
-		<mpConsume>2</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="MagicalDefence">
@@ -880,8 +906,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7053" toLevel="1" name="Master's Blessing - Vampiric Rage">
-		<!-- The GM is always by your side. For 1 hour, 9% of the physical damage inflicted on the enemy is recovered as HP with a certain probability. -->
+	<skill id="7053" toLevel="3" name="Master's Blessing - Vampiric Rage">
+		<!-- Level 1: The GM is always by your side. For 1 h., with a certain chance, absorbs 9% of inflicted damage as HP. -->
+		<!-- Level 2: The GM is always by your side. For 4 h., with a certain chance, absorbs 9% of inflicted damage as HP. -->
+		<!-- Level 3: The GM is always by your side. For 8 h., with a certain chance, absorbs 9% of inflicted damage as HP. -->
 		<icon>icon.skill1268</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -897,7 +925,7 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>72</magicLevel>
-		<mpConsume>2</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="VampiricAttack">
@@ -906,8 +934,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7054" toLevel="1" name="Master's Blessing - Empower">
-		<!-- The GM is always by your side. Increases M. Atk. by 75% for 1 hour. -->
+	<skill id="7054" toLevel="3" name="Master's Blessing - Empower">
+		<!-- Level 1: The GM is always by your side. For 1 h., M. Atk. +300. -->
+		<!-- Level 2: The GM is always by your side. For 4 h., M. Atk. +300. -->
+		<!-- Level 3: The GM is always by your side. For 8 h., M. Atk. +300. -->
 		<icon>icon.skill1059</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -923,7 +953,7 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>52</magicLevel>
-		<mpConsume>2</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="MagicalAttack">
@@ -932,8 +962,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7055" toLevel="1" name="Master's Blessing - Wind Walk">
-		<!-- The GM is always by your side. Increases Speed by 33 for 1 hour. -->
+	<skill id="7055" toLevel="3" name="Master's Blessing - Wind Walk">
+		<!-- Level 1: The GM is always by your side. For 1 h., Speed +33. -->
+		<!-- Level 2: The GM is always by your side. For 4 h., Speed +33. -->
+		<!-- Level 3: The GM is always by your side. For 8 h., Speed +33. -->
 		<icon>icon.skill1204</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -949,7 +981,7 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>30</magicLevel>
-		<mpConsume>2</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="Speed">
@@ -958,8 +990,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7056" toLevel="1" name="Master's Blessing - Berserker Spirit">
-		<!-- The GM is always by your side. For 1 hour, decreases a party member's P. Def. by 8%, M. Def. by 16%, and evasion by 4. Increases P. Atk. by 8%, M. Atk. by 16%, Atk. Spd. by 8%, Casting Spd. by 8%, and Speed by 8. -->
+	<skill id="7056" toLevel="3" name="Master's Blessing - Berserker Spirit">
+		<!-- Level 1: The GM is always by your side. For 1 h., Max HP/ MP -15%, P. Atk. +10%, M. Atk. +20%, Atk. Spd. +8%, Casting Spd. +8%, Speed +8. -->
+		<!-- Level 2: The GM is always by your side. For 4 h., Max HP/ MP -15%, P. Atk. +10%, M. Atk. +20%, Atk. Spd. +8%, Casting Spd. +8%, Speed +8. -->
+		<!-- Level 3: The GM is always by your side. For 8 h., Max HP/ MP -15%, P. Atk. +10%, M. Atk. +20%, Atk. Spd. +8%, Casting Spd. +8%, Speed +8. -->
 		<icon>icon.skill1062</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -975,7 +1009,7 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>52</magicLevel>
-		<mpConsume>2</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="PhysicalAttack">
@@ -1012,14 +1046,16 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7057" toLevel="1" name="Master's Blessing - Greater Might">
-		<!-- The GM is always by your side. Increases P. Atk. by 10% for 1 hour. -->
+	<skill id="7057" toLevel="3" name="Master's Blessing - Greater Might">
+		<!-- Level 1: The GM is always by your side. For 1 h., P. Atk. +10%. -->
+		<!-- Level 2: The GM is always by your side. For 4 h., P. Atk. +10%. -->
+		<!-- Level 3: The GM is always by your side. For 8 h., P. Atk. +10%. -->
 		<icon>icon.skill1388</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>4</abnormalLevel>
 		<abnormalTime>3600</abnormalTime>
-		<abnormalType>PA_PD_UP</abnormalType>
+		<abnormalType>PA_UP2</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
 		<castRange>900</castRange>
@@ -1029,7 +1065,7 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>74</magicLevel>
-		<mpConsume>2</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="PhysicalAttack">
@@ -1038,14 +1074,16 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7058" toLevel="1" name="Master's Blessing - Greater Shield">
-		<!-- The GM is always by your side. Increases P. Def. by 15% for 1 hour. -->
+	<skill id="7058" toLevel="3" name="Master's Blessing - Greater Shield">
+		<!-- Level 1: The GM is always by your side. For 1 h., P. Def. +15%. -->
+		<!-- Level 2: The GM is always by your side. For 4 h., P. Def. +15%. -->
+		<!-- Level 3: The GM is always by your side. For 8 h., P. Def. +15%. -->
 		<icon>icon.skill1389</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>4</abnormalLevel>
 		<abnormalTime>3600</abnormalTime>
-		<abnormalType>PA_PD_UP</abnormalType>
+		<abnormalType>PD_UP2</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
 		<castRange>900</castRange>
@@ -1055,7 +1093,7 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>74</magicLevel>
-		<mpConsume>2</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="PhysicalDefence">
@@ -1064,8 +1102,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7059" toLevel="1" name="Master's Blessing - Wild Magic">
-		<!-- The GM is always by your side. For 1 hour, increases by 2 the occurrence rate of damage that is caused by magic damage. -->
+	<skill id="7059" toLevel="3" name="Master's Blessing - Wild Magic">
+		<!-- Level 1: The GM is always by your side. For 1 h., M. Skill Critical Rate +20. -->
+		<!-- Level 2: The GM is always by your side. For 4 h., M. Skill Critical Rate +20. -->
+		<!-- Level 3: The GM is always by your side. For 8 h., M. Skill Critical Rate +20. -->
 		<icon>icon.skill1303</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1081,7 +1121,7 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>70</magicLevel>
-		<mpConsume>2</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="MagicCriticalRate">
@@ -1090,8 +1130,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7060" toLevel="1" name="Master's Blessing - Clarity">
-		<!-- The GM is always by your side. For 1 hour, decreases physical skill MP consumption by 20%, magic skill's MP consumption by 10%, and song/ dance skill's MP consumption by 20%. -->
+	<skill id="7060" toLevel="3" name="Master's Blessing - Clarity">
+		<!-- Level 1: The GM is always by your side. For 1 h., P. Skill MP Consumption -20%, M. Skill MP Consumption -10%. -->
+		<!-- Level 2: The GM is always by your side. For 4 h., P. Skill MP Consumption -20%, M. Skill MP Consumption -10%. -->
+		<!-- Level 3: The GM is always by your side. For 8 h., P. Skill MP Consumption -20%, M. Skill MP Consumption -10%. -->
 		<icon>icon.skill1397</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1107,7 +1149,7 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>74</magicLevel>
-		<mpConsume>2</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="MagicMpCost">
@@ -1127,8 +1169,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7061" toLevel="1" name="Master's Blessing - Prophecy of Water">
-		<!-- The GM is always by your side. For 1 hour, receives help from a great spirit to increase the chance of prominent damage occurring through magic damage by 2, MP Recovery Bonus by 20%, P. Atk. by 10%, P. Def. by 20%, Atk. Spd. by 20%, M. Atk. by 20%, M. Def. by 20%, Casting Spd. by 20%, and Debuff Resistance by 10%. Decreases Speed by 20% and MP consumption for skill use by 5%. -->
+	<skill id="7061" toLevel="3" name="Master's Blessing - Prophecy of Water">
+		<!-- Level 1: The GM is always by your side. For 1 h., MP Recovery Rate +20%, M. Atk. +15%, M. Def. +15%, Casting Spd. +10%, Debuff Resistance +10%, Skill MP Consumption -5%. -->
+		<!-- Level 2: The GM is always by your side. For 4 h., MP Recovery Rate +20%, M. Atk. +15%, M. Def. +15%, Casting Spd. +10%, Debuff Resistance +10%, Skill MP Consumption -5%. -->
+		<!-- Level 3: The GM is always by your side. For 8 h., MP Recovery Rate +20%, M. Atk. +15%, M. Def. +15%, Casting Spd. +10%, Debuff Resistance +10%, Skill MP Consumption -5%. -->
 		<icon>icon.skill1355</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1145,16 +1189,8 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>78</magicLevel>
 		<mpConsume>1</mpConsume>
-		<mpInitialConsume>1</mpInitialConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
-			<effect name="DispelBySlotProbability">
-				<dispel>BUFF_SPECIAL_ATTACK;BUFF_SPECIAL_CRITICAL;BUFF_SPECIAL_CONDITION;BUFF_SPECIAL_MOVE;BUFF_SPECIAL_CLASS</dispel>
-				<rate>100</rate>
-			</effect>
-			<effect name="BlockAbnormalSlot">
-				<slot>BUFF_SPECIAL_ATTACK;BUFF_SPECIAL_CRITICAL;BUFF_SPECIAL_CONDITION;BUFF_SPECIAL_MOVE;BUFF_SPECIAL_CLASS</slot>
-			</effect>
 			<effect name="PhysicalAttack">
 				<amount>10</amount>
 				<mode>PER</mode>
@@ -1212,8 +1248,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7062" toLevel="1" name="Master's Blessing - Prophecy of Fire">
-		<!-- The GM is always by your side. For 1 hour, receives help from a great spirit to increase Max MP by 20%, HP Recovery Bonus by 20%, the chance of prominent damage occurring through magic damage by 2, the power of critical attacks by 20%, P. Atk. by 10%, P. Def. by 20%, Atk. Spd. by 20%, M. Atk. by 20%, M. Def. by 20%, Casting Spd. by 20%, and Debuff Resistance by 10%. Decreases Speed by 20%. -->
+	<skill id="7062" toLevel="3" name="Master's Blessing - Prophecy of Fire">
+		<!-- Level 1: The GM is always by your side. For 1 h., Max HP +15%, HP Recovery Rate +20%, P. Atk. +15%, P. Def. +15%, Atk. Spd. +10%, Debuff Resistance +10%. Does not stack with Prophecy-type buffs. -->
+		<!-- Level 2: The GM is always by your side. For 4 h., Max HP +15%, HP Recovery Rate +20%, P. Atk. +15%, P. Def. +15%, Atk. Spd. +10%, Debuff Resistance +10%. Does not stack with Prophecy-type buffs. -->
+		<!-- Level 3: The GM is always by your side. For 8 h., Max HP +15%, HP Recovery Rate +20%, P. Atk. +15%, P. Def. +15%, Atk. Spd. +10%, Debuff Resistance +10%. Does not stack with Prophecy-type buffs. -->
 		<icon>icon.skill1356</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1229,16 +1267,9 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>78</magicLevel>
-		<mpConsume>2</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
-			<effect name="DispelBySlotProbability">
-				<dispel>BUFF_SPECIAL_ATTACK;BUFF_SPECIAL_CRITICAL;BUFF_SPECIAL_CONDITION;BUFF_SPECIAL_MOVE;BUFF_SPECIAL_CLASS</dispel>
-				<rate>100</rate>
-			</effect>
-			<effect name="BlockAbnormalSlot">
-				<slot>BUFF_SPECIAL_ATTACK;BUFF_SPECIAL_CRITICAL;BUFF_SPECIAL_CONDITION;BUFF_SPECIAL_MOVE;BUFF_SPECIAL_CLASS</slot>
-			</effect>
 			<effect name="PhysicalAttack">
 				<amount>10</amount>
 				<mode>PER</mode>
@@ -1293,8 +1324,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7063" toLevel="1" name="Master's Blessing - Prophecy of Wind">
-		<!-- The GM is always by your side. For 1 hour, receives help from a great spirit to increase Max HP by 20%, rate of critical attack by 20%, rate of Prominent Damage through magic damage by 20%, P. Atk. by 10%, P. Def. by 20%, Atk. Spd. by 20%, M. Atk. by 20%, M. Def. by 20%, Casting Spd. by 20%, and Debuff Resistance by 10%. Decreases Speed by 20%. Bestows the ability to recover as HP 5% of the physical damage inflicted on the enemy with a certain probability. -->
+	<skill id="7063" toLevel="3" name="Master's Blessing - Prophecy of Wind">
+		<!-- Level 1: The GM is always by your side. For 1 h., party member's. P./ M. Accuracy +3, P./ M. Evasion +3, P. Critical Rate/ M. Skill Critical Rate +10%, P. Critical Damage/ M. Skill Critical Damage +15%, Speed +10%, Debuff Resistance +10%, damage to Raid Bosses +15%. -->
+		<!-- Level 2: The GM is always by your side. For 4 h., party member's. P./ M. Accuracy +3, P./ M. Evasion +3, P. Critical Rate/ M. Skill Critical Rate +10%, P. Critical Damage/ M. Skill Critical Damage +15%, Speed +10%, Debuff Resistance +10%, damage to Raid Bosses +15%. -->
+		<!-- Level 3: The GM is always by your side. For 8 h., party member's. P./ M. Accuracy +3, P./ M. Evasion +3, P. Critical Rate/ M. Skill Critical Rate +10%, P. Critical Damage/ M. Skill Critical Damage +15%, Speed +10%, Debuff Resistance +10%, damage to Raid Bosses +15%. -->
 		<icon>icon.skill1357</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1310,19 +1343,12 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>78</magicLevel>
-		<mpConsume>2</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
-			<effect name="DispelBySlotProbability">
-				<dispel>BUFF_SPECIAL_ATTACK;BUFF_SPECIAL_CRITICAL;BUFF_SPECIAL_CONDITION;BUFF_SPECIAL_MOVE;BUFF_SPECIAL_CLASS</dispel>
-				<rate>100</rate>
-			</effect>
-			<effect name="BlockAbnormalSlot">
-				<slot>BUFF_SPECIAL_ATTACK;BUFF_SPECIAL_CRITICAL;BUFF_SPECIAL_CONDITION;BUFF_SPECIAL_MOVE;BUFF_SPECIAL_CLASS</slot>
-			</effect>
 			<effect name="VampiricAttack">
 				<amount>5</amount>
-				<chance>30</chance>
+				<chance>80</chance>
 			</effect>
 			<effect name="PhysicalAttack">
 				<amount>10</amount>
@@ -1370,9 +1396,11 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7064" toLevel="1" name="Master's Blessing - Chant of Victory">
-		<!-- The GM is always by your side. Recovers HP by 20%, and for 1 hour, receives help from a great spirit to increase Max HP by 20%, the chance of prominent damage occurring through magic damage by 2, the rate of critical attack by 20%, P. Atk. by 10%, P. Def. by 20%, Atk. Spd. by 20%, M. Atk. by 20%, M. Def. by 20%, Casting Spd. by 20%, Debuff Resistance by 10%, and Accuracy by 4. -->
-		<icon>icon.skill1363</icon>
+	<skill id="7064" toLevel="3" name="Master's Blessing - Victory">
+		<!-- Level 1: The GM is always by your side. For 1 h., Max HP/ MP/ CP +300, P./ M. Atk. +200, Atk. Spd./ Casting Spd. +60, P. Critical Rate/ M. Skill Critical Rate +20, P. Critical Damage/ M. Skill Critical Damage +10%. -->
+		<!-- Level 2: The GM is always by your side. For 4 h., Max HP/ MP/ CP +300, P./ M. Atk. +200, Atk. Spd./ Casting Spd. +60, P. Critical Rate/ M. Skill Critical Rate +20, P. Critical Damage/ M. Skill Critical Damage +10%. -->
+		<!-- Level 3: The GM is always by your side. For 8 h., Max HP/ MP/ CP +300, P./ M. Atk. +200, Atk. Spd./ Casting Spd. +60, P. Critical Rate/ M. Skill Critical Rate +20, P. Critical Damage/ M. Skill Critical Damage +10%. -->
+		<icon>icon.skill5074</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>2</abnormalLevel>
@@ -1387,16 +1415,9 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>78</magicLevel>
-		<mpConsume>2</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
-			<effect name="DispelBySlotProbability">
-				<dispel>BUFF_SPECIAL_ATTACK;BUFF_SPECIAL_CRITICAL;BUFF_SPECIAL_CONDITION;BUFF_SPECIAL_MOVE;BUFF_SPECIAL_CLASS</dispel>
-				<rate>100</rate>
-			</effect>
-			<effect name="BlockAbnormalSlot">
-				<slot>BUFF_SPECIAL_ATTACK;BUFF_SPECIAL_CRITICAL;BUFF_SPECIAL_CONDITION;BUFF_SPECIAL_MOVE;BUFF_SPECIAL_CLASS</slot>
-			</effect>
 			<effect name="MaxHp">
 				<amount>20</amount>
 				<mode>PER</mode>
@@ -1460,7 +1481,8 @@
 		<hitTime>800</hitTime>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>75</magicLevel>
-		<mpConsume>50</mpConsume>
+		<mpConsume>40</mpConsume>
+		<mpInitialConsume>10</mpInitialConsume>
 		<nextAction>ATTACK</nextAction>
 		<targetConditions>
 			<condition name="OpCheckCastRange">
@@ -1488,7 +1510,8 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>75</magicLevel>
-		<mpConsume>50</mpConsume>
+		<mpConsume>40</mpConsume>
+		<mpInitialConsume>10</mpInitialConsume>
 		<nextAction>ATTACK</nextAction>
 		<trait>SHOCK</trait>
 		<targetConditions>
@@ -1498,7 +1521,7 @@
 		</targetConditions>
 		<effects>
 			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
+				<allowedSkills>35016</allowedSkills>
 			</effect>
 		</effects>
 	</skill>
@@ -1522,10 +1545,11 @@
 		<lvlBonusRate>2</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>75</magicLevel>
-		<mpConsume>50</mpConsume>
+		<mpConsume>40</mpConsume>
+		<mpInitialConsume>10</mpInitialConsume>
 		<nextAction>ATTACK</nextAction>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<targetConditions>
 			<condition name="OpCheckCastRange">
 				<distance>200</distance>
@@ -1545,7 +1569,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>75</magicLevel>
-		<mpConsume>100</mpConsume>
+		<mpConsume>80</mpConsume>
+		<mpInitialConsume>20</mpInitialConsume>
 		<nextAction>ATTACK</nextAction>
 		<conditions>
 			<condition name="OpCheckCastRange">
@@ -1566,7 +1591,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>75</magicLevel>
-		<mpConsume>100</mpConsume>
+		<mpConsume>80</mpConsume>
+		<mpInitialConsume>20</mpInitialConsume>
 		<nextAction>ATTACK</nextAction>
 		<conditions>
 			<condition name="OpCheckCastRange">
@@ -1599,51 +1625,6 @@
 			</condition>
 		</targetConditions>
 	</skill>
-	<skill id="7072" toLevel="1" name="Test - Basic Trap">
-		<!-- Summons trap. -->
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitTime>3000</hitTime>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>20</magicLevel>
-		<mpConsume>40</mpConsume>
-		<mpInitialConsume>10</mpInitialConsume>
-		<reuseDelay>30000</reuseDelay>
-		<effects>
-			<effect name="SummonTrap">
-				<npcId>30048</npcId> <!-- Darin -->
-			</effect>
-		</effects>
-	</skill>
-	<skill id="7073" toLevel="1" name="Test - Find Trap">
-		<!-- Locates trap. -->
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectRange>400</affectRange>
-		<affectScope>RANGE</affectScope>
-		<hitTime>1000</hitTime>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>20</magicLevel>
-		<mpConsume>50</mpConsume>
-		<reuseDelay>30000</reuseDelay>
-	</skill>
-	<skill id="7074" toLevel="1" name="Test - Cancel Trap">
-		<!-- Cancels trap. -->
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<castRange>400</castRange>
-		<effectRange>600</effectRange>
-		<hitTime>4000</hitTime>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>20</magicLevel>
-		<mpConsume>50</mpConsume>
-		<reuseDelay>30000</reuseDelay>
-	</skill>
 	<skill id="7075" toLevel="1" name="Test - Distance DD">
 		<!-- Magic damage changes by distance. -->
 		<icon>icon.skill0000</icon>
@@ -1659,11 +1640,12 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>17</magicLevel>
-		<mpConsume>50</mpConsume>
+		<mpConsume>40</mpConsume>
+		<mpInitialConsume>10</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
 	</skill>
 	<skill id="7076" toLevel="1" name="Test - Delay Debuff">
-		<!-- Bleeds for 20 seconds and Stuns. -->
+		<!-- For 20 sec. inflicts Bleed. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1686,10 +1668,10 @@
 		<mpConsume>30</mpConsume>
 		<nextAction>ATTACK</nextAction>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 	</skill>
 	<skill id="7077" toLevel="1" name="Test - Delay Debuff - Call">
-		<!-- Currently stunned. -->
+		<!-- Character is tired. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1705,47 +1687,8 @@
 		<magicLevel>70</magicLevel>
 		<trait>SHOCK</trait>
 	</skill>
-	<skill id="7078" toLevel="1" name="Test - Blink">
-		<!-- Stun -->
-		<icon>icon.skill0000</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>2</abnormalTime>
-		<abnormalType>STUN</abnormalType>
-		<abnormalVisualEffect>STUN</abnormalVisualEffect>
-		<activateRate>80</activateRate>
-		<affectLimit>5-12</affectLimit>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>200</affectRange>
-		<affectScope>RANGE</affectScope>
-		<basicProperty>PHYSICAL</basicProperty>
-		<coolTime>200</coolTime>
-		<hitTime>300</hitTime>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<lvlBonusRate>1</lvlBonusRate>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>75</magicLevel>
-		<mpConsume>50</mpConsume>
-		<mpInitialConsume>50</mpInitialConsume>
-		<reuseDelay>5000</reuseDelay>
-		<specialLevel>-1</specialLevel>
-		<trait>SHOCK</trait>
-		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
-		</effects>
-		<selfEffects>
-			<effect name="Blink">
-				<!-- Teleport to Back -->
-				<angle>0</angle>
-				<range>400</range>
-			</effect>
-		</selfEffects>
-	</skill>
 	<skill id="7079" toLevel="1" name="Test - Party Damage Absorb">
-		<!-- Transfers party damage to tanker. -->
+		<!-- Party member's damage transfers to potector. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1764,7 +1707,7 @@
 		<specialLevel>-1</specialLevel>
 	</skill>
 	<skill id="7080" toLevel="1" name="Test - General Attack Prohibited">
-		<!-- Cannot perform standard attack. -->
+		<!-- Cannot perform general attack. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1819,7 +1762,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>75</magicLevel>
-		<mpConsume>100</mpConsume>
+		<mpConsume>80</mpConsume>
+		<mpInitialConsume>20</mpInitialConsume>
 		<reuseDelay>20000</reuseDelay>
 	</skill>
 	<skill id="7083" toLevel="1" name="Test - Trap Skill">
@@ -1870,7 +1814,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>85</mpConsume>
+		<mpConsume>68</mpConsume>
+		<mpInitialConsume>17</mpInitialConsume>
 	</skill>
 	<skill id="7086" toLevel="1" name="Last Stand_test">
 		<icon>icon.skill0000</icon>
@@ -1898,10 +1843,13 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>85</mpConsume>
+		<mpConsume>68</mpConsume>
+		<mpInitialConsume>17</mpInitialConsume>
 	</skill>
-	<skill id="7088" toLevel="1" name="Master's Blessing - Improve Combat">
-		<!-- The GM is always by your side. Combine P. Atk. increase and P. Def. increase to have more advanced combat power increase effect. For 1 hour, increases P. Atk. by 15% and P. Def. by 15%. -->
+	<skill id="7088" toLevel="3" name="Master's Blessing - Improve Combat">
+		<!-- Level 1: The GM is always by your side. Combines P. Atk. bonus and P. Def. bonus to have enhanced combat power bonus. For 1 h., P. Atk. and P. Def. +15%. -->
+		<!-- Level 2: The GM is always by your side. Combines P. Atk. bonus and P. Def. bonus to have enhanced combat power bonus. For 4 h., P. Atk. and P. Def. +15%. -->
+		<!-- Level 3: The GM is always by your side. Combines P. Atk. bonus and P. Def. bonus to have enhanced combat power bonus. For 8 h., P. Atk. and P. Def. +15%. -->
 		<icon>icon.skill1499</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1918,7 +1866,6 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>70</magicLevel>
 		<mpConsume>1</mpConsume>
-		<mpInitialConsume>1</mpInitialConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="DispelBySlot">
@@ -1937,8 +1884,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7089" toLevel="1" name="Master's Blessing - Improve Magic">
-		<!-- The GM is always by your side. Combine M. Atk. increase and M. Def. increase to have more advanced magic ability increase effect. For 1 hour, increases M. Atk. by 75% and M. Def. by 30%. -->
+	<skill id="7089" toLevel="3" name="Master's Blessing - Improve Magic">
+		<!-- Level 1: The GM is always by your side. Combine M. Atk. increase and M. Def. increase to have more advanced magic ability increase effect. For 1 h., M. Atk. +75% and M. Def. +30%. -->
+		<!-- Level 2: The GM is always by your side. Combine M. Atk. increase and M. Def. increase to have more advanced magic ability increase effect. For 4 h., M. Atk. +75% and M. Def. +30%. -->
+		<!-- Level 3: The GM is always by your side. Combine M. Atk. increase and M. Def. increase to have more advanced magic ability increase effect. For 8 h., M. Atk. +75% and M. Def. +30%. -->
 		<icon>icon.skill1500</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1955,7 +1904,6 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>74</magicLevel>
 		<mpConsume>1</mpConsume>
-		<mpInitialConsume>1</mpInitialConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="DispelBySlot">
@@ -1974,8 +1922,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7090" toLevel="1" name="Master's Blessing - Improve Condition">
-		<!-- The GM is always by your side. Combine maximum HP increase and maximum MP increase to have more advanced mental and physical power. For 1 hour, increases Max HP by 35% and Max MP by 35%. -->
+	<skill id="7090" toLevel="3" name="Master's Blessing - Improve Condition">
+		<!-- Level 1: The GM is always by your side. Combines Max HP and Max MP bonuses to have enhanced physical and mental power bonus. For 1 h., Max HP/ MP +35%. -->
+		<!-- Level 2: The GM is always by your side. Combines Max HP and Max MP bonuses to have enhanced physical and mental power bonus. For 4 h., Max HP/ MP +35%. -->
+		<!-- Level 3: The GM is always by your side. Combines Max HP and Max MP bonuses to have enhanced physical and mental power bonus. For 8 h., Max HP/ MP +35%. -->
 		<icon>icon.skill1501</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1992,7 +1942,6 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>72</magicLevel>
 		<mpConsume>1</mpConsume>
-		<mpInitialConsume>1</mpInitialConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="DispelBySlot">
@@ -2011,8 +1960,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7091" toLevel="1" name="Master's Blessing - Improve Critical Attack">
-		<!-- The GM is always by your side. Combine Critical Rate increase and Critical Damage increase to have more advanced critical increase effect. For 1 hour, increases Critical Rate by 30% and Critical Damage by 35%. -->
+	<skill id="7091" toLevel="3" name="Master's Blessing - Improve Critical Attack">
+		<!-- Level 1: The GM is always by your side. Combines P. Critical Rate increase and P. Critical Damage increase to have more combat efficiency. For 1 h., P. Critical Rate +30%, P. Critical Damage +35%. -->
+		<!-- Level 2: The GM is always by your side. Combines P. Critical Rate increase and P. Critical Damage increase to have more combat efficiency. For 4 h., P. Critical Rate +30%, P. Critical Damage +35%. -->
+		<!-- Level 3: The GM is always by your side. Combines P. Critical Rate increase and P. Critical Damage increase to have more combat efficiency. For 8 h., P. Critical Rate +30%, P. Critical Damage +35%. -->
 		<icon>icon.skill1502</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2029,7 +1980,6 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>74</magicLevel>
 		<mpConsume>1</mpConsume>
-		<mpInitialConsume>1</mpInitialConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="DispelBySlot">
@@ -2048,8 +1998,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7092" toLevel="1" name="Master's Blessing - Improve Shield Defense">
-		<!-- The GM is always by your side. Combine Shield Defense rate increase and Shield Defense increase to have more advanced shield ability increase effect. For 1 hour, increases shield defense rate by 30% and Shield Defense by 50%. -->
+	<skill id="7092" toLevel="3" name="Master's Blessing - Improve Shield Defense">
+		<!-- Level 1: The GM is always by your side. Combines Shield Defense Rate increase and Shield Defense increase to have more advanced shield mastery. For 1 h., Shield Defense Rate +30% and Shield Defense +50%. -->
+		<!-- Level 2: The GM is always by your side. Combines Shield Defense Rate increase and Shield Defense increase to have more advanced shield mastery. For 4 h., Shield Defense Rate +30% and Shield Defense +50%. -->
+		<!-- Level 3: The GM is always by your side. Combines Shield Defense Rate increase and Shield Defense increase to have more advanced shield mastery. For 8 h., Shield Defense Rate +30% and Shield Defense +50%. -->
 		<icon>icon.skill1503</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2066,7 +2018,6 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>70</magicLevel>
 		<mpConsume>1</mpConsume>
-		<mpInitialConsume>1</mpInitialConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="DispelBySlot">
@@ -2085,8 +2036,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7093" toLevel="1" name="Master's Blessing - Improve Movement">
-		<!-- The GM is always by your side. Combine Spd. increase and Evasion increase to have more advanced movement increase effect. For 1 hour, increases Speed by 33 and evasion by 4. -->
+	<skill id="7093" toLevel="3" name="Master's Blessing - Improve Movement">
+		<!-- Level 1: The GM is always by your side. Combine Speed increase and P. Evasion increase to have more advanced movement increase effect. For 1 h., Speed +33 and P. Evasion +4. -->
+		<!-- Level 2: The GM is always by your side. Combine Speed increase and P. Evasion increase to have more advanced movement increase effect. For 4 h., Speed +33 and P. Evasion +4. -->
+		<!-- Level 3: The GM is always by your side. Combine Speed increase and P. Evasion increase to have more advanced movement increase effect. For 8 h., Speed +33 and P. Evasion +4. -->
 		<icon>icon.skill1504</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2103,7 +2056,6 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>72</magicLevel>
 		<mpConsume>1</mpConsume>
-		<mpInitialConsume>1</mpInitialConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="DispelBySlot">
@@ -2122,8 +2074,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7094" toLevel="1" name="Master's Blessing - Sharpen Edge">
-		<!-- The GM is always by your side. Sharpens a bladed weapon to increase P. Atk. by 5% and Critical Rate by 20% for 1 hour. -->
+	<skill id="7094" toLevel="3" name="Master's Blessing - Sharpen Edge">
+		<!-- Level 1: The GM is always by your side. Sharpens a bladed weapon. For 1 h., P. Atk. +5%, P. Critical Rate +20%. -->
+		<!-- Level 2: The GM is always by your side. Sharpens a bladed weapon. For 4 h., P. Atk. +5%, P. Critical Rate +20%. -->
+		<!-- Level 3: The GM is always by your side. Sharpens a bladed weapon. For 8 h., P. Atk. +5%, P. Critical Rate +20%. -->
 		<icon>icon.skill0825</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2139,7 +2093,7 @@
 		<isMagic>2</isMagic>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>49</magicLevel>
-		<mpConsume>2</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="PhysicalAttack">
@@ -2172,8 +2126,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7095" toLevel="1" name="Master's Blessing - Encase Armor">
-		<!-- The GM is always by your side. Thickens the surface of heavy armor to increase P. Def. by 10% for 1 hour. -->
+	<skill id="7095" toLevel="3" name="Master's Blessing - Encase Armor">
+		<!-- Level 1: The GM is always by your side. Thickens the surface of heavy armor to get P. Def. +10% for 1 h. -->
+		<!-- Level 2: The GM is always by your side. Thickens the surface of heavy armor to get P. Def. +10% for 4 h. -->
+		<!-- Level 3: The GM is always by your side. Thickens the surface of heavy armor to get P. Def. +10% for 8 h. -->
 		<icon>icon.skill0828</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2189,7 +2145,7 @@
 		<isMagic>2</isMagic>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>46</magicLevel>
-		<mpConsume>2</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="PhysicalDefence">
@@ -2201,9 +2157,11 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="7096" toLevel="1" name="Noblesse Blessing - GM's Blessing">
-		<!-- The GM is always by your side. Your buff/ de-buff doesn't disappear at death, but the Noblesse Blessing and Lucky Charm items disappear. -->
-		<icon>icon.skill19224</icon>
+	<skill id="7096" toLevel="3" name="Master's Blessing - Blessing of Fire Dragon">
+		<!-- Level 1: The GM is always by your side. For 1 h., applies Fire Dragon's Blessing: When you die, your buffs/ debuffs remain, except for Fire Dragon's Blessing. -->
+		<!-- Level 2: The GM is always by your side. For 4 h., applies Fire Dragon's Blessing: When you die, your buffs/ debuffs remain, except for Fire Dragon's Blessing. -->
+		<!-- Level 3: The GM is always by your side. For 8 h., applies Fire Dragon's Blessing: When you die, your buffs/ debuffs remain, except for Fire Dragon's Blessing. -->
+		<icon>icon.bm_blessing_dragon</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>2</abnormalLevel>
@@ -2219,13 +2177,13 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
-		<mpConsume>2</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="NoblesseBless" />
 		</effects>
 	</skill>
-	<skill id="7097" toLevel="1" name="Cancel Shadow Move">
+	<skill id="7097" toLevel="1" name="Remove Trick">
 		<icon>icon.skill01702</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -2245,7 +2203,6 @@
 	</skill>
 	<skill id="7098" toLevel="1" name="Clan-exclusive Pet Heal">
 		<!-- Recovers all of your HP. Power 3000. -->
-		<icon>icon.skill1401</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -2263,8 +2220,7 @@
 		</effects>
 	</skill>
 	<skill id="7099" toLevel="1" name="Clan-exclusive Pet Fear">
-		<!-- Inflicts fear on the target for 3 seconds. -->
-		<icon>icon.skill4108</icon>
+		<!-- Inflicts Fear on the target for 3 sec. -->
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -2283,7 +2239,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 		<mpConsume>5</mpConsume>
-		<trait>DERANGEMENT</trait>
+		<trait>FEAR</trait>
 		<effects>
 			<effect name="BlockControl" />
 			<effect name="Fear" />

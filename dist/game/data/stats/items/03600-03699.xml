@@ -25,7 +25,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3602" name="Delivery Receipt" type="EtcItem">
-		<!-- Confirmation document received when delivering item. It is signed by Sentinel Knight Smallberry. -->
+		<!-- A delivery confirmation document signed by Sentry Knight Alberius. -->
 		<set name="icon" val="icon.etc_piece_of_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -49,7 +49,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3604" name="Delivery Receipt" type="EtcItem">
-		<!-- Confirmation document received when delivering item. It is signed by Karna. -->
+		<!-- A delivery confirmation document signed by Karna. -->
 		<set name="icon" val="icon.etc_piece_of_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -85,7 +85,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3607" name="Delivery Receipt" type="EtcItem">
-		<!-- Confirmation document received when delivering item. It is signed by Martin. -->
+		<!-- A delivery confirmation document signed by Martin. -->
 		<set name="icon" val="icon.etc_piece_of_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -181,7 +181,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3615" name="Delivery Receipt" type="EtcItem">
-		<!-- Confirmation document received when delivering item. It is signed by Duda-Mara Chief Takuna. -->
+		<!-- A delivery confirmation document signed by Duda-Mara Chief Takuna. -->
 		<set name="icon" val="icon.etc_piece_of_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -193,7 +193,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3616" name="Delivery Receipt" type="EtcItem">
-		<!-- Confirmation document received when delivering item. It is signed by Hunter Guild Member Colin. -->
+		<!-- A delivery confirmation document signed by Colleen. -->
 		<set name="icon" val="icon.etc_piece_of_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -337,7 +337,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3628" name="Delivery Receipt" type="EtcItem">
-		<!-- Confirmation document received when delivering item. It is signed by Sentry Irene. -->
+		<!-- A document that confirms delivery. Signed by Sentinel Irene. -->
 		<set name="icon" val="icon.etc_piece_of_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -349,7 +349,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3629" name="Delivery Receipt" type="EtcItem">
-		<!-- Confirmation document received when delivering item. It is signed by Sentinel Trionell -->
+		<!-- A document that confirms delivery. Signed by Sentinel Trionell -->
 		<set name="icon" val="icon.etc_piece_of_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -445,7 +445,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3637" name="Delivery Receipt" type="EtcItem">
-		<!-- Confirmation document received when delivering item. It is signed by Summoner Belthus. -->
+		<!-- A delivery confirmation document signed by Summoner Belthus. -->
 		<set name="icon" val="icon.etc_piece_of_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -469,7 +469,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3639" name="Delivery Receipt" type="EtcItem">
-		<!-- Confirmation document received when delivering item. It is signed by Summoner Celestiel. -->
+		<!-- A delivery confirmation document signed by Summoner Celestiel. -->
 		<set name="icon" val="icon.etc_piece_of_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -577,7 +577,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3648" name="Delivery Receipt" type="EtcItem">
-		<!-- Confirmation document received when delivering item. It is signed by Shaman Varika. -->
+		<!-- A delivery confirmation document signed by Witch Varika. -->
 		<set name="icon" val="icon.etc_piece_of_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -637,7 +637,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3653" name="Delivery Receipt" type="EtcItem">
-		<!-- Confirmation document received when delivering item. It is signed by Orim the Shadow. -->
+		<!-- Confirmation document received when delivering item. It is signed by Shadow Orim. -->
 		<set name="icon" val="icon.etc_piece_of_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -673,7 +673,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3656" name="Eye of Seer" type="EtcItem">
-		<!-- Eye obtained from killing a floating eye seer. Item specially ordered by Samed. -->
+		<!-- An eye obtained from killing Monster Eye Watchman. An order from Samed. -->
 		<set name="icon" val="icon.etc_eyeball_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -853,7 +853,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3671" name="Sophya's 1st Order" type="EtcItem">
-		<!-- Order from Chief Mercenary Sophya. Says to destroy the undead at the Execution Grounds. -->
+		<!-- Order from Mercenary Captain Sophya. Says to destroy the undead at the Execution Grounds. -->
 		<set name="icon" val="icon.etc_roll_of_paper_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -864,8 +864,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3672" name="Sophya's 2nd Order" type="EtcItem">
-		<!-- Order from Chief Mercenary Sophya. It says to destroy Ol Mahums in the Fortress of Resistance. -->
+	<item id="3672" name="Sophya's 1st Order" type="EtcItem">
+		<!-- Order from Mercenary Captain Sophya. It says to destroy Ol Mahums in the Partisan's Hideaway. -->
 		<set name="icon" val="icon.etc_roll_of_paper_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -876,8 +876,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3673" name="Sophya's 3rd Order" type="EtcItem">
-		<!-- Order from Chief Mercenary Sophya. Says to destroy Delu lizardmen of the southern areas of the Dion and Giran regions. -->
+	<item id="3673" name="Sophya's 1st Order" type="EtcItem">
+		<!-- Order from Mercenary Captain Sophya. Says to destroy Delu Lizardmen in the southern areas of the Dion and Giran regions. -->
 		<set name="icon" val="icon.etc_roll_of_paper_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -888,8 +888,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3674" name="Sophya's 4th Order" type="EtcItem">
-		<!-- Order from Chief Mercenary Sophya. Says to destroy Marsh Stakatos of the Cruma Marshland. -->
+	<item id="3674" name="Sophya's 1st Order" type="EtcItem">
+		<!-- Order from Mercenary Captain Sophya. Says to destroy Marsh Stakatos of the Cruma Marshlands. -->
 		<set name="icon" val="icon.etc_roll_of_paper_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -901,7 +901,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3675" name="Lion Claw" type="EtcItem">
-		<!-- Mark given to the person that achieves distinguished merits in the Black Lion Mercenaries. -->
+		<!-- Mark given to the person that achieves distinguished merits in the Black Lion Mercenaries. Gather 10 or more for rewards from Sophia. -->
 		<set name="icon" val="icon.etc_claw_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1105,7 +1105,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3692" name="1st Circle Hunter License" type="EtcItem">
-		<!-- Certificate that proves eligibility as a 1st Circle Hunter. You must have this to be able to carry out orders given by the Hunter Guild. -->
+		<!-- The certificate of the 1st Circle Hunter. Required for taking missions from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_paper_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1117,7 +1117,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3693" name="2nd Circle Hunter License" type="EtcItem">
-		<!-- Certificate that proves eligibility as a 2nd Circle Hunter. You must have this to be able to carry out orders given by the Hunter Guild. -->
+		<!-- The certificate of the 2nd Circle Hunter. Required for taking missions from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_paper_blue_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1141,7 +1141,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3695" name="1st Test Instructions" type="EtcItem">
-		<!-- Instructions for the 1st Circle Hunter Certificate test. Says to complete at least three of the six tasks presented by Grey. -->
+		<!-- Instructions for the 1st Circle Hunter Certificate test. You must complete at least 3 of Grey's 6 tasks. -->
 		<set name="icon" val="icon.etc_piece_of_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1153,7 +1153,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3696" name="2nd Test Instructions" type="EtcItem">
-		<!-- Instructions for the 2nd Circle Hunter Certificate test. Says to complete at least three of the six tasks presented by Grey. -->
+		<!-- Instructions for the 2nd Circle Hunter Certificate test. You must complete at least 3 of Grey's 6 tasks. -->
 		<set name="icon" val="icon.etc_piece_of_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />

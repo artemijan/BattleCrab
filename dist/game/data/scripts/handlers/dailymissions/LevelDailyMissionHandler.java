@@ -20,17 +20,15 @@
  */
 package handlers.dailymissions;
 
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.enums.player.DailyMissionStatus;
+import org.l2jmobius.gameserver.entity.actor.holders.player.DailyMissionDataHolder;
+import org.l2jmobius.gameserver.entity.actor.holders.player.DailyMissionPlayerEntry;
 import org.l2jmobius.gameserver.handler.AbstractDailyMissionHandler;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.enums.player.DailyMissionStatus;
-import org.l2jmobius.gameserver.model.actor.holders.player.DailyMissionDataHolder;
-import org.l2jmobius.gameserver.model.actor.holders.player.DailyMissionPlayerEntry;
-import org.l2jmobius.gameserver.model.events.Containers;
-import org.l2jmobius.gameserver.model.events.EventType;
-import org.l2jmobius.gameserver.model.events.holders.actor.player.OnPlayerLevelChanged;
-import org.l2jmobius.gameserver.model.events.listeners.ConsumerEventListener;
-import org.l2jmobius.gameserver.network.serverpackets.pledgeV2.ExPledgeMissionInfo;
-import org.l2jmobius.gameserver.network.serverpackets.pledgeV2.ExPledgeMissionRewardCount;
+import org.l2jmobius.gameserver.mechanics.events.Containers;
+import org.l2jmobius.gameserver.mechanics.events.EventType;
+import org.l2jmobius.gameserver.mechanics.events.holders.actor.player.OnPlayerLevelChanged;
+import org.l2jmobius.gameserver.mechanics.events.listeners.ConsumerEventListener;
 
 /**
  * @author Sdw, Mobius
@@ -44,7 +42,7 @@ public class LevelDailyMissionHandler extends AbstractDailyMissionHandler
 	{
 		super(holder);
 		_level = holder.getParams().getInt("minLevel");
-		_dualclass = holder.isDualClassOnly();
+		_dualclass = holder.getParams().getBoolean("dualclass", false);
 	}
 	
 	@Override
@@ -81,9 +79,9 @@ public class LevelDailyMissionHandler extends AbstractDailyMissionHandler
 	}
 	
 	@Override
-	public boolean isLevelUpMission()
+	public void reset()
 	{
-		return true;
+		// Level rewards doesn't reset daily.
 	}
 	
 	@Override
@@ -95,11 +93,6 @@ public class LevelDailyMissionHandler extends AbstractDailyMissionHandler
 	private void onPlayerLevelChanged(OnPlayerLevelChanged event)
 	{
 		final Player player = event.getPlayer();
-		if (player.getClan() == null)
-		{
-			return;
-		}
-		
 		if ((player.getLevel() >= _level) && (player.isDualClassActive() == _dualclass))
 		{
 			final DailyMissionPlayerEntry entry = getPlayerEntry(player.getObjectId(), true);
@@ -107,9 +100,6 @@ public class LevelDailyMissionHandler extends AbstractDailyMissionHandler
 			{
 				entry.setStatus(DailyMissionStatus.AVAILABLE);
 				storePlayerEntry(entry);
-				
-				player.sendPacket(new ExPledgeMissionInfo(player, getHolder()));
-				player.sendPacket(new ExPledgeMissionRewardCount(player));
 			}
 		}
 	}

@@ -109,7 +109,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3709" name="Guardian Basilisk Scale" type="EtcItem">
-		<!-- Scale that was peeled off the corpse of Guardian Basilisk. Collect 40 and take them to Hunter Guild Member Grey. -->
+		<!-- A scale peeled off the corpse of Guardian Basilisk. Collect 40 of these and take them to Grey from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_scale_of_medusa_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -121,7 +121,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3710" name="Karut Weed" type="EtcItem">
-		<!-- Blade of grass that Leto lizardman shamans use for medication. Collect 20 and take them to Hunter Guild Member Grey. -->
+		<!-- A grass leaf that Leto Lizardmen Shamans use for healing. Collect 20 of these and take them to Grey from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_branch_green_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -133,7 +133,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3711" name="Haka's Head" type="EtcItem">
-		<!-- Certificate proving that Breka overlord Haka was killed. Take it together with heads of Jaka and Marka to Hunter Guild Member Grey. -->
+		<!-- A certificate proving that Breka Prefect Haka was killed. Take it along with the heads of Jaka and Marka to Grey from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_skull_black_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -145,7 +145,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3712" name="Jakas' Head" type="EtcItem">
-		<!-- Certificate proving that breka overlord jaka was killed. Take it together with heads of haka and marka to Hunter Guild Member Grey. -->
+		<!-- A certificate proving that Breka Prefect Jaka was killed. Take it along with the heads of Haka and Marka to Grey from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_skull_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -157,7 +157,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3713" name="Marka's Head" type="EtcItem">
-		<!-- Certificate demonstrating that breka overlord marka was killed. Take it together with heads of haka and jaka to Hunter Guild Member Grey. -->
+		<!-- A certificate proving that Breka Prefect Marka was killed. Take it along with the heads of Jaka and Haka to Grey from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_skull_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -169,7 +169,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3714" name="Windsus Aleph Skin" type="EtcItem">
-		<!-- Skin peeled off after killing Windsus Aleph. Take it to Hunter Guild Member Grey. -->
+		<!-- Skin peeled off from the corpse of Windsus Aleph. Take it to Grey from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_leather_brown_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -180,8 +180,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3715" name="Indigo Spirit Ore" type="EtcItem">
-		<!-- Spirit Ore obtained from killing manashen or Reinforced Stone Golem. Collect 20 and take them to Hunter Guild Member Grey. -->
+	<item id="3715" name="Bezoar" type="EtcItem">
+		<!-- Spirit ore obtained from killing Manashen Gargoyles or Reinforced Stone Golems. Collect 20 of these and take them to Grey from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_crystal_blue_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -193,7 +193,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3716" name="Spore of the Sea of Spores" type="EtcItem">
-		<!-- Spore that comes out of the body of Giant Fungus. Collect 30 and take them to Hunter Guild Member Grey. -->
+		<!-- A spore that comes out of the body of Giant Fungus. Collect 30 of these and take them to Grey from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_seed_yellow_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -205,7 +205,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3717" name="Timak Orc Totem" type="EtcItem">
-		<!-- Small statue that Timak orc fighters carry on themselves. Collect 20 and take them to Hunter Guild Member Grey. -->
+		<!-- A small statue that Timak Orc Fighters carry with them. Collect 20 of these and take them to Grey from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_totem_black_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -217,7 +217,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3718" name="Trisalim Silk" type="EtcItem">
-		<!-- Strong spider web that comes out of the body of trisalim. Collect 20 and take them to Hunter Guild Member Grey. -->
+		<!-- Strong spiderweb that comes out of the body of Trisalim. Collect 20 of these and take them to Grey from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_cobweb_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -229,7 +229,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3719" name="Ambrosius Fruit" type="EtcItem">
-		<!-- Tree fruit obtained from killing valley treants. Collect 30 and take them to Hunter Guild Member Grey. -->
+		<!-- A fruit obtained from killing Valley Treants. Collect 30 of these and take them to Grey from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_fruit_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -241,7 +241,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3720" name="Balefire Crystal" type="EtcItem">
-		<!-- Crystal of ill will obtained from killing tairim. Collect 20 and take them to Hunter Guild Member Grey. -->
+		<!-- A crystal obtained from killing Tairim. Collect 20 of these and take them to Grey from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_crystal_ball_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -253,7 +253,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3721" name="Imperial Arrowhead" type="EtcItem">
-		<!-- Arrowhead used by archers of the ancient Elmoreden empire. Collect 20 and take them to Hunter Guild Member Grey. -->
+		<!-- An arrowhead used by archers of the ancient Elmoreden Empire. Collect 20 of these and take them to Grey from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_arrowhead_i02" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -265,7 +265,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3722" name="Athu's Head" type="EtcItem">
-		<!-- Certificate proving that talk raider Athu was killed. Collect heads of five raiders and take them to Hunter Guild Member Grey. -->
+		<!-- A certificate proving that Tarlk Rogue Athu was killed. Collect the heads of 5 rogues and take them to Grey from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_skull_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -277,7 +277,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3723" name="Lanka's Head" type="EtcItem">
-		<!-- Certificate proving that talk raider Lanka was killed. Collect heads of five raiders and take them to Hunter Guild Member Grey. -->
+		<!-- A certificate proving that Tarlk Rogue Lanka was killed. Collect the heads of 5 rogues and take them to Grey from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_skull_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -289,7 +289,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3724" name="Triska's Head" type="EtcItem">
-		<!-- Certificate proving that talk raider Triska was killed. Collect heads of five raiders and take them to Hunter Guild Member Grey. -->
+		<!-- A certificate proving that Tarlk Rogue Triska was killed. Collect the heads of 5 rogues and take them to Grey from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_skull_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -301,7 +301,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3725" name="Motura's Head" type="EtcItem">
-		<!-- Certificate proving that talk raider Motura was killed. Collect heads of five raiders and take them to Hunter Guild Member Grey. -->
+		<!-- A certificate proving that Tarlk Rogue Motura was killed. Collect the heads of 5 rogues and take them to Grey from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_skull_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -313,7 +313,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3726" name="Kalath' Head" type="EtcItem">
-		<!-- Certificate proving that talk raider Kalath was killed. Collect heads of five raiders and take them to Hunter Guild Member Greay. -->
+		<!-- A certificate proving that Tarlk Rogue Kalath was killed. Collect the heads of 5 rogues and take them to Grey from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_skull_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -325,7 +325,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3727" name="1st Circle Request: 1C" type="EtcItem">
-		<!-- Kill Leto lizardman archer or soldier and get 40 totems of War Hero Kadesh. -->
+		<!-- Kill Leto lizardman archer or soldier and get 40 Charms of Kadesh. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -336,7 +336,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3728" name="1st Circle Request: 2C" type="EtcItem">
+	<item id="3728" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Kill timak orc warrior or overlord and get 50 timak jade necklaces. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
@@ -348,8 +348,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3729" name="1st Circle Request: 3C" type="EtcItem">
-		<!-- Kill Reinforced Stone Golems, collect and bring back 50 of the fragments. -->
+	<item id="3729" name="1st Circle Request: 1C" type="EtcItem">
+		<!-- Kill Reinforced Stone Golems and bring back 50 of their shards. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -360,7 +360,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3730" name="1st Circle Request: 4C" type="EtcItem">
+	<item id="3730" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Get 30 pieces of giant floating eye. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
@@ -372,7 +372,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3731" name="1st Circle Request: 5C" type="EtcItem">
+	<item id="3731" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Kill dire Wyrms and collect and bring 40 eggs. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
@@ -384,7 +384,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3732" name="1st Circle Request: 6C" type="EtcItem">
+	<item id="3732" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Collect and bring 100 claws of Guardian Basilisk. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
@@ -396,9 +396,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3733" name="1st Circle Request: 7C" type="EtcItem">
-		<!-- Kill Fettered Souls and get 50 Deadman's Chains. -->
-		<set name="icon" val="icon.etc_letter_white_i00" />
+	<item id="3733" name="1st Circle Request: 1C" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Kill Fettered Souls and get 50 Deadman's Chains. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -408,7 +408,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3734" name="1st Circle Request: 8C" type="EtcItem">
+	<item id="3734" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Collect and bring 30 tusks of Windsus. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
@@ -420,7 +420,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3735" name="1st Circle Request: 9C" type="EtcItem">
+	<item id="3735" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Collect and bring 100 skulls of grandis. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
@@ -432,7 +432,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3736" name="1st Circle Request: 10C" type="EtcItem">
+	<item id="3736" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Kill taik orc archer or warrior and collect and bring 50 taik obsidian necklaces. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
@@ -444,7 +444,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3737" name="1st Circle Request: 11C" type="EtcItem">
+	<item id="3737" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Bring 30 heads of karul bugbear. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
@@ -456,8 +456,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3738" name="1st Circle Request: 12C" type="EtcItem">
-		<!-- Kill Tamlin Orc or Tamlin Orc Archer and collect and bring 40 tamlin ivory amulets. -->
+	<item id="3738" name="1st Circle Request: 1C" type="EtcItem">
+		<!-- Kill Tamlin Orc or Tamlin Orc Archer and collect and bring 40 Tamlin Ivory Charms. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -468,8 +468,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3739" name="1st Circle Request: 1B" type="EtcItem">
-		<!-- Kill leto chief Narak and bring the head. -->
+	<item id="3739" name="1st Circle Request: 1C" type="EtcItem">
+		<!-- Kill Leto Chief Narak and collect his head. -->
 		<set name="icon" val="icon.etc_letter_blue_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -480,7 +480,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3740" name="1st Circle Request: 2B" type="EtcItem">
+	<item id="3740" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Collect and bring 50 Reinforced Gargoyle's horns. -->
 		<set name="icon" val="icon.etc_letter_blue_i00" />
 		<set name="immediate_effect" val="true" />
@@ -492,7 +492,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3741" name="1st Circle Request: 3B" type="EtcItem">
+	<item id="3741" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Kill breka orc warrior or shaman and get 50 coiled serpent totems. -->
 		<set name="icon" val="icon.etc_letter_blue_i00" />
 		<set name="immediate_effect" val="true" />
@@ -504,7 +504,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3742" name="1st Circle Request: 4B" type="EtcItem">
+	<item id="3742" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Kill leto shaman Ketz and get demon kadesh totem. -->
 		<set name="icon" val="icon.etc_letter_blue_i00" />
 		<set name="immediate_effect" val="true" />
@@ -516,8 +516,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3743" name="1st Circle Request: 5B" type="EtcItem">
-		<!-- Kill timak raider kaikee and bring the head. -->
+	<item id="3743" name="1st Circle Request: 1C" type="EtcItem">
+		<!-- Kill Timak Raider Kaikee and collect his head. -->
 		<set name="icon" val="icon.etc_letter_blue_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -528,7 +528,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3744" name="1st Circle Request: 6B" type="EtcItem">
+	<item id="3744" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Get and bring 30 kronbe venom sacs. -->
 		<set name="icon" val="icon.etc_letter_blue_i00" />
 		<set name="immediate_effect" val="true" />
@@ -540,7 +540,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3745" name="1st Circle Request: 1A" type="EtcItem">
+	<item id="3745" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Kill spore zombie in the Spore Sea and bring 30 amulets of Eva. -->
 		<set name="icon" val="icon.etc_letter_red_i00" />
 		<set name="immediate_effect" val="true" />
@@ -552,7 +552,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3746" name="1st Circle Request: 2A" type="EtcItem">
+	<item id="3746" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Kill grandis chief gok magok and bring back the Lesser Giant's Tablet. -->
 		<set name="icon" val="icon.etc_letter_red_i00" />
 		<set name="immediate_effect" val="true" />
@@ -564,7 +564,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3747" name="1st Circle Request: 3A" type="EtcItem">
+	<item id="3747" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Kill Karul Chief Orooto and bring back the Book of Shunaiman. -->
 		<set name="icon" val="icon.etc_letter_red_i00" />
 		<set name="immediate_effect" val="true" />
@@ -576,8 +576,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3748" name="2nd Circle Request: 1C" type="EtcItem">
-		<!-- Kill rot tree in the Sea of Spores and gather and bring 40 seeds. -->
+	<item id="3748" name="1st Circle Request: 1C" type="EtcItem">
+		<!-- Kill rot tree in the Sea of Spores and gather and bring 40 Spores. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -588,8 +588,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3749" name="2nd Circle Request 2C" type="EtcItem">
-		<!-- Gather and bring 40 trisalim venom sacs. -->
+	<item id="3749" name="1st Circle Request: 1C" type="EtcItem">
+		<!-- Gather and bring 40 Trisalim Venom Sacs. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -600,7 +600,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3750" name="2nd Circle Request 3C" type="EtcItem">
+	<item id="3750" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Kill taik orc shaman or captain and get 50 taik orc totems. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
@@ -612,8 +612,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3751" name="2nd Circle Request: 4C" type="EtcItem">
-		<!-- Kill Harit Lizardman Soldier, Archer and Warrior and collect and bring 40 Harit Barbed Necklaces. -->
+	<item id="3751" name="1st Circle Request: 1C" type="EtcItem">
+		<!-- Kill Harit Lizardman Warriors, Archers, and Fighters, and collect 40 Harit Barbed Necklaces. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -624,7 +624,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3752" name="2nd Circle Request: 5C" type="EtcItem">
+	<item id="3752" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Kill the Harat Ratmen who dwell on the War-Torn Plains and collect 20 coins from the ancient empire and take them to Guild Member Tor. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
@@ -636,7 +636,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3753" name="2nd Circle Request: 6C" type="EtcItem">
+	<item id="3753" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Bring 30 farcran leathers. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
@@ -648,7 +648,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3754" name="2nd Circle Request: 7C" type="EtcItem">
+	<item id="3754" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Kill flines in the Enchanted Valley, collect and bring back 40 tempest shards. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
@@ -660,7 +660,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3755" name="2nd Circle Request: 8C" type="EtcItem">
+	<item id="3755" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Kill lieles in the Enchanted Valley, collect and bring back 40 tsunami shards. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
@@ -672,7 +672,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3756" name="2nd Circle Request: 9C" type="EtcItem">
+	<item id="3756" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Kill satyr or satyr elder and collect and bring 40 manes that were obtained. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
@@ -684,7 +684,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3757" name="2nd Circle Request: 10C" type="EtcItem">
+	<item id="3757" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Kill forest runner and collect and bring 40 hamadryadesung shards. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
@@ -696,7 +696,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3758" name="2nd Circle Request: 11C" type="EtcItem">
+	<item id="3758" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Kill vanor silenos soldier, scout or warrior and collect and bring 30 of their manes. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
@@ -708,7 +708,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3759" name="2nd Circle Request: 12C" type="EtcItem">
+	<item id="3759" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Kill taik bugbear warriors and collect and bring 30 Tarlk Bugbear totems. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
@@ -720,7 +720,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3760" name="2nd Circle Request: 1B" type="EtcItem">
+	<item id="3760" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Kill timak overlord okun and bring the head. -->
 		<set name="icon" val="icon.etc_letter_blue_i00" />
 		<set name="immediate_effect" val="true" />
@@ -732,7 +732,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3761" name="2nd Circle Request: 2B" type="EtcItem">
+	<item id="3761" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Kill taik overlord kakran and bring the head. -->
 		<set name="icon" val="icon.etc_letter_blue_i00" />
 		<set name="immediate_effect" val="true" />
@@ -744,8 +744,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3762" name="2nd Circle Request: 3B" type="EtcItem">
-		<!-- Destroy mirrors of the Forest of Mirrors and collect and bring 40 narcissus soulstones. -->
+	<item id="3762" name="1st Circle Request: 1C" type="EtcItem">
+		<!-- Destroy Mirrors in the Forest of Mirrors and collect 40 Narcissus' Soulstones. -->
 		<set name="icon" val="icon.etc_letter_blue_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -756,8 +756,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3763" name="2nd Circle Request: 4B" type="EtcItem">
-		<!-- Collect and bring 20 diprive eyes. -->
+	<item id="3763" name="1st Circle Request: 1C" type="EtcItem">
+		<!-- Collect 20 Demonic Eye's eyeballs. -->
 		<set name="icon" val="icon.etc_letter_blue_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -768,8 +768,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3764" name="2nd Circle Request: 5B" type="EtcItem">
-		<!-- Bring 20 unicorn horns. -->
+	<item id="3764" name="1st Circle Request: 1C" type="EtcItem">
+		<!-- Collect 20 Unicorn Horns. -->
 		<set name="icon" val="icon.etc_letter_blue_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -780,8 +780,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3765" name="2nd Circle Request: 6B" type="EtcItem">
-		<!-- Kill vanor chief kerunos and remove and bring the mane. -->
+	<item id="3765" name="1st Circle Request: 1C" type="EtcItem">
+		<!-- Kill Vanor Elder Kerunos and collect his mane. -->
 		<set name="icon" val="icon.etc_letter_blue_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -792,8 +792,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3766" name="2nd Circle Request: 1A" type="EtcItem">
-		<!-- Kill grave wanderers and collect and bring 20 skulls of executed persons. -->
+	<item id="3766" name="1st Circle Request: 1C" type="EtcItem">
+		<!-- Kill Graveyard Wanderers and collect 20 Skulls of Executed. -->
 		<set name="icon" val="icon.etc_letter_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -804,7 +804,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3767" name="2nd Circle Request: 2A" type="EtcItem">
+	<item id="3767" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Kill Harit Chieftain Kubel, recover the bust of King Travis and bring it. -->
 		<set name="icon" val="icon.etc_letter_red_i00" />
 		<set name="immediate_effect" val="true" />
@@ -816,7 +816,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3768" name="2nd Circle Request: 3A" type="EtcItem">
+	<item id="3768" name="1st Circle Request: 1C" type="EtcItem">
 		<!-- Kill judges of marsh and collect and bring 10 swords of bodyguards of King Cadmus. -->
 		<set name="icon" val="icon.etc_letter_red_i00" />
 		<set name="immediate_effect" val="true" />
@@ -829,7 +829,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3769" name="Charm of Kadesh" type="EtcItem">
-		<!-- Totem obtained from killing Leto lizardman archers or soldiers. Collect 40 and take them to Hunter Guild. -->
+		<!-- A totem obtained from killing Leto Lizardman Archers and Soldiers. Collect 40 of these and take them to the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_parasite_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -841,7 +841,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3770" name="Timak Jade Necklace" type="EtcItem">
-		<!-- Necklace obtained from killing Timak orc warriors or warlords. Collect 50 and take them to Hunter Guild. -->
+		<!-- A necklace obtained from killing Timak Orc Overlords and Warriors. Collect 50 of these and take them to the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_totem_necklace_black_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -853,7 +853,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3771" name="Reinforced Stone Golem Shard" type="EtcItem">
-		<!-- Fragment of destroyed Reinforced Stone Golem. Collect 50 and take them to Hunter Guild. -->
+		<!-- A fragment of a destroyed Reinforced Stone Golem. Collect 50 of these and take them to the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_broken_crystal_silver_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -865,7 +865,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3772" name="Giant Monster Eye Meat" type="EtcItem">
-		<!-- Piece cut for food from the corpse of a giant monster eye. Collect 30 and take them to Hunter Guild. -->
+		<!-- A piece cut from the corpse of a Giant Monster Eye. Collect 30 of these and take them to the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_meat_of_monstereye_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -877,7 +877,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3773" name="Dire Wyrm Egg" type="EtcItem">
-		<!-- Egg obtained from female dire Wyrm. Collect 40 and take them to Hunter Guild. -->
+		<!-- An egg obtained from a killed Dire Wyrm. Collect 40 of these and take them to the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_dragon_egg_i01" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -889,7 +889,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3774" name="Guardian Basilisk Talon" type="EtcItem">
-		<!-- Claw removed from Guardian Basilisk corpse. Collect 100 and take them to Guild Member Tor. -->
+		<!-- A claw removed from a Guardian Basilisk corpse. Collect 100 of these and take them to Tor from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_claw_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -901,7 +901,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3775" name="Deadman's Chains" type="EtcItem">
-		<!-- Chain wrapped around the body of a fettered soul. Collect 50 and take them to Guild Member Tor. -->
+		<!-- Chains wrapped around the bodies of Fettered Souls. Collect 50 of these and take them to Tor from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_chain_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -913,7 +913,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3776" name="Windsus Tusk" type="EtcItem">
-		<!-- Giant tooth of a Windsus. Collect 30 and take them to Guild Member Tor. -->
+		<!-- A giant Windsus tusk. Collect 30 of these and take them to Tor from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_horn_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -925,7 +925,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3777" name="Grandis' Skull" type="EtcItem">
-		<!-- Skull obtained from killing grandis. Collect 100 and take them to Guild Member Tor. -->
+		<!-- A skull obtained from killing Grandis. Collect 100 of these and take them to Tor from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_skull_black_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -937,7 +937,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3778" name="Taik Obsidian Amulet" type="EtcItem">
-		<!-- Amulet obtained from killing Taik orc archers or warriors. Collect 50 and take them to Guild Member Tor. -->
+		<!-- An amulet obtained from killing Taik Orc Archers or Warriors. Collect 50 of these and take them to Tor from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_totem_necklace_black_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -949,7 +949,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3779" name="Karul Bugbear Head" type="EtcItem">
-		<!-- Head cut off after killing Karul bugbears. Collect 30 and take them to Guild Member Tor. -->
+		<!-- A head cut off after killing a Karul Bugbear. Collect 30 of these and take them to Tor from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_skull_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -985,7 +985,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3782" name="Reinforced Gargoyle's Horn" type="EtcItem">
-		<!-- Horn obtained from destroyed Reinforced Gargoyle body. Collect 50 and take them to Guild Member Tor. -->
+		<!-- A horn collected from killing Reinforced Gargoyle. Collect 50 of these and take them to Tor from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_gargoyle_claw_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -997,7 +997,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3783" name="Coiled Serpent Totem" type="EtcItem">
-		<!-- Statue obtained from killing Breka orc warriors or shamen. Collect 50 and take them to Guild Member Tor. -->
+		<!-- A statue collected from killing Breka Orc Warriors or Shamans. Collect 50 of these and take them to Tor from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_parasite_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1021,7 +1021,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3785" name="Kaiki's Head" type="EtcItem">
-		<!-- Certificate of having killed Timak raider Kaikee. Take it to Guild Member Tor. -->
+		<!-- A proof of killing Timak Raider Kaikee. Take it to Tor from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_skull_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1033,7 +1033,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3786" name="Kronbe Venom Sac" type="EtcItem">
-		<!-- Venom sac obtained from killing kronbe. Collect 30 and take them to Guild Member Tor. -->
+		<!-- A venom sac removed from the Kronbe corpse. Collect 30 of these and take them to Tor from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_poison_pouch_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1045,7 +1045,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3787" name="Eva's Charm" type="EtcItem">
-		<!-- Charm carried on the bodies of ancient Elven warriors. Collect 30 and take them to Guild Member Tor. -->
+		<!-- A charm collected from killing Spore Zombie. Collect 30 of these and take them to Tor from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_statue_of_einhasad_gold_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1081,7 +1081,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3790" name="Rotting Tree Spores" type="EtcItem">
-		<!-- Seed collected from rot tree trunks. Collect 40 and take them to Guild Member Tor. -->
+		<!-- Spores collected from killing Rotting Tree. Collect 40 of these and take them to Tor from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_seed_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1093,7 +1093,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3791" name="Trisalim Venom Sac" type="EtcItem">
-		<!-- Venom sac removed from trisalim corpse. Collect 40 and take them to Guild Member Tor. -->
+		<!-- A venom sac removed from the Trisalim corpse. Collect 40 of these and take them to Tor from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_poison_pouch_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1117,7 +1117,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3793" name="Harit Barbed Necklace" type="EtcItem">
-		<!-- Necklace obtained from killing Harit lizardman soldiers, archers or warriors. Collect 40 and take them to Guild Member Tor. -->
+		<!-- A necklace obtained from killing Harit Lizardman Warriors, Archers or Fighters. Collect 40 of these and take them to Tor from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_leash_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1129,7 +1129,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3794" name="Ancient Empire's Coin" type="EtcItem">
-		<!-- Coin used during the time of the ancient Elmoreden Empire. Collect 20 and take them to Guild Member Tor. -->
+		<!-- A coin used during the time of the ancient Elmoreden Empire. Collect 20 of these and take them to Tor from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_coins_blue_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1153,7 +1153,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3796" name="Tempest Shard" type="EtcItem">
-		<!-- Spirit ore obtained by killing a fline. Collect 40 and take them to Guild Member Tor. -->
+		<!-- A crystal collected from killing Fline. Collect 40 of these and take them to Tor from the Hunters' Guild. -->
 		<set name="icon" val="icon.etc_gem_clear_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />

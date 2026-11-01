@@ -16,15 +16,16 @@
  */
 package handlers.skill.effects;
 
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.effects.AbstractEffect;
-import org.l2jmobius.gameserver.model.item.instance.Item;
-import org.l2jmobius.gameserver.model.skill.Skill;
-import org.l2jmobius.gameserver.model.skill.enums.StatModifierType;
-import org.l2jmobius.gameserver.model.stats.Stat;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
+import org.l2jmobius.gameserver.mechanics.effects.AbstractEffect;
+import org.l2jmobius.gameserver.mechanics.skill.CommonSkill;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.skill.enums.StatModifierType;
+import org.l2jmobius.gameserver.mechanics.stats.Stat;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 import org.l2jmobius.gameserver.network.serverpackets.SystemMessage;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * HP change effect. It is mostly used for potions and static damage.
@@ -59,6 +60,10 @@ public class Hp extends AbstractEffect
 		if ((item != null) && (item.isPotion() || item.isElixir()))
 		{
 			basicAmount += effected.getStat().getValue(Stat.ADDITIONAL_POTION_HP, 0);
+			
+			// Classic Potion Mastery
+			// TODO: Create an effect if more mastery skills are added.
+			basicAmount *= 1 + (effected.getAffectedSkillLevel(CommonSkill.POTION_MASTERY.getId()) / 100);
 		}
 		
 		double amount = 0;
@@ -88,12 +93,12 @@ public class Hp extends AbstractEffect
 			SystemMessage sm;
 			if (effector.getObjectId() != effected.getObjectId())
 			{
-				sm = new SystemMessage(SystemMessageId.S2_HP_HAS_BEEN_RESTORED_BY_C1);
+				sm = new SystemMessage(SystemMessageId.S2_HP_HAS_BEEN_RECOVERED_BY_C1);
 				sm.addString(effector.getName());
 			}
 			else
 			{
-				sm = new SystemMessage(SystemMessageId.S1_HP_HAS_BEEN_RESTORED);
+				sm = new SystemMessage(SystemMessageId.YOU_VE_RECOVERED_S1_HP);
 			}
 			
 			sm.addInt((int) amount);
@@ -103,7 +108,7 @@ public class Hp extends AbstractEffect
 		{
 			final double damage = -amount;
 			effected.reduceCurrentHp(damage, effector, skill, false, false, false, false);
-			effector.sendDamageMessage(effected, skill, (int) damage, false, false);
+			effector.sendDamageMessage(effected, skill, (int) damage, 0, false, false, false);
 		}
 	}
 }

@@ -6,218 +6,37 @@
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="34" />
+		<set name="crystal_count" val="330" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="4370" />
-		<set name="price" val="127000" />
+		<set name="price" val="825000" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">106</stat>
 		</stats>
 	</item>
 	<item id="401" name="Drake Leather Armor" type="Armor">
-		<!-- Full body armor. -->
-		<set name="icon" val="icon.armor_t21_ul_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="LIGHT" />
-		<set name="bodypart" val="onepiece" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="72" />
-		<set name="crystal_type" val="C" />
-		<set name="material" val="LEATHER" />
-		<set name="weight" val="5800" />
-		<set name="price" val="268200" />
-		<set name="commissionItemType" val="FULL_BODY" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">179</stat>
-		</stats>
-	</item>
-	<item id="402" name="Chain Mail of Silence" type="Armor">
-		<set name="icon" val="icon.armor_composite_armor_i02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="LIGHT" />
-		<set name="bodypart" val="onepiece" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="54" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="DAMASCUS" />
-		<set name="weight" val="3200" />
-		<set name="price" val="603400" />
-		<set name="commissionItemType" val="FULL_BODY" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">213</stat>
-		</stats>
-	</item>
-	<item id="403" name="Gust Chain Mail" type="Armor">
-		<set name="icon" val="icon.armor_composite_armor_i02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="LIGHT" />
-		<set name="bodypart" val="onepiece" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="78" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="BLOOD_STEEL" />
-		<set name="weight" val="2720" />
-		<set name="price" val="868200" />
-		<set name="commissionItemType" val="FULL_BODY" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">225</stat>
-		</stats>
-	</item>
-	<item id="404" name="Prairie Leather Armor" type="Armor">
-		<set name="icon" val="icon.armor_mithril_banded_mail_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="LIGHT" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="33" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="LEATHER" />
-		<set name="weight" val="8000" />
-		<set name="price" val="371400" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">131</stat>
-		</stats>
-	</item>
-	<item id="405" name="Leather Armor of Underworld" type="Armor">
-		<set name="icon" val="icon.armor_mithril_banded_mail_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="LIGHT" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="48" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="LEATHER" />
-		<set name="weight" val="8000" />
-		<set name="price" val="534200" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">139</stat>
-		</stats>
-	</item>
-	<item id="406" name="Leather Armor of Concentration" type="Armor">
-		<set name="icon" val="icon.armor_composite_armor_i02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="LIGHT" />
-		<set name="bodypart" val="onepiece" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="54" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="LEATHER" />
-		<set name="weight" val="2400" />
-		<set name="price" val="603400" />
-		<set name="commissionItemType" val="FULL_BODY" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">213</stat>
-		</stats>
-	</item>
-	<item id="407" name="Ace's Leather Armor" type="Armor">
-		<set name="icon" val="icon.armor_composite_armor_i02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="LIGHT" />
-		<set name="bodypart" val="onepiece" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="78" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="LEATHER" />
-		<set name="weight" val="2400" />
-		<set name="price" val="868200" />
-		<set name="commissionItemType" val="FULL_BODY" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">225</stat>
-		</stats>
-	</item>
-	<item id="408" name="Guardian's Leather Armor" type="Armor">
-		<set name="icon" val="icon.armor_mithril_banded_mail_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="LIGHT" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="33" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="LEATHER" />
-		<set name="weight" val="8000" />
-		<set name="price" val="371400" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">131</stat>
-		</stats>
-	</item>
-	<item id="409" name="Marksman's Leather Armor" type="Armor">
-		<set name="icon" val="icon.armor_mithril_banded_mail_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="LIGHT" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="48" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="LEATHER" />
-		<set name="weight" val="4300" />
-		<set name="price" val="534200" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">139</stat>
-		</stats>
-	</item>
-	<item id="410" name="Unicorn Leather Armor" type="Armor">
-		<set name="icon" val="icon.armor_composite_armor_i02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="LIGHT" />
-		<set name="bodypart" val="onepiece" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="352" />
-		<set name="crystal_type" val="A" />
-		<set name="material" val="LEATHER" />
-		<set name="weight" val="1280" />
-		<set name="price" val="6603000" />
-		<set name="commissionItemType" val="FULL_BODY" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">238</stat>
-		</stats>
-	</item>
-	<item id="411" name="Dragon Leather Armor" type="Armor">
-		<!-- One-piece upper and lower body armor. Additional lower body armor cannot be worn while wearing this. -->
+		<!-- Full-body armor. -->
 		<set name="icon" val="icon.armor_t45_ul_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="onepiece" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="289" />
-		<set name="crystal_type" val="S" />
+		<set name="crystal_count" val="628" />
+		<set name="crystal_type" val="C" />
 		<set name="material" val="LEATHER" />
-		<set name="weight" val="4950" />
-		<set name="enchant_enabled" val="true" />
-		<set name="is_tradable" val="false" />
-		<set name="is_dropable" val="false" />
-		<set name="is_depositable" val="false" />
+		<set name="weight" val="5800" />
+		<set name="price" val="1570000" />
+		<set name="commissionItemType" val="FULL_BODY" />
 		<set name="isAppearanceable" val="true" />
-		<set name="is_sellable" val="false" />
+		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
-			<stat type="pDef">237</stat>
+			<stat type="pDef">179</stat>
 		</stats>
 	</item>
 	<item id="412" name="Cotton Pants" type="Armor">
@@ -230,7 +49,7 @@
 		<set name="weight" val="1630" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="1954" />
+		<set name="price" val="12700" />
 		<stats>
 			<stat type="pDef">32</stat>
 		</stats>
@@ -241,14 +60,15 @@
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="8" />
+		<set name="crystal_count" val="71" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="1600" />
-		<set name="price" val="6020" />
+		<set name="price" val="39100" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">36</stat>
 		</stats>
@@ -259,14 +79,15 @@
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
+		<set name="crystal_count" val="113" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="1570" />
-		<set name="price" val="9600" />
+		<set name="price" val="62500" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">41</stat>
 		</stats>
@@ -277,14 +98,15 @@
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="18" />
+		<set name="crystal_count" val="173" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="MITHRIL" />
 		<set name="weight" val="1580" />
-		<set name="price" val="14640" />
+		<set name="price" val="95200" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">46</stat>
 		</stats>
@@ -295,14 +117,15 @@
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="18" />
+		<set name="crystal_count" val="173" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="1570" />
-		<set name="price" val="14640" />
+		<set name="price" val="95200" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">46</stat>
 		</stats>
@@ -313,14 +136,15 @@
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="27" />
+		<set name="crystal_count" val="254" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="1550" />
-		<set name="price" val="21540" />
+		<set name="price" val="140000" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">48</stat>
 		</stats>
@@ -331,14 +155,15 @@
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
+		<set name="crystal_count" val="111" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="1560" />
-		<set name="price" val="42900" />
+		<set name="price" val="279000" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">59</stat>
 		</stats>
@@ -349,14 +174,15 @@
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="13" />
+		<set name="crystal_count" val="120" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="1550" />
-		<set name="price" val="46460" />
+		<set name="price" val="302000" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">60</stat>
 		</stats>
@@ -367,91 +193,20 @@
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="22" />
+		<set name="crystal_count" val="206" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="1530" />
-		<set name="price" val="79340" />
+		<set name="price" val="516000" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">66</stat>
 		</stats>
 	</item>
-	<item id="421" name="Prairie Leather Gaiters" type="Armor">
-		<set name="icon" val="icon.armor_mithril_banded_gaiters_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="LIGHT" />
-		<set name="bodypart" val="legs" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="21" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="LEATHER" />
-		<set name="weight" val="4800" />
-		<set name="price" val="232060" />
-		<set name="commissionItemType" val="ARMOR_PANTS" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">82</stat>
-		</stats>
-	</item>
-	<item id="422" name="Gaiters of Underworld" type="Armor">
-		<set name="icon" val="icon.armor_mithril_banded_gaiters_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="LIGHT" />
-		<set name="bodypart" val="legs" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="30" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="LEATHER" />
-		<set name="weight" val="4800" />
-		<set name="price" val="334000" />
-		<set name="commissionItemType" val="ARMOR_PANTS" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">87</stat>
-		</stats>
-	</item>
-	<item id="423" name="Guardian's Leather Gaiters" type="Armor">
-		<set name="icon" val="icon.armor_mithril_banded_gaiters_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="LIGHT" />
-		<set name="bodypart" val="legs" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="21" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="LEATHER" />
-		<set name="weight" val="4800" />
-		<set name="price" val="232060" />
-		<set name="commissionItemType" val="ARMOR_PANTS" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">82</stat>
-		</stats>
-	</item>
-	<item id="424" name="Marksman's Leather Gaiters" type="Armor">
-		<set name="icon" val="icon.armor_mithril_banded_gaiters_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="LIGHT" />
-		<set name="bodypart" val="legs" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="30" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="LEATHER" />
-		<set name="weight" val="1490" />
-		<set name="price" val="334000" />
-		<set name="commissionItemType" val="ARMOR_PANTS" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">87</stat>
-		</stats>
-	</item>
-	<item id="425" name="Apprentice's Tunic" type="Armor">
+	<item id="425" name="Apprentice's Tunic" additionalName="Sealed" type="Armor">
 		<set name="icon" val="icon.armor_t01_u_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="MAGIC" />
@@ -461,7 +216,9 @@
 		<set name="weight" val="2150" />
 		<set name="is_tradable" val="false" />
 		<set name="is_dropable" val="false" />
+		<set name="is_depositable" val="false" />
 		<set name="isAppearanceable" val="true" />
+		<set name="is_sellable" val="false" />
 		<stats>
 			<stat type="pDef">17</stat>
 			<stat type="maxMp">19</stat>
@@ -477,27 +234,10 @@
 		<set name="weight" val="2150" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="23" />
+		<set name="price" val="147" />
 		<stats>
 			<stat type="pDef">18</stat>
 			<stat type="maxMp">24</stat>
-		</stats>
-	</item>
-	<item id="427" name="Cotton Robe" type="Armor">
-		<!-- One-piece upper and lower body armor. Additional lower body armor cannot be worn while wearing this. -->
-		<set name="icon" val="icon.armor_cotton_robe_i02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="onepiece" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="COTTON" />
-		<set name="weight" val="2750" />
-		<set name="commissionItemType" val="FULL_BODY" />
-		<set name="isAppearanceable" val="true" />
-		<set name="price" val="608" />
-		<stats>
-			<stat type="pDef">35</stat>
-			<stat type="maxMp">61</stat>
 		</stats>
 	</item>
 	<item id="428" name="Feriotic Tunic" type="Armor">
@@ -510,7 +250,7 @@
 		<set name="weight" val="2140" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="374" />
+		<set name="price" val="2430" />
 		<stats>
 			<stat type="pDef">21</stat>
 			<stat type="maxMp">38</stat>
@@ -526,27 +266,10 @@
 		<set name="weight" val="2110" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="1224" />
+		<set name="price" val="7960" />
 		<stats>
 			<stat type="pDef">25</stat>
 			<stat type="maxMp">52</stat>
-		</stats>
-	</item>
-	<item id="430" name="Robe of Devotion" type="Armor">
-		<!-- One-piece upper and lower body armor. Additional lower body armor cannot be worn while wearing this. -->
-		<set name="icon" val="icon.armor_cotton_robe_i02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="onepiece" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="2650" />
-		<set name="commissionItemType" val="FULL_BODY" />
-		<set name="isAppearanceable" val="true" />
-		<set name="price" val="5080" />
-		<stats>
-			<stat type="pDef">49</stat>
-			<stat type="maxMp">109</stat>
 		</stats>
 	</item>
 	<item id="431" name="Robe of Magic" type="Armor">
@@ -560,7 +283,7 @@
 		<set name="weight" val="2600" />
 		<set name="commissionItemType" val="FULL_BODY" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="9218" />
+		<set name="price" val="53900" />
 		<stats>
 			<stat type="pDef">56</stat>
 			<stat type="maxMp">140</stat>
@@ -572,14 +295,15 @@
 		<set name="armor_type" val="MAGIC" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
+		<set name="crystal_count" val="113" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="CLOTH" />
 		<set name="weight" val="2090" />
-		<set name="price" val="9640" />
+		<set name="price" val="62600" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">39</stat>
 			<stat type="maxMp">106</stat>
@@ -591,14 +315,15 @@
 		<set name="armor_type" val="MAGIC" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="19" />
+		<set name="crystal_count" val="181" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="CLOTH" />
 		<set name="weight" val="2080" />
-		<set name="price" val="15380" />
+		<set name="price" val="99900" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">43</stat>
 			<stat type="maxMp">126</stat>
@@ -610,14 +335,15 @@
 		<set name="armor_type" val="MAGIC" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="19" />
+		<set name="crystal_count" val="181" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="CLOTH" />
 		<set name="weight" val="2040" />
-		<set name="price" val="15380" />
+		<set name="price" val="99900" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">43</stat>
 			<stat type="maxMp">126</stat>
@@ -629,14 +355,15 @@
 		<set name="armor_type" val="MAGIC" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="19" />
+		<set name="crystal_count" val="181" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="CLOTH" />
 		<set name="weight" val="2030" />
-		<set name="price" val="15380" />
+		<set name="price" val="99900" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">43</stat>
 			<stat type="maxMp">126</stat>
@@ -648,14 +375,15 @@
 		<set name="armor_type" val="MAGIC" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="29" />
+		<set name="crystal_count" val="276" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="CLOTH" />
 		<set name="weight" val="2020" />
-		<set name="price" val="23400" />
+		<set name="price" val="152000" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">49</stat>
 			<stat type="maxMp">147</stat>
@@ -667,14 +395,15 @@
 		<set name="armor_type" val="MAGIC" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="43" />
+		<set name="crystal_count" val="407" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="MITHRIL" />
 		<set name="weight" val="2010" />
-		<set name="price" val="34400" />
+		<set name="price" val="224000" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">52</stat>
 			<stat type="maxMp">169</stat>
@@ -687,14 +416,15 @@
 		<set name="armor_type" val="MAGIC" />
 		<set name="bodypart" val="onepiece" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="91" />
+		<set name="crystal_count" val="780" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="CLOTH" />
 		<set name="weight" val="2580" />
-		<set name="price" val="73320" />
+		<set name="price" val="429000" />
 		<set name="commissionItemType" val="FULL_BODY" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">90</stat>
 			<stat type="maxMp">320</stat>
@@ -706,14 +436,15 @@
 		<set name="armor_type" val="MAGIC" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="16" />
+		<set name="crystal_count" val="151" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="CLOTH" />
 		<set name="weight" val="1980" />
-		<set name="price" val="58200" />
+		<set name="price" val="379000" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">60</stat>
 			<stat type="maxMp">225</stat>
@@ -726,14 +457,15 @@
 		<set name="armor_type" val="MAGIC" />
 		<set name="bodypart" val="onepiece" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="33" />
+		<set name="crystal_count" val="282" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="CLOTH" />
 		<set name="weight" val="2500" />
-		<set name="price" val="120780" />
+		<set name="price" val="707000" />
 		<set name="commissionItemType" val="FULL_BODY" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">105</stat>
 			<stat type="maxMp">413</stat>
@@ -745,14 +477,15 @@
 		<set name="armor_type" val="MAGIC" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="31" />
+		<set name="crystal_count" val="294" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="CLOTH" />
 		<set name="weight" val="1990" />
-		<set name="price" val="113200" />
+		<set name="price" val="736000" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">69</stat>
 			<stat type="maxMp">284</stat>
@@ -764,371 +497,21 @@
 		<set name="armor_type" val="MAGIC" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="44" />
+		<set name="crystal_count" val="428" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="CLOTH" />
 		<set name="weight" val="1980" />
-		<set name="price" val="165000" />
+		<set name="price" val="1070000" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">74</stat>
 			<stat type="maxMp">314</stat>
 		</stats>
 	</item>
-	<item id="443" name="Tunic of Mana" type="Armor">
-		<set name="icon" val="icon.armor_tunic_of_knowledge_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="33" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="2000" />
-		<set name="price" val="371400" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">87</stat>
-			<stat type="maxMp">377</stat>
-		</stats>
-	</item>
-	<item id="444" name="Sage's Robe" type="Armor">
-		<!-- One-piece upper and lower body armor. Additional lower body armor cannot be worn while wearing this. -->
-		<set name="icon" val="icon.armor_cotton_robe_i02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="onepiece" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="78" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="1600" />
-		<set name="price" val="868200" />
-		<set name="commissionItemType" val="FULL_BODY" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">150</stat>
-			<stat type="maxMp">665</stat>
-		</stats>
-	</item>
-	<item id="445" name="Paradia Tunic" type="Armor">
-		<set name="icon" val="icon.armor_tunic_of_knowledge_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="33" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="1990" />
-		<set name="price" val="371400" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">87</stat>
-			<stat type="maxMp">377</stat>
-		</stats>
-	</item>
-	<item id="446" name="Inferno Tunic" type="Armor">
-		<set name="icon" val="icon.armor_tunic_of_knowledge_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="48" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="1880" />
-		<set name="price" val="534200" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">92</stat>
-			<stat type="maxMp">409</stat>
-		</stats>
-	</item>
-	<item id="447" name="Tunic of Solar Eclipse" type="Armor">
-		<set name="icon" val="icon.armor_tunic_of_knowledge_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="33" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="1960" />
-		<set name="price" val="371400" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">87</stat>
-			<stat type="maxMp">377</stat>
-		</stats>
-	</item>
-	<item id="448" name="Black Ore Robe" type="Armor">
-		<!-- One-piece upper and lower body armor. Additional lower body armor cannot be worn while wearing this. -->
-		<set name="icon" val="icon.armor_cotton_robe_i02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="onepiece" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="78" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="1600" />
-		<set name="price" val="868200" />
-		<set name="commissionItemType" val="FULL_BODY" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">150</stat>
-			<stat type="maxMp">665</stat>
-		</stats>
-	</item>
-	<item id="449" name="Summoning Tunic" type="Armor">
-		<set name="icon" val="icon.armor_tunic_of_knowledge_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="33" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="1950" />
-		<set name="price" val="371400" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">87</stat>
-			<stat type="maxMp">377</stat>
-		</stats>
-	</item>
-	<item id="450" name="Otherworldly Robe" type="Armor">
-		<!-- One-piece upper and lower body armor. Additional lower body armor cannot be worn while wearing this. -->
-		<set name="icon" val="icon.armor_cotton_robe_i02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="onepiece" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="78" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="1600" />
-		<set name="price" val="868200" />
-		<set name="commissionItemType" val="FULL_BODY" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">150</stat>
-			<stat type="maxMp">665</stat>
-		</stats>
-	</item>
-	<item id="451" name="Elemental Tunic" type="Armor">
-		<set name="icon" val="icon.armor_tunic_of_knowledge_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="33" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="1970" />
-		<set name="price" val="371400" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">87</stat>
-			<stat type="maxMp">377</stat>
-		</stats>
-	</item>
-	<item id="452" name="Tunic of Phantom" type="Armor">
-		<set name="icon" val="icon.armor_tunic_of_knowledge_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="48" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="1890" />
-		<set name="price" val="534200" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">92</stat>
-			<stat type="maxMp">409</stat>
-		</stats>
-	</item>
-	<item id="453" name="Tunic of Grace" type="Armor">
-		<set name="icon" val="icon.armor_tunic_of_knowledge_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="33" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="1930" />
-		<set name="price" val="371400" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">87</stat>
-			<stat type="maxMp">377</stat>
-		</stats>
-	</item>
-	<item id="454" name="Robe of Holy Spirit" type="Armor">
-		<!-- One-piece upper and lower body armor. Additional lower body armor cannot be worn while wearing this. -->
-		<set name="icon" val="icon.armor_cotton_robe_i02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="onepiece" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="78" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="1600" />
-		<set name="price" val="868200" />
-		<set name="commissionItemType" val="FULL_BODY" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">150</stat>
-			<stat type="maxMp">665</stat>
-		</stats>
-	</item>
-	<item id="455" name="Phoenix Tunic" type="Armor">
-		<set name="icon" val="icon.armor_tunic_of_knowledge_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="33" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="1950" />
-		<set name="price" val="371400" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">87</stat>
-			<stat type="maxMp">377</stat>
-		</stats>
-	</item>
-	<item id="456" name="Cerberus Tunic" type="Armor">
-		<set name="icon" val="icon.armor_tunic_of_knowledge_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="48" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="1870" />
-		<set name="price" val="534200" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">92</stat>
-			<stat type="maxMp">409</stat>
-		</stats>
-	</item>
-	<item id="457" name="Tunic of Aid" type="Armor">
-		<set name="icon" val="icon.armor_tunic_of_knowledge_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="33" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="1910" />
-		<set name="price" val="371400" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">87</stat>
-			<stat type="maxMp">377</stat>
-		</stats>
-	</item>
-	<item id="458" name="Robe of Blessing" type="Armor">
-		<!-- One-piece upper and lower body armor. Additional lower body armor cannot be worn while wearing this. -->
-		<set name="icon" val="icon.armor_cotton_robe_i02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="onepiece" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="78" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="1600" />
-		<set name="price" val="868200" />
-		<set name="commissionItemType" val="FULL_BODY" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">150</stat>
-			<stat type="maxMp">665</stat>
-		</stats>
-	</item>
-	<item id="459" name="Dasparion's Robe" type="Armor">
-		<!-- One-piece upper and lower body armor. Additional lower body armor cannot be worn while wearing this. -->
-		<set name="icon" val="icon.armor_cotton_robe_i02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="onepiece" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="352" />
-		<set name="crystal_type" val="A" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="1200" />
-		<set name="price" val="6603000" />
-		<set name="commissionItemType" val="FULL_BODY" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">158</stat>
-			<stat type="maxMp">718</stat>
-		</stats>
-	</item>
-	<item id="460" name="The Robe" type="Armor">
-		<!-- One-piece upper and lower body armor. Additional lower body armor cannot be worn while wearing this. -->
-		<set name="icon" val="icon.armor_t44_ul_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="onepiece" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="289" />
-		<set name="crystal_type" val="S" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="2300" />
-		<set name="enchant_enabled" val="true" />
-		<set name="is_tradable" val="false" />
-		<set name="is_dropable" val="false" />
-		<set name="is_depositable" val="false" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_sellable" val="false" />
-		<stats>
-			<stat type="pDef">158</stat>
-			<stat type="maxMp">773</stat>
-		</stats>
-	</item>
-	<item id="461" name="Apprentice's Stockings" type="Armor">
+	<item id="461" name="Apprentice's Stockings" additionalName="Sealed" type="Armor">
 		<set name="icon" val="icon.armor_t01_l_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="MAGIC" />
@@ -1138,7 +521,9 @@
 		<set name="weight" val="1100" />
 		<set name="is_tradable" val="false" />
 		<set name="is_dropable" val="false" />
+		<set name="is_depositable" val="false" />
 		<set name="isAppearanceable" val="true" />
+		<set name="is_sellable" val="false" />
 		<stats>
 			<stat type="pDef">10</stat>
 			<stat type="maxMp">10</stat>
@@ -1154,7 +539,7 @@
 		<set name="weight" val="1080" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="15" />
+		<set name="price" val="92" />
 		<stats>
 			<stat type="pDef">11</stat>
 			<stat type="maxMp">15</stat>
@@ -1170,7 +555,7 @@
 		<set name="weight" val="1070" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="234" />
+		<set name="price" val="1520" />
 		<stats>
 			<stat type="pDef">13</stat>
 			<stat type="maxMp">23</stat>
@@ -1186,7 +571,7 @@
 		<set name="weight" val="1020" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="764" />
+		<set name="price" val="4970" />
 		<stats>
 			<stat type="pDef">16</stat>
 			<stat type="maxMp">33</stat>
@@ -1198,14 +583,15 @@
 		<set name="armor_type" val="MAGIC" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="8" />
+		<set name="crystal_count" val="71" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="CLOTH" />
 		<set name="weight" val="1020" />
-		<set name="price" val="6020" />
+		<set name="price" val="39100" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">24</stat>
 			<stat type="maxMp">66</stat>
@@ -1217,14 +603,15 @@
 		<set name="armor_type" val="MAGIC" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
+		<set name="crystal_count" val="113" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="CLOTH" />
 		<set name="weight" val="1010" />
-		<set name="price" val="9600" />
+		<set name="price" val="62500" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">27</stat>
 			<stat type="maxMp">79</stat>
@@ -1236,14 +623,15 @@
 		<set name="armor_type" val="MAGIC" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
+		<set name="crystal_count" val="113" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="CLOTH" />
 		<set name="weight" val="1000" />
-		<set name="price" val="9600" />
+		<set name="price" val="62500" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">27</stat>
 			<stat type="maxMp">79</stat>
@@ -1255,14 +643,15 @@
 		<set name="armor_type" val="MAGIC" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
+		<set name="crystal_count" val="113" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="CLOTH" />
 		<set name="weight" val="990" />
-		<set name="price" val="9600" />
+		<set name="price" val="62500" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">27</stat>
 			<stat type="maxMp">79</stat>
@@ -1274,14 +663,15 @@
 		<set name="armor_type" val="MAGIC" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="18" />
+		<set name="crystal_count" val="173" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="CLOTH" />
 		<set name="weight" val="1000" />
-		<set name="price" val="14640" />
+		<set name="price" val="95200" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">30</stat>
 			<stat type="maxMp">92</stat>
@@ -1293,14 +683,15 @@
 		<set name="armor_type" val="MAGIC" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="27" />
+		<set name="crystal_count" val="254" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="MITHRIL" />
 		<set name="weight" val="980" />
-		<set name="price" val="21540" />
+		<set name="price" val="140000" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">32</stat>
 			<stat type="maxMp">105</stat>
@@ -1312,14 +703,15 @@
 		<set name="armor_type" val="MAGIC" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="10" />
+		<set name="crystal_count" val="94" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="CLOTH" />
 		<set name="weight" val="970" />
-		<set name="price" val="36420" />
+		<set name="price" val="237000" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">37</stat>
 			<stat type="maxMp">141</stat>
@@ -1331,14 +723,15 @@
 		<set name="armor_type" val="MAGIC" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="19" />
+		<set name="crystal_count" val="184" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="CLOTH" />
 		<set name="weight" val="980" />
-		<set name="price" val="70800" />
+		<set name="price" val="460000" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">43</stat>
 			<stat type="maxMp">177</stat>
@@ -1350,439 +743,18 @@
 		<set name="armor_type" val="MAGIC" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="28" />
+		<set name="crystal_count" val="268" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="CLOTH" />
 		<set name="weight" val="960" />
-		<set name="price" val="103160" />
+		<set name="price" val="671000" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">46</stat>
 			<stat type="maxMp">196</stat>
-		</stats>
-	</item>
-	<item id="474" name="Stockings of Mana" type="Armor">
-		<set name="icon" val="icon.armor_leather_hose_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="legs" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="21" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="2400" />
-		<set name="price" val="232060" />
-		<set name="commissionItemType" val="ARMOR_PANTS" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">55</stat>
-			<stat type="maxMp">236</stat>
-		</stats>
-	</item>
-	<item id="475" name="Paradia Stockings" type="Armor">
-		<set name="icon" val="icon.armor_leather_hose_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="legs" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="21" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="1600" />
-		<set name="price" val="232060" />
-		<set name="commissionItemType" val="ARMOR_PANTS" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">55</stat>
-			<stat type="maxMp">236</stat>
-		</stats>
-	</item>
-	<item id="476" name="Inferno Stockings" type="Armor">
-		<set name="icon" val="icon.armor_leather_hose_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="legs" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="30" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="1600" />
-		<set name="price" val="334000" />
-		<set name="commissionItemType" val="ARMOR_PANTS" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">58</stat>
-			<stat type="maxMp">256</stat>
-		</stats>
-	</item>
-	<item id="477" name="Stockings of Solar Eclipse" type="Armor">
-		<set name="icon" val="icon.armor_leather_hose_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="legs" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="21" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="2400" />
-		<set name="price" val="232060" />
-		<set name="commissionItemType" val="ARMOR_PANTS" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">55</stat>
-			<stat type="maxMp">236</stat>
-		</stats>
-	</item>
-	<item id="478" name="Summoning Stockings" type="Armor">
-		<set name="icon" val="icon.armor_leather_hose_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="legs" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="21" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="2400" />
-		<set name="price" val="232060" />
-		<set name="commissionItemType" val="ARMOR_PANTS" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">55</stat>
-			<stat type="maxMp">236</stat>
-		</stats>
-	</item>
-	<item id="479" name="Elemental Stockings" type="Armor">
-		<set name="icon" val="icon.armor_leather_hose_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="legs" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="21" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="1600" />
-		<set name="price" val="232060" />
-		<set name="commissionItemType" val="ARMOR_PANTS" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">55</stat>
-			<stat type="maxMp">236</stat>
-		</stats>
-	</item>
-	<item id="480" name="Stockings of Phantom" type="Armor">
-		<set name="icon" val="icon.armor_leather_hose_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="legs" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="30" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="1600" />
-		<set name="price" val="334000" />
-		<set name="commissionItemType" val="ARMOR_PANTS" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">58</stat>
-			<stat type="maxMp">256</stat>
-		</stats>
-	</item>
-	<item id="481" name="Stockings of Grace" type="Armor">
-		<set name="icon" val="icon.armor_leather_hose_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="legs" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="21" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="2400" />
-		<set name="price" val="232060" />
-		<set name="commissionItemType" val="ARMOR_PANTS" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">55</stat>
-			<stat type="maxMp">236</stat>
-		</stats>
-	</item>
-	<item id="482" name="Phoenix Stockings" type="Armor">
-		<set name="icon" val="icon.armor_leather_hose_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="legs" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="21" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="2400" />
-		<set name="price" val="232060" />
-		<set name="commissionItemType" val="ARMOR_PANTS" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">55</stat>
-			<stat type="maxMp">236</stat>
-		</stats>
-	</item>
-	<item id="483" name="Cerberus Stockings" type="Armor">
-		<set name="icon" val="icon.armor_leather_hose_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="legs" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="30" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="6400" />
-		<set name="price" val="334000" />
-		<set name="commissionItemType" val="ARMOR_PANTS" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">58</stat>
-			<stat type="maxMp">256</stat>
-		</stats>
-	</item>
-	<item id="484" name="Stockings of Aid" type="Armor">
-		<set name="icon" val="icon.armor_leather_hose_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="MAGIC" />
-		<set name="bodypart" val="legs" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="21" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="2400" />
-		<set name="price" val="232060" />
-		<set name="commissionItemType" val="ARMOR_PANTS" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">55</stat>
-			<stat type="maxMp">236</stat>
-		</stats>
-	</item>
-	<item id="485" name="Tattoo of Power" type="Armor">
-		<set name="icon" val="icon.weapon_voodoo_doll_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="LIGHT" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="DYESTUFF" />
-		<set name="weight" val="4200" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="price" val="5680" />
-		<stats>
-			<stat type="pDef">53</stat>
-		</stats>
-	</item>
-	<item id="486" name="Tattoo of Fire" type="Armor">
-		<set name="icon" val="icon.weapon_voodoo_doll_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="LIGHT" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="29" />
-		<set name="crystal_type" val="D" />
-		<set name="material" val="DYESTUFF" />
-		<set name="weight" val="4050" />
-		<set name="price" val="23400" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">73</stat>
-		</stats>
-	</item>
-	<item id="487" name="Tattoo of Resolve" type="Armor">
-		<set name="icon" val="icon.weapon_voodoo_doll_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="LIGHT" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="29" />
-		<set name="crystal_type" val="D" />
-		<set name="material" val="DYESTUFF" />
-		<set name="weight" val="4000" />
-		<set name="price" val="23400" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">73</stat>
-		</stats>
-	</item>
-	<item id="488" name="Tattoo of Flame" type="Armor">
-		<set name="icon" val="icon.weapon_voodoo_doll_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="LIGHT" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="48" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="DYESTUFF" />
-		<set name="weight" val="800" />
-		<set name="price" val="534200" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">139</stat>
-		</stats>
-	</item>
-	<item id="489" name="Tattoo of Bravery" type="Armor">
-		<set name="icon" val="icon.weapon_voodoo_doll_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="LIGHT" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="44" />
-		<set name="crystal_type" val="C" />
-		<set name="material" val="DYESTUFF" />
-		<set name="weight" val="4100" />
-		<set name="price" val="165000" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">110</stat>
-		</stats>
-	</item>
-	<item id="490" name="Tattoo of Blood" type="Armor">
-		<set name="icon" val="icon.weapon_voodoo_doll_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="LIGHT" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="142" />
-		<set name="crystal_type" val="A" />
-		<set name="material" val="DYESTUFF" />
-		<set name="weight" val="3800" />
-		<set name="price" val="2671000" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">132</stat>
-		</stats>
-	</item>
-	<item id="491" name="Tattoo of Absolute" type="Armor">
-		<set name="icon" val="icon.weapon_voodoo_doll_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="LIGHT" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="216" />
-		<set name="crystal_type" val="A" />
-		<set name="material" val="DYESTUFF" />
-		<set name="weight" val="800" />
-		<set name="price" val="4064000" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">146</stat>
-		</stats>
-	</item>
-	<item id="492" name="Tattoo of Soul" type="Armor">
-		<set name="icon" val="icon.weapon_voodoo_doll_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="LIGHT" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="19" />
-		<set name="crystal_type" val="D" />
-		<set name="material" val="DYESTUFF" />
-		<set name="weight" val="4150" />
-		<set name="price" val="15380" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">65</stat>
-		</stats>
-	</item>
-	<item id="493" name="Tattoo of Avadon" type="Armor">
-		<set name="icon" val="icon.weapon_voodoo_doll_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="LIGHT" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="22" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="DYESTUFF" />
-		<set name="weight" val="4000" />
-		<set name="price" val="239400" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">117</stat>
-		</stats>
-	</item>
-	<item id="494" name="Tattoo of Doom" type="Armor">
-		<set name="icon" val="icon.weapon_voodoo_doll_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="LIGHT" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="33" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="DYESTUFF" />
-		<set name="weight" val="4100" />
-		<set name="price" val="371400" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">125</stat>
-		</stats>
-	</item>
-	<item id="495" name="Tattoo of Pledge" type="Armor">
-		<set name="icon" val="icon.item_normal03" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="LIGHT" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="22" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="DYESTUFF" />
-		<set name="weight" val="4000" />
-		<set name="price" val="239400" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">124</stat>
-		</stats>
-	</item>
-	<item id="496" name="Tattoo of Divine" type="Armor">
-		<set name="icon" val="icon.weapon_voodoo_doll_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="LIGHT" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="33" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="DYESTUFF" />
-		<set name="weight" val="4100" />
-		<set name="price" val="371400" />
-		<set name="commissionItemType" val="ARMOR_TOP" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">131</stat>
 		</stats>
 	</item>
 	<item id="497" name="Chain Helmet" type="Armor">
@@ -1790,13 +762,14 @@
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="head" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="6" />
+		<set name="crystal_count" val="59" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="620" />
-		<set name="price" val="22560" />
+		<set name="price" val="147000" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="HELMET" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">45</stat>
 		</stats>
@@ -1806,13 +779,14 @@
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="head" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="9" />
+		<set name="crystal_count" val="82" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="610" />
-		<set name="price" val="31640" />
+		<set name="price" val="206000" />
 		<set name="commissionItemType" val="HELMET" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">49</stat>
 		</stats>
@@ -1822,13 +796,14 @@
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="head" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="22" />
+		<set name="crystal_count" val="214" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="MITHRIL" />
 		<set name="weight" val="240" />
-		<set name="price" val="82520" />
+		<set name="price" val="536000" />
 		<set name="commissionItemType" val="HELMET" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">58</stat>
 		</stats>

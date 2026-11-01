@@ -18,18 +18,18 @@ package handlers.items;
 
 import java.util.List;
 
-import org.l2jmobius.gameserver.ai.Intention;
+import org.l2jmobius.gameserver.entity.actor.Playable;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.item.enums.ItemProcessType;
+import org.l2jmobius.gameserver.entity.item.enums.ItemSkillType;
+import org.l2jmobius.gameserver.entity.item.holders.ItemSkillHolder;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
 import org.l2jmobius.gameserver.handler.IItemHandler;
-import org.l2jmobius.gameserver.model.actor.Playable;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.effects.EffectType;
-import org.l2jmobius.gameserver.model.item.enums.ItemSkillType;
-import org.l2jmobius.gameserver.model.item.holders.ItemSkillHolder;
-import org.l2jmobius.gameserver.model.item.instance.Item;
-import org.l2jmobius.gameserver.model.skill.Skill;
-import org.l2jmobius.gameserver.model.skill.SkillCaster;
-import org.l2jmobius.gameserver.model.skill.holders.SkillHolder;
-import org.l2jmobius.gameserver.model.skill.targets.TargetType;
+import org.l2jmobius.gameserver.mechanics.effects.EffectType;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.skill.SkillCaster;
+import org.l2jmobius.gameserver.mechanics.skill.holders.SkillHolder;
+import org.l2jmobius.gameserver.mechanics.skill.targets.TargetType;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 import org.l2jmobius.gameserver.network.serverpackets.SystemMessage;
 
@@ -50,7 +50,7 @@ public class ItemSkillsTemplate implements IItemHandler
 		// Pets can use items only when they are tradable.
 		if (playable.isPet() && !item.isTradeable())
 		{
-			playable.sendPacket(SystemMessageId.YOUR_PET_CANNOT_CARRY_THIS_ITEM);
+			playable.sendPacket(SystemMessageId.THIS_ITEM_CANNOT_BE_TRANSFERRED_TO_A_GUARDIAN);
 			return false;
 		}
 		
@@ -84,7 +84,7 @@ public class ItemSkillsTemplate implements IItemHandler
 					final Player player = playable.asPlayer();
 					if ((player != null) && !player.isInventoryUnder80(false))
 					{
-						player.sendPacket(SystemMessageId.YOU_VE_EXCEEDED_THE_LIMIT_AND_CANNOT_RETRIEVE_THE_ITEM_PLEASE_CHECK_YOUR_LIMIT_IN_THE_INVENTORY);
+						player.sendPacket(SystemMessageId.NOT_ENOUGH_SPACE_IN_INVENTORY_UNABLE_TO_PROCESS_THIS_REQUEST_UNTIL_YOUR_INVENTORY_S_WEIGHT_IS_LESS_THAN_80_AND_SLOT_COUNT_IS_LESS_THAN_90_OF_CAPACITY);
 						return false;
 					}
 				}
@@ -94,7 +94,7 @@ public class ItemSkillsTemplate implements IItemHandler
 					hasConsumeSkill = true;
 				}
 				
-				if (!itemSkill.hasEffectType(EffectType.SUMMON_PET) && !itemSkill.checkCondition(playable, playable.getTarget()))
+				if (!itemSkill.hasEffectType(EffectType.SUMMON_PET) && !itemSkill.checkCondition(playable, playable.getTarget(), true))
 				{
 					continue;
 				}
@@ -118,7 +118,7 @@ public class ItemSkillsTemplate implements IItemHandler
 				// Send message to the master.
 				if (playable.isPet())
 				{
-					final SystemMessage sm = new SystemMessage(SystemMessageId.YOUR_PET_USES_S1);
+					final SystemMessage sm = new SystemMessage(SystemMessageId.YOUR_GUARDIAN_IS_USING_S1);
 					sm.addSkillName(itemSkill);
 					playable.sendPacket(sm);
 				}
@@ -135,7 +135,7 @@ public class ItemSkillsTemplate implements IItemHandler
 				}
 				else
 				{
-					playable.getAI().setIntention(Intention.IDLE);
+					playable.getAI().setIntentionIdle();
 					if (playable.useMagic(itemSkill, item, forceUse, false))
 					{
 						successfulUse = true;
@@ -145,21 +145,13 @@ public class ItemSkillsTemplate implements IItemHandler
 						continue;
 					}
 				}
-				
-				if (itemSkill.getReuseDelay() > 0)
-				{
-					playable.addTimeStamp(itemSkill, itemSkill.getReuseDelay());
-				}
 			}
 		}
 		
-		if (successfulUse && checkConsume(item, hasConsumeSkill))
+		if (successfulUse && checkConsume(item, hasConsumeSkill) && !playable.destroyItem(ItemProcessType.NONE, item.getObjectId(), 1, playable, false))
 		{
-			if (!playable.destroyItem(null, item.getObjectId(), 1, playable, false))
-			{
-				playable.sendPacket(SystemMessageId.INCORRECT_ITEM_COUNT_2);
-				return false;
-			}
+			playable.sendPacket(SystemMessageId.INCORRECT_ITEM_COUNT_2);
+			return false;
 		}
 		
 		return successfulUse;
@@ -202,59 +194,56 @@ public class ItemSkillsTemplate implements IItemHandler
 	{
 		final long remainingTime = (skill != null) ? playable.getSkillRemainingReuseTime(skill.getReuseHashCode()) : playable.getItemRemainingReuseTime(item.getObjectId());
 		final boolean isAvailable = remainingTime <= 0;
-		if (playable.isPlayer())
+		if (playable.isPlayer() && !isAvailable)
 		{
-			if (!isAvailable)
+			final int hours = (int) (remainingTime / 3600000);
+			final int minutes = (int) (remainingTime % 3600000) / 60000;
+			final int seconds = (int) ((remainingTime / 1000) % 60);
+			SystemMessage sm = null;
+			if (hours > 0)
 			{
-				final int hours = (int) (remainingTime / 3600000);
-				final int minutes = (int) (remainingTime % 3600000) / 60000;
-				final int seconds = (int) ((remainingTime / 1000) % 60);
-				SystemMessage sm = null;
-				if (hours > 0)
+				sm = new SystemMessage(SystemMessageId.S1_WILL_BE_AVAILABLE_AGAIN_IN_S2_H_S3_MIN_S4_SEC);
+				if ((skill == null) || skill.isStatic())
 				{
-					sm = new SystemMessage(SystemMessageId.THERE_ARE_S2_HR_S3_MIN_AND_S4_SEC_REMAINING_IN_S1_S_RE_USE_TIME);
-					if ((skill == null) || skill.isStatic())
-					{
-						sm.addItemName(item);
-					}
-					else
-					{
-						sm.addSkillName(skill);
-					}
-					
-					sm.addInt(hours);
-					sm.addInt(minutes);
-				}
-				else if (minutes > 0)
-				{
-					sm = new SystemMessage(SystemMessageId.THERE_ARE_S2_MIN_S3_SEC_REMAINING_IN_S1_S_RE_USE_TIME);
-					if ((skill == null) || skill.isStatic())
-					{
-						sm.addItemName(item);
-					}
-					else
-					{
-						sm.addSkillName(skill);
-					}
-					
-					sm.addInt(minutes);
+					sm.addItemName(item);
 				}
 				else
 				{
-					sm = new SystemMessage(SystemMessageId.THERE_ARE_S2_SEC_REMAINING_IN_S1_S_RE_USE_TIME);
-					if ((skill == null) || skill.isStatic())
-					{
-						sm.addItemName(item);
-					}
-					else
-					{
-						sm.addSkillName(skill);
-					}
+					sm.addSkillName(skill);
 				}
 				
-				sm.addInt(seconds);
-				playable.sendPacket(sm);
+				sm.addInt(hours);
+				sm.addInt(minutes);
 			}
+			else if (minutes > 0)
+			{
+				sm = new SystemMessage(SystemMessageId.S1_WILL_BE_AVAILABLE_AGAIN_IN_S2_MIN_S3_SEC);
+				if ((skill == null) || skill.isStatic())
+				{
+					sm.addItemName(item);
+				}
+				else
+				{
+					sm.addSkillName(skill);
+				}
+				
+				sm.addInt(minutes);
+			}
+			else
+			{
+				sm = new SystemMessage(SystemMessageId.S1_WILL_BE_AVAILABLE_AGAIN_IN_S2_SEC);
+				if ((skill == null) || skill.isStatic())
+				{
+					sm.addItemName(item);
+				}
+				else
+				{
+					sm.addSkillName(skill);
+				}
+			}
+			
+			sm.addInt(seconds);
+			playable.sendPacket(sm);
 		}
 		
 		return isAvailable;

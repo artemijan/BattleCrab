@@ -2,12 +2,11 @@
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/castleData.xsd">
 	<castle id="7"> <!-- Goddard Castle -->
 		<spawns>
-			<!-- Light -->
-			<npc id="35363" castleSide="LIGHT" x="147408" y="-49296" z="-2120" heading="16500" /> <!-- Chamberlain of Light -->
-			<npc id="36615" castleSide="LIGHT" x="147890" y="-55228" z="-2738" heading="49150" /> <!-- Proclaimer -->
-			<!-- Dark -->
-			<npc id="36659" castleSide="DARK" x="147408" y="-49296" z="-2120" heading="16500" /> <!-- Chamberlain of Darkness -->
+			<npc id="35363" castleSide="NEUTRAL" x="147408" y="-49296" z="-2120" heading="16500" /> <!-- Chamberlain of Light -->
 		</spawns>
+		<skills>
+			<skill id="52024" lvl="1" />
+		</skills>
 		<siegeGuards>
 			<guard itemId="6792" type="SWORD" stationary="true" npcId="35030" npcMaxAmount="2" /> <!-- Greater Mercenary Posting Ticket (Sword/Stationary) -->
 			<guard itemId="6793" type="POLE" stationary="true" npcId="35031" npcMaxAmount="2" /> <!-- Greater Mercenary Posting Ticket (Spear/Stationary) -->

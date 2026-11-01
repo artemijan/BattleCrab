@@ -26,17 +26,15 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.l2jmobius.gameserver.ai.Intention;
-import org.l2jmobius.gameserver.model.Location;
-import org.l2jmobius.gameserver.model.WorldObject;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.instance.Monster;
-import org.l2jmobius.gameserver.model.instancezone.Instance;
-import org.l2jmobius.gameserver.model.item.enums.ItemProcessType;
-import org.l2jmobius.gameserver.model.script.InstanceScript;
-import org.l2jmobius.gameserver.model.skill.Skill;
-import org.l2jmobius.gameserver.model.skill.holders.SkillHolder;
+import org.l2jmobius.gameserver.entity.Location;
+import org.l2jmobius.gameserver.entity.WorldObject;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.instance.Monster;
+import org.l2jmobius.gameserver.entity.instancezone.Instance;
+import org.l2jmobius.gameserver.mechanics.script.InstanceScript;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.skill.holders.SkillHolder;
 import org.l2jmobius.gameserver.network.NpcStringId;
 import org.l2jmobius.gameserver.network.serverpackets.Earthquake;
 import org.l2jmobius.gameserver.network.serverpackets.ExShowScreenMessage;
@@ -55,8 +53,8 @@ import org.l2jmobius.gameserver.util.ArrayUtil;
 public class LastImperialTomb extends InstanceScript
 {
 	// NPCs
-	private static final int GUIDE = 32011;
-	private static final int CUBE = 29061;
+	private static final int GUIDE = 34258;
+	private static final int CUBE = 31843; // 29061
 	private static final int HALL_ALARM = 18328;
 	private static final int HALL_KEEPER_CAPTAIN = 18329;
 	private static final int HALL_KEEPER_WIZARD = 18330;
@@ -102,7 +100,6 @@ public class LastImperialTomb extends InstanceScript
 	};
 	
 	// Items
-	private static final int DEWDROP_OF_DESTRUCTION_ITEM_ID = 8556;
 	private static final int FIRST_SCARLET_WEAPON = 8204;
 	private static final int SECOND_SCARLET_WEAPON = 7903;
 	
@@ -152,7 +149,7 @@ public class LastImperialTomb extends InstanceScript
 		SKILL_MSG.put(1, NpcStringId.REQUIEM_OF_HATRED);
 		SKILL_MSG.put(2, NpcStringId.RONDO_OF_SOLITUDE);
 		SKILL_MSG.put(3, NpcStringId.FRENETIC_TOCCATA);
-		SKILL_MSG.put(4, NpcStringId.FUGUE_OF_JUBILATION);
+		SKILL_MSG.put(4, NpcStringId.FUGUE_OF_RAPTURE);
 		SKILL_MSG.put(5, NpcStringId.HYPNOTIC_MAZURKA);
 	}
 	
@@ -173,8 +170,8 @@ public class LastImperialTomb extends InstanceScript
 	// @formatter:on
 	
 	// Misc
-	private static final int TEMPLATE_ID = 136;
-	private static final int FRINTEZZA_WAIT_TIME = 10; // minutes
+	private static final int TEMPLATE_ID = 205;
+	private static final int FRINTEZZA_WAIT_TIME = 1; // minutes
 	private static final int RANDOM_SONG_INTERVAL = 90; // seconds
 	private static final int TIME_BETWEEN_DEMON_SPAWNS = 20; // seconds
 	private static final int MAX_DEMONS = 24;
@@ -214,26 +211,6 @@ public class LastImperialTomb extends InstanceScript
 			case "FRINTEZZA_INTRO_1":
 			{
 				final Instance world = player.getInstanceWorld();
-				for (int doorId : FIRST_ROOM_DOORS)
-				{
-					world.openCloseDoor(doorId, false);
-				}
-				
-				for (int doorId : FIRST_ROUTE_DOORS)
-				{
-					world.openCloseDoor(doorId, false);
-				}
-				
-				for (int doorId : SECOND_ROOM_DOORS)
-				{
-					world.openCloseDoor(doorId, false);
-				}
-				
-				for (int doorId : SECOND_ROUTE_DOORS)
-				{
-					world.openCloseDoor(doorId, false);
-				}
-				
 				addSpawn(CUBE, -87904, -141296, -9168, 0, false, 0, false, world.getId());
 				break;
 			}
@@ -706,6 +683,29 @@ public class LastImperialTomb extends InstanceScript
 				enablePlayers(world);
 				break;
 			}
+			case "ENTER":
+			{
+				enterInstance(player, npc, TEMPLATE_ID);
+				break;
+			}
+			case "TELEPORT_IN":
+			{
+				final Instance world = getPlayerInstance(player);
+				if (world != null)
+				{
+					player.teleToLocation(-87708, -151869, -9172, world);
+				}
+				break;
+			}
+			case "TELEPORT_OUT":
+			{
+				final Instance world = getPlayerInstance(player);
+				if (world != null)
+				{
+					teleportPlayerOut(player, world);
+				}
+				break;
+			}
 		}
 		
 		return null;
@@ -720,11 +720,7 @@ public class LastImperialTomb extends InstanceScript
 		}
 		else // Teleport Cube
 		{
-			final Instance world = getPlayerInstance(player);
-			if (world != null)
-			{
-				teleportPlayerOut(player, world);
-			}
+			return "31843.htm";
 		}
 		
 		return null;
@@ -733,23 +729,12 @@ public class LastImperialTomb extends InstanceScript
 	@Override
 	protected void onEnter(Player player, Instance world, boolean firstEnter)
 	{
-		// Teleport player to instance
+		// Teleport player to instance.
 		super.onEnter(player, world, firstEnter);
 		
-		// Take items
-		if (firstEnter)
+		if (world.getStatus() > 3)
 		{
-			if (player.getInventory().getInventoryItemCount(DEWDROP_OF_DESTRUCTION_ITEM_ID, -1) > 0)
-			{
-				player.destroyItemByItemId(ItemProcessType.FEE, DEWDROP_OF_DESTRUCTION_ITEM_ID, player.getInventory().getInventoryItemCount(DEWDROP_OF_DESTRUCTION_ITEM_ID, -1), null, true);
-			}
-		}
-		else
-		{
-			if (world.getStatus() > 3)
-			{
-				player.teleToLocation(ENTER_TELEPORT_FRINTEZZA_ROOM, world);
-			}
+			player.teleToLocation(ENTER_TELEPORT_FRINTEZZA_ROOM, world);
 		}
 	}
 	
@@ -911,11 +896,6 @@ public class LastImperialTomb extends InstanceScript
 					}
 				}
 			}
-			
-			if (getRandom(100) < 5)
-			{
-				npc.dropItem(killer, DEWDROP_OF_DESTRUCTION_ITEM_ID, 1);
-			}
 		}
 	}
 	
@@ -958,7 +938,7 @@ public class LastImperialTomb extends InstanceScript
 				player.setTarget(null);
 				player.stopMove(null);
 				player.setImmobilized(true);
-				player.getAI().setIntention(Intention.IDLE);
+				player.getAI().setIntentionIdle();
 			}
 		}
 	}
@@ -1012,12 +992,12 @@ public class LastImperialTomb extends InstanceScript
 		if (target != null)
 		{
 			npc.asAttackable().addDamageHate(target, 0, 500);
-			npc.getAI().setIntention(Intention.ATTACK, target);
+			npc.getAI().setIntentionAttack(target);
 			npc.setRunning();
 		}
 		else
 		{
-			npc.getAI().setIntention(Intention.MOVE_TO, LOCATION);
+			npc.getAI().setIntentionMoveTo(LOCATION);
 		}
 	}
 	

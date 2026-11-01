@@ -23,9 +23,9 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import org.l2jmobius.commons.database.DatabaseFactory;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.clan.Clan;
 import org.l2jmobius.gameserver.handler.IUserCommandHandler;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.clan.Clan;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 import org.l2jmobius.gameserver.network.serverpackets.SystemMessage;
 
@@ -110,7 +110,7 @@ public class ClanWarsList implements IUserCommandHandler
 						else
 						{
 							// Target Without Ally
-							sm = new SystemMessage(SystemMessageId.S1_NO_ALLIANCE_EXISTS);
+							sm = new SystemMessage(SystemMessageId.S1_NO_ALLIANCE);
 							sm.addString(clanName);
 						}
 						

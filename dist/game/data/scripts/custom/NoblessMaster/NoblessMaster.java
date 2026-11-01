@@ -21,10 +21,10 @@
 package custom.NoblessMaster;
 
 import org.l2jmobius.gameserver.config.custom.NoblessMasterConfig;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.script.QuestSound;
-import org.l2jmobius.gameserver.model.script.Script;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.mechanics.script.QuestSound;
+import org.l2jmobius.gameserver.mechanics.script.Script;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 import org.l2jmobius.gameserver.network.serverpackets.SystemMessage;
 
@@ -55,7 +55,7 @@ public class NoblessMaster extends Script
 		{
 			case "noblesse":
 			{
-				if (player.getNobleLevel() > 0)
+				if (player.isNoble())
 				{
 					return "1003000-3.htm";
 				}
@@ -69,7 +69,7 @@ public class NoblessMaster extends Script
 				{
 					if (getQuestItemsCount(player, NoblessMasterConfig.NOBLESS_MASTER_ITEM_ID) < NoblessMasterConfig.NOBLESS_MASTER_ITEM_COUNT)
 					{
-						final SystemMessage msg = new SystemMessage(SystemMessageId.YOU_NEED_S2_S1_S);
+						final SystemMessage msg = new SystemMessage(SystemMessageId.YOU_NEED_S1_X_S2);
 						msg.addItemName(NoblessMasterConfig.NOBLESS_MASTER_ITEM_ID);
 						msg.addLong(NoblessMasterConfig.NOBLESS_MASTER_ITEM_COUNT);
 						player.sendPacket(msg);
@@ -84,7 +84,7 @@ public class NoblessMaster extends Script
 					giveItems(player, NOBLESS_TIARA, 1);
 				}
 				
-				player.setNobleLevel(NoblessMasterConfig.NOBLESS_MASTER_LEVEL_REWARDED);
+				player.setNoble(true);
 				player.sendPacket(QuestSound.ITEMSOUND_QUEST_FINISH.getPacket());
 				return "1003000-1.htm";
 			}

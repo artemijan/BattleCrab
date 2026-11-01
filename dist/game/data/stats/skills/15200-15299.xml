@@ -1,135 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/skills.xsd">
-	<skill id="15200" toLevel="1" name="Tauti Ultra Whirlwind">
-		<!-- Being hurled away from shock. -->
-		<icon>icon.skill3080</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>3</abnormalTime>
-		<abnormalType>FLY_AWAY</abnormalType>
-		<activateRate>80</activateRate>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>400</affectRange>
-		<affectScope>POINT_BLANK</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<coolTime>500</coolTime>
-		<effectPoint>-1</effectPoint>
-		<hitTime>7000</hitTime>
-		<isDebuff>true</isDebuff>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>99</magicLevel>
-	</skill>
-	<skill id="15201" toLevel="1" name="Tauti Ultra Whirlwind">
-		<!-- Being hurled away from shock. -->
-		<icon>icon.skill3080</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>3</abnormalTime>
-		<abnormalType>FLY_AWAY</abnormalType>
-		<activateRate>80</activateRate>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>400</affectRange>
-		<affectScope>POINT_BLANK</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<coolTime>500</coolTime>
-		<effectPoint>-1</effectPoint>
-		<hitTime>6000</hitTime>
-		<isDebuff>true</isDebuff>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>99</magicLevel>
-	</skill>
-	<skill id="15202" toLevel="1" name="Tauti Ultra Typhoon">
-		<!-- Being flung away from shock. Attached characters are fine, but long-range characters are affected by this skill. -->
-		<icon>icon.skill3080</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>3</abnormalTime>
-		<abnormalType>FLY_AWAY</abnormalType>
-		<activateRate>80</activateRate>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>1500</affectRange>
-		<affectScope>RING_RANGE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<coolTime>500</coolTime>
-		<effectPoint>-1</effectPoint>
-		<fanRange>0;0;600;0</fanRange>
-		<hitTime>7000</hitTime>
-		<isDebuff>true</isDebuff>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>99</magicLevel>
-	</skill>
-	<skill id="15203" toLevel="1" name="Tauti Ultra Typhoon">
-		<!-- Being flung away from shock. Attached characters are fine, but long-range characters are affected by this skill. -->
-		<icon>icon.skill3080</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>3</abnormalTime>
-		<abnormalType>FLY_AWAY</abnormalType>
-		<activateRate>80</activateRate>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>1500</affectRange>
-		<affectScope>RING_RANGE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<coolTime>500</coolTime>
-		<effectPoint>-1</effectPoint>
-		<fanRange>0;0;600;0</fanRange>
-		<hitTime>6000</hitTime>
-		<isDebuff>true</isDebuff>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>99</magicLevel>
-	</skill>
-	<skill id="15204" toLevel="1" name="Tauti Omega Whirlwind">
-		<!-- Becomes knocked down after receiving Tauti's ultimate attack. -->
-		<icon>icon.skill10266</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>3</abnormalTime>
-		<abnormalType>KNOCKDOWN</abnormalType>
-		<abnormalVisualEffect>KNOCKDOWN</abnormalVisualEffect>
-		<activateRate>70</activateRate>
-		<affectLimit>10-10</affectLimit>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>200</affectRange>
-		<affectScope>POINT_BLANK</affectScope>
-		<basicProperty>PHYSICAL</basicProperty>
-		<coolTime>500</coolTime>
-		<effectPoint>-1</effectPoint>
-		<hitTime>1000</hitTime>
-		<isDebuff>true</isDebuff>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>99</magicLevel>
-		<reuseDelay>15000</reuseDelay>
-		<trait>KNOCKDOWN</trait>
-	</skill>
-	<skill id="15205" toLevel="1" name="Tauti Omega Whirlwind">
-		<!-- Becomes knocked down after receiving Tauti's ultimate attack. -->
-		<icon>icon.skill10266</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>3</abnormalTime>
-		<abnormalType>KNOCKDOWN</abnormalType>
-		<abnormalVisualEffect>KNOCKDOWN</abnormalVisualEffect>
-		<activateRate>70</activateRate>
-		<affectLimit>10-10</affectLimit>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>200</affectRange>
-		<affectScope>POINT_BLANK</affectScope>
-		<basicProperty>PHYSICAL</basicProperty>
-		<coolTime>500</coolTime>
-		<effectPoint>-1</effectPoint>
-		<hitTime>1000</hitTime>
-		<isDebuff>true</isDebuff>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>99</magicLevel>
-		<reuseDelay>15000</reuseDelay>
-		<trait>KNOCKDOWN</trait>
-	</skill>
 	<skill id="15206" toLevel="1" name="Explosion">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
@@ -150,15 +20,15 @@
 		<magicLevel>99</magicLevel>
 	</skill>
 	<skill id="15208" toLevel="9" name="Weakened Chaos Shield">
-		<!-- Level 1: Lethal Strike Resistance is weakened through the armor destruction skill. -->
-		<!-- Level 2: Lethal Strike Resistance is weakened through the armor destruction skill. -->
-		<!-- Level 3: Lethal Strike Resistance is weakened through the armor destruction skill. -->
-		<!-- Level 4: Lethal Strike Resistance is weakened through the armor destruction skill. -->
-		<!-- Level 5: Lethal Strike Resistance is weakened through the armor destruction skill. -->
-		<!-- Level 6: Lethal Strike Resistance is weakened through the armor destruction skill. -->
-		<!-- Level 7: Lethal Strike Resistance is weakened through the armor destruction skill. -->
-		<!-- Level 8: Lethal Strike Resistance is weakened through the armor destruction skill. -->
-		<!-- Level 9: P. Def. and M. Def. are increased. -->
+		<!-- Level 1: Armor Destruction. Weakens Lethal Strike Resistance. -->
+		<!-- Level 2: Armor Destruction. Weakens Lethal Strike Resistance. -->
+		<!-- Level 3: Armor Destruction. Weakens Lethal Strike Resistance. -->
+		<!-- Level 4: Armor Destruction. Weakens Lethal Strike Resistance. -->
+		<!-- Level 5: Armor Destruction. Weakens Lethal Strike Resistance. -->
+		<!-- Level 6: Armor Destruction. Weakens Lethal Strike Resistance. -->
+		<!-- Level 7: Armor Destruction. Weakens Lethal Strike Resistance. -->
+		<!-- Level 8: Armor Destruction. Weakens Lethal Strike Resistance. -->
+		<!-- Level 9: Increases P./ M. Def. -->
 		<icon>
 			<value level="1">icon.skill0035</value>
 			<value level="2">icon.skill0035</value>
@@ -195,142 +65,29 @@
 		<magicLevel>99</magicLevel>
 		<specialLevel>-1</specialLevel>
 	</skill>
-	<skill id="15209" toLevel="1" name="Pa'agrio's Gift 1">
-		<!-- Gives a gift. -->
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<coolTime>1000</coolTime>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2700</hitTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="OpNeedAgathion" />
-		</conditions>
-		<effects>
-			<effect name="Restoration">
-				<itemId>34864</itemId>
-				<itemCount>3</itemCount>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="15210" toLevel="1" name="Pa'agrio's Gift 2">
-		<!-- Gives a gift. -->
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<coolTime>1000</coolTime>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2700</hitTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="OpNeedAgathion" />
-		</conditions>
-		<effects>
-			<effect name="Restoration">
-				<itemId>34865</itemId>
-				<itemCount>1</itemCount>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="15211" toLevel="1" name="Pa'agrio's Gift 3">
-		<!-- Gives a gift. -->
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<coolTime>1000</coolTime>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2700</hitTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="OpNeedAgathion" />
-		</conditions>
-		<effects>
-			<effect name="Restoration">
-				<itemId>34864</itemId>
-				<itemCount>7</itemCount>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="15212" toLevel="1" name="Pa'agrio's Gift 4">
-		<!-- Gives a gift. -->
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<coolTime>1000</coolTime>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2700</hitTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="OpNeedAgathion" />
-		</conditions>
-		<effects>
-			<effect name="Restoration">
-				<itemId>34865</itemId>
-				<itemCount>1</itemCount>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="15213" toLevel="1" name="Guillotine's Advent">
-		<!-- Flying away due to the twisted space. -->
-		<icon>icon.skill4107</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>3</abnormalTime>
-		<abnormalType>FLY_AWAY</abnormalType>
-		<activateRate>80</activateRate>
-		<affectLimit>10-10</affectLimit>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>400</affectRange>
-		<affectScope>POINT_BLANK</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<coolTime>500</coolTime>
-		<effectPoint>-1</effectPoint>
-		<hitTime>1000</hitTime>
-		<isDebuff>true</isDebuff>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>99</magicLevel>
-	</skill>
 	<skill id="15214" toLevel="1" name="Tauti">
-		<!-- Tauti is the lord who rules over the Seed of Hellfire. It is one of the 9 seeds sown in Gracia by Shilen's command. It is one of Bremnon's weapons that has the appearance of an enormous axe. It uses the conflict between the classes in order to carry out Shilen's command and to grow its own power. It does not personally appear while ruling over the Seed of Hellfire. No one knows the extent of its hidden power. -->
+		<!-- Tauti is the lord who rules over the Seed of Hellfire. It is one of the 9 seeds sown in Gracia by Shillien's command. It is one of Bremnon's weapons that has the appearance of an enormous axe. It uses the conflict between the classes in order to carry out Shillien's command and to grow its own power. It does not personally appear while ruling over the Seed of Hellfire. No one knows the extent of its hidden power. -->
 		<icon>icon.skillboss</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="15215" toLevel="1" name="Raid Boss (Lv. 97)">
-		<!-- The Guillotine was once an executioner. After drinking the blood of Shilen that permeated the Execution Grounds, it became the "Guillotine of Death" that kills to bring about the resurrection of Shilen. It is trapped in the illusion of the blood. It manages the criminals near the guillotine and it sends the blood that they have gathered to the spirit world of darkness. -->
+		<!-- The Guillotine was once an executioner. After drinking the blood of Shillien that permeated the Execution Grounds, it became the "Guillotine of Death" that kills to bring about the resurrection of Shillien. It is trapped in the illusion of the blood. It manages the criminals near the guillotine and it sends the blood that they have gathered to the spirit world of darkness. -->
 		<icon>icon.skillraid</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="15216" toLevel="1" name="Raid Boss (Lv. 97)">
-		<!-- This is an undead monster that was created through the blood of Shilen from the corpse of a criminal who went insane from the torture in the fortress. It is trapped in the illusion of the blood. It seeks to bring about the resurrection of Shilen by killing everything, thereby taking sacrifices for the darkness. -->
+		<!-- This is an undead monster that was created through the blood of Shillien from the corpse of a criminal who went insane from the torture in the fortress. It is trapped in the illusion of the blood. It seeks to bring about the resurrection of Shillien by killing everything, thereby taking sacrifices for the darkness. -->
 		<icon>icon.skillraid</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="15217" toLevel="1" name="Raid Boss (Lv. 97)">
-		<!-- The master criminal who resurrected after drinking the blood of Shilen that seeped into the Execution Grounds. It is trapped in the madness of blood. It is a warden who manages the monsters in the Guillotine Fortress. -->
+		<!-- The master criminal who resurrected after drinking the blood of Shillien that seeped into the Execution Grounds. It is trapped in the madness of blood. It is a warden who manages the monsters in the Guillotine Fortress. -->
 		<icon>icon.skillraid</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -359,7 +116,7 @@
 		</effects>
 	</skill>
 	<skill id="15219" toLevel="1" name="Double Strike">
-		<!-- Inflicts strong damage upon the enemies near the target. -->
+		<!-- Inflicts great damage on the enemies near the target. -->
 		<icon>icon.skill0036</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -404,7 +161,7 @@
 		<magicLevel>93</magicLevel>
 		<mpConsume>10</mpConsume>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="PhysicalDamage">
 				<power>40000</power>
@@ -415,7 +172,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="15221" toLevel="4" name="Blood Spear">
+	<skill id="15221" toLevel="3" name="Blood Spear">
 		<!-- Attacks the target with an arrow of darkness. -->
 		<icon>icon.skill0122</icon>
 		<operateType>A1</operateType>
@@ -432,7 +189,6 @@
 			<value level="1">93</value>
 			<value level="2">94</value>
 			<value level="3">95</value>
-			<value level="4">95</value> <!-- FIXME: AUTO GENERATED LEVEL -->
 		</magicLevel>
 		<mpConsume>10</mpConsume>
 		<reuseDelay>5000</reuseDelay>
@@ -442,16 +198,12 @@
 					<value level="1">1000</value>
 					<value level="2">1500</value>
 					<value level="3">2000</value>
-					<value level="4">2000</value> <!-- FIXME: AUTO GENERATED LEVEL -->
 				</power>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="15222" toLevel="4" name="Home Thrust">
-		<!-- Level 1: Launches a powerful attack on the target. -->
-		<!-- Level 2: Launches a powerful attack on the target. -->
-		<!-- Level 3: Launches a powerful attack on the target. -->
-		<!-- Level 4: Launches a strong attack on the target. -->
+	<skill id="15222" toLevel="3" name="Deep Thrust">
+		<!-- A powerful attack on an enemy. -->
 		<icon>icon.skill0003</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -466,7 +218,6 @@
 			<value level="1">93</value>
 			<value level="2">94</value>
 			<value level="3">95</value>
-			<value level="4">95</value> <!-- FIXME: AUTO GENERATED LEVEL -->
 		</magicLevel>
 		<mpConsume>10</mpConsume>
 		<effects>
@@ -475,13 +226,12 @@
 					<value level="1">30000</value>
 					<value level="2">40000</value>
 					<value level="3">50000</value>
-					<value level="4">50000</value> <!-- FIXME: AUTO GENERATED LEVEL -->
 				</power>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="15223" toLevel="1" name="Body Slice">
-		<!-- Launches a powerful attack on enemies within a 120 degree radius. -->
+	<skill id="15223" toLevel="1" name="Dissection">
+		<!-- A powerful attack on all enemies in front of you. -->
 		<icon>icon.skill0003</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -503,7 +253,7 @@
 		</effects>
 	</skill>
 	<skill id="15224" toLevel="1" name="Bloody Breath">
-		<!-- Your soul is sucked away, and your P. Def. and M. Def. is decreased. -->
+		<!-- Your soul is sucked away, and your P./ M. Def. is decreased. -->
 		<icon>icon.skill11769</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -537,9 +287,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="15225" toLevel="2" name="Sword Wave">
-		<!-- Level 1: Strikes down with the sword to inflict powerful damage on enemies within 200 grids of you. -->
-		<!-- Level 2: Strikes down with the sword to inflict great damage on enemies within 200 grids of you. -->
+	<skill id="15225" toLevel="1" name="Sword Wave">
+		<!-- Strikes down with the sword to inflict great damage on enemies at the front. -->
 		<icon>icon.skill0003</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -562,7 +311,7 @@
 		</effects>
 	</skill>
 	<skill id="15226" toLevel="1" name="Sword Wave">
-		<!-- Strikes down with the sword to inflict powerful damage on enemies within 200 grids of you. Additional damage on targets debuffed with Soul Drain. -->
+		<!-- Strikes down with the sword to inflict heavy damage on the enemies in front of you. Deals additional damage to the targets with Soul Drain applied. -->
 		<icon>icon.skill0003</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -588,7 +337,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="15227" toLevel="1" name="Added Blow">
+	<skill id="15227" toLevel="1" name="Extra Hit">
 		<!-- Additional damage received when debuffed with Soul Drain. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
@@ -606,7 +355,7 @@
 		</effects>
 	</skill>
 	<skill id="15228" toLevel="1" name="Soul Wave">
-		<!-- Uses the absorbed soul to send a powerful shock wave within a 120 degree radius. Only damages targets debuffed with Soul Drain. -->
+		<!-- Sends a powerful shock wave in front of you. Deals damage to targets imbued with the Soul Drain effect. -->
 		<icon>icon.skill0003</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -628,7 +377,7 @@
 		</effects>
 	</skill>
 	<skill id="15229" toLevel="1" name="Soul Wave">
-		<!-- Uses the absorbed soul to send a powerful shock wave within a 120 degree radius. Additional damage on targets debuffed with Soul Drain. -->
+		<!-- Sends a powerful shock wave in front of you. Deals damage to targets imbued with the Soul Drain effect. -->
 		<icon>icon.skill0003</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -652,7 +401,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="15230" toLevel="1" name="Added Blow">
+	<skill id="15230" toLevel="1" name="Extra Hit">
 		<!-- Additional damage received when debuffed with Soul Drain. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
@@ -670,9 +419,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="15231" toLevel="2" name="Quick Thrust">
-		<!-- Level 1: Inflicts a powerful attack on the target. -->
-		<!-- Level 2: Launches a powerful attack on the target. -->
+	<skill id="15231" toLevel="1" name="Quick Thrust">
+		<!-- A powerful attack on an enemy. -->
 		<icon>icon.skill11508</icon>
 		<operateType>DA2</operateType>
 		<targetType>ENEMY</targetType>
@@ -694,7 +442,7 @@
 		<trait>SHOCK</trait>
 	</skill>
 	<skill id="15232" toLevel="1" name="Speed Up">
-		<!-- Increases your Atk. Spd. by 200%. -->
+		<!-- Doubles your movement speed. -->
 		<icon>icon.skill1086</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -715,9 +463,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="15233" toLevel="2" name="Full Swing">
-		<!-- Level 1: Swing your sword to launch a powerful attack on nearby enemies. -->
-		<!-- Level 2: Swings the sword to hit nearby enemies hard. -->
+	<skill id="15233" toLevel="1" name="Full Swing">
+		<!-- Swing your sword to launch a powerful attack on nearby enemies. -->
 		<icon>icon.skill0036</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -737,9 +484,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="15234" toLevel="2" name="Dark Spheres">
-		<!-- Level 1: Shoot dark red spheres toward enemies within 120 degrees of you. Additional damage on PCs debuffed with Soul Drain. -->
-		<!-- Level 2: Shoots dark red spheres toward enemies within 120 degrees of you. -->
+	<skill id="15234" toLevel="1" name="Dark Spheres">
+		<!-- Shoots dark-red spheres toward the enemies in front of you. Deals additional damage to the targets with Soul Drain applied. -->
 		<icon>icon.skill0003</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -766,8 +512,7 @@
 		</effects>
 	</skill>
 	<skill id="15235" toLevel="2" name="Dark Wind">
-		<!-- Level 1: Create a strong wind around you to push back enemies. -->
-		<!-- Level 2: Creates a strong wind around you to inflict damage. -->
+		<!-- Creates a powerful wind around you that knocks enemies back. -->
 		<icon>icon.skill4107</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -781,12 +526,16 @@
 		<affectScope>POINT_BLANK</affectScope>
 		<basicProperty>NONE</basicProperty>
 		<coolTime>3000</coolTime>
-		<effectPoint>-1</effectPoint>
+		<effectPoint>
+			<value level="1">-200</value>
+			<value level="2">-250</value>
+		</effectPoint>
 		<hitTime>1000</hitTime>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>96</magicLevel>
-		<mpConsume>10</mpConsume>
+		<mpConsume>60</mpConsume>
 		<reuseDelay>10000</reuseDelay>
+		<trait>KNOCKDOWN</trait>
 		<effects>
 			<effect name="PhysicalDamage">
 				<power>180000</power>
@@ -800,23 +549,32 @@
 				<speed>400</speed>
 				<knockDown>true</knockDown>
 			</effect>
+			<effect name="BlockActions" />
+			<effect name="DefenceTrait">
+				<DERANGEMENT>100</DERANGEMENT>
+				<SLEEP>100</SLEEP>
+				<HOLD>100</HOLD>
+				<SHOCK>100</SHOCK>
+			</effect>
 		</effects>
 	</skill>
 	<skill id="15236" toLevel="2" name="Dark Thrust">
-		<!-- Level 1: Powerful attack on the target. -->
-		<!-- Level 2: Launches a strong attack on the target. -->
+		<!-- A powerful attack on an enemy. -->
 		<icon>icon.skill0003</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
 		<affectScope>SINGLE</affectScope>
 		<castRange>100</castRange>
-		<effectPoint>-2</effectPoint>
+		<effectPoint>
+			<value level="1">-200</value>
+			<value level="2">-250</value>
+		</effectPoint>
 		<effectRange>400</effectRange>
 		<hitCancelTime>0</hitCancelTime>
 		<hitTime>2000</hitTime>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>96</magicLevel>
-		<mpConsume>10</mpConsume>
+		<mpConsume>60</mpConsume>
 		<effects>
 			<effect name="PhysicalDamage">
 				<power>200000</power>
@@ -824,22 +582,25 @@
 		</effects>
 	</skill>
 	<skill id="15237" toLevel="2" name="Dark Buster">
-		<!-- Level 1: Inflicts strong damage upon the enemies near the target. -->
-		<!-- Level 2: Inflicts great damage on the enemies near the target. -->
-		<icon>icon.skill0036</icon>
+		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
 		<affectObject>NOT_FRIEND</affectObject>
 		<affectRange>200</affectRange>
 		<affectScope>RANGE</affectScope>
-		<castRange>100</castRange>
-		<effectPoint>-2</effectPoint>
+		<coolTime>800</coolTime>
+		<effectPoint>
+			<value level="1">-300</value>
+			<value level="2">-400</value>
+		</effectPoint>
 		<effectRange>400</effectRange>
 		<hitCancelTime>0</hitCancelTime>
-		<hitTime>3000</hitTime>
+		<hitTime>2000</hitTime>
+		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>96</magicLevel>
-		<mpConsume>10</mpConsume>
+		<mpConsume>72</mpConsume>
+		<reuseDelay>3000</reuseDelay>
 		<effects>
 			<effect name="PhysicalDamage">
 				<power>200000</power>
@@ -847,7 +608,7 @@
 		</effects>
 	</skill>
 	<skill id="15238" toLevel="1" name="Dark Breath">
-		<!-- Absorb the souls of enemies within 180 degrees of you and decrease their P. Def. and M. Def. by 30%. -->
+		<!-- P./ M. Def. -30% for all enemies at the front. -->
 		<icon>icon.skill11769</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -870,7 +631,7 @@
 		<magicLevel>96</magicLevel>
 		<mpConsume>10</mpConsume>
 	</skill>
-	<skill id="15239" toLevel="1" name="Added Blow">
+	<skill id="15239" toLevel="1" name="Extra Hit">
 		<!-- Additional damage received when debuffed with Soul Drain. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
@@ -881,26 +642,12 @@
 		<magicLevel>93</magicLevel>
 		<mpConsume>5</mpConsume>
 		<reuseDelay>5000</reuseDelay>
-	</skill>
-	<skill id="15240" toLevel="1" name="Toad Cannon Explosion">
-		<!-- A broken Toad Cannon sparks into explosion, knocking back nearby targets. -->
-		<icon>icon.skill0036</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1</abnormalTime>
-		<abnormalType>KNOCKDOWN</abnormalType>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>250</affectRange>
-		<affectScope>POINT_BLANK</affectScope>
-		<attributeType>WIND</attributeType>
-		<attributeValue>50</attributeValue>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>-2</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>99</magicLevel>
-		<mpConsume>10</mpConsume>
+		<effects>
+			<effect name="PhysicalDamage">
+				<power>999</power>
+				<overHit>true</overHit>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="15241" toLevel="1" name="">
 		<icon>icon.skill0000</icon>
@@ -925,8 +672,8 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>99</magicLevel>
 	</skill>
-	<skill id="15243" toLevel="1" name="Presentation - Summon Stone Gathering Robot">
-		<!-- Summons a Zombie Robot that attacks nearby Stone Gathering Robots. -->
+	<skill id="15243" toLevel="1" name="Presentation - Summon Stone-gathering Robot">
+		<!-- Summons a Zombie Robot that attacks Stone-gathering Robots. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -958,7 +705,7 @@
 		<magicLevel>99</magicLevel>
 	</skill>
 	<skill id="15246" toLevel="1" name="Nurka Blow">
-		<!-- Inflicts powerful damage on target and nearby enemies. -->
+		<!-- A powerful blow on the target and nearby enemies. -->
 		<icon>icon.skill0036</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -975,32 +722,8 @@
 		<mpConsume>10</mpConsume>
 		<reuseDelay>5000</reuseDelay>
 	</skill>
-	<skill id="15247" toLevel="1" name="Nurka Strike">
-		<!-- Inflicts damage on the target and knocks them down. -->
-		<icon>icon.skill10549</icon>
-		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1</abnormalTime>
-		<abnormalType>STUN</abnormalType>
-		<abnormalVisualEffect>KNOCKBACK</abnormalVisualEffect>
-		<activateRate>120</activateRate>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<castRange>100</castRange>
-		<coolTime>1000</coolTime>
-		<effectPoint>-687</effectPoint>
-		<effectRange>400</effectRange>
-		<hitTime>1500</hitTime>
-		<isDebuff>true</isDebuff>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>95</magicLevel>
-		<mpConsume>10</mpConsume>
-		<reuseDelay>5000</reuseDelay>
-		<trait>KNOCKDOWN</trait>
-	</skill>
 	<skill id="15248" toLevel="1" name="Nurka Howl">
-		<!-- Nurka's P. Atk. and Atk. Spd. increased and P. Def. decreased. -->
+		<!-- Increases P. Atk. and Atk. Spd., decreases P. Def. -->
 		<icon>icon.skill1068</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1037,7 +760,7 @@
 		<reuseDelay>5000</reuseDelay>
 	</skill>
 	<skill id="15250" toLevel="1" name="Nurka's Cold Shoulders">
-		<!-- Inflicts Aerial Yoke on nearby enemies. -->
+		<!-- Binds all enemies who surround your character. -->
 		<icon>icon.skill1042</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1059,12 +782,9 @@
 		<mpConsume>10</mpConsume>
 		<reuseDelay>5000</reuseDelay>
 		<trait>AIRBIND</trait>
-		<effects>
-			<effect name="AirBind" />
-		</effects>
 	</skill>
 	<skill id="15251" toLevel="1" name="Invincible Nurka">
-		<!-- No attacks are working on Nurka. -->
+		<!-- Nurka won't attack. -->
 		<icon>icon.skill11758</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1084,32 +804,8 @@
 		<reuseDelay>5000</reuseDelay>
 		<staticReuse>true</staticReuse>
 	</skill>
-	<skill id="15252" toLevel="1" name="With Nurka">
-		<!-- Target is pulled to Nurka. -->
-		<icon>icon.skill10015</icon>
-		<operateType>A2</operateType>
-		<targetType>ENEMY</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1</abnormalTime>
-		<abnormalType>STUN</abnormalType>
-		<activateRate>200</activateRate>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<castRange>350</castRange>
-		<coolTime>1000</coolTime>
-		<effectPoint>-2066</effectPoint>
-		<effectRange>630</effectRange>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>1000</hitTime>
-		<isDebuff>true</isDebuff>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>95</magicLevel>
-		<mpConsume>10</mpConsume>
-		<reuseDelay>5000</reuseDelay>
-		<trait>PULL</trait>
-	</skill>
 	<skill id="15253" toLevel="1" name="Earth-rumbling Nurka">
-		<!-- Damages nearby enemies and decreases their Spd. -->
+		<!-- Inflicts damage to target and nearby enemies, decreases Speed. -->
 		<icon>icon.skill11509</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1188,17 +884,15 @@
 		<reuseDelay>5000</reuseDelay>
 	</skill>
 	<skill id="15257" toLevel="1" name="Resistance Blaze">
-		<!-- Decreased Spd. -->
+		<!-- Speed decreased. -->
 		<icon>icon.skill0003</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>ENEMY</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>10</abnormalTime>
 		<abnormalType>SPEED_DOWN</abnormalType>
 		<affectScope>SINGLE</affectScope>
-		<attributeType>FIRE</attributeType>
-		<attributeValue>50</attributeValue>
-		<basicProperty>NONE</basicProperty>
+		<basicProperty>MAGIC</basicProperty>
 		<castRange>300</castRange>
 		<effectPoint>-2</effectPoint>
 		<effectRange>540</effectRange>
@@ -1210,9 +904,16 @@
 		<magicLevel>95</magicLevel>
 		<mpConsume>10</mpConsume>
 		<reuseDelay>5000</reuseDelay>
+		<trait>SUPPRESSION</trait>
+		<effects>
+			<effect name="Speed">
+				<amount>-50</amount>
+				<mode>PER</mode>
+			</effect>
+		</effects>
 	</skill>
-	<skill id="15258" toLevel="1" name="Resistance Treatment">
-		<!-- Restores allies' HP. -->
+	<skill id="15258" toLevel="1" name="Continuous Heal">
+		<!-- Recovers allies' HP. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -1228,7 +929,7 @@
 		<mpConsume>10</mpConsume>
 		<reuseDelay>5000</reuseDelay>
 	</skill>
-	<skill id="15259" toLevel="1" name="Fireworks">
+	<skill id="15259" toLevel="1" name="Firecrackers">
 		<!-- Congratulations! You have broken the record! -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
@@ -1270,19 +971,6 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>99</magicLevel>
 	</skill>
-	<skill id="15263" toLevel="1" name="Bombing">
-		<!-- Lindvior's Wave Skill damage. -->
-		<icon>icon.skill1296</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<castRange>1000</castRange>
-		<effectPoint>-686</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<isDebuff>true</isDebuff>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>99</magicLevel>
-	</skill>
 	<skill id="15264" toLevel="1" name="Lindvior's Skill 4">
 		<!-- Lindvior's AoE Skill Presentation -->
 		<icon>icon.skill0000</icon>
@@ -1308,7 +996,7 @@
 		<magicLevel>99</magicLevel>
 	</skill>
 	<skill id="15266" toLevel="1" name="Lindvior's Skill 6">
-		<!-- Lindvior's AoE Skill damage. -->
+		<!-- Lindvior's AoE Skill Damage -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1318,33 +1006,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>99</magicLevel>
 	</skill>
-	<skill id="15267" toLevel="1" name="Cyclone">
-		<!-- Lindvior's Summon Whirlwind Skill Presentation -->
-		<icon>icon.skill10263</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effectPoint>-867</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>100</hitTime>
-		<isDebuff>true</isDebuff>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>99</magicLevel>
-	</skill>
-	<skill id="15268" toLevel="1" name="Cyclone">
-		<!-- Lindvior's Whirlwind Knockback Skill -->
-		<icon>icon.skill10263</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effectPoint>-867</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>100</hitTime>
-		<isDebuff>true</isDebuff>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>99</magicLevel>
-	</skill>
-	<skill id="15269" toLevel="1" name="Lindvior's Wrath">
+	<skill id="15269" toLevel="1" name="Lindvior's Rage">
 		<!-- Lindvior's Aerial Yoke for All Skill Presentation -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
@@ -1357,7 +1019,7 @@
 		<magicLevel>99</magicLevel>
 	</skill>
 	<skill id="15270" toLevel="1" name="Lindvior's Mass Yoke">
-		<!-- Lindvior's Aerial Yoke for All Skill Area Data -->
+		<!-- A red wind from the furious Lindvior that deals heavy damage. -->
 		<icon>icon.skill1042</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1374,140 +1036,46 @@
 		<!-- Lindvior's stun -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
-		<targetType>ENEMY</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>9</abnormalTime>
-		<abnormalType>STUN</abnormalType>
-		<abnormalVisualEffect>STUN</abnormalVisualEffect>
-		<activateRate>80</activateRate>
+		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
-		<basicProperty>PHYSICAL</basicProperty>
 		<castRange>400</castRange>
 		<coolTime>1000</coolTime>
 		<effectPoint>-574</effectPoint>
 		<hitCancelTime>0</hitCancelTime>
 		<hitTime>2500</hitTime>
 		<isDebuff>true</isDebuff>
-		<magicCriticalRate>5</magicCriticalRate>
 		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>118</magicLevel>
-		<trait>SHOCK</trait>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>10000</power>
-			</effect>
-			<effect name="BlockActions" />
-		</effects>
-	</skill>
-	<skill id="15272" toLevel="1" name="Wind Breath">
-		<!-- Lindvior's Landing Breath Skill -->
-		<icon>icon.skill10549</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>30</abnormalTime>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectScope>SQUARE</affectScope>
-		<attributeType>WIND</attributeType>
-		<attributeValue>300</attributeValue>
-		<castRange>400</castRange>
-		<coolTime>3000</coolTime>
-		<effectPoint>-574</effectPoint>
-		<fanRange>0;0;2500;900</fanRange>
-		<hitTime>2500</hitTime>
-		<isDebuff>true</isDebuff>
 		<magicLevel>99</magicLevel>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>10000</power>
-			</effect>
-			<effect name="PhysicalAttackSpeed">
-				<amount>-30</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="MagicalAttackSpeed">
-				<amount>-30</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="15273" toLevel="1" name="Tail Swipe">
 		<!-- Lindvior's Landing Range -->
 		<icon>icon.skill0000</icon>
-		<operateType>A2</operateType>
+		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>10</abnormalTime>
-		<abnormalType>STUN</abnormalType>
-		<abnormalVisualEffect>STUN</abnormalVisualEffect>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectScope>SQUARE</affectScope>
-		<attributeType>WIND</attributeType>
-		<attributeValue>300</attributeValue>
-		<coolTime>1000</coolTime>
+		<affectScope>SINGLE</affectScope>
+		<coolTime>1500</coolTime>
 		<effectPoint>-574</effectPoint>
-		<fanRange>0;180;1500;600</fanRange>
+		<hitCancelTime>0</hitCancelTime>
 		<hitTime>2500</hitTime>
-		<magicLevel>110</magicLevel>
-		<trait>SHOCK</trait>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>10000</power>
-			</effect>
-			<effect name="BlockActions" />
-		</effects>
+		<magicCriticalRate>-5</magicCriticalRate>
+		<magicLevel>99</magicLevel>
 	</skill>
 	<skill id="15274" toLevel="1" name="Mighty Wind Strike">
-		<!-- Long-range projectile -->
+		<!-- Launches a ranged attack. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
-		<targetType>ENEMY</targetType>
-		<affectLimit>5-12</affectLimit>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>300</affectRange>
-		<affectScope>RANGE</affectScope>
+		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
-		<attributeType>WIND</attributeType>
-		<attributeValue>750</attributeValue>
 		<castRange>1800</castRange>
 		<effectPoint>-707</effectPoint>
-		<effectRange>2700</effectRange>
 		<hitCancelTime>0</hitCancelTime>
 		<hitTime>2500</hitTime>
 		<isMagic>1</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>118</magicLevel>
-		<effects>
-			<effect name="MagicalDamage">
-				<power>15000</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="15275" toLevel="1" name="Tornado">
-		<!-- Lindvior's Takeoff Presentation -->
-		<icon>icon.skill10263</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectLimit>6-12</affectLimit>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>150</affectRange>
-		<affectScope>POINT_BLANK</affectScope>
-		<coolTime>2000</coolTime>
-		<effectPoint>-867</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>7000</hitTime>
-		<isDebuff>true</isDebuff>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>99</magicLevel>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>10000</power>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="15276" toLevel="1" name="Bleed">
-		<!-- Bleeding -->
+		<!-- Inflicts Bleed. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1521,22 +1089,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>99</magicLevel>
 	</skill>
-	<skill id="15277" toLevel="1" name="Knock Back">
-		<!-- Knock Back -->
-		<icon>icon.skill10549</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<castRange>600</castRange>
-		<coolTime>100</coolTime>
-		<effectPoint>-574</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2000</hitTime>
-		<isDebuff>true</isDebuff>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>99</magicLevel>
-	</skill>
-	<skill id="15278" toLevel="1" name="Yoke">
+	<skill id="15278" toLevel="1" name="Hold">
 		<!-- Lindvior's aerial yoke -->
 		<icon>icon.skill1042</icon>
 		<operateType>A2</operateType>
@@ -1563,8 +1116,8 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>99</magicLevel>
 	</skill>
-	<skill id="15280" toLevel="1" name="Lindvior's Berserk">
-		<!-- Lindvior Raid's Berserk -->
+	<skill id="15280" toLevel="1" name="Lindvior's Fury">
+		<!-- Lindvior Raid's Berserk. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1600,85 +1153,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>99</magicLevel>
 	</skill>
-	<skill id="15283" toLevel="1" name="Summon Jacquard">
-		<!-- Summons Jacquard, the Herald from the Fortress of the Dead. The Clan Hall Siege for the contestable Fortress of the Dead runs between 21:00 and 22:00 on the Thursday of the Castle Siege week. Jacquard teleports you to the battleground, and despawns after 5 min. Cooldown is 30 min. -->
-		<icon>icon.skill15283</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>1500</hitTime>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>99</magicLevel>
-		<reuseDelay>1800000</reuseDelay>
-		<conditions>
-			<condition name="OpInSiege">
-				<residenceIds>
-					<item>64</item>
-				</residenceIds>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="SummonNpc">
-				<npcId>33767</npcId> <!-- Jacquard -->
-				<npcCount>1</npcCount>
-				<despawnDelay>300000</despawnDelay>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="15284" toLevel="1" name="Summon Brakel">
-		<!-- Summons Brakel, the Herald from the Fortress of Resistance. The Clan Hall Siege for the contestable Fortress of Resistance runs between 21:00 and 22:00 on the Friday of the Castle Siege week. Brakel teleports you to the battleground, and despawns after 5 min. Cooldown is 30 min. -->
-		<icon>icon.skill15284</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>1500</hitTime>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>99</magicLevel>
-		<reuseDelay>1800000</reuseDelay>
-		<conditions>
-			<condition name="OpInSiege">
-				<residenceIds>
-					<item>21</item>
-				</residenceIds>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="SummonNpc">
-				<npcId>33769</npcId> <!-- Brakel -->
-				<npcCount>1</npcCount>
-				<despawnDelay>300000</despawnDelay>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="15285" toLevel="1" name="Summon Loken">
-		<!-- Summons Loken, the Herald from Devastated Castle. The Clan Hall Siege for the contestable Devastated Castle runs between 21:00 and 22:00 on the Friday of the Castle Siege week. Loken teleports you to the battleground, and despawns after 5 min. Cooldown is 30 min. -->
-		<icon>icon.skill15285</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>1500</hitTime>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>99</magicLevel>
-		<reuseDelay>1800000</reuseDelay>
-		<conditions>
-			<condition name="OpInSiege">
-				<residenceIds>
-					<item>34</item>
-				</residenceIds>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="SummonNpc">
-				<npcId>33771</npcId> <!-- Loken -->
-				<npcCount>1</npcCount>
-				<despawnDelay>300000</despawnDelay>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="15286" toLevel="1" name="Blood Siphon Master">
+	<skill id="15286" toLevel="1" name="Blood Siphon - Ravager">
 		<!-- Steals a large portion of the target's HP. -->
 		<icon>icon.skill1147</icon>
 		<operateType>A1</operateType>
@@ -1725,7 +1200,7 @@
 		<trait>SHOCK</trait>
 	</skill>
 	<skill id="15288" toLevel="1" name="Increase Recovery Rate">
-		<!-- Lidia's HP Recovery Bonus Rate is greatly increased. -->
+		<!-- Greatly increases Lidia's HP Recovery Rate. -->
 		<icon>icon.skill1044</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1743,7 +1218,7 @@
 		<specialLevel>-1</specialLevel>
 	</skill>
 	<skill id="15289" toLevel="1" name="Decrease Atk. Spd.">
-		<!-- Energy that formed in Lidia's room because Giselle von Hellmann and Alfred von Hellmann were not eliminated. Atk. Spd. is decreased. -->
+		<!-- A strange energy has appeared in Lidia's room. It does not affect Giselle and Alfred von Hellmann. Decreases Atk. Spd. -->
 		<icon>icon.skill11509</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1761,7 +1236,7 @@
 		<reuseDelay>5000</reuseDelay>
 	</skill>
 	<skill id="15290" toLevel="1" name="Decrease Casting Spd.">
-		<!-- Energy that formed in Lidia's room because Giselle von Hellmann and Alfred von Hellmann were not eliminated. Casting Spd. is decreased. -->
+		<!-- A strange energy has appeared in Lidia's room. It does not affect Giselle and Alfred von Hellmann. Decreases Casting Spd. -->
 		<icon>icon.skill11509</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1779,7 +1254,7 @@
 		<reuseDelay>5000</reuseDelay>
 	</skill>
 	<skill id="15291" toLevel="1" name="Bleed">
-		<!-- Energy that formed in Lidia's room because Giselle von Hellmann and Alfred von Hellmann were not eliminated. HP continues to decrease. -->
+		<!-- A strange energy has appeared in Lidia's room. It does not affect Giselle and Alfred von Hellmann. Decreases HP over time. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1800,7 +1275,7 @@
 		<mpConsume>10</mpConsume>
 		<reuseDelay>5000</reuseDelay>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>900</power>
@@ -1832,7 +1307,7 @@
 		</effects>
 	</skill>
 	<skill id="15293" toLevel="1" name="Logan's Revenge">
-		<!-- Logan's revenge left in his dying breath. Momentarily invincible. -->
+		<!-- Logan's revenge left in his dying breath. Grants invincibility temporarily. -->
 		<icon>icon.skill11758</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1880,7 +1355,7 @@
 		<mpConsume>10</mpConsume>
 		<reuseDelay>5000</reuseDelay>
 	</skill>
-	<skill id="15295" toLevel="1" name="Logan's Mistake">
+	<skill id="15295" toLevel="1" name="Logan's Revenge">
 		<!-- Logan's mistake left in his escape. Lidia's Atk. Spd. is great increased. -->
 		<icon>icon.skill0168</icon>
 		<operateType>A2</operateType>
@@ -1897,8 +1372,8 @@
 		<mpConsume>10</mpConsume>
 		<reuseDelay>5000</reuseDelay>
 	</skill>
-	<skill id="15296" toLevel="1" name="Logan's Mistake">
-		<!-- Logan's mistake left in his escape. Momentarily invincible. -->
+	<skill id="15296" toLevel="1" name="Logan's Revenge">
+		<!-- Logan's mistake left in his escape. Grants invincibility temporarily. -->
 		<icon>icon.skill11758</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1916,7 +1391,7 @@
 		<reuseDelay>5000</reuseDelay>
 		<staticReuse>true</staticReuse>
 	</skill>
-	<skill id="15297" toLevel="1" name="Logan's Mistake">
+	<skill id="15297" toLevel="1" name="Logan's Revenge">
 		<!-- Logan's mistake left in his escape. Lidia's Atk. Spd. is great increased (Presentation). -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
@@ -1930,8 +1405,8 @@
 		<mpConsume>10</mpConsume>
 		<reuseDelay>5000</reuseDelay>
 	</skill>
-	<skill id="15298" toLevel="1" name="Logan's Token of Gratitude">
-		<!-- Logan's token of gratitude left in his escape. Character's HP Recovery Bonus Rate is greatly increased temporarily. -->
+	<skill id="15298" toLevel="1" name="Logan's Revenge">
+		<!-- Logan's token of gratitude left in his escape. Character's HP Recovery Rate is greatly increased temporarily. -->
 		<icon>icon.skill1044</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>

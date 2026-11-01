@@ -16,26 +16,30 @@
  */
 package handlers.skill.conditions;
 
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.WorldObject;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.skill.ISkillCondition;
-import org.l2jmobius.gameserver.model.skill.Skill;
-import org.l2jmobius.gameserver.model.stats.Stat;
+import org.l2jmobius.gameserver.entity.WorldObject;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.mechanics.skill.ISkillCondition;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.skill.enums.SoulType;
+import org.l2jmobius.gameserver.mechanics.stats.Stat;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * @author UnAfraid
  */
 public class OpSoulMaxSkillCondition implements ISkillCondition
 {
+	private final SoulType _type;
+	
 	public OpSoulMaxSkillCondition(StatSet params)
 	{
+		_type = params.getEnum("type", SoulType.class, SoulType.LIGHT);
 	}
 	
 	@Override
 	public boolean canUse(Creature caster, Skill skill, WorldObject target)
 	{
 		final int maxSouls = (int) caster.getStat().getValue(Stat.MAX_SOULS);
-		return caster.isPlayable() && (caster.asPlayer().getChargedSouls() < maxSouls);
+		return caster.isPlayable() && (caster.asPlayer().getChargedSouls(_type) < maxSouls);
 	}
 }

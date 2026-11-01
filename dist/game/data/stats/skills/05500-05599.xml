@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/skills.xsd">
 	<skill id="5500" toLevel="1" name="Black Dragon Claw">
-		<!-- HP decreases from bleeding momentarily. Effect 10. -->
+		<!-- Inflicts Bleed on the target and decreases HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -25,7 +25,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="PhysicalDamage">
 				<power>2616</power>
@@ -37,7 +37,7 @@
 		</effects>
 	</skill>
 	<skill id="5501" toLevel="1" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -61,16 +61,14 @@
 		<magicLevel>85</magicLevel>
 		<trait>SHOCK</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 			<effect name="TargetCancel">
 				<chance>80</chance>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="5502" toLevel="1" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -91,9 +89,7 @@
 		<magicLevel>85</magicLevel>
 		<trait>SHOCK</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 			<effect name="TargetCancel">
 				<chance>80</chance>
 			</effect>
@@ -241,7 +237,7 @@
 		</effects>
 	</skill>
 	<skill id="5509" toLevel="1" name="Fire Power">
-		<!-- Fire resistance decreases. -->
+		<!-- Decreases Fire Resistance. -->
 		<icon>icon.skill1083</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -270,7 +266,7 @@
 		</effects>
 	</skill>
 	<skill id="5510" toLevel="1" name="Water Power">
-		<!-- Water resistance decreases. -->
+		<!-- Decreases Water Resistance. -->
 		<icon>icon.skill1071</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -299,7 +295,7 @@
 		</effects>
 	</skill>
 	<skill id="5511" toLevel="1" name="Wind Power">
-		<!-- Wind resistance decreases. -->
+		<!-- Decreases Wind Resistance. -->
 		<icon>icon.skill1074</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -328,7 +324,7 @@
 		</effects>
 	</skill>
 	<skill id="5512" toLevel="1" name="Earth Power">
-		<!-- Earth resistance decreases. -->
+		<!-- Decreases Earth Resistance. -->
 		<icon>icon.skill1223</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -539,7 +535,7 @@
 		<effects>
 			<effect name="VampiricAttack">
 				<amount>9</amount>
-				<chance>30</chance>
+				<chance>80</chance>
 			</effect>
 			<effect name="DamageShield">
 				<amount>60</amount>
@@ -601,7 +597,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5523" toLevel="1" name="Chain Magic - Unholy Castle">
+	<skill id="5523" toLevel="1" name="Chain Magic - Castle of Darkness">
 		<!-- The devil gave you the curse of jealousy. You cannot be stronger than this. -->
 		<icon>icon.skill1056</icon>
 		<operateType>A2</operateType>
@@ -720,8 +716,7 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>66</mpConsume>
-		<mpInitialConsume>17</mpInitialConsume>
+		<mpConsume>83</mpConsume>
 		<specialLevel>-1</specialLevel>
 		<effects>
 			<effect name="PhysicalDefence">
@@ -752,8 +747,7 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>66</mpConsume>
-		<mpInitialConsume>17</mpInitialConsume>
+		<mpConsume>83</mpConsume>
 		<effects>
 			<effect name="MagicalDamage">
 				<power>971</power>
@@ -776,18 +770,7 @@
 		<magicLevel>85</magicLevel>
 	</skill>
 	<skill id="5529" toLevel="12" name="Surrender to Dark">
-		<!-- Level 1: Dark attribute weakened momentarily. Effect 2. -->
-		<!-- Level 2: Dark attribute weakened momentarily. Effect 2. -->
-		<!-- Level 3: Dark attribute weakened momentarily. Effect 2. -->
-		<!-- Level 4: Dark attribute weakened momentarily. Effect 3. -->
-		<!-- Level 5: Dark attribute weakened momentarily. Effect 3. -->
-		<!-- Level 6: Dark attribute weakened momentarily. Effect 3. -->
-		<!-- Level 7: Dark attribute weakened momentarily. Effect 4. -->
-		<!-- Level 8: Dark attribute weakened momentarily. Effect 4. -->
-		<!-- Level 9: Dark attribute weakened momentarily. Effect 4. -->
-		<!-- Level 10: Dark attribute weakened momentarily. Effect 5. -->
-		<!-- Level 11: Dark attribute weakened momentarily. Effect 5. -->
-		<!-- Level 12: Dark attribute weakened momentarily. Effect 5. -->
+		<!-- Dark attribute weakened momentarily. -->
 		<icon>icon.skill1445</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -839,9 +822,9 @@
 			<value level="3">23</value>
 			<value level="4">31</value>
 			<value level="5">40</value>
-			<value level="6">49</value>
-			<value level="7">57</value>
-			<value level="8">61</value>
+			<value level="6">50</value>
+			<value level="7">58</value>
+			<value level="8">62</value>
 			<value level="9">64</value>
 			<value level="10">66</value>
 			<value level="11">68</value>
@@ -853,9 +836,9 @@
 			<value level="3">6</value>
 			<value level="4">8</value>
 			<value level="5">10</value>
-			<value level="6">13</value>
-			<value level="7">15</value>
-			<value level="8">16</value>
+			<value level="6">12</value>
+			<value level="7">14</value>
+			<value level="8">15</value>
 			<value level="9">16</value>
 			<value level="10">17</value>
 			<value level="11">17</value>
@@ -882,7 +865,7 @@
 		</effects>
 	</skill>
 	<skill id="5530" toLevel="12" name="Blood Storm">
-		<!-- Inflicts damage and Bleed on the target simultaneously. Effect 1. -->
+		<!-- Inflicts damage and bleeding wound to nearby enemies. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -928,21 +911,35 @@
 			<value level="12">95</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">13</value>
-			<value level="2">20</value>
-			<value level="3">29</value>
-			<value level="4">39</value>
-			<value level="5">50</value>
-			<value level="6">62</value>
-			<value level="7">72</value>
-			<value level="8">77</value>
-			<value level="9">80</value>
-			<value level="10">83</value>
-			<value level="11">85</value>
-			<value level="12">85</value>
+			<value level="1">10</value>
+			<value level="2">16</value>
+			<value level="3">23</value>
+			<value level="4">31</value>
+			<value level="5">40</value>
+			<value level="6">50</value>
+			<value level="7">58</value>
+			<value level="8">62</value>
+			<value level="9">64</value>
+			<value level="10">66</value>
+			<value level="11">68</value>
+			<value level="12">68</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">3</value>
+			<value level="2">4</value>
+			<value level="3">6</value>
+			<value level="4">8</value>
+			<value level="5">10</value>
+			<value level="6">12</value>
+			<value level="7">14</value>
+			<value level="8">15</value>
+			<value level="9">16</value>
+			<value level="10">17</value>
+			<value level="11">17</value>
+			<value level="12">17</value>
+		</mpInitialConsume>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 	</skill>
 	<skill id="5531" toLevel="1" name="Presentation - Beleth Magic Skill 1">
 		<icon>icon.skill0000</icon>
@@ -993,8 +990,8 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 	</skill>
-	<skill id="5535" toLevel="1" name="Little Angel Agathion Cute Trick">
-		<!-- See the summoned spirit perform cute tricks. -->
+	<skill id="5535" toLevel="1" name="Agathion's Cute Trick - Little Angel">
+		<!-- See the summoned agathion perform cute tricks. -->
 		<icon>icon.skill_agathion_cute</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1008,8 +1005,8 @@
 			<condition name="OpNeedAgathion" />
 		</conditions>
 	</skill>
-	<skill id="5536" toLevel="1" name="Little Devil Agathion Cute Trick">
-		<!-- See the summoned spirit perform cute tricks. -->
+	<skill id="5536" toLevel="1" name="Agathion's Cute Trick - Little Devil">
+		<!-- See the summoned agathion perform cute tricks. -->
 		<icon>icon.skill_agathion_cute</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1023,8 +1020,8 @@
 			<condition name="OpNeedAgathion" />
 		</conditions>
 	</skill>
-	<skill id="5537" toLevel="1" name="Rudolph Cuteness Trick">
-		<!-- See the summoned spirit perform cute tricks. -->
+	<skill id="5537" toLevel="1" name="Agathion's Cute Trick - Rudolph">
+		<!-- See the summoned agathion perform cute tricks. -->
 		<icon>icon.skill_agathion_cute</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1038,8 +1035,8 @@
 			<condition name="OpNeedAgathion" />
 		</conditions>
 	</skill>
-	<skill id="5538" toLevel="1" name="Little Angel Agathion Special Skill: Firecrackers">
-		<!-- Set off firecrackers. -->
+	<skill id="5538" toLevel="1" name="Agathion Little Angel's Special Skill - Firecrackers">
+		<!-- Launches a firecracker. -->
 		<icon>icon.skill_agathion_special</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1050,8 +1047,8 @@
 		<magicLevel>85</magicLevel>
 		<reuseDelay>1500</reuseDelay>
 	</skill>
-	<skill id="5539" toLevel="1" name="Little Angel Agathion Special Skill: Mysterious Power">
-		<!-- Mysterious power with no explanation. Be careful when using! -->
+	<skill id="5539" toLevel="1" name="Agathion Little Angel's Special Skill - Mysterious Power">
+		<!-- An unknown power. Use with caution! -->
 		<icon>icon.skill_agathion_special</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1069,8 +1066,8 @@
 		<reuseDelay>1800000</reuseDelay>
 		<trait>ETC</trait>
 	</skill>
-	<skill id="5540" toLevel="1" name="Little Angel Agathion Special Skill: Blessed Escape">
-		<!-- Blessed Escape is available. -->
+	<skill id="5540" toLevel="1" name="Agathion Little Angel's Special Skill - Blessed Escape Power">
+		<!-- Enables Blessed Escape. -->
 		<icon>icon.skill_agathion_special</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1091,8 +1088,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5541" toLevel="1" name="Little Angel Agathion Special Skill: Blessed Resurrection">
-		<!-- Blessed Resurrection is available. -->
+	<skill id="5541" toLevel="1" name="Agathion Little Angel's Special Skill - Blessed Resurrection Power">
+		<!-- Enables Blessed Resurrection for a party member. -->
 		<icon>icon.skill_agathion_special</icon>
 		<operateType>A1</operateType>
 		<targetType>PC_BODY</targetType>
@@ -1115,8 +1112,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5542" toLevel="1" name="Little Devil Agathion Special Skill: Firecrackers">
-		<!-- Set off firecrackers. -->
+	<skill id="5542" toLevel="1" name="Agathion Little Devil's Special Skill - Firecrackers">
+		<!-- Launches a firecracker. -->
 		<icon>icon.skill_agathion_special</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1127,8 +1124,8 @@
 		<magicLevel>85</magicLevel>
 		<reuseDelay>1500</reuseDelay>
 	</skill>
-	<skill id="5543" toLevel="1" name="Little Devil Agathion Special Skill: Mysterious Power">
-		<!-- Mysterious power with no explanation. Be careful when using! -->
+	<skill id="5543" toLevel="1" name="Agathion Little Devil's Special Skill - Mysterious Power">
+		<!-- An unknown power. Use with caution! -->
 		<icon>icon.skill_agathion_special</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1146,8 +1143,8 @@
 		<reuseDelay>1800000</reuseDelay>
 		<trait>ETC</trait>
 	</skill>
-	<skill id="5544" toLevel="1" name="Little Devil Agathion Special Skill: Blessed Escape">
-		<!-- Blessed Escape is available. -->
+	<skill id="5544" toLevel="1" name="Agathion Little Devil's Special Skill - Blessed Escape Power">
+		<!-- Enables Blessed Escape. -->
 		<icon>icon.skill_agathion_special</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1168,8 +1165,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5545" toLevel="1" name="Little Devil Agathion Special Skill: Blessed Resurrection">
-		<!-- Blessed Resurrection is available. -->
+	<skill id="5545" toLevel="1" name="Agathion Little Devil's Special Skill - Blessed Resurrection Power">
+		<!-- Enables Blessed Resurrection for a party member. -->
 		<icon>icon.skill_agathion_special</icon>
 		<operateType>A1</operateType>
 		<targetType>PC_BODY</targetType>
@@ -1206,7 +1203,7 @@
 		<magicLevel>85</magicLevel>
 	</skill>
 	<skill id="5547" toLevel="1" name="Maximum Ability">
-		<!-- Increases P. Atk., M. Atk., and received heal amount. -->
+		<!-- Increases P. Atk., M. Atk., and Received Healing. Greatly decreases Skill MP Consumption. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1248,8 +1245,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5548" toLevel="4" name="Critical Momentum Attack">
-		<!-- Absorbs Soul after Critical. -->
+	<skill id="5548" toLevel="4" name="Critical Spiritual Energy Attack">
+		<!-- Absorbs soul in case of successful P. Critical Atk. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1338,7 +1335,7 @@
 		</effects>
 	</skill>
 	<skill id="5551" toLevel="12" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1373,9 +1370,7 @@
 		</magicLevel>
 		<trait>SHOCK</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 			<effect name="TargetCancel">
 				<chance>80</chance>
 			</effect>
@@ -1419,7 +1414,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5553" toLevel="12" name="Recovery">
+	<skill id="5553" toLevel="12" name="Recovery Rate">
 		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -1457,7 +1452,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5554" toLevel="12" name="Enhanced Silence Resistance">
+	<skill id="5554" toLevel="12" name="Silence Resistance">
+		<!-- Resistant to Silence. -->
 		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -1477,7 +1473,7 @@
 		</magicLevel>
 		<effects>
 			<effect name="DefenceTrait">
-				<DERANGEMENT>
+				<SILENCE>
 					<value level="1">5</value>
 					<value level="2">10</value>
 					<value level="3">15</value>
@@ -1490,11 +1486,12 @@
 					<value level="10">50</value>
 					<value level="11">75</value>
 					<value level="12">100</value>
-				</DERANGEMENT>
+				</SILENCE>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5555" toLevel="12" name="Weakened Silence Resistance">
+	<skill id="5555" toLevel="12" name="Silence Vulnerability">
+		<!-- Vulnerable to Silence. -->
 		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -1514,7 +1511,7 @@
 		</magicLevel>
 		<effects>
 			<effect name="DefenceTrait">
-				<DERANGEMENT>
+				<SILENCE>
 					<value level="1">-5</value>
 					<value level="2">-10</value>
 					<value level="3">-15</value>
@@ -1527,13 +1524,12 @@
 					<value level="10">-50</value>
 					<value level="11">-75</value>
 					<value level="12">-100</value>
-				</DERANGEMENT>
+				</SILENCE>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="5556" toLevel="1" name="Protection Power">
-		<!-- M. Def. and Attribute Resistance are maximized. -->
-		<icon>icon.skill0755</icon>
+		<!-- M. Def. and Attribute Resistance are momentarily increased. -->
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -1580,23 +1576,52 @@
 		</effects>
 	</skill>
 	<skill id="5557" toLevel="1" name="Blessing of Resistance">
-		<!-- M. Def. and Attribute Resistance are maximized. -->
-		<icon>icon.skill0755</icon>
+		<!-- M. Def. and Attribute Resistance are momentarily increased. -->
 		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
+		<targetType>TARGET</targetType>
 		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>10</abnormalTime>
 		<abnormalType>PROTECTION</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
+		<effectRange>900</effectRange>
 		<isMagic>4</isMagic> <!-- Item Skill -->
+		<isTriggeredSkill>true</isTriggeredSkill>
 		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>99</magicLevel>
+		<magicLevel>81</magicLevel>
 		<reuseDelay>30000</reuseDelay>
+		<effects>
+			<effect name="MagicalDefence">
+				<amount>1000</amount>
+				<mode>DIFF</mode>
+			</effect>
+			<effect name="DefenceAttribute">
+				<amount>20</amount>
+				<attribute>FIRE</attribute>
+			</effect>
+			<effect name="DefenceAttribute">
+				<amount>20</amount>
+				<attribute>WATER</attribute>
+			</effect>
+			<effect name="DefenceAttribute">
+				<amount>20</amount>
+				<attribute>WIND</attribute>
+			</effect>
+			<effect name="DefenceAttribute">
+				<amount>20</amount>
+				<attribute>EARTH</attribute>
+			</effect>
+			<effect name="DefenceAttribute">
+				<amount>20</amount>
+				<attribute>HOLY</attribute>
+			</effect>
+			<effect name="DefenceAttribute">
+				<amount>20</amount>
+				<attribute>DARK</attribute>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="5558" toLevel="1" name="Protection of Alignment">
 		<!-- Characteristic attack resistance maximized. -->
-		<icon>icon.skill0757</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -1612,8 +1637,7 @@
 		<reuseDelay>30000</reuseDelay>
 	</skill>
 	<skill id="5559" toLevel="1" name="Physical Pose">
-		<!-- Critical rate and P. Atk. skill power are increased. -->
-		<icon>icon.skill0758</icon>
+		<!-- P. Critical Damage and P. Skill Power are increased. -->
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -1640,7 +1664,6 @@
 		</effects>
 	</skill>
 	<skill id="5560" toLevel="1" name="Archer's Will">
-		<icon>icon.skill0759</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -1656,14 +1679,7 @@
 		<reuseDelay>30000</reuseDelay>
 	</skill>
 	<skill id="5561" toLevel="3" name="Seed of Revenge">
-		<!-- Level 1: The growing seed of revenge. P. Atk. increases. -->
-		<!-- Level 2: The growing seed of revenge. P. Atk. and the probability of Critical Hit increase. -->
-		<!-- Level 3: The full grown seed of revenge. P. Atk. and the probability of Critical hit/ damage increase, and the Insane Crusher can be used. -->
-		<icon>
-			<value level="1">icon.skill0761</value>
-			<value level="2">icon.skill0761_2</value>
-			<value level="3">icon.skill0761_3</value>
-		</icon>
+		<!-- The growing seed of revenge. P. Atk. increases. -->
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>
@@ -1722,14 +1738,7 @@
 		</effects>
 	</skill>
 	<skill id="5562" toLevel="3" name="Spirit of the Phoenix">
-		<!-- Level 1: Growing Spirit of the Phoenix. Increases P. Def. -->
-		<!-- Level 2: Growing Spirit of the Phoenix. Defense power, dark attributes and Fire Resistance are increased. -->
-		<!-- Level 3: Spirit of the Phoenix which is full of strength. Defense power, dark attributes and Fire Resistance/ the amount of received heal are increased, and Flame Gust can be used. -->
-		<icon>
-			<value level="1">icon.skill0784</value>
-			<value level="2">icon.skill0784_2</value>
-			<value level="3">icon.skill0784_3</value>
-		</icon>
+		<!-- Growing Spirit of the Phoenix. Increases P. Def. -->
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>
@@ -1796,14 +1805,7 @@
 		</effects>
 	</skill>
 	<skill id="5563" toLevel="3" name="Eva's Will">
-		<!-- Level 1: The growing will of Eva. Increases M. Def. -->
-		<!-- Level 2: The growing will of Eva. M. Def. and Water attribute attacking power increase. -->
-		<!-- Level 3: Revealed Eva's will. M. Def., Water attribute attacking power, and Critical hit probability increase. Touch of Eva can be used. -->
-		<icon>
-			<value level="1">icon.skill0786</value>
-			<value level="2">icon.skill0786_2</value>
-			<value level="3">icon.skill0786_3</value>
-		</icon>
+		<!-- The growing will of Eva. Increases M. Def. -->
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>
@@ -1862,14 +1864,7 @@
 		</effects>
 	</skill>
 	<skill id="5564" toLevel="3" name="Pain of Shilen">
-		<!-- Level 1: Shilen's Growing Pain - Critical Damage is increased. -->
-		<!-- Level 2: Shilen's Growing Pain - Critical Damage and Wind attack attribute are increased. -->
-		<!-- Level 3: Shilen's Growing Pain - Critical Damage and Wind attack attribute are increased. In addition, a portion of the damage you inflict on your enemy can be absorbed as HP. The Spirit of Shilen can now be used! -->
-		<icon>
-			<value level="1">icon.skill0788</value>
-			<value level="2">icon.skill0788_2</value>
-			<value level="3">icon.skill0788_3</value>
-		</icon>
+		<!-- Shilen's Growing Pain - P. Critical Damage is increased. -->
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>
@@ -1907,7 +1902,7 @@
 			</effect>
 			<effect name="VampiricAttack" fromLevel="3" toLevel="3">
 				<amount>8</amount>
-				<chance>30</chance>
+				<chance>80</chance>
 			</effect>
 			<effect name="CriticalDamage">
 				<amount>20</amount>
@@ -1924,8 +1919,7 @@
 		</effects>
 	</skill>
 	<skill id="5565" toLevel="1" name="Expose Vulnerability">
-		<!-- The probability of Critical hit has been increased, and defense power has been decreased. -->
-		<icon>icon.skill0767</icon>
+		<!-- Increases P. Critical Rate, decreases P. Def. -->
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -1968,8 +1962,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>81</magicLevel>
 	</skill>
-	<skill id="5567" toLevel="1" name="Flame Armor">
-		<icon>icon.skill1492</icon>
+	<skill id="5567" toLevel="1" name="Fire Armor">
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -1988,7 +1981,6 @@
 	</skill>
 	<skill id="5568" toLevel="1" name="Frost Armor">
 		<!-- Speed has been slowed down. -->
-		<icon>icon.skill1493</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>3</abnormalLevel>
@@ -2014,7 +2006,6 @@
 	</skill>
 	<skill id="5569" toLevel="1" name="Hurricane Armor">
 		<!-- Attacking speed has been slowed down. -->
-		<icon>icon.skill1494</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>3</abnormalLevel>
@@ -2040,7 +2031,6 @@
 	</skill>
 	<skill id="5570" toLevel="1" name="Excessive Loyalty">
 		<!-- Summoner's Wrath. -->
-		<icon>icon.skill1497</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -2074,7 +2064,6 @@
 		</effects>
 	</skill>
 	<skill id="5571" toLevel="1" name="Mutual Response">
-		<icon>icon.skill1498</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -2094,8 +2083,7 @@
 		</effects>
 	</skill>
 	<skill id="5572" toLevel="1" name="Warrior Ability: Haste">
-		<!-- Warrior's Atk. Spd. Atk. Spd increases momentarily. Excludes damage caused by a skill or ranged attack. -->
-		<icon>icon.skill1086</icon>
+		<!-- Immediately increases Atk. Spd. -->
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -2118,8 +2106,7 @@
 		</effects>
 	</skill>
 	<skill id="5573" toLevel="1" name="Knight Ability: Defense">
-		<!-- Knight's P. Def. P. Def. and M. Def. increases momentarily. -->
-		<icon>icon.skill0110</icon>
+		<!-- Immediately P./ M. Def. are increased. -->
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -2146,8 +2133,7 @@
 		</effects>
 	</skill>
 	<skill id="5574" toLevel="1" name="Rogue Ability: Critical Chance">
-		<!-- Rogue's Critical. Critical Rate increases momentarily. -->
-		<icon>icon.skill1077</icon>
+		<!-- Immediately increases P. Critical Rate. -->
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -2170,15 +2156,14 @@
 		</effects>
 	</skill>
 	<skill id="5575" toLevel="1" name="Wizard Ability: Mana Steal">
-		<!-- Wizard's Mana. -->
-		<icon>icon.skill1398</icon>
+		<!-- Steals MP. -->
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
 		<hitCancelTime>0</hitCancelTime>
 		<isTriggeredSkill>true</isTriggeredSkill>
 		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>80</magicLevel>
+		<magicLevel>85</magicLevel>
 		<reuseDelay>10000</reuseDelay>
 		<effects>
 			<effect name="ManaHealByLevel">
@@ -2187,8 +2172,7 @@
 		</effects>
 	</skill>
 	<skill id="5576" toLevel="1" name="Enchanter Ability: Barrier">
-		<!-- Enchanter's Defense Barrier. Becomes invincible momentarily. -->
-		<icon>icon.skill1418</icon>
+		<!-- Immediately receive invincibility effect. -->
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -2218,8 +2202,7 @@
 		</effects>
 	</skill>
 	<skill id="5577" toLevel="1" name="Healer Ability: Heal">
-		<!-- Cure by Healer. -->
-		<icon>icon.skill1011</icon>
+		<!-- Recovers HP. -->
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -2236,7 +2219,6 @@
 	</skill>
 	<skill id="5578" toLevel="1" name="Summoner Ability: Spirit">
 		<!-- Summoner's Possessed Soul. Due to being possessed by the ancient summoner, P. Atk./ Atk. Spd./ M. Atk./ Casting Spd. increase. -->
-		<icon>icon.skill1349</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -2290,8 +2272,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5580" toLevel="1" name="Divine Beast Bite">
-		<!-- Bite ferociously with sharp teeth. -->
+	<skill id="5580" toLevel="1" name="Divine Beast's Bite">
+		<!-- Bites ferociously with sharp fangs. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -2311,8 +2293,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5581" toLevel="1" name="Divine Beast Stun Attack">
-		<!-- Deals damage and shock simultaneously. Momentarily inflicts Stun on the enemy. Over-hit. 704 power. -->
+	<skill id="5581" toLevel="1" name="Divine Beast's Stun Attack">
+		<!-- Attacks the enemy with 704 power, stunning them. Over-hit. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -2334,12 +2316,10 @@
 				<power>704</power>
 				<overHit>true</overHit>
 			</effect>
-			<effect name="BlockActions"> <!-- using 1 second due abnormal don't have abnormal time -->
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" /> <!-- using 1 second due abnormal don't have abnormal time -->
 		</effects>
 	</skill>
-	<skill id="5582" toLevel="1" name="Divine Beast Fire Breath">
+	<skill id="5582" toLevel="1" name="Divine Beast's Fire Breath">
 		<!-- Attack the enemy by breathing fire. Power 875. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
@@ -2366,7 +2346,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5583" toLevel="1" name="Divine Beast Roar">
+	<skill id="5583" toLevel="1" name="Divine Beast's Roar">
 		<!-- Dominate nearby enemies with a mighty roar. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
@@ -2397,7 +2377,6 @@
 	</skill>
 	<skill id="5584" toLevel="1" name="Wolf Howl">
 		<!-- Dominate nearby enemies with a mighty roar. Decrease P. Atk. and M. Atk. -->
-		<icon>icon.action109</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>3</abnormalLevel>
@@ -2430,7 +2409,6 @@
 	</skill>
 	<skill id="5585" toLevel="1" name="Strider Roar">
 		<!-- Scare the enemies with a mighty roar. Decrease the attacking speed and Casting Spd. -->
-		<icon>icon.action109</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>3</abnormalLevel>
@@ -2462,10 +2440,7 @@
 		</effects>
 	</skill>
 	<skill id="5586" toLevel="3" name="Pet Might">
-		<!-- Level 1: Increases attacking power temporarily. Effect 1. -->
-		<!-- Level 2: Increases attacking power temporarily. Effect 2. -->
-		<!-- Level 3: Increases attacking power temporarily. Effect 3. -->
-		<icon>icon.skill1068</icon>
+		<!-- Increases P. Atk. for a certain amount of time. -->
 		<operateType>A2</operateType>
 		<targetType>OWNER_PET</targetType>
 		<abnormalLevel>
@@ -2515,10 +2490,7 @@
 		</effects>
 	</skill>
 	<skill id="5587" toLevel="3" name="Pet Shield">
-		<!-- Level 1: Increases defense power temporarily. Effect 1. -->
-		<!-- Level 2: Increases defense power temporarily. Effect 2. -->
-		<!-- Level 3: Increases defense power temporarily. Effect 3. -->
-		<icon>icon.skill1040</icon>
+		<!-- Increases P. Def. for a certain amount of time. -->
 		<operateType>A2</operateType>
 		<targetType>OWNER_PET</targetType>
 		<abnormalLevel>
@@ -2568,10 +2540,7 @@
 		</effects>
 	</skill>
 	<skill id="5588" toLevel="3" name="Pet Focus">
-		<!-- Level 1: Momentarily increase the probability of Critical P. Atk. Effect 1. -->
-		<!-- Level 2: Momentarily increase the probability of Critical P. Atk. Effect 2. -->
-		<!-- Level 3: Momentarily increase the probability of Critical P. Atk. Effect 3. -->
-		<icon>icon.skill1077</icon>
+		<!-- Increases P. Critical Rate for a certain amount of time. -->
 		<operateType>A2</operateType>
 		<targetType>OWNER_PET</targetType>
 		<abnormalLevel>
@@ -2621,10 +2590,7 @@
 		</effects>
 	</skill>
 	<skill id="5589" toLevel="3" name="Pet Death Whisper">
-		<!-- Level 1: Momentarily increase the Critical P. Atk. Effect 1. -->
-		<!-- Level 2: Momentarily increase the Critical P. Atk. Effect 2. -->
-		<!-- Level 3: Momentarily increase the Critical P. Atk. Effect 3. -->
-		<icon>icon.skill1242</icon>
+		<!-- Increases P. Critical Damage for a certain amount of time. -->
 		<operateType>A2</operateType>
 		<targetType>OWNER_PET</targetType>
 		<abnormalLevel>
@@ -2674,19 +2640,7 @@
 		</effects>
 	</skill>
 	<skill id="5590" toLevel="12" name="Pet Battle Heal">
-		<!-- Level 1: Quickly recovers HP. Power 91. -->
-		<!-- Level 2: Quickly recovers HP. Power 166. -->
-		<!-- Level 3: Quickly recovers HP. Power 269. -->
-		<!-- Level 4: Quickly recovers HP. Power 398. -->
-		<!-- Level 5: Quickly recovers HP. Power 544. -->
-		<!-- Level 6: Quickly recovers HP. Power 690. -->
-		<!-- Level 7: Quickly recovers HP. Power 817. -->
-		<!-- Level 8: Quickly recovers HP. Power 867. -->
-		<!-- Level 9: Quickly recovers HP. Power 909. -->
-		<!-- Level 10: Quickly recovers HP. Power 954. -->
-		<!-- Level 11: Quickly recovers HP. Power 985. -->
-		<!-- Level 12: Quickly recovers HP. Power 1005. -->
-		<icon>icon.skill1218</icon>
+		<!-- Quickly restores HP. Power $s1 -->
 		<operateType>A1</operateType>
 		<targetType>OWNER_PET</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -2772,11 +2726,10 @@
 		</effects>
 	</skill>
 	<skill id="5591" toLevel="8" name="Light Flow">
-		<icon>icon.skill1511</icon>
+		<isMagic>2</isMagic> <!-- Static Skill -->
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
-		<isMagic>2</isMagic> <!-- Static Skill -->
 		<isTriggeredSkill>true</isTriggeredSkill>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>
@@ -2805,66 +2758,33 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5592" toLevel="16" name="Lightning Barrier">
-		<!-- Momentarily unable to move. -->
+	<skill id="5592" toLevel="5" name="Lightning Spark">
+		<!-- <Paralysis skill>. The lightning strike instantly prevents the enemy from moving. -->
 		<icon>icon.skill1515</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>3</abnormalTime>
 		<abnormalType>PARALYZE</abnormalType>
 		<abnormalVisualEffect>PARALYZE</abnormalVisualEffect>
-		<activateRate>
-			<value level="1">80</value>
-			<value level="2">81</value>
-			<value level="3">82</value>
-			<value level="4">83</value>
-			<value level="5">84</value>
-			<value level="6">85</value>
-			<value level="7">86</value>
-			<value level="8">87</value>
-			<value level="9">88</value>
-			<value level="10">89</value>
-			<value level="11">90</value>
-			<value level="12">91</value>
-			<value level="13">92</value>
-			<value level="14">93</value>
-			<value level="15">94</value>
-			<value level="16">95</value>
-		</activateRate>
+		<activateRate>80</activateRate>
 		<affectScope>SINGLE</affectScope>
-		<basicProperty>MAGIC</basicProperty>
-		<castRange>600</castRange>
-		<effectPoint>138</effectPoint>
-		<effectRange>1100</effectRange>
+		<basicProperty>NONE</basicProperty>
 		<isDebuff>true</isDebuff>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<isTriggeredSkill>true</isTriggeredSkill>
-		<lvlBonusRate>1</lvlBonusRate>
-		<magicCriticalRate>-5</magicCriticalRate>
+		<lvlBonusRate>3</lvlBonusRate>
 		<magicLevel>
-			<value level="1">80</value>
-			<value level="2">81</value>
-			<value level="3">81</value>
-			<value level="4">81</value>
-			<value level="5">82</value>
-			<value level="6">82</value>
-			<value level="7">82</value>
-			<value level="8">83</value>
-			<value level="9">83</value>
-			<value level="10">83</value>
-			<value level="11">84</value>
-			<value level="12">84</value>
-			<value level="13">85</value>
-			<value level="14">85</value>
-			<value level="15">85</value>
-			<value level="16">85</value>
+			<value level="1">76</value>
+			<value level="2">78</value>
+			<value level="3">80</value>
+			<value level="4">82</value>
+			<value level="5">84</value>
 		</magicLevel>
-		<reuseDelay>6000</reuseDelay>
+		<reuseDelay>10000</reuseDelay>
+		<staticReuse>true</staticReuse>
 		<trait>PARALYZE</trait>
 		<effects>
 			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
+				<allowedSkills>461;35016;50196</allowedSkills> <!-- Break Duress, Core's Blessing, Opal - Special Property -->
 			</effect>
 		</effects>
 	</skill>
@@ -2880,8 +2800,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>119</mpConsume>
-		<mpInitialConsume>29</mpInitialConsume>
+		<mpConsume>118</mpConsume>
+		<mpInitialConsume>30</mpInitialConsume>
 		<reuseDelay>10000</reuseDelay>
 		<effects>
 			<effect name="HpDrain">
@@ -2896,7 +2816,7 @@
 		</effects>
 	</skill>
 	<skill id="5594" toLevel="1" name="Poison">
-		<!-- HP decreases from Poison momentarily. Effect 11. -->
+		<!-- Instantly decreases HP. -->
 		<icon>icon.skill4036</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2914,10 +2834,10 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>95</magicLevel>
 		<subordinationAbnormalType>POISON</subordinationAbnormalType>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 	</skill>
 	<skill id="5595" toLevel="1" name="Bleed">
-		<!-- HP decreases from bleeding momentarily. Effect 11. -->
+		<!-- Inflicts Bleed on the target and decreases HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2935,10 +2855,10 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>95</magicLevel>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 	</skill>
-	<skill id="5596" toLevel="1" name="Flame">
-		<!-- HP decreases from flame momentarily. Effect 11. -->
+	<skill id="5596" toLevel="1" name="Fire">
+		<!-- Engulfs in the flame decreasing HP for some time. -->
 		<icon>icon.skill1100</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2957,6 +2877,7 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>95</magicLevel>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>200</power>
@@ -2976,20 +2897,9 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5598" toLevel="12" name="Petrifaction Attack Resistance">
-		<!-- Level 1: Slightly resistant to Petrifaction. -->
-		<!-- Level 2: Slightly resistant to Petrifaction. -->
-		<!-- Level 3: Slightly resistant to Petrifaction. -->
-		<!-- Level 4: Slightly resistant to Petrifaction. -->
-		<!-- Level 5: Resistant to Petrifaction. -->
-		<!-- Level 6: Resistant to Petrifaction. -->
-		<!-- Level 7: Resistant to Petrifaction. -->
-		<!-- Level 8: Resistant to Petrifaction. -->
-		<!-- Level 9: Highly resistant to Petrifaction. -->
-		<!-- Level 10: Highly resistant to Petrifaction. -->
-		<!-- Level 11: Highly resistant to Petrifaction. -->
-		<!-- Level 12: Petrifaction Immunity -->
-		<icon>icon.skill11359</icon>
+	<skill id="5598" toLevel="12" name="Imprison Resistance">
+		<!-- Resistant to the Seal effect. -->
+		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>
@@ -3025,20 +2935,9 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5599" toLevel="12" name="Stun Attack Resistance">
-		<!-- Level 1: Slightly resistant to Sleep. -->
-		<!-- Level 2: Slightly resistant to Sleep. -->
-		<!-- Level 3: Slightly resistant to Sleep. -->
-		<!-- Level 4: Slightly resistant to Sleep. -->
-		<!-- Level 5: Resistant to Stun. -->
-		<!-- Level 6: Resistant to Stun. -->
-		<!-- Level 7: Resistant to Stun. -->
-		<!-- Level 8: Resistant to Stun. -->
-		<!-- Level 9: Highly resistant to Stun. -->
-		<!-- Level 10: Highly resistant to Stun. -->
-		<!-- Level 11: Highly resistant to Stun. -->
-		<!-- Level 12: Stun Immunity -->
-		<icon>icon.skill0000</icon>
+	<skill id="5599" toLevel="12" name="Shock Resistance">
+		<!-- Resistant to Shock. -->
+		<icon>icon.skill1259</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>

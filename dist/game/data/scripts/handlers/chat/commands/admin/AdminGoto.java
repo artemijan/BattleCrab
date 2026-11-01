@@ -23,11 +23,11 @@ package handlers.chat.commands.admin;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.l2jmobius.gameserver.entity.Location;
+import org.l2jmobius.gameserver.entity.World;
+import org.l2jmobius.gameserver.entity.actor.Player;
 import org.l2jmobius.gameserver.handler.AdminCommandHandler;
 import org.l2jmobius.gameserver.handler.IAdminCommandHandler;
-import org.l2jmobius.gameserver.model.Location;
-import org.l2jmobius.gameserver.model.World;
-import org.l2jmobius.gameserver.model.actor.Player;
 
 /**
  * @author Mobius
@@ -49,8 +49,8 @@ public class AdminGoto implements IAdminCommandHandler
 		LOCATIONS.put("huntersvillage", new Location(116589, 76268, -2734));
 		LOCATIONS.put("oren", new Location(82321, 55139, -1529));
 		LOCATIONS.put("aden", new Location(147450, 27064, -2208));
-		LOCATIONS.put("ti", new Location(-114351, 255286, -1520));
-		LOCATIONS.put("talkingisland", new Location(-114351, 255286, -1520));
+		LOCATIONS.put("ti", new Location(-82687, 243157, -3734));
+		LOCATIONS.put("talkingisland", new Location(-82687, 243157, -3734));
 		LOCATIONS.put("dwarf", new Location(116551, -182493, -1525));
 		LOCATIONS.put("dwarfvillage", new Location(116551, -182493, -1525));
 		LOCATIONS.put("dwarven", new Location(116551, -182493, -1525));
@@ -69,19 +69,17 @@ public class AdminGoto implements IAdminCommandHandler
 		LOCATIONS.put("elvenvillage", new Location(45873, 49288, -3064));
 		LOCATIONS.put("kamael", new Location(-116934, 46616, 368));
 		LOCATIONS.put("kamaelvillage", new Location(-116934, 46616, 368));
-		LOCATIONS.put("ertheia", new Location(-80353, 247981, -3507));
-		LOCATIONS.put("ertheiavillage", new Location(-80353, 247981, -3507));
-		LOCATIONS.put("faeron", new Location(-80353, 247981, -3507));
-		LOCATIONS.put("faeronvillage", new Location(-80353, 247981, -3507));
+		LOCATIONS.put("sylph", new Location(104497, 57970, -3958));
+		LOCATIONS.put("sylphvillage", new Location(104497, 57970, -3958));
+		LOCATIONS.put("assassin", new Location(79909, -83255, -3580));
+		LOCATIONS.put("warg", new Location(105021, -159775, -1820));
+		LOCATIONS.put("samurai", new Location(148746, 214133, -2063));
 		LOCATIONS.put("floran", new Location(17144, 170156, -3502));
-		LOCATIONS.put("heine", new Location(111115, 219017, -3547));
 		LOCATIONS.put("rune", new Location(44070, -50243, -796));
 		LOCATIONS.put("runeharbor", new Location(36839, -38435, -3640));
 		LOCATIONS.put("goddard", new Location(147725, -56517, -2780));
 		LOCATIONS.put("sc", new Location(87358, -141982, -1341));
 		LOCATIONS.put("schuttgart", new Location(87358, -141982, -1341));
-		LOCATIONS.put("magmeld", new Location(207320, 87617, -1112));
-		LOCATIONS.put("arcan", new Location(207320, 87617, -1112));
 		// World
 		LOCATIONS.put("arena", new Location(12312, 182752, -3558));
 		LOCATIONS.put("racetrack", new Location(12312, 182752, -3558));
@@ -130,10 +128,6 @@ public class AdminGoto implements IAdminCommandHandler
 		LOCATIONS.put("primevalisle", new Location(10468, -24569, -3650));
 		LOCATIONS.put("primevalisland", new Location(10468, -24569, -3650));
 		LOCATIONS.put("gracia", new Location(-186742, 244167, 2670));
-		LOCATIONS.put("atelia", new Location(-47803, 60858, -3229));
-		LOCATIONS.put("ateliafortress", new Location(-47803, 60858, -3229));
-		LOCATIONS.put("ateliafortress", new Location(-47803, 60858, -3229));
-		LOCATIONS.put("gardenofspirits", new Location(-50592, 83219, -5134));
 		// Grandboss
 		LOCATIONS.put("qa", new Location(-21610, 181594, -5734));
 		LOCATIONS.put("queenant", new Location(-21610, 181594, -5734));
@@ -143,21 +137,10 @@ public class AdminGoto implements IAdminCommandHandler
 		LOCATIONS.put("zaken", new Location(55312, 219168, -3223));
 		LOCATIONS.put("baium", new Location(115213, 16623, 10080));
 		LOCATIONS.put("antharas", new Location(183409, 114824, -8020));
-		LOCATIONS.put("valakas", new Location(213896, -115436, -1644));
 		LOCATIONS.put("teza", new Location(174238, -88011, -5115));
 		LOCATIONS.put("tezza", new Location(174238, -88011, -5115));
 		LOCATIONS.put("frintezza", new Location(174238, -88011, -5115));
-		LOCATIONS.put("tiat", new Location(-247012, 251804, 4340));
 		LOCATIONS.put("freya", new Location(114712, -114811, -11210));
-		LOCATIONS.put("tauti", new Location(-147691, 152740, -14059));
-		LOCATIONS.put("kimerian", new Location(208112, 87344, -1027));
-		LOCATIONS.put("istina", new Location(-178445, 147152, 2131));
-		LOCATIONS.put("octavis", new Location(210649, 50508, -8398));
-		LOCATIONS.put("lindvior", new Location(48450, -30337, -1681));
-		LOCATIONS.put("trasken", new Location(79037, -182329, -9897));
-		LOCATIONS.put("spezion", new Location(175471, 148183, -11652));
-		LOCATIONS.put("kelbim", new Location(-55059, 52009, -2161));
-		LOCATIONS.put("helios", new Location(92771, 161909, 3494));
 	}
 	
 	private static final String[] ADMIN_COMMANDS =
@@ -186,7 +169,7 @@ public class AdminGoto implements IAdminCommandHandler
 		}
 		
 		// Find if a player with that name exists.
-		final Player foundPlayer = World.getInstance().getPlayer(noSpacesTargetName);
+		final Player foundPlayer = World.getPlayer(noSpacesTargetName);
 		if ((foundPlayer != null) && (foundPlayer != activeChar))
 		{
 			activeChar.teleToLocation(foundPlayer);

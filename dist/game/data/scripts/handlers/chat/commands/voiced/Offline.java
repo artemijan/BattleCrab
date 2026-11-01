@@ -21,8 +21,9 @@
 package handlers.chat.commands.voiced;
 
 import org.l2jmobius.gameserver.config.custom.OfflineTradeConfig;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.enums.player.PlayerAction;
 import org.l2jmobius.gameserver.handler.IVoicedCommandHandler;
-import org.l2jmobius.gameserver.model.actor.Player;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 import org.l2jmobius.gameserver.network.serverpackets.ActionFailed;
 import org.l2jmobius.gameserver.network.serverpackets.ConfirmDlg;
@@ -34,7 +35,9 @@ public class Offline implements IVoicedCommandHandler
 {
 	private static final String[] VOICED_COMMANDS =
 	{
-		"offline"
+		"offline",
+		"offlinetrade",
+		"offline_trade"
 	};
 	
 	@Override
@@ -42,6 +45,12 @@ public class Offline implements IVoicedCommandHandler
 	{
 		if (command.equals("offline") && OfflineTradeConfig.ENABLE_OFFLINE_COMMAND && (OfflineTradeConfig.OFFLINE_TRADE_ENABLE || OfflineTradeConfig.OFFLINE_CRAFT_ENABLE))
 		{
+			if (player.isPrisoner())
+			{
+				player.sendMessage("You can't use .offline as a prisoner.");
+				return false;
+			}
+			
 			if (!player.isInStoreMode())
 			{
 				player.sendPacket(SystemMessageId.PRIVATE_STORE_ALREADY_CLOSED);
@@ -55,7 +64,8 @@ public class Offline implements IVoicedCommandHandler
 				return false;
 			}
 			
-			player.sendPacket(new ConfirmDlg(SystemMessageId.DO_YOU_WISH_TO_EXIT_THE_GAME));
+			player.addAction(PlayerAction.OFFLINE_TRADE);
+			player.sendPacket(new ConfirmDlg("Do you wish to exit and continue trading?"));
 		}
 		
 		return true;

@@ -25,15 +25,15 @@ import java.util.StringTokenizer;
 import org.l2jmobius.gameserver.config.PlayerConfig;
 import org.l2jmobius.gameserver.data.xml.EnchantItemGroupsData;
 import org.l2jmobius.gameserver.data.xml.ItemData;
+import org.l2jmobius.gameserver.entity.World;
+import org.l2jmobius.gameserver.entity.WorldObject;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.item.ItemTemplate;
+import org.l2jmobius.gameserver.entity.item.enums.ItemProcessType;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
 import org.l2jmobius.gameserver.handler.IAdminCommandHandler;
 import org.l2jmobius.gameserver.handler.IItemHandler;
 import org.l2jmobius.gameserver.handler.ItemHandler;
-import org.l2jmobius.gameserver.model.World;
-import org.l2jmobius.gameserver.model.WorldObject;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.item.ItemTemplate;
-import org.l2jmobius.gameserver.model.item.enums.ItemProcessType;
-import org.l2jmobius.gameserver.model.item.instance.Item;
 import org.l2jmobius.gameserver.network.serverpackets.ExAdenaInvenCount;
 import org.l2jmobius.gameserver.network.serverpackets.GMViewItemList;
 
@@ -210,7 +210,7 @@ public class AdminCreateItem implements IAdminCommandHandler
 				return false;
 			}
 			
-			for (Player onlinePlayer : World.getInstance().getPlayers())
+			for (Player onlinePlayer : World.getPlayers())
 			{
 				if ((activeChar != onlinePlayer) && onlinePlayer.isOnline() && ((onlinePlayer.getClient() != null) && !onlinePlayer.getClient().isDetached()))
 				{
@@ -242,11 +242,11 @@ public class AdminCreateItem implements IAdminCommandHandler
 				numval = 1;
 			}
 			
-			final Item item = (Item) World.getInstance().findObject(idval);
+			final Item item = (Item) World.findObject(idval);
 			final int ownerId = item.getOwnerId();
 			if (ownerId > 0)
 			{
-				final Player player = World.getInstance().getPlayer(ownerId);
+				final Player player = World.getPlayer(ownerId);
 				if (player == null)
 				{
 					activeChar.sendSysMessage("Player is not online.");
@@ -272,11 +272,11 @@ public class AdminCreateItem implements IAdminCommandHandler
 		{
 			final String val = command.substring(15);
 			final int idval = Integer.parseInt(val);
-			final Item item = (Item) World.getInstance().findObject(idval);
+			final Item item = (Item) World.findObject(idval);
 			final int ownerId = item.getOwnerId();
 			if (ownerId > 0)
 			{
-				final Player player = World.getInstance().getPlayer(ownerId);
+				final Player player = World.getPlayer(ownerId);
 				if (player == null)
 				{
 					activeChar.sendSysMessage("Player is not online.");
@@ -396,42 +396,28 @@ public class AdminCreateItem implements IAdminCommandHandler
 	
 	private int getCoinId(String name)
 	{
-		int id;
-		if (name.equalsIgnoreCase("adena"))
+		final int id;
+		switch (name)
 		{
-			id = 57;
-		}
-		else if (name.equalsIgnoreCase("ancientadena"))
-		{
-			id = 5575;
-		}
-		else if (name.equalsIgnoreCase("festivaladena"))
-		{
-			id = 6673;
-		}
-		else if (name.equalsIgnoreCase("blueeva"))
-		{
-			id = 4355;
-		}
-		else if (name.equalsIgnoreCase("goldeinhasad"))
-		{
-			id = 4356;
-		}
-		else if (name.equalsIgnoreCase("silvershilen"))
-		{
-			id = 4357;
-		}
-		else if (name.equalsIgnoreCase("bloodypaagrio"))
-		{
-			id = 4358;
-		}
-		else if (name.equalsIgnoreCase("fantasyislecoin"))
-		{
-			id = 13067;
-		}
-		else
-		{
-			id = 0;
+			case "Adena":
+			{
+				id = 57;
+				break;
+			}
+			case "AncientAdena":
+			{
+				id = 97145;
+				break;
+			}
+			case "LCoin":
+			{
+				id = 91663;
+				break;
+			}
+			default:
+			{
+				id = 0;
+			}
 		}
 		
 		return id;

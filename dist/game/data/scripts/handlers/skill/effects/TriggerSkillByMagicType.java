@@ -20,23 +20,23 @@ import java.util.logging.Level;
 
 import org.l2jmobius.commons.util.Rnd;
 import org.l2jmobius.gameserver.data.xml.SkillData;
+import org.l2jmobius.gameserver.entity.WorldObject;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
 import org.l2jmobius.gameserver.handler.TargetHandler;
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.WorldObject;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.effects.AbstractEffect;
-import org.l2jmobius.gameserver.model.events.EventType;
-import org.l2jmobius.gameserver.model.events.holders.actor.creature.OnCreatureSkillFinishCast;
-import org.l2jmobius.gameserver.model.events.listeners.ConsumerEventListener;
-import org.l2jmobius.gameserver.model.item.instance.Item;
-import org.l2jmobius.gameserver.model.skill.BuffInfo;
-import org.l2jmobius.gameserver.model.skill.CommonSkill;
-import org.l2jmobius.gameserver.model.skill.Skill;
-import org.l2jmobius.gameserver.model.skill.SkillCaster;
-import org.l2jmobius.gameserver.model.skill.enums.SkillFinishType;
-import org.l2jmobius.gameserver.model.skill.holders.SkillHolder;
-import org.l2jmobius.gameserver.model.skill.targets.TargetType;
+import org.l2jmobius.gameserver.mechanics.effects.AbstractEffect;
+import org.l2jmobius.gameserver.mechanics.events.EventType;
+import org.l2jmobius.gameserver.mechanics.events.holders.actor.creature.OnCreatureSkillFinishCast;
+import org.l2jmobius.gameserver.mechanics.events.listeners.ConsumerEventListener;
+import org.l2jmobius.gameserver.mechanics.skill.BuffInfo;
+import org.l2jmobius.gameserver.mechanics.skill.CommonSkill;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.skill.SkillCaster;
+import org.l2jmobius.gameserver.mechanics.skill.enums.SkillFinishType;
+import org.l2jmobius.gameserver.mechanics.skill.holders.SkillHolder;
+import org.l2jmobius.gameserver.mechanics.skill.targets.TargetType;
 import org.l2jmobius.gameserver.util.ArrayUtil;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * Trigger skill by isMagic type.
@@ -50,6 +50,8 @@ public class TriggerSkillByMagicType extends AbstractEffect
 	private final int _skillLevelScaleTo;
 	private final TargetType _targetType;
 	private final boolean _replace;
+	private final boolean _allowBadSkills;
+	private final boolean _allowGoodSkills;
 	
 	public TriggerSkillByMagicType(StatSet params)
 	{
@@ -59,6 +61,8 @@ public class TriggerSkillByMagicType extends AbstractEffect
 		_skillLevelScaleTo = params.getInt("skillLevelScaleTo", 0);
 		_targetType = params.getEnum("targetType", TargetType.class, TargetType.TARGET);
 		_replace = params.getBoolean("replace", true);
+		_allowBadSkills = params.getBoolean("allowBadSkills", true);
+		_allowGoodSkills = params.getBoolean("allowGoodSkills", true);
 	}
 	
 	@Override
@@ -98,6 +102,16 @@ public class TriggerSkillByMagicType extends AbstractEffect
 		}
 		
 		if ((_chance < 100) && (Rnd.get(100) > _chance))
+		{
+			return;
+		}
+		
+		if (!_allowBadSkills && (event.getSkill().hasNegativeEffect()))
+		{
+			return;
+		}
+		
+		if (!_allowGoodSkills && (!event.getSkill().hasNegativeEffect()))
 		{
 			return;
 		}

@@ -33,42 +33,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="15401" toLevel="1" name="Burning Blood">
-		<!-- Restored to full health from death. Buffs/ Debuffs remain even after death, but the Noblesse Blessing and Raid Blessing disappear. (Effect only applied at Kartia's Labyrinth - Tainted Dimension Attacker.) -->
-		<icon>icon.skill5873</icon>
-		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>2400</abnormalTime>
-		<abnormalType>RESURRECTION_SPECIAL</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<castRange>600</castRange>
-		<effectPoint>687</effectPoint>
-		<effectRange>1100</effectRange>
-		<hitTime>1000</hitTime>
-		<isMagic>22</isMagic>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<mpConsume>10</mpConsume>
-		<reuseDelay>5000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="OpCheckAbnormal">
-				<type>RESURRECTION_SPECIAL</type>
-				<level>1</level>
-				<hasAbnormal>false</hasAbnormal>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="ResurrectionSpecial">
-				<power>100</power>
-				<instanceId>205;206;207</instanceId>
-			</effect>
-		</effects>
-	</skill>
 	<skill id="15402" toLevel="1" name="Wisp's Blessing">
-		<!-- P. Atk. And M. Atk. increases temporarily. -->
+		<!-- P./ M. Atk. increases temporarily. -->
 		<icon>icon.skill11046</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -199,46 +165,8 @@
 		<magicLevel>85</magicLevel>
 		<reuseDelay>1000</reuseDelay>
 	</skill>
-	<skill id="15410" toLevel="1" name="Full Attack">
-		<!-- Pulls in PCs within range and inflicts damage. -->
-		<icon>icon.skill10015</icon>
-		<operateType>A2</operateType>
-		<targetType>ENEMY</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1</abnormalTime>
-		<abnormalType>STUN</abnormalType>
-		<activateRate>200</activateRate>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>800</affectRange>
-		<affectScope>RANGE</affectScope>
-		<attributeType>EARTH</attributeType>
-		<attributeValue>50</attributeValue>
-		<basicProperty>NONE</basicProperty>
-		<castRange>500</castRange>
-		<coolTime>1000</coolTime>
-		<effectPoint>-2066</effectPoint>
-		<effectRange>900</effectRange>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>1500</hitTime>
-		<isDebuff>true</isDebuff>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>96</magicLevel>
-		<mpConsume>10</mpConsume>
-		<reuseDelay>10000</reuseDelay>
-		<trait>PULL</trait>
-		<effects>
-			<effect name="PullBack">
-				<speed>600</speed>
-				<delay>600</delay>
-			</effect>
-			<effect name="BlockActions" />
-			<effect name="PhysicalDamage">
-				<power>80000</power>
-			</effect>
-		</effects>
-	</skill>
 	<skill id="15411" toLevel="1" name="Soul Break">
-		<!-- Inflicts a powerful attack on a target. -->
+		<!-- A powerful attack on one target. -->
 		<icon>icon.skill0223</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -259,7 +187,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>95</magicLevel>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="PhysicalDamage">
 				<power>75000</power>
@@ -295,9 +223,8 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="15415" toLevel="1" name="Appearance Modification (No-grade)">
+	<skill id="15415" toLevel="1" name="No-grade Appearance Modification">
 		<!-- Changed to the appearance of a No-grade item. -->
-		<icon>BranchSys2.icon.br_royal_crown_of_vesper_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -316,9 +243,8 @@
 		<reuseDelay>2000</reuseDelay>
 		<specialLevel>-3</specialLevel>
 	</skill>
-	<skill id="15416" toLevel="1" name="Appearance Modification (D-grade)">
+	<skill id="15416" toLevel="1" name="D-grade Appearance Modification">
 		<!-- Changed to the appearance of a D-grade item. -->
-		<icon>BranchSys2.icon.br_royal_crown_of_vesper_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -337,9 +263,8 @@
 		<reuseDelay>2000</reuseDelay>
 		<specialLevel>-3</specialLevel>
 	</skill>
-	<skill id="15417" toLevel="1" name="Appearance Modification (C-grade)">
+	<skill id="15417" toLevel="1" name="C-grade Appearance Modification">
 		<!-- Changed to the appearance of a C-grade item. -->
-		<icon>BranchSys2.icon.br_royal_crown_of_vesper_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -358,9 +283,8 @@
 		<reuseDelay>2000</reuseDelay>
 		<specialLevel>-3</specialLevel>
 	</skill>
-	<skill id="15418" toLevel="1" name="Appearance Modification (B-grade)">
+	<skill id="15418" toLevel="1" name="B-grade Appearance Modification">
 		<!-- Changed to the appearance of a B-grade item. -->
-		<icon>BranchSys2.icon.br_royal_crown_of_vesper_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -379,9 +303,8 @@
 		<reuseDelay>2000</reuseDelay>
 		<specialLevel>-3</specialLevel>
 	</skill>
-	<skill id="15419" toLevel="1" name="Appearance Modification (A-grade)">
+	<skill id="15419" toLevel="1" name="A-grade Appearance Modification">
 		<!-- Changed to the appearance of an A-grade item. -->
-		<icon>BranchSys2.icon.br_royal_crown_of_vesper_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -427,17 +350,7 @@
 		<hitTime>1500</hitTime>
 		<isDebuff>true</isDebuff>
 	</skill>
-	<skill id="15428" toLevel="1" name="Knock Back">
-		<!-- AoE Knock Back. -->
-		<icon>icon.skill10549</icon>
-		<operateType>A2</operateType>
-		<castRange>600</castRange>
-		<coolTime>500</coolTime>
-		<effectPoint>-574</effectPoint>
-		<hitTime>1500</hitTime>
-		<isDebuff>true</isDebuff>
-	</skill>
-	<skill id="15429" toLevel="1" name="Yoke">
+	<skill id="15429" toLevel="1" name="Hold">
 		<!-- Lindvior's AoE Aerial Yoke. -->
 		<icon>icon.skill1042</icon>
 		<operateType>A2</operateType>
@@ -446,34 +359,6 @@
 		<hitTime>10000</hitTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>1</isMagic>
-	</skill>
-	<skill id="15430" toLevel="1" name="Lindvior's Jump">
-		<!-- Ranged attack. -->
-		<icon>icon.skill0000</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalResists>TURN_FLEE;KNOCKDOWN;DEPORT;SILENCE;PARALYZE;ABSORB;DISARM;SILENCE_PHYSICAL;SILENCE_ALL;CHANGEBODY;TURN_STONE;DERANGEMENT;AIRBIND;SLEEP;OBLIVION;MIRAGE;MIRAGE_TRAP;ROOT_MAGICALLY;ROOT_PHYSICALLY;STUN;PUBLIC_SLOT</abnormalResists>
-		<abnormalTime>9</abnormalTime>
-		<abnormalType>STUN</abnormalType>
-		<abnormalVisualEffect>STUN</abnormalVisualEffect>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>1100</affectRange>
-		<affectScope>POINT_BLANK</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<coolTime>5000</coolTime>
-		<effectPoint>-574</effectPoint>
-		<hitTime>5000</hitTime>
-		<isDebuff>true</isDebuff>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>118</magicLevel>
-		<trait>SHOCK</trait>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>10000</power>
-			</effect>
-			<effect name="BlockActions" />
-		</effects>
 	</skill>
 	<skill id="15431" toLevel="1" name="Supersonic Blaster">
 		<icon>icon.skill0000</icon>
@@ -515,7 +400,7 @@
 		</effects>
 	</skill>
 	<skill id="15433" toLevel="1" name="Surrender to Dark">
-		<!-- State of momentarily decreased Dark Resistance and increased Holy Resistance. -->
+		<!-- Dark Resistance has been momentarily decreased, while Holy Resistance has been increased. -->
 		<icon>icon.skill4336_new</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -535,7 +420,8 @@
 		<lvlBonusRate>2</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>97</magicLevel>
-		<mpConsume>65</mpConsume>
+		<mpConsume>52</mpConsume>
+		<mpInitialConsume>13</mpInitialConsume>
 		<reuseDelay>8000</reuseDelay>
 		<effects>
 			<effect name="DefenceAttribute">
@@ -548,7 +434,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="15434" toLevel="1" name="Drain Energy">
+	<skill id="15434" toLevel="1" name="Drain HP">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -563,7 +449,8 @@
 		<isMagic>1</isMagic>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>97</magicLevel>
-		<mpConsume>73</mpConsume>
+		<mpConsume>58</mpConsume>
+		<mpInitialConsume>15</mpInitialConsume>
 		<effects>
 			<effect name="HpDrain">
 				<power>300</power>
@@ -632,7 +519,7 @@
 		</effects>
 	</skill>
 	<skill id="15438" toLevel="1" name="Hold">
-		<!-- Afflicted with Hold and unable to move temporarily. -->
+		<!-- Holds the target. -->
 		<icon>icon.skill4047</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -652,14 +539,15 @@
 		<lvlBonusRate>2</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>97</magicLevel>
-		<mpConsume>73</mpConsume>
+		<mpConsume>58</mpConsume>
+		<mpInitialConsume>15</mpInitialConsume>
 		<reuseDelay>8000</reuseDelay>
 		<trait>HOLD</trait>
 		<effects>
 			<effect name="BlockMove" />
 		</effects>
 	</skill>
-	<skill id="15439" toLevel="1" name="Drain Energy">
+	<skill id="15439" toLevel="1" name="Drain HP">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -674,7 +562,8 @@
 		<isMagic>1</isMagic>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>97</magicLevel>
-		<mpConsume>109</mpConsume>
+		<mpConsume>87</mpConsume>
+		<mpInitialConsume>22</mpInitialConsume>
 		<effects>
 			<effect name="HpDrain">
 				<power>300</power>
@@ -695,7 +584,8 @@
 		<isMagic>1</isMagic>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>97</magicLevel>
-		<mpConsume>10</mpConsume>
+		<mpConsume>8</mpConsume>
+		<mpInitialConsume>2</mpInitialConsume>
 		<effects>
 			<effect name="MagicalDamage">
 				<power>400</power>
@@ -721,7 +611,7 @@
 		</effects>
 	</skill>
 	<skill id="15442" toLevel="1" name="Bleed">
-		<!-- HP decreases from bleeding momentarily. -->
+		<!-- Inflicts Bleed on the target and decreases HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -745,7 +635,7 @@
 		<mpConsume>80</mpConsume>
 		<reuseDelay>6000</reuseDelay>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>70</power>
@@ -753,7 +643,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="15443" toLevel="1" name="Drain Energy">
+	<skill id="15443" toLevel="1" name="Drain HP">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -768,7 +658,8 @@
 		<isMagic>1</isMagic>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>97</magicLevel>
-		<mpConsume>102</mpConsume>
+		<mpConsume>82</mpConsume>
+		<mpInitialConsume>20</mpInitialConsume>
 		<reuseDelay>3000</reuseDelay>
 		<effects>
 			<effect name="HpDrain">
@@ -778,7 +669,7 @@
 		</effects>
 	</skill>
 	<skill id="15444" toLevel="1" name="Bleed">
-		<!-- HP decreases from bleeding momentarily. -->
+		<!-- Inflicts Bleed on the target and decreases HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -800,10 +691,11 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>97</magicLevel>
-		<mpConsume>120</mpConsume>
+		<mpConsume>96</mpConsume>
+		<mpInitialConsume>24</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>70</power>
@@ -830,7 +722,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="15446" toLevel="1" name="Drain Energy">
+	<skill id="15446" toLevel="1" name="Drain HP">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -847,7 +739,8 @@
 		<isMagic>1</isMagic>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>97</magicLevel>
-		<mpConsume>282</mpConsume>
+		<mpConsume>226</mpConsume>
+		<mpInitialConsume>56</mpInitialConsume>
 		<effects>
 			<effect name="HpDrain">
 				<power>400</power>
@@ -856,7 +749,7 @@
 		</effects>
 	</skill>
 	<skill id="15447" toLevel="1" name="Bleed">
-		<!-- HP decreases from bleeding momentarily. -->
+		<!-- Inflicts Bleed on the target and decreases HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -880,7 +773,7 @@
 		<mpConsume>83</mpConsume>
 		<reuseDelay>6000</reuseDelay>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>70</power>
@@ -901,9 +794,10 @@
 		<isMagic>1</isMagic>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>97</magicLevel>
-		<mpConsume>3</mpConsume>
+		<mpConsume>2</mpConsume>
+		<mpInitialConsume>1</mpInitialConsume>
 	</skill>
-	<skill id="15449" toLevel="1" name="(Wind Strike)">
+	<skill id="15449" toLevel="1" name="Storm Strike">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -918,7 +812,8 @@
 		<isMagic>1</isMagic>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>97</magicLevel>
-		<mpConsume>7</mpConsume>
+		<mpConsume>6</mpConsume>
+		<mpInitialConsume>1</mpInitialConsume>
 		<effects>
 			<effect name="MagicalDamage">
 				<power>400</power>
@@ -926,7 +821,7 @@
 		</effects>
 	</skill>
 	<skill id="15450" toLevel="1" name="Weakness">
-		<!-- P. Atk. decreases momentarily. -->
+		<!-- Momentarily decreases P. Atk. -->
 		<icon>icon.skill4037</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -945,7 +840,8 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>97</magicLevel>
-		<mpConsume>20</mpConsume>
+		<mpConsume>16</mpConsume>
+		<mpInitialConsume>4</mpInitialConsume>
 		<reuseDelay>8000</reuseDelay>
 		<effects>
 			<effect name="PhysicalAttack">
@@ -955,7 +851,7 @@
 		</effects>
 	</skill>
 	<skill id="15451" toLevel="1" name="Bleed">
-		<!-- HP decreases from bleeding momentarily. -->
+		<!-- Inflicts Bleed on the target and decreases HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -975,7 +871,7 @@
 		<magicLevel>97</magicLevel>
 		<mpConsume>112</mpConsume>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>78</power>
@@ -984,7 +880,7 @@
 		</effects>
 	</skill>
 	<skill id="15452" toLevel="1" name="Decrease P. Atk.">
-		<!-- P. Atk. decreases momentarily. -->
+		<!-- Momentarily decreases P. Atk. -->
 		<icon>icon.skill1164</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1031,7 +927,7 @@
 		</effects>
 	</skill>
 	<skill id="15454" toLevel="1" name="Memorable Raid Blessing">
-		<!-- For 2 hr., P. Atk. +5%, M. Atk. +20%, P. Def. +5%, M. Def. +5%, Atk. Spd. +5%, Casting Spd. +5%, Max HP/ MP +5%, and XP/ SP gained through hunting +30%. -->
+		<!-- For 2 h., P. Atk. +5%, M. Atk. +20%, P. Def. +5%, M. Def. +5%, Atk. Spd. +5%, Casting Spd. +5%, Max HP/ MP +5%, acquired XP/ SP while hunting +30%. -->
 		<icon>icon.skilltransform4</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1052,8 +948,8 @@
 		<specialLevel>-2</specialLevel>
 		<staticReuse>true</staticReuse>
 	</skill>
-	<skill id="15455" toLevel="1" name="Sensitive Skin">
-		<!-- Received damage increases due to skin sensitivity. -->
+	<skill id="15455" toLevel="1" name="Thin Skin">
+		<!-- Increases received damage. -->
 		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -1080,8 +976,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="15457" toLevel="2" name="Triol's Reign">
-		<!-- Blood is drained by Triol, one of the 4 Demons of Hell. -->
+	<skill id="15457" toLevel="2" name="Triol's Domination">
+		<!-- Blood is drained by Triol, one of the 4 Demons of Hell, decreasing the character's HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1100,7 +996,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>99</magicLevel>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>450</power>
@@ -1109,7 +1005,7 @@
 		</effects>
 	</skill>
 	<skill id="15458" toLevel="1" name="Memorable Raid Shield">
-		<!-- Defensive shield cast by the Memorable Raid boss unto itself. For 10 min., it only receives a certain amount of damage. -->
+		<!-- A shield cast by the Memorable Raid boss. For 10 min., protects from additional damage. -->
 		<icon>icon.skill0110</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1145,7 +1041,8 @@
 		<isMagic>1</isMagic>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>97</magicLevel>
-		<mpConsume>73</mpConsume>
+		<mpConsume>58</mpConsume>
+		<mpInitialConsume>15</mpInitialConsume>
 		<effects>
 			<effect name="MagicalDamage">
 				<power>450</power>
@@ -1153,7 +1050,7 @@
 		</effects>
 	</skill>
 	<skill id="15460" toLevel="1" name="Poison">
-		<!-- HP decreases from poison momentarily. -->
+		<!-- Instantly decreases HP. -->
 		<icon>icon.skill4036</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1175,7 +1072,7 @@
 		<magicLevel>97</magicLevel>
 		<mpConsume>109</mpConsume>
 		<subordinationAbnormalType>POISON</subordinationAbnormalType>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>350</power>
@@ -1183,7 +1080,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="15461" toLevel="1" name="Drain Energy">
+	<skill id="15461" toLevel="1" name="Drain HP">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -1198,7 +1095,8 @@
 		<isMagic>1</isMagic>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>97</magicLevel>
-		<mpConsume>52</mpConsume>
+		<mpConsume>42</mpConsume>
+		<mpInitialConsume>10</mpInitialConsume>
 		<effects>
 			<effect name="HpDrain">
 				<power>400</power>
@@ -1218,7 +1116,8 @@
 		<isMagic>1</isMagic>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>97</magicLevel>
-		<mpConsume>127</mpConsume>
+		<mpConsume>102</mpConsume>
+		<mpInitialConsume>25</mpInitialConsume>
 		<reuseDelay>8000</reuseDelay>
 		<effects>
 			<effect name="Heal">
@@ -1241,7 +1140,8 @@
 		<isMagic>1</isMagic>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>97</magicLevel>
-		<mpConsume>37</mpConsume>
+		<mpConsume>30</mpConsume>
+		<mpInitialConsume>7</mpInitialConsume>
 		<effects>
 			<effect name="MagicalDamage">
 				<power>450</power>
@@ -1263,92 +1163,13 @@
 		<isMagic>1</isMagic>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>97</magicLevel>
-		<mpConsume>37</mpConsume>
+		<mpConsume>30</mpConsume>
+		<mpInitialConsume>7</mpInitialConsume>
 		<effects>
 			<effect name="DeathLink">
 				<power>350</power>
 			</effect>
 		</effects>
-	</skill>
-	<skill id="15465" toLevel="19" name="Vitality Reward 1 (Quest)">
-		<!-- Level 16: Recovers 1 bar of Vitality. -->
-		<!-- Level 17: Recovers 2 bars of Vitality. -->
-		<!-- Level 18: Recovers 3 bars of Vitality. -->
-		<!-- Level 19: Recovers 4 bars of Vitality. -->
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>TARGET</targetType>
-		<affectScope>SINGLE</affectScope>
-		<castRange>
-			<value level="1">900</value>
-			<value level="2">900</value>
-			<value level="3">900</value>
-			<value level="4">900</value>
-			<value level="5">900</value>
-			<value level="6">900</value>
-			<value level="7">900</value>
-			<value level="8">900</value>
-			<value level="9">900</value>
-			<value level="10">900</value>
-			<value level="11">900</value>
-			<value level="12">900</value>
-			<value level="13">900</value>
-			<value level="14">900</value>
-			<value level="15">-1</value>
-			<value level="16">-1</value> <!-- FIXME: AUTO GENERATED LEVEL -->
-			<value level="17">-1</value> <!-- FIXME: AUTO GENERATED LEVEL -->
-			<value level="18">-1</value> <!-- FIXME: AUTO GENERATED LEVEL -->
-			<value level="19">-1</value> <!-- FIXME: AUTO GENERATED LEVEL -->
-		</castRange>
-		<effectPoint>
-			<value level="1">100</value>
-			<value level="2">100</value>
-			<value level="3">100</value>
-			<value level="4">100</value>
-			<value level="5">100</value>
-			<value level="6">100</value>
-			<value level="7">100</value>
-			<value level="8">100</value>
-			<value level="9">100</value>
-			<value level="10">100</value>
-			<value level="11">100</value>
-			<value level="12">100</value>
-			<value level="13">100</value>
-			<value level="14">100</value>
-			<value level="15">100</value>
-			<value level="16">0</value>
-			<value level="17">0</value>
-			<value level="18">0</value>
-			<value level="19">0</value>
-		</effectPoint>
-		<effectRange>
-			<value level="1">1400</value>
-			<value level="2">1400</value>
-			<value level="3">1400</value>
-			<value level="4">1400</value>
-			<value level="5">1400</value>
-			<value level="6">1400</value>
-			<value level="7">1400</value>
-			<value level="8">1400</value>
-			<value level="9">1400</value>
-			<value level="10">1400</value>
-			<value level="11">1400</value>
-			<value level="12">1400</value>
-			<value level="13">1400</value>
-			<value level="14">1400</value>
-			<value level="15">-1</value>
-			<value level="16">-1</value> <!-- FIXME: AUTO GENERATED LEVEL -->
-			<value level="17">-1</value> <!-- FIXME: AUTO GENERATED LEVEL -->
-			<value level="18">-1</value> <!-- FIXME: AUTO GENERATED LEVEL -->
-			<value level="19">-1</value> <!-- FIXME: AUTO GENERATED LEVEL -->
-		</effectRange>
-		<hitCancelTime>0</hitCancelTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<conditions>
-			<condition name="CanUseVitalityIncreaseItem" />
-		</conditions>
 	</skill>
 	<skill id="15466" toLevel="1" name="Triol's CON Increase">
 		<!-- Max HP +200%. -->
@@ -1392,7 +1213,7 @@
 		</effects>
 	</skill>
 	<skill id="15469" toLevel="1" name="Rites for Triol">
-		<!-- For 60 min., HP Recovery Bonus +20%. -->
+		<!-- For 60 min., HP Recovery Rate +20%. -->
 		<icon>icon.skill1044</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1429,8 +1250,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="15471" toLevel="1" name="Appearance Modification (No-grade) (Raid)">
-		<!-- Changed to the appearance of a No-grade item. -->
+	<skill id="15471" toLevel="1" name="No-grade Appearance Modification (Raid)">
+		<!-- No-grade Appearance Modification (Raid) -->
 		<icon>BranchSys2.icon.br_royal_crown_of_vesper_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1450,8 +1271,8 @@
 		<reuseDelay>2000</reuseDelay>
 		<specialLevel>-3</specialLevel>
 	</skill>
-	<skill id="15472" toLevel="1" name="Appearance Modification (D-grade) (Raid)">
-		<!-- Changed to the appearance of a D-grade item. -->
+	<skill id="15472" toLevel="1" name="D-grade Appearance Modification (Raid)">
+		<!-- D-grade Appearance Modification (Raid) -->
 		<icon>BranchSys2.icon.br_royal_crown_of_vesper_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1471,8 +1292,8 @@
 		<reuseDelay>2000</reuseDelay>
 		<specialLevel>-3</specialLevel>
 	</skill>
-	<skill id="15473" toLevel="1" name="Appearance Modification (C-grade) (Raid)">
-		<!-- Changed to the appearance of a C-grade item. -->
+	<skill id="15473" toLevel="1" name="C-grade Appearance Modification (Raid)">
+		<!-- C-grade Appearance Modification (Raid) -->
 		<icon>BranchSys2.icon.br_royal_crown_of_vesper_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1492,8 +1313,8 @@
 		<reuseDelay>2000</reuseDelay>
 		<specialLevel>-3</specialLevel>
 	</skill>
-	<skill id="15474" toLevel="1" name="Appearance Modification (B-grade) (Raid)">
-		<!-- Changed to the appearance of a B-grade item. -->
+	<skill id="15474" toLevel="1" name="B-grade Appearance Modification (Raid)">
+		<!-- B-grade Appearance Modification (Raid) -->
 		<icon>BranchSys2.icon.br_royal_crown_of_vesper_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1513,8 +1334,8 @@
 		<reuseDelay>2000</reuseDelay>
 		<specialLevel>-3</specialLevel>
 	</skill>
-	<skill id="15475" toLevel="1" name="Appearance Modification (A-grade) (Raid)">
-		<!-- Changed to the appearance of an A-grade item. -->
+	<skill id="15475" toLevel="1" name="A-grade Appearance Modification (Raid)">
+		<!-- A-grade Appearance Modification (Raid) -->
 		<icon>BranchSys2.icon.br_royal_crown_of_vesper_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1566,7 +1387,7 @@
 		</effects>
 	</skill>
 	<skill id="15477" toLevel="1" name="Corrosive Acid Spray">
-		<!-- P. Def. and M. Def. decreased. -->
+		<!-- Decreases P./ M. Def. -->
 		<icon>icon.skill0122</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1598,7 +1419,7 @@
 		</effects>
 	</skill>
 	<skill id="15478" toLevel="1" name="Spread Disease">
-		<!-- HP decreases from disease momentarily. -->
+		<!-- Instantly decreases HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1617,7 +1438,7 @@
 		<isMagic>1</isMagic>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>55</magicLevel>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="HealPercent">
 				<power>-20</power>
@@ -1629,7 +1450,7 @@
 		</effects>
 	</skill>
 	<skill id="15479" toLevel="1" name="Vomit Mucus">
-		<!-- P. Accuracy decreased due to mucus. -->
+		<!-- Decreases enemy's P. Accuracy. -->
 		<icon>icon.skill1222</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1673,7 +1494,7 @@
 		<isMagic>1</isMagic>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>57</magicLevel>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>100</power>
@@ -1682,7 +1503,7 @@
 		</effects>
 	</skill>
 	<skill id="15481" toLevel="1" name="Shoot Spider Web">
-		<!-- The web decreases Speed by 10%. -->
+		<!-- The target's Speed -10%. -->
 		<icon>icon.skill0102</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1713,288 +1534,137 @@
 		<operateType>A1</operateType>
 		<hitTime>10000</hitTime>
 	</skill>
-	<skill id="15483" toLevel="1" name="Destroy">
-		<!-- P. Atk. On a single enemy. -->
+	<skill id="15483" toLevel="1" name="Annihilation">
+		<!-- Inflicts P. damage on a single target. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<castRange>40</castRange>
 		<coolTime>500</coolTime>
 		<effectPoint>-100</effectPoint>
-		<effectRange>100</effectRange>
 		<hitTime>1500</hitTime>
 		<mpConsume>10</mpConsume>
-		<nextAction>ATTACK</nextAction>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>28833</power> <!-- Fix: Retail Missed -->
-				<overHit>true</overHit>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="15484" toLevel="1" name="Lightning">
-		<!-- M. Atk. On a single enemy. -->
+		<!-- Deals M. damage to a single target. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
-		<targetType>ENEMY</targetType>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectScope>RANGE</affectScope>
 		<castRange>600</castRange>
 		<coolTime>500</coolTime>
 		<effectPoint>-100</effectPoint>
-		<effectRange>900</effectRange>
 		<hitTime>1500</hitTime>
 		<isMagic>1</isMagic>
 		<mpConsume>10</mpConsume>
-		<nextAction>CAST</nextAction>
-		<effects>
-			<effect name="MagicalDamage">
-				<power>553</power>
-			</effect>
-		</effects>
 	</skill>
-	<skill id="15485" toLevel="1" name="Eliminate">
-		<!-- P. Atk. On a single enemy. -->
+	<skill id="15485" toLevel="1" name="Contaminated Atelia Gas">
+		<!-- Inflicts P. damage on a single target. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<castRange>40</castRange>
 		<coolTime>500</coolTime>
 		<effectPoint>-100</effectPoint>
-		<effectRange>100</effectRange>
 		<hitTime>1500</hitTime>
 		<mpConsume>10</mpConsume>
-		<nextAction>ATTACK</nextAction>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>28833</power> <!-- Fix: Retail Missed -->
-				<overHit>true</overHit>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="15486" toLevel="1" name="Straight Blow">
 		<!-- Bleed on a single enemy. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
-		<targetType>ENEMY</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>10</abnormalTime>
-		<abnormalType>POISON</abnormalType>
-		<abnormalVisualEffect>DOT_POISON</abnormalVisualEffect>
-		<activateRate>100</activateRate>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
 		<castRange>40</castRange>
 		<coolTime>500</coolTime>
 		<effectPoint>-100</effectPoint>
-		<effectRange>1100</effectRange>
 		<hitTime>750</hitTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>1</isMagic>
 		<mpConsume>10</mpConsume>
-		<trait>POISON</trait>
-		<effects>
-			<effect name="DamOverTime">
-				<power>1000</power>
-				<ticks>5</ticks>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="15487" toLevel="1" name="Disarray">
-		<!-- P. Atk. On a single enemy. -->
+		<!-- Inflicts P. damage on a single target. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<castRange>40</castRange>
 		<coolTime>500</coolTime>
 		<effectPoint>-100</effectPoint>
-		<effectRange>100</effectRange>
 		<hitTime>1500</hitTime>
 		<mpConsume>10</mpConsume>
-		<nextAction>ATTACK</nextAction>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>28833</power> <!-- Fix: Retail Missed -->
-				<overHit>true</overHit>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="15488" toLevel="1" name="Penetrate">
-		<!-- P. Atk. On a single enemy. -->
+		<!-- Inflicts P. damage on a single target. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<castRange>40</castRange>
 		<coolTime>500</coolTime>
 		<effectPoint>-100</effectPoint>
-		<effectRange>100</effectRange>
 		<hitTime>1500</hitTime>
 		<mpConsume>10</mpConsume>
-		<nextAction>ATTACK</nextAction>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>28833</power> <!-- Fix: Retail Missed -->
-				<overHit>true</overHit>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="15489" toLevel="1" name="Vivacity">
 		<!-- Increases P. Def. for 5 sec. -->
 		<icon>icon.skill1040</icon>
 		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>5</abnormalTime>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
 		<coolTime>500</coolTime>
 		<effectPoint>100</effectPoint>
 		<hitTime>750</hitTime>
-		<magicCriticalRate>-5</magicCriticalRate>
 		<mpConsume>10</mpConsume>
-		<specialLevel>-1</specialLevel>
-		<effects>
-			<effect name="PhysicalDefence">
-				<amount>100</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="15490" toLevel="1" name="Rush">
 		<!-- Rush toward enemy. -->
 		<icon>icon.skill0000</icon>
-		<operateType>DA1</operateType>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
+		<operateType>A1</operateType>
 		<castRange>600</castRange>
 		<effectPoint>-100</effectPoint>
-		<effectRange>600</effectRange>
-		<hitTime>0</hitTime>
 		<mpConsume>10</mpConsume>
-		<nextAction>ATTACK</nextAction>
-		<conditions>
-			<condition name="OpCheckCastRange">
-				<distance>200</distance>
-			</condition>
-		</conditions>
 	</skill>
 	<skill id="15491" toLevel="1" name="Deadly Weapon">
-		<!-- P. Atk. On a single enemy. -->
+		<!-- Inflicts P. damage on a single target. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
 		<castRange>40</castRange>
 		<coolTime>500</coolTime>
 		<effectPoint>-100</effectPoint>
-		<effectRange>100</effectRange>
 		<hitTime>1500</hitTime>
 		<mpConsume>10</mpConsume>
-		<nextAction>ATTACK</nextAction>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>28833</power> <!-- Fix: Retail Missed -->
-				<overHit>true</overHit>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="15492" toLevel="1" name="Immediate Response">
 		<!-- Poison on a single enemy. -->
 		<icon>icon.skill4035</icon>
 		<operateType>A2</operateType>
-		<targetType>ENEMY</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>10</abnormalTime>
-		<abnormalType>POISON</abnormalType>
-		<abnormalVisualEffect>DOT_POISON</abnormalVisualEffect>
-		<activateRate>100</activateRate>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
 		<castRange>600</castRange>
 		<coolTime>500</coolTime>
 		<effectPoint>-100</effectPoint>
-		<effectRange>1100</effectRange>
 		<hitTime>1500</hitTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>1</isMagic>
 		<mpConsume>10</mpConsume>
-		<trait>POISON</trait>
-		<effects>
-			<effect name="DamOverTime">
-				<power>1000</power>
-				<ticks>5</ticks>
-			</effect>
-		</effects>
 	</skill>
-	<skill id="15493" toLevel="1" name="Forward March">
-		<!-- Rush toward enemy. -->
+	<skill id="15493" toLevel="1" name="Charge">
+		<!-- Attacks the target. -->
 		<icon>icon.skill0000</icon>
-		<operateType>DA1</operateType>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
+		<operateType>A2</operateType>
 		<castRange>600</castRange>
 		<effectPoint>-100</effectPoint>
-		<effectRange>600</effectRange>
-		<hitTime>0</hitTime>
 		<mpConsume>10</mpConsume>
-		<nextAction>ATTACK</nextAction>
-		<conditions>
-			<condition name="OpCheckCastRange">
-				<distance>200</distance>
-			</condition>
-		</conditions>
 	</skill>
 	<skill id="15494" toLevel="1" name="Strategic Response">
 		<!-- Increases Atk. Spd. for 5 sec. -->
 		<icon>icon.skill1086</icon>
 		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>5</abnormalTime>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
 		<coolTime>500</coolTime>
 		<effectPoint>100</effectPoint>
 		<hitTime>750</hitTime>
 		<isMagic>1</isMagic>
-		<magicCriticalRate>-5</magicCriticalRate>
 		<mpConsume>10</mpConsume>
-		<specialLevel>-1</specialLevel>
-		<effects>
-			<effect name="PhysicalAttackSpeed">
-				<amount>100</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="15495" toLevel="1" name="Ingenious Response">
 		<!-- Increases P. Def. for 5 sec. -->
 		<icon>icon.skill1040</icon>
 		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>5</abnormalTime>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
 		<coolTime>500</coolTime>
 		<effectPoint>100</effectPoint>
 		<hitTime>750</hitTime>
-		<magicCriticalRate>-5</magicCriticalRate>
 		<mpConsume>10</mpConsume>
-		<specialLevel>-1</specialLevel>
-		<effects>
-			<effect name="PhysicalDefence">
-				<amount>100</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="15496" toLevel="1" name="Travis' Authority">
-		<!-- AoE M. Atk. On target's area. -->
+		<!-- AoE M. Atk. on target's area. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<castRange>600</castRange>
@@ -2004,8 +1674,8 @@
 		<isMagic>1</isMagic>
 		<mpConsume>10</mpConsume>
 	</skill>
-	<skill id="15497" toLevel="1" name="Summon Royal Guard">
-		<!-- Summons Royal Guard Member. -->
+	<skill id="15497" toLevel="1" name="Royal Guard Member's power.">
+		<!-- Royal Guard Member's power. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<coolTime>500</coolTime>
@@ -2013,14 +1683,14 @@
 		<mpConsume>10</mpConsume>
 	</skill>
 	<skill id="15498" toLevel="1" name="Dragon Defender">
-		<!-- For 2 hr., Atk. Spd. +10%, Casting Spd. +10%, Max HP/ MP +10%, and Speed +10. -->
+		<!-- For 2 h., Atk. Spd. +10%, Casting Spd. +10%, Max HP/ MP +10%, Speed +10%. -->
 		<icon>icon.skill4689</icon>
 		<operateType>A2</operateType>
 		<effectPoint>1</effectPoint>
 		<isMagic>4</isMagic>
 		<reuseDelay>1000</reuseDelay>
 	</skill>
-	<skill id="15499" toLevel="1" name="Energy of Life">
+	<skill id="15499" toLevel="1" name="Inspiration of Life">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<castRange>2000</castRange>

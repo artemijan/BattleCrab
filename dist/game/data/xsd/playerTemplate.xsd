@@ -7,7 +7,7 @@
 					<xs:simpleType>
 						<xs:restriction base="xs:nonNegativeInteger">
 							<xs:minInclusive value="0" />
-							<xs:maxInclusive value="191" />
+							<xs:maxInclusive value="263" />
 						</xs:restriction>
 					</xs:simpleType>
 				</xs:element>
@@ -20,8 +20,6 @@
 							<xs:element type="xs:nonNegativeInteger" name="baseMEN" minOccurs="1" maxOccurs="1" />
 							<xs:element type="xs:nonNegativeInteger" name="baseDEX" minOccurs="1" maxOccurs="1" />
 							<xs:element type="xs:nonNegativeInteger" name="baseWIT" minOccurs="1" maxOccurs="1" />
-							<xs:element type="xs:nonNegativeInteger" name="baseLUC" minOccurs="1" maxOccurs="1" />
-							<xs:element type="xs:nonNegativeInteger" name="baseCHA" minOccurs="1" maxOccurs="1" />
 							<xs:element type="xs:integer" name="physicalAbnormalResist" minOccurs="0" maxOccurs="1" />
 							<xs:element type="xs:integer" name="magicAbnormalResist" minOccurs="0" maxOccurs="1" />
 							<xs:element name="creationPoints" minOccurs="1" maxOccurs="1">
@@ -122,7 +120,7 @@
 				<xs:element name="lvlUpgainData" minOccurs="1" maxOccurs="1">
 					<xs:complexType>
 						<xs:sequence maxOccurs="1" minOccurs="1">
-							<xs:element name="level" maxOccurs="111" minOccurs="111">
+							<xs:element name="level" minOccurs="99" maxOccurs="99">
 								<xs:complexType>
 									<xs:sequence maxOccurs="1" minOccurs="1">
 										<xs:element type="xs:decimal" name="hp" minOccurs="1" maxOccurs="1" />
@@ -136,7 +134,7 @@
 										<xs:simpleType>
 											<xs:restriction base="xs:positiveInteger">
 												<xs:minInclusive value="1" />
-												<xs:maxInclusive value="111" />
+												<xs:maxInclusive value="107" />
 											</xs:restriction>
 										</xs:simpleType>
 									</xs:attribute>

@@ -21,12 +21,11 @@
 package handlers.chat.commands.admin;
 
 import org.l2jmobius.gameserver.data.xml.OptionData;
+import org.l2jmobius.gameserver.entity.WorldObject;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
 import org.l2jmobius.gameserver.handler.IAdminCommandHandler;
-import org.l2jmobius.gameserver.model.WorldObject;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.item.instance.Item;
-import org.l2jmobius.gameserver.model.options.Options;
-import org.l2jmobius.gameserver.model.options.VariationInstance;
+import org.l2jmobius.gameserver.mechanics.options.VariationInstance;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 
 /**
@@ -86,30 +85,39 @@ public class AdminAugment implements IAdminCommandHandler
 			return false;
 		}
 		
-		final boolean firstSlot = !splitCommand[2].equals("2");
-		final Options option = OptionData.getInstance().getOptions(optionId);
+		final int option1 = splitCommand[2].equals("1") ? optionId : 0;
+		final int option2 = splitCommand[2].equals("2") ? optionId : 0;
+		final int option3 = splitCommand[2].equals("3") ? optionId : 0;
 		final VariationInstance newVariation;
 		if (item.isAugmented())
 		{
-			final VariationInstance oldVariation = item.getAugmentation();
-			if (firstSlot)
+			final VariationInstance oldAugment = item.getAugmentation();
+			if (option1 > 0)
 			{
-				newVariation = new VariationInstance(0, option, OptionData.getInstance().getOptions(oldVariation.getOption2Id()));
+				newVariation = new VariationInstance(0, option1, oldAugment.getOption2Id(), oldAugment.getOption3Id());
 			}
-			else
+			else if (option2 > 0)
 			{
-				newVariation = new VariationInstance(0, OptionData.getInstance().getOptions(oldVariation.getOption1Id()), option);
+				newVariation = new VariationInstance(0, oldAugment.getOption1Id(), option2, oldAugment.getOption3Id());
+			}
+			else // Option 3.
+			{
+				newVariation = new VariationInstance(0, oldAugment.getOption1Id(), oldAugment.getOption2Id(), option3);
 			}
 			
 			item.removeAugmentation();
 		}
-		else if (firstSlot)
+		else if (option1 > 0)
 		{
-			newVariation = new VariationInstance(0, option, null);
+			newVariation = new VariationInstance(0, OptionData.getInstance().getOptions(option1), null, null);
 		}
-		else
+		else if (option2 > 0)
 		{
-			newVariation = new VariationInstance(0, null, option);
+			newVariation = new VariationInstance(0, null, OptionData.getInstance().getOptions(option2), null);
+		}
+		else // Option 3.
+		{
+			newVariation = new VariationInstance(0, null, null, OptionData.getInstance().getOptions(option3));
 		}
 		
 		item.setAugmentation(newVariation, true);

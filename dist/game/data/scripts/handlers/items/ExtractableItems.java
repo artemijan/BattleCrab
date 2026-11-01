@@ -29,18 +29,24 @@ import java.util.Map.Entry;
 import org.l2jmobius.commons.util.Rnd;
 import org.l2jmobius.gameserver.config.RatesConfig;
 import org.l2jmobius.gameserver.data.xml.ItemData;
+import org.l2jmobius.gameserver.entity.actor.Playable;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.request.AutoPeelRequest;
+import org.l2jmobius.gameserver.entity.item.EtcItem;
+import org.l2jmobius.gameserver.entity.item.ItemTemplate;
+import org.l2jmobius.gameserver.entity.item.enums.ItemProcessType;
+import org.l2jmobius.gameserver.entity.item.enums.SpecialItemType;
+import org.l2jmobius.gameserver.entity.item.holders.ExtractableProduct;
+import org.l2jmobius.gameserver.entity.item.holders.ItemHolder;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
 import org.l2jmobius.gameserver.handler.IItemHandler;
 import org.l2jmobius.gameserver.managers.DailyResetManager;
-import org.l2jmobius.gameserver.model.actor.Playable;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.item.EtcItem;
-import org.l2jmobius.gameserver.model.item.ItemTemplate;
-import org.l2jmobius.gameserver.model.item.enums.ItemProcessType;
-import org.l2jmobius.gameserver.model.item.holders.ExtractableProduct;
-import org.l2jmobius.gameserver.model.item.instance.Item;
 import org.l2jmobius.gameserver.network.SystemMessageId;
+import org.l2jmobius.gameserver.network.serverpackets.ExPCCafePointInfo;
 import org.l2jmobius.gameserver.network.serverpackets.InventoryUpdate;
 import org.l2jmobius.gameserver.network.serverpackets.SystemMessage;
+import org.l2jmobius.gameserver.network.serverpackets.autopeel.ExResultItemAutoPeel;
+import org.l2jmobius.gameserver.network.serverpackets.autopeel.ExStopItemAutoPeel;
 
 /**
  * Extractable Items handler.
@@ -53,11 +59,10 @@ public class ExtractableItems implements IItemHandler
 	{
 		if (!playable.isPlayer())
 		{
-			playable.sendPacket(SystemMessageId.YOUR_PET_CANNOT_CARRY_THIS_ITEM);
+			playable.sendPacket(SystemMessageId.THIS_ITEM_CANNOT_BE_TRANSFERRED_TO_A_GUARDIAN);
 			return false;
 		}
 		
-		final Player player = playable.asPlayer();
 		final EtcItem etcitem = (EtcItem) item.getTemplate();
 		final List<ExtractableProduct> exitems = etcitem.getExtractableItems();
 		if (exitems == null)
@@ -66,9 +71,10 @@ public class ExtractableItems implements IItemHandler
 			return false;
 		}
 		
+		final Player player = playable.asPlayer();
 		if (!player.isInventoryUnder80(false))
 		{
-			player.sendPacket(SystemMessageId.YOU_VE_EXCEEDED_THE_LIMIT_AND_CANNOT_RETRIEVE_THE_ITEM_PLEASE_CHECK_YOUR_LIMIT_IN_THE_INVENTORY);
+			player.sendPacket(SystemMessageId.NOT_ENOUGH_SPACE_IN_INVENTORY_UNABLE_TO_PROCESS_THIS_REQUEST_UNTIL_YOUR_INVENTORY_S_WEIGHT_IS_LESS_THAN_80_AND_SLOT_COUNT_IS_LESS_THAN_90_OF_CAPACITY);
 			return false;
 		}
 		
@@ -78,6 +84,7 @@ public class ExtractableItems implements IItemHandler
 			return false;
 		}
 		
+		boolean specialReward = false;
 		final Map<Item, Long> extractedItems = new HashMap<>();
 		final List<Item> enchantedItems = new ArrayList<>();
 		if (etcitem.getExtractableCountMin() > 0)
@@ -114,6 +121,32 @@ public class ExtractableItems implements IItemHandler
 						
 						if (alreadyExtracted && (exitems.size() >= etcitem.getExtractableCountMax()))
 						{
+							continue;
+						}
+						
+						if (expi.getId() == -1) // Prime points
+						{
+							player.setPrimePoints(player.getPrimePoints() + (int) createItemAmount);
+							player.sendMessage("You have obtained " + (createItemAmount / 100) + " Euro!");
+							specialReward = true;
+							continue;
+						}
+						else if (expi.getId() == SpecialItemType.PC_CAFE_POINTS.getClientId())
+						{
+							final int currentPoints = player.getPcCafePoints();
+							final int upgradePoints = player.getPcCafePoints() + (int) createItemAmount;
+							player.setPcCafePoints(upgradePoints);
+							final SystemMessage message = new SystemMessage(SystemMessageId.YOU_HAVE_RECEIVED_S1_POINT_S_AS_A_DAILY_REWARD_FOR_USING_BLESSING_OF_ABUNDANCE).addInt((int) createItemAmount);
+							player.sendPacket(message);
+							player.sendPacket(new ExPCCafePointInfo(currentPoints, upgradePoints, 1));
+							specialReward = true;
+							continue;
+						}
+						else if (expi.getId() == SpecialItemType.HONOR_COINS.getClientId())
+						{
+							player.setHonorCoins(player.getHonorCoins() + (int) createItemAmount);
+							player.sendMessage("You have obtained " + (createItemAmount) + " Honor Coin.");
+							specialReward = true;
 							continue;
 						}
 						
@@ -173,6 +206,32 @@ public class ExtractableItems implements IItemHandler
 						continue;
 					}
 					
+					if (expi.getId() == -1) // Prime points
+					{
+						player.setPrimePoints(player.getPrimePoints() + (int) createItemAmount);
+						player.sendMessage("You have obtained " + (createItemAmount / 100) + " Euro!");
+						specialReward = true;
+						continue;
+					}
+					else if (expi.getId() == SpecialItemType.PC_CAFE_POINTS.getClientId())
+					{
+						final int currentPoints = player.getPcCafePoints();
+						final int upgradePoints = player.getPcCafePoints() + (int) createItemAmount;
+						player.setPcCafePoints(upgradePoints);
+						final SystemMessage message = new SystemMessage(SystemMessageId.YOU_HAVE_RECEIVED_S1_POINT_S_AS_A_DAILY_REWARD_FOR_USING_BLESSING_OF_ABUNDANCE).addInt((int) createItemAmount);
+						player.sendPacket(message);
+						player.sendPacket(new ExPCCafePointInfo(currentPoints, upgradePoints, 1));
+						specialReward = true;
+						continue;
+					}
+					else if (expi.getId() == SpecialItemType.HONOR_COINS.getClientId())
+					{
+						player.setHonorCoins(player.getHonorCoins() + (int) createItemAmount);
+						player.sendMessage("You have obtained " + (createItemAmount) + " Honor Coin.");
+						specialReward = true;
+						continue;
+					}
+					
 					final ItemTemplate template = ItemData.getInstance().getTemplate(expi.getId());
 					if (template == null)
 					{
@@ -210,9 +269,9 @@ public class ExtractableItems implements IItemHandler
 			}
 		}
 		
-		if (extractedItems.isEmpty())
+		if (extractedItems.isEmpty() && !specialReward)
 		{
-			player.sendPacket(SystemMessageId.THERE_WAS_NOTHING_FOUND_INSIDE);
+			player.sendPacket(SystemMessageId.FAILED_TO_CHANGE_THE_ITEM);
 		}
 		
 		if (!enchantedItems.isEmpty())
@@ -228,7 +287,37 @@ public class ExtractableItems implements IItemHandler
 		
 		for (Entry<Item, Long> entry : extractedItems.entrySet())
 		{
-			sendMessage(player, entry.getKey(), entry.getValue().longValue());
+			sendMessage(player, entry.getKey(), entry.getValue());
+		}
+		
+		final AutoPeelRequest request = player.getRequest(AutoPeelRequest.class);
+		if (request != null)
+		{
+			if (request.isProcessing())
+			{
+				request.setProcessing(false);
+				final List<ItemHolder> rewards = new ArrayList<>();
+				for (Entry<Item, Long> entry : extractedItems.entrySet())
+				{
+					rewards.add(new ItemHolder(entry.getKey().getId(), entry.getValue()));
+				}
+				
+				player.sendPacket(new ExResultItemAutoPeel(true, request.getTotalPeelCount(), request.getRemainingPeelCount() - 1, rewards));
+			}
+			else
+			{
+				player.sendPacket(new ExStopItemAutoPeel(false));
+			}
+		}
+		else // Fixes last auto peel not shown. No effect if auto peel window is closed.
+		{
+			final List<ItemHolder> rewards = new ArrayList<>();
+			for (Entry<Item, Long> entry : extractedItems.entrySet())
+			{
+				rewards.add(new ItemHolder(entry.getKey().getId(), entry.getValue()));
+			}
+			
+			player.sendPacket(new ExResultItemAutoPeel(true, 0, 0, rewards));
 		}
 		
 		return true;
@@ -236,14 +325,7 @@ public class ExtractableItems implements IItemHandler
 	
 	private void addItem(Map<Item, Long> extractedItems, Item newItem, long count)
 	{
-		if (extractedItems.containsKey(newItem))
-		{
-			extractedItems.put(newItem, extractedItems.get(newItem) + count);
-		}
-		else
-		{
-			extractedItems.put(newItem, count);
-		}
+		extractedItems.merge(newItem, count, Long::sum);
 	}
 	
 	private void sendMessage(Player player, Item item, long count)
@@ -251,13 +333,13 @@ public class ExtractableItems implements IItemHandler
 		final SystemMessage sm;
 		if (count > 1)
 		{
-			sm = new SystemMessage(SystemMessageId.YOU_HAVE_OBTAINED_S2_S1);
+			sm = new SystemMessage(SystemMessageId.YOU_HAVE_OBTAINED_S1_X_S2);
 			sm.addItemName(item);
 			sm.addLong(count);
 		}
 		else if (item.isEnchanted())
 		{
-			sm = new SystemMessage(SystemMessageId.YOU_HAVE_OBTAINED_A_S1_S2);
+			sm = new SystemMessage(SystemMessageId.YOU_HAVE_OBTAINED_S1_S2);
 			sm.addInt(item.getEnchantLevel());
 			sm.addItemName(item);
 		}

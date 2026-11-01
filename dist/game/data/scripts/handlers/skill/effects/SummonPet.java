@@ -18,21 +18,23 @@ package handlers.skill.effects;
 
 import java.util.logging.Level;
 
+import org.l2jmobius.gameserver.data.enums.EvolveLevel;
 import org.l2jmobius.gameserver.data.holders.PetData;
 import org.l2jmobius.gameserver.data.xml.NpcData;
 import org.l2jmobius.gameserver.data.xml.PetDataTable;
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.instance.Pet;
-import org.l2jmobius.gameserver.model.actor.templates.NpcTemplate;
-import org.l2jmobius.gameserver.model.effects.AbstractEffect;
-import org.l2jmobius.gameserver.model.effects.EffectType;
-import org.l2jmobius.gameserver.model.item.holders.PetItemHolder;
-import org.l2jmobius.gameserver.model.item.instance.Item;
-import org.l2jmobius.gameserver.model.skill.Skill;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.holders.creature.PetEvolveHolder;
+import org.l2jmobius.gameserver.entity.actor.instance.Pet;
+import org.l2jmobius.gameserver.entity.actor.templates.NpcTemplate;
+import org.l2jmobius.gameserver.entity.item.holders.PetItemHolder;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
+import org.l2jmobius.gameserver.mechanics.effects.AbstractEffect;
+import org.l2jmobius.gameserver.mechanics.effects.EffectType;
+import org.l2jmobius.gameserver.mechanics.skill.BuffInfo;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
 import org.l2jmobius.gameserver.network.SystemMessageId;
-import org.l2jmobius.gameserver.network.serverpackets.PetItemList;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * Summon Pet effect implementation.
@@ -65,10 +67,9 @@ public class SummonPet extends AbstractEffect
 		}
 		
 		final Player player = effector.asPlayer();
-		
 		if (player.hasPet() || player.isMounted())
 		{
-			player.sendPacket(SystemMessageId.YOU_ALREADY_HAVE_A_PET);
+			player.sendPacket(SystemMessageId.YOU_ALREADY_HAVE_A_GUARDIAN);
 			return;
 		}
 		
@@ -86,7 +87,8 @@ public class SummonPet extends AbstractEffect
 			return;
 		}
 		
-		final PetData petData = PetDataTable.getInstance().getPetDataByItemId(collar.getId());
+		final PetEvolveHolder evolveData = player.getPetEvolve(collar.getObjectId());
+		final PetData petData = evolveData.getEvolve() == EvolveLevel.None ? PetDataTable.getInstance().getPetDataByEvolve(collar.getId(), evolveData.getEvolve()) : PetDataTable.getInstance().getPetDataByEvolve(collar.getId(), evolveData.getEvolve(), evolveData.getIndex());
 		if ((petData == null) || (petData.getNpcId() == -1))
 		{
 			return;
@@ -94,28 +96,30 @@ public class SummonPet extends AbstractEffect
 		
 		final NpcTemplate npcTemplate = NpcData.getInstance().getTemplate(petData.getNpcId());
 		final Pet pet = Pet.spawnPet(npcTemplate, player, collar);
-		
+		player.setPet(pet);
 		pet.setShowSummonAnimation(true);
+		
+		// Pets must have their master buffs upon spawn.
+		for (BuffInfo effect : player.getEffectList().getEffects())
+		{
+			final Skill sk = effect.getSkill();
+			if (!sk.hasNegativeEffect() && !sk.isTransformation() && sk.isSharedWithSummon())
+			{
+				sk.applyEffects(player, pet, false, effect.getTime());
+			}
+		}
+		
 		if (!pet.isRespawned())
 		{
 			pet.fullRestore();
 			pet.getStat().setExp(pet.getExpForThisLevel());
 			pet.setCurrentFed(pet.getMaxFed());
-		}
-		
-		pet.setRunning();
-		
-		if (!pet.isRespawned())
-		{
 			pet.storeMe();
 		}
 		
+		pet.setRunning();
 		collar.setEnchantLevel(pet.getLevel());
-		player.setPet(pet);
 		pet.spawnMe(player.getX() + 50, player.getY() + 100, player.getZ());
 		pet.startFeed();
-		pet.setFollowStatus(true);
-		pet.getOwner().sendPacket(new PetItemList(pet.getInventory().getItems()));
-		pet.broadcastStatusUpdate();
 	}
 }

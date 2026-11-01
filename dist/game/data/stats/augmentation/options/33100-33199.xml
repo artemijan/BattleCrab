@@ -44,28 +44,6 @@
 	</option>
 	<option id="33121" name="option_id_33121">
 	</option>
-	<option id="33122" name="option_id_33122">
-	</option>
-	<option id="33123" name="option_id_33123">
-	</option>
-	<option id="33124" name="option_id_33124">
-	</option>
-	<option id="33125" name="option_id_33125">
-	</option>
-	<option id="33126" name="option_id_33126">
-	</option>
-	<option id="33127" name="option_id_33127">
-	</option>
-	<option id="33128" name="option_id_33128">
-	</option>
-	<option id="33129" name="option_id_33129">
-	</option>
-	<option id="33130" name="option_id_33130">
-	</option>
-	<option id="33131" name="option_id_33131">
-	</option>
-	<option id="33132" name="option_id_33132">
-	</option>
 	<option id="33133" name="option_id_33133">
 	</option>
 	<option id="33134" name="option_id_33134">
@@ -89,8 +67,10 @@
 	<option id="33143" name="option_id_33143">
 	</option>
 	<option id="33144" name="option_id_33144">
+		<!-- When enchanted to +7, can be exchanged for Savior's Shining Earring. -->
 	</option>
 	<option id="33145" name="option_id_33145">
+		<!-- HP Recovery Rate +20, MP Recovery Rate +5 -->
 	</option>
 	<option id="33146" name="option_id_33146">
 	</option>

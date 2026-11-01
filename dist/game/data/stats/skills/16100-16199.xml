@@ -14,7 +14,7 @@
 		<magicLevel>85</magicLevel>
 	</skill>
 	<skill id="16101" toLevel="1" name="Tauti">
-		<!-- One of Bremnon's weapons, named by Shilen as the Lord of Hellfire. With its own ego and the ability to control living beings' emotions, Tauti is manipulating the class warfare among the races in the Seed in order to evolve itself and complete the sacrifices for Shilen. -->
+		<!-- One of Bremnon's weapons, named by Shillien's the Lord of Hellfire. With its own ego and the ability to control living beings' emotions, Tauti is manipulating the class warfare among the races in the Seed in order to evolve itself and complete the sacrifices for Shillien. -->
 		<icon>icon.skillboss</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -26,38 +26,29 @@
 		</effects>
 	</skill>
 	<skill id="16102" toLevel="1" name="Dark Storm">
-		<!-- Powerful magical attack on target and nearby enemies. -->
+		<!-- Deals a lot of magic damage to the target and nearby enemies. -->
 		<icon>icon.skill1167</icon>
 		<operateType>A1</operateType>
-		<targetType>ENEMY</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<affectLimit>40-80</affectLimit>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>300</affectRange>
-		<affectScope>RANGE</affectScope>
 		<castRange>900</castRange>
 		<coolTime>500</coolTime>
 		<effectPoint>-264</effectPoint>
-		<effectRange>300</effectRange>
 		<hitTime>2000</hitTime>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<effects>
-			<effect name="MagicalDamage">
-				<power>157</power>
-			</effect>
-		</effects>
+		<isMagic>1</isMagic>
 	</skill>
 	<skill id="16103" toLevel="6" name="Death Lift">
-		<!-- Deals damage and cancels target. -->
+		<!-- Deals increased damage to the enemy cancelling their target. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>PHYSICAL</basicProperty>
 		<castRange>40</castRange>
 		<coolTime>1000</coolTime>
-		<effectPoint>-150</effectPoint>
-		<effectRange>400</effectRange>
+		<effectPoint>
+			<value level="1">-150</value>
+			<value level="2">-200</value>
+			<value level="3">-150</value>
+			<value level="4">-150</value>
+			<value level="5">-150</value>
+			<value level="6">-150</value>
+		</effectPoint>
 		<hitTime>2000</hitTime>
 		<mpConsume>
 			<value level="1">50</value>
@@ -67,24 +58,7 @@
 			<value level="5">110</value>
 			<value level="6">125</value>
 		</mpConsume>
-		<nextAction>ATTACK</nextAction>
 		<reuseDelay>5000</reuseDelay>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>
-					<value level="1">28833</value> <!-- Fix: Retail Missed -->
-					<value level="2">31628</value> <!-- Fix: Retail Missed -->
-					<value level="3">33090</value> <!-- Fix: Retail Missed -->
-					<value level="4">34552</value> <!-- Fix: Retail Missed -->
-					<value level="5">36746</value> <!-- Fix: Retail Missed -->
-					<value level="6">38940</value> <!-- Fix: Retail Missed -->
-				</power>
-				<overHit>true</overHit>
-			</effect>
-			<effect name="TargetCancel">
-				<chance>100</chance>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="16104" toLevel="7" name="Fatal Strike">
 		<icon>icon.skill0000</icon>
@@ -104,96 +78,48 @@
 		</mpConsume>
 		<reuseDelay>5000</reuseDelay>
 	</skill>
-	<skill id="16105" toLevel="6" name="Fatal Bomber">
-		<!-- Deals a powerful blow and knocks down the enemy. -->
-		<icon>icon.skill10262</icon>
+	<skill id="16106" toLevel="2" name="Chain Smash">
+		<!-- Pulls the target into your reach. -->
+		<icon>icon.skill10015</icon>
 		<operateType>A2</operateType>
-		<castRange>40</castRange>
-		<coolTime>500</coolTime>
-		<effectPoint>-1050</effectPoint>
-		<hitTime>1500</hitTime>
+		<castRange>600</castRange>
+		<coolTime>1000</coolTime>
+		<effectPoint>
+			<value level="1">-150</value>
+			<value level="2">-200</value>
+		</effectPoint>
+		<hitTime>2000</hitTime>
 		<isDebuff>true</isDebuff>
 		<mpConsume>
 			<value level="1">50</value>
 			<value level="2">65</value>
-			<value level="3">80</value>
-			<value level="4">95</value>
-			<value level="5">110</value>
-			<value level="6">125</value>
 		</mpConsume>
 		<reuseDelay>3000</reuseDelay>
-	</skill>
-	<skill id="16106" toLevel="5" name="Chain Smash">
-		<!-- Pulls target toward you. -->
-		<icon>icon.skill10015</icon>
-		<operateType>A1</operateType>
-		<targetType>ENEMY</targetType>
-		<activateRate>80</activateRate>
-		<affectRange>900</affectRange>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>PHYSICAL</basicProperty>
-		<castRange>600</castRange>
-		<coolTime>1000</coolTime>
-		<effectPoint>-150</effectPoint>
-		<hitTime>2000</hitTime>
-		<mpConsume>
-			<value level="1">50</value>
-			<value level="2">65</value>
-			<value level="3">80</value>
-			<value level="4">95</value>
-			<value level="5">110</value>
-		</mpConsume>
-		<reuseDelay>3000</reuseDelay>
-		<trait>PULL</trait>
-		<effects>
-			<effect name="AirBind" />
-			<effect name="Bluff">
-				<chance>100</chance>
-			</effect>
-			<effect name="PullBack">
-				<speed>600</speed>
-				<delay>600</delay>
-			</effect>
-			<effect name="BlockActions" />
-			<effect name="GetAgro" />
-		</effects>
 	</skill>
 	<skill id="16107" toLevel="3" name="Fatal Blow">
-		<!-- Powerful blow on a vital spot. Possible to achieve Critical. -->
+		<!-- Powerful blow on a vital spot. Critical. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>PHYSICAL</basicProperty>
 		<castRange>40</castRange>
 		<coolTime>700</coolTime>
 		<effectPoint>-100</effectPoint>
-		<effectRange>400</effectRange>
 		<hitTime>830</hitTime>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
 		<mpConsume>32</mpConsume>
-		<nextAction>ATTACK</nextAction>
 		<reuseDelay>5000</reuseDelay>
-		<effects>
-			<effect name="FatalBlow">
-				<power>
-					<value level="1">10000</value>
-					<value level="2">20000</value>
-					<value level="3">30000</value>
-				</power>
-				<criticalChance>60</criticalChance>
-				<chanceBoost>365</chanceBoost>
-				<overHit>true</overHit>
-			</effect>
-
-		</effects>
 	</skill>
-	<skill id="16108" toLevel="7" name="Bloody Blades">
+	<skill id="16108" toLevel="7" name="Bloody Blaze">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<coolTime>800</coolTime>
-		<effectPoint>-700</effectPoint>
+		<effectPoint>
+			<value level="1">-300</value>
+			<value level="2">-400</value>
+			<value level="3">-700</value>
+			<value level="4">-700</value>
+			<value level="5">-700</value>
+			<value level="6">-700</value>
+			<value level="7">-700</value>
+		</effectPoint>
 		<hitTime>
 			<value level="1">1500</value>
 			<value level="2">1500</value>
@@ -212,56 +138,91 @@
 			<value level="6">1</value>
 			<value level="7">0</value>
 		</isMagic>
-		<mpConsume>79</mpConsume>
+		<mpConsume>72</mpConsume>
 		<reuseDelay>3000</reuseDelay>
 	</skill>
 	<skill id="16109" toLevel="1" name="Heavy Armor Rise">
-		<!-- Critical Damage increased. -->
+		<!-- Deals significant P. Critical Damage. -->
 		<icon>icon.m_class_heavy</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>600</abnormalTime>
-		<abnormalType>HELLBOUND_BUFF</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
 		<castRange>600</castRange>
 		<effectPoint>650</effectPoint>
-		<effectRange>1400</effectRange>
 		<hitTime>1500</hitTime>
 		<isMagic>1</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
 		<mpConsume>10</mpConsume>
 		<reuseDelay>1000</reuseDelay>
-		<effects>
-			<effect name="CriticalDamage">
-				<amount>10</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="16110" toLevel="1" name="Light Armor Rise">
-		<!-- P. Atk. increased. -->
+		<!-- Increases P. Atk. -->
 		<icon>icon.m_class_light</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>600</abnormalTime>
-		<abnormalType>HELLBOUND_BUFF</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
 		<castRange>600</castRange>
 		<effectPoint>650</effectPoint>
-		<effectRange>1400</effectRange>
 		<hitTime>1500</hitTime>
 		<isMagic>1</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
 		<mpConsume>10</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
+			<effect name="TwoHandedSwordBonus">
+				<pAtkAmount>1</pAtkAmount>
+				<pAtkMode>PER</pAtkMode>
+			</effect>
+			<effect name="TwoHandedBluntBonus">
+				<pAtkAmount>1</pAtkAmount>
+				<pAtkMode>PER</pAtkMode>
+			</effect>
 			<effect name="PhysicalAttack">
-				<amount>10</amount>
-				<mode>PER</mode>
+				<amount>1</amount>
+				<mode>DIFF</mode>
+				<weaponType>
+					<item>SWORD</item>
+					<item>BLUNT</item>
+					<item>POLE</item>
+				</weaponType>
+			</effect>
+			<effect name="PhysicalAttack">
+				<amount>1</amount>
+				<mode>DIFF</mode>
+				<weaponType>
+					<item>DAGGER</item>
+					<item>DUALDAGGER</item>
+				</weaponType>
+			</effect>
+			<effect name="PhysicalAttack">
+				<amount>1</amount>
+				<mode>DIFF</mode>
+				<weaponType>
+					<item>CROSSBOW</item>
+				</weaponType>
+			</effect>
+			<effect name="PhysicalAttack">
+				<amount>1</amount>
+				<mode>DIFF</mode>
+				<weaponType>
+					<item>RAPIER</item>
+				</weaponType>
+			</effect>
+			<effect name="PhysicalAttack">
+				<amount>1</amount>
+				<mode>DIFF</mode>
+				<weaponType>
+					<item>DUAL</item>
+					<item>DUALFIST</item>
+				</weaponType>
+			</effect>
+			<effect name="PhysicalAttack">
+				<amount>1</amount>
+				<mode>DIFF</mode>
+				<weaponType>
+					<item>ANCIENTSWORD</item>
+				</weaponType>
+			</effect>
+			<effect name="PhysicalAttack">
+				<amount>1</amount>
+				<mode>DIFF</mode>
+				<weaponType>
+					<item>BOW</item>
+				</weaponType>
 			</effect>
 		</effects>
 	</skill>
@@ -269,108 +230,66 @@
 		<!-- M. Atk. increased. -->
 		<icon>icon.m_class_robe</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>600</abnormalTime>
-		<abnormalType>HELLBOUND_BUFF</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
 		<castRange>600</castRange>
 		<effectPoint>650</effectPoint>
-		<effectRange>1400</effectRange>
 		<hitTime>1500</hitTime>
 		<isMagic>1</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
 		<mpConsume>10</mpConsume>
 		<reuseDelay>1000</reuseDelay>
-		<effects>
-			<effect name="MagicalAttack">
-				<amount>50</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="16112" toLevel="1" name="Speed Rise">
 		<!-- Atk. Spd. and Casting Spd. increased. -->
 		<icon>icon.m_mystery_brain</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>600</abnormalTime>
-		<abnormalType>HELLBOUND_BUFF</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
 		<castRange>600</castRange>
 		<effectPoint>650</effectPoint>
-		<effectRange>1400</effectRange>
 		<hitTime>1500</hitTime>
 		<isMagic>1</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
 		<mpConsume>10</mpConsume>
 		<reuseDelay>1000</reuseDelay>
-		<effects>
-			<effect name="PhysicalAttackSpeed">
-				<amount>10</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="MagicalAttackSpeed">
-				<amount>10</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="16113" toLevel="1" name="Tragic Bleed">
-		<!-- Inflicts Bleed. 12 Power. -->
+		<!-- Inflicts Bleed on the target and decreases HP. -->
 		<icon>icon.m_mystery_blood</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>NONE</targetType>
 		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>15</abnormalTime>
-		<abnormalType>DOT_ATTR</abnormalType>
+		<abnormalTime>5</abnormalTime>
+		<abnormalType>BLEEDING</abnormalType>
 		<abnormalVisualEffect>DOT_BLEEDING</abnormalVisualEffect>
-		<activateRate>70</activateRate>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>MAGIC</basicProperty>
-		<castRange>600</castRange>
-		<coolTime>800</coolTime>
-		<effectPoint>-100</effectPoint>
-		<effectRange>1100</effectRange>
-		<hitTime>1500</hitTime>
+		<activateRate>100</activateRate>
+		<affectScope>NONE</affectScope>
+		<basicProperty>PHYSICAL</basicProperty>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
-		<isMagic>1</isMagic>
+		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>5</magicCriticalRate>
-		<mpConsume>1</mpConsume>
-		<reuseDelay>1000</reuseDelay>
+		<magicLevel>99</magicLevel>
+		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
-				<power>12</power>
-				<ticks>1</ticks>
+				<power>128</power>
+				<ticks>3</ticks>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="16114" toLevel="1" name="Curse of the Dead">
-		<!-- Cuts target and party members' HP by 95%. -->
+	<skill id="16114" toLevel="5" name="Curse of the Dead">
+		<!-- Level 1: The target's and their party members' HP -50%. -->
+		<!-- Level 2: The target's and their party members' HP -65%. -->
+		<!-- Level 3: The target's and their party members' HP -75%. -->
+		<!-- Level 4: The target's and their party members' HP -85%. -->
+		<!-- Level 5: The target's and their party members' HP -95%. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<castRange>1300</castRange>
 		<effectPoint>-10000</effectPoint>
-		<hitTime>300</hitTime>
+		<hitTime>1000</hitTime>
 		<isMagic>1</isMagic>
-		<mpConsume>59</mpConsume>
+		<mpConsume>47</mpConsume>
+		<mpInitialConsume>12</mpInitialConsume>
 	</skill>
-	<skill id="16115" toLevel="2" name="Chain Smash">
-		<!-- Pulls target toward you. -->
-		<icon>icon.skill10015</icon>
-		<operateType>A2</operateType>
-		<castRange>600</castRange>
-		<coolTime>1000</coolTime>
-		<effectPoint>-150</effectPoint>
-		<hitTime>500</hitTime>
-		<isDebuff>true</isDebuff>
-		<mpConsume>50</mpConsume>
-		<reuseDelay>1000</reuseDelay>
-	</skill>
-	<skill id="16116" toLevel="2" name="Self-Devastation">
+	<skill id="16116" toLevel="2" name="Self-Destruct">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<effectPoint>-1000</effectPoint>
@@ -378,7 +297,7 @@
 		<isMagic>1</isMagic>
 		<reuseDelay>10000</reuseDelay>
 	</skill>
-	<skill id="16117" toLevel="1" name="Amplify Damage - Stage 1">
+	<skill id="16117" toLevel="1" name="Damage Up Lv. 1">
 		<!-- Damage +20% toward normal monsters. -->
 		<icon>icon.skill6367_1</icon>
 		<operateType>A2</operateType>
@@ -388,7 +307,7 @@
 		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 	</skill>
-	<skill id="16118" toLevel="1" name="Amplify Damage - Stage 2">
+	<skill id="16118" toLevel="1" name="Damage Up Lv. 2">
 		<!-- Damage +30% toward normal monsters. -->
 		<icon>icon.skill6367_2</icon>
 		<operateType>A2</operateType>
@@ -398,8 +317,8 @@
 		<mpConsume>1</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 	</skill>
-	<skill id="16119" toLevel="1" name="Flare Chain">
-		<!-- Deals fire damage to target and nearby enemies. -->
+	<skill id="16119" toLevel="1" name="Blazing Rain">
+		<!-- Deals fire damage to the target and enemies around them. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<castRange>450</castRange>
@@ -407,62 +326,35 @@
 		<effectPoint>-700</effectPoint>
 		<hitTime>1000</hitTime>
 		<isMagic>1</isMagic>
-		<mpConsume>90</mpConsume>
+		<mpConsume>72</mpConsume>
+		<mpInitialConsume>18</mpInitialConsume>
 		<reuseDelay>5000</reuseDelay>
 	</skill>
-	<skill id="16120" toLevel="1" name="Magma Chain">
-		<!-- Pulls target toward you. -->
-		<icon>icon.skill0000</icon>
-		<operateType>A2</operateType>
-		<castRange>600</castRange>
-		<coolTime>1000</coolTime>
-		<effectPoint>-150</effectPoint>
-		<hitTime>500</hitTime>
-		<isDebuff>true</isDebuff>
-		<mpConsume>50</mpConsume>
-	</skill>
 	<skill id="16121" toLevel="5" name="Sleeping Cloud">
-		<!-- Inflicts Sleep on nearby enemies for 30 seconds. -->
+		<!-- Inflicts Sleep on nearby enemies for 30 sec. -->
 		<icon>icon.skill1072</icon>
 		<operateType>A2</operateType>
-		<targetType>ENEMY_ONLY</targetType>
-		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>30</abnormalTime>
-		<abnormalType>SLEEP</abnormalType>
-		<abnormalVisualEffect>SLEEP</abnormalVisualEffect>
-		<activateRate>40</activateRate>
-		<affectLimit>9-10</affectLimit>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>200</affectRange>
-		<affectScope>RANGE</affectScope>
-		<basicProperty>MAGIC</basicProperty>
 		<castRange>600</castRange>
 		<effectPoint>-700</effectPoint>
-		<effectRange>1000</effectRange>
 		<hitTime>3000</hitTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>1</isMagic>
-		<lvlBonusRate>30</lvlBonusRate>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
 		<mpConsume>
-			<value level="1">107</value>
-			<value level="2">122</value>
-			<value level="3">138</value>
-			<value level="4">154</value>
-			<value level="5">160</value>
+			<value level="1">86</value>
+			<value level="2">98</value>
+			<value level="3">110</value>
+			<value level="4">123</value>
+			<value level="5">128</value>
 		</mpConsume>
-		<removedOnDamage>true</removedOnDamage>
+		<mpInitialConsume>
+			<value level="1">21</value>
+			<value level="2">24</value>
+			<value level="3">28</value>
+			<value level="4">31</value>
+			<value level="5">32</value>
+		</mpInitialConsume>
 		<reuseDelay>3000</reuseDelay>
-		<trait>SLEEP</trait>
-		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
-			<effect name="DefenceTrait">
-				<SLEEP>100</SLEEP>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="16122" toLevel="1" name="Flare Breath">
 		<!-- Powerful flame attack, draining HP for 5 sec. -->
@@ -485,7 +377,8 @@
 		<effectPoint>-700</effectPoint>
 		<hitTime>1000</hitTime>
 		<isMagic>1</isMagic>
-		<mpConsume>90</mpConsume>
+		<mpConsume>72</mpConsume>
+		<mpInitialConsume>18</mpInitialConsume>
 		<reuseDelay>5000</reuseDelay>
 	</skill>
 	<skill id="16124" toLevel="1" name="Flare Life">
@@ -497,7 +390,8 @@
 		<effectPoint>1300</effectPoint>
 		<hitTime>1000</hitTime>
 		<isMagic>1</isMagic>
-		<mpConsume>90</mpConsume>
+		<mpConsume>72</mpConsume>
+		<mpInitialConsume>18</mpInitialConsume>
 		<reuseDelay>10000</reuseDelay>
 	</skill>
 	<skill id="16125" toLevel="1" name="Volcano Sword Dance">
@@ -531,7 +425,7 @@
 		<reuseDelay>5000</reuseDelay>
 	</skill>
 	<skill id="16128" toLevel="1" name="Flame Bog">
-		<!-- Powerful flame attack on target and nearby enemies, draining HP for 5 sec. -->
+		<!-- Burns the target and enemies around them, draining their HP for 5 sec. -->
 		<icon>icon.skill4279_new</icon>
 		<operateType>A2</operateType>
 		<castRange>450</castRange>
@@ -540,15 +434,16 @@
 		<hitTime>1000</hitTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>1</isMagic>
-		<mpConsume>81</mpConsume>
+		<mpConsume>65</mpConsume>
+		<mpInitialConsume>16</mpInitialConsume>
 		<reuseDelay>5000</reuseDelay>
 	</skill>
 	<skill id="16129" toLevel="5" name="Desert Thirst">
-		<!-- Level 1: Kefensis has an effect on your terrible thirst, heightening your senses. P. Atk. +5%, M. Atk. +10%. Atk. Spd./ Casting Spd. -3%. -->
-		<!-- Level 2: Kefensis has an effect on your terrible thirst, heightening your senses. P. Atk. +10%, M. Atk. +21%. Atk. Spd./ Casting Spd. -5%. -->
-		<!-- Level 3: Kefensis has an effect on your terrible thirst, heightening your senses. P. Atk. +15%, M. Atk. +32%. Atk. Spd./ Casting Spd. -5%. -->
-		<!-- Level 4: Kefensis has an effect on your terrible thirst, heightening your senses. P. Atk. +5%, M. Atk. +10%. Atk. Spd./ Casting Spd. -10%. -->
-		<!-- Level 5: Kefensis has an effect on your terrible thirst, heightening your senses. Atk. Spd./ Casting Spd. -15%. -->
+		<!-- Level 1: You feel thirsty because of Kefensis' influence. P. Atk. +5%, M. Atk. +10%, Atk. Spd./ Casting Spd. -3%. -->
+		<!-- Level 2: You feel thirsty because of Kefensis' influence. P. Atk. +10%, M. Atk. +21%, Atk. Spd./ Casting Spd. -5%. -->
+		<!-- Level 3: You feel thirsty because of Kefensis' influence. P. Atk. +15%, M. Atk. +32%, Atk. Spd./ Casting Spd. -5%. -->
+		<!-- Level 4: You feel thirsty because of Kefensis' influence. P. Atk. +5%, M. Atk. +10%, Atk. Spd./ Casting Spd. -10%. -->
+		<!-- Level 5: You feel thirsty because of Kefensis' influence. Atk. Spd./ Casting Spd. -15%. -->
 		<icon>
 			<value level="1">icon.desert_thirst_Lv1</value>
 			<value level="2">icon.desert_thirst_Lv2</value>
@@ -566,7 +461,7 @@
 		<reuseDelay>5000</reuseDelay>
 	</skill>
 	<skill id="16130" toLevel="1" name="Oasis Energy">
-		<!-- The Oasis has quenched your thirst, suddenly wearing you out. Atk./ Casting Spd. -25%, and Speed -50. -->
+		<!-- The Oasis has quenched your thirst. Atk. Spd./ Casting Spd. -25%, Speed -50. -->
 		<icon>icon.oasis_feel</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -595,7 +490,7 @@
 		</effects>
 	</skill>
 	<skill id="16131" toLevel="1" name="Thirst Quench">
-		<!-- Your thirst has been quenched. P./ M. Atk., and Atk./ Casting Spd. +50%. -->
+		<!-- Your thirst has been quenched. P. Atk./ M. Atk./ Atk. Spd./ Casting Spd. +50%. -->
 		<icon>icon.release_thirst</icon>
 		<operateType>A2</operateType>
 		<castRange>1300</castRange>
@@ -606,7 +501,7 @@
 		<mpConsume>10</mpConsume>
 		<reuseDelay>5000</reuseDelay>
 	</skill>
-	<skill id="16132" toLevel="1" name="Oasis Mirage">
+	<skill id="16132" toLevel="1" name="Oasis Illusion">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<coolTime>800</coolTime>
@@ -639,200 +534,100 @@
 		<!-- Researching the Heroes' Power. -->
 		<icon>icon.etc_deco_star_i00</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>4</abnormalTime>
-		<abnormalType>STAR_AGATHION_EXP_SP_BUFF1</abnormalType>
-		<abnormalVisualEffect>STARS_0</abnormalVisualEffect>
-		<affectScope>SINGLE</affectScope>
 		<effectPoint>1</effectPoint>
-		<effectRange>900</effectRange>
 		<hitTime>1000</hitTime>
-		<isMagic>4</isMagic>
+		<isMagic>1</isMagic>
 		<reuseDelay>2000</reuseDelay>
 	</skill>
 	<skill id="16136" toLevel="1" name="Reward x 2">
 		<!-- Hero's powers give you x 2 the rewards. Disappears upon death or expiration. -->
 		<icon>icon.etc_deco_star_i00</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>300</abnormalTime>
-		<abnormalType>STAR_AGATHION_EXP_SP_BUFF1</abnormalType>
-		<abnormalVisualEffect>STARS_1</abnormalVisualEffect>
-		<affectScope>SINGLE</affectScope>
 		<effectPoint>1</effectPoint>
 		<hitTime>1000</hitTime>
-		<isMagic>4</isMagic>
+		<isMagic>1</isMagic>
 		<reuseDelay>2000</reuseDelay>
 	</skill>
 	<skill id="16137" toLevel="1" name="Reward x 4">
 		<!-- Hero's powers give you x 4 the rewards. Disappears upon death or expiration. -->
 		<icon>icon.etc_deco_star_i00</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalLevel>2</abnormalLevel>
-		<abnormalTime>300</abnormalTime>
-		<abnormalType>STAR_AGATHION_EXP_SP_BUFF1</abnormalType>
-		<abnormalVisualEffect>STARS_2</abnormalVisualEffect>
-		<affectScope>SINGLE</affectScope>
 		<effectPoint>1</effectPoint>
 		<hitTime>1000</hitTime>
-		<isMagic>4</isMagic>
+		<isMagic>1</isMagic>
 		<reuseDelay>2000</reuseDelay>
 	</skill>
 	<skill id="16138" toLevel="1" name="Reward x 8">
 		<!-- Hero's powers give you x 8 the rewards. Disappears upon death or expiration. -->
 		<icon>icon.etc_deco_star_i00</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalLevel>3</abnormalLevel>
-		<abnormalTime>300</abnormalTime>
-		<abnormalType>STAR_AGATHION_EXP_SP_BUFF1</abnormalType>
-		<abnormalVisualEffect>STARS_3</abnormalVisualEffect>
-		<affectScope>SINGLE</affectScope>
 		<effectPoint>1</effectPoint>
 		<hitTime>1000</hitTime>
-		<isMagic>4</isMagic>
+		<isMagic>1</isMagic>
 		<reuseDelay>2000</reuseDelay>
 	</skill>
-	<skill id="16139" toLevel="1" name="Reward x 16">
+	<skill id="16139" toLevel="1" name="Reward x16">
 		<!-- Hero's powers give you x 16 the rewards. Disappears upon death or expiration. -->
 		<icon>icon.etc_deco_star_i00</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalLevel>4</abnormalLevel>
-		<abnormalTime>300</abnormalTime>
-		<abnormalType>STAR_AGATHION_EXP_SP_BUFF1</abnormalType>
-		<abnormalVisualEffect>STARS_4</abnormalVisualEffect>
-		<affectScope>SINGLE</affectScope>
 		<effectPoint>1</effectPoint>
 		<hitTime>1000</hitTime>
-		<isMagic>4</isMagic>
+		<isMagic>1</isMagic>
 		<reuseDelay>2000</reuseDelay>
 	</skill>
 	<skill id="16140" toLevel="1" name="Reward x 32">
 		<!-- Hero's powers give you x 32 the rewards. Disappears upon death or expiration. -->
 		<icon>icon.etc_deco_star_i00</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalLevel>5</abnormalLevel>
-		<abnormalTime>300</abnormalTime>
-		<abnormalType>STAR_AGATHION_EXP_SP_BUFF1</abnormalType>
-		<abnormalVisualEffect>STARS_5</abnormalVisualEffect>
-		<affectScope>SINGLE</affectScope>
 		<effectPoint>1</effectPoint>
 		<hitTime>1000</hitTime>
-		<isMagic>4</isMagic>
+		<isMagic>1</isMagic>
 		<reuseDelay>2000</reuseDelay>
 	</skill>
 	<skill id="16141" toLevel="1" name="Research Success">
 		<!-- Researching the Heroes' Power. -->
 		<icon>icon.etc_deco_star_i00</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>4</abnormalTime>
-		<abnormalType>STAR_AGATHION_EXP_SP_BUFF1</abnormalType>
-		<abnormalVisualEffect>STARS_0</abnormalVisualEffect>
-		<affectScope>SINGLE</affectScope>
 		<castRange>900</castRange>
 		<effectPoint>1</effectPoint>
 		<isMagic>4</isMagic>
-		<endEffects>
-			<effect name="CallSkill">
-				<skillId>16136</skillId> <!-- Reward x 2 -->
-				<skillLevel>1</skillLevel>
-			</effect>
-		</endEffects>
 	</skill>
 	<skill id="16142" toLevel="1" name="Research Success">
 		<!-- Researching the Heroes' Power. -->
 		<icon>icon.etc_deco_star_i00</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalLevel>2</abnormalLevel>
-		<abnormalTime>4</abnormalTime>
-		<abnormalType>STAR_AGATHION_EXP_SP_BUFF1</abnormalType>
-		<abnormalVisualEffect>STARS_1</abnormalVisualEffect>
-		<affectScope>SINGLE</affectScope>
 		<castRange>900</castRange>
 		<effectPoint>1</effectPoint>
 		<isMagic>4</isMagic>
-		<endEffects>
-			<effect name="CallSkill">
-				<skillId>16137</skillId> <!-- Reward x 4 -->
-				<skillLevel>1</skillLevel>
-			</effect>
-		</endEffects>
 	</skill>
 	<skill id="16143" toLevel="1" name="Research Success">
 		<!-- Researching the Heroes' Power. -->
 		<icon>icon.etc_deco_star_i00</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalLevel>3</abnormalLevel>
-		<abnormalTime>4</abnormalTime>
-		<abnormalType>STAR_AGATHION_EXP_SP_BUFF1</abnormalType>
-		<abnormalVisualEffect>STARS_2</abnormalVisualEffect>
-		<affectScope>SINGLE</affectScope>
 		<castRange>900</castRange>
 		<effectPoint>1</effectPoint>
 		<isMagic>4</isMagic>
-		<endEffects>
-			<effect name="CallSkill">
-				<skillId>16138</skillId> <!-- Reward x 8 -->
-				<skillLevel>1</skillLevel>
-			</effect>
-		</endEffects>
 	</skill>
 	<skill id="16144" toLevel="1" name="Research Success">
 		<!-- Researching the Heroes' Power. -->
 		<icon>icon.etc_deco_star_i00</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalLevel>4</abnormalLevel>
-		<abnormalTime>4</abnormalTime>
-		<abnormalType>STAR_AGATHION_EXP_SP_BUFF1</abnormalType>
-		<abnormalVisualEffect>STARS_3</abnormalVisualEffect>
-		<affectScope>SINGLE</affectScope>
 		<castRange>900</castRange>
 		<effectPoint>1</effectPoint>
 		<isMagic>4</isMagic>
-		<endEffects>
-			<effect name="CallSkill">
-				<skillId>16139</skillId> <!-- Reward x 16 -->
-				<skillLevel>1</skillLevel>
-			</effect>
-		</endEffects>
 	</skill>
 	<skill id="16145" toLevel="1" name="Research Success">
 		<!-- Researching the Heroes' Power. -->
 		<icon>icon.etc_deco_star_i00</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalLevel>5</abnormalLevel>
-		<abnormalTime>4</abnormalTime>
-		<abnormalType>STAR_AGATHION_EXP_SP_BUFF1</abnormalType>
-		<abnormalVisualEffect>STARS_4</abnormalVisualEffect>
-		<affectScope>SINGLE</affectScope>
 		<castRange>900</castRange>
 		<effectPoint>1</effectPoint>
 		<isMagic>4</isMagic>
-		<endEffects>
-			<effect name="CallSkill">
-				<skillId>16140</skillId> <!-- Reward x 32 -->
-				<skillLevel>1</skillLevel>
-			</effect>
-		</endEffects>
 	</skill>
 	<skill id="16146" toLevel="1" name="Research Fail">
 		<!-- Researching the Heroes' Power. -->
 		<icon>icon.etc_deco_star_i00</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalTime>1</abnormalTime>
-		<affectScope>SINGLE</affectScope>
 		<castRange>900</castRange>
 		<effectPoint>1</effectPoint>
 		<isMagic>4</isMagic>
@@ -853,186 +648,242 @@
 			<value level="7">1200</value>
 		</hitTime>
 		<mpConsume>
-			<value level="1">86</value>
-			<value level="2">87</value>
-			<value level="3">88</value>
-			<value level="4">89</value>
-			<value level="5">90</value>
-			<value level="6">91</value>
-			<value level="7">92</value>
+			<value level="1">69</value>
+			<value level="2">70</value>
+			<value level="3">70</value>
+			<value level="4">71</value>
+			<value level="5">72</value>
+			<value level="6">73</value>
+			<value level="7">74</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">17</value>
+			<value level="2">17</value>
+			<value level="3">18</value>
+			<value level="4">18</value>
+			<value level="5">18</value>
+			<value level="6">18</value>
+			<value level="7">18</value>
+		</mpInitialConsume>
 		<reuseDelay>3000</reuseDelay>
 	</skill>
 	<skill id="16148" toLevel="5" name="Fear">
-		<!-- Inflicted with Fear and moving against own will momentarily. -->
+		<!-- The target runs away in fear. -->
 		<icon>icon.skill1092</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalResists>TURN_FLEE;KNOCKDOWN;DEPORT;SILENCE;PARALYZE;ABSORB;DISARM;SILENCE_PHYSICAL;SILENCE_ALL;CHANGEBODY;TURN_STONE;DERANGEMENT;AIRBIND;SLEEP;OBLIVION;MIRAGE;MIRAGE_TRAP;ROOT_MAGICALLY;ROOT_PHYSICALLY;STUN;PUBLIC_SLOT</abnormalResists>
+		<abnormalTime>5</abnormalTime>
+		<abnormalType>TURN_FLEE</abnormalType>
+		<abnormalVisualEffect>TURN_FLEE</abnormalVisualEffect>
+		<activateRate>90</activateRate>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectRange>400</affectRange>
+		<affectScope>RANGE</affectScope>
+		<attributeType>FIRE</attributeType>
+		<attributeValue>180</attributeValue>
+		<basicProperty>MAGIC</basicProperty>
 		<castRange>600</castRange>
+		<coolTime>0</coolTime>
 		<effectPoint>-150</effectPoint>
+		<effectRange>1100</effectRange>
 		<hitTime>4000</hitTime>
 		<isDebuff>true</isDebuff>
-		<isMagic>1</isMagic>
+		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<lvlBonusRate>1</lvlBonusRate>
+		<magicCriticalRate>-5</magicCriticalRate>
+		<magicLevel>99</magicLevel>
 		<mpConsume>
-			<value level="1">81</value>
-			<value level="2">84</value>
-			<value level="3">87</value>
-			<value level="4">90</value>
-			<value level="5">94</value>
+			<value level="1">65</value>
+			<value level="2">67</value>
+			<value level="3">70</value>
+			<value level="4">72</value>
+			<value level="5">75</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">16</value>
+			<value level="2">17</value>
+			<value level="3">17</value>
+			<value level="4">18</value>
+			<value level="5">19</value>
+		</mpInitialConsume>
 		<reuseDelay>5000</reuseDelay>
+		<trait>FEAR</trait>
+		<effects>
+			<effect name="BlockControl" />
+			<effect name="Fear" />
+		</effects>
 	</skill>
-	<skill id="16149" toLevel="5" name="Poison">
-		<!-- Level 1: Poisons a target, momentarily decreasing HP. Effect 11. -->
-		<!-- Level 2: Poisons a target, momentarily decreasing HP. Effect 12. -->
-		<!-- Level 3: Poisons a target, momentarily decreasing HP. Effect 13. -->
-		<!-- Level 4: Poisons a target, momentarily decreasing HP. Effect 14. -->
-		<!-- Level 5: Poisons a target, momentarily decreasing HP. Effect 15. -->
+	<skill id="16149" toLevel="5" name="Fatal Poison">
+		<!-- Instantly decreases HP. -->
 		<icon>icon.skill4035</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY_ONLY</targetType>
+		<abnormalLevel>
+			<value level="1">5</value>
+			<value level="2">5</value>
+			<value level="3">6</value>
+			<value level="4">6</value>
+			<value level="5">6</value>
+		</abnormalLevel>
+		<abnormalTime>9</abnormalTime>
+		<abnormalType>POISON</abnormalType>
+		<abnormalVisualEffect>DOT_POISON</abnormalVisualEffect>
+		<activateRate>
+			<value level="1">15</value>
+			<value level="2">15</value>
+			<value level="3">12</value>
+			<value level="4">12</value>
+			<value level="5">12</value>
+		</activateRate>
+		<affectScope>SINGLE</affectScope>
+		<basicProperty>PHYSICAL</basicProperty>
 		<castRange>600</castRange>
 		<effectPoint>-150</effectPoint>
-		<hitTime>2000</hitTime>
+		<effectRange>1100</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
-		<isMagic>1</isMagic>
-		<mpConsume>
-			<value level="1">80</value>
-			<value level="2">88</value>
-			<value level="3">100</value>
-			<value level="4">108</value>
-			<value level="5">120</value>
-		</mpConsume>
-		<reuseDelay>5000</reuseDelay>
-	</skill>
-	<skill id="16150" toLevel="5" name="Decrease Speed">
-		<!-- Level 1: Speed decreases momentarily. Effect 9. -->
-		<!-- Level 2: Speed decreases momentarily. Effect 10. -->
-		<!-- Level 3: Speed decreases momentarily. Effect 11. -->
-		<!-- Level 4: Speed decreases momentarily. Effect 11. -->
-		<!-- Level 5: Speed decreases momentarily. Effect 11. -->
-		<icon>icon.skill1160</icon>
-		<operateType>A2</operateType>
-		<castRange>600</castRange>
-		<effectPoint>-100</effectPoint>
-		<hitTime>2000</hitTime>
-		<isDebuff>true</isDebuff>
-		<isMagic>1</isMagic>
-		<mpConsume>
-			<value level="1">137</value>
-			<value level="2">154</value>
-			<value level="3">160</value>
-			<value level="4">160</value>
-			<value level="5">160</value>
-		</mpConsume>
-		<reuseDelay>3000</reuseDelay>
-	</skill>
-	<skill id="16151" toLevel="7" name="Aura Spike">
-		<!-- Deals non-attribute magic damage to target. -->
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<castRange>900</castRange>
-		<coolTime>500</coolTime>
-		<effectPoint>
-			<value level="1">-100</value>
-			<value level="2">-105</value>
-			<value level="3">-110</value>
-			<value level="4">-115</value>
-			<value level="5">-115</value>
-			<value level="6">-120</value>
-			<value level="7">-125</value>
-		</effectPoint>
-		<hitTime>1200</hitTime>
-		<isMagic>1</isMagic>
-		<mpConsume>
-			<value level="1">30</value>
-			<value level="2">36</value>
-			<value level="3">42</value>
-			<value level="4">48</value>
-			<value level="5">54</value>
-			<value level="6">54</value>
-			<value level="7">60</value>
-		</mpConsume>
-	</skill>
-	<skill id="16152" toLevel="7" name="Fire Spike">
-		<!-- Deals fire damage to target. -->
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<castRange>900</castRange>
-		<coolTime>500</coolTime>
-		<effectPoint>
-			<value level="1">-100</value>
-			<value level="2">-105</value>
-			<value level="3">-110</value>
-			<value level="4">-115</value>
-			<value level="5">-115</value>
-			<value level="6">-120</value>
-			<value level="7">-125</value>
-		</effectPoint>
-		<hitTime>1200</hitTime>
-		<isMagic>1</isMagic>
-		<mpConsume>
-			<value level="1">30</value>
-			<value level="2">36</value>
-			<value level="3">42</value>
-			<value level="4">48</value>
-			<value level="5">54</value>
-			<value level="6">54</value>
-			<value level="7">60</value>
-		</mpConsume>
-	</skill>
-	<skill id="16153" toLevel="7" name="Power Slam">
-		<!-- Deals a powerful blow and knocks back the enemy. -->
-		<icon>icon.skill10262</icon>
-		<operateType>A2</operateType>
-		<targetType>ENEMY</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>3</abnormalTime>
-		<abnormalType>KNOCKDOWN</abnormalType>
-		<abnormalVisualEffect>KNOCKDOWN</abnormalVisualEffect>
-		<activateRate>120</activateRate>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<castRange>40</castRange>
-		<coolTime>500</coolTime>
-		<effectPoint>-700</effectPoint>
-		<effectRange>400</effectRange>
-		<hitTime>1500</hitTime>
-		<isDebuff>true</isDebuff>
+		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>101</magicLevel>
-		<mpConsume>50</mpConsume>
-		<reuseDelay>1000</reuseDelay>
-		<trait>KNOCKDOWN</trait>
+		<magicLevel>
+			<value level="1">46</value>
+			<value level="2">49</value>
+			<value level="3">52</value>
+			<value level="4">55</value>
+			<value level="5">58</value>
+			<value level="6">61</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">64</value>
+			<value level="2">70</value>
+			<value level="3">80</value>
+			<value level="4">86</value>
+			<value level="5">96</value>
+		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">16</value>
+			<value level="2">18</value>
+			<value level="3">20</value>
+			<value level="4">22</value>
+			<value level="5">24</value>
+		</mpInitialConsume>
+		<reuseDelay>5000</reuseDelay>
+		<subordinationAbnormalType>POISON</subordinationAbnormalType>
+		<trait>INFECTION</trait>
 		<effects>
-			<effect name="PhysicalDamage">
-				<power>40289</power>
-				<overHit>true</overHit>
-			</effect>
-			<effect name="KnockBack">
-				<distance>250</distance>
-				<speed>600</speed>
-				<knockDown>true</knockDown>
-			</effect>
-			<effect name="DefenceTrait">
-				<AIRBIND>100</AIRBIND>
-				<KNOCKBACK>100</KNOCKBACK>
-				<SLEEP>100</SLEEP>
-				<KNOCKDOWN>100</KNOCKDOWN>
-				<SHOCK>100</SHOCK>
-				<HOLD>100</HOLD>
+			<effect name="DamOverTime">
+				<power>
+					<value level="1">191</value>
+					<value level="2">191</value>
+					<value level="3">291</value>
+					<value level="4">291</value>
+					<value level="5">291</value>
+				</power>
+				<ticks>3</ticks>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="16154" toLevel="6" name="Mass Chain Smash">
-		<!-- Pulls target and nearby enemies toward you. -->
-		<icon>icon.skill10015</icon>
+	<skill id="16150" toLevel="5" name="Slow">
+		<!-- Momentarily the target's Speed -30%. -->
+		<icon>icon.skill1160</icon>
 		<operateType>A2</operateType>
+		<targetType>ENEMY</targetType>
+		<abnormalLevel>3</abnormalLevel>
+		<abnormalTime>15</abnormalTime>
+		<abnormalType>SPEED_DOWN</abnormalType>
+		<activateRate>70</activateRate>
+		<affectScope>SINGLE</affectScope>
+		<basicProperty>MAGIC</basicProperty>
 		<castRange>600</castRange>
-		<coolTime>1000</coolTime>
-		<effectPoint>-2140</effectPoint>
-		<hitTime>500</hitTime>
+		<coolTime>0</coolTime>
+		<effectPoint>-100</effectPoint>
+		<effectRange>1000</effectRange>
+		<hitTime>2000</hitTime>
 		<isDebuff>true</isDebuff>
-		<mpConsume>84</mpConsume>
-		<reuseDelay>5000</reuseDelay>
+		<lvlBonusRate>3</lvlBonusRate>
+		<magicCriticalRate>-5</magicCriticalRate>
+		<magicLevel>40</magicLevel>
+		<trait>SUPPRESSION</trait>
+		<effects>
+			<effect name="Speed">
+				<amount>-30</amount>
+				<mode>PER</mode>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="16151" toLevel="7" name="Aura Spike">
+		<!-- Attacks the enemy with magic. -->
+		<icon>icon.skill0000</icon>
+		<operateType>A1</operateType>
+		<castRange>900</castRange>
+		<coolTime>500</coolTime>
+		<effectPoint>
+			<value level="1">-100</value>
+			<value level="2">-105</value>
+			<value level="3">-110</value>
+			<value level="4">-115</value>
+			<value level="5">-115</value>
+			<value level="6">-120</value>
+			<value level="7">-125</value>
+		</effectPoint>
+		<hitTime>1200</hitTime>
+		<isMagic>1</isMagic>
+		<mpConsume>
+			<value level="1">24</value>
+			<value level="2">29</value>
+			<value level="3">34</value>
+			<value level="4">38</value>
+			<value level="5">43</value>
+			<value level="6">43</value>
+			<value level="7">48</value>
+		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">6</value>
+			<value level="2">7</value>
+			<value level="3">8</value>
+			<value level="4">10</value>
+			<value level="5">11</value>
+			<value level="6">11</value>
+			<value level="7">12</value>
+		</mpInitialConsume>
+	</skill>
+	<skill id="16152" toLevel="7" name="Fire Spike">
+		<!-- Powerful magical Fire attack. -->
+		<icon>icon.skill0000</icon>
+		<operateType>A1</operateType>
+		<castRange>900</castRange>
+		<coolTime>500</coolTime>
+		<effectPoint>
+			<value level="1">-100</value>
+			<value level="2">-105</value>
+			<value level="3">-110</value>
+			<value level="4">-115</value>
+			<value level="5">-115</value>
+			<value level="6">-120</value>
+			<value level="7">-125</value>
+		</effectPoint>
+		<hitTime>1200</hitTime>
+		<isMagic>1</isMagic>
+		<mpConsume>
+			<value level="1">24</value>
+			<value level="2">29</value>
+			<value level="3">34</value>
+			<value level="4">38</value>
+			<value level="5">43</value>
+			<value level="6">43</value>
+			<value level="7">48</value>
+		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">6</value>
+			<value level="2">7</value>
+			<value level="3">8</value>
+			<value level="4">10</value>
+			<value level="5">11</value>
+			<value level="6">11</value>
+			<value level="7">12</value>
+		</mpInitialConsume>
 	</skill>
 	<skill id="16155" toLevel="1" name="Charmed Kefensis">
 		<icon>icon.skill0000</icon>
@@ -1044,216 +895,144 @@
 		<mpConsume>89</mpConsume>
 		<reuseDelay>10000</reuseDelay>
 	</skill>
-	<skill id="16156" toLevel="8" name="Mass Droop">
+	<skill id="16156" toLevel="7" name="Mass Slow">
 		<!-- Decreases Atk. Spd. and Speed. -->
 		<icon>icon.skill1206</icon>
 		<operateType>A2</operateType>
-		<targetType>ENEMY_ONLY</targetType>
-		<abnormalLevel>
-			<value level="1">1</value>
-			<value level="2">2</value>
-			<value level="3">3</value>
-			<value level="4">4</value>
-			<value level="5">5</value>
-			<value level="6">6</value>
-			<value level="7">7</value>
-			<value level="8">8</value>
-		</abnormalLevel>
-		<abnormalTime>30</abnormalTime>
-		<abnormalType>ATTACK_TIME_UP</abnormalType>
-		<activateRate>80</activateRate>
-		<affectLimit>10-10</affectLimit>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>200</affectRange>
-		<affectScope>POINT_BLANK</affectScope>
-		<basicProperty>MAGIC</basicProperty>
 		<castRange>40</castRange>
 		<coolTime>570</coolTime>
 		<effectPoint>-1578</effectPoint>
-		<effectRange>1100</effectRange>
 		<hitTime>1200</hitTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>1</isMagic>
-		<lvlBonusRate>30</lvlBonusRate>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>100</magicLevel>
-		<mpConsume>94</mpConsume>
+		<mpConsume>75</mpConsume>
+		<mpInitialConsume>19</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
+	</skill>
+	<skill id="16157" toLevel="5" name="Grave Bleeding">
+		<!-- Causes target to bleed severely, momentarily reducing HP. -->
+		<icon>icon.skill0096</icon>
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
+		<abnormalLevel>
+			<value level="1">4</value>
+			<value level="2">5</value>
+			<value level="3">5</value>
+			<value level="4">6</value>
+			<value level="5">7</value>
+		</abnormalLevel>
+		<abnormalTime>9</abnormalTime>
+		<abnormalType>BLEEDING</abnormalType>
+		<activateRate>80</activateRate>
+		<affectScope>SINGLE</affectScope>
+		<basicProperty>NONE</basicProperty>
+		<hitCancelTime>0</hitCancelTime>
+		<isDebuff>true</isDebuff>
+		<isMagic>
+			<value level="1">2</value>
+			<value level="2">4</value>
+			<value level="3">4</value>
+			<value level="4">4</value>
+			<value level="5">4</value>
+		</isMagic>
+		<isTriggeredSkill>true</isTriggeredSkill>
+		<lvlBonusRate>1</lvlBonusRate>
+		<magicCriticalRate>-5</magicCriticalRate>
+		<magicLevel>
+			<value level="1">46</value>
+			<value level="2">52</value>
+			<value level="3">58</value>
+			<value level="4">62</value>
+			<value level="5">66</value>
+		</magicLevel>
+		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
 		<effects>
-			<effect name="PhysicalAttackSpeed">
-				<amount>
-					<value level="1">-30</value>
-					<value level="2">-30</value>
-					<value level="3">-30</value>
-					<value level="4">-30</value>
-					<value level="5">-30</value>
-					<value level="6">-30</value>
-					<value level="7">-30</value>
-					<value level="8">-30</value>
-				</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="Speed">
-				<amount>
-					<value level="1">-30</value>
-					<value level="2">-30</value>
-					<value level="3">-30</value>
-					<value level="4">-30</value>
-					<value level="5">-30</value>
-					<value level="6">-30</value>
-					<value level="7">-30</value>
-					<value level="8">-30</value>
-				</amount>
-				<mode>PER</mode>
+			<effect name="DamOverTime">
+				<power>
+					<value level="1">218</value>
+					<value level="2">266</value>
+					<value level="3">266</value>
+					<value level="4">307</value>
+					<value level="5">307</value>
+				</power>
+				<ticks>5</ticks>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="16157" toLevel="5" name="Bleed">
-		<!-- Level 1: Causes target to bleed, momentarily reducing HP. Effect 1. -->
-		<!-- Level 2: Causes target to bleed, momentarily reducing HP. Effect 2. -->
-		<!-- Level 3: Causes target to bleed, momentarily reducing HP. Effect 3. -->
-		<!-- Level 4: Causes target to bleed, momentarily reducing HP. Effect 4. -->
-		<!-- Level 5: Causes target to bleed, momentarily reducing HP. Effect 5. -->
-		<icon>icon.skill0096</icon>
-		<operateType>A2</operateType>
-		<castRange>40</castRange>
-		<coolTime>800</coolTime>
-		<effectPoint>-100</effectPoint>
-		<hitTime>1000</hitTime>
-		<isDebuff>true</isDebuff>
-		<isMagic>1</isMagic>
-		<mpConsume>
-			<value level="1">65</value>
-			<value level="2">70</value>
-			<value level="3">75</value>
-			<value level="4">80</value>
-			<value level="5">85</value>
-		</mpConsume>
-		<reuseDelay>3000</reuseDelay>
-	</skill>
 	<skill id="16158" toLevel="1" name="Beleth's Volcano">
-		<!-- Deals fire damage to target. -->
+		<!-- Powerful magical Fire attack. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<attributeType>DARK</attributeType>
-		<attributeValue>450</attributeValue>
 		<castRange>900</castRange>
 		<coolTime>500</coolTime>
 		<effectPoint>-709</effectPoint>
 		<hitTime>1200</hitTime>
 		<isMagic>1</isMagic>
-		<mpConsume>10</mpConsume>
-		<effects>
-			<effect name="MagicalDamageRange">
-				<power>1500</power>
-			</effect>
-		</effects>
+		<mpConsume>41</mpConsume>
+		<mpInitialConsume>10</mpInitialConsume>
+		<reuseDelay>2000</reuseDelay>
 	</skill>
 	<skill id="16159" toLevel="1" name="Beleth's Blaze">
-		<!-- Deals powerful fire damage to nearby enemies. -->
+		<!-- Deals fire damage to nearby enemies. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectLimit>6-12</affectLimit>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>200</affectRange>
-		<affectScope>POINT_BLANK</affectScope>
-		<attributeType>DARK</attributeType>
-		<attributeValue>450</attributeValue>
 		<coolTime>800</coolTime>
 		<effectPoint>-1500</effectPoint>
 		<hitTime>2000</hitTime>
 		<isMagic>1</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<mpConsume>51</mpConsume>
+		<mpConsume>41</mpConsume>
+		<mpInitialConsume>10</mpInitialConsume>
 		<reuseDelay>10000</reuseDelay>
-		<effects>
-			<effect name="MagicalDamage">
-				<power>1500</power>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="16160" toLevel="1" name="Beleth's Flame">
 		<!-- Powerful flames burn off HP. -->
 		<icon>icon.skill1101</icon>
 		<operateType>A2</operateType>
-		<targetType>ENEMY_ONLY</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>15</abnormalTime>
-		<abnormalType>DOT_ATTR</abnormalType>
-		<abnormalVisualEffect>DOT_BLEEDING</abnormalVisualEffect>
-		<activateRate>70</activateRate>
-		<affectScope>SINGLE</affectScope>
-		<attributeType>DARK</attributeType>
-		<attributeValue>450</attributeValue>
-		<basicProperty>MAGIC</basicProperty>
-		<castRange>600</castRange>
-		<effectPoint>-100</effectPoint>
-		<effectRange>1100</effectRange>
-		<hitTime>2000</hitTime>
-		<isDebuff>true</isDebuff>
-		<isMagic>1</isMagic>
-		<lvlBonusRate>20</lvlBonusRate>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>99</magicLevel>
-		<effects>
-			<effect name="DamOverTime">
-				<power>10000</power>
-				<ticks>1</ticks>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="16161" toLevel="1" name="Darion's Bleed">
-		<!-- Bleed instantly cuts HP. -->
-		<icon>icon.skill0096</icon>
-		<operateType>A2</operateType>
 		<coolTime>800</coolTime>
 		<effectPoint>-100</effectPoint>
 		<hitTime>2000</hitTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>1</isMagic>
-		<mpConsume>91</mpConsume>
+		<mpConsume>77</mpConsume>
+		<mpInitialConsume>19</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
 	</skill>
-	<skill id="16162" toLevel="1" name="Beleth's Meteor">
-		<icon>icon.skill0000</icon>
+	<skill id="16161" toLevel="1" name="Darion's Bleed">
+		<!-- Inflicts Bleed on the target and decreases HP. -->
+		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
-		<targetType>ENEMY</targetType>
+		<targetType>NONE</targetType>
 		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>10</abnormalTime>
-		<abnormalType>DOT_ATTR</abnormalType>
+		<abnormalTime>60</abnormalTime>
+		<abnormalType>BLEEDING</abnormalType>
 		<abnormalVisualEffect>DOT_BLEEDING</abnormalVisualEffect>
-		<activateRate>80</activateRate>
-		<affectLimit>10-10</affectLimit>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>200</affectRange>
-		<affectScope>RANGE</affectScope>
-		<attributeType>DARK</attributeType>
-		<attributeValue>450</attributeValue>
-		<basicProperty>MAGIC</basicProperty>
-		<castRange>600</castRange>
-		<effectPoint>-1500</effectPoint>
-		<effectRange>1100</effectRange>
-		<hitTime>2000</hitTime>
+		<activateRate>100</activateRate>
+		<affectScope>NONE</affectScope>
+		<basicProperty>PHYSICAL</basicProperty>
+		<hitCancelTime>0</hitCancelTime>
 		<isDebuff>true</isDebuff>
-		<isMagic>1</isMagic>
-		<lvlBonusRate>30</lvlBonusRate>
+		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>81</magicLevel>
-		<mpInitialConsume>72</mpInitialConsume>
-		<reuseDelay>300000</reuseDelay>
-		<trait>BLEED</trait>
+		<magicLevel>99</magicLevel>
+		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
+		<trait>INFECTION</trait>
 		<effects>
-			<effect name="MagicalDamage">
-				<power>1570</power>
-			</effect>
 			<effect name="DamOverTime">
-				<power>3000</power>
+				<power>128</power>
 				<ticks>3</ticks>
 			</effect>
 		</effects>
+	</skill>
+	<skill id="16162" toLevel="1" name="Beleth's Meteor">
+		<icon>icon.skill0000</icon>
+		<operateType>A1</operateType>
+		<coolTime>800</coolTime>
+		<effectPoint>-1500</effectPoint>
+		<hitTime>2000</hitTime>
+		<isMagic>1</isMagic>
+		<mpConsume>77</mpConsume>
+		<mpInitialConsume>19</mpInitialConsume>
+		<reuseDelay>6000</reuseDelay>
 	</skill>
 	<skill id="16163" toLevel="1" name="Darion's Sword Storm">
 		<icon>icon.skill0000</icon>
@@ -1262,10 +1041,11 @@
 		<effectPoint>-1500</effectPoint>
 		<hitTime>2000</hitTime>
 		<isMagic>1</isMagic>
-		<mpConsume>96</mpConsume>
+		<mpConsume>77</mpConsume>
+		<mpInitialConsume>19</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
 	</skill>
-	<skill id="16164" toLevel="1" name="Flame Blade">
+	<skill id="16164" toLevel="1" name="Flame Flare">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<castRange>40</castRange>
@@ -1273,23 +1053,25 @@
 		<effectPoint>-1578</effectPoint>
 		<hitTime>1200</hitTime>
 		<isMagic>1</isMagic>
-		<mpConsume>101</mpConsume>
+		<mpConsume>81</mpConsume>
+		<mpInitialConsume>20</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
 	</skill>
-	<skill id="16165" toLevel="1" name="Dark Blade">
+	<skill id="16165" toLevel="1" name="Dark Flash">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<coolTime>800</coolTime>
 		<effectPoint>-1500</effectPoint>
 		<hitTime>1000</hitTime>
 		<isMagic>1</isMagic>
-		<mpConsume>96</mpConsume>
+		<mpConsume>77</mpConsume>
+		<mpInitialConsume>19</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
 	</skill>
 	<skill id="16166" toLevel="3" name="Escape Death">
 		<!-- Level 1: For some time, P. Evasion +10, M. Evasion +10, Evasion Rate against P. Skills +10%. -->
-		<!-- Level 2: For 3 minutes, P. Evasion +20, M. Evasion +20, Evasion Rate against P. Skills +20%. -->
-		<!-- Level 3: For 3 minutes, P. Evasion +40, M. Evasion +40, Evasion Rate against P. Skills +40%. -->
+		<!-- Level 2: For 3 min., P. Evasion +20, M. Evasion +20, Evasion Rate against P. Skills +20%. -->
+		<!-- Level 3: For 3 min., P. Evasion +40, M. Evasion +40, Evasion Rate against P. Skills +40%. -->
 		<icon>icon.skill0078</icon>
 		<operateType>A2</operateType>
 		<abnormalTime>180</abnormalTime>
@@ -1302,14 +1084,14 @@
 			<value level="3">120000</value>
 		</reuseDelay>
 	</skill>
-	<skill id="16167" toLevel="2" name="Increase Evasion 1">
-		<!-- Level 1: P./ M. Evasion strengthened. -->
-		<!-- Level 2: P./ M. Evasion very much strengthened. -->
+	<skill id="16167" toLevel="2" name="Increase P. Evasion 1">
+		<!-- Level 1: P./ M. Evasion slightly increased. -->
+		<!-- Level 2: P./ M. Evasion increased. -->
 		<icon>icon.skill0078</icon>
 		<operateType>P</operateType>
 	</skill>
 	<skill id="16168" toLevel="1" name="Half-kill">
-		<!-- Cute target's HP in half. -->
+		<!-- Inflicts a powerful attack that cuts the target's HP in half. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<castRange>40</castRange>
@@ -1318,28 +1100,6 @@
 		<hitTime>830</hitTime>
 		<mpConsume>10</mpConsume>
 		<reuseDelay>5000</reuseDelay>
-	</skill>
-	<skill id="16169" toLevel="1" name="Pull">
-		<!-- Pulls target toward you. -->
-		<icon>icon.skill10015</icon>
-		<operateType>A2</operateType>
-		<castRange>1100</castRange>
-		<coolTime>1000</coolTime>
-		<effectPoint>-150</effectPoint>
-		<hitTime>1000</hitTime>
-		<isDebuff>true</isDebuff>
-		<mpConsume>95</mpConsume>
-		<reuseDelay>7000</reuseDelay>
-	</skill>
-	<skill id="16170" toLevel="1" name="Hellbound Tornado">
-		<!-- Fly away with the shock. -->
-		<icon>icon.skill4107</icon>
-		<operateType>A2</operateType>
-		<coolTime>500</coolTime>
-		<effectPoint>-1</effectPoint>
-		<hitTime>7000</hitTime>
-		<isDebuff>true</isDebuff>
-		<mpConsume>1</mpConsume>
 	</skill>
 	<skill id="16171" toLevel="1" name="Summon Poison Zone">
 		<icon>icon.skill0000</icon>
@@ -1351,7 +1111,7 @@
 		<reuseDelay>5000</reuseDelay>
 	</skill>
 	<skill id="16172" toLevel="1" name="Poisoned">
-		<!-- HP drops by 75 per second due to a poisonous fog. -->
+		<!-- Fog poisoning. -->
 		<icon>icon.skill1167</icon>
 		<operateType>A2</operateType>
 		<effectPoint>-707</effectPoint>
@@ -1359,108 +1119,44 @@
 		<mpConsume>1</mpConsume>
 	</skill>
 	<skill id="16173" toLevel="1" name="Invincibility">
-		<!-- Invincible. -->
+		<!-- Makes you invincible. -->
 		<icon>icon.skill1418</icon>
 		<operateType>A2</operateType>
 	</skill>
-	<skill id="16174" toLevel="1" name="Herb of Growth">
-		<!-- Hellbound's mysterious powers give you 10 min of SP/ XP gain +50% through hunting. Entire party. -->
+	<skill id="16174" toLevel="1" name="Herb Drink of Growth">
+		<!-- Due to Hellbound's mysterious energy, all party members' acquired XP/ SP while hunting +50% for 10 min. -->
 		<icon>BranchSys2.icon.g_giant_gem</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalInstant>true</abnormalInstant>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>120</abnormalTime>
-		<abnormalType>EXP_HERB</abnormalType>
-		<abnormalVisualEffect>HERB_PA_UP</abnormalVisualEffect>
-		<affectScope>PARTY</affectScope>
-		<basicProperty>NONE</basicProperty>
+		<operateType>A1</operateType>
 		<effectPoint>100</effectPoint>
 		<hitTime>100</hitTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>40</magicLevel>
+		<isMagic>4</isMagic>
 		<reuseDelay>2000</reuseDelay>
-		<effects>
-			<effect name="ExpModify">
-				<amount>50</amount>
-			</effect>
-			<effect name="SpModify">
-				<amount>50</amount>
-			</effect>
-		</effects>
 	</skill>
-	<skill id="16175" toLevel="1" name="Major Herb of Growth">
-		<!-- Hellbound's mysterious powers give you 10 min of SP/ XP gain +100% through hunting. Entire party. -->
+	<skill id="16175" toLevel="1" name="Potent Herb Drink of Growth">
+		<!-- Due to Hellbound's mysterious energy, all party members' acquired XP/ SP while hunting +100% for 10 min. -->
 		<icon>BranchSys2.icon.g_dawn_gem</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalInstant>true</abnormalInstant>
-		<abnormalLevel>2</abnormalLevel>
-		<abnormalTime>600</abnormalTime>
-		<abnormalType>EXP_HERB</abnormalType>
-		<abnormalVisualEffect>HERB_PA_UP</abnormalVisualEffect>
-		<affectScope>PARTY</affectScope>
-		<basicProperty>NONE</basicProperty>
+		<operateType>P</operateType>
 		<effectPoint>100</effectPoint>
 		<hitTime>100</hitTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>40</magicLevel>
+		<isMagic>4</isMagic>
 		<reuseDelay>2000</reuseDelay>
-		<effects>
-			<effect name="ExpModify">
-				<amount>100</amount>
-			</effect>
-			<effect name="SpModify">
-				<amount>100</amount>
-			</effect>
-		</effects>
 	</skill>
-	<skill id="16176" toLevel="1" name="Superior Herb of Growth">
-		<!-- Hellbound's mysterious powers give you 2 min of SP/ XP gain +300% through hunting. Entire party. -->
+	<skill id="16176" toLevel="1" name="Great Herb Drink of Growth">
+		<!-- Due to Hellbound's mysterious energy, all party members' acquired XP/ SP while hunting +300% for 2 min. -->
 		<icon>icon.etc_str_symbol_i01</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalInstant>true</abnormalInstant>
-		<abnormalLevel>3</abnormalLevel>
-		<abnormalTime>120</abnormalTime>
-		<abnormalType>EXP_HERB</abnormalType>
-		<abnormalVisualEffect>HERB_PA_UP</abnormalVisualEffect>
-		<affectScope>PARTY</affectScope>
-		<basicProperty>NONE</basicProperty>
+		<operateType>P</operateType>
 		<effectPoint>100</effectPoint>
 		<hitTime>100</hitTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>40</magicLevel>
+		<isMagic>4</isMagic>
 		<reuseDelay>2000</reuseDelay>
-		<effects>
-			<effect name="ExpModify">
-				<amount>300</amount>
-			</effect>
-			<effect name="SpModify">
-				<amount>300</amount>
-			</effect>
-		</effects>
 	</skill>
-	<skill id="16177" toLevel="5" name="Knock Down Resistance">
-		<!-- Level 1: Slightly resistant to Knock Down attack. -->
-		<!-- Level 2: Slightly resistant to Knock Down attack. -->
-		<!-- Level 3: Slightly resistant to Knock Down attack. -->
-		<!-- Level 4: Resistant to Knock Down attack. -->
-		<!-- Level 5: Resistant to Knock Down attack. -->
+	<skill id="16177" toLevel="5" name="Stun Resistance">
+		<!-- Resistant to Stun. -->
 		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
-		<effects>
-			<effect name="DefenceTrait">
-				<KNOCKBACK>20</KNOCKBACK>
-				<KNOCKDOWN>20</KNOCKDOWN>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="16178" toLevel="1" name="Leona's Thunder Spear">
-		<!-- Inflicts Stun by attacking the vicinity of the enemy. -->
+		<!-- Attacks nearby enemies and stuns them. -->
 		<icon>icon.skll10321</icon>
 		<operateType>A2</operateType>
 		<castRange>900</castRange>
@@ -1485,12 +1181,6 @@
 		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 	</skill>
-	<skill id="16182" toLevel="6" name="Decrease SP">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<hitTime>200</hitTime>
-		<reuseDelay>3000</reuseDelay>
-	</skill>
 	<skill id="16183" toLevel="1" name="Skill Reflect Barrier">
 		<!-- Cast Petrify on an enemy that has used a skill. -->
 		<icon>icon.skill1062</icon>
@@ -1500,8 +1190,8 @@
 		<isMagic>1</isMagic>
 		<mpConsume>1</mpConsume>
 	</skill>
-	<skill id="16184" toLevel="1" name="Vengeful Petrify">
-		<!-- Petrified for 5 sec. -->
+	<skill id="16184" toLevel="1" name="Vengeful Petrification">
+		<!-- Inflicts Petrify for 5 sec. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<castRange>300</castRange>
@@ -1512,7 +1202,7 @@
 		<mpConsume>1</mpConsume>
 	</skill>
 	<skill id="16185" toLevel="1" name="Sword Storm">
-		<!-- A powerful AoE attack with sword aura. -->
+		<!-- A sword attack on nearby enemies. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<castRange>300</castRange>
@@ -1530,7 +1220,7 @@
 		<mpConsume>1</mpConsume>
 	</skill>
 	<skill id="16187" toLevel="1" name="Head-on Crash">
-		<!-- Physical damage on a single target. -->
+		<!-- Powerful attack on a single enemy. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<castRange>300</castRange>
@@ -1539,7 +1229,7 @@
 		<mpConsume>1</mpConsume>
 	</skill>
 	<skill id="16188" toLevel="1" name="Darkness">
-		<!-- Magical AoE attack to target and surrounding area. -->
+		<!-- Deals magic damage to the target and enemies around them. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<castRange>300</castRange>
@@ -1548,8 +1238,8 @@
 		<isMagic>1</isMagic>
 		<mpConsume>1</mpConsume>
 	</skill>
-	<skill id="16189" toLevel="1" name="Disciple's Blow">
-		<!-- Magical damage on a single target. -->
+	<skill id="16189" toLevel="1" name="Apostle's Blow">
+		<!-- Powerful magic attack on a single enemy. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<castRange>300</castRange>
@@ -1558,7 +1248,7 @@
 		<isMagic>1</isMagic>
 		<mpConsume>1</mpConsume>
 	</skill>
-	<skill id="16190" toLevel="1" name="Recharge Fury">
+	<skill id="16190" toLevel="1" name="Burst of Fury">
 		<!-- For 5 sec., P. Atk. +100%. -->
 		<icon>icon.skill0110</icon>
 		<operateType>A2</operateType>
@@ -1577,26 +1267,17 @@
 		<mpConsume>1</mpConsume>
 	</skill>
 	<skill id="16192" toLevel="1" name="Tyranny">
-		<!-- Powerful magical AoE attack. -->
+		<!-- A powerful magic attack on nearby enemies. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
-		<targetType>ENEMY</targetType>
-		<affectLimit>10-10</affectLimit>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectScope>RANGE</affectScope>
 		<castRange>300</castRange>
 		<effectPoint>-1500</effectPoint>
 		<hitTime>1500</hitTime>
 		<isMagic>1</isMagic>
 		<mpConsume>1</mpConsume>
-		<effects>
-			<effect name="MagicalDamage">
-				<power>1500</power>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="16193" toLevel="1" name="Lurking Lunacy">
-		<!-- Casts Fear on target and nearby enemies for 2 sec. -->
+		<!-- Inflicts Fear on the target and enemies around them for 2 sec. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<castRange>300</castRange>
@@ -1617,7 +1298,7 @@
 		<mpConsume>1</mpConsume>
 	</skill>
 	<skill id="16195" toLevel="1" name="Guided Death">
-		<!-- A powerful magical AoE attack. -->
+		<!-- A powerful magic attack on nearby enemies. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<castRange>1000</castRange>
@@ -1630,74 +1311,33 @@
 		<!-- A magical AoE attack with Bleed. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
-		<targetType>ENEMY</targetType>
-		<abnormalLevel>9</abnormalLevel>
-		<abnormalTime>10</abnormalTime>
-		<abnormalType>BLEEDING</abnormalType>
-		<abnormalVisualEffect>DOT_BLEEDING</abnormalVisualEffect>
-		<activateRate>80</activateRate>
-		<affectLimit>10-10</affectLimit>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectScope>RANGE</affectScope>
-		<basicProperty>PHYSICAL</basicProperty>
 		<castRange>300</castRange>
 		<effectPoint>-1500</effectPoint>
 		<hitTime>1500</hitTime>
 		<isDebuff>true</isDebuff>
 		<isMagic>1</isMagic>
 		<mpConsume>1</mpConsume>
-		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
-		<effects>
-			<effect name="DamOverTime">
-				<power>-13000</power>
-				<ticks>2</ticks>
-			</effect>
-			<effect name="MagicalDamage">
-				<power>1500</power>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="16197" toLevel="1" name="Haughty Slaughter">
 		<!-- Physical AoE attack. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectLimit>6-12</affectLimit>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>150</affectRange>
-		<affectScope>POINT_BLANK</affectScope>
 		<castRange>300</castRange>
 		<effectPoint>-1500</effectPoint>
 		<hitTime>1500</hitTime>
 		<mpConsume>1</mpConsume>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>350000</power>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="16198" toLevel="1" name="Continuing Pain">
 		<!-- Physical AoE attack. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectLimit>6-12</affectLimit>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>150</affectRange>
-		<affectScope>POINT_BLANK</affectScope>
 		<castRange>300</castRange>
 		<effectPoint>-1500</effectPoint>
 		<hitTime>1500</hitTime>
 		<mpConsume>1</mpConsume>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>350000</power>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="16199" toLevel="1" name="Howling Abyss">
-		<!-- Magical attack on a single target. -->
+		<!-- A magic attack on a single target. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<castRange>300</castRange>

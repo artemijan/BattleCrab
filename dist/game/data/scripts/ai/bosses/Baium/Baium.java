@@ -23,27 +23,25 @@ package ai.bosses.Baium;
 import java.util.logging.Logger;
 
 import org.l2jmobius.commons.time.TimeUtil;
-import org.l2jmobius.gameserver.ai.Intention;
 import org.l2jmobius.gameserver.config.GrandBossConfig;
 import org.l2jmobius.gameserver.data.enums.CategoryType;
+import org.l2jmobius.gameserver.entity.Location;
+import org.l2jmobius.gameserver.entity.World;
+import org.l2jmobius.gameserver.entity.actor.Attackable;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Playable;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.enums.player.MountType;
+import org.l2jmobius.gameserver.entity.actor.instance.GrandBoss;
+import org.l2jmobius.gameserver.entity.zone.type.NoRestartZone;
 import org.l2jmobius.gameserver.managers.GrandBossManager;
 import org.l2jmobius.gameserver.managers.ZoneManager;
-import org.l2jmobius.gameserver.model.Location;
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.World;
-import org.l2jmobius.gameserver.model.actor.Attackable;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Playable;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.enums.player.MountType;
-import org.l2jmobius.gameserver.model.actor.instance.GrandBoss;
-import org.l2jmobius.gameserver.model.script.Script;
-import org.l2jmobius.gameserver.model.skill.Skill;
-import org.l2jmobius.gameserver.model.skill.SkillCaster;
-import org.l2jmobius.gameserver.model.skill.holders.SkillHolder;
-import org.l2jmobius.gameserver.model.variables.NpcVariables;
-import org.l2jmobius.gameserver.model.zone.type.NoRestartZone;
+import org.l2jmobius.gameserver.mechanics.script.Script;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.skill.SkillCaster;
+import org.l2jmobius.gameserver.mechanics.skill.holders.SkillHolder;
+import org.l2jmobius.gameserver.mechanics.variables.NpcVariables;
 import org.l2jmobius.gameserver.network.NpcStringId;
 import org.l2jmobius.gameserver.network.enums.ChatType;
 import org.l2jmobius.gameserver.network.serverpackets.Earthquake;
@@ -51,6 +49,7 @@ import org.l2jmobius.gameserver.network.serverpackets.ExShowScreenMessage;
 import org.l2jmobius.gameserver.network.serverpackets.PlaySound;
 import org.l2jmobius.gameserver.network.serverpackets.SocialAction;
 import org.l2jmobius.gameserver.util.MathUtil;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * Baium grand boss AI implementation for the tower rooftop encounter.<br>
@@ -270,7 +269,7 @@ public class Baium extends Script
 			}
 			case EVENT_EXIT:
 			{
-				final Location exitDestination = TELEPORT_OUT_LOCATIONS[getRandom(TELEPORT_OUT_LOCATIONS.length)];
+				final Location exitDestination = getRandomEntry(TELEPORT_OUT_LOCATIONS);
 				final int randomOffsetX = getRandom(100);
 				final int randomOffsetY = getRandom(100);
 				player.teleToLocation(exitDestination.getX() + randomOffsetX, exitDestination.getY() + randomOffsetY, exitDestination.getZ());
@@ -355,7 +354,7 @@ public class Baium extends Script
 				if ((npc != null) && (player != null) && player.isInsideRadius3D(npc, PLAYER_PORT_RADIUS))
 				{
 					BAIUM_RIM_ZONE.broadcastPacket(new SocialAction(npc.getObjectId(), 1));
-					npc.broadcastSay(ChatType.NPC_GENERAL, NpcStringId.HOW_DARE_YOU_WAKE_ME_NOW_YOU_SHALL_DIE, player.getName());
+					npc.broadcastSay(ChatType.NPC_GENERAL, NpcStringId.HOW_DARE_YOU_WAKE_ME_UP_NOW_YOU_SHALL_DIE, player.getName());
 					npc.setTarget(player);
 					npc.doCast(SKILL_BAIUM_PRESENT.getSkill());
 				}
@@ -364,7 +363,7 @@ public class Baium extends Script
 				{
 					if (insidePlayer.isHero() && GrandBossConfig.BAIUM_RECOGNIZE_HERO)
 					{
-						BAIUM_RIM_ZONE.broadcastPacket(new ExShowScreenMessage(NpcStringId.YOU_DARE_CHALLENGE_ME_AND_MY_DARK_POWERS_S1_HOW_FOOLISH, 2, 4000, insidePlayer.getName()));
+						BAIUM_RIM_ZONE.broadcastPacket(new ExShowScreenMessage(NpcStringId.NOT_EVEN_THE_GODS_THEMSELVES_COULD_TOUCH_ME_BUT_YOU_S1_YOU_DARE_CHALLENGE_ME_IGNORANT_MORTAL, 2, 4000, insidePlayer.getName()));
 						break;
 					}
 				}
@@ -407,14 +406,14 @@ public class Baium extends Script
 			{
 				if (npc != null)
 				{
-					final Attackable archangel = npc.asAttackable();
-					final Creature currentMostHated = archangel.getMostHated();
-					
 					if ((_baiumInstance == null) || _baiumInstance.isDead())
 					{
-						archangel.deleteMe();
+						npc.asAttackable().deleteMe();
 						break;
 					}
+					
+					final Attackable archangel = npc.asAttackable();
+					final Creature currentMostHated = archangel.getMostHated();
 					
 					if ((currentMostHated != null) && currentMostHated.isPlayer() && BAIUM_RIM_ZONE.isInsideZone(currentMostHated))
 					{
@@ -427,23 +426,17 @@ public class Baium extends Script
 					}
 					else
 					{
-						boolean foundTarget = false;
-						for (Playable candidate : World.getInstance().getVisibleObjectsInRange(archangel, Playable.class, 1000))
+						final Playable candidate = World.getFirstVisibleObjectInRange(archangel, Playable.class, 1000, c -> BAIUM_RIM_ZONE.isInsideZone(c) && !c.isDead());
+						if (candidate != null)
 						{
-							if (BAIUM_RIM_ZONE.isInsideZone(candidate) && !candidate.isDead())
+							if (archangel.getTarget() != candidate)
 							{
-								if (archangel.getTarget() != candidate)
-								{
-									archangel.clearAggroList();
-								}
-								
-								addAttackPlayerDesire(archangel, candidate.asPlayer());
-								foundTarget = true;
-								break;
+								archangel.clearAggroList();
 							}
+							
+							addAttackPlayerDesire(archangel, candidate.asPlayer());
 						}
-						
-						if (!foundTarget)
+						else
 						{
 							if (archangel.isInsideRadius3D(_baiumInstance, 40))
 							{
@@ -455,11 +448,11 @@ public class Baium extends Script
 								// addAttackDesire(archangel, _baiumInstance); ?
 								archangel.setRunning();
 								archangel.addDamageHate(_baiumInstance, 0, 999);
-								archangel.getAI().setIntention(Intention.ATTACK, _baiumInstance);
+								archangel.getAI().setIntentionAttack(_baiumInstance);
 							}
 							else
 							{
-								archangel.getAI().setIntention(Intention.FOLLOW, _baiumInstance);
+								archangel.getAI().setIntentionFollow(_baiumInstance);
 							}
 						}
 					}
@@ -991,15 +984,7 @@ public class Baium extends Script
 	 */
 	private Player getRandomPlayer(Npc npc)
 	{
-		for (Player candidate : World.getInstance().getVisibleObjectsInRange(npc, Player.class, 2000))
-		{
-			if ((candidate != null) && BAIUM_RIM_ZONE.isInsideZone(candidate) && !candidate.isDead())
-			{
-				return candidate;
-			}
-		}
-		
-		return null;
+		return World.getFirstVisibleObjectInRange(npc, Player.class, 2000, candidate -> (candidate != null) && BAIUM_RIM_ZONE.isInsideZone(candidate) && !candidate.isDead());
 	}
 	
 	@Override

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/skills.xsd">
-	<skill id="5200" toLevel="8" name="Pet Recharge">
-		<!-- Regenerates MP. -->
+	<skill id="5200" toLevel="8" name="Pet's Recharge">
+		<!-- Recovers MP. -->
 		<icon>icon.skill1013</icon>
 		<operateType>A1</operateType>
 		<targetType>OWNER_PET</targetType>
@@ -67,13 +67,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5201" toLevel="6" name="Pet Concentration">
-		<!-- Level 1: Momentarily lowers the probability of magic being canceled due to damage taken. Effect 1. -->
-		<!-- Level 2: Momentarily lowers the probability of magic being canceled due to damage taken. Effect 2. -->
-		<!-- Level 3: Momentarily lowers the probability of magic being canceled due to damage taken. Effect 3. -->
-		<!-- Level 4: Momentarily lowers the probability of magic being canceled due to damage taken. Effect 4. -->
-		<!-- Level 5: Momentarily lowers the probability of magic being canceled due to damage taken. Effect 5. -->
-		<!-- Level 6: Momentarily lowers the probability of magic being canceled due to damage taken. Effect 6. -->
+	<skill id="5201" toLevel="6" name="Pet's Concentration">
+		<!-- Temporarily decreases probability of magic cancellation due to damage taken. -->
 		<icon>icon.skill1078</icon>
 		<operateType>A2</operateType>
 		<targetType>OWNER_PET</targetType>
@@ -112,7 +107,7 @@
 		</magicLevel>
 		<mpConsume>
 			<value level="1">16</value>
-			<value level="2">21</value>
+			<value level="2">22</value>
 			<value level="3">31</value>
 			<value level="4">38</value>
 			<value level="5">44</value>
@@ -120,7 +115,7 @@
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">4</value>
-			<value level="2">6</value>
+			<value level="2">5</value>
 			<value level="3">8</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
@@ -142,7 +137,7 @@
 		</effects>
 	</skill>
 	<skill id="5202" toLevel="12" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -193,13 +188,11 @@
 		<reuseDelay>6000</reuseDelay>
 		<trait>SHOCK</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="5203" toLevel="12" name="Fear">
-		<!-- Inflicted with Fear and moving against own will momentarily. -->
+		<!-- The target runs away in fear. -->
 		<icon>icon.skill1092</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -246,8 +239,8 @@
 			<value level="11">42</value>
 			<value level="12">43</value>
 		</mpConsume>
-		<reuseDelay>6000</reuseDelay>
-		<trait>DERANGEMENT</trait>
+		<reuseDelay>30000</reuseDelay>
+		<trait>FEAR</trait>
 		<effects>
 			<effect name="BlockControl" />
 			<effect name="Fear" />
@@ -277,7 +270,7 @@
 		</effects>
 	</skill>
 	<skill id="5206" toLevel="1" name="Decrease Speed">
-		<!-- Curse of mutated animals: Speed decreases momentarily. Effect 1. -->
+		<!-- Mutant Curse: Speed -15%. -->
 		<icon>icon.skill1160</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -300,6 +293,7 @@
 		<mpConsume>62</mpConsume>
 		<mpInitialConsume>16</mpInitialConsume>
 		<reuseDelay>8000</reuseDelay>
+		<trait>SUPPRESSION</trait>
 		<effects>
 			<effect name="Speed">
 				<amount>-15</amount>
@@ -308,7 +302,7 @@
 		</effects>
 	</skill>
 	<skill id="5207" toLevel="1" name="Decrease Atk. Spd.">
-		<!-- Curse of mutated animals: Atk. Spd. decreases momentarily. Effect 1. -->
+		<!-- Mutant Curse: Immediately Atk. Spd. -17%. -->
 		<icon>icon.skill4038</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -330,6 +324,7 @@
 		<mpConsume>62</mpConsume>
 		<mpInitialConsume>16</mpInitialConsume>
 		<reuseDelay>8000</reuseDelay>
+		<trait>SUPPRESSION</trait>
 		<effects>
 			<effect name="PhysicalAttackSpeed">
 				<amount>-15</amount>
@@ -337,8 +332,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5208" toLevel="1" name="Wind Walk (Event)">
-		<!-- Speed increases temporarily. Effect 2. -->
+	<skill id="5208" toLevel="1" name="Event Wind Walk">
+		<!-- Temporarily Speed +33. -->
 		<icon>icon.skill1204</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -361,8 +356,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5209" toLevel="1" name="Shield (Event)">
-		<!-- P. Def. increases temporarily. Effect 3. -->
+	<skill id="5209" toLevel="1" name="Event Shield">
+		<!-- Temporarily P. Def. +15%. -->
 		<icon>icon.skill1040</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -385,8 +380,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5210" toLevel="1" name="Blessed Body (Event)">
-		<!-- Momentarily increases maximum HP. Effect 6. -->
+	<skill id="5210" toLevel="1" name="Event Blessed Body">
+		<!-- Temporarily Max HP +35%. -->
 		<icon>icon.skill1045</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_NOT</targetType>
@@ -409,8 +404,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5211" toLevel="1" name="Vampiric Rage (Event)">
-		<!-- Uses damage inflicted upon the enemy to temporarily restore HP with a certain probability. Effect 4. -->
+	<skill id="5211" toLevel="1" name="Event Vampiric Rage">
+		<!-- Temporarily increases the amount of HP recovered on absorbing a part of inflicted damage as HP. -->
 		<icon>icon.skill1268</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -433,8 +428,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5212" toLevel="1" name="Regeneration (Event)">
-		<!-- HP Recovery Bonus is increased for a fixed time. Effect 3. -->
+	<skill id="5212" toLevel="1" name="Event Regeneration">
+		<!-- Temporarily HP Recovery Rate +20%. -->
 		<icon>icon.skill1044</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -457,8 +452,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5213" toLevel="1" name="Haste (Event)">
-		<!-- Atk. Spd. increases temporarily. Effect 1. -->
+	<skill id="5213" toLevel="1" name="Event Haste">
+		<!-- Increases Atk. Spd. for a certain amount of time. -->
 		<icon>icon.skill1086</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -481,8 +476,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5214" toLevel="1" name="Blessed Soul (Event)">
-		<!-- Momentarily increases maximum MP. Effect 6. -->
+	<skill id="5214" toLevel="1" name="Event Blessed Soul">
+		<!-- Increases Max MP for a certain amount of time. -->
 		<icon>icon.skill1048</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -505,8 +500,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5215" toLevel="1" name="Acumen (Event)">
-		<!-- Momentarily increases Casting Spd. Effect 3. -->
+	<skill id="5215" toLevel="1" name="Event Acumen">
+		<!-- Temporarily Atk. Spd. +30%. -->
 		<icon>icon.skill1085</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -529,8 +524,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5216" toLevel="1" name="Concentration (Event)">
-		<!-- Momentarily decreases the probability of magic being canceled due to damage taken. Effect 1. -->
+	<skill id="5216" toLevel="1" name="Event Concentration">
+		<!-- Temporarily lowers the probability of magic being cancelled due to damage taken. -->
 		<icon>icon.skill1078</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -553,8 +548,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5217" toLevel="1" name="Empower (Event)">
-		<!-- M. Atk. increases temporarily. Effect 1. -->
+	<skill id="5217" toLevel="1" name="Event Empower">
+		<!-- Temporarily M. Atk. +100. -->
 		<icon>icon.skill1059</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -577,7 +572,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5218" toLevel="1" name="Teleport">
+	<skill id="5218" toLevel="1" name="Instant Teleport">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -590,7 +585,7 @@
 		<magicLevel>76</magicLevel>
 	</skill>
 	<skill id="5219" toLevel="1" name="Giant Mutant Stun">
-		<!-- Giant Mutant Curse: Momentarily immobile due to the Stun effect. -->
+		<!-- The curse of a gigantic mutated animal: Immobilizes and stuns the target. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -617,9 +612,7 @@
 		<reuseDelay>6000</reuseDelay>
 		<trait>SHOCK</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="5220" toLevel="1" name="Giant Mutant Fear">
@@ -647,7 +640,7 @@
 		<magicLevel>95</magicLevel>
 		<mpConsume>43</mpConsume>
 		<reuseDelay>6000</reuseDelay>
-		<trait>DERANGEMENT</trait>
+		<trait>FEAR</trait>
 		<effects>
 			<effect name="BlockControl" />
 			<effect name="Fear" />
@@ -725,7 +718,7 @@
 		</effects>
 	</skill>
 	<skill id="5225" toLevel="1" name="Invincibility">
-		<!-- Invincible against general attack and skill, buff/ de-buff. -->
+		<!-- Invincible to basic attacks, skills, and debuffs. -->
 		<icon>icon.skill1427</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -736,11 +729,9 @@
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
 		<effectPoint>100</effectPoint>
-		<hitTime>3500</hitTime>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 		<mpConsume>60</mpConsume>
-		<reuseDelay>6000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 		<effects>
 			<effect name="DamageBlock">
@@ -773,111 +764,8 @@
 		<mpConsume>60</mpConsume>
 		<mpInitialConsume>15</mpInitialConsume>
 	</skill>
-	<skill id="5227" toLevel="2" name="Ground Strike">
-		<!-- Powerful attack on surrounding area. -->
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>300</affectRange>
-		<affectScope>POINT_BLANK</affectScope>
-		<effectPoint>-100</effectPoint>
-		<hitTime>3000</hitTime>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>
-			<value level="1">85</value>
-			<value level="2">98</value>
-		</magicLevel>
-		<mpConsume>187</mpConsume>
-		<reuseDelay>5000</reuseDelay>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>
-					<value level="1">100756</value>
-					<value level="2">213631</value>
-				</power>
-				<criticalChance>20</criticalChance>
-			</effect>
-			<effect name="FlyAway"> <!-- TODO: {i_fly_away;curve;push;200} -->
-				<radius>200</radius>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="5228" toLevel="2" name="Jump Attack">
-		<!-- Powerful attack on surrounding area. -->
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<abnormalResists>TURN_FLEE;KNOCKDOWN;DEPORT;SILENCE;PARALYZE;ABSORB;DISARM;SILENCE_PHYSICAL;SILENCE_ALL;CHANGEBODY;TURN_STONE;DERANGEMENT;AIRBIND;SLEEP;OBLIVION;MIRAGE;MIRAGE_TRAP;ROOT_MAGICALLY;ROOT_PHYSICALLY;STUN;PUBLIC_SLOT</abnormalResists>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>200</affectRange>
-		<affectScope>POINT_BLANK</affectScope>
-		<effectPoint>-100</effectPoint>
-		<hitTime>3000</hitTime>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>
-			<value level="1">85</value>
-			<value level="2">98</value>
-		</magicLevel>
-		<mpConsume>373</mpConsume>
-		<reuseDelay>5000</reuseDelay>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>
-					<value level="1">100756</value>
-					<value level="2">213631</value>
-				</power>
-				<criticalChance>20</criticalChance>
-			</effect>
-			<effect name="FlyAway"> <!-- TODO: {i_fly_away;curve;push;200} -->
-				<radius>200</radius>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="5229" toLevel="2" name="Strong Punch">
-		<!-- Stunned by a Heavy Punch Attack. -->
-		<icon>icon.skill0100</icon>
-		<operateType>A2</operateType>
-		<targetType>ENEMY</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>3</abnormalTime>
-		<abnormalType>STUN</abnormalType>
-		<abnormalVisualEffect>STUN</abnormalVisualEffect>
-		<activateRate>80</activateRate>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>PHYSICAL</basicProperty>
-		<castRange>600</castRange>
-		<effectPoint>-100</effectPoint>
-		<effectRange>1100</effectRange>
-		<hitTime>3000</hitTime>
-		<isDebuff>true</isDebuff>
-		<lvlBonusRate>2</lvlBonusRate>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>
-			<value level="1">85</value>
-			<value level="2">98</value>
-		</magicLevel>
-		<mpConsume>75</mpConsume>
-		<reuseDelay>5000</reuseDelay>
-		<trait>SHOCK</trait>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>
-					<value level="1">125946</value>
-					<value level="2">267038</value>
-				</power>
-				<criticalChance>20</criticalChance>
-			</effect>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
-			<effect name="FlyAway"> <!-- TODO: {i_fly_away;curve;push;300} -->
-				<radius>300</radius>
-			</effect>
-		</effects>
-	</skill>
 	<skill id="5230" toLevel="1" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -902,13 +790,11 @@
 			<effect name="PhysicalDamage">
 				<power>2784</power>
 			</effect>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="5231" toLevel="1" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -933,13 +819,11 @@
 			<effect name="PhysicalDamage">
 				<power>5704</power>
 			</effect>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="5232" toLevel="1" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -964,13 +848,11 @@
 			<effect name="PhysicalDamage">
 				<power>11407</power>
 			</effect>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="5233" toLevel="1" name="Weight Spin Attack - Weak">
-		<!-- Powerful attack on surrounding area. -->
+		<!-- A powerful attack on nearby targets. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -989,7 +871,7 @@
 		</effects>
 	</skill>
 	<skill id="5234" toLevel="1" name="Weight Spin Attack - Mid">
-		<!-- Powerful attack on surrounding area. -->
+		<!-- A powerful attack on nearby targets. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1008,7 +890,7 @@
 		</effects>
 	</skill>
 	<skill id="5235" toLevel="1" name="Weight Spin Attack - Strong">
-		<!-- Powerful attack on surrounding area. -->
+		<!-- A powerful attack on nearby targets. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1027,7 +909,7 @@
 		</effects>
 	</skill>
 	<skill id="5236" toLevel="1" name="Speed Up">
-		<!-- Increases Speed. Effect 2. -->
+		<!-- Speed +33. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1049,8 +931,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5237" toLevel="1" name="Speed Down">
-		<!-- Decreases Speed. Effect 2. -->
+	<skill id="5237" toLevel="1" name="Speed Reduction">
+		<!-- Speed -20%. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1072,7 +954,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5238" toLevel="1" name="Freezing">
+	<skill id="5238" toLevel="1" name="Frosting">
 		<!-- Instantly freezes and immobilizes. -->
 		<icon>icon.skill1174</icon>
 		<operateType>A2</operateType>
@@ -1098,17 +980,15 @@
 		<lvlBonusRate>2</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>-1</magicLevel>
-		<mpConsume>89</mpConsume>
-		<mpInitialConsume>23</mpInitialConsume>
+		<mpConsume>90</mpConsume>
+		<mpInitialConsume>22</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 		<effects>
 			<effect name="MagicalDamage">
 				<power>298</power>
 			</effect>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="5239" toLevel="5" name="Event Timer">
@@ -1137,7 +1017,7 @@
 		<stayAfterDeath>true</stayAfterDeath>
 	</skill>
 	<skill id="5240" toLevel="1" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1164,13 +1044,11 @@
 			<effect name="PhysicalDamage">
 				<power>6723</power>
 			</effect>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="5241" toLevel="1" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1196,9 +1074,7 @@
 			<effect name="PhysicalDamage">
 				<power>11205</power>
 			</effect>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="5242" toLevel="1" name="Sickness">
@@ -1358,7 +1234,7 @@
 		</effects>
 	</skill>
 	<skill id="5247" toLevel="12" name="Seed of Darkness">
-		<!-- HP decreases momentarily. Critical Damage will be inflicted by the full grown seed if it is not removed. -->
+		<!-- Momentarily decreases HP. If the seed is not removed, it will grow and deal heavy damage. -->
 		<icon>icon.skill0523</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1422,7 +1298,7 @@
 			<value level="12">87</value>
 		</mpConsume>
 		<reuseDelay>6000</reuseDelay>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -1548,7 +1424,7 @@
 			<value level="9">87</value>
 			<value level="10">90</value>
 			<value level="11">92</value>
-			<value level="12">93</value>
+			<value level="12">94</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">4</value>
@@ -1562,7 +1438,7 @@
 			<value level="9">22</value>
 			<value level="10">23</value>
 			<value level="11">23</value>
-			<value level="12">24</value>
+			<value level="12">23</value>
 		</mpInitialConsume>
 		<effects>
 			<effect name="MagicalDamage">
@@ -1584,7 +1460,7 @@
 		</effects>
 	</skill>
 	<skill id="5250" toLevel="1" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1608,24 +1484,11 @@
 		<mpConsume>76</mpConsume>
 		<trait>SHOCK</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="5251" toLevel="12" name="Poison">
-		<!-- Level 1: Poisons a target, momentarily decreasing HP. Effect 2. -->
-		<!-- Level 2: Poisons a target, momentarily decreasing HP. Effect 3. -->
-		<!-- Level 3: Poisons a target, momentarily decreasing HP. Effect 4. -->
-		<!-- Level 4: Poisons a target, momentarily decreasing HP. Effect 5. -->
-		<!-- Level 5: Poisons a target, momentarily decreasing HP. Effect 6. -->
-		<!-- Level 6: Poisons a target, momentarily decreasing HP. Effect 7. -->
-		<!-- Level 7: Poisons a target, momentarily decreasing HP. Effect 8. -->
-		<!-- Level 8: Poisons a target, momentarily decreasing HP. Effect 8. -->
-		<!-- Level 9: Poisons a target, momentarily decreasing HP. Effect 9. -->
-		<!-- Level 10: Poisons a target, momentarily decreasing HP. Effect 9. -->
-		<!-- Level 11: Poisons a target, momentarily decreasing HP. Effect 10. -->
-		<!-- Level 12: Poisons a target, momentarily decreasing HP. Effect 10. -->
+		<!-- Instantly decreases HP. -->
 		<icon>icon.skill4035</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1686,7 +1549,7 @@
 		</mpConsume>
 		<reuseDelay>6000</reuseDelay>
 		<subordinationAbnormalType>POISON</subordinationAbnormalType>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -1759,24 +1622,11 @@
 		</magicLevel>
 		<trait>PARALYZE</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="5253" toLevel="12" name="Bleed">
-		<!-- Level 1: Causes target to bleed, momentarily reducing HP. Effect 2. -->
-		<!-- Level 2: Causes target to bleed, momentarily reducing HP. Effect 3. -->
-		<!-- Level 3: Causes target to bleed, momentarily reducing HP. Effect 4. -->
-		<!-- Level 4: Causes target to bleed, momentarily reducing HP. Effect 5. -->
-		<!-- Level 5: Causes target to bleed, momentarily reducing HP. Effect 6. -->
-		<!-- Level 6: Causes target to bleed, momentarily reducing HP. Effect 7. -->
-		<!-- Level 7: Causes target to bleed, momentarily reducing HP. Effect 8. -->
-		<!-- Level 8: Causes target to bleed, momentarily reducing HP. Effect 8. -->
-		<!-- Level 9: Causes target to bleed, momentarily reducing HP. Effect 9. -->
-		<!-- Level 10: Causes target to bleed, momentarily reducing HP. Effect 9. -->
-		<!-- Level 11: Causes target to bleed, momentarily reducing HP. Effect 10. -->
-		<!-- Level 12: Causes target to bleed, momentarily reducing HP. Effect 10. -->
+		<!-- Inflicts Bleed on the target and decreases HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1839,7 +1689,7 @@
 		</mpConsume>
 		<reuseDelay>6000</reuseDelay>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -1879,19 +1729,8 @@
 			</effect>
 		</endEffects>
 	</skill>
-	<skill id="5254" toLevel="12" name="Invasion of Spirit">
-		<!-- Level 1: MP decreases. Effect 2. -->
-		<!-- Level 2: MP decreases. Effect 2. -->
-		<!-- Level 3: MP decreases. Effect 2. -->
-		<!-- Level 4: MP decreases. Effect 2. -->
-		<!-- Level 5: MP decreases. Effect 2. -->
-		<!-- Level 6: MP decreases. Effect 3. -->
-		<!-- Level 7: MP decreases. Effect 4. -->
-		<!-- Level 8: MP decreases. Effect 5. -->
-		<!-- Level 9: MP decreases. Effect 6. -->
-		<!-- Level 10: MP decreases. Effect 7. -->
-		<!-- Level 11: MP decreases. Effect 8. -->
-		<!-- Level 12: MP decreases. Effect 8. -->
+	<skill id="5254" toLevel="12" name="Spirit's Invasion">
+		<!-- MP decreases. -->
 		<icon>icon.skill1102</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1950,6 +1789,7 @@
 			<value level="11">115</value>
 			<value level="12">116</value>
 		</mpConsume>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -2035,7 +1875,7 @@
 		</effects>
 	</skill>
 	<skill id="5256" toLevel="1" name="Announcement of Death">
-		<!-- Announcement of Death. Dead after 30 seconds. -->
+		<!-- You'll be dead in 30 sec. -->
 		<icon>icon.skill5239</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -2110,7 +1950,7 @@
 		<mpConsume>
 			<value level="1">10</value>
 			<value level="2">16</value>
-			<value level="3">21</value>
+			<value level="3">22</value>
 			<value level="4">28</value>
 			<value level="5">36</value>
 			<value level="6">44</value>
@@ -2118,13 +1958,13 @@
 			<value level="8">55</value>
 			<value level="9">58</value>
 			<value level="10">60</value>
-			<value level="11">61</value>
+			<value level="11">62</value>
 			<value level="12">62</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">3</value>
 			<value level="2">4</value>
-			<value level="3">6</value>
+			<value level="3">5</value>
 			<value level="4">7</value>
 			<value level="5">9</value>
 			<value level="6">11</value>
@@ -2132,7 +1972,7 @@
 			<value level="8">14</value>
 			<value level="9">15</value>
 			<value level="10">15</value>
-			<value level="11">16</value>
+			<value level="11">15</value>
 			<value level="12">16</value>
 		</mpInitialConsume>
 		<effects>
@@ -2156,8 +1996,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5259" toLevel="12" name="Fear">
-		<!-- Inflicted with Fear and moving against own will momentarily. -->
+	<skill id="5259" toLevel="13" name="Fear">
+		<!-- The target runs away in fear. -->
 		<icon>icon.skill1092</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -2190,11 +2030,12 @@
 			<value level="10">85</value>
 			<value level="11">90</value>
 			<value level="12">95</value>
+			<value level="13">95</value> <!-- FIXME: AUTO GENERATED LEVEL -->
 		</magicLevel>
 		<mpConsume>
 			<value level="1">10</value>
 			<value level="2">16</value>
-			<value level="3">21</value>
+			<value level="3">22</value>
 			<value level="4">28</value>
 			<value level="5">36</value>
 			<value level="6">44</value>
@@ -2202,13 +2043,14 @@
 			<value level="8">55</value>
 			<value level="9">58</value>
 			<value level="10">60</value>
-			<value level="11">61</value>
+			<value level="11">62</value>
 			<value level="12">62</value>
+			<value level="13">62</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">3</value>
 			<value level="2">4</value>
-			<value level="3">6</value>
+			<value level="3">5</value>
 			<value level="4">7</value>
 			<value level="5">9</value>
 			<value level="6">11</value>
@@ -2216,17 +2058,18 @@
 			<value level="8">14</value>
 			<value level="9">15</value>
 			<value level="10">15</value>
-			<value level="11">16</value>
+			<value level="11">15</value>
 			<value level="12">16</value>
+			<value level="13">16</value>
 		</mpInitialConsume>
-		<trait>DERANGEMENT</trait>
+		<trait>FEAR</trait>
 		<effects>
 			<effect name="BlockControl" />
 			<effect name="Fear" />
 		</effects>
 	</skill>
 	<skill id="5260" toLevel="12" name="Disarm">
-		<!-- Disarmed. -->
+		<!-- Disarms equipment. -->
 		<icon>icon.skill0485</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -2279,7 +2122,6 @@
 	</skill>
 	<skill id="5261" toLevel="1" name="Zombie">
 		<!-- Condition causing target to transform into zombie. Condition to decrease physical ability. -->
-		<icon>icon.skilltransform3</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -2403,7 +2245,7 @@
 			<value level="9">87</value>
 			<value level="10">90</value>
 			<value level="11">92</value>
-			<value level="12">93</value>
+			<value level="12">94</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">4</value>
@@ -2417,7 +2259,7 @@
 			<value level="9">22</value>
 			<value level="10">23</value>
 			<value level="11">23</value>
-			<value level="12">24</value>
+			<value level="12">23</value>
 		</mpInitialConsume>
 		<reuseDelay>20000</reuseDelay>
 		<effects>
@@ -2440,18 +2282,7 @@
 		</effects>
 	</skill>
 	<skill id="5264" toLevel="12" name="Death Mark">
-		<!-- Level 1: Marked with the brand of darkness. Effect 1. -->
-		<!-- Level 2: Marked with the brand of darkness. Effect 2. -->
-		<!-- Level 3: Marked with the brand of darkness. Effect 3. -->
-		<!-- Level 4: Marked with the brand of darkness. Effect 4. -->
-		<!-- Level 5: Marked with the brand of darkness. Effect 5. -->
-		<!-- Level 6: Marked with the brand of darkness. Effect 6. -->
-		<!-- Level 7: Marked with the brand of darkness. Effect 7. -->
-		<!-- Level 8: Marked with the brand of darkness. Effect 8. -->
-		<!-- Level 9: Marked with the brand of darkness. Effect 9. -->
-		<!-- Level 10: Marked with the brand of darkness. Effect 10. -->
-		<!-- Level 11: Marked with the brand of darkness. Effect 11. -->
-		<!-- Level 12: Marked with the brand of darkness. Effect 12. -->
+		<!-- Marked with the brand of darkness. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -2496,7 +2327,7 @@
 			<value level="9">87</value>
 			<value level="10">90</value>
 			<value level="11">92</value>
-			<value level="12">93</value>
+			<value level="12">94</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">4</value>
@@ -2510,7 +2341,7 @@
 			<value level="9">22</value>
 			<value level="10">23</value>
 			<value level="11">23</value>
-			<value level="12">24</value>
+			<value level="12">23</value>
 		</mpInitialConsume>
 		<reuseDelay>9000</reuseDelay>
 	</skill>
@@ -2556,7 +2387,7 @@
 			<value level="9">87</value>
 			<value level="10">90</value>
 			<value level="11">92</value>
-			<value level="12">93</value>
+			<value level="12">94</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">4</value>
@@ -2570,7 +2401,7 @@
 			<value level="9">22</value>
 			<value level="10">23</value>
 			<value level="11">23</value>
-			<value level="12">24</value>
+			<value level="12">23</value>
 		</mpInitialConsume>
 		<effects>
 			<effect name="MagicalDamage">
@@ -2592,18 +2423,7 @@
 		</effects>
 	</skill>
 	<skill id="5266" toLevel="12" name="Magical Backfire">
-		<!-- Level 1: Increased MP consumption. Effect 1. -->
-		<!-- Level 2: Increased MP consumption. Effect 2. -->
-		<!-- Level 3: Increased MP consumption. Effect 2. -->
-		<!-- Level 4: Increased MP consumption. Effect 3. -->
-		<!-- Level 5: Increased MP consumption. Effect 3. -->
-		<!-- Level 6: Increased MP consumption. Effect 3. -->
-		<!-- Level 7: Increased MP consumption. Effect 3. -->
-		<!-- Level 8: Increased MP consumption. Effect 3. -->
-		<!-- Level 9: Increased MP consumption. Effect 3. -->
-		<!-- Level 10: Increased MP consumption. Effect 3. -->
-		<!-- Level 11: Increased MP consumption. Effect 3. -->
-		<!-- Level 12: Increased MP consumption. Effect 3. -->
+		<!-- Skill MP Consumption +100%. -->
 		<icon>icon.skill1396</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -2647,7 +2467,7 @@
 			<value level="9">87</value>
 			<value level="10">90</value>
 			<value level="11">92</value>
-			<value level="12">93</value>
+			<value level="12">94</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">4</value>
@@ -2661,7 +2481,7 @@
 			<value level="9">22</value>
 			<value level="10">23</value>
 			<value level="11">23</value>
-			<value level="12">24</value>
+			<value level="12">23</value>
 		</mpInitialConsume>
 		<reuseDelay>15000</reuseDelay>
 		<effects>
@@ -2722,7 +2542,6 @@
 		</effects>
 	</skill>
 	<skill id="5267" toLevel="21" name="Trap Explosion">
-		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -2786,7 +2605,7 @@
 		</effects>
 	</skill>
 	<skill id="5268" toLevel="17" name="Poison">
-		<!-- HP decreases from poison momentarily. -->
+		<!-- A toxin that decreases HP over time. -->
 		<icon>icon.skill0515</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2825,7 +2644,7 @@
 			<value level="17">86</value>
 		</magicLevel>
 		<subordinationAbnormalType>POISON</subordinationAbnormalType>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -2852,8 +2671,7 @@
 		</effects>
 	</skill>
 	<skill id="5269" toLevel="17" name="Slow Trap">
-		<!-- Decreases Atk. Spd. and Casting Spd. Effect 3. -->
-		<icon>icon.skill0516</icon>
+		<!-- Atk. Spd. -23%, Casting Spd. -30%, Speed -30%. -->
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>3</abnormalLevel>
@@ -2906,7 +2724,6 @@
 	</skill>
 	<skill id="5270" toLevel="16" name="Flash Trap">
 		<!-- Lost the target. Stunned and unable to move momentarily. -->
-		<icon>icon.skill0517</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -2944,17 +2761,14 @@
 		</magicLevel>
 		<trait>SHOCK</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 			<effect name="TargetCancel">
 				<chance>100</chance>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="5271" toLevel="19" name="Hold">
-		<!-- Inflicted with hold and unable to move momentarily. -->
-		<icon>icon.skill0518</icon>
+		<!-- Holds the target. -->
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -3022,7 +2836,6 @@
 		</effects>
 	</skill>
 	<skill id="5272" toLevel="17" name="Decoy Provocation">
-		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectObject>NOT_FRIEND</affectObject>
@@ -3172,7 +2985,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5275" toLevel="9" name="Spinning Slasher">
+	<skill id="5275" toLevel="9" name="Vortex">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -3373,7 +3186,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5279" toLevel="9" name="Spinning Slasher">
+	<skill id="5279" toLevel="9" name="Vortex">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -3569,7 +3382,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5283" toLevel="9" name="Spinning Slasher">
+	<skill id="5283" toLevel="9" name="Vortex">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -3765,7 +3578,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5287" toLevel="9" name="Spinning Slasher">
+	<skill id="5287" toLevel="9" name="Vortex">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -3961,7 +3774,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5291" toLevel="9" name="Spinning Slasher">
+	<skill id="5291" toLevel="9" name="Vortex">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -4157,7 +3970,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5295" toLevel="9" name="Spinning Slasher">
+	<skill id="5295" toLevel="9" name="Vortex">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -4352,7 +4165,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5299" toLevel="9" name="Spinning Slasher">
+	<skill id="5299" toLevel="9" name="Vortex">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>

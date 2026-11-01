@@ -18,8 +18,8 @@ package handlers.actions.user;
 
 import org.l2jmobius.gameserver.ai.SummonAI;
 import org.l2jmobius.gameserver.data.holders.ActionDataHolder;
+import org.l2jmobius.gameserver.entity.actor.Player;
 import org.l2jmobius.gameserver.handler.IActionUserHandler;
-import org.l2jmobius.gameserver.model.actor.Player;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 
 /**
@@ -41,11 +41,17 @@ public class ServitorHold implements IActionUserHandler
 		{
 			if (s.isBetrayed())
 			{
-				player.sendPacket(SystemMessageId.YOUR_PET_SERVITOR_IS_UNRESPONSIVE_AND_WILL_NOT_OBEY_ANY_ORDERS);
+				player.sendPacket(SystemMessageId.YOUR_SERVITOR_IS_UNRESPONSIVE_AND_WILL_NOT_OBEY_ANY_ORDERS);
 				return;
 			}
 			
 			((SummonAI) s.getAI()).notifyFollowStatusChange();
 		});
+	}
+	
+	@Override
+	public boolean isPetAction()
+	{
+		return true;
 	}
 }

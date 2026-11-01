@@ -2,7 +2,7 @@
 	<xs:element name="list">
 		<xs:complexType>
 			<xs:sequence>
-				<xs:element name="modifier" minOccurs="110" maxOccurs="110">
+				<xs:element name="modifier" minOccurs="99" maxOccurs="99">
 					<xs:complexType>
 						<xs:simpleContent>
 							<xs:extension base="xs:string">

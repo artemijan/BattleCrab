@@ -20,17 +20,20 @@
  */
 package handlers.skill.effects;
 
+import java.util.HashSet;
+import java.util.Set;
+
 import org.l2jmobius.gameserver.data.xml.SkillData;
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.effects.AbstractEffect;
-import org.l2jmobius.gameserver.model.events.EventType;
-import org.l2jmobius.gameserver.model.events.holders.actor.creature.OnCreatureHpChange;
-import org.l2jmobius.gameserver.model.events.listeners.ConsumerEventListener;
-import org.l2jmobius.gameserver.model.item.instance.Item;
-import org.l2jmobius.gameserver.model.skill.Skill;
-import org.l2jmobius.gameserver.model.skill.SkillCaster;
-import org.l2jmobius.gameserver.model.skill.enums.SkillFinishType;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
+import org.l2jmobius.gameserver.mechanics.effects.AbstractEffect;
+import org.l2jmobius.gameserver.mechanics.events.EventType;
+import org.l2jmobius.gameserver.mechanics.events.holders.actor.creature.OnCreatureHpChange;
+import org.l2jmobius.gameserver.mechanics.events.listeners.ConsumerEventListener;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.skill.SkillCaster;
+import org.l2jmobius.gameserver.mechanics.skill.enums.SkillFinishType;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * @author Mobius
@@ -41,6 +44,8 @@ public class TriggerSkillByHpPercent extends AbstractEffect
 	private final int _skillLevel;
 	private final int _percentFrom;
 	private final int _percentTo;
+	private final Set<Integer> _isAffectedBySkillId = new HashSet<>();
+	private final Set<Integer> _isNotAffectedBySkillId = new HashSet<>();
 	
 	public TriggerSkillByHpPercent(StatSet params)
 	{
@@ -48,11 +53,49 @@ public class TriggerSkillByHpPercent extends AbstractEffect
 		_skillLevel = params.getInt("skillLevel", 1);
 		_percentFrom = params.getInt("percentFrom", 0);
 		_percentTo = params.getInt("percentTo", 100);
+		
+		for (String afftectedSkill : params.getString("isAffectedBySkillId", "").split(","))
+		{
+			if (!afftectedSkill.isEmpty())
+			{
+				_isAffectedBySkillId.add(Integer.parseInt(afftectedSkill));
+			}
+		}
+		
+		for (String notAfftectedSkill : params.getString("isNotAffectedBySkillId", "").split(","))
+		{
+			if (!notAfftectedSkill.isEmpty())
+			{
+				_isNotAffectedBySkillId.add(Integer.parseInt(notAfftectedSkill));
+			}
+		}
 	}
 	
 	@Override
 	public void onStart(Creature effector, Creature effected, Skill skill, Item item)
 	{
+		if (!_isAffectedBySkillId.isEmpty())
+		{
+			for (Integer affectedSkillId : _isAffectedBySkillId)
+			{
+				if (!effected.getEffectList().isAffectedBySkill(affectedSkillId))
+				{
+					return;
+				}
+			}
+		}
+		
+		if (!_isNotAffectedBySkillId.isEmpty())
+		{
+			for (Integer notAfftectedSkill : _isAffectedBySkillId)
+			{
+				if (effected.getEffectList().isAffectedBySkill(notAfftectedSkill))
+				{
+					return;
+				}
+			}
+		}
+		
 		effected.addListener(new ConsumerEventListener(effected, EventType.ON_CREATURE_HP_CHANGE, (OnCreatureHpChange event) -> onHpChange(event), this));
 	}
 	

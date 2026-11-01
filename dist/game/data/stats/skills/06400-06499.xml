@@ -1,445 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/skills.xsd">
-	<skill id="6400" toLevel="1" name="Kokracon Dwindling Velocity">
-		<!-- Casting Spd. is decreased by 20%. -->
-		<icon>icon.skill1386</icon>
-		<operateType>A2</operateType>
-		<targetType>ENEMY_ONLY</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>30</abnormalTime>
-		<abnormalType>CASTING_TIME_UP</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<castRange>900</castRange>
-		<effectPoint>-1000</effectPoint>
-		<effectRange>1200</effectRange>
-		<hitTime>2000</hitTime>
-		<isDebuff>true</isDebuff>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<mpConsume>88</mpConsume>
-		<mpInitialConsume>22</mpInitialConsume>
-		<reuseDelay>2000</reuseDelay>
-		<effects>
-			<effect name="MagicalAttackSpeed">
-				<amount>-20</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="6401" toLevel="1" name="Kokracon Wheeling Clow">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>150</affectRange>
-		<affectScope>RANGE</affectScope>
-		<castRange>900</castRange>
-		<coolTime>500</coolTime>
-		<effectPoint>-100</effectPoint>
-		<effectRange>1200</effectRange>
-		<hitTime>2000</hitTime>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<mpConsume>121</mpConsume>
-		<reuseDelay>1000</reuseDelay>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>13688</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="6402" toLevel="5" name="Torumba Poison Strike">
-		<!-- Level 1: You are afflicted with acute poisoning. You will lose 100 HP every second for 60 seconds. -->
-		<!-- Level 2: You are afflicted with acute poisoning. You will lose 220 HP every second for 60 seconds. -->
-		<!-- Level 3: You are afflicted with acute poisoning. You will lose 440 HP every second for 60 seconds. -->
-		<!-- Level 4: You are afflicted with acute poisoning. You will lose 880 HP every second for 60 seconds. -->
-		<!-- Level 5: You are afflicted with acute poisoning. You will lose 1600 HP every second for 60 seconds. -->
-		<icon>icon.skill0129</icon>
-		<operateType>A2</operateType>
-		<targetType>ENEMY_ONLY</targetType>
-		<abnormalLevel>
-			<value level="1">11</value>
-			<value level="2">12</value>
-			<value level="3">13</value>
-			<value level="4">14</value>
-			<value level="5">15</value>
-		</abnormalLevel>
-		<abnormalTime>60</abnormalTime>
-		<abnormalType>POISON</abnormalType>
-		<abnormalVisualEffect>DOT_POISON</abnormalVisualEffect>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>PHYSICAL</basicProperty>
-		<castRange>2000</castRange>
-		<effectPoint>-100</effectPoint>
-		<effectRange>2200</effectRange>
-		<hitCancelTime>0</hitCancelTime>
-		<isDebuff>true</isDebuff>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<lvlBonusRate>1</lvlBonusRate>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>-1</magicLevel>
-		<mpConsume>88</mpConsume>
-		<mpInitialConsume>22</mpInitialConsume>
-		<specialLevel>-1</specialLevel>
-		<subordinationAbnormalType>POISON</subordinationAbnormalType>
-		<trait>POISON</trait>
-		<effects>
-			<effect name="DamOverTime">
-				<power>
-					<value level="1">100</value>
-					<value level="2">220</value>
-					<value level="3">440</value>
-					<value level="4">880</value>
-					<value level="5">1600</value>
-				</power>
-				<ticks>5</ticks>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="6403" toLevel="1" name="Torumba Numbing Poison">
-		<!-- Decreases Speed. by 20% and causes you to lose 58 HP per second for 10 seconds. -->
-		<icon>icon.skill1160</icon>
-		<operateType>A2</operateType>
-		<targetType>ENEMY_ONLY</targetType>
-		<abnormalLevel>3</abnormalLevel>
-		<abnormalTime>10</abnormalTime>
-		<abnormalType>SPEED_DOWN</abnormalType>
-		<activateRate>80</activateRate>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>300</affectRange>
-		<affectScope>RANGE</affectScope>
-		<basicProperty>MAGIC</basicProperty>
-		<castRange>60</castRange>
-		<effectPoint>-1</effectPoint>
-		<effectRange>400</effectRange>
-		<hitTime>1500</hitTime>
-		<isDebuff>true</isDebuff>
-		<lvlBonusRate>2</lvlBonusRate>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<mpConsume>121</mpConsume>
-		<reuseDelay>1000</reuseDelay>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>13688</power>
-			</effect>
-			<effect name="DamOverTime">
-				<power>58</power>
-				<ticks>5</ticks>
-			</effect>
-			<effect name="Speed">
-				<amount>-20</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="6404" toLevel="1" name="Torumba Poison Swing">
-		<!-- Speed. is decreased by 70% for 30 seconds. -->
-		<icon>icon.skill1160</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>3</abnormalLevel>
-		<abnormalTime>30</abnormalTime>
-		<abnormalType>SPEED_DOWN</abnormalType>
-		<activateRate>80</activateRate>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>200</affectRange>
-		<affectScope>POINT_BLANK</affectScope>
-		<basicProperty>MAGIC</basicProperty>
-		<effectPoint>-100</effectPoint>
-		<hitTime>1500</hitTime>
-		<isDebuff>true</isDebuff>
-		<lvlBonusRate>2</lvlBonusRate>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<mpConsume>121</mpConsume>
-		<reuseDelay>1000</reuseDelay>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>13688</power>
-			</effect>
-			<effect name="Speed">
-				<amount>-70</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="6405" toLevel="1" name="Torumba Roar">
-		<!-- Speed. increases and skill usage time decreases. -->
-		<icon>icon.skill1336</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>20</abnormalTime>
-		<abnormalType>CASTING_TIME_DOWN</abnormalType>
-		<abnormalVisualEffect>SILENCE</abnormalVisualEffect>
-		<activateRate>80</activateRate>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>MAGIC</basicProperty>
-		<effectPoint>1000</effectPoint>
-		<hitTime>2000</hitTime>
-		<isDebuff>true</isDebuff>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<lvlBonusRate>2</lvlBonusRate>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<mpConsume>56</mpConsume>
-		<mpInitialConsume>14</mpInitialConsume>
-		<reuseDelay>1000</reuseDelay>
-		<specialLevel>-1</specialLevel>
-		<effects>
-			<effect name="Speed">
-				<amount>20</amount>
-				<mode>DIFF</mode>
-			</effect>
-			<effect name="PhysicalAttackSpeed">
-				<amount>20</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="MagicalAttackSpeed">
-				<amount>20</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="6406" toLevel="1" name="Torumba's Plague">
-		<!-- All actions are sealed by Torumba's special ability. -->
-		<icon>icon.skill4111</icon>
-		<operateType>A2</operateType>
-		<targetType>ENEMY_ONLY</targetType>
-		<abnormalLevel>99</abnormalLevel>
-		<abnormalTime>300</abnormalTime>
-		<abnormalType>SILENCE_ALL</abnormalType>
-		<abnormalVisualEffect>FLESH_STONE</abnormalVisualEffect>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<castRange>1500</castRange>
-		<effectRange>2000</effectRange>
-		<hitCancelTime>0</hitCancelTime>
-		<isDebuff>true</isDebuff>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>-1</magicLevel>
-		<specialLevel>-1</specialLevel>
-		<effects>
-			<effect name="BlockActions" />
-		</effects>
-	</skill>
-	<skill id="6407" toLevel="1" name="Torumba's Constraint">
-		<!-- Prohibits resurrection. -->
-		<icon>icon.skill5919</icon>
-		<operateType>A2</operateType>
-		<targetType>PC_BODY</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>300</abnormalTime>
-		<abnormalType>BLOCK_RESURRECTION</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<castRange>300</castRange>
-		<effectPoint>-100</effectPoint>
-		<effectRange>600</effectRange>
-		<isDebuff>true</isDebuff>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>-2</magicLevel>
-		<mpConsume>60</mpConsume>
-		<mpInitialConsume>15</mpInitialConsume>
-		<specialLevel>-2</specialLevel>
-		<stayAfterDeath>true</stayAfterDeath>
-		<effects>
-			<effect name="BlockResurrection" />
-		</effects>
-	</skill>
-	<skill id="6408" toLevel="1" name="Soul Weakness">
-		<!-- Your body and soul have been pushed to their limits. You are temporarily unable to transform into Treykan. -->
-		<icon>icon.skill5919</icon>
-		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1200</abnormalTime>
-		<abnormalType>BLOCK_TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<castRange>500</castRange>
-		<effectPoint>-100</effectPoint>
-		<effectRange>600</effectRange>
-		<isDebuff>true</isDebuff>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>-2</magicLevel>
-		<mpConsume>60</mpConsume>
-		<mpInitialConsume>15</mpInitialConsume>
-		<specialLevel>-2</specialLevel>
-	</skill>
-	<skill id="6409" toLevel="1" name="Reptilikon Earthquake">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>200</affectRange>
-		<affectScope>POINT_BLANK</affectScope>
-		<coolTime>500</coolTime>
-		<effectPoint>-1000</effectPoint>
-		<hitTime>1500</hitTime>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<mpConsume>121</mpConsume>
-		<reuseDelay>1000</reuseDelay>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>13688</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="6410" toLevel="1" name="Reptilikon Rush">
-		<!-- Stunned for 5 seconds and momentarily immobile. -->
-		<icon>icon.skill0100</icon>
-		<operateType>A2</operateType>
-		<targetType>ENEMY</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>5</abnormalTime>
-		<abnormalType>STUN</abnormalType>
-		<abnormalVisualEffect>STUN</abnormalVisualEffect>
-		<activateRate>80</activateRate>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>100</affectRange>
-		<affectScope>FAN</affectScope>
-		<basicProperty>PHYSICAL</basicProperty>
-		<castRange>60</castRange>
-		<coolTime>500</coolTime>
-		<effectPoint>-100</effectPoint>
-		<effectRange>400</effectRange>
-		<fanRange>0;0;100;60</fanRange>
-		<hitTime>2000</hitTime>
-		<isDebuff>true</isDebuff>
-		<lvlBonusRate>1</lvlBonusRate>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<mpConsume>121</mpConsume>
-		<reuseDelay>1000</reuseDelay>
-		<trait>SHOCK</trait>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>9125</power>
-			</effect>
-			<effect name="BlockActions" />
-		</effects>
-	</skill>
-	<skill id="6411" toLevel="1" name="Reptilikon Summon">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<coolTime>500</coolTime>
-		<hitTime>3000</hitTime>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-	</skill>
-	<skill id="6412" toLevel="1" name="Reptilikon Critical Blow">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<castRange>900</castRange>
-		<coolTime>500</coolTime>
-		<effectPoint>-100</effectPoint>
-		<effectRange>1200</effectRange>
-		<hitTime>2000</hitTime>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<mpConsume>121</mpConsume>
-		<reuseDelay>1000</reuseDelay>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>13688</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="6413" toLevel="1" name="Reptilikon Missile">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>200</affectRange>
-		<affectScope>RANGE</affectScope>
-		<castRange>900</castRange>
-		<coolTime>500</coolTime>
-		<effectPoint>-100</effectPoint>
-		<effectRange>1200</effectRange>
-		<hitTime>2000</hitTime>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<mpConsume>121</mpConsume>
-		<reuseDelay>1000</reuseDelay>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>13688</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="6414" toLevel="1" name="Reptilikon Charge">
-		<!-- Stunned for 20 seconds to momentarily decrease Attack Speed and Speed by 30%, and P. Defense and M. Defense by 10%. Additionally, decreases by 500 and Evasion is decreased by 4. Armor is destroyed. Cumulative if continuously hit. -->
-		<icon>icon.skill0100</icon>
-		<operateType>A2</operateType>
-		<targetType>ENEMY_ONLY</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>20</abnormalTime>
-		<abnormalType>ABSORB</abnormalType>
-		<abnormalVisualEffect>STUN</abnormalVisualEffect>
-		<activateRate>80</activateRate>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<castRange>60</castRange>
-		<coolTime>500</coolTime>
-		<effectPoint>-100</effectPoint>
-		<effectRange>400</effectRange>
-		<hitTime>1500</hitTime>
-		<isDebuff>true</isDebuff>
-		<lvlBonusRate>1</lvlBonusRate>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<mpConsume>121</mpConsume>
-		<reuseDelay>1000</reuseDelay>
-		<specialLevel>-1</specialLevel>
-		<trait>SHOCK</trait>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>9125</power>
-			</effect>
-			<effect name="BlockActions" />
-		</effects>
-	</skill>
-	<skill id="6415" toLevel="1" name="Reptilikon Scratch">
-		<!-- Armor is destroyed. P. Def. and M. Def. decreased 10%. Additional 500 decrease. Evasion 4 decrease. Accumulates with every incurred attack. -->
-		<icon>icon.skill0122</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>20</abnormalTime>
-		<abnormalType>ABSORB</abnormalType>
-		<abnormalVisualEffect>STUN</abnormalVisualEffect>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>300</affectRange>
-		<affectScope>POINT_BLANK</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<coolTime>500</coolTime>
-		<effectPoint>-100</effectPoint>
-		<hitTime>2000</hitTime>
-		<isDebuff>true</isDebuff>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<mpConsume>121</mpConsume>
-		<reuseDelay>1000</reuseDelay>
-		<specialLevel>-1</specialLevel>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>13688</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="6416" toLevel="1" name="Reptilikon Poison Breath">
-		<!-- Decreases 4 MP per second for 20 seconds. -->
+	<skill id="6416" toLevel="1" name="Reptilikon's Poison Breath">
+		<!-- MP decreases. -->
 		<icon>icon.skill1102</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -466,6 +28,7 @@
 		<mpConsume>88</mpConsume>
 		<mpInitialConsume>22</mpInitialConsume>
 		<reuseDelay>1000</reuseDelay>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="ManaDamOverTime">
 				<power>4</power>
@@ -473,8 +36,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6417" toLevel="1" name="Reptilikon Poison Shot">
-		<!-- Decreases 4 MP per second for 20 seconds. -->
+	<skill id="6417" toLevel="1" name="Reptilikon's Poison Shot">
+		<!-- MP decreases. -->
 		<icon>icon.skill1102</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -500,6 +63,7 @@
 		<mpConsume>88</mpConsume>
 		<mpInitialConsume>22</mpInitialConsume>
 		<reuseDelay>1000</reuseDelay>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="ManaDamOverTime">
 				<power>4</power>
@@ -507,8 +71,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6418" toLevel="1" name="Reptilikon Fury Poison Bomb">
-		<!-- Decreases 69 HP and 4 MP per second for 20 seconds. -->
+	<skill id="6418" toLevel="1" name="Reptilikon's Fury Poison Bomb">
+		<!-- MP decreases. -->
 		<icon>icon.skill1102</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -534,6 +98,7 @@
 		<mpConsume>88</mpConsume>
 		<mpInitialConsume>22</mpInitialConsume>
 		<reuseDelay>1000</reuseDelay>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>69</power>
@@ -618,7 +183,7 @@
 		</effects>
 	</skill>
 	<skill id="6423" toLevel="1" name="Stun">
-		<!-- Stunned for 3 seconds and momentarily immobile. -->
+		<!-- For 3 sec., immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -644,9 +209,7 @@
 			<effect name="PhysicalDamage">
 				<power>2738</power>
 			</effect>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="6424" toLevel="1" name="Double Shot">
@@ -669,7 +232,7 @@
 		</effects>
 	</skill>
 	<skill id="6425" toLevel="1" name="Demotivation Hex">
-		<!-- P. Def. decreases by 90% for 10 seconds. -->
+		<!-- For 10 sec., P. Def. -90%. -->
 		<icon>icon.skill0122</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -715,7 +278,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6427" toLevel="1" name="Medicinal Mushroom 1">
+	<skill id="6427" toLevel="1" name="Fantasy Mushroom's Effect">
 		<icon>icon.skill0100</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -747,8 +310,7 @@
 		<lvlBonusRate>2</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>84</magicLevel>
-		<mpConsume>88</mpConsume>
-		<mpInitialConsume>22</mpInitialConsume>
+		<mpConsume>110</mpConsume>
 		<trait>HOLD</trait>
 		<effects>
 			<effect name="Root" />
@@ -762,7 +324,7 @@
 		</effects>
 	</skill>
 	<skill id="6429" toLevel="1" name="Cozy Mucus">
-		<!-- Bow/ Crossbow P. Atk. increase by 15% and HP recovers. -->
+		<!-- Bow P. Atk. +15% and HP recovers. -->
 		<icon>icon.skill6429</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -787,7 +349,6 @@
 				<weaponType>
 					<item>BOW</item>
 					<item>CROSSBOW</item>
-					<item>TWOHANDCROSSBOW</item>
 				</weaponType>
 			</effect>
 			<effect name="HpRegen">
@@ -816,7 +377,7 @@
 		</effects>
 	</skill>
 	<skill id="6431" toLevel="1" name="Feral Might">
-		<!-- P. Atk. increases by 19% for 5 minutes. -->
+		<!-- For 5 min., P. Atk. +19%. -->
 		<icon>icon.skill1068</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -832,7 +393,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>84</magicLevel>
-		<mpConsume>110</mpConsume>
+		<mpConsume>88</mpConsume>
+		<mpInitialConsume>22</mpInitialConsume>
 		<reuseDelay>90000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 		<effects>
@@ -843,7 +405,7 @@
 		</effects>
 	</skill>
 	<skill id="6432" toLevel="1" name="Feral Focus">
-		<!-- Critical attack rate increases by 35% for 5 minutes. -->
+		<!-- For 5 min., P. Critical Rate +35%. -->
 		<icon>icon.skill1077</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -859,7 +421,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>84</magicLevel>
-		<mpConsume>110</mpConsume>
+		<mpConsume>88</mpConsume>
+		<mpInitialConsume>22</mpInitialConsume>
 		<reuseDelay>90000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 		<effects>
@@ -870,7 +433,7 @@
 		</effects>
 	</skill>
 	<skill id="6433" toLevel="1" name="Feral Guidance">
-		<!-- Accuracy increases by 7 for 5 minutes. -->
+		<!-- For 5 min., P. Accuracy +7. -->
 		<icon>icon.skill1240</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -886,7 +449,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>84</magicLevel>
-		<mpConsume>110</mpConsume>
+		<mpConsume>88</mpConsume>
+		<mpInitialConsume>22</mpInitialConsume>
 		<reuseDelay>90000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 		<effects>
@@ -897,7 +461,7 @@
 		</effects>
 	</skill>
 	<skill id="6434" toLevel="1" name="Feral Haste">
-		<!-- Atk. Spd. increases by 38% for 5 minutes. -->
+		<!-- Atk. Spd. increases by 38% for 5 min. -->
 		<icon>icon.skill1086</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -913,7 +477,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>84</magicLevel>
-		<mpConsume>110</mpConsume>
+		<mpConsume>88</mpConsume>
+		<mpInitialConsume>22</mpInitialConsume>
 		<reuseDelay>90000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 		<effects>
@@ -923,10 +488,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6435" toLevel="3" name="Curse of the Plains">
-		<!-- Level 1: Bow/ Crossbow Critical Rate +20% and Critical Damage +20%. -->
-		<!-- Level 2: Bow/ Crossbow Critical Rate +50% and Critical Damage +30%. -->
-		<!-- Level 3: Bow/ Crossbow Critical Rate +75% and Critical Damage +40%. -->
+	<skill id="6435" toLevel="3" name="Curse of Abyss">
+		<!-- Level 1: P. Critical Rate +20%, P. Critical Damage +20% when using a bow. -->
+		<!-- Level 2: P. Critical Rate +50%, P. Critical Damage +30% when using a bow. -->
+		<!-- Level 3: P. Critical Rate +75%, P. Critical Damage +40% when using a bow. -->
 		<icon>icon.skill6435</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -976,7 +541,6 @@
 				<weaponType>
 					<item>BOW</item>
 					<item>CROSSBOW</item>
-					<item>TWOHANDCROSSBOW</item>
 				</weaponType>
 			</effect>
 			<effect name="CriticalRate">
@@ -989,13 +553,12 @@
 				<weaponType>
 					<item>BOW</item>
 					<item>CROSSBOW</item>
-					<item>TWOHANDCROSSBOW</item>
 				</weaponType>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6436" toLevel="1" name="Curse of the Dark Abyss">
-		<!-- Max HP decreases by 5%, Bow/ Crossbow Critical Rate increases by 90% and Critical Damage increases by 50% per second. -->
+	<skill id="6436" toLevel="1" name="Curse of the Black Abyss">
+		<!-- Max HP -5% per sec., P. Critical Rate +90% and P. Critical Damage +50% when using a bow. -->
 		<icon>icon.skill6435</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1022,7 +585,6 @@
 				<weaponType>
 					<item>BOW</item>
 					<item>CROSSBOW</item>
-					<item>TWOHANDCROSSBOW</item>
 				</weaponType>
 			</effect>
 			<effect name="CriticalRate">
@@ -1031,19 +593,12 @@
 				<weaponType>
 					<item>BOW</item>
 					<item>CROSSBOW</item>
-					<item>TWOHANDCROSSBOW</item>
 				</weaponType>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="6437" toLevel="7" name="Freezing Core Area">
-		<!-- Level 1: Decreases 30 HP by cold. -->
-		<!-- Level 2: Decreases 60 HP by cold. -->
-		<!-- Level 3: Decreases 90 HP by cold. -->
-		<!-- Level 4: Decreases 150 HP by cold. -->
-		<!-- Level 5: Decreases 250 HP by cold. -->
-		<!-- Level 6: Decreases 350 HP by cold. -->
-		<!-- Level 7: Decreases 500 HP by cold. -->
+		<!-- Due to the cold your HP is constantly decreasing. -->
 		<icon>icon.skill1183</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1063,7 +618,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>84</magicLevel>
 		<subordinationAbnormalType>POISON</subordinationAbnormalType>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -1080,7 +635,7 @@
 		</effects>
 	</skill>
 	<skill id="6438" toLevel="1" name="Penalty Area">
-		<!-- Decreases 1000 HP. -->
+		<!-- Decreases HP. -->
 		<icon>icon.skill4036</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1098,9 +653,9 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>84</magicLevel>
 		<subordinationAbnormalType>POISON</subordinationAbnormalType>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 	</skill>
-	<skill id="6439" toLevel="1" name="Energy of Wisdom">
+	<skill id="6439" toLevel="1" name="Inspiration of Wisdom">
 		<icon>icon.skill6439</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1116,7 +671,7 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>84</magicLevel>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DefenceTrait">
 				<BLUNT>95</BLUNT>
@@ -1128,13 +683,12 @@
 				<DAGGER>95</DAGGER>
 				<RAPIER>95</RAPIER>
 				<CROSSBOW>99</CROSSBOW>
-				<TWOHANDCROSSBOW>99</TWOHANDCROSSBOW>
 				<DUALFIST>95</DUALFIST>
 				<DUALDAGGER>95</DUALDAGGER>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6440" toLevel="1" name="Energy of Strength">
+	<skill id="6440" toLevel="1" name="Inspiration of Power">
 		<icon>icon.skill6440</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1150,7 +704,7 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>84</magicLevel>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DefenceTrait">
 				<BOW>99</BOW>
@@ -1160,7 +714,6 @@
 				<ANCIENTSWORD>-5</ANCIENTSWORD>
 				<POLE>-5</POLE>
 				<CROSSBOW>99</CROSSBOW>
-				<TWOHANDCROSSBOW>99</TWOHANDCROSSBOW>
 				<DUALFIST>-5</DUALFIST>
 				<DUALDAGGER>-5</DUALDAGGER>
 				<DAGGER>-5</DAGGER>
@@ -1168,7 +721,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6441" toLevel="1" name="Energy of Agility">
+	<skill id="6441" toLevel="1" name="Inspiration of Agility">
 		<icon>icon.skill6441</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1184,7 +737,7 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>84</magicLevel>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DefenceTrait">
 				<BLUNT>95</BLUNT>
@@ -1196,13 +749,12 @@
 				<DAGGER>95</DAGGER>
 				<RAPIER>95</RAPIER>
 				<CROSSBOW>-100</CROSSBOW>
-				<TWOHANDCROSSBOW>-100</TWOHANDCROSSBOW>
 				<DUALFIST>95</DUALFIST>
 				<DUALDAGGER>95</DUALDAGGER>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6442" toLevel="1" name="Energy of Wisdom">
+	<skill id="6442" toLevel="1" name="Inspiration of Wisdom">
 		<!-- A special location buff that allows the user to inflict magic damage on monsters in the Seed of Annihilation. -->
 		<icon>icon.skill6439</icon>
 		<operateType>A2</operateType>
@@ -1219,7 +771,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>-1</magicLevel>
 		<specialLevel>-1</specialLevel>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="PveMagicalSkillDamageBonus">
 				<amount>100</amount>
@@ -1227,7 +779,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6443" toLevel="1" name="Energy of Strength">
+	<skill id="6443" toLevel="1" name="Inspiration of Power">
 		<!-- A special location buff that allows the user to inflict melee damage on monsters in the Seed of Annihilation. -->
 		<icon>icon.skill6440</icon>
 		<operateType>A2</operateType>
@@ -1244,20 +796,20 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>-1</magicLevel>
 		<specialLevel>-1</specialLevel>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="PvePhysicalAttackDamageBonus">
 				<amount>100</amount>
 				<mode>PER</mode>
 			</effect>
-			<effect name="PvePhysicalSkillDamageBonus">
+			<effect name="PvePhysicalAttackDamageBonus">
 				<amount>100</amount>
 				<mode>PER</mode>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6444" toLevel="1" name="Energy of Agility">
-		<!-- A special location buff that allows the user to inflict ranged physical damage on monsters in the Seed of Annihilation. -->
+	<skill id="6444" toLevel="1" name="Inspiration of Agility">
+		<!-- Deals heavy P. damage with a ranged attack to monsters of the Seed of Annihilation. -->
 		<icon>icon.skill6441</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1273,13 +825,13 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>-1</magicLevel>
 		<specialLevel>-1</specialLevel>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="PvePhysicalAttackDamageBonus">
 				<amount>100</amount>
 				<mode>PER</mode>
 			</effect>
-			<effect name="PvePhysicalSkillDamageBonus">
+			<effect name="PvePhysicalAttackDamageBonus">
 				<amount>100</amount>
 				<mode>PER</mode>
 			</effect>
@@ -1417,7 +969,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 	</skill>
-	<skill id="6456" toLevel="1" name="Presentation - Freya Eternal Blizzard">
+	<skill id="6456" toLevel="1" name="Presentation - Freya's Eternal Blizzard">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1477,7 +1029,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 	</skill>
-	<skill id="6461" toLevel="1" name="Presentation - Kegor's Message 1">
+	<skill id="6461" toLevel="1" name="Presentation - Kegor's Message 2">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1489,7 +1041,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 	</skill>
-	<skill id="6462" toLevel="1" name="Presentation - Kegor's Message 1">
+	<skill id="6462" toLevel="1" name="Presentation - Kegor's Message 2">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1516,7 +1068,7 @@
 		<magicLevel>85</magicLevel>
 	</skill>
 	<skill id="6464" toLevel="1" name="Three Siblings' Trickery">
-		<!-- By the three sibling's trickery, Max HP/ MP/ CP are increased by 40% for 10 seconds. -->
+		<!-- By the three sibling's trickery, Max HP/ MP/ CP are increased by 40% for 10 sec. -->
 		<icon>icon.ev_rotten_jack_ghost_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1560,7 +1112,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="6467" toLevel="1" name="Jack O'Lantern Card - Confirm Skill">
+	<skill id="6467" toLevel="1" name="Jack O'Lantern Card - Support Skill">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -1574,7 +1126,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="6468" toLevel="1" name="Rotten Jack O'Lantern Card - Confirm Skill">
+	<skill id="6468" toLevel="1" name="Rotten Jack O'Lantern Card - Support Skill">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -1602,7 +1154,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="6470" toLevel="1" name="First win">
+	<skill id="6470" toLevel="1" name="1 Victory">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>

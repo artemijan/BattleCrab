@@ -20,17 +20,17 @@
  */
 package handlers.skill.effects;
 
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.conditions.Condition;
-import org.l2jmobius.gameserver.model.conditions.ConditionUsingItemType;
-import org.l2jmobius.gameserver.model.conditions.ConditionUsingSlotType;
-import org.l2jmobius.gameserver.model.effects.AbstractEffect;
-import org.l2jmobius.gameserver.model.item.enums.BodyPart;
-import org.l2jmobius.gameserver.model.item.type.WeaponType;
-import org.l2jmobius.gameserver.model.skill.Skill;
-import org.l2jmobius.gameserver.model.skill.enums.StatModifierType;
-import org.l2jmobius.gameserver.model.stats.Stat;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.item.enums.BodyPart;
+import org.l2jmobius.gameserver.entity.item.type.WeaponType;
+import org.l2jmobius.gameserver.mechanics.conditions.Condition;
+import org.l2jmobius.gameserver.mechanics.conditions.ConditionUsingItemType;
+import org.l2jmobius.gameserver.mechanics.conditions.ConditionUsingSlotType;
+import org.l2jmobius.gameserver.mechanics.effects.AbstractEffect;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.skill.enums.StatModifierType;
+import org.l2jmobius.gameserver.mechanics.stats.Stat;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * @author Sdw, Mobius
@@ -73,6 +73,12 @@ public class TwoHandedSwordBonus extends AbstractEffect
 	private final double _speedAmount;
 	private final StatModifierType _speedMode;
 	
+	private final double _physicalAttackRange;
+	private final StatModifierType _physicalAttackRangeMode;
+	
+	private final double _skillBonusRange;
+	private final StatModifierType _skillBonusRangeMode;
+	
 	public TwoHandedSwordBonus(StatSet params)
 	{
 		_pAtkAmount = params.getDouble("pAtkAmount", 0);
@@ -107,6 +113,12 @@ public class TwoHandedSwordBonus extends AbstractEffect
 		
 		_speedAmount = params.getDouble("speedAmount", 0);
 		_speedMode = params.getEnum("speedMode", StatModifierType.class, StatModifierType.DIFF);
+		
+		_physicalAttackRange = params.getDouble("PhysicalAttackRange", 0);
+		_physicalAttackRangeMode = params.getEnum("PhysicalAttackRangeMode", StatModifierType.class, StatModifierType.DIFF);
+		
+		_skillBonusRange = params.getDouble("SkillBonusRange", 0);
+		_skillBonusRangeMode = params.getEnum("SkillBonusRangeMode", StatModifierType.class, StatModifierType.DIFF);
 	}
 	
 	@Override
@@ -243,6 +255,30 @@ public class TwoHandedSwordBonus extends AbstractEffect
 				else // PER
 				{
 					effected.getStat().mergeMul(Stat.MOVE_SPEED, (_speedAmount / 100) + 1);
+				}
+			}
+			
+			if (_physicalAttackRange != 0)
+			{
+				if (_physicalAttackRangeMode == StatModifierType.DIFF)
+				{
+					effected.getStat().mergeAdd(Stat.PHYSICAL_ATTACK_RANGE, _physicalAttackRange);
+				}
+				else // PER
+				{
+					effected.getStat().mergeMul(Stat.PHYSICAL_ATTACK_RANGE, (_physicalAttackRange / 100) + 1);
+				}
+			}
+			
+			if (_skillBonusRange != 0)
+			{
+				if (_skillBonusRangeMode == StatModifierType.DIFF)
+				{
+					effected.getStat().mergeAdd(Stat.MAGIC_ATTACK_RANGE, _skillBonusRange);
+				}
+				else // PER
+				{
+					effected.getStat().mergeMul(Stat.MAGIC_ATTACK_RANGE, (_skillBonusRange / 100) + 1);
 				}
 			}
 		}

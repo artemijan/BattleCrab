@@ -21,13 +21,13 @@
 package handlers.skill.effects;
 
 import org.l2jmobius.gameserver.config.custom.FakePlayersConfig;
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.effects.AbstractEffect;
-import org.l2jmobius.gameserver.model.item.instance.Item;
-import org.l2jmobius.gameserver.model.skill.Skill;
-import org.l2jmobius.gameserver.model.skill.enums.StatModifierType;
-import org.l2jmobius.gameserver.model.stats.Stat;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
+import org.l2jmobius.gameserver.mechanics.effects.AbstractEffect;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.skill.enums.StatModifierType;
+import org.l2jmobius.gameserver.mechanics.stats.Stat;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * @author Sdw, Mobius
@@ -88,7 +88,21 @@ public class RealDamage extends AbstractEffect
 		}
 		else // PER
 		{
-			damage = (effected.getCurrentHp() * _power) / 100;
+			// Percent Level check https://eu.4game.com/patchnotes/lineage2/270/ Changed Skills
+			final int levelDifference = Math.abs(effector.getLevel() - effected.getLevel());
+			if (levelDifference >= 6)
+			{
+				return;
+			}
+			
+			if (levelDifference >= 3)
+			{
+				damage = ((effected.getCurrentHp() * _power) / 100) / levelDifference;
+			}
+			else
+			{
+				damage = (effected.getCurrentHp() * _power) / 100;
+			}
 		}
 		
 		// Do damage.
@@ -106,7 +120,7 @@ public class RealDamage extends AbstractEffect
 		// Send message.
 		if (effector.isPlayer())
 		{
-			effector.sendDamageMessage(effected, skill, (int) damage, false, false);
+			effector.sendDamageMessage(effected, skill, (int) damage, 0, false, false, false);
 		}
 	}
 }

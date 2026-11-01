@@ -17,17 +17,17 @@
 package handlers.skill.effects;
 
 import org.l2jmobius.gameserver.config.PlayerConfig;
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.effects.AbstractEffect;
-import org.l2jmobius.gameserver.model.effects.EffectType;
-import org.l2jmobius.gameserver.model.item.enums.ShotType;
-import org.l2jmobius.gameserver.model.item.instance.Item;
-import org.l2jmobius.gameserver.model.skill.Skill;
-import org.l2jmobius.gameserver.model.stats.Formulas;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.item.enums.ShotType;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
+import org.l2jmobius.gameserver.mechanics.effects.AbstractEffect;
+import org.l2jmobius.gameserver.mechanics.effects.EffectType;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.stats.Formulas;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 import org.l2jmobius.gameserver.network.serverpackets.SystemMessage;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * Magical soul damage effect implementation.
@@ -79,10 +79,28 @@ public class MagicalSoulDamage extends AbstractEffect
 		}
 		
 		final Player caster = effector.asPlayer();
-		final int chargedSouls = Math.min(skill.getMaxSoulConsumeCount(), caster.getCharges());
-		if (!caster.decreaseCharges(chargedSouls))
+		final int chargedLightSouls = Math.min(skill.getMaxLightSoulConsumeCount(), caster.getCharges());
+		if ((chargedLightSouls > 0) && !caster.decreaseCharges(chargedLightSouls))
 		{
-			final SystemMessage sm = new SystemMessage(SystemMessageId.S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS);
+			final SystemMessage sm = new SystemMessage(SystemMessageId.S1_CANNOT_BE_USED_THE_REQUIREMENTS_ARE_NOT_MET);
+			sm.addSkillName(skill);
+			effector.sendPacket(sm);
+			return;
+		}
+		
+		final int chargedShadowSouls = Math.min(skill.getMaxShadowSoulConsumeCount(), caster.getCharges());
+		if ((chargedShadowSouls > 0) && !caster.decreaseCharges(chargedShadowSouls))
+		{
+			final SystemMessage sm = new SystemMessage(SystemMessageId.S1_CANNOT_BE_USED_THE_REQUIREMENTS_ARE_NOT_MET);
+			sm.addSkillName(skill);
+			effector.sendPacket(sm);
+			return;
+		}
+		
+		final int chargedSouls = chargedLightSouls + chargedShadowSouls;
+		if (chargedSouls < 1)
+		{
+			final SystemMessage sm = new SystemMessage(SystemMessageId.S1_CANNOT_BE_USED_THE_REQUIREMENTS_ARE_NOT_MET);
 			sm.addSkillName(skill);
 			effector.sendPacket(sm);
 			return;

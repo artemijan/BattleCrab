@@ -31,40 +31,39 @@ import java.util.Map;
 import java.util.StringJoiner;
 import java.util.StringTokenizer;
 import java.util.logging.Logger;
+import java.util.regex.Pattern;
 
 import org.l2jmobius.commons.database.DatabaseFactory;
+import org.l2jmobius.gameserver.config.GeneralConfig;
 import org.l2jmobius.gameserver.config.PlayerConfig;
 import org.l2jmobius.gameserver.config.PvpConfig;
-import org.l2jmobius.gameserver.config.custom.AutoPlayConfig;
 import org.l2jmobius.gameserver.data.enums.CategoryType;
 import org.l2jmobius.gameserver.data.sql.CharInfoTable;
+import org.l2jmobius.gameserver.data.xml.CategoryData;
 import org.l2jmobius.gameserver.data.xml.ClassListData;
-import org.l2jmobius.gameserver.data.xml.SkillData;
-import org.l2jmobius.gameserver.data.xml.SkillTreeData;
+import org.l2jmobius.gameserver.entity.World;
+import org.l2jmobius.gameserver.entity.WorldObject;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.actor.Playable;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.Summon;
+import org.l2jmobius.gameserver.entity.actor.appearance.PlayerAppearance;
+import org.l2jmobius.gameserver.entity.actor.enums.creature.Race;
+import org.l2jmobius.gameserver.entity.actor.enums.player.PlayerClass;
+import org.l2jmobius.gameserver.entity.actor.enums.player.SubclassInfoType;
+import org.l2jmobius.gameserver.entity.actor.instance.Pet;
+import org.l2jmobius.gameserver.entity.actor.stat.PlayerStat;
+import org.l2jmobius.gameserver.entity.clan.Clan;
+import org.l2jmobius.gameserver.entity.groups.Party;
+import org.l2jmobius.gameserver.entity.groups.PartyDistributionType;
 import org.l2jmobius.gameserver.handler.IAdminCommandHandler;
-import org.l2jmobius.gameserver.model.World;
-import org.l2jmobius.gameserver.model.WorldObject;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.actor.Playable;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.Summon;
-import org.l2jmobius.gameserver.model.actor.appearance.PlayerAppearance;
-import org.l2jmobius.gameserver.model.actor.enums.creature.Race;
-import org.l2jmobius.gameserver.model.actor.enums.player.PlayerClass;
-import org.l2jmobius.gameserver.model.actor.enums.player.SubclassInfoType;
-import org.l2jmobius.gameserver.model.actor.instance.Pet;
-import org.l2jmobius.gameserver.model.actor.stat.PlayerStat;
-import org.l2jmobius.gameserver.model.clan.Clan;
-import org.l2jmobius.gameserver.model.groups.Party;
-import org.l2jmobius.gameserver.model.groups.PartyDistributionType;
-import org.l2jmobius.gameserver.model.html.PageBuilder;
-import org.l2jmobius.gameserver.model.html.PageResult;
-import org.l2jmobius.gameserver.model.html.formatters.BypassParserFormatter;
-import org.l2jmobius.gameserver.model.html.pagehandlers.NextPrevPageHandler;
-import org.l2jmobius.gameserver.model.html.styles.ButtonsStyle;
-import org.l2jmobius.gameserver.model.skill.Skill;
-import org.l2jmobius.gameserver.model.skill.holders.SkillLearn;
-import org.l2jmobius.gameserver.model.stats.Stat;
+import org.l2jmobius.gameserver.mechanics.html.PageBuilder;
+import org.l2jmobius.gameserver.mechanics.html.PageResult;
+import org.l2jmobius.gameserver.mechanics.html.formatters.BypassParserFormatter;
+import org.l2jmobius.gameserver.mechanics.html.pagehandlers.NextPrevPageHandler;
+import org.l2jmobius.gameserver.mechanics.html.styles.ButtonsStyle;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.stats.Stat;
 import org.l2jmobius.gameserver.network.GameClient;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 import org.l2jmobius.gameserver.network.serverpackets.ExSubjobInfo;
@@ -74,6 +73,7 @@ import org.l2jmobius.gameserver.network.serverpackets.NpcHtmlMessage;
 import org.l2jmobius.gameserver.network.serverpackets.PartySmallWindowAll;
 import org.l2jmobius.gameserver.network.serverpackets.PartySmallWindowDeleteAll;
 import org.l2jmobius.gameserver.network.serverpackets.SystemMessage;
+import org.l2jmobius.gameserver.taskmanagers.AutoUseTaskManager;
 
 /**
  * EditChar admin command implementation.
@@ -81,6 +81,8 @@ import org.l2jmobius.gameserver.network.serverpackets.SystemMessage;
 public class AdminEditChar implements IAdminCommandHandler
 {
 	private static final Logger LOGGER = Logger.getLogger(AdminEditChar.class.getName());
+	
+	private static final Pattern IPV4_PATTERN = Pattern.compile("^(?:(?:[0-9]|[1-9][0-9]|1[0-9][0-9]|2(?:[0-4][0-9]|5[0-5]))\\.){3}(?:[0-9]|[1-9][0-9]|1[0-9][0-9]|2(?:[0-4][0-9]|5[0-5]))$");
 	
 	private static final String[] ADMIN_COMMANDS =
 	{
@@ -133,9 +135,9 @@ public class AdminEditChar implements IAdminCommandHandler
 		else if (command.startsWith("admin_character_info"))
 		{
 			final String[] data = command.split(" ");
-			if ((data.length > 1))
+			if (data.length > 1)
 			{
-				showCharacterInfo(activeChar, World.getInstance().getPlayer(data[1]));
+				showCharacterInfo(activeChar, World.getPlayer(data[1]));
 			}
 			else if ((activeChar.getTarget() != null) && activeChar.getTarget().isPlayer())
 			{
@@ -160,7 +162,7 @@ public class AdminEditChar implements IAdminCommandHandler
 			}
 			catch (StringIndexOutOfBoundsException e)
 			{
-				// Case of empty page number
+				// Case of empty page number.
 				activeChar.sendSysMessage("Usage: //show_characters <page_number>");
 			}
 		}
@@ -206,7 +208,7 @@ public class AdminEditChar implements IAdminCommandHandler
 		else if (command.startsWith("admin_edit_character"))
 		{
 			final String[] data = command.split(" ");
-			if ((data.length > 1))
+			if (data.length > 1)
 			{
 				editCharacter(activeChar, data[1]);
 			}
@@ -256,6 +258,7 @@ public class AdminEditChar implements IAdminCommandHandler
 				{
 					final Player player = target.asPlayer();
 					player.setPkKills(pk);
+					player.setTotalKills(pk);
 					player.broadcastUserInfo();
 					player.sendMessage("A GM changed your PK count to " + pk);
 					activeChar.sendMessage(player.getName() + "'s PK count changed to " + pk);
@@ -281,6 +284,7 @@ public class AdminEditChar implements IAdminCommandHandler
 				{
 					final Player player = target.asPlayer();
 					player.setPvpKills(pvp);
+					player.setTotalKills(pvp);
 					player.updatePvpTitleAndColor(false);
 					player.broadcastUserInfo();
 					player.sendMessage("A GM changed your PVP count to " + pvp);
@@ -367,11 +371,6 @@ public class AdminEditChar implements IAdminCommandHandler
 				final Player player = target.asPlayer();
 				if ((PlayerClass.getPlayerClass(classidval) != null) && (player.getPlayerClass().getId() != classidval))
 				{
-					if (!player.isDualClassActive() && !player.isSubClassActive())
-					{
-						player.resetOriginalClass(); // revert agent of chaos changes
-					}
-					
 					player.setPlayerClass(classidval);
 					if (player.isSubClassActive())
 					{
@@ -419,25 +418,138 @@ public class AdminEditChar implements IAdminCommandHandler
 						}
 					}
 					
-					// Ertheia sex check.
-					if (player.getRace() == Race.ERTHEIA)
+					// Death Knight checks.
+					if (CategoryData.getInstance().isInCategory(CategoryType.DEATH_KNIGHT_ALL_CLASS, classidval))
+					{
+						appearance.setMale();
+						if (!player.isDeathKnight())
+						{
+							player.setDeathKnight(true);
+						}
+					}
+					else
+					{
+						if (player.isDeathKnight())
+						{
+							player.setDeathKnight(false);
+						}
+					}
+					
+					// Vanguard checks.
+					if (CategoryData.getInstance().isInCategory(CategoryType.VANGUARD_ALL_CLASS, classidval))
+					{
+						appearance.setMale();
+						if (!player.isVanguard())
+						{
+							player.setVanguard(true);
+						}
+					}
+					else
+					{
+						if (player.isVanguard())
+						{
+							player.setVanguard(false);
+						}
+					}
+					
+					// Assassin checks.
+					if (CategoryData.getInstance().isInCategory(CategoryType.ASSASSIN_ALL_CLASS, classidval))
+					{
+						if (player.getRace() == Race.HUMAN)
+						{
+							appearance.setMale();
+						}
+						else
+						{
+							appearance.setFemale();
+						}
+						
+						if (CategoryData.getInstance().isInCategory(CategoryType.FOURTH_CLASS_GROUP, classidval))
+						{
+							player.setAssassinationPoints(0);
+						}
+					}
+					
+					// High Elf checks.
+					if (CategoryData.getInstance().isInCategory(CategoryType.HIGH_ELF_WEAVER, classidval) && !appearance.isFemale())
 					{
 						appearance.setFemale();
 					}
 					
-					final String newclass = ClassListData.getInstance().getClass(player.getPlayerClass()).getClassName();
-					player.getEffectList().stopAllEffectsWithoutExclusions(true, true);
-					if (player.isInCategory(CategoryType.SIXTH_CLASS_GROUP))
+					if (CategoryData.getInstance().isInCategory(CategoryType.HIGH_ELF_TEMPLAR, classidval) && appearance.isFemale())
 					{
-						SkillTreeData.getInstance().cleanSkillUponAwakening(player);
-						for (SkillLearn skill : SkillTreeData.getInstance().getRaceSkillTree(player.getRace()))
+						appearance.setMale();
+						appearance.setHairColor(0);
+						appearance.setHairStyle(0);
+					}
+					
+					// Warg checks.
+					if (CategoryData.getInstance().isInCategory(CategoryType.WARG_ALL_CLASS, classidval))
+					{
+						appearance.setMale();
+						if (!player.isWarg())
 						{
-							player.addSkill(SkillData.getInstance().getSkill(skill.getSkillId(), skill.getSkillLevel()), true);
+							player.setWarg(true);
+						}
+					}
+					else
+					{
+						if (player.isWarg())
+						{
+							player.setWarg(false);
 						}
 					}
 					
+					// Blood Rose checks.
+					if (CategoryData.getInstance().isInCategory(CategoryType.BLOOD_ROSE_ALL_CLASS, classidval))
+					{
+						appearance.setFemale();
+						if (!player.isBloodRose())
+						{
+							player.setBloodRose(true);
+						}
+					}
+					else
+					{
+						if (player.isBloodRose())
+						{
+							player.setBloodRose(false);
+						}
+					}
+					
+					// Samurai checks.
+					if (CategoryData.getInstance().isInCategory(CategoryType.SAMURAI_ALL_CLASS, classidval))
+					{
+						appearance.setMale();
+						if (!player.isSamurai())
+						{
+							player.setSamurai(true);
+						}
+					}
+					else
+					{
+						if (player.isSamurai())
+						{
+							player.setSamurai(false);
+						}
+					}
+					
+					// Disarm unusable equipment.
+					player.disarmUnusableEquipment();
+					
+					final String newclass = ClassListData.getInstance().getClass(player.getPlayerClass()).getClassName();
+					player.getEffectList().stopAllEffectsWithoutExclusions(true, true);
 					for (Skill oldSkill : player.getAllSkills())
 					{
+						if (oldSkill.hasNegativeEffect())
+						{
+							AutoUseTaskManager.getInstance().removeAutoSkill(player, oldSkill.getId());
+						}
+						else
+						{
+							AutoUseTaskManager.getInstance().removeAutoBuff(player, oldSkill.getId());
+						}
+						
 						player.removeSkill(oldSkill, true, true);
 					}
 					
@@ -522,7 +634,7 @@ public class AdminEditChar implements IAdminCommandHandler
 				final Party party = player.getParty();
 				if (party != null)
 				{
-					// Delete party window for other party members
+					// Delete party window for other party members.
 					party.broadcastToPartyMembers(player, PartySmallWindowDeleteAll.STATIC_PACKET);
 					for (Player member : party.getMembers())
 					{
@@ -651,7 +763,7 @@ public class AdminEditChar implements IAdminCommandHandler
 				final boolean changeCreateExpiryTime = st.nextToken().equalsIgnoreCase("create");
 				final String playerName = st.nextToken();
 				Player player = null;
-				player = World.getInstance().getPlayer(playerName);
+				player = World.getPlayer(playerName);
 				if (player == null)
 				{
 					final Connection con = DatabaseFactory.getConnection();
@@ -717,9 +829,9 @@ public class AdminEditChar implements IAdminCommandHandler
 		{
 			final String[] data = command.split(" ");
 			Player pl = null;
-			if ((data.length > 1))
+			if (data.length > 1)
 			{
-				pl = World.getInstance().getPlayer(data[1]);
+				pl = World.getPlayer(data[1]);
 			}
 			else
 			{
@@ -827,7 +939,7 @@ public class AdminEditChar implements IAdminCommandHandler
 			{
 				final String val = command.substring(19);
 				final int objId = Integer.parseInt(val);
-				target = World.getInstance().getPet(objId);
+				target = World.getPet(objId);
 			}
 			catch (Exception e)
 			{
@@ -849,7 +961,7 @@ public class AdminEditChar implements IAdminCommandHandler
 			try
 			{
 				final String val = command.substring(16);
-				target = World.getInstance().getPlayer(val);
+				target = World.getPlayer(val);
 				if (target == null)
 				{
 					target = activeChar.getTarget();
@@ -890,34 +1002,14 @@ public class AdminEditChar implements IAdminCommandHandler
 			
 			if (player != null)
 			{
-				switch (player.getNobleLevel())
-				{
-					case 0:
-					{
-						player.setNobleLevel(1);
-						player.sendMessage("A GM added you nobless status!");
-						break;
-					}
-					case 1:
-					{
-						player.setNobleLevel(2);
-						player.sendMessage("A GM changed your nobless status to exalted!");
-						break;
-					}
-					case 2:
-					{
-						player.setNobleLevel(0);
-						player.sendMessage("A GM removed your nobless status!");
-						break;
-					}
-				}
-				
+				player.setNoble(!player.isNoble());
 				if (player.getObjectId() != activeChar.getObjectId())
 				{
 					activeChar.sendSysMessage("You've changed nobless status of: " + player.getName());
 				}
 				
 				player.broadcastUserInfo();
+				player.sendMessage("GM changed your nobless status!");
 			}
 		}
 		else if (command.startsWith("admin_set_hp"))
@@ -933,6 +1025,11 @@ public class AdminEditChar implements IAdminCommandHandler
 				}
 				
 				target.asCreature().setCurrentHp(Double.parseDouble(data[1]));
+				
+				if (target.isPlayer())
+				{
+					target.asPlayer().updateUserInfo();
+				}
 			}
 			catch (Exception e)
 			{
@@ -952,6 +1049,11 @@ public class AdminEditChar implements IAdminCommandHandler
 				}
 				
 				target.asCreature().setCurrentMp(Double.parseDouble(data[1]));
+				
+				if (target.isPlayer())
+				{
+					target.asPlayer().updateUserInfo();
+				}
 			}
 			catch (Exception e)
 			{
@@ -971,6 +1073,11 @@ public class AdminEditChar implements IAdminCommandHandler
 				}
 				
 				target.asCreature().setCurrentCp(Double.parseDouble(data[1]));
+				
+				if (target.isPlayer())
+				{
+					target.asPlayer().updateUserInfo();
+				}
 			}
 			catch (Exception e)
 			{
@@ -1108,7 +1215,7 @@ public class AdminEditChar implements IAdminCommandHandler
 	
 	private void listCharacters(Player activeChar, int page)
 	{
-		final List<Player> players = new ArrayList<>(World.getInstance().getPlayers());
+		final List<Player> players = new ArrayList<>(World.getPlayers());
 		players.sort(Comparator.comparingLong(Player::getUptime));
 		
 		final NpcHtmlMessage html = new NpcHtmlMessage(0, 1);
@@ -1235,10 +1342,9 @@ public class AdminEditChar implements IAdminCommandHandler
 		adminReply.replace("%protocol%", String.valueOf(player.getClient() != null ? player.getClient().getProtocolVersion() : "NULL"));
 		adminReply.replace("%hwid%", (player.getClient() != null) && (player.getClient().getHardwareInfo() != null) ? player.getClient().getHardwareInfo().getMacAddress() : "Unknown");
 		adminReply.replace("%ai%", player.getAI().getIntention().name());
-		adminReply.replace("%autoplay%", AutoPlayConfig.ENABLE_AUTO_PLAY ? "<br1>AutoPlay: " + (player.isAutoPlaying() ? "Enabled" : "Disabled") : "");
+		adminReply.replace("%autoplay%", GeneralConfig.ENABLE_AUTO_PLAY ? "<br1>AutoPlay: " + (player.isAutoPlaying() ? "Enabled" : "Disabled") : "");
 		adminReply.replace("%inst%", player.isInInstance() ? " " + player.getInstanceWorld().getName() + "</td><td><button value=\"Go\" action=\"bypass -h admin_instanceteleport " + player.getInstanceId() + "\"width=60 height=20 back=\"L2UI_CT1.Button_DF_Down\" fore=\"L2UI_CT1.Button_DF\">" : "NONE");
-		final int nobleLevel = player.getNobleLevel();
-		adminReply.replace("%noblesse%", nobleLevel == 0 ? "No" : nobleLevel == 1 ? "Noble" : "Exalted");
+		adminReply.replace("%noblesse%", player.isNoble() ? "Yes" : "No");
 		activeChar.sendPacket(adminReply);
 	}
 	
@@ -1274,7 +1380,7 @@ public class AdminEditChar implements IAdminCommandHandler
 		WorldObject target = null;
 		if (targetName != null)
 		{
-			target = World.getInstance().getPlayer(targetName);
+			target = World.getPlayer(targetName);
 		}
 		else
 		{
@@ -1300,10 +1406,10 @@ public class AdminEditChar implements IAdminCommandHandler
 		adminReply.setFile(activeChar, "data/html/admin/charfind.htm");
 		
 		final StringBuilder replyMSG = new StringBuilder(1000);
-		final List<Player> players = new ArrayList<>(World.getInstance().getPlayers());
+		final List<Player> players = new ArrayList<>(World.getPlayers());
 		players.sort(Comparator.comparingLong(Player::getUptime));
 		for (Player player : players)
-		{ // Add player info into new Table row
+		{ // Add player info into new Table row.
 			name = player.getName();
 			if (name.toLowerCase().contains(characterToFind.toLowerCase()))
 			{
@@ -1362,7 +1468,7 @@ public class AdminEditChar implements IAdminCommandHandler
 		{
 			findDisconnected = true;
 		}
-		else if (!ipAdress.matches("^(?:(?:[0-9]|[1-9][0-9]|1[0-9][0-9]|2(?:[0-4][0-9]|5[0-5]))\\.){3}(?:[0-9]|[1-9][0-9]|1[0-9][0-9]|2(?:[0-4][0-9]|5[0-5]))$"))
+		else if (!IPV4_PATTERN.matcher(ipAdress).matches())
 		{
 			throw new IllegalArgumentException("Malformed IPv4 number");
 		}
@@ -1374,7 +1480,7 @@ public class AdminEditChar implements IAdminCommandHandler
 		final NpcHtmlMessage adminReply = new NpcHtmlMessage(0, 1);
 		adminReply.setFile(activeChar, "data/html/admin/ipfind.htm");
 		
-		final List<Player> players = new ArrayList<>(World.getInstance().getPlayers());
+		final List<Player> players = new ArrayList<>(World.getPlayers());
 		players.sort(Comparator.comparingLong(Player::getUptime));
 		for (Player player : players)
 		{
@@ -1456,7 +1562,7 @@ public class AdminEditChar implements IAdminCommandHandler
 	 */
 	private void findCharactersPerAccount(Player activeChar, String characterName)
 	{
-		final Player player = World.getInstance().getPlayer(characterName);
+		final Player player = World.getPlayer(characterName);
 		if (player == null)
 		{
 			throw new IllegalArgumentException("Player doesn't exist");
@@ -1484,7 +1590,7 @@ public class AdminEditChar implements IAdminCommandHandler
 		String ip = "0.0.0.0";
 		GameClient client;
 		final Map<String, Integer> dualboxIPs = new HashMap<>();
-		final List<Player> players = new ArrayList<>(World.getInstance().getPlayers());
+		final List<Player> players = new ArrayList<>(World.getPlayers());
 		players.sort(Comparator.comparingLong(Player::getUptime));
 		for (Player player : players)
 		{
@@ -1517,7 +1623,7 @@ public class AdminEditChar implements IAdminCommandHandler
 		}
 		
 		final List<String> keys = new ArrayList<>(dualboxIPs.keySet());
-		keys.sort(Comparator.comparing(dualboxIPs::get).reversed());
+		keys.sort(Comparator.comparingInt(dualboxIPs::get).reversed());
 		
 		final StringBuilder results = new StringBuilder();
 		for (String dualboxIP : keys)
@@ -1538,7 +1644,7 @@ public class AdminEditChar implements IAdminCommandHandler
 		final Map<IpPack, List<Player>> ipMap = new HashMap<>();
 		GameClient client;
 		final Map<IpPack, Integer> dualboxIPs = new HashMap<>();
-		final List<Player> players = new ArrayList<>(World.getInstance().getPlayers());
+		final List<Player> players = new ArrayList<>(World.getPlayers());
 		players.sort(Comparator.comparingLong(Player::getUptime));
 		for (Player player : players)
 		{
@@ -1571,7 +1677,7 @@ public class AdminEditChar implements IAdminCommandHandler
 		}
 		
 		final List<IpPack> keys = new ArrayList<>(dualboxIPs.keySet());
-		keys.sort(Comparator.comparing(dualboxIPs::get).reversed());
+		keys.sort(Comparator.comparingInt(dualboxIPs::get).reversed());
 		
 		final StringBuilder results = new StringBuilder();
 		for (IpPack dualboxIP : keys)

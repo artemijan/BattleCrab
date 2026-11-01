@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/skills.xsd">
 	<skill id="4400" toLevel="3" name="Acumen">
-		<!-- Level 1: Momentarily increases Casting Spd. Effect 1. -->
-		<!-- Level 2: Momentarily increases Casting Spd. Effect 2. -->
-		<!-- Level 3: Momentarily increases Casting Spd. Effect 3. -->
+		<!-- Increases Casting Spd. for a certain amount of time. -->
 		<icon>icon.skill1085</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -34,9 +32,7 @@
 		</effects>
 	</skill>
 	<skill id="4401" toLevel="3" name="Empower">
-		<!-- Level 1: M. Atk. increases temporarily. Effect 1. -->
-		<!-- Level 2: M. Atk. increases temporarily. Effect 2. -->
-		<!-- Level 3: M. Atk. increases temporarily. Effect 3. -->
+		<!-- Increases M. Atk. for a certain amount of time. -->
 		<icon>icon.skill1059</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -67,8 +63,7 @@
 		</effects>
 	</skill>
 	<skill id="4402" toLevel="2" name="Haste">
-		<!-- Level 1: Atk. Spd. increases temporarily. Effect 1. -->
-		<!-- Level 2: Atk. Spd. increases temporarily. Effect 2. -->
+		<!-- Increases Atk. Spd. for a certain amount of time. -->
 		<icon>icon.skill1086</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -97,9 +92,7 @@
 		</effects>
 	</skill>
 	<skill id="4403" toLevel="3" name="Guidance">
-		<!-- Level 1: Momentarily increases Accuracy. Effect 1. -->
-		<!-- Level 2: Momentarily increases Accuracy. Effect 2. -->
-		<!-- Level 3: Momentarily increases Accuracy. Effect 3. -->
+		<!-- Increases P. Accuracy for a certain amount of time. -->
 		<icon>icon.skill1240</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -130,9 +123,7 @@
 		</effects>
 	</skill>
 	<skill id="4404" toLevel="3" name="Focus">
-		<!-- Level 1: Momentarily increases the probability of critical attack. Effect 1. -->
-		<!-- Level 2: Momentarily increases the probability of critical attack. Effect 2. -->
-		<!-- Level 3: Momentarily increases the probability of critical attack. Effect 3. -->
+		<!-- Temporarily increases P. Critical Rate. -->
 		<icon>icon.skill1077</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -163,9 +154,7 @@
 		</effects>
 	</skill>
 	<skill id="4405" toLevel="3" name="Death Whisper">
-		<!-- Level 1: Momentarily increases critical P. Atk. Effect 1. -->
-		<!-- Level 2: Momentarily increases critical P. Atk. Effect 2. -->
-		<!-- Level 3: Momentarily increases critical P. Atk. Effect 3. -->
+		<!-- Increases P. Critical Damage for a certain amount of time. -->
 		<icon>icon.skill1242</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -196,9 +185,7 @@
 		</effects>
 	</skill>
 	<skill id="4406" toLevel="3" name="Agility">
-		<!-- Level 1: Momentarily increases evasion. Effect 1. -->
-		<!-- Level 2: Momentarily increases evasion. Effect 2. -->
-		<!-- Level 3: Momentarily increases evasion. Effect 3. -->
+		<!-- Increases P. Evasion for a certain amount of time. -->
 		<icon>icon.skill1087</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -228,7 +215,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4407" toLevel="2" name="Ordinary Monster">
+	<skill id="4407" toLevel="2" name="Strong Monster">
 		<icon>
 			<value level="1">icon.skill0000</value>
 			<value level="2">icon.skill4407</value>
@@ -237,7 +224,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="4408" toLevel="20" name="HP Increase (1x)">
+	<skill id="4408" toLevel="20" name="HP Increase (12x)">
 		<icon>
 			<value level="1">icon.skill0000</value>
 			<value level="2">icon.skill0000</value>
@@ -316,7 +303,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4409" toLevel="20" name="MP Increase (1x)">
+	<skill id="4409" toLevel="20" name="MP Increase (12x)">
 		<icon>
 			<value level="1">icon.skill0000</value>
 			<value level="2">icon.skill0000</value>
@@ -395,7 +382,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4410" toLevel="22" name="Extremely Weak P. Atk.">
+	<skill id="4410" toLevel="22" name="Ultra High P. Atk.">
 		<icon>
 			<value level="1">icon.skill0141</value>
 			<value level="2">icon.skill0141</value>
@@ -453,7 +440,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4411" toLevel="22" name="Extremely Weak M. Atk.">
+	<skill id="4411" toLevel="22" name="Ultra High M. Atk.">
 		<icon>
 			<value level="1">icon.skill4411_normal</value>
 			<value level="2">icon.skill4411_normal</value>
@@ -511,7 +498,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4412" toLevel="22" name="Extremely Weak P. Def.">
+	<skill id="4412" toLevel="22" name="Ultra High P. Def.">
 		<icon>
 			<value level="1">icon.skill0142</value>
 			<value level="2">icon.skill0142</value>
@@ -569,7 +556,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4413" toLevel="22" name="Extremely Weak M. Def.">
+	<skill id="4413" toLevel="22" name="Ultra High M. Def.">
 		<icon>
 			<value level="1">icon.skill4413_normal</value>
 			<value level="2">icon.skill4413_normal</value>
@@ -627,10 +614,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4414" toLevel="3" name="Heavy Armor Type">
-		<!-- Level 1: Strong P. Def. and weak Evasion. -->
-		<!-- Level 2: Strong P. Def. and weak Evasion. -->
-		<!-- Level 3: Weak P. Def. and strong Evasion. -->
+	<skill id="4414" toLevel="3" name="Heavy Armor">
+		<!-- Level 1: Increases P. Def., decreases P. Evasion. -->
+		<!-- Level 2: Increases P. Def., decreases P. Evasion. -->
+		<!-- Level 3: Decreases P. Def., increases P. Evasion. -->
 		<icon>
 			<value level="1">icon.skill4312</value>
 			<value level="2">icon.skill0000</value>
@@ -658,7 +645,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4415" toLevel="26" name="Bare Hands">
+	<skill id="4415" toLevel="26" name="Crossbow">
 		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -730,32 +717,33 @@
 	</skill>
 	<skill id="4416" toLevel="27" name="Undead">
 		<!-- Level 1: Called out of their graves by black magic, a curse or the power of an evil mind, most of these creatures lack intelligence and can perform only simple actions. However, some high-ranking undead possess great knowledge and sophistication even when compared to ordinary humanoids. -->
-		<!-- Level 2: The common name for the biotechnological items of the Magic and Lesser Giant Ages. Their M. Atk. is generally strong and they sometimes use high-Lv. magic, such as teleportation. -->
+		<!-- Level 2: The common name for the biotechnological items of the Magic and Giants' ages. Their magic attack is generally strong, and they sometimes use high-level spells, like teleportation. -->
 		<!-- Level 3: Generally considers humans as food. Classifies attacking animals as monsters. This also includes chimeras that have fused more than 2 types of cells, as well as other fantasy creatures from mythology. -->
-		<!-- Level 4: These general animals are hunted by humanoids. They sometimes attack humanoids, but only to defend themselves or their territory. -->
+		<!-- Level 4: These animals are usually hunted by humanoids. They sometimes attack first, but only to defend themselves or their territory. -->
 		<!-- Level 5: These consist of trees, grasses, mushrooms, and fungi. Instinctual creatures, it is generally impossible to have a conversation with them. -->
-		<!-- Level 6: They have two arms, two legs, and they walk upright. Culture and communal life varies by race. -->
+		<!-- Level 6: They have two arms, two legs, and they walk upright. Culture and communal life vary from race to race. -->
 		<!-- Level 7: They are not necessarily creatures, but elemental energy beings. They basically belong to the 4 elements, which are water, fire, wind, and earth, but they also dwell in natural objects. They are known to be governed by the gods of water, fire, wind, and earth. -->
 		<!-- Level 8: These creatures of the heavenly realm or the race posses holy blessings and were originally creatures of the spirits of light. In some very rare cases, angels can manifest the gods' will in reality. -->
 		<!-- Level 9: This race of darkness opposes the angels. Beings that are changed by the curse of darkness become demons as well. -->
-		<!-- Level 10: This word refers to True Dragon that is the most powerful and represents evil creatures Shilen gave birth to and its kinds. Most of this race flies with two wings like reptiles and emits strong energy through its mouth. -->
+		<!-- Level 10: This word refers to True Dragons, the most powerful of all evil creatures spawned by Shillien. Most of them look like winged reptiles that can fly and breathe their elemental energy from their mouth. -->
 		<!-- Level 11: This race looks similar to a humanoid, but they are approximately 2-3 times in size. This includes the ancient Giants who once ruled the continent, their descendants, and even the monsters that have regressed and in whom only a small fragment of the race's history remains. -->
-		<!-- Level 12: They consist of insects, spiders and worms and act upon their highly refined instincts. Sometimes their instincts present themselves in a more developed form than that of humanoid society. -->
+		<!-- Level 12: Bugs, spiders and worms that survived due to their highly refined instincts. Some of them have evolved even higher than common humanoids. -->
 		<!-- Level 13: Many members of this ancient race left our world as it changed to become more hostile. Some scholars theorize that Fairies were actually living works of art created by the gods for their entertainment. -->
 		<!-- Level 14: The last race created by the gods, Humans won the race war for domination of the entire world. Their strong desire for domination is perhaps fueled by the fact that their life span is the shortest among all the races. -->
 		<!-- Level 15: This water race worships Eva and love peace. They possess vast knowledge, but lack the will and strength to implement it. The original students of magic, they have since taught its principles to humans. -->
-		<!-- Level 16: These Elves formed an alliance long ago and dedicated themselves to understanding the dark arts which were forbidden by their kin. Gradually they became darker in their appearance and personality as generations passed. They are now adept in the practice and usage of black magic and continue to worship Shilen as their God. -->
+		<!-- Level 16: These Elves formed an alliance long ago and dedicated themselves to understanding the dark arts which were forbidden by their kin. Gradually they became darker in their appearance and personality as generations passed. They are now adept in the practice and usage of black magic and continue to worship Shillien's their God. -->
 		<!-- Level 17: Created by Pa'agrio, the Orcs are the physically strongest of all the races. They worship the spirits of the past and have a very tribal culture. -->
 		<!-- Level 18: Although unable to use magic, Dwarves are strong and good with their hands. They have sharp eyes and intelligent minds. Their business savvy is impressive, and they sometimes invent strange mechanical devices. -->
-		<!-- Level 19: Although unable to use magic, Dwarves are strong and good with their hands. They have sharp eyes and intelligent minds. Their business savvy is impressive, and they sometimes invent strange mechanical devices. -->
-		<!-- Level 20: Although unable to use magic, Dwarves are strong and good with their hands. They have sharp eyes and intelligent minds. Their business savvy is impressive, and they sometimes invent strange mechanical devices. -->
+		<!-- Level 19: Mostly soulless beings that come to life through magic for a specific purpose. -->
+		<!-- Level 20: These creatures can move and act, however, they cannot be called alive in full sense of the word. -->
 		<!-- Level 21: These massive Dwarf-made weapons are built to besiege castles. -->
 		<!-- Level 22: The soldiers hired to protect castles; normally hired by a lord. -->
 		<!-- Level 23: The soldiers hired to attack castles; normally hired by a lord with payment. -->
 		<!-- Level 24: An unknown life form that has never been discovered before. -->
 		<!-- Level 25: Battle race who have been sealed for a long time, and their origin is unknown. Their military-like classes and unique battle abilities cannot be copied by other races. -->
 		<!-- Level 26: Followers of Sayha, these children of the wind were thrust into the Material Realm from their own world. Naturally curious, they are talented mana users. They are composed of the Surr faction and the Nann faction. -->
-		<!-- Level 27: A secret organization with a grand conspiracy to control the power of Shilen to rule the world. The Embryo, whose power has long been growing in the dark shadow of history, begin their invasion of Aden after construction of Atelia Fortress. -->
+		<!-- Level 27: Elven people endowed with the power of light, who have stayed hidden for a long time. -->
+		<!-- Level 28: A comrade that helps you during your journey. -->
 		<icon>
 			<value level="1">icon.skill4290</value>
 			<value level="2">icon.skill4291</value>
@@ -783,13 +771,13 @@
 			<value level="24">icon.skill4416_none</value>
 			<value level="25">icon.skill4416_kamael</value>
 			<value level="26">icon.skill_4416_ertheia</value>
-			<value level="27">icon.skill4416_mercenary</value>
+			<value level="27">icon.s_highelf_race_mark</value>
 		</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 		<effects>
-			<effect name="DefenceTrait"> <!-- TODO: Verify me! -->
+			<effect name="DefenceTrait">
 				<CONSTRUCT_WEAKNESS>
 					<value level="1">0</value>
 					<value level="2">-15</value>
@@ -1143,16 +1131,16 @@
 	</skill>
 	<skill id="4417" toLevel="38" name="Animals">
 		<!-- Level 1: Animals -->
-		<!-- Level 2: Beast -->
-		<!-- Level 3: Beast -->
-		<!-- Level 4: Beast -->
-		<!-- Level 5: Beast -->
-		<!-- Level 6: Bugs -->
-		<!-- Level 7: Bugs -->
-		<!-- Level 8: Bugs -->
-		<!-- Level 9: Magic Creatures -->
-		<!-- Level 10: Magic Creatures -->
-		<!-- Level 11: Magic Creatures -->
+		<!-- Level 2: Beasts -->
+		<!-- Level 3: Beasts -->
+		<!-- Level 4: Beasts -->
+		<!-- Level 5: Beasts -->
+		<!-- Level 6: Insects -->
+		<!-- Level 7: Insects -->
+		<!-- Level 8: Insects -->
+		<!-- Level 9: Magical Creatures -->
+		<!-- Level 10: Magical Creatures -->
+		<!-- Level 11: Magical Creatures -->
 		<!-- Level 12: Demons -->
 		<!-- Level 13: Demons -->
 		<!-- Level 14: Demons -->
@@ -1224,7 +1212,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 		<effects>
-			<effect name="DefenceTrait"> <!-- TODO: Verify me! -->
+			<effect name="DefenceTrait">
 				<BOW>
 					<value level="1">0</value>
 					<value level="2">0</value>
@@ -1385,7 +1373,7 @@
 					<value level="37">0</value>
 					<value level="38">0</value>
 				</DUALDAGGER>
-				<POISON>
+				<INFECTION>
 					<value level="1">0</value>
 					<value level="2">0</value>
 					<value level="3">0</value>
@@ -1424,7 +1412,7 @@
 					<value level="36">0</value>
 					<value level="37">0</value>
 					<value level="38">0</value>
-				</POISON>
+				</INFECTION>
 				<DAGGER>
 					<value level="1">0</value>
 					<value level="2">0</value>
@@ -1465,7 +1453,7 @@
 					<value level="37">0</value>
 					<value level="38">0</value>
 				</DAGGER>
-				<BLEED>
+				<INFECTION>
 					<value level="1">0</value>
 					<value level="2">0</value>
 					<value level="3">0</value>
@@ -1504,7 +1492,7 @@
 					<value level="36">0</value>
 					<value level="37">0</value>
 					<value level="38">0</value>
-				</BLEED>
+				</INFECTION>
 				<HOLD>
 					<value level="1">0</value>
 					<value level="2">0</value>
@@ -1548,9 +1536,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4418" toLevel="5" name="Fire Attack">
+	<skill id="4418" toLevel="5" name="Fire Attribute">
 		<!-- Unleashes an attack fortified with Fire. Resistant to Fire attacks. -->
-		<icon>icon.etc_fire_crystal_i00</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -1571,9 +1558,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4419" toLevel="5" name="Water Attack">
+	<skill id="4419" toLevel="5" name="Water Attribute">
 		<!-- Unleashes an attack fortified with Water. Resistant to Water attacks. -->
-		<icon>icon.etc_water_crystal_i00</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -1594,9 +1580,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4420" toLevel="5" name="Wind Attack">
+	<skill id="4420" toLevel="5" name="Wind Attribute">
 		<!-- Unleashes an attack fortified with Wind. Resistant to Wind attacks. -->
-		<icon>icon.etc_wind_crystal_i00</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -1619,7 +1604,6 @@
 	</skill>
 	<skill id="4421" toLevel="5" name="Earth Attack">
 		<!-- Unleashes an attack fortified with Earth. Resistant to Earth attacks. -->
-		<icon>icon.etc_earth_crystal_i00</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -1640,9 +1624,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4422" toLevel="5" name="Dark Attack">
+	<skill id="4422" toLevel="5" name="Darkness Protection">
 		<!-- Unleashes an attack fortified with Dark. Resistant to Dark attacks. -->
-		<icon>icon.etc_unholy_crystal_i00</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -1663,9 +1646,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4423" toLevel="5" name="Holy">
-		<!-- Inflicts attack boosted with the energy of Holy. Resistant to Holy attack. -->
-		<icon>icon.etc_holy_crystal_i00</icon>
+	<skill id="4423" toLevel="5" name="Holy Attack">
+		<!-- Unleashes an attack fortified with Holy. Resistant to Holy attacks. -->
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -1687,7 +1669,7 @@
 		</effects>
 	</skill>
 	<skill id="4424" toLevel="5" name="Fist Weapon Resistance">
-		<!-- Resistant to fist weapons. -->
+		<!-- Increases Fist Weapon Resistance. -->
 		<icon>icon.skill4424</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -1705,7 +1687,7 @@
 		</effects>
 	</skill>
 	<skill id="4425" toLevel="5" name="Blunt Weapon Resistance">
-		<!-- Resistant to Blunts. -->
+		<!-- Increases Blunt Weapon Resistance. -->
 		<icon>icon.skill4425</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -1722,8 +1704,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4426" toLevel="5" name="Dual Sword Resistance">
-		<!-- Resistant to Dual Swords. -->
+	<skill id="4426" toLevel="5" name="Dual Swords Resistance">
+		<!-- Increases Dual Swords Resistance. -->
 		<icon>icon.skill4426</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -1741,7 +1723,7 @@
 		</effects>
 	</skill>
 	<skill id="4427" toLevel="5" name="Sword Resistance">
-		<!-- Resistant to Swords. -->
+		<!-- Increases Sword Resistance. -->
 		<icon>icon.skill4427</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -1759,7 +1741,7 @@
 		</effects>
 	</skill>
 	<skill id="4428" toLevel="5" name="Two-handed Weapon Resistance">
-		<!-- Resistant to Two-handed Weapons. -->
+		<!-- Increases Two-handed Weapon Resistance. -->
 		<icon>icon.skill4428</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -1767,7 +1749,6 @@
 	</skill>
 	<skill id="4429" toLevel="5" name="Greater Fire Resistance">
 		<!-- Very resistant to Fire. -->
-		<icon>icon.skill4429</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -1786,7 +1767,6 @@
 	</skill>
 	<skill id="4430" toLevel="5" name="Greater Water Resistance">
 		<!-- Very resistant to Water. -->
-		<icon>icon.skill4430</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -1805,7 +1785,6 @@
 	</skill>
 	<skill id="4431" toLevel="5" name="Greater Wind Resistance">
 		<!-- Very resistant to Wind. -->
-		<icon>icon.skill4431</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -1824,7 +1803,6 @@
 	</skill>
 	<skill id="4432" toLevel="5" name="Greater Earth Resistance">
 		<!-- Very resistant to Earth. -->
-		<icon>icon.skill4432</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -1841,9 +1819,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4433" toLevel="5" name="High Holy Attribute Resistance">
-		<!-- Highly resistant to Holy attack. -->
-		<icon>icon.skill4433</icon>
+	<skill id="4433" toLevel="5" name="Greater Holy Attack Resistance">
+		<!-- Very resistant to Holy. -->
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -1862,7 +1839,6 @@
 	</skill>
 	<skill id="4434" toLevel="5" name="Greater Dark Attack Resistance">
 		<!-- Very resistant to Dark. -->
-		<icon>icon.skill4434</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -1879,13 +1855,9 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4435" toLevel="5" name="High Stun Attack Resistance">
-		<!-- Level 1: Resistant to Stun. -->
-		<!-- Level 2: Highly resistant to Stun. -->
-		<!-- Level 3: Highly resistant to Stun. -->
-		<!-- Level 4: Highly resistant to Stun. -->
-		<!-- Level 5: Stun Immunity -->
-		<icon>icon.skill4435</icon>
+	<skill id="4435" toLevel="5" name="Greater Shock Resistance">
+		<!-- Highly resistant to Shock. -->
+		<icon>icon.skill30888</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -1901,57 +1873,45 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4436" toLevel="5" name="Greater Poison Resistance">
-		<!-- Level 1: Resistant to Poison attack. -->
-		<!-- Level 2: Highly resistant to Poison attack. -->
-		<!-- Level 3: Highly resistant to Poison attack. -->
-		<!-- Level 4: Highly resistant to Poison attack. -->
-		<!-- Level 5: Poison Immunity -->
-		<icon>icon.skill4436</icon>
+	<skill id="4436" toLevel="5" name="Greater Infection Resistance">
+		<!-- Highly resistant to Infection. -->
+		<icon>icon.skill30888</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 		<effects>
 			<effect name="DefenceTrait">
-				<POISON>
+				<INFECTION>
 					<value level="1">60</value>
 					<value level="2">70</value>
 					<value level="3">80</value>
 					<value level="4">90</value>
 					<value level="5">100</value>
-				</POISON>
+				</INFECTION>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4437" toLevel="5" name="Greater Bleed Resistance">
-		<!-- Level 1: Resistant to Bleed. -->
-		<!-- Level 2: Highly resistant to Bleed. -->
-		<!-- Level 3: Highly resistant to Bleed. -->
-		<!-- Level 4: Highly resistant to Bleed. -->
-		<!-- Level 5: Bleed Immunity -->
-		<icon>icon.skill4437</icon>
+	<skill id="4437" toLevel="5" name="Greater Infection Resistance">
+		<!-- Highly resistant to Infection. -->
+		<icon>icon.skill30888</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 		<effects>
 			<effect name="DefenceTrait">
-				<BLEED>
+				<INFECTION>
 					<value level="1">60</value>
 					<value level="2">70</value>
 					<value level="3">80</value>
 					<value level="4">90</value>
 					<value level="5">100</value>
-				</BLEED>
+				</INFECTION>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="4438" toLevel="5" name="Greater Sleep Resistance">
-		<!-- Level 1: Resistant to Sleep. -->
-		<!-- Level 2: Highly resistant to Sleep. -->
-		<!-- Level 3: Highly resistant to Sleep. -->
-		<!-- Level 4: Highly resistant to Sleep. -->
-		<!-- Level 5: Sleep Immunity -->
-		<icon>icon.skill4286</icon>
+		<!-- Very resistant to Sleep. -->
+		<icon>icon.skill30888</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -1968,12 +1928,8 @@
 		</effects>
 	</skill>
 	<skill id="4439" toLevel="5" name="Greater Hold Resistance">
-		<!-- Level 1: Resistant to Hold. -->
-		<!-- Level 2: Highly resistant to Hold. -->
-		<!-- Level 3: Highly resistant to Hold. -->
-		<!-- Level 4: Highly resistant to Hold. -->
-		<!-- Level 5: Hold Immunity -->
-		<icon>icon.skill4288</icon>
+		<!-- Very resistant to Hold. -->
+		<icon>icon.skill30888</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -1990,12 +1946,8 @@
 		</effects>
 	</skill>
 	<skill id="4440" toLevel="5" name="Greater Paralysis Resistance">
-		<!-- Level 1: Resistant to Paralyze attack. -->
-		<!-- Level 2: Highly resistant to Paralyze attack. -->
-		<!-- Level 3: Highly resistant to Paralyze attack. -->
-		<!-- Level 4: Highly resistant to Paralyze attack. -->
-		<!-- Level 5: Paralyze Immunity -->
-		<icon>icon.skill4440</icon>
+		<!-- Very resistant to Paralysis. -->
+		<icon>icon.skill30888</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -2011,30 +1963,26 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4441" toLevel="5" name="Greater Mental Attack Resistance">
-		<!-- Level 1: Resistant to Silence/ Fear. -->
-		<!-- Level 2: Highly resistant to Silence/ Fear. -->
-		<!-- Level 3: Highly resistant to Silence/ Fear. -->
-		<!-- Level 4: Highly resistant to Silence/ Fear. -->
-		<!-- Level 5: Silence/ Fear Immunity -->
-		<icon>icon.skill4441</icon>
+	<skill id="4441" toLevel="5" name="Greater Fear Resistance">
+		<!-- Highly resistant to Fear. -->
+		<icon>icon.skill30888</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 		<effects>
 			<effect name="DefenceTrait">
-				<DERANGEMENT>
+				<FEAR>
 					<value level="1">60</value>
 					<value level="2">70</value>
 					<value level="3">80</value>
 					<value level="4">90</value>
 					<value level="5">100</value>
-				</DERANGEMENT>
+				</FEAR>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4442" toLevel="5" name="Greater Fist Weapon Resistance">
-		<!-- Very resistant to fist weapons. -->
+	<skill id="4442" toLevel="5" name="High Fist Weapon Resistance">
+		<!-- Greatly increases Fist Weapon Resistance. -->
 		<icon>icon.skill4442</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -2051,8 +1999,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4443" toLevel="5" name="Greater Blunt Weapon Resistance">
-		<!-- Very resistant to Blunts. -->
+	<skill id="4443" toLevel="5" name="High Blunt Weapon Resistance">
+		<!-- Greatly increases Blunt Weapon Resistance. -->
 		<icon>icon.skill4443</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -2069,8 +2017,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4444" toLevel="5" name="Greater Bow/Crossbow Resistance">
-		<!-- Highly resistant to Bow/ Crossbows. -->
+	<skill id="4444" toLevel="5" name="High Bow Resistance">
+		<!-- Greatly increases Bow Resistance. -->
 		<icon>icon.skill4444</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -2091,18 +2039,11 @@
 					<value level="4">90</value>
 					<value level="5">100</value>
 				</CROSSBOW>
-				<TWOHANDCROSSBOW>
-					<value level="1">60</value>
-					<value level="2">70</value>
-					<value level="3">80</value>
-					<value level="4">90</value>
-					<value level="5">100</value>
-				</TWOHANDCROSSBOW>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4445" toLevel="5" name="Greater Spear Resistance">
-		<!-- Very resistant to Spears. -->
+	<skill id="4445" toLevel="5" name="High Spear Resistance">
+		<!-- Greatly increases Spear Resistance. -->
 		<icon>icon.skill4445</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -2119,8 +2060,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4446" toLevel="5" name="Greater Dual Sword Resistance">
-		<!-- Very resistant to Dual Swords. -->
+	<skill id="4446" toLevel="5" name="High Dual Swords Resistance">
+		<!-- Greatly increases Dual Swords Resistance. -->
 		<icon>icon.skill4446</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -2137,8 +2078,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4447" toLevel="5" name="Greater Sword Resistance">
-		<!-- Very resistant to Swords. -->
+	<skill id="4447" toLevel="5" name="High Sword Resistance">
+		<!-- Greatly increases Sword Resistance. -->
 		<icon>icon.skill4447</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -2155,8 +2096,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4448" toLevel="5" name="Greater Dagger/Rapier Resistance">
-		<!-- Highly resistant to Daggers/ Rapiers. -->
+	<skill id="4448" toLevel="5" name="High Dagger Resistance">
+		<!-- Greatly increases Dagger Resistance. -->
 		<icon>icon.skill4448</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -2188,15 +2129,15 @@
 		</effects>
 	</skill>
 	<skill id="4449" toLevel="5" name="Greater Two-handed Weapon Resistance">
-		<!-- Very resistant to Two-handed Weapons. -->
+		<!-- Greatly increases Two-handed Weapon Resistance. -->
 		<icon>icon.skill4449</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="4450" toLevel="5" name="Stun Vulnerability">
-		<!-- Vulnerable to Stun. -->
-		<icon>icon.skill4450</icon>
+	<skill id="4450" toLevel="5" name="Shock Vulnerability">
+		<!-- Vulnerable to Shock. -->
+		<icon>icon.skill30887</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -2212,45 +2153,45 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4451" toLevel="5" name="Poison Vulnerability">
-		<!-- Vulnerable to Poison. -->
-		<icon>icon.skill4451</icon>
+	<skill id="4451" toLevel="5" name="Infection Vulnerability">
+		<!-- Vulnerable to Infection. -->
+		<icon>icon.skill30887</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 		<effects>
 			<effect name="DefenceTrait">
-				<POISON>
+				<INFECTION>
 					<value level="1">-11</value>
 					<value level="2">-25</value>
 					<value level="3">-43</value>
 					<value level="4">-67</value>
 					<value level="5">-100</value>
-				</POISON>
+				</INFECTION>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4452" toLevel="5" name="Bleed Vulnerability">
-		<!-- Vulnerable to Bleed. -->
-		<icon>icon.skill4452</icon>
+	<skill id="4452" toLevel="5" name="Infection Vulnerability">
+		<!-- Vulnerable to Infection. -->
+		<icon>icon.skill30887</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 		<effects>
 			<effect name="DefenceTrait">
-				<BLEED>
+				<INFECTION>
 					<value level="1">-11</value>
 					<value level="2">-25</value>
 					<value level="3">-43</value>
 					<value level="4">-67</value>
 					<value level="5">-100</value>
-				</BLEED>
+				</INFECTION>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="4453" toLevel="5" name="Sleep Vulnerability">
 		<!-- Vulnerable to Sleep. -->
-		<icon>icon.skill4453</icon>
+		<icon>icon.skill30887</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -2268,7 +2209,7 @@
 	</skill>
 	<skill id="4454" toLevel="5" name="Hold Vulnerability">
 		<!-- Vulnerable to Hold. -->
-		<icon>icon.skill4454</icon>
+		<icon>icon.skill30887</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -2286,7 +2227,7 @@
 	</skill>
 	<skill id="4455" toLevel="5" name="Paralysis Vulnerability">
 		<!-- Vulnerable to Paralysis. -->
-		<icon>icon.skill4455</icon>
+		<icon>icon.skill30887</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -2302,26 +2243,26 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4456" toLevel="5" name="Mental Attack Vulnerability">
-		<!-- Vulnerable to Mental Attacks. -->
-		<icon>icon.skill4456</icon>
+	<skill id="4456" toLevel="5" name="Fear Vulnerability">
+		<!-- Vulnerable to Fear. -->
+		<icon>icon.skill30887</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 		<effects>
 			<effect name="DefenceTrait">
-				<DERANGEMENT>
+				<FEAR>
 					<value level="1">-11</value>
 					<value level="2">-25</value>
 					<value level="3">-43</value>
 					<value level="4">-67</value>
 					<value level="5">-100</value>
-				</DERANGEMENT>
+				</FEAR>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="4457" toLevel="5" name="Fist Weapon Vulnerability">
-		<!-- Vulnerable to fist weapons. -->
+		<!-- Vulnerable to fist weapon attacks. -->
 		<icon>icon.skill4457</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -2339,7 +2280,7 @@
 		</effects>
 	</skill>
 	<skill id="4458" toLevel="5" name="Spear Vulnerability">
-		<!-- Vulnerable to Spears. -->
+		<!-- Vulnerable to spear attacks. -->
 		<icon>icon.skill4458</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -2357,7 +2298,7 @@
 		</effects>
 	</skill>
 	<skill id="4459" toLevel="5" name="Dual Sword Vulnerability">
-		<!-- Vulnerable to Dual Swords. -->
+		<!-- Vulnerable to dual sword attacks. -->
 		<icon>icon.skill4459</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -2375,7 +2316,7 @@
 		</effects>
 	</skill>
 	<skill id="4460" toLevel="5" name="Sword Vulnerability">
-		<!-- Vulnerable to Swords. -->
+		<!-- Vulnerable to sword attacks. -->
 		<icon>icon.skill4460</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -2392,8 +2333,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4461" toLevel="5" name="Dagger/Rapier Vulnerability">
-		<!-- Vulnerable to Daggers/ Rapiers. -->
+	<skill id="4461" toLevel="5" name="Dagger Vulnerability">
+		<!-- Vulnerable to dagger. -->
 		<icon>icon.skill4461</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -2425,7 +2366,7 @@
 		</effects>
 	</skill>
 	<skill id="4462" toLevel="5" name="Two-handed Weapon Vulnerability">
-		<!-- Vulnerable to Two-handed Weapons. -->
+		<!-- Vulnerable to two-handed weapon attacks. -->
 		<icon>icon.skill4462</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -2457,9 +2398,7 @@
 		</effects>
 	</skill>
 	<skill id="4463" toLevel="3" name="Surrender to Water">
-		<!-- Level 1: Water Resistance decreases and Fire Resistance increases momentarily. Effect 2. -->
-		<!-- Level 2: Water Resistance decreases and Fire Resistance increases momentarily. Effect 3. -->
-		<!-- Level 3: Water Resistance decreases and Fire Resistance increases momentarily. Effect 4. -->
+		<!-- Fire Resistance decreases and Water Resistance increases momentarily. -->
 		<icon>icon.skill4280_new</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -2518,9 +2457,7 @@
 		</effects>
 	</skill>
 	<skill id="4464" toLevel="3" name="Surrender to Wind">
-		<!-- Level 1: Wind Resistance decreases and Earth Resistance increases momentarily. Effect 2. -->
-		<!-- Level 2: Wind Resistance decreases and Earth Resistance increases momentarily. Effect 3. -->
-		<!-- Level 3: Wind Resistance decreases and Earth Resistance increases momentarily. Effect 4. -->
+		<!-- Immediately decreases Wind Resistance and increases Earth Resistance. -->
 		<icon>icon.skill4281_new</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -2579,9 +2516,7 @@
 		</effects>
 	</skill>
 	<skill id="4465" toLevel="3" name="Surrender to Earth">
-		<!-- Level 1: Earth Resistance decreases and Wind Resistance increases momentarily. Effect 2. -->
-		<!-- Level 2: Earth Resistance decreases and Wind Resistance increases momentarily. Effect 3. -->
-		<!-- Level 3: Earth Resistance decreases and Wind Resistance increases momentarily. Effect 4. -->
+		<!-- Immediately decreases Earth Resistance and increases Wind Resistance. -->
 		<icon>icon.skill4282_new</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -2640,9 +2575,7 @@
 		</effects>
 	</skill>
 	<skill id="4466" toLevel="3" name="Surrender to Dark">
-		<!-- Level 1: State of momentarily decreased Dark Resistance and increased Holy Resistance. Effect 2. -->
-		<!-- Level 2: State of momentarily decreased Dark Resistance and increased Holy Resistance. Effect 3. -->
-		<!-- Level 3: State of momentarily decreased Dark Resistance and increased Holy Resistance. Effect 4. -->
+		<!-- Dark Resistance has been momentarily decreased, while Holy Resistance has been increased. -->
 		<icon>icon.skill4336_new</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -2701,9 +2634,7 @@
 		</effects>
 	</skill>
 	<skill id="4467" toLevel="3" name="Surrender to Holy">
-		<!-- Level 1: State of momentarily decreased Holy Resistance and increased Dark Resistance. Effect 2. -->
-		<!-- Level 2: State of momentarily decreased Holy Resistance and increased Dark Resistance. Effect 3. -->
-		<!-- Level 3: State of momentarily decreased Holy Resistance and increased Dark Resistance. Effect 4. -->
+		<!-- Immediately decreases Holy Resistance and increases Dark Resistance. -->
 		<icon>icon.skill4275_new</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -2814,23 +2745,9 @@
 		<magicLevel>35</magicLevel>
 		<mpConsume>12</mpConsume>
 		<reuseDelay>10000</reuseDelay>
-		<effects>
-			<effect name="Spoil" />
-		</effects>
 	</skill>
 	<skill id="4471" toLevel="12" name="Anger">
-		<!-- Level 1: Increases NPC's P. Atk. and P. Def. Effect 1. -->
-		<!-- Level 2: Increases NPC's P. Atk. and P. Def. Effect 2. -->
-		<!-- Level 3: Increases NPC's P. Atk. and P. Def. Effect 3. -->
-		<!-- Level 4: Increases NPC's P. Atk. and P. Def. Effect 4. -->
-		<!-- Level 5: Increases NPC's P. Atk. and P. Def. Effect 5. -->
-		<!-- Level 6: Increases NPC's P. Atk. and P. Def. Effect 6. -->
-		<!-- Level 7: Increases NPC's P. Atk. and P. Def. Effect 7. -->
-		<!-- Level 8: Increases NPC's P. Atk. and P. Def. Effect 8. -->
-		<!-- Level 9: Increases NPC's P. Atk. and P. Def. Effect 9. -->
-		<!-- Level 10: Increases NPC's P. Atk. and P. Def. Effect 10. -->
-		<!-- Level 11: Increases NPC's P. Atk. and P. Def. Effect 11. -->
-		<!-- Level 12: Increases NPC's P. Atk. and P. Def. Effect 12. -->
+		<!-- Increases NPC's P. Atk. and P. Def. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2873,7 +2790,7 @@
 		<mpConsume>
 			<value level="1">10</value>
 			<value level="2">16</value>
-			<value level="3">21</value>
+			<value level="3">22</value>
 			<value level="4">28</value>
 			<value level="5">36</value>
 			<value level="6">44</value>
@@ -2881,13 +2798,13 @@
 			<value level="8">55</value>
 			<value level="9">58</value>
 			<value level="10">60</value>
-			<value level="11">61</value>
+			<value level="11">62</value>
 			<value level="12">62</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">3</value>
 			<value level="2">4</value>
-			<value level="3">6</value>
+			<value level="3">5</value>
 			<value level="4">7</value>
 			<value level="5">9</value>
 			<value level="6">11</value>
@@ -2895,7 +2812,7 @@
 			<value level="8">14</value>
 			<value level="9">15</value>
 			<value level="10">15</value>
-			<value level="11">16</value>
+			<value level="11">15</value>
 			<value level="12">16</value>
 		</mpInitialConsume>
 		<specialLevel>-1</specialLevel>
@@ -2936,7 +2853,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4472" toLevel="12" name="Golem Strike">
+	<skill id="4472" toLevel="12" name="Golem's Strike">
 		<!-- For powerful Golems that are 1.5x stronger. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
@@ -2996,7 +2913,7 @@
 		</effects>
 	</skill>
 	<skill id="4473" toLevel="12" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0101</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -3061,9 +2978,7 @@
 					<value level="12">2617</value>
 				</power>
 			</effect>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="4474" toLevel="5" name="Restore Life">
@@ -3093,8 +3008,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4475" toLevel="1" name="Complete Bleed Resistance">
-		<!-- Completely resistant to Bleed. -->
+	<skill id="4475" toLevel="1" name="Complete Infection Resistance">
+		<!-- Completely resistant to Infection. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -3111,17 +3026,18 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>55</magicLevel>
-		<mpConsume>50</mpConsume>
+		<mpConsume>40</mpConsume>
+		<mpInitialConsume>10</mpInitialConsume>
 		<reuseDelay>3000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 		<effects>
 			<effect name="DefenceTrait">
-				<BLEED>100</BLEED>
+				<INFECTION>100</INFECTION>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="4476" toLevel="5" name="Silent Move">
-		<!-- Protected from preemptive attacks from monsters. -->
+		<!-- Blocks a monster's preemptive attack. -->
 		<icon>icon.skill0221</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -3151,14 +3067,14 @@
 		<mpConsume>
 			<value level="1">10</value>
 			<value level="2">16</value>
-			<value level="3">21</value>
+			<value level="3">22</value>
 			<value level="4">28</value>
 			<value level="5">36</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">3</value>
 			<value level="2">4</value>
-			<value level="3">6</value>
+			<value level="3">5</value>
 			<value level="4">7</value>
 			<value level="5">9</value>
 		</mpInitialConsume>
@@ -3210,7 +3126,7 @@
 			<value level="9">87</value>
 			<value level="10">90</value>
 			<value level="11">92</value>
-			<value level="12">93</value>
+			<value level="12">94</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">4</value>
@@ -3224,7 +3140,7 @@
 			<value level="9">22</value>
 			<value level="10">23</value>
 			<value level="11">23</value>
-			<value level="12">24</value>
+			<value level="12">23</value>
 		</mpInitialConsume>
 		<reuseDelay>15000</reuseDelay>
 		<effects>
@@ -3269,7 +3185,7 @@
 		</effects>
 	</skill>
 	<skill id="4479" toLevel="1" name="Ice Fairy's Blessing">
-		<!-- Increases Water Resistance. Effect 4. -->
+		<!-- Increases Water Resistance. -->
 		<icon>icon.skill1182</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -3313,8 +3229,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>64</magicLevel>
-		<mpConsume>93</mpConsume>
-		<mpInitialConsume>24</mpInitialConsume>
+		<mpConsume>94</mpConsume>
+		<mpInitialConsume>23</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
 		<effects>
 			<effect name="MagicalDefence">
@@ -3340,8 +3256,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>64</magicLevel>
-		<mpConsume>93</mpConsume>
-		<mpInitialConsume>24</mpInitialConsume>
+		<mpConsume>94</mpConsume>
+		<mpInitialConsume>23</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
 		<effects>
 			<effect name="PhysicalDefence">
@@ -3369,13 +3285,14 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>-1</magicLevel>
 		<specialLevel>-1</specialLevel>
+		<trait>SILENCE</trait>
 		<effects>
 			<effect name="Mute" />
 			<effect name="PhysicalMute" />
 		</effects>
 	</skill>
 	<skill id="4483" toLevel="12" name="Hold">
-		<!-- Inflicted with hold and unable to move momentarily. -->
+		<!-- Holds the target. -->
 		<icon>icon.skill4047</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -3425,7 +3342,7 @@
 			<value level="2">31</value>
 			<value level="3">42</value>
 			<value level="4">56</value>
-			<value level="5">62</value>
+			<value level="5">72</value>
 			<value level="6">88</value>
 			<value level="7">104</value>
 			<value level="8">110</value>
@@ -3485,19 +3402,8 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>75</magicLevel>
 	</skill>
-	<skill id="4486" toLevel="12" name="Decrease P. Def.">
-		<!-- Level 1: P. Def. decreases temporarily. Effect 1. -->
-		<!-- Level 2: P. Def. decreases temporarily. Effect 2. -->
-		<!-- Level 3: P. Def. decreases temporarily. Effect 2. -->
-		<!-- Level 4: P. Def. decreases temporarily. Effect 3. -->
-		<!-- Level 5: P. Def. decreases temporarily. Effect 3. -->
-		<!-- Level 6: P. Def. decreases temporarily. Effect 3. -->
-		<!-- Level 7: P. Def. decreases temporarily. Effect 3. -->
-		<!-- Level 8: P. Def. decreases temporarily. Effect 3. -->
-		<!-- Level 9: P. Def. decreases temporarily. Effect 3. -->
-		<!-- Level 10: P. Def. decreases temporarily. Effect 3. -->
-		<!-- Level 11: P. Def. decreases temporarily. Effect 3. -->
-		<!-- Level 12: P. Def. decreases temporarily. Effect 3. -->
+	<skill id="4486" toLevel="12" name="P. Def. Reduction">
+		<!-- Temporarily decreases the enemy's P. Def. -->
 		<icon>icon.skill0122</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -3593,19 +3499,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4487" toLevel="12" name="Decrease M. Def.">
-		<!-- Level 1: M. Def. decreases momentarily. Effect 1. -->
-		<!-- Level 2: M. Def. decreases momentarily. Effect 2. -->
-		<!-- Level 3: M. Def. decreases momentarily. Effect 2. -->
-		<!-- Level 4: M. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 5: M. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 6: M. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 7: M. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 8: M. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 9: M. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 10: M. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 11: M. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 12: M. Def. decreases momentarily. Effect 3. -->
+	<skill id="4487" toLevel="12" name="M. Def. Reduction">
+		<!-- Temporarily decreases the enemy's M. Def. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -3702,7 +3597,7 @@
 		</effects>
 	</skill>
 	<skill id="4488" toLevel="12" name="Hold">
-		<!-- Inflicted with hold and unable to move momentarily. -->
+		<!-- Holds the target. -->
 		<icon>icon.skill4047</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -3854,7 +3749,7 @@
 			<value level="9">87</value>
 			<value level="10">90</value>
 			<value level="11">92</value>
-			<value level="12">93</value>
+			<value level="12">94</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">4</value>
@@ -3868,7 +3763,7 @@
 			<value level="9">22</value>
 			<value level="10">23</value>
 			<value level="11">23</value>
-			<value level="12">24</value>
+			<value level="12">23</value>
 		</mpInitialConsume>
 		<reuseDelay>15000</reuseDelay>
 		<effects>
@@ -3891,7 +3786,7 @@
 		</effects>
 	</skill>
 	<skill id="4491" toLevel="12" name="Holy Weapon">
-		<!-- State of dealing Holy attack. -->
+		<!-- Deals Holy damage. -->
 		<icon>icon.skill1043</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -3954,7 +3849,7 @@
 		</effects>
 	</skill>
 	<skill id="4492" toLevel="12" name="Enlarging Head Curse">
-		<!-- Momentarily enlarges the head. -->
+		<!-- Temporarily increases your head's size. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -4052,7 +3947,7 @@
 		<mpConsume>
 			<value level="1">10</value>
 			<value level="2">16</value>
-			<value level="3">21</value>
+			<value level="3">22</value>
 			<value level="4">28</value>
 			<value level="5">36</value>
 			<value level="6">44</value>
@@ -4060,13 +3955,13 @@
 			<value level="8">55</value>
 			<value level="9">58</value>
 			<value level="10">60</value>
-			<value level="11">61</value>
+			<value level="11">62</value>
 			<value level="12">62</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">3</value>
 			<value level="2">4</value>
-			<value level="3">6</value>
+			<value level="3">5</value>
 			<value level="4">7</value>
 			<value level="5">9</value>
 			<value level="6">11</value>
@@ -4074,7 +3969,7 @@
 			<value level="8">14</value>
 			<value level="9">15</value>
 			<value level="10">15</value>
-			<value level="11">16</value>
+			<value level="11">15</value>
 			<value level="12">16</value>
 		</mpInitialConsume>
 		<reuseDelay>8000</reuseDelay>
@@ -4105,17 +4000,12 @@
 		</effects>
 	</skill>
 	<skill id="4494" toLevel="2" name="Raid Boss">
-		<!-- Level 1: If the person who made the greatest contribution is 3 or more Lv.s higher than the raid monster, then the item/ Adena rewards will decrease. If the difference is 9 or more Lv.s, the monster will drop nothing at all. -->
-		<!-- Level 2: If the person who made the greatest contribution is 3 or more Lv.s higher than the underground prisoner, then the item/ Adena rewards will decrease. If the difference is 9 or more Lv.s, then the monster will drop nothing at all. -->
+		<!-- Level 1: If the person who has made the greatest contribution is 15 or more levels higher than the Raid Boss, then there are no item/ adena rewards. -->
+		<!-- Level 2: If the character who has dealt the most damage is 3 or more levels higher than a raid boss, the item/ adena reward is decreased. If the difference is 9 levels or more, the monster drops nothing at all. -->
 		<icon>icon.skillraid</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
-		<effects>
-			<effect name="DefenceTrait">
-				<SHOCK>100</SHOCK>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="4495" toLevel="12" name="Power Shot">
 		<icon>icon.skill0000</icon>
@@ -4175,7 +4065,7 @@
 		</effects>
 	</skill>
 	<skill id="4496" toLevel="12" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0101</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -4251,9 +4141,7 @@
 					<value level="12">47895</value>
 				</power>
 			</effect>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="4497" toLevel="1" name="Treasure Chest (Lv. 21)">

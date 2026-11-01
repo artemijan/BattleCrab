@@ -6,8 +6,6 @@
 	<item id="277" price="0" /> <!-- Dark Elven Bow -->
 	<item id="278" price="0" /> <!-- Gastraphetes -->
 	<item id="279" price="0" /> <!-- Reinforced Long Bow -->
-	<item id="280" price="0" /> <!-- Light Crossbow -->
-	<item id="7823" price="0" /> <!-- Traveler's Dark Elven Bow -->
-	<item id="7824" price="0" /> <!-- Traveler's Long Bow -->
-	<item id="1341" price="0" /> <!-- Bone Arrow -->
+	<item id="280" price="0" /> <!-- Light bow -->
+	<item id="93030" price="0" /> <!-- Aden Bow -->
 </list>

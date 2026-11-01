@@ -21,15 +21,15 @@ import java.util.Set;
 
 import org.l2jmobius.gameserver.data.xml.PetDataTable;
 import org.l2jmobius.gameserver.data.xml.SkillData;
+import org.l2jmobius.gameserver.entity.actor.Playable;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.instance.Pet;
+import org.l2jmobius.gameserver.entity.item.enums.ItemProcessType;
+import org.l2jmobius.gameserver.entity.item.enums.ItemSkillType;
+import org.l2jmobius.gameserver.entity.item.holders.ItemSkillHolder;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
 import org.l2jmobius.gameserver.handler.IItemHandler;
-import org.l2jmobius.gameserver.model.actor.Playable;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.instance.Pet;
-import org.l2jmobius.gameserver.model.item.enums.ItemProcessType;
-import org.l2jmobius.gameserver.model.item.enums.ItemSkillType;
-import org.l2jmobius.gameserver.model.item.holders.ItemSkillHolder;
-import org.l2jmobius.gameserver.model.item.instance.Item;
-import org.l2jmobius.gameserver.model.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 import org.l2jmobius.gameserver.network.serverpackets.MagicSkillUse;
 import org.l2jmobius.gameserver.network.serverpackets.SystemMessage;
@@ -44,7 +44,7 @@ public class PetFood implements IItemHandler
 	{
 		if (playable.isPet() && !playable.asPet().canEatFoodId(item.getId()))
 		{
-			playable.sendPacket(SystemMessageId.THIS_PET_CANNOT_USE_THIS_ITEM);
+			playable.sendPacket(SystemMessageId.THE_GUARDIAN_CANNOT_USE_THIS_ITEM);
 			return false;
 		}
 		
@@ -72,7 +72,7 @@ public class PetFood implements IItemHandler
 					pet.broadcastStatusUpdate();
 					if (pet.isHungry())
 					{
-						pet.sendPacket(SystemMessageId.YOUR_PET_ATE_A_LITTLE_BUT_IS_STILL_HUNGRY);
+						pet.sendPacket(SystemMessageId.YOUR_GUARDIAN_HAS_EATEN_A_LITTLE_BUT_IS_STILL_HUNGRY);
 					}
 					
 					return true;
@@ -92,7 +92,7 @@ public class PetFood implements IItemHandler
 					}
 				}
 				
-				final SystemMessage sm = new SystemMessage(SystemMessageId.S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS);
+				final SystemMessage sm = new SystemMessage(SystemMessageId.S1_CANNOT_BE_USED_THE_REQUIREMENTS_ARE_NOT_MET);
 				sm.addItemName(item);
 				player.sendPacket(sm);
 			}

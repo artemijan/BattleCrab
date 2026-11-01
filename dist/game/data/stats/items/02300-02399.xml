@@ -1,958 +1,819 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/items.xsd">
 	<item id="2300" name="Recipe: Scythe" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Scythe. Requires Create Item - Skill Lv. 4. The success rate is 100%. -->
+		<!-- For Dwarves only. A recipe for Scythe. Requires Create Item Lv. 4. Success rate: 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="9160" />
+		<set name="price" val="45800" />
 		<set name="recipe_id" val="193" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2301" name="Recipe: Battle Axe" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Battle Axe. Requires Create Item - Skill Lv. 4. The success rate is 100%. -->
+	<item id="2301" name="Recipe: Battle Axe (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Battle Axe. Requires Create Item Lv. 4. Success rate: 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="9160" />
+		<set name="price" val="45800" />
 		<set name="recipe_id" val="194" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
 	<item id="2302" name="Recipe: Silver Axe" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a War Pick. Requires Create Item - Skill Lv. 4. The success rate is 100%. -->
+		<!-- For Dwarves only. A recipe for Silver Axe. Requires Create Item Lv. 4. Success rate: 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="9160" />
+		<set name="price" val="45800" />
 		<set name="recipe_id" val="195" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
 	<item id="2303" name="Recipe: Skull Graver" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Skull Graver. Requires Create Item - Skill Lv. 4. The success rate is 100%. -->
+		<!-- For Dwarves only. A recipe for Skull Graver. Requires Create Item Lv. 4. Success rate: 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="9160" />
+		<set name="price" val="45800" />
 		<set name="recipe_id" val="196" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2304" name="Recipe: Heavy Doom Hammer" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Heavy Doom Hammer. Requires Create Item - Skill Lv. 4. The success rate is 100%. -->
+	<item id="2304" name="Recipe: Heavy Doom Hammer (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Heavy Doom Hammer. Requires Create Item Lv. 4. Success rate: 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="9160" />
+		<set name="price" val="45800" />
 		<set name="recipe_id" val="197" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2305" name="Recipe: Crystal Staff" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Crystal Staff. Requires Create Item - Skill Lv. 4 The success rate is 100%. -->
+	<item id="2305" name="Recipe: Crystal Staff (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Crystal Staff. Requires Create Item Lv. 4. Success rate: 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="9160" />
+		<set name="price" val="45800" />
 		<set name="recipe_id" val="198" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
 	<item id="2306" name="Recipe: Stick of Faith" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Stick of Faith. Requires Create Item - Skill Lv. 4. The success rate is 100%. -->
+		<!-- For Dwarves only. A recipe for Stick of Faith. Requires Create Item Lv. 4. Success rate: 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="9160" />
+		<set name="price" val="45800" />
 		<set name="recipe_id" val="199" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2307" name="Recipe: Heavy Doom Axe" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Heavy Doom Axe. Requires Create Item - Skill Lv. 4. The success rate is 100%. -->
+	<item id="2307" name="Recipe: Heavy Doom Axe (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Heavy Doom Axe. Requires Create Item Lv. 4. Success rate: 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="9160" />
+		<set name="price" val="45800" />
 		<set name="recipe_id" val="200" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2308" name="Recipe: Cursed Dagger" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Cursed Dagger. Requires Create Item - Skill Lv. 4. The success rate is 100%. -->
+	<item id="2308" name="Recipe: Cursed Dagger (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Cursed Dagger. Requires Create Item Lv. 4. Success rate: 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="9160" />
+		<set name="price" val="45800" />
 		<set name="recipe_id" val="201" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2309" name="Recipe: Needle Wolverine" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Wolverine Needle. Requires Create Item - Skill Lv. 4. The success rate is 100%. -->
+	<item id="2309" name="Recipe: Wolverine Fang (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Wolverine Fang. Requires Create Item Lv. 4. Success rate: 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="9160" />
+		<set name="price" val="45800" />
 		<set name="recipe_id" val="202" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
 	<item id="2310" name="Recipe: Dark Elven Dagger" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Dark Elven Dagger. Requires Create Item - Skill Lv. 4 The success rate is 100%. -->
+		<!-- For Dwarves only. A recipe for Dark Elven Dagger. Requires Create Item Lv. 4 Success rate: 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="9160" />
+		<set name="price" val="45800" />
 		<set name="recipe_id" val="203" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2311" name="Recipe: Chakram" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Chakram. Requires Create Item - Skill Lv. 4. The success rate is 100%. -->
+	<item id="2311" name="Recipe: Chakram (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Chakram. Requires Create Item Lv. 4. Success rate: 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="9160" />
+		<set name="price" val="45800" />
 		<set name="recipe_id" val="204" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2312" name="Recipe: Crystallized Ice Bow" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Crystallized Ice Bow. Requires Create Item - Skill Lv. 4. The success rate is 100%. -->
+	<item id="2312" name="Recipe: Crystallized Ice Bow (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Frozen Bow. Requires Create Item Lv. 4. Success rate: 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="9160" />
+		<set name="price" val="45800" />
 		<set name="recipe_id" val="205" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
 	<item id="2313" name="Recipe: Orcish Glaive" type="EtcItem">
-		<!-- For Dwarves only. Recipe for an Orcish Glaive. Requires Create Item - Skill Lv. 4 The success rate is 100%. -->
+		<!-- For Dwarves only. A recipe for Orcish Glaive. Requires Create Item Lv. 4. Success rate: 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="9160" />
+		<set name="price" val="45800" />
 		<set name="recipe_id" val="206" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
 	<item id="2314" name="Recipe: Body Slasher" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Body Slasher. Requires Create Item - Skill Lv. 4. The success rate is 100%. -->
+		<!-- For Dwarves only. A recipe for Body Slasher. Requires Create Item Lv. 4. Success rate: 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="9160" />
+		<set name="price" val="45800" />
 		<set name="recipe_id" val="207" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
 	<item id="2315" name="Recipe: Shamshir" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Shamshir. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+		<!-- For Dwarves only. A recipe for Shamshir. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="11480" />
+		<set name="price" val="57400" />
 		<set name="recipe_id" val="208" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2316" name="Recipe: Katana" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Kanata. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+	<item id="2316" name="Recipe: Katana (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Kanata. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="11480" />
+		<set name="price" val="57400" />
 		<set name="recipe_id" val="209" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
 	<item id="2317" name="Recipe: Bec de Corbin" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Bec de Corbin. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+		<!-- For Dwarves only. A recipe for Bec de Corbin. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="11480" />
+		<set name="price" val="57400" />
 		<set name="recipe_id" val="210" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2318" name="Recipe: Spirit Sword" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a spirit's sword. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+	<item id="2318" name="Recipe: Spirit Sword (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Spirit Sword. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="11480" />
+		<set name="price" val="57400" />
 		<set name="recipe_id" val="211" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
 	<item id="2319" name="Recipe: Raid Sword" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Raid Sword. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+		<!-- For Dwarves only. A recipe for Raid Sword. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="11480" />
+		<set name="price" val="57400" />
 		<set name="recipe_id" val="212" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2320" name="Recipe: Cursed Staff" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Cursed Staff. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+	<item id="2320" name="Recipe: Cursed Staff (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Cursed Staff. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="11480" />
+		<set name="price" val="57400" />
 		<set name="recipe_id" val="213" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
 	<item id="2321" name="Recipe: Stiletto" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Stiletto. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+		<!-- For Dwarves only. A recipe for Stiletto. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="11480" />
+		<set name="price" val="57400" />
 		<set name="recipe_id" val="214" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2322" name="Recipe: Soulfire Dirk" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Soulfire Dirk. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+	<item id="2322" name="Recipe: Soulfire Dirk (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Soulfire Dirk. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="11480" />
+		<set name="price" val="57400" />
 		<set name="recipe_id" val="215" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2323" name="Recipe: Elemental Bow" type="EtcItem">
-		<!-- For Dwarves only. Recipe for an Elemental Bow. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+	<item id="2323" name="Recipe: Elemental Bow (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Elemental Bow. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="11480" />
+		<set name="price" val="57400" />
 		<set name="recipe_id" val="216" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
 	<item id="2324" name="Recipe: Noble Elven Bow" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a noble Elven Bow. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+		<!-- For Dwarves only. A recipe for Noble Elven Bow. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="11480" />
+		<set name="price" val="57400" />
 		<set name="recipe_id" val="217" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2325" name="Recipe: Tears of Fairy" type="EtcItem">
-		<!-- For Dwarves only. Recipe for Tears of Fairy. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+	<item id="2326" name="Recipe: Horn of Glory (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Horn of Glory. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="11480" />
-		<set name="recipe_id" val="218" />
-		<set name="is_stackable" val="true" />
-		<set name="commissionItemType" val="RECIPE" />
-		<set name="handler" val="Recipes" />
-	</item>
-	<item id="2326" name="Recipe: Horn of Glory" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Horn of Glory. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
-		<set name="icon" val="icon.etc_recipe_yellow_i00" />
-		<set name="default_action" val="RECIPE" />
-		<set name="etcitem_type" val="RECIPE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="30" />
-		<set name="price" val="11480" />
+		<set name="price" val="57400" />
 		<set name="recipe_id" val="219" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
 	<item id="2327" name="Recipe: Caliburs" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Caliburs. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+		<!-- For Dwarves only. A recipe for Caliburs. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="17200" />
+		<set name="price" val="86000" />
 		<set name="recipe_id" val="220" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
 	<item id="2328" name="Recipe: Sword of Delusion" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Sword of Delusion. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+		<!-- For Dwarves only. A recipe for Sword of Delusion. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="17200" />
+		<set name="price" val="86000" />
 		<set name="recipe_id" val="221" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2329" name="Recipe: Tsurugi" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Tsurugi. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+	<item id="2329" name="Recipe: Tsurugi (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Tsurugi. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="17200" />
+		<set name="price" val="86000" />
 		<set name="recipe_id" val="222" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
 	<item id="2330" name="Recipe: Homunkulus' Sword" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Homunkulus' Sword. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+		<!-- For Dwarves only. A recipe for Homunkulus' Sword. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="17200" />
+		<set name="price" val="86000" />
 		<set name="recipe_id" val="223" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2331" name="Recipe: Poleaxe" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Poleaxe. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+	<item id="2331" name="Recipe: Poleaxe (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Poleaxe. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="17200" />
+		<set name="price" val="86000" />
 		<set name="recipe_id" val="224" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2332" name="Recipe: Ultimate Sword" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Ultimate Sword. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+	<item id="2332" name="Recipe: Ultimate Sword (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Ultimate Sword. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="17200" />
+		<set name="price" val="86000" />
 		<set name="recipe_id" val="225" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2333" name="Recipe: Sword of Nightmare" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Sword of Nightmare. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+	<item id="2333" name="Recipe: Sword of Nightmare (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Sword of Nightmare. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="17200" />
+		<set name="price" val="86000" />
 		<set name="recipe_id" val="226" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
 	<item id="2334" name="Recipe: Sword of Whispering Death" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sword of Whispering Death. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+		<!-- For Dwarves only. A recipe for Sword of Whispering Death. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="17200" />
+		<set name="price" val="86000" />
 		<set name="recipe_id" val="227" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2335" name="Recipe: War Axe" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a War Axe. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+	<item id="2335" name="Recipe: War Axe (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for War Axe. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="17200" />
+		<set name="price" val="86000" />
 		<set name="recipe_id" val="228" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
 	<item id="2336" name="Recipe: Nirvana Axe" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Nirvana Axe. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+		<!-- For Dwarves only. A recipe for Nirvana Axe. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="17200" />
+		<set name="price" val="86000" />
 		<set name="recipe_id" val="229" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
 	<item id="2337" name="Recipe: Stick of Eternity" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Stick of Eternity. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+		<!-- For Dwarves only. A recipe for Stick of Eternity. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="17200" />
+		<set name="price" val="86000" />
 		<set name="recipe_id" val="230" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2338" name="Recipe: Paradia Staff" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Paradia Staff. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+	<item id="2338" name="Recipe: Paradia Staff (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Paradia Staff. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="17200" />
+		<set name="price" val="86000" />
 		<set name="recipe_id" val="231" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
 	<item id="2339" name="Recipe: Inferno Staff" type="EtcItem">
-		<!-- For Dwarves only. Recipe for an Inferno Staff. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+		<!-- For Dwarves only. A recipe for Inferno Staff. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="17200" />
+		<set name="price" val="86000" />
 		<set name="recipe_id" val="232" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2340" name="Recipe: Pa'agrio Hammer" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Pa'agrio Hammer. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+	<item id="2340" name="Recipe: Pa'agrio Hammer (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Pa'agrio Hammer. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="17200" />
+		<set name="price" val="86000" />
 		<set name="recipe_id" val="233" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2341" name="Recipe: Sage's Staff" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Sage's Staff. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+	<item id="2341" name="Recipe: Sage's Staff (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Sage's Staff. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="17200" />
+		<set name="price" val="86000" />
 		<set name="recipe_id" val="234" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
 	<item id="2342" name="Recipe: Club of Nature" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Club of Nature. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+		<!-- For Dwarves only. A recipe for Club of Nature. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="17200" />
+		<set name="price" val="86000" />
 		<set name="recipe_id" val="235" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
 	<item id="2343" name="Recipe: Mace of Underworld" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Mace of Underworld. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+		<!-- For Dwarves only. A recipe for Mace of Underworld. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="17200" />
+		<set name="price" val="86000" />
 		<set name="recipe_id" val="236" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2344" name="Recipe: Grace Dagger" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Grace Dagger. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+	<item id="2344" name="Recipe: Grace Dagger (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Grace Dagger. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="17200" />
+		<set name="price" val="86000" />
 		<set name="recipe_id" val="237" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2345" name="Recipe: Dark Screamer" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Dark Screamer. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+	<item id="2345" name="Recipe: Dark Screamer (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Dark Screamer. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="17200" />
+		<set name="price" val="86000" />
 		<set name="recipe_id" val="238" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2346" name="Recipe: Fisted Blade" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Fisted Blade. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+	<item id="2346" name="Recipe: Fisted Blade (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Fisted Blade. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="17200" />
+		<set name="price" val="86000" />
 		<set name="recipe_id" val="239" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2347" name="Recipe: Akat Longbow" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Akat Longbow. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+	<item id="2347" name="Recipe: Akat Longbow (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Akat Longbow. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="17200" />
+		<set name="price" val="86000" />
 		<set name="recipe_id" val="240" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2348" name="Recipe: Heathen's Book" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Heathen's Book. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+	<item id="2350" name="Recipe: Pa'agrio Axe (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Pa'agrio Axe. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="17200" />
-		<set name="recipe_id" val="241" />
-		<set name="is_stackable" val="true" />
-		<set name="commissionItemType" val="RECIPE" />
-		<set name="handler" val="Recipes" />
-	</item>
-	<item id="2349" name="Recipe: Hex Doll" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Hex Doll. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
-		<set name="icon" val="icon.etc_recipe_yellow_i00" />
-		<set name="default_action" val="RECIPE" />
-		<set name="etcitem_type" val="RECIPE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="30" />
-		<set name="price" val="17200" />
-		<set name="recipe_id" val="242" />
-		<set name="is_stackable" val="true" />
-		<set name="commissionItemType" val="RECIPE" />
-		<set name="handler" val="Recipes" />
-	</item>
-	<item id="2350" name="Recipe: Pa'agrio Axe" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Pa'agrio Axe. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
-		<set name="icon" val="icon.etc_recipe_yellow_i00" />
-		<set name="default_action" val="RECIPE" />
-		<set name="etcitem_type" val="RECIPE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="30" />
-		<set name="price" val="19120" />
+		<set name="price" val="95600" />
 		<set name="recipe_id" val="243" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
 	<item id="2351" name="Recipe: Scorpion" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Scorpion. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+		<!-- For Dwarves only. A recipe for Scorpion. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="19120" />
+		<set name="price" val="95600" />
 		<set name="recipe_id" val="244" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
 	<item id="2352" name="Recipe: Widow Maker" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Widow Maker. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
+		<!-- For Dwarves only. A recipe for Widow Maker. Requires Create Item Lv. 5. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="19120" />
+		<set name="price" val="95600" />
 		<set name="recipe_id" val="245" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2353" name="Recipe: Samurai Long Sword" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Samurai Long Sword. Requires Create Item - Skill Lv. 6. The success rate is 100%. -->
+	<item id="2353" name="Recipe: Samurai Long Sword (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Samurai Long Sword. Requires Create Item Lv. 6. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="24520" />
+		<set name="price" val="122600" />
 		<set name="recipe_id" val="246" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2354" name="Recipe: Deadman's Staff" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Deadman's Staff. Requires Create Item - Skill Lv. 6. The success rate is 100%. -->
+	<item id="2354" name="Recipe: Deadman's Staff (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Deadman's Staff. Requires Create Item Lv. 6. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="24520" />
+		<set name="price" val="122600" />
 		<set name="recipe_id" val="247" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
 	<item id="2355" name="Recipe: Ghoul's Staff" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Ghoul's Staff. Requires Create Item - Skill Lv. 6. The success rate is 100%. -->
+		<!-- For Dwarves only. A recipe for Ghoul's Staff. Requires Create Item Lv. 6. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="24520" />
+		<set name="price" val="122600" />
 		<set name="recipe_id" val="248" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
 	<item id="2356" name="Recipe: Demon's Staff" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Demon's Staff. Requires Create Item - Skill Lv. 6. The success rate is 100%. -->
+		<!-- For Dwarves only. A recipe for Demon's Staff. Requires Create Item Lv. 6. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="24520" />
+		<set name="price" val="122600" />
 		<set name="recipe_id" val="249" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2357" name="Recipe: Crystal Dagger" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Crystal Dagger. Requires Create Item - Skill Lv. 6. The success rate is 100%. -->
+	<item id="2357" name="Recipe: Crystal Dagger (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Crystal Dagger. Requires Create Item Lv. 6. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="24520" />
+		<set name="price" val="122600" />
 		<set name="recipe_id" val="250" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
 	<item id="2358" name="Recipe: Great Pata" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Great Pata. Requires Create Item - Skill Lv. 6. The success rate is 100%. -->
+		<!-- For Dwarves only. A recipe for Great Pata. Requires Create Item Lv. 6. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="24520" />
+		<set name="price" val="122600" />
 		<set name="recipe_id" val="251" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2359" name="Recipe: Eminence Bow" type="EtcItem">
-		<!-- For Dwarves only. Recipe for an Eminence Bow. Requires Create Item - Skill Lv. 6. The success rate is 100%. -->
+	<item id="2359" name="Recipe: Eminence Bow (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Eminence Bow. Requires Create Item Lv. 6. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="24520" />
+		<set name="price" val="122600" />
 		<set name="recipe_id" val="252" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2360" name="Recipe: Orcish Poleaxe" type="EtcItem">
-		<!-- For Dwarves only. Recipe for an Orcish Poleaxe. Requires Create Item - Skill Lv. 6. The success rate is 100%. -->
+	<item id="2360" name="Recipe: Orcish Poleaxe (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Orcish Poleaxe. Requires Create Item Lv. 6. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="24520" />
+		<set name="price" val="122600" />
 		<set name="recipe_id" val="253" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
 	</item>
-	<item id="2361" name="Recipe: Candle of Wisdom" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Candle of Wisdom. Requires Create Item - Skill Lv. 6. The success rate is 100%. -->
-		<set name="icon" val="icon.etc_recipe_yellow_i00" />
-		<set name="default_action" val="RECIPE" />
-		<set name="etcitem_type" val="RECIPE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="30" />
-		<set name="price" val="24520" />
-		<set name="recipe_id" val="254" />
-		<set name="is_stackable" val="true" />
-		<set name="commissionItemType" val="RECIPE" />
-		<set name="handler" val="Recipes" />
-	</item>
-	<item id="2362" name="Recipe: Blessed Branch" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Blessed Branch. Requires Create Item - Skill Lv. 6. The success rate is 100%. -->
-		<set name="icon" val="icon.etc_recipe_yellow_i00" />
-		<set name="default_action" val="RECIPE" />
-		<set name="etcitem_type" val="RECIPE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="30" />
-		<set name="price" val="24520" />
-		<set name="recipe_id" val="255" />
-		<set name="is_stackable" val="true" />
-		<set name="commissionItemType" val="RECIPE" />
-		<set name="handler" val="Recipes" />
-	</item>
-	<item id="2363" name="Recipe: Phoenix Feather" type="EtcItem">
-		<!-- For Dwarves only. Recipe for Phoenix Feather. Requires Create Item - Skill Lv. 6. The success rate is 100%. -->
-		<set name="icon" val="icon.etc_recipe_yellow_i00" />
-		<set name="default_action" val="RECIPE" />
-		<set name="etcitem_type" val="RECIPE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="30" />
-		<set name="price" val="24520" />
-		<set name="recipe_id" val="256" />
-		<set name="is_stackable" val="true" />
-		<set name="commissionItemType" val="RECIPE" />
-		<set name="handler" val="Recipes" />
-	</item>
-	<item id="2364" name="Recipe: Cerberus Eye" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Cerberus Eye. Requires Create Item - Skill Lv. 6. The success rate is 100%. -->
-		<set name="icon" val="icon.etc_recipe_yellow_i00" />
-		<set name="default_action" val="RECIPE" />
-		<set name="etcitem_type" val="RECIPE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="30" />
-		<set name="price" val="24520" />
-		<set name="recipe_id" val="257" />
-		<set name="is_stackable" val="true" />
-		<set name="commissionItemType" val="RECIPE" />
-		<set name="handler" val="Recipes" />
-	</item>
-	<item id="2365" name="Recipe: Scroll of Destruction" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Scroll of Destruction. Requires Create Item - Skill Lv. 6. The success rate is 100%. -->
-		<set name="icon" val="icon.etc_recipe_yellow_i00" />
-		<set name="default_action" val="RECIPE" />
-		<set name="etcitem_type" val="RECIPE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="30" />
-		<set name="price" val="24520" />
-		<set name="recipe_id" val="258" />
-		<set name="is_stackable" val="true" />
-		<set name="commissionItemType" val="RECIPE" />
-		<set name="handler" val="Recipes" />
-	</item>
-	<item id="2366" name="Recipe: Black Dragon Claw" type="EtcItem">
-		<!-- For Dwarves only. Recipe for Black Dragon Claw. Requires Create Item - Skill Lv. 6. The success rate is 100%. -->
-		<set name="icon" val="icon.etc_recipe_yellow_i00" />
-		<set name="default_action" val="RECIPE" />
-		<set name="etcitem_type" val="RECIPE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="30" />
-		<set name="price" val="24520" />
-		<set name="recipe_id" val="259" />
-		<set name="is_stackable" val="true" />
-		<set name="commissionItemType" val="RECIPE" />
-		<set name="handler" val="Recipes" />
-	</item>
-	<item id="2367" name="Recipe: Three Eyed Crow's Feather" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Three Eyed Crow's Feather. Requires Create Item - Skill Lv. 6. The success rate is 100%. -->
-		<set name="icon" val="icon.etc_recipe_yellow_i00" />
-		<set name="default_action" val="RECIPE" />
-		<set name="etcitem_type" val="RECIPE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="30" />
-		<set name="price" val="24520" />
-		<set name="recipe_id" val="260" />
-		<set name="is_stackable" val="true" />
-		<set name="commissionItemType" val="RECIPE" />
-		<set name="handler" val="Recipes" />
-	</item>
-	<item id="2368" name="Squire's Gloves" type="Weapon">
+	<item id="2368" name="Training Gloves" additionalName="Sealed" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_training_gloves_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
@@ -965,7 +826,9 @@
 		<set name="spiritshots" val="1" />
 		<set name="is_tradable" val="false" />
 		<set name="is_dropable" val="false" />
+		<set name="is_depositable" val="false" />
 		<set name="isAppearanceable" val="true" />
+		<set name="is_sellable" val="false" />
 		<stats>
 			<stat type="pAtk">7</stat>
 			<stat type="mAtk">5</stat>
@@ -976,8 +839,9 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
-	<item id="2369" name="Squire's Sword" type="Weapon">
-		<set name="icon" val="icon.weapon_squires_sword_i00" />
+	<item id="2369" name="Squire's Sword" additionalName="Sealed" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ Element Weavers/ Wargs></font> -->
+		<set name="icon" val="icon.weapon_long_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
@@ -989,7 +853,9 @@
 		<set name="spiritshots" val="1" />
 		<set name="is_tradable" val="false" />
 		<set name="is_dropable" val="false" />
+		<set name="is_depositable" val="false" />
 		<set name="isAppearanceable" val="true" />
+		<set name="is_sellable" val="false" />
 		<stats>
 			<stat type="pAtk">6</stat>
 			<stat type="mAtk">5</stat>
@@ -999,7 +865,8 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
-	<item id="2370" name="Sqire's Blunt Weapon" type="Weapon">
+	<item id="2370" name="Guild Member's Club" additionalName="Sealed" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_club_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
@@ -1012,18 +879,21 @@
 		<set name="spiritshots" val="1" />
 		<set name="is_tradable" val="false" />
 		<set name="is_dropable" val="false" />
+		<set name="is_depositable" val="false" />
 		<set name="isAppearanceable" val="true" />
+		<set name="is_sellable" val="false" />
 		<stats>
 			<stat type="pAtk">6</stat>
 			<stat type="mAtk">5</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
 	<item id="2371" name="Fist of Butcher" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_iron_glove_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
@@ -1032,7 +902,7 @@
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1400" />
-		<set name="price" val="3900" />
+		<set name="price" val="25500" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
@@ -1048,6 +918,7 @@
 		</stats>
 	</item>
 	<item id="2372" name="Dagger of Adept" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_doomed_dagger_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
@@ -1056,7 +927,7 @@
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1050" />
-		<set name="price" val="3900" />
+		<set name="price" val="25500" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
@@ -1072,6 +943,7 @@
 		</stats>
 	</item>
 	<item id="2373" name="Eldritch Staff" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ Divine Templars/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_apprentices_staff_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
@@ -1080,7 +952,7 @@
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="WOOD" />
 		<set name="weight" val="1050" />
-		<set name="price" val="3900" />
+		<set name="price" val="25500" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="TWO_HAND_MAGIC_BLUNT_WEAPON" />
@@ -1092,11 +964,12 @@
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">325</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
 	<item id="2374" name="Red Sunset Dagger" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_doomed_dagger_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
@@ -1105,7 +978,7 @@
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1100" />
-		<set name="price" val="3900" />
+		<set name="price" val="25500" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
@@ -1120,38 +993,21 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
-	<item id="2375" name="Wolf Collar" type="EtcItem">
-		<!-- Necklace used to summon Wolves. Takes a part of the XP gained by the Pet master. -->
-		<set name="icon" val="icon.etc_prefect_belt_i00" />
-		<set name="default_action" val="SKILL_MAINTAIN" />
-		<set name="etcitem_type" val="PET_COLLAR" />
-		<set name="material" val="LEATHER" />
-		<set name="weight" val="10" />
-		<set name="is_oly_restricted" val="true" />
-		<set name="handler" val="SummonItems" />
-		<set name="use_condition" val="{{uc_transmode_exclude;{tt_pure_stat}}}" />
-		<set name="commissionItemType" val="PET_SUPPLIES" />
-		<conditions addName="1" msgId="113">
-			<player flyMounted="false" />
-		</conditions>
-		<skills>
-			<skill id="2046" level="1" /> <!-- Summon Pet -->
-		</skills>
-	</item>
 	<item id="2376" name="Avadon Breastplate" type="Armor">
 		<set name="icon" val="icon.armor_t66_u_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="29" />
+		<set name="crystal_count" val="277" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="7920" />
-		<set name="price" val="319200" />
+		<set name="price" val="2080000" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">157</stat>
 		</stats>
@@ -1162,14 +1018,15 @@
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="36" />
+		<set name="crystal_count" val="340" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="3870" />
-		<set name="price" val="28720" />
+		<set name="price" val="187000" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">64</stat>
 		</stats>
@@ -1180,14 +1037,15 @@
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="36" />
+		<set name="crystal_count" val="340" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="3820" />
-		<set name="price" val="28720" />
+		<set name="price" val="187000" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">64</stat>
 		</stats>
@@ -1198,14 +1056,15 @@
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="18" />
+		<set name="crystal_count" val="173" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="3520" />
-		<set name="price" val="199540" />
+		<set name="price" val="1300000" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">98</stat>
 		</stats>
@@ -1216,45 +1075,47 @@
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="28" />
+		<set name="crystal_count" val="268" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="3370" />
-		<set name="price" val="309420" />
+		<set name="price" val="2010000" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">104</stat>
 		</stats>
 	</item>
 	<item id="2381" name="Doom Plate Armor" type="Armor">
-		<!-- Full body armor. -->
+		<!-- Full-body armor. -->
 		<set name="icon" val="icon.armor_t71_ul_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="onepiece" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="72" />
+		<set name="crystal_count" val="628" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="9980" />
-		<set name="price" val="804400" />
+		<set name="price" val="4710000" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="FULL_BODY" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">270</stat>
 		</stats>
 	</item>
 	<item id="2382" name="Tallum Plate Armor" type="Armor">
-		<!-- Full body armor. -->
+		<!-- <font color=bbaa88><Base effect></font>. CON +2. Overweight limit +2500. M. Def. +25. Max HP +200. Silence/ Fear Resistance +50% -->
 		<set name="icon" val="icon.armor_t77_ul_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="onepiece" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="308" />
+		<set name="crystal_count" val="463" />
 		<set name="crystal_type" val="A" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="9780" />
@@ -1262,18 +1123,32 @@
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="FULL_BODY" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">278</stat>
 		</stats>
+		<skills>
+			<skill id="50234" level="1" /> <!-- Tallum Plate Armor -->
+			<skill id="50260" level="1" type="ON_ENCHANT" type_value="5" /> <!-- Enchant Effect: +5 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="2" type="ON_ENCHANT" type_value="6" /> <!-- Enchant Effect: +6 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="3" type="ON_ENCHANT" type_value="7" /> <!-- Enchant Effect: +7 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="4" type="ON_ENCHANT" type_value="8" /> <!-- Enchant Effect: +8 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="5" type="ON_ENCHANT" type_value="9" /> <!-- Enchant Effect: +9 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="6" type="ON_ENCHANT" type_value="10" /> <!-- Enchant Effect: +10 A-grade Upper/ Lower Armor -->
+			<skill id="83220" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Upper/ Lower Armor -->
+			<skill id="83119" level="1" type="ON_BLESSING" type_value="6" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 6 Item Effect -->
+			<skill id="83120" level="1" type="ON_BLESSING" type_value="7" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 7 Item Effect -->
+			<skill id="83121" level="1" type="ON_BLESSING" type_value="8" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 8 Item Effect -->
+		</skills>
 	</item>
 	<item id="2383" name="Majestic Plate Armor" type="Armor">
-		<!-- Full body armor. -->
+		<!-- <font color=bbaa88><Base effect></font>. CON +2. Overweight limit +2500. M. Def. +25. Max HP +200. Shock Resistance +50% -->
 		<set name="icon" val="icon.armor_t83_ul_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="onepiece" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="469" />
+		<set name="crystal_count" val="704" />
 		<set name="crystal_type" val="A" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="9200" />
@@ -1281,9 +1156,23 @@
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="FULL_BODY" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">293</stat>
 		</stats>
+		<skills>
+			<skill id="50228" level="1" /> <!-- Majestic Plate Armor -->
+			<skill id="50260" level="1" type="ON_ENCHANT" type_value="5" /> <!-- Enchant Effect: +5 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="2" type="ON_ENCHANT" type_value="6" /> <!-- Enchant Effect: +6 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="3" type="ON_ENCHANT" type_value="7" /> <!-- Enchant Effect: +7 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="4" type="ON_ENCHANT" type_value="8" /> <!-- Enchant Effect: +8 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="5" type="ON_ENCHANT" type_value="9" /> <!-- Enchant Effect: +9 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="6" type="ON_ENCHANT" type_value="10" /> <!-- Enchant Effect: +10 A-grade Upper/ Lower Armor -->
+			<skill id="83220" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Upper/ Lower Armor -->
+			<skill id="83119" level="1" type="ON_BLESSING" type_value="6" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 6 Item Effect -->
+			<skill id="83120" level="1" type="ON_BLESSING" type_value="7" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 7 Item Effect -->
+			<skill id="83121" level="1" type="ON_BLESSING" type_value="8" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 8 Item Effect -->
+		</skills>
 	</item>
 	<item id="2384" name="Zubei's Leather Shirt" type="Armor">
 		<set name="icon" val="icon.armor_t65_u_i00" />
@@ -1291,25 +1180,27 @@
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="22" />
+		<set name="crystal_count" val="208" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="4330" />
-		<set name="price" val="239400" />
+		<set name="price" val="1560000" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">117</stat>
 		</stats>
 	</item>
 	<item id="2385" name="Dark Crystal Leather Armor" type="Armor">
+		<!-- <font color=bbaa88><Base effect></font>. DEX +1. Overweight limit +1500. M. Def. +15. Paralysis Resistance +50% -->
 		<set name="icon" val="icon.armor_t75_u_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="142" />
+		<set name="crystal_count" val="214" />
 		<set name="crystal_type" val="A" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="4300" />
@@ -1317,9 +1208,23 @@
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">128</stat>
 		</stats>
+		<skills>
+			<skill id="50222" level="1" /> <!-- Dark Crystal Leather Armor -->
+			<skill id="50261" level="1" type="ON_ENCHANT" type_value="5" /> <!-- Enchant Effect: +5 A-grade Upper Armor -->
+			<skill id="50261" level="2" type="ON_ENCHANT" type_value="6" /> <!-- Enchant Effect: +6 A-grade Upper Armor -->
+			<skill id="50261" level="3" type="ON_ENCHANT" type_value="7" /> <!-- Enchant Effect: +7 A-grade Upper Armor -->
+			<skill id="50261" level="4" type="ON_ENCHANT" type_value="8" /> <!-- Enchant Effect: +8 A-grade Upper Armor -->
+			<skill id="50261" level="5" type="ON_ENCHANT" type_value="9" /> <!-- Enchant Effect: +9 A-grade Upper Armor -->
+			<skill id="50261" level="6" type="ON_ENCHANT" type_value="10" /> <!-- Enchant Effect: +10 A-grade Upper Armor -->
+			<skill id="83216" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Upper Armor -->
+			<skill id="83119" level="1" type="ON_BLESSING" type_value="6" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 6 Item Effect -->
+			<skill id="83120" level="1" type="ON_BLESSING" type_value="7" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 7 Item Effect -->
+			<skill id="83121" level="1" type="ON_BLESSING" type_value="8" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 8 Item Effect -->
+		</skills>
 	</item>
 	<item id="2386" name="Wooden Gaiters" type="Armor">
 		<set name="icon" val="icon.armor_t06_l_i00" />
@@ -1331,7 +1236,7 @@
 		<set name="weight" val="1670" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="764" />
+		<set name="price" val="4970" />
 		<stats>
 			<stat type="pDef">29</stat>
 		</stats>
@@ -1342,14 +1247,15 @@
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="10" />
+		<set name="crystal_count" val="94" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="1530" />
-		<set name="price" val="36420" />
+		<set name="price" val="237000" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">56</stat>
 		</stats>
@@ -1360,25 +1266,27 @@
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="14" />
+		<set name="crystal_count" val="129" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="1480" />
-		<set name="price" val="149660" />
+		<set name="price" val="973000" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">73</stat>
 		</stats>
 	</item>
 	<item id="2389" name="Dark Crystal Leggings" type="Armor">
+		<!-- <font color=bbaa88><Base effect></font>. DEX +1. Overweight limit +1000. M. Def. +10. Max HP +150. Max MP +80 -->
 		<set name="icon" val="icon.armor_t75_l_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="89" />
+		<set name="crystal_count" val="134" />
 		<set name="crystal_type" val="A" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="1480" />
@@ -1386,75 +1294,92 @@
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">80</stat>
 		</stats>
+		<skills>
+			<skill id="50225" level="1" /> <!-- Dark Crystal Leggings -->
+			<skill id="50262" level="1" type="ON_ENCHANT" type_value="5" /> <!-- Enchant Effect: +5 A-grade Lower Armor -->
+			<skill id="50262" level="2" type="ON_ENCHANT" type_value="6" /> <!-- Enchant Effect: +6 A-grade Lower Armor -->
+			<skill id="50262" level="3" type="ON_ENCHANT" type_value="7" /> <!-- Enchant Effect: +7 A-grade Lower Armor -->
+			<skill id="50262" level="4" type="ON_ENCHANT" type_value="8" /> <!-- Enchant Effect: +8 A-grade Lower Armor -->
+			<skill id="50262" level="5" type="ON_ENCHANT" type_value="9" /> <!-- Enchant Effect: +9 A-grade Lower Armor -->
+			<skill id="50262" level="6" type="ON_ENCHANT" type_value="10" /> <!-- Enchant Effect: +10 A-grade Lower Armor -->
+			<skill id="83216" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Upper Armor -->
+			<skill id="83119" level="1" type="ON_BLESSING" type_value="6" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 6 Item Effect -->
+			<skill id="83120" level="1" type="ON_BLESSING" type_value="7" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 7 Item Effect -->
+			<skill id="83121" level="1" type="ON_BLESSING" type_value="8" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 8 Item Effect -->
+		</skills>
 	</item>
 	<item id="2390" name="Avadon Leather Armor" type="Armor">
-		<!-- Full body armor. -->
+		<!-- Full-body armor. -->
 		<set name="icon" val="icon.armor_t67_ul_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="onepiece" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="35" />
+		<set name="crystal_count" val="304" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="5600" />
-		<set name="price" val="389200" />
+		<set name="price" val="2280000" />
 		<set name="commissionItemType" val="FULL_BODY" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">191</stat>
 		</stats>
 	</item>
 	<item id="2391" name="Blue Wolf Leather Armor" type="Armor">
-		<!-- Full body armor. -->
+		<!-- Full-body armor. -->
 		<set name="icon" val="icon.armor_t69_ul_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="onepiece" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="54" />
+		<set name="crystal_count" val="470" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="5500" />
-		<set name="price" val="603400" />
+		<set name="price" val="3530000" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="FULL_BODY" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">202</stat>
 		</stats>
 	</item>
-	<item id="2392" name="Leather Armor of Doom" type="Armor">
-		<!-- Full body armor. -->
+	<item id="2392" name="Doom Leather Armor" type="Armor">
+		<!-- Full-body armor. -->
 		<set name="icon" val="icon.armor_t72_ul_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="onepiece" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="54" />
+		<set name="crystal_count" val="470" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="5500" />
-		<set name="price" val="603400" />
+		<set name="price" val="3530000" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="FULL_BODY" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">202</stat>
 		</stats>
 	</item>
 	<item id="2393" name="Tallum Leather Armor" type="Armor">
-		<!-- Full body armor. -->
+		<!-- <font color=bbaa88><Base effect></font>. MEN +2. Overweight limit +2500. M. Def. +25. Max HP +150. Max MP +80. Silence/ Fear Resistance +50% -->
 		<set name="icon" val="icon.armor_t78_ul_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="onepiece" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="231" />
+		<set name="crystal_count" val="347" />
 		<set name="crystal_type" val="A" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="5400" />
@@ -1462,18 +1387,32 @@
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="FULL_BODY" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">209</stat>
 		</stats>
+		<skills>
+			<skill id="50235" level="1" /> <!-- Tallum Leather Armor -->
+			<skill id="50260" level="1" type="ON_ENCHANT" type_value="5" /> <!-- Enchant Effect: +5 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="2" type="ON_ENCHANT" type_value="6" /> <!-- Enchant Effect: +6 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="3" type="ON_ENCHANT" type_value="7" /> <!-- Enchant Effect: +7 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="4" type="ON_ENCHANT" type_value="8" /> <!-- Enchant Effect: +8 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="5" type="ON_ENCHANT" type_value="9" /> <!-- Enchant Effect: +9 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="6" type="ON_ENCHANT" type_value="10" /> <!-- Enchant Effect: +10 A-grade Upper/ Lower Armor -->
+			<skill id="83220" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Upper/ Lower Armor -->
+			<skill id="83119" level="1" type="ON_BLESSING" type_value="6" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 6 Item Effect -->
+			<skill id="83120" level="1" type="ON_BLESSING" type_value="7" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 7 Item Effect -->
+			<skill id="83121" level="1" type="ON_BLESSING" type_value="8" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 8 Item Effect -->
+		</skills>
 	</item>
 	<item id="2394" name="Leather Armor of Nightmare" type="Armor">
-		<!-- Full body armor. -->
+		<!-- <font color=bbaa88><Base effect></font>. DEX +2. Overweight limit +2500. M. Def. +25. Max HP +150. Max MP +80. Sleep Resistance +70%. Hold Resistance +70% -->
 		<set name="icon" val="icon.armor_t81_ul_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="onepiece" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="352" />
+		<set name="crystal_count" val="528" />
 		<set name="crystal_type" val="A" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="5300" />
@@ -1481,18 +1420,32 @@
 		<set name="commissionItemType" val="FULL_BODY" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">220</stat>
 		</stats>
+		<skills>
+			<skill id="50233" level="1" /> <!-- Leather Armor of Nightmare -->
+			<skill id="50260" level="1" type="ON_ENCHANT" type_value="5" /> <!-- Enchant Effect: +5 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="2" type="ON_ENCHANT" type_value="6" /> <!-- Enchant Effect: +6 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="3" type="ON_ENCHANT" type_value="7" /> <!-- Enchant Effect: +7 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="4" type="ON_ENCHANT" type_value="8" /> <!-- Enchant Effect: +8 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="5" type="ON_ENCHANT" type_value="9" /> <!-- Enchant Effect: +9 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="6" type="ON_ENCHANT" type_value="10" /> <!-- Enchant Effect: +10 A-grade Upper/ Lower Armor -->
+			<skill id="83220" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Upper/ Lower Armor -->
+			<skill id="83119" level="1" type="ON_BLESSING" type_value="6" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 6 Item Effect -->
+			<skill id="83120" level="1" type="ON_BLESSING" type_value="7" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 7 Item Effect -->
+			<skill id="83121" level="1" type="ON_BLESSING" type_value="8" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 8 Item Effect -->
+		</skills>
 	</item>
 	<item id="2395" name="Majestic Leather Armor" type="Armor">
-		<!-- Full body armor. -->
+		<!-- <font color=bbaa88><Base effect></font>. DEX +2. Overweight limit +2500. M. Def. +25. Max HP +150. Max MP +80. Shock Resistance +50% -->
 		<set name="icon" val="icon.armor_t84_ul_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="onepiece" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="352" />
+		<set name="crystal_count" val="528" />
 		<set name="crystal_type" val="A" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="5350" />
@@ -1500,9 +1453,23 @@
 		<set name="commissionItemType" val="FULL_BODY" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">220</stat>
 		</stats>
+		<skills>
+			<skill id="50230" level="1" /> <!-- Majestic Leather Armor -->
+			<skill id="50260" level="1" type="ON_ENCHANT" type_value="5" /> <!-- Enchant Effect: +5 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="2" type="ON_ENCHANT" type_value="6" /> <!-- Enchant Effect: +6 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="3" type="ON_ENCHANT" type_value="7" /> <!-- Enchant Effect: +7 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="4" type="ON_ENCHANT" type_value="8" /> <!-- Enchant Effect: +8 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="5" type="ON_ENCHANT" type_value="9" /> <!-- Enchant Effect: +9 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="6" type="ON_ENCHANT" type_value="10" /> <!-- Enchant Effect: +10 A-grade Upper/ Lower Armor -->
+			<skill id="83220" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Upper/ Lower Armor -->
+			<skill id="83119" level="1" type="ON_BLESSING" type_value="6" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 6 Item Effect -->
+			<skill id="83120" level="1" type="ON_BLESSING" type_value="7" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 7 Item Effect -->
+			<skill id="83121" level="1" type="ON_BLESSING" type_value="8" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 8 Item Effect -->
+		</skills>
 	</item>
 	<item id="2396" name="Elven Mithril Tunic" type="Armor">
 		<set name="icon" val="icon.armor_elven_tunic_i00" />
@@ -1510,33 +1477,35 @@
 		<set name="armor_type" val="MAGIC" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="43" />
+		<set name="crystal_count" val="407" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="LEATHER" />
-		<set name="weight" val="720" />
-		<set name="price" val="34400" />
+		<set name="weight" val="2400" />
+		<set name="price" val="224000" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">54</stat>
 			<stat type="maxMp">169</stat>
 		</stats>
 	</item>
-	<item id="2397" name="Tunic of Zubei" type="Armor">
+	<item id="2397" name="Zubei's Tunic" type="Armor">
 		<set name="icon" val="icon.armor_t56_u_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="MAGIC" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="22" />
+		<set name="crystal_count" val="208" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="1960" />
-		<set name="price" val="239400" />
+		<set name="price" val="1560000" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">78</stat>
 			<stat type="maxMp">345</stat>
@@ -1548,33 +1517,35 @@
 		<set name="armor_type" val="MAGIC" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="33" />
+		<set name="crystal_count" val="321" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="1920" />
-		<set name="price" val="371400" />
+		<set name="price" val="2410000" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">83</stat>
 			<stat type="maxMp">377</stat>
 		</stats>
 	</item>
-	<item id="2399" name="Tunic of Doom" type="Armor">
+	<item id="2399" name="Doom Tunic" type="Armor">
 		<set name="icon" val="icon.armor_t73_u_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="MAGIC" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="33" />
+		<set name="crystal_count" val="321" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="1900" />
-		<set name="price" val="371400" />
+		<set name="price" val="2410000" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">83</stat>
 			<stat type="maxMp">377</stat>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/skills.xsd">
-	<skill id="6700" toLevel="1" name="Ball Trapping Orodriel Agathion Cute Trick">
-		<!-- See the summoned spirit perform cute tricks. -->
+	<skill id="6700" toLevel="1" name="Agathion's Cute Trick - Ball-trapping Orodriel">
+		<!-- See the summoned agathion perform cute tricks. -->
 		<icon>icon.skill_agathion_cute</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -16,8 +16,8 @@
 			<condition name="OpNeedAgathion" />
 		</conditions>
 	</skill>
-	<skill id="6701" toLevel="1" name="Penalty Kick Agathion Cute Trick">
-		<!-- See the summoned spirit perform cute tricks. -->
+	<skill id="6701" toLevel="1" name="Agathion's Cute Trick - Penalty Kick">
+		<!-- See the summoned agathion perform cute tricks. -->
 		<icon>icon.skill_agathion_cute</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -31,79 +31,9 @@
 		<conditions>
 			<condition name="OpNeedAgathion" />
 		</conditions>
-	</skill>
-	<skill id="6702" toLevel="1" name="Blessing of Cheers">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<blockedInOlympiad>false</blockedInOlympiad>
-		<coolTime>1000</coolTime>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2700</hitTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>55</magicLevel>
-		<reuseDelay>1800000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="OpNeedAgathion" />
-		</conditions>
-		<effects>
-			<effect name="Restoration">
-				<itemId>17235</itemId>
-				<itemCount>1</itemCount>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="6703" toLevel="1" name="Blessing of Cheers">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<coolTime>1000</coolTime>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2700</hitTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>55</magicLevel>
-		<reuseDelay>1800000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="OpNeedAgathion" />
-		</conditions>
-		<effects>
-			<effect name="Restoration">
-				<itemId>17235</itemId>
-				<itemCount>1</itemCount>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="6704" toLevel="1" name="Blessing of Cheers">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<coolTime>1000</coolTime>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2700</hitTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>55</magicLevel>
-		<reuseDelay>1800000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="OpNeedAgathion" />
-		</conditions>
-		<effects>
-			<effect name="Restoration">
-				<itemId>17235</itemId>
-				<itemCount>1</itemCount>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="6705" toLevel="1" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -136,7 +66,7 @@
 		<abnormalLevel>3</abnormalLevel>
 		<abnormalTime>10</abnormalTime>
 		<abnormalType>PD_DOWN</abnormalType>
-		<activateRate>80</activateRate> <!-- FIXME: Base Land Rate unconformed -->
+		<activateRate>70</activateRate>
 		<affectObject>NOT_FRIEND</affectObject>
 		<affectScope>SQUARE</affectScope>
 		<castRange>100</castRange>
@@ -151,7 +81,6 @@
 		<mpConsume>83</mpConsume>
 		<reuseDelay>30000</reuseDelay>
 		<effects>
-			<!-- FIXME: Time value is unconfirmed -->
 			<effect name="PhysicalDefence">
 				<amount>-23</amount>
 				<mode>PER</mode>
@@ -203,7 +132,7 @@
 		<reuseDelay>30000</reuseDelay>
 	</skill>
 	<skill id="6710" toLevel="1" name="Etis Haste">
-		<!-- Atk. Spd. increases by 10%. -->
+		<!-- Atk. Spd. +10%. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -239,8 +168,8 @@
 		<reuseDelay>20000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 	</skill>
-	<skill id="6714" toLevel="1" name="Wind Walk of Elcadia">
-		<!-- Increases Speed by 33 for 10 minutes. -->
+	<skill id="6714" toLevel="1" name="Elcadia - Wind Walk">
+		<!-- For 10 min., Speed +33. -->
 		<icon>icon.skill1204</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -264,8 +193,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6715" toLevel="1" name="Haste of Elcadia">
-		<!-- Increases Atk. Spd. by 33% for 10 minutes. -->
+	<skill id="6715" toLevel="1" name="Elcadia - Haste">
+		<!-- For 10 min., Atk. Spd. +33%. -->
 		<icon>icon.skill1086</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -289,8 +218,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6716" toLevel="1" name="Might of Elcadia">
-		<!-- Increases P. Atk. by 15% for 10 minutes. -->
+	<skill id="6716" toLevel="1" name="Elcadia - Might">
+		<!-- For 10 min., P. Atk. +15%. -->
 		<icon>icon.skill1068</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -314,8 +243,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6717" toLevel="1" name="Berserker Spirit of Elcadia">
-		<!-- For 10 minutes, reduces party members' P. Def. by 8%, M. Def. by 16%, and evasion by 4. Increases P. Atk. by 8%, M. Atk. by 16%, Atk. Spd. by 8%, Casting Spd. by 8%, and Speed by 8. -->
+	<skill id="6717" toLevel="1" name="Elcadia - Berserker Spirit">
+		<!-- For 10 min., Max HP/ MP -20%, P. Atk. +5%, M. Atk. +10%, Atk. Spd. +5%, Casting Spd. +5%, Speed +5. -->
 		<icon>icon.skill1062</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -367,8 +296,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6718" toLevel="1" name="Death Whisper of Elcadia">
-		<!-- Increases critical attack effect by 35% for 10 minutes. -->
+	<skill id="6718" toLevel="1" name="Elcadia - Death Whisper">
+		<!-- For 10 min., P. Critical Damage +35%. -->
 		<icon>icon.skill1242</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -392,8 +321,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6719" toLevel="1" name="Guidance of Elcadia">
-		<!-- Increases Accuracy by 4 for 10 minutes. -->
+	<skill id="6719" toLevel="1" name="Elcadia - Guidance">
+		<!-- For 20 min., P. Accuracy +4. -->
 		<icon>icon.skill1240</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -417,8 +346,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6720" toLevel="1" name="Focus of Elcadia">
-		<!-- Increases critical attack rate by 30% for 10 minutes. -->
+	<skill id="6720" toLevel="1" name="Elcadia - Focus">
+		<!-- For 10 min., P. Critical Rate +40. -->
 		<icon>icon.skill1077</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -442,8 +371,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6721" toLevel="1" name="Empower of Elcadia">
-		<!-- Increases M. Atk. by 75% for 10 minutes. -->
+	<skill id="6721" toLevel="1" name="Elcadia - Empower">
+		<!-- For 10 min., M. Atk. +200. -->
 		<icon>icon.skill1059</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -467,8 +396,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6722" toLevel="1" name="Acumen of Elcadia">
-		<!-- Increases Casting Spd. by 30% for 10 minutes. -->
+	<skill id="6722" toLevel="1" name="Elcadia - Acumen">
+		<!-- For 10 min., Casting Spd. +30%. -->
 		<icon>icon.skill1085</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -492,8 +421,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6723" toLevel="1" name="Concentration of Elcadia">
-		<!-- Decreases magic cancel rate by 53 for 20 minutes. -->
+	<skill id="6723" toLevel="1" name="Elcadia - Concentration">
+		<!-- For 20 min., Casting Interruption Rate -53%. -->
 		<icon>icon.skill1078</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -517,8 +446,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6724" toLevel="1" name="Greater Heal of Elcadia">
-		<!-- Recovers the target's HP by 450 power and recovers 30 HP per second for 15 seconds. -->
+	<skill id="6724" toLevel="1" name="Elcadia - Greater Heal">
+		<!-- Recovers the target's HP by 450 power and recovers 30 HP per second for 15 sec. -->
 		<icon>icon.skill1217</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -547,8 +476,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6725" toLevel="1" name="Blessed Blood of Elcadia">
-		<!-- For 15 seconds, bestows the blessing of blood upon party members. Recovers HP by a certain rate when being attacked. -->
+	<skill id="6725" toLevel="1" name="Elcadia - Blessed Blood">
+		<!-- For 15 sec., bestows the blessing of blood upon party members. Recovers HP by a certain rate when being attacked. -->
 		<icon>icon.skill1218</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -598,8 +527,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6727" toLevel="1" name="Vampiric Rage of Elcadia">
-		<!-- For 10 minutes, recovers as HP 9% of the physical damage inflicted on the enemy with a certain probability. -->
+	<skill id="6727" toLevel="1" name="Elcadia - Vampiric Rage">
+		<!-- For 10 min., with a certain chance, absorbs 9% of inflicted damage as HP. -->
 		<icon>icon.skill1268</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -623,8 +552,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6728" toLevel="1" name="Recharge of Elcadia">
-		<!-- Recovers MP up to 136 power depending on the target's Lv. -->
+	<skill id="6728" toLevel="1" name="Elcadia - Recharge">
+		<!-- Recovers MP up to 136 power depending on the target's level. -->
 		<icon>icon.skill1013</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -643,8 +572,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6729" toLevel="1" name="Holy Attack Resistance of Elcadia">
-		<!-- Increases Holy Attack Resistance by 30 for 10 minutes. -->
+	<skill id="6729" toLevel="1" name="Elcadia - Holy Resistance">
+		<!-- For 10 min., Holy Resistance +30. -->
 		<icon>icon.skill1392</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -669,8 +598,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6730" toLevel="1" name="Greater Battle Heal of Elcadia">
-		<!-- Quickly recovers the target's HP by 858 power. -->
+	<skill id="6730" toLevel="1" name="Elcadia - Greater Battle Heal">
+		<!-- Momentarily recovers HP. Power 858. -->
 		<icon>icon.skill1218</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -732,7 +661,7 @@
 		</effects>
 	</skill>
 	<skill id="6733" toLevel="1" name="Antharas' Stigma">
-		<!-- Antharas' stigma. After 10 seconds, spreads the Stigma Aftermath nearby, which decreases 400 HP per second and 150 MP. -->
+		<!-- Antharas' stigma. After 10 sec., spreads the Stigma Aftermath nearby, which decreases 400 HP per second and 150 MP. -->
 		<icon>icon.skill5860</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -752,8 +681,8 @@
 		<magicLevel>85</magicLevel>
 		<reuseDelay>2000</reuseDelay>
 	</skill>
-	<skill id="6734" toLevel="1" name="Energy of Destruction">
-		<!-- For 5 seconds, inflicted with poison with 800 HP decrease per second. -->
+	<skill id="6734" toLevel="1" name="Destructive Energy">
+		<!-- You are poisoned. For 5 sec., HP -800 per sec. -->
 		<icon>icon.skill0129</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -772,14 +701,15 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 		<subordinationAbnormalType>POISON</subordinationAbnormalType>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 	</skill>
-	<skill id="6735" toLevel="1" name="Petrify">
-		<!-- Petrified and unable to move temporarily. -->
+	<skill id="6735" toLevel="1" name="Petrification">
+		<!-- Petrified and unable to move. -->
 		<icon>icon.skill4111</icon>
 		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
+		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>1</abnormalLevel>
+		<abnormalResists>TURN_FLEE;KNOCKDOWN;DEPORT;SILENCE;PARALYZE;ABSORB;DISARM;SILENCE_PHYSICAL;SILENCE_ALL;CHANGEBODY;TURN_STONE;DERANGEMENT;AIRBIND;SLEEP;OBLIVION;MIRAGE;MIRAGE_TRAP;ROOT_MAGICALLY;ROOT_PHYSICALLY;STUN;PUBLIC_SLOT</abnormalResists>
 		<abnormalTime>5</abnormalTime>
 		<abnormalType>TURN_STONE</abnormalType>
 		<abnormalVisualEffect>FLESH_STONE</abnormalVisualEffect>
@@ -793,6 +723,13 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
+		<effects>
+			<effect name="BlockActions" />
+			<effect name="HpRegen">
+				<amount>-100</amount>
+				<mode>PER</mode>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="6736" toLevel="1" name="Fierce Attack">
 		<icon>icon.skill0000</icon>
@@ -828,7 +765,7 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>130</mpConsume>
+		<mpConsume>78</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="Heal">
@@ -837,7 +774,7 @@
 		</effects>
 	</skill>
 	<skill id="6738" toLevel="1" name="Hold">
-		<!-- Afflicted with Hold and unable to move temporarily. -->
+		<!-- Holds the target. -->
 		<icon>icon.skill4047</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -856,11 +793,12 @@
 		<lvlBonusRate>2</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>80</mpConsume>
+		<mpConsume>64</mpConsume>
+		<mpInitialConsume>16</mpInitialConsume>
 		<reuseDelay>1000</reuseDelay>
 		<trait>HOLD</trait>
 	</skill>
-	<skill id="6739" toLevel="1" name="Presentation - Behemoth Leader Casting Preparation">
+	<skill id="6739" toLevel="1" name="Demonstration - Behemoth Leader Preparation">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -870,7 +808,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 	</skill>
-	<skill id="6740" toLevel="1" name="Presentation - Behemoth Leader Casting">
+	<skill id="6740" toLevel="1" name="Demonstration - Behemoth Leader Acting">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -881,7 +819,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 	</skill>
-	<skill id="6741" toLevel="1" name="Presentation - Behemoth Leader Casting Failure">
+	<skill id="6741" toLevel="1" name="Demonstration - Behemoth Leader Acting Failure">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -892,7 +830,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 	</skill>
-	<skill id="6742" toLevel="1" name="Presentation - Behemoth Object Channeling">
+	<skill id="6742" toLevel="1" name="Demonstration - Contact with Behemoth Object">
 		<icon>icon.skill0000</icon>
 		<operateType>CA1</operateType>
 		<targetType>TARGET</targetType>
@@ -909,7 +847,7 @@
 		<magicLevel>85</magicLevel>
 	</skill>
 	<skill id="6743" toLevel="1" name="Dark Wound">
-		<!-- Dark attribute is weakened; inflicted with bleed and 200 HP is decreased every second. -->
+		<!-- Dark attribute is weakened; inflicted with Bleed that drains HP constantly. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -932,10 +870,11 @@
 		<lvlBonusRate>2</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>25</mpConsume>
+		<mpConsume>20</mpConsume>
+		<mpInitialConsume>5</mpInitialConsume>
 		<reuseDelay>1000</reuseDelay>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>200</power>
@@ -948,7 +887,7 @@
 		</effects>
 	</skill>
 	<skill id="6744" toLevel="1" name="Dark Storm">
-		<!-- Casting Spd. decreases by 90% and Atk. Spd. decreases by 30%. -->
+		<!-- Casting Spd. -90%, Atk. Spd. -30%. -->
 		<icon>icon.skill1386</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -970,7 +909,8 @@
 		<lvlBonusRate>2</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>25</mpConsume>
+		<mpConsume>20</mpConsume>
+		<mpInitialConsume>5</mpInitialConsume>
 		<reuseDelay>1000</reuseDelay>
 	</skill>
 	<skill id="6745" toLevel="1" name="Dark Space">
@@ -993,7 +933,8 @@
 		<isMagic>1</isMagic>
 		<lvlBonusRate>2</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
-		<mpConsume>25</mpConsume>
+		<mpConsume>20</mpConsume>
+		<mpInitialConsume>5</mpInitialConsume>
 		<reuseDelay>1000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 	</skill>
@@ -1020,10 +961,11 @@
 		<lvlBonusRate>2</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>25</mpConsume>
+		<mpConsume>20</mpConsume>
+		<mpInitialConsume>5</mpInitialConsume>
 		<reuseDelay>1000</reuseDelay>
 	</skill>
-	<skill id="6747" toLevel="1" name="Dark Blade">
+	<skill id="6747" toLevel="1" name="Dark Flash">
 		<icon>icon.skill1445</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -1040,7 +982,7 @@
 		<reuseDelay>1000</reuseDelay>
 	</skill>
 	<skill id="6748" toLevel="1" name="Stun Attack">
-		<!-- Inflicts Stun for 5 seconds. -->
+		<!-- Inflicts Stun for 5 sec. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1068,9 +1010,7 @@
 				<power>15000</power>
 				<criticalChance>20</criticalChance>
 			</effect>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="6749" toLevel="1" name="Devil Strike">
@@ -1185,7 +1125,7 @@
 		</effects>
 	</skill>
 	<skill id="6754" toLevel="1" name="Bleed">
-		<!-- Inflicted with bleed and 200 HP decreases every second. -->
+		<!-- Inflicted with Bleed that drains HP constantly. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1209,7 +1149,7 @@
 		<mpConsume>100</mpConsume>
 		<reuseDelay>10000</reuseDelay>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>200</power>
@@ -1231,7 +1171,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>78</mpConsume>
+		<mpConsume>62</mpConsume>
+		<mpInitialConsume>16</mpInitialConsume>
 		<effects>
 			<effect name="MagicalDamage">
 				<power>100</power>
@@ -1252,15 +1193,16 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>155</mpConsume>
+		<mpConsume>124</mpConsume>
+		<mpInitialConsume>31</mpInitialConsume>
 		<effects>
 			<effect name="MagicalDamage">
 				<power>100</power>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6757" toLevel="1" name="Decrease Speed">
-		<!-- Decreases the enemy's Speed by 30% for 15 seconds. -->
+	<skill id="6757" toLevel="1" name="Slow">
+		<!-- For 15 sec., the enemy's Speed -30%. -->
 		<icon>icon.skill1160</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1281,7 +1223,8 @@
 		<lvlBonusRate>2</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>69</mpConsume>
+		<mpConsume>55</mpConsume>
+		<mpInitialConsume>14</mpInitialConsume>
 		<reuseDelay>60000</reuseDelay>
 		<effects>
 			<effect name="Speed">
@@ -1306,7 +1249,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>69</mpConsume>
+		<mpConsume>55</mpConsume>
+		<mpInitialConsume>14</mpInitialConsume>
 		<reuseDelay>60000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 		<effects>
@@ -1403,7 +1347,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>69</mpConsume>
+		<mpConsume>55</mpConsume>
+		<mpInitialConsume>14</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 		<effects>
@@ -1425,7 +1370,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6763" toLevel="1" name="Dragon Earth Strike">
+	<skill id="6763" toLevel="1" name="Dragon's Quaking Earth">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -1500,7 +1445,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>78</mpConsume>
+		<mpConsume>62</mpConsume>
+		<mpInitialConsume>16</mpInitialConsume>
 		<effects>
 			<effect name="MagicalDamage">
 				<power>150</power>
@@ -1521,10 +1467,11 @@
 		<isMagic>1</isMagic>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>155</mpConsume>
+		<mpConsume>124</mpConsume>
+		<mpInitialConsume>31</mpInitialConsume>
 	</skill>
 	<skill id="6768" toLevel="1" name="Stun Attack">
-		<!-- Inflicts Stun for 5 seconds. -->
+		<!-- Inflicts Stun for 5 sec. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1553,13 +1500,11 @@
 				<power>15000</power>
 				<criticalChance>20</criticalChance>
 			</effect>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
-	<skill id="6769" toLevel="1" name="Petrify">
-		<!-- Petrified and unable to move temporarily. -->
+	<skill id="6769" toLevel="1" name="Petrification">
+		<!-- Petrified and unable to move. -->
 		<icon>icon.skill4111</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1583,7 +1528,8 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>155</mpConsume>
+		<mpConsume>124</mpConsume>
+		<mpInitialConsume>31</mpInitialConsume>
 		<reuseDelay>5000</reuseDelay>
 		<effects>
 			<effect name="BlockActions" />
@@ -1602,7 +1548,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>130</mpConsume>
+		<mpConsume>104</mpConsume>
+		<mpInitialConsume>26</mpInitialConsume>
 		<reuseDelay>5000</reuseDelay>
 		<effects>
 			<effect name="Heal">
@@ -1670,7 +1617,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>69</mpConsume>
+		<mpConsume>55</mpConsume>
+		<mpInitialConsume>14</mpInitialConsume>
 		<reuseDelay>60000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 		<effects>
@@ -1693,7 +1641,7 @@
 		</effects>
 	</skill>
 	<skill id="6774" toLevel="1" name="Stun Attack">
-		<!-- Inflicts Stun for 10 seconds. -->
+		<!-- Attacks the target stunning them for 10 sec. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1721,9 +1669,7 @@
 				<power>15000</power>
 				<criticalChance>20</criticalChance>
 			</effect>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="6775" toLevel="1" name="Soul Breath">
@@ -1752,7 +1698,7 @@
 		</effects>
 	</skill>
 	<skill id="6776" toLevel="1" name="Paralysis">
-		<!-- Causes the enemy's body to go completely rigid for 10 seconds and causes paralysis for 10 seconds. -->
+		<!-- The enemy is slowing down for 15 sec. After that, they become paralyzed for 10 sec. -->
 		<icon>icon.skill1170</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1774,7 +1720,8 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>69</mpConsume>
+		<mpConsume>55</mpConsume>
+		<mpInitialConsume>14</mpInitialConsume>
 		<trait>PARALYZE</trait>
 		<effects>
 			<effect name="Speed">
@@ -1797,8 +1744,8 @@
 			</effect>
 		</endEffects>
 	</skill>
-	<skill id="6777" toLevel="1" name="Bleeding Gash">
-		<!-- For 20 seconds, slows down Speed and inflicts bleed so that 200 HP is decreased every second. Inflicted with paralysis for 10 seconds. -->
+	<skill id="6777" toLevel="1" name="Bleed Strike">
+		<!-- Slows enemy's movement for 20 sec., constatly draining HP due to Bleed, then causes paralysis for 10 sec. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1822,15 +1769,13 @@
 		<mpConsume>89</mpConsume>
 		<reuseDelay>5000</reuseDelay>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>200</power>
 				<ticks>1</ticks>
 			</effect>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 			<effect name="Speed">
 				<amount>-20</amount>
 				<mode>PER</mode>
@@ -1859,12 +1804,12 @@
 		</effects>
 	</skill>
 	<skill id="6779" toLevel="1" name="Paralysis">
-		<!-- Body is rigid and paralyzed. -->
+		<!-- Paralyzed. -->
 		<icon>icon.skill1170</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>10</abnormalTime> <!-- FIXME: value unconfirmed -->
+		<abnormalTime>10</abnormalTime>
 		<abnormalType>PARALYZE</abnormalType>
 		<abnormalVisualEffect>PARALYZE</abnormalVisualEffect>
 		<affectScope>SINGLE</affectScope>
@@ -1877,9 +1822,7 @@
 		<magicLevel>85</magicLevel>
 		<trait>PARALYZE</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="6780" toLevel="1" name="Presentation - Portal Ray Combined Light Maintenance">

@@ -5,38 +5,20 @@
 	</npcs>
 	<item>
 		<!-- Adena -->
-		<ingredient count="1336100" id="57" />
-		<!-- Lv. 5 Legendary STR Dye -->
-		<production count="1" id="23066" />
+		<ingredient count="244000" id="57" />
+		<!-- Wooden Pistols -->
+		<production count="1" id="94880" />
 	</item>
 	<item>
 		<!-- Adena -->
-		<ingredient count="1336100" id="57" />
-		<!-- Lv. 5 Legendary DEX Dye -->
-		<production count="1" id="23067" />
+		<ingredient count="1800000" id="57" />
+		<!-- Brass Pistols -->
+		<production count="1" id="94881" />
 	</item>
 	<item>
 		<!-- Adena -->
-		<ingredient count="1336100" id="57" />
-		<!-- Lv. 5 Legendary CON Dye -->
-		<production count="1" id="23068" />
-	</item>
-	<item>
-		<!-- Adena -->
-		<ingredient count="1336100" id="57" />
-		<!-- Lv. 5 Legendary INT Dye -->
-		<production count="1" id="23069" />
-	</item>
-	<item>
-		<!-- Adena -->
-		<ingredient count="1336100" id="57" />
-		<!-- Lv. 5 Legendary WIT Dye -->
-		<production count="1" id="23070" />
-	</item>
-	<item>
-		<!-- Adena -->
-		<ingredient count="1336100" id="57" />
-		<!-- Lv. 5 Legendary MEN Dye -->
-		<production count="1" id="23071" />
+		<ingredient count="6130000" id="57" />
+		<!-- Flint Pistols -->
+		<production count="1" id="94882" />
 	</item>
 </list>

@@ -1,67 +1,44 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list enabled="false" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../xsd/zones.xsd">
 	<!-- Custom No Store Zones -->
-	<!-- Giran zones coords contributed by Nekys -->
-	<zone name="Giran northern coridor west" type="NoStoreZone" shape="Cuboid" minZ="-3400" maxZ="-3550">
-		<node X="81446" Y="143530" />
-		<node X="81635" Y="147720" />
+	<!-- Giran -->
+	<zone name="Giran Einhasad Temple" type="NoStoreZone" shape="Cuboid" minZ="-3600" maxZ="-2800">
+		<node X="88449" Y="147221" />
+		<node X="82817" Y="150051" />
 	</zone>
-	<zone name="Giran northern coridor east" type="NoStoreZone" shape="Cuboid" minZ="-3350" maxZ="-3450">
-		<node X="83790" Y="143495" />
-		<node X="84000" Y="147230" />
+	<zone name="Giran Square North" type="NoStoreZone" shape="Cuboid" minZ="-3600" maxZ="-3300">
+		<node X="83194" Y="147673" />
+		<node X="80688" Y="147400" />
 	</zone>
-	<zone name="Giran western coridor (up to the Dusk Priestess)" type="NoStoreZone" shape="Cuboid" minZ="-3650" maxZ="-3400">
-		<node X="77080" Y="148525" />
-		<node X="81780" Y="148720" />
+	<zone name="Giran Square West" type="NoStoreZone" shape="Cuboid" minZ="-3600" maxZ="-3300">
+		<node X="80688" Y="147400" />
+		<node X="80973" Y="149949" />
 	</zone>
-	<zone name="Giran southern coridor" type="NoStoreZone" shape="Cuboid" minZ="-3550" maxZ="-3400">
-		<node X="81435" Y="149530" />
-		<node X="81640" Y="152920" />
+	<zone name="Giran Square South" type="NoStoreZone" shape="Cuboid" minZ="-3600" maxZ="-3300">
+		<node X="80973" Y="149949" />
+		<node X="83159" Y="149527" />
 	</zone>
-	<zone name="Giran northern path" type="NoStoreZone" shape="Cuboid" minZ="-3500" maxZ="-3400">
-		<node X="80930" Y="147680" />
-		<node X="82940" Y="147875" />
+	<zone name="Giran Bank" type="NoStoreZone" shape="Cuboid" minZ="-3600" maxZ="-3300">
+		<node X="82218" Y="147491" />
+		<node X="82702" Y="146098" />
 	</zone>
-	<zone name="Giran western path" type="NoStoreZone" shape="Cuboid" minZ="-3500" maxZ="-3400">
-		<node X="80930" Y="147680" />
-		<node X="81115" Y="149540" />
+	<zone name="Giran North Road Right" type="NoStoreZone" shape="Cuboid" minZ="-3600" maxZ="-3300">
+		<node X="83777" Y="147462" />
+		<node X="84022" Y="141482" />
 	</zone>
-	<zone name="Giran southern path" type="NoStoreZone" shape="Cuboid" minZ="-3500" maxZ="-3400">
-		<node X="80925" Y="149340" />
-		<node X="82940" Y="149535" />
+	<zone name="Giran North Road Left" type="NoStoreZone" shape="Cuboid" minZ="-3600" maxZ="-3300">
+		<node X="81656" Y="147467" />
+		<node X="81415" Y="143511" />
 	</zone>
-	<zone name="Giran large temple area (gatekeeper and Priest of Dawn area)" type="NoStoreZone" shape="Cuboid" minZ="-3500" maxZ="-3350">
-		<node X="82735" Y="147000" />
-		<node X="84320" Y="149780" />
+	<zone name="Giran West Road" type="NoStoreZone" shape="Cuboid" minZ="-3600" maxZ="-3300">
+		<node X="80752" Y="148742" />
+		<node X="77073" Y="148508" />
 	</zone>
-	<zone name="Giran olympiad manager" type="NoStoreZone" shape="Cuboid" minZ="-3500" maxZ="-3400">
-		<node X="81985" Y="147450" />
-		<node X="82205" Y="147710" />
+	<zone name="Giran South Road" type="NoStoreZone" shape="Cuboid" minZ="-3600" maxZ="-3300">
+		<node X="81414" Y="149895" />
+		<node X="81658" Y="152928" />
 	</zone>
-	<zone name="Giran manor manager" type="NoStoreZone" shape="Cuboid" minZ="-3500" maxZ="-3400">
-		<node X="81865" Y="149530" />
-		<node X="82030" Y="149680" />
-	</zone>
-	<zone name="Giran auctioneer and gabrielle" type="NoStoreZone" shape="Cuboid" minZ="-3500" maxZ="-3400">
-		<node X="81205" Y="149520" />
-		<node X="81510" Y="149830" />
-	</zone>
-	<zone name="Giran path to taurin" type="NoStoreZone" shape="Cuboid" minZ="-3550" maxZ="-3450">
-		<node X="81055" Y="146820" />
-		<node X="81455" Y="147000" />
-	</zone>
-	<zone name="Giran path to warehouse" type="NoStoreZone" shape="Cuboid" minZ="-3550" maxZ="-3450">
-		<node X="81620" Y="146465" />
-		<node X="82035" Y="146680" />
-	</zone>
-	<zone name="Giran Taurin" type="NoStoreZone" shape="Cuboid" minZ="-3550" maxZ="-3450">
-		<node X="80655" Y="146350" />
-		<node X="80855" Y="146460" />
-	</zone>
-	<zone name="Giran Collob" type="NoStoreZone" shape="Cuboid" minZ="-3550" maxZ="-3450">
-		<node X="79200" Y="149455" />
-		<node X="79300" Y="149645" />
-	</zone>
+	<!-- Aden -->
 	<zone name="Aden olympiad manager square" type="NoStoreZone" shape="Cuboid" minZ="-2250" maxZ="-2150">
 		<node X="146841" Y="26541" />
 		<node X="148071" Y="27425" />

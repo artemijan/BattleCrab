@@ -1,66 +1,33 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/buylist.xsd">
-	<item id="8723" price="0" /> <!-- Life Stone - Level 46 -->
-	<item id="8724" price="0" /> <!-- Life Stone - Level 49 -->
-	<item id="8725" price="0" /> <!-- Life Stone - Level 52 -->
-	<item id="8726" price="0" /> <!-- Life Stone - Level 55 -->
-	<item id="8727" price="0" /> <!-- Life Stone - Level 58 -->
-	<item id="8728" price="0" /> <!-- Life Stone - Level 61 -->
-	<item id="8729" price="0" /> <!-- Life Stone - Level 64 -->
-	<item id="8730" price="0" /> <!-- Life Stone - Level 67 -->
-	<item id="8731" price="0" /> <!-- Life Stone - Level 70 -->
-	<item id="8732" price="0" /> <!-- Life Stone - Level 76 -->
-	<item id="9573" price="0" /> <!-- Life Stone - Level 80 -->
-	<item id="14166" price="0" /> <!-- Life Stone - Level 84 -->
-	<item id="8733" price="0" /> <!-- Mid-Grade Life Stone - Level 46 -->
-	<item id="8734" price="0" /> <!-- Mid-Grade Life Stone - Level 49 -->
-	<item id="8735" price="0" /> <!-- Mid-Grade Life Stone - Level 52 -->
-	<item id="8736" price="0" /> <!-- Mid-Grade Life Stone - Level 55 -->
-	<item id="8737" price="0" /> <!-- Mid-Grade Life Stone - Level 58 -->
-	<item id="8738" price="0" /> <!-- Mid-Grade Life Stone - Level 61 -->
-	<item id="8739" price="0" /> <!-- Mid-Grade Life Stone - Level 64 -->
-	<item id="8740" price="0" /> <!-- Mid-Grade Life Stone - Level 67 -->
-	<item id="8741" price="0" /> <!-- Mid-Grade Life Stone - Level 70 -->
-	<item id="8742" price="0" /> <!-- Mid-Grade Life Stone - Level 76 -->
-	<item id="9574" price="0" /> <!-- Mid-Grade Life Stone - Level 80 -->
-	<item id="14167" price="0" /> <!-- Mid-Grade Life Stone - Level 84 -->
-	<item id="8743" price="0" /> <!-- High-Grade Life Stone - Level 46 -->
-	<item id="8744" price="0" /> <!-- High-Grade Life Stone - Level 49 -->
-	<item id="8745" price="0" /> <!-- High-Grade Life Stone - Level 52 -->
-	<item id="8746" price="0" /> <!-- High-Grade Life Stone - Level 55 -->
-	<item id="8747" price="0" /> <!-- High-Grade Life Stone - Level 58 -->
-	<item id="8748" price="0" /> <!-- High-Grade Life Stone - Level 61 -->
-	<item id="8749" price="0" /> <!-- High-Grade Life Stone - Level 64 -->
-	<item id="8750" price="0" /> <!-- High-Grade Life Stone - Level 67 -->
-	<item id="8751" price="0" /> <!-- High-Grade Life Stone - Level 70 -->
-	<item id="8752" price="0" /> <!-- High-Grade Life Stone - Level 76 -->
-	<item id="9575" price="0" /> <!-- High-Grade Life Stone - Level 80 -->
-	<item id="10485" price="0" /> <!-- High-Grade Life Stone - Level 82 -->
-	<item id="14168" price="0" /> <!-- High-Grade Life Stone - Level 84 -->
-	<item id="8753" price="0" /> <!-- Top-Grade Life Stone - Level 46 -->
-	<item id="8754" price="0" /> <!-- Top-Grade Life Stone - Level 49 -->
-	<item id="8755" price="0" /> <!-- Top-Grade Life Stone - Level 52 -->
-	<item id="8756" price="0" /> <!-- Top-Grade Life Stone - Level 55 -->
-	<item id="8757" price="0" /> <!-- Top-Grade Life Stone - Level 58 -->
-	<item id="8758" price="0" /> <!-- Top-Grade Life Stone - Level 61 -->
-	<item id="8759" price="0" /> <!-- Top-Grade Life Stone - Level 64 -->
-	<item id="8760" price="0" /> <!-- Top-Grade Life Stone - Level 67 -->
-	<item id="8761" price="0" /> <!-- Top-Grade Life Stone - Level 70 -->
-	<item id="8762" price="0" /> <!-- Top-Grade Life Stone - Level 76 -->
-	<item id="9576" price="0" /> <!-- Top-Grade Life Stone - Level 80 -->
-	<item id="10486" price="0" /> <!-- Top-Grade Life Stone - Level 82 -->
-	<item id="14169" price="0" /> <!-- Top-Grade Life Stone - Level 84 -->
-	<item id="12754" price="0" /> <!-- Accessory Life Stone - Level 46 -->
-	<item id="12755" price="0" /> <!-- Accessory Life Stone - Level 49 -->
-	<item id="12756" price="0" /> <!-- Accessory Life Stone - Level 52 -->
-	<item id="12757" price="0" /> <!-- Accessory Life Stone - Level 55 -->
-	<item id="12758" price="0" /> <!-- Accessory Life Stone - Level 58 -->
-	<item id="12759" price="0" /> <!-- Accessory Life Stone - Level 61 -->
-	<item id="12760" price="0" /> <!-- Accessory Life Stone - Level 64 -->
-	<item id="12761" price="0" /> <!-- Accessory Life Stone - Level 67 -->
-	<item id="12762" price="0" /> <!-- Accessory Life Stone - Level 70 -->
-	<item id="12763" price="0" /> <!-- Accessory Life Stone - Level 76 -->
-	<item id="12821" price="0" /> <!-- Accessory Life Stone - Level 80 -->
-	<item id="12822" price="0" /> <!-- Accessory Life Stone - Level 82 -->
-	<item id="14008" price="0" /> <!-- Accessory Type Life Stone - Level 84 -->
+	<item id="90012" price="0" /> <!-- Low-grade Life Stone -->
+	<item id="90013" price="0" /> <!-- Mid-grade Life Stone -->
+	<item id="90014" price="0" /> <!-- High-grade Life Stone -->
+	<item id="90015" price="0" /> <!-- Top-grade Life Stone -->
+	<item id="90016" price="0" /> <!-- Shining Life Stone - Weapon -->
+	<item id="90856" price="0" /> <!-- Life Stone Lv.1 - Hair Accessory -->
+	<item id="90857" price="0" /> <!-- Life Stone Lv.2 - Hair Accessory -->
+	<item id="93099" price="0" /> <!-- Life Stone Lv.1 - Shield/Sigil -->
+	<item id="93121" price="0" /> <!-- Life Stone Lv.1 - Shield/Sigil -->
+	<item id="93100" price="0" /> <!-- Life Stone Lv.2 - Shield/Sigil -->
+	<item id="93122" price="0" /> <!-- Life Stone Lv.2 - Shield/Sigil -->
+	<item id="93101" price="0" /> <!-- High-grade Life Stone Lv.1 - Shield/Sigil -->
+	<item id="93123" price="0" /> <!-- High-grade Life Stone Lv.1 - Shield/Sigil -->
+	<item id="93102" price="0" /> <!-- Top-grade Life Stone - Shield/Sigil -->
+	<item id="93124" price="0" /> <!-- Top-grade Life Stone - Shield/Sigil -->
+	<item id="94185" price="0" /> <!-- Life Stone Lv.1 - Weapon -->
+	<item id="94186" price="0" /> <!-- Life Stone Lv.2 - Weapon -->
+	<item id="94187" price="0" /> <!-- Life Stone Lv.1 - Armor -->
+	<item id="94188" price="0" /> <!-- Life Stone Lv.2 - Armor -->
+	<item id="94303" price="0" /> <!-- Life Stone - Circlet -->
+	<item id="94423" price="0" /> <!-- Life Stone - Accessories -->
+
+
+
+
+
+
+
+
+
 </list>

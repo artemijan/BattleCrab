@@ -16,8 +16,8 @@
  */
 package handlers.chat.commands.admin;
 
+import org.l2jmobius.gameserver.entity.actor.Player;
 import org.l2jmobius.gameserver.handler.IAdminCommandHandler;
-import org.l2jmobius.gameserver.model.actor.Player;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 
 public class AdminRide implements IAdminCommandHandler
@@ -59,7 +59,7 @@ public class AdminRide implements IAdminCommandHandler
 			int petRideId;
 			if (command.startsWith("admin_ride_wyvern"))
 			{
-				petRideId = 12621;
+				petRideId = 15955;
 			}
 			else if (command.startsWith("admin_ride_strider"))
 			{

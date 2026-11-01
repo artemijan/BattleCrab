@@ -16,15 +16,13 @@
  */
 package handlers.skill.effects;
 
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.enums.player.TeleportWhereType;
-import org.l2jmobius.gameserver.model.effects.AbstractEffect;
-import org.l2jmobius.gameserver.model.effects.EffectType;
-import org.l2jmobius.gameserver.model.item.instance.Item;
-import org.l2jmobius.gameserver.model.krateisCube.KrateiArena;
-import org.l2jmobius.gameserver.model.skill.Skill;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.actor.enums.player.TeleportWhereType;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
+import org.l2jmobius.gameserver.mechanics.effects.AbstractEffect;
+import org.l2jmobius.gameserver.mechanics.effects.EffectType;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * Escape effect implementation.
@@ -54,32 +52,24 @@ public class Escape extends AbstractEffect
 	@Override
 	public boolean canStart(Creature effector, Creature effected, Skill skill)
 	{
-		// While affected by escape blocking effect you cannot use Blink or Scroll of Escape
-		return super.canStart(effector, effected, skill) && !effected.cannotEscape();
+		// While affected by escape blocking effect you cannot use Blink or Scroll of Escape.
+		return super.canStart(effector, effected, skill) && !effected.cannotEscape() && !effected.asPlayer().isPrisoner();
 	}
 	
 	@Override
 	public void instant(Creature effector, Creature effected, Skill skill, Item item)
 	{
-		if (_escapeType == null)
+		if (_escapeType != null)
 		{
-			return;
-		}
-		
-		if (effected.isPlayer())
-		{
-			final Player player = effected.asPlayer();
-			final KrateiArena arena = player.getKrateiArena();
-			if (arena != null)
+			// Essence "Training Zone" - teleport back to entrance.
+			if (effected.isInInstance() && effected.asPlayer().getInstanceWorld().getTemplateId() == 228)
 			{
-				arena.removePlayer(player);
+				effected.teleToLocation(effected.asPlayer().getInstanceWorld().getEnterLocation(), effected.getInstanceId());
 			}
-			else if (player.getUCState() != Player.UC_STATE_NONE)
+			else
 			{
-				return;
+				effected.teleToLocation(_escapeType, null);
 			}
 		}
-		
-		effected.teleToLocation(_escapeType, null);
 	}
 }

@@ -24,10 +24,10 @@ import java.util.HashSet;
 import java.util.Set;
 
 import org.l2jmobius.gameserver.cache.HtmCache;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.instance.Teleporter;
 import org.l2jmobius.gameserver.handler.IBypassHandler;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.instance.Teleporter;
 import org.l2jmobius.gameserver.network.serverpackets.NpcHtmlMessage;
 
 public class Link implements IBypassHandler
@@ -40,64 +40,32 @@ public class Link implements IBypassHandler
 	private static final Set<String> VALID_LINKS = new HashSet<>();
 	static
 	{
-		VALID_LINKS.add("common/attribute_info.htm");
-		VALID_LINKS.add("common/augmentation_01.htm");
-		VALID_LINKS.add("common/augmentation_02.htm");
-		VALID_LINKS.add("common/augmentation_exchange.htm");
-		VALID_LINKS.add("common/crafting_01.htm");
-		VALID_LINKS.add("common/crafting_02.htm");
-		VALID_LINKS.add("common/crafting_03.htm");
-		VALID_LINKS.add("common/cursed_to_unidentified.htm");
-		VALID_LINKS.add("common/duals_01.htm");
-		VALID_LINKS.add("common/duals_02.htm");
-		VALID_LINKS.add("common/duals_03.htm");
-		VALID_LINKS.add("common/g_cube_warehouse001.htm");
-		VALID_LINKS.add("common/skill_enchant_help.htm");
+		VALID_LINKS.add("common/augment_01.htm");
+		VALID_LINKS.add("common/craft_01.htm");
+		VALID_LINKS.add("common/craft_02.htm");
+		VALID_LINKS.add("common/runes_01.htm");
 		VALID_LINKS.add("common/skill_enchant_help_01.htm");
 		VALID_LINKS.add("common/skill_enchant_help_02.htm");
 		VALID_LINKS.add("common/skill_enchant_help_03.htm");
-		VALID_LINKS.add("common/smelting_trade001.htm");
-		VALID_LINKS.add("common/weapon_sa_01.htm");
-		VALID_LINKS.add("common/welcomeback002.htm");
-		VALID_LINKS.add("common/welcomeback003.htm");
 		VALID_LINKS.add("default/BlessingOfProtection.htm");
 		VALID_LINKS.add("default/SupportMagic.htm");
-		VALID_LINKS.add("default/SupportMagicServitor.htm");
-		VALID_LINKS.add("fisherman/exchange_old_items.htm");
-		VALID_LINKS.add("fisherman/fish_appearance_exchange.htm");
 		VALID_LINKS.add("fisherman/fishing_manual001.htm");
 		VALID_LINKS.add("fisherman/fishing_manual002.htm");
 		VALID_LINKS.add("fisherman/fishing_manual003.htm");
 		VALID_LINKS.add("fisherman/fishing_manual004.htm");
 		VALID_LINKS.add("fisherman/fishing_manual008.htm");
-		VALID_LINKS.add("fisherman/fishing_manual009.htm");
-		VALID_LINKS.add("fisherman/fishing_manual010.htm");
 		VALID_LINKS.add("fortress/foreman.htm");
-		VALID_LINKS.add("guard/kamaloka_help.htm");
-		VALID_LINKS.add("guard/kamaloka_level.htm");
 		VALID_LINKS.add("petmanager/evolve.htm");
 		VALID_LINKS.add("petmanager/exchange.htm");
-		VALID_LINKS.add("petmanager/instructions.htm");
-		VALID_LINKS.add("teleporter/separatedsoul.htm");
+		VALID_LINKS.add("petmanager/instructions1.htm");
+		VALID_LINKS.add("petmanager/instructions2.htm");
+		VALID_LINKS.add("petmanager/instructions3.htm");
+		VALID_LINKS.add("petmanager/instructions4.htm");
+		VALID_LINKS.add("petmanager/instructions5.htm");
+		VALID_LINKS.add("petmanager/instructions6.htm");
+		VALID_LINKS.add("petmanager/instructions7.htm");
 		VALID_LINKS.add("warehouse/clanwh.htm");
 		VALID_LINKS.add("warehouse/privatewh.htm");
-		// Quests
-		VALID_LINKS.add("teleporter/30006.htm");
-		VALID_LINKS.add("teleporter/30006-Q561.htm");
-		VALID_LINKS.add("teleporter/30006-Q561-1.htm");
-		VALID_LINKS.add("teleporter/30006-Q561-2.htm");
-		VALID_LINKS.add("teleporter/30134.htm");
-		VALID_LINKS.add("teleporter/30134-Q562.htm");
-		VALID_LINKS.add("teleporter/30134-Q562-1.htm");
-		VALID_LINKS.add("teleporter/30134-Q562-2.htm");
-		VALID_LINKS.add("teleporter/30256.htm");
-		VALID_LINKS.add("teleporter/30256-Q562.htm");
-		VALID_LINKS.add("teleporter/30256-Q562-1.htm");
-		VALID_LINKS.add("teleporter/30256-Q562-2.htm");
-		VALID_LINKS.add("teleporter/30848.htm");
-		VALID_LINKS.add("teleporter/30848-Q561-Q562.htm");
-		VALID_LINKS.add("teleporter/30848-Q561-Q562-1.htm");
-		VALID_LINKS.add("teleporter/30848-Q561-Q562-2.htm");
 	}
 	
 	@Override

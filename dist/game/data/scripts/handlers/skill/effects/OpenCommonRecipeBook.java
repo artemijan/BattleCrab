@@ -20,15 +20,14 @@
  */
 package handlers.skill.effects;
 
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.enums.player.PrivateStoreType;
-import org.l2jmobius.gameserver.model.effects.AbstractEffect;
-import org.l2jmobius.gameserver.model.item.instance.Item;
-import org.l2jmobius.gameserver.model.skill.Skill;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
+import org.l2jmobius.gameserver.managers.RecipeManager;
+import org.l2jmobius.gameserver.mechanics.effects.AbstractEffect;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
 import org.l2jmobius.gameserver.network.SystemMessageId;
-import org.l2jmobius.gameserver.network.serverpackets.RecipeBookItemList;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * Open Common Recipe Book effect implementation.
@@ -49,24 +48,18 @@ public class OpenCommonRecipeBook extends AbstractEffect
 	@Override
 	public void instant(Creature effector, Creature effected, Skill skill, Item item)
 	{
-		final Player casterPlayer = effector.asPlayer();
-		if (casterPlayer == null)
+		if (!effector.isPlayer())
 		{
 			return;
 		}
 		
-		if (casterPlayer.getPrivateStoreType() == PrivateStoreType.MANUFACTURE)
+		final Player player = effector.asPlayer();
+		if (player.isInStoreMode())
 		{
-			casterPlayer.sendPacket(SystemMessageId.YOU_MAY_NOT_ALTER_YOUR_RECIPE_BOOK_WHILE_ENGAGED_IN_MANUFACTURING);
+			player.sendPacket(SystemMessageId.ITEM_CREATION_IS_NOT_POSSIBLE_WHILE_ENGAGED_IN_A_TRADE);
 			return;
 		}
 		
-		if (casterPlayer.isProcessingTransaction())
-		{
-			casterPlayer.sendPacket(SystemMessageId.ITEM_CREATION_IS_NOT_POSSIBLE_WHILE_ENGAGED_IN_A_TRADE);
-			return;
-		}
-		
-		casterPlayer.sendPacket(new RecipeBookItemList(casterPlayer, false));
+		RecipeManager.getInstance().requestBookOpen(player, false);
 	}
 }

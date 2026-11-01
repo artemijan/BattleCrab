@@ -5,7 +5,8 @@
 		<page pageId="0">
 			<slot slotId="0" shortcutType="ACTION" shortcutId="2" /> <!-- Attack -->
 			<slot slotId="3" shortcutType="ACTION" shortcutId="5" /> <!-- Pick Up -->
-			<slot slotId="4" shortcutType="ACTION" shortcutId="4" /> <!-- Next Target -->
+			<slot slotId="4" shortcutType="ACTION" shortcutId="4" /> <!-- Next Target (Melee) -->
+			<slot slotId="5" shortcutType="ACTION" shortcutId="93" /> <!-- Next Target (Range) -->
 			<slot slotId="10" shortcutType="ACTION" shortcutId="0" /> <!-- Sit/Stand -->
 		</page>
 		<!-- Custom example. -->
@@ -16,34 +17,50 @@
 	<!-- Human Mystic -->
 	<shortcuts classId="10">
 		<page pageId="0">
+			<slot slotId="0" shortcutType="SKILL" shortcutId="1147" shortcutLevel="1" /> <!-- Fireball -->
 			<slot slotId="1" shortcutType="SKILL" shortcutId="1177" shortcutLevel="1" /> <!-- Wind Strike -->
+			<slot slotId="2" shortcutType="SKILL" shortcutId="1184" shortcutLevel="1" /> <!-- Ice Bolt -->
 			<slot slotId="10" shortcutType="SKILL" shortcutId="1216" shortcutLevel="1" /> <!-- Self Heal -->
 		</page>
 	</shortcuts>
 	<!-- Elven Mystic -->
 	<shortcuts classId="25">
 		<page pageId="0">
+			<slot slotId="0" shortcutType="SKILL" shortcutId="1147" shortcutLevel="1" /> <!-- Fireball -->
 			<slot slotId="1" shortcutType="SKILL" shortcutId="1177" shortcutLevel="1" /> <!-- Wind Strike -->
+			<slot slotId="2" shortcutType="SKILL" shortcutId="1184" shortcutLevel="1" /> <!-- Ice Bolt -->
 			<slot slotId="10" shortcutType="SKILL" shortcutId="1216" shortcutLevel="1" /> <!-- Self Heal -->
 		</page>
 	</shortcuts>
 	<!-- Dark Mystic -->
 	<shortcuts classId="38">
 		<page pageId="0">
+			<slot slotId="0" shortcutType="SKILL" shortcutId="1147" shortcutLevel="1" /> <!-- Fireball -->
 			<slot slotId="1" shortcutType="SKILL" shortcutId="1177" shortcutLevel="1" /> <!-- Wind Strike -->
+			<slot slotId="2" shortcutType="SKILL" shortcutId="1184" shortcutLevel="1" /> <!-- Ice Bolt -->
 			<slot slotId="10" shortcutType="SKILL" shortcutId="1216" shortcutLevel="1" /> <!-- Self Heal -->
 		</page>
 	</shortcuts>
 	<!-- Orc Mystic -->
 	<shortcuts classId="49">
 		<page pageId="0">
-			<slot slotId="1" shortcutType="SKILL" shortcutId="1001" shortcutLevel="1" /> <!-- Soul Cry -->
+			<slot slotId="0" shortcutType="SKILL" shortcutId="1090" shortcutLevel="1" /> <!-- Life Drain -->
+			<slot slotId="1" shortcutType="SKILL" shortcutId="1001" shortcutLevel="1" /> <!-- Battle Cry -->
+			<slot slotId="2" shortcutType="ACTION" shortcutId="2" /> <!-- Attack -->
 		</page>
 	</shortcuts>
-	<!-- Ertheia Wizard -->
-	<shortcuts classId="183">
+	<!-- High Elf Female -->
+	<shortcuts classId="236">
 		<page pageId="0">
-			<slot slotId="1" shortcutType="SKILL" shortcutId="30001" shortcutLevel="1" /> <!-- Hydro Attack -->
+			<slot slotId="0" shortcutType="SKILL" shortcutId="87701" shortcutLevel="1" />
+			<slot slotId="1" shortcutType="SKILL" shortcutId="87702" shortcutLevel="1" />
+		</page>
+	</shortcuts>
+	<!-- Blood Rose -->
+	<shortcuts classId="251">
+		<page pageId="0">
+			<slot slotId="0" shortcutType="SKILL" shortcutId="88550" shortcutLevel="1" />
+			<slot slotId="1" shortcutType="ACTION" shortcutId="2" /> <!-- Attack -->
 		</page>
 	</shortcuts>
 	<!-- Macro presets -->

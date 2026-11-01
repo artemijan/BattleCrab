@@ -109,9 +109,8 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="4515" toLevel="2" name="Raid Curse">
-		<!-- Level 1: The curse of the Raid Boss guardian spirit temporarily petrifies the target, immobilizing it like a stone. This curse befalls those who attempt to challenge a raid boss who is 9 or more Lv.s below their own, or those who do not meet the requirements for the raid. The curse is irreversible. -->
-		<!-- Level 2: The curse of the Raid Boss guardian spirit temporarily petrifies the target, immobilizing it like a stone. This curse befalls those who attempt to challenge a raid boss who is 5 or more Lv.s below their own, or those who do not meet the requirements for the raid. The curse is irreversible. -->
+	<skill id="4515" toLevel="1" name="Raid Curse">
+		<!-- The curse of the Raid Boss guardian spirit temporarily petrifies the target. This curse befalls those who attempt to challenge a raid boss who is 9 or more levels below their own, or those who do not meet the requirements for the raid. The curse is irreversible. -->
 		<icon>icon.skill4111</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -249,7 +248,7 @@
 		</effects>
 	</skill>
 	<skill id="4522" toLevel="1" name="Eye of Assassin">
-		<!-- Greatly increases the critical success rate of dagger and rapier skills. -->
+		<!-- Greatly increases your rapier mastery and P. Critical Rate. -->
 		<icon>icon.skill0016</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -347,7 +346,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4527" toLevel="1" name="Restore">
+	<skill id="4527" toLevel="1" name="Recover">
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -452,7 +451,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4532" toLevel="1" name="Reflect Damage">
+	<skill id="4532" toLevel="1" name="Damage Reflection">
 		<icon>icon.skill0000</icon>
 		<operateType>T</operateType>
 		<targetType>SELF</targetType>
@@ -469,7 +468,7 @@
 		</effects>
 	</skill>
 	<skill id="4533" toLevel="1" name="Dance of Resistance">
-		<!-- Momentarily decreases Speed and Accuracy significantly. Dance of Inspiration can remove the curse. -->
+		<!-- Temporarily decreases Speed and P. Accuracy. Dance of Inspiration can remove the curse. -->
 		<icon>icon.skill0272</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -497,7 +496,7 @@
 		</effects>
 	</skill>
 	<skill id="4534" toLevel="1" name="Nihilistic Dance">
-		<!-- Atk. Spd. decreases momentarily. and Evasion significantly. Dance of Fury can remove the curse. -->
+		<!-- Temporarily decreases Atk. Spd. and P. Evasion. Dance of Fury can remove the curse. -->
 		<icon>icon.skill0275</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -525,7 +524,7 @@
 		</effects>
 	</skill>
 	<skill id="4535" toLevel="1" name="Dance of Weakness">
-		<!-- P. Def. decreases momentarily. and P. Atk. significantly. Dance of the Vampire can remove the curse. -->
+		<!-- Temporarily decreases P. Def. and P. Atk. Dance of the Vampire can remove the curse. -->
 		<icon>icon.skill0310</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -553,7 +552,7 @@
 		</effects>
 	</skill>
 	<skill id="4536" toLevel="1" name="Song of Seduction">
-		<!-- Momentarily decreases Speed and Accuracy significantly. Song of Wind can remove the curse. -->
+		<!-- Temporarily decreases Speed and P. Accuracy. Song of Wind can remove the curse. -->
 		<icon>icon.skill0268</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -581,7 +580,7 @@
 		</effects>
 	</skill>
 	<skill id="4537" toLevel="1" name="Song of Sweet Whispers">
-		<!-- Atk. Spd. decreases momentarily. and Evasion significantly. Song of Water can remove the curse. -->
+		<!-- Temporarily decreases Atk. Spd. and P. Evasion. Song of Water can remove the curse. -->
 		<icon>icon.skill0266</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -609,7 +608,7 @@
 		</effects>
 	</skill>
 	<skill id="4538" toLevel="1" name="Song of Temptation">
-		<!-- P. Def. decreases momentarily. and P. Atk. significantly. Song of Vengeance can remove the curse. -->
+		<!-- Temporarily decreases P. Def. and P. Atk. Song of Vengeance can remove the curse. -->
 		<icon>icon.skill0305</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -637,7 +636,7 @@
 		</effects>
 	</skill>
 	<skill id="4539" toLevel="1" name="Vague Curse">
-		<!-- Momentarily decreases Speed and Accuracy significantly. Guidance spell can remove the curse. -->
+		<!-- Temporarily decreases Speed and P. Accuracy. Guidance skill can remove the curse. -->
 		<icon>icon.skill1240</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -666,7 +665,7 @@
 		</effects>
 	</skill>
 	<skill id="4540" toLevel="1" name="Curse of Weakness">
-		<!-- P. Def. decreases momentarily. and Speed significantly. Shield spell can remove the curse. -->
+		<!-- Temporarily decreases P. Def. and Speed. Shield skill can remove the curse. -->
 		<icon>icon.skill1040</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -695,7 +694,7 @@
 		</effects>
 	</skill>
 	<skill id="4541" toLevel="1" name="Nihilistic Curse">
-		<!-- P. Atk. decreases momentarily., M. Atk. and Atk. Spd. significantly. Might spell can remove the curse. -->
+		<!-- Temporarily decreases P. Atk., Atk. Spd. and M. Atk. The curse can be removed with the Might skill. -->
 		<icon>icon.skill1068</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -727,7 +726,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4542" toLevel="1" name="Sleep/Stun Resistance">
+	<skill id="4542" toLevel="1" name="Sleep/ Stun Resistance">
 		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -764,10 +763,10 @@
 		<abnormalVisualEffect>DOT_POISON</abnormalVisualEffect>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
+		<canBeDispelled>false</canBeDispelled>
 		<hitCancelTime>0</hitCancelTime>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
-		<canBeDispelled>false</canBeDispelled>
 		<effects>
 			<effect name="PhysicalAttack">
 				<amount>
@@ -795,7 +794,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4545" toLevel="1" name="Reflect Damage">
+	<skill id="4545" toLevel="1" name="Damage Reflection">
 		<icon>icon.skill0000</icon>
 		<operateType>T</operateType>
 		<targetType>SELF</targetType>
@@ -815,7 +814,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4546" toLevel="1" name="Consume Slate">
+	<skill id="4546" toLevel="1" name="Absorb Pain">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -883,16 +882,16 @@
 		<magicLevel>99</magicLevel>
 	</skill>
 	<skill id="4551" toLevel="10" name="Hot Springs Rheumatism">
-		<!-- Level 1: Infected with Hot Springs Rheumatism. While afflicted, Critical Rate increases temporarily. Effect 1. -->
-		<!-- Level 2: Infected with Hot Springs Rheumatism. While afflicted, Critical Rate increases and P. Def. decreases temporarily. Effect 2. -->
-		<!-- Level 3: Infected with Hot Springs Rheumatism. While afflicted, Critical Rate increases and P. Def. decreases temporarily. Effect 3. -->
-		<!-- Level 4: Infected with Hot Springs Rheumatism. While afflicted, Critical Rate increases and P. Def. decreases temporarily. Effect 4. -->
-		<!-- Level 5: Infected with Hot Springs Rheumatism. While afflicted, Critical Rate increases and P. Def. decreases temporarily. Effect 5. -->
-		<!-- Level 6: Infected with Hot Springs Rheumatism. While afflicted, P. Def. decreases temporarily. Effect 6. -->
-		<!-- Level 7: Infected with Hot Springs Rheumatism. While afflicted, P. Def. decreases temporarily. Effect 7. -->
-		<!-- Level 8: Infected with Hot Springs Rheumatism. While afflicted, P. Def. decreases temporarily. Effect 8. -->
-		<!-- Level 9: Infected with Hot Springs Rheumatism. While afflicted, P. Def. decreases temporarily. Effect 9. -->
-		<!-- Level 10: Infected with Hot Springs Rheumatism. While afflicted, P. Def. decreases temporarily. Effect 10. -->
+		<!-- Level 1: Infected with Hot Springs Rheumatism. P. Critical Rate +3. -->
+		<!-- Level 2: Infected with Hot Springs Rheumatism. P. Critical Rate +5, P. Def. -4%. -->
+		<!-- Level 3: Infected with Hot Springs Rheumatism. P. Critical Rate +5, P. Def. -4%. -->
+		<!-- Level 4: Infected with Hot Springs Rheumatism. P. Critical Rate +5, P. Def. -4%. -->
+		<!-- Level 5: Infected with Hot Springs Rheumatism. P. Critical Rate +5, P. Def. -4%. -->
+		<!-- Level 6: Infected with Hot Springs Rheumatism. P. Def. -8%. -->
+		<!-- Level 7: Infected with Hot Springs Rheumatism. P. Def. -8%. -->
+		<!-- Level 8: Infected with Hot Springs Rheumatism. P. Def. -8%. -->
+		<!-- Level 9: Infected with Hot Springs Rheumatism. P. Def. -8%. -->
+		<!-- Level 10: Infected with Hot Springs Rheumatism. P. Def. -8%. -->
 		<icon>icon.skill1164</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -921,8 +920,7 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>75</magicLevel>
-		<mpConsume>55</mpConsume>
-		<mpInitialConsume>14</mpInitialConsume>
+		<mpConsume>69</mpConsume>
 		<effects>
 			<effect name="PhysicalDefence">
 				<amount>
@@ -957,16 +955,16 @@
 		</effects>
 	</skill>
 	<skill id="4552" toLevel="10" name="Hot Springs Cholera">
-		<!-- Level 1: Infected with Hot Springs Cholera. While afflicted, Accuracy increases temporarily. Effect 1. -->
-		<!-- Level 2: Infected with Hot Springs Cholera. While afflicted, Accuracy increases and Evasion decreases temporarily. Effect 2. -->
-		<!-- Level 3: Infected with Hot Springs Cholera. While afflicted, Accuracy increases and Evasion decreases temporarily. Effect 3. -->
-		<!-- Level 4: Infected with Hot Springs Cholera. While afflicted, Accuracy increases and Evasion decreases temporarily. Effect 4. -->
-		<!-- Level 5: Infected with Hot Springs Cholera. While afflicted, Accuracy increases and Evasion decreases temporarily. Effect 5. -->
-		<!-- Level 6: Infected with Hot Springs Cholera. While afflicted, Accuracy increases and Evasion decreases temporarily. Effect 6. -->
-		<!-- Level 7: Infected with Hot Springs Cholera. While afflicted, Accuracy increases and Evasion decreases temporarily. Effect 7. -->
-		<!-- Level 8: Infected with Hot Springs Cholera. While afflicted, Accuracy increases and Evasion decreases temporarily. Effect 8. -->
-		<!-- Level 9: Infected with Hot Springs Cholera. While afflicted, Accuracy increases and Evasion decreases temporarily. Effect 9. -->
-		<!-- Level 10: Infected with Hot Springs Cholera. While afflicted, Accuracy increases and Evasion decreases temporarily. Effect 10. -->
+		<!-- Level 1: Infected with Hot Springs Cholera. P. Accuracy +3. -->
+		<!-- Level 2: Infected with Hot Springs Cholera. P. Accuracy +6, P. Evasion -3. -->
+		<!-- Level 3: Infected with Hot Springs Cholera. P. Accuracy +6, P. Evasion -3. -->
+		<!-- Level 4: Infected with Hot Springs Cholera. P. Accuracy +6, P. Evasion -3. -->
+		<!-- Level 5: Infected with Hot Springs Cholera. P. Accuracy +6, P. Evasion -3. -->
+		<!-- Level 6: Infected with Hot Springs Cholera. P. Evasion +5. -->
+		<!-- Level 7: Infected with Hot Springs Cholera. P. Evasion +5. -->
+		<!-- Level 8: Infected with Hot Springs Cholera. P. Evasion +5. -->
+		<!-- Level 9: Infected with Hot Springs Cholera. P. Evasion +5. -->
+		<!-- Level 10: Infected with Hot Springs Cholera. P. Evasion +5. -->
 		<icon>icon.skill1164</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -995,8 +993,7 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>75</magicLevel>
-		<mpConsume>55</mpConsume>
-		<mpInitialConsume>14</mpInitialConsume>
+		<mpConsume>69</mpConsume>
 		<effects>
 			<effect name="PhysicalEvasion">
 				<amount>
@@ -1031,16 +1028,16 @@
 		</effects>
 	</skill>
 	<skill id="4553" toLevel="10" name="Hot Springs Flu">
-		<!-- Level 1: Infected with Hot Springs Flu. While afflicted, Atk. Spd. increases temporarily. Effect 1. -->
-		<!-- Level 2: Infected with Hot Springs Flu. While afflicted, Atk. Spd. increases and P. Atk. decreases temporarily. Effect 2. -->
-		<!-- Level 3: Infected with Hot Springs Flu. While afflicted, Atk. Spd. increases and P. Atk. decreases temporarily. Effect 3. -->
-		<!-- Level 4: Infected with Hot Springs Flu. While afflicted, Atk. Spd. increases and P. Atk. decreases temporarily. Effect 4. -->
-		<!-- Level 5: Infected with Hot Springs Flu. While afflicted, Atk. Spd. increases and P. Atk. decreases temporarily. Effect 5. -->
-		<!-- Level 6: Infected with Hot Springs Flu. While afflicted, Atk. Spd. increases and P. Atk. decreases temporarily. Effect 6. -->
-		<!-- Level 7: Infected with Hot Springs Flu. While afflicted, Atk. Spd. increases and P. Atk. decreases temporarily. Effect 7. -->
-		<!-- Level 8: Infected with Hot Springs Flu. While afflicted, Atk. Spd. increases and P. Atk. decreases temporarily. Effect 8. -->
-		<!-- Level 9: Infected with Hot Springs Flu. While afflicted, Atk. Spd. increases and P. Atk. decreases temporarily. Effect 9. -->
-		<!-- Level 10: Infected with Hot Springs Flu. While afflicted, Atk. Spd. increases and P. Atk. decreases temporarily. Effect 10. -->
+		<!-- Level 1: Infected with Hot Springs Flu. Increases Atk. Spd. -->
+		<!-- Level 2: Infected with Hot Springs Flu. Atk. Spd. +4%, decreases P. Atk. -->
+		<!-- Level 3: Infected with Hot Springs Flu. Atk. Spd. +4%, decreases P. Atk. -->
+		<!-- Level 4: Infected with Hot Springs Flu. Atk. Spd. +4%, decreases P. Atk. -->
+		<!-- Level 5: Infected with Hot Springs Flu. Atk. Spd. +4%, decreases P. Atk. -->
+		<!-- Level 6: Infected with Hot Springs Flu. P. Atk. -8%. -->
+		<!-- Level 7: Infected with Hot Springs Flu. P. Atk. -8%. -->
+		<!-- Level 8: Infected with Hot Springs Flu. P. Atk. -8%. -->
+		<!-- Level 9: Infected with Hot Springs Flu. P. Atk. -8%. -->
+		<!-- Level 10: Infected with Hot Springs Flu. P. Atk. -8%. -->
 		<icon>icon.skill1164</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1069,8 +1066,7 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>75</magicLevel>
-		<mpConsume>55</mpConsume>
-		<mpInitialConsume>14</mpInitialConsume>
+		<mpConsume>69</mpConsume>
 		<effects>
 			<effect name="PhysicalAttack">
 				<amount>
@@ -1104,17 +1100,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4554" toLevel="10" name="Hot Spring Malaria">
-		<!-- Level 1: Infected with Hot Springs Malaria. While afflicted, Casting Spd. increases temporarily. Effect 1. -->
-		<!-- Level 2: Infected with Hot Springs Malaria. While afflicted, Casting Spd. increases and MP Consumption decreases temporarily. Effect 2. -->
-		<!-- Level 3: Infected with Hot Springs Malaria. While afflicted, Casting Spd. increases and MP Consumption decreases temporarily. Effect 3. -->
-		<!-- Level 4: Infected with Hot Springs Malaria. While afflicted, Casting Spd. increases and MP Consumption decreases temporarily. Effect 4. -->
-		<!-- Level 5: Infected with Hot Springs Malaria. While afflicted, Casting Spd. increases and MP Consumption decreases temporarily. Effect 5. -->
-		<!-- Level 6: Infected with Hot Springs Malaria. While afflicted, Casting Spd. increases and MP Consumption decreases temporarily. Effect 6. -->
-		<!-- Level 7: Infected with Hot Springs Malaria. While afflicted, Casting Spd. increases and MP Consumption decreases temporarily. Effect 7. -->
-		<!-- Level 8: Infected with Hot Springs Malaria. While afflicted, Casting Spd. increases and MP Consumption decreases temporarily. Effect 8. -->
-		<!-- Level 9: Infected with Hot Springs Malaria. While afflicted, Casting Spd. increases and MP Consumption decreases temporarily. Effect 9. -->
-		<!-- Level 10: Infected with Hot Springs Malaria. While afflicted, Casting Spd. increases and MP Consumption decreases temporarily. Effect 10. -->
+	<skill id="4554" toLevel="10" name="Hot Springs Malaria">
+		<!-- Level 1: Infected with Hot Springs Malaria. Casting Spd. +4%. -->
+		<!-- Level 2: Infected with Hot Springs Malaria. Casting Spd. +4%, increases MP Consumption. -->
+		<!-- Level 3: Infected with Hot Springs Malaria. Casting Spd. +4%, increases MP Consumption. -->
+		<!-- Level 4: Infected with Hot Springs Malaria. Casting Spd. +4%, increases MP Consumption. -->
+		<!-- Level 5: Infected with Hot Springs Malaria. Casting Spd. +4%, increases MP Consumption. -->
+		<!-- Level 6: Infected with Hot Springs Malaria. Increases MP Consumption. -->
+		<!-- Level 7: Infected with Hot Springs Malaria. Increases MP Consumption. -->
+		<!-- Level 8: Infected with Hot Springs Malaria. Increases MP Consumption. -->
+		<!-- Level 9: Infected with Hot Springs Malaria. Increases MP Consumption. -->
+		<!-- Level 10: Infected with Hot Springs Malaria. Increases MP Consumption. -->
 		<icon>icon.skill1164</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1143,8 +1139,7 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>75</magicLevel>
-		<mpConsume>55</mpConsume>
-		<mpInitialConsume>14</mpInitialConsume>
+		<mpConsume>69</mpConsume>
 		<effects>
 			<effect name="MagicalAttackSpeed">
 				<amount>
@@ -1186,7 +1181,10 @@
 		<magicLevel>75</magicLevel>
 		<effects>
 			<effect name="DefenceTrait">
-				<CHANGEBODY>20</CHANGEBODY>
+				<INFECTION>20</INFECTION>
+				<HOLD>20</HOLD>
+				<PARALYZE>20</PARALYZE>
+				<SHOCK>20</SHOCK>
 			</effect>
 		</effects>
 	</skill>
@@ -1201,8 +1199,7 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>75</magicLevel>
-		<mpConsume>55</mpConsume>
-		<mpInitialConsume>14</mpInitialConsume>
+		<mpConsume>69</mpConsume>
 		<effects>
 			<effect name="DispelBySlot">
 				<dispel>SPA_DISEASE_A,10;SPA_DISEASE_D,10</dispel>
@@ -1220,8 +1217,7 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>75</magicLevel>
-		<mpConsume>55</mpConsume>
-		<mpInitialConsume>14</mpInitialConsume>
+		<mpConsume>69</mpConsume>
 		<effects>
 			<effect name="DispelBySlot">
 				<dispel>SPA_DISEASE_B,10;SPA_DISEASE_D,10</dispel>
@@ -1239,15 +1235,14 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>75</magicLevel>
-		<mpConsume>55</mpConsume>
-		<mpInitialConsume>14</mpInitialConsume>
+		<mpConsume>69</mpConsume>
 		<effects>
 			<effect name="DispelBySlot">
 				<dispel>SPA_DISEASE_C,10;SPA_DISEASE_D,10</dispel>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4559" toLevel="1" name="Hot Spring Illusion">
+	<skill id="4559" toLevel="1" name="Hot Springs Illusion">
 		<!-- Temporary optical illusion caused by the Hot Spring. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
@@ -1295,19 +1290,33 @@
 			<value level="12">95</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">13</value>
-			<value level="2">20</value>
-			<value level="3">27</value>
-			<value level="4">35</value>
-			<value level="5">45</value>
-			<value level="6">55</value>
-			<value level="7">65</value>
-			<value level="8">69</value>
-			<value level="9">73</value>
-			<value level="10">75</value>
-			<value level="11">77</value>
-			<value level="12">78</value>
+			<value level="1">10</value>
+			<value level="2">16</value>
+			<value level="3">22</value>
+			<value level="4">28</value>
+			<value level="5">36</value>
+			<value level="6">44</value>
+			<value level="7">52</value>
+			<value level="8">55</value>
+			<value level="9">58</value>
+			<value level="10">60</value>
+			<value level="11">62</value>
+			<value level="12">62</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">3</value>
+			<value level="2">4</value>
+			<value level="3">5</value>
+			<value level="4">7</value>
+			<value level="5">9</value>
+			<value level="6">11</value>
+			<value level="7">13</value>
+			<value level="8">14</value>
+			<value level="9">15</value>
+			<value level="10">15</value>
+			<value level="11">15</value>
+			<value level="12">16</value>
+		</mpInitialConsume>
 		<reuseDelay>8000</reuseDelay>
 		<effects>
 			<effect name="MagicalDamage">
@@ -1357,20 +1366,33 @@
 			<value level="12">95</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">4</value>
-			<value level="2">5</value>
-			<value level="3">8</value>
-			<value level="4">9</value>
-			<value level="5">12</value>
-			<value level="6">14</value>
-			<value level="7">17</value>
-			<value level="8">18</value>
-			<value level="9">19</value>
-			<value level="10">19</value>
-			<value level="11">20</value>
-			<value level="12">20</value>
+			<value level="1">2</value>
+			<value level="2">2</value>
+			<value level="3">3</value>
+			<value level="4">4</value>
+			<value level="5">6</value>
+			<value level="6">6</value>
+			<value level="7">7</value>
+			<value level="8">7</value>
+			<value level="9">8</value>
+			<value level="10">8</value>
+			<value level="11">8</value>
+			<value level="12">8</value>
 		</mpConsume>
-		<nextAction>CAST</nextAction>
+		<mpInitialConsume>
+			<value level="1">1</value>
+			<value level="2">1</value>
+			<value level="3">1</value>
+			<value level="4">1</value>
+			<value level="5">1</value>
+			<value level="6">2</value>
+			<value level="7">2</value>
+			<value level="8">2</value>
+			<value level="9">2</value>
+			<value level="10">2</value>
+			<value level="11">2</value>
+			<value level="12">2</value>
+		</mpInitialConsume>
 		<effects>
 			<effect name="MagicalDamage">
 				<power>
@@ -1422,13 +1444,13 @@
 			<value level="2">19</value>
 			<value level="3">26</value>
 			<value level="4">35</value>
-			<value level="5">45</value>
+			<value level="5">46</value>
 			<value level="6">55</value>
-			<value level="7">65</value>
-			<value level="8">69</value>
+			<value level="7">66</value>
+			<value level="8">70</value>
 			<value level="9">72</value>
 			<value level="10">75</value>
-			<value level="11">77</value>
+			<value level="11">78</value>
 			<value level="12">78</value>
 		</mpConsume>
 		<mpInitialConsume>
@@ -1436,13 +1458,13 @@
 			<value level="2">5</value>
 			<value level="3">7</value>
 			<value level="4">9</value>
-			<value level="5">12</value>
+			<value level="5">11</value>
 			<value level="6">14</value>
-			<value level="7">17</value>
-			<value level="8">18</value>
+			<value level="7">16</value>
+			<value level="8">17</value>
 			<value level="9">18</value>
 			<value level="10">19</value>
-			<value level="11">20</value>
+			<value level="11">19</value>
 			<value level="12">20</value>
 		</mpInitialConsume>
 		<reuseDelay>30000</reuseDelay>
@@ -1494,32 +1516,32 @@
 			<value level="12">95</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">12</value>
-			<value level="2">19</value>
-			<value level="3">26</value>
-			<value level="4">35</value>
-			<value level="5">45</value>
-			<value level="6">55</value>
-			<value level="7">65</value>
-			<value level="8">69</value>
-			<value level="9">72</value>
-			<value level="10">75</value>
-			<value level="11">77</value>
-			<value level="12">78</value>
+			<value level="1">6</value>
+			<value level="2">10</value>
+			<value level="3">14</value>
+			<value level="4">18</value>
+			<value level="5">23</value>
+			<value level="6">28</value>
+			<value level="7">34</value>
+			<value level="8">35</value>
+			<value level="9">36</value>
+			<value level="10">38</value>
+			<value level="11">39</value>
+			<value level="12">39</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">3</value>
-			<value level="2">5</value>
-			<value level="3">7</value>
-			<value level="4">9</value>
-			<value level="5">12</value>
-			<value level="6">14</value>
-			<value level="7">17</value>
-			<value level="8">18</value>
-			<value level="9">18</value>
-			<value level="10">19</value>
-			<value level="11">20</value>
-			<value level="12">20</value>
+			<value level="1">2</value>
+			<value level="2">3</value>
+			<value level="3">3</value>
+			<value level="4">5</value>
+			<value level="5">6</value>
+			<value level="6">7</value>
+			<value level="7">8</value>
+			<value level="8">9</value>
+			<value level="9">9</value>
+			<value level="10">10</value>
+			<value level="11">10</value>
+			<value level="12">10</value>
 		</mpInitialConsume>
 		<effects>
 			<effect name="MagicalDamage">
@@ -1573,13 +1595,13 @@
 			<value level="2">19</value>
 			<value level="3">26</value>
 			<value level="4">35</value>
-			<value level="5">45</value>
+			<value level="5">46</value>
 			<value level="6">55</value>
-			<value level="7">65</value>
-			<value level="8">69</value>
+			<value level="7">66</value>
+			<value level="8">70</value>
 			<value level="9">72</value>
 			<value level="10">75</value>
-			<value level="11">77</value>
+			<value level="11">78</value>
 			<value level="12">78</value>
 		</mpConsume>
 		<mpInitialConsume>
@@ -1587,13 +1609,13 @@
 			<value level="2">5</value>
 			<value level="3">7</value>
 			<value level="4">9</value>
-			<value level="5">12</value>
+			<value level="5">11</value>
 			<value level="6">14</value>
-			<value level="7">17</value>
-			<value level="8">18</value>
+			<value level="7">16</value>
+			<value level="8">17</value>
 			<value level="9">18</value>
 			<value level="10">19</value>
-			<value level="11">20</value>
+			<value level="11">19</value>
 			<value level="12">20</value>
 		</mpInitialConsume>
 		<effects>
@@ -1645,19 +1667,33 @@
 			<value level="12">95</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">13</value>
-			<value level="2">20</value>
-			<value level="3">27</value>
-			<value level="4">35</value>
-			<value level="5">45</value>
-			<value level="6">55</value>
-			<value level="7">65</value>
-			<value level="8">69</value>
-			<value level="9">73</value>
-			<value level="10">75</value>
-			<value level="11">77</value>
-			<value level="12">78</value>
+			<value level="1">10</value>
+			<value level="2">16</value>
+			<value level="3">22</value>
+			<value level="4">28</value>
+			<value level="5">36</value>
+			<value level="6">44</value>
+			<value level="7">52</value>
+			<value level="8">55</value>
+			<value level="9">58</value>
+			<value level="10">60</value>
+			<value level="11">62</value>
+			<value level="12">62</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">3</value>
+			<value level="2">4</value>
+			<value level="3">5</value>
+			<value level="4">7</value>
+			<value level="5">9</value>
+			<value level="6">11</value>
+			<value level="7">13</value>
+			<value level="8">14</value>
+			<value level="9">15</value>
+			<value level="10">15</value>
+			<value level="11">15</value>
+			<value level="12">16</value>
+		</mpInitialConsume>
 		<reuseDelay>20000</reuseDelay>
 		<effects>
 			<effect name="MagicalDamage">
@@ -1709,19 +1745,33 @@
 			<value level="12">95</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">13</value>
-			<value level="2">20</value>
-			<value level="3">27</value>
-			<value level="4">35</value>
-			<value level="5">45</value>
-			<value level="6">55</value>
-			<value level="7">65</value>
-			<value level="8">69</value>
-			<value level="9">73</value>
-			<value level="10">75</value>
-			<value level="11">77</value>
-			<value level="12">78</value>
+			<value level="1">6</value>
+			<value level="2">8</value>
+			<value level="3">11</value>
+			<value level="4">14</value>
+			<value level="5">18</value>
+			<value level="6">22</value>
+			<value level="7">26</value>
+			<value level="8">28</value>
+			<value level="9">30</value>
+			<value level="10">30</value>
+			<value level="11">31</value>
+			<value level="12">31</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">1</value>
+			<value level="2">2</value>
+			<value level="3">3</value>
+			<value level="4">4</value>
+			<value level="5">5</value>
+			<value level="6">6</value>
+			<value level="7">7</value>
+			<value level="8">7</value>
+			<value level="9">7</value>
+			<value level="10">8</value>
+			<value level="11">8</value>
+			<value level="12">8</value>
+		</mpInitialConsume>
 		<effects>
 			<effect name="MagicalDamage">
 				<power>
@@ -1772,19 +1822,33 @@
 			<value level="12">95</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">13</value>
-			<value level="2">20</value>
-			<value level="3">27</value>
-			<value level="4">35</value>
-			<value level="5">45</value>
-			<value level="6">55</value>
-			<value level="7">65</value>
-			<value level="8">69</value>
-			<value level="9">73</value>
-			<value level="10">75</value>
-			<value level="11">77</value>
-			<value level="12">78</value>
+			<value level="1">10</value>
+			<value level="2">16</value>
+			<value level="3">22</value>
+			<value level="4">28</value>
+			<value level="5">36</value>
+			<value level="6">44</value>
+			<value level="7">52</value>
+			<value level="8">55</value>
+			<value level="9">58</value>
+			<value level="10">60</value>
+			<value level="11">62</value>
+			<value level="12">62</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">3</value>
+			<value level="2">4</value>
+			<value level="3">5</value>
+			<value level="4">7</value>
+			<value level="5">9</value>
+			<value level="6">11</value>
+			<value level="7">13</value>
+			<value level="8">14</value>
+			<value level="9">15</value>
+			<value level="10">15</value>
+			<value level="11">15</value>
+			<value level="12">16</value>
+		</mpInitialConsume>
 		<effects>
 			<effect name="MagicalDamage">
 				<power>
@@ -1834,13 +1898,13 @@
 			<value level="12">95</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">17</value>
-			<value level="2">29</value>
+			<value level="1">18</value>
+			<value level="2">30</value>
 			<value level="3">39</value>
-			<value level="4">53</value>
+			<value level="4">54</value>
 			<value level="5">67</value>
 			<value level="6">83</value>
-			<value level="7">97</value>
+			<value level="7">98</value>
 			<value level="8">103</value>
 			<value level="9">108</value>
 			<value level="10">112</value>
@@ -1848,13 +1912,13 @@
 			<value level="12">116</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">5</value>
-			<value level="2">8</value>
+			<value level="1">4</value>
+			<value level="2">7</value>
 			<value level="3">10</value>
-			<value level="4">14</value>
+			<value level="4">13</value>
 			<value level="5">17</value>
 			<value level="6">21</value>
-			<value level="7">25</value>
+			<value level="7">24</value>
 			<value level="8">26</value>
 			<value level="9">27</value>
 			<value level="10">28</value>
@@ -1912,32 +1976,32 @@
 			<value level="12">95</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">17</value>
-			<value level="2">29</value>
-			<value level="3">39</value>
-			<value level="4">53</value>
-			<value level="5">67</value>
-			<value level="6">83</value>
-			<value level="7">97</value>
-			<value level="8">103</value>
-			<value level="9">108</value>
-			<value level="10">112</value>
-			<value level="11">115</value>
-			<value level="12">116</value>
+			<value level="1">10</value>
+			<value level="2">15</value>
+			<value level="3">20</value>
+			<value level="4">27</value>
+			<value level="5">34</value>
+			<value level="6">42</value>
+			<value level="7">50</value>
+			<value level="8">52</value>
+			<value level="9">54</value>
+			<value level="10">56</value>
+			<value level="11">58</value>
+			<value level="12">58</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">5</value>
-			<value level="2">8</value>
-			<value level="3">10</value>
-			<value level="4">14</value>
-			<value level="5">17</value>
-			<value level="6">21</value>
-			<value level="7">25</value>
-			<value level="8">26</value>
-			<value level="9">27</value>
-			<value level="10">28</value>
-			<value level="11">29</value>
-			<value level="12">29</value>
+			<value level="1">2</value>
+			<value level="2">4</value>
+			<value level="3">5</value>
+			<value level="4">7</value>
+			<value level="5">9</value>
+			<value level="6">11</value>
+			<value level="7">12</value>
+			<value level="8">13</value>
+			<value level="9">14</value>
+			<value level="10">14</value>
+			<value level="11">15</value>
+			<value level="12">15</value>
 		</mpInitialConsume>
 		<effects>
 			<effect name="MagicalDamage">
@@ -1989,13 +2053,13 @@
 			<value level="12">95</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">17</value>
-			<value level="2">29</value>
+			<value level="1">18</value>
+			<value level="2">30</value>
 			<value level="3">39</value>
-			<value level="4">53</value>
+			<value level="4">54</value>
 			<value level="5">67</value>
 			<value level="6">83</value>
-			<value level="7">97</value>
+			<value level="7">98</value>
 			<value level="8">103</value>
 			<value level="9">108</value>
 			<value level="10">112</value>
@@ -2003,13 +2067,13 @@
 			<value level="12">116</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">5</value>
-			<value level="2">8</value>
+			<value level="1">4</value>
+			<value level="2">7</value>
 			<value level="3">10</value>
-			<value level="4">14</value>
+			<value level="4">13</value>
 			<value level="5">17</value>
 			<value level="6">21</value>
-			<value level="7">25</value>
+			<value level="7">24</value>
 			<value level="8">26</value>
 			<value level="9">27</value>
 			<value level="10">28</value>
@@ -2063,19 +2127,33 @@
 			<value level="12">95</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">18</value>
-			<value level="2">29</value>
-			<value level="3">40</value>
-			<value level="4">53</value>
-			<value level="5">68</value>
-			<value level="6">83</value>
-			<value level="7">98</value>
-			<value level="8">104</value>
-			<value level="9">109</value>
-			<value level="10">113</value>
-			<value level="11">115</value>
-			<value level="12">117</value>
+			<value level="1">14</value>
+			<value level="2">23</value>
+			<value level="3">32</value>
+			<value level="4">42</value>
+			<value level="5">54</value>
+			<value level="6">66</value>
+			<value level="7">78</value>
+			<value level="8">83</value>
+			<value level="9">87</value>
+			<value level="10">90</value>
+			<value level="11">92</value>
+			<value level="12">94</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">4</value>
+			<value level="2">6</value>
+			<value level="3">8</value>
+			<value level="4">11</value>
+			<value level="5">14</value>
+			<value level="6">17</value>
+			<value level="7">20</value>
+			<value level="8">21</value>
+			<value level="9">22</value>
+			<value level="10">23</value>
+			<value level="11">23</value>
+			<value level="12">23</value>
+		</mpInitialConsume>
 		<reuseDelay>15000</reuseDelay>
 		<effects>
 			<effect name="MagicalDamage">
@@ -2277,8 +2355,8 @@
 		</effects>
 	</skill>
 	<skill id="4575" toLevel="2" name="Haste">
-		<!-- Level 1: Atk. Spd. is increased by 15%. Effect 1. -->
-		<!-- Level 2: Atk. Spd. is increased by 33%. Effect 2. -->
+		<!-- Level 1: Atk. Spd. +15%. -->
+		<!-- Level 2: Atk. Spd. +33%. -->
 		<icon>icon.skill1086</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2319,10 +2397,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4576" toLevel="3" name="Reflect Damage">
-		<!-- Level 1: Reflects 10% of received damage. Effect 1. -->
-		<!-- Level 2: Reflects 15% of received damage. Effect 2. -->
-		<!-- Level 3: Reflects 20% of received damage. Effect 3. -->
+	<skill id="4576" toLevel="3" name="Damage Reflection">
+		<!-- Level 1: Reflects 10% damage. -->
+		<!-- Level 2: Reflects 15% damage. -->
+		<!-- Level 3: Reflects 20% damage. -->
 		<icon>icon.skill0086</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2348,12 +2426,12 @@
 		</magicLevel>
 		<mpConsume>
 			<value level="1">12</value>
-			<value level="2">21</value>
+			<value level="2">22</value>
 			<value level="3">39</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">3</value>
-			<value level="2">6</value>
+			<value level="2">5</value>
 			<value level="3">10</value>
 		</mpInitialConsume>
 		<reuseDelay>8000</reuseDelay>
@@ -2367,19 +2445,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4577" toLevel="12" name="Decrease Accuracy">
-		<!-- Level 1: Accuracy decreases momentarily. Effect 1. -->
-		<!-- Level 2: Accuracy decreases momentarily. Effect 2. -->
-		<!-- Level 3: Accuracy decreases momentarily. Effect 2. -->
-		<!-- Level 4: Accuracy decreases momentarily. Effect 3. -->
-		<!-- Level 5: Accuracy decreases momentarily. Effect 3. -->
-		<!-- Level 6: Accuracy decreases momentarily. Effect 3. -->
-		<!-- Level 7: Accuracy decreases momentarily. Effect 3. -->
-		<!-- Level 8: Accuracy decreases momentarily. Effect 3. -->
-		<!-- Level 9: Accuracy decreases momentarily. Effect 3. -->
-		<!-- Level 10: Accuracy decreases momentarily. Effect 3. -->
-		<!-- Level 11: Accuracy decreases momentarily. Effect 3. -->
-		<!-- Level 12: Accuracy decreases momentarily. Effect 3. -->
+	<skill id="4577" toLevel="12" name="Decrease P. Accuracy">
+		<!-- Immediately decreases P. Accuracy. -->
 		<icon>icon.skill1222</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -2427,19 +2494,33 @@
 			<value level="12">95</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">18</value>
-			<value level="2">29</value>
-			<value level="3">40</value>
-			<value level="4">53</value>
-			<value level="5">68</value>
-			<value level="6">83</value>
-			<value level="7">98</value>
-			<value level="8">104</value>
-			<value level="9">109</value>
-			<value level="10">113</value>
-			<value level="11">115</value>
-			<value level="12">117</value>
+			<value level="1">14</value>
+			<value level="2">23</value>
+			<value level="3">32</value>
+			<value level="4">42</value>
+			<value level="5">54</value>
+			<value level="6">66</value>
+			<value level="7">78</value>
+			<value level="8">83</value>
+			<value level="9">87</value>
+			<value level="10">90</value>
+			<value level="11">92</value>
+			<value level="12">94</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">4</value>
+			<value level="2">6</value>
+			<value level="3">8</value>
+			<value level="4">11</value>
+			<value level="5">14</value>
+			<value level="6">17</value>
+			<value level="7">20</value>
+			<value level="8">21</value>
+			<value level="9">22</value>
+			<value level="10">23</value>
+			<value level="11">23</value>
+			<value level="12">23</value>
+		</mpInitialConsume>
 		<reuseDelay>8000</reuseDelay>
 		<effects>
 			<effect name="Accuracy">
@@ -2461,8 +2542,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4578" toLevel="1" name="Petrify">
-		<!-- Petrified and unable to move momentarily. -->
+	<skill id="4578" toLevel="1" name="Petrification">
+		<!-- Momentarily petrifies the target. -->
 		<icon>icon.skill4111</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -2485,8 +2566,11 @@
 		<magicLevel>80</magicLevel>
 		<mpConsume>58</mpConsume>
 		<mpInitialConsume>15</mpInitialConsume>
+		<trait>SHOCK</trait>
 		<effects>
-			<effect name="BlockActions" />
+			<effect name="BlockActions">
+				<allowedSkills>35016</allowedSkills>
+			</effect>
 			<effect name="DamageBlock">
 				<type>BLOCK_HP</type>
 			</effect>
@@ -2502,18 +2586,7 @@
 		</effects>
 	</skill>
 	<skill id="4579" toLevel="12" name="Bleed">
-		<!-- Level 1: Causes target to bleed, momentarily reducing HP. Effect 2. -->
-		<!-- Level 2: Causes target to bleed, momentarily reducing HP. Effect 3. -->
-		<!-- Level 3: Causes target to bleed, momentarily reducing HP. Effect 4. -->
-		<!-- Level 4: Causes target to bleed, momentarily reducing HP. Effect 5. -->
-		<!-- Level 5: Causes target to bleed, momentarily reducing HP. Effect 6. -->
-		<!-- Level 6: Causes target to bleed, momentarily reducing HP. Effect 7. -->
-		<!-- Level 7: Causes target to bleed, momentarily reducing HP. Effect 8. -->
-		<!-- Level 8: Causes target to bleed, momentarily reducing HP. Effect 8. -->
-		<!-- Level 9: Causes target to bleed, momentarily reducing HP. Effect 9. -->
-		<!-- Level 10: Causes target to bleed, momentarily reducing HP. Effect 9. -->
-		<!-- Level 11: Causes target to bleed, momentarily reducing HP. Effect 10. -->
-		<!-- Level 12: Causes target to bleed, momentarily reducing HP. Effect 10. -->
+		<!-- Inflicts Bleed on the target and decreases HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -2574,7 +2647,7 @@
 		</mpConsume>
 		<reuseDelay>6000</reuseDelay>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="FatalBlow">
 				<power>
@@ -2613,18 +2686,7 @@
 		</effects>
 	</skill>
 	<skill id="4580" toLevel="12" name="Decrease P. Atk.">
-		<!-- Level 1: P. Atk. decreases momentarily. Effect 1. -->
-		<!-- Level 2: P. Atk. decreases momentarily. Effect 2. -->
-		<!-- Level 3: P. Atk. decreases momentarily. Effect 2. -->
-		<!-- Level 4: P. Atk. decreases momentarily. Effect 3. -->
-		<!-- Level 5: P. Atk. decreases momentarily. Effect 3. -->
-		<!-- Level 6: P. Atk. decreases momentarily. Effect 3. -->
-		<!-- Level 7: P. Atk. decreases momentarily. Effect 3. -->
-		<!-- Level 8: P. Atk. decreases momentarily. Effect 3. -->
-		<!-- Level 9: P. Atk. decreases momentarily. Effect 3. -->
-		<!-- Level 10: P. Atk. decreases momentarily. Effect 3. -->
-		<!-- Level 11: P. Atk. decreases momentarily. Effect 3. -->
-		<!-- Level 12: P. Atk. decreases momentarily. Effect 3. -->
+		<!-- Immediately P. Atk. -17%. -->
 		<icon>icon.skill4037</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -2678,7 +2740,7 @@
 			<value level="7">136</value>
 			<value level="8">144</value>
 			<value level="9">152</value>
-			<value level="10">158</value>
+			<value level="10">157</value>
 			<value level="11">161</value>
 			<value level="12">163</value>
 		</mpConsume>
@@ -2704,7 +2766,7 @@
 		</effects>
 	</skill>
 	<skill id="4581" toLevel="12" name="Hold">
-		<!-- Inflicted with hold and unable to move momentarily. -->
+		<!-- Holds the target. -->
 		<icon>icon.skill4047</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -2746,7 +2808,7 @@
 			<value level="7">136</value>
 			<value level="8">144</value>
 			<value level="9">152</value>
-			<value level="10">158</value>
+			<value level="10">157</value>
 			<value level="11">161</value>
 			<value level="12">163</value>
 		</mpConsume>
@@ -2757,18 +2819,7 @@
 		</effects>
 	</skill>
 	<skill id="4582" toLevel="12" name="Poison">
-		<!-- Level 1: Poisons a target, momentarily decreasing HP. Effect 2. -->
-		<!-- Level 2: Poisons a target, momentarily decreasing HP. Effect 3. -->
-		<!-- Level 3: Poisons a target, momentarily decreasing HP. Effect 4. -->
-		<!-- Level 4: Poisons a target, momentarily decreasing HP. Effect 5. -->
-		<!-- Level 5: Poisons a target, momentarily decreasing HP. Effect 6. -->
-		<!-- Level 6: Poisons a target, momentarily decreasing HP. Effect 7. -->
-		<!-- Level 7: Poisons a target, momentarily decreasing HP. Effect 8. -->
-		<!-- Level 8: Poisons a target, momentarily decreasing HP. Effect 8. -->
-		<!-- Level 9: Poisons a target, momentarily decreasing HP. Effect 9. -->
-		<!-- Level 10: Poisons a target, momentarily decreasing HP. Effect 9. -->
-		<!-- Level 11: Poisons a target, momentarily decreasing HP. Effect 10. -->
-		<!-- Level 12: Poisons a target, momentarily decreasing HP. Effect 10. -->
+		<!-- Instantly decreases HP. -->
 		<icon>icon.skill4035</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -2823,13 +2874,13 @@
 			<value level="7">136</value>
 			<value level="8">144</value>
 			<value level="9">152</value>
-			<value level="10">158</value>
+			<value level="10">157</value>
 			<value level="11">161</value>
 			<value level="12">163</value>
 		</mpConsume>
 		<reuseDelay>6000</reuseDelay>
 		<subordinationAbnormalType>POISON</subordinationAbnormalType>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -2851,18 +2902,7 @@
 		</effects>
 	</skill>
 	<skill id="4583" toLevel="12" name="Decrease Speed">
-		<!-- Level 1: Speed decreases momentarily. Effect 1. -->
-		<!-- Level 2: Speed decreases momentarily. Effect 2. -->
-		<!-- Level 3: Speed decreases momentarily. Effect 2. -->
-		<!-- Level 4: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 5: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 6: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 7: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 8: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 9: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 10: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 11: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 12: Speed decreases momentarily. Effect 3. -->
+		<!-- Momentarily the target's Speed -10%. -->
 		<icon>icon.skill1160</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -2921,6 +2961,7 @@
 			<value level="12">247</value>
 		</mpConsume>
 		<reuseDelay>17000</reuseDelay>
+		<trait>SUPPRESSION</trait>
 		<effects>
 			<effect name="Speed">
 				<amount>
@@ -2941,19 +2982,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4584" toLevel="12" name="P. Def.-decreasing Stun">
-		<!-- Level 1: State of momentarily decreased defense and immobility due to the Stun effect. Effect 1. -->
-		<!-- Level 2: State of momentarily decreased defense and immobility due to the Stun effect. Effect 2. -->
-		<!-- Level 3: State of momentarily decreased defense and immobility due to the Stun effect. Effect 2. -->
-		<!-- Level 4: State of momentarily decreased defense and immobility due to the Stun effect. Effect 3. -->
-		<!-- Level 5: State of momentarily decreased defense and immobility due to the Stun effect. Effect 3. -->
-		<!-- Level 6: State of momentarily decreased defense and immobility due to the Stun effect. Effect 3. -->
-		<!-- Level 7: State of momentarily decreased defense and immobility due to the Stun effect. Effect 3. -->
-		<!-- Level 8: State of momentarily decreased defense and immobility due to the Stun effect. Effect 3. -->
-		<!-- Level 9: State of momentarily decreased defense and immobility due to the Stun effect. Effect 3. -->
-		<!-- Level 10: State of momentarily decreased defense and immobility due to the Stun effect. Effect 3. -->
-		<!-- Level 11: State of momentarily decreased defense and immobility due to the Stun effect. Effect 3. -->
-		<!-- Level 12: State of momentarily decreased defense and immobility due to the Stun effect. Effect 3. -->
+	<skill id="4584" toLevel="12" name="P. Def. Reduction/ Stun">
+		<!-- Momentarily decreases P. Def. Immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -3021,7 +3051,7 @@
 			<value level="7">136</value>
 			<value level="8">144</value>
 			<value level="9">152</value>
-			<value level="10">158</value>
+			<value level="10">157</value>
 			<value level="11">161</value>
 			<value level="12">163</value>
 		</mpConsume>
@@ -3029,9 +3059,7 @@
 		<trait>SHOCK</trait>
 		<effects>
 			<effect name="PhysicalDamage" />
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 			<effect name="PhysicalDefence">
 				<amount>
 					<value level="1">-17</value>
@@ -3051,10 +3079,10 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4585" toLevel="3" name="Berserker Spirit">
-		<!-- Level 1: P. Def. decreases momentarily by 5%, M. Def. by 10%, and Evasion by 2. Increases P. Atk. by 13%, M. Atk. by 10%, Atk. Spd. by 5%, Casting Spd. by 5%, and Speed by 5. -->
-		<!-- Level 2: P. Def. decreases momentarily by 5%, M. Def. by 10%, and Evasion by 2. Increases P. Atk. by 18%, M. Atk. by 10%, Atk. Spd. by 5%, Casting Spd. by 5%, and Speed by 5. -->
-		<!-- Level 3: P. Def. decreases momentarily by 8%, M. Def. by 16%, and Evasion by 4. Increases P. Atk. by 24%, M. Atk. by 16%, Atk. Spd. by 8%, Casting Spd. by 8%, and Speed by 8. -->
+	<skill id="4585" toLevel="3" name="Berserker's Might">
+		<!-- Level 1: P. Def. -5%, M. Def. -10%, P. Evasion -2, P. Atk. +13%, M. Atk. +10%, Atk. Spd. +5%, Casting Spd. +5%, Speed +5. -->
+		<!-- Level 2: P. Def. -5%, M. Def. -10%, P. Evasion -2, P. Atk. +18%, M. Atk. +10%, Atk. Spd. +5%, Casting Spd. +5%, Speed +5. -->
+		<!-- Level 3: P. Def. -8%, M. Def. -16%, P. Evasion -4, P. Atk. +24%, M. Atk. +16%, Atk. Spd. +8%, Casting Spd. +8%, Speed +8. -->
 		<icon>icon.skill1062</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -3151,19 +3179,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4586" toLevel="12" name="Decrease Evasion">
-		<!-- Level 1: Evasion decreases momentarily. Effect 1. -->
-		<!-- Level 2: Evasion decreases momentarily. Effect 2. -->
-		<!-- Level 3: Evasion decreases momentarily. Effect 2. -->
-		<!-- Level 4: Evasion decreases momentarily. Effect 3. -->
-		<!-- Level 5: Evasion decreases momentarily. Effect 3. -->
-		<!-- Level 6: Evasion decreases momentarily. Effect 3. -->
-		<!-- Level 7: Evasion decreases momentarily. Effect 3. -->
-		<!-- Level 8: Evasion decreases momentarily. Effect 3. -->
-		<!-- Level 9: Evasion decreases momentarily. Effect 3. -->
-		<!-- Level 10: Evasion decreases momentarily. Effect 3. -->
-		<!-- Level 11: Evasion decreases momentarily. Effect 3. -->
-		<!-- Level 12: Evasion decreases momentarily. Effect 3. -->
+	<skill id="4586" toLevel="12" name="Decrease P. Evasion">
+		<!-- Immediately P. Evasion -10. -->
 		<icon>icon.skill1222</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -3209,19 +3226,33 @@
 			<value level="12">95</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">13</value>
-			<value level="2">20</value>
-			<value level="3">27</value>
-			<value level="4">35</value>
-			<value level="5">45</value>
-			<value level="6">55</value>
-			<value level="7">65</value>
-			<value level="8">69</value>
-			<value level="9">73</value>
-			<value level="10">77</value>
-			<value level="11">78</value>
-			<value level="12">83</value>
+			<value level="1">10</value>
+			<value level="2">16</value>
+			<value level="3">22</value>
+			<value level="4">28</value>
+			<value level="5">36</value>
+			<value level="6">44</value>
+			<value level="7">52</value>
+			<value level="8">55</value>
+			<value level="9">58</value>
+			<value level="10">66</value>
+			<value level="11">62</value>
+			<value level="12">62</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">3</value>
+			<value level="2">4</value>
+			<value level="3">5</value>
+			<value level="4">7</value>
+			<value level="5">9</value>
+			<value level="6">11</value>
+			<value level="7">13</value>
+			<value level="8">14</value>
+			<value level="9">15</value>
+			<value level="10">17</value>
+			<value level="11">15</value>
+			<value level="12">16</value>
+		</mpInitialConsume>
 		<reuseDelay>8000</reuseDelay>
 		<effects>
 			<effect name="PhysicalEvasion">
@@ -3244,18 +3275,7 @@
 		</effects>
 	</skill>
 	<skill id="4587" toLevel="12" name="Decrease P. Atk.">
-		<!-- Level 1: P. Atk. decreases momentarily. Effect 1. -->
-		<!-- Level 2: P. Atk. decreases momentarily. Effect 2. -->
-		<!-- Level 3: P. Atk. decreases momentarily. Effect 2. -->
-		<!-- Level 4: P. Atk. decreases momentarily. Effect 3. -->
-		<!-- Level 5: P. Atk. decreases momentarily. Effect 3. -->
-		<!-- Level 6: P. Atk. decreases momentarily. Effect 3. -->
-		<!-- Level 7: P. Atk. decreases momentarily. Effect 3. -->
-		<!-- Level 8: P. Atk. decreases momentarily. Effect 3. -->
-		<!-- Level 9: P. Atk. decreases momentarily. Effect 3. -->
-		<!-- Level 10: P. Atk. decreases momentarily. Effect 3. -->
-		<!-- Level 11: P. Atk. decreases momentarily. Effect 3. -->
-		<!-- Level 12: P. Atk. decreases momentarily. Effect 3. -->
+		<!-- Immediately P. Atk. -17%. -->
 		<icon>icon.skill4037</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -3303,19 +3323,33 @@
 			<value level="12">95</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">18</value>
-			<value level="2">29</value>
-			<value level="3">40</value>
-			<value level="4">53</value>
-			<value level="5">68</value>
-			<value level="6">83</value>
-			<value level="7">98</value>
-			<value level="8">104</value>
-			<value level="9">109</value>
-			<value level="10">113</value>
-			<value level="11">115</value>
-			<value level="12">117</value>
+			<value level="1">14</value>
+			<value level="2">23</value>
+			<value level="3">32</value>
+			<value level="4">42</value>
+			<value level="5">54</value>
+			<value level="6">66</value>
+			<value level="7">78</value>
+			<value level="8">83</value>
+			<value level="9">87</value>
+			<value level="10">90</value>
+			<value level="11">92</value>
+			<value level="12">94</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">4</value>
+			<value level="2">6</value>
+			<value level="3">8</value>
+			<value level="4">11</value>
+			<value level="5">14</value>
+			<value level="6">17</value>
+			<value level="7">20</value>
+			<value level="8">21</value>
+			<value level="9">22</value>
+			<value level="10">23</value>
+			<value level="11">23</value>
+			<value level="12">23</value>
+		</mpInitialConsume>
 		<reuseDelay>8000</reuseDelay>
 		<effects>
 			<effect name="PhysicalAttack">
@@ -3337,7 +3371,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4588" toLevel="2" name="Berserker Haste">
+	<skill id="4588" toLevel="2" name="Berserker's Haste">
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -3421,18 +3455,7 @@
 		</effects>
 	</skill>
 	<skill id="4589" toLevel="12" name="Decrease Speed">
-		<!-- Level 1: Speed decreases momentarily. Effect 1. -->
-		<!-- Level 2: Speed decreases momentarily. Effect 2. -->
-		<!-- Level 3: Speed decreases momentarily. Effect 2. -->
-		<!-- Level 4: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 5: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 6: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 7: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 8: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 9: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 10: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 11: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 12: Speed decreases momentarily. Effect 3. -->
+		<!-- Momentarily the target's Speed -10%. -->
 		<icon>icon.skill1160</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -3482,20 +3505,35 @@
 			<value level="12">95</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">35</value>
-			<value level="2">58</value>
-			<value level="3">79</value>
-			<value level="4">105</value>
-			<value level="5">135</value>
-			<value level="6">165</value>
-			<value level="7">194</value>
-			<value level="8">207</value>
-			<value level="9">217</value>
-			<value level="10">224</value>
-			<value level="11">229</value>
-			<value level="12">233</value>
+			<value level="1">28</value>
+			<value level="2">46</value>
+			<value level="3">63</value>
+			<value level="4">84</value>
+			<value level="5">108</value>
+			<value level="6">132</value>
+			<value level="7">155</value>
+			<value level="8">166</value>
+			<value level="9">174</value>
+			<value level="10">179</value>
+			<value level="11">183</value>
+			<value level="12">186</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">7</value>
+			<value level="2">12</value>
+			<value level="3">16</value>
+			<value level="4">21</value>
+			<value level="5">27</value>
+			<value level="6">33</value>
+			<value level="7">39</value>
+			<value level="8">41</value>
+			<value level="9">43</value>
+			<value level="10">45</value>
+			<value level="11">46</value>
+			<value level="12">47</value>
+		</mpInitialConsume>
 		<reuseDelay>8000</reuseDelay>
+		<trait>SUPPRESSION</trait>
 		<effects>
 			<effect name="Speed">
 				<amount>
@@ -3517,18 +3555,7 @@
 		</effects>
 	</skill>
 	<skill id="4590" toLevel="12" name="Decrease Speed">
-		<!-- Level 1: Speed decreases momentarily. Effect 1. -->
-		<!-- Level 2: Speed decreases momentarily. Effect 2. -->
-		<!-- Level 3: Speed decreases momentarily. Effect 2. -->
-		<!-- Level 4: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 5: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 6: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 7: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 8: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 9: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 10: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 11: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 12: Speed decreases momentarily. Effect 3. -->
+		<!-- Momentarily the target's Speed -10%. -->
 		<icon>icon.skill1160</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -3579,19 +3606,34 @@
 			<value level="12">95</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">35</value>
-			<value level="2">58</value>
-			<value level="3">79</value>
-			<value level="4">105</value>
-			<value level="5">135</value>
-			<value level="6">165</value>
-			<value level="7">194</value>
-			<value level="8">207</value>
-			<value level="9">217</value>
-			<value level="10">224</value>
-			<value level="11">229</value>
-			<value level="12">233</value>
+			<value level="1">14</value>
+			<value level="2">23</value>
+			<value level="3">32</value>
+			<value level="4">42</value>
+			<value level="5">54</value>
+			<value level="6">66</value>
+			<value level="7">78</value>
+			<value level="8">83</value>
+			<value level="9">87</value>
+			<value level="10">90</value>
+			<value level="11">92</value>
+			<value level="12">94</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">4</value>
+			<value level="2">6</value>
+			<value level="3">8</value>
+			<value level="4">11</value>
+			<value level="5">14</value>
+			<value level="6">17</value>
+			<value level="7">20</value>
+			<value level="8">21</value>
+			<value level="9">22</value>
+			<value level="10">23</value>
+			<value level="11">23</value>
+			<value level="12">23</value>
+		</mpInitialConsume>
+		<trait>SUPPRESSION</trait>
 		<effects>
 			<effect name="Speed">
 				<amount>
@@ -3613,18 +3655,7 @@
 		</effects>
 	</skill>
 	<skill id="4591" toLevel="12" name="Decrease Speed">
-		<!-- Level 1: Speed decreases momentarily. Effect 1. -->
-		<!-- Level 2: Speed decreases momentarily. Effect 2. -->
-		<!-- Level 3: Speed decreases momentarily. Effect 2. -->
-		<!-- Level 4: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 5: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 6: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 7: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 8: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 9: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 10: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 11: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 12: Speed decreases momentarily. Effect 3. -->
+		<!-- Momentarily the target's Speed -10%. -->
 		<icon>icon.skill1160</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -3675,19 +3706,34 @@
 			<value level="12">95</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">35</value>
-			<value level="2">58</value>
-			<value level="3">79</value>
-			<value level="4">105</value>
-			<value level="5">135</value>
-			<value level="6">165</value>
-			<value level="7">194</value>
-			<value level="8">207</value>
-			<value level="9">217</value>
-			<value level="10">224</value>
-			<value level="11">229</value>
-			<value level="12">233</value>
+			<value level="1">28</value>
+			<value level="2">46</value>
+			<value level="3">63</value>
+			<value level="4">84</value>
+			<value level="5">108</value>
+			<value level="6">132</value>
+			<value level="7">155</value>
+			<value level="8">166</value>
+			<value level="9">174</value>
+			<value level="10">179</value>
+			<value level="11">183</value>
+			<value level="12">186</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">7</value>
+			<value level="2">12</value>
+			<value level="3">16</value>
+			<value level="4">21</value>
+			<value level="5">27</value>
+			<value level="6">33</value>
+			<value level="7">39</value>
+			<value level="8">41</value>
+			<value level="9">43</value>
+			<value level="10">45</value>
+			<value level="11">46</value>
+			<value level="12">47</value>
+		</mpInitialConsume>
+		<trait>SUPPRESSION</trait>
 		<effects>
 			<effect name="Speed">
 				<amount>
@@ -3708,19 +3754,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4592" toLevel="12" name="Decrease P. Def.">
-		<!-- Level 1: P. Def. decreases momentarily. Effect 1. -->
-		<!-- Level 2: P. Def. decreases momentarily. Effect 2. -->
-		<!-- Level 3: P. Def. decreases momentarily. Effect 2. -->
-		<!-- Level 4: P. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 5: P. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 6: P. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 7: P. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 8: P. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 9: P. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 10: P. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 11: P. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 12: P. Def. decreases momentarily. Effect 3. -->
+	<skill id="4592" toLevel="12" name="P. Def. Reduction">
+		<!-- P. Def. is decreased. -->
 		<icon>icon.skill0122</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -3768,19 +3803,33 @@
 			<value level="12">95</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">24</value>
-			<value level="2">39</value>
-			<value level="3">53</value>
-			<value level="4">70</value>
-			<value level="5">90</value>
-			<value level="6">110</value>
-			<value level="7">130</value>
-			<value level="8">138</value>
-			<value level="9">145</value>
-			<value level="10">150</value>
-			<value level="11">153</value>
-			<value level="12">155</value>
+			<value level="1">19</value>
+			<value level="2">31</value>
+			<value level="3">42</value>
+			<value level="4">56</value>
+			<value level="5">72</value>
+			<value level="6">88</value>
+			<value level="7">104</value>
+			<value level="8">110</value>
+			<value level="9">116</value>
+			<value level="10">120</value>
+			<value level="11">122</value>
+			<value level="12">124</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">5</value>
+			<value level="2">8</value>
+			<value level="3">11</value>
+			<value level="4">14</value>
+			<value level="5">18</value>
+			<value level="6">22</value>
+			<value level="7">26</value>
+			<value level="8">28</value>
+			<value level="9">29</value>
+			<value level="10">30</value>
+			<value level="11">31</value>
+			<value level="12">31</value>
+		</mpInitialConsume>
 		<reuseDelay>8000</reuseDelay>
 		<effects>
 			<effect name="PhysicalDefence">
@@ -3802,19 +3851,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4593" toLevel="12" name="Decrease P. Def.">
-		<!-- Level 1: P. Def. decreases momentarily. Effect 1. -->
-		<!-- Level 2: P. Def. decreases momentarily. Effect 2. -->
-		<!-- Level 3: P. Def. decreases momentarily. Effect 2. -->
-		<!-- Level 4: P. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 5: P. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 6: P. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 7: P. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 8: P. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 9: P. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 10: P. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 11: P. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 12: P. Def. decreases momentarily. Effect 3. -->
+	<skill id="4593" toLevel="12" name="P. Def. Reduction">
+		<!-- P. Def. is decreased. -->
 		<icon>icon.skill0122</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -3863,19 +3901,33 @@
 			<value level="12">95</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">24</value>
-			<value level="2">39</value>
-			<value level="3">53</value>
-			<value level="4">70</value>
-			<value level="5">90</value>
-			<value level="6">110</value>
-			<value level="7">130</value>
-			<value level="8">138</value>
-			<value level="9">145</value>
-			<value level="10">150</value>
-			<value level="11">153</value>
-			<value level="12">155</value>
+			<value level="1">10</value>
+			<value level="2">16</value>
+			<value level="3">22</value>
+			<value level="4">28</value>
+			<value level="5">36</value>
+			<value level="6">44</value>
+			<value level="7">52</value>
+			<value level="8">55</value>
+			<value level="9">58</value>
+			<value level="10">60</value>
+			<value level="11">62</value>
+			<value level="12">62</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">3</value>
+			<value level="2">4</value>
+			<value level="3">5</value>
+			<value level="4">7</value>
+			<value level="5">9</value>
+			<value level="6">11</value>
+			<value level="7">13</value>
+			<value level="8">14</value>
+			<value level="9">15</value>
+			<value level="10">15</value>
+			<value level="11">15</value>
+			<value level="12">16</value>
+		</mpInitialConsume>
 		<effects>
 			<effect name="PhysicalDefence">
 				<amount>
@@ -3896,19 +3948,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4594" toLevel="12" name="Decrease P. Def.">
-		<!-- Level 1: P. Def. decreases momentarily. Effect 1. -->
-		<!-- Level 2: P. Def. decreases momentarily. Effect 2. -->
-		<!-- Level 3: P. Def. decreases momentarily. Effect 2. -->
-		<!-- Level 4: P. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 5: P. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 6: P. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 7: P. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 8: P. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 9: P. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 10: P. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 11: P. Def. decreases momentarily. Effect 3. -->
-		<!-- Level 12: P. Def. decreases momentarily. Effect 3. -->
+	<skill id="4594" toLevel="12" name="P. Def. Reduction">
+		<!-- P. Def. is decreased. -->
 		<icon>icon.skill0122</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -3957,19 +3998,33 @@
 			<value level="12">95</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">24</value>
-			<value level="2">39</value>
-			<value level="3">53</value>
-			<value level="4">70</value>
-			<value level="5">90</value>
-			<value level="6">110</value>
-			<value level="7">130</value>
-			<value level="8">138</value>
-			<value level="9">145</value>
-			<value level="10">150</value>
-			<value level="11">153</value>
-			<value level="12">155</value>
+			<value level="1">19</value>
+			<value level="2">31</value>
+			<value level="3">42</value>
+			<value level="4">56</value>
+			<value level="5">72</value>
+			<value level="6">88</value>
+			<value level="7">104</value>
+			<value level="8">110</value>
+			<value level="9">116</value>
+			<value level="10">120</value>
+			<value level="11">122</value>
+			<value level="12">124</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">5</value>
+			<value level="2">8</value>
+			<value level="3">11</value>
+			<value level="4">14</value>
+			<value level="5">18</value>
+			<value level="6">22</value>
+			<value level="7">26</value>
+			<value level="8">28</value>
+			<value level="9">29</value>
+			<value level="10">30</value>
+			<value level="11">31</value>
+			<value level="12">31</value>
+		</mpInitialConsume>
 		<effects>
 			<effect name="PhysicalDefence">
 				<amount>
@@ -3990,7 +4045,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4595" toLevel="3" name="Acumen Shield">
+	<skill id="4595" toLevel="3" name="Acumen+Shield">
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -4045,18 +4100,7 @@
 		</effects>
 	</skill>
 	<skill id="4596" toLevel="12" name="Bleed">
-		<!-- Level 1: Causes target to bleed, momentarily reducing HP. Effect 2. -->
-		<!-- Level 2: Causes target to bleed, momentarily reducing HP. Effect 3. -->
-		<!-- Level 3: Causes target to bleed, momentarily reducing HP. Effect 4. -->
-		<!-- Level 4: Causes target to bleed, momentarily reducing HP. Effect 5. -->
-		<!-- Level 5: Causes target to bleed, momentarily reducing HP. Effect 6. -->
-		<!-- Level 6: Causes target to bleed, momentarily reducing HP. Effect 7. -->
-		<!-- Level 7: Causes target to bleed, momentarily reducing HP. Effect 8. -->
-		<!-- Level 8: Causes target to bleed, momentarily reducing HP. Effect 8. -->
-		<!-- Level 9: Causes target to bleed, momentarily reducing HP. Effect 9. -->
-		<!-- Level 10: Causes target to bleed, momentarily reducing HP. Effect 9. -->
-		<!-- Level 11: Causes target to bleed, momentarily reducing HP. Effect 10. -->
-		<!-- Level 12: Causes target to bleed, momentarily reducing HP. Effect 10. -->
+		<!-- Inflicts Bleed on the target and decreases HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -4103,22 +4147,36 @@
 			<value level="12">95</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">29</value>
-			<value level="2">47</value>
-			<value level="3">64</value>
-			<value level="4">88</value>
-			<value level="5">113</value>
-			<value level="6">138</value>
-			<value level="7">162</value>
-			<value level="8">173</value>
-			<value level="9">180</value>
-			<value level="10">188</value>
-			<value level="11">192</value>
-			<value level="12">194</value>
+			<value level="1">23</value>
+			<value level="2">38</value>
+			<value level="3">52</value>
+			<value level="4">70</value>
+			<value level="5">90</value>
+			<value level="6">110</value>
+			<value level="7">130</value>
+			<value level="8">138</value>
+			<value level="9">144</value>
+			<value level="10">150</value>
+			<value level="11">154</value>
+			<value level="12">155</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">6</value>
+			<value level="2">9</value>
+			<value level="3">13</value>
+			<value level="4">18</value>
+			<value level="5">23</value>
+			<value level="6">28</value>
+			<value level="7">32</value>
+			<value level="8">35</value>
+			<value level="9">36</value>
+			<value level="10">38</value>
+			<value level="11">38</value>
+			<value level="12">39</value>
+		</mpInitialConsume>
 		<reuseDelay>8000</reuseDelay>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -4140,18 +4198,7 @@
 		</effects>
 	</skill>
 	<skill id="4597" toLevel="12" name="Bleed">
-		<!-- Level 1: Causes target to bleed, momentarily reducing HP. Effect 2. -->
-		<!-- Level 2: Causes target to bleed, momentarily reducing HP. Effect 3. -->
-		<!-- Level 3: Causes target to bleed, momentarily reducing HP. Effect 4. -->
-		<!-- Level 4: Causes target to bleed, momentarily reducing HP. Effect 5. -->
-		<!-- Level 5: Causes target to bleed, momentarily reducing HP. Effect 6. -->
-		<!-- Level 6: Causes target to bleed, momentarily reducing HP. Effect 7. -->
-		<!-- Level 7: Causes target to bleed, momentarily reducing HP. Effect 8. -->
-		<!-- Level 8: Causes target to bleed, momentarily reducing HP. Effect 8. -->
-		<!-- Level 9: Causes target to bleed, momentarily reducing HP. Effect 9. -->
-		<!-- Level 10: Causes target to bleed, momentarily reducing HP. Effect 9. -->
-		<!-- Level 11: Causes target to bleed, momentarily reducing HP. Effect 10. -->
-		<!-- Level 12: Causes target to bleed, momentarily reducing HP. Effect 10. -->
+		<!-- Inflicts Bleed on the target and decreases HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -4199,21 +4246,35 @@
 			<value level="12">95</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">20</value>
-			<value level="2">34</value>
-			<value level="3">47</value>
-			<value level="4">63</value>
-			<value level="5">82</value>
-			<value level="6">100</value>
-			<value level="7">117</value>
-			<value level="8">124</value>
-			<value level="9">130</value>
-			<value level="10">135</value>
-			<value level="11">138</value>
-			<value level="12">140</value>
+			<value level="1">16</value>
+			<value level="2">27</value>
+			<value level="3">38</value>
+			<value level="4">50</value>
+			<value level="5">66</value>
+			<value level="6">80</value>
+			<value level="7">94</value>
+			<value level="8">99</value>
+			<value level="9">104</value>
+			<value level="10">108</value>
+			<value level="11">110</value>
+			<value level="12">112</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">4</value>
+			<value level="2">7</value>
+			<value level="3">9</value>
+			<value level="4">13</value>
+			<value level="5">16</value>
+			<value level="6">20</value>
+			<value level="7">23</value>
+			<value level="8">25</value>
+			<value level="9">26</value>
+			<value level="10">27</value>
+			<value level="11">28</value>
+			<value level="12">28</value>
+		</mpInitialConsume>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -4235,18 +4296,7 @@
 		</effects>
 	</skill>
 	<skill id="4598" toLevel="12" name="Bleed">
-		<!-- Level 1: Causes target to bleed, momentarily reducing HP. Effect 2. -->
-		<!-- Level 2: Causes target to bleed, momentarily reducing HP. Effect 3. -->
-		<!-- Level 3: Causes target to bleed, momentarily reducing HP. Effect 4. -->
-		<!-- Level 4: Causes target to bleed, momentarily reducing HP. Effect 5. -->
-		<!-- Level 5: Causes target to bleed, momentarily reducing HP. Effect 6. -->
-		<!-- Level 6: Causes target to bleed, momentarily reducing HP. Effect 7. -->
-		<!-- Level 7: Causes target to bleed, momentarily reducing HP. Effect 8. -->
-		<!-- Level 8: Causes target to bleed, momentarily reducing HP. Effect 8. -->
-		<!-- Level 9: Causes target to bleed, momentarily reducing HP. Effect 9. -->
-		<!-- Level 10: Causes target to bleed, momentarily reducing HP. Effect 9. -->
-		<!-- Level 11: Causes target to bleed, momentarily reducing HP. Effect 10. -->
-		<!-- Level 12: Causes target to bleed, momentarily reducing HP. Effect 10. -->
+		<!-- Inflicts Bleed on the target and decreases HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -4294,21 +4344,35 @@
 			<value level="12">95</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">20</value>
-			<value level="2">34</value>
-			<value level="3">47</value>
-			<value level="4">63</value>
-			<value level="5">82</value>
-			<value level="6">100</value>
-			<value level="7">117</value>
-			<value level="8">124</value>
-			<value level="9">130</value>
-			<value level="10">135</value>
-			<value level="11">138</value>
-			<value level="12">140</value>
+			<value level="1">16</value>
+			<value level="2">27</value>
+			<value level="3">38</value>
+			<value level="4">50</value>
+			<value level="5">66</value>
+			<value level="6">80</value>
+			<value level="7">94</value>
+			<value level="8">99</value>
+			<value level="9">104</value>
+			<value level="10">108</value>
+			<value level="11">110</value>
+			<value level="12">112</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">4</value>
+			<value level="2">7</value>
+			<value level="3">9</value>
+			<value level="4">13</value>
+			<value level="5">16</value>
+			<value level="6">20</value>
+			<value level="7">23</value>
+			<value level="8">25</value>
+			<value level="9">26</value>
+			<value level="10">27</value>
+			<value level="11">28</value>
+			<value level="12">28</value>
+		</mpInitialConsume>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -4330,18 +4394,7 @@
 		</effects>
 	</skill>
 	<skill id="4599" toLevel="12" name="Decrease Speed">
-		<!-- Level 1: Speed decreases momentarily. Effect 1. -->
-		<!-- Level 2: Speed decreases momentarily. Effect 2. -->
-		<!-- Level 3: Speed decreases momentarily. Effect 2. -->
-		<!-- Level 4: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 5: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 6: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 7: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 8: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 9: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 10: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 11: Speed decreases momentarily. Effect 3. -->
-		<!-- Level 12: Speed decreases momentarily. Effect 3. -->
+		<!-- Speed decreased temporarily. -->
 		<icon>icon.skill1160</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -4402,6 +4455,7 @@
 			<value level="12">244</value>
 		</mpConsume>
 		<reuseDelay>6000</reuseDelay>
+		<trait>SUPPRESSION</trait>
 		<effects>
 			<effect name="Speed">
 				<amount>

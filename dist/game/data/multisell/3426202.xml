@@ -5,16 +5,66 @@
 	</npcs>
 	<item>
 		<!-- Sibi's Coin -->
-		<ingredient id="49783" count="50" /> <!-- Sibi's Coin -->
-		<production id="6658" count="1" chance="1" /> <!-- Baium Ring -->
-		<production id="8752" count="1" chance="1" /> <!-- High Grade Life Stone lvl - 76 -->
-		<production id="6662" count="1" chance="1" /> <!-- Ring of Core -->
-		<production id="6661" count="1" chance="1" /> <!-- Orfen's Earring -->
-		<production id="37520" count="1" chance="1" /> <!-- Baium Soul Ring -->
-		<production id="14902" count="1" chance="1" /> <!-- Sealed Magic Rune Clip -->
-		<production id="49783" count="50" chance="9" /> <!-- Sibi's Coin -->
-		<production id="49783" count="30" chance="14" /> <!-- Sibi's Coin -->
-		<production id="49783" count="15" chance="31" /> <!-- Sibi's Coin -->
-		<production id="49783" count="5" chance="40" /> <!-- Sibi's Coin -->
+		<ingredient id="57" count="10000000" /> <!-- Adena -->
+		<ingredient id="49783" count="100" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+		<production id="94354" count="1" chance="1" /> <!-- +5 Talisman of Authority Pack - Sealed -->
+		<production id="92456" count="1" chance="1" /> <!-- +6 Talisman of Eva Pack - Sealed -->
+		<production id="92465" count="1" chance="1" /> <!-- +6 Talisman of Speed Pack - Sealed -->
+		<production id="92449" count="1" chance="1" /> <!-- +7 Talisman of Aden Pack - Sealed -->
+		<production id="93253" count="1" chance="2" /> <!-- +4 Talisman Crafting - Sealed -->
+		<production id="91076" count="50" chance="2" /> <!-- Venir's Talisman Fragment -->
+		<production id="97538" count="1" chance="3" /> <!-- Package: Talisman Bracelet Lv. 4 - Sealed -->
+		<production id="49783" count="50" chance="1" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+		<production id="49783" count="30" chance="15" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+		<production id="49783" count="20" chance="25" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+		<production id="49783" count="5" chance="39" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+	</item>
+	<item>
+		<!-- Sibi's Coin -->
+		<ingredient id="57" count="30000000" /> <!-- Adena -->
+		<ingredient id="49783" count="100" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+		<production id="93728" count="1" chance="1" /> <!-- +6 Dragon Belt Pack - Sealed -->
+		<production id="96926" count="1" chance="1" /> <!-- Package: +6 Circlet of Hero - Sealed -->
+		<production id="98183" count="1" chance="1" /> <!-- Package: +7 Cloak of Protection - Sealed -->
+		<production id="93726" count="1" chance="1" /> <!-- +4 Dragon Belt Pack - Sealed -->
+		<production id="94775" count="1" chance="2" /> <!-- Package: +4 Circlet of Hero - Sealed -->
+		<production id="96624" count="1" chance="2" /> <!-- Package: +5 Cloak of Protection - Sealed -->
+		<production id="97597" count="100" chance="3" /> <!-- Selected Jewel Coupon - Sealed -->
+		<production id="49783" count="50" chance="1" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+		<production id="49783" count="30" chance="15" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+		<production id="49783" count="20" chance="25" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+		<production id="49783" count="5" chance="39" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+	</item>
+	<item>
+		<!-- Sibi's Coin -->
+		<ingredient id="57" count="50000000" /> <!-- Adena -->
+		<ingredient id="49783" count="200" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+		<production id="95333" count="1" chance="1" /> <!-- Frintezza's Necklace - Sealed -->
+		<production id="95330" count="1" chance="1" /> <!-- Baium's Ring - Sealed -->
+		<production id="95331" count="1" chance="1" /> <!-- Zaken's Earring - Sealed -->
+		<production id="95327" count="1" chance="1" /> <!-- Queen Ant's Ring - Sealed -->
+		<production id="95328" count="1" chance="1" /> <!-- Orfen's Earring - Sealed -->
+		<production id="95329" count="1" chance="1" /> <!-- Ring of Core - Sealed -->
+		<production id="94219" count="50" chance="1" /> <!-- Boss' Accessory Fragment (Time-limited) - Sealed -->
+		<production id="49783" count="50" chance="1" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+		<production id="49783" count="30" chance="15" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+		<production id="49783" count="20" chance="25" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+		<production id="49783" count="5" chance="43" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+	</item>
+	<item>
+		<!-- Sibi's Coin -->
+		<ingredient id="57" count="50000000" /> <!-- Adena -->
+		<ingredient id="49783" count="200" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+		<production id="98556" count="1" chance="1" /> <!-- Manager's Doll Coupon Lv. 2 (Time-limited) - Sealed -->
+		<production id="94509" count="1" chance="1" /> <!-- Frintezza Doll Lv. 1 - Sealed -->
+		<production id="94645" count="1" chance="1" /> <!-- Zaken Doll Lv. 1 - Sealed -->
+		<production id="94153" count="1" chance="1" /> <!-- Baium Doll Lv. 1 - Sealed -->
+		<production id="94154" count="1" chance="1" /> <!-- Queen Ant Doll Lv. 1 - Sealed -->
+		<production id="94155" count="1" chance="1" /> <!-- Orfen Doll Lv. 1 - Sealed -->
+		<production id="94648" count="1" chance="1" /> <!-- Core Doll Lv. 1 - Sealed -->
+		<production id="49783" count="50" chance="1" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+		<production id="49783" count="30" chance="15" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+		<production id="49783" count="20" chance="25" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
+		<production id="49783" count="5" chance="43" /> <!-- Sibi's Coin (Time-limited) - Sealed -->
 	</item>
 </list>

@@ -17,10 +17,9 @@
 package handlers.actions.user;
 
 import org.l2jmobius.gameserver.data.holders.ActionDataHolder;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.Summon;
 import org.l2jmobius.gameserver.handler.IActionUserHandler;
-import org.l2jmobius.gameserver.model.WorldObject;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.Summon;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 
 /**
@@ -39,7 +38,7 @@ public class UnsummonServitor implements IActionUserHandler
 			{
 				if (s.isBetrayed())
 				{
-					player.sendPacket(SystemMessageId.YOUR_PET_SERVITOR_IS_UNRESPONSIVE_AND_WILL_NOT_OBEY_ANY_ORDERS);
+					player.sendPacket(SystemMessageId.YOUR_SERVITOR_IS_UNRESPONSIVE_AND_WILL_NOT_OBEY_ANY_ORDERS);
 					canUnsummon = false;
 					break;
 				}
@@ -53,20 +52,18 @@ public class UnsummonServitor implements IActionUserHandler
 			
 			if (canUnsummon)
 			{
-				final WorldObject target = player.getTarget();
-				if ((target != null) && target.isSummon() && (target.asSummon().getOwner() == player) && !target.isPet())
-				{
-					target.asSummon().unSummon(player);
-				}
-				else
-				{
-					player.getServitors().values().forEach(s -> s.unSummon(player));
-				}
+				player.getServitors().values().forEach(s -> s.unSummon(player));
 			}
 		}
 		else
 		{
 			player.sendPacket(SystemMessageId.YOU_DO_NOT_HAVE_A_SERVITOR);
 		}
+	}
+	
+	@Override
+	public boolean isPetAction()
+	{
+		return true;
 	}
 }

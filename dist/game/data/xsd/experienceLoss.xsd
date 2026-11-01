@@ -3,7 +3,7 @@
 	<xs:element name="list">
 		<xs:complexType>
 			<xs:sequence minOccurs="1" maxOccurs="1">
-				<xs:element name="experience" minOccurs="1" maxOccurs="111">
+				<xs:element name="experience" minOccurs="1" maxOccurs="107">
 					<xs:complexType>
 						<xs:attribute name="level" use="required" type="xs:byte" />
 						<xs:attribute name="val" use="required" type="xs:float" />

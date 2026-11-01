@@ -16,11 +16,10 @@
  */
 package handlers.actions.user;
 
-import org.l2jmobius.gameserver.ai.Intention;
 import org.l2jmobius.gameserver.data.holders.ActionDataHolder;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.Summon;
 import org.l2jmobius.gameserver.handler.IActionUserHandler;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.Summon;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 
 /**
@@ -46,14 +45,20 @@ public class ServitorMove implements IActionUserHandler
 				{
 					if (summon.isBetrayed())
 					{
-						player.sendPacket(SystemMessageId.YOUR_PET_SERVITOR_IS_UNRESPONSIVE_AND_WILL_NOT_OBEY_ANY_ORDERS);
+						player.sendPacket(SystemMessageId.YOUR_SERVITOR_IS_UNRESPONSIVE_AND_WILL_NOT_OBEY_ANY_ORDERS);
 						return;
 					}
 					
 					summon.setFollowStatus(false);
-					summon.getAI().setIntention(Intention.MOVE_TO, player.getTarget().getLocation());
+					summon.getAI().setIntentionMoveTo(player.getTarget().getLocation());
 				}
 			}
 		}
+	}
+	
+	@Override
+	public boolean isPetAction()
+	{
+		return true;
 	}
 }

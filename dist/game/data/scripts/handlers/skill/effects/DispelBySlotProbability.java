@@ -20,23 +20,23 @@
  */
 package handlers.skill.effects;
 
+import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Set;
 
 import org.l2jmobius.commons.threads.ThreadPool;
 import org.l2jmobius.commons.util.Rnd;
 import org.l2jmobius.gameserver.config.custom.CancelReturnConfig;
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.actor.holders.creature.EffectList;
-import org.l2jmobius.gameserver.model.effects.AbstractEffect;
-import org.l2jmobius.gameserver.model.effects.EffectType;
-import org.l2jmobius.gameserver.model.item.instance.Item;
-import org.l2jmobius.gameserver.model.skill.AbnormalType;
-import org.l2jmobius.gameserver.model.skill.BuffInfo;
-import org.l2jmobius.gameserver.model.skill.Skill;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.actor.holders.creature.EffectList;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
+import org.l2jmobius.gameserver.mechanics.effects.AbstractEffect;
+import org.l2jmobius.gameserver.mechanics.effects.EffectType;
+import org.l2jmobius.gameserver.mechanics.skill.AbnormalType;
+import org.l2jmobius.gameserver.mechanics.skill.BuffInfo;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * Dispel By Slot Probability effect implementation.
@@ -55,7 +55,24 @@ public class DispelBySlotProbability extends AbstractEffect
 		
 		for (String slot : dispelEffects)
 		{
-			_dispelAbnormals.add(Enum.valueOf(AbnormalType.class, slot));
+			final AbnormalType abnormalType = Enum.valueOf(AbnormalType.class, slot);
+			if (abnormalType.equals(AbnormalType.STAT_SKILL) //
+				|| abnormalType.equals(AbnormalType.POWER_STAT) //
+				|| abnormalType.equals(AbnormalType.STAT_SKILL_COMBAT) //
+				|| abnormalType.equals(AbnormalType.STAT_SKILL_PDEF) //
+				|| abnormalType.equals(AbnormalType.STAT_SKILL_MDEF) //
+				|| abnormalType.equals(AbnormalType.STAT_SKILL_PATK) //
+				|| abnormalType.equals(AbnormalType.STAT_SKILL_MATK) //
+				|| abnormalType.equals(AbnormalType.STAT_SKILL_STR) //
+				|| abnormalType.equals(AbnormalType.STAT_SKILL_DEX) //
+				|| abnormalType.equals(AbnormalType.STAT_SKILL_INT) //
+				|| abnormalType.equals(AbnormalType.STAT_SKILL_WIT) //
+				|| abnormalType.equals(AbnormalType.STAT_SKILL_CON))
+			{
+				continue;
+			}
+			
+			_dispelAbnormals.add(abnormalType);
 		}
 	}
 	
@@ -98,7 +115,7 @@ public class DispelBySlotProbability extends AbstractEffect
 		}
 		
 		final EffectList effectList = effected.getEffectList();
-		final List<BuffInfo> canceled = new LinkedList<>();
+		final List<BuffInfo> canceled = new ArrayList<>();
 		
 		effectList.stopEffects(info ->
 		{

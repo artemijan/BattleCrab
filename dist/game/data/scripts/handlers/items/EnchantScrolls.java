@@ -20,11 +20,11 @@
  */
 package handlers.items;
 
+import org.l2jmobius.gameserver.entity.actor.Playable;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.request.EnchantItemRequest;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
 import org.l2jmobius.gameserver.handler.IItemHandler;
-import org.l2jmobius.gameserver.model.actor.Playable;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.request.EnchantItemRequest;
-import org.l2jmobius.gameserver.model.item.instance.Item;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 import org.l2jmobius.gameserver.network.serverpackets.ChooseInventoryItem;
 
@@ -35,14 +35,14 @@ public class EnchantScrolls implements IItemHandler
 	{
 		if (!playable.isPlayer())
 		{
-			playable.sendPacket(SystemMessageId.YOUR_PET_CANNOT_CARRY_THIS_ITEM);
+			playable.sendPacket(SystemMessageId.THIS_ITEM_CANNOT_BE_TRANSFERRED_TO_A_GUARDIAN);
 			return false;
 		}
 		
 		final Player player = playable.asPlayer();
 		if (player.isMounted())
 		{
-			player.sendPacket(SystemMessageId.INAPPROPRIATE_ENCHANT_CONDITIONS);
+			player.sendPacket(SystemMessageId.AUGMENTATION_REQUIREMENTS_ARE_NOT_FULFILLED);
 			return false;
 		}
 		
@@ -59,7 +59,7 @@ public class EnchantScrolls implements IItemHandler
 		
 		player.addRequest(new EnchantItemRequest(player, item.getObjectId()));
 		player.sendPacket(new ChooseInventoryItem(item.getId()));
-		player.sendPacket(SystemMessageId.SELECT_ITEM_TO_ENCHANT);
+		player.sendPacket(SystemMessageId.SELECT_AN_ITEM_FOR_ENCHANTING);
 		return true;
 	}
 }

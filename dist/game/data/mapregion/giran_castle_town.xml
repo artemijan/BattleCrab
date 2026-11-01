@@ -32,5 +32,18 @@
 		<map X="21" Y="23" />
 		<map X="22" Y="22" />
 		<map X="23" Y="22" />
+		<!-- Heiness region -->
+		<map X="22" Y="23" />
+		<map X="22" Y="24" />
+		<map X="22" Y="25" />
+		<map X="23" Y="23" />
+		<map X="23" Y="24" />
+		<map X="23" Y="25" />
+		<!-- Dragon Valley / Antharas Lair -->
+		<map X="22" Y="21" />
+		<map X="23" Y="21" />
+		<map X="24" Y="21" />
+		<map X="25" Y="21" />
+		<map X="20" Y="15" /> <!-- Ancient Pirates Tomb - Moved from Orc village -->
 	</region>
 </list>

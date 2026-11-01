@@ -5,7 +5,7 @@
 	</npcs>
 	<item>
 		<!-- Adena -->
-		<ingredient count="250000" id="57" />
+		<ingredient count="1719000" id="57" />
 		<!-- Ring of Seal -->
 		<production count="1" id="886" />
 		<production count="1" id="886" />
@@ -17,50 +17,56 @@
 	</item>
 	<item>
 		<!-- Adena -->
-		<ingredient count="500000" id="57" />
-		<!-- Earring of Aid -->
-		<production count="1" id="873" />
-		<production count="1" id="873" />
-		<!-- Ring of Aid -->
-		<production count="1" id="904" />
-		<production count="1" id="904" />
-		<!-- Necklace of Aid -->
-		<production count="1" id="935" />
+		<ingredient count="1340000" id="57" />
+		<!-- Sealed Phoenix Necklace -->
+		<production count="1" id="6323" />
 	</item>
 	<item>
 		<!-- Adena -->
-		<ingredient count="2500000" id="57" />
-		<!-- Phoenix Necklace -->
-		<production count="1" id="11584" />
-		<!-- Phoenix Ring -->
-		<production count="1" id="11585" />
-		<production count="1" id="11585" />
-		<!-- Phoenix Earring -->
-		<production count="1" id="11586" />
-		<production count="1" id="11586" />
+		<ingredient count="1005000" id="57" />
+		<!-- Sealed Phoenix Earring -->
+		<production count="1" id="6324" />
 	</item>
 	<item>
 		<!-- Adena -->
-		<ingredient count="10000000" id="57" />
-		<!-- Tateossian Necklace -->
-		<production count="1" id="11596" />
-		<!-- Tateossian Ring -->
-		<production count="1" id="11597" />
-		<production count="1" id="11597" />
-		<!-- Tateossian Earring -->
-		<production count="1" id="11598" />
-		<production count="1" id="11598" />
+		<ingredient count="670000" id="57" />
+		<!-- Sealed Phoenix Ring -->
+		<production count="1" id="6325" />
 	</item>
 	<item>
 		<!-- Adena -->
-		<ingredient count="38140500" id="57" />
-		<!-- Elegia Ring -->
-		<production count="1" id="15717" />
-		<production count="1" id="15717" />
-		<!-- Elegia Earring -->
-		<production count="1" id="15718" />
-		<production count="1" id="15718" />
-		<!-- Elegia Necklace -->
-		<production count="1" id="15719" />
+		<ingredient count="808000" id="57" />
+		<!-- Adamantite Necklace -->
+		<production count="1" id="918" />
+	</item>
+	<item>
+		<!-- Adena -->
+		<ingredient count="1230000" id="57" />
+		<!-- Black Ore Necklace -->
+		<production count="1" id="926" />
+	</item>
+	<item>
+		<!-- Adena -->
+		<ingredient count="606000" id="57" />
+		<!-- Adamantite Earring -->
+		<production count="1" id="856" />
+	</item>
+	<item>
+		<!-- Adena -->
+		<ingredient count="924000" id="57" />
+		<!-- Black Ore Earring -->
+		<production count="1" id="864" />
+	</item>
+	<item>
+		<!-- Adena -->
+		<ingredient count="404000" id="57" />
+		<!-- Adamantite Ring -->
+		<production count="1" id="887" />
+	</item>
+	<item>
+		<!-- Adena -->
+		<ingredient count="616000" id="57" />
+		<!-- Black Ore Ring -->
+		<production count="1" id="895" />
 	</item>
 </list>

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/items.xsd">
-	<item id="1000" name="Fist010" type="Armor">
-		<set name="icon" val="icon.item_normal07" />
+	<item id="1000" name="Fist010" additionalName="Not Available" type="Armor">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="gloves" />
 		<set name="immediate_effect" val="true" />
@@ -9,87 +10,10 @@
 		<set name="weight" val="60" />
 		<set name="commissionItemType" val="GLOVES" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="6" />
+		<set name="price" val="37" />
 		<stats>
 			<stat type="pDef">9</stat>
 		</stats>
-	</item>
-	<item id="1001" name="Book of Aklantoth - Part 4" type="EtcItem">
-		<set name="icon" val="icon.item_normal07" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="STEEL" />
-		<set name="is_tradable" val="false" />
-		<set name="is_dropable" val="false" />
-		<set name="is_sellable" val="false" />
-		<set name="is_depositable" val="false" />
-		<set name="is_stackable" val="true" />
-		<set name="is_questitem" val="true" />
-	</item>
-	<item id="1002" name="Book of Aklantoth - Part 5" type="EtcItem">
-		<set name="icon" val="icon.item_normal07" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="STEEL" />
-		<set name="is_tradable" val="false" />
-		<set name="is_dropable" val="false" />
-		<set name="is_sellable" val="false" />
-		<set name="is_depositable" val="false" />
-		<set name="is_stackable" val="true" />
-		<set name="is_questitem" val="true" />
-	</item>
-	<item id="1003" name="Book of Aklantoth - Part 6" type="EtcItem">
-		<set name="icon" val="icon.item_normal07" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="STEEL" />
-		<set name="is_tradable" val="false" />
-		<set name="is_dropable" val="false" />
-		<set name="is_sellable" val="false" />
-		<set name="is_depositable" val="false" />
-		<set name="is_stackable" val="true" />
-		<set name="is_questitem" val="true" />
-	</item>
-	<item id="1004" name="Book of Aklantoth - Part 7" type="EtcItem">
-		<set name="icon" val="icon.item_normal07" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="STEEL" />
-		<set name="is_tradable" val="false" />
-		<set name="is_dropable" val="false" />
-		<set name="is_sellable" val="false" />
-		<set name="is_depositable" val="false" />
-		<set name="is_stackable" val="true" />
-		<set name="is_questitem" val="true" />
-	</item>
-	<item id="1005" name="Book of Aklantoth - Part 8" type="EtcItem">
-		<set name="icon" val="icon.item_normal07" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="STEEL" />
-		<set name="is_tradable" val="false" />
-		<set name="is_dropable" val="false" />
-		<set name="is_sellable" val="false" />
-		<set name="is_depositable" val="false" />
-		<set name="is_stackable" val="true" />
-		<set name="is_questitem" val="true" />
-	</item>
-	<item id="1006" name="Book of Aklantoth - Part 9" type="EtcItem">
-		<set name="icon" val="icon.item_normal07" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="STEEL" />
-		<set name="is_tradable" val="false" />
-		<set name="is_dropable" val="false" />
-		<set name="is_sellable" val="false" />
-		<set name="is_depositable" val="false" />
-		<set name="is_stackable" val="true" />
-		<set name="is_questitem" val="true" />
-	</item>
-	<item id="1007" name="Book of Aklantoth - Part 10" type="EtcItem">
-		<set name="icon" val="icon.item_normal07" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="STEEL" />
-		<set name="is_tradable" val="false" />
-		<set name="is_dropable" val="false" />
-		<set name="is_sellable" val="false" />
-		<set name="is_depositable" val="false" />
-		<set name="is_stackable" val="true" />
-		<set name="is_questitem" val="true" />
 	</item>
 	<item id="1008" name="Harrys' 1st Receipt" type="EtcItem">
 		<!-- Receipt Harrys received after ordering tools. Take this and go to Blacksmith Altran. -->
@@ -103,8 +27,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="1009" name="Harrys' 2nd Receipt" type="EtcItem">
-		<!-- The receipt that Harrys has received after placing an order for his tools. Go and gather golem shards needed for creating the tool. -->
+	<item id="1009" name="Harrys' 1st Receipt" type="EtcItem">
+		<!-- A receipt that Harrys has received after placing his order for tools. Collect Golem Shards required for crafting the tools. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -140,7 +64,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="1012" name="Delivery List" type="EtcItem">
-		<!-- Take the heavy wooden box to Trader Jackson. The bolts of cloth to Trader Silvia. Take the clay pot to the warehouse keeper Rant. -->
+		<!-- Take the Heavy Wood Box to Trader Jackson. The Cloth Bundle to Trader Silvia. Take the Clay Pot to the Warehouse Keeper Rant. -->
 		<set name="icon" val="icon.etc_piece_of_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -176,7 +100,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="1015" name="Clay Pot" type="EtcItem">
-		<!-- The clay pot that must be delivered to the warehouse keeper Rant. -->
+		<!-- The clay pot that must be delivered to the Warehouse Keeper Rant. -->
 		<set name="icon" val="icon.etc_oil_pot_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -188,7 +112,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="1016" name="Jackson's Receipt" type="EtcItem">
-		<!-- The receipt that Jackson Has issued upon receiving his wooden box. Take this to Guard Arnold. -->
+		<!-- The receipt that Jackson Has issued upon receiving his heavy wooden box. Take this to Guard Arnold. -->
 		<set name="icon" val="icon.etc_letter_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -212,7 +136,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="1018" name="Rant's Receipt" type="EtcItem">
-		<!-- The receipt issued by Rant upon his receiving of the clay pot. Take this to Guard Arnold. -->
+		<!-- The receipt issued by Warehouse Keeper Rant upon his receiving of the clay pot. Take this to Guard Arnold. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -235,9 +159,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="1020" name="Flame Shard" type="EtcItem">
-		<!-- Fragment of Soulstone of fire. Can be taken from the fire spirit salamander. Give it to Trader Katerina. -->
-		<set name="icon" val="icon.etc_crystal_red_i00" />
+	<item id="1020" name="Flame Shard" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A flame shard from Salamander. Take it to Grocer Katerina. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -247,9 +171,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="1021" name="Ice Shard" type="EtcItem">
-		<!-- Fragment of Elemental stone of water. Can be taken from the water spirit undine. Give to Trader Katerina. -->
-		<set name="icon" val="icon.etc_crystal_blue_i00" />
+	<item id="1021" name="Ice Shard" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. An ice shard from Undine. Take it to Grocer Katerina. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -259,8 +183,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="1022" name="Lilith's Letter" type="EtcItem">
-		<!-- Letter written by Lilith in longing for her lover, separated a thousand years ago. Find out news about her lover for her. -->
+	<item id="1022" name="Lilith' Letter" type="EtcItem">
+		<!-- A letter written by Lilith in longing for her lover who disappeared a thousand years ago. Find out news about her lover for her. -->
 		<set name="icon" val="icon.etc_piece_of_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -272,7 +196,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="1023" name="Teon's Diary" type="EtcItem">
-		<!-- Diary written by Teon in longing for his lover, separated a thousand years ago. Take this to Lilith. -->
+		<!-- A diary written by Teon in longing for his lover. Take it to Lilith. -->
 		<set name="icon" val="icon.etc_spell_books_blue_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -320,7 +244,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="1027" name="Unoren's Receipt" type="EtcItem">
-		<!-- The receipt issued by the magic shop. Take this and go to Trader Creamees. -->
+		<!-- Unoren's receipt. Take it to Merchant Creamees. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -416,7 +340,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="1035" name="Plague Dust" type="EtcItem">
-		<!-- Powder obtained from the plague zombie. Take this to Hierarch Asterios. -->
+		<!-- Powder obtained from the Plague Zombie. Take it to Hierarch Asterios. -->
 		<set name="icon" val="icon.etc_powder_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -499,9 +423,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="1042" name="Wererat's Fang" type="EtcItem">
-		<!-- The fang of a dead ratman. Collect these to take to Master Ellenia. -->
-		<set name="icon" val="icon.etc_claw_i00" />
+	<item id="1042" name="Wererat's Fang" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A fang of a dead Ratman. Collect these and take them to Master Ellenia. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -511,9 +435,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="1043" name="Varool Foulclaw's Fang" type="EtcItem">
-		<!-- The fang of Varool Foulclaw, leader of the ratmen. Take this to Master Ellenia. -->
-		<set name="icon" val="icon.etc_horn_i00" />
+	<item id="1043" name="Varool Foulclaw's Fang" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A fang of Varool Foulclaw, the Ratmen's leader. Take it to Master Ellenia. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -523,8 +447,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="1044" name="Kirunak Skull" type="EtcItem">
-		<!-- Kirunak's skull obtained after killing Kirunak, the leader of the Dre Vanuls. Take this to Trader Creamees. -->
+	<item id="1044" name="Kirunak's Skull" type="EtcItem">
+		<!-- Kirunak's skull obtained after his death. Take it to Merchant Creamees. -->
 		<set name="icon" val="icon.etc_skull_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -535,9 +459,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="1045" name="Zombie's Skin" type="EtcItem">
-		<!-- Skin obtained from marshland zombies. Collect five and go to Trader Minaless. -->
-		<set name="icon" val="icon.etc_bark_gold_i00" />
+	<item id="1045" name="Zombie's Skin" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Skin obtained from zombies. Collect 5 of these and take them to Merchant Minaless. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -548,7 +472,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="1046" name="Nightmare Crystal" type="EtcItem">
-		<!-- Crystal used by the Succubus Merkenis to cast nightmares. Take this to Tetrarch Vellior. -->
+		<!-- Crystal used by the Succubus Merkenis to cast nightmares. Take this to Hierarch Vellior. -->
 		<set name="icon" val="icon.etc_totem_black_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -559,136 +483,123 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="1047" name="Spellbook: Light" type="EtcItem">
-		<!-- Spellbook needed to learn Light. -->
-		<set name="icon" val="icon.etc_spell_books_blue_i00" />
+	<item id="1047" name="Spellbook: Decrease Weight" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spellbook for learning the Decrease Weight skill. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
 		<set name="commissionItemType" val="SPELLBOOK" />
 		<set name="price" val="100" />
 	</item>
-	<item id="1048" name="Spellbook: Might" type="EtcItem">
-		<!-- Spellbook needed to learn Might. Used by Human Mystics, Elven Mystics and Dark Mystics. Required level: 7 -->
-		<set name="icon" val="icon.etc_spell_books_assistance_i00" />
+	<item id="1048" name="Spellbook: Might" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spellbook for learning the Might skill. Used by Human Mystics, Elven Mystics and Dark Mystics. Required level: 7. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
 		<set name="price" val="100" />
 		<set name="commissionItemType" val="SPELLBOOK" />
 		<set name="is_stackable" val="true" />
 	</item>
-	<item id="1049" name="Spellbook: Ice Bolt" type="EtcItem">
-		<!-- Spellbook needed to learn Ice Bolt. Used by Human Mystics, Elven Mystics and Dark Mystics. Required level: 7 -->
-		<set name="icon" val="icon.etc_spell_books_element_i00" />
+	<item id="1049" name="Spellbook: Ice Bolt" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spellbook for learning the Ice Bolt skill. Used by Human Mystics, Elven Mystics and Dark Mystics. Required level: 7. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
 		<set name="price" val="100" />
 		<set name="commissionItemType" val="SPELLBOOK" />
 		<set name="is_stackable" val="true" />
 	</item>
-	<item id="1050" name="Spellbook: Battle Heal" type="EtcItem">
-		<!-- Spellbook needed to learn Battle Heal. Used by Human Mystics, Elven Mystics and Dark Mystics. Required level: 14 -->
-		<set name="icon" val="icon.etc_spell_books_white_i00" />
+	<item id="1050" name="Spellbook: Battle Heal" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spellbook for learning the Battle Heal skill. Used by Human Mystics, Elven Mystics and Dark Mystics. Required level: 14. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
 		<set name="price" val="100" />
 		<set name="commissionItemType" val="SPELLBOOK" />
 		<set name="is_stackable" val="true" />
 	</item>
-	<item id="1051" name="Spellbook: Vampiric Touch" type="EtcItem">
-		<!-- Spellbook needed to learn Vampiric Touch. Used by Human Mystics and Dark Mystics. Required level: 14 -->
-		<set name="icon" val="icon.etc_spell_books_black_i00" />
+	<item id="1051" name="Spellbook: Vampiric Touch" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spellbook for learning the Vampiric Touch skill. Used by Human Mystics and Dark Mystics. Required level: 14. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
 		<set name="price" val="100" />
 		<set name="commissionItemType" val="SPELLBOOK" />
 		<set name="is_stackable" val="true" />
 	</item>
-	<item id="1052" name="Spellbook: Flame Strike" type="EtcItem">
-		<!-- Spellbook needed to learn Flame Strike. Used by Human Wizards, Elven Wizards and Dark Wizards. Required level: 20 -->
-		<set name="icon" val="icon.etc_spell_books_element_i00" />
+	<item id="1052" name="Spellbook: Flame Strike" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spellbook for learning the Flame Strike skill. Used by Wizards, Elven Wizards and Dark Wizards. Required level: 20. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
 		<set name="price" val="500" />
 		<set name="commissionItemType" val="SPELLBOOK" />
 		<set name="is_stackable" val="true" />
 	</item>
-	<item id="1053" name="Spellbook: Cure Poison" type="EtcItem">
-		<!-- Spellbook needed to learn Cure Poison. Used by Human Mystics, Elven Mystics and Dark Mystics. Required level: 7 -->
-		<set name="icon" val="icon.etc_spell_books_white_i00" />
+	<item id="1053" name="Spellbook: Cure Poison" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spellbook for learning the Cure Poison skill. Used by Human Mystics, Elven Mystics and Dark Mystics. Required level: 7. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
 		<set name="price" val="500" />
 		<set name="commissionItemType" val="SPELLBOOK" />
 		<set name="is_stackable" val="true" />
 	</item>
-	<item id="1054" name="Spellbook: Group Heal" type="EtcItem">
-		<!-- Spellbook needed to learn Group Heal. Used by Human Mystics, Elven Mystics and Dark Mystics. Required level: 14 -->
-		<set name="icon" val="icon.etc_spell_books_white_i00" />
+	<item id="1054" name="Spellbook: Group Heal" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spellbook for learning the Group Heal skill. Used by Human Mystics, Elven Mystics and Dark Mystics. Required level: 14. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
 		<set name="price" val="500" />
 		<set name="commissionItemType" val="SPELLBOOK" />
 		<set name="is_stackable" val="true" />
 	</item>
-	<item id="1055" name="Spellbook: Curse Poison" type="EtcItem">
-		<!-- Spellbook needed to learn Curse Poison. Used by Human Mystics and Dark Mystics. Required level: 7 -->
-		<set name="icon" val="icon.etc_spell_books_black_i00" />
+	<item id="1055" name="Spellbook: Curse Poison" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spellbook for learning the Curse Poison skill. Used by Human Mystics and Dark Mystics. Required level: 7. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
 		<set name="price" val="500" />
 		<set name="commissionItemType" val="SPELLBOOK" />
 		<set name="is_stackable" val="true" />
 	</item>
-	<item id="1056" name="Spellbook: Curse Weakness" type="EtcItem">
-		<!-- Spellbook needed to learn Curse Weakness. Used by Human Mystics and Elven Mystics. Required level: 14 -->
-		<set name="icon" val="icon.etc_spell_books_black_i00" />
+	<item id="1056" name="Spellbook: Curse Weakness" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spellbook for learning the Curse of Weakness skill. Used by Human Mystics and Elven Mystics. Required level: 14. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
 		<set name="price" val="500" />
 		<set name="commissionItemType" val="SPELLBOOK" />
 		<set name="is_stackable" val="true" />
 	</item>
-	<item id="1057" name="Spellbook: Summon Meal" type="EtcItem">
-		<!-- Spellbook needed to learn Summon Meal. -->
-		<set name="icon" val="icon.etc_spell_books_assistance_i00" />
+	<item id="1057" name="Spellbook: Summon Meal" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spellbook for learning the Summon Meal skill Used by Human Mystics and Elven Mystics. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
 		<set name="commissionItemType" val="SPELLBOOK" />
 		<set name="price" val="500" />
 	</item>
-	<item id="1058" name="Spellbook: Shield" type="EtcItem">
-		<!-- Spellbook needed to learn Shield. Used by Human Mystics, Elven Mystics and Dark Mystics. Required level: 7 -->
-		<set name="icon" val="icon.etc_spell_books_assistance_i00" />
+	<item id="1058" name="Spellbook: Shield" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spellbook for learning the Shield skill. Used by Human Mystics, Elven Mystics and Dark Mystics. Required level: 7. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
 		<set name="price" val="500" />
 		<set name="commissionItemType" val="SPELLBOOK" />
 		<set name="is_stackable" val="true" />
 	</item>
-	<item id="1059" name="Spellbook: Know Enemy" type="EtcItem">
-		<!-- Spellbook needed to learn Know Enemy. -->
-		<set name="icon" val="icon.etc_spell_books_blue_i00" />
+	<item id="1059" name="Spellbook: Know Enemy" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spellbook for learning the Know Enemy skill. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
 		<set name="commissionItemType" val="SPELLBOOK" />
 		<set name="price" val="500" />
 	</item>
-	<item id="1060" name="Healing Potion" type="EtcItem">
-		<!-- Magical potion that slowly restores HP. Short-lasting. -->
-		<set name="icon" val="icon.etc_lesser_potion_red_i00" />
+	<item id="1060" name="HP Replenishing Potion" type="EtcItem">
+		<!-- A magic potion that slowly recovers HP. Duration: 15 sec. -->
+		<set name="icon" val="icon.etc_reagent_white_i00" />
 		<set name="default_action" val="SKILL_REDUCE" />
 		<set name="etcitem_type" val="POTION" />
 		<set name="immediate_effect" val="true" />
@@ -702,6 +613,7 @@
 		<set name="commissionItemType" val="POTION" />
 		<set name="is_event_restricted" val="true" />
 		<set name="for_npc" val="true" />
+		<set name="is_sellable" val="false" />
 		<conditions addName="1" msgId="113">
 			<player flyMounted="false" />
 		</conditions>
@@ -709,9 +621,9 @@
 			<skill id="2031" level="1" /> <!-- Healing Potion -->
 		</skills>
 	</item>
-	<item id="1061" name="Major Healing Potion" type="EtcItem">
-		<!-- Magical potion that slowly restores HP. High endurance. -->
-		<set name="icon" val="icon.etc_potion_scarlet_i00" />
+	<item id="1061" name="High-grade HP Replenishing Potion" type="EtcItem">
+		<!-- A magic potion that slowly recovers HP. Duration: 15 sec. -->
+		<set name="icon" val="icon.etc_reagent_white_i00" />
 		<set name="default_action" val="SKILL_REDUCE" />
 		<set name="etcitem_type" val="POTION" />
 		<set name="immediate_effect" val="true" />
@@ -725,78 +637,15 @@
 		<set name="commissionItemType" val="POTION" />
 		<set name="is_event_restricted" val="true" />
 		<set name="for_npc" val="true" />
+		<set name="is_sellable" val="false" />
 		<conditions addName="1" msgId="113">
 			<player flyMounted="false" />
 		</conditions>
 		<skills>
-			<skill id="2032" level="1" /> <!-- Greater Healing Potion -->
+			<skill id="2032" level="1" /> <!-- Large Healing Potion -->
 		</skills>
 	</item>
-	<item id="1062" name="Haste Potion" type="EtcItem">
-		<!-- Magical potion that increases Speed. -->
-		<set name="icon" val="icon.etc_reagent_green_i00" />
-		<set name="default_action" val="SKILL_REDUCE" />
-		<set name="etcitem_type" val="POTION" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="180" />
-		<set name="price" val="5000" />
-		<set name="reuse_delay" val="500" />
-		<set name="is_stackable" val="true" />
-		<set name="is_oly_restricted" val="true" />
-		<set name="commissionItemType" val="POTION" />
-		<set name="handler" val="ItemSkills" />
-		<set name="for_npc" val="true" />
-	</item>
-	<item id="1063" name="Tutorial Parchment" type="EtcItem">
-		<!-- Take the tutorial parchment to Grand Master Roien. -->
-		<set name="icon" val="icon.item_canuse15" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="STEEL" />
-		<set name="is_tradable" val="false" />
-		<set name="is_dropable" val="false" />
-		<set name="is_sellable" val="false" />
-		<set name="is_depositable" val="false" />
-		<set name="is_stackable" val="true" />
-		<set name="is_questitem" val="true" />
-	</item>
-	<item id="1064" name="Tutorial Parchment" type="EtcItem">
-		<!-- Take the tutorial parchment to Grand Master Roien. -->
-		<set name="icon" val="icon.item_canuse15" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="STEEL" />
-		<set name="is_tradable" val="false" />
-		<set name="is_dropable" val="false" />
-		<set name="is_sellable" val="false" />
-		<set name="is_depositable" val="false" />
-		<set name="is_stackable" val="true" />
-		<set name="is_questitem" val="true" />
-	</item>
-	<item id="1065" name="Tutorial Parchment" type="EtcItem">
-		<!-- Take the tutorial parchment to Nerupa. -->
-		<set name="icon" val="icon.item_canuse15" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="STEEL" />
-		<set name="is_tradable" val="false" />
-		<set name="is_dropable" val="false" />
-		<set name="is_sellable" val="false" />
-		<set name="is_depositable" val="false" />
-		<set name="is_stackable" val="true" />
-		<set name="is_questitem" val="true" />
-	</item>
-	<item id="1066" name="Tutorial Parchment" type="EtcItem">
-		<!-- Take the tutorial parchment to Mitraell, the chief of Dark Elves. -->
-		<set name="icon" val="icon.item_canuse15" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="STEEL" />
-		<set name="is_tradable" val="false" />
-		<set name="is_dropable" val="false" />
-		<set name="is_sellable" val="false" />
-		<set name="is_depositable" val="false" />
-		<set name="is_stackable" val="true" />
-		<set name="is_questitem" val="true" />
-	</item>
-	<item id="1067" name="Recommendation" type="EtcItem">
+	<item id="1067" name="Recommend" type="EtcItem">
 		<!-- Take the recommendation to Grand Master Roien. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
@@ -808,7 +657,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="1068" name="Recommendation" type="EtcItem">
+	<item id="1068" name="Recommend" type="EtcItem">
 		<!-- Take the recommendation to Grand Magister Gallint. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
@@ -821,7 +670,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="1069" name="Leaf of the Mother Tree" type="EtcItem">
-		<!-- Take the leaf of the Mother Tree to Nerupa. -->
+		<!-- A leaf of the Mother Tree. Take it to Nerupa. -->
 		<set name="icon" val="icon.etc_leaf_green_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -833,7 +682,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="1070" name="Blood of Mitraell" type="EtcItem">
-		<!-- Take the blood of Mitraell to Hierarch Mitraell. -->
+		<!-- Blood that has to be taken to Dark Elf Chief Mitraell. -->
 		<set name="icon" val="icon.etc_spirit_bullet_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -857,7 +706,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="1072" name="Hyacinth Charm" type="EtcItem">
-		<!-- Charm given by Hierarch Asterios. Go to the water source and obtain five handfuls of plague dust from the zombies. -->
+		<!-- A charm given by Hierarch Asterios. Go to the water source and obtain 5 handfuls of ashes from the Plague Zombies. -->
 		<set name="icon" val="icon.etc_jewel_green_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -868,9 +717,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="1073" name="Healing Potion (Novice)" type="EtcItem">
-		<!-- Magical potion that slowly restores HP. Short-lasting. -->
-		<set name="icon" val="icon.etc_potion_red_i00" />
+	<item id="1073" name="Newbie HP Replenishing Potion" additionalName="Sealed" type="EtcItem">
+		<!-- A magic potion that slowly recovers MP. -->
+		<set name="icon" val="icon.etc_reagent_white_i00" />
 		<set name="default_action" val="SKILL_REDUCE" />
 		<set name="etcitem_type" val="POTION" />
 		<set name="immediate_effect" val="true" />
@@ -883,29 +732,12 @@
 		<set name="commissionItemType" val="POTION" />
 		<set name="is_event_restricted" val="true" />
 		<set name="for_npc" val="true" />
+		<set name="is_tradable" val="false" />
+		<set name="is_dropable" val="false" />
+		<set name="is_sellable" val="false" />
 		<skills>
 			<skill id="2031" level="1" /> <!-- Healing Potion -->
 		</skills>
-	</item>
-	<item id="1074" name="Boat Ticket: Talking Island to Gludin" type="EtcItem">
-		<!-- Boat Ticket: Depart Talking Island - Arrive Gludin Harbor -->
-		<set name="icon" val="icon.etc_ticket_red_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="20" />
-		<set name="price" val="1000" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="1075" name="Boat Ticket: Gludin to Talking Island" type="EtcItem">
-		<!-- Boat Ticket: Depart Gludin Harbor - Arrive Talking Island -->
-		<set name="icon" val="icon.etc_ticket_blue_i00" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="PAPER" />
-		<set name="weight" val="20" />
-		<set name="price" val="5000" />
-		<set name="commissionItemType" val="OTHER_ITEM" />
-		<set name="is_stackable" val="true" />
 	</item>
 	<item id="1076" name="Carlon's Letter" type="EtcItem">
 		<!-- First half year financial summary of the Iron Gate Guild: balance sheet and profit and loss statement of the Dark Elf Village guild. -->
@@ -919,9 +751,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="1077" name="Venom Sac" type="EtcItem">
-		<!-- A Giant Spider's Poison Sac of poisonous spider. Gather ten of these and take to Astaron. -->
-		<set name="icon" val="icon.etc_pouch_brown_i00" />
+	<item id="1077" name="Venom Sac" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spider venom sac. Collect 10 of these and take them to Astaron. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -931,9 +763,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="1078" name="Wind Crystal" type="EtcItem">
-		<!-- Fragment of the Elemental stone of wind. You can get them from Lirein, the wind spirits. Collect these to take to Rizraell. -->
-		<set name="icon" val="icon.etc_crystal_white_i00" />
+	<item id="1078" name="Wind Crystal" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A wind shard from the Wind Spirit Lirein. Collect some and take them to Rizraell. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -944,7 +776,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="1079" name="Darin's Receipt" type="EtcItem">
-		<!-- Receipt for a magical potion Darin received after paying Baulro. This must be handed to Baulro. -->
+		<!-- Darin's receipt for the magical potion. Take it to Baulro. -->
 		<set name="icon" val="icon.etc_piece_of_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -968,7 +800,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="1081" name="Onyx Beast's Eye" type="EtcItem">
-		<!-- The first of three materials Tetrarch Talos asked you to collect. -->
+		<!-- The first of the three materials Hierarch Talos has asked you to collect. -->
 		<set name="icon" val="icon.etc_eyeball_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -980,7 +812,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="1082" name="Taint Stone" type="EtcItem">
-		<!-- The second of three materials Tetrarch Talos asked you to collect. -->
+		<!-- The second of three materials Hierarch Talos asked you to collect. -->
 		<set name="icon" val="icon.etc_totem_black_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -992,7 +824,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="1083" name="Succubus Blood" type="EtcItem">
-		<!-- The third of three materials Tetrarch Talos asked you to collect. -->
+		<!-- The third of three materials Hierarch Talos asked you to collect. -->
 		<set name="icon" val="icon.etc_lesser_potion_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1003,9 +835,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="1084" name="Gludio Lord's Badge" type="EtcItem">
-		<!-- A badge indicating that the bearer is carrying out the orders of the lord. Keep this in your possession and hunt Orcs or werewolves. -->
-		<set name="icon" val="icon.etc_jewel_gold_i00" />
+	<item id="1084" name="Gludio Lord's Badge" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A badge indicating that the bearer is carrying out the orders of the Gludio lord. Keep this in your possession and hunt Orcs or werewolves. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1015,9 +847,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="1085" name="Orc's Necklace" type="EtcItem">
-		<!-- Bone necklace that Orc fighters possess on their bodies for magic purposes. Take this to Captain Gilbert. -->
-		<set name="icon" val="icon.accessary_necklace_of_anguish_i00" />
+	<item id="1085" name="Orc's Necklace" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A bone necklace that Orc fighters use in their rituals. Take it to Captain Gilbert. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1027,9 +859,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="1086" name="Werewolf's Fang" type="EtcItem">
-		<!-- Fangs from a dead werewolf. Take this to Captain Gilbert. -->
-		<set name="icon" val="icon.etc_claw_i00" />
+	<item id="1086" name="Werewolf's Fang" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A fang from a dead werewolf. Take it to Captain Gilbert. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1039,9 +871,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="1087" name="Giant Spider's Leg" type="EtcItem">
-		<!-- The legs cut off from a giant spider. Collect 8 of these and take them to Alshupes. -->
-		<set name="icon" val="icon.etc_horn_i00" />
+	<item id="1087" name="Giant Spider's Leg" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A leg cut off from Giant Spider. Collect 8 of these and take them to Alshupes. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="is_tradable" val="false" />
@@ -1052,7 +884,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="1088" name="Undrias' Letter" type="EtcItem">
-		<!-- Abyssal Celebrant Undrias' letter. Take this letter to Trader Iria, Warehouse Keeper Dorankus, and Master Trudy. -->
+		<!-- Abyssal Celebrant Undrias' letter. Take it to Weapon Merchant Iria, Warehouse Keeper Dorankus and Master Trudy. -->
 		<set name="icon" val="icon.etc_scroll_gray_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1088,7 +920,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="1091" name="Garmiel's Scripture" type="EtcItem">
-		<!-- The scripture used during the mass of darkness. Take this to Abyssal Celebrant Undrias. -->
+		<!-- Sacred book used in the mass of darkness. Take this to Abyssal Celebrant Undrias. -->
 		<set name="icon" val="icon.etc_spell_books_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1100,7 +932,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="1092" name="Arujien's Letter" type="EtcItem">
-		<!-- The letter that Arujien Has written in longing for Greenis. Show this to Gatekeeper Mirabel. -->
+		<!-- The letter that Arujien has written for Greenis. Show it to Gatekeeper Mint. -->
 		<set name="icon" val="icon.etc_scroll_gray_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1124,7 +956,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="1094" name="Arujien's Letter" type="EtcItem">
-		<!-- Arujien's love letter. Since you have shown this to Mirabel and Herbiel, you must go back to Arujien. -->
+		<!-- Arujien's love letter. Since you have shown it to Mint and Herbiel, return to Arujien. -->
 		<set name="icon" val="icon.etc_piece_of_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1135,52 +967,48 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="1095" name="Spellbook: Attack Aura" type="EtcItem">
-		<!-- Spellbook needed to learn Attack Aura. Used by Elven Fighters and Dark Fighters. Required level: 10 -->
-		<set name="icon" val="icon.etc_spell_books_defighter_i00" />
+	<item id="1095" name="Spellbook: Attack Aura" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spellbook for learning the Attack Aura skill. Used by Elven Fighters and Dark Fighters. Required level: 10. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
 		<set name="price" val="75" />
 		<set name="commissionItemType" val="SPELLBOOK" />
 		<set name="is_stackable" val="true" />
 	</item>
-	<item id="1096" name="Spellbook: Elemental Heal" type="EtcItem">
-		<!-- Spellbook needed to learn Elemental Heal. Used by Elven Fighters. Required level: 15 -->
-		<set name="icon" val="icon.etc_spell_books_efighter_i00" />
+	<item id="1096" name="Spellbook: Elemental Heal" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spellbook for learning the Elemental Heal skill. Used by Elven Fighters. Required level: 15. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
 		<set name="price" val="550" />
 		<set name="commissionItemType" val="SPELLBOOK" />
 		<set name="is_stackable" val="true" />
 	</item>
-	<item id="1097" name="Spellbook: Drain Energy" type="EtcItem">
-		<!-- Spellbook needed to learn Drain Energy. Used by Knights and Dark Fighters. Required level: Dark Fighter - 15, Knight - 20 -->
-		<set name="icon" val="icon.etc_spell_books_defighter_i00" />
+	<item id="1097" name="Spellbook: Drain HP" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spellbook for learning the Drain HP skill. <Classes>. Dark Knight, Dark Slayer. <Skill effect>. Attacks the target and deals magic damage -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
-		<set name="price" val="550" />
+		<set name="price" val="7461" />
 		<set name="commissionItemType" val="SPELLBOOK" />
 		<set name="is_stackable" val="true" />
+		<set name="is_sellable" val="false" />
 	</item>
-	<item id="1098" name="Spellbook: Wind Walk" type="EtcItem">
-		<!-- Spellbook needed to learn Wind Walk. Used by Clerics, Elven Oracles and Shillien Oracles. Required level: 20 -->
-		<set name="icon" val="icon.etc_spell_books_assistance_i00" />
+	<item id="1098" name="Spellbook: Wind Walk" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spellbook for learning the Wind Walk skill. Used by Clerics, Elven Oracles and Shillien Oracles. Required level: 20. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
 		<set name="price" val="500" />
 		<set name="commissionItemType" val="SPELLBOOK" />
 		<set name="is_stackable" val="true" />
 	</item>
-	<item id="1099" name="Spellbook: Wind Shackle" type="EtcItem">
-		<!-- Spellbook needed to learn Wind Shackle. Used by Elven Mystics and Dark Mystics. Required level: 14 -->
-		<set name="icon" val="icon.etc_spell_books_black_i00" />
+	<item id="1099" name="Spellbook: Wind Shackle" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. A spellbook for learning the Wind Shackles skill. Used by Human Mystics, Elven Mystics and Dark Mystics. Required level: 14. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
-		<set name="weight" val="120" />
 		<set name="price" val="500" />
 		<set name="commissionItemType" val="SPELLBOOK" />
 		<set name="is_stackable" val="true" />

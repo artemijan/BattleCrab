@@ -38,48 +38,47 @@ import org.l2jmobius.commons.time.SchedulingPattern;
 import org.l2jmobius.commons.time.TimeUtil;
 import org.l2jmobius.commons.util.IXmlReader;
 import org.l2jmobius.gameserver.config.custom.DualboxCheckConfig;
-import org.l2jmobius.gameserver.data.enums.CategoryType;
+import org.l2jmobius.gameserver.entity.Location;
+import org.l2jmobius.gameserver.entity.World;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.Summon;
+import org.l2jmobius.gameserver.entity.actor.enums.creature.Team;
+import org.l2jmobius.gameserver.entity.actor.instance.Door;
+import org.l2jmobius.gameserver.entity.groups.CommandChannel;
+import org.l2jmobius.gameserver.entity.groups.Party;
+import org.l2jmobius.gameserver.entity.groups.PartyDistributionType;
+import org.l2jmobius.gameserver.entity.instancezone.Instance;
+import org.l2jmobius.gameserver.entity.instancezone.InstanceTemplate;
+import org.l2jmobius.gameserver.entity.item.holders.ItemHolder;
+import org.l2jmobius.gameserver.entity.zone.ZoneId;
+import org.l2jmobius.gameserver.entity.zone.ZoneType;
 import org.l2jmobius.gameserver.managers.AntiFeedManager;
 import org.l2jmobius.gameserver.managers.InstanceManager;
 import org.l2jmobius.gameserver.managers.ZoneManager;
-import org.l2jmobius.gameserver.model.Location;
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.Summon;
-import org.l2jmobius.gameserver.model.actor.enums.creature.Team;
-import org.l2jmobius.gameserver.model.actor.instance.Door;
-import org.l2jmobius.gameserver.model.events.EventType;
-import org.l2jmobius.gameserver.model.events.annotations.RegisterEvent;
-import org.l2jmobius.gameserver.model.events.holders.actor.creature.OnCreatureDeath;
-import org.l2jmobius.gameserver.model.events.holders.actor.player.OnPlayerLogout;
-import org.l2jmobius.gameserver.model.events.listeners.AbstractEventListener;
-import org.l2jmobius.gameserver.model.events.listeners.ConsumerEventListener;
-import org.l2jmobius.gameserver.model.groups.CommandChannel;
-import org.l2jmobius.gameserver.model.groups.Party;
-import org.l2jmobius.gameserver.model.groups.PartyDistributionType;
-import org.l2jmobius.gameserver.model.instancezone.Instance;
-import org.l2jmobius.gameserver.model.instancezone.InstanceTemplate;
-import org.l2jmobius.gameserver.model.item.holders.ItemHolder;
-import org.l2jmobius.gameserver.model.olympiad.OlympiadManager;
-import org.l2jmobius.gameserver.model.script.Event;
-import org.l2jmobius.gameserver.model.script.QuestTimer;
-import org.l2jmobius.gameserver.model.skill.CommonSkill;
-import org.l2jmobius.gameserver.model.skill.Skill;
-import org.l2jmobius.gameserver.model.skill.SkillCaster;
-import org.l2jmobius.gameserver.model.skill.enums.SkillFinishType;
-import org.l2jmobius.gameserver.model.skill.holders.SkillHolder;
-import org.l2jmobius.gameserver.model.zone.ZoneId;
-import org.l2jmobius.gameserver.model.zone.ZoneType;
+import org.l2jmobius.gameserver.mechanics.events.EventType;
+import org.l2jmobius.gameserver.mechanics.events.annotations.RegisterEvent;
+import org.l2jmobius.gameserver.mechanics.events.holders.actor.creature.OnCreatureDeath;
+import org.l2jmobius.gameserver.mechanics.events.holders.actor.player.OnPlayerLogout;
+import org.l2jmobius.gameserver.mechanics.events.listeners.AbstractEventListener;
+import org.l2jmobius.gameserver.mechanics.events.listeners.ConsumerEventListener;
+import org.l2jmobius.gameserver.mechanics.olympiad.OlympiadManager;
+import org.l2jmobius.gameserver.mechanics.script.Event;
+import org.l2jmobius.gameserver.mechanics.script.QuestTimer;
+import org.l2jmobius.gameserver.mechanics.skill.CommonSkill;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.skill.SkillCaster;
+import org.l2jmobius.gameserver.mechanics.skill.enums.SkillFinishType;
+import org.l2jmobius.gameserver.mechanics.skill.holders.SkillHolder;
 import org.l2jmobius.gameserver.network.NpcStringId;
 import org.l2jmobius.gameserver.network.serverpackets.ExPVPMatchCCRecord;
 import org.l2jmobius.gameserver.network.serverpackets.ExSendUIEvent;
 import org.l2jmobius.gameserver.network.serverpackets.ExShowScreenMessage;
 import org.l2jmobius.gameserver.network.serverpackets.MagicSkillUse;
 import org.l2jmobius.gameserver.network.serverpackets.NpcHtmlMessage;
-import org.l2jmobius.gameserver.util.Broadcast;
 import org.l2jmobius.gameserver.util.MapUtil;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * Team vs Team event.
@@ -101,20 +100,27 @@ public class TvT extends Event
 	private static final int MANAGER = 70010;
 	
 	// Skills
-	private static final SkillHolder GHOST_WALKING = new SkillHolder(100000, 1); // Custom Ghost Walking
-	private static final SkillHolder KNIGHT = new SkillHolder(15648, 1); // Knight's Harmony (Adventurer)
-	private static final SkillHolder WARRIOR = new SkillHolder(15649, 1); // Warrior's Harmony (Adventurer)
-	private static final SkillHolder WIZARD = new SkillHolder(15650, 1); // Wizard's Harmony (Adventurer)
-	private static final SkillHolder[] GROUP_BUFFS =
+	private static final SkillHolder[] FIGHTER_BUFFS =
 	{
-		new SkillHolder(15642, 1), // Horn Melody (Adventurer)
-		new SkillHolder(15643, 1), // Drum Melody (Adventurer)
-		new SkillHolder(15644, 1), // Pipe Organ Melody (Adventurer)
-		new SkillHolder(15645, 1), // Guitar Melody (Adventurer)
-		new SkillHolder(15651, 1), // Prevailing Sonata (Adventurer)
-		new SkillHolder(15652, 1), // Daring Sonata (Adventurer)
-		new SkillHolder(15653, 1), // Refreshing Sonata (Adventurer)
+		new SkillHolder(4322, 1), // Wind Walk
+		new SkillHolder(4323, 1), // Shield
+		new SkillHolder(5637, 1), // Magic Barrier
+		new SkillHolder(4324, 1), // Bless the Body
+		new SkillHolder(4325, 1), // Vampiric Rage
+		new SkillHolder(4326, 1), // Regeneration
+		new SkillHolder(5632, 1), // Haste
 	};
+	private static final SkillHolder[] MAGE_BUFFS =
+	{
+		new SkillHolder(4322, 1), // Wind Walk
+		new SkillHolder(4323, 1), // Shield
+		new SkillHolder(5637, 1), // Magic Barrier
+		new SkillHolder(4328, 1), // Bless the Soul
+		new SkillHolder(4329, 1), // Acumen
+		new SkillHolder(4330, 1), // Concentration
+		new SkillHolder(4331, 1), // Empower
+	};
+	private static final SkillHolder GHOST_WALKING = new SkillHolder(100000, 1); // Custom Ghost Walking
 	
 	/** The state of the Ctf. */
 	private static EventState _state = EventState.INACTIVE;
@@ -136,12 +142,12 @@ public class TvT extends Event
 	private static final int WAIT_TIME = 1; // Minutes
 	private static final int FIGHT_TIME = 20; // Minutes
 	private static final int INACTIVITY_TIME = 2; // Minutes
-	private static final int MINIMUM_PARTICIPANT_LEVEL = 85;
+	private static final int MINIMUM_PARTICIPANT_LEVEL = 76;
 	private static final int MAXIMUM_PARTICIPANT_LEVEL = 200;
 	private static final int MINIMUM_PARTICIPANT_COUNT = 4;
 	private static final int MAXIMUM_PARTICIPANT_COUNT = 24; // Scoreboard has 25 slots
 	private static final int PARTY_MEMBER_COUNT = 7;
-	private static final ItemHolder REWARD = new ItemHolder(57, 1000000); // Adena
+	private static final ItemHolder REWARD = new ItemHolder(57, 100000); // Adena
 	
 	// Misc
 	private static final Map<Player, Integer> PLAYER_SCORES = new ConcurrentHashMap<>();
@@ -260,7 +266,7 @@ public class TvT extends Event
 					return null;
 				}
 				
-				// Remove the player from the IP count
+				// Remove the player from the IP count.
 				if (DualboxCheckConfig.DUALBOX_CHECK_MAX_L2EVENT_PARTICIPANTS_PER_IP > 0)
 				{
 					AntiFeedManager.getInstance().removePlayer(AntiFeedManager.L2EVENT_ID, player);
@@ -283,22 +289,19 @@ public class TvT extends Event
 					}
 					else
 					{
-						for (SkillHolder holder : GROUP_BUFFS)
-						{
-							SkillCaster.triggerCast(npc, player, holder.getSkill());
-						}
-						
 						if (player.isMageClass())
 						{
-							SkillCaster.triggerCast(npc, player, WIZARD.getSkill());
-						}
-						else if (player.isInCategory(CategoryType.KNIGHT_GROUP))
-						{
-							SkillCaster.triggerCast(npc, player, KNIGHT.getSkill());
+							for (SkillHolder skill : MAGE_BUFFS)
+							{
+								SkillCaster.triggerCast(npc, player, skill.getSkill());
+							}
 						}
 						else
 						{
-							SkillCaster.triggerCast(npc, player, WARRIOR.getSkill());
+							for (SkillHolder skill : FIGHTER_BUFFS)
+							{
+								SkillCaster.triggerCast(npc, player, skill.getSkill());
+							}
 						}
 						
 						player.fullRestore();
@@ -308,7 +311,7 @@ public class TvT extends Event
 			}
 			case "TeleportToArena":
 			{
-				// Set state to STARTING
+				// Set state to STARTING.
 				setState(EventState.STARTING);
 				
 				TEAM_FORFEIT = false;
@@ -326,7 +329,7 @@ public class TvT extends Event
 				// Check if there are enough players to start the event.
 				if (PLAYER_LIST.size() < MINIMUM_PARTICIPANT_COUNT)
 				{
-					Broadcast.toAllOnlinePlayers("TvT Event: Event was canceled, not enough participants.");
+					World.broadcastToAllOnlinePlayers("TvT Event: Event was canceled, not enough participants.");
 					for (Player participant : PLAYER_LIST)
 					{
 						removeListeners(participant);
@@ -485,7 +488,7 @@ public class TvT extends Event
 				// add event FIGHT_TIME
 				for (Player participant : PLAYER_LIST)
 				{
-					participant.sendPacket(new ExSendUIEvent(participant, false, false, (int) MINUTES.toSeconds(FIGHT_TIME), 10, NpcStringId.REMAINING_TIME));
+					participant.sendPacket(new ExSendUIEvent(participant, false, false, (int) MINUTES.toSeconds(FIGHT_TIME), 10, NpcStringId.TIME_LEFT));
 				}
 				
 				// Send message.
@@ -602,7 +605,7 @@ public class TvT extends Event
 				// remove event FIGHT_TIME
 				for (Player participant : PLAYER_LIST)
 				{
-					participant.sendPacket(new ExSendUIEvent(participant, false, false, 0, 0, NpcStringId.REMAINING_TIME));
+					participant.sendPacket(new ExSendUIEvent(participant, false, false, 0, 0, NpcStringId.TIME_LEFT));
 				}
 				break;
 			}
@@ -737,7 +740,7 @@ public class TvT extends Event
 					}
 				}
 				
-				player.sendPacket(new ExSendUIEvent(player, false, false, 0, 0, NpcStringId.REMAINING_TIME));
+				player.sendPacket(new ExSendUIEvent(player, false, false, 0, 0, NpcStringId.TIME_LEFT));
 				player.sendPacket(new ExPVPMatchCCRecord(ExPVPMatchCCRecord.FINISH, MapUtil.sortByValue(PLAYER_SCORES, true)));
 			}
 		}
@@ -745,7 +748,7 @@ public class TvT extends Event
 		if (event.startsWith("RegistrationWarn:"))
 		{
 			final int minutesLeft = Integer.parseInt(event.split(":")[1]);
-			Broadcast.toAllOnlinePlayers("TvT Event: Registration opened for " + minutesLeft + " minutes.");
+			World.broadcastToAllOnlinePlayers("TvT Event: Registration opened for " + minutesLeft + " minutes.");
 		}
 		
 		return htmltext;
@@ -850,7 +853,7 @@ public class TvT extends Event
 			return false;
 		}
 		
-		if (player.isRegisteredOnEvent() || (player.getBlockCheckerArena() > -1))
+		if (player.isRegisteredOnEvent())
 		{
 			player.sendMessage("You are already registered on an event.");
 			return false;
@@ -1015,7 +1018,7 @@ public class TvT extends Event
 		
 		if (IS_STARTED())
 		{
-			player.sendPacket(new ExSendUIEvent(player, false, false, 0, 0, NpcStringId.REMAINING_TIME));
+			player.sendPacket(new ExSendUIEvent(player, false, false, 0, 0, NpcStringId.TIME_LEFT));
 		}
 		
 		// Manage forfeit.
@@ -1063,7 +1066,7 @@ public class TvT extends Event
 		// Set state PARTICIPATING
 		setState(EventState.PARTICIPATING);
 		
-		// Cancel timers. (In case event started immediately after another event was canceled.)
+		// Cancel timers. (In case event started immediately after another event was canceled.).
 		for (List<QuestTimer> timers : getQuestTimers().values())
 		{
 			for (QuestTimer timer : timers)
@@ -1072,7 +1075,7 @@ public class TvT extends Event
 			}
 		}
 		
-		// Register the event at AntiFeedManager and clean it for just in case if the event is already registered
+		// Register the event at AntiFeedManager and clean it for just in case if the event is already registered.
 		if (DualboxCheckConfig.DUALBOX_CHECK_MAX_L2EVENT_PARTICIPANTS_PER_IP > 0)
 		{
 			AntiFeedManager.getInstance().registerEvent(AntiFeedManager.L2EVENT_ID);
@@ -1090,8 +1093,8 @@ public class TvT extends Event
 		startQuestTimer("TeleportToArena", REGISTRATION_TIME * 60000, null, null);
 		
 		// Send message to players.
-		Broadcast.toAllOnlinePlayers("TvT Event: Registration opened for " + REGISTRATION_TIME + " minutes.");
-		Broadcast.toAllOnlinePlayers("TvT Event: You can register at Giran TvT Event Manager.");
+		World.broadcastToAllOnlinePlayers("TvT Event: Registration opened for " + REGISTRATION_TIME + " minutes.");
+		World.broadcastToAllOnlinePlayers("TvT Event: You can register at Giran TvT Event Manager.");
 		
 		// @formatter:off
 		final int[] warnings = {10, 5, 4, 3, 2, 1};
@@ -1142,7 +1145,7 @@ public class TvT extends Event
 			
 			if (IS_STARTED())
 			{
-				participant.sendPacket(new ExSendUIEvent(participant, false, false, 0, 0, NpcStringId.REMAINING_TIME));
+				participant.sendPacket(new ExSendUIEvent(participant, false, false, 0, 0, NpcStringId.TIME_LEFT));
 			}
 		}
 		
@@ -1158,7 +1161,7 @@ public class TvT extends Event
 		}
 		
 		// Send message to players.
-		Broadcast.toAllOnlinePlayers("TvT Event: Event was canceled.");
+		World.broadcastToAllOnlinePlayers("TvT Event: Event was canceled.");
 		
 		// Set state PARTICIPATING
 		setState(EventState.INACTIVE);

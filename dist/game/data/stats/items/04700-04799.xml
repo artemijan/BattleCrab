@@ -1,26 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/items.xsd">
-	<item id="4700" name="Sword of Delusion" additionalName="Health" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_sword_of_delusion_i01" />
+	<item id="4700" name="Sword of Delusion" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +7% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="MITHRIL" />
 		<set name="weight" val="1400" />
-		<set name="price" val="660860" />
+		<set name="price" val="4300000" />
 		<set name="change_weaponId" val="9270" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="ONE_HAND_SWORD" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">139</stat>
 			<stat type="mAtk">76</stat>
@@ -30,30 +27,27 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3013" level="1" /> <!-- Special Ability: Health -->
+			<skill id="3036" level="2" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4701" name="Sword of Delusion" additionalName="Rsk. Haste" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_sword_of_delusion_i01" />
+	<item id="4701" name="Sword of Delusion" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Atk. +191 on a critical attack. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="MITHRIL" />
 		<set name="weight" val="1400" />
-		<set name="price" val="660860" />
+		<set name="price" val="4300000" />
 		<set name="change_weaponId" val="9271" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="ONE_HAND_SWORD" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">139</stat>
 			<stat type="mAtk">76</stat>
@@ -63,30 +57,27 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3032" level="3" /> <!-- Special Ability: Rsk. Haste -->
+			<skill id="3023" level="4" /> <!-- Not used - Special Property: P. Critical Damage -->
 		</skills>
 	</item>
-	<item id="4702" name="Tsurugi" additionalName="Focus" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_tsurugi_i01" />
+	<item id="4702" name="Tsurugi" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +65 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1400" />
-		<set name="price" val="660860" />
+		<set name="price" val="4300000" />
 		<set name="change_weaponId" val="9273" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="ONE_HAND_SWORD" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">139</stat>
 			<stat type="mAtk">76</stat>
@@ -96,30 +87,27 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3010" level="3" /> <!-- Special Ability: Focus -->
+			<skill id="3010" level="5" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4703" name="Tsurugi" additionalName="Critical Damage" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_tsurugi_i01" />
+	<item id="4703" name="Tsurugi" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +7% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1400" />
-		<set name="price" val="660860" />
+		<set name="price" val="4300000" />
 		<set name="change_weaponId" val="9274" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="ONE_HAND_SWORD" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">139</stat>
 			<stat type="mAtk">76</stat>
@@ -129,30 +117,27 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3023" level="3" /> <!-- Special Ability: Critical Damage -->
+			<skill id="3036" level="2" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4704" name="Tsurugi" additionalName="Haste" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_tsurugi_i01" />
+	<item id="4704" name="Tsurugi" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Atk. +191 on a critical attack. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1400" />
-		<set name="price" val="660860" />
+		<set name="price" val="4300000" />
 		<set name="change_weaponId" val="9275" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="ONE_HAND_SWORD" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">139</stat>
 			<stat type="mAtk">76</stat>
@@ -162,30 +147,27 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3036" level="3" /> <!-- Special Ability: Haste -->
+			<skill id="3023" level="4" /> <!-- Not used - Special Property: P. Critical Damage -->
 		</skills>
 	</item>
-	<item id="4705" name="Sword of Nightmare" additionalName="Health" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_sword_of_nightmare_i01" />
+	<item id="4705" name="Sword of Nightmare" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +65 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="BLOOD_STEEL" />
 		<set name="weight" val="1400" />
-		<set name="price" val="660860" />
+		<set name="price" val="4300000" />
 		<set name="change_weaponId" val="9277" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="ONE_HAND_SWORD" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">139</stat>
 			<stat type="mAtk">76</stat>
@@ -195,30 +177,27 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3013" level="1" /> <!-- Special Ability: Health -->
+			<skill id="3010" level="5" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4706" name="Sword of Nightmare" additionalName="Focus" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_sword_of_nightmare_i01" />
+	<item id="4706" name="Sword of Nightmare" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +7% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="BLOOD_STEEL" />
 		<set name="weight" val="1400" />
-		<set name="price" val="660860" />
+		<set name="price" val="4300000" />
 		<set name="change_weaponId" val="9278" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="ONE_HAND_SWORD" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">139</stat>
 			<stat type="mAtk">76</stat>
@@ -228,30 +207,27 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3010" level="3" /> <!-- Special Ability: Focus -->
+			<skill id="3036" level="2" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4707" name="Sword of Nightmare" additionalName="Light Armor" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_sword_of_nightmare_i01" />
+	<item id="4707" name="Sword of Nightmare" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Atk. +191 on a critical attack. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="BLOOD_STEEL" />
 		<set name="weight" val="1400" />
-		<set name="price" val="660860" />
+		<set name="price" val="4300000" />
 		<set name="change_weaponId" val="9279" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="ONE_HAND_SWORD" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">139</stat>
 			<stat type="mAtk">76</stat>
@@ -261,30 +237,27 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3498" level="1" /> <!-- Special Ability: Light -->
+			<skill id="3023" level="4" /> <!-- Not used - Special Property: P. Critical Damage -->
 		</skills>
 	</item>
-	<item id="4708" name="Samurai Long Sword" additionalName="Focus" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_samurai_longsword_i01" />
+	<item id="4708" name="Samurai Long Sword" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +62 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="252" />
+		<set name="crystal_count" val="2452" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="ORIHARUKON" />
 		<set name="weight" val="1380" />
-		<set name="price" val="942700" />
+		<set name="price" val="6130000" />
 		<set name="change_weaponId" val="9293" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="ONE_HAND_SWORD" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">156</stat>
 			<stat type="mAtk">83</stat>
@@ -294,30 +267,27 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3010" level="4" /> <!-- Special Ability: Focus -->
+			<skill id="3010" level="6" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4709" name="Samurai Long Sword" additionalName="Critical Damage" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_samurai_longsword_i01" />
+	<item id="4709" name="Samurai Long Sword" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +7% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="252" />
+		<set name="crystal_count" val="2452" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="ORIHARUKON" />
 		<set name="weight" val="1380" />
-		<set name="price" val="942700" />
+		<set name="price" val="6130000" />
 		<set name="change_weaponId" val="9294" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="ONE_HAND_SWORD" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">156</stat>
 			<stat type="mAtk">83</stat>
@@ -327,30 +297,27 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3023" level="4" /> <!-- Special Ability: Critical Damage -->
+			<skill id="3036" level="2" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4710" name="Samurai Long Sword" additionalName="Haste" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_samurai_longsword_i01" />
+	<item id="4710" name="Samurai Long Sword" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Atk. +208 on a critical attack. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="252" />
+		<set name="crystal_count" val="2452" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="ORIHARUKON" />
 		<set name="weight" val="1380" />
-		<set name="price" val="942700" />
+		<set name="price" val="6130000" />
 		<set name="change_weaponId" val="9295" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="ONE_HAND_SWORD" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">156</stat>
 			<stat type="mAtk">83</stat>
@@ -360,30 +327,27 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3036" level="4" /> <!-- Special Ability: Haste -->
+			<skill id="3023" level="5" /> <!-- Not used - Special Property: P. Critical Damage -->
 		</skills>
 	</item>
-	<item id="4711" name="Flamberge" additionalName="Critical Damage" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_flamberge_i01" />
+	<item id="4711" name="Flamberge" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +71 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="BRONZE" />
 		<set name="weight" val="2010" />
-		<set name="price" val="352580" />
+		<set name="price" val="2290000" />
 		<set name="change_weaponId" val="9233" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="TWO_HAND_SWORD" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">130</stat>
 			<stat type="mAtk">61</stat>
@@ -393,30 +357,27 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3023" level="1" /> <!-- Special Ability: Critical Damage -->
+			<skill id="3010" level="3" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4712" name="Flamberge" additionalName="Focus" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_flamberge_i01" />
+	<item id="4712" name="Flamberge" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +8% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="BRONZE" />
 		<set name="weight" val="2010" />
-		<set name="price" val="352580" />
+		<set name="price" val="2290000" />
 		<set name="change_weaponId" val="9234" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="TWO_HAND_SWORD" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">130</stat>
 			<stat type="mAtk">61</stat>
@@ -426,30 +387,27 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3010" level="1" /> <!-- Special Ability: Focus -->
+			<skill id="3036" level="1" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4713" name="Flamberge" additionalName="Light Armor" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_flamberge_i01" />
+	<item id="4713" name="Flamberge" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Atk. +203 on a critical attack. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="BRONZE" />
 		<set name="weight" val="2010" />
-		<set name="price" val="352580" />
+		<set name="price" val="2290000" />
 		<set name="change_weaponId" val="9235" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="TWO_HAND_SWORD" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">130</stat>
 			<stat type="mAtk">61</stat>
@@ -459,30 +417,27 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3498" level="1" /> <!-- Special Ability: Light -->
+			<skill id="3542" level="2" /> <!-- Not used - Special Property: P. Critical Damage -->
 		</skills>
 	</item>
-	<item id="4714" name="Keshanberk" additionalName="Guidance" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_kshanberk_i01" />
+	<item id="4714" name="Keshanberk" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +58 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="ORIHARUKON" />
 		<set name="weight" val="1370" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="change_weaponId" val="9305" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="ONE_HAND_SWORD" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">175</stat>
 			<stat type="mAtk">91</stat>
@@ -492,30 +447,27 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3007" level="5" /> <!-- Special Ability: Guidance -->
+			<skill id="3010" level="7" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4715" name="Keshanberk" additionalName="Focus" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_kshanberk_i01" />
+	<item id="4715" name="Keshanberk" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +6% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="ORIHARUKON" />
 		<set name="weight" val="1370" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="change_weaponId" val="9306" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="ONE_HAND_SWORD" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">175</stat>
 			<stat type="mAtk">91</stat>
@@ -525,30 +477,27 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3010" level="5" /> <!-- Special Ability: Focus -->
+			<skill id="3045" level="10" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4716" name="Keshanberk" additionalName="Back Blow" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_kshanberk_i01" />
+	<item id="4716" name="Keshanberk" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Atk. +223 on a critical attack. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="ORIHARUKON" />
 		<set name="weight" val="1370" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="change_weaponId" val="9307" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="ONE_HAND_SWORD" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">175</stat>
 			<stat type="mAtk">91</stat>
@@ -558,30 +507,27 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3018" level="5" /> <!-- Special Ability: Back Blow -->
+			<skill id="3023" level="6" /> <!-- Not used - Special Property: P. Critical Damage -->
 		</skills>
 	</item>
-	<item id="4717" name="Damascus Sword" additionalName="Focus" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_sword_of_damascus_i01" />
+	<item id="4717" name="Damascus Sword" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +54 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="180" />
+		<set name="crystal_count" val="1746" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="DAMASCUS" />
 		<set name="weight" val="1350" />
-		<set name="price" val="2018280" />
+		<set name="price" val="13100000" />
 		<set name="change_weaponId" val="9317" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="ONE_HAND_SWORD" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">194</stat>
 			<stat type="mAtk">99</stat>
@@ -591,30 +537,27 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3010" level="6" /> <!-- Special Ability: Focus -->
+			<skill id="3010" level="8" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4718" name="Damascus Sword" additionalName="Critical Damage" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_sword_of_damascus_i01" />
+	<item id="4718" name="Damascus Sword" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +6% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="180" />
+		<set name="crystal_count" val="1746" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="DAMASCUS" />
 		<set name="weight" val="1350" />
-		<set name="price" val="2018280" />
+		<set name="price" val="13100000" />
 		<set name="change_weaponId" val="9318" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="ONE_HAND_SWORD" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">194</stat>
 			<stat type="mAtk">99</stat>
@@ -624,30 +567,27 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3023" level="6" /> <!-- Special Ability: Critical Damage -->
+			<skill id="3045" level="10" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4719" name="Damascus Sword" additionalName="Haste" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_sword_of_damascus_i01" />
+	<item id="4719" name="Damascus Sword" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Atk. +236 on a critical attack. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="180" />
+		<set name="crystal_count" val="1746" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="DAMASCUS" />
 		<set name="weight" val="1350" />
-		<set name="price" val="2018280" />
+		<set name="price" val="13100000" />
 		<set name="change_weaponId" val="9319" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="ONE_HAND_SWORD" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">194</stat>
 			<stat type="mAtk">99</stat>
@@ -657,111 +597,27 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3036" level="6" /> <!-- Special Ability: Haste -->
+			<skill id="3023" level="7" /> <!-- Not used - Special Property: P. Critical Damage -->
 		</skills>
 	</item>
-	<item id="4720" name="Tallum Blade - Health" type="Weapon">
-		<!-- <Special Option>. Increases Max HP by 25%. No Soul Crystal option. -->
-		<set name="icon" val="icon.weapon_tallum_blade_i01" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="SWORD" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="976" />
-		<set name="crystal_type" val="A" />
-		<set name="material" val="ADAMANTAITE" />
-		<set name="weight" val="1330" />
-		<set name="price" val="18300000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="commissionItemType" val="ONE_HAND_SWORD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pAtk">213</stat>
-			<stat type="mAtk">107</stat>
-			<stat type="critRate">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="4721" name="Tallum Blade - Rsk. Evasion" type="Weapon">
-		<!-- <Special Option>. Increases Evasion when HP drops to 60% or below. No Soul Crystal option. -->
-		<set name="icon" val="icon.weapon_tallum_blade_i01" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="SWORD" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="976" />
-		<set name="crystal_type" val="A" />
-		<set name="material" val="ADAMANTAITE" />
-		<set name="weight" val="1330" />
-		<set name="price" val="18300000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="commissionItemType" val="ONE_HAND_SWORD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pAtk">213</stat>
-			<stat type="mAtk">107</stat>
-			<stat type="critRate">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="4722" name="Tallum Blade - Rsk. Haste" type="Weapon">
-		<!-- <Special Option>. Increases Atk. Spd. when HP drops to 60% or below. No Soul Crystal option. -->
-		<set name="icon" val="icon.weapon_tallum_blade_i01" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="SWORD" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="976" />
-		<set name="crystal_type" val="A" />
-		<set name="material" val="ADAMANTAITE" />
-		<set name="weight" val="1330" />
-		<set name="price" val="18300000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="commissionItemType" val="ONE_HAND_SWORD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pAtk">213</stat>
-			<stat type="mAtk">107</stat>
-			<stat type="critRate">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="4723" name="Great Sword" additionalName="Health" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_great_sword_i01" />
+	<item id="4723" name="Great Sword" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +58 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1930" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="change_weaponId" val="9309" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="TWO_HAND_SWORD" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">213</stat>
 			<stat type="mAtk">91</stat>
@@ -771,30 +627,27 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3013" level="1" /> <!-- Special Ability: Health -->
+			<skill id="3010" level="7" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4724" name="Great Sword" additionalName="Critical Damage" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_great_sword_i01" />
+	<item id="4724" name="Great Sword" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +7% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1930" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="change_weaponId" val="9310" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="TWO_HAND_SWORD" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">213</stat>
 			<stat type="mAtk">91</stat>
@@ -804,30 +657,27 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3023" level="5" /> <!-- Special Ability: Critical Damage -->
+			<skill id="3036" level="2" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4725" name="Great Sword" additionalName="Focus" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_great_sword_i01" />
+	<item id="4725" name="Great Sword" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Atk. +260 on a critical attack. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;44;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1930" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="change_weaponId" val="9311" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="TWO_HAND_SWORD" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">213</stat>
 			<stat type="mAtk">91</stat>
@@ -837,1103 +687,926 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3010" level="5" /> <!-- Special Ability: Focus -->
+			<skill id="3542" level="5" /> <!-- Not used - Special Property: P. Critical Damage -->
 		</skills>
 	</item>
-	<item id="4726" name="Big Hammer" additionalName="Health" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_big_hammer_i01" />
+	<item id="4726" name="Big Hammer" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +71 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1710" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">107</stat>
 			<stat type="mAtk">61</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3013" level="1" /> <!-- Special Ability: Health -->
+			<skill id="3010" level="3" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4727" name="Big Hammer" additionalName="Rsk. Focus" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_big_hammer_i01" />
+	<item id="4727" name="Big Hammer" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +7% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1710" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">107</stat>
 			<stat type="mAtk">61</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3027" level="1" /> <!-- Special Ability: Rsk. Focus -->
+			<skill id="3036" level="2" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4728" name="Big Hammer" additionalName="Haste" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_big_hammer_i01" />
+	<item id="4728" name="Big Hammer" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Atk. +157 on a critical attack. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1710" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">107</stat>
 			<stat type="mAtk">61</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3036" level="1" /> <!-- Special Ability: Haste -->
+			<skill id="3023" level="2" /> <!-- Not used - Special Property: P. Critical Damage -->
 		</skills>
 	</item>
-	<item id="4729" name="Battle Axe" additionalName="Anger" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_battle_axe_i01" />
+	<item id="4729" name="Battle Axe" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +71 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1720" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">107</stat>
 			<stat type="mAtk">61</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3012" level="1" /> <!-- Special Ability: Anger -->
+			<skill id="3010" level="3" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4730" name="Battle Axe" additionalName="Rsk. Focus" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_battle_axe_i01" />
+	<item id="4730" name="Battle Axe" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +7% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1720" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">107</stat>
 			<stat type="mAtk">61</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3027" level="1" /> <!-- Special Ability: Rsk. Focus -->
+			<skill id="3036" level="2" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4731" name="Battle Axe" additionalName="Haste" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_battle_axe_i01" />
+	<item id="4731" name="Battle Axe" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Atk. +157 on a critical attack. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1720" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">107</stat>
 			<stat type="mAtk">61</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3036" level="1" /> <!-- Special Ability: Haste -->
+			<skill id="3023" level="2" /> <!-- Not used - Special Property: P. Critical Damage -->
 		</skills>
 	</item>
-	<item id="4732" name="Silver Axe" additionalName="Anger" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_war_pick_i01" />
+	<item id="4732" name="Silver Axe" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +71 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1690" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">107</stat>
 			<stat type="mAtk">61</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3012" level="1" /> <!-- Special Ability: Anger -->
+			<skill id="3010" level="3" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4733" name="Silver Axe" additionalName="Rsk. Focus" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_war_pick_i01" />
+	<item id="4733" name="Silver Axe" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +7% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1690" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">107</stat>
 			<stat type="mAtk">61</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3027" level="1" /> <!-- Special Ability: Rsk. Focus -->
+			<skill id="3036" level="2" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4734" name="Silver Axe" additionalName="Haste" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_war_pick_i01" />
+	<item id="4734" name="Silver Axe" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Atk. +157 on a critical attack. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1690" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">107</stat>
 			<stat type="mAtk">61</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3036" level="1" /> <!-- Special Ability: Haste -->
+			<skill id="3023" level="2" /> <!-- Not used - Special Property: P. Critical Damage -->
 		</skills>
 	</item>
-	<item id="4735" name="Skull Graver" additionalName="Anger" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_skull_graver_i01" />
+	<item id="4735" name="Skull Graver" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +71 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1640" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">107</stat>
 			<stat type="mAtk">61</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3012" level="1" /> <!-- Special Ability: Anger -->
+			<skill id="3010" level="3" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4736" name="Skull Graver" additionalName="Health" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_skull_graver_i01" />
+	<item id="4736" name="Skull Graver" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +7% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1640" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">107</stat>
 			<stat type="mAtk">61</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3013" level="1" /> <!-- Special Ability: Health -->
+			<skill id="3036" level="2" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4737" name="Skull Graver" additionalName="Rsk. Focus" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_skull_graver_i01" />
+	<item id="4737" name="Skull Graver" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Atk. +157 on a critical attack. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1640" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">107</stat>
 			<stat type="mAtk">61</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3027" level="1" /> <!-- Special Ability: Rsk. Focus -->
+			<skill id="3023" level="2" /> <!-- Not used - Special Property: P. Critical Damage -->
 		</skills>
 	</item>
-	<item id="4738" name="Dwarven War Hammer" additionalName="Anger" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_dwarven_warhammer_i01" />
+	<item id="4738" name="Dwarven War Hammer" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +71 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="118" />
+		<set name="crystal_count" val="1148" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1670" />
-		<set name="price" val="441940" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2870000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">122</stat>
 			<stat type="mAtk">68</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3012" level="2" /> <!-- Special Ability: Anger -->
+			<skill id="3010" level="3" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4739" name="Dwarven War Hammer" additionalName="Health" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_dwarven_warhammer_i01" />
+	<item id="4739" name="Dwarven War Hammer" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +7% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="118" />
+		<set name="crystal_count" val="1148" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1670" />
-		<set name="price" val="441940" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2870000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">122</stat>
 			<stat type="mAtk">68</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3013" level="1" /> <!-- Special Ability: Health -->
+			<skill id="3036" level="2" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4740" name="Dwarven War Hammer" additionalName="Haste" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_dwarven_warhammer_i01" />
+	<item id="4740" name="Dwarven War Hammer" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Atk. +174 on a critical attack. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="118" />
+		<set name="crystal_count" val="1148" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1670" />
-		<set name="price" val="441940" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2870000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">122</stat>
 			<stat type="mAtk">68</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3036" level="2" /> <!-- Special Ability: Haste -->
+			<skill id="3023" level="3" /> <!-- Not used - Special Property: P. Critical Damage -->
 		</skills>
 	</item>
-	<item id="4741" name="War Axe" additionalName="Anger" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_war_axe_i01" />
+	<item id="4741" name="War Axe" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +68 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1660" />
-		<set name="price" val="660860" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="4300000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">139</stat>
 			<stat type="mAtk">76</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3012" level="3" /> <!-- Special Ability: Anger -->
+			<skill id="3010" level="4" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4742" name="War Axe" additionalName="Health" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_war_axe_i01" />
+	<item id="4742" name="War Axe" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +7% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1660" />
-		<set name="price" val="660860" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="4300000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">139</stat>
 			<stat type="mAtk">76</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3013" level="1" /> <!-- Special Ability: Health -->
+			<skill id="3036" level="2" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4743" name="War Axe" additionalName="Haste" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_war_axe_i01" />
+	<item id="4743" name="War Axe" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Atk. +191 on a critical attack. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1660" />
-		<set name="price" val="660860" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="4300000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">139</stat>
 			<stat type="mAtk">76</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3036" level="3" /> <!-- Special Ability: Haste -->
+			<skill id="3023" level="4" /> <!-- Not used - Special Property: P. Critical Damage -->
 		</skills>
 	</item>
-	<item id="4744" name="Yaksa Mace" additionalName="Anger" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_yaksa_mace_i01" />
+	<item id="4744" name="Yaksa Mace" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +68 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="252" />
+		<set name="crystal_count" val="2452" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1640" />
-		<set name="price" val="942700" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="6130000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">156</stat>
 			<stat type="mAtk">83</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3012" level="4" /> <!-- Special Ability: Anger -->
+			<skill id="3010" level="4" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4745" name="Yaksa Mace" additionalName="Health" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_yaksa_mace_i01" />
+	<item id="4745" name="Yaksa Mace" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +7% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="252" />
+		<set name="crystal_count" val="2452" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1640" />
-		<set name="price" val="942700" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="6130000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">156</stat>
 			<stat type="mAtk">83</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3013" level="1" /> <!-- Special Ability: Health -->
+			<skill id="3036" level="2" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4746" name="Yaksa Mace" additionalName="Rsk. Focus" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_yaksa_mace_i01" />
+	<item id="4746" name="Yaksa Mace" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Atk. +208 on a critical attack. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="252" />
+		<set name="crystal_count" val="2452" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1640" />
-		<set name="price" val="942700" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="6130000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">156</stat>
 			<stat type="mAtk">83</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3027" level="4" /> <!-- Special Ability: Rsk. Focus -->
+			<skill id="3023" level="5" /> <!-- Not used - Special Property: P. Critical Damage -->
 		</skills>
 	</item>
-	<item id="4747" name="Heavy War Axe" additionalName="Anger" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_heavy_war_axe_i01" />
+	<item id="4747" name="Heavy War Axe" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +62 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1620" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">175</stat>
 			<stat type="mAtk">91</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3012" level="5" /> <!-- Special Ability: Anger -->
+			<skill id="3010" level="6" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4748" name="Heavy War Axe" additionalName="Health" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_heavy_war_axe_i01" />
+	<item id="4748" name="Heavy War Axe" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +6% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1620" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">175</stat>
 			<stat type="mAtk">91</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3013" level="1" /> <!-- Special Ability: Health -->
+			<skill id="3045" level="10" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4749" name="Heavy War Axe" additionalName="Rsk. Focus" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_heavy_war_axe_i01" />
+	<item id="4749" name="Heavy War Axe" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Atk. +223 on a critical attack. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1620" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">175</stat>
 			<stat type="mAtk">91</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3027" level="5" /> <!-- Special Ability: Rsk. Focus -->
+			<skill id="3023" level="6" /> <!-- Not used - Special Property: P. Critical Damage -->
 		</skills>
 	</item>
-	<item id="4750" name="Deadman's Glory" additionalName="Anger" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_deadmans_glory_i01" />
+	<item id="4750" name="Deadman's Glory" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +58 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="180" />
+		<set name="crystal_count" val="1746" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="BONE" />
 		<set name="weight" val="1600" />
-		<set name="price" val="2018280" />
+		<set name="price" val="13100000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">194</stat>
 			<stat type="mAtk">99</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3012" level="6" /> <!-- Special Ability: Anger -->
+			<skill id="3010" level="7" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4751" name="Deadman's Glory" additionalName="Health" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_deadmans_glory_i01" />
+	<item id="4751" name="Deadman's Glory" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +6% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="180" />
+		<set name="crystal_count" val="1746" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="BONE" />
 		<set name="weight" val="1600" />
-		<set name="price" val="2018280" />
+		<set name="price" val="13100000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">194</stat>
 			<stat type="mAtk">99</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3013" level="1" /> <!-- Special Ability: Health -->
+			<skill id="3045" level="10" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4752" name="Deadman's Glory" additionalName="Haste" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_deadmans_glory_i01" />
+	<item id="4752" name="Deadman's Glory" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Atk. +236 on a critical attack. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="180" />
+		<set name="crystal_count" val="1746" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="BONE" />
 		<set name="weight" val="1600" />
-		<set name="price" val="2018280" />
+		<set name="price" val="13100000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">194</stat>
 			<stat type="mAtk">99</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3036" level="6" /> <!-- Special Ability: Haste -->
+			<skill id="3023" level="7" /> <!-- Not used - Special Property: P. Critical Damage -->
 		</skills>
 	</item>
-	<item id="4753" name="Art of Battle Axe" additionalName="Health" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_art_of_battle_axe_i01" />
+	<item id="4753" name="Art of Battle Axe" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +58 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="180" />
+		<set name="crystal_count" val="1746" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="CHRYSOLITE" />
 		<set name="weight" val="1570" />
-		<set name="price" val="2018280" />
+		<set name="price" val="13100000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">194</stat>
 			<stat type="mAtk">99</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3013" level="1" /> <!-- Special Ability: Health -->
+			<skill id="3010" level="7" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4754" name="Art of Battle Axe" additionalName="Rsk. Focus" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_art_of_battle_axe_i01" />
+	<item id="4754" name="Art of Battle Axe" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +6% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="180" />
+		<set name="crystal_count" val="1746" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="CHRYSOLITE" />
 		<set name="weight" val="1570" />
-		<set name="price" val="2018280" />
+		<set name="price" val="13100000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">194</stat>
 			<stat type="mAtk">99</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3027" level="6" /> <!-- Special Ability: Rsk. Focus -->
+			<skill id="3045" level="10" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4755" name="Art of Battle Axe" additionalName="Haste" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_art_of_battle_axe_i01" />
+	<item id="4755" name="Art of Battle Axe" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Atk. +236 on a critical attack. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="180" />
+		<set name="crystal_count" val="1746" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="CHRYSOLITE" />
 		<set name="weight" val="1570" />
-		<set name="price" val="2018280" />
+		<set name="price" val="13100000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="BLUNT_WEAPON" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">194</stat>
 			<stat type="mAtk">99</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3036" level="6" /> <!-- Special Ability: Haste -->
+			<skill id="3023" level="7" /> <!-- Not used - Special Property: P. Critical Damage -->
 		</skills>
 	</item>
-	<item id="4756" name="Meteor Shower - Health" type="Weapon">
-		<!-- <Special Option>. Increases Max HP by 25%. No Soul Crystal option. -->
-		<set name="icon" val="icon.weapon_meteor_shower_i01" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="BLUNT" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="976" />
-		<set name="crystal_type" val="A" />
-		<set name="material" val="FINE_STEEL" />
-		<set name="weight" val="1600" />
-		<set name="price" val="18300000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="commissionItemType" val="BLUNT_WEAPON" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pAtk">213</stat>
-			<stat type="mAtk">107</stat>
-			<stat type="critRate">6</stat>
-			<stat type="accCombat">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="4757" name="Meteor Shower - Focus" type="Weapon">
-		<!-- <Special Option>. Increases P. Critical Rate. No Soul Crystal option. -->
-		<set name="icon" val="icon.weapon_meteor_shower_i01" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="BLUNT" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="976" />
-		<set name="crystal_type" val="A" />
-		<set name="material" val="FINE_STEEL" />
-		<set name="weight" val="1600" />
-		<set name="price" val="18300000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="commissionItemType" val="BLUNT_WEAPON" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pAtk">213</stat>
-			<stat type="mAtk">107</stat>
-			<stat type="critRate">6</stat>
-			<stat type="accCombat">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="4758" name="Meteor Shower - P. Focus" type="Weapon">
-		<!-- <Special Option>. Increases P. Critical Rate during PvP. No Soul Crystal option. -->
-		<set name="icon" val="icon.weapon_meteor_shower_i01" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="BLUNT" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="976" />
-		<set name="crystal_type" val="A" />
-		<set name="material" val="FINE_STEEL" />
-		<set name="weight" val="1600" />
-		<set name="price" val="18300000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="commissionItemType" val="BLUNT_WEAPON" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pAtk">213</stat>
-			<stat type="mAtk">107</stat>
-			<stat type="critRate">6</stat>
-			<stat type="accCombat">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="4759" name="Cursed Dagger" additionalName="Critical Bleed" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_cursed_dagger_i01" />
+	<item id="4759" name="Cursed Dagger" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +70 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="MITHRIL" />
 		<set name="weight" val="1040" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">94</stat>
 			<stat type="mAtk">61</stat>
@@ -1944,29 +1617,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3020" level="1" type="ON_CRITICAL_SKILL" /> <!-- Special Ability: Critical Bleed -->
+			<skill id="3011" level="2" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4760" name="Cursed Dagger" additionalName="Critical Poison" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_cursed_dagger_i01" />
+	<item id="4760" name="Cursed Dagger" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +5% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="MITHRIL" />
 		<set name="weight" val="1040" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">94</stat>
 			<stat type="mAtk">61</stat>
@@ -1977,29 +1647,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3041" level="1" type="ON_CRITICAL_SKILL" /> <!-- Special Ability: Critical Poison -->
+			<skill id="3045" level="4" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4761" name="Cursed Dagger" additionalName="Rsk. Haste" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_cursed_dagger_i01" />
+	<item id="4761" name="Cursed Dagger" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Increases success rate of skills that target the enemy's vital points. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="MITHRIL" />
 		<set name="weight" val="1040" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">94</stat>
 			<stat type="mAtk">61</stat>
@@ -2010,29 +1677,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3033" level="1" /> <!-- Special Ability: Rsk. Haste -->
+			<skill id="3035" level="1" /> <!-- Not used - Special Property: Mortal Strike -->
 		</skills>
 	</item>
-	<item id="4762" name="Dark Elven Dagger" additionalName="Focus" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_darkelven_dagger_i01" />
+	<item id="4762" name="Dark Elven Dagger" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +70 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1050" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">94</stat>
 			<stat type="mAtk">61</stat>
@@ -2043,29 +1707,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3011" level="1" /> <!-- Special Ability: Focus -->
+			<skill id="3011" level="2" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4763" name="Dark Elven Dagger" additionalName="Back Blow" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_darkelven_dagger_i01" />
+	<item id="4763" name="Dark Elven Dagger" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +5% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1050" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">94</stat>
 			<stat type="mAtk">61</stat>
@@ -2076,29 +1737,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3019" level="1" /> <!-- Special Ability: Back Blow -->
+			<skill id="3045" level="4" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4764" name="Dark Elven Dagger" additionalName="Mortal Strike" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_darkelven_dagger_i01" />
+	<item id="4764" name="Dark Elven Dagger" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Increases success rate of skills that target the enemy's vital points. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1050" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">94</stat>
 			<stat type="mAtk">61</stat>
@@ -2109,29 +1767,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3035" level="1" /> <!-- Special Ability: Mighty Mortal -->
+			<skill id="3035" level="1" /> <!-- Not used - Special Property: Mortal Strike -->
 		</skills>
 	</item>
-	<item id="4765" name="Stiletto" additionalName="Critical Bleed" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_stiletto_i01" />
+	<item id="4765" name="Stiletto" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +70 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="118" />
+		<set name="crystal_count" val="1148" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1030" />
-		<set name="price" val="441940" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2870000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">107</stat>
 			<stat type="mAtk">68</stat>
@@ -2142,29 +1797,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3020" level="2" type="ON_CRITICAL_SKILL" /> <!-- Special Ability: Critical Bleed -->
+			<skill id="3011" level="2" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4766" name="Stiletto" additionalName="Critical Poison" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_stiletto_i01" />
+	<item id="4766" name="Stiletto" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +5% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="118" />
+		<set name="crystal_count" val="1148" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1030" />
-		<set name="price" val="441940" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2870000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">107</stat>
 			<stat type="mAtk">68</stat>
@@ -2175,29 +1827,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3041" level="2" type="ON_CRITICAL_SKILL" /> <!-- Special Ability: Critical Poison -->
+			<skill id="3045" level="4" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4767" name="Stiletto" additionalName="Mortal Strike" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_stiletto_i01" />
+	<item id="4767" name="Stiletto" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Increases success rate of skills that target the enemy's vital points. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="118" />
+		<set name="crystal_count" val="1148" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1030" />
-		<set name="price" val="441940" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2870000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">107</stat>
 			<stat type="mAtk">68</stat>
@@ -2208,29 +1857,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3035" level="2" /> <!-- Special Ability: Mighty Mortal -->
+			<skill id="3035" level="1" /> <!-- Not used - Special Property: Mortal Strike -->
 		</skills>
 	</item>
-	<item id="4768" name="Grace Dagger" additionalName="Evasion" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_grace_dagger_i01" />
+	<item id="4768" name="Grace Dagger" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +66 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1020" />
-		<set name="price" val="660860" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="4300000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">122</stat>
 			<stat type="mAtk">76</stat>
@@ -2241,29 +1887,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3009" level="3" /> <!-- Special Ability: Evasion -->
+			<skill id="3011" level="4" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4769" name="Grace Dagger" additionalName="Focus" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_grace_dagger_i01" />
+	<item id="4769" name="Grace Dagger" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +5% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1020" />
-		<set name="price" val="660860" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="4300000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">122</stat>
 			<stat type="mAtk">76</stat>
@@ -2274,29 +1917,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3011" level="3" /> <!-- Special Ability: Focus -->
+			<skill id="3045" level="4" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4770" name="Grace Dagger" additionalName="Back Blow" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_grace_dagger_i01" />
+	<item id="4770" name="Grace Dagger" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Increases success rate of skills that target the enemy's vital points. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1020" />
-		<set name="price" val="660860" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="4300000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">122</stat>
 			<stat type="mAtk">76</stat>
@@ -2307,29 +1947,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3019" level="3" /> <!-- Special Ability: Back Blow -->
+			<skill id="3035" level="1" /> <!-- Not used - Special Property: Mortal Strike -->
 		</skills>
 	</item>
-	<item id="4771" name="Dark Screamer" additionalName="Evasion" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_dark_screamer_i01" />
+	<item id="4771" name="Dark Screamer" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +66 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1010" />
-		<set name="price" val="660860" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="4300000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">122</stat>
 			<stat type="mAtk">76</stat>
@@ -2340,29 +1977,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3009" level="3" /> <!-- Special Ability: Evasion -->
+			<skill id="3011" level="4" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4772" name="Dark Screamer" additionalName="Focus" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_dark_screamer_i01" />
+	<item id="4772" name="Dark Screamer" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +5% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1010" />
-		<set name="price" val="660860" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="4300000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">122</stat>
 			<stat type="mAtk">76</stat>
@@ -2373,29 +2007,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3011" level="3" /> <!-- Special Ability: Focus -->
+			<skill id="3045" level="4" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4773" name="Dark Screamer" additionalName="Critical Bleed" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_dark_screamer_i01" />
+	<item id="4773" name="Dark Screamer" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Increases success rate of skills that target the enemy's vital points. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1010" />
-		<set name="price" val="660860" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="4300000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">122</stat>
 			<stat type="mAtk">76</stat>
@@ -2406,29 +2037,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3020" level="3" type="ON_CRITICAL_SKILL" /> <!-- Special Ability: Critical Bleed -->
+			<skill id="3035" level="1" /> <!-- Not used - Special Property: Mortal Strike -->
 		</skills>
 	</item>
-	<item id="4774" name="Crystal Dagger" additionalName="Critical Bleed" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_crystal_dagger_i01" />
+	<item id="4774" name="Crystal Dagger" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +66 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="252" />
+		<set name="crystal_count" val="2452" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="CRYSTAL" />
 		<set name="weight" val="1000" />
-		<set name="price" val="942700" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="6130000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">136</stat>
 			<stat type="mAtk">83</stat>
@@ -2439,29 +2067,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3020" level="4" type="ON_CRITICAL_SKILL" /> <!-- Special Ability: Critical Bleed -->
+			<skill id="3011" level="4" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4775" name="Crystal Dagger" additionalName="Critical Poison" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_crystal_dagger_i01" />
+	<item id="4775" name="Crystal Dagger" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +5% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="252" />
+		<set name="crystal_count" val="2452" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="CRYSTAL" />
 		<set name="weight" val="1000" />
-		<set name="price" val="942700" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="6130000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">136</stat>
 			<stat type="mAtk">83</stat>
@@ -2472,29 +2097,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3041" level="4" type="ON_CRITICAL_SKILL" /> <!-- Special Ability: Critical Poison -->
+			<skill id="3045" level="4" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4776" name="Crystal Dagger" additionalName="Mortal Strike" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_crystal_dagger_i01" />
+	<item id="4776" name="Crystal Dagger" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Increases success rate of skills that target the enemy's vital points. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="252" />
+		<set name="crystal_count" val="2452" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="CRYSTAL" />
 		<set name="weight" val="1000" />
-		<set name="price" val="942700" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="6130000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">136</stat>
 			<stat type="mAtk">83</stat>
@@ -2505,29 +2127,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3035" level="4" /> <!-- Special Ability: Mighty Mortal -->
+			<skill id="3035" level="1" /> <!-- Not used - Special Property: Mortal Strike -->
 		</skills>
 	</item>
-	<item id="4777" name="Kris" additionalName="Evasion" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_kris_i01" />
+	<item id="4777" name="Kris" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +61 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="MITHRIL" />
 		<set name="weight" val="980" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">153</stat>
 			<stat type="mAtk">91</stat>
@@ -2538,29 +2157,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3009" level="5" /> <!-- Special Ability: Evasion -->
+			<skill id="3011" level="6" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4778" name="Kris" additionalName="Focus" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_kris_i01" />
+	<item id="4778" name="Kris" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +5% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="MITHRIL" />
 		<set name="weight" val="980" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="DAGGER" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">153</stat>
 			<stat type="mAtk">91</stat>
@@ -2571,29 +2187,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3011" level="5" /> <!-- Special Ability: Focus -->
+			<skill id="3045" level="4" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4779" name="Kris" additionalName="Back Blow" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_kris_i01" />
+	<item id="4779" name="Kris" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Increases success rate of skills that target the enemy's vital points. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="MITHRIL" />
 		<set name="weight" val="980" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">153</stat>
 			<stat type="mAtk">91</stat>
@@ -2604,29 +2217,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3019" level="5" /> <!-- Special Ability: Back Blow -->
+			<skill id="3035" level="2" /> <!-- Not used - Special Property: Mortal Strike -->
 		</skills>
 	</item>
-	<item id="4780" name="Demon's Dagger" additionalName="Critical Bleed" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_demons_sword_i01" />
+	<item id="4780" name="Demon's Dagger" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +61 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="180" />
+		<set name="crystal_count" val="1746" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="BLOOD_STEEL" />
 		<set name="weight" val="970" />
-		<set name="price" val="2018280" />
+		<set name="price" val="13100000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">170</stat>
 			<stat type="mAtk">99</stat>
@@ -2637,29 +2247,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3020" level="6" type="ON_CRITICAL_SKILL" /> <!-- Special Ability: Critical Bleed -->
+			<skill id="3011" level="6" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4781" name="Demon's Dagger" additionalName="Critical Poison" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_demons_sword_i01" />
+	<item id="4781" name="Demon's Dagger" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +5% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="180" />
+		<set name="crystal_count" val="1746" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="BLOOD_STEEL" />
 		<set name="weight" val="970" />
-		<set name="price" val="2018280" />
+		<set name="price" val="13100000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">170</stat>
 			<stat type="mAtk">99</stat>
@@ -2670,29 +2277,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3041" level="6" type="ON_CRITICAL_SKILL" /> <!-- Special Ability: Critical Poison -->
+			<skill id="3045" level="4" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4782" name="Demon's Dagger" additionalName="Mortal Strike" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_demons_sword_i01" />
+	<item id="4782" name="Demon's Dagger" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Increases success rate of skills that target the enemy's vital points. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="180" />
+		<set name="crystal_count" val="1746" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="BLOOD_STEEL" />
 		<set name="weight" val="970" />
-		<set name="price" val="2018280" />
+		<set name="price" val="13100000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">170</stat>
 			<stat type="mAtk">99</stat>
@@ -2703,215 +2307,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3035" level="6" /> <!-- Special Ability: Mighty Mortal -->
+			<skill id="3035" level="2" /> <!-- Not used - Special Property: Mortal Strike -->
 		</skills>
 	</item>
-	<item id="4783" name="Bloody Orchid - Evasion" type="Weapon">
-		<!-- <Special Option>. Increases Evasion by 2. No Soul Crystal option. -->
-		<set name="icon" val="icon.weapon_bloody_orchid_i01" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="DAGGER" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="976" />
-		<set name="crystal_type" val="A" />
-		<set name="material" val="BLOOD_STEEL" />
-		<set name="weight" val="960" />
-		<set name="price" val="18300000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="commissionItemType" val="DAGGER" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pAtk">186</stat>
-			<stat type="mAtk">107</stat>
-			<stat type="critRate">12</stat>
-			<stat type="accCombat">-3.75</stat>
-			<stat type="pAtkSpd">433</stat>
-			<stat type="randomDamage">5</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="4784" name="Bloody Orchid - Focus" type="Weapon">
-		<!-- <Special Option>. Increases P. Critical Rate. No Soul Crystal option. -->
-		<set name="icon" val="icon.weapon_bloody_orchid_i01" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="DAGGER" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="976" />
-		<set name="crystal_type" val="A" />
-		<set name="material" val="BLOOD_STEEL" />
-		<set name="weight" val="960" />
-		<set name="price" val="18300000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="commissionItemType" val="DAGGER" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pAtk">186</stat>
-			<stat type="mAtk">107</stat>
-			<stat type="critRate">12</stat>
-			<stat type="accCombat">-3.75</stat>
-			<stat type="pAtkSpd">433</stat>
-			<stat type="randomDamage">5</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="4785" name="Bloody Orchid - Back Blow" type="Weapon">
-		<!-- <Special Option>. Increases P. Critical Rate when attacking the target from behind. No Soul Crystal option. -->
-		<set name="icon" val="icon.weapon_bloody_orchid_i01" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="DAGGER" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="976" />
-		<set name="crystal_type" val="A" />
-		<set name="material" val="BLOOD_STEEL" />
-		<set name="weight" val="960" />
-		<set name="price" val="18300000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="commissionItemType" val="DAGGER" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pAtk">186</stat>
-			<stat type="mAtk">107</stat>
-			<stat type="critRate">12</stat>
-			<stat type="accCombat">-3.75</stat>
-			<stat type="pAtkSpd">433</stat>
-			<stat type="randomDamage">5</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="4786" name="Twilight Knife" additionalName="Focus" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_hell_knife_i01" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="DAGGER" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="155" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="BLOOD_STEEL" />
-		<set name="weight" val="740" />
-		<set name="price" val="1736000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
-		<set name="commissionItemType" val="DAGGER" />
-		<set name="isAppearanceable" val="true" />
-		<stats>
-			<stat type="pAtk">122</stat>
-			<stat type="mAtk">122</stat>
-			<stat type="critRate">12</stat>
-			<stat type="accCombat">-3.75</stat>
-			<stat type="pAtkSpd">433</stat>
-			<stat type="randomDamage">5</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-		<skills>
-			<skill id="3011" level="5" /> <!-- Special Ability: Focus -->
-		</skills>
-	</item>
-	<item id="4787" name="Twilight Knife" additionalName="Back Blow" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_hell_knife_i01" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="DAGGER" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="155" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="BLOOD_STEEL" />
-		<set name="weight" val="740" />
-		<set name="price" val="1736000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
-		<set name="commissionItemType" val="DAGGER" />
-		<set name="isAppearanceable" val="true" />
-		<stats>
-			<stat type="pAtk">122</stat>
-			<stat type="mAtk">122</stat>
-			<stat type="critRate">12</stat>
-			<stat type="accCombat">-3.75</stat>
-			<stat type="pAtkSpd">433</stat>
-			<stat type="randomDamage">5</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-		<skills>
-			<skill id="3019" level="5" /> <!-- Special Ability: Back Blow -->
-		</skills>
-	</item>
-	<item id="4788" name="Twilight Knife" additionalName="Mortal Strike" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_hell_knife_i01" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="DAGGER" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="155" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="BLOOD_STEEL" />
-		<set name="weight" val="740" />
-		<set name="price" val="1736000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
-		<set name="commissionItemType" val="DAGGER" />
-		<set name="isAppearanceable" val="true" />
-		<stats>
-			<stat type="pAtk">122</stat>
-			<stat type="mAtk">122</stat>
-			<stat type="critRate">12</stat>
-			<stat type="accCombat">-3.75</stat>
-			<stat type="pAtkSpd">433</stat>
-			<stat type="randomDamage">5</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-		<skills>
-			<skill id="3035" level="5" /> <!-- Special Ability: Mighty Mortal -->
-		</skills>
-	</item>
-	<item id="4789" name="Chakram" additionalName="Critical Drain" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_chakram_i01" />
+	<item id="4789" name="Chakram" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +71 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;32;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1490" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">130</stat>
 			<stat type="mAtk">61</stat>
@@ -2922,29 +2337,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3039" level="1" type="ON_CRITICAL_SKILL" /> <!-- Special Ability: Critical Drain -->
+			<skill id="3010" level="3" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4790" name="Chakram" additionalName="Critical Poison" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_chakram_i01" />
+	<item id="4790" name="Chakram" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +8% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;32;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1490" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">130</stat>
 			<stat type="mAtk">61</stat>
@@ -2955,29 +2367,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3040" level="1" type="ON_CRITICAL_SKILL" /> <!-- Special Ability: Critical Poison -->
+			<skill id="3036" level="1" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4791" name="Chakram" additionalName="Rsk. Haste" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_chakram_i01" />
+	<item id="4791" name="Chakram" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Atk. +203 on a critical attack. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;32;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1490" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">130</stat>
 			<stat type="mAtk">61</stat>
@@ -2988,29 +2397,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3034" level="1" /> <!-- Special Ability: Rsk. Haste -->
+			<skill id="3542" level="2" /> <!-- Not used - Special Property: P. Critical Damage -->
 		</skills>
 	</item>
-	<item id="4792" name="Fisted Blade" additionalName="Rsk. Evasion" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_fist_blade_i01" />
+	<item id="4792" name="Fisted Blade" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +68 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;40;90" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1480" />
-		<set name="price" val="660860" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="4300000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">169</stat>
 			<stat type="mAtk">76</stat>
@@ -3021,29 +2427,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3030" level="3" /> <!-- Special Ability: Rsk. Evasion -->
+			<skill id="3010" level="4" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4793" name="Fisted Blade" additionalName="Rsk. Haste" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_fist_blade_i01" />
+	<item id="4793" name="Fisted Blade" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +8% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;40;90" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1480" />
-		<set name="price" val="660860" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="4300000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">169</stat>
 			<stat type="mAtk">76</stat>
@@ -3054,29 +2457,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3034" level="3" /> <!-- Special Ability: Rsk. Haste -->
+			<skill id="3036" level="1" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4794" name="Fisted Blade" additionalName="Haste" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_fist_blade_i01" />
+	<item id="4794" name="Fisted Blade" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Atk. +223 on a critical attack. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;40;90" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1480" />
-		<set name="price" val="660860" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="4300000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">169</stat>
 			<stat type="mAtk">76</stat>
@@ -3087,29 +2487,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3037" level="3" /> <!-- Special Ability: Haste -->
+			<skill id="3542" level="3" /> <!-- Not used - Special Property: P. Critical Damage -->
 		</skills>
 	</item>
-	<item id="4795" name="Great Pata" additionalName="Critical Drain" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_great_pata_i01" />
+	<item id="4795" name="Great Pata" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +68 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;46;90" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="252" />
+		<set name="crystal_count" val="2452" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="CHRYSOLITE" />
 		<set name="weight" val="1460" />
-		<set name="price" val="942700" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="6130000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">190</stat>
 			<stat type="mAtk">83</stat>
@@ -3120,29 +2517,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3039" level="4" type="ON_CRITICAL_SKILL" /> <!-- Special Ability: Critical Drain -->
+			<skill id="3010" level="4" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4796" name="Great Pata" additionalName="Critical Poison" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_great_pata_i01" />
+	<item id="4796" name="Great Pata" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +8% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;46;90" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="252" />
+		<set name="crystal_count" val="2452" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="CHRYSOLITE" />
 		<set name="weight" val="1460" />
-		<set name="price" val="942700" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="6130000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">190</stat>
 			<stat type="mAtk">83</stat>
@@ -3153,29 +2547,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3040" level="4" type="ON_CRITICAL_SKILL" /> <!-- Special Ability: Critical Poison -->
+			<skill id="3036" level="1" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
-	<item id="4797" name="Great Pata" additionalName="Rsk. Haste" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_great_pata_i01" />
+	<item id="4797" name="Great Pata" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Atk. +242 on a critical attack. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;46;90" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="252" />
+		<set name="crystal_count" val="2452" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="CHRYSOLITE" />
 		<set name="weight" val="1460" />
-		<set name="price" val="942700" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="6130000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">190</stat>
 			<stat type="mAtk">83</stat>
@@ -3186,29 +2577,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3034" level="4" /> <!-- Special Ability: Rsk. Haste -->
+			<skill id="3542" level="4" /> <!-- Not used - Special Property: P. Critical Damage -->
 		</skills>
 	</item>
-	<item id="4798" name="Knuckle Duster" additionalName="Rsk. Evasion" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_knuckle_dust_i01" />
+	<item id="4798" name="Fist" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. P. Critical Rate +71 -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;32;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="118" />
+		<set name="crystal_count" val="1148" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1490" />
-		<set name="price" val="441940" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2870000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">148</stat>
 			<stat type="mAtk">68</stat>
@@ -3219,29 +2607,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3030" level="2" /> <!-- Special Ability: Rsk. Evasion -->
+			<skill id="3010" level="3" /> <!-- Not used - Special Property: Focus -->
 		</skills>
 	</item>
-	<item id="4799" name="Knuckle Duster" additionalName="Rsk. Haste" type="Weapon">
-		<!-- Not used -->
-		<set name="icon" val="icon.weapon_knuckle_dust_i01" />
+	<item id="4799" name="Fist" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. <Soul crystal property>. Atk. Spd. +8% -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;32;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="118" />
+		<set name="crystal_count" val="1148" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1490" />
-		<set name="price" val="441940" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
+		<set name="price" val="2870000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">148</stat>
 			<stat type="mAtk">68</stat>
@@ -3252,7 +2637,7 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 		<skills>
-			<skill id="3034" level="2" /> <!-- Special Ability: Rsk. Haste -->
+			<skill id="3036" level="1" /> <!-- Not used - Special Property: Haste -->
 		</skills>
 	</item>
 </list>

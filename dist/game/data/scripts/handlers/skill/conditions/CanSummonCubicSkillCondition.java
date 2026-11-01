@@ -16,12 +16,16 @@
  */
 package handlers.skill.conditions;
 
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.WorldObject;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.skill.ISkillCondition;
-import org.l2jmobius.gameserver.model.skill.Skill;
+import org.l2jmobius.gameserver.entity.WorldObject;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.mechanics.effects.AbstractEffect;
+import org.l2jmobius.gameserver.mechanics.skill.EffectScope;
+import org.l2jmobius.gameserver.mechanics.skill.ISkillCondition;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.util.StatSet;
+
+import handlers.skill.effects.SummonCubic;
 
 /**
  * @author UnAfraid
@@ -44,6 +48,17 @@ public class CanSummonCubicSkillCondition implements ISkillCondition
 		if (player.inObserverMode())
 		{
 			return false;
+		}
+		
+		if (player.getAutoUseSettings().isAutoSkill(skill.getId()))
+		{
+			for (AbstractEffect effect : skill.getEffects(EffectScope.GENERAL))
+			{
+				if ((effect instanceof SummonCubic) && (player.getCubicById(((SummonCubic) effect).getCubicId()) != null))
+				{
+					return false;
+				}
+			}
 		}
 		
 		return !player.inObserverMode() && !player.isMounted() && !player.isSpawnProtected() && !player.isTeleportProtected();

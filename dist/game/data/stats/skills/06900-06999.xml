@@ -8,7 +8,7 @@
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="6901" toLevel="1" name="Raid Boss (Lv. 84)">
-		<!-- A Drake warrior that was once called the right wing of Antharas in battle. During the war against the gods, it lost two of its wings to injury and fell into a deep part of Purgatory. However, it was recently awakened by Antharas' call. It hold a deep grudge against the gods, especially Einhasad, and it believes that only the darkness of Shilen can bring rest to the world. -->
+		<!-- A Drake warrior that was once called the right wing of Antharas in battle. During the war against the gods, it lost two of its wings to injury and fell into a deep part of Purgatory. However, it was recently awakened by Antharas' call. It hold a deep grudge against the gods, especially Einhasad, and it believes that only the darkness of Shillien can bring rest to the world. -->
 		<icon>icon.skillraid</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -22,7 +22,7 @@
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="6903" toLevel="1" name="Raid Boss (Lv. 84)">
-		<!-- A monsters summoned from Purgatory by the demon Maluk in exchange for one finger. As part of their agreement, Maluk presented an endless supply of hunting prey. The Spike Slasher accepted the proposal and came above ground with its subordinates in tow from Purgatory. -->
+		<!-- A monster summoned from Purgatory by the demon Maluk in exchange for one finger. As part of their agreement, Maluk presented an endless supply of hunting prey. The Spike Slasher accepted the proposal and came above ground with its subordinates in tow from Purgatory. -->
 		<icon>icon.skillraid</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -36,14 +36,14 @@
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="6905" toLevel="1" name="Raid Boss (Lv. 85)">
-		<!-- They say that this monster was created through the fusion of a Human hero's body, who opened the Gate of Purgatory, and the spitefulness of countless monsters. However, this rumor is not confirmed. In any case, it has come above ground at Shilen's command, and it watches over the dragon's dungeon as an aide of Antharas. It possess exceptional abilities, and it is uniquely rational and cold-hearted. As such, it supposedly gives good assistance to the tyrant Antharas. -->
+		<!-- They say that this monster was created through the fusion of a Human hero's body, who opened the Gate of Purgatory, and the spitefulness of countless monsters. However, this rumor is not confirmed. In any case, it has come above ground at Shillien's command, and it watches over the dragon's dungeon as an aide of Antharas. It possess exceptional abilities, and it is uniquely rational and cold-hearted. As such, it supposedly gives good assistance to the tyrant Antharas. -->
 		<icon>icon.skillraid</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="6906" toLevel="1" name="Raid Boss (Lv. 85)">
-		<!-- A purgatory monster sent to Antharas by Shilen. The Behemoth Leader who came above ground was filled with uncontrollable madness as soon as it was unshackled. It killed countless monsters and eventually even tore off some of the flesh of Antharas, its master. Antharas burst into laughter at its foolish actions, and he cast a spell so that it would guard the Essence of Antharas, which maintains the dungeon's barrier. -->
+		<!-- A purgatory monster sent to Antharas by Shillien. The Behemoth Leader who came above ground was filled with uncontrollable madness as soon as it was unshackled. It killed countless monsters and eventually even tore off some of the flesh of Antharas, its master. Antharas burst into laughter at its foolish actions, and he cast a spell so that it would guard the Essence of Antharas, which maintains the dungeon's barrier. -->
 		<icon>icon.skillraid</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -56,37 +56,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="6908" toLevel="1" name="Transform Master">
-		<!-- Transforms into a game Master. -->
-		<icon>icon.skilltransform1</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>-1</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2500</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>-2</magicLevel>
-		<reuseDelay>10000</reuseDelay>
-		<specialLevel>-2</specialLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>22</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>22</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="6909" toLevel="1" name="Charming">
+	<skill id="6909" toLevel="1" name="Charm">
 		<!-- Shows the game master's charming actions. -->
 		<icon>icon.skilltransform1</icon>
 		<operateType>A1</operateType>
@@ -94,7 +64,6 @@
 		<affectScope>SINGLE</affectScope>
 		<hitCancelTime>0</hitCancelTime>
 		<hitTime>2700</hitTime>
-		<isMagic>6</isMagic>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 	</skill>
@@ -106,7 +75,6 @@
 		<affectScope>SINGLE</affectScope>
 		<hitCancelTime>0</hitCancelTime>
 		<hitTime>4800</hitTime>
-		<isMagic>6</isMagic>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 	</skill>
@@ -118,12 +86,11 @@
 		<affectScope>SINGLE</affectScope>
 		<hitCancelTime>0</hitCancelTime>
 		<hitTime>3200</hitTime>
-		<isMagic>6</isMagic>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 	</skill>
 	<skill id="6912" toLevel="1" name="Stigma Aftermath">
-		<!-- Antharas' Stigma Aftermath. For 10 seconds, decreases 500 HP and 300 MP per second. -->
+		<!-- Antharas' Stigma aftermath. For 10 sec., HP -500, MP -300 per sec. -->
 		<icon>icon.skill5860</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -144,9 +111,8 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 	</skill>
-	<skill id="6913" toLevel="1" name="Challenge of Faith">
-		<!-- As a result of the challenge, for 15 seconds, increases P. Def. by 360 and M. Def. by 270. -->
-		<icon>icon.skill0985</icon>
+	<skill id="6913" toLevel="1" name="Challenge for Fate">
+		<!-- As a result of the challenge, for 15 sec., P. Def. +360 and M. Def. +270. -->
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -176,16 +142,16 @@
 		</effects>
 	</skill>
 	<skill id="6914" toLevel="10" name="Haste">
-		<!-- Level 1: Atk Spd increased by 10%. -->
-		<!-- Level 2: Atk Spd increased by 20%. -->
-		<!-- Level 3: Atk Spd increased by 30%. -->
-		<!-- Level 4: Atk Spd increased by 40%. -->
-		<!-- Level 5: Atk Spd increased by 50%. -->
-		<!-- Level 6: Atk Spd increased by 60%. -->
-		<!-- Level 7: Atk Spd increased by 70%. -->
-		<!-- Level 8: Atk Spd increased by 80%. -->
-		<!-- Level 9: Atk Spd increased by 90%. -->
-		<!-- Level 10: Atk Spd increased by 100%. -->
+		<!-- Level 1: Atk. Spd. +10%. -->
+		<!-- Level 2: Atk. Spd. +20%. -->
+		<!-- Level 3: Atk. Spd. +30%. -->
+		<!-- Level 4: Atk. Spd. +40%. -->
+		<!-- Level 5: Atk. Spd. +50%. -->
+		<!-- Level 6: Atk. Spd. +60%. -->
+		<!-- Level 7: Atk. Spd. +70%. -->
+		<!-- Level 8: Atk. Spd. +80%. -->
+		<!-- Level 9: Atk. Spd. +90%. -->
+		<!-- Level 10: Atk. Spd. +100%. -->
 		<icon>icon.skill1086</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -200,16 +166,16 @@
 		<specialLevel>-1</specialLevel>
 	</skill>
 	<skill id="6915" toLevel="10" name="Acumen">
-		<!-- Level 1: Casting Spd. is increased by 10%. -->
-		<!-- Level 2: Casting Spd. is increased by 20%. -->
-		<!-- Level 3: Casting Spd. is increased by 30%. -->
-		<!-- Level 4: Casting Spd. is increased by 40%. -->
-		<!-- Level 5: Casting Spd. is increased by 50%. -->
-		<!-- Level 6: Casting Spd. is increased by 60%. -->
-		<!-- Level 7: Casting Spd. is increased by 70%. -->
-		<!-- Level 8: Casting Spd. is increased by 80%. -->
-		<!-- Level 9: Casting Spd. is increased by 90%. -->
-		<!-- Level 10: Casting Spd. is increased by 100%. -->
+		<!-- Level 1: Casting Spd. +10%. -->
+		<!-- Level 2: Casting Spd. +20%. -->
+		<!-- Level 3: Casting Spd. +30%. -->
+		<!-- Level 4: Casting Spd. +40%. -->
+		<!-- Level 5: Casting Spd. +50%. -->
+		<!-- Level 6: Casting Spd. +60%. -->
+		<!-- Level 7: Casting Spd. +70%. -->
+		<!-- Level 8: Casting Spd. +80%. -->
+		<!-- Level 9: Casting Spd. +90%. -->
+		<!-- Level 10: Casting Spd. +100%. -->
 		<icon>icon.skill1085</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -225,7 +191,7 @@
 		<specialLevel>-1</specialLevel>
 	</skill>
 	<skill id="6916" toLevel="1" name="Antharas' Cute Tricks">
-		<!-- See the summoned spirit perform cute tricks. -->
+		<!-- See the summoned agathion perform cute tricks. -->
 		<icon>icon.skill_agathion_cute</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -285,9 +251,8 @@
 		<specialLevel>-1</specialLevel>
 	</skill>
 	<skill id="6920" toLevel="1" name="Collector's Fortune">
-		<!-- A collector's luck. Increases P. Atk. by 15%, Critical Rate by 10%, Critical Damage by 10%, Atk. Spd. by 3%, and Speed by 5. -->
-		<icon>BranchSys2.icon.skill0952</icon>
-		<operateType>A2</operateType> <!-- FIXME: value unconfirmed -->
+		<!-- A collector's luck. P. Atk. +15%, P. Critical Rate +10%, P. Critical Damage +10%, Atk. Spd. + 3%, and Speed +5. -->
+		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>10</abnormalTime>
@@ -324,7 +289,6 @@
 	</skill>
 	<skill id="6921" toLevel="1" name="Penetrating Attack">
 		<!-- P. Def. decreases temporarily. -->
-		<icon>icon.skill0122</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
 		<abnormalLevel>3</abnormalLevel>
@@ -366,9 +330,9 @@
 		<isMagic>1</isMagic>
 	</skill>
 	<skill id="6923" toLevel="3" name="Adventurer's Empower">
-		<!-- Level 1: M. Atk. +55%. -->
-		<!-- Level 2: M. Atk. +65%. -->
-		<!-- Level 3: M. Atk. +75%. -->
+		<!-- Level 1: M. Atk. +100. -->
+		<!-- Level 2: M. Atk. +200. -->
+		<!-- Level 3: M. Atk. +300. -->
 		<icon>icon.skill1059</icon>
 		<operateType>A2</operateType>
 		<castRange>400</castRange>
@@ -394,8 +358,8 @@
 		<isMagic>1</isMagic>
 	</skill>
 	<skill id="6925" toLevel="2" name="Adventurer's Magic Barrier">
-		<!-- Level 1: M. Def. +23%. -->
-		<!-- Level 2: M. Def. +30%. -->
+		<!-- Level 1: M. Def. +250 -->
+		<!-- Level 2: M. Def. +350 -->
 		<icon>icon.skill1036</icon>
 		<operateType>A2</operateType>
 		<castRange>400</castRange>
@@ -460,8 +424,8 @@
 		<isMagic>1</isMagic>
 	</skill>
 	<skill id="6929" toLevel="2" name="Adventurer's Wild Magic">
-		<!-- Level 1: M. Critical Rate +1. -->
-		<!-- Level 2: M. Critical Rate +2. -->
+		<!-- Level 1: M. Skill Critical Rate +1 -->
+		<!-- Level 2: M. Skill Critical Rate +2 -->
 		<icon>icon.skill1303</icon>
 		<operateType>A2</operateType>
 		<castRange>400</castRange>
@@ -476,12 +440,44 @@
 		<!-- Level 2: Atk. Spd. +33%. -->
 		<icon>icon.skill1086</icon>
 		<operateType>A2</operateType>
+		<targetType>TARGET</targetType>
+		<abnormalLevel>
+			<value level="1">1</value>
+			<value level="2">2</value>
+		</abnormalLevel>
+		<abnormalTime>3600</abnormalTime>
+		<abnormalType>ATTACK_TIME_DOWN</abnormalType>
+		<affectScope>SINGLE</affectScope>
+		<basicProperty>NONE</basicProperty>
 		<castRange>400</castRange>
-		<effectPoint>
-			<value level="1">418</value>
-			<value level="2">495</value>
-		</effectPoint>
-		<isMagic>1</isMagic>
+		<effectPoint>418</effectPoint>
+		<effectRange>900</effectRange>
+		<hitTime>0</hitTime>
+		<isMagic>1</isMagic> <!-- Magic Skill -->
+		<magicCriticalRate>-5</magicCriticalRate>
+		<magicLevel>
+			<value level="1">30</value>
+			<value level="2">70</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">11</value>
+			<value level="2">26</value>
+		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">3</value>
+			<value level="2">7</value>
+		</mpInitialConsume>
+		<reuseDelay>0</reuseDelay>
+		<specialLevel>-1</specialLevel>
+		<effects>
+			<effect name="PhysicalAttackSpeed">
+				<amount>
+					<value level="1">15</value>
+					<value level="2">33</value>
+				</amount>
+				<mode>PER</mode>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="6931" toLevel="3" name="Adventurer's Acumen">
 		<!-- Level 1: Casting Spd. +15%. -->
@@ -498,10 +494,10 @@
 		<isMagic>1</isMagic>
 	</skill>
 	<skill id="6932" toLevel="4" name="Adventurer's Vampiric Rage">
-		<!-- Level 1: Has a chance of absorbing 6% of damage inflicted on the enemy as HP. -->
-		<!-- Level 2: Has a chance of absorbing 7% of damage inflicted on the enemy as HP. -->
-		<!-- Level 3: Has a chance of absorbing 8% of damage inflicted on the enemy as HP. -->
-		<!-- Level 4: Has a chance of absorbing 9% of damage inflicted on the enemy as HP. -->
+		<!-- Level 1: With a certain chance, absorbs 6% of inflicted damage as HP. -->
+		<!-- Level 2: With a certain chance, absorbs 7% of inflicted damage as HP. -->
+		<!-- Level 3: With a certain chance, absorbs 8% of inflicted damage as HP. -->
+		<!-- Level 4: With a certain chance, absorbs 9% of inflicted damage as HP. -->
 		<icon>icon.skill1268</icon>
 		<operateType>A2</operateType>
 		<castRange>400</castRange>
@@ -514,8 +510,8 @@
 		<isMagic>1</isMagic>
 	</skill>
 	<skill id="6933" toLevel="2" name="Adventurer's Berserker Spirit">
-		<!-- Level 1: P. Def. -5%, M. Def. -10%, Evasion -2, and P. Atk. +5%, M. Atk. +10%, Atk. Spd. +5%, Casting Spd. +5%, Speed +5. -->
-		<!-- Level 2: P. Def. -8%, M. Def. -16%, Evasion -4, and P. Atk. +8%, M. Atk. +16%, Atk. Spd. +8%, Casting Spd. +8%, Speed +8. -->
+		<!-- Level 1: For 1 h., Max HP/ MP -20%, P. Atk. +5%, M. Atk. +10%, Atk. Spd. +5%, Casting Spd. +5%, Speed +5. -->
+		<!-- Level 2: For 1 h., Max HP/ MP -15%, P. Atk. +10%, M. Atk. +20%, Atk. Spd. +8%, Casting Spd. +8%, Speed +8. -->
 		<icon>icon.skill1062</icon>
 		<operateType>A2</operateType>
 		<castRange>400</castRange>
@@ -526,7 +522,9 @@
 		<isMagic>1</isMagic>
 	</skill>
 	<skill id="6934" toLevel="3" name="Adventurer's Death Whisper">
-		<!-- P. Critical Rate +25%. -->
+		<!-- Level 1: P. Critical Damage +25%. -->
+		<!-- Level 2: P. Critical Damage +30%. -->
+		<!-- Level 3: P. Critical Damage +35%. -->
 		<icon>icon.skill1242</icon>
 		<operateType>A2</operateType>
 		<castRange>400</castRange>
@@ -538,7 +536,8 @@
 		<isMagic>1</isMagic>
 	</skill>
 	<skill id="6935" toLevel="2" name="Adventurer's Wind Walk">
-		<!-- Speed +20. -->
+		<!-- Level 1: Speed +20 -->
+		<!-- Level 2: Speed +33 -->
 		<icon>icon.skill1204</icon>
 		<operateType>A2</operateType>
 		<castRange>400</castRange>
@@ -547,5 +546,138 @@
 			<value level="2">285</value>
 		</effectPoint>
 		<isMagic>1</isMagic>
+	</skill>
+	<skill id="6936" toLevel="2" name="Set Effect: Salamander Skin Light Armor, 2-piece">
+		<!-- Level 1: <Set effect>. Max MP +50 -->
+		<!-- Level 2: <Set effect>. DEX +1. Max MP +50 -->
+		<icon>icon.armor_t45_ul_i00</icon>
+		<operateType>P</operateType>
+	</skill>
+	<skill id="6937" toLevel="2" name="Set Effect: Mithril Robe, 2-piece">
+		<!-- Level 1: <Set effect>. Speed +7 -->
+		<!-- Level 2: <Set effect>. WIT +1. Speed +7 -->
+		<icon>icon.armor_t51_u_i00</icon>
+		<operateType>P</operateType>
+	</skill>
+	<skill id="6938" toLevel="2" name="Set Effect: Half Plate Heavy Armor, 2-piece">
+		<!-- Level 1: <Set effect>. HP Recovery Rate +5.24% -->
+		<!-- Level 2: <Set effect>. STR +1. HP Recovery Rate +5.24% -->
+		<icon>icon.armor_t46_u_i00</icon>
+		<operateType>P</operateType>
+	</skill>
+	<skill id="6939" toLevel="1" name="Set Effect: Plate Light Armor, 3-piece">
+		<!-- <Set effect>. Shield Defense Rate +2.63% -->
+		<icon>icon.skill0091</icon>
+		<operateType>P</operateType>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>1</magicLevel>
+		<effects>
+			<effect name="ShieldDefence">
+				<amount>2.63</amount>
+				<mode>PER</mode>
+			</effect>
+		</effects>
+	</skill>
+	<skill id="6940" toLevel="1" name="Set Effect: Medium's Robe, 2-piece">
+		<!-- Casting Spd. +5%. -->
+		<icon>icon.armor_t58_u_i00</icon>
+		<operateType>P</operateType>
+	</skill>
+	<skill id="6941" toLevel="1" name="Set Effect: Warrior's Heavy Armor, 2-piece">
+		<!-- P. Def. +3%. -->
+		<icon>icon.armor_t33_u_i00</icon>
+		<operateType>P</operateType>
+	</skill>
+	<skill id="6942" toLevel="1" name="Set Effect: Hero's Heavy Armor, 4-piece">
+		<!-- Max HP +270, M. Def. +5%, Stun Resistance +10%. -->
+		<icon>icon.armor_t62_ul_i00</icon>
+		<operateType>P</operateType>
+	</skill>
+	<skill id="6943" toLevel="1" name="Set Effect: Hero's Light Armor, 4-piece">
+		<!-- M. Def. +5%, Stun Resistance +10%. -->
+		<icon>icon.armor_t45_ul_i00</icon>
+		<operateType>P</operateType>
+	</skill>
+	<skill id="6944" toLevel="1" name="Set Effect: Hero's Robe, 5-piece">
+		<!-- WIT +1, Max MP +171, P. Def. +5.26%, Paralysis Resistance +10%. -->
+		<icon>icon.armor_t57_u_i00</icon>
+		<operateType>P</operateType>
+	</skill>
+	<skill id="6945" toLevel="1" name="Master's Blessing - GM's Protection">
+		<!-- The GM is always by your side. Makes you invulnerable to Raid Debuffs for 5 min. -->
+		<icon>icon.skill5662</icon>
+		<operateType>A1</operateType>
+		<effectPoint>100</effectPoint>
+		<hitTime>500</hitTime>
+		<isMagic>4</isMagic>
+	</skill>
+	<skill id="6946" toLevel="1" name="Raid Shield">
+		<!-- A shield cast by a raid boss. For 30 min., protects from additional damage. -->
+		<icon>icon.skill0110</icon>
+		<operateType>A1</operateType>
+		<effectPoint>100</effectPoint>
+		<hitTime>100</hitTime>
+		<isMagic>1</isMagic> <!-- Magic Skill -->
+	</skill>
+	<skill id="6950" toLevel="1" name="Stone: Save D-grade Armor">
+		<icon>icon.skill0000</icon>
+		<operateType>A1</operateType>
+	</skill>
+	<skill id="6951" toLevel="1" name="Stone: Save C-grade Armor">
+		<icon>icon.skill0000</icon>
+		<operateType>A1</operateType>
+	</skill>
+	<skill id="6952" toLevel="1" name="Stone: Save B-grade Armor">
+		<icon>icon.skill0000</icon>
+		<operateType>A1</operateType>
+	</skill>
+	<skill id="6953" toLevel="1" name="Stone: Save A-grade Armor">
+		<icon>icon.skill0000</icon>
+		<operateType>A1</operateType>
+	</skill>
+	<skill id="6954" toLevel="1" name="Stone: Protect D-grade Armor">
+		<icon>icon.skill0000</icon>
+		<operateType>A1</operateType>
+	</skill>
+	<skill id="6955" toLevel="1" name="Stone: Protect C-grade Armor">
+		<icon>icon.skill0000</icon>
+		<operateType>A1</operateType>
+	</skill>
+	<skill id="6956" toLevel="1" name="Stone: Protect B-grade Armor">
+		<icon>icon.skill0000</icon>
+		<operateType>A1</operateType>
+	</skill>
+	<skill id="6957" toLevel="1" name="Stone: Protect A-grade Armor">
+		<icon>icon.skill0000</icon>
+		<operateType>A1</operateType>
+	</skill>
+	<skill id="6958" toLevel="1" name="Stone: Enchant D-grade Armor">
+		<icon>icon.skill0000</icon>
+		<operateType>A1</operateType>
+	</skill>
+	<skill id="6959" toLevel="1" name="Stone: Enchant C-grade Armor">
+		<icon>icon.skill0000</icon>
+		<operateType>A1</operateType>
+	</skill>
+	<skill id="6960" toLevel="1" name="Stone: Enchant B-grade Armor">
+		<icon>icon.skill0000</icon>
+		<operateType>A1</operateType>
+	</skill>
+	<skill id="6961" toLevel="1" name="Stone: Enchant A-grade Armor">
+		<icon>icon.skill0000</icon>
+		<operateType>A1</operateType>
+	</skill>
+	<skill id="6962" toLevel="1" name="Giant's A-grade Enchant Stone">
+		<icon>icon.skill0000</icon>
+		<operateType>A1</operateType>
+	</skill>
+	<skill id="6963" toLevel="1" name="Blessed A-grade Enchant Stone">
+		<icon>icon.skill0000</icon>
+		<operateType>A1</operateType>
+	</skill>
+	<skill id="6964" toLevel="1" name="Eva's Scroll: Enchant Head Accessory">
+		<!-- Required for enchanting head accessories. -->
+		<icon>icon.skill0000</icon>
+		<operateType>A1</operateType>
 	</skill>
 </list>

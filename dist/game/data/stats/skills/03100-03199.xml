@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/skills.xsd">
-	<skill id="3100" toLevel="10" name="Item Skill: Sleep">
-		<!-- Chance: Momentarily inflicts Sleep on the target during magic use. Additional chance to be put into sleep greatly decreases while the effect lasts. -->
+	<skill id="3100" toLevel="10" name="Not used - Item Skill: Sleep">
+		<!-- When triggered: Momentarily inflicts Sleep on the target when using magic. Additional chance to be put into Sleep greatly decreases while the effect is active. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -35,16 +35,14 @@
 		<reuseDelay>30000</reuseDelay>
 		<trait>SLEEP</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 			<effect name="DefenceTrait">
 				<SLEEP>100</SLEEP>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3101" toLevel="10" name="Item Skill: Paralyze">
-		<!-- Chance: Momentarily paralyzes the target during magic use. -->
+	<skill id="3101" toLevel="10" name="Not used - Item Skill: Paralysis">
+		<!-- When triggered: Magic attacks slow the enemy down for 15 sec., after that the enemy is fully paralysed for 10 sec. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -92,13 +90,13 @@
 		</effects>
 		<endEffects>
 			<effect name="CallSkill">
-				<skillId>6126</skillId> <!-- Paralysis -->
+				<skillId>6126</skillId> <!-- Not used - Paralysis -->
 				<skillLevel>1</skillLevel>
 			</effect>
 		</endEffects>
 	</skill>
-	<skill id="3102" toLevel="10" name="Item Skill: Medusa">
-		<!-- Chance: Momentarily petrifies the target during magic use. -->
+	<skill id="3102" toLevel="10" name="Not used - Item Skill: Medusa">
+		<!-- When triggered: Momentarily petrifies the target when using magic. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -136,8 +134,8 @@
 			<effect name="BlockActions" />
 		</effects>
 	</skill>
-	<skill id="3103" toLevel="10" name="Item Skill: Fear">
-		<!-- Chance: Momentarily inflicts Fear on the target and causes him to flee during magic use. -->
+	<skill id="3103" toLevel="10" name="Not used - Item Skill: Fear">
+		<!-- When triggered: Momentarily inflicts Fear on the target when using magic. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -169,28 +167,14 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
-		<trait>DERANGEMENT</trait>
+		<trait>FEAR</trait>
 		<effects>
 			<effect name="BlockControl" />
 			<effect name="Fear" />
 		</effects>
 	</skill>
-	<skill id="3104" toLevel="15" name="Item Skill: Poison (Magic Active)">
-		<!-- Level 1: Chance: Momentarily inflicts Poison on the target during magic use. Effect 5. -->
-		<!-- Level 2: Chance: Momentarily inflicts Poison on the target during magic use. Effect 5. -->
-		<!-- Level 3: Chance: Momentarily inflicts Poison on the target during magic use. Effect 6. -->
-		<!-- Level 4: Chance: Momentarily inflicts Poison on the target during magic use. Effect 6. -->
-		<!-- Level 5: Chance: Momentarily inflicts Poison on the target during magic use. Effect 6. -->
-		<!-- Level 6: Chance: Momentarily inflicts Poison on the target during magic use. Effect 7. -->
-		<!-- Level 7: Chance: Momentarily inflicts Poison on the target during magic use. Effect 7. -->
-		<!-- Level 8: Chance: Momentarily inflicts Poison on the target during magic use. Effect 7. -->
-		<!-- Level 9: Chance: Momentarily inflicts Poison on the target during magic use. Effect 8. -->
-		<!-- Level 10: Chance: Momentarily inflicts Poison on the target during magic use. Effect 8. -->
-		<!-- Level 11: Chance: Momentarily inflicts Poison on the target during magic use. Effect 8. -->
-		<!-- Level 12: Chance: Momentarily inflicts Poison on the target during magic use. Effect 8. -->
-		<!-- Level 13: Chance: Momentarily inflicts Poison on the target during magic use. Effect 8. -->
-		<!-- Level 14: Chance: Momentarily inflicts Poison on the target during magic use. Effect 8. -->
-		<!-- Level 15: Chance: Momentarily inflicts Poison on the target during magic use. Effect 8. -->
+	<skill id="3104" toLevel="15" name="Not used - Item Skill: Poison">
+		<!-- When triggered: Momentarily poisons the target when using magic. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -244,7 +228,7 @@
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
 		<subordinationAbnormalType>POISON</subordinationAbnormalType>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -268,22 +252,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3105" toLevel="15" name="Item Skill: Bleed (Magic Active)">
-		<!-- Level 1: Chance: Momentarily inflicts Bleed on the target during magic use. Effect 5. -->
-		<!-- Level 2: Chance: Momentarily inflicts Bleed on the target during magic use. Effect 5. -->
-		<!-- Level 3: Chance: Momentarily inflicts Bleed on the target during magic use. Effect 6. -->
-		<!-- Level 4: Chance: Momentarily inflicts Bleed on the target during magic use. Effect 6. -->
-		<!-- Level 5: Chance: Momentarily inflicts Bleed on the target during magic use. Effect 6. -->
-		<!-- Level 6: Chance: Momentarily inflicts Bleed on the target during magic use. Effect 7. -->
-		<!-- Level 7: Chance: Momentarily inflicts Bleed on the target during magic use. Effect 7. -->
-		<!-- Level 8: Chance: Momentarily inflicts Bleed on the target during magic use. Effect 7. -->
-		<!-- Level 9: Chance: Momentarily inflicts Bleed on the target during magic use. Effect 8. -->
-		<!-- Level 10: Chance: Momentarily inflicts Bleed on the target during magic use. Effect 8. -->
-		<!-- Level 11: Chance: Momentarily inflicts Bleed on the target during magic use. Effect 8. -->
-		<!-- Level 12: Chance: Momentarily inflicts Bleed on the target during magic use. Effect 8. -->
-		<!-- Level 13: Chance: Momentarily inflicts Bleed on the target during magic use. Effect 8. -->
-		<!-- Level 14: Chance: Momentarily inflicts Bleed on the target during magic use. Effect 8. -->
-		<!-- Level 15: Chance: Momentarily inflicts Bleed on the target during magic use. Effect 8. -->
+	<skill id="3105" toLevel="15" name="Not used - Item Skill: Bleed">
+		<!-- When triggered: Momentarily inflicts Bleed on the target when using magic. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -338,7 +308,7 @@
 		<nextAction>ATTACK</nextAction>
 		<reuseDelay>30000</reuseDelay>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -362,8 +332,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3106" toLevel="10" name="Item Skill: Silence">
-		<!-- Chance: Momentarily blocks the target's magic skill during magic use. -->
+	<skill id="3106" toLevel="10" name="Not used - Item Skill: Silence">
+		<!-- When triggered: Momentarily blocks the target's M. skills when using magic. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -395,13 +365,13 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
-		<trait>DERANGEMENT</trait>
+		<trait>SILENCE</trait>
 		<effects>
 			<effect name="Mute" />
 		</effects>
 	</skill>
-	<skill id="3107" toLevel="10" name="Item Skill: Doom">
-		<!-- Chance: Momentarily blocks all of the target's physical and magic skills during magic use. -->
+	<skill id="3107" toLevel="10" name="Not used - Item Skill: Doom">
+		<!-- When triggered: Momentarily blocks the target's P./ M. skills when using magic. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -433,28 +403,28 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
-		<trait>DERANGEMENT</trait>
+		<trait>SILENCE</trait>
 		<effects>
 			<effect name="Mute" />
 			<effect name="PhysicalMute" />
 		</effects>
 	</skill>
-	<skill id="3108" toLevel="15" name="Item Skill: Aggression Up">
-		<!-- Level 1: Chance: Increases the target's urge to attack during a critical attack. Power 438. -->
-		<!-- Level 2: Chance: Increases the target's urge to attack during a critical attack. Power 467. -->
-		<!-- Level 3: Chance: Increases the target's urge to attack during a critical attack. Power 495. -->
-		<!-- Level 4: Chance: Increases the target's urge to attack during a critical attack. Power 523. -->
-		<!-- Level 5: Chance: Increases the target's urge to attack during a critical attack. Power 549. -->
-		<!-- Level 6: Chance: Increases the target's urge to attack during a critical attack. Power 574. -->
-		<!-- Level 7: Chance: Increases the target's urge to attack during a critical attack. Power 597. -->
-		<!-- Level 8: Chance: Increases the target's urge to attack during a critical attack. Power 617. -->
-		<!-- Level 9: Chance: Increases the target's urge to attack during a critical attack. Power 635. -->
-		<!-- Level 10: Chance: Increases the target's urge to attack during a critical attack. Power 659. -->
-		<!-- Level 11: Chance: Increases the target's urge to attack during a critical attack. Power 659. -->
-		<!-- Level 12: Chance: Increases the target's urge to attack during a critical attack. Power 659. -->
-		<!-- Level 13: Chance: Increases the target's urge to attack during a critical attack. Power 659. -->
-		<!-- Level 14: Chance: Increases the target's urge to attack during a critical attack. Power 659. -->
-		<!-- Level 15: Chance: Increases the target's urge to attack during a critical attack. Power 659. -->
+	<skill id="3108" toLevel="15" name="Not used - Item Skill: Aggression Up">
+		<!-- Level 1: When triggered: Increases the target's aggression on a P. critical attack. Power 438. -->
+		<!-- Level 2: When triggered: Increases the target's aggression on a P. critical attack. Power 467. -->
+		<!-- Level 3: When triggered: Increases the target's aggression on a P. critical attack. Power 495. -->
+		<!-- Level 4: When triggered: Increases the target's aggression on a P. critical attack. Power 523. -->
+		<!-- Level 5: When triggered: Increases the target's aggression on a P. critical attack. Power 549. -->
+		<!-- Level 6: When triggered: Increases the target's aggression on a P. critical attack. Power 574. -->
+		<!-- Level 7: When triggered: Increases the target's aggression on a P. critical attack. Power 597. -->
+		<!-- Level 8: When triggered: Increases the target's aggression on a P. critical attack. Power 617. -->
+		<!-- Level 9: When triggered: Increases the target's aggression on a P. critical attack. Power 635. -->
+		<!-- Level 10: When triggered: Increases the target's aggression on a P. critical attack. Power 659. -->
+		<!-- Level 11: When triggered: Increases the target's aggression on a P. critical attack. Power 659. -->
+		<!-- Level 12: When triggered: Increases the target's aggression on a P. critical attack. Power 659. -->
+		<!-- Level 13: When triggered: Increases the target's aggression on a P. critical attack. Power 659. -->
+		<!-- Level 14: When triggered: Increases the target's aggression on a P. critical attack. Power 659. -->
+		<!-- Level 15: When triggered: Increases the target's aggression on a P. critical attack. Power 659. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -489,22 +459,22 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3109" toLevel="15" name="Item Skill: Aggression Down">
-		<!-- Level 1: Chance: Decreases the target's urge to attack during a critical attack. Power 219. -->
-		<!-- Level 2: Chance: Decreases the target's urge to attack during a critical attack. Power 234. -->
-		<!-- Level 3: Chance: Decreases the target's urge to attack during a critical attack. Power 248. -->
-		<!-- Level 4: Chance: Decreases the target's urge to attack during a critical attack. Power 262. -->
-		<!-- Level 5: Chance: Decreases the target's urge to attack during a critical attack. Power 275. -->
-		<!-- Level 6: Chance: Decreases the target's urge to attack during a critical attack. Power 287. -->
-		<!-- Level 7: Chance: Decreases the target's urge to attack during a critical attack. Power 299. -->
-		<!-- Level 8: Chance: Decreases the target's urge to attack during a critical attack. Power 309. -->
-		<!-- Level 9: Chance: Decreases the target's urge to attack during a critical attack. Power 318. -->
-		<!-- Level 10: Chance: Decreases the target's urge to attack during a critical attack. Power 330. -->
-		<!-- Level 11: Chance: Decreases the target's urge to attack during a critical attack. Power 342. -->
-		<!-- Level 12: Chance: Decreases the target's urge to attack during a critical attack. Power 354. -->
-		<!-- Level 13: Chance: Decreases the target's urge to attack during a critical attack. Power 366. -->
-		<!-- Level 14: Chance: Decreases the target's urge to attack during a critical attack. Power 378. -->
-		<!-- Level 15: Chance: Decreases the target's urge to attack during a critical attack. Power 390. -->
+	<skill id="3109" toLevel="15" name="Not used - Item Skill: Aggression Down">
+		<!-- Level 1: When triggered: Decreases the target's aggression on a P. critical attack. Power 219. -->
+		<!-- Level 2: When triggered: Decreases the target's aggression on a P. critical attack. Power 234. -->
+		<!-- Level 3: When triggered: Decreases the target's aggression on a P. critical attack. Power 248. -->
+		<!-- Level 4: When triggered: Decreases the target's aggression on a P. critical attack. Power 262. -->
+		<!-- Level 5: When triggered: Decreases the target's aggression on a P. critical attack. Power 275. -->
+		<!-- Level 6: When triggered: Decreases the target's aggression on a P. critical attack. Power 287. -->
+		<!-- Level 7: When triggered: Decreases the target's aggression on a P. critical attack. Power 299. -->
+		<!-- Level 8: When triggered: Decreases the target's aggression on a P. critical attack. Power 309. -->
+		<!-- Level 9: When triggered: Decreases the target's aggression on a P. critical attack. Power 318. -->
+		<!-- Level 10: When triggered: Decreases the target's aggression on a P. critical attack. Power 330. -->
+		<!-- Level 11: When triggered: Decreases the target's aggression on a P. critical attack. Power 342. -->
+		<!-- Level 12: When triggered: Decreases the target's aggression on a P. critical attack. Power 354. -->
+		<!-- Level 13: When triggered: Decreases the target's aggression on a P. critical attack. Power 366. -->
+		<!-- Level 14: When triggered: Decreases the target's aggression on a P. critical attack. Power 378. -->
+		<!-- Level 15: When triggered: Decreases the target's aggression on a P. critical attack. Power 390. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -555,17 +525,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3110" toLevel="10" name="Item Skill: Mana Burn">
-		<!-- Level 1: Chance: Burns up the target's MP during a critical attack. Power 49. -->
-		<!-- Level 2: Chance: Burns up the target's MP during a critical attack. Power 53. -->
-		<!-- Level 3: Chance: Burns up the target's MP during a critical attack. Power 57. -->
-		<!-- Level 4: Chance: Burns up the target's MP during a critical attack. Power 61. -->
-		<!-- Level 5: Chance: Burns up the target's MP during a critical attack. Power 66. -->
-		<!-- Level 6: Chance: Burns up the target's MP during a critical attack. Power 70. -->
-		<!-- Level 7: Chance: Burns up the target's MP during a critical attack. Power 74. -->
-		<!-- Level 8: Chance: Burns up the target's MP during a critical attack. Power 78. -->
-		<!-- Level 9: Chance: Burns up the target's MP during a critical attack. Power 82. -->
-		<!-- Level 10: Chance: Burns up the target's MP during a critical attack. Power 88. -->
+	<skill id="3110" toLevel="10" name="Not used - Item Skill: Mana Burn">
+		<!-- Level 1: When triggered: Burns up the target's MP after a physical critical attack. Power 49. -->
+		<!-- Level 2: When triggered: Burns up the target's MP after a physical critical attack. Power 53. -->
+		<!-- Level 3: When triggered: Burns up the target's MP after a physical critical attack. Power 57. -->
+		<!-- Level 4: When triggered: Burns up the target's MP after a physical critical attack. Power 61. -->
+		<!-- Level 5: When triggered: Burns up the target's MP after a physical critical attack. Power 66. -->
+		<!-- Level 6: When triggered: Burns up the target's MP after a physical critical attack. Power 70. -->
+		<!-- Level 7: When triggered: Burns up the target's MP after a physical critical attack. Power 74. -->
+		<!-- Level 8: When triggered: Burns up the target's MP after a physical critical attack. Power 78. -->
+		<!-- Level 9: When triggered: Burns up the target's MP after a physical critical attack. Power 82. -->
+		<!-- Level 10: When triggered: Burns up the target's MP after a physical critical attack. Power 88. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -607,8 +577,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3111" toLevel="15" name="Item Skill: Slow (Critical)">
-		<!-- Chance: Momentarily decreases the target's Speed during a critical attack. Effect 3. -->
+	<skill id="3111" toLevel="15" name="Not used - Item Skill: Slow">
+		<!-- When triggered: Momentarily target's Speed -30% after a physical critical attack. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -650,8 +620,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3112" toLevel="15" name="Item Skill: Winter (Critical)">
-		<!-- Chance: Momentarily decreases the target's Atk. Spd. during a critical attack. Effect 3. -->
+	<skill id="3112" toLevel="15" name="Not used - Item Skill: Winter">
+		<!-- When triggered: Momentarily target's Atk. Spd. -23% after a physical critical attack. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -693,8 +663,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3113" toLevel="10" name="Item Skill: Stun">
-		<!-- Activated skill: Causes a target to enter the Stun state momentarily if critically hit. -->
+	<skill id="3113" toLevel="10" name="Not used - Item Skill: Stun">
+		<!-- When triggered: Momentarily stuns the target after a physical critical attack. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -727,13 +697,11 @@
 		<reuseDelay>30000</reuseDelay>
 		<trait>SHOCK</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
-	<skill id="3114" toLevel="15" name="Item Skill: Hold">
-		<!-- Chance: Momentarily inflicts Hold on the target during a critical attack. The target cannot be affected by any additional hold attacks while the effect lasts. -->
+	<skill id="3114" toLevel="15" name="Not used - Item Skill: Hold">
+		<!-- When triggered: Momentarily inflicts Hold on the target after a physical critical attack. The target cannot be affected by any Hold attacks while the effect is active. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -777,8 +745,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3115" toLevel="10" name="Item Skill: Sleep">
-		<!-- Chance: Momentarily inflicts Sleep on the target during a critical attack. Additional chance to be put into sleep greatly decreases while the effect lasts. -->
+	<skill id="3115" toLevel="10" name="Not used - Item Skill: Sleep">
+		<!-- When triggered: Momentarily inflicts Sleep on the target on a physical critical attack. The target cannot be affected by any Sleep attacks while the effect is active. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -811,16 +779,14 @@
 		<reuseDelay>30000</reuseDelay>
 		<trait>SLEEP</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 			<effect name="DefenceTrait">
 				<SLEEP>100</SLEEP>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3116" toLevel="10" name="Item Skill: Paralyze">
-		<!-- Chance: Momentarily paralyzes the target during a critical attack. -->
+	<skill id="3116" toLevel="10" name="Not used - Item Skill: Paralysis">
+		<!-- When triggered: Physical critical attacks slow the enemy down for 15 sec., after that the enemy is fully paralysed for 10 sec. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -867,13 +833,13 @@
 		</effects>
 		<endEffects>
 			<effect name="CallSkill">
-				<skillId>6126</skillId> <!-- Paralysis -->
+				<skillId>6126</skillId> <!-- Not used - Paralysis -->
 				<skillLevel>1</skillLevel>
 			</effect>
 		</endEffects>
 	</skill>
-	<skill id="3117" toLevel="10" name="Item Skill: Medusa">
-		<!-- Chance: Momentarily petrifies the target during a critical attack. -->
+	<skill id="3117" toLevel="10" name="Not used - Item Skill: Medusa">
+		<!-- When triggered: Momentarily petrifies the target after a physical critical attack. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -910,8 +876,8 @@
 			<effect name="BlockActions" />
 		</effects>
 	</skill>
-	<skill id="3118" toLevel="10" name="Item Skill: Fear">
-		<!-- Chance: Momentarily inflicts Fear on the target and causes him to flee during a critical attack. -->
+	<skill id="3118" toLevel="10" name="Not used - Item Skill: Fear">
+		<!-- When triggered: Momentarily inflicts Fear on the target forcing them to flee after a physical critical attack. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -942,28 +908,14 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
-		<trait>DERANGEMENT</trait>
+		<trait>FEAR</trait>
 		<effects>
 			<effect name="BlockControl" />
 			<effect name="Fear" />
 		</effects>
 	</skill>
-	<skill id="3119" toLevel="15" name="Item Skill: Poison (Critical)">
-		<!-- Level 1: Chance: Momentarily inflicts Poison on the target during a critical attack. Effect 5. -->
-		<!-- Level 2: Chance: Momentarily inflicts Poison on the target during a critical attack. Effect 5. -->
-		<!-- Level 3: Chance: Momentarily inflicts Poison on the target during a critical attack. Effect 6. -->
-		<!-- Level 4: Chance: Momentarily inflicts Poison on the target during a critical attack. Effect 6. -->
-		<!-- Level 5: Chance: Momentarily inflicts Poison on the target during a critical attack. Effect 6. -->
-		<!-- Level 6: Chance: Momentarily inflicts Poison on the target during a critical attack. Effect 7. -->
-		<!-- Level 7: Chance: Momentarily inflicts Poison on the target during a critical attack. Effect 7. -->
-		<!-- Level 8: Chance: Momentarily inflicts Poison on the target during a critical attack. Effect 7. -->
-		<!-- Level 9: Chance: Momentarily inflicts Poison on the target during a critical attack. Effect 8. -->
-		<!-- Level 10: Chance: Momentarily inflicts Poison on the target during a critical attack. Effect 8. -->
-		<!-- Level 11: Chance: Momentarily inflicts Poison on the target during a critical attack. Effect 8. -->
-		<!-- Level 12: Chance: Momentarily inflicts Poison on the target during a critical attack. Effect 8. -->
-		<!-- Level 13: Chance: Momentarily inflicts Poison on the target during a critical attack. Effect 8. -->
-		<!-- Level 14: Chance: Momentarily inflicts Poison on the target during a critical attack. Effect 8. -->
-		<!-- Level 15: Chance: Momentarily inflicts Poison on the target during a critical attack. Effect 8. -->
+	<skill id="3119" toLevel="15" name="Not used - Item Skill: Poison">
+		<!-- When triggered: Momentarily poisons the target after a physical critical attack. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1016,7 +968,7 @@
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
 		<subordinationAbnormalType>POISON</subordinationAbnormalType>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -1040,22 +992,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3120" toLevel="15" name="Item Skill: Bleed (Critical)">
-		<!-- Level 1: Chance: Momentarily inflicts Bleed on the target during a critical attack. Effect 5. -->
-		<!-- Level 2: Chance: Momentarily inflicts Bleed on the target during a critical attack. Effect 5. -->
-		<!-- Level 3: Chance: Momentarily inflicts Bleed on the target during a critical attack. Effect 6. -->
-		<!-- Level 4: Chance: Momentarily inflicts Bleed on the target during a critical attack. Effect 6. -->
-		<!-- Level 5: Chance: Momentarily inflicts Bleed on the target during a critical attack. Effect 6. -->
-		<!-- Level 6: Chance: Momentarily inflicts Bleed on the target during a critical attack. Effect 7. -->
-		<!-- Level 7: Chance: Momentarily inflicts Bleed on the target during a critical attack. Effect 7. -->
-		<!-- Level 8: Chance: Momentarily inflicts Bleed on the target during a critical attack. Effect 7. -->
-		<!-- Level 9: Chance: Momentarily inflicts Bleed on the target during a critical attack. Effect 8. -->
-		<!-- Level 10: Chance: Momentarily inflicts Bleed on the target during a critical attack. Effect 8. -->
-		<!-- Level 11: Chance: Momentarily inflicts Bleed on the target during a critical attack. Effect 8. -->
-		<!-- Level 12: Chance: Momentarily inflicts Bleed on the target during a critical attack. Effect 8. -->
-		<!-- Level 13: Chance: Momentarily inflicts Bleed on the target during a critical attack. Effect 8. -->
-		<!-- Level 14: Chance: Momentarily inflicts Bleed on the target during a critical attack. Effect 8. -->
-		<!-- Level 15: Chance: Momentarily inflicts Bleed on the target during a critical attack. Effect 8. -->
+	<skill id="3120" toLevel="15" name="Not used - Item Skill: Bleed">
+		<!-- When triggered: Momentarily inflicts Bleed on the target on a physical critical attack. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1109,7 +1047,7 @@
 		<nextAction>ATTACK</nextAction>
 		<reuseDelay>30000</reuseDelay>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -1133,8 +1071,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3121" toLevel="10" name="Item Skill: Silence">
-		<!-- Chance: Momentarily blocks the target's magic skill during a critical attack. -->
+	<skill id="3121" toLevel="10" name="Not used - Item Skill: Silence">
+		<!-- When triggered: Momentarily blocks the target's M. skills after a physical critical attack. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1165,13 +1103,13 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
-		<trait>DERANGEMENT</trait>
+		<trait>SILENCE</trait>
 		<effects>
 			<effect name="Mute" />
 		</effects>
 	</skill>
-	<skill id="3122" toLevel="10" name="Item Skill: Doom">
-		<!-- Chance: Momentarily blocks all of the target's physical and magic skills during a critical attack. -->
+	<skill id="3122" toLevel="10" name="Not used - Item Skill: Doom">
+		<!-- When triggered: Momentarily blocks the target's P./ M. skills after a physical critical attack. -->
 		<icon>icon.skill3080</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1202,23 +1140,23 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<reuseDelay>30000</reuseDelay>
-		<trait>DERANGEMENT</trait>
+		<trait>SILENCE</trait>
 		<effects>
 			<effect name="Mute" />
 			<effect name="PhysicalMute" />
 		</effects>
 	</skill>
-	<skill id="3123" toLevel="10" name="Item Skill: Heal">
-		<!-- Level 1: Active: Instantly recovers your HP. Power 308. -->
-		<!-- Level 2: Active: Instantly recovers your HP. Power 337. -->
-		<!-- Level 3: Active: Instantly recovers your HP. Power 365. -->
-		<!-- Level 4: Active: Instantly recovers your HP. Power 393. -->
-		<!-- Level 5: Active: Instantly recovers your HP. Power 421. -->
-		<!-- Level 6: Active: Instantly recovers your HP. Power 448. -->
-		<!-- Level 7: Active: Instantly recovers your HP. Power 474. -->
-		<!-- Level 8: Active: Instantly recovers your HP. Power 498. -->
-		<!-- Level 9: Active: Instantly recovers your HP. Power 520. -->
-		<!-- Level 10: Active: Instantly recovers your HP. Power 552. -->
+	<skill id="3123" toLevel="10" name="Not used - Item Skill: Heal">
+		<!-- Level 1: Active skill: Momentarily recovers HP. Power 308. -->
+		<!-- Level 2: Active skill: Momentarily recovers HP. Power 337. -->
+		<!-- Level 3: Active skill: Momentarily recovers HP. Power 365. -->
+		<!-- Level 4: Active skill: Momentarily recovers HP. Power 393. -->
+		<!-- Level 5: Active skill: Momentarily recovers HP. Power 421. -->
+		<!-- Level 6: Active skill: Momentarily recovers HP. Power 448. -->
+		<!-- Level 7: Active skill: Momentarily recovers HP. Power 474. -->
+		<!-- Level 8: Active skill: Momentarily recovers HP. Power 498. -->
+		<!-- Level 9: Active skill: Momentarily recovers HP. Power 520. -->
+		<!-- Level 10: Active skill: Momentarily recovers HP. Power 552. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1259,8 +1197,8 @@
 			<value level="6">52</value>
 			<value level="7">55</value>
 			<value level="8">58</value>
-			<value level="9">61</value>
-			<value level="10">65</value>
+			<value level="9">62</value>
+			<value level="10">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
@@ -1271,8 +1209,8 @@
 			<value level="6">13</value>
 			<value level="7">14</value>
 			<value level="8">15</value>
-			<value level="9">16</value>
-			<value level="10">17</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
 		</mpInitialConsume>
 		<reuseDelay>30000</reuseDelay>
 		<staticReuse>true</staticReuse>
@@ -1293,17 +1231,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3124" toLevel="10" name="Item Skill: Blessed Body">
-		<!-- Level 1: Active: Increases Max HP by 30 temporarily. -->
-		<!-- Level 2: Active: Increases Max HP by 60 temporarily. -->
-		<!-- Level 3: Active: Increases Max HP by 90 temporarily. -->
-		<!-- Level 4: Active: Increases Max HP by 120 temporarily. -->
-		<!-- Level 5: Active: Increases Max HP by 150 temporarily. -->
-		<!-- Level 6: Active: Increases Max HP by 180 temporarily. -->
-		<!-- Level 7: Active: Increases Max HP by 210 temporarily. -->
-		<!-- Level 8: Active: Increases Max HP by 240 temporarily. -->
-		<!-- Level 9: Active: Increases Max HP by 270 temporarily. -->
-		<!-- Level 10: Active: Increases Max HP by 300 temporarily. -->
+	<skill id="3124" toLevel="10" name="Not used - Item Skill: Blessed Body">
+		<!-- Level 1: Active skill: Temporarily Max HP +30. -->
+		<!-- Level 2: Active skill: Temporarily Max HP +60. -->
+		<!-- Level 3: Active skill: Temporarily Max HP +90. -->
+		<!-- Level 4: Active skill: Temporarily Max HP +120. -->
+		<!-- Level 5: Active skill: Temporarily Max HP +150. -->
+		<!-- Level 6: Active skill: Temporarily Max HP +180. -->
+		<!-- Level 7: Active skill: Temporarily Max HP +210. -->
+		<!-- Level 8: Active skill: Temporarily Max HP +240. -->
+		<!-- Level 9: Active skill: Temporarily Max HP +270. -->
+		<!-- Level 10: Active skill: Temporarily Max HP +300. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1348,8 +1286,8 @@
 			<value level="6">52</value>
 			<value level="7">55</value>
 			<value level="8">58</value>
-			<value level="9">61</value>
-			<value level="10">65</value>
+			<value level="9">62</value>
+			<value level="10">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
@@ -1360,8 +1298,8 @@
 			<value level="6">13</value>
 			<value level="7">14</value>
 			<value level="8">15</value>
-			<value level="9">16</value>
-			<value level="10">17</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
 		</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
 		<effects>
@@ -1382,8 +1320,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3125" toLevel="10" name="Item Skill: Battle Roar">
-		<!-- Active: Increases Max HP temporarily and restores HP by the increased amount. -->
+	<skill id="3125" toLevel="10" name="Not used - Item Skill: Battle Roar">
+		<!-- Active skill: Temporarily increases Max HP and recovers it for the increased amount. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1428,8 +1366,8 @@
 			<value level="6">52</value>
 			<value level="7">55</value>
 			<value level="8">58</value>
-			<value level="9">61</value>
-			<value level="10">65</value>
+			<value level="9">62</value>
+			<value level="10">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
@@ -1440,8 +1378,8 @@
 			<value level="6">13</value>
 			<value level="7">14</value>
 			<value level="8">15</value>
-			<value level="9">16</value>
-			<value level="10">17</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
 		</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
 		<effects>
@@ -1452,8 +1390,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3126" toLevel="10" name="Item Skill: Prayer">
-		<!-- Active: Increases the effectiveness of HP Recovery Bonus magic temporarily. -->
+	<skill id="3126" toLevel="10" name="Not used - Item Skill: Prayer">
+		<!-- Active skill: Temporarily increases Received Healing. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1498,8 +1436,8 @@
 			<value level="6">52</value>
 			<value level="7">55</value>
 			<value level="8">58</value>
-			<value level="9">61</value>
-			<value level="10">65</value>
+			<value level="9">62</value>
+			<value level="10">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
@@ -1510,8 +1448,8 @@
 			<value level="6">13</value>
 			<value level="7">14</value>
 			<value level="8">15</value>
-			<value level="9">16</value>
-			<value level="10">17</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
 		</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
 		<effects>
@@ -1532,17 +1470,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3127" toLevel="10" name="Item Skill: Recharge">
-		<!-- Level 1: Active: Regenerates MP. Power 41. -->
-		<!-- Level 2: Active: Regenerates MP. Power 44. -->
-		<!-- Level 3: Active: Regenerates MP. Power 47. -->
-		<!-- Level 4: Active: Regenerates MP. Power 50. -->
-		<!-- Level 5: Active: Regenerates MP. Power 53. -->
-		<!-- Level 6: Active: Regenerates MP. Power 57. -->
-		<!-- Level 7: Active: Regenerates MP. Power 59. -->
-		<!-- Level 8: Active: Regenerates MP. Power 62. -->
-		<!-- Level 9: Active: Regenerates MP. Power 65. -->
-		<!-- Level 10: Active: Regenerates MP. Power 69. -->
+	<skill id="3127" toLevel="10" name="Not used - Item Skill: Recharge">
+		<!-- Level 1: Active skill: Recovers MP. Power 41. -->
+		<!-- Level 2: Active skill: Recovers MP. Power 44. -->
+		<!-- Level 3: Active skill: Recovers MP. Power 47. -->
+		<!-- Level 4: Active skill: Recovers MP. Power 50. -->
+		<!-- Level 5: Active skill: Recovers MP. Power 53. -->
+		<!-- Level 6: Active skill: Recovers MP. Power 57. -->
+		<!-- Level 7: Active skill: Recovers MP. Power 59. -->
+		<!-- Level 8: Active skill: Recovers MP. Power 62. -->
+		<!-- Level 9: Active skill: Recovers MP. Power 65. -->
+		<!-- Level 10: Active skill: Recovers MP. Power 69. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>OTHERS</targetType>
@@ -1585,8 +1523,8 @@
 			<value level="6">52</value>
 			<value level="7">55</value>
 			<value level="8">58</value>
-			<value level="9">61</value>
-			<value level="10">65</value>
+			<value level="9">62</value>
+			<value level="10">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
@@ -1597,8 +1535,8 @@
 			<value level="6">13</value>
 			<value level="7">14</value>
 			<value level="8">15</value>
-			<value level="9">16</value>
-			<value level="10">17</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
 		</mpInitialConsume>
 		<reuseDelay>30000</reuseDelay>
 		<effects>
@@ -1618,17 +1556,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3128" toLevel="10" name="Item Skill: Blessed Soul">
-		<!-- Level 1: Active: Increases Max MP by 20 temporarily. -->
-		<!-- Level 2: Active: Increases Max MP by 40 temporarily. -->
-		<!-- Level 3: Active: Increases Max MP by 60 temporarily. -->
-		<!-- Level 4: Active: Increases Max MP by 80 temporarily. -->
-		<!-- Level 5: Active: Increases Max MP by 100 temporarily. -->
-		<!-- Level 6: Active: Increases Max MP by 120 temporarily. -->
-		<!-- Level 7: Active: Increases Max MP by 140 temporarily. -->
-		<!-- Level 8: Active: Increases Max MP by 160 temporarily. -->
-		<!-- Level 9: Active: Increases Max MP by 180 temporarily. -->
-		<!-- Level 10: Active: Increases Max MP by 200 temporarily. -->
+	<skill id="3128" toLevel="10" name="Not used - Item Skill: Blessed Soul">
+		<!-- Level 1: Active skill: Temporarily Max MP +20. -->
+		<!-- Level 2: Active skill: Temporarily Max MP +40. -->
+		<!-- Level 3: Active skill: Temporarily Max MP +60. -->
+		<!-- Level 4: Active skill: Temporarily Max MP +80. -->
+		<!-- Level 5: Active skill: Temporarily Max MP +100. -->
+		<!-- Level 6: Active skill: Temporarily Max MP +120. -->
+		<!-- Level 7: Active skill: Temporarily Max MP +140. -->
+		<!-- Level 8: Active skill: Temporarily Max MP +160. -->
+		<!-- Level 9: Active skill: Temporarily Max MP +180. -->
+		<!-- Level 10: Active skill: Temporarily Max MP +200. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1673,8 +1611,8 @@
 			<value level="6">52</value>
 			<value level="7">55</value>
 			<value level="8">58</value>
-			<value level="9">61</value>
-			<value level="10">65</value>
+			<value level="9">62</value>
+			<value level="10">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
@@ -1685,8 +1623,8 @@
 			<value level="6">13</value>
 			<value level="7">14</value>
 			<value level="8">15</value>
-			<value level="9">16</value>
-			<value level="10">17</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
 		</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
 		<effects>
@@ -1707,8 +1645,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3129" toLevel="15" name="Item Skill: Mana Gain">
-		<!-- Active: Increases the recharge recover rate of MP. -->
+	<skill id="3129" toLevel="15" name="Not used - Item Skill: Mana Gain">
+		<!-- Active skill: Increases MP Recovery Rate, when using the Recharge skill. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1763,13 +1701,13 @@
 			<value level="6">52</value>
 			<value level="7">55</value>
 			<value level="8">58</value>
-			<value level="9">61</value>
-			<value level="10">65</value>
-			<value level="11">68</value>
-			<value level="12">71</value>
-			<value level="13">73</value>
-			<value level="14">76</value>
-			<value level="15">79</value>
+			<value level="9">62</value>
+			<value level="10">66</value>
+			<value level="11">66</value>
+			<value level="12">66</value>
+			<value level="13">66</value>
+			<value level="14">66</value>
+			<value level="15">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
@@ -1780,13 +1718,13 @@
 			<value level="6">13</value>
 			<value level="7">14</value>
 			<value level="8">15</value>
-			<value level="9">16</value>
-			<value level="10">17</value>
-			<value level="11">18</value>
-			<value level="12">19</value>
-			<value level="13">20</value>
-			<value level="14">21</value>
-			<value level="15">22</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
+			<value level="11">16</value>
+			<value level="12">16</value>
+			<value level="13">16</value>
+			<value level="14">16</value>
+			<value level="15">16</value>
 		</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
 		<effects>
@@ -1812,17 +1750,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3130" toLevel="10" name="Item Skill: Ritual">
-		<!-- Level 1: Active: Regenerates CP. Power 264. -->
-		<!-- Level 2: Active: Regenerates CP. Power 289. -->
-		<!-- Level 3: Active: Regenerates CP. Power 313. -->
-		<!-- Level 4: Active: Regenerates CP. Power 337. -->
-		<!-- Level 5: Active: Regenerates CP. Power 361. -->
-		<!-- Level 6: Active: Regenerates CP. Power 384. -->
-		<!-- Level 7: Active: Regenerates CP. Power 406. -->
-		<!-- Level 8: Active: Regenerates CP. Power 427. -->
-		<!-- Level 9: Active: Regenerates CP. Power 446. -->
-		<!-- Level 10: Active: Regenerates CP. Power 473. -->
+	<skill id="3130" toLevel="10" name="Not used - Item Skill: Ritual">
+		<!-- Level 1: Active skill: Recovers CP. Power 264. -->
+		<!-- Level 2: Active skill: Recovers CP. Power 289. -->
+		<!-- Level 3: Active skill: Recovers CP. Power 313. -->
+		<!-- Level 4: Active skill: Recovers CP. Power 337. -->
+		<!-- Level 5: Active skill: Recovers CP. Power 361. -->
+		<!-- Level 6: Active skill: Recovers CP. Power 384. -->
+		<!-- Level 7: Active skill: Recovers CP. Power 406. -->
+		<!-- Level 8: Active skill: Recovers CP. Power 427. -->
+		<!-- Level 9: Active skill: Recovers CP. Power 446. -->
+		<!-- Level 10: Active skill: Recovers CP. Power 473. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1863,8 +1801,8 @@
 			<value level="6">52</value>
 			<value level="7">55</value>
 			<value level="8">58</value>
-			<value level="9">61</value>
-			<value level="10">65</value>
+			<value level="9">62</value>
+			<value level="10">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
@@ -1875,8 +1813,8 @@
 			<value level="6">13</value>
 			<value level="7">14</value>
 			<value level="8">15</value>
-			<value level="9">16</value>
-			<value level="10">17</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
 		</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
 		<effects>
@@ -1897,17 +1835,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3131" toLevel="10" name="Item Skill: Cheer">
-		<!-- Level 1: Active: Increases Max CP by 30 temporarily. -->
-		<!-- Level 2: Active: Increases Max CP by 60 temporarily. -->
-		<!-- Level 3: Active: Increases Max CP by 90 temporarily. -->
-		<!-- Level 4: Active: Increases Max CP by 120 temporarily. -->
-		<!-- Level 5: Active: Increases Max CP by 150 temporarily. -->
-		<!-- Level 6: Active: Increases Max CP by 180 temporarily. -->
-		<!-- Level 7: Active: Increases Max CP by 210 temporarily. -->
-		<!-- Level 8: Active: Increases Max CP by 240 temporarily. -->
-		<!-- Level 9: Active: Increases Max CP by 270 temporarily. -->
-		<!-- Level 10: Active: Increases Max CP by 300 temporarily. -->
+	<skill id="3131" toLevel="10" name="Not used - Item Skill: Joy">
+		<!-- Level 1: Active skill: Temporarily Max CP +30. -->
+		<!-- Level 2: Active skill: Temporarily Max CP +60. -->
+		<!-- Level 3: Active skill: Temporarily Max CP +90. -->
+		<!-- Level 4: Active skill: Temporarily Max CP +120. -->
+		<!-- Level 5: Active skill: Temporarily Max CP +150. -->
+		<!-- Level 6: Active skill: Temporarily Max CP +180. -->
+		<!-- Level 7: Active skill: Temporarily Max CP +210. -->
+		<!-- Level 8: Active skill: Temporarily Max CP +240. -->
+		<!-- Level 9: Active skill: Temporarily Max CP +270. -->
+		<!-- Level 10: Active skill: Temporarily Max CP +300. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1952,8 +1890,8 @@
 			<value level="6">52</value>
 			<value level="7">55</value>
 			<value level="8">58</value>
-			<value level="9">61</value>
-			<value level="10">65</value>
+			<value level="9">62</value>
+			<value level="10">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
@@ -1964,8 +1902,8 @@
 			<value level="6">13</value>
 			<value level="7">14</value>
 			<value level="8">15</value>
-			<value level="9">16</value>
-			<value level="10">17</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
 		</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
 		<effects>
@@ -1986,8 +1924,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3132" toLevel="15" name="Item Skill: Might">
-		<!-- Active: Increases P. Atk. temporarily. -->
+	<skill id="3132" toLevel="15" name="Not used - Item Skill: Might">
+		<!-- Active skill: Temporarily increases P. Atk. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2042,13 +1980,13 @@
 			<value level="6">52</value>
 			<value level="7">55</value>
 			<value level="8">58</value>
-			<value level="9">61</value>
-			<value level="10">65</value>
-			<value level="11">65</value>
-			<value level="12">65</value>
-			<value level="13">65</value>
-			<value level="14">65</value>
-			<value level="15">65</value>
+			<value level="9">62</value>
+			<value level="10">66</value>
+			<value level="11">66</value>
+			<value level="12">66</value>
+			<value level="13">66</value>
+			<value level="14">66</value>
+			<value level="15">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
@@ -2059,13 +1997,13 @@
 			<value level="6">13</value>
 			<value level="7">14</value>
 			<value level="8">15</value>
-			<value level="9">16</value>
-			<value level="10">17</value>
-			<value level="11">17</value>
-			<value level="12">17</value>
-			<value level="13">17</value>
-			<value level="14">17</value>
-			<value level="15">17</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
+			<value level="11">16</value>
+			<value level="12">16</value>
+			<value level="13">16</value>
+			<value level="14">16</value>
+			<value level="15">16</value>
 		</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
 		<effects>
@@ -2091,8 +2029,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3133" toLevel="15" name="Item Skill: Empower">
-		<!-- Active: Increases M. Atk. temporarily. -->
+	<skill id="3133" toLevel="15" name="Not used - Item Skill: Empower">
+		<!-- Active skill: Temporarily increases M. Atk. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2147,13 +2085,13 @@
 			<value level="6">52</value>
 			<value level="7">55</value>
 			<value level="8">58</value>
-			<value level="9">61</value>
-			<value level="10">65</value>
-			<value level="11">65</value>
-			<value level="12">65</value>
-			<value level="13">65</value>
-			<value level="14">65</value>
-			<value level="15">65</value>
+			<value level="9">62</value>
+			<value level="10">66</value>
+			<value level="11">66</value>
+			<value level="12">66</value>
+			<value level="13">66</value>
+			<value level="14">66</value>
+			<value level="15">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
@@ -2164,13 +2102,13 @@
 			<value level="6">13</value>
 			<value level="7">14</value>
 			<value level="8">15</value>
-			<value level="9">16</value>
-			<value level="10">17</value>
-			<value level="11">17</value>
-			<value level="12">17</value>
-			<value level="13">17</value>
-			<value level="14">17</value>
-			<value level="15">17</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
+			<value level="11">16</value>
+			<value level="12">16</value>
+			<value level="13">16</value>
+			<value level="14">16</value>
+			<value level="15">16</value>
 		</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
 		<effects>
@@ -2196,8 +2134,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3134" toLevel="10" name="Item Skill: Duel Might">
-		<!-- Active: Increases PvP P. Atk. temporarily. -->
+	<skill id="3134" toLevel="10" name="Item Skill: Might in Duel - PvP">
+		<!-- Active skill: Temporarily increases P. Atk. in PvP. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2242,8 +2180,8 @@
 			<value level="6">52</value>
 			<value level="7">55</value>
 			<value level="8">58</value>
-			<value level="9">61</value>
-			<value level="10">65</value>
+			<value level="9">62</value>
+			<value level="10">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
@@ -2254,8 +2192,8 @@
 			<value level="6">13</value>
 			<value level="7">14</value>
 			<value level="8">15</value>
-			<value level="9">16</value>
-			<value level="10">17</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
 		</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
 		<effects>
@@ -2269,8 +2207,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3135" toLevel="15" name="Item Skill: Shield">
-		<!-- Active: Increases P. Def. temporarily. -->
+	<skill id="3135" toLevel="15" name="Not used - Item Skill: Shield">
+		<!-- Active skill: Temporarily increases P. Def. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2325,13 +2263,13 @@
 			<value level="6">52</value>
 			<value level="7">55</value>
 			<value level="8">58</value>
-			<value level="9">61</value>
-			<value level="10">65</value>
-			<value level="11">65</value>
-			<value level="12">65</value>
-			<value level="13">65</value>
-			<value level="14">65</value>
-			<value level="15">65</value>
+			<value level="9">62</value>
+			<value level="10">66</value>
+			<value level="11">66</value>
+			<value level="12">66</value>
+			<value level="13">66</value>
+			<value level="14">66</value>
+			<value level="15">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
@@ -2342,13 +2280,13 @@
 			<value level="6">13</value>
 			<value level="7">14</value>
 			<value level="8">15</value>
-			<value level="9">16</value>
-			<value level="10">17</value>
-			<value level="11">17</value>
-			<value level="12">17</value>
-			<value level="13">17</value>
-			<value level="14">17</value>
-			<value level="15">17</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
+			<value level="11">16</value>
+			<value level="12">16</value>
+			<value level="13">16</value>
+			<value level="14">16</value>
+			<value level="15">16</value>
 		</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
 		<effects>
@@ -2374,8 +2312,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3136" toLevel="15" name="Item Skill: Magic Barrier">
-		<!-- Active: Increases M. Def. temporarily. -->
+	<skill id="3136" toLevel="15" name="Not used - Item Skill: Magic Barrier">
+		<!-- Active skill: Temporarily increases M. Def. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2430,13 +2368,13 @@
 			<value level="6">52</value>
 			<value level="7">55</value>
 			<value level="8">58</value>
-			<value level="9">61</value>
-			<value level="10">65</value>
-			<value level="11">65</value>
-			<value level="12">65</value>
-			<value level="13">65</value>
-			<value level="14">65</value>
-			<value level="15">65</value>
+			<value level="9">62</value>
+			<value level="10">66</value>
+			<value level="11">66</value>
+			<value level="12">66</value>
+			<value level="13">66</value>
+			<value level="14">66</value>
+			<value level="15">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
@@ -2447,13 +2385,13 @@
 			<value level="6">13</value>
 			<value level="7">14</value>
 			<value level="8">15</value>
-			<value level="9">16</value>
-			<value level="10">17</value>
-			<value level="11">17</value>
-			<value level="12">17</value>
-			<value level="13">17</value>
-			<value level="14">17</value>
-			<value level="15">17</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
+			<value level="11">16</value>
+			<value level="12">16</value>
+			<value level="13">16</value>
+			<value level="14">16</value>
+			<value level="15">16</value>
 		</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
 		<effects>
@@ -2479,8 +2417,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3137" toLevel="10" name="Item Skill: Duel Weakness">
-		<!-- Active: Decreases the opponent's PvP P. Atk. temporarily. -->
+	<skill id="3137" toLevel="10" name="Not used - Item Skill: Weakness in Duel">
+		<!-- Active skill: Temporarily decreases the enemy's P. Atk. in PvP. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -2530,8 +2468,8 @@
 			<value level="6">52</value>
 			<value level="7">55</value>
 			<value level="8">58</value>
-			<value level="9">61</value>
-			<value level="10">65</value>
+			<value level="9">62</value>
+			<value level="10">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
@@ -2542,8 +2480,8 @@
 			<value level="6">13</value>
 			<value level="7">14</value>
 			<value level="8">15</value>
-			<value level="9">16</value>
-			<value level="10">17</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
 		</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
 		<effects>
@@ -2557,8 +2495,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3138" toLevel="10" name="Item Skill: Heal Empower">
-		<!-- Active: Increases the power of HP Recovery Bonus magic temporarily. -->
+	<skill id="3138" toLevel="10" name="Not used - Item Skill: Heal Empower">
+		<!-- Active skill: Temporarily increases Healing Power. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2603,8 +2541,8 @@
 			<value level="6">52</value>
 			<value level="7">55</value>
 			<value level="8">58</value>
-			<value level="9">61</value>
-			<value level="10">65</value>
+			<value level="9">62</value>
+			<value level="10">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
@@ -2615,8 +2553,8 @@
 			<value level="6">13</value>
 			<value level="7">14</value>
 			<value level="8">15</value>
-			<value level="9">16</value>
-			<value level="10">17</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
 		</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
 		<effects>
@@ -2637,8 +2575,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3139" toLevel="15" name="Item Skill: Agility">
-		<!-- Active: Increases Evasion temporarily. -->
+	<skill id="3139" toLevel="15" name="Not used - Item Skill: Agility">
+		<!-- Active skill: Temporarily increases P. Evasion. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2685,21 +2623,21 @@
 			<value level="15">99</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">48</value>
-			<value level="2">53</value>
-			<value level="3">55</value>
-			<value level="4">59</value>
-			<value level="5">64</value>
-			<value level="6">65</value>
-			<value level="7">69</value>
-			<value level="8">73</value>
-			<value level="9">77</value>
-			<value level="10">82</value>
-			<value level="11">82</value>
-			<value level="12">82</value>
-			<value level="13">82</value>
-			<value level="14">82</value>
-			<value level="15">82</value>
+			<value level="1">38</value>
+			<value level="2">42</value>
+			<value level="3">44</value>
+			<value level="4">47</value>
+			<value level="5">51</value>
+			<value level="6">52</value>
+			<value level="7">55</value>
+			<value level="8">58</value>
+			<value level="9">62</value>
+			<value level="10">66</value>
+			<value level="11">66</value>
+			<value level="12">66</value>
+			<value level="13">66</value>
+			<value level="14">66</value>
+			<value level="15">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
@@ -2710,13 +2648,13 @@
 			<value level="6">13</value>
 			<value level="7">14</value>
 			<value level="8">15</value>
-			<value level="9">16</value>
-			<value level="10">17</value>
-			<value level="11">17</value>
-			<value level="12">17</value>
-			<value level="13">17</value>
-			<value level="14">17</value>
-			<value level="15">17</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
+			<value level="11">16</value>
+			<value level="12">16</value>
+			<value level="13">16</value>
+			<value level="14">16</value>
+			<value level="15">16</value>
 		</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
 		<effects>
@@ -2734,16 +2672,16 @@
 					<value level="10">4</value>
 					<value level="11">4</value>
 					<value level="12">4</value>
-					<value level="13">5</value>
-					<value level="14">5</value>
-					<value level="15">5</value>
+					<value level="13">4</value>
+					<value level="14">4</value>
+					<value level="15">4</value>
 				</amount>
 				<mode>DIFF</mode>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3140" toLevel="15" name="Item Skill: Guidance">
-		<!-- Active: Increases Accuracy temporarily. -->
+	<skill id="3140" toLevel="15" name="Not used - Item Skill: Guidance">
+		<!-- Active skill: Temporarily increases P. Accuracy. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2790,21 +2728,21 @@
 			<value level="15">99</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">48</value>
-			<value level="2">53</value>
-			<value level="3">55</value>
-			<value level="4">59</value>
-			<value level="5">64</value>
-			<value level="6">65</value>
-			<value level="7">69</value>
-			<value level="8">73</value>
-			<value level="9">77</value>
-			<value level="10">82</value>
-			<value level="11">82</value>
-			<value level="12">82</value>
-			<value level="13">82</value>
-			<value level="14">82</value>
-			<value level="15">82</value>
+			<value level="1">38</value>
+			<value level="2">42</value>
+			<value level="3">44</value>
+			<value level="4">47</value>
+			<value level="5">51</value>
+			<value level="6">52</value>
+			<value level="7">55</value>
+			<value level="8">58</value>
+			<value level="9">62</value>
+			<value level="10">66</value>
+			<value level="11">66</value>
+			<value level="12">66</value>
+			<value level="13">66</value>
+			<value level="14">66</value>
+			<value level="15">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
@@ -2815,13 +2753,13 @@
 			<value level="6">13</value>
 			<value level="7">14</value>
 			<value level="8">15</value>
-			<value level="9">16</value>
-			<value level="10">17</value>
-			<value level="11">17</value>
-			<value level="12">17</value>
-			<value level="13">17</value>
-			<value level="14">17</value>
-			<value level="15">17</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
+			<value level="11">16</value>
+			<value level="12">16</value>
+			<value level="13">16</value>
+			<value level="14">16</value>
+			<value level="15">16</value>
 		</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
 		<effects>
@@ -2839,16 +2777,16 @@
 					<value level="10">4</value>
 					<value level="11">4</value>
 					<value level="12">4</value>
-					<value level="13">5</value>
-					<value level="14">5</value>
-					<value level="15">5</value>
+					<value level="13">4</value>
+					<value level="14">4</value>
+					<value level="15">4</value>
 				</amount>
 				<mode>DIFF</mode>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3141" toLevel="10" name="Item Skill: Focus">
-		<!-- Active: Increases Critical Rate temporarily. -->
+	<skill id="3141" toLevel="10" name="Not used - Item Skill: Focus">
+		<!-- Active skill: Temporarily increases P. Critical Rate. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2893,8 +2831,8 @@
 			<value level="6">52</value>
 			<value level="7">55</value>
 			<value level="8">58</value>
-			<value level="9">61</value>
-			<value level="10">65</value>
+			<value level="9">62</value>
+			<value level="10">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
@@ -2905,8 +2843,8 @@
 			<value level="6">13</value>
 			<value level="7">14</value>
 			<value level="8">15</value>
-			<value level="9">16</value>
-			<value level="10">17</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
 		</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
 		<effects>
@@ -2921,14 +2859,14 @@
 					<value level="7">15</value>
 					<value level="8">15</value>
 					<value level="9">15</value>
-					<value level="10">20</value>
+					<value level="10">15</value>
 				</amount>
 				<mode>PER</mode>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3142" toLevel="10" name="Item Skill: Wild Magic">
-		<!-- Active: Increases M. Critical Rate temporarily. -->
+	<skill id="3142" toLevel="10" name="Not used - Item Skill: Wild Magic">
+		<!-- Active skill: Temporarily increases M. Skill Critical Rate. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2973,8 +2911,8 @@
 			<value level="6">52</value>
 			<value level="7">55</value>
 			<value level="8">58</value>
-			<value level="9">61</value>
-			<value level="10">65</value>
+			<value level="9">62</value>
+			<value level="10">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
@@ -2985,8 +2923,8 @@
 			<value level="6">13</value>
 			<value level="7">14</value>
 			<value level="8">15</value>
-			<value level="9">16</value>
-			<value level="10">17</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
 		</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
 		<effects>
@@ -3007,8 +2945,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3143" toLevel="10" name="Item Skill: Eva's Kiss">
-		<!-- Active: Increases Lung Capacity temporarily. -->
+	<skill id="3143" toLevel="10" name="Not used - Item Skill: Eva's Kiss">
+		<!-- Active skill: Temporarily increases Breath Gauge. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -3053,8 +2991,8 @@
 			<value level="6">52</value>
 			<value level="7">55</value>
 			<value level="8">58</value>
-			<value level="9">61</value>
-			<value level="10">65</value>
+			<value level="9">62</value>
+			<value level="10">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
@@ -3065,8 +3003,8 @@
 			<value level="6">13</value>
 			<value level="7">14</value>
 			<value level="8">15</value>
-			<value level="9">16</value>
-			<value level="10">17</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
 		</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
 		<effects>
@@ -3076,8 +3014,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3144" toLevel="10" name="Item Skill: Acrobatics">
-		<!-- Active: Increases the height from which you can jump without sustaining damage temporarily. -->
+	<skill id="3144" toLevel="10" name="Not used - Item Skill: Acrobatics">
+		<!-- Active skill: Temporarily increases safe fall height. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -3122,8 +3060,8 @@
 			<value level="6">52</value>
 			<value level="7">55</value>
 			<value level="8">58</value>
-			<value level="9">61</value>
-			<value level="10">65</value>
+			<value level="9">62</value>
+			<value level="10">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
@@ -3134,8 +3072,8 @@
 			<value level="6">13</value>
 			<value level="7">14</value>
 			<value level="8">15</value>
-			<value level="9">16</value>
-			<value level="10">17</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
 		</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
 		<effects>
@@ -3145,8 +3083,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3145" toLevel="15" name="Item Skill: Iron Body">
-		<!-- Active: Increases Resistance to damage from falling. -->
+	<skill id="3145" toLevel="15" name="Not used - Item Skill: Iron Body">
+		<!-- Active skill: Increases Fall Damage Resistance. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -3193,21 +3131,21 @@
 			<value level="15">99</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">48</value>
-			<value level="2">53</value>
-			<value level="3">55</value>
-			<value level="4">59</value>
-			<value level="5">64</value>
-			<value level="6">65</value>
-			<value level="7">69</value>
-			<value level="8">73</value>
-			<value level="9">77</value>
-			<value level="10">82</value>
-			<value level="11">82</value>
-			<value level="12">82</value>
-			<value level="13">82</value>
-			<value level="14">82</value>
-			<value level="15">82</value>
+			<value level="1">38</value>
+			<value level="2">42</value>
+			<value level="3">44</value>
+			<value level="4">47</value>
+			<value level="5">51</value>
+			<value level="6">52</value>
+			<value level="7">55</value>
+			<value level="8">58</value>
+			<value level="9">62</value>
+			<value level="10">66</value>
+			<value level="11">66</value>
+			<value level="12">66</value>
+			<value level="13">66</value>
+			<value level="14">66</value>
+			<value level="15">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
@@ -3218,13 +3156,13 @@
 			<value level="6">13</value>
 			<value level="7">14</value>
 			<value level="8">15</value>
-			<value level="9">16</value>
-			<value level="10">17</value>
-			<value level="11">17</value>
-			<value level="12">17</value>
-			<value level="13">17</value>
-			<value level="14">17</value>
-			<value level="15">17</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
+			<value level="11">16</value>
+			<value level="12">16</value>
+			<value level="13">16</value>
+			<value level="14">16</value>
+			<value level="15">16</value>
 		</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
 		<effects>
@@ -3242,15 +3180,16 @@
 					<value level="10">-40</value>
 					<value level="11">-40</value>
 					<value level="12">-40</value>
-					<value level="13">-50</value>
-					<value level="14">-50</value>
-					<value level="15">-50</value>
+					<value level="13">-40</value>
+					<value level="14">-40</value>
+					<value level="15">-40</value>
 				</amount>
+				<mode>DIFF</mode>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3146" toLevel="1" name="Item Skill: Return">
-		<!-- Active: Teleports the caster to a village. Cannot be used in special areas, such as the GM Consultation Room. -->
+	<skill id="3146" toLevel="1" name="Not used - Item Skill: Return">
+		<!-- Active skill: Teleports to the nearest village. Cannot be used in special places such as the GM Consultation Service. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -3272,8 +3211,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3147" toLevel="1" name="Item Skill: Quick Return">
-		<!-- Active: Teleports the caster to a village. Cannot be used in special areas, such as the GM Consultation Room. -->
+	<skill id="3147" toLevel="1" name="Not used - Item Skill: Quick Return">
+		<!-- Active skill: Teleports to the nearest village. Cannot be used in special places such as the GM Consultation Service. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -3295,8 +3234,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3148" toLevel="10" name="Item Skill: Vampiric Rage">
-		<!-- Active: Increases the ability to restore some HP from the damage inflicted on the enemy temporarily with a certain probability. -->
+	<skill id="3148" toLevel="10" name="Not used - Item Skill: Vampiric Rage">
+		<!-- Active skill: Temporarily increases the amount of HP recovered on absorbing a part of inflicted damage as HP. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -3341,8 +3280,8 @@
 			<value level="6">52</value>
 			<value level="7">55</value>
 			<value level="8">58</value>
-			<value level="9">61</value>
-			<value level="10">65</value>
+			<value level="9">62</value>
+			<value level="10">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
@@ -3353,8 +3292,8 @@
 			<value level="6">13</value>
 			<value level="7">14</value>
 			<value level="8">15</value>
-			<value level="9">16</value>
-			<value level="10">17</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
 		</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
 		<effects>
@@ -3371,26 +3310,26 @@
 					<value level="9">5</value>
 					<value level="10">6</value>
 				</amount>
-				<chance>30</chance>
+				<chance>80</chance>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3149" toLevel="15" name="Item Skill: Aggression">
-		<!-- Level 1: Active: Increases the target's urge to attack. Power 438. -->
-		<!-- Level 2: Active: Increases the target's urge to attack. Power 467. -->
-		<!-- Level 3: Active: Increases the target's urge to attack. Power 495. -->
-		<!-- Level 4: Active: Increases the target's urge to attack. Power 523. -->
-		<!-- Level 5: Active: Increases the target's urge to attack. Power 549. -->
-		<!-- Level 6: Active: Increases the target's urge to attack. Power 574. -->
-		<!-- Level 7: Active: Increases the target's urge to attack. Power 597. -->
-		<!-- Level 8: Active: Increases the target's urge to attack. Power 617. -->
-		<!-- Level 9: Active: Increases the target's urge to attack. Power 635. -->
-		<!-- Level 10: Active: Increases the target's urge to attack. Power 659. -->
-		<!-- Level 11: Active: Increases the target's urge to attack. Power 659. -->
-		<!-- Level 12: Active: Increases the target's urge to attack. Power 659. -->
-		<!-- Level 13: Active: Increases the target's urge to attack. Power 659. -->
-		<!-- Level 14: Active: Increases the target's urge to attack. Power 659. -->
-		<!-- Level 15: Active: Increases the target's urge to attack. Power 659. -->
+	<skill id="3149" toLevel="15" name="Not used - Item Skill: Aggression">
+		<!-- Level 1: Active skill: Increases the target's aggression. Power 438. -->
+		<!-- Level 2: Active skill: Increases the target's aggression. Power 467. -->
+		<!-- Level 3: Active skill: Increases the target's aggression. Power 495. -->
+		<!-- Level 4: Active skill: Increases the target's aggression. Power 523. -->
+		<!-- Level 5: Active skill: Increases the target's aggression. Power 549. -->
+		<!-- Level 6: Active skill: Increases the target's aggression. Power 574. -->
+		<!-- Level 7: Active skill: Increases the target's aggression. Power 597. -->
+		<!-- Level 8: Active skill: Increases the target's aggression. Power 617. -->
+		<!-- Level 9: Active skill: Increases the target's aggression. Power 635. -->
+		<!-- Level 10: Active skill: Increases the target's aggression. Power 659. -->
+		<!-- Level 11: Active skill: Increases the target's aggression. Power 659. -->
+		<!-- Level 12: Active skill: Increases the target's aggression. Power 659. -->
+		<!-- Level 13: Active skill: Increases the target's aggression. Power 659. -->
+		<!-- Level 14: Active skill: Increases the target's aggression. Power 659. -->
+		<!-- Level 15: Active skill: Increases the target's aggression. Power 659. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -3459,22 +3398,22 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3150" toLevel="15" name="Item Skill: Charm (Active)">
-		<!-- Level 1: Active: Decreases the target's urge to attack. Power 219. -->
-		<!-- Level 2: Active: Decreases the target's urge to attack. Power 234. -->
-		<!-- Level 3: Active: Decreases the target's urge to attack. Power 248. -->
-		<!-- Level 4: Active: Decreases the target's urge to attack. Power 262. -->
-		<!-- Level 5: Active: Decreases the target's urge to attack. Power 275. -->
-		<!-- Level 6: Active: Decreases the target's urge to attack. Power 287. -->
-		<!-- Level 7: Active: Decreases the target's urge to attack. Power 299. -->
-		<!-- Level 8: Active: Decreases the target's urge to attack. Power 309. -->
-		<!-- Level 9: Active: Decreases the target's urge to attack. Power 318. -->
-		<!-- Level 10: Active: Decreases the target's urge to attack. Power 330. -->
-		<!-- Level 11: Active: Decreases the target's urge to attack. Power 342. -->
-		<!-- Level 12: Active: Decreases the target's urge to attack. Power 354. -->
-		<!-- Level 13: Active: Decreases the target's urge to attack. Power 366. -->
-		<!-- Level 14: Active: Decreases the target's urge to attack. Power 378. -->
-		<!-- Level 15: Active: Decreases the target's urge to attack. Power 390. -->
+	<skill id="3150" toLevel="15" name="Not used - Item Skill: Charm">
+		<!-- Level 1: Active skill: Decreases the target's aggression. Power 219. -->
+		<!-- Level 2: Active skill: Decreases the target's aggression. Power 234. -->
+		<!-- Level 3: Active skill: Decreases the target's aggression. Power 248. -->
+		<!-- Level 4: Active skill: Decreases the target's aggression. Power 262. -->
+		<!-- Level 5: Active skill: Decreases the target's aggression. Power 275. -->
+		<!-- Level 6: Active skill: Decreases the target's aggression. Power 287. -->
+		<!-- Level 7: Active skill: Decreases the target's aggression. Power 299. -->
+		<!-- Level 8: Active skill: Decreases the target's aggression. Power 309. -->
+		<!-- Level 9: Active skill: Decreases the target's aggression. Power 318. -->
+		<!-- Level 10: Active skill: Decreases the target's aggression. Power 330. -->
+		<!-- Level 11: Active skill: Decreases the target's aggression. Power 342. -->
+		<!-- Level 12: Active skill: Decreases the target's aggression. Power 354. -->
+		<!-- Level 13: Active skill: Decreases the target's aggression. Power 366. -->
+		<!-- Level 14: Active skill: Decreases the target's aggression. Power 378. -->
+		<!-- Level 15: Active skill: Decreases the target's aggression. Power 390. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -3502,21 +3441,21 @@
 			<value level="15">99</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">48</value>
-			<value level="2">53</value>
-			<value level="3">55</value>
-			<value level="4">59</value>
-			<value level="5">64</value>
-			<value level="6">65</value>
-			<value level="7">69</value>
-			<value level="8">73</value>
-			<value level="9">77</value>
-			<value level="10">82</value>
-			<value level="11">82</value>
-			<value level="12">82</value>
-			<value level="13">82</value>
-			<value level="14">82</value>
-			<value level="15">82</value>
+			<value level="1">38</value>
+			<value level="2">42</value>
+			<value level="3">44</value>
+			<value level="4">47</value>
+			<value level="5">51</value>
+			<value level="6">52</value>
+			<value level="7">55</value>
+			<value level="8">58</value>
+			<value level="9">62</value>
+			<value level="10">66</value>
+			<value level="11">66</value>
+			<value level="12">66</value>
+			<value level="13">66</value>
+			<value level="14">66</value>
+			<value level="15">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
@@ -3527,16 +3466,16 @@
 			<value level="6">13</value>
 			<value level="7">14</value>
 			<value level="8">15</value>
-			<value level="9">16</value>
-			<value level="10">17</value>
-			<value level="11">17</value>
-			<value level="12">17</value>
-			<value level="13">17</value>
-			<value level="14">17</value>
-			<value level="15">17</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
+			<value level="11">16</value>
+			<value level="12">16</value>
+			<value level="13">16</value>
+			<value level="14">16</value>
+			<value level="15">16</value>
 		</mpInitialConsume>
 		<reuseDelay>180000</reuseDelay>
-		<trait>DERANGEMENT</trait>
+		<trait>PARALYZE</trait>
 		<effects>
 			<effect name="AddHate">
 				<power>
@@ -3559,8 +3498,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3151" toLevel="15" name="Item Skill: Peace">
-		<!-- Active: Puts the opponent's mind at peace and erases the desire to attack. -->
+	<skill id="3151" toLevel="15" name="Not used - Item Skill: Peace">
+		<!-- Active skill: Puts the opponent's mind at peace and decreases their aggression. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -3588,21 +3527,21 @@
 			<value level="15">99</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">48</value>
-			<value level="2">53</value>
-			<value level="3">55</value>
-			<value level="4">59</value>
-			<value level="5">64</value>
-			<value level="6">65</value>
-			<value level="7">69</value>
-			<value level="8">73</value>
-			<value level="9">77</value>
-			<value level="10">82</value>
-			<value level="11">82</value>
-			<value level="12">82</value>
-			<value level="13">82</value>
-			<value level="14">82</value>
-			<value level="15">82</value>
+			<value level="1">38</value>
+			<value level="2">42</value>
+			<value level="3">44</value>
+			<value level="4">47</value>
+			<value level="5">51</value>
+			<value level="6">52</value>
+			<value level="7">55</value>
+			<value level="8">58</value>
+			<value level="9">62</value>
+			<value level="10">66</value>
+			<value level="11">66</value>
+			<value level="12">66</value>
+			<value level="13">66</value>
+			<value level="14">66</value>
+			<value level="15">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
@@ -3613,13 +3552,13 @@
 			<value level="6">13</value>
 			<value level="7">14</value>
 			<value level="8">15</value>
-			<value level="9">16</value>
-			<value level="10">17</value>
-			<value level="11">17</value>
-			<value level="12">17</value>
-			<value level="13">17</value>
-			<value level="14">17</value>
-			<value level="15">17</value>
+			<value level="9">15</value>
+			<value level="10">16</value>
+			<value level="11">16</value>
+			<value level="12">16</value>
+			<value level="13">16</value>
+			<value level="14">16</value>
+			<value level="15">16</value>
 		</mpInitialConsume>
 		<reuseDelay>180000</reuseDelay>
 		<trait>DERANGEMENT</trait>
@@ -3629,8 +3568,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3152" toLevel="10" name="Item Skill: Trick">
-		<!-- Active: Cancels the target's status. -->
+	<skill id="3152" toLevel="10" name="Not used - Item Skill: Trick">
+		<!-- Active skill: Cancels the target's status. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -3672,17 +3611,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3153" toLevel="10" name="Item Skill: Vampiric Touch">
-		<!-- Level 1: Active: Absorbs HP. Power 49. -->
-		<!-- Level 2: Active: Absorbs HP. Power 53. -->
-		<!-- Level 3: Active: Absorbs HP. Power 57. -->
-		<!-- Level 4: Active: Absorbs HP. Power 61. -->
-		<!-- Level 5: Active: Absorbs HP. Power 66. -->
-		<!-- Level 6: Active: Absorbs HP. Power 70. -->
-		<!-- Level 7: Active: Absorbs HP. Power 74. -->
-		<!-- Level 8: Active: Absorbs HP. Power 78. -->
-		<!-- Level 9: Active: Absorbs HP. Power 82. -->
-		<!-- Level 10: Active: Absorbs HP. Power 88. -->
+	<skill id="3153" toLevel="10" name="Not used - Item Skill: Vampiric Touch">
+		<!-- Level 1: Active skill: Absorbs HP. Power 49. -->
+		<!-- Level 2: Active skill: Absorbs HP. Power 53. -->
+		<!-- Level 3: Active skill: Absorbs HP. Power 57. -->
+		<!-- Level 4: Active skill: Absorbs HP. Power 61. -->
+		<!-- Level 5: Active skill: Absorbs HP. Power 66. -->
+		<!-- Level 6: Active skill: Absorbs HP. Power 70. -->
+		<!-- Level 7: Active skill: Absorbs HP. Power 74. -->
+		<!-- Level 8: Active skill: Absorbs HP. Power 78. -->
+		<!-- Level 9: Active skill: Absorbs HP. Power 82. -->
+		<!-- Level 10: Active skill: Absorbs HP. Power 88. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -3723,11 +3662,11 @@
 			<value level="2">63</value>
 			<value level="3">68</value>
 			<value level="4">72</value>
-			<value level="5">77</value>
-			<value level="6">81</value>
-			<value level="7">85</value>
-			<value level="8">89</value>
-			<value level="9">93</value>
+			<value level="5">78</value>
+			<value level="6">82</value>
+			<value level="7">86</value>
+			<value level="8">90</value>
+			<value level="9">94</value>
 			<value level="10">99</value>
 		</mpConsume>
 		<mpInitialConsume>
@@ -3735,11 +3674,11 @@
 			<value level="2">16</value>
 			<value level="3">17</value>
 			<value level="4">18</value>
-			<value level="5">20</value>
-			<value level="6">21</value>
-			<value level="7">22</value>
-			<value level="8">23</value>
-			<value level="9">24</value>
+			<value level="5">19</value>
+			<value level="6">20</value>
+			<value level="7">21</value>
+			<value level="8">22</value>
+			<value level="9">23</value>
 			<value level="10">25</value>
 		</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
@@ -3762,17 +3701,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3154" toLevel="10" name="Item Skill: Mana Burn">
-		<!-- Level 1: Active: Burns up the enemy's MP. Power 68. -->
-		<!-- Level 2: Active: Burns up the enemy's MP. Power 73. -->
-		<!-- Level 3: Active: Burns up the enemy's MP. Power 79. -->
-		<!-- Level 4: Active: Burns up the enemy's MP. Power 84. -->
-		<!-- Level 5: Active: Burns up the enemy's MP. Power 90. -->
-		<!-- Level 6: Active: Burns up the enemy's MP. Power 96. -->
-		<!-- Level 7: Active: Burns up the enemy's MP. Power 101. -->
-		<!-- Level 8: Active: Burns up the enemy's MP. Power 107. -->
-		<!-- Level 9: Active: Burns up the enemy's MP. Power 112. -->
-		<!-- Level 10: Active: Burns up the enemy's MP. Power 120. -->
+	<skill id="3154" toLevel="10" name="Not used - Item Skill: Mana Burn">
+		<!-- Level 1: Active skill: Burns up the enemy's MP. Power 68. -->
+		<!-- Level 2: Active skill: Burns up the enemy's MP. Power 73. -->
+		<!-- Level 3: Active skill: Burns up the enemy's MP. Power 79. -->
+		<!-- Level 4: Active skill: Burns up the enemy's MP. Power 84. -->
+		<!-- Level 5: Active skill: Burns up the enemy's MP. Power 90. -->
+		<!-- Level 6: Active skill: Burns up the enemy's MP. Power 96. -->
+		<!-- Level 7: Active skill: Burns up the enemy's MP. Power 101. -->
+		<!-- Level 8: Active skill: Burns up the enemy's MP. Power 107. -->
+		<!-- Level 9: Active skill: Burns up the enemy's MP. Power 112. -->
+		<!-- Level 10: Active skill: Burns up the enemy's MP. Power 120. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -3807,8 +3746,8 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">49</value>
-			<value level="2">53</value>
+			<value level="1">50</value>
+			<value level="2">54</value>
 			<value level="3">56</value>
 			<value level="4">60</value>
 			<value level="5">64</value>
@@ -3819,8 +3758,8 @@
 			<value level="10">83</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">13</value>
-			<value level="2">14</value>
+			<value level="1">12</value>
+			<value level="2">13</value>
 			<value level="3">14</value>
 			<value level="4">15</value>
 			<value level="5">16</value>
@@ -3851,17 +3790,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3155" toLevel="10" name="Item Skill: Unlock">
-		<!-- Level 1: Active: Opens doors Lv. $2 with 100% chance, doors Lv. 2 with 30% chance, and chests Lv. 36 or below with 90% chance. Requires 4 Keys of a Thief. -->
-		<!-- Level 2: Active: Opens doors Lv. $2 with 100% chance, doors Lv. 2 with 75% chance, and chests Lv. 40 or below with 90% chance. Requires 5 Keys of a Thief. -->
-		<!-- Level 3: Active: Opens doors Lv. 2 or below with 100% chance, doors Lv. 3 with 5% chance, and chests Lv. 44 or below with 90% chance. Requires 6 Keys of a Thief. -->
-		<!-- Level 4: Active: Opens doors Lv. 2 or below with 100% chance, doors Lv. 3 with 30% chance, and chests Lv. 48 or below with 90% chance. Requires 7 Keys of a Thief. -->
-		<!-- Level 5: Active: Opens doors Lv. 2 or below with 100% chance, doors Lv. 3 with 75% chance, and chests Lv. 52 or below with 90% chance. Requires 8 Keys of a Thief. -->
-		<!-- Level 6: Active: Opens doors Lv. 3 or below with 100% chance and chests Lv. 56 or below with 90% chance. Requires 10 Keys of a Thief. -->
-		<!-- Level 7: Active: Opens doors Lv. 3 or below with 100% chance and chests Lv. 60 or below with 90% chance. Requires 11 Keys of a Thief. -->
-		<!-- Level 8: Active: Opens doors Lv. 3 or below with 100% chance and chests Lv. 64 or below with 90% chance. Requires 13 Keys of a Thief. -->
-		<!-- Level 9: Active: Opens doors Lv. 3 or below with 100% chance and chests Lv. 68 or below with 90% chance. Requires 15 Keys of a Thief. -->
-		<!-- Level 10: Active: Opens doors Lv. 3 or below with 100% chance and chests Lv. 72 or below with 90% chance. Requires 17 Keys of a Thief. -->
+	<skill id="3155" toLevel="10" name="Not used - Item Skill: Unlock">
+		<!-- Level 1: Active skill: Opens doors Lv. 1 with a 100% chance, doors Lv. 2 with a 30% chance, and chests Lv. 36 or below with a 90% chance. Requires 4 Thief Keys. -->
+		<!-- Level 2: Active skill: Opens doors Lv. 1 with a 100% chance, doors Lv. 2 with a 75% chance, and chests Lv. 40 or below with a 90% chance. Requires 5 Thief Keys. -->
+		<!-- Level 3: Active skill: Opens doors Lv. 2 or lower with a 100% chance, doors Lv. 3 with a 5% chance, and chests Lv. 44 or below with a 90% chance. Requires 6 Thief Keys. -->
+		<!-- Level 4: Active skill: Opens doors Lv. 2 or lower with a 100% chance, doors Lv. 3 with a 30% chance, and chests Lv. 48 or below with a 90% chance. Requires 7 Thief Keys. -->
+		<!-- Level 5: Active skill: Opens doors Lv. 2 or lower with a 100% chance, doors Lv. 3 with a 75% chance, and chests Lv. 52 or below with a 90% chance. Requires 8 Thief Keys. -->
+		<!-- Level 6: Active skill: Opens doors Lv. 3 with a 100% chance, and chests Lv. 56 or below with a 90% chance. Requires 10 Thief Keys. -->
+		<!-- Level 7: Active skill: Opens doors Lv. 3 with a 100% chance, and chests Lv. 60 or below with a 90% chance. Requires 11 Thief Keys. -->
+		<!-- Level 8: Active skill: Opens doors Lv. 3 with a 100% chance, and chests Lv. 64 or below with a 90% chance. Requires 13 Thief Keys. -->
+		<!-- Level 9: Active skill: Opens doors Lv. 3 with a 100% chance, and chests Lv. 68 or below with a 90% chance. Requires 15 Thief Keys. -->
+		<!-- Level 10: Active skill: Opens doors Lv. 3 with a 100% chance, and chests Lv. 72 or below with a 90% chance. Requires 17 Thief Keys. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>DOOR_TREASURE</targetType>
@@ -3931,8 +3870,8 @@
 			<effect name="OpenChest" />
 		</effects>
 	</skill>
-	<skill id="3156" toLevel="1" name="Item Skill: Firecracker">
-		<!-- Active: Ignites a Firecracker. -->
+	<skill id="3156" toLevel="1" name="Not used - Item Skill: Firecracker">
+		<!-- Active skill: Ignites a firecracker. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -3944,8 +3883,8 @@
 		<mpConsume>8</mpConsume>
 		<reuseDelay>300000</reuseDelay>
 	</skill>
-	<skill id="3157" toLevel="1" name="Item Skill: Large Firecracker">
-		<!-- Active: Ignites a Large Firecracker. -->
+	<skill id="3157" toLevel="1" name="Not used - Item Skill: Large Firecracker">
+		<!-- Active skill: Ignites a large firecracker. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -3957,8 +3896,8 @@
 		<mpConsume>24</mpConsume>
 		<reuseDelay>300000</reuseDelay>
 	</skill>
-	<skill id="3158" toLevel="1" name="Item Skill: Celestial Shield">
-		<!-- Active: Instantly becomes invincible. -->
+	<skill id="3158" toLevel="1" name="Not used - Item Skill: Celestial Shield">
+		<!-- Active skill: Grants invincibility temporarily. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -3972,8 +3911,8 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>75</magicLevel>
-		<mpConsume>65</mpConsume>
-		<mpInitialConsume>17</mpInitialConsume>
+		<mpConsume>66</mpConsume>
+		<mpInitialConsume>16</mpInitialConsume>
 		<removedOnAnyActionExceptMove>true</removedOnAnyActionExceptMove>
 		<reuseDelay>1800000</reuseDelay>
 		<effects>
@@ -3983,19 +3922,10 @@
 			<effect name="DamageBlock">
 				<type>BLOCK_MP</type>
 			</effect>
-			<effect name="DebuffBlock" />
-			<effect name="ResistDispelByCategory">
-				<amount>-100</amount>
-				<slot>ALL</slot>
-			</effect>
-			<effect name="ResistAbnormalByCategory">
-				<amount>-100</amount>
-				<slot>DEBUFF</slot>
-			</effect>
 		</effects>
 	</skill>
-	<skill id="3159" toLevel="3" name="Item Skill: Stealth">
-		<!-- Active: Temporarily blocks a monster's pre-emptive attack. Fighting ability significantly decreases while in effect. -->
+	<skill id="3159" toLevel="3" name="Not used - Item Skill: Stealth">
+		<!-- Active skill: Temporarily monsters don't attack first. Fighting abilities are significantly decreased, while the effect is active. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -4062,16 +3992,16 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3160" toLevel="9" name="Item Skill: Resurrection">
-		<!-- Level 1: Active: Resurrects a corpse. -->
-		<!-- Level 2: Active: Resurrects a corpse. Restores about 20% of additional XP. -->
-		<!-- Level 3: Active: Resurrects a corpse. Restores about 30% of additional XP. -->
-		<!-- Level 4: Active: Resurrects a corpse. Restores about 40% of additional XP. -->
-		<!-- Level 5: Active: Resurrects a corpse. Restores about 50% of additional XP. -->
-		<!-- Level 6: Active: Resurrects a corpse. Restores about 55% of additional XP. -->
-		<!-- Level 7: Active: Resurrects a corpse. Restores about 60% of additional XP. -->
-		<!-- Level 8: Active: Resurrects a corpse. Restores about 65% of additional XP. -->
-		<!-- Level 9: Active: Resurrects a corpse. Restores about 70% of additional XP. -->
+	<skill id="3160" toLevel="9" name="Not used - Item Skill: Resurrection">
+		<!-- Level 1: Active skill: Resurrects a dead party member. -->
+		<!-- Level 2: Active skill: Resurrects a dead party member, restoring them 20% of the lost XP. -->
+		<!-- Level 3: Active skill: Resurrects a dead party member, restoring them 30% of the lost XP. -->
+		<!-- Level 4: Active skill: Resurrects a dead party member, restoring them 40% of the lost XP. -->
+		<!-- Level 5: Active skill: Resurrects a dead party member, restoring them 50% of the lost XP. -->
+		<!-- Level 6: Active skill: Resurrects a dead party member, restoring them 55% of the lost XP. -->
+		<!-- Level 7: Active skill: Resurrects a dead party member, restoring them 60% of the lost XP. -->
+		<!-- Level 8: Active skill: Resurrects a dead party member, restoring them 65% of the lost XP. -->
+		<!-- Level 9: Active skill: Resurrects a dead party member, restoring them 70% of the lost XP. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>PC_BODY</targetType>
@@ -4112,8 +4042,8 @@
 			<value level="5">52</value>
 			<value level="6">55</value>
 			<value level="7">58</value>
-			<value level="8">61</value>
-			<value level="9">65</value>
+			<value level="8">62</value>
+			<value level="9">66</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">11</value>
@@ -4123,8 +4053,8 @@
 			<value level="5">13</value>
 			<value level="6">14</value>
 			<value level="7">15</value>
-			<value level="8">16</value>
-			<value level="9">17</value>
+			<value level="8">15</value>
+			<value level="9">16</value>
 		</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
 		<conditions>
@@ -4146,8 +4076,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3161" toLevel="8" name="Item Skill: Skill Clarity">
-		<!-- Active: Temporarily decreases MP Consumption for physical skills. -->
+	<skill id="3161" toLevel="8" name="Not used - Item Skill: Skill Clarity">
+		<!-- Active skill: Temporarily decreases P. Skill MP Consumption. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -4180,18 +4110,18 @@
 			<value level="8">99</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">54</value>
-			<value level="2">62</value>
-			<value level="3">69</value>
-			<value level="4">69</value>
-			<value level="5">69</value>
-			<value level="6">69</value>
-			<value level="7">69</value>
-			<value level="8">69</value>
+			<value level="1">43</value>
+			<value level="2">50</value>
+			<value level="3">55</value>
+			<value level="4">55</value>
+			<value level="5">55</value>
+			<value level="6">55</value>
+			<value level="7">55</value>
+			<value level="8">55</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">11</value>
-			<value level="2">13</value>
+			<value level="2">12</value>
 			<value level="3">14</value>
 			<value level="4">14</value>
 			<value level="5">14</value>
@@ -4220,8 +4150,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3162" toLevel="8" name="Item Skill: Spell Clarity">
-		<!-- Active: Temporarily decreases MP Consumption for magical skills. -->
+	<skill id="3162" toLevel="8" name="Not used - Item Skill: Spell Clarity">
+		<!-- Active skill: Temporarily decreases M. Skill MP Consumption. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -4254,18 +4184,18 @@
 			<value level="8">99</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">54</value>
-			<value level="2">62</value>
-			<value level="3">69</value>
-			<value level="4">69</value>
-			<value level="5">69</value>
-			<value level="6">69</value>
-			<value level="7">69</value>
-			<value level="8">69</value>
+			<value level="1">43</value>
+			<value level="2">50</value>
+			<value level="3">55</value>
+			<value level="4">55</value>
+			<value level="5">55</value>
+			<value level="6">55</value>
+			<value level="7">55</value>
+			<value level="8">55</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">11</value>
-			<value level="2">13</value>
+			<value level="2">12</value>
 			<value level="3">14</value>
 			<value level="4">14</value>
 			<value level="5">14</value>
@@ -4291,8 +4221,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3163" toLevel="3" name="Item Skill: Music Clarity">
-		<!-- Active: Temporarily decreases MP Consumption for song/ dance skills. -->
+	<skill id="3163" toLevel="3" name="Not used - Item Skill: Music Clarity">
+		<!-- Active skill: Temporarily decreases Song/ Dance MP Consumption. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -4316,12 +4246,12 @@
 		</magicLevel>
 		<mpConsume>
 			<value level="1">43</value>
-			<value level="2">49</value>
+			<value level="2">50</value>
 			<value level="3">55</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">11</value>
-			<value level="2">13</value>
+			<value level="2">12</value>
 			<value level="3">14</value>
 		</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
@@ -4337,8 +4267,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3164" toLevel="3" name="Item Skill: Clarity">
-		<!-- Active: Temporarily decreases MP Consumptions for all skills. -->
+	<skill id="3164" toLevel="3" name="Not used - Item Skill: Clarity">
+		<!-- Active skill: Temporarily decreases M. Skill MP Consumption. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -4362,12 +4292,12 @@
 		</magicLevel>
 		<mpConsume>
 			<value level="1">43</value>
-			<value level="2">49</value>
+			<value level="2">50</value>
 			<value level="3">55</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">11</value>
-			<value level="2">13</value>
+			<value level="2">12</value>
 			<value level="3">14</value>
 		</mpInitialConsume>
 		<reuseDelay>300000</reuseDelay>
@@ -4397,17 +4327,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3165" toLevel="10" name="Item Skill: Prominence">
-		<!-- Level 1: Active: Detonates a fireball by compressing the air around the caster. Power 61. -->
-		<!-- Level 2: Active: Detonates a fireball by compressing the air around the caster. Power 66. -->
-		<!-- Level 3: Active: Detonates a fireball by compressing the air around the caster. Power 72. -->
-		<!-- Level 4: Active: Detonates a fireball by compressing the air around the caster. Power 77. -->
-		<!-- Level 5: Active: Detonates a fireball by compressing the air around the caster. Power 82. -->
-		<!-- Level 6: Active: Detonates a fireball by compressing the air around the caster. Power 87. -->
-		<!-- Level 7: Active: Detonates a fireball by compressing the air around the caster. Power 92. -->
-		<!-- Level 8: Active: Detonates a fireball by compressing the air around the caster. Power 97. -->
-		<!-- Level 9: Active: Detonates a fireball by compressing the air around the caster. Power 102. -->
-		<!-- Level 10: Active: Detonates a fireball by compressing the air around the caster. Power 110. -->
+	<skill id="3165" toLevel="10" name="Not used - Item Skill: Prominence">
+		<!-- Level 1: Active skill: Detonates a fireball by compressing the air around the caster. Power 61. -->
+		<!-- Level 2: Active skill: Detonates a fireball by compressing the air around the caster. Power 66. -->
+		<!-- Level 3: Active skill: Detonates a fireball by compressing the air around the caster. Power 72. -->
+		<!-- Level 4: Active skill: Detonates a fireball by compressing the air around the caster. Power 77. -->
+		<!-- Level 5: Active skill: Detonates a fireball by compressing the air around the caster. Power 82. -->
+		<!-- Level 6: Active skill: Detonates a fireball by compressing the air around the caster. Power 87. -->
+		<!-- Level 7: Active skill: Detonates a fireball by compressing the air around the caster. Power 92. -->
+		<!-- Level 8: Active skill: Detonates a fireball by compressing the air around the caster. Power 97. -->
+		<!-- Level 9: Active skill: Detonates a fireball by compressing the air around the caster. Power 102. -->
+		<!-- Level 10: Active skill: Detonates a fireball by compressing the air around the caster. Power 110. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -4444,24 +4374,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -4486,17 +4416,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3167" toLevel="10" name="Item Skill: Hydro Blast">
-		<!-- Level 1: Active: Unleashes a spray of highly pressurized water. Power 61. -->
-		<!-- Level 2: Active: Unleashes a spray of highly pressurized water. Power 66. -->
-		<!-- Level 3: Active: Unleashes a spray of highly pressurized water. Power 72. -->
-		<!-- Level 4: Active: Unleashes a spray of highly pressurized water. Power 77. -->
-		<!-- Level 5: Active: Unleashes a spray of highly pressurized water. Power 82. -->
-		<!-- Level 6: Active: Unleashes a spray of highly pressurized water. Power 87. -->
-		<!-- Level 7: Active: Unleashes a spray of highly pressurized water. Power 92. -->
-		<!-- Level 8: Active: Unleashes a spray of highly pressurized water. Power 97. -->
-		<!-- Level 9: Active: Unleashes a spray of highly pressurized water. Power 102. -->
-		<!-- Level 10: Active: Unleashes a spray of highly pressurized water. Power 110. -->
+	<skill id="3167" toLevel="10" name="Not used - Item Skill: Hydro Blast">
+		<!-- Level 1: Active skill: Unleashes a spray of highly pressurized water. Power 61. -->
+		<!-- Level 2: Active skill: Unleashes a spray of highly pressurized water. Power 66. -->
+		<!-- Level 3: Active skill: Unleashes a spray of highly pressurized water. Power 72. -->
+		<!-- Level 4: Active skill: Unleashes a spray of highly pressurized water. Power 77. -->
+		<!-- Level 5: Active skill: Unleashes a spray of highly pressurized water. Power 82. -->
+		<!-- Level 6: Active skill: Unleashes a spray of highly pressurized water. Power 87. -->
+		<!-- Level 7: Active skill: Unleashes a spray of highly pressurized water. Power 92. -->
+		<!-- Level 8: Active skill: Unleashes a spray of highly pressurized water. Power 97. -->
+		<!-- Level 9: Active skill: Unleashes a spray of highly pressurized water. Power 102. -->
+		<!-- Level 10: Active skill: Unleashes a spray of highly pressurized water. Power 110. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -4533,24 +4463,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -4575,17 +4505,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3168" toLevel="10" name="Item Skill: Hurricane">
-		<!-- Level 1: Active: Creates a whirlwind of destruction. Power 61. -->
-		<!-- Level 2: Active: Creates a whirlwind of destruction. Power 66. -->
-		<!-- Level 3: Active: Creates a whirlwind of destruction. Power 72. -->
-		<!-- Level 4: Active: Creates a whirlwind of destruction. Power 77. -->
-		<!-- Level 5: Active: Creates a whirlwind of destruction. Power 82. -->
-		<!-- Level 6: Active: Creates a whirlwind of destruction. Power 87. -->
-		<!-- Level 7: Active: Creates a whirlwind of destruction. Power 92. -->
-		<!-- Level 8: Active: Creates a whirlwind of destruction. Power 97. -->
-		<!-- Level 9: Active: Creates a whirlwind of destruction. Power 102. -->
-		<!-- Level 10: Active: Creates a whirlwind of destruction. Power 110. -->
+	<skill id="3168" toLevel="10" name="Not used - Item Skill: Hurricane">
+		<!-- Level 1: Active skill: Creates a whirlwind of destruction. Power 61. -->
+		<!-- Level 2: Active skill: Creates a whirlwind of destruction. Power 66. -->
+		<!-- Level 3: Active skill: Creates a whirlwind of destruction. Power 72. -->
+		<!-- Level 4: Active skill: Creates a whirlwind of destruction. Power 77. -->
+		<!-- Level 5: Active skill: Creates a whirlwind of destruction. Power 82. -->
+		<!-- Level 6: Active skill: Creates a whirlwind of destruction. Power 87. -->
+		<!-- Level 7: Active skill: Creates a whirlwind of destruction. Power 92. -->
+		<!-- Level 8: Active skill: Creates a whirlwind of destruction. Power 97. -->
+		<!-- Level 9: Active skill: Creates a whirlwind of destruction. Power 102. -->
+		<!-- Level 10: Active skill: Creates a whirlwind of destruction. Power 110. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -4622,24 +4552,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -4664,17 +4594,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3169" toLevel="10" name="Item Skill: Stone">
-		<!-- Level 1: Active: Attacks the target with a stone boulder. Power 61. -->
-		<!-- Level 2: Active: Attacks the target with a stone boulder. Power 66. -->
-		<!-- Level 3: Active: Attacks the target with a stone boulder. Power 72. -->
-		<!-- Level 4: Active: Attacks the target with a stone boulder. Power 77. -->
-		<!-- Level 5: Active: Attacks the target with a stone boulder. Power 82. -->
-		<!-- Level 6: Active: Attacks the target with a stone boulder. Power 87. -->
-		<!-- Level 7: Active: Attacks the target with a stone boulder. Power 92. -->
-		<!-- Level 8: Active: Attacks the target with a stone boulder. Power 97. -->
-		<!-- Level 9: Active: Attacks the target with a stone boulder. Power 102. -->
-		<!-- Level 10: Active: Attacks the target with a stone boulder. Power 110. -->
+	<skill id="3169" toLevel="10" name="Not used - Item Skill: Stone">
+		<!-- Level 1: Active skill: Attacks the target with a boulder. Power 61. -->
+		<!-- Level 2: Active skill: Attacks the target with a boulder. Power 66. -->
+		<!-- Level 3: Active skill: Attacks the target with a boulder. Power 72. -->
+		<!-- Level 4: Active skill: Attacks the target with a boulder. Power 77. -->
+		<!-- Level 5: Active skill: Attacks the target with a boulder. Power 82. -->
+		<!-- Level 6: Active skill: Attacks the target with a boulder. Power 87. -->
+		<!-- Level 7: Active skill: Attacks the target with a boulder. Power 92. -->
+		<!-- Level 8: Active skill: Attacks the target with a boulder. Power 97. -->
+		<!-- Level 9: Active skill: Attacks the target with a boulder. Power 102. -->
+		<!-- Level 10: Active skill: Attacks the target with a boulder. Power 110. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -4711,24 +4641,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -4753,17 +4683,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3170" toLevel="10" name="Item Skill: Solar Flare">
-		<!-- Level 1: Active: Unleashes a holy attack. Power 61. -->
-		<!-- Level 2: Active: Unleashes a holy attack. Power 66. -->
-		<!-- Level 3: Active: Unleashes a holy attack. Power 72. -->
-		<!-- Level 4: Active: Unleashes a holy attack. Power 77. -->
-		<!-- Level 5: Active: Unleashes a holy attack. Power 82. -->
-		<!-- Level 6: Active: Unleashes a holy attack. Power 87. -->
-		<!-- Level 7: Active: Unleashes a holy attack. Power 92. -->
-		<!-- Level 8: Active: Unleashes a holy attack. Power 97. -->
-		<!-- Level 9: Active: Unleashes a holy attack. Power 102. -->
-		<!-- Level 10: Active: Unleashes a holy attack. Power 110. -->
+	<skill id="3170" toLevel="10" name="Not used - Item Skill: Solar Flare">
+		<!-- Level 1: Active skill: Deals holy magic damage to the target. Power 61. -->
+		<!-- Level 2: Active skill: Deals holy magic damage to the target. Power 66. -->
+		<!-- Level 3: Active skill: Deals holy magic damage to the target. Power 72. -->
+		<!-- Level 4: Active skill: Deals holy magic damage to the target. Power 77. -->
+		<!-- Level 5: Active skill: Deals holy magic damage to the target. Power 82. -->
+		<!-- Level 6: Active skill: Deals holy magic damage to the target. Power 87. -->
+		<!-- Level 7: Active skill: Deals holy magic damage to the target. Power 92. -->
+		<!-- Level 8: Active skill: Deals holy magic damage to the target. Power 97. -->
+		<!-- Level 9: Active skill: Deals holy magic damage to the target. Power 102. -->
+		<!-- Level 10: Active skill: Deals holy magic damage to the target. Power 110. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -4800,24 +4730,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -4842,17 +4772,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3171" toLevel="10" name="Item Skill: Shadow Flare">
-		<!-- Level 1: Active: Unleashes a dark attack. Power 61. -->
-		<!-- Level 2: Active: Unleashes a dark attack. Power 66. -->
-		<!-- Level 3: Active: Unleashes a dark attack. Power 72. -->
-		<!-- Level 4: Active: Unleashes a dark attack. Power 77. -->
-		<!-- Level 5: Active: Unleashes a dark attack. Power 82. -->
-		<!-- Level 6: Active: Unleashes a dark attack. Power 87. -->
-		<!-- Level 7: Active: Unleashes a dark attack. Power 92. -->
-		<!-- Level 8: Active: Unleashes a dark attack. Power 97. -->
-		<!-- Level 9: Active: Unleashes a dark attack. Power 102. -->
-		<!-- Level 10: Active: Unleashes a dark attack. Power 110. -->
+	<skill id="3171" toLevel="10" name="Not used - Item Skill: Shadow Flare">
+		<!-- Level 1: Active skill: Unleashes a dark attack on the target. Power 61. -->
+		<!-- Level 2: Active skill: Unleashes a dark attack on the target. Power 66. -->
+		<!-- Level 3: Active skill: Unleashes a dark attack on the target. Power 72. -->
+		<!-- Level 4: Active skill: Unleashes a dark attack on the target. Power 77. -->
+		<!-- Level 5: Active skill: Unleashes a dark attack on the target. Power 82. -->
+		<!-- Level 6: Active skill: Unleashes a dark attack on the target. Power 87. -->
+		<!-- Level 7: Active skill: Unleashes a dark attack on the target. Power 92. -->
+		<!-- Level 8: Active skill: Unleashes a dark attack on the target. Power 97. -->
+		<!-- Level 9: Active skill: Unleashes a dark attack on the target. Power 102. -->
+		<!-- Level 10: Active skill: Unleashes a dark attack on the target. Power 110. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -4889,24 +4819,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -4931,17 +4861,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3172" toLevel="10" name="Item Skill: Aura Flare">
-		<!-- Level 1: Active: Unleashes an elemental attack. Power 61. -->
-		<!-- Level 2: Active: Unleashes an elemental attack. Power 66. -->
-		<!-- Level 3: Active: Unleashes an elemental attack. Power 72. -->
-		<!-- Level 4: Active: Unleashes an elemental attack. Power 77. -->
-		<!-- Level 5: Active: Unleashes an elemental attack. Power 82. -->
-		<!-- Level 6: Active: Unleashes an elemental attack. Power 87. -->
-		<!-- Level 7: Active: Unleashes an elemental attack. Power 92. -->
-		<!-- Level 8: Active: Unleashes an elemental attack. Power 97. -->
-		<!-- Level 9: Active: Unleashes an elemental attack. Power 102. -->
-		<!-- Level 10: Active: Unleashes an elemental attack. Power 110. -->
+	<skill id="3172" toLevel="10" name="Not used - Item Skill: Aura Flare">
+		<!-- Level 1: Active skill: Deals magical damage with 61. power. -->
+		<!-- Level 2: Active skill: Deals magical damage with 66. power. -->
+		<!-- Level 3: Active skill: Deals magical damage with 72. power. -->
+		<!-- Level 4: Active skill: Deals magical damage with 77. power. -->
+		<!-- Level 5: Active skill: Deals magical damage with 82. power. -->
+		<!-- Level 6: Active skill: Deals magical damage with 87. power. -->
+		<!-- Level 7: Active skill: Deals magical damage with 92. power. -->
+		<!-- Level 8: Active skill: Deals magical damage with 97. power. -->
+		<!-- Level 9: Active skill: Deals magical damage with 102. power. -->
+		<!-- Level 10: Active skill: Deals magical damage with 110. power. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -4976,24 +4906,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -5018,17 +4948,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3173" toLevel="10" name="Item Skill: Prominence">
-		<!-- Level 1: Active: Unleashes a fire attack against the enemies near a target. Power 31. -->
-		<!-- Level 2: Active: Unleashes a fire attack against the enemies near a target. Power 33. -->
-		<!-- Level 3: Active: Unleashes a fire attack against the enemies near a target. Power 36. -->
-		<!-- Level 4: Active: Unleashes a fire attack against the enemies near a target. Power 39. -->
-		<!-- Level 5: Active: Unleashes a fire attack against the enemies near a target. Power 41. -->
-		<!-- Level 6: Active: Unleashes a fire attack against the enemies near a target. Power 44. -->
-		<!-- Level 7: Active: Unleashes a fire attack against the enemies near a target. Power 46. -->
-		<!-- Level 8: Active: Unleashes a fire attack against the enemies near a target. Power 49. -->
-		<!-- Level 9: Active: Unleashes a fire attack against the enemies near a target. Power 51. -->
-		<!-- Level 10: Active: Unleashes a fire attack against the enemies near a target. Power 55. -->
+	<skill id="3173" toLevel="10" name="Not used - Item Skill: Prominence">
+		<!-- Level 1: Active skill: Deals fire magic damage to the target and nearby enemies. Power 31. -->
+		<!-- Level 2: Active skill: Deals fire magic damage to the target and nearby enemies. Power 33. -->
+		<!-- Level 3: Active skill: Deals fire magic damage to the target and nearby enemies. Power 36. -->
+		<!-- Level 4: Active skill: Deals fire magic damage to the target and nearby enemies. Power 39. -->
+		<!-- Level 5: Active skill: Deals fire magic damage to the target and nearby enemies. Power 41. -->
+		<!-- Level 6: Active skill: Deals fire magic damage to the target and nearby enemies. Power 44. -->
+		<!-- Level 7: Active skill: Deals fire magic damage to the target and nearby enemies. Power 46. -->
+		<!-- Level 8: Active skill: Deals fire magic damage to the target and nearby enemies. Power 49. -->
+		<!-- Level 9: Active skill: Deals fire magic damage to the target and nearby enemies. Power 51. -->
+		<!-- Level 10: Active skill: Deals fire magic damage to the target and nearby enemies. Power 55. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -5068,24 +4998,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -5110,17 +5040,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3174" toLevel="10" name="Item Skill: Hydro Blast">
-		<!-- Level 1: Active: Unleashes a water attack against the enemies near a target. Power 31. -->
-		<!-- Level 2: Active: Unleashes a water attack against the enemies near a target. Power 33. -->
-		<!-- Level 3: Active: Unleashes a water attack against the enemies near a target. Power 36. -->
-		<!-- Level 4: Active: Unleashes a water attack against the enemies near a target. Power 39. -->
-		<!-- Level 5: Active: Unleashes a water attack against the enemies near a target. Power 41. -->
-		<!-- Level 6: Active: Unleashes a water attack against the enemies near a target. Power 44. -->
-		<!-- Level 7: Active: Unleashes a water attack against the enemies near a target. Power 46. -->
-		<!-- Level 8: Active: Unleashes a water attack against the enemies near a target. Power 49. -->
-		<!-- Level 9: Active: Unleashes a water attack against the enemies near a target. Power 51. -->
-		<!-- Level 10: Active: Unleashes a water attack against the enemies near a target. Power 55. -->
+	<skill id="3174" toLevel="10" name="Not used - Item Skill: Hydro Blast">
+		<!-- Level 1: Active skill: Deals water magic damage to the target and nearby enemies. Power 31. -->
+		<!-- Level 2: Active skill: Deals water magic damage to the target and nearby enemies. Power 33. -->
+		<!-- Level 3: Active skill: Deals water magic damage to the target and nearby enemies. Power 36. -->
+		<!-- Level 4: Active skill: Deals water magic damage to the target and nearby enemies. Power 39. -->
+		<!-- Level 5: Active skill: Deals water magic damage to the target and nearby enemies. Power 41. -->
+		<!-- Level 6: Active skill: Deals water magic damage to the target and nearby enemies. Power 44. -->
+		<!-- Level 7: Active skill: Deals water magic damage to the target and nearby enemies. Power 46. -->
+		<!-- Level 8: Active skill: Deals water magic damage to the target and nearby enemies. Power 49. -->
+		<!-- Level 9: Active skill: Deals water magic damage to the target and nearby enemies. Power 51. -->
+		<!-- Level 10: Active skill: Deals water magic damage to the target and nearby enemies. Power 55. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -5160,24 +5090,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -5202,17 +5132,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3175" toLevel="10" name="Item Skill: Hurricane">
-		<!-- Level 1: Active: Unleashes a wind attack against the enemies near a target. Power 31. -->
-		<!-- Level 2: Active: Unleashes a wind attack against the enemies near a target. Power 33. -->
-		<!-- Level 3: Active: Unleashes a wind attack against the enemies near a target. Power 36. -->
-		<!-- Level 4: Active: Unleashes a wind attack against the enemies near a target. Power 39. -->
-		<!-- Level 5: Active: Unleashes a wind attack against the enemies near a target. Power 41. -->
-		<!-- Level 6: Active: Unleashes a wind attack against the enemies near a target. Power 44. -->
-		<!-- Level 7: Active: Unleashes a wind attack against the enemies near a target. Power 46. -->
-		<!-- Level 8: Active: Unleashes a wind attack against the enemies near a target. Power 49. -->
-		<!-- Level 9: Active: Unleashes a wind attack against the enemies near a target. Power 51. -->
-		<!-- Level 10: Active: Unleashes a wind attack against the enemies near a target. Power 55. -->
+	<skill id="3175" toLevel="10" name="Not used - Item Skill: Hurricane">
+		<!-- Level 1: Active skill: Deals wind magic damage to the target and nearby enemies. Power 31. -->
+		<!-- Level 2: Active skill: Deals wind magic damage to the target and nearby enemies. Power 33. -->
+		<!-- Level 3: Active skill: Deals wind magic damage to the target and nearby enemies. Power 36. -->
+		<!-- Level 4: Active skill: Deals wind magic damage to the target and nearby enemies. Power 39. -->
+		<!-- Level 5: Active skill: Deals wind magic damage to the target and nearby enemies. Power 41. -->
+		<!-- Level 6: Active skill: Deals wind magic damage to the target and nearby enemies. Power 44. -->
+		<!-- Level 7: Active skill: Deals wind magic damage to the target and nearby enemies. Power 46. -->
+		<!-- Level 8: Active skill: Deals wind magic damage to the target and nearby enemies. Power 49. -->
+		<!-- Level 9: Active skill: Deals wind magic damage to the target and nearby enemies. Power 51. -->
+		<!-- Level 10: Active skill: Deals wind magic damage to the target and nearby enemies. Power 55. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -5252,24 +5182,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -5294,17 +5224,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3176" toLevel="10" name="Item Skill: Stone">
-		<!-- Level 1: Active: Attacks the enemies near a target with a stone boulder. Power 31. -->
-		<!-- Level 2: Active: Attacks the enemies near a target with a stone boulder. Power 33. -->
-		<!-- Level 3: Active: Attacks the enemies near a target with a stone boulder. Power 36. -->
-		<!-- Level 4: Active: Attacks the enemies near a target with a stone boulder. Power 39. -->
-		<!-- Level 5: Active: Attacks the enemies near a target with a stone boulder. Power 41. -->
-		<!-- Level 6: Active: Attacks the enemies near a target with a stone boulder. Power 44. -->
-		<!-- Level 7: Active: Attacks the enemies near a target with a stone boulder. Power 46. -->
-		<!-- Level 8: Active: Attacks the enemies near a target with a stone boulder. Power 49. -->
-		<!-- Level 9: Active: Attacks the enemies near a target with a stone boulder. Power 51. -->
-		<!-- Level 10: Active: Attacks the enemies near a target with a stone boulder. Power 55. -->
+	<skill id="3176" toLevel="10" name="Not used - Item Skill: Stone">
+		<!-- Level 1: Active skill: Deals earth magic damage to the target and nearby enemies. Power 31. -->
+		<!-- Level 2: Active skill: Deals earth magic damage to the target and nearby enemies. Power 33. -->
+		<!-- Level 3: Active skill: Deals earth magic damage to the target and nearby enemies. Power 36. -->
+		<!-- Level 4: Active skill: Deals earth magic damage to the target and nearby enemies. Power 39. -->
+		<!-- Level 5: Active skill: Deals earth magic damage to the target and nearby enemies. Power 41. -->
+		<!-- Level 6: Active skill: Deals earth magic damage to the target and nearby enemies. Power 44. -->
+		<!-- Level 7: Active skill: Deals earth magic damage to the target and nearby enemies. Power 46. -->
+		<!-- Level 8: Active skill: Deals earth magic damage to the target and nearby enemies. Power 49. -->
+		<!-- Level 9: Active skill: Deals earth magic damage to the target and nearby enemies. Power 51. -->
+		<!-- Level 10: Active skill: Deals earth magic damage to the target and nearby enemies. Power 55. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -5344,24 +5274,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -5386,17 +5316,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3177" toLevel="10" name="Item Skill: Solar Flare">
-		<!-- Level 1: Active: Unleashes a holy attack against the enemies near a target. Power 31. -->
-		<!-- Level 2: Active: Unleashes a holy attack against the enemies near a target. Power 33. -->
-		<!-- Level 3: Active: Unleashes a holy attack against the enemies near a target. Power 36. -->
-		<!-- Level 4: Active: Unleashes a holy attack against the enemies near a target. Power 39. -->
-		<!-- Level 5: Active: Unleashes a holy attack against the enemies near a target. Power 41. -->
-		<!-- Level 6: Active: Unleashes a holy attack against the enemies near a target. Power 44. -->
-		<!-- Level 7: Active: Unleashes a holy attack against the enemies near a target. Power 46. -->
-		<!-- Level 8: Active: Unleashes a holy attack against the enemies near a target. Power 49. -->
-		<!-- Level 9: Active: Unleashes a holy attack against the enemies near a target. Power 51. -->
-		<!-- Level 10: Active: Unleashes a holy attack against the enemies near a target. Power 55. -->
+	<skill id="3177" toLevel="10" name="Not used - Item Skill: Solar Flare">
+		<!-- Level 1: Active skill: Deals holy magic damage to the target and nearby enemies. Power 31. -->
+		<!-- Level 2: Active skill: Deals holy magic damage to the target and nearby enemies. Power 33. -->
+		<!-- Level 3: Active skill: Deals holy magic damage to the target and nearby enemies. Power 36. -->
+		<!-- Level 4: Active skill: Deals holy magic damage to the target and nearby enemies. Power 39. -->
+		<!-- Level 5: Active skill: Deals holy magic damage to the target and nearby enemies. Power 41. -->
+		<!-- Level 6: Active skill: Deals holy magic damage to the target and nearby enemies. Power 44. -->
+		<!-- Level 7: Active skill: Deals holy magic damage to the target and nearby enemies. Power 46. -->
+		<!-- Level 8: Active skill: Deals holy magic damage to the target and nearby enemies. Power 49. -->
+		<!-- Level 9: Active skill: Deals holy magic damage to the target and nearby enemies. Power 51. -->
+		<!-- Level 10: Active skill: Deals holy magic damage to the target and nearby enemies. Power 55. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -5436,24 +5366,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -5478,17 +5408,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3178" toLevel="10" name="Item Skill: Shadow Flare">
-		<!-- Level 1: Active: Unleashes a dark attack against the enemies near a target. Power 31. -->
-		<!-- Level 2: Active: Unleashes a dark attack against the enemies near a target. Power 33. -->
-		<!-- Level 3: Active: Unleashes a dark attack against the enemies near a target. Power 36. -->
-		<!-- Level 4: Active: Unleashes a dark attack against the enemies near a target. Power 39. -->
-		<!-- Level 5: Active: Unleashes a dark attack against the enemies near a target. Power 41. -->
-		<!-- Level 6: Active: Unleashes a dark attack against the enemies near a target. Power 44. -->
-		<!-- Level 7: Active: Unleashes a dark attack against the enemies near a target. Power 46. -->
-		<!-- Level 8: Active: Unleashes a dark attack against the enemies near a target. Power 49. -->
-		<!-- Level 9: Active: Unleashes a dark attack against the enemies near a target. Power 51. -->
-		<!-- Level 10: Active: Unleashes a dark attack against the enemies near a target. Power 55. -->
+	<skill id="3178" toLevel="10" name="Not used - Item Skill: Shadow Flare">
+		<!-- Level 1: Active skill: Deals dark magic damage to the target and nearby enemies. Power 31. -->
+		<!-- Level 2: Active skill: Deals dark magic damage to the target and nearby enemies. Power 33. -->
+		<!-- Level 3: Active skill: Deals dark magic damage to the target and nearby enemies. Power 36. -->
+		<!-- Level 4: Active skill: Deals dark magic damage to the target and nearby enemies. Power 39. -->
+		<!-- Level 5: Active skill: Deals dark magic damage to the target and nearby enemies. Power 41. -->
+		<!-- Level 6: Active skill: Deals dark magic damage to the target and nearby enemies. Power 44. -->
+		<!-- Level 7: Active skill: Deals dark magic damage to the target and nearby enemies. Power 46. -->
+		<!-- Level 8: Active skill: Deals dark magic damage to the target and nearby enemies. Power 49. -->
+		<!-- Level 9: Active skill: Deals dark magic damage to the target and nearby enemies. Power 51. -->
+		<!-- Level 10: Active skill: Deals dark magic damage to the target and nearby enemies. Power 55. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -5528,24 +5458,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -5570,17 +5500,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3179" toLevel="10" name="Item Skill: Aura Flare">
-		<!-- Level 1: Active: Unleashes an elemental attack against the enemies near a target. Power 31. -->
-		<!-- Level 2: Active: Unleashes an elemental attack against the enemies near a target. Power 33. -->
-		<!-- Level 3: Active: Unleashes an elemental attack against the enemies near a target. Power 36. -->
-		<!-- Level 4: Active: Unleashes an elemental attack against the enemies near a target. Power 39. -->
-		<!-- Level 5: Active: Unleashes an elemental attack against the enemies near a target. Power 41. -->
-		<!-- Level 6: Active: Unleashes an elemental attack against the enemies near a target. Power 44. -->
-		<!-- Level 7: Active: Unleashes an elemental attack against the enemies near a target. Power 46. -->
-		<!-- Level 8: Active: Unleashes an elemental attack against the enemies near a target. Power 49. -->
-		<!-- Level 9: Active: Unleashes an elemental attack against the enemies near a target. Power 51. -->
-		<!-- Level 10: Active: Unleashes an elemental attack against the enemies near a target. Power 55. -->
+	<skill id="3179" toLevel="10" name="Not used - Item Skill: Aura Flare">
+		<!-- Level 1: Active skill: Attacks the target and nearby enemies. Power 31. -->
+		<!-- Level 2: Active skill: Attacks the target and nearby enemies. Power 33. -->
+		<!-- Level 3: Active skill: Attacks the target and nearby enemies. Power 36. -->
+		<!-- Level 4: Active skill: Attacks the target and nearby enemies. Power 39. -->
+		<!-- Level 5: Active skill: Attacks the target and nearby enemies. Power 41. -->
+		<!-- Level 6: Active skill: Attacks the target and nearby enemies. Power 44. -->
+		<!-- Level 7: Active skill: Attacks the target and nearby enemies. Power 46. -->
+		<!-- Level 8: Active skill: Attacks the target and nearby enemies. Power 49. -->
+		<!-- Level 9: Active skill: Attacks the target and nearby enemies. Power 51. -->
+		<!-- Level 10: Active skill: Attacks the target and nearby enemies. Power 55. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -5618,24 +5548,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -5660,17 +5590,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3180" toLevel="10" name="Item Skill: Prominence">
-		<!-- Level 1: Active: Unleashes a flaming attack against nearby enemies. Power 31. -->
-		<!-- Level 2: Active: Unleashes a flaming attack against nearby enemies. Power 33. -->
-		<!-- Level 3: Active: Unleashes a flaming attack against nearby enemies. Power 36. -->
-		<!-- Level 4: Active: Unleashes a flaming attack against nearby enemies. Power 39. -->
-		<!-- Level 5: Active: Unleashes a flaming attack against nearby enemies. Power 41. -->
-		<!-- Level 6: Active: Unleashes a flaming attack against nearby enemies. Power 44. -->
-		<!-- Level 7: Active: Unleashes a flaming attack against nearby enemies. Power 46. -->
-		<!-- Level 8: Active: Unleashes a flaming attack against nearby enemies. Power 49. -->
-		<!-- Level 9: Active: Unleashes a flaming attack against nearby enemies. Power 51. -->
-		<!-- Level 10: Active: Unleashes a flaming attack against nearby enemies. Power 55. -->
+	<skill id="3180" toLevel="10" name="Not used - Item Skill: Prominence">
+		<!-- Level 1: Active skill: Deals fire magic damage to nearby enemies. Power 31. -->
+		<!-- Level 2: Active skill: Deals fire magic damage to nearby enemies. Power 33. -->
+		<!-- Level 3: Active skill: Deals fire magic damage to nearby enemies. Power 36. -->
+		<!-- Level 4: Active skill: Deals fire magic damage to nearby enemies. Power 39. -->
+		<!-- Level 5: Active skill: Deals fire magic damage to nearby enemies. Power 41. -->
+		<!-- Level 6: Active skill: Deals fire magic damage to nearby enemies. Power 44. -->
+		<!-- Level 7: Active skill: Deals fire magic damage to nearby enemies. Power 46. -->
+		<!-- Level 8: Active skill: Deals fire magic damage to nearby enemies. Power 49. -->
+		<!-- Level 9: Active skill: Deals fire magic damage to nearby enemies. Power 51. -->
+		<!-- Level 10: Active skill: Deals fire magic damage to nearby enemies. Power 55. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -5708,24 +5638,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -5750,17 +5680,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3181" toLevel="10" name="Item Skill: Hydro Blast">
-		<!-- Level 1: Active: Unleashes a water attack against nearby enemies. Power 31. -->
-		<!-- Level 2: Active: Unleashes a water attack against nearby enemies. Power 33. -->
-		<!-- Level 3: Active: Unleashes a water attack against nearby enemies. Power 36. -->
-		<!-- Level 4: Active: Unleashes a water attack against nearby enemies. Power 39. -->
-		<!-- Level 5: Active: Unleashes a water attack against nearby enemies. Power 41. -->
-		<!-- Level 6: Active: Unleashes a water attack against nearby enemies. Power 44. -->
-		<!-- Level 7: Active: Unleashes a water attack against nearby enemies. Power 46. -->
-		<!-- Level 8: Active: Unleashes a water attack against nearby enemies. Power 49. -->
-		<!-- Level 9: Active: Unleashes a water attack against nearby enemies. Power 51. -->
-		<!-- Level 10: Active: Unleashes a water attack against nearby enemies. Power 55. -->
+	<skill id="3181" toLevel="10" name="Not used - Item Skill: Hydro Blast">
+		<!-- Level 1: Active skill: Deals water magic damage to nearby enemies. Power 31. -->
+		<!-- Level 2: Active skill: Deals water magic damage to nearby enemies. Power 33. -->
+		<!-- Level 3: Active skill: Deals water magic damage to nearby enemies. Power 36. -->
+		<!-- Level 4: Active skill: Deals water magic damage to nearby enemies. Power 39. -->
+		<!-- Level 5: Active skill: Deals water magic damage to nearby enemies. Power 41. -->
+		<!-- Level 6: Active skill: Deals water magic damage to nearby enemies. Power 44. -->
+		<!-- Level 7: Active skill: Deals water magic damage to nearby enemies. Power 46. -->
+		<!-- Level 8: Active skill: Deals water magic damage to nearby enemies. Power 49. -->
+		<!-- Level 9: Active skill: Deals water magic damage to nearby enemies. Power 51. -->
+		<!-- Level 10: Active skill: Deals water magic damage to nearby enemies. Power 55. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -5798,24 +5728,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -5840,17 +5770,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3182" toLevel="10" name="Item Skill: Hurricane">
-		<!-- Level 1: Active: Unleashes a wind attack against nearby enemies. Power 31. -->
-		<!-- Level 2: Active: Unleashes a wind attack against nearby enemies. Power 33. -->
-		<!-- Level 3: Active: Unleashes a wind attack against nearby enemies. Power 36. -->
-		<!-- Level 4: Active: Unleashes a wind attack against nearby enemies. Power 39. -->
-		<!-- Level 5: Active: Unleashes a wind attack against nearby enemies. Power 41. -->
-		<!-- Level 6: Active: Unleashes a wind attack against nearby enemies. Power 44. -->
-		<!-- Level 7: Active: Unleashes a wind attack against nearby enemies. Power 46. -->
-		<!-- Level 8: Active: Unleashes a wind attack against nearby enemies. Power 49. -->
-		<!-- Level 9: Active: Unleashes a wind attack against nearby enemies. Power 51. -->
-		<!-- Level 10: Active: Unleashes a wind attack against nearby enemies. Power 55. -->
+	<skill id="3182" toLevel="10" name="Not used - Item Skill: Hurricane">
+		<!-- Level 1: Active skill: Deals wind magic damage to nearby enemies. Power 31. -->
+		<!-- Level 2: Active skill: Deals wind magic damage to nearby enemies. Power 33. -->
+		<!-- Level 3: Active skill: Deals wind magic damage to nearby enemies. Power 36. -->
+		<!-- Level 4: Active skill: Deals wind magic damage to nearby enemies. Power 39. -->
+		<!-- Level 5: Active skill: Deals wind magic damage to nearby enemies. Power 41. -->
+		<!-- Level 6: Active skill: Deals wind magic damage to nearby enemies. Power 44. -->
+		<!-- Level 7: Active skill: Deals wind magic damage to nearby enemies. Power 46. -->
+		<!-- Level 8: Active skill: Deals wind magic damage to nearby enemies. Power 49. -->
+		<!-- Level 9: Active skill: Deals wind magic damage to nearby enemies. Power 51. -->
+		<!-- Level 10: Active skill: Deals wind magic damage to nearby enemies. Power 55. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -5888,24 +5818,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -5930,17 +5860,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3183" toLevel="10" name="Item Skill: Stone">
-		<!-- Level 1: Active: Unleashes an earth attack against nearby enemies. Power 31. -->
-		<!-- Level 2: Active: Unleashes an earth attack against nearby enemies. Power 33. -->
-		<!-- Level 3: Active: Unleashes an earth attack against nearby enemies. Power 36. -->
-		<!-- Level 4: Active: Unleashes an earth attack against nearby enemies. Power 39. -->
-		<!-- Level 5: Active: Unleashes an earth attack against nearby enemies. Power 41. -->
-		<!-- Level 6: Active: Unleashes an earth attack against nearby enemies. Power 44. -->
-		<!-- Level 7: Active: Unleashes an earth attack against nearby enemies. Power 46. -->
-		<!-- Level 8: Active: Unleashes an earth attack against nearby enemies. Power 49. -->
-		<!-- Level 9: Active: Unleashes an earth attack against nearby enemies. Power 51. -->
-		<!-- Level 10: Active: Unleashes an earth attack against nearby enemies. Power 55. -->
+	<skill id="3183" toLevel="10" name="Not used - Item Skill: Stone">
+		<!-- Level 1: Active skill: Deals earth magic damage to nearby enemies. Power 31. -->
+		<!-- Level 2: Active skill: Deals earth magic damage to nearby enemies. Power 33. -->
+		<!-- Level 3: Active skill: Deals earth magic damage to nearby enemies. Power 36. -->
+		<!-- Level 4: Active skill: Deals earth magic damage to nearby enemies. Power 39. -->
+		<!-- Level 5: Active skill: Deals earth magic damage to nearby enemies. Power 41. -->
+		<!-- Level 6: Active skill: Deals earth magic damage to nearby enemies. Power 44. -->
+		<!-- Level 7: Active skill: Deals earth magic damage to nearby enemies. Power 46. -->
+		<!-- Level 8: Active skill: Deals earth magic damage to nearby enemies. Power 49. -->
+		<!-- Level 9: Active skill: Deals earth magic damage to nearby enemies. Power 51. -->
+		<!-- Level 10: Active skill: Deals earth magic damage to nearby enemies. Power 55. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -5978,24 +5908,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -6020,17 +5950,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3184" toLevel="10" name="Item Skill: Solar Flare">
-		<!-- Level 1: Active: Unleashes a holy attack against nearby enemies. Power 31. -->
-		<!-- Level 2: Active: Unleashes a holy attack against nearby enemies. Power 33. -->
-		<!-- Level 3: Active: Unleashes a holy attack against nearby enemies. Power 36. -->
-		<!-- Level 4: Active: Unleashes a holy attack against nearby enemies. Power 39. -->
-		<!-- Level 5: Active: Unleashes a holy attack against nearby enemies. Power 41. -->
-		<!-- Level 6: Active: Unleashes a holy attack against nearby enemies. Power 44. -->
-		<!-- Level 7: Active: Unleashes a holy attack against nearby enemies. Power 46. -->
-		<!-- Level 8: Active: Unleashes a holy attack against nearby enemies. Power 49. -->
-		<!-- Level 9: Active: Unleashes a holy attack against nearby enemies. Power 51. -->
-		<!-- Level 10: Active: Unleashes a holy attack against nearby enemies. Power 55. -->
+	<skill id="3184" toLevel="10" name="Not used - Item Skill: Solar Flare">
+		<!-- Level 1: Active skill: Deals holy magic damage to nearby enemies. Power 31. -->
+		<!-- Level 2: Active skill: Deals holy magic damage to nearby enemies. Power 33. -->
+		<!-- Level 3: Active skill: Deals holy magic damage to nearby enemies. Power 36. -->
+		<!-- Level 4: Active skill: Deals holy magic damage to nearby enemies. Power 39. -->
+		<!-- Level 5: Active skill: Deals holy magic damage to nearby enemies. Power 41. -->
+		<!-- Level 6: Active skill: Deals holy magic damage to nearby enemies. Power 44. -->
+		<!-- Level 7: Active skill: Deals holy magic damage to nearby enemies. Power 46. -->
+		<!-- Level 8: Active skill: Deals holy magic damage to nearby enemies. Power 49. -->
+		<!-- Level 9: Active skill: Deals holy magic damage to nearby enemies. Power 51. -->
+		<!-- Level 10: Active skill: Deals holy magic damage to nearby enemies. Power 55. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -6068,24 +5998,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -6110,17 +6040,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3185" toLevel="10" name="Item Skill: Shadow Flare">
-		<!-- Level 1: Active: Unleashes a dark attack against nearby enemies. Power 31. -->
-		<!-- Level 2: Active: Unleashes a dark attack against nearby enemies. Power 33. -->
-		<!-- Level 3: Active: Unleashes a dark attack against nearby enemies. Power 36. -->
-		<!-- Level 4: Active: Unleashes a dark attack against nearby enemies. Power 39. -->
-		<!-- Level 5: Active: Unleashes a dark attack against nearby enemies. Power 41. -->
-		<!-- Level 6: Active: Unleashes a dark attack against nearby enemies. Power 44. -->
-		<!-- Level 7: Active: Unleashes a dark attack against nearby enemies. Power 46. -->
-		<!-- Level 8: Active: Unleashes a dark attack against nearby enemies. Power 49. -->
-		<!-- Level 9: Active: Unleashes a dark attack against nearby enemies. Power 51. -->
-		<!-- Level 10: Active: Unleashes a dark attack against nearby enemies. Power 55. -->
+	<skill id="3185" toLevel="10" name="Not used - Item Skill: Shadow Flare">
+		<!-- Level 1: Active skill: Deals dark damage to nearby enemies. Power 31. -->
+		<!-- Level 2: Active skill: Deals dark damage to nearby enemies. Power 33. -->
+		<!-- Level 3: Active skill: Deals dark damage to nearby enemies. Power 36. -->
+		<!-- Level 4: Active skill: Deals dark damage to nearby enemies. Power 39. -->
+		<!-- Level 5: Active skill: Deals dark damage to nearby enemies. Power 41. -->
+		<!-- Level 6: Active skill: Deals dark damage to nearby enemies. Power 44. -->
+		<!-- Level 7: Active skill: Deals dark damage to nearby enemies. Power 46. -->
+		<!-- Level 8: Active skill: Deals dark damage to nearby enemies. Power 49. -->
+		<!-- Level 9: Active skill: Deals dark damage to nearby enemies. Power 51. -->
+		<!-- Level 10: Active skill: Deals dark damage to nearby enemies. Power 55. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -6158,24 +6088,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -6200,17 +6130,17 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3186" toLevel="10" name="Item Skill: Aura Flare">
-		<!-- Level 1: Active: Unleashes an elemental attack against nearby enemies. Power 31. -->
-		<!-- Level 2: Active: Unleashes an elemental attack against nearby enemies. Power 33. -->
-		<!-- Level 3: Active: Unleashes an elemental attack against nearby enemies. Power 36. -->
-		<!-- Level 4: Active: Unleashes an elemental attack against nearby enemies. Power 39. -->
-		<!-- Level 5: Active: Unleashes an elemental attack against nearby enemies. Power 41. -->
-		<!-- Level 6: Active: Unleashes an elemental attack against nearby enemies. Power 44. -->
-		<!-- Level 7: Active: Unleashes an elemental attack against nearby enemies. Power 46. -->
-		<!-- Level 8: Active: Unleashes an elemental attack against nearby enemies. Power 49. -->
-		<!-- Level 9: Active: Unleashes an elemental attack against nearby enemies. Power 51. -->
-		<!-- Level 10: Active: Unleashes an elemental attack against nearby enemies. Power 55. -->
+	<skill id="3186" toLevel="10" name="Not used - Item Skill: Aura Flare">
+		<!-- Level 1: Active skill: Attacks nearby enemies. Power 31. -->
+		<!-- Level 2: Active skill: Attacks nearby enemies. Power 33. -->
+		<!-- Level 3: Active skill: Attacks nearby enemies. Power 36. -->
+		<!-- Level 4: Active skill: Attacks nearby enemies. Power 39. -->
+		<!-- Level 5: Active skill: Attacks nearby enemies. Power 41. -->
+		<!-- Level 6: Active skill: Attacks nearby enemies. Power 44. -->
+		<!-- Level 7: Active skill: Attacks nearby enemies. Power 46. -->
+		<!-- Level 8: Active skill: Attacks nearby enemies. Power 49. -->
+		<!-- Level 9: Active skill: Attacks nearby enemies. Power 51. -->
+		<!-- Level 10: Active skill: Attacks nearby enemies. Power 55. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -6246,24 +6176,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -6288,8 +6218,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3187" toLevel="15" name="Item Skill: Slow (Active)">
-		<!-- Active: Momentarily decreases the target's Speed. -->
+	<skill id="3187" toLevel="15" name="Not used - Item Skill: Slow">
+		<!-- Active skill: Temporarily decreases the target's Speed. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -6341,29 +6271,29 @@
 			<value level="15">99</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">42</value>
-			<value level="2">44</value>
-			<value level="3">48</value>
-			<value level="4">50</value>
-			<value level="5">54</value>
-			<value level="6">57</value>
-			<value level="7">60</value>
-			<value level="8">63</value>
-			<value level="9">65</value>
-			<value level="10">69</value>
-			<value level="11">69</value>
-			<value level="12">69</value>
-			<value level="13">69</value>
-			<value level="14">69</value>
-			<value level="15">69</value>
+			<value level="1">34</value>
+			<value level="2">35</value>
+			<value level="3">38</value>
+			<value level="4">40</value>
+			<value level="5">43</value>
+			<value level="6">46</value>
+			<value level="7">48</value>
+			<value level="8">50</value>
+			<value level="9">52</value>
+			<value level="10">55</value>
+			<value level="11">55</value>
+			<value level="12">55</value>
+			<value level="13">55</value>
+			<value level="14">55</value>
+			<value level="15">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -6383,8 +6313,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3188" toLevel="15" name="Item Skill: Winter (Active)">
-		<!-- Active: Momentarily decreases the target's Atk. Spd. -->
+	<skill id="3188" toLevel="15" name="Not used - Item Skill: Winter">
+		<!-- Active skill: Temporarily decreases the target's Atk. Spd. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -6395,23 +6325,7 @@
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>MAGIC</basicProperty>
 		<castRange>600</castRange>
-		<effectPoint>
-			<value level="1">-436</value>
-			<value level="2">-465</value>
-			<value level="3">-493</value>
-			<value level="4">-521</value>
-			<value level="5">-547</value>
-			<value level="6">-572</value>
-			<value level="7">-595</value>
-			<value level="8">-615</value>
-			<value level="9">-633</value>
-			<value level="10">-657</value>
-			<value level="11">-657</value>
-			<value level="12">-657</value>
-			<value level="13">-657</value>
-			<value level="14">-657</value>
-			<value level="15">-657</value>
-		</effectPoint>
+		<effectPoint>-100</effectPoint>
 		<effectRange>1100</effectRange>
 		<hitTime>4000</hitTime>
 		<isDebuff>true</isDebuff>
@@ -6436,29 +6350,29 @@
 			<value level="15">99</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">42</value>
-			<value level="2">44</value>
-			<value level="3">48</value>
-			<value level="4">50</value>
-			<value level="5">54</value>
-			<value level="6">57</value>
-			<value level="7">60</value>
-			<value level="8">63</value>
-			<value level="9">65</value>
-			<value level="10">69</value>
-			<value level="11">69</value>
-			<value level="12">69</value>
-			<value level="13">69</value>
-			<value level="14">69</value>
-			<value level="15">69</value>
+			<value level="1">34</value>
+			<value level="2">35</value>
+			<value level="3">38</value>
+			<value level="4">40</value>
+			<value level="5">43</value>
+			<value level="6">46</value>
+			<value level="7">48</value>
+			<value level="8">50</value>
+			<value level="9">52</value>
+			<value level="10">55</value>
+			<value level="11">55</value>
+			<value level="12">55</value>
+			<value level="13">55</value>
+			<value level="14">55</value>
+			<value level="15">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -6478,8 +6392,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3189" toLevel="10" name="Item Skill: Stun">
-		<!-- Applied skill: Inflicts Stun on the target momentarily. -->
+	<skill id="3189" toLevel="10" name="Not used - Item Skill: Stun">
+		<!-- Active skill: Momentarily stuns the target. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -6491,18 +6405,7 @@
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
 		<castRange>40</castRange>
-		<effectPoint>
-			<value level="1">-436</value>
-			<value level="2">-465</value>
-			<value level="3">-493</value>
-			<value level="4">-521</value>
-			<value level="5">-547</value>
-			<value level="6">-572</value>
-			<value level="7">-595</value>
-			<value level="8">-615</value>
-			<value level="9">-633</value>
-			<value level="10">-657</value>
-		</effectPoint>
+		<effectPoint>-100</effectPoint>
 		<effectRange>400</effectRange>
 		<hitTime>
 			<value level="1">4000</value>
@@ -6533,24 +6436,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -6559,13 +6462,11 @@
 		<reuseDelay>30000</reuseDelay>
 		<trait>SHOCK</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
-	<skill id="3190" toLevel="10" name="Item Skill: Hold">
-		<!-- Active: Momentarily inflicts Hold on the target. The target cannot be affected by any additional hold attacks while the effect lasts. -->
+	<skill id="3190" toLevel="10" name="Not used - Item Skill: Hold">
+		<!-- Active skill: Temporarily inflicts Hold on the target. The target cannot be affected by any additional Hold attacks while the effect is active. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -6577,18 +6478,7 @@
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>MAGIC</basicProperty>
 		<castRange>600</castRange>
-		<effectPoint>
-			<value level="1">-436</value>
-			<value level="2">-465</value>
-			<value level="3">-493</value>
-			<value level="4">-521</value>
-			<value level="5">-547</value>
-			<value level="6">-572</value>
-			<value level="7">-595</value>
-			<value level="8">-615</value>
-			<value level="9">-633</value>
-			<value level="10">-657</value>
-		</effectPoint>
+		<effectPoint>-100</effectPoint>
 		<effectRange>1100</effectRange>
 		<hitTime>4000</hitTime>
 		<isDebuff>true</isDebuff>
@@ -6608,24 +6498,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -6641,8 +6531,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3191" toLevel="10" name="Item Skill: Sleep">
-		<!-- Active: Momentarily puts a target into sleep. Additional chance to be put into sleep greatly decreases while the effect lasts. -->
+	<skill id="3191" toLevel="10" name="Not used - Item Skill: Sleep">
+		<!-- Active skill: Momentarily inflicts Sleep on the target. The target cannot be affected by any Sleep attacks while the effect is active. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -6654,18 +6544,7 @@
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>MAGIC</basicProperty>
 		<castRange>600</castRange>
-		<effectPoint>
-			<value level="1">-436</value>
-			<value level="2">-465</value>
-			<value level="3">-493</value>
-			<value level="4">-521</value>
-			<value level="5">-547</value>
-			<value level="6">-572</value>
-			<value level="7">-595</value>
-			<value level="8">-615</value>
-			<value level="9">-633</value>
-			<value level="10">-657</value>
-		</effectPoint>
+		<effectPoint>-100</effectPoint>
 		<effectRange>1100</effectRange>
 		<hitTime>4000</hitTime>
 		<isDebuff>true</isDebuff>
@@ -6685,24 +6564,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -6713,16 +6592,14 @@
 		<staticReuse>true</staticReuse>
 		<trait>SLEEP</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 			<effect name="DefenceTrait">
 				<SLEEP>100</SLEEP>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3192" toLevel="10" name="Item Skill: Paralyze">
-		<!-- Active: Momentarily paralyzes the target. -->
+	<skill id="3192" toLevel="10" name="Not used - Item Skill: Paralysis">
+		<!-- Active skill: Slows the enemy down for 15 sec., after that the enemy is fully paralysed for 10 sec. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -6733,18 +6610,7 @@
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>MAGIC</basicProperty>
 		<castRange>600</castRange>
-		<effectPoint>
-			<value level="1">-436</value>
-			<value level="2">-465</value>
-			<value level="3">-493</value>
-			<value level="4">-521</value>
-			<value level="5">-547</value>
-			<value level="6">-572</value>
-			<value level="7">-595</value>
-			<value level="8">-615</value>
-			<value level="9">-633</value>
-			<value level="10">-657</value>
-		</effectPoint>
+		<effectPoint>-100</effectPoint>
 		<effectRange>1100</effectRange>
 		<hitTime>4000</hitTime>
 		<isDebuff>true</isDebuff>
@@ -6764,24 +6630,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -6806,13 +6672,13 @@
 		</effects>
 		<endEffects>
 			<effect name="CallSkill">
-				<skillId>6126</skillId> <!-- Paralysis -->
+				<skillId>6126</skillId> <!-- Not used - Paralysis -->
 				<skillLevel>1</skillLevel>
 			</effect>
 		</endEffects>
 	</skill>
-	<skill id="3193" toLevel="10" name="Item Skill: Medusa">
-		<!-- Active: Momentarily petrifies the target. -->
+	<skill id="3193" toLevel="10" name="Not used - Item Skill: Medusa">
+		<!-- Active skill: Temporarily petrifies the target. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -6857,24 +6723,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -6886,8 +6752,8 @@
 			<effect name="BlockActions" />
 		</effects>
 	</skill>
-	<skill id="3194" toLevel="10" name="Item Skill: Fear">
-		<!-- Active: Momentarily inflicts Fear on the target and causes him to flee. -->
+	<skill id="3194" toLevel="10" name="Not used - Item Skill: Fear">
+		<!-- Active skill: Momentarily inflicts Fear on the target forcing them to flee. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -6930,24 +6796,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -6955,28 +6821,14 @@
 		</mpInitialConsume>
 		<reuseDelay>30000</reuseDelay>
 		<staticReuse>true</staticReuse>
-		<trait>DERANGEMENT</trait>
+		<trait>FEAR</trait>
 		<effects>
 			<effect name="BlockControl" />
 			<effect name="Fear" />
 		</effects>
 	</skill>
-	<skill id="3195" toLevel="15" name="Item Skill: Poison (Active)">
-		<!-- Level 1: Active: Momentarily poisons a target. Effect 5. -->
-		<!-- Level 2: Active: Momentarily poisons a target. Effect 5. -->
-		<!-- Level 3: Active: Momentarily poisons a target. Effect 6. -->
-		<!-- Level 4: Active: Momentarily poisons a target. Effect 6. -->
-		<!-- Level 5: Active: Momentarily poisons a target. Effect 6. -->
-		<!-- Level 6: Active: Momentarily poisons a target. Effect 7. -->
-		<!-- Level 7: Active: Momentarily poisons a target. Effect 7. -->
-		<!-- Level 8: Active: Momentarily poisons a target. Effect 7. -->
-		<!-- Level 9: Active: Momentarily poisons a target. Effect 8. -->
-		<!-- Level 10: Active: Momentarily poisons a target. Effect 8. -->
-		<!-- Level 11: Active: Momentarily poisons a target. Effect 8. -->
-		<!-- Level 12: Active: Momentarily poisons a target. Effect 8. -->
-		<!-- Level 13: Active: Momentarily poisons a target. Effect 8. -->
-		<!-- Level 14: Active: Momentarily poisons a target. Effect 8. -->
-		<!-- Level 15: Active: Momentarily poisons a target. Effect 8. -->
+	<skill id="3195" toLevel="15" name="Not used - Item Skill: Poison">
+		<!-- Active skill: Temporarily poisons the target. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -7004,23 +6856,7 @@
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
 		<castRange>600</castRange>
-		<effectPoint>
-			<value level="1">-436</value>
-			<value level="2">-465</value>
-			<value level="3">-493</value>
-			<value level="4">-521</value>
-			<value level="5">-547</value>
-			<value level="6">-572</value>
-			<value level="7">-595</value>
-			<value level="8">-615</value>
-			<value level="9">-633</value>
-			<value level="10">-657</value>
-			<value level="11">-657</value>
-			<value level="12">-657</value>
-			<value level="13">-657</value>
-			<value level="14">-657</value>
-			<value level="15">-657</value>
-		</effectPoint>
+		<effectPoint>-100</effectPoint>
 		<effectRange>1100</effectRange>
 		<hitTime>4000</hitTime>
 		<isDebuff>true</isDebuff>
@@ -7045,35 +6881,35 @@
 			<value level="15">99</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">42</value>
-			<value level="2">44</value>
-			<value level="3">48</value>
-			<value level="4">50</value>
-			<value level="5">54</value>
-			<value level="6">57</value>
-			<value level="7">60</value>
-			<value level="8">63</value>
-			<value level="9">65</value>
-			<value level="10">69</value>
-			<value level="11">69</value>
-			<value level="12">69</value>
-			<value level="13">69</value>
-			<value level="14">69</value>
-			<value level="15">69</value>
+			<value level="1">34</value>
+			<value level="2">35</value>
+			<value level="3">38</value>
+			<value level="4">40</value>
+			<value level="5">43</value>
+			<value level="6">46</value>
+			<value level="7">48</value>
+			<value level="8">50</value>
+			<value level="9">52</value>
+			<value level="10">55</value>
+			<value level="11">66</value>
+			<value level="12">74</value>
+			<value level="13">55</value>
+			<value level="14">55</value>
+			<value level="15">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
 			<value level="10">14</value>
-			<value level="11">14</value>
-			<value level="12">14</value>
+			<value level="11">17</value>
+			<value level="12">18</value>
 			<value level="13">14</value>
 			<value level="14">14</value>
 			<value level="15">14</value>
@@ -7081,7 +6917,7 @@
 		<reuseDelay>30000</reuseDelay>
 		<staticReuse>true</staticReuse>
 		<subordinationAbnormalType>POISON</subordinationAbnormalType>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -7105,22 +6941,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3196" toLevel="15" name="Item Skill: Bleed (Active)">
-		<!-- Level 1: Active: Momentarily inflicts Bleed on the target. Effect 5. -->
-		<!-- Level 2: Active: Momentarily inflicts Bleed on the target. Effect 5. -->
-		<!-- Level 3: Active: Momentarily inflicts Bleed on the target. Effect 6. -->
-		<!-- Level 4: Active: Momentarily inflicts Bleed on the target. Effect 6. -->
-		<!-- Level 5: Active: Momentarily inflicts Bleed on the target. Effect 6. -->
-		<!-- Level 6: Active: Momentarily inflicts Bleed on the target. Effect 7. -->
-		<!-- Level 7: Active: Momentarily inflicts Bleed on the target. Effect 7. -->
-		<!-- Level 8: Active: Momentarily inflicts Bleed on the target. Effect 7. -->
-		<!-- Level 9: Active: Momentarily inflicts Bleed on the target. Effect 8. -->
-		<!-- Level 10: Active: Momentarily inflicts Bleed on the target. Effect 8. -->
-		<!-- Level 11: Active: Momentarily inflicts Bleed on the target. Effect 8. -->
-		<!-- Level 12: Active: Momentarily inflicts Bleed on the target. Effect 8. -->
-		<!-- Level 13: Active: Momentarily inflicts Bleed on the target. Effect 8. -->
-		<!-- Level 14: Active: Momentarily inflicts Bleed on the target. Effect 8. -->
-		<!-- Level 15: Active: Momentarily inflicts Bleed on the target. Effect 8. -->
+	<skill id="3196" toLevel="15" name="Not used - Item Skill: Bleed">
+		<!-- Active skill: Temporarily inflicts severe Bleed on the target. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -7148,23 +6970,7 @@
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>PHYSICAL</basicProperty>
 		<castRange>40</castRange>
-		<effectPoint>
-			<value level="1">-436</value>
-			<value level="2">-465</value>
-			<value level="3">-493</value>
-			<value level="4">-521</value>
-			<value level="5">-547</value>
-			<value level="6">-572</value>
-			<value level="7">-595</value>
-			<value level="8">-615</value>
-			<value level="9">-633</value>
-			<value level="10">-657</value>
-			<value level="11">-657</value>
-			<value level="12">-657</value>
-			<value level="13">-657</value>
-			<value level="14">-657</value>
-			<value level="15">-657</value>
-		</effectPoint>
+		<effectPoint>-100</effectPoint>
 		<effectRange>400</effectRange>
 		<hitTime>1500</hitTime>
 		<isDebuff>true</isDebuff>
@@ -7189,35 +6995,35 @@
 			<value level="15">99</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">42</value>
-			<value level="2">44</value>
-			<value level="3">48</value>
-			<value level="4">50</value>
-			<value level="5">54</value>
-			<value level="6">57</value>
-			<value level="7">60</value>
-			<value level="8">63</value>
-			<value level="9">65</value>
-			<value level="10">69</value>
+			<value level="1">34</value>
+			<value level="2">35</value>
+			<value level="3">38</value>
+			<value level="4">40</value>
+			<value level="5">43</value>
+			<value level="6">46</value>
+			<value level="7">48</value>
+			<value level="8">50</value>
+			<value level="9">52</value>
+			<value level="10">62</value>
 			<value level="11">69</value>
-			<value level="12">69</value>
-			<value level="13">69</value>
-			<value level="14">69</value>
-			<value level="15">69</value>
+			<value level="12">76</value>
+			<value level="13">55</value>
+			<value level="14">55</value>
+			<value level="15">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
-			<value level="10">14</value>
-			<value level="11">14</value>
-			<value level="12">14</value>
+			<value level="10">16</value>
+			<value level="11">17</value>
+			<value level="12">19</value>
 			<value level="13">14</value>
 			<value level="14">14</value>
 			<value level="15">14</value>
@@ -7225,7 +7031,7 @@
 		<nextAction>ATTACK</nextAction>
 		<reuseDelay>30000</reuseDelay>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -7249,8 +7055,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="3197" toLevel="10" name="Item Skill: Silence">
-		<!-- Active: Momentarily blocks the target's magic skills. -->
+	<skill id="3197" toLevel="10" name="Not used - Item Skill: Silence">
+		<!-- Active skill: Temporarily blocks the target's M. skills. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -7262,18 +7068,7 @@
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>MAGIC</basicProperty>
 		<castRange>600</castRange>
-		<effectPoint>
-			<value level="1">-436</value>
-			<value level="2">-465</value>
-			<value level="3">-493</value>
-			<value level="4">-521</value>
-			<value level="5">-547</value>
-			<value level="6">-572</value>
-			<value level="7">-595</value>
-			<value level="8">-615</value>
-			<value level="9">-633</value>
-			<value level="10">-657</value>
-		</effectPoint>
+		<effectPoint>-100</effectPoint>
 		<effectRange>1100</effectRange>
 		<hitTime>4000</hitTime>
 		<isDebuff>true</isDebuff>
@@ -7293,24 +7088,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -7318,13 +7113,13 @@
 		</mpInitialConsume>
 		<reuseDelay>30000</reuseDelay>
 		<staticReuse>true</staticReuse>
-		<trait>DERANGEMENT</trait>
+		<trait>SILENCE</trait>
 		<effects>
 			<effect name="Mute" />
 		</effects>
 	</skill>
-	<skill id="3198" toLevel="10" name="Item Skill: Doom">
-		<!-- Active: Momentarily blocks all of the target's physical/ magic skills. -->
+	<skill id="3198" toLevel="10" name="Not used - Item Skill: Doom">
+		<!-- Active skill: Temporarily blocks the target's P./ M. skills. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -7336,18 +7131,7 @@
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>MAGIC</basicProperty>
 		<castRange>600</castRange>
-		<effectPoint>
-			<value level="1">-436</value>
-			<value level="2">-465</value>
-			<value level="3">-493</value>
-			<value level="4">-521</value>
-			<value level="5">-547</value>
-			<value level="6">-572</value>
-			<value level="7">-595</value>
-			<value level="8">-615</value>
-			<value level="9">-633</value>
-			<value level="10">-657</value>
-		</effectPoint>
+		<effectPoint>-100</effectPoint>
 		<effectRange>1100</effectRange>
 		<hitTime>4000</hitTime>
 		<isDebuff>true</isDebuff>
@@ -7367,24 +7151,24 @@
 			<value level="10">75</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">33</value>
+			<value level="1">34</value>
 			<value level="2">35</value>
 			<value level="3">38</value>
 			<value level="4">40</value>
 			<value level="5">43</value>
-			<value level="6">45</value>
+			<value level="6">46</value>
 			<value level="7">48</value>
 			<value level="8">50</value>
 			<value level="9">52</value>
 			<value level="10">55</value>
 		</mpConsume>
 		<mpInitialConsume>
-			<value level="1">9</value>
+			<value level="1">8</value>
 			<value level="2">9</value>
 			<value level="3">10</value>
 			<value level="4">10</value>
 			<value level="5">11</value>
-			<value level="6">12</value>
+			<value level="6">11</value>
 			<value level="7">12</value>
 			<value level="8">13</value>
 			<value level="9">13</value>
@@ -7392,14 +7176,14 @@
 		</mpInitialConsume>
 		<reuseDelay>30000</reuseDelay>
 		<staticReuse>true</staticReuse>
-		<trait>DERANGEMENT</trait>
+		<trait>SILENCE</trait>
 		<effects>
 			<effect name="Mute" />
 			<effect name="PhysicalMute" />
 		</effects>
 	</skill>
-	<skill id="3199" toLevel="3" name="Item Skill: Skill Refresh">
-		<!-- Active: Temporarily decreases the Cooldown for physical skills. -->
+	<skill id="3199" toLevel="3" name="Not used - Item Skill: Skill Refresh">
+		<!-- Active skill: Temporarily decreases P. Skill Cooldown. -->
 		<icon>icon.skill3123</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -7423,12 +7207,12 @@
 		</magicLevel>
 		<mpConsume>
 			<value level="1">43</value>
-			<value level="2">49</value>
+			<value level="2">50</value>
 			<value level="3">55</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">11</value>
-			<value level="2">13</value>
+			<value level="2">12</value>
 			<value level="3">14</value>
 		</mpInitialConsume>
 		<reuseDelay>600000</reuseDelay>
@@ -7437,11 +7221,6 @@
 				<amount>-15</amount>
 				<mode>PER</mode>
 				<magicType>0</magicType>
-			</effect>
-			<effect name="Reuse">
-				<amount>-15</amount>
-				<mode>PER</mode>
-				<magicType>22</magicType>
 			</effect>
 		</effects>
 	</skill>

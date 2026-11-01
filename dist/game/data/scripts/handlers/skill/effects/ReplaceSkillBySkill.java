@@ -20,21 +20,22 @@
  */
 package handlers.skill.effects;
 
-import org.l2jmobius.commons.threads.ThreadPool;
 import org.l2jmobius.gameserver.data.xml.SkillData;
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.enums.player.ShortcutType;
-import org.l2jmobius.gameserver.model.actor.holders.player.Shortcut;
-import org.l2jmobius.gameserver.model.effects.AbstractEffect;
-import org.l2jmobius.gameserver.model.item.instance.Item;
-import org.l2jmobius.gameserver.model.skill.BuffInfo;
-import org.l2jmobius.gameserver.model.skill.Skill;
-import org.l2jmobius.gameserver.model.skill.holders.SkillHolder;
-import org.l2jmobius.gameserver.network.serverpackets.AbnormalStatusUpdate;
-import org.l2jmobius.gameserver.network.serverpackets.ShortcutInit;
-import org.l2jmobius.gameserver.network.serverpackets.ShortcutRegister;
+import org.l2jmobius.gameserver.data.xml.SkillEnchantData;
+import org.l2jmobius.gameserver.data.xml.SkillTreeData;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.actor.Playable;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.instance.Pet;
+import org.l2jmobius.gameserver.entity.actor.transform.Transform;
+import org.l2jmobius.gameserver.entity.actor.transform.TransformType;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
+import org.l2jmobius.gameserver.mechanics.effects.AbstractEffect;
+import org.l2jmobius.gameserver.mechanics.skill.AbnormalType;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.skill.holders.SkillHolder;
+import org.l2jmobius.gameserver.network.serverpackets.pet.ExPetSkillList;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * @author Mobius
@@ -48,18 +49,22 @@ public class ReplaceSkillBySkill extends AbstractEffect
 	{
 		_existingSkill = new SkillHolder(params.getInt("existingSkillId"), params.getInt("existingSkillLevel", -1));
 		_replacementSkill = new SkillHolder(params.getInt("replacementSkillId"), params.getInt("replacementSkillLevel", -1));
+		
+		SkillEnchantData.getInstance().addReplacedSkillEnchant(_existingSkill.getSkillId(), _replacementSkill.getSkillId());
 	}
 	
 	@Override
 	public boolean canStart(Creature effector, Creature effected, Skill skill)
 	{
-		return effected.isPlayer() && !effected.isTransformed();
+		final Transform transform = effected.getTransformation();
+		return effected.isPlayable() && ((transform == null) || (transform.getType() == TransformType.MODE_CHANGE) || effected.hasAbnormalType(AbnormalType.KAMAEL_TRANSFORM));
 	}
 	
 	@Override
 	public boolean canPump(Creature effector, Creature effected, Skill skill)
 	{
-		return (skill != null) && skill.isPassive() && effected.isPlayer() && !effected.isTransformed();
+		final Transform transform = effected.getTransformation();
+		return (skill != null) && skill.isPassive() && effected.isPlayable() && ((transform == null) || (transform.getType() == TransformType.MODE_CHANGE) || effected.hasAbnormalType(AbnormalType.KAMAEL_TRANSFORM));
 	}
 	
 	@Override
@@ -76,124 +81,66 @@ public class ReplaceSkillBySkill extends AbstractEffect
 	
 	private void applyEffect(Creature effector, Creature effected, Skill skill, Item item)
 	{
-		final Player player = effected.asPlayer();
-		final Skill knownSkill = player.getKnownSkill(_existingSkill.getSkillId());
+		final Playable playable = effected.asPlayable();
+		final Skill knownSkill = playable.getKnownSkill(_existingSkill.getSkillId());
 		if ((knownSkill == null) || (knownSkill.getLevel() < _existingSkill.getSkillLevel()))
 		{
 			return;
 		}
 		
 		final Skill addedSkill = SkillData.getInstance().getSkill(_replacementSkill.getSkillId(), _replacementSkill.getSkillLevel() < 1 ? knownSkill.getLevel() : _replacementSkill.getSkillLevel(), knownSkill.getSubLevel());
-		player.addSkill(addedSkill, false);
-		player.addReplacedSkill(_existingSkill.getSkillId());
-		for (Shortcut shortcut : player.getAllShortcuts())
+		if (playable.isPlayer())
 		{
-			if ((shortcut.getType() == ShortcutType.SKILL) && (shortcut.getId() == knownSkill.getId()) && (shortcut.getLevel() == knownSkill.getLevel()))
+			final Player player = effected.asPlayer();
+			player.addSkill(addedSkill, false);
+			player.addReplacedSkill(_existingSkill.getSkillId(), _replacementSkill.getSkillId());
+		}
+		else // Not player.
+		{
+			playable.addSkill(addedSkill);
+			playable.removeSkill(knownSkill, false);
+			playable.addReplacedSkill(_existingSkill.getSkillId(), _replacementSkill.getSkillId());
+			if (playable.isPet())
 			{
-				final int slot = shortcut.getSlot();
-				final int page = shortcut.getPage();
-				final int characterType = shortcut.getCharacterType();
-				player.deleteShortcut(slot, page);
-				final Shortcut newShortcut = new Shortcut(slot, page, ShortcutType.SKILL, addedSkill.getId(), addedSkill.getLevel(), addedSkill.getSubLevel(), characterType);
-				player.registerShortcut(newShortcut);
-				player.sendPacket(new ShortcutRegister(newShortcut, player));
+				final Pet pet = playable.asPet();
+				pet.sendPacket(new ExPetSkillList(false, pet));
 			}
 		}
-		
-		// Replace continuous effects.
-		if (knownSkill.isContinuous() && player.isAffectedBySkill(knownSkill.getId()))
-		{
-			int abnormalTime = 0;
-			for (BuffInfo info : player.getEffectList().getEffects())
-			{
-				if (info.getSkill().getId() == knownSkill.getId())
-				{
-					abnormalTime = info.getAbnormalTime();
-					break;
-				}
-			}
-			
-			if (abnormalTime > 2000)
-			{
-				addedSkill.applyEffects(player, player);
-				final AbnormalStatusUpdate asu = new AbnormalStatusUpdate();
-				for (BuffInfo info : player.getEffectList().getEffects())
-				{
-					if (info.getSkill().getId() == addedSkill.getId())
-					{
-						info.resetAbnormalTime(abnormalTime);
-						asu.addSkill(info);
-					}
-				}
-				
-				player.sendPacket(asu);
-			}
-		}
-		
-		player.removeSkill(knownSkill, false);
-		player.sendSkillList();
-		ThreadPool.schedule(() -> player.sendPacket(new ShortcutInit(player)), 1100);
 	}
 	
 	@Override
 	public void onExit(Creature effector, Creature effected, Skill skill)
 	{
-		final Player player = effected.asPlayer();
-		final Skill knownSkill = player.getKnownSkill(_replacementSkill.getSkillId());
+		final Playable playable = effected.asPlayable();
+		final int existingSkillId = _existingSkill.getSkillId();
+		if (playable.getReplacementSkill(existingSkillId) == existingSkillId)
+		{
+			return;
+		}
+		
+		final Skill knownSkill = playable.getKnownSkill(_replacementSkill.getSkillId());
 		if (knownSkill == null)
 		{
 			return;
 		}
 		
-		final Skill addedSkill = SkillData.getInstance().getSkill(_existingSkill.getSkillId(), _existingSkill.getSkillLevel() < 1 ? knownSkill.getLevel() : _existingSkill.getSkillLevel(), knownSkill.getSubLevel());
-		player.addSkill(addedSkill, false);
-		player.removeReplacedSkill(_existingSkill.getSkillId());
-		for (Shortcut shortcut : player.getAllShortcuts())
+		final Skill addedSkill = SkillData.getInstance().getSkill(existingSkillId, knownSkill.getLevel(), knownSkill.getSubLevel());
+		if (playable.isPlayer())
 		{
-			if ((shortcut.getType() == ShortcutType.SKILL) && (shortcut.getId() == knownSkill.getId()) && (shortcut.getLevel() == knownSkill.getLevel()))
+			final Player player = effected.asPlayer();
+			player.addSkill(addedSkill, (knownSkill.getLevel() != _existingSkill.getSkillLevel()) && (addedSkill != null) && SkillTreeData.getInstance().isSkillAllowed(player, addedSkill));
+			player.removeReplacedSkill(existingSkillId);
+		}
+		else // Not player.
+		{
+			playable.addSkill(addedSkill);
+			playable.removeSkill(knownSkill, false);
+			playable.removeReplacedSkill(existingSkillId);
+			if (playable.isPet())
 			{
-				final int slot = shortcut.getSlot();
-				final int page = shortcut.getPage();
-				final int characterType = shortcut.getCharacterType();
-				player.deleteShortcut(slot, page);
-				final Shortcut newShortcut = new Shortcut(slot, page, ShortcutType.SKILL, addedSkill.getId(), addedSkill.getLevel(), addedSkill.getSubLevel(), characterType);
-				player.registerShortcut(newShortcut);
-				player.sendPacket(new ShortcutRegister(newShortcut, player));
+				final Pet pet = playable.asPet();
+				pet.sendPacket(new ExPetSkillList(false, pet));
 			}
 		}
-		
-		// Replace continuous effects.
-		if (knownSkill.isContinuous() && player.isAffectedBySkill(knownSkill.getId()))
-		{
-			int abnormalTime = 0;
-			for (BuffInfo info : player.getEffectList().getEffects())
-			{
-				if (info.getSkill().getId() == knownSkill.getId())
-				{
-					abnormalTime = info.getAbnormalTime();
-					break;
-				}
-			}
-			
-			if (abnormalTime > 2000)
-			{
-				addedSkill.applyEffects(player, player);
-				final AbnormalStatusUpdate asu = new AbnormalStatusUpdate();
-				for (BuffInfo info : player.getEffectList().getEffects())
-				{
-					if (info.getSkill().getId() == addedSkill.getId())
-					{
-						info.resetAbnormalTime(abnormalTime);
-						asu.addSkill(info);
-					}
-				}
-				
-				player.sendPacket(asu);
-			}
-		}
-		
-		player.removeSkill(knownSkill, false);
-		player.sendSkillList();
-		ThreadPool.schedule(() -> player.sendPacket(new ShortcutInit(player)), 1100);
 	}
 }

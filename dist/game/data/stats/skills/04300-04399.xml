@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/skills.xsd">
 	<skill id="4300" toLevel="1" name="Race">
-		<!-- Giant -->
+		<!-- Giants -->
 		<icon>icon.skill4300</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="4301" toLevel="1" name="Race">
-		<!-- Bug -->
+		<!-- Insects -->
 		<icon>icon.skill4301</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="4302" toLevel="1" name="Race">
-		<!-- Fairy -->
+		<!-- Fairies -->
 		<icon>icon.skill4302</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -78,14 +78,14 @@
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="4311" toLevel="1" name="Week Type">
-		<!-- Monster with 1/ 2 the normal HP. -->
+		<!-- A monster with a half of the normal HP. -->
 		<icon>icon.skill4311</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="4312" toLevel="1" name="Defense Type">
-		<!-- Monster equipped with heavy armor. -->
+		<!-- A monster equipped with heavy armor. -->
 		<icon>icon.skill4312</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -160,7 +160,7 @@
 		</effects>
 	</skill>
 	<skill id="4315" toLevel="12" name="Hold">
-		<!-- Inflicted with hold and unable to move momentarily. -->
+		<!-- Holds the target. -->
 		<icon>icon.skill1201</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -212,7 +212,7 @@
 			<effect name="Root" />
 		</effects>
 	</skill>
-	<skill id="4316" toLevel="12" name="Drain Energy">
+	<skill id="4316" toLevel="12" name="Drain HP">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -309,7 +309,7 @@
 		</effects>
 	</skill>
 	<skill id="4318" toLevel="2" name="Ultimate Buff">
-		<!-- Level 1: P. Atk. and P. Def. are increased. -->
+		<!-- Level 1: Increases P. Atk. and Def. -->
 		<!-- Level 2: Attack and Defense abilities are increased. -->
 		<icon>
 			<value level="1">icon.skill0755</value>
@@ -392,24 +392,11 @@
 		<mpConsume>50</mpConsume>
 		<trait>PARALYZE</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="4320" toLevel="12" name="Poison">
-		<!-- Level 1: Poisons a target, momentarily decreasing HP. Effect 2. -->
-		<!-- Level 2: Poisons a target, momentarily decreasing HP. Effect 3. -->
-		<!-- Level 3: Poisons a target, momentarily decreasing HP. Effect 4. -->
-		<!-- Level 4: Poisons a target, momentarily decreasing HP. Effect 5. -->
-		<!-- Level 5: Poisons a target, momentarily decreasing HP. Effect 6. -->
-		<!-- Level 6: Poisons a target, momentarily decreasing HP. Effect 7. -->
-		<!-- Level 7: Poisons a target, momentarily decreasing HP. Effect 8. -->
-		<!-- Level 8: Poisons a target, momentarily decreasing HP. Effect 8. -->
-		<!-- Level 9: Poisons a target, momentarily decreasing HP. Effect 9. -->
-		<!-- Level 10: Poisons a target, momentarily decreasing HP. Effect 9. -->
-		<!-- Level 11: Poisons a target, momentarily decreasing HP. Effect 10. -->
-		<!-- Level 12: Poisons a target, momentarily decreasing HP. Effect 10. -->
+		<!-- Instantly decreases HP. -->
 		<icon>icon.skill4035</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -468,7 +455,7 @@
 			<value level="12">78</value>
 		</mpConsume>
 		<subordinationAbnormalType>POISON</subordinationAbnormalType>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -489,8 +476,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4321" toLevel="1" name="Decrease P. Def.">
-		<!-- P. Def. greatly decreases temporarily. -->
+	<skill id="4321" toLevel="1" name="P. Def. Reduction">
+		<!-- Temporarily greatly decreases the enemy's P. Def. -->
 		<icon>icon.skill0122</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -516,7 +503,7 @@
 		</effects>
 	</skill>
 	<skill id="4322" toLevel="1" name="Adventurer's Wind Walk">
-		<!-- Increases Speed by 33 for 60 minutes. -->
+		<!-- For 60 min., Speed +33. -->
 		<icon>icon.skill1204</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -539,7 +526,7 @@
 		</effects>
 	</skill>
 	<skill id="4323" toLevel="1" name="Adventurer's Shield">
-		<!-- Increases P. Def. by 15% for 60 minutes. -->
+		<!-- For 60 min., P. Def. +15%. -->
 		<icon>icon.skill1040</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -562,7 +549,7 @@
 		</effects>
 	</skill>
 	<skill id="4324" toLevel="1" name="Adventurer's Blessed Body">
-		<!-- Increases Max HP by 35% for 60 minutes. -->
+		<!-- For 60 min., Max HP +35%. -->
 		<icon>icon.skill1045</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_NOT</targetType>
@@ -585,7 +572,7 @@
 		</effects>
 	</skill>
 	<skill id="4325" toLevel="1" name="Adventurer's Vampiric Rage">
-		<!-- For 60 minutes, 9% of the physical damage inflicted on the enemy is recovered as HP with a certain probability. -->
+		<!-- For 60 min., with a certain chance, absorbs 9% of inflicted damage as HP. -->
 		<icon>icon.skill1268</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -608,7 +595,7 @@
 		</effects>
 	</skill>
 	<skill id="4326" toLevel="1" name="Adventurer's Regeneration">
-		<!-- Increases HP regeneration bonus by 20% for 60 minutes. -->
+		<!-- For 60 min., HP Recovery Rate +20%. -->
 		<icon>icon.skill1044</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -631,7 +618,7 @@
 		</effects>
 	</skill>
 	<skill id="4327" toLevel="1" name="Adventurer's Haste">
-		<!-- Increases Atk. Spd. by 15% for 60 minutes. -->
+		<!-- For 60 min., Atk. Spd. +15%. -->
 		<icon>icon.skill1086</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -654,7 +641,7 @@
 		</effects>
 	</skill>
 	<skill id="4328" toLevel="1" name="Adventurer's Blessed Soul">
-		<!-- Increases Max MP by 35% for 60 minutes. -->
+		<!-- For 60 min., Max MP +35%. -->
 		<icon>icon.skill1048</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -677,7 +664,7 @@
 		</effects>
 	</skill>
 	<skill id="4329" toLevel="1" name="Adventurer's Acumen">
-		<!-- Increases Casting Spd. by 30% for 60 minutes. -->
+		<!-- For 60 min., Casting Spd. +30%. -->
 		<icon>icon.skill1085</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -700,7 +687,7 @@
 		</effects>
 	</skill>
 	<skill id="4330" toLevel="1" name="Adventurer's Concentration">
-		<!-- Decreases magic cancel rate by 18 for 60 minutes. -->
+		<!-- Buff Cancel Rate -18 for 60 min. -->
 		<icon>icon.skill1078</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -723,7 +710,7 @@
 		</effects>
 	</skill>
 	<skill id="4331" toLevel="1" name="Adventurer's Empower">
-		<!-- Increases M. Atk. by 55% for 60 minutes. -->
+		<!-- For 60 min., M. Atk. +200. -->
 		<icon>icon.skill1059</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -754,13 +741,13 @@
 		<effects>
 			<effect name="DefenceTrait">
 				<HOLD>100</HOLD>
-				<DERANGEMENT>100</DERANGEMENT>
+				<FEAR>100</FEAR>
 				<SLEEP>100</SLEEP>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4333" toLevel="5" name="Dark Attack Resistance">
-		<!-- Resistant to Dark attacks. -->
+	<skill id="4333" toLevel="5" name="Dark Resistance">
+		<!-- Increases resistance to Dark attacks. -->
 		<icon>icon.skill4333</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -808,7 +795,7 @@
 		</effects>
 	</skill>
 	<skill id="4336" toLevel="5" name="Dark Attack Vulnerability">
-		<!-- Vulnerable to Dark attacks. -->
+		<!-- Vulnerable to Dark. -->
 		<icon>icon.skill4336_new</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -827,7 +814,7 @@
 		</effects>
 	</skill>
 	<skill id="4337" toLevel="5" name="Holy Resistance">
-		<!-- Resistant to Holy attack. -->
+		<!-- Increases resistance to Holy attacks. -->
 		<icon>icon.skill4337</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -846,7 +833,6 @@
 		</effects>
 	</skill>
 	<skill id="4338" toLevel="1" name="Adventurer's Life Cubic">
-		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -927,8 +913,7 @@
 		</effects>
 	</skill>
 	<skill id="4342" toLevel="2" name="Wind Walk">
-		<!-- Level 1: Momentarily increases Speed. Effect 1. -->
-		<!-- Level 2: Momentarily increases Speed. Effect 2. -->
+		<!-- Increases Speed for a certain amount of time. -->
 		<icon>icon.skill1204</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -961,9 +946,7 @@
 		</effects>
 	</skill>
 	<skill id="4343" toLevel="3" name="Decrease Weight">
-		<!-- Level 1: Reduces current weight. Effect 1. -->
-		<!-- Level 2: Reduces current weight. Effect 2. -->
-		<!-- Level 3: Reduces current weight. Effect 3. -->
+		<!-- Temporarily reduces current weight. -->
 		<icon>icon.skill1257</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -998,9 +981,7 @@
 		</effects>
 	</skill>
 	<skill id="4344" toLevel="3" name="Shield">
-		<!-- Level 1: P. Def. increases temporarily. Effect 1. -->
-		<!-- Level 2: P. Def. increases temporarily. Effect 2. -->
-		<!-- Level 3: P. Def. increases temporarily. Effect 3. -->
+		<!-- Increases P. Def. for a certain amount of time. -->
 		<icon>icon.skill1040</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1040,9 +1021,7 @@
 		</effects>
 	</skill>
 	<skill id="4345" toLevel="3" name="Might">
-		<!-- Level 1: P. Atk. increases temporarily. Effect 1. -->
-		<!-- Level 2: P. Atk. increases temporarily. Effect 2. -->
-		<!-- Level 3: P. Atk. increases temporarily. Effect 3. -->
+		<!-- Increases P. Atk. for a certain amount of time. -->
 		<icon>icon.skill1068</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1078,10 +1057,7 @@
 		</effects>
 	</skill>
 	<skill id="4346" toLevel="4" name="Mental Shield">
-		<!-- Level 1: Momentarily increases Hold/ Sleep/ Fear/ Mental Attack Resistance. Effect 1. -->
-		<!-- Level 2: Momentarily increases Hold/ Sleep/ Fear/ Mental Attack Resistance. Effect 2. -->
-		<!-- Level 3: Momentarily increases Hold/ Sleep/ Fear/ Mental Attack Resistance. Effect 3. -->
-		<!-- Level 4: Momentarily increases Hold/ Sleep/ Fear/ Mental Attack Resistance. Effect 4. -->
+		<!-- Temporarily increases Hold/ Sleep/ Mental Resistance. -->
 		<icon>icon.skill1035</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1115,12 +1091,12 @@
 					<value level="3">70</value>
 					<value level="4">80</value>
 				</HOLD>
-				<DERANGEMENT>
+				<FEAR>
 					<value level="1">50</value>
 					<value level="2">60</value>
 					<value level="3">70</value>
 					<value level="4">80</value>
-				</DERANGEMENT>
+				</FEAR>
 				<SLEEP>
 					<value level="1">50</value>
 					<value level="2">60</value>
@@ -1131,12 +1107,7 @@
 		</effects>
 	</skill>
 	<skill id="4347" toLevel="6" name="Blessed Body">
-		<!-- Level 1: Momentarily increases maximum HP. Effect 1. -->
-		<!-- Level 2: Momentarily increases maximum HP. Effect 2. -->
-		<!-- Level 3: Momentarily increases maximum HP. Effect 3. -->
-		<!-- Level 4: Momentarily increases maximum HP. Effect 4. -->
-		<!-- Level 5: Momentarily increases maximum HP. Effect 5. -->
-		<!-- Level 6: Momentarily increases maximum HP. Effect 6. -->
+		<!-- Increases Max HP for a certain amount of time. -->
 		<icon>icon.skill1045</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_NOT</targetType>
@@ -1181,12 +1152,7 @@
 		</effects>
 	</skill>
 	<skill id="4348" toLevel="6" name="Blessed Soul">
-		<!-- Level 1: Momentarily increases maximum MP. Effect 1. -->
-		<!-- Level 2: Momentarily increases maximum MP. Effect 2. -->
-		<!-- Level 3: Momentarily increases maximum MP. Effect 3. -->
-		<!-- Level 4: Momentarily increases maximum MP. Effect 4. -->
-		<!-- Level 5: Momentarily increases maximum MP. Effect 5. -->
-		<!-- Level 6: Momentarily increases maximum MP. Effect 6. -->
+		<!-- Increases Max MP for a certain amount of time. -->
 		<icon>icon.skill1048</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1231,8 +1197,7 @@
 		</effects>
 	</skill>
 	<skill id="4349" toLevel="2" name="Magic Barrier">
-		<!-- Level 1: Momentarily increases M. Def. Effect 2. -->
-		<!-- Level 2: Momentarily increases M. Def. Effect 3. -->
+		<!-- Increases M. Def. for a certain amount of time. -->
 		<icon>icon.skill1036</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1265,10 +1230,7 @@
 		</effects>
 	</skill>
 	<skill id="4350" toLevel="4" name="Stun Resistance">
-		<!-- Level 1: Increases Stun Resistance temporarily. Effect 1. -->
-		<!-- Level 2: Increases Stun Resistance temporarily. Effect 2. -->
-		<!-- Level 3: Increases Stun Resistance temporarily. Effect 3. -->
-		<!-- Level 4: Increases Stun Resistance temporarily. Effect 4. -->
+		<!-- Increases Stun Resistance for a certain amount of time. -->
 		<icon>icon.skill1259</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1306,12 +1268,7 @@
 		</effects>
 	</skill>
 	<skill id="4351" toLevel="6" name="Concentration">
-		<!-- Level 1: Momentarily lowers the probability of magic being canceled due to damage taken. Effect 1. -->
-		<!-- Level 2: Momentarily lowers the probability of magic being canceled due to damage taken. Effect 2. -->
-		<!-- Level 3: Momentarily lowers the probability of magic being canceled due to damage taken. Effect 3. -->
-		<!-- Level 4: Momentarily lowers the probability of magic being canceled due to damage taken. Effect 4. -->
-		<!-- Level 5: Momentarily lowers the probability of magic being canceled due to damage taken. Effect 5. -->
-		<!-- Level 6: Momentarily lowers the probability of magic being canceled due to damage taken. Effect 6. -->
+		<!-- Temporarily lowers the probability of magic being cancelled due to damage taken. -->
 		<icon>icon.skill1078</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1356,8 +1313,7 @@
 		</effects>
 	</skill>
 	<skill id="4352" toLevel="2" name="Berserker Spirit">
-		<!-- Level 1: P. Def. decreases momentarily., M. Def. and Evasion, and increases P. Atk., M. Atk., Atk. Spd., Casting Spd. and Speed. Effect 1. -->
-		<!-- Level 2: P. Def. decreases momentarily., M. Def. and Evasion, and increases P. Atk., M. Atk., Atk. Spd., Casting Spd. and Speed. Effect 2. -->
+		<!-- Temporarily decreases P./ M. Def. and P. Evasion, and increases P./ M. Atk., Atk. Spd., Casting Spd., and Speed. -->
 		<icon>icon.skill1062</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1439,12 +1395,7 @@
 		</effects>
 	</skill>
 	<skill id="4353" toLevel="6" name="Blessed Shield">
-		<!-- Level 1: Momentarily increases shield defense rate. Effect 1. -->
-		<!-- Level 2: Momentarily increases shield defense rate. Effect 2. -->
-		<!-- Level 3: Momentarily increases shield defense rate. Effect 3. -->
-		<!-- Level 4: Momentarily increases shield defense rate. Effect 4. -->
-		<!-- Level 5: Momentarily increases shield defense rate. Effect 5. -->
-		<!-- Level 6: Momentarily increases shield defense rate. Effect 6. -->
+		<!-- Increases Shield Defense Rate for a certain amount of time. -->
 		<icon>icon.skill1243</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1489,10 +1440,7 @@
 		</effects>
 	</skill>
 	<skill id="4354" toLevel="4" name="Vampiric Rage">
-		<!-- Level 1: Partially restores HP using damage inflicted upon the enemy with a certain probability. Effect 1. -->
-		<!-- Level 2: Partially restores HP using damage inflicted upon the enemy with a certain probability. Effect 2. -->
-		<!-- Level 3: Partially restores HP using damage inflicted upon the enemy with a certain probability. Effect 3. -->
-		<!-- Level 4: Partially restores HP using damage inflicted upon the enemy with a certain probability. Effect 4. -->
+		<!-- Temporarily increases the amount of HP recovered on absorbing a part of inflicted damage as HP. -->
 		<icon>icon.skill1268</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1531,9 +1479,7 @@
 		</effects>
 	</skill>
 	<skill id="4355" toLevel="3" name="Acumen">
-		<!-- Level 1: Momentarily increases Casting Spd. Effect 1. -->
-		<!-- Level 2: Momentarily increases Casting Spd. Effect 2. -->
-		<!-- Level 3: Momentarily increases Casting Spd. Effect 3. -->
+		<!-- Increases Casting Spd. for a certain amount of time. -->
 		<icon>icon.skill1085</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1569,9 +1515,7 @@
 		</effects>
 	</skill>
 	<skill id="4356" toLevel="3" name="Empower">
-		<!-- Level 1: M. Atk. increases temporarily. Effect 1. -->
-		<!-- Level 2: M. Atk. increases temporarily. Effect 2. -->
-		<!-- Level 3: M. Atk. increases temporarily. Effect 3. -->
+		<!-- Increases M. Atk. for a certain amount of time. -->
 		<icon>icon.skill1059</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1607,8 +1551,7 @@
 		</effects>
 	</skill>
 	<skill id="4357" toLevel="2" name="Haste">
-		<!-- Level 1: Atk. Spd. increases temporarily. Effect 1. -->
-		<!-- Level 2: Atk. Spd. increases temporarily. Effect 2. -->
+		<!-- Increases Atk. Spd. for a certain amount of time. -->
 		<icon>icon.skill1086</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1641,9 +1584,7 @@
 		</effects>
 	</skill>
 	<skill id="4358" toLevel="3" name="Guidance">
-		<!-- Level 1: Momentarily increases Accuracy. Effect 1. -->
-		<!-- Level 2: Momentarily increases Accuracy. Effect 2. -->
-		<!-- Level 3: Momentarily increases Accuracy. Effect 3. -->
+		<!-- Increases P. Accuracy for a certain amount of time. -->
 		<icon>icon.skill1240</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1679,9 +1620,7 @@
 		</effects>
 	</skill>
 	<skill id="4359" toLevel="3" name="Focus">
-		<!-- Level 1: Momentarily increases critical attack rate. Effect 1. -->
-		<!-- Level 2: Momentarily increases critical attack rate. Effect 2. -->
-		<!-- Level 3: Momentarily increases critical attack rate. Effect 3. -->
+		<!-- Temporarily increases P. Critical Rate. -->
 		<icon>icon.skill1077</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1717,9 +1656,7 @@
 		</effects>
 	</skill>
 	<skill id="4360" toLevel="3" name="Death Whisper">
-		<!-- Level 1: Momentarily increases critical P. Atk. Effect 1. -->
-		<!-- Level 2: Momentarily increases critical P. Atk. Effect 2. -->
-		<!-- Level 3: Momentarily increases critical P. Atk. Effect 3. -->
+		<!-- Increases P. Critical Damage for a certain amount of time. -->
 		<icon>icon.skill1242</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1755,8 +1692,8 @@
 		</effects>
 	</skill>
 	<skill id="4361" toLevel="2" name="Curse of Destruction">
-		<!-- Level 1: Curse of the Preacher of Doom. Momentarily decreases Accuracy. Effect 1. -->
-		<!-- Level 2: Curse of the Preacher of Doom. Decreases Accuracy and Sleep/ Hold/ Stun Resistance. Effect 2. -->
+		<!-- Level 1: Curse of the Preacher of Doom. Temporarily P. Accuracy -12. -->
+		<!-- Level 2: Curse of the Preacher of Doom. Temporarily P. Accuracy -12, Sleep/ Hold/ Stun Resistance -50. -->
 		<icon>icon.skill0046</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1799,8 +1736,8 @@
 		</effects>
 	</skill>
 	<skill id="4362" toLevel="2" name="Curse of Destruction">
-		<!-- Level 1: Curse of the Preacher of Doom. Momentarily decreases Casting Spd. Effect 1. -->
-		<!-- Level 2: Curse of the Preacher of Doom. Decreases Casting Speed and Sleep/ Hold/ Stun Resistance. Effect 2. -->
+		<!-- Level 1: Curse of the Preacher of Doom. Temporarily Casting Spd. -30%. -->
+		<!-- Level 2: Curse of the Preacher of Doom. Temporarily Casting Spd. -30%, Sleep/ Hold/ Stun Resistance -50. -->
 		<icon>icon.skill0046</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1843,7 +1780,7 @@
 		</effects>
 	</skill>
 	<skill id="4363" toLevel="1" name="Curse of Destruction">
-		<!-- Curse of the Preacher of Doom. Momentarily decreases Accuracy. Effect 1. -->
+		<!-- Curse of the Preacher of Doom. Temporarily P. Accuracy -12. -->
 		<icon>icon.skill0046</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1868,8 +1805,8 @@
 		</effects>
 	</skill>
 	<skill id="4364" toLevel="2" name="Blessing of Revelations">
-		<!-- Level 1: Blessing of the Orator of Revelations. Momentarily decreases body weight and increases Poison/ Bleed Resistance. Effect 1. -->
-		<!-- Level 2: Blessing by the Orator of Revelations. Makes your body feel light for a certain while and increases Poison/ Bleed/ Hold/ Stun/ Paralyze Resistance. Effect 2. -->
+		<!-- Level 1: Blessing of the Orator of Revelations. Temporarily decreases body weight and increases Infection Resistance +25%. -->
+		<!-- Level 2: Blessing of the Orator of Revelations. Temporarily decreases body weight and increases Infection/ Hold/ Shock/ Paralysis Resistance +25%. -->
 		<icon>icon.skill1044</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1891,7 +1828,7 @@
 		<specialLevel>-1</specialLevel>
 		<effects>
 			<effect name="DefenceTrait">
-				<POISON>25</POISON>
+				<INFECTION>25</INFECTION>
 				<HOLD>
 					<value level="1">0</value>
 					<value level="2">25</value>
@@ -1900,7 +1837,6 @@
 					<value level="1">0</value>
 					<value level="2">25</value>
 				</PARALYZE>
-				<BLEED>25</BLEED>
 				<SHOCK>
 					<value level="1">0</value>
 					<value level="2">25</value>
@@ -1913,8 +1849,8 @@
 		</effects>
 	</skill>
 	<skill id="4365" toLevel="2" name="Blessing of Revelations">
-		<!-- Level 1: Blessing of the Orator of Revelations. Momentarily increases your Hold/ Mental Attack Resistance and lessens the probability of magic cancellation due to damage. Effect 1. -->
-		<!-- Level 2: Blessing by the Orator of Revelations. Decreases a chance of magic getting canceled by damage for a certain while and increases Hold/ Mental/ Stun/ Paralyze Resistance. Effect 2. -->
+		<!-- Level 1: Blessing of the Orator of Revelations. Temporarily increases Hold/ Fear/ Silence Resistance and lessens the probability of magic cancellation due to damage. -->
+		<!-- Level 2: Blessing of the Orator of Revelations. Temporarily increases Hold/ Silence/ Fear/ Shock/ Paralysis Resistance and lessens the probability of magic cancellation due to damage. -->
 		<icon>icon.skill1044</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1941,7 +1877,7 @@
 					<value level="1">0</value>
 					<value level="2">25</value>
 				</SHOCK>
-				<DERANGEMENT>25</DERANGEMENT>
+				<FEAR>25</FEAR>
 				<PARALYZE>
 					<value level="1">0</value>
 					<value level="2">25</value>
@@ -1954,7 +1890,7 @@
 		</effects>
 	</skill>
 	<skill id="4366" toLevel="1" name="Blessing of Revelations">
-		<!-- Blessing of the Orator of Revelations. Momentarily decreases body weight and increases Poison/ Bleed Resistance. Effect 1. -->
+		<!-- Blessing of the Orator of Revelations. Temporarily decreases body weight and increases Infection Resistance +25%. -->
 		<icon>icon.skill1044</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1973,8 +1909,7 @@
 		<specialLevel>-1</specialLevel>
 		<effects>
 			<effect name="DefenceTrait">
-				<POISON>25</POISON>
-				<BLEED>25</BLEED>
+				<INFECTION>25</INFECTION>
 			</effect>
 			<effect name="WeightLimit">
 				<amount>25</amount>
@@ -2257,8 +2192,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4378" toLevel="12" name="Damage Shield">
-		<!-- Temporarily returns some of the received damage back to the enemy. -->
+	<skill id="4378" toLevel="12" name="Personal Damage Shield">
+		<!-- Temporarily reflects the received damage back to the enemy. -->
 		<icon>icon.action105</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2269,7 +2204,20 @@
 		<basicProperty>NONE</basicProperty>
 		<effectPoint>1</effectPoint>
 		<hitCancelTime>0</hitCancelTime>
-		<hitTime>1800</hitTime>
+		<hitTime>
+			<value level="1">1800</value>
+			<value level="2">1800</value>
+			<value level="3">1800</value>
+			<value level="4">1500</value>
+			<value level="5">1500</value>
+			<value level="6">1500</value>
+			<value level="7">1500</value>
+			<value level="8">1800</value>
+			<value level="9">1800</value>
+			<value level="10">1800</value>
+			<value level="11">1800</value>
+			<value level="12">1800</value>
+		</hitTime>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">10</value>
@@ -2308,7 +2256,7 @@
 		</effects>
 	</skill>
 	<skill id="4379" toLevel="5" name="Spear Resistance">
-		<!-- Resistant to spear/ pole arm attacks. -->
+		<!-- Increases Spear Resistance. -->
 		<icon>icon.skill4379</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -2344,13 +2292,13 @@
 		</effects>
 	</skill>
 	<skill id="4381" toLevel="1" name="Week Type">
-		<!-- Monster with 1/ 4 the normal HP. -->
+		<!-- Temporarily blocks M. skills. -->
 		<icon>icon.skill4381</icon>
 		<operateType>P</operateType> <!-- Just Boadcast -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="4382" toLevel="12" name="Curse of Lake Ghost">
+	<skill id="4382" toLevel="12" name="Lake Ghost's Curse">
 		<!-- The Lake Ghost hexes you, temporarily increasing the size of your head. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
@@ -2499,7 +2447,7 @@
 		<subordinationAbnormalType>POISON</subordinationAbnormalType>
 	</skill>
 	<skill id="4387" toLevel="1" name="Scapegoat's Grace">
-		<!-- Scapegoat's Grace. Temporarily protects against any de-buff that diminishes the effect of HP Recovery Bonus magic. -->
+		<!-- Scapegoat's Grace. Temporarily protects against any de-buff that diminishes the effect of HP recovery magic. -->
 		<icon>icon.skill1269</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2517,8 +2465,8 @@
 		<specialLevel>-1</specialLevel>
 	</skill>
 	<skill id="4388" toLevel="5" name="Paralysis Resistance">
-		<!-- Resistant to paralyzing attacks. -->
-		<icon>icon.skill4388</icon>
+		<!-- Paralysis Resistance. -->
+		<icon>icon.skill30888</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -2534,21 +2482,21 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="4389" toLevel="5" name="Mental Attack Resistance">
-		<!-- Provides resistance against mental attack. -->
-		<icon>icon.skill4389</icon>
+	<skill id="4389" toLevel="5" name="Fear Resistance">
+		<!-- Resistant to Fear attacks. -->
+		<icon>icon.skill30888</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 		<effects>
 			<effect name="DefenceTrait">
-				<DERANGEMENT>
+				<FEAR>
 					<value level="1">10</value>
 					<value level="2">20</value>
 					<value level="3">30</value>
 					<value level="4">40</value>
 					<value level="5">50</value>
-				</DERANGEMENT>
+				</FEAR>
 			</effect>
 		</effects>
 	</skill>
@@ -2563,11 +2511,10 @@
 		</effects>
 	</skill>
 	<skill id="4391" toLevel="2" name="Wind Walk">
-		<!-- Level 1: Momentarily increases Speed. Effect 1. -->
-		<!-- Level 2: Momentarily increases Speed. Effect 2. -->
+		<!-- Increases Speed for a certain amount of time. -->
 		<icon>icon.skill1204</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>
 			<value level="1">2</value>
 			<value level="2">3</value>
@@ -2593,9 +2540,7 @@
 		</effects>
 	</skill>
 	<skill id="4392" toLevel="3" name="Shield">
-		<!-- Level 1: P. Def. increases temporarily. Effect 1. -->
-		<!-- Level 2: P. Def. increases temporarily. Effect 2. -->
-		<!-- Level 3: P. Def. increases temporarily. Effect 3. -->
+		<!-- Increases P. Def. for a certain amount of time. -->
 		<icon>icon.skill1040</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2626,9 +2571,7 @@
 		</effects>
 	</skill>
 	<skill id="4393" toLevel="3" name="Might">
-		<!-- Level 1: P. Atk. increases temporarily. Effect 1. -->
-		<!-- Level 2: P. Atk. increases temporarily. Effect 2. -->
-		<!-- Level 3: P. Atk. increases temporarily. Effect 3. -->
+		<!-- Increases P. Atk. for a certain amount of time. -->
 		<icon>icon.skill1068</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2659,12 +2602,7 @@
 		</effects>
 	</skill>
 	<skill id="4394" toLevel="6" name="Blessed Body">
-		<!-- Level 1: Momentarily increases maximum HP. Effect 1. -->
-		<!-- Level 2: Momentarily increases maximum HP. Effect 2. -->
-		<!-- Level 3: Momentarily increases maximum HP. Effect 3. -->
-		<!-- Level 4: Momentarily increases maximum HP. Effect 4. -->
-		<!-- Level 5: Momentarily increases maximum HP. Effect 5. -->
-		<!-- Level 6: Momentarily increases maximum HP. Effect 6. -->
+		<!-- Increases Max HP for a certain amount of time. -->
 		<icon>icon.skill1045</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_NOT</targetType>
@@ -2701,12 +2639,7 @@
 		</effects>
 	</skill>
 	<skill id="4395" toLevel="6" name="Blessed Soul">
-		<!-- Level 1: Momentarily increases maximum MP. Effect 1. -->
-		<!-- Level 2: Momentarily increases maximum MP. Effect 2. -->
-		<!-- Level 3: Momentarily increases maximum MP. Effect 3. -->
-		<!-- Level 4: Momentarily increases maximum MP. Effect 4. -->
-		<!-- Level 5: Momentarily increases maximum MP. Effect 5. -->
-		<!-- Level 6: Momentarily increases maximum MP. Effect 6. -->
+		<!-- Increases Max MP for a certain amount of time. -->
 		<icon>icon.skill1048</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2743,8 +2676,7 @@
 		</effects>
 	</skill>
 	<skill id="4396" toLevel="2" name="Magic Barrier">
-		<!-- Level 1: Momentarily increases M. Def. Effect 2. -->
-		<!-- Level 2: Momentarily increases M. Def. Effect 3. -->
+		<!-- Increases M. Def. for a certain amount of time. -->
 		<icon>icon.skill1036</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2773,8 +2705,8 @@
 		</effects>
 	</skill>
 	<skill id="4397" toLevel="2" name="Berserker Spirit">
-		<!-- Level 1: P. Def. decreases momentarily., M. Def. and Evasion, and increases P. Atk., M. Atk., Atk. Spd., Casting Spd. and Speed. Effect 1. -->
-		<!-- Level 2: P. Def. decreases momentarily., M. Def. and Evasion, and increases P. Atk., M. Atk., Atk. Spd., Casting Spd. and Speed. Effect 2. -->
+		<!-- Level 1: Temporarily Max HP/ MP -20%, P. Atk. +5%, M. Atk. +10%, Atk. Spd. +5%, Casting Spd. +5%, Speed +5. -->
+		<!-- Level 2: Temporarily Max HP/ MP -15%, P. Atk. +10%, M. Atk. +20%, Atk. Spd. +8%, Casting Spd. +8%, Speed +8. -->
 		<icon>icon.skill1062</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2852,12 +2784,7 @@
 		</effects>
 	</skill>
 	<skill id="4398" toLevel="6" name="Blessed Shield">
-		<!-- Level 1: Momentarily increases the probability of shield defense. Effect 1. -->
-		<!-- Level 2: Momentarily increases the probability of shield defense. Effect 2. -->
-		<!-- Level 3: Momentarily increases the probability of shield defense. Effect 3. -->
-		<!-- Level 4: Momentarily increases the probability of shield defense. Effect 4. -->
-		<!-- Level 5: Momentarily increases the probability of shield defense. Effect 5. -->
-		<!-- Level 6: Momentarily increases the probability of shield defense. Effect 6. -->
+		<!-- Increases Shield Defense Rate for a certain amount of time. -->
 		<icon>icon.skill1243</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2894,10 +2821,7 @@
 		</effects>
 	</skill>
 	<skill id="4399" toLevel="4" name="Vampiric Rage">
-		<!-- Level 1: Momentarily restores HP using damage inflicted upon the enemy with a certain probability. Effect 1. -->
-		<!-- Level 2: Momentarily restores HP using damage inflicted upon the enemy with a certain probability. Effect 2. -->
-		<!-- Level 3: Momentarily restores HP using damage inflicted upon the enemy with a certain probability. Effect 3. -->
-		<!-- Level 4: Momentarily restores HP using damage inflicted upon the enemy with a certain probability. Effect 4. -->
+		<!-- Temporarily increases the amount of HP recovered on absorbing a part of inflicted damage as HP. -->
 		<icon>icon.skill1268</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>

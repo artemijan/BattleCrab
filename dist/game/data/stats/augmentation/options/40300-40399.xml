@@ -1,544 +1,398 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../xsd/optionsData.xsd">
-	<option id="40300" name="ferios_cloak_opt">
-		<!-- All Attribute Resistance +12 -->
-		<!-- All Attribute Resistance +12 -->
-		<passive_skill id="27878" level="2" /> <!-- Ferios Cloak Enchant Effect -->
-	</option>
-	<option id="40301" name="ferios_cloak_opt">
-		<!-- All Attribute Resistance +14 -->
-		<!-- All Attribute Resistance +14 -->
-		<passive_skill id="27878" level="3" /> <!-- Ferios Cloak Enchant Effect -->
-	</option>
-	<option id="40302" name="ferios_cloak_opt">
-		<!-- All Attribute Resistance +16 -->
-		<!-- All Attribute Resistance +16 -->
-		<passive_skill id="27878" level="4" /> <!-- Ferios Cloak Enchant Effect -->
-	</option>
-	<option id="40303" name="ferios_cloak_opt">
-		<!-- All Attribute Resistance +18 -->
-		<!-- P. Def. + 5% -->
-		<!-- All Attribute Resistance +18 -->
-		<!-- P. Def. + 5% -->
-		<passive_skill id="27878" level="5" /> <!-- Ferios Cloak Enchant Effect -->
-	</option>
-	<option id="40304" name="ferios_cloak_opt">
-		<!-- All Attribute Resistance +20 -->
-		<!-- P. Def. + 5% -->
-		<!-- All Attribute Resistance +20 -->
-		<!-- P. Def. + 5% -->
-		<passive_skill id="27878" level="6" /> <!-- Ferios Cloak Enchant Effect -->
-	</option>
-	<option id="40305" name="ferios_cloak_opt">
-		<!-- All Attribute Resistance +22, Fixed Damage Resistance +5%, creates a shield that absorbs 30000 damage at a certain rate -->
-		<!-- P. Def. + 5% -->
-		<!-- All Attribute Resistance +22, Fixed Damage Resistance +5%, creates a shield that absorbs 30000 damage at a certain rate -->
-		<!-- P. Def. + 5% -->
-		<passive_skill id="27878" level="7" /> <!-- Ferios Cloak Enchant Effect -->
-	</option>
-	<option id="40306" name="ferios_cloak_opt">
-		<!-- All Attribute Resistance +24, Fixed Damage Resistance +6%, creates a shield that absorbs 31500 damage at a certain rate -->
-		<!-- P. Def. + 5% -->
-		<!-- All Attribute Resistance +24, Fixed Damage Resistance +6%, creates a shield that absorbs 31500 damage at a certain rate -->
-		<!-- P. Def. + 5% -->
-		<passive_skill id="27878" level="8" /> <!-- Ferios Cloak Enchant Effect -->
-	</option>
-	<option id="40307" name="ferios_cloak_opt">
-		<!-- All Attribute Resistance +26, Fixed Damage Resistance +7%, creates a shield that absorbs 33075 damage at a certain rate -->
-		<!-- P. Def. + 5%, Max HP +2800 -->
-		<!-- All Attribute Resistance +26, Fixed Damage Resistance +7%, creates a shield that absorbs 33075 damage at a certain rate -->
-		<!-- P. Def. + 5%, Max HP +2800 -->
-		<passive_skill id="27878" level="9" /> <!-- Ferios Cloak Enchant Effect -->
-	</option>
-	<option id="40308" name="ferios_cloak_opt">
-		<!-- All Attribute Resistance +28, Fixed Damage Resistance +8%, creates a shield that absorbs 34729 damage at a certain rate -->
-		<!-- P. Def. + 5%, Max HP +3080 -->
-		<!-- All Attribute Resistance +28, Fixed Damage Resistance +8%, creates a shield that absorbs 34729 damage at a certain rate -->
-		<!-- P. Def. + 5%, Max HP +3080 -->
-		<passive_skill id="27878" level="10" /> <!-- Ferios Cloak Enchant Effect -->
-	</option>
-	<option id="40309" name="ferios_cloak_opt">
-		<!-- All Attribute Resistance +30, Fixed Damage Resistance +9%, creates a shield that absorbs 36465 damage at a certain rate -->
-		<!-- P. Def. + 5%, Max HP +3388, Damage Received when Immobilized -30% -->
-		<!-- All Attribute Resistance +30, Fixed Damage Resistance +9%, creates a shield that absorbs 36465 damage at a certain rate -->
-		<!-- P. Def. + 5%, Max HP +3388, Damage Received when Immobilized -30% -->
-		<passive_skill id="27878" level="11" /> <!-- Ferios Cloak Enchant Effect -->
-	</option>
-	<option id="40310" name="ferios_cloak_opt">
-		<!-- All Attribute Resistance +32, Fixed Damage Resistance +10%, creates a shield that absorbs 38288 damage at a certain rate -->
-		<!-- P. Def. + 5%, Max HP +3727, Damage Received when Immobilized -32% -->
-		<!-- All Attribute Resistance +32, Fixed Damage Resistance +10%, creates a shield that absorbs 38288 damage at a certain rate -->
-		<!-- P. Def. + 5%, Max HP +3727, Damage Received when Immobilized -32% -->
-		<passive_skill id="27878" level="12" /> <!-- Ferios Cloak Enchant Effect -->
-	</option>
-	<option id="40311" name="ferios_cloak_opt">
-		<!-- All Attribute Resistance +34, Fixed Damage Resistance +11%, creates a shield that absorbs 40203 damage at a certain rate -->
-		<!-- P. Def. + 5%, Max HP +4099, Damage Received when Immobilized -33%, P./M. Def. +16000 at a certain rate when hit -->
-		<!-- All Attribute Resistance +34, Fixed Damage Resistance +11%, creates a shield that absorbs 40203 damage at a certain rate -->
-		<!-- P. Def. + 5%, Max HP +4099, Damage Received when Immobilized -33%, P./M. Def. +16000 at a certain rate when hit -->
-		<passive_skill id="27878" level="13" /> <!-- Ferios Cloak Enchant Effect -->
-	</option>
-	<option id="40312" name="ferios_cloak_opt">
-		<!-- All Attribute Resistance +36, Fixed Damage Resistance +13%, creates a shield that absorbs 42213 damage at a certain rate -->
-		<!-- P. Def. + 5%, Max HP +4509, Damage Received when Immobilized -35%, P./M. Def. +16000 at a certain rate when hit -->
-		<!-- All Attribute Resistance +36, Fixed Damage Resistance +13%, creates a shield that absorbs 42213 damage at a certain rate -->
-		<!-- P. Def. + 5%, Max HP +4509, Damage Received when Immobilized -35%, P./M. Def. +16000 at a certain rate when hit -->
-		<passive_skill id="27878" level="14" /> <!-- Ferios Cloak Enchant Effect -->
-	</option>
-	<option id="40313" name="ferios_cloak_opt">
-		<!-- All Attribute Resistance +38, Fixed Damage Resistance +15%, creates a shield that absorbs 44324 damage at a certain rate -->
-		<!-- P. Def. + 5%, Max HP +4960, Damage Received when Immobilized -36%, P./M. Def. +17000 at a certain rate when hit -->
-		<!-- All Attribute Resistance +38, Fixed Damage Resistance +15%, creates a shield that absorbs 44324 damage at a certain rate -->
-		<!-- P. Def. + 5%, Max HP +4960, Damage Received when Immobilized -36%, P./M. Def. +17000 at a certain rate when hit -->
-		<passive_skill id="27878" level="15" /> <!-- Ferios Cloak Enchant Effect -->
-	</option>
-	<option id="40314" name="ferios_cloak_opt">
-		<!-- All Attribute Resistance +40, Fixed Damage Resistance +16%, creates a shield that absorbs 46540 damage at a certain rate -->
-		<!-- P. Def. + 5%, Max HP +5456, Damage Received when Immobilized -38%, P./M. Def. +17000 at a certain rate when hit -->
-		<!-- All Attribute Resistance +40, Fixed Damage Resistance +16%, creates a shield that absorbs 46540 damage at a certain rate -->
-		<!-- P. Def. + 5%, Max HP +5456, Damage Received when Immobilized -38%, P./M. Def. +17000 at a certain rate when hit -->
-		<passive_skill id="27878" level="16" /> <!-- Ferios Cloak Enchant Effect -->
-	</option>
-	<option id="40315" name="ferios_cloak_opt">
-		<!-- All Attribute Resistance +42, Fixed Damage Resistance +17%, creates a shield that absorbs 48867 damage at a certain rate -->
-		<!-- P. Def. + 5%, Max HP +6002, Damage Received when Immobilized -40%, P./M. Def. +17000 at a certain rate when hit -->
-		<!-- All Attribute Resistance +42, Fixed Damage Resistance +17%, creates a shield that absorbs 48867 damage at a certain rate -->
-		<!-- P. Def. + 5%, Max HP +6002, Damage Received when Immobilized -40%, P./M. Def. +17000 at a certain rate when hit -->
-		<passive_skill id="27878" level="17" /> <!-- Ferios Cloak Enchant Effect -->
-	</option>
-	<option id="40316" name="ferios_cloak_opt">
-		<!-- All Attribute Resistance +44, Fixed Damage Resistance +18%, creates a shield that absorbs 51310 damage at a certain rate -->
-		<!-- P. Def. + 5%, Max HP +6602, Damage Received when Immobilized -42%, P./M. Def. +18000 at a certain rate when hit -->
-		<!-- When hit, P./M. Attack +50% for party members at a certain rate -->
-		<!-- All Attribute Resistance +44, Fixed Damage Resistance +18%, creates a shield that absorbs 51310 damage at a certain rate -->
-		<!-- P. Def. + 5%, Max HP +6602, Damage Received when Immobilized -42%, P./M. Def. +18000 at a certain rate when hit -->
-		<!-- When hit, P./M. Attack +50% for party members at a certain rate -->
-		<active_skill id="27893" level="1" /> <!-- Spirit of Ferios -->
-		<passive_skill id="27878" level="18" /> <!-- Ferios Cloak Enchant Effect -->
-	</option>
-	<option id="40317" name="ferios_cloak_opt">
-		<!-- All Attribute Resistance +46, Fixed Damage Resistance +19%, creates a shield that absorbs 53876 damage at a certain rate -->
-		<!-- P. Def. + 5%, Max HP +7262, Damage Received when Immobilized -44%, P./M. Def. +18000 at a certain rate when hit -->
-		<!-- When hit, P./M. Attack +55% for party members at a certain rate -->
-		<!-- All Attribute Resistance +46, Fixed Damage Resistance +19%, creates a shield that absorbs 53876 damage at a certain rate -->
-		<!-- P. Def. + 5%, Max HP +7262, Damage Received when Immobilized -44%, P./M. Def. +18000 at a certain rate when hit -->
-		<!-- When hit, P./M. Attack +55% for party members at a certain rate -->
-		<active_skill id="27893" level="2" /> <!-- Spirit of Ferios -->
-		<passive_skill id="27878" level="19" /> <!-- Ferios Cloak Enchant Effect -->
-	</option>
-	<option id="40318" name="ferios_cloak_opt">
-		<!-- All Attribute Resistance +50, Fixed Damage Resistance +20%, creates a shield that absorbs 56569 damage at a certain rate -->
-		<!-- P. Def. + 5%, Max HP +7989, Damage Received when Immobilized -50%, P./M. Def. +18000 at a certain rate when hit -->
-		<!-- When hit, P./M. Attack +60% for party members at a certain rate -->
-		<!-- All Attribute Resistance +50, Fixed Damage Resistance +20%, creates a shield that absorbs 56569 damage at a certain rate -->
-		<!-- P. Def. + 5%, Max HP +7989, Damage Received when Immobilized -50%, P./M. Def. +18000 at a certain rate when hit -->
-		<!-- When hit, P./M. Attack +60% for party members at a certain rate -->
-		<active_skill id="27893" level="3" /> <!-- Spirit of Ferios -->
-		<passive_skill id="27878" level="20" /> <!-- Ferios Cloak Enchant Effect -->
-	</option>
-	<option id="40319" name="ferios_cloak_opt">
-		<!-- Active Skill: Blessing of Ferios -->
-		<!-- Active Skill: Blessing of Ferios -->
-		<active_skill id="27885" level="1" /> <!-- Blessing of Ferios -->
-	</option>
-	<option id="40320" name="cloak_opt">
-		<!-- P. Atk. +69 -->
-		<!-- P. Atk. +69 -->
-		<passive_skill id="27895" level="1" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40321" name="cloak_opt">
-		<!-- P. Atk. +82 -->
-		<!-- P. Atk. +82 -->
-		<passive_skill id="27895" level="2" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40322" name="cloak_opt">
-		<!-- P. Atk. +107 -->
-		<!-- P. Atk. +107 -->
-		<passive_skill id="27895" level="3" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40323" name="cloak_opt">
-		<!-- P. Atk. +132 -->
-		<!-- P. Atk. +132 -->
-		<passive_skill id="27895" level="4" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40324" name="cloak_opt">
-		<!-- P. Atk. +157 -->
-		<!-- P. Atk. +157 -->
-		<passive_skill id="27895" level="5" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40325" name="cloak_opt">
-		<!-- P. Atk. +188 -->
-		<!-- P. Atk. +188 -->
-		<passive_skill id="27895" level="6" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40326" name="cloak_opt">
-		<!-- P. Atk. +220 -->
-		<!-- P. Atk. +220 -->
-		<passive_skill id="27895" level="7" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40327" name="cloak_opt">
-		<!-- P. Atk. +251 -->
-		<!-- P. Atk. +251 -->
-		<passive_skill id="27895" level="8" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40328" name="cloak_opt">
-		<!-- P. Atk. +314 -->
-		<!-- P. Atk. +314 -->
-		<passive_skill id="27895" level="9" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40329" name="cloak_opt">
-		<!-- P. Atk. +628 -->
-		<!-- P. Atk. +628 -->
-		<passive_skill id="27895" level="10" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40330" name="cloak_opt">
-		<!-- M. Atk. +74 -->
-		<!-- M. Atk. +74 -->
-		<passive_skill id="27896" level="1" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40331" name="cloak_opt">
-		<!-- M. Atk. +87 -->
-		<!-- M. Atk. +87 -->
-		<passive_skill id="27896" level="2" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40332" name="cloak_opt">
-		<!-- M. Atk. +114 -->
-		<!-- M. Atk. +114 -->
-		<passive_skill id="27896" level="3" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40333" name="cloak_opt">
-		<!-- M. Atk. +141 -->
-		<!-- M. Atk. +141 -->
-		<passive_skill id="27896" level="4" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40334" name="cloak_opt">
-		<!-- M. Atk. +168 -->
-		<!-- M. Atk. +168 -->
-		<passive_skill id="27896" level="5" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40335" name="cloak_opt">
-		<!-- M. Atk. +201 -->
-		<!-- M. Atk. +201 -->
-		<passive_skill id="27896" level="6" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40336" name="cloak_opt">
-		<!-- M. Atk. +235 -->
-		<!-- M. Atk. +235 -->
-		<passive_skill id="27896" level="7" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40337" name="cloak_opt">
-		<!-- M. Atk. +269 -->
-		<!-- M. Atk. +269 -->
-		<passive_skill id="27896" level="8" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40338" name="cloak_opt">
-		<!-- M. Atk. +336 -->
-		<!-- M. Atk. +336 -->
-		<passive_skill id="27896" level="9" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40339" name="cloak_opt">
-		<!-- M. Atk. +672 -->
-		<!-- M. Atk. +672 -->
-		<passive_skill id="27896" level="10" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40340" name="cloak_opt">
-		<!-- Atk. Spd. +10 -->
-		<!-- Atk. Spd. +10 -->
-		<passive_skill id="27897" level="1" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40341" name="cloak_opt">
-		<!-- Atk. Spd. +12 -->
-		<!-- Atk. Spd. +12 -->
-		<passive_skill id="27897" level="2" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40342" name="cloak_opt">
-		<!-- Atk. Spd. +15 -->
-		<!-- Atk. Spd. +15 -->
-		<passive_skill id="27897" level="3" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40343" name="cloak_opt">
-		<!-- Atk. Spd. +19 -->
-		<!-- Atk. Spd. +19 -->
-		<passive_skill id="27897" level="4" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40344" name="cloak_opt">
-		<!-- Atk. Spd. +23 -->
-		<!-- Atk. Spd. +23 -->
-		<passive_skill id="27897" level="5" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40345" name="cloak_opt">
-		<!-- Atk. Spd. +27 -->
-		<!-- Atk. Spd. +27 -->
-		<passive_skill id="27897" level="6" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40346" name="cloak_opt">
-		<!-- Atk. Spd. +32 -->
-		<!-- Atk. Spd. +32 -->
-		<passive_skill id="27897" level="7" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40347" name="cloak_opt">
-		<!-- Atk. Spd. +36 -->
-		<!-- Atk. Spd. +36 -->
-		<passive_skill id="27897" level="8" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40348" name="cloak_opt">
-		<!-- Atk. Spd. +45 -->
-		<!-- Atk. Spd. +45 -->
-		<passive_skill id="27897" level="9" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40349" name="cloak_opt">
-		<!-- Atk. Spd. +90 -->
-		<!-- Atk. Spd. +90 -->
-		<passive_skill id="27897" level="10" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40350" name="cloak_opt">
-		<!-- Casting Spd. +10 -->
-		<!-- Casting Spd. +10 -->
-		<passive_skill id="27898" level="1" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40351" name="cloak_opt">
-		<!-- Casting Spd. +12 -->
-		<!-- Casting Spd. +12 -->
-		<passive_skill id="27898" level="2" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40352" name="cloak_opt">
-		<!-- Casting Spd. +15 -->
-		<!-- Casting Spd. +15 -->
-		<passive_skill id="27898" level="3" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40353" name="cloak_opt">
-		<!-- Casting Spd. +19 -->
-		<!-- Casting Spd. +19 -->
-		<passive_skill id="27898" level="4" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40354" name="cloak_opt">
-		<!-- Casting Spd. +23 -->
-		<!-- Casting Spd. +23 -->
-		<passive_skill id="27898" level="5" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40355" name="cloak_opt">
-		<!-- Casting Spd. +27 -->
-		<!-- Casting Spd. +27 -->
-		<passive_skill id="27898" level="6" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40356" name="cloak_opt">
-		<!-- Casting Spd. +32 -->
-		<!-- Casting Spd. +32 -->
-		<passive_skill id="27898" level="7" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40357" name="cloak_opt">
-		<!-- Casting Spd. +36 -->
-		<!-- Casting Spd. +36 -->
-		<passive_skill id="27898" level="8" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40358" name="cloak_opt">
-		<!-- Casting Spd. +45 -->
-		<!-- Casting Spd. +45 -->
-		<passive_skill id="27898" level="9" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40359" name="cloak_opt">
-		<!-- Casting Spd. +90 -->
-		<!-- Casting Spd. +90 -->
-		<passive_skill id="27898" level="10" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40360" name="cloak_opt">
-		<!-- P. Accuracy +1 -->
-		<!-- P. Accuracy +1 -->
-		<passive_skill id="27899" level="1" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40361" name="cloak_opt">
-		<!-- P. Accuracy +2 -->
-		<!-- P. Accuracy +2 -->
-		<passive_skill id="27899" level="2" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40362" name="cloak_opt">
-		<!-- P. Accuracy +3 -->
-		<!-- P. Accuracy +3 -->
-		<passive_skill id="27899" level="3" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40363" name="cloak_opt">
-		<!-- P. Accuracy +4 -->
-		<!-- P. Accuracy +4 -->
-		<passive_skill id="27899" level="4" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40364" name="cloak_opt">
-		<!-- P. Accuracy +5 -->
-		<!-- P. Accuracy +5 -->
-		<passive_skill id="27899" level="5" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40365" name="cloak_opt">
-		<!-- M. Accuracy +1 -->
-		<!-- M. Accuracy +1 -->
-		<passive_skill id="27900" level="1" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40366" name="cloak_opt">
-		<!-- M. Accuracy +2 -->
-		<!-- M. Accuracy +2 -->
-		<passive_skill id="27900" level="2" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40367" name="cloak_opt">
-		<!-- M. Accuracy +3 -->
-		<!-- M. Accuracy +3 -->
-		<passive_skill id="27900" level="3" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40368" name="cloak_opt">
-		<!-- M. Accuracy +4 -->
-		<!-- M. Accuracy +4 -->
-		<passive_skill id="27900" level="4" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40369" name="cloak_opt">
-		<!-- M. Accuracy +5 -->
-		<!-- M. Accuracy +5 -->
-		<passive_skill id="27900" level="5" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40370" name="cloak_opt">
-		<!-- Max HP +99 -->
-		<!-- Max HP +99 -->
-		<passive_skill id="27901" level="1" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40371" name="cloak_opt">
-		<!-- Max HP +117 -->
-		<!-- Max HP +117 -->
-		<passive_skill id="27901" level="2" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40372" name="cloak_opt">
-		<!-- Max HP +153 -->
-		<!-- Max HP +153 -->
-		<passive_skill id="27901" level="3" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40373" name="cloak_opt">
-		<!-- Max HP +189 -->
-		<!-- Max HP +189 -->
-		<passive_skill id="27901" level="4" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40374" name="cloak_opt">
-		<!-- Max HP +225 -->
-		<!-- Max HP +225 -->
-		<passive_skill id="27901" level="5" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40375" name="cloak_opt">
-		<!-- Max HP +270 -->
-		<!-- Max HP +270 -->
-		<passive_skill id="27901" level="6" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40376" name="cloak_opt">
-		<!-- Max HP +315 -->
-		<!-- Max HP +315 -->
-		<passive_skill id="27901" level="7" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40377" name="cloak_opt">
-		<!-- Max HP +360 -->
-		<!-- Max HP +360 -->
-		<passive_skill id="27901" level="8" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40378" name="cloak_opt">
-		<!-- Max HP +450 -->
-		<!-- Max HP +450 -->
-		<passive_skill id="27901" level="9" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40379" name="cloak_opt">
-		<!-- Max HP +900 -->
-		<!-- Max HP +900 -->
-		<passive_skill id="27901" level="10" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40380" name="cloak_opt">
-		<!-- Max MP +99 -->
-		<!-- Max MP +99 -->
-		<passive_skill id="27902" level="1" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40381" name="cloak_opt">
-		<!-- Max MP +117 -->
-		<!-- Max MP +117 -->
-		<passive_skill id="27902" level="2" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40382" name="cloak_opt">
-		<!-- Max MP +153 -->
-		<!-- Max MP +153 -->
-		<passive_skill id="27902" level="3" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40383" name="cloak_opt">
-		<!-- Max MP +189 -->
-		<!-- Max MP +189 -->
-		<passive_skill id="27902" level="4" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40384" name="cloak_opt">
-		<!-- Max MP +225 -->
-		<!-- Max MP +225 -->
-		<passive_skill id="27902" level="5" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40385" name="cloak_opt">
-		<!-- Max MP +270 -->
-		<!-- Max MP +270 -->
-		<passive_skill id="27902" level="6" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40386" name="cloak_opt">
-		<!-- Max MP +315 -->
-		<!-- Max MP +315 -->
-		<passive_skill id="27902" level="7" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40387" name="cloak_opt">
-		<!-- Max MP +360 -->
-		<!-- Max MP +360 -->
-		<passive_skill id="27902" level="8" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40388" name="cloak_opt">
-		<!-- Max MP +450 -->
-		<!-- Max MP +450 -->
-		<passive_skill id="27902" level="9" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40389" name="cloak_opt">
-		<!-- Max MP +900 -->
-		<!-- Max MP +900 -->
-		<passive_skill id="27902" level="10" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40390" name="cloak_opt">
-		<!-- Max CP +99 -->
-		<!-- Max CP +99 -->
-		<passive_skill id="27903" level="1" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40391" name="cloak_opt">
-		<!-- Max CP +117 -->
-		<!-- Max CP +117 -->
-		<passive_skill id="27903" level="2" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40392" name="cloak_opt">
-		<!-- Max CP +153 -->
-		<!-- Max CP +153 -->
-		<passive_skill id="27903" level="3" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40393" name="cloak_opt">
-		<!-- Max CP +189 -->
-		<!-- Max CP +189 -->
-		<passive_skill id="27903" level="4" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40394" name="cloak_opt">
-		<!-- Max CP +225 -->
-		<!-- Max CP +225 -->
-		<passive_skill id="27903" level="5" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40395" name="cloak_opt">
-		<!-- Max CP +270 -->
-		<!-- Max CP +270 -->
-		<passive_skill id="27903" level="6" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40396" name="cloak_opt">
-		<!-- Max CP +315 -->
-		<!-- Max CP +315 -->
-		<passive_skill id="27903" level="7" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40397" name="cloak_opt">
-		<!-- Max CP +360 -->
-		<!-- Max CP +360 -->
-		<passive_skill id="27903" level="8" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40398" name="cloak_opt">
-		<!-- Max CP +450 -->
-		<!-- Max CP +450 -->
-		<passive_skill id="27903" level="9" /> <!-- Empire Cloak Augmentation -->
-	</option>
-	<option id="40399" name="cloak_opt">
-		<!-- Max CP +900 -->
-		<!-- Max CP +900 -->
-		<passive_skill id="27903" level="10" /> <!-- Empire Cloak Augmentation -->
+	<option id="40300" name="option_id_40300">
+		<!-- P. Def. +21.64 -->
+		<!-- M. Accuracy +1.64 -->
+	</option>
+	<option id="40301" name="option_id_40301">
+		<!-- P. Def. +21.64 -->
+		<!-- M. Skill Critical Rate +13.5 -->
+	</option>
+	<option id="40302" name="option_id_40302">
+		<!-- M. Def. +18.35. -->
+		<!-- Basic Critical Damage +20.66 -->
+	</option>
+	<option id="40303" name="option_id_40303">
+		<!-- M. Def. +18.35 -->
+		<!-- M. Skill Critical Damage +24.24 -->
+	</option>
+	<option id="40304" name="option_id_40304">
+		<!-- M. Def. +18.35 -->
+		<!-- M. Evasion +1.64 -->
+	</option>
+	<option id="40305" name="option_id_40305">
+		<!-- M. Def. +18.35 -->
+		<!-- M. Accuracy +1.64 -->
+	</option>
+	<option id="40306" name="option_id_40306">
+		<!-- M. Def. +18.35 -->
+		<!-- M. Skill Critical Rate +13.5 -->
+	</option>
+	<option id="40307" name="option_id_40307">
+		<!-- Max HP +79.67 -->
+		<!-- Basic Critical Damage +20.66 -->
+	</option>
+	<option id="40308" name="option_id_40308">
+		<!-- Max HP +79.67 -->
+		<!-- M. Skill Critical Damage +24.24 -->
+	</option>
+	<option id="40309" name="option_id_40309">
+		<!-- Max HP +79.67 -->
+		<!-- M. Evasion +1.64 -->
+	</option>
+	<option id="40310" name="option_id_40310">
+		<!-- Max HP +79.67 -->
+		<!-- M. Accuracy +1.64 -->
+	</option>
+	<option id="40311" name="option_id_40311">
+		<!-- Max HP +79.67 -->
+		<!-- M. Skill Critical Rate +13.5 -->
+	</option>
+	<option id="40312" name="option_id_40312">
+		<!-- Max MP +26.16 -->
+		<!-- Basic Critical Damage +20.66 -->
+	</option>
+	<option id="40313" name="option_id_40313">
+		<!-- Max MP +26.16 -->
+		<!-- M. Skill Critical Damage +24.24 -->
+	</option>
+	<option id="40314" name="option_id_40314">
+		<!-- Max MP +26.16 -->
+		<!-- M. Evasion +1.64 -->
+	</option>
+	<option id="40315" name="option_id_40315">
+		<!-- Max MP +26.16 -->
+		<!-- M. Accuracy +1.64 -->
+	</option>
+	<option id="40316" name="option_id_40316">
+		<!-- Max MP +26.16 -->
+		<!-- M. Skill Critical Rate +13.5 -->
+	</option>
+	<option id="40317" name="option_id_40317">
+		<!-- Max CP +143.4. -->
+		<!-- Basic Critical Damage +20.66 -->
+	</option>
+	<option id="40318" name="option_id_40318">
+		<!-- Max CP +143.4 -->
+		<!-- M. Skill Critical Damage +24.24 -->
+	</option>
+	<option id="40319" name="option_id_40319">
+		<!-- Max CP +143.4 -->
+		<!-- M. Evasion +1.64 -->
+	</option>
+	<option id="40320" name="option_id_40320">
+		<!-- Max CP +143.4 -->
+		<!-- M. Accuracy +1.64 -->
+	</option>
+	<option id="40321" name="option_id_40321">
+		<!-- Max CP +143.4 -->
+		<!-- M. Skill Critical Rate +13.5 -->
+	</option>
+	<option id="40322" name="option_id_40322">
+		<!-- P. Atk. +14.76 -->
+		<!-- Basic Critical Damage +20.66 -->
+	</option>
+	<option id="40323" name="option_id_40323">
+		<!-- P. Atk. +14.76 -->
+		<!-- M. Skill Critical Damage +24.24 -->
+	</option>
+	<option id="40324" name="option_id_40324">
+		<!-- P. Atk. +14.76 -->
+		<!-- M. Evasion +1.64 -->
+	</option>
+	<option id="40325" name="option_id_40325">
+		<!-- P. Atk. +14.76 -->
+		<!-- M. Accuracy +1.64 -->
+	</option>
+	<option id="40326" name="option_id_40326">
+		<!-- P. Atk. +14.76 -->
+		<!-- M. Skill Critical Rate +13.5 -->
+	</option>
+	<option id="40327" name="option_id_40327">
+		<!-- Basic Critical Damage +20.66 -->
+		<!-- M. Skill Critical Damage +24.24 -->
+	</option>
+	<option id="40328" name="option_id_40328">
+		<!-- Basic Critical Damage +20.66 -->
+		<!-- HP Recovery Rate +0.32 -->
+	</option>
+	<option id="40329" name="option_id_40329">
+		<!-- Basic Critical Damage +20.66 -->
+		<!-- MP Recovery Rate +0.14 -->
+	</option>
+	<option id="40330" name="option_id_40330">
+		<!-- Basic Critical Damage +20.66 -->
+		<!-- CP Recovery Rate +0.32 -->
+	</option>
+	<option id="40331" name="option_id_40331">
+		<!-- Basic Critical Damage +20.66 -->
+		<!-- P. Evasion +1.64 -->
+	</option>
+	<option id="40332" name="option_id_40332">
+		<!-- Basic Critical Damage +20.66 -->
+		<!-- P. Accuracy +1.64 -->
+	</option>
+	<option id="40333" name="option_id_40333">
+		<!-- Basic Critical Damage +20.66 -->
+		<!-- Basic Critical Rate +12.3 -->
+	</option>
+	<option id="40334" name="option_id_40334">
+		<!-- Basic Critical Damage +20.66 -->
+		<!-- M. Evasion +1.64 -->
+	</option>
+	<option id="40335" name="option_id_40335">
+		<!-- Basic Critical Damage +20.66 -->
+		<!-- M. Accuracy +1.64 -->
+	</option>
+	<option id="40336" name="option_id_40336">
+		<!-- Basic Critical Damage +20.66 -->
+		<!-- M. Skill Critical Rate +13.5 -->
+	</option>
+	<option id="40337" name="option_id_40337">
+		<!-- M. Atk. +18.56. -->
+		<!-- Basic Critical Damage +20.66 -->
+	</option>
+	<option id="40338" name="option_id_40338">
+		<!-- M. Atk. +18.56. -->
+		<!-- M. Skill Critical Damage +24.24 -->
+	</option>
+	<option id="40339" name="option_id_40339">
+		<!-- M. Atk. +18.56 -->
+		<!-- M. Evasion +1.64 -->
+	</option>
+	<option id="40340" name="option_id_40340">
+		<!-- M. Atk. +18.56. -->
+		<!-- M. Accuracy +1.64 -->
+	</option>
+	<option id="40341" name="option_id_40341">
+		<!-- M. Atk. +18.56. -->
+		<!-- M. Skill Critical Rate +13.5 -->
+	</option>
+	<option id="40342" name="option_id_40342">
+		<!-- M. Skill Critical Damage +24.24 -->
+		<!-- HP Recovery Rate +0.14 -->
+	</option>
+	<option id="40343" name="option_id_40343">
+		<!-- M. Skill Critical Damage +24.24 -->
+		<!-- MP Recovery Rate +0.32 -->
+	</option>
+	<option id="40344" name="option_id_40344">
+		<!-- M. Skill Critical Damage +24.24 -->
+		<!-- CP Recovery Rate +1.64 -->
+	</option>
+	<option id="40345" name="option_id_40345">
+		<!-- M. Skill Critical Damage +24.24 -->
+		<!-- P. Evasion +1.64 -->
+	</option>
+	<option id="40346" name="option_id_40346">
+		<!-- M. Skill Critical Damage +24.24 -->
+		<!-- P. Accuracy +1.23 -->
+	</option>
+	<option id="40347" name="option_id_40347">
+		<!-- M. Skill Critical Damage +24.24 -->
+		<!-- Basic Critical Rate +16.4 -->
+	</option>
+	<option id="40348" name="option_id_40348">
+		<!-- M. Skill Critical Damage +24.24 -->
+		<!-- M. Evasion +1.64 -->
+	</option>
+	<option id="40349" name="option_id_40349">
+		<!-- M. Skill Critical Damage +24.24 -->
+		<!-- M. Accuracy +1.64 -->
+	</option>
+	<option id="40350" name="option_id_40350">
+		<!-- M. Skill Critical Damage +24.24 -->
+		<!-- M. Skill Critical Rate +13.5 -->
+	</option>
+	<option id="40351" name="option_id_40351">
+		<!-- HP Recovery Rate +0.35 -->
+		<!-- M. Evasion +1.64 -->
+	</option>
+	<option id="40352" name="option_id_40352">
+		<!-- HP Recovery Rate +0.35 -->
+		<!-- M. Accuracy +1.64 -->
+	</option>
+	<option id="40353" name="option_id_40353">
+		<!-- HP Recovery Rate +0.35 -->
+		<!-- M. Skill Critical Rate +13.5 -->
+	</option>
+	<option id="40354" name="option_id_40354">
+		<!-- MP Recovery Rate +0.15 -->
+		<!-- M. Evasion +1.64 -->
+	</option>
+	<option id="40355" name="option_id_40355">
+		<!-- MP Recovery Rate +0.15 -->
+		<!-- M. Accuracy +1.64 -->
+	</option>
+	<option id="40356" name="option_id_40356">
+		<!-- MP Recovery Rate +0.15 -->
+		<!-- M. Skill Critical Rate +13.5 -->
+	</option>
+	<option id="40357" name="option_id_40357">
+		<!-- CP Recovery Rate +0.35 -->
+		<!-- M. Evasion +1.64 -->
+	</option>
+	<option id="40358" name="option_id_40358">
+		<!-- CP Recovery Rate +0.35 -->
+		<!-- M. Accuracy +1.64 -->
+	</option>
+	<option id="40359" name="option_id_40359">
+		<!-- CP Recovery Rate +0.35 -->
+		<!-- M. Skill Critical Rate +13.5 -->
+	</option>
+	<option id="40360" name="option_id_40360">
+		<!-- P. Evasion +1.75 -->
+		<!-- M. Evasion +1.64 -->
+	</option>
+	<option id="40361" name="option_id_40361">
+		<!-- P. Evasion +1.75 -->
+		<!-- M. Accuracy +1.64 -->
+	</option>
+	<option id="40362" name="option_id_40362">
+		<!-- P. Evasion +1.75 -->
+		<!-- M. Skill Critical Rate +13.5 -->
+	</option>
+	<option id="40363" name="option_id_40363">
+		<!-- P. Accuracy +1.75 -->
+		<!-- M. Skill Critical Rate +13.5 -->
+	</option>
+	<option id="40364" name="option_id_40364">
+		<!-- M. Accuracy +1.75 -->
+		<!-- M. Skill Critical Rate +13.5 -->
+	</option>
+	<option id="40365" name="option_id_40365">
+		<!-- Basic Critical Damage +8.75 -->
+	</option>
+	<option id="40366" name="option_id_40366">
+		<!-- M. Skill Critical Damage +10.21 -->
+	</option>
+	<option id="40367" name="option_id_40367">
+		<!-- M. Evasion +1.04 -->
+	</option>
+	<option id="40368" name="option_id_40368">
+		<!-- M. Accuracy +1.04 -->
+	</option>
+	<option id="40369" name="option_id_40369">
+		<!-- M. Skill Critical Rate +11.6 -->
+	</option>
+	<option id="40370" name="option_id_40370">
+		<!-- P. Def. +6.07 -->
+		<!-- Basic Critical Damage +4.12 -->
+	</option>
+	<option id="40371" name="option_id_40371">
+		<!-- P. Def. +6.07 -->
+		<!-- M. Skill Critical Damage +4.73 -->
+	</option>
+	<option id="40372" name="option_id_40372">
+		<!-- P. Def. +6.07 -->
+		<!-- M. Evasion +0.49 -->
+	</option>
+	<option id="40373" name="option_id_40373">
+		<!-- P. Def. +6.07 -->
+		<!-- M. Accuracy +0.49 -->
+	</option>
+	<option id="40374" name="option_id_40374">
+		<!-- P. Def. +6.07 -->
+		<!-- M. Skill Critical Rate +0.5 -->
+	</option>
+	<option id="40375" name="option_id_40375">
+		<!-- M. Def. +4.83. -->
+		<!-- Basic Critical Damage +4.12 -->
+	</option>
+	<option id="40376" name="option_id_40376">
+		<!-- M. Def. +4.83 -->
+		<!-- M. Skill Critical Damage +4.73 -->
+	</option>
+	<option id="40377" name="option_id_40377">
+		<!-- M. Def. +4.83 -->
+		<!-- M. Evasion +0.49 -->
+	</option>
+	<option id="40378" name="option_id_40378">
+		<!-- M. Def. +4.83 -->
+		<!-- M. Accuracy +0.49 -->
+	</option>
+	<option id="40379" name="option_id_40379">
+		<!-- M. Def. +4.83 -->
+		<!-- M. Skill Critical Rate +0.5 -->
+	</option>
+	<option id="40380" name="option_id_40380">
+		<!-- Max HP +24.26 -->
+		<!-- Basic Critical Damage +4.12 -->
+	</option>
+	<option id="40381" name="option_id_40381">
+		<!-- Max HP +24.26 -->
+		<!-- M. Skill Critical Damage +4.73 -->
+	</option>
+	<option id="40382" name="option_id_40382">
+		<!-- Max HP +24.26 -->
+		<!-- M. Evasion +0.49 -->
+	</option>
+	<option id="40383" name="option_id_40383">
+		<!-- Max HP +24.26 -->
+		<!-- M. Accuracy +0.49 -->
+	</option>
+	<option id="40384" name="option_id_40384">
+		<!-- Max HP +24.26 -->
+		<!-- M. Skill Critical Rate +0.5 -->
+	</option>
+	<option id="40385" name="option_id_40385">
+		<!-- Max MP +7.7. -->
+		<!-- Basic Critical Damage +4.12 -->
+	</option>
+	<option id="40386" name="option_id_40386">
+		<!-- Max MP +7.7 -->
+		<!-- M. Skill Critical Damage +4.73 -->
+	</option>
+	<option id="40387" name="option_id_40387">
+		<!-- Max MP +7.7 -->
+		<!-- M. Evasion +0.49 -->
+	</option>
+	<option id="40388" name="option_id_40388">
+		<!-- Max MP +7.7 -->
+		<!-- M. Accuracy +0.49 -->
+	</option>
+	<option id="40389" name="option_id_40389">
+		<!-- Max MP +7.7 -->
+		<!-- M. Skill Critical Rate +0.5 -->
+	</option>
+	<option id="40390" name="option_id_40390">
+		<!-- Max CP +33.51. -->
+		<!-- Basic Critical Damage +4.12 -->
+	</option>
+	<option id="40391" name="option_id_40391">
+		<!-- Max CP +33.51. -->
+		<!-- M. Skill Critical Damage +4.73 -->
+	</option>
+	<option id="40392" name="option_id_40392">
+		<!-- Max CP +33.51 -->
+		<!-- M. Evasion +0.49 -->
+	</option>
+	<option id="40393" name="option_id_40393">
+		<!-- Max CP +33.51. -->
+		<!-- M. Accuracy +0.49 -->
+	</option>
+	<option id="40394" name="option_id_40394">
+		<!-- Max CP +33.51. -->
+		<!-- M. Skill Critical Rate +0.5 -->
+	</option>
+	<option id="40395" name="option_id_40395">
+		<!-- P. Atk. +3.09 -->
+		<!-- Basic Critical Damage +4.12 -->
+	</option>
+	<option id="40396" name="option_id_40396">
+		<!-- P. Atk. +3.09 -->
+		<!-- M. Skill Critical Damage +4.73 -->
+	</option>
+	<option id="40397" name="option_id_40397">
+		<!-- P. Atk. +3.09 -->
+		<!-- M. Evasion +0.49 -->
+	</option>
+	<option id="40398" name="option_id_40398">
+		<!-- P. Atk. +3.09 -->
+		<!-- M. Accuracy +0.49 -->
+	</option>
+	<option id="40399" name="option_id_40399">
+		<!-- P. Atk. +3.09 -->
+		<!-- M. Skill Critical Rate +0.5 -->
 	</option>
 </list>

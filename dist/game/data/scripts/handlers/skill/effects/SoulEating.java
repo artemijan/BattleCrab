@@ -16,20 +16,21 @@
  */
 package handlers.skill.effects;
 
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Playable;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.effects.AbstractEffect;
-import org.l2jmobius.gameserver.model.events.EventType;
-import org.l2jmobius.gameserver.model.events.holders.actor.player.OnPlayableExpChanged;
-import org.l2jmobius.gameserver.model.events.listeners.ConsumerEventListener;
-import org.l2jmobius.gameserver.model.item.instance.Item;
-import org.l2jmobius.gameserver.model.skill.Skill;
-import org.l2jmobius.gameserver.model.stats.Stat;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Playable;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
+import org.l2jmobius.gameserver.mechanics.effects.AbstractEffect;
+import org.l2jmobius.gameserver.mechanics.events.EventType;
+import org.l2jmobius.gameserver.mechanics.events.holders.actor.player.OnPlayableExpChanged;
+import org.l2jmobius.gameserver.mechanics.events.listeners.ConsumerEventListener;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.skill.enums.SoulType;
+import org.l2jmobius.gameserver.mechanics.stats.Stat;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 import org.l2jmobius.gameserver.network.serverpackets.ExSpawnEmitter;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * Soul Eating effect implementation.
@@ -37,11 +38,13 @@ import org.l2jmobius.gameserver.network.serverpackets.ExSpawnEmitter;
  */
 public class SoulEating extends AbstractEffect
 {
+	private final SoulType _type;
 	private final int _expNeeded;
 	private final Double _maxSouls;
 	
 	public SoulEating(StatSet params)
 	{
+		_type = params.getEnum("type", SoulType.class, SoulType.LIGHT);
 		_expNeeded = params.getInt("expNeeded");
 		_maxSouls = params.getDouble("maxSouls");
 	}
@@ -77,13 +80,13 @@ public class SoulEating extends AbstractEffect
 		{
 			final Player player = playable.asPlayer();
 			final int maxSouls = (int) player.getStat().getValue(Stat.MAX_SOULS, 0);
-			if (player.getChargedSouls() >= maxSouls)
+			if (player.getChargedSouls(_type) >= maxSouls)
 			{
-				playable.sendPacket(SystemMessageId.SOUL_CANNOT_BE_ABSORBED_ANYMORE);
+				playable.sendPacket(SystemMessageId.YOU_CANNOT_ABSORB_MORE_SOULS);
 				return;
 			}
 			
-			player.increaseSouls(1);
+			player.increaseSouls(1, _type);
 			
 			if ((player.getTarget() != null) && player.getTarget().isNpc())
 			{

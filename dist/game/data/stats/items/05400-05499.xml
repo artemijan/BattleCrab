@@ -1,67 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/items.xsd">
-	<item id="5400" name="Recipe: Sealed Red Flame Gloves(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Red Flame Gloves. Requires Create Item - Skill Lv. 7. The success rate is 60%. -->
-		<set name="icon" val="icon.etc_recipe_violet_i00" />
-		<set name="default_action" val="RECIPE" />
-		<set name="etcitem_type" val="RECIPE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="30" />
-		<set name="price" val="23200" />
-		<set name="commissionItemType" val="RECIPE" />
-		<set name="is_stackable" val="true" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
-	</item>
-	<item id="5401" name="Recipe: Sealed Red Flame Gloves" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Red Flame Gloves. Requires Create Item - Skill Lv. 7. The success rate is 100%. -->
-		<set name="icon" val="icon.etc_recipe_violet_i00" />
-		<set name="default_action" val="RECIPE" />
-		<set name="etcitem_type" val="RECIPE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="30" />
-		<set name="price" val="23200" />
-		<set name="commissionItemType" val="RECIPE" />
-		<set name="is_stackable" val="true" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
-	</item>
-	<item id="5402" name="Recipe: Sealed Phoenix Gloves(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Phoenix Gloves. Requires Create Item - Skill Lv. 7. The success rate is 60%. -->
-		<set name="icon" val="icon.etc_recipe_violet_i00" />
-		<set name="default_action" val="RECIPE" />
-		<set name="etcitem_type" val="RECIPE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="30" />
-		<set name="price" val="23200" />
-		<set name="commissionItemType" val="RECIPE" />
-		<set name="is_stackable" val="true" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
-	</item>
-	<item id="5403" name="Recipe: Sealed Phoenix Gloves" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Phoenix Gloves. Requires Create Item - Skill Lv. 7. The success rate is 100%. -->
-		<set name="icon" val="icon.etc_recipe_violet_i00" />
-		<set name="default_action" val="RECIPE" />
-		<set name="etcitem_type" val="RECIPE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="30" />
-		<set name="price" val="23200" />
-		<set name="commissionItemType" val="RECIPE" />
-		<set name="is_stackable" val="true" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
-	</item>
-	<item id="5404" name="Recipe: Sealed Gauntlets of Nightmare(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Gauntlets of Nightmare. Requires Create Item - Skill Lv. 8. The success rate is 60%. -->
+	<item id="5404" name="Recipe: Sealed Gauntlets of Nightmare (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Sealed Gauntlets of Nightmare. Requires Create Item Lv. 8. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -73,12 +13,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5405" name="Recipe: Sealed Gauntlets of Nightmare" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Gauntlets of Nightmare. Requires Create Item - Skill Lv. 8. The success rate is 100%. -->
+	<item id="5405" name="Recipe: Sealed Gauntlets of Nightmare (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Sealed Gauntlets of Nightmare. Requires Create Item Lv. 8. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -90,12 +27,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5406" name="Recipe: Sealed Majestic Gauntlets(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Majestic Gauntlets. Requires Create Item - Skill Lv. 8. The success rate is 60%. -->
+	<item id="5406" name="Recipe: Sealed Majestic Gauntlets (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Sealed Majestic Gauntlets. Requires Create Item Lv. 8. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -107,12 +41,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5407" name="Recipe: Sealed Majestic Gauntlets" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Majestic Gauntlets. Requires Create Item - Skill Lv. 8. The success rate is 100%. -->
+	<item id="5407" name="Recipe: Sealed Majestic Gauntlets (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Sealed Majestic Gauntlets. Requires Create Item Lv. 8. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -124,132 +55,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5408" name="Recipe: Sealed Dark Legion Gloves(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Dark Legion Gloves. Requires Create Item - Skill Lv. 8. The success rate is 60%. -->
-		<set name="icon" val="icon.etc_recipe_violet_i00" />
-		<set name="default_action" val="RECIPE" />
-		<set name="etcitem_type" val="RECIPE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="30" />
-		<set name="price" val="35200" />
-		<set name="commissionItemType" val="RECIPE" />
-		<set name="is_stackable" val="true" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
-	</item>
-	<item id="5409" name="Recipe: Sealed Dark Legion Gloves" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Dark Legion Gloves. Requires Create Item - Skill Lv. 8. The success rate is 100%. -->
-		<set name="icon" val="icon.etc_recipe_violet_i00" />
-		<set name="default_action" val="RECIPE" />
-		<set name="etcitem_type" val="RECIPE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="30" />
-		<set name="price" val="35200" />
-		<set name="commissionItemType" val="RECIPE" />
-		<set name="is_stackable" val="true" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
-	</item>
-	<item id="5410" name="Recipe: Sealed Gloves of Phantom(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Gloves of Phantom. Requires Create Item - Skill Lv. 8. The success rate is 60%. -->
-		<set name="icon" val="icon.etc_recipe_violet_i00" />
-		<set name="default_action" val="RECIPE" />
-		<set name="etcitem_type" val="RECIPE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="30" />
-		<set name="price" val="35200" />
-		<set name="commissionItemType" val="RECIPE" />
-		<set name="is_stackable" val="true" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
-	</item>
-	<item id="5411" name="Recipe: Sealed Gloves of Phantom" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Gloves of Phantom. Requires Create Item - Skill Lv. 8. The success rate is 100%. -->
-		<set name="icon" val="icon.etc_recipe_violet_i00" />
-		<set name="default_action" val="RECIPE" />
-		<set name="etcitem_type" val="RECIPE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="30" />
-		<set name="price" val="35200" />
-		<set name="commissionItemType" val="RECIPE" />
-		<set name="is_stackable" val="true" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
-	</item>
-	<item id="5412" name="Recipe: Sealed Cerberus Gloves(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Cerberus Gloves. Requires Create Item - Skill Lv. 8. The success rate is 60%. -->
-		<set name="icon" val="icon.etc_recipe_violet_i00" />
-		<set name="default_action" val="RECIPE" />
-		<set name="etcitem_type" val="RECIPE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="30" />
-		<set name="price" val="35200" />
-		<set name="commissionItemType" val="RECIPE" />
-		<set name="is_stackable" val="true" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
-	</item>
-	<item id="5413" name="Recipe: Sealed Cerberus Gloves" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Cerberus Gloves. Requires Create Item - Skill Lv. 8. The success rate is 100%. -->
-		<set name="icon" val="icon.etc_recipe_violet_i00" />
-		<set name="default_action" val="RECIPE" />
-		<set name="etcitem_type" val="RECIPE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="30" />
-		<set name="price" val="35200" />
-		<set name="commissionItemType" val="RECIPE" />
-		<set name="is_stackable" val="true" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
-	</item>
-	<item id="5414" name="Recipe: Sealed Dasparion's Gloves(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Dasparion's Gloves. Requires Create Item - Skill Lv. 8. The success rate is 60%. -->
-		<set name="icon" val="icon.etc_recipe_violet_i00" />
-		<set name="default_action" val="RECIPE" />
-		<set name="etcitem_type" val="RECIPE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="30" />
-		<set name="price" val="35200" />
-		<set name="commissionItemType" val="RECIPE" />
-		<set name="is_stackable" val="true" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
-	</item>
-	<item id="5415" name="Recipe: Sealed Dasparion's Gloves" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Dasparion's Gloves. Requires Create Item - Skill Lv. 8. The success rate is 100%. -->
-		<set name="icon" val="icon.etc_recipe_violet_i00" />
-		<set name="default_action" val="RECIPE" />
-		<set name="etcitem_type" val="RECIPE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="30" />
-		<set name="price" val="35200" />
-		<set name="commissionItemType" val="RECIPE" />
-		<set name="is_stackable" val="true" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
-	</item>
-	<item id="5416" name="Recipe: Sealed Dark Crystal Breastplate(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Dark Crystal Breastplate. Requires Create Item - Skill Lv. 7. The success rate is 60%. -->
+	<item id="5416" name="Recipe: Sealed Dark Crystal Breastplate (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Sealed Dark Crystal Breastplate. Requires Create Item Lv. 7. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -261,12 +69,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5417" name="Recipe: Sealed Dark Crystal Breastplate" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Dark Crystal Breastplate. Requires Create Item - Skill Lv. 7. The success rate is 100%. -->
+	<item id="5417" name="Recipe: Sealed Dark Crystal Breastplate (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Sealed Dark Crystal Breastplate. Requires Create Item Lv. 7. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -278,12 +83,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5418" name="Recipe: Sealed Tallum Plate Armor(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Tallum Plate Armor. Requires Create Item - Skill Lv. 7. The success rate is 60%. -->
+	<item id="5418" name="Recipe: Sealed Tallum Plate Armor (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Sealed Tallum Plate Armor. Requires Create Item Lv. 7. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -295,12 +97,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5419" name="Recipe: Sealed Tallum Plate Armor" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Tallum Plate Armor. Requires Create Item - Skill Lv. 7. The success rate is 100%. -->
+	<item id="5419" name="Recipe: Sealed Tallum Plate Armor (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Sealed Tallum Plate Armor. Requires Create Item Lv. 7. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -312,12 +111,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5420" name="Recipe: Sealed Armor of Nightmare(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Armor of Nightmare. Requires Create Item - Skill Lv. 8. The success rate is 60%. -->
+	<item id="5420" name="Recipe: Sealed Armor of Nightmare (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Sealed Armor of Nightmare. Requires Create Item Lv. 8. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -329,12 +125,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5421" name="Recipe: Sealed Armor of Nightmare" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Armor of Nightmare. Requires Create Item - Skill Lv. 8. The success rate is 100%. -->
+	<item id="5421" name="Recipe: Sealed Armor of Nightmare (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Sealed Armor of Nightmare. Requires Create Item Lv. 8. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -346,12 +139,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5422" name="Recipe: Sealed Majestic Plate Armor(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Majestic Plate Armor. Requires Create Item - Skill Lv. 8. The success rate is 60%. -->
+	<item id="5422" name="Recipe: Sealed Majestic Plate Armor (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Sealed Majestic Plate Armor. Requires Create Item Lv. 8. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -363,12 +153,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5423" name="Recipe: Sealed Majestic Plate Armor" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Majestic Plate Armor. Requires Create Item - Skill Lv. 8. The success rate is 100%. -->
+	<item id="5423" name="Recipe: Sealed Majestic Plate Armor (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Sealed Majestic Plate Armor. Requires Create Item Lv. 8. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -380,12 +167,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5424" name="Recipe: Sealed Dark Crystal Gaiters(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Dark Crystal Gaiters. Requires Create Item - Skill Lv. 7. The success rate is 60%. -->
+	<item id="5424" name="Recipe: Sealed Dark Crystal Gaiters (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Sealed Dark Crystal Gaiters. Requires Create Item Lv. 7. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -397,12 +181,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5425" name="Recipe: Sealed Dark Crystal Gaiters" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Dark Crystal Gaiters. Requires Create Item - Skill Lv. 7. The success rate is 100%. -->
+	<item id="5425" name="Recipe: Sealed Dark Crystal Gaiters (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Sealed Dark Crystal Gaiters. Requires Create Item Lv. 7. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -414,12 +195,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5426" name="Recipe: Sealed Dark Crystal Helmet(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Dark Crystal Helmet. Requires Create Item - Skill Lv. 7. The success rate is 60%. -->
+	<item id="5426" name="Recipe: Sealed Dark Crystal Helmet (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Sealed Dark Crystal Helmet. Requires Create Item Lv. 7. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -431,12 +209,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5427" name="Recipe: Sealed Dark Crystal Helmet" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Dark Crystal Helmet. Requires Create Item - Skill Lv. 7. The success rate is 100%. -->
+	<item id="5427" name="Recipe: Sealed Dark Crystal Helmet (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Sealed Dark Crystal Helmet. Requires Create Item Lv. 7. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -448,12 +223,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5428" name="Recipe: Sealed Tallum Helmet(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Tallum Helmet. Requires Create Item - Skill Lv. 7. The success rate is 60%. -->
+	<item id="5428" name="Recipe: Sealed Tallum Helmet (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Sealed Tallum Helmet. Requires Create Item Lv. 7. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -465,12 +237,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5429" name="Recipe: Sealed Tallum Helmet" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Tallum Helmet. Requires Create Item - Skill Lv. 7. The success rate is 100%. -->
+	<item id="5429" name="Recipe: Sealed Tallum Helmet (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Sealed Tallum Helmet. Requires Create Item Lv. 7. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -482,12 +251,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5430" name="Recipe: Sealed Helm of Nightmare(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Helm of Nightmare. Requires Create Item - Skill Lv. 8. The success rate is 60%. -->
+	<item id="5430" name="Recipe: Sealed Helm of Nightmare (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Sealed Helm of Nightmare. Requires Create Item Lv. 8. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -499,12 +265,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5431" name="Recipe: Sealed Helm of Nightmare" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Helm of Nightmare. Requires Create Item - Skill Lv. 8. The success rate is 100%. -->
+	<item id="5431" name="Recipe: Sealed Helm of Nightmare (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Sealed Helm of Nightmare. Requires Create Item Lv. 8. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -516,12 +279,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
 	<item id="5432" name="Recipe: Sealed Majestic Circlet (60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Majestic Circlet. Requires Create Item - Skill Lv. 8. The success rate is 60%. -->
+		<!-- For Dwarves only. A recipe for Sealed Majestic Circlet. Requires Create Item Lv. 8. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -533,12 +293,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5433" name="Recipe: Sealed Majestic Circlet" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Sealed Majestic Circlet. Requires Create Item - Skill Lv. 8. The success rate is 100%. -->
+	<item id="5433" name="Recipe: Sealed Majestic Circlet (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Sealed Majestic Circlet. Requires Create Item Lv. 8. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -550,12 +307,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5434" name="Recipe: Dragon Slayer(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Dragon Slayer. Requires Create Item - Skill Lv. 8. The success rate is 60%. -->
+	<item id="5434" name="Recipe: Dragon Slayer (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Dragon Slayer. Requires Create Item Lv. 8. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -567,12 +321,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5435" name="Recipe: Dragon Slayer" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Dragon Slayer. Requires Create Item - Skill Lv. 8. The success rate is 100%. -->
+	<item id="5435" name="Recipe: Dragon Slayer (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Dragon Slayer. Requires Create Item Lv. 8. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -584,19 +335,16 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5436" name="Recipe: Berserker Blade" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Berserker Blade. Requires Create Item - Skill Lv. 6. The success rate is 100%. -->
+	<item id="5436" name="Recipe: Berserker Blade (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Berserker Blade. Requires Create Item Lv. 6. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_yellow_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="24520" />
+		<set name="price" val="122600" />
 		<set name="recipe_id" val="573" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
@@ -605,15 +353,15 @@
 			<stat type="pDef">49</stat>
 		</stats>
 	</item>
-	<item id="5437" name="Recipe: Heavy Sword" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Heavy Sword. Requires Create Item - Skill Lv. 2. The success rate is 100%. -->
+	<item id="5437" name="Recipe: Heavy Sword (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Heavy Sword. Requires Create Item Lv. 6. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_blue_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="30" />
-		<set name="price" val="1636" />
+		<set name="price" val="8180" />
 		<set name="recipe_id" val="574" />
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
@@ -622,8 +370,8 @@
 			<stat type="pDef">49</stat>
 		</stats>
 	</item>
-	<item id="5438" name="Recipe: Meteor Shower(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Meteor Shower. Requires Create Item - Skill Lv. 7. The success rate is 60%. -->
+	<item id="5438" name="Recipe: Meteor Shower (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Meteor Shower. Requires Create Item Lv. 7. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -635,12 +383,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5439" name="Recipe: Meteor Shower" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Meteor Shower. Requires Create Item - Skill Lv. 7. The success rate is 100%. -->
+	<item id="5439" name="Recipe: Meteor Shower (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Meteor Shower. Requires Create Item Lv. 7. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -652,12 +397,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5440" name="Recipe: Elysian(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for an Elysian. Requires Create Item - Skill Lv. 8. The success rate is 60%. -->
+	<item id="5440" name="Recipe: Elysian (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Elysian. Requires Create Item Lv. 8. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -669,12 +411,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5441" name="Recipe: Elysian" type="EtcItem">
-		<!-- For Dwarves only. Recipe for an Elysian. Requires Create Item - Skill Lv. 8. The success rate is 100%. -->
+	<item id="5441" name="Recipe: Elysian (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Elysian. Requires Create Item Lv. 8. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -686,12 +425,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5442" name="Recipe: Soul Bow(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Soul Bow. Requires Create Item - Skill Lv. 8. The success rate is 60%. -->
+	<item id="5442" name="Recipe: Soul Bow (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Soul Bow. Requires Create Item Lv. 8. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -703,12 +439,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5443" name="Recipe: Soul Bow" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Soul Bow. Requires Create Item - Skill Lv. 8. The success rate is 100%. -->
+	<item id="5443" name="Recipe: Soul Bow (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Soul Bow. Requires Create Item Lv. 8. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -720,12 +453,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5444" name="Recipe: Carnage Bow(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Carnage Bow. Requires Create Item - Skill Lv. 7. The success rate is 60%. -->
+	<item id="5444" name="Recipe: Carnage Bow (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Carnage Bow. Requires Create Item Lv. 7. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -737,12 +467,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5445" name="Recipe: Carnage Bow" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Carnage Bow. Requires Create Item - Skill Lv. 7. The success rate is 100%. -->
+	<item id="5445" name="Recipe: Carnage Bow (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Carnage Bow. Requires Create Item Lv. 7. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -754,12 +481,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5446" name="Recipe: Bloody Orchid(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Bloody Orchid. Requires Create Item - Skill Lv. 7. The success rate is 60%. -->
+	<item id="5446" name="Recipe: Bloody Orchid (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Bloody Orchid. Requires Create Item Lv. 7. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -771,12 +495,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5447" name="Recipe: Bloody Orchid" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Bloody Orchid. Requires Create Item - Skill Lv. 7. The success rate is 100%. -->
+	<item id="5447" name="Recipe: Bloody Orchid (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Bloody Orchid. Requires Create Item Lv. 7. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -788,12 +509,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5448" name="Recipe: Soul Separator(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Soul Separator. Requires Create Item - Skill Lv. 8. The success rate is 60%. -->
+	<item id="5448" name="Recipe: Soul Separator (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Soul Separator. Requires Create Item Lv. 8. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -805,12 +523,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5449" name="Recipe: Soul Separator" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Soul Separator. Requires Create Item - Skill Lv. 8. The success rate is 100%. -->
+	<item id="5449" name="Recipe: Soul Separator (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Soul Separator. Requires Create Item Lv. 8. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -822,12 +537,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5450" name="Recipe: Dragon Grinder(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Dragon Grinder. Requires Create Item - Skill Lv. 8. The success rate is 60%. -->
+	<item id="5450" name="Recipe: Dragon Grinder (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Dragon Grinder. Requires Create Item Lv. 8. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -839,12 +551,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5451" name="Recipe: Dragon Grinder" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Dragon Grinder. Requires Create Item - Skill Lv. 8. The success rate is 100%. -->
+	<item id="5451" name="Recipe: Dragon Grinder (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Dragon Grinder. Requires Create Item Lv. 8. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -856,12 +565,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5452" name="Recipe: Blood Tornado(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Blood Tornado. Requires Create Item - Skill Lv. 7. The success rate is 60%. -->
+	<item id="5452" name="Recipe: Blood Tornado (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Blood Tornado. Requires Create Item Lv. 7. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -873,12 +579,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5453" name="Recipe: Blood Tornado" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Blood Tornado. Requires Create Item - Skill Lv. 7. The success rate is 100%. -->
+	<item id="5453" name="Recipe: Blood Tornado (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Blood Tornado. Requires Create Item Lv. 7. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -890,42 +593,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5454" name="Recipe: Orcish Halberd(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for an Orcish Halberd. Requires Create Item - Skill Lv. 7. The success rate is 60%. -->
-		<set name="icon" val="icon.etc_recipe_black_i00" />
-		<set name="default_action" val="RECIPE" />
-		<set name="etcitem_type" val="RECIPE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="30" />
-		<set name="price" val="426000" />
-		<set name="commissionItemType" val="RECIPE" />
-		<set name="is_stackable" val="true" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
-	</item>
-	<item id="5455" name="Recipe: Orcish Halberd" type="EtcItem">
-		<!-- For Dwarves only. Recipe for an Orcish Halberd. Requires Create Item - Skill Lv. 7. The success rate is 100%. -->
-		<set name="icon" val="icon.etc_recipe_black_i00" />
-		<set name="default_action" val="RECIPE" />
-		<set name="etcitem_type" val="RECIPE" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="30" />
-		<set name="price" val="426000" />
-		<set name="commissionItemType" val="RECIPE" />
-		<set name="is_stackable" val="true" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
-	</item>
-	<item id="5456" name="Recipe: Tallum Glaive(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Tallum Glaive. Requires Create Item - Skill Lv. 8. The success rate is 60%. -->
+	<item id="5456" name="Recipe: Tallum Glaive (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Tallum Glaive. Requires Create Item Lv. 8. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -937,12 +607,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5457" name="Recipe: Tallum Glaive" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Tallum Glaive. Requires Create Item - Skill Lv. 8. The success rate is 100%. -->
+	<item id="5457" name="Recipe: Tallum Glaive (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Tallum Glaive. Requires Create Item Lv. 8. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -954,12 +621,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5458" name="Recipe: Halberd(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Halberd. Requires Create Item - Skill Lv. 7. The success rate is 60%. -->
+	<item id="5458" name="Recipe: Halberd (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Halberd. Requires Create Item Lv. 7. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -971,12 +635,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5459" name="Recipe: Halberd" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Halberd. Requires Create Item - Skill Lv. 7. The success rate is 100%. -->
+	<item id="5459" name="Recipe: Halberd (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Halberd. Requires Create Item Lv. 7. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -988,12 +649,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5460" name="Recipe: Dasparion's Staff(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Dasparion's Staff. Requires Create Item - Skill Lv. 7. The success rate is 60%. -->
+	<item id="5460" name="Recipe: Dasparion's Staff (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Dasparion's Staff. Requires Create Item Lv. 7. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -1005,12 +663,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5461" name="Recipe: Dasparion's Staff" type="EtcItem">
-		<!-- For Dwarves only. Recipe for the Dasparion's Staff. Requires Create Item - Skill Lv. 7. The success rate is 100%. -->
+	<item id="5461" name="Recipe: Dasparion's Staff (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Dasparion's Staff. Requires Create Item Lv. 7. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -1022,12 +677,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5462" name="Recipe: Branch of the Mother Tree(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Branch of the Mother Tree. Requires Create Item - Skill Lv. 8. The success rate is 60%. -->
+	<item id="5462" name="Recipe: Branch of the Mother Tree (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Branch of the Mother Tree. Requires Create Item Lv. 8. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -1039,12 +691,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5463" name="Recipe: Branch of the Mother Tree" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Branch of the Mother Tree. Requires Create Item - Skill Lv. 8. The success rate is 100%. -->
+	<item id="5463" name="Recipe: Branch of the Mother Tree (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Branch of the Mother Tree. Requires Create Item Lv. 8. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -1056,12 +705,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5464" name="Recipe: Dark Legion's Edge(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Dark Legion's Edge. Requires Create Item - Skill Lv. 8. The success rate is 60%. -->
+	<item id="5464" name="Recipe: Dark Legion's Edge (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Dark Legion's Edge. Requires Create Item Lv. 8. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -1073,12 +719,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5465" name="Recipe: Dark Legion's Edge" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Dark Legion's Edge. Requires Create Item - Skill Lv. 8. The success rate is 100%. -->
+	<item id="5465" name="Recipe: Dark Legion's Edge (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Dark Legion's Edge. Requires Create Item Lv. 8. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -1090,12 +733,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5466" name="Recipe: Sword of Miracles(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Sword of Miracles. Requires Create Item - Skill Lv. 8. The success rate is 60%. -->
+	<item id="5466" name="Recipe: Sword of Miracles (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Sword of Miracles. Requires Create Item Lv. 8. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -1107,12 +747,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5467" name="Recipe: Sword of Miracles" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Sword of Miracles. Requires Create Item - Skill Lv. 8. The success rate is 100%. -->
+	<item id="5467" name="Recipe: Sword of Miracles (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Sword of Miracles. Requires Create Item Lv. 8. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -1124,12 +761,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5468" name="Recipe: Elemental Sword(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for an Elemental Sword. Requires Create Item - Skill Lv. 7. The success rate is 60%. -->
+	<item id="5468" name="Recipe: Elemental Sword (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Elemental Sword. Requires Create Item Lv. 7. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -1141,12 +775,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5469" name="Recipe: Elemental Sword" type="EtcItem">
-		<!-- For Dwarves only. Recipe for an Elemental Sword. Requires Create Item - Skill Lv. 7. The success rate is 100%. -->
+	<item id="5469" name="Recipe: Elemental Sword (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Elemental Sword. Requires Create Item Lv. 7. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -1158,12 +789,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5470" name="Recipe: Tallum Blade(60%)" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Tallum Blade. Requires Create Item - Skill Lv. 7. The success rate is 60%. -->
+	<item id="5470" name="Recipe: Tallum Blade (60%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Tallum Blade. Requires Create Item Lv. 7. The success rate is 60%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -1175,12 +803,9 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5471" name="Recipe: Tallum Blade" type="EtcItem">
-		<!-- For Dwarves only. Recipe for a Tallum Blade. Requires Create Item - Skill Lv. 7. The success rate is 100%. -->
+	<item id="5471" name="Recipe: Tallum Blade (100%)" type="EtcItem">
+		<!-- For Dwarves only. A recipe for Tallum Blade. Requires Create Item Lv. 7. The success rate is 100%. -->
 		<set name="icon" val="icon.etc_recipe_violet_i00" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
@@ -1192,13 +817,10 @@
 		<set name="is_stackable" val="true" />
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="handler" val="Recipes" />
-		<stats>
-			<stat type="pDef">49</stat>
-		</stats>
 	</item>
-	<item id="5472" name="Recipe: Corroded Metallic Thread" type="EtcItem">
-		<!-- For Dwarves only. Recipe for Corroded Metallic Thread. Requires Create Item - Skill Lv. 4. The success rate is 100%. -->
-		<set name="icon" val="icon.etc_recipe_blue_i00" />
+	<item id="5472" name="Recipe: Metallic Thread" type="EtcItem">
+		<!-- The item is not available. For Dwarves only. Recipe for Metallic Thread. Outdated and no longer used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
@@ -1213,9 +835,9 @@
 			<stat type="pDef">49</stat>
 		</stats>
 	</item>
-	<item id="5473" name="Recipe: Corroded Reinforced Metal Plate" type="EtcItem">
-		<!-- For Dwarves only. Recipe for Corroded Reinforced Metal Plate. Requires Create Item - Skill Lv. 4. The success rate is 100%. -->
-		<set name="icon" val="icon.etc_recipe_blue_i00" />
+	<item id="5473" name="Recipe: Reinforced Metal Plate" type="EtcItem">
+		<!-- The item is not available. For Dwarves only. Recipe for Reinforced Metal Plate. Outdated and no longer used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
@@ -1230,9 +852,9 @@
 			<stat type="pDef">49</stat>
 		</stats>
 	</item>
-	<item id="5474" name="Recipe: Corroded Reorin's Mold" type="EtcItem">
-		<!-- For Dwarves only. Recipe for Corroded Reorin's Mold. Requires Create Item - Skill Lv. 5. The success rate is 100%. -->
-		<set name="icon" val="icon.etc_recipe_yellow_i00" />
+	<item id="5474" name="Recipe: Reorin's Mold" type="EtcItem">
+		<!-- The item is not available. For Dwarves only. Recipe for Reorin's Mold. Outdated and no longer used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
@@ -1247,9 +869,9 @@
 			<stat type="pDef">49</stat>
 		</stats>
 	</item>
-	<item id="5475" name="Recipe: Corroded Warsmith' Mold" type="EtcItem">
-		<!-- For Dwarves only. Recipe for Corroded Warsmith' Mold. Requires Create Item - Skill Lv. 6. The success rate is 100%. -->
-		<set name="icon" val="icon.etc_recipe_violet_i00" />
+	<item id="5475" name="Recipe: Warsmith' Mold" type="EtcItem">
+		<!-- The item is not available. For Dwarves only. Recipe for Blacksmith's Mold. Outdated and no longer used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
@@ -1264,9 +886,9 @@
 			<stat type="pDef">49</stat>
 		</stats>
 	</item>
-	<item id="5476" name="Recipe: Corroded Arcsmith' Anvil" type="EtcItem">
-		<!-- For Dwarves only. Recipe for Corroded Corroded Arcsmith' Anvil. Requires Create Item - Skill Lv. 6. The success rate is 100%. -->
-		<set name="icon" val="icon.etc_recipe_violet_i00" />
+	<item id="5476" name="Recipe: Arcsmith' Anvil" type="EtcItem">
+		<!-- The item is not available. For Dwarves only. Recipe for Blacksmith's Anvil. Outdated and no longer used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
@@ -1281,9 +903,9 @@
 			<stat type="pDef">49</stat>
 		</stats>
 	</item>
-	<item id="5477" name="Recipe: Corroded Warsmith' Holder" type="EtcItem">
-		<!-- For Dwarves only. Recipe for Corroded Warsmith' Holder. Requires Create Item - Skill Lv. 6. The success rate is 100%. -->
-		<set name="icon" val="icon.etc_recipe_violet_i00" />
+	<item id="5477" name="Recipe: Warsmith' Holder" type="EtcItem">
+		<!-- The item is not available. For Dwarves only. Recipe for Blacksmith's Holder. Outdated and no longer used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="RECIPE" />
 		<set name="etcitem_type" val="RECIPE" />
 		<set name="immediate_effect" val="true" />
@@ -1299,8 +921,8 @@
 		</stats>
 	</item>
 	<item id="5478" name="Sealed Dark Crystal Leather Armor Pattern" type="EtcItem">
-		<!-- Essential ingredient needed by a Dwarf to make a Sealed Dark Crystal Leather Armor. It can be sold at a regular store. -->
-		<set name="icon" val="icon.etc_letter_red_i00" />
+		<!-- The item is not available. Key material for Dwarves to make Sealed Dark Crystal Leather Armor. No longer used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="etcitem_type" val="MATERIAL" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
@@ -1310,8 +932,8 @@
 		<set name="is_stackable" val="true" />
 	</item>
 	<item id="5479" name="Sealed Tallum Leather Armor Pattern" type="EtcItem">
-		<!-- Essential ingredient needed by a Dwarf to make a Sealed Tallum Leather Armor. It can be sold at a regular store. -->
-		<set name="icon" val="icon.etc_letter_red_i00" />
+		<!-- The item is not available. Key material for Dwarves to make Sealed Tallum Leather Armor. No longer used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="etcitem_type" val="MATERIAL" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
@@ -1321,8 +943,8 @@
 		<set name="is_stackable" val="true" />
 	</item>
 	<item id="5480" name="Sealed Leather Armor of Nightmare Fabric" type="EtcItem">
-		<!-- Essential ingredient needed by a Dwarf to make Sealed Leather Armor of Nightmare. It can be sold at a regular store. -->
-		<set name="icon" val="icon.etc_leather_gray_i00" />
+		<!-- The item is not available. Key material for Dwarves to make Sealed Leather Armor of Nightmare. No longer used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="etcitem_type" val="MATERIAL" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
@@ -1332,8 +954,8 @@
 		<set name="is_stackable" val="true" />
 	</item>
 	<item id="5481" name="Sealed Majestic Leather Armor Fabric" type="EtcItem">
-		<!-- Essential ingredient needed by a Dwarf to make Sealed Majestic Leather Armor. It can be sold at a regular store. -->
-		<set name="icon" val="icon.etc_leather_gray_i00" />
+		<!-- The item is not available. Key material for Dwarves to make Sealed Majestic Leather Armor. No longer used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="etcitem_type" val="MATERIAL" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
@@ -1343,8 +965,8 @@
 		<set name="is_stackable" val="true" />
 	</item>
 	<item id="5482" name="Sealed Dark Crystal Legging Design" type="EtcItem">
-		<!-- Essential ingredient needed by a Dwarf to make Sealed Dark Crystal Leggings. It can be sold at a regular store. -->
-		<set name="icon" val="icon.etc_pouch_brown_i00" />
+		<!-- The item is not available. Key material for Dwarves to make Sealed Dark Crystal Leggings. No longer used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="etcitem_type" val="MATERIAL" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
@@ -1353,31 +975,9 @@
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="is_stackable" val="true" />
 	</item>
-	<item id="5483" name="Phoenix Earring Gemstone" type="EtcItem">
-		<!-- Essential ingredient needed by a Dwarf to make a Phoenix Earring. It can be sold at a regular store. -->
-		<set name="icon" val="icon.etc_gem_blue_i00" />
-		<set name="etcitem_type" val="MATERIAL" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="60" />
-		<set name="price" val="7215" />
-		<set name="commissionItemType" val="RECIPE" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5484" name="Majestic Earring Gemstone" type="EtcItem">
-		<!-- Essential ingredient needed by a Dwarf to make an Inferno Earring. It can be sold at a regular store. -->
-		<set name="icon" val="icon.etc_gem_blue_i00" />
-		<set name="etcitem_type" val="MATERIAL" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="60" />
-		<set name="price" val="9100" />
-		<set name="commissionItemType" val="RECIPE" />
-		<set name="is_stackable" val="true" />
-	</item>
 	<item id="5485" name="Sealed Tallum Tunic Texture" type="EtcItem">
-		<!-- Essential ingredient needed by a Dwarf to make a Sealed Tallum Tunic. It can be sold at a regular store. -->
-		<set name="icon" val="icon.etc_leather_yellow_i00" />
+		<!-- The item is not available. Key material for Dwarves to make Sealed Tallum Tunic. No longer used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="etcitem_type" val="MATERIAL" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
@@ -1387,8 +987,8 @@
 		<set name="is_stackable" val="true" />
 	</item>
 	<item id="5486" name="Sealed Dark Crystal Robe Fabric" type="EtcItem">
-		<!-- Essential ingredient needed by a Dwarf to make a Sealed Dark Crystal Robe. It can be sold at a regular store. -->
-		<set name="icon" val="icon.etc_leather_gray_i00" />
+		<!-- The item is not available. Key material for Dwarves to make Sealed Dark Crystal Robe. No longer used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="etcitem_type" val="MATERIAL" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
@@ -1398,8 +998,8 @@
 		<set name="is_stackable" val="true" />
 	</item>
 	<item id="5487" name="Sealed Robe of Nightmare Fabric" type="EtcItem">
-		<!-- Essential ingredient needed by a Dwarf to make a Sealed Robe of Nightmare. It can be sold at a regular store. -->
-		<set name="icon" val="icon.etc_leather_gray_i00" />
+		<!-- The item is not available. Key material for Dwarves to make Sealed Robe of Nightmare. No longer used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="etcitem_type" val="MATERIAL" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
@@ -1409,8 +1009,8 @@
 		<set name="is_stackable" val="true" />
 	</item>
 	<item id="5488" name="Sealed Majestic Robe Fabric" type="EtcItem">
-		<!-- Essential ingredient needed by a Dwarf to make Sealed Majestic Robe. It can be sold at a regular store. -->
-		<set name="icon" val="icon.etc_leather_gray_i00" />
+		<!-- The item is not available. Key material for Dwarves to make Sealed Majestic Robe. No longer used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="etcitem_type" val="MATERIAL" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
@@ -1420,8 +1020,8 @@
 		<set name="is_stackable" val="true" />
 	</item>
 	<item id="5489" name="Sealed Tallum Stocking Fabric" type="EtcItem">
-		<!-- Essential ingredient needed by a Dwarf to make Sealed Tallum Stockings. It can be sold at a regular store. -->
-		<set name="icon" val="icon.etc_leather_gray_i00" />
+		<!-- The item is not available. Key material for Dwarves to make Sealed Tallum Stockings. No longer used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="etcitem_type" val="MATERIAL" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
@@ -1430,53 +1030,9 @@
 		<set name="commissionItemType" val="RECIPE" />
 		<set name="is_stackable" val="true" />
 	</item>
-	<item id="5490" name="Phoenix Necklace Beads" type="EtcItem">
-		<!-- Essential ingredient needed by a Dwarf to make Phoenix Armor. It can be sold at a regular store. -->
-		<set name="icon" val="BranchSys2.icon.etc_phoenixnecklace_beads_i00" />
-		<set name="etcitem_type" val="MATERIAL" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="60" />
-		<set name="price" val="9185" />
-		<set name="commissionItemType" val="MAJOR_CRAFTING_INGREDIENTS" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5491" name="Majestic Necklace Beads" type="EtcItem">
-		<!-- Essential ingredient needed by a Dwarf to make an Inferno Necklace. It can be sold at a regular store. -->
-		<set name="icon" val="BranchSys2.icon.etc_majesticnecklace_beads_i00" />
-		<set name="etcitem_type" val="MATERIAL" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="60" />
-		<set name="price" val="13114" />
-		<set name="commissionItemType" val="MAJOR_CRAFTING_INGREDIENTS" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5492" name="Phoenix Ring Gemstone" type="EtcItem">
-		<!-- Essential ingredient needed by a Dwarf to make a Phoenix Ring. It can be sold at a regular store. -->
-		<set name="icon" val="icon.etc_gem_blue_i00" />
-		<set name="etcitem_type" val="MATERIAL" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="60" />
-		<set name="price" val="5228" />
-		<set name="commissionItemType" val="MAJOR_CRAFTING_INGREDIENTS" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5493" name="Majestic Ring Gemstone" type="EtcItem">
-		<!-- Essential ingredient needed by a Dwarf to make an Inferno Ring. It can be sold at a regular store. -->
-		<set name="icon" val="icon.etc_gem_blue_i00" />
-		<set name="etcitem_type" val="MATERIAL" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="60" />
-		<set name="price" val="6414" />
-		<set name="commissionItemType" val="MAJOR_CRAFTING_INGREDIENTS" />
-		<set name="is_stackable" val="true" />
-	</item>
 	<item id="5494" name="Sealed Dark Crystal Shield Fragment" type="EtcItem">
-		<!-- Essential ingredient needed by a Dwarf to make a Sealed Dark Crystal Shield. It can be sold at a regular store. -->
-		<set name="icon" val="icon.etc_jewel_box_i00" />
+		<!-- The item is not available. Key material for Dwarves to make Sealed Dark Crystal Shield. No longer used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="etcitem_type" val="MATERIAL" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
@@ -1486,8 +1042,8 @@
 		<set name="is_stackable" val="true" />
 	</item>
 	<item id="5495" name="Sealed Shield of Nightmare Fragment" type="EtcItem">
-		<!-- Essential ingredient needed by a Dwarf to make a Sealed Shield of Nightmare. It can be sold at a regular store. -->
-		<set name="icon" val="icon.etc_jewel_box_i00" />
+		<!-- The item is not available. Key material for Dwarves to make Sealed Shield of Nightmare. No longer used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="etcitem_type" val="MATERIAL" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
@@ -1497,8 +1053,8 @@
 		<set name="is_stackable" val="true" />
 	</item>
 	<item id="5496" name="Sealed Dark Crystal Boot Lining" type="EtcItem">
-		<!-- Essential ingredient needed by a Dwarf to make Sealed Dark Crystal Boots. It can be sold at a regular store. -->
-		<set name="icon" val="icon.etc_piece_of_cloth_black_i00" />
+		<!-- The item is not available. Key material for Dwarves to make Sealed Dark Crystal Boots. No longer used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="etcitem_type" val="MATERIAL" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
@@ -1508,35 +1064,13 @@
 		<set name="is_stackable" val="true" />
 	</item>
 	<item id="5497" name="Sealed Tallum Boot Lining" type="EtcItem">
-		<!-- Essential ingredient needed by a Dwarf to make Sealed Tallum Boots. It can be sold at a regular store. -->
-		<set name="icon" val="icon.etc_piece_of_cloth_black_i00" />
+		<!-- The item is not available. Key material for Dwarves to make Sealed Tallum Boots. No longer used. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="etcitem_type" val="MATERIAL" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LIQUID" />
 		<set name="weight" val="60" />
 		<set name="price" val="8530" />
-		<set name="commissionItemType" val="MAJOR_CRAFTING_INGREDIENTS" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5498" name="Sealed Boots of Underworld Lining" type="EtcItem">
-		<!-- Essential ingredient needed by a Dwarf to make Sealed Boots of Underworld. It can be sold at a regular store. -->
-		<set name="icon" val="icon.etc_piece_of_cloth_black_i00" />
-		<set name="etcitem_type" val="MATERIAL" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="60" />
-		<set name="price" val="5738" />
-		<set name="commissionItemType" val="MAJOR_CRAFTING_INGREDIENTS" />
-		<set name="is_stackable" val="true" />
-	</item>
-	<item id="5499" name="Sealed Gust Boot Lining" type="EtcItem">
-		<!-- Essential ingredient needed by a Dwarf to make Sealed Gust Boots. It can be sold at a regular store. -->
-		<set name="icon" val="icon.etc_piece_of_cloth_black_i00" />
-		<set name="etcitem_type" val="MATERIAL" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="LIQUID" />
-		<set name="weight" val="60" />
-		<set name="price" val="5738" />
 		<set name="commissionItemType" val="MAJOR_CRAFTING_INGREDIENTS" />
 		<set name="is_stackable" val="true" />
 	</item>

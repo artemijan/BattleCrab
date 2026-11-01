@@ -20,9 +20,13 @@
  */
 package handlers.items;
 
-import org.l2jmobius.gameserver.model.actor.Playable;
-import org.l2jmobius.gameserver.model.item.instance.Item;
+import org.l2jmobius.gameserver.entity.actor.Playable;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
+import org.l2jmobius.gameserver.mechanics.stats.Stat;
+import org.l2jmobius.gameserver.mechanics.variables.PlayerVariables;
 import org.l2jmobius.gameserver.network.SystemMessageId;
+import org.l2jmobius.gameserver.network.serverpackets.SystemMessage;
 
 public class Elixir extends ItemSkills
 {
@@ -31,10 +35,32 @@ public class Elixir extends ItemSkills
 	{
 		if (!playable.isPlayer())
 		{
-			playable.sendPacket(SystemMessageId.YOUR_PET_CANNOT_CARRY_THIS_ITEM);
+			playable.sendPacket(SystemMessageId.THIS_ITEM_CANNOT_BE_TRANSFERRED_TO_A_GUARDIAN);
 			return false;
 		}
 		
-		return super.onItemUse(playable, item, forceUse);
+		final Player player = playable.asPlayer();
+		if (player == null)
+		{
+			return false;
+		}
+		
+		final int effectBonus = (int) player.getStat().getValue(Stat.ELIXIR_USAGE_LIMIT, 0);
+		final int elixirsAvailable = player.getVariables().getInt(PlayerVariables.ELIXIRS_AVAILABLE, 0);
+		if ((player.getLevel() < 76) || (elixirsAvailable >= (5 + effectBonus)))
+		{
+			player.sendPacket(SystemMessageId.THE_ELIXIR_IS_UNAVAILABLE);
+			return false;
+		}
+		
+		if (super.onItemUse(player, item, forceUse))
+		{
+			player.getVariables().set(PlayerVariables.ELIXIRS_AVAILABLE, elixirsAvailable + 1);
+			player.sendPacket(new SystemMessage(SystemMessageId.DUE_TO_THE_ELIXIR_S_EFFECT_YOUR_STATS_S1).addInt(elixirsAvailable + 1));
+			player.broadcastUserInfo();
+			return true;
+		}
+		
+		return false;
 	}
 }

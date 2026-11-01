@@ -16,13 +16,21 @@
  */
 package handlers.skill.effects;
 
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.item.enums.ItemProcessType;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
+import org.l2jmobius.gameserver.entity.itemcontainer.Inventory;
+import org.l2jmobius.gameserver.entity.itemcontainer.Mail;
 import org.l2jmobius.gameserver.managers.FortManager;
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.effects.AbstractEffect;
-import org.l2jmobius.gameserver.model.item.instance.Item;
-import org.l2jmobius.gameserver.model.siege.Fort;
-import org.l2jmobius.gameserver.model.skill.Skill;
+import org.l2jmobius.gameserver.managers.FortSiegeManager;
+import org.l2jmobius.gameserver.managers.MailManager;
+import org.l2jmobius.gameserver.mechanics.effects.AbstractEffect;
+import org.l2jmobius.gameserver.mechanics.siege.Fort;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.network.enums.MailType;
+import org.l2jmobius.gameserver.network.holders.MailMessage;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * Take Fort effect implementation.
@@ -49,9 +57,22 @@ public class TakeFort extends AbstractEffect
 		}
 		
 		final Fort fort = FortManager.getInstance().getFort(effector);
-		if (fort != null)
+		if ((fort != null) && (fort.getResidenceId() == FortManager.ORC_FORTRESS))
 		{
-			fort.endOfSiege(effector.getClan());
+			if (fort.getSiege().isInProgress())
+			{
+				fort.endOfSiege(effector.getClan());
+				if (effector.isPlayer())
+				{
+					final Player player = effector.asPlayer();
+					FortSiegeManager.getInstance().dropCombatFlag(player, FortManager.ORC_FORTRESS);
+					
+					final MailMessage mail = new MailMessage(player.getObjectId(), "Orc Fortress", "", MailType.NPC);
+					final Mail attachment = mail.createAttachments();
+					attachment.addItem(ItemProcessType.REWARD, Inventory.ADENA_ID, 30_000_000, player, player);
+					MailManager.getInstance().sendMessage(mail);
+				}
+			}
 		}
 	}
 }

@@ -34,11 +34,12 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>75</mpConsume>
+		<mpConsume>60</mpConsume>
+		<mpInitialConsume>15</mpInitialConsume>
 		<reuseDelay>4000</reuseDelay>
 	</skill>
 	<skill id="5802" toLevel="1" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -90,10 +91,15 @@
 			<value level="3">80</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">69</value>
-			<value level="2">72</value>
-			<value level="3">73</value>
+			<value level="1">55</value>
+			<value level="2">58</value>
+			<value level="3">58</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">14</value>
+			<value level="2">14</value>
+			<value level="3">15</value>
+		</mpInitialConsume>
 		<reuseDelay>2000</reuseDelay>
 	</skill>
 	<skill id="5804" toLevel="3" name="Fireball">
@@ -120,10 +126,15 @@
 			<value level="3">80</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">65</value>
-			<value level="2">69</value>
-			<value level="3">73</value>
+			<value level="1">52</value>
+			<value level="2">55</value>
+			<value level="3">58</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">13</value>
+			<value level="2">14</value>
+			<value level="3">15</value>
+		</mpInitialConsume>
 		<reuseDelay>4000</reuseDelay>
 	</skill>
 	<skill id="5805" toLevel="1" name="Air Assault">
@@ -162,7 +173,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>75</magicLevel>
-		<mpConsume>69</mpConsume>
+		<mpConsume>55</mpConsume>
+		<mpInitialConsume>14</mpInitialConsume>
 		<reuseDelay>1000</reuseDelay>
 	</skill>
 	<skill id="5807" toLevel="1" name="Self-destruction">
@@ -181,7 +193,7 @@
 		<mpConsume>151</mpConsume>
 		<reuseDelay>2000</reuseDelay>
 	</skill>
-	<skill id="5808" toLevel="1" name="Burst Flame">
+	<skill id="5808" toLevel="1" name="Bursting Flame">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -196,7 +208,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>74</magicLevel>
-		<mpConsume>103</mpConsume>
+		<mpConsume>82</mpConsume>
+		<mpInitialConsume>21</mpInitialConsume>
 		<reuseDelay>4000</reuseDelay>
 	</skill>
 	<skill id="5809" toLevel="1" name="Dark Blood">
@@ -214,11 +227,12 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>76</magicLevel>
-		<mpConsume>70</mpConsume>
+		<mpConsume>56</mpConsume>
+		<mpInitialConsume>14</mpInitialConsume>
 		<reuseDelay>4000</reuseDelay>
 	</skill>
 	<skill id="5810" toLevel="1" name="Decrease Speed">
-		<!-- Speed decreases momentarily. Effect 3. -->
+		<!-- Momentarily the target's Speed -30%. -->
 		<icon>icon.skill1160</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -242,8 +256,10 @@
 		<lvlBonusRate>2</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>75</magicLevel>
-		<mpConsume>69</mpConsume>
+		<mpConsume>55</mpConsume>
+		<mpInitialConsume>14</mpInitialConsume>
 		<reuseDelay>3000</reuseDelay>
+		<trait>SUPPRESSION</trait>
 	</skill>
 	<skill id="5811" toLevel="1" name="Sonic Bomb">
 		<icon>icon.skill0000</icon>
@@ -278,7 +294,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>78</magicLevel>
-		<mpConsume>72</mpConsume>
+		<mpConsume>58</mpConsume>
+		<mpInitialConsume>14</mpInitialConsume>
 		<reuseDelay>4000</reuseDelay>
 	</skill>
 	<skill id="5813" toLevel="1" name="Sand Ball">
@@ -296,7 +313,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>74</magicLevel>
-		<mpConsume>103</mpConsume>
+		<mpConsume>82</mpConsume>
+		<mpInitialConsume>21</mpInitialConsume>
 		<reuseDelay>1000</reuseDelay>
 	</skill>
 	<skill id="5814" toLevel="3" name="Self-destruction">
@@ -403,29 +421,6 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 	</skill>
-	<skill id="5822" toLevel="1" name="Bait for Drakes">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<castRange>600</castRange>
-		<effectPoint>-1000</effectPoint>
-		<effectRange>1100</effectRange>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>3000</hitTime>
-		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>13879</itemConsumeId> <!-- Bait for Drakes -->
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>600000</reuseDelay>
-		<conditions>
-			<condition name="OpTargetNpc">
-				<npcIds>
-					<item>18781</item>
-				</npcIds>
-			</condition>
-		</conditions>
-	</skill>
 	<skill id="5823" toLevel="1" name="Boss Defeat">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
@@ -484,12 +479,7 @@
 			<value level="2">84</value>
 			<value level="3">85</value>
 		</magicLevel>
-		<mpConsume>
-			<value level="1">59</value>
-			<value level="2">60</value>
-			<value level="3">60</value>
-		</mpConsume>
-		<mpInitialConsume>15</mpInitialConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>3000</reuseDelay>
 		<effects>
 			<effect name="MagicalDamage">
@@ -525,22 +515,7 @@
 			<value level="5">83</value>
 			<value level="6">85</value>
 		</magicLevel>
-		<mpConsume>
-			<value level="1">55</value>
-			<value level="2">56</value>
-			<value level="3">58</value>
-			<value level="4">58</value>
-			<value level="5">59</value>
-			<value level="6">60</value>
-		</mpConsume>
-		<mpInitialConsume>
-			<value level="1">14</value>
-			<value level="2">14</value>
-			<value level="3">15</value>
-			<value level="4">15</value>
-			<value level="5">15</value>
-			<value level="6">15</value>
-		</mpInitialConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>3000</reuseDelay>
 		<effects>
 			<effect name="MagicalDamage">
@@ -583,22 +558,7 @@
 			<value level="5">83</value>
 			<value level="6">85</value>
 		</magicLevel>
-		<mpConsume>
-			<value level="1">55</value>
-			<value level="2">56</value>
-			<value level="3">58</value>
-			<value level="4">58</value>
-			<value level="5">59</value>
-			<value level="6">60</value>
-		</mpConsume>
-		<mpInitialConsume>
-			<value level="1">14</value>
-			<value level="2">14</value>
-			<value level="3">15</value>
-			<value level="4">15</value>
-			<value level="5">15</value>
-			<value level="6">15</value>
-		</mpInitialConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1500</reuseDelay>
 		<effects>
 			<effect name="MagicalDamage">
@@ -641,22 +601,7 @@
 			<value level="5">83</value>
 			<value level="6">85</value>
 		</magicLevel>
-		<mpConsume>
-			<value level="1">55</value>
-			<value level="2">56</value>
-			<value level="3">58</value>
-			<value level="4">58</value>
-			<value level="5">59</value>
-			<value level="6">60</value>
-		</mpConsume>
-		<mpInitialConsume>
-			<value level="1">14</value>
-			<value level="2">14</value>
-			<value level="3">15</value>
-			<value level="4">15</value>
-			<value level="5">15</value>
-			<value level="6">15</value>
-		</mpInitialConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>1500</reuseDelay>
 		<effects>
 			<effect name="MagicalDamage">
@@ -682,7 +627,7 @@
 		<hitTime>1800</hitTime>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>165</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>2000</reuseDelay>
 		<effects>
 			<effect name="PhysicalDamage">
@@ -691,7 +636,7 @@
 		</effects>
 	</skill>
 	<skill id="5831" toLevel="1" name="Polearm Swing">
-		<!-- HP decreases from bleeding momentarily. Effect 9. -->
+		<!-- Inflicts Bleed on the target and decreases HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -703,9 +648,9 @@
 		<isDebuff>true</isDebuff>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>165</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>2000</reuseDelay>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="PhysicalDamage">
 				<power>4640</power>
@@ -736,14 +681,14 @@
 		<lvlBonusRate>2</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>75</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>3000</reuseDelay>
 		<effects>
 			<effect name="TargetMe" />
 		</effects>
 	</skill>
 	<skill id="5833" toLevel="1" name="Shield">
-		<!-- Increases defense power temporarily. Effect 3. -->
+		<!-- Temporarily P. Def. +15%. -->
 		<icon>icon.skill1040</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -760,8 +705,7 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>36</mpConsume>
-		<mpInitialConsume>9</mpInitialConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>3000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 		<effects>
@@ -772,7 +716,7 @@
 		</effects>
 	</skill>
 	<skill id="5834" toLevel="1" name="Magic Barrier">
-		<!-- Momentarily increases M. Def. Effect 3. -->
+		<!-- Temporarily M. Def. +33%. -->
 		<icon>icon.skill1036</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -789,8 +733,7 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>36</mpConsume>
-		<mpInitialConsume>9</mpInitialConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>3000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 		<effects>
@@ -812,8 +755,7 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>104</mpConsume>
-		<mpInitialConsume>26</mpInitialConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>3000</reuseDelay>
 		<effects>
 			<effect name="HealPercent">
@@ -822,7 +764,7 @@
 		</effects>
 	</skill>
 	<skill id="5836" toLevel="1" name="Greater Heal">
-		<!-- Recovers party member's HP and increases HP Recovery Bonus momentarily. Power 1. Effect 5. -->
+		<!-- Increases party members' HP and HP Recovery Rate. -->
 		<icon>icon.skill1219</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -840,8 +782,7 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>207</mpConsume>
-		<mpInitialConsume>52</mpInitialConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>8000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 		<effects>
@@ -865,7 +806,7 @@
 		<hitTime>1800</hitTime>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>165</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>2000</reuseDelay>
 		<effects>
 			<effect name="PhysicalDamage">
@@ -884,7 +825,7 @@
 		<hitTime>1800</hitTime>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>165</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>2000</reuseDelay>
 		<effects>
 			<effect name="PhysicalDamage">
@@ -908,8 +849,7 @@
 		<hitTime>2600</hitTime>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>60</mpConsume>
-		<mpInitialConsume>15</mpInitialConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>2000</reuseDelay>
 		<effects>
 			<effect name="MagicalDamage">
@@ -935,8 +875,7 @@
 		<hitTime>2600</hitTime>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>60</mpConsume>
-		<mpInitialConsume>15</mpInitialConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>2000</reuseDelay>
 		<effects>
 			<effect name="MagicalDamage">
@@ -945,7 +884,7 @@
 		</effects>
 	</skill>
 	<skill id="5841" toLevel="1" name="Multi Defense">
-		<!-- P. Def. and M. Def. are increased. -->
+		<!-- Increases P./ M. Def. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -962,8 +901,7 @@
 		<hitTime>2120</hitTime>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>60</mpConsume>
-		<mpInitialConsume>15</mpInitialConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>2000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 		<effects>
@@ -977,7 +915,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5842" toLevel="1" name="Spinning Slasher">
+	<skill id="5842" toLevel="1" name="Vortex">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -991,7 +929,7 @@
 		<hitTime>2120</hitTime>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>149</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>2000</reuseDelay>
 		<effects>
 			<effect name="PhysicalDamage">
@@ -1000,7 +938,7 @@
 		</effects>
 	</skill>
 	<skill id="5843" toLevel="1" name="Fear">
-		<!-- Afflicted with Fear and moving against own will. -->
+		<!-- The target runs away in fear. -->
 		<icon>icon.skill1092</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1022,9 +960,9 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>42</mpConsume>
+		<mpConsume>1</mpConsume>
 		<reuseDelay>6000</reuseDelay>
-		<trait>DERANGEMENT</trait>
+		<trait>FEAR</trait>
 		<effects>
 			<effect name="BlockControl" />
 			<effect name="Fear" />
@@ -1044,8 +982,7 @@
 		<hitTime>6000</hitTime>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>239</mpConsume>
-		<mpInitialConsume>60</mpInitialConsume>
+		<mpConsume>1</mpConsume>
 		<effects>
 			<effect name="MagicalDamage">
 				<power>834</power>
@@ -1098,18 +1035,7 @@
 		</effects>
 	</skill>
 	<skill id="5846" toLevel="12" name="Bleed">
-		<!-- Level 1: Causes target to bleed, momentarily reducing HP. Effect 2. -->
-		<!-- Level 2: Causes target to bleed, momentarily reducing HP. Effect 3. -->
-		<!-- Level 3: Causes target to bleed, momentarily reducing HP. Effect 4. -->
-		<!-- Level 4: Causes target to bleed, momentarily reducing HP. Effect 5. -->
-		<!-- Level 5: Causes target to bleed, momentarily reducing HP. Effect 6. -->
-		<!-- Level 6: Causes target to bleed, momentarily reducing HP. Effect 7. -->
-		<!-- Level 7: Causes target to bleed, momentarily reducing HP. Effect 8. -->
-		<!-- Level 8: Causes target to bleed, momentarily reducing HP. Effect 8. -->
-		<!-- Level 9: Causes target to bleed, momentarily reducing HP. Effect 9. -->
-		<!-- Level 10: Causes target to bleed, momentarily reducing HP. Effect 9. -->
-		<!-- Level 11: Causes target to bleed, momentarily reducing HP. Effect 10. -->
-		<!-- Level 12: Causes target to bleed, momentarily reducing HP. Effect 10. -->
+		<!-- Inflicts Bleed on the target and decreases HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1158,7 +1084,7 @@
 		</magicLevel>
 		<reuseDelay>2000</reuseDelay>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -1199,7 +1125,7 @@
 		<magicLevel>80</magicLevel>
 	</skill>
 	<skill id="5849" toLevel="1" name="Decrease Speed">
-		<!-- Speed is decreased. -->
+		<!-- Speed decreased. -->
 		<icon>icon.skill1160</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1218,6 +1144,7 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>80</magicLevel>
+		<trait>SUPPRESSION</trait>
 		<effects>
 			<effect name="Speed">
 				<amount>-50</amount>
@@ -1232,7 +1159,7 @@
 		<magicLevel>80</magicLevel>
 	</skill>
 	<skill id="5851" toLevel="1" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- You are stunned and immobilized. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1254,9 +1181,7 @@
 		<magicLevel>80</magicLevel>
 		<trait>SHOCK</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 			<effect name="TargetCancel">
 				<chance>80</chance>
 			</effect>
@@ -1274,9 +1199,6 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>80</magicLevel>
 		<reuseDelay>2000</reuseDelay>
-		<effects>
-			<effect name="FlipBlock" />
-		</effects>
 	</skill>
 	<skill id="5853" toLevel="1" name="Flip Block">
 		<!-- Flips blocks. -->
@@ -1290,12 +1212,9 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>80</magicLevel>
 		<reuseDelay>2000</reuseDelay>
-		<effects>
-			<effect name="FlipBlock" />
-		</effects>
 	</skill>
 	<skill id="5854" toLevel="1" name="Decrease Speed">
-		<!-- Speed is decreased. -->
+		<!-- Speed decreased. -->
 		<icon>icon.skill1160</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1312,9 +1231,16 @@
 		<isDebuff>true</isDebuff>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>80</magicLevel>
+		<trait>SUPPRESSION</trait>
+		<effects>
+			<effect name="Speed">
+				<amount>-50</amount>
+				<mode>PER</mode>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="5855" toLevel="2" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- You are stunned and immobilized. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>
@@ -1367,126 +1293,11 @@
 			<value level="1">80</value>
 			<value level="2">85</value>
 		</magicLevel>
-		<mpConsume>
-			<value level="1">0</value>
-			<value level="2">165</value>
-		</mpConsume>
+		<mpConsume>165</mpConsume>
 		<trait>SHOCK</trait>
 	</skill>
-	<skill id="5856" toLevel="1" name="Transformation Scroll: Makeshift Bat">
-		<!-- Transforms into a Makeshift Bat. -->
-		<icon>icon.skilltransform3</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>-1</magicLevel>
-		<specialLevel>-1</specialLevel>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>117</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>117</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="5857" toLevel="1" name="Transformation Scroll: Lady Tow">
-		<!-- Transforms into a Lady Tow. -->
-		<icon>icon.skilltransform3</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>-1</magicLevel>
-		<specialLevel>-1</specialLevel>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>118</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>118</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="5858" toLevel="1" name="Transformation Scroll: Angry Tow">
-		<!-- Transforms into an Angry Tow. -->
-		<icon>icon.skilltransform3</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>-1</magicLevel>
-		<specialLevel>-1</specialLevel>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>119</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>119</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="5859" toLevel="1" name="Transformation Scroll: Sleepy Tow">
-		<!-- Transforms into a Sleepy Tow. -->
-		<icon>icon.skilltransform3</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>-1</magicLevel>
-		<specialLevel>-1</specialLevel>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>120</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>120</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="5860" toLevel="1" name="Wrath of Valakas">
-		<!-- Magic skills are blocked and Speed decreases momentarily. Destruction of the Body is activated, inflicting major damage on the stamina of nearby party members after 10 seconds. -->
+	<skill id="5860" toLevel="1" name="Valakas' Rage">
+		<!-- Temporarily blocks M. skills and decreases Speed. In 10 sec., triggers Destruction of Body on nearby allies dealing them heavy P. damage. -->
 		<icon>icon.skill5860</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1506,10 +1317,10 @@
 		<magicLevel>-1</magicLevel>
 		<mpConsume>75</mpConsume>
 		<specialLevel>-1</specialLevel>
-		<trait>DERANGEMENT</trait>
+		<trait>SILENCE</trait>
 	</skill>
 	<skill id="5861" toLevel="1" name="Authority of Valakas">
-		<!-- Magic skills are blocked and Speed decreases momentarily. Destruction of the Mind is activated, inflicting major damage on the minds of nearby party members after 10 seconds. -->
+		<!-- Temporarily blocks magic skills and decreases Speed. In 10 sec. Destruction of Soul is activated, inflicting major mental damage on nearby allies. -->
 		<icon>icon.skill5861</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1529,9 +1340,9 @@
 		<magicLevel>-1</magicLevel>
 		<mpConsume>75</mpConsume>
 		<specialLevel>-1</specialLevel>
-		<trait>DERANGEMENT</trait>
+		<trait>SILENCE</trait>
 	</skill>
-	<skill id="5862" toLevel="1" name="Destruction of the Body">
+	<skill id="5862" toLevel="1" name="Destruction of Body">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1552,7 +1363,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5863" toLevel="1" name="Destruction of the Soul">
+	<skill id="5863" toLevel="1" name="Destruction of Soul">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1573,7 +1384,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5864" toLevel="1" name="Decrease Valakas Defense">
+	<skill id="5864" toLevel="1" name="Valakas: Defense Reduction">
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1589,7 +1400,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>80</magicLevel>
-		<mpConsume>75</mpConsume>
+		<mpConsume>60</mpConsume>
+		<mpInitialConsume>15</mpInitialConsume>
 		<reuseDelay>4000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 	</skill>
@@ -1609,21 +1421,13 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>80</magicLevel>
-		<mpConsume>75</mpConsume>
+		<mpConsume>60</mpConsume>
+		<mpInitialConsume>15</mpInitialConsume>
 		<reuseDelay>4000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 	</skill>
 	<skill id="5866" toLevel="10" name="Soul Worm">
-		<!-- Level 1: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 8. -->
-		<!-- Level 2: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 8. -->
-		<!-- Level 3: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 8. -->
-		<!-- Level 4: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 9. -->
-		<!-- Level 5: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 9. -->
-		<!-- Level 6: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 9. -->
-		<!-- Level 7: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 9. -->
-		<!-- Level 8: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 10. -->
-		<!-- Level 9: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 10. -->
-		<!-- Level 10: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 10. -->
+		<!-- The mental blow decreases your MP/ Max MP/ MP Recovery Rate. You are poisoned and continuously lose HP. -->
 		<icon>icon.skill4035</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1668,19 +1472,10 @@
 			<value level="10">85</value>
 		</magicLevel>
 		<subordinationAbnormalType>POISON</subordinationAbnormalType>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 	</skill>
 	<skill id="5867" toLevel="10" name="Soul Worm">
-		<!-- Level 1: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 8. -->
-		<!-- Level 2: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 8. -->
-		<!-- Level 3: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 8. -->
-		<!-- Level 4: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 9. -->
-		<!-- Level 5: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 9. -->
-		<!-- Level 6: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 9. -->
-		<!-- Level 7: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 9. -->
-		<!-- Level 8: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 10. -->
-		<!-- Level 9: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 10. -->
-		<!-- Level 10: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 10. -->
+		<!-- The mental blow decreases your MP/ Max MP/ MP Recovery Rate. You are poisoned and continuously lose HP. -->
 		<icon>icon.skill4035</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1728,19 +1523,10 @@
 			<value level="10">85</value>
 		</magicLevel>
 		<subordinationAbnormalType>POISON</subordinationAbnormalType>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 	</skill>
 	<skill id="5868" toLevel="10" name="Soul Worm">
-		<!-- Level 1: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 8. -->
-		<!-- Level 2: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 8. -->
-		<!-- Level 3: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 8. -->
-		<!-- Level 4: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 9. -->
-		<!-- Level 5: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 9. -->
-		<!-- Level 6: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 9. -->
-		<!-- Level 7: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 9. -->
-		<!-- Level 8: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 10. -->
-		<!-- Level 9: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 10. -->
-		<!-- Level 10: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 10. -->
+		<!-- The mental blow decreases your MP/ Max MP/ MP Recovery Rate. You are poisoned and continuously lose HP. -->
 		<icon>icon.skill4035</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1788,19 +1574,10 @@
 			<value level="10">85</value>
 		</magicLevel>
 		<subordinationAbnormalType>POISON</subordinationAbnormalType>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 	</skill>
 	<skill id="5869" toLevel="10" name="Soul Worm">
-		<!-- Level 1: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 8. -->
-		<!-- Level 2: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 8. -->
-		<!-- Level 3: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 8. -->
-		<!-- Level 4: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 9. -->
-		<!-- Level 5: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 9. -->
-		<!-- Level 6: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 9. -->
-		<!-- Level 7: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 9. -->
-		<!-- Level 8: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 10. -->
-		<!-- Level 9: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 10. -->
-		<!-- Level 10: Mental blow is received. Current MP, Max MP, and MP Recovery Bonus decreases. HP decreases from poison momentarily. Effect 10. -->
+		<!-- The mental blow decreases your MP/ Max MP/ MP Recovery Rate. You are poisoned and continuously lose HP. -->
 		<icon>icon.skill4035</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1846,19 +1623,10 @@
 			<value level="10">85</value>
 		</magicLevel>
 		<subordinationAbnormalType>POISON</subordinationAbnormalType>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 	</skill>
 	<skill id="5870" toLevel="10" name="Flash Worm">
-		<!-- Level 1: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 8. -->
-		<!-- Level 2: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 8. -->
-		<!-- Level 3: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 8. -->
-		<!-- Level 4: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 9. -->
-		<!-- Level 5: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 9. -->
-		<!-- Level 6: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 9. -->
-		<!-- Level 7: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 9. -->
-		<!-- Level 8: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 10. -->
-		<!-- Level 9: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 10. -->
-		<!-- Level 10: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 10. -->
+		<!-- The physical blow decreases your Max HP/ HP Recovery Rate. You are bleeding and continuously lose HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1902,19 +1670,10 @@
 			<value level="10">85</value>
 		</magicLevel>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 	</skill>
 	<skill id="5871" toLevel="10" name="Flash Worm">
-		<!-- Level 1: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 8. -->
-		<!-- Level 2: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 8. -->
-		<!-- Level 3: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 8. -->
-		<!-- Level 4: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 9. -->
-		<!-- Level 5: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 9. -->
-		<!-- Level 6: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 9. -->
-		<!-- Level 7: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 9. -->
-		<!-- Level 8: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 10. -->
-		<!-- Level 9: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 10. -->
-		<!-- Level 10: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 10. -->
+		<!-- The physical blow decreases your Max HP/ HP Recovery Rate. You are bleeding and continuously lose HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1961,19 +1720,10 @@
 			<value level="10">85</value>
 		</magicLevel>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 	</skill>
 	<skill id="5872" toLevel="10" name="Flash Worm">
-		<!-- Level 1: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 8. -->
-		<!-- Level 2: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 8. -->
-		<!-- Level 3: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 8. -->
-		<!-- Level 4: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 9. -->
-		<!-- Level 5: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 9. -->
-		<!-- Level 6: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 9. -->
-		<!-- Level 7: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 9. -->
-		<!-- Level 8: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 10. -->
-		<!-- Level 9: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 10. -->
-		<!-- Level 10: Physical blow is received. P. Def., Max HP, and HP Recovery Bonus decreases. HP decreases from bleeding momentarily. Effect 10. -->
+		<!-- The physical blow decreases your Max HP/ HP Recovery Rate. You are bleeding and continuously lose HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2018,7 +1768,7 @@
 			<value level="10">85</value>
 		</magicLevel>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 	</skill>
 	<skill id="5873" toLevel="5" name="Death Worm">
 		<!-- Life force is being sapped out by the Leech of Darkness. -->
@@ -2107,7 +1857,7 @@
 		<magicLevel>85</magicLevel>
 	</skill>
 	<skill id="5876" toLevel="1" name="Begrudged Haunting">
-		<!-- The grudge of those who didn't die. Can die by lethal malice after 5 minutes. -->
+		<!-- The grudge of those who didn't die. Can die by lethal malice after 5 min. -->
 		<icon>icon.skill5876</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -2147,7 +1897,7 @@
 		<reuseDelay>1000</reuseDelay>
 	</skill>
 	<skill id="5878" toLevel="1" name="Cruel Puncture">
-		<!-- Life force is lost and Casting Spd. is decreased. -->
+		<!-- Inflicts damage and decreases Casting Spd. -->
 		<icon>icon.skill1386</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -2178,7 +1928,7 @@
 		</effects>
 	</skill>
 	<skill id="5879" toLevel="1" name="Cruel Expunge">
-		<!-- HP decreases from bleeding momentarily. Effect 9. -->
+		<!-- Inflicts Bleed on the target and decreases HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -2200,7 +1950,7 @@
 		<mpConsume>165</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>145</power>
@@ -2209,7 +1959,7 @@
 		</effects>
 	</skill>
 	<skill id="5880" toLevel="2" name="Vicious Mutilation">
-		<!-- Speed is decreased. -->
+		<!-- Speed decreased. -->
 		<icon>icon.skill1160</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -2229,9 +1979,16 @@
 		<magicLevel>85</magicLevel>
 		<mpConsume>83</mpConsume>
 		<reuseDelay>1000</reuseDelay>
+		<trait>SUPPRESSION</trait>
+		<effects>
+			<effect name="Speed">
+				<amount>-50</amount>
+				<mode>PER</mode>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="5881" toLevel="2" name="Vicious Mutilation">
-		<!-- P. Def., Evasion, and Speed are decreased. -->
+		<!-- P. Def., P. Evasion, and Speed are decreased. -->
 		<icon>icon.skill1160</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -2253,7 +2010,7 @@
 		<reuseDelay>1000</reuseDelay>
 	</skill>
 	<skill id="5882" toLevel="2" name="Weakened Pommel">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -2286,13 +2043,11 @@
 			<effect name="PhysicalDamage">
 				<power>873</power>
 			</effect>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="5883" toLevel="1" name="Meggling Injury">
-		<!-- HP decreases from bleeding momentarily. Effect 9. -->
+		<!-- Inflicts Bleed on the target and decreases HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -2314,7 +2069,7 @@
 		<mpConsume>165</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>145</power>
@@ -2361,7 +2116,7 @@
 		</effects>
 	</skill>
 	<skill id="5885" toLevel="1" name="Weakened Sweep">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -2393,13 +2148,11 @@
 					<value level="1">2319</value>
 				</power>
 			</effect>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="5886" toLevel="1" name="Ground Shaker">
-		<!-- Evasion and Speed are decreased. -->
+		<!-- P. Evasion and Speed are decreased. -->
 		<icon>icon.skill1160</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2433,7 +2186,7 @@
 		</effects>
 	</skill>
 	<skill id="5887" toLevel="1" name="Howl from Beyond">
-		<!-- P. Atk., M. Atk., Atk. Spd., Accuracy, Critical Rate, and Critical Impact are greatly decreased. -->
+		<!-- Decreases P. Atk., M. Atk., Atk. Spd., P. Accuracy, P. Critical Rate and P. Critical Damage. -->
 		<icon>icon.skill1337</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2455,8 +2208,8 @@
 		<mpConsume>165</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 	</skill>
-	<skill id="5888" toLevel="2" name="Earth Shaker">
-		<!-- Momentarily immobile due to the Stun effect and lost the target. -->
+	<skill id="5888" toLevel="2" name="Earth Shock">
+		<!-- You are stunned and temporarily immobilized. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -2485,6 +2238,7 @@
 			<value level="1">82</value>
 			<value level="2">83</value>
 		</mpConsume>
+		<mpConsume>66</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 		<trait>SHOCK</trait>
 		<effects>
@@ -2525,7 +2279,7 @@
 		<reuseDelay>1000</reuseDelay>
 	</skill>
 	<skill id="5890" toLevel="3" name="Tainted Mass Shackle">
-		<!-- Cannot move because the target is locked. -->
+		<!-- Cannot act because the target is locked. -->
 		<icon>icon.skill0402</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2554,6 +2308,7 @@
 			<value level="2">82</value>
 			<value level="3">83</value>
 		</mpConsume>
+		<mpConsume>66</mpConsume>
 		<reuseDelay>1000</reuseDelay>
 	</skill>
 	<skill id="5891" toLevel="1" name="Threatening Bellow">
@@ -2599,7 +2354,7 @@
 		</magicLevel>
 		<mpConsume>70</mpConsume>
 		<reuseDelay>1000</reuseDelay>
-		<trait>DERANGEMENT</trait>
+		<trait>SHOCK</trait>
 		<effects>
 			<effect name="Bluff">
 				<chance>80</chance>
@@ -2622,7 +2377,7 @@
 		<reuseDelay>1000</reuseDelay>
 	</skill>
 	<skill id="5894" toLevel="1" name="Mark of Despair">
-		<!-- Significantly decreases P. Def., M. Def., evasion and HP. HP Recovery Bonus is limited, but P. Atk., M. Atk., Atk. Spd., Accuracy, Critical Damage and critical attack rate are increased. -->
+		<!-- The target gets Mark of Despair that greatly decreases P. Def., M. Def., Max HP and P. Evasion. HP Recovery is limited, but P. Atk., M. Atk., Atk. Spd., P. Accuracy, P. Critical Damage and P. Critical Rate are increased. -->
 		<icon>icon.skill1337</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -2641,8 +2396,9 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>81</magicLevel>
-		<mpConsume>145</mpConsume>
-		<trait>DERANGEMENT</trait>
+		<mpConsume>116</mpConsume>
+		<mpInitialConsume>29</mpInitialConsume>
+		<trait>SUPPRESSION</trait>
 		<effects>
 			<effect name="PhysicalAttack">
 				<amount>20</amount>
@@ -2691,7 +2447,7 @@
 		</effects>
 	</skill>
 	<skill id="5895" toLevel="1" name="Mark of Cowardice">
-		<!-- Significantly decreases HP, P. Def., M. Def. and evasion. The use of attack actions and skills and HP Recovery Bonus are limited, but Speed is slightly increased. -->
+		<!-- The target gets Mark of Cowardice. Greatly decreases Max HP, P./ M. Def., P. Evasion. HP Recovery Rate is limited, as well as attack and skill usage. Increases Speed. -->
 		<icon>icon.skill1337</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -2710,8 +2466,9 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>150</mpConsume>
-		<trait>DERANGEMENT</trait>
+		<mpConsume>120</mpConsume>
+		<mpInitialConsume>30</mpInitialConsume>
+		<trait>SUPPRESSION</trait>
 		<effects>
 			<effect name="Speed">
 				<amount>25</amount>
@@ -2759,10 +2516,11 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>84</magicLevel>
-		<mpConsume>149</mpConsume>
+		<mpConsume>119</mpConsume>
+		<mpInitialConsume>30</mpInitialConsume>
 	</skill>
-	<skill id="5897" toLevel="1" name="Spike of Anchor">
-		<!-- P. Def., M. Def., Evasion, and Speed are decreased. -->
+	<skill id="5897" toLevel="1" name="Spike of Anger">
+		<!-- Decreases P./ M. Def., P. Evasion and Speed. -->
 		<icon>icon.skill1164</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -2781,7 +2539,8 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>81</magicLevel>
-		<mpConsume>70</mpConsume>
+		<mpConsume>56</mpConsume>
+		<mpInitialConsume>14</mpInitialConsume>
 		<effects>
 			<effect name="Speed">
 				<amount>-10</amount>
@@ -2801,8 +2560,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5898" toLevel="2" name="Blast of Anchor">
-		<!-- P. Def., M. Def., Evasion, and Speed are decreased. -->
+	<skill id="5898" toLevel="2" name="Blast of Anger">
+		<!-- Decreases P./ M. Def., P. Evasion and Speed. -->
 		<icon>icon.skill1164</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -2828,9 +2587,13 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 		<mpConsume>
-			<value level="1">140</value>
-			<value level="2">150</value>
+			<value level="1">112</value>
+			<value level="2">120</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">28</value>
+			<value level="2">30</value>
+		</mpInitialConsume>
 		<effects>
 			<effect name="Speed">
 				<amount>-20</amount>
@@ -2869,7 +2632,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>84</magicLevel>
-		<mpConsume>224</mpConsume>
+		<mpConsume>179</mpConsume>
+		<mpInitialConsume>45</mpInitialConsume>
 		<effects>
 			<effect name="PhysicalDamage">
 				<power>3000</power>

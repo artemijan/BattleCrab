@@ -14,33 +14,6 @@
 		<magicLevel>85</magicLevel>
 		<reuseDelay>30000</reuseDelay>
 	</skill>
-	<skill id="5401" toLevel="1" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
-		<icon>icon.skill0100</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>2</abnormalTime>
-		<abnormalType>FLY_AWAY</abnormalType>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>300</affectRange>
-		<affectScope>POINT_BLANK</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>-100</effectPoint>
-		<hitTime>5800</hitTime>
-		<isDebuff>true</isDebuff>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<trait>SHOCK</trait>
-		<effects>
-			<effect name="FlyAway">
-				<radius>300</radius>
-			</effect>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
-		</effects>
-	</skill>
 	<skill id="5402" toLevel="1" name="Presentation - Baylor 2">
 		<!-- Baylor - Magic Skill1 -->
 		<icon>icon.skill0000</icon>
@@ -93,6 +66,7 @@
 		<magicLevel>85</magicLevel>
 	</skill>
 	<skill id="5406" toLevel="1" name="Presentation - Demonic 2">
+		<!-- Not used. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -156,6 +130,7 @@
 		<magicLevel>85</magicLevel>
 	</skill>
 	<skill id="5411" toLevel="1" name="Presentation - Baylor 11">
+		<!-- Not used. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -168,6 +143,7 @@
 		<magicLevel>85</magicLevel>
 	</skill>
 	<skill id="5412" toLevel="1" name="Presentation - Baylor 12">
+		<!-- Not used. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -177,8 +153,8 @@
 		<magicLevel>85</magicLevel>
 		<reuseDelay>1000</reuseDelay>
 	</skill>
-	<skill id="5413" toLevel="1" name="Agathion Cute Trick - Beast Farm">
-		<!-- See the summoned spirit perform cute tricks. -->
+	<skill id="5413" toLevel="1" name="Agathion's Cute Trick - Beast Farm">
+		<!-- See the summoned agathion perform cute tricks. -->
 		<icon>icon.skill_agathion_cute</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -192,8 +168,8 @@
 			<condition name="OpNeedAgathion" />
 		</conditions>
 	</skill>
-	<skill id="5414" toLevel="1" name="Agathion Cute Trick - Rainbow Clan Hall">
-		<!-- See the summoned spirit perform cute tricks. -->
+	<skill id="5414" toLevel="1" name="Agathion's Cute Trick - Rainbow Clan Hall">
+		<!-- See the summoned agathion perform cute tricks. -->
 		<icon>icon.skill_agathion_cute</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -207,8 +183,8 @@
 			<condition name="OpNeedAgathion" />
 		</conditions>
 	</skill>
-	<skill id="5415" toLevel="1" name="Agathion Cute Trick - Castle">
-		<!-- See the summoned spirit perform cute tricks. -->
+	<skill id="5415" toLevel="1" name="Agathion's Cute Trick - Castle">
+		<!-- See the summoned agathion perform cute tricks. -->
 		<icon>icon.skill_agathion_cute</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -237,38 +213,44 @@
 		<specialLevel>-1</specialLevel>
 	</skill>
 	<skill id="5417" toLevel="1" name="Invincibility">
-		<!-- Invincible against general attack and skill, buff/ de-buff. -->
+		<!-- Invincible to basic attacks, skills, and debuffs. -->
 		<icon>icon.skill0000</icon>
 		<operateType>T</operateType>
 		<targetType>SELF</targetType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 		<effects>
+			<effect name="DamageBlock">
+				<type>BLOCK_HP</type>
+			</effect>
+			<effect name="DamageBlock">
+				<type>BLOCK_MP</type>
+			</effect>
 			<effect name="DebuffBlock" />
 			<effect name="ResistDispelByCategory">
 				<amount>-100</amount>
 				<slot>ALL</slot>
-			</effect>
-			<effect name="BlockAbnormalSlot">
-				<slot>INVINCIBILITY_SPECIAL</slot>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="5418" toLevel="1" name="Invincibility">
-		<!-- Invincible against general attack and skill, buff/ de-buff. -->
+		<!-- Invincible to basic attacks, skills, and debuffs. -->
 		<icon>icon.skill0000</icon>
 		<operateType>T</operateType>
 		<targetType>SELF</targetType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 		<effects>
+			<effect name="DamageBlock">
+				<type>BLOCK_HP</type>
+			</effect>
+			<effect name="DamageBlock">
+				<type>BLOCK_MP</type>
+			</effect>
 			<effect name="DebuffBlock" />
 			<effect name="ResistDispelByCategory">
 				<amount>-100</amount>
 				<slot>ALL</slot>
-			</effect>
-			<effect name="BlockAbnormalSlot">
-				<slot>INVINCIBILITY_SPECIAL</slot>
 			</effect>
 		</effects>
 	</skill>
@@ -287,24 +269,27 @@
 		<magicLevel>85</magicLevel>
 	</skill>
 	<skill id="5420" toLevel="1" name="Invincibility">
-		<!-- Invincible against general attack and skill, buff/ de-buff. -->
+		<!-- Invincible to basic attacks, skills, and debuffs. -->
 		<icon>icon.skill0000</icon>
 		<operateType>T</operateType>
 		<targetType>SELF</targetType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 		<effects>
+			<effect name="DamageBlock">
+				<type>BLOCK_HP</type>
+			</effect>
+			<effect name="DamageBlock">
+				<type>BLOCK_MP</type>
+			</effect>
 			<effect name="DebuffBlock" />
 			<effect name="ResistDispelByCategory">
 				<amount>-100</amount>
 				<slot>ALL</slot>
 			</effect>
-			<effect name="BlockAbnormalSlot">
-				<slot>INVINCIBILITY_SPECIAL</slot>
-			</effect>
 		</effects>
 	</skill>
-	<skill id="5422" toLevel="12" name="Flame">
+	<skill id="5422" toLevel="12" name="Fire">
 		<!-- Body is on fire. HP continually decreases. -->
 		<icon>icon.skill1101</icon>
 		<operateType>A2</operateType>
@@ -381,7 +366,7 @@
 		</effects>
 	</skill>
 	<skill id="5423" toLevel="12" name="Poison">
-		<!-- HP decreases from poison momentarily. -->
+		<!-- A toxin that decreases HP over time. -->
 		<icon>icon.skill4035</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -415,7 +400,7 @@
 			<value level="12">95</value>
 		</magicLevel>
 		<subordinationAbnormalType>POISON</subordinationAbnormalType>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -441,18 +426,7 @@
 		</effects>
 	</skill>
 	<skill id="5424" toLevel="12" name="Bleed">
-		<!-- Level 1: Causes target to bleed, momentarily reducing HP. Effect 2. -->
-		<!-- Level 2: Causes target to bleed, momentarily reducing HP. Effect 3. -->
-		<!-- Level 3: Causes target to bleed, momentarily reducing HP. Effect 4. -->
-		<!-- Level 4: Causes target to bleed, momentarily reducing HP. Effect 5. -->
-		<!-- Level 5: Causes target to bleed, momentarily reducing HP. Effect 6. -->
-		<!-- Level 6: Causes target to bleed, momentarily reducing HP. Effect 7. -->
-		<!-- Level 7: Causes target to bleed, momentarily reducing HP. Effect 8. -->
-		<!-- Level 8: Causes target to bleed, momentarily reducing HP. Effect 8. -->
-		<!-- Level 9: Causes target to bleed, momentarily reducing HP. Effect 9. -->
-		<!-- Level 10: Causes target to bleed, momentarily reducing HP. Effect 9. -->
-		<!-- Level 11: Causes target to bleed, momentarily reducing HP. Effect 10. -->
-		<!-- Level 12: Causes target to bleed, momentarily reducing HP. Effect 10. -->
+		<!-- Inflicts Bleed on the target and decreases HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -486,7 +460,7 @@
 			<value level="12">95</value>
 		</magicLevel>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>
@@ -513,7 +487,6 @@
 	</skill>
 	<skill id="5425" toLevel="1" name="Iron Shield">
 		<!-- Condition causing target to increase Shield Defense. -->
-		<icon>icon.skill0527</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -536,8 +509,7 @@
 		</effects>
 	</skill>
 	<skill id="5426" toLevel="1" name="Counter Chance">
-		<!-- Increases Casting Spd. and decreases Skill MP Consumption. -->
-		<icon>icon.skill0532</icon>
+		<!-- Condition causing target to decrease skill Casting Spd. and MP consumption. -->
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -567,8 +539,7 @@
 		</effects>
 	</skill>
 	<skill id="5427" toLevel="1" name="Counter Rapid Shot">
-		<!-- Bow/ Crossbow Atk. Spd. has been increased. -->
-		<icon>icon.skill0533</icon>
+		<!-- Increases Atk. Spd. with bow. -->
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -592,14 +563,12 @@
 				<weaponType>
 					<item>BOW</item>
 					<item>CROSSBOW</item>
-					<item>TWOHANDCROSSBOW</item>
 				</weaponType>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="5428" toLevel="1" name="Counter Dash">
-		<!-- Condition causing target to increase speed. -->
-		<icon>icon.skill0534</icon>
+		<!-- Speed is increased. -->
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -624,7 +593,6 @@
 		</effects>
 	</skill>
 	<skill id="5429" toLevel="1" name="Counter Mind">
-		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -657,8 +625,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5431" toLevel="1" name="Decrease Speed">
-		<!-- Atk. Spd. and Casting Spd. decreases temporarily. -->
+	<skill id="5431" toLevel="1" name="Slow">
+		<!-- Temporarily decreases the target's Atk. Spd. and Casting Spd. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -721,13 +689,11 @@
 		<trait>GUST</trait>
 		<effects>
 			<effect name="PhysicalDamage" />
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 		<endEffects>
 			<effect name="CallSkill">
-				<skillId>5494</skillId> <!-- Gust -->
+				<skillId>5494</skillId>
 				<skillLevel>1</skillLevel>
 			</effect>
 		</endEffects>
@@ -756,19 +722,17 @@
 		<trait>GUST</trait>
 		<effects>
 			<effect name="PhysicalDamage" />
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 		<endEffects>
 			<effect name="CallSkill">
-				<skillId>5494</skillId> <!-- Gust -->
+				<skillId>5494</skillId>
 				<skillLevel>1</skillLevel>
 			</effect>
 		</endEffects>
 	</skill>
 	<skill id="5436" toLevel="1" name="Increase Recovery Rate">
-		<!-- HP and MP Recovery Bonus are increased. -->
+		<!-- Increases the target's HP/ MP Recovery. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -783,9 +747,12 @@
 		<magicLevel>20</magicLevel>
 		<specialLevel>-1</specialLevel>
 	</skill>
-	<skill id="5437" toLevel="2" name="Dissonance">
-		<!-- A dissonance of body and soul that causes a condition rendering you unable to control your body. -->
-		<icon>icon.skilltransform3</icon>
+	<skill id="5437" toLevel="2" name="Mount">
+		<!-- You ride a mount. Your combat skills are weakened. -->
+		<icon>
+			<value level="1">icon.skilltransform3</value>
+			<value level="2">icon.skill9210</value>
+		</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -850,23 +817,23 @@
 		<mpConsume>
 			<value level="1">20</value>
 			<value level="2">35</value>
-			<value level="3">53</value>
-			<value level="4">73</value>
+			<value level="3">54</value>
+			<value level="4">74</value>
 			<value level="5">96</value>
-			<value level="6">117</value>
+			<value level="6">118</value>
 			<value level="7">136</value>
-			<value level="8">145</value>
+			<value level="8">146</value>
 			<value level="9">151</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">5</value>
 			<value level="2">9</value>
-			<value level="3">14</value>
-			<value level="4">19</value>
+			<value level="3">13</value>
+			<value level="4">18</value>
 			<value level="5">24</value>
-			<value level="6">39</value>
+			<value level="6">29</value>
 			<value level="7">34</value>
-			<value level="8">37</value>
+			<value level="8">36</value>
 			<value level="9">38</value>
 		</mpInitialConsume>
 		<reuseDelay>8000</reuseDelay>
@@ -911,23 +878,23 @@
 		<mpConsume>
 			<value level="1">20</value>
 			<value level="2">35</value>
-			<value level="3">53</value>
-			<value level="4">73</value>
+			<value level="3">54</value>
+			<value level="4">74</value>
 			<value level="5">96</value>
-			<value level="6">117</value>
+			<value level="6">118</value>
 			<value level="7">136</value>
-			<value level="8">145</value>
+			<value level="8">146</value>
 			<value level="9">151</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">5</value>
 			<value level="2">9</value>
-			<value level="3">14</value>
-			<value level="4">19</value>
+			<value level="3">13</value>
+			<value level="4">18</value>
 			<value level="5">24</value>
-			<value level="6">39</value>
+			<value level="6">29</value>
 			<value level="7">34</value>
-			<value level="8">37</value>
+			<value level="8">36</value>
 			<value level="9">38</value>
 		</mpInitialConsume>
 		<reuseDelay>8000</reuseDelay>
@@ -968,7 +935,7 @@
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="5442" toLevel="4" name="Bite Attack">
-		<!-- Bite ferociously with sharp teeth. -->
+		<!-- Bites ferociously with sharp fangs. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -1008,7 +975,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5443" toLevel="4" name="Cry of the Wolf">
+	<skill id="5443" toLevel="4" name="Wolf Cry">
 		<!-- Dominate nearby enemies with a mighty roar. -->
 		<icon>icon.action109</icon>
 		<operateType>A2</operateType>
@@ -1047,8 +1014,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5444" toLevel="2" name="Maul">
-		<!-- Attacks with fore-claws to create wound. Power 1.. Effect 3. -->
+	<skill id="5444" toLevel="2" name="Tearing Blow">
+		<!-- Attacks with fore-claws to create wound. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1078,12 +1045,12 @@
 		<nextAction>ATTACK</nextAction>
 		<reuseDelay>11000</reuseDelay>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="PhysicalDamage">
 				<power>
-					<value level="1">1</value>
-					<value level="2">1</value>
+					<value level="1">917</value>
+					<value level="2">1084</value>
 				</power>
 			</effect>
 			<effect name="DamOverTime">
@@ -1272,13 +1239,10 @@
 		</magicLevel>
 		<trait>PARALYZE</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="5448" toLevel="1" name="Oblivion">
-		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -1291,8 +1255,7 @@
 		</effects>
 	</skill>
 	<skill id="5449" toLevel="1" name="Weak Constitution">
-		<!-- Momentarily immobile due to the Stun effect. -->
-		<icon>icon.skill0000</icon>
+		<!-- Immobilizes and stuns target. -->
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -1306,20 +1269,11 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>79</magicLevel>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="5450" toLevel="7" name="Thin Skin">
-		<!-- Level 1: Causes target to bleed, momentarily reducing HP. Effect 4. -->
-		<!-- Level 2: Causes target to bleed, momentarily reducing HP. Effect 5. -->
-		<!-- Level 3: Causes target to bleed, momentarily reducing HP. Effect 5. -->
-		<!-- Level 4: Causes target to bleed, momentarily reducing HP. Effect 6. -->
-		<!-- Level 5: Causes target to bleed, momentarily reducing HP. Effect 7. -->
-		<!-- Level 6: Causes target to bleed, momentarily reducing HP. Effect 8. -->
-		<!-- Level 7: Causes target to bleed, momentarily reducing HP. Effect 8. -->
-		<icon>icon.skill0000</icon>
+		<!-- Causes target to bleed severely, momentarily reducing HP. -->
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>
@@ -1376,8 +1330,7 @@
 		</effects>
 	</skill>
 	<skill id="5451" toLevel="1" name="Enervation">
-		<!-- Decreases attack and Casting Spd. -->
-		<icon>icon.skill0000</icon>
+		<!-- Atk. Spd./ Casting Spd. are derceased. -->
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -1406,8 +1359,7 @@
 		</effects>
 	</skill>
 	<skill id="5452" toLevel="3" name="Spite">
-		<!-- Greatly increases the amount of Critical Damage received -->
-		<icon>icon.skill0000</icon>
+		<!-- Greatly increases the amount of P. Critical Damage received. -->
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -1440,7 +1392,6 @@
 		</effects>
 	</skill>
 	<skill id="5453" toLevel="4" name="Mental Impoverish">
-		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -1467,10 +1418,10 @@
 		</effects>
 	</skill>
 	<skill id="5454" toLevel="1" name="Shadow Bind">
-		<!-- Immobilized. -->
+		<!-- Unable to move. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
+		<targetType>ENEMY</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>25</abnormalTime>
 		<abnormalType>ROOT_MAGICALLY</abnormalType>
@@ -1481,6 +1432,9 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>77</magicLevel>
+		<effects>
+			<effect name="BlockActions" />
+		</effects>
 	</skill>
 	<skill id="5455" toLevel="1" name="Voice Bind">
 		<!-- Silenced. -->
@@ -1540,8 +1494,8 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>99</magicLevel>
 	</skill>
-	<skill id="5458" toLevel="1" name="Agathion Cute Trick - Fortress">
-		<!-- See the summoned spirit perform cute tricks. -->
+	<skill id="5458" toLevel="1" name="Agathion's Cute Trick - Fortress">
+		<!-- See the summoned agathion perform cute tricks. -->
 		<icon>icon.skill_agathion_cute</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1576,7 +1530,7 @@
 		<trait>PARALYZE</trait>
 	</skill>
 	<skill id="5460" toLevel="1" name="Fear">
-		<!-- Causes a temporary fear so strong that a target flees mindlessly. -->
+		<!-- The target runs away in fear. -->
 		<icon>icon.skill1092</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1593,7 +1547,7 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>99</magicLevel>
-		<trait>DERANGEMENT</trait>
+		<trait>FEAR</trait>
 	</skill>
 	<skill id="5461" toLevel="12" name="Power Shot">
 		<icon>icon.skill0000</icon>
@@ -1653,83 +1607,47 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5462" toLevel="1" name="Fire Attack">
+	<skill id="5462" toLevel="1" name="Fire Attribute">
 		<!-- Strong against the element of fire. -->
 		<icon>icon.skill4279_new</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
-		<effects>
-			<effect name="DefenceAttribute">
-				<amount>100</amount>
-				<attribute>FIRE</attribute>
-			</effect>
-		</effects>
 	</skill>
-	<skill id="5463" toLevel="1" name="Water Attack">
+	<skill id="5463" toLevel="1" name="Water Attribute">
 		<!-- Strong against the element of water. -->
 		<icon>icon.skill4280_new</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
-		<effects>
-			<effect name="DefenceAttribute">
-				<amount>100</amount>
-				<attribute>WATER</attribute>
-			</effect>
-		</effects>
 	</skill>
-	<skill id="5464" toLevel="1" name="Wind Attack">
+	<skill id="5464" toLevel="1" name="Wind Attribute">
 		<!-- Strong against the element of wind. -->
 		<icon>icon.skill4281_new</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
-		<effects>
-			<effect name="DefenceAttribute">
-				<amount>100</amount>
-				<attribute>WIND</attribute>
-			</effect>
-		</effects>
 	</skill>
-	<skill id="5465" toLevel="1" name="Earth Attack">
+	<skill id="5465" toLevel="1" name="Earth Attribute">
 		<!-- Strong against the element of earth. -->
 		<icon>icon.skill4282_new</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
-		<effects>
-			<effect name="DefenceAttribute">
-				<amount>100</amount>
-				<attribute>EARTH</attribute>
-			</effect>
-		</effects>
 	</skill>
-	<skill id="5466" toLevel="1" name="Holy Attacks">
+	<skill id="5466" toLevel="1" name="Holy Attribute">
 		<!-- Strong against the holy elemental. -->
 		<icon>icon.skill4275_new</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
-		<effects>
-			<effect name="DefenceAttribute">
-				<amount>100</amount>
-				<attribute>HOLY</attribute>
-			</effect>
-		</effects>
 	</skill>
-	<skill id="5467" toLevel="1" name="Dark Attack">
+	<skill id="5467" toLevel="1" name="Dark Attribute">
 		<!-- Strong against the dark elemental. -->
 		<icon>icon.skill4336_new</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
-		<effects>
-			<effect name="DefenceAttribute">
-				<amount>100</amount>
-				<attribute>DARK</attribute>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="5468" toLevel="12" name="Fire Shot">
 		<icon>icon.skill0000</icon>
@@ -1800,14 +1718,14 @@
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="5470" toLevel="1" name="Raid Boss (Lv. 81)">
-		<!-- This cruel, soulless woman handled much of Beleth' dirty work. Her wickedness became even more pronounced after Kechi, the object of her affection, aspired unsuccessfully to become Chief Guard. -->
+		<!-- This cruel, soulless woman handled much of Beleth's dirty work. Her wickedness became even more pronounced after Kechi, the object of her affection, aspired unsuccessfully to become Chief Guard. -->
 		<icon>icon.skillraid</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="5471" toLevel="1" name="Raid Boss (Lv. 82)">
-		<!-- Kechi aspired to be the Chief Guard of the Crystal Caverns, but Beleth bypassed him in favor of Barler. Furious at the slight, Kechi plots his revenge. -->
+		<!-- Kechi aspired to be the Chief Guard of the Crystal Caverns, but Beleth bypassed him in favor of Baylor. Furious at the slight, Kechi plots his revenge. -->
 		<icon>icon.skillraid</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -1842,14 +1760,14 @@
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="5476" toLevel="1" name="Raid Boss (Lv. 83)">
-		<!-- Along with Darion, this Demon was involved in the alliance against Beleth and was particularly involved in Beleth' invasion of the mainland. -->
+		<!-- Along with Darion, this Demon was involved in the alliance against Beleth and was particularly involved in Beleth's invasion of the mainland. -->
 		<icon>icon.skillraid</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="5477" toLevel="1" name="Raid Boss (Lv. 83)">
-		<!-- Beleth' right hand, he designed the Iron Castle and created a number of powerful magical tools for his master. Because of his long association with the Demon, his soul has been irretrievably corrupted. -->
+		<!-- Beleth's right hand, he designed the Iron Castle and created a number of powerful magical tools for his master. Because of his long association with the Demon, his soul has been irretrievably corrupted. -->
 		<icon>icon.skillraid</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -1862,8 +1780,8 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="5479" toLevel="1" name="Boss Petrification Resistance">
-		<!-- Resist against Petrification. -->
+	<skill id="5479" toLevel="1" name="Boss' Petrification Resistance">
+		<!-- Petrification Resistance. -->
 		<icon>icon.skill5479</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -1874,7 +1792,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5480" toLevel="1" name="Cancel Baylor Invincibility">
+	<skill id="5480" toLevel="1" name="Baylor's Invincibility Removal">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -1892,42 +1810,6 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5481" toLevel="1" name="Transformation Penalty">
-		<!-- You cannot be transformed while under this effect. -->
-		<icon>icon.skilltransform3</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
-		<abnormalType>TRANSFORM_HANGOVER</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isDebuff>true</isDebuff>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>-1</magicLevel>
-		<specialLevel>-1</specialLevel>
-	</skill>
-	<skill id="5482" toLevel="1" name="Transformation Penalty">
-		<!-- You cannot be transformed while under this effect. -->
-		<icon>icon.skilltransform3</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>480</abnormalTime>
-		<abnormalType>TRANSFORM_HANGOVER</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isDebuff>true</isDebuff>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>-1</magicLevel>
-		<specialLevel>-1</specialLevel>
-	</skill>
 	<skill id="5483" toLevel="1" name="Counter Aggression">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
@@ -1941,7 +1823,7 @@
 		<magicLevel>76</magicLevel>
 	</skill>
 	<skill id="5484" toLevel="1" name="Endurance Defense Up">
-		<!-- Increases P. Def. Effect 1. -->
+		<!-- P. Def. +500. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1957,7 +1839,7 @@
 		<magicLevel>76</magicLevel>
 	</skill>
 	<skill id="5485" toLevel="1" name="Endurance Defense Up">
-		<!-- M. Def. is increased. Effect 1. -->
+		<!-- M. Def. +300. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1972,8 +1854,8 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>76</magicLevel>
 	</skill>
-	<skill id="5486" toLevel="1" name="Endurance Offense Up">
-		<!-- P. Atk. is increased. Effect 1. -->
+	<skill id="5486" toLevel="1" name="Extra Attack">
+		<!-- P. Atk. +100. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2001,7 +1883,7 @@
 		<magicLevel>76</magicLevel>
 	</skill>
 	<skill id="5488" toLevel="1" name="Counter Critical Damage Up">
-		<!-- Increases critical P. Atk. Effect 1. -->
+		<!-- P. Critical Damage +80 -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2019,7 +1901,7 @@
 		<magicLevel>76</magicLevel>
 	</skill>
 	<skill id="5489" toLevel="1" name="Counter Critical Rate Up">
-		<!-- Increases critical attack rate. Effect 1. -->
+		<!-- P. Critical Rate +80 -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2040,22 +1922,34 @@
 		<!-- You have been infected by a fatal poison. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
+		<targetType>ENEMY</targetType>
 		<abnormalLevel>1</abnormalLevel>
 		<abnormalTime>7200</abnormalTime>
 		<abnormalType>FATAL_POISON</abnormalType>
 		<abnormalVisualEffect>DOT_POISON</abnormalVisualEffect>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
+		<canBeDispelled>false</canBeDispelled>
 		<effectPoint>-1</effectPoint>
+		<effectRange>1100</effectRange>
 		<hitCancelTime>0</hitCancelTime>
+		<isDebuff>true</isDebuff>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>-1</magicLevel>
 		<specialLevel>-1</specialLevel>
+		<trait>INFECTION</trait>
+		<effects>
+			<effect name="DamOverTime">
+				<canKill>true</canKill>
+				<power>30</power>
+				<ticks>3</ticks>
+			</effect>
+			<effect name="Root" />
+		</effects>
 	</skill>
-	<skill id="5491" toLevel="1" name="Decrease Bow/Crossbow Atk. Spd.">
-		<!-- Decreases Atk. Spd. when equipped with bow/ crossbow while transformed. -->
+	<skill id="5491" toLevel="1" name="Decrease Bow Atk. Spd.">
+		<!-- Decreases Atk. Spd. when equipped with bow while transformed. -->
 		<icon>icon.skilltransform3</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -2073,7 +1967,6 @@
 				<mode>PER</mode>
 				<weaponType>
 					<item>CROSSBOW</item>
-					<item>TWOHANDCROSSBOW</item>
 				</weaponType>
 			</effect>
 		</effects>
@@ -2136,52 +2029,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5493" toLevel="1" name="Naia Production">
-		<icon>icon.skill0000</icon>
-		<operateType>CA5</operateType>
-		<targetType>TARGET</targetType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<castRange>800</castRange>
-		<channelingSkillId>5106</channelingSkillId> <!-- Capture A State -->
-		<channelingStart>3.6</channelingStart>
-		<channelingTickInterval>2</channelingTickInterval>
-		<effectPoint>1</effectPoint>
-		<effectRange>1000</effectRange>
-		<hitTime>25000</hitTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>8764</itemConsumeId> <!-- Trap Stone -->
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<mpPerChanneling>15</mpPerChanneling>
-		<reuseDelay>1000</reuseDelay>
-		<conditions>
-			<condition name="OpTargetNpc">
-				<npcIds>
-					<item>32331</item>
-				</npcIds>
-			</condition>
-		</conditions>
-	</skill>
-	<skill id="5494" toLevel="1" name="Gust">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<isTriggeredSkill>true</isTriggeredSkill>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>86</magicLevel>
-		<effects>
-			<effect name="FlyAway">
-				<radius>300</radius>
-			</effect>
-		</effects>
-	</skill>
 	<skill id="5495" toLevel="1" name="Bleed">
-		<!-- HP decreases from bleeding momentarily. Effect 10. -->
+		<!-- Inflicts Bleed on the target and decreases HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2202,7 +2051,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="PhysicalDamage">
 				<power>2616</power>
@@ -2237,7 +2086,7 @@
 		</effects>
 	</skill>
 	<skill id="5497" toLevel="1" name="Horn of Rising Darkness">
-		<!-- Temporarily immobile due to the Stun and Bleed effect and your HP is draining. Effect 1. -->
+		<!-- Stuns and inflicts Bleed. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -2258,6 +2107,7 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="PhysicalDamage">
 				<power>2319</power>

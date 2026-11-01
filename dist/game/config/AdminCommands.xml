@@ -32,6 +32,12 @@
 	<admin command="announce_screen" description="Display message at screen center for all players." accessLevel="100" />
 	<admin command="announces" description="Open the announcements management panel." accessLevel="30" />
 
+	<!-- ADMIN ADEN LABORATORY -->
+	<admin command="adenlab" description="Opens the Aden Laboratory menu." accessLevel="100" />
+	<admin command="adenlab_reset" description="Resets all Aden Laboratory progression." accessLevel="100" />
+	<admin command="adenlab_setmax" description="Sets max Aden Laboratory progression." accessLevel="100" />
+	<admin command="adenlab_reload" description="Reloads Aden Laboratory data." accessLevel="100" />
+
 	<!-- ADMIN AUGMENT -->
 	<admin command="augment" description="Augment item using Item ID and Option ID." accessLevel="100" confirmDlg="true" />
 
@@ -228,8 +234,33 @@
 	<admin command="setun" description="Sets enchant level for underwear." accessLevel="100" />
 	<admin command="setba" description="Sets enchant level for cloak." accessLevel="100" />
 	<admin command="setbe" description="Sets enchant level for belt." accessLevel="100" />
+	<admin command="seth1" description="Sets enchant level for hair accessory." accessLevel="100" />
+	<admin command="seth2" description="Sets enchant level for hair accessory 2." accessLevel="100" />
+	<admin command="setbr" description="Sets enchant level for brooch." accessLevel="100" />
+	<admin command="setbt" description="Sets enchant level for bracelet." accessLevel="100" />
+	<admin command="setsb" description="Sets enchant level for seed bracelet." accessLevel="100" />
+	<admin command="seta1" description="Sets enchant level for agathion slot 1." accessLevel="100" />
+	<admin command="seta2" description="Sets enchant level for agathion slot 2." accessLevel="100" />
+	<admin command="seta3" description="Sets enchant level for agathion slot 3." accessLevel="100" />
+	<admin command="seta4" description="Sets enchant level for agathion slot 4." accessLevel="100" />
+	<admin command="seta5" description="Sets enchant level for agathion slot 5." accessLevel="100" />
+	<admin command="sett1" description="Sets enchant level for talisman slot 1." accessLevel="100" />
+	<admin command="sett2" description="Sets enchant level for talisman slot 2." accessLevel="100" />
+	<admin command="sett3" description="Sets enchant level for talisman slot 3." accessLevel="100" />
+	<admin command="sett4" description="Sets enchant level for talisman slot 4." accessLevel="100" />
+	<admin command="sett5" description="Sets enchant level for talisman slot 5." accessLevel="100" />
+	<admin command="sett6" description="Sets enchant level for talisman slot 6." accessLevel="100" />
+	<admin command="setj1" description="Sets enchant level for jewel slot 1." accessLevel="100" />
+	<admin command="setj2" description="Sets enchant level for jewel slot 2." accessLevel="100" />
+	<admin command="setj3" description="Sets enchant level for jewel slot 3." accessLevel="100" />
+	<admin command="setj4" description="Sets enchant level for jewel slot 4." accessLevel="100" />
+	<admin command="setj5" description="Sets enchant level for jewel slot 5." accessLevel="100" />
+	<admin command="setj6" description="Sets enchant level for jewel slot 6." accessLevel="100" />
+	<admin command="agathion" description="Open agathion enchantment management interface" accessLevel="100" />
+	<admin command="talisman" description="Open talisman enchantment management interface" accessLevel="100" />
+	<admin command="jewels" description="Open jewels enchantment management interface" accessLevel="100" />
 	<admin command="enchant" description="Opens the enchant menu." accessLevel="100" />
-
+	
 	<!-- ADMIN EVENTS -->
 	<admin command="event_menu" description="Opens the main event menu." accessLevel="100" />
 	<admin command="event_start" description="Starts an event using its name (e.g., event_start TvT)." accessLevel="100" />
@@ -304,11 +335,6 @@
 
 	<!-- ADMIN GOTO -->
 	<admin command="goto" description="Teleports you to a given location, player or NPC." accessLevel="30" />
-
-	<!-- ADMIN GRACIA SEEDS -->
-	<admin command="gracia_seeds" description="Show Seed of Destruction and Seed of Infinity status menu." accessLevel="100" />
-	<admin command="kill_tiat" description="Register Tiat kill for Seed of Destruction progress." accessLevel="100" />
-	<admin command="set_sodstate" description="Set Seed of Destruction state." accessLevel="100" />
 
 	<!-- ADMIN GRAND BOSS -->
 	<admin command="grandboss" description="Open the Grand Boss menu." accessLevel="100" />
@@ -465,7 +491,9 @@
 	<admin command="regionsclear" description="Hide world regions." accessLevel="100" />
 
 	<!-- ADMIN RELOAD -->
-	<admin command="reload" description="Reload Panel." accessLevel="100" confirmDlg="true" />
+	<admin command="reload_menu" description="Reload Menu." accessLevel="100" />
+	<admin command="reload_menu_page" description="Reload Menu page." accessLevel="100" />
+	<admin command="reload" description="Reload command." accessLevel="100" confirmDlg="true" />
 
 	<!-- ADMIN REPAIR CHAR -->
 	<admin command="restore" description="Restores character to default position and inventory." accessLevel="100" />
@@ -550,6 +578,7 @@
 
 	<!-- ADMIN SUMMON -->
 	<admin command="summon" description="Summon an item." accessLevel="100" />
+	<admin command="summon2" description="Summon an item." accessLevel="100" />
 
 	<!-- ADMIN TARGET -->
 	<admin command="target" description="Targets a player by name." accessLevel="100" />

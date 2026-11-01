@@ -21,11 +21,12 @@
 package ai.others.OlyBuffer;
 
 import org.l2jmobius.gameserver.config.OlympiadConfig;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.script.Script;
-import org.l2jmobius.gameserver.model.skill.SkillCaster;
-import org.l2jmobius.gameserver.model.skill.holders.SkillHolder;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.mechanics.script.Script;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.skill.holders.SkillHolder;
+import org.l2jmobius.gameserver.network.serverpackets.MagicSkillUse;
 
 /**
  * Olympiad Buffer AI.
@@ -37,15 +38,17 @@ public class OlyBuffer extends Script
 	private static final int OLYMPIAD_BUFFER = 36402;
 	
 	// Skills
-	private static final SkillHolder KNIGHT = new SkillHolder(14744, 1); // Olympiad - Knight's Harmony
-	private static final SkillHolder WARRIOR = new SkillHolder(14745, 1); // Olympiad - Warrior's Harmony
-	private static final SkillHolder WIZARD = new SkillHolder(14746, 1); // Olympiad - Wizard's Harmony
-	private static final SkillHolder[] BUFFS =
+	private static final SkillHolder[] ALLOWED_BUFFS =
 	{
-		new SkillHolder(14738, 1), // Olympiad - Horn Melody
-		new SkillHolder(14739, 1), // Olympiad - Drum Melody
-		new SkillHolder(14740, 1), // Olympiad - Pipe Organ Melody
-		new SkillHolder(14741, 1), // Olympiad - Guitar Melody
+		new SkillHolder(1086, 1), // Haste - Atk. Spd. +15%.
+		new SkillHolder(1085, 1), // Acumen - Casting Spd. +15%
+		new SkillHolder(1204, 1), // Wind Walk - Speed +20.
+		new SkillHolder(1068, 1), // Might - P. Atk. +8%.
+		new SkillHolder(1040, 1), // Shield - P. Def. +8%.
+		new SkillHolder(1036, 1), // Magic Barrier - M. Def. +23%.
+		new SkillHolder(1045, 1), // Blessed Body - Max HP +10%.
+		new SkillHolder(1048, 1), // Blessed Soul - Max MP +10%.
+		new SkillHolder(1062, 1), // Berserker Spirit - P. Def. -5%, M. Def. -10%, P. Evasion -2, P. Atk. +5%, M. Atk. +10%, Atk. Spd. +5%, Casting Spd. +5% and Speed +5.
 	};
 	
 	private OlyBuffer()
@@ -62,9 +65,9 @@ public class OlyBuffer extends Script
 	public String onFirstTalk(Npc npc, Player player)
 	{
 		String htmltext = null;
-		if (npc.isScriptValue(0))
+		if (npc.getScriptValue() < 5)
 		{
-			htmltext = "olympiad_master001.htm";
+			htmltext = "OlyBuffer-index.html";
 		}
 		
 		return htmltext;
@@ -73,38 +76,27 @@ public class OlyBuffer extends Script
 	@Override
 	public String onEvent(String event, Npc npc, Player player)
 	{
-		switch (event)
+		String htmltext = null;
+		if (event.startsWith("giveBuff;") && (npc.getScriptValue() < 5))
 		{
-			case "guardian":
+			final int buffId = Integer.parseInt(event.replace("giveBuff;", ""));
+			if (ALLOWED_BUFFS[buffId] != null)
 			{
-				applyBuffs(npc, player, KNIGHT);
-				break;
+				npc.setScriptValue(npc.getScriptValue() + 1);
+				final Skill skill = ALLOWED_BUFFS[buffId].getSkill();
+				player.sendPacket(new MagicSkillUse(npc, player, skill.getDisplayId(), skill.getLevel(), 0, 0));
+				skill.applyEffects(npc, player);
+				htmltext = "OlyBuffer-afterBuff.html";
 			}
-			case "berserker":
+			
+			if (npc.getScriptValue() >= 5)
 			{
-				applyBuffs(npc, player, WARRIOR);
-				break;
-			}
-			case "magician":
-			{
-				applyBuffs(npc, player, WIZARD);
-				break;
+				htmltext = "OlyBuffer-noMore.html";
+				getTimers().addTimer("DELETE_ME", 5000, evnt -> npc.deleteMe());
 			}
 		}
 		
-		npc.setScriptValue(1);
-		getTimers().addTimer("DELETE_ME", 5000, evnt -> npc.deleteMe());
-		return "olympiad_master003.htm";
-	}
-	
-	private void applyBuffs(Npc npc, Player player, SkillHolder skill)
-	{
-		for (SkillHolder holder : BUFFS)
-		{
-			SkillCaster.triggerCast(npc, player, holder.getSkill());
-		}
-		
-		SkillCaster.triggerCast(npc, player, skill.getSkill());
+		return htmltext;
 	}
 	
 	public static void main(String[] args)

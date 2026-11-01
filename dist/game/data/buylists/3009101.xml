@@ -1,33 +1,33 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<list baseTax="10" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../xsd/buylist.xsd">
+<list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../xsd/buylist.xsd">
 	<npcs>
 		<npc>30091</npc> <!-- Ellie -->
 	</npcs>
-	<item id="12312" /> <!-- Common Item - Necklace of Devotion -->
-	<item id="12315" /> <!-- Common Item - Enchanted Necklace -->
-	<item id="12317" /> <!-- Common Item - Near Forest Necklace -->
-	<item id="12320" /> <!-- Common Item - Elven Necklace -->
-	<item id="12311" /> <!-- Common Item - Red Crescent -->
-	<item id="12314" /> <!-- Common Item - Enchanted Earring -->
-	<item id="12318" /> <!-- Common Item - Tiger's Eye -->
-	<item id="12322" /> <!-- Common Item - Elven Earring -->
-	<item id="12313" /> <!-- Common Item - Ring of Devotion -->
-	<item id="12316" /> <!-- Common Item - Enchanted Ring -->
-	<item id="12319" /> <!-- Common Item - Black Pearl Ring -->
-	<item id="12321" /> <!-- Common Item - Elven Ring -->
-	<item id="12325" /> <!-- Common Item - Omen Beast's Eye -->
-	<item id="12323" /> <!-- Common Item - Mithril Ring -->
-	<item id="12324" /> <!-- Common Item - Necklace of Darkness -->
-	<item id="12326" /> <!-- Common Item - Moonstone Earring -->
-	<item id="12328" /> <!-- Common Item - Aquastone Ring -->
-	<item id="12327" /> <!-- Common Item - Aquastone Necklace -->
-	<item id="12331" /> <!-- Common Item - Ring of Protection -->
-	<item id="12329" /> <!-- Common Item - Earring of Protection -->
-	<item id="12330" /> <!-- Common Item - Necklace of Protection -->
-	<item id="12333" /> <!-- Common Item - Ring of Ages -->
-	<item id="12332" /> <!-- Common Item - Earring of Seal -->
-	<item id="12334" /> <!-- Common Item - Necklace of Mermaid -->
-	<item id="12337" /> <!-- Common Item - Ring of Seal -->
-	<item id="12335" /> <!-- Common Item - Nassen's Earring -->
-	<item id="12336" /> <!-- Common Item - Necklace of Seal -->
+	<item id="877" price="5920" /> <!-- Ring of Wisdom -->
+	<item id="878" price="10700" /> <!-- Blue Coral Ring -->
+	<item id="845" price="8890" /> <!-- Cat's Eye Earring -->
+	<item id="846" price="16000" /> <!-- Coral Earring -->
+	<item id="908" price="11900" /> <!-- Necklace of Wisdom -->
+	<item id="909" price="21300" /> <!-- Blue Diamond Necklace -->
+	<item id="890" price="18000" /> <!-- Ring of Devotion -->
+	<item id="879" price="28400" /> <!-- Ring of Magic -->
+	<item id="880" price="42800" /> <!-- Black Pearl Ring -->
+	<item id="881" price="62300" /> <!-- Elven Ring -->
+	<item id="882" price="80800" /> <!-- Mithril Ring -->
+	<item id="847" price="26900" /> <!-- Red Crescent -->
+	<item id="848" price="42600" /> <!-- Earring of Magic -->
+	<item id="849" price="64300" /> <!-- Tiger's Eye -->
+	<item id="850" price="93400" /> <!-- Elven Earring -->
+	<item id="851" price="121000" /> <!-- Onyx Beast's eye Earring -->
+	<item id="910" price="35900" /> <!-- Necklace of Devotion -->
+	<item id="911" price="56800" /> <!-- Magic Necklace -->
+	<item id="912" price="85700" /> <!-- Necklace of Old Forest -->
+	<item id="913" price="125000" /> <!-- Elven Necklace -->
+	<item id="914" price="162000" /> <!-- Dark Necklace -->
+	<item id="883" price="103000" /> <!-- Aquastone Ring -->
+	<item id="885" price="196000" /> <!-- Ring of Ages -->
+	<item id="852" price="155000" /> <!-- Moonstone Earring -->
+	<item id="854" price="295000" /> <!-- Earring of Seal -->
+	<item id="915" price="207000" /> <!-- Aquastone Necklace -->
+	<item id="917" price="393000" /> <!-- Necklace of Mermaid -->
 </list>

@@ -1,32 +1,39 @@
 /*
- * This file is part of the L2J Mobius project.
+ * Copyright (c) 2013 L2jMobius
  * 
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
  * 
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
- * General Public License for more details.
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
  * 
- * You should have received a copy of the GNU General Public License
- * along with this program. If not, see <http://www.gnu.org/licenses/>.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+ * IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 package handlers.skill.effects;
 
 import org.l2jmobius.commons.threads.ThreadPool;
 import org.l2jmobius.gameserver.data.xml.SkillData;
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.enums.player.SubclassInfoType;
-import org.l2jmobius.gameserver.model.effects.AbstractEffect;
-import org.l2jmobius.gameserver.model.groups.Party;
-import org.l2jmobius.gameserver.model.item.instance.Item;
-import org.l2jmobius.gameserver.model.olympiad.OlympiadManager;
-import org.l2jmobius.gameserver.model.skill.Skill;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.enums.player.SubclassInfoType;
+import org.l2jmobius.gameserver.entity.actor.holders.player.Shortcut;
+import org.l2jmobius.gameserver.entity.groups.Party;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
+import org.l2jmobius.gameserver.mechanics.effects.AbstractEffect;
+import org.l2jmobius.gameserver.mechanics.olympiad.OlympiadManager;
+import org.l2jmobius.gameserver.mechanics.skill.AbnormalType;
+import org.l2jmobius.gameserver.mechanics.skill.BuffInfo;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.skill.enums.SkillFinishType;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 import org.l2jmobius.gameserver.network.serverpackets.AcquireSkillDone;
 import org.l2jmobius.gameserver.network.serverpackets.AcquireSkillList;
@@ -34,15 +41,17 @@ import org.l2jmobius.gameserver.network.serverpackets.ExSubjobInfo;
 import org.l2jmobius.gameserver.network.serverpackets.PartySmallWindowAll;
 import org.l2jmobius.gameserver.network.serverpackets.PartySmallWindowDeleteAll;
 import org.l2jmobius.gameserver.network.serverpackets.SystemMessage;
-import org.l2jmobius.gameserver.network.serverpackets.ability.ExAcquireAPSkillList;
+import org.l2jmobius.gameserver.taskmanagers.AutoUseTaskManager;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
- * @author Sdw
+ * @author Sdw, Mobius
  */
 public class ClassChange extends AbstractEffect
 {
-	private final int _index;
 	private static final int IDENTITY_CRISIS_SKILL_ID = 1570;
+	
+	private final int _index;
 	
 	public ClassChange(StatSet params)
 	{
@@ -94,14 +103,41 @@ public class ClassChange extends AbstractEffect
 			
 			player.broadcastUserInfo();
 			player.sendStorageMaxCount();
+			
+			BuffInfo info = player.getEffectList().getFirstBuffInfoByAbnormalType(AbnormalType.STAT_SKILL);
+			player.getEffectList().remove(info, SkillFinishType.REMOVED, true, true);
+			info = player.getEffectList().getFirstBuffInfoByAbnormalType(AbnormalType.STAT_SKILL_COMBAT);
+			player.getEffectList().remove(info, SkillFinishType.REMOVED, true, true);
+			info = player.getEffectList().getFirstBuffInfoByAbnormalType(AbnormalType.STAT_SKILL_PDEF);
+			player.getEffectList().remove(info, SkillFinishType.REMOVED, true, true);
+			info = player.getEffectList().getFirstBuffInfoByAbnormalType(AbnormalType.STAT_SKILL_MDEF);
+			player.getEffectList().remove(info, SkillFinishType.REMOVED, true, true);
+			info = player.getEffectList().getFirstBuffInfoByAbnormalType(AbnormalType.STAT_SKILL_PATK);
+			player.getEffectList().remove(info, SkillFinishType.REMOVED, true, true);
+			info = player.getEffectList().getFirstBuffInfoByAbnormalType(AbnormalType.STAT_SKILL_MATK);
+			player.getEffectList().remove(info, SkillFinishType.REMOVED, true, true);
+			info = player.getEffectList().getFirstBuffInfoByAbnormalType(AbnormalType.STAT_SKILL_PATK);
+			player.getEffectList().remove(info, SkillFinishType.REMOVED, true, true);
+			info = player.getEffectList().getFirstBuffInfoByAbnormalType(AbnormalType.STAT_SKILL_STR);
+			player.getEffectList().remove(info, SkillFinishType.REMOVED, true, true);
+			info = player.getEffectList().getFirstBuffInfoByAbnormalType(AbnormalType.STAT_SKILL_DEX);
+			player.getEffectList().remove(info, SkillFinishType.REMOVED, true, true);
+			info = player.getEffectList().getFirstBuffInfoByAbnormalType(AbnormalType.STAT_SKILL_INT);
+			player.getEffectList().remove(info, SkillFinishType.REMOVED, true, true);
+			info = player.getEffectList().getFirstBuffInfoByAbnormalType(AbnormalType.STAT_SKILL_WIT);
+			player.getEffectList().remove(info, SkillFinishType.REMOVED, true, true);
+			info = player.getEffectList().getFirstBuffInfoByAbnormalType(AbnormalType.STAT_SKILL_DEX);
+			player.getEffectList().remove(info, SkillFinishType.REMOVED, true, true);
+			info = player.getEffectList().getFirstBuffInfoByAbnormalType(AbnormalType.STAT_SKILL_CON);
+			player.getEffectList().remove(info, SkillFinishType.REMOVED, true, true);
+			
 			player.sendPacket(new AcquireSkillList(player));
 			player.sendPacket(new ExSubjobInfo(player, SubclassInfoType.CLASS_CHANGED));
-			player.sendPacket(new ExAcquireAPSkillList(player));
 			player.sendPacket(new AcquireSkillDone());
 			
 			if (player.isInParty())
 			{
-				// Delete party window for other party members
+				// Delete party window for other party members.
 				final Party party = player.getParty();
 				party.broadcastToPartyMembers(player, PartySmallWindowDeleteAll.STATIC_PACKET);
 				for (Player member : party.getMembers())
@@ -112,6 +148,58 @@ public class ClassChange extends AbstractEffect
 						member.sendPacket(new PartySmallWindowAll(member, party));
 					}
 				}
+			}
+			
+			// Stop auto use.
+			for (Shortcut shortcut : player.getAllShortcuts())
+			{
+				if (!shortcut.isAutoUse())
+				{
+					continue;
+				}
+				
+				player.removeAutoShortcut(shortcut.getSlot(), shortcut.getPage());
+				
+				if (player.getAutoUseSettings().isAutoSkill(shortcut.getId()))
+				{
+					final Skill knownSkill = player.getKnownSkill(shortcut.getId());
+					if (knownSkill != null)
+					{
+						if (knownSkill.hasNegativeEffect())
+						{
+							AutoUseTaskManager.getInstance().removeAutoSkill(player, shortcut.getId());
+						}
+						else
+						{
+							AutoUseTaskManager.getInstance().removeAutoBuff(player, shortcut.getId());
+						}
+					}
+				}
+				else
+				{
+					final Item knownItem = player.getInventory().getItemByObjectId(shortcut.getId());
+					if (knownItem != null)
+					{
+						if (knownItem.isPotion())
+						{
+							AutoUseTaskManager.getInstance().removeAutoPotionItem(player);
+						}
+						else
+						{
+							AutoUseTaskManager.getInstance().removeAutoSupplyItem(player, knownItem.getId());
+						}
+					}
+				}
+			}
+			
+			// Disarm unusable equipment.
+			player.disarmUnusableEquipment();
+			
+			// Fix Death Knight model animation.
+			if (player.isDeathKnight())
+			{
+				player.transform(101, false);
+				ThreadPool.schedule(() -> player.stopTransformation(false), 50);
 			}
 		}, 500);
 	}

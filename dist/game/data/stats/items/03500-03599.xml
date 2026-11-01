@@ -1,62 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/items.xsd">
-	<item id="3500" name="Dragonflute of Wind" type="EtcItem">
-		<!-- Flute used to call up a Hatchling of the Wind. Takes a part of the XP gained by the Pet master. -->
-		<set name="icon" val="icon.etc_flute_i00" />
-		<set name="default_action" val="SKILL_MAINTAIN" />
-		<set name="etcitem_type" val="PET_COLLAR" />
-		<set name="material" val="STEEL" />
-		<set name="weight" val="20" />
-		<set name="price" val="1000" />
-		<set name="is_oly_restricted" val="true" />
-		<set name="handler" val="SummonItems" />
-		<set name="use_condition" val="{{uc_transmode_exclude;{tt_pure_stat}}}" />
-		<set name="commissionItemType" val="PET_SUPPLIES" />
-		<conditions addName="1" msgId="113">
-			<player flyMounted="false" />
-		</conditions>
-		<skills>
-			<skill id="2046" level="1" /> <!-- Summon Pet -->
-		</skills>
-	</item>
-	<item id="3501" name="Star Dragon Flute" type="EtcItem">
-		<!-- Flute used to call up a Hatchling of Star. Takes a part of the XP gained by the Pet master. -->
-		<set name="icon" val="icon.etc_flute_i00" />
-		<set name="default_action" val="SKILL_MAINTAIN" />
-		<set name="etcitem_type" val="PET_COLLAR" />
-		<set name="material" val="STEEL" />
-		<set name="weight" val="20" />
-		<set name="price" val="1000" />
-		<set name="is_oly_restricted" val="true" />
-		<set name="handler" val="SummonItems" />
-		<set name="commissionItemType" val="PET_SUPPLIES" />
-		<set name="use_condition" val="{{uc_transmode_exclude;{tt_pure_stat}}}" />
-		<conditions addName="1" msgId="113">
-			<player flyMounted="false" />
-		</conditions>
-		<skills>
-			<skill id="2046" level="1" /> <!-- Summon Pet -->
-		</skills>
-	</item>
-	<item id="3502" name="Dragonflute of Twilight" type="EtcItem">
-		<!-- Flute used to call up a Hatchling of Twilight. Takes a part of the XP gained by the Pet master. -->
-		<set name="icon" val="icon.etc_flute_i00" />
-		<set name="default_action" val="SKILL_MAINTAIN" />
-		<set name="etcitem_type" val="PET_COLLAR" />
-		<set name="material" val="STEEL" />
-		<set name="weight" val="20" />
-		<set name="price" val="1000" />
-		<set name="is_oly_restricted" val="true" />
-		<set name="handler" val="SummonItems" />
-		<set name="commissionItemType" val="PET_SUPPLIES" />
-		<set name="use_condition" val="{{uc_transmode_exclude;{tt_pure_stat}}}" />
-		<conditions addName="1" msgId="113">
-			<player flyMounted="false" />
-		</conditions>
-		<skills>
-			<skill id="2046" level="1" /> <!-- Summon Pet -->
-		</skills>
-	</item>
 	<item id="3503" name="Deliverymen Certificate" type="EtcItem">
 		<!-- Official certification for making deliveries. Issued by the Iron Gate Guild. Seal of Lockirin of the Iron Gate is affixed. -->
 		<set name="icon" val="icon.etc_paper_white_i00" />
@@ -105,7 +48,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3507" name="Supplies to Alex" type="EtcItem">
+	<item id="3507" name="Consumable" type="EtcItem">
 		<!-- Supply item. It's really heavy. Let's take it to Alex in Florin Village. -->
 		<set name="icon" val="icon.etc_squares_wood_i00" />
 		<set name="immediate_effect" val="true" />
@@ -117,7 +60,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3508" name="Supplies to Endrigo" type="EtcItem">
+	<item id="3508" name="Consumable" type="EtcItem">
 		<!-- Supply item. It's really heavy. Let's take it to Watchman Endrigo at the Execution Grounds. -->
 		<set name="icon" val="icon.etc_squares_wood_i00" />
 		<set name="immediate_effect" val="true" />
@@ -154,7 +97,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3511" name="Black Box to Orim" type="EtcItem">
-		<!-- Item that Warehouse Chief Gesto entrusted saying to take it to Orim the Shadow. What could be inside...? -->
+		<!-- Item that Warehouse Chief Gesto entrusted saying to take it to Shadow Orim. What could be inside...? -->
 		<set name="icon" val="icon.etc_squares_gray_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -166,7 +109,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3512" name="Deluxe Windsus Ham" type="EtcItem">
-		<!-- Item that Warehouse Chief Gesto entrusted saying to take it to Orim the Shadow. What could be inside...? -->
+		<!-- Item that Warehouse Chief Gesto entrusted saying to take it to Shadow Orim. What could be inside...? -->
 		<set name="icon" val="icon.etc_meat_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -178,7 +121,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3513" name="Heart of Silenos" type="EtcItem">
-		<!-- Heart obtained by killing silenos. Item specially ordered by Orim the Shadow. -->
+		<!-- Heart obtained by killing silenos. Item specially ordered by Shadow Orim. -->
 		<set name="icon" val="icon.etc_heart_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -190,7 +133,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3514" name="Request Giran" type="EtcItem">
-		<!-- Order received from the warehouse of Town of Giran. You can receive the delivery fee by taking this and the receipt. -->
+		<!-- An order from Giran. You can receive the delivery fee for it. -->
 		<set name="icon" val="icon.etc_letter_blue_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -202,7 +145,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3515" name="Request Gludin" type="EtcItem">
-		<!-- Order received from the warehouse of the Town of Gludio. You can receive the delivery fee by taking this and the receipt. -->
+		<!-- An order from Gludio. You can receive the delivery fee for it. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -213,8 +156,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3516" name="Request Hunters" type="EtcItem">
-		<!-- Order received from the warehouse of Hunter Village. You can receive the delivery fee by taking this and the receipt. -->
+	<item id="3516" name="Request from Hunters' Village" type="EtcItem">
+		<!-- An order from Hunters' Village. You can receive the delivery fee for it. -->
 		<set name="icon" val="icon.etc_letter_red_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -250,7 +193,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3519" name="Deliverymen Advanced Certificate Super" type="EtcItem">
-		<!-- Certificate of a Master Deliveryman received for having successfully completed 1,000 deliveries. Received 120% of the delivery fee! -->
+		<!-- A diploma given for 1000 deliveries. Your delivery fee +120%! -->
 		<set name="icon" val="icon.etc_paper_black_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -262,7 +205,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3520" name="Delivery Receipt" type="EtcItem">
-		<!-- Confirmation form the person receiving delivery of an item signs. Collect three sheets and take it to Warehouse Chief Gesto. -->
+		<!-- A receipt that a parcel has been delivered. Collect 3 of these and take them to Warehouse Chief Gesto. -->
 		<set name="icon" val="icon.etc_piece_of_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -274,7 +217,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3521" name="Delivery Receipt" type="EtcItem">
-		<!-- Confirmation form the person receiving delivery of an item signs. Collect two sheets and take it to Warehouse Chief Gesto. -->
+		<!-- A receipt that a parcel has been delivered. Collect 2 of these and take them to Warehouse Chief Gesto. -->
 		<set name="icon" val="icon.etc_piece_of_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -297,7 +240,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3523" name="Letter" type="EtcItem">
+	<item id="3523" name="Send Mail" type="EtcItem">
 		<!-- Letter to be taken to Lighthouse Keeper Rockswell of Talking Island. -->
 		<set name="icon" val="icon.etc_letter_envelope_i00" />
 		<set name="immediate_effect" val="true" />
@@ -333,7 +276,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3526" name="Letter" type="EtcItem">
+	<item id="3526" name="Send Mail" type="EtcItem">
 		<!-- Letter to be taken to Sir Collin Windawood in front of the Obelisk of Victory on Talking Island. -->
 		<set name="icon" val="icon.etc_letter_envelope_i00" />
 		<set name="immediate_effect" val="true" />
@@ -357,7 +300,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3528" name="Letter" type="EtcItem">
+	<item id="3528" name="Send Mail" type="EtcItem">
 		<!-- Letter to be taken to Lighthouse Keeper Perrin at the wharf in Gludin Village. -->
 		<set name="icon" val="icon.etc_letter_envelope_i00" />
 		<set name="immediate_effect" val="true" />
@@ -382,7 +325,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3530" name="Urn" type="EtcItem">
-		<!-- Urn to be taken to Sir Karrel Vasper of Gludin Village. -->
+		<!-- An urn that has to be taken to Sir Klaus Vasper in Gludin. -->
 		<set name="icon" val="icon.etc_oil_pot_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -465,7 +408,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3537" name="Letter" type="EtcItem">
+	<item id="3537" name="Send Mail" type="EtcItem">
 		<!-- Letter to be taken to Karna in Dark Elf Village. -->
 		<set name="icon" val="icon.etc_letter_envelope_i00" />
 		<set name="immediate_effect" val="true" />
@@ -598,7 +541,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3548" name="Scroll" type="EtcItem">
-		<!-- Scroll to be taken to Duda-Mara Chief Takuna near the Orc Guild in the Town of Oren. -->
+		<!-- A scroll to be taken to Duda-Mara Chief Takuna at the Oren Orc Guild. -->
 		<set name="icon" val="icon.etc_roll_of_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -610,7 +553,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3549" name="Picture" type="EtcItem">
-		<!-- Picture to be taken to Hunter Guild Member Colin in Hunter Village. -->
+		<!-- A picture that should be taken to Colin in Hunters' Village. -->
 		<set name="icon" val="icon.etc_painting_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -621,8 +564,8 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3550" name="Fabric" type="EtcItem">
-		<!-- Fabric to be taken to Guard Makhis in Hunter Village. -->
+	<item id="3550" name="Cloth" type="EtcItem">
+		<!-- A fabric piece that should be taken to Guard Makhis in Hunters' Village. -->
 		<set name="icon" val="icon.etc_piece_of_cloth_blue_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -634,7 +577,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3551" name="Urn" type="EtcItem">
-		<!-- Jar which should be taken to Elder Cronos in Hunter Village. -->
+		<!-- A jar that should be taken to Elder Cronos in Hunters' Village. -->
 		<set name="icon" val="icon.etc_oil_pot_black_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -646,7 +589,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3552" name="Diamond" type="EtcItem">
-		<!-- Diamond to be taken to Grand Magister Scraide of Mystic Guild in Hunter Village. -->
+		<!-- A diamond that should be taken to Grand Magister Scraide of the Mystic Guild in Hunters' Village. -->
 		<set name="icon" val="icon.etc_gem_blue_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -670,7 +613,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3554" name="Gold Bar" type="EtcItem">
-		<!-- Gold nuggets to be taken to Alex in Floran Village. -->
+		<!-- A gold bar that should be taken to Alex in Floran Village. -->
 		<set name="icon" val="icon.etc_lump_yellow_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -682,7 +625,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3555" name="Shaft" type="EtcItem">
-		<!-- Shaft to be taken to Militiaman Leirynn in Floran Village. -->
+		<!-- A sack that should be taken to Militiaman Leirynn in Floran Village. -->
 		<set name="icon" val="icon.etc_pouch_brown_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -693,7 +636,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3556" name="Letter" type="EtcItem">
+	<item id="3556" name="Send Mail" type="EtcItem">
 		<!-- Letter to be taken to Fisherman Evert in Floran Village. -->
 		<set name="icon" val="icon.etc_letter_envelope_i00" />
 		<set name="immediate_effect" val="true" />
@@ -705,7 +648,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3557" name="Fabric" type="EtcItem">
+	<item id="3557" name="Cloth" type="EtcItem">
 		<!-- Fabric to be taken to Astrologer Creta in Floran Village. -->
 		<set name="icon" val="icon.etc_piece_of_cloth_blue_i00" />
 		<set name="immediate_effect" val="true" />
@@ -754,7 +697,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3561" name="Small Boxes" type="EtcItem">
-		<!-- Small boxes to be taken to Sentry Irene in front of the western bridge of the Neutral Zone. -->
+		<!-- Small boxes to be taken to Sentinel Irene at the western bridge in the Neutral Zone. -->
 		<set name="icon" val="icon.etc_adamantite_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -766,7 +709,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3562" name="Document" type="EtcItem">
-		<!-- Document to be taken to Sentinel Trionell in front of the eastern bridge of the Neutral Zone. -->
+		<!-- A document to be taken to Sentinel Trionell at the eastern bridge in the Neutral Zone. -->
 		<set name="icon" val="icon.etc_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -826,7 +769,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3567" name="Key" type="EtcItem">
-		<!-- Key to be taken to Researcher Lorain near the entrance to Cruma Tower. -->
+		<!-- A key to be taken to Researcher Lorain at the entrance to Cruma Tower. -->
 		<set name="icon" val="icon.etc_key_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -874,7 +817,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3571" name="Shaft" type="EtcItem">
-		<!-- Shaft to be taken to Enku Chief Kepra on the southern coast of Floran Village. -->
+		<!-- A material to be taken to Enku Chief Kepra on the coast to the south of Floran Village. -->
 		<set name="icon" val="icon.etc_pouch_gray_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -886,7 +829,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3572" name="Box" type="EtcItem">
-		<!-- Box to be taken to Summoner Celestiel at the ruins of the Circular Coliseum to the south of the Underground Fortress of the Elven autonomous region. -->
+		<!-- A box to be taken to Summoner Celestiel at the ruins to the south of the Underground Fortress of the Elven lands. -->
 		<set name="icon" val="icon.etc_squares_wood_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -934,7 +877,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3576" name="Urn" type="EtcItem">
-		<!-- Urn to be delivered to Prophet Sla on the east side of the Ant Tunnel Dungeon. -->
+		<!-- An urn that should be taken to Prophet Sla to the east of the Ant Nest. -->
 		<set name="icon" val="icon.etc_oil_pot_black_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -946,7 +889,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3577" name="Jewelry Box" type="EtcItem">
-		<!-- Jewelry box to be delivered to Windy Shaoring on the west side of the Ant Tunnel Dungeon. -->
+		<!-- A jewelry box that should be taken to Windy Shaoring to the west of the Ant Nest. -->
 		<set name="icon" val="icon.etc_jewel_box_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -958,7 +901,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3578" name="Book" type="EtcItem">
-		<!-- Book which should be taken to Elder Casian at the south-side of the Ant Tunnel Dungeon located in the Wastelands. -->
+		<!-- A book that should be taken to Elder Casian to the south of the Ant Nest in the Wasteland. -->
 		<set name="icon" val="icon.etc_spellbook_blue_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -982,7 +925,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3580" name="Scroll" type="EtcItem">
-		<!-- Scroll to be taken to Slein Shining Blade on the east side of the Altar of Coming-of-Age Ceremony in the Dark Elven autonomous region. -->
+		<!-- A scroll that should be taken to Slein Shining Blade to the east of the Altar of Rites in the Dark Elven lands. -->
 		<set name="icon" val="icon.etc_roll_of_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -994,7 +937,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3581" name="Small Boxes" type="EtcItem">
-		<!-- Small boxes to be taken to Shaman Varika at the Altar of Coming-of-Age Ceremony in the Dark Elven autonomous region. -->
+		<!-- Small boxes that should be taken to Witch Varika at the Altar of Rites in the Dark Elven lands. -->
 		<set name="icon" val="icon.etc_silver_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1006,7 +949,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3582" name="Medicine" type="EtcItem">
-		<!-- Medicine bottle to be taken to Tyra across the western road at the Altar of Rites in the Dark Elven autonomous region. -->
+		<!-- A medicine that should be taken to Tyra on the crossroads of the western road to the Altar of Rites in the Dark Elven lands. -->
 		<set name="icon" val="icon.etc_lesser_potion_scarlet_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1029,7 +972,7 @@
 		<set name="is_stackable" val="true" />
 		<set name="is_questitem" val="true" />
 	</item>
-	<item id="3584" name="Letter" type="EtcItem">
+	<item id="3584" name="Send Mail" type="EtcItem">
 		<!-- Letter to be taken to Katari at the altar on the north side of the marshlands waterfall in the Dark Elven autonomous region. -->
 		<set name="icon" val="icon.etc_letter_envelope_i00" />
 		<set name="immediate_effect" val="true" />
@@ -1054,7 +997,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3586" name="Sample" type="EtcItem">
-		<!-- Sample to be taken to Orim the Shadow at the north side of Death Pass in Giran Territory. -->
+		<!-- Sample to be taken to Shadow Orim at the north side of Death Pass in Giran Territory. -->
 		<set name="icon" val="icon.etc_parasite_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1102,7 +1045,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3590" name="Delivery Receipt" type="EtcItem">
-		<!-- Confirmation document received when delivering item. It is signed by Rockswell. -->
+		<!-- A delivery confirmation document signed by Rockswell. -->
 		<set name="icon" val="icon.etc_piece_of_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1114,7 +1057,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3591" name="Delivery Receipt" type="EtcItem">
-		<!-- Confirmation document received when delivering item. It is signed by Marius. -->
+		<!-- A delivery confirmation document signed by Marius. -->
 		<set name="icon" val="icon.etc_piece_of_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1162,7 +1105,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3595" name="Delivery Receipt" type="EtcItem">
-		<!-- Confirmation document received when delivering item. It is signed by Perrin. -->
+		<!-- A delivery confirmation document signed by Perrin. -->
 		<set name="icon" val="icon.etc_piece_of_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1174,7 +1117,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3596" name="Delivery Receipt" type="EtcItem">
-		<!-- Confirmation document received when delivering item. It is signed by Clancy. -->
+		<!-- A delivery confirmation document signed by Clancy. -->
 		<set name="icon" val="icon.etc_piece_of_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1186,7 +1129,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="3597" name="Delivery Receipt" type="EtcItem">
-		<!-- Confirmation document received when delivering item. It is signed by Sir Karrel Vasper. -->
+		<!-- A delivery confirmation document signed by Sir Klaus Vasper. -->
 		<set name="icon" val="icon.etc_piece_of_paper_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />

@@ -21,9 +21,9 @@
 package handlers.chat.commands.admin;
 
 import org.l2jmobius.commons.util.StringUtil;
+import org.l2jmobius.gameserver.entity.WorldObject;
+import org.l2jmobius.gameserver.entity.actor.Player;
 import org.l2jmobius.gameserver.handler.IAdminCommandHandler;
-import org.l2jmobius.gameserver.model.WorldObject;
-import org.l2jmobius.gameserver.model.actor.Player;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 
 /**
@@ -87,13 +87,13 @@ public class AdminTransform implements IAdminCommandHandler
 			
 			if (player.isInWater())
 			{
-				activeChar.sendPacket(SystemMessageId.YOU_CANNOT_POLYMORPH_INTO_THE_DESIRED_FORM_IN_WATER);
+				activeChar.sendPacket(SystemMessageId.YOU_CANNOT_TRANSFORM_WHILE_IN_THE_WATER);
 				return false;
 			}
 			
 			if (player.isFlyingMounted() || player.isMounted())
 			{
-				activeChar.sendPacket(SystemMessageId.YOU_CANNOT_TRANSFORM_WHILE_RIDING_A_PET);
+				activeChar.sendPacket(SystemMessageId.YOU_CANNOT_TRANSFORM_WHILE_RIDING_A_GUARDIAN);
 				return false;
 			}
 			

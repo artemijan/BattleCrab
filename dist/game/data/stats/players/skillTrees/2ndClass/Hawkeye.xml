@@ -1,264 +1,183 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../xsd/skillTrees.xsd">
 	<skillTree type="classSkillTree" classId="9" parentClassId="7">
-		<skill skillName="Vicious Stance" skillId="312" skillLevel="6" getLevel="40" levelUpSp="28" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="11" getLevel="40" levelUpSp="28" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="12" getLevel="40" levelUpSp="28" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="13" getLevel="40" levelUpSp="28" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="16" getLevel="40" levelUpSp="28" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="17" getLevel="40" levelUpSp="28" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="18" getLevel="40" levelUpSp="28" />
-		<skill skillName="Hawk Eye" skillId="131" skillLevel="1" getLevel="40" levelUpSp="28" />
-		<skill skillName="Long Shot" skillId="113" skillLevel="2" getLevel="40" levelUpSp="28" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="1" getLevel="40" levelUpSp="28" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="2" getLevel="40" levelUpSp="28" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="3" getLevel="40" levelUpSp="28" />
-		<skill skillName="Soul of Sagittarius" skillId="303" skillLevel="1" getLevel="40" levelUpSp="28" />
-		<skill skillName="Vital Force" skillId="148" skillLevel="3" getLevel="40" levelUpSp="28" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="4" getLevel="40" levelUpSp="28" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="5" getLevel="40" levelUpSp="28" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="6" getLevel="40" levelUpSp="28" />
+		<skill skillName="Double Shot" skillId="19" skillLevel="1" getLevel="40" levelUpSp="110">
+			<removeSkill id="16" onlyReplaceByLearn="true" /> <!-- Mortal Blow -->
+			<removeSkill id="56" onlyReplaceByLearn="true" /> <!-- Power Shot -->
+			<removeSkill id="3" onlyReplaceByLearn="true" /> <!-- Power Strike -->
+		</skill>
+		<skill skillName="Double Shot" skillId="19" skillLevel="2" getLevel="40" levelUpSp="110" />
+		<skill skillName="Double Shot" skillId="19" skillLevel="3" getLevel="40" levelUpSp="110" />
+		<skill skillName="Double Shot" skillId="19" skillLevel="4" getLevel="40" levelUpSp="110" />
+		<skill skillName="Double Shot" skillId="19" skillLevel="5" getLevel="40" levelUpSp="110" />
+		<skill skillName="Hawk Eye" skillId="131" skillLevel="1" getLevel="40" levelUpSp="110" />
+		<skill skillName="Vital Force" skillId="148" skillLevel="3" getLevel="40" levelUpSp="110" />
+		<skill skillName="Accuracy" skillId="256" skillLevel="2" getLevel="40" levelUpSp="110">
+			<item id="57" count="500000" /> <!-- Adena -->
+		</skill>
+		<skill skillName="Shield" skillId="1040" skillLevel="3" getLevel="40" levelUpSp="110" />
+		<skill skillName="Might" skillId="1068" skillLevel="3" getLevel="40" levelUpSp="110" />
+		<skill skillName="Acumen" skillId="45104" skillLevel="3" getLevel="40" levelUpSp="110" />
+		<skill skillName="Empower" skillId="45105" skillLevel="3" getLevel="40" levelUpSp="110" />
+		<skill skillName="Wild Magic" skillId="45106" skillLevel="2" getLevel="40" levelUpSp="110" />
+		<skill skillName="Magic Barrier" skillId="45108" skillLevel="2" getLevel="40" levelUpSp="110" />
+		<skill skillName="Focus" skillId="45109" skillLevel="3" getLevel="40" levelUpSp="110" />
+		<skill skillName="Death Whisper" skillId="45110" skillLevel="3" getLevel="40" levelUpSp="110" />
+		<skill skillName="Haste" skillId="45111" skillLevel="2" getLevel="40" levelUpSp="110" />
+		<skill skillName="Berserker Spirit" skillId="45112" skillLevel="2" getLevel="40" levelUpSp="110" />
+		<skill skillName="Clarity" skillId="45113" skillLevel="3" getLevel="40" levelUpSp="110" />
+		<skill skillName="HP Recovery" skillId="45176" skillLevel="2" getLevel="40" levelUpSp="110">
+			<item id="90045,98423" count="5" /> <!-- Magic Tablet -->
+		</skill>
+		<skill skillName="MP Recovery" skillId="45177" skillLevel="2" getLevel="40" levelUpSp="110">
+			<item id="90045,98423" count="5" /> <!-- Magic Tablet -->
+		</skill>
+		<skill skillName="Potion Mastery" skillId="45184" skillLevel="1" getLevel="40">
+			<item id="90045,98423" count="5" /> <!-- Magic Tablet -->
+		</skill>
+		<skill skillName="Acrobatic Body" skillId="47333" skillLevel="3" getLevel="40" levelUpSp="110" />
+		<skill skillName="Archer's Weapon Mastery" skillId="47414" skillLevel="1" getLevel="40" levelUpSp="110">
+			<removeSkill id="77" onlyReplaceByLearn="true" /> <!-- Ability to Attack -->
+			<removeSkill id="209" onlyReplaceByLearn="true" /> <!-- Dagger Mastery -->
+			<removeSkill id="141" onlyReplaceByLearn="true" /> <!-- Weapon Mastery -->
+			<removeSkill id="208" onlyReplaceByLearn="true" /> <!-- Bow Mastery -->
+		</skill>
+		<skill skillName="Archer's Armor Mastery" skillId="47415" skillLevel="1" getLevel="40" levelUpSp="110">
+			<removeSkill id="233" onlyReplaceByLearn="true" /> <!-- Light Armor Mastery -->
+			<removeSkill id="142" onlyReplaceByLearn="true" /> <!-- Armor Mastery -->
+			<removeSkill id="91" onlyReplaceByLearn="true" /> <!-- Ability to Protect -->
+		</skill>
+		<skill skillName="Vortex Shot" skillId="47601" skillLevel="1" getLevel="40" levelUpSp="110" />
 		
-		<skill skillName="Acrobatic Move" skillId="225" skillLevel="2" getLevel="43" levelUpSp="31" />
-		<skill skillName="Vicious Stance" skillId="312" skillLevel="7" getLevel="43" levelUpSp="31" />
-		<skill skillName="Esprit" skillId="171" skillLevel="2" getLevel="43" levelUpSp="31" />
-		<skill skillName="Quick Step" skillId="169" skillLevel="2" getLevel="43" levelUpSp="31" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="14" getLevel="43" levelUpSp="31" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="15" getLevel="43" levelUpSp="31" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="16" getLevel="43" levelUpSp="31" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="19" getLevel="43" levelUpSp="31" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="20" getLevel="43" levelUpSp="31" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="21" getLevel="43" levelUpSp="31" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="4" getLevel="43" levelUpSp="31" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="5" getLevel="43" levelUpSp="31" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="6" getLevel="43" levelUpSp="31" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="7" getLevel="43" levelUpSp="31" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="8" getLevel="43" levelUpSp="31" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="9" getLevel="43" levelUpSp="31" />
+		<skill skillName="Double Shot" skillId="19" skillLevel="6" getLevel="41" levelUpSp="130" />
 		
-		<skill skillName="Vicious Stance" skillId="312" skillLevel="8" getLevel="46" levelUpSp="51" />
-		<skill skillName="Esprit" skillId="171" skillLevel="3" getLevel="46" levelUpSp="51" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="1" getLevel="46" levelUpSp="51" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="2" getLevel="46" levelUpSp="51" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="3" getLevel="46" levelUpSp="51" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="17" getLevel="46" levelUpSp="51" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="18" getLevel="46" levelUpSp="51" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="19" getLevel="46" levelUpSp="51" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="22" getLevel="46" levelUpSp="51" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="23" getLevel="46" levelUpSp="51" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="24" getLevel="46" levelUpSp="51" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="7" getLevel="46" levelUpSp="51" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="8" getLevel="46" levelUpSp="51" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="9" getLevel="46" levelUpSp="51" />
-		<skill skillName="Vital Force" skillId="148" skillLevel="4" getLevel="46" levelUpSp="51" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="10" getLevel="46" levelUpSp="51" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="11" getLevel="46" levelUpSp="51" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="12" getLevel="46" levelUpSp="51" />
+		<skill skillName="Double Shot" skillId="19" skillLevel="7" getLevel="42" levelUpSp="130" />
 		
-		<skill skillName="Vicious Stance" skillId="312" skillLevel="9" getLevel="49" levelUpSp="68" />
-		<skill skillName="Esprit" skillId="171" skillLevel="4" getLevel="49" levelUpSp="68" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="4" getLevel="49" levelUpSp="68" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="5" getLevel="49" levelUpSp="68" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="6" getLevel="49" levelUpSp="68" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="20" getLevel="49" levelUpSp="68" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="21" getLevel="49" levelUpSp="68" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="22" getLevel="49" levelUpSp="68" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="25" getLevel="49" levelUpSp="68" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="26" getLevel="49" levelUpSp="68" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="27" getLevel="49" levelUpSp="68" />
-		<skill skillName="Hawk Eye" skillId="131" skillLevel="2" getLevel="49" levelUpSp="68" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="10" getLevel="49" levelUpSp="68" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="11" getLevel="49" levelUpSp="68" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="12" getLevel="49" levelUpSp="68" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="13" getLevel="49" levelUpSp="68" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="14" getLevel="49" levelUpSp="68" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="15" getLevel="49" levelUpSp="68" />
+		<skill skillName="Double Shot" skillId="19" skillLevel="8" getLevel="43" levelUpSp="130" />
+		<skill skillName="Quick Step" skillId="169" skillLevel="2" getLevel="43" levelUpSp="130" />
+		<skill skillName="Esprit" skillId="171" skillLevel="2" getLevel="43" levelUpSp="130" />
+		<skill skillName="Acrobatic Move" skillId="225" skillLevel="2" getLevel="43" levelUpSp="130" />
 		
-		<skill skillName="Vicious Stance" skillId="312" skillLevel="10" getLevel="52" levelUpSp="79" />
-		<skill skillName="Esprit" skillId="171" skillLevel="5" getLevel="52" levelUpSp="79" />
-		<skill skillName="Divine Inspiration" skillId="1405" skillLevel="1" getLevel="52" levelUpSp="79" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="7" getLevel="52" levelUpSp="79" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="8" getLevel="52" levelUpSp="79" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="9" getLevel="52" levelUpSp="79" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="23" getLevel="52" levelUpSp="79" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="24" getLevel="52" levelUpSp="79" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="25" getLevel="52" levelUpSp="79" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="28" getLevel="52" levelUpSp="79" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="29" getLevel="52" levelUpSp="79" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="30" getLevel="52" levelUpSp="79" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="13" getLevel="52" levelUpSp="79" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="14" getLevel="52" levelUpSp="79" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="15" getLevel="52" levelUpSp="79" />
-		<skill skillName="Vital Force" skillId="148" skillLevel="5" getLevel="52" levelUpSp="79" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="16" getLevel="52" levelUpSp="79" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="17" getLevel="52" levelUpSp="79" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="18" getLevel="52" levelUpSp="79" />
+		<skill skillName="Double Shot" skillId="19" skillLevel="9" getLevel="44" levelUpSp="200" />
 		
-		<skill skillName="Acrobatic Move" skillId="225" skillLevel="3" getLevel="55" levelUpSp="89" />
-		<skill skillName="Vicious Stance" skillId="312" skillLevel="11" getLevel="55" levelUpSp="89" />
-		<skill skillName="Rapid Shot" skillId="99" skillLevel="2" getLevel="55" levelUpSp="89" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="10" getLevel="55" levelUpSp="89" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="11" getLevel="55" levelUpSp="89" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="12" getLevel="55" levelUpSp="89" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="26" getLevel="55" levelUpSp="89" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="27" getLevel="55" levelUpSp="89" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="28" getLevel="55" levelUpSp="89" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="31" getLevel="55" levelUpSp="89" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="32" getLevel="55" levelUpSp="89" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="33" getLevel="55" levelUpSp="89" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="16" getLevel="55" levelUpSp="89" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="17" getLevel="55" levelUpSp="89" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="18" getLevel="55" levelUpSp="89" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="19" getLevel="55" levelUpSp="89" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="20" getLevel="55" levelUpSp="89" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="21" getLevel="55" levelUpSp="89" />
+		<skill skillName="Double Shot" skillId="19" skillLevel="10" getLevel="45" levelUpSp="200" />
+		<skill skillName="Transformation: Pirate" skillId="1800" skillLevel="1" getLevel="45" autoGet="true" />
 		
-		<skill skillName="Blessing of Sagittarius" skillId="416" skillLevel="1" getLevel="58" levelUpSp="154" />
-		<skill skillName="Vicious Stance" skillId="312" skillLevel="12" getLevel="58" levelUpSp="154" />
-		<skill skillName="Pain of Sagittarius" skillId="417" skillLevel="1" getLevel="58" levelUpSp="154" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="13" getLevel="58" levelUpSp="154" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="14" getLevel="58" levelUpSp="154" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="15" getLevel="58" levelUpSp="154" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="29" getLevel="58" levelUpSp="154" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="30" getLevel="58" levelUpSp="154" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="31" getLevel="58" levelUpSp="154" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="34" getLevel="58" levelUpSp="154" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="35" getLevel="58" levelUpSp="154" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="36" getLevel="58" levelUpSp="154" />
-		<skill skillName="Quiver of Holding" skillId="418" skillLevel="1" getLevel="58" levelUpSp="154" />
-		<skill skillName="Hawk Eye" skillId="131" skillLevel="3" getLevel="58" levelUpSp="154" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="19" getLevel="58" levelUpSp="154" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="20" getLevel="58" levelUpSp="154" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="21" getLevel="58" levelUpSp="154" />
-		<skill skillName="Spirit of Sagittarius" skillId="415" skillLevel="1" getLevel="58" levelUpSp="154" />
-		<skill skillName="Soul of Sagittarius" skillId="303" skillLevel="2" getLevel="58" levelUpSp="154" />
-		<skill skillName="Vital Force" skillId="148" skillLevel="6" getLevel="58" levelUpSp="154" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="22" getLevel="58" levelUpSp="154" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="23" getLevel="58" levelUpSp="154" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="24" getLevel="58" levelUpSp="154" />
+		<skill skillName="Double Shot" skillId="19" skillLevel="11" getLevel="46" levelUpSp="200" />
+		<skill skillName="Vital Force" skillId="148" skillLevel="4" getLevel="46" levelUpSp="200" />
+		<skill skillName="Esprit" skillId="171" skillLevel="3" getLevel="46" levelUpSp="200" />
 		
-		<skill skillName="Vicious Stance" skillId="312" skillLevel="13" getLevel="60" levelUpSp="194" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="16" getLevel="60" levelUpSp="194" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="17" getLevel="60" levelUpSp="194" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="32" getLevel="60" levelUpSp="194" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="33" getLevel="60" levelUpSp="194" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="37" getLevel="60" levelUpSp="194" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="38" getLevel="60" levelUpSp="194" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="22" getLevel="60" levelUpSp="194" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="23" getLevel="60" levelUpSp="194" />
-		<skill skillName="Quiver of Arrow (A-grade)" skillId="323" skillLevel="1" getLevel="60" levelUpSp="194" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="25" getLevel="60" levelUpSp="194" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="26" getLevel="60" levelUpSp="194" />
-		<skill skillName="Snipe" skillId="313" skillLevel="1" getLevel="60" levelUpSp="194" />
+		<skill skillName="Double Shot" skillId="19" skillLevel="12" getLevel="47" levelUpSp="270" />
 		
-		<skill skillName="Vicious Stance" skillId="312" skillLevel="14" getLevel="62" levelUpSp="266" />
-		<skill skillName="Esprit" skillId="171" skillLevel="6" getLevel="62" levelUpSp="266" />
-		<skill skillName="Pain of Sagittarius" skillId="417" skillLevel="2" getLevel="62" levelUpSp="266" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="18" getLevel="62" levelUpSp="266" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="19" getLevel="62" levelUpSp="266" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="34" getLevel="62" levelUpSp="266" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="35" getLevel="62" levelUpSp="266" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="39" getLevel="62" levelUpSp="266" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="40" getLevel="62" levelUpSp="266" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="24" getLevel="62" levelUpSp="266" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="25" getLevel="62" levelUpSp="266" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="27" getLevel="62" levelUpSp="266" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="28" getLevel="62" levelUpSp="266" />
-		<skill skillName="Snipe" skillId="313" skillLevel="2" getLevel="62" levelUpSp="266" />
+		<skill skillName="Double Shot" skillId="19" skillLevel="13" getLevel="48" levelUpSp="270" />
 		
-		<skill skillName="Vicious Stance" skillId="312" skillLevel="15" getLevel="64" levelUpSp="295" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="20" getLevel="64" levelUpSp="295" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="21" getLevel="64" levelUpSp="295" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="36" getLevel="64" levelUpSp="295" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="37" getLevel="64" levelUpSp="295" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="41" getLevel="64" levelUpSp="295" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="42" getLevel="64" levelUpSp="295" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="26" getLevel="64" levelUpSp="295" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="27" getLevel="64" levelUpSp="295" />
-		<skill skillName="Soul of Sagittarius" skillId="303" skillLevel="3" getLevel="64" levelUpSp="295" />
-		<skill skillName="Vital Force" skillId="148" skillLevel="7" getLevel="64" levelUpSp="295" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="29" getLevel="64" levelUpSp="295" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="30" getLevel="64" levelUpSp="295" />
-		<skill skillName="Snipe" skillId="313" skillLevel="3" getLevel="64" levelUpSp="295" />
+		<skill skillName="Double Shot" skillId="19" skillLevel="14" getLevel="49" levelUpSp="270" />
+		<skill skillName="Hawk Eye" skillId="131" skillLevel="2" getLevel="49" levelUpSp="270" />
+		<skill skillName="Esprit" skillId="171" skillLevel="4" getLevel="49" levelUpSp="270" />
 		
-		<skill skillName="Blessing of Sagittarius" skillId="416" skillLevel="2" getLevel="66" levelUpSp="406" />
-		<skill skillName="Vicious Stance" skillId="312" skillLevel="16" getLevel="66" levelUpSp="406" />
-		<skill skillName="Pain of Sagittarius" skillId="417" skillLevel="3" getLevel="66" levelUpSp="406" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="22" getLevel="66" levelUpSp="406" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="23" getLevel="66" levelUpSp="406" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="38" getLevel="66" levelUpSp="406" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="39" getLevel="66" levelUpSp="406" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="43" getLevel="66" levelUpSp="406" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="44" getLevel="66" levelUpSp="406" />
-		<skill skillName="Quiver of Holding" skillId="418" skillLevel="2" getLevel="66" levelUpSp="406" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="28" getLevel="66" levelUpSp="406" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="29" getLevel="66" levelUpSp="406" />
-		<skill skillName="Spirit of Sagittarius" skillId="415" skillLevel="2" getLevel="66" levelUpSp="406" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="31" getLevel="66" levelUpSp="406" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="32" getLevel="66" levelUpSp="406" />
-		<skill skillName="Snipe" skillId="313" skillLevel="4" getLevel="66" levelUpSp="406" />
+		<skill skillName="Double Shot" skillId="19" skillLevel="15" getLevel="50" levelUpSp="390" />
+		<skill skillName="Potion Mastery" skillId="45184" skillLevel="2" getLevel="50">
+			<item id="90045,98423" count="10" /> <!-- Magic Tablet -->
+		</skill>
+		<skill skillName="Acrobatic Body" skillId="47333" skillLevel="4" getLevel="50" levelUpSp="390" />
+		<skill skillName="Archer's Weapon Mastery" skillId="47414" skillLevel="2" getLevel="50" levelUpSp="390" />
+		<skill skillName="Archer's Armor Mastery" skillId="47415" skillLevel="2" getLevel="50" levelUpSp="390" />
+		<skill skillName="Vortex Shot" skillId="47601" skillLevel="2" getLevel="50" levelUpSp="390" />
 		
-		<skill skillName="Vicious Stance" skillId="312" skillLevel="17" getLevel="68" levelUpSp="632" />
-		<skill skillName="Esprit" skillId="171" skillLevel="7" getLevel="68" levelUpSp="632" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="24" getLevel="68" levelUpSp="632" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="25" getLevel="68" levelUpSp="632" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="40" getLevel="68" levelUpSp="632" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="41" getLevel="68" levelUpSp="632" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="45" getLevel="68" levelUpSp="632" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="46" getLevel="68" levelUpSp="632" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="30" getLevel="68" levelUpSp="632" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="31" getLevel="68" levelUpSp="632" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="33" getLevel="68" levelUpSp="632" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="34" getLevel="68" levelUpSp="632" />
-		<skill skillName="Snipe" skillId="313" skillLevel="5" getLevel="68" levelUpSp="632" />
+		<skill skillName="Double Shot" skillId="19" skillLevel="16" getLevel="51" levelUpSp="390" />
 		
-		<skill skillName="Vicious Stance" skillId="312" skillLevel="18" getLevel="70" levelUpSp="940" />
-		<skill skillName="Pain of Sagittarius" skillId="417" skillLevel="4" getLevel="70" levelUpSp="940" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="26" getLevel="70" levelUpSp="940" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="27" getLevel="70" levelUpSp="940" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="42" getLevel="70" levelUpSp="940" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="43" getLevel="70" levelUpSp="940" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="47" getLevel="70" levelUpSp="940" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="48" getLevel="70" levelUpSp="940" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="32" getLevel="70" levelUpSp="940" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="33" getLevel="70" levelUpSp="940" />
-		<skill skillName="Soul of Sagittarius" skillId="303" skillLevel="4" getLevel="70" levelUpSp="940" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="35" getLevel="70" levelUpSp="940" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="36" getLevel="70" levelUpSp="940" />
-		<skill skillName="Snipe" skillId="313" skillLevel="6" getLevel="70" levelUpSp="940" />
+		<skill skillName="Double Shot" skillId="19" skillLevel="17" getLevel="52" levelUpSp="390" />
+		<skill skillName="Vital Force" skillId="148" skillLevel="5" getLevel="52" levelUpSp="390" />
+		<skill skillName="Esprit" skillId="171" skillLevel="5" getLevel="52" levelUpSp="390" />
+		<skill skillName="Divine Inspiration" skillId="1405" skillLevel="1" getLevel="52" levelUpSp="390">
+			<item id="8618,95495" count="1" /> <!-- Spellbook: Divine Inspiration Lv. 1 -->
+		</skill>
 		
-		<skill skillName="Vicious Stance" skillId="312" skillLevel="19" getLevel="72" levelUpSp="997" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="28" getLevel="72" levelUpSp="997" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="29" getLevel="72" levelUpSp="997" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="44" getLevel="72" levelUpSp="997" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="45" getLevel="72" levelUpSp="997" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="49" getLevel="72" levelUpSp="997" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="50" getLevel="72" levelUpSp="997" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="34" getLevel="72" levelUpSp="997" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="35" getLevel="72" levelUpSp="997" />
-		<skill skillName="Vital Force" skillId="148" skillLevel="8" getLevel="72" levelUpSp="997" />
-		<skill skillName="Quiver of Arrow (S-grade)" skillId="324" skillLevel="1" getLevel="72" levelUpSp="997" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="37" getLevel="72" levelUpSp="997" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="38" getLevel="72" levelUpSp="997" />
-		<skill skillName="Snipe" skillId="313" skillLevel="7" getLevel="72" levelUpSp="997" />
+		<skill skillName="Double Shot" skillId="19" skillLevel="18" getLevel="53" levelUpSp="540" />
 		
-		<skill skillName="Blessing of Sagittarius" skillId="416" skillLevel="3" getLevel="74" levelUpSp="1428" />
-		<skill skillName="Vicious Stance" skillId="312" skillLevel="20" getLevel="74" levelUpSp="1428" />
-		<skill skillName="Esprit" skillId="171" skillLevel="8" getLevel="74" levelUpSp="1428" />
-		<skill skillName="Pain of Sagittarius" skillId="417" skillLevel="5" getLevel="74" levelUpSp="1428" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="30" getLevel="74" levelUpSp="1428" />
-		<skill skillName="Burst Shot" skillId="24" skillLevel="31" getLevel="74" levelUpSp="1428" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="46" getLevel="74" levelUpSp="1428" />
-		<skill skillName="Light Armor Mastery" skillId="233" skillLevel="47" getLevel="74" levelUpSp="1428" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="51" getLevel="74" levelUpSp="1428" />
-		<skill skillName="Bow Mastery" skillId="208" skillLevel="52" getLevel="74" levelUpSp="1428" />
-		<skill skillName="Quiver of Holding" skillId="418" skillLevel="3" getLevel="74" levelUpSp="1428" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="36" getLevel="74" levelUpSp="1428" />
-		<skill skillName="Double Shot" skillId="19" skillLevel="37" getLevel="74" levelUpSp="1428" />
-		<skill skillName="Spirit of Sagittarius" skillId="415" skillLevel="3" getLevel="74" levelUpSp="1428" />
-		<skill skillName="Detection" skillId="933" skillLevel="1" getLevel="74" levelUpSp="1428" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="39" getLevel="74" levelUpSp="1428" />
-		<skill skillName="Stun Shot" skillId="101" skillLevel="40" getLevel="74" levelUpSp="1428" />
-		<skill skillName="Snipe" skillId="313" skillLevel="8" getLevel="74" levelUpSp="1428" />
+		<skill skillName="Double Shot" skillId="19" skillLevel="19" getLevel="54" levelUpSp="540" />
+		
+		<skill skillName="Double Shot" skillId="19" skillLevel="20" getLevel="55" levelUpSp="540" />
+		<skill skillName="Ultimate Evasion" skillId="111" skillLevel="2" getLevel="55" levelUpSp="540" />
+		<skill skillName="Acrobatic Move" skillId="225" skillLevel="3" getLevel="55" levelUpSp="540" />
+		
+		<skill skillName="Double Shot" skillId="19" skillLevel="21" getLevel="56" levelUpSp="750" />
+		
+		<skill skillName="Double Shot" skillId="19" skillLevel="22" getLevel="57" levelUpSp="750" />
+		
+		<skill skillName="Double Shot" skillId="19" skillLevel="23" getLevel="58" levelUpSp="750" />
+		<skill skillName="Hawk Eye" skillId="131" skillLevel="3" getLevel="58" levelUpSp="750" />
+		<skill skillName="Vital Force" skillId="148" skillLevel="6" getLevel="58" levelUpSp="750" />
+		<skill skillName="Quiver of Holding" skillId="418" skillLevel="1" getLevel="58" levelUpSp="750" />
+		
+		<skill skillName="Double Shot" skillId="19" skillLevel="24" getLevel="59" levelUpSp="1100" />
+		
+		<skill skillName="Double Shot" skillId="19" skillLevel="25" getLevel="60" levelUpSp="1100" />
+		<skill skillName="Snipe" skillId="313" skillLevel="1" getLevel="60" levelUpSp="1100" />
+		<skill skillName="Dark Assassin Transformation" skillId="1801" skillLevel="1" getLevel="60" autoGet="true" />
+		<skill skillName="HP Recovery" skillId="45176" skillLevel="3" getLevel="60" levelUpSp="1100">
+			<item id="90045,98423" count="23" /> <!-- Magic Tablet -->
+		</skill>
+		<skill skillName="MP Recovery" skillId="45177" skillLevel="3" getLevel="60" levelUpSp="1100">
+			<item id="90045,98423" count="23" /> <!-- Magic Tablet -->
+		</skill>
+		<skill skillName="Acrobatic Body" skillId="47333" skillLevel="5" getLevel="60" levelUpSp="1100" />
+		<skill skillName="Archer's Weapon Mastery" skillId="47414" skillLevel="3" getLevel="60" levelUpSp="1100" />
+		<skill skillName="Archer's Armor Mastery" skillId="47415" skillLevel="3" getLevel="60" levelUpSp="1100" />
+		<skill skillName="Vortex Shot" skillId="47601" skillLevel="3" getLevel="60" levelUpSp="1100" />
+		
+		<skill skillName="Double Shot" skillId="19" skillLevel="26" getLevel="61" levelUpSp="1100" />
+		<skill skillName="Divine Inspiration" skillId="1405" skillLevel="2" getLevel="61" levelUpSp="1100">
+			<item id="8619,95496" count="1" /> <!-- Spellbook: Divine Inspiration Lv. 2 -->
+		</skill>
+		
+		<skill skillName="Double Shot" skillId="19" skillLevel="27" getLevel="62" levelUpSp="1400" />
+		<skill skillName="Esprit" skillId="171" skillLevel="6" getLevel="62" levelUpSp="1400" />
+		<skill skillName="Snipe" skillId="313" skillLevel="2" getLevel="62" levelUpSp="1400" />
+		
+		<skill skillName="Double Shot" skillId="19" skillLevel="28" getLevel="63" levelUpSp="1400" />
+		
+		<skill skillName="Double Shot" skillId="19" skillLevel="29" getLevel="64" levelUpSp="1700" />
+		<skill skillName="Vital Force" skillId="148" skillLevel="7" getLevel="64" levelUpSp="1700" />
+		<skill skillName="Snipe" skillId="313" skillLevel="3" getLevel="64" levelUpSp="1700" />
+		
+		<skill skillName="Double Shot" skillId="19" skillLevel="30" getLevel="65" levelUpSp="1700" />
+		
+		<skill skillName="Double Shot" skillId="19" skillLevel="31" getLevel="66" levelUpSp="1900" />
+		<skill skillName="Snipe" skillId="313" skillLevel="4" getLevel="66" levelUpSp="1900" />
+		<skill skillName="Quiver of Holding" skillId="418" skillLevel="2" getLevel="66" levelUpSp="1900" />
+		
+		<skill skillName="Double Shot" skillId="19" skillLevel="32" getLevel="67" levelUpSp="1900" />
+		
+		<skill skillName="Double Shot" skillId="19" skillLevel="33" getLevel="68" levelUpSp="2600" />
+		<skill skillName="Esprit" skillId="171" skillLevel="7" getLevel="68" levelUpSp="2600" />
+		<skill skillName="Snipe" skillId="313" skillLevel="5" getLevel="68" levelUpSp="2600" />
+		
+		<skill skillName="Double Shot" skillId="19" skillLevel="34" getLevel="69" levelUpSp="2600" />
+		
+		<skill skillName="Double Shot" skillId="19" skillLevel="35" getLevel="70" levelUpSp="3300" />
+		<skill skillName="Snipe" skillId="313" skillLevel="6" getLevel="70" levelUpSp="3300" />
+		<skill skillName="Light Assassin Transformation" skillId="1802" skillLevel="1" getLevel="70" autoGet="true" />
+		<skill skillName="Acrobatic Body" skillId="47333" skillLevel="6" getLevel="70" levelUpSp="3300" />
+		<skill skillName="Archer's Weapon Mastery" skillId="47414" skillLevel="4" getLevel="70" levelUpSp="3300" />
+		<skill skillName="Archer's Armor Mastery" skillId="47415" skillLevel="4" getLevel="70" levelUpSp="3300" />
+		<skill skillName="Vortex Shot" skillId="47601" skillLevel="4" getLevel="70" levelUpSp="3300" />
+		
+		<skill skillName="Double Shot" skillId="19" skillLevel="36" getLevel="71" levelUpSp="3300" />
+		
+		<skill skillName="Double Shot" skillId="19" skillLevel="37" getLevel="72" levelUpSp="3700" />
+		<skill skillName="Vital Force" skillId="148" skillLevel="8" getLevel="72" levelUpSp="3700" />
+		<skill skillName="Snipe" skillId="313" skillLevel="7" getLevel="72" levelUpSp="3700" />
+		
+		<skill skillName="Double Shot" skillId="19" skillLevel="38" getLevel="73" levelUpSp="3700" />
+		
+		<skill skillName="Double Shot" skillId="19" skillLevel="39" getLevel="74" levelUpSp="3700" />
+		<skill skillName="Esprit" skillId="171" skillLevel="8" getLevel="74" levelUpSp="3700" />
+		<skill skillName="Snipe" skillId="313" skillLevel="8" getLevel="74" levelUpSp="3700" />
+		<skill skillName="Quiver of Holding" skillId="418" skillLevel="3" getLevel="74" levelUpSp="3700" />
+		
+		<skill skillName="Double Shot" skillId="19" skillLevel="40" getLevel="75" levelUpSp="3700" />
+		<skill skillName="Acrobatic Body" skillId="47333" skillLevel="7" getLevel="75" levelUpSp="3700" />
+		<skill skillName="Vortex Shot" skillId="47601" skillLevel="5" getLevel="75" levelUpSp="3700" />
 	</skillTree>
 </list>

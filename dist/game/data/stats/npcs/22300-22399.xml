@@ -1,1010 +1,3818 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/npcs.xsd">
-	<npc id="22300" level="82" type="Monster" name="Dolph's Subordinate">
-		<parameters>
-			<param name="MoveAroundSocial" value="110" />
-			<param name="MoveAroundSocial1" value="110" />
-			<param name="MoveAroundSocial2" value="110" />
-			<param name="Party_Type" value="1" />
-			<param name="Party_Loyalty" value="1" />
-			<param name="Party_OneShot" value="50" />
-			<skill name="Skill01_ID" id="5303" level="4" />
-		</parameters>
-		<race>DEMONIC</race>
+	<npc id="22300" level="80" type="Monster" name="Strong Kima" element="WIND">
+		<race>ANIMAL</race>
 		<sex>MALE</sex>
-		<acquire exp="62009" sp="14" />
-		<stats str="79" int="34" dex="42" wit="66" con="75" men="12">
-			<vitals hp="10982.334384858" hpRegen="112.558039826218" mp="1743.71451743715" mpRegen="3" />
-			<attack physical="9293.85964912281" magical="4283.42737007053" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
-			<defence physical="560.172360726377" magical="614.675374567806" />
+		<acquire exp="1200" sp="9" attributeExp="1040" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="17780.38" hpRegen="8.5" mp="2227.484" mpRegen="3" />
+			<attack physical="2028.42347637464" magical="1385.15027788047" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="480.656" magical="351.72320128" />
 			<speed>
-				<walk ground="60" />
-				<run ground="210" />
-			</speed>
-			<hitTime>490</hitTime>
-			<abnormalResist physical="10" magical="10" />
-		</stats>
-		<status undying="false" />
-		<skillList>
-			<skill id="4411" level="14" /> <!-- Strong M. Atk. -->
-			<skill id="4412" level="8" /> <!-- Weak P. Def. -->
-			<skill id="4415" level="3" /> <!-- One-handed Sword -->
-			<skill id="4416" level="9" /> <!-- Demons -->
-			<skill id="5303" level="4" /> <!-- Bleed -->
-		</skillList>
-		<exCrtEffect>false</exCrtEffect>
-		<ai clanHelpRange="500" aggroRange="450">
-			<clanList>
-				<clan>ORACLE</clan>
-			</clanList>
-		</ai>
-		<collision>
-			<radius normal="34" />
-			<height normal="35" />
-		</collision>
-	</npc>
-	<npc id="22301" level="82" type="Monster" name="Terod">
-		<parameters>
-			<param name="MoveAroundSocial" value="0" />
-			<param name="MoveAroundSocial1" value="0" />
-			<param name="MoveAroundSocial2" value="0" />
-			<skill name="PhysicalSpecial" id="5283" level="4" />
-			<skill name="W_LongRangeDDMagic" id="5317" level="4" />
-			<skill name="debuff" id="5203" level="10" />
-		</parameters>
-		<race>UNDEAD</race>
-		<sex>MALE</sex>
-		<acquire exp="342560" sp="82" />
-		<stats str="79" int="34" dex="42" wit="66" con="75" men="12">
-			<vitals hp="65802.523659306" hpRegen="112.40520021868" mp="1743.71451743715" mpRegen="3" />
-			<attack physical="7689.57115009747" magical="3544.30356983866" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
-			<defence physical="447.953216374269" magical="723.147499491537" />
-			<attribute>
-				<attack type="WATER" value="100" />
-				<defence fire="50" water="100" wind="100" earth="100" holy="100" dark="100" />
-			</attribute>
-			<speed>
-				<walk ground="80" />
-				<run ground="170" />
-			</speed>
-			<hitTime>560</hitTime>
-			<abnormalResist physical="10" magical="10" />
-		</stats>
-		<status undying="false" />
-		<skillList>
-			<skill id="4414" level="3" /> <!-- Light Armor Type -->
-			<skill id="4415" level="3" /> <!-- One-handed Sword -->
-			<skill id="4416" level="1" /> <!-- Undead -->
-			<skill id="5203" level="10" /> <!-- Fear -->
-			<skill id="5283" level="4" /> <!-- Spinning Slasher -->
-			<skill id="5317" level="4" /> <!-- Mass Hydro Blast -->
-			<skill id="5463" level="1" /> <!-- Water Attack -->
-		</skillList>
-		<exCrtEffect>false</exCrtEffect>
-		<ai clanHelpRange="700" aggroRange="450">
-			<clanList>
-				<clan>ORACLE</clan>
-			</clanList>
-		</ai>
-		<collision>
-			<radius normal="24" />
-			<height normal="50.4" />
-		</collision>
-	</npc>
-	<npc id="22302" level="82" type="Monster" name="Darnel's Guardian">
-		<parameters>
-			<param name="MoveAroundSocial" value="0" />
-			<param name="MoveAroundSocial1" value="0" />
-			<param name="MoveAroundSocial2" value="0" />
-			<param name="IsAggressive" value="1" />
-			<param name="Aggressive_Time" value="0" />
-			<param name="MoveArounding" value="0" />
-			<param name="Skill01_Target" value="3" />
-			<param name="Skill01_AttackSplash" value="1" />
-			<param name="Skill01_Check_Dist" value="1" />
-			<param name="Skill01_Dist_Max" value="150" />
-			<param name="Skill02_AttackSplash" value="1" />
-			<param name="Skill02_Check_Dist" value="1" />
-			<param name="Skill02_Dist_Min" value="150" />
-			<skill name="Skill01_ID" id="5360" level="2" />
-			<skill name="Skill02_ID" id="5390" level="4" />
-			<skill name="Skill03_ID" id="4666" level="10" />
-		</parameters>
-		<race>FAIRY</race>
-		<sex>FEMALE</sex>
-		<acquire exp="328135" sp="78" />
-		<stats str="79" int="34" dex="42" wit="66" con="75" men="12">
-			<vitals hp="44673.1861198738" hpRegen="152.624194212594" mp="1743.71451743715" mpRegen="3" />
-			<attack physical="11225.6335282651" magical="5523.05300028029" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
-			<defence physical="559.649122807018" magical="614.675374567806" />
-			<attribute>
-				<attack type="DARK" value="100" />
-				<defence fire="100" water="100" wind="100" earth="100" holy="50" dark="100" />
-			</attribute>
-			<speed>
-				<walk ground="80" />
-				<run ground="150" />
-			</speed>
-			<hitTime>720</hitTime>
-			<abnormalResist physical="10" magical="10" />
-		</stats>
-		<status undying="false" />
-		<skillList>
-			<skill id="4411" level="14" /> <!-- Strong M. Atk. -->
-			<skill id="4415" level="3" /> <!-- One-handed Sword -->
-			<skill id="4416" level="13" /> <!-- Fairies -->
-			<skill id="4666" level="10" /> <!-- Drain Energy -->
-			<skill id="5360" level="2" /> <!-- Spinning Slasher -->
-			<skill id="5390" level="4" /> <!-- Unholy Blast -->
-			<skill id="5467" level="1" /> <!-- Dark Attack -->
-		</skillList>
-		<exCrtEffect>false</exCrtEffect>
-		<ai clanHelpRange="500" aggroRange="450">
-			<clanList>
-				<clan>ORACLE</clan>
-			</clanList>
-		</ai>
-		<collision>
-			<radius normal="10" />
-			<height normal="54" />
-		</collision>
-	</npc>
-	<npc id="22303" level="82" type="Monster" name="Guardian of the Square">
-		<parameters>
-			<param name="MoveAroundSocial" value="80" />
-			<param name="MoveAroundSocial1" value="80" />
-			<param name="MoveAroundSocial2" value="100" />
-			<param name="IsAggressive" value="1" />
-			<param name="Aggressive_Time" value="0" />
-			<param name="MoveArounding" value="0" />
-			<skill name="Skill01_ID" id="5365" level="4" />
-			<skill name="Skill02_ID" id="5359" level="4" />
-		</parameters>
-		<race>ELEMENTAL</race>
-		<sex>FEMALE</sex>
-		<acquire exp="342208" sp="82" />
-		<stats str="79" int="34" dex="42" wit="66" con="75" men="12">
-			<vitals hp="44673.1861198738" hpRegen="152.624194212594" mp="1743.71451743715" mpRegen="3" />
-			<attack physical="11225.7984141641" magical="5523.10866018671" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
-			<defence physical="559.649122807018" magical="614.675374567806" />
-			<attribute>
-				<attack type="DARK" value="100" />
-				<defence fire="100" water="100" wind="100" earth="100" holy="50" dark="100" />
-			</attribute>
-			<speed>
-				<walk ground="30" />
-				<run ground="250" />
-			</speed>
-			<hitTime>430</hitTime>
-			<abnormalResist physical="10" magical="10" />
-		</stats>
-		<status undying="false" />
-		<skillList>
-			<skill id="4410" level="14" /> <!-- Strong P. Atk. -->
-			<skill id="4415" level="3" /> <!-- One-handed Sword -->
-			<skill id="4416" level="7" /> <!-- Spirits -->
-			<skill id="5359" level="4" /> <!-- Power Shot -->
-			<skill id="5365" level="4" /> <!-- Paralysis -->
-			<skill id="5467" level="1" /> <!-- Dark Attack -->
-		</skillList>
-		<exCrtEffect>false</exCrtEffect>
-		<ai clanHelpRange="500" aggroRange="450">
-			<clanList>
-				<clan>ORACLE</clan>
-			</clanList>
-		</ai>
-		<collision>
-			<radius normal="16" />
-			<height normal="35.6" />
-		</collision>
-	</npc>
-	<npc id="22304" level="82" type="Monster" name="Guardian of the Emerald">
-		<parameters>
-			<param name="MoveAroundSocial" value="0" />
-			<param name="MoveAroundSocial1" value="0" />
-			<param name="MoveAroundSocial2" value="0" />
-			<param name="IsAggressive" value="1" />
-			<param name="Aggressive_Time" value="0" />
-			<param name="MoveArounding" value="0" />
-			<skill name="Skill01_ID" id="5362" level="4" />
-			<skill name="Skill02_ID" id="5393" level="4" />
-		</parameters>
-		<race>ELEMENTAL</race>
-		<sex>MALE</sex>
-		<acquire exp="343659" sp="82" />
-		<stats str="79" int="34" dex="42" wit="66" con="75" men="12">
-			<vitals hp="44673.1861198738" hpRegen="152.624194212594" mp="1743.71451743715" mpRegen="3" />
-			<attack physical="11225.6335282651" magical="5523.10866018671" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
-			<defence physical="559.649122807018" magical="614.432882194102" />
-			<attribute>
-				<attack type="DARK" value="100" />
-				<defence fire="100" water="100" wind="100" earth="100" holy="50" dark="100" />
-			</attribute>
-			<speed>
-				<walk ground="35" />
-				<run ground="200" />
-			</speed>
-			<hitTime>710</hitTime>
-			<abnormalResist physical="10" magical="10" />
-		</stats>
-		<status undying="false" />
-		<skillList>
-			<skill id="4413" level="14" /> <!-- Strong M. Def. -->
-			<skill id="4415" level="3" /> <!-- One-handed Sword -->
-			<skill id="4416" level="7" /> <!-- Spirits -->
-			<skill id="5362" level="4" /> <!-- Stun -->
-			<skill id="5393" level="4" /> <!-- Mana Burn -->
-			<skill id="5467" level="1" /> <!-- Dark Attack -->
-		</skillList>
-		<exCrtEffect>false</exCrtEffect>
-		<ai clanHelpRange="500" aggroRange="450">
-			<clanList>
-				<clan>ORACLE</clan>
-			</clanList>
-		</ai>
-		<collision>
-			<radius normal="13" />
-			<height normal="26" />
-		</collision>
-	</npc>
-	<npc id="22305" level="82" type="Monster" name="Kechi's Guard Captain">
-		<parameters>
-			<param name="MoveAroundSocial" value="40" />
-			<param name="MoveAroundSocial1" value="40" />
-			<param name="MoveAroundSocial2" value="40" />
-			<minions name="Privates">
-				<npc id="22308" count="1" respawnTime="0" weightPoint="1" />
-			</minions>
-			<param name="IsAggressive" value="1" />
-			<param name="Aggressive_Time" value="0" />
-			<param name="MoveArounding" value="0" />
-			<param name="Party_Type" value="2" />
-			<param name="Party_Loyalty" value="0" />
-			<param name="Party_OneShot" value="50" />
-			<skill name="Skill01_ID" id="5273" level="3" />
-		</parameters>
-		<race>CONSTRUCT</race>
-		<sex>MALE</sex>
-		<acquire exp="62370" sp="14" />
-		<stats str="79" int="34" dex="42" wit="66" con="75" men="12">
-			<vitals hp="10982.334384858" hpRegen="112.558039826218" mp="1743.71451743715" mpRegen="3" />
-			<attack physical="9293.85964912281" magical="4283.65796111143" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
-			<defence physical="559.649122807018" magical="614.675374567806" />
-			<attribute>
-				<attack type="FIRE" value="100" />
-				<defence fire="100" water="50" wind="100" earth="100" holy="100" dark="100" />
-			</attribute>
-			<speed>
-				<walk ground="70" />
-				<run ground="150" />
-			</speed>
-			<hitTime>410</hitTime>
-			<abnormalResist physical="10" magical="10" />
-		</stats>
-		<status undying="false" />
-		<skillList>
-			<skill id="4415" level="3" /> <!-- One-handed Sword -->
-			<skill id="4416" level="2" /> <!-- Magic Creatures -->
-			<skill id="5273" level="3" /> <!-- Power Strike -->
-			<skill id="5462" level="1" /> <!-- Fire Attack -->
-		</skillList>
-		<exCrtEffect>false</exCrtEffect>
-		<ai clanHelpRange="500" aggroRange="450">
-			<clanList>
-				<clan>ORACLE</clan>
-			</clanList>
-		</ai>
-		<collision>
-			<radius normal="16" />
-			<height normal="36" />
-		</collision>
-	</npc>
-	<npc id="22306" level="82" type="Monster" name="Kechi's Guard Captain">
-		<parameters>
-			<param name="MoveAroundSocial" value="135" />
-			<param name="MoveAroundSocial1" value="135" />
-			<param name="MoveAroundSocial2" value="135" />
-			<minions name="Privates">
-				<npc id="22308" count="2" respawnTime="0" weightPoint="1" />
-				<npc id="22309" count="2" respawnTime="0" weightPoint="1" />
-			</minions>
-			<param name="IsAggressive" value="1" />
-			<param name="Aggressive_Time" value="0" />
-			<param name="AttackRange" value="2" />
-			<param name="MoveArounding" value="0" />
-			<param name="Party_Type" value="2" />
-			<param name="Party_Loyalty" value="0" />
-			<param name="Party_OneShot" value="50" />
-			<param name="Skill01_Check_Dist" value="1" />
-			<param name="Skill01_Dist_Min" value="150" />
-			<param name="Skill01_MainAttack" value="1" />
-			<param name="Skill02_Target" value="3" />
-			<param name="Skill02_AttackSplash" value="1" />
-			<param name="Skill02_Check_Dist" value="1" />
-			<param name="Skill02_Dist_Max" value="150" />
-			<skill name="Skill01_ID" id="5312" level="4" />
-			<skill name="Skill02_ID" id="5314" level="4" />
-		</parameters>
-		<race>CONSTRUCT</race>
-		<sex>MALE</sex>
-		<acquire exp="158527" sp="38" />
-		<stats str="79" int="34" dex="42" wit="66" con="75" men="12">
-			<vitals hp="10982.1240799159" hpRegen="112.558039826218" mp="1743.71451743715" mpRegen="3" />
-			<attack physical="9293.85964912281" magical="4283.65796111143" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
-			<defence physical="447.953216374269" magical="723.147499491537" />
-			<attribute>
-				<attack type="FIRE" value="100" />
-				<defence fire="100" water="50" wind="100" earth="100" holy="100" dark="100" />
-			</attribute>
-			<speed>
-				<walk ground="13" />
-				<run ground="60" />
-			</speed>
-			<hitTime>470</hitTime>
-			<abnormalResist physical="10" magical="10" />
-		</stats>
-		<status undying="false" />
-		<skillList>
-			<skill id="4408" level="11" /> <!-- HP Increase (3x) -->
-			<skill id="4414" level="3" /> <!-- Light Armor Type -->
-			<skill id="4415" level="3" /> <!-- One-handed Sword -->
-			<skill id="4416" level="2" /> <!-- Magic Creatures -->
-			<skill id="5312" level="4" /> <!-- Blaze -->
-			<skill id="5314" level="4" /> <!-- Blazing Circle -->
-			<skill id="5462" level="1" /> <!-- Fire Attack -->
-		</skillList>
-		<exCrtEffect>false</exCrtEffect>
-		<sNpcPropHpRate>3</sNpcPropHpRate>
-		<ai clanHelpRange="500" aggroRange="450">
-			<clanList>
-				<clan>ORACLE</clan>
-			</clanList>
-		</ai>
-		<collision>
-			<radius normal="38" />
-			<height normal="45" />
-		</collision>
-	</npc>
-	<npc id="22307" level="82" type="Monster" name="Kechi's Guard Captain">
-		<parameters>
-			<param name="MoveAroundSocial" value="80" />
-			<param name="MoveAroundSocial1" value="80" />
-			<param name="MoveAroundSocial2" value="116" />
-			<minions name="Privates">
-				<npc id="22308" count="1" respawnTime="0" weightPoint="1" />
-				<npc id="22309" count="2" respawnTime="0" weightPoint="1" />
-				<npc id="22310" count="1" respawnTime="0" weightPoint="1" />
-			</minions>
-			<param name="IsAggressive" value="1" />
-			<param name="Aggressive_Time" value="0" />
-			<param name="MoveArounding" value="0" />
-			<param name="Party_Type" value="2" />
-			<param name="Party_Loyalty" value="0" />
-			<param name="Party_OneShot" value="50" />
-			<param name="Skill01_Target" value="3" />
-			<param name="Skill01_AttackSplash" value="1" />
-			<param name="Skill01_Check_Dist" value="1" />
-			<param name="Skill01_Dist_Max" value="150" />
-			<skill name="Skill01_ID" id="5340" level="3" />
-		</parameters>
-		<race>CONSTRUCT</race>
-		<sex>MALE</sex>
-		<acquire exp="343664" sp="82" />
-		<stats str="79" int="34" dex="42" wit="66" con="75" men="12">
-			<vitals hp="32946.0567823344" hpRegen="112.558039826218" mp="1743.71451743715" mpRegen="3" />
-			<attack physical="7995.12670565302" magical="3685.04361893881" random="20" critical="1" accuracy="9" attackSpeed="253" type="BLUNT" range="40" distance="80" width="120" />
-			<defence physical="671.789667004978" magical="534.500325711136" />
-			<attribute>
-				<attack type="FIRE" value="100" />
-				<defence fire="100" water="50" wind="100" earth="100" holy="100" dark="100" />
-			</attribute>
-			<speed>
-				<walk ground="60" />
-				<run ground="200" />
-			</speed>
-			<abnormalResist physical="10" magical="10" />
-		</stats>
-		<status undying="false" />
-		<skillList>
-			<skill id="4408" level="10" /> <!-- HP Increase (2x) -->
-			<skill id="4412" level="13" /> <!-- Slightly Strong P. Def. -->
-			<skill id="4414" level="1" /> <!-- Heavy Armor Type -->
-			<skill id="4415" level="5" /> <!-- Blunt Weapon -->
-			<skill id="4416" level="2" /> <!-- Magic Creatures -->
-			<skill id="4444" level="1" /> <!-- Greater Bow/Crossbow Resistance -->
-			<skill id="5340" level="3" /> <!-- Spinning Slasher -->
-			<skill id="5462" level="1" /> <!-- Fire Attack -->
-		</skillList>
-		<exCrtEffect>false</exCrtEffect>
-		<sNpcPropHpRate>2</sNpcPropHpRate>
-		<ai clanHelpRange="500" aggroRange="450">
-			<clanList>
-				<clan>ORACLE</clan>
-			</clanList>
-		</ai>
-		<collision>
-			<radius normal="35" />
-			<height normal="46.3765" />
-		</collision>
-	</npc>
-	<npc id="22308" level="82" type="Monster" name="Kechi's Guard">
-		<parameters>
-			<param name="MoveAroundSocial" value="0" />
-			<param name="MoveAroundSocial1" value="0" />
-			<param name="MoveAroundSocial2" value="0" />
-			<param name="MoveArounding" value="0" />
-			<param name="Party_Type" value="1" />
-			<param name="Party_Loyalty" value="1" />
-			<param name="Party_OneShot" value="50" />
-			<param name="Skill01_Target" value="3" />
-			<param name="Skill01_AttackSplash" value="1" />
-			<param name="Skill01_Check_Dist" value="1" />
-			<param name="Skill01_Dist_Max" value="150" />
-			<skill name="Skill01_ID" id="4614" level="10" />
-		</parameters>
-		<race>CONSTRUCT</race>
-		<sex>MALE</sex>
-		<acquire exp="54703" sp="13" />
-		<stats str="79" int="34" dex="42" wit="66" con="75" men="12">
-			<vitals hp="3643.05993690852" hpRegen="8.5" mp="1743.71451743715" mpRegen="3" />
-			<attack physical="1456.62768031189" magical="671.330034207694" random="5" critical="4" accuracy="5" attackSpeed="253" type="FIST" range="40" distance="80" width="120" />
-			<defence physical="280.116959064327" magical="301.311458121474" />
-			<attribute>
-				<attack type="FIRE" value="100" />
-				<defence fire="100" water="50" wind="100" earth="100" holy="100" dark="100" />
-			</attribute>
-			<speed>
-				<walk ground="90" />
-				<run ground="110" />
-			</speed>
-			<hitTime>390</hitTime>
-			<abnormalResist physical="10" magical="10" />
-		</stats>
-		<status undying="false" />
-		<skillList>
-			<skill id="4408" level="12" /> <!-- HP Increase (4x) -->
-			<skill id="4414" level="3" /> <!-- Light Armor Type -->
-			<skill id="4415" level="1" /> <!-- Bare Hands -->
-			<skill id="4416" level="2" /> <!-- Magic Creatures -->
-			<skill id="4614" level="10" /> <!-- Death Bomb -->
-			<skill id="5462" level="1" /> <!-- Fire Attack -->
-		</skillList>
-		<exCrtEffect>false</exCrtEffect>
-		<sNpcPropHpRate>4</sNpcPropHpRate>
-		<ai clanHelpRange="500" aggroRange="450">
-			<clanList>
-				<clan>ORACLE</clan>
-			</clanList>
-		</ai>
-		<collision>
-			<radius normal="11" />
-			<height normal="27" />
-		</collision>
-	</npc>
-	<npc id="22309" level="82" type="Monster" name="Kechi's Guard">
-		<parameters>
-			<param name="MoveAroundSocial" value="90" />
-			<param name="MoveAroundSocial1" value="90" />
-			<param name="MoveAroundSocial2" value="90" />
-			<param name="MoveArounding" value="0" />
-			<param name="Party_Type" value="1" />
-			<param name="Party_Loyalty" value="1" />
-			<param name="Party_OneShot" value="50" />
-			<skill name="Skill01_ID" id="4572" level="10" />
-			<skill name="Skill02_ID" id="5301" level="3" />
-		</parameters>
-		<race>HUMANOID</race>
-		<sex>MALE</sex>
-		<equipment rhand="148" /> <!-- Sword of Valhalla -->
-		<acquire exp="76173" sp="18" />
-		<stats str="79" int="34" dex="42" wit="66" con="75" men="12">
-			<vitals hp="3643.00736067298" hpRegen="8.5" mp="1743.71451743715" mpRegen="3" />
-			<attack physical="1456.62768031189" magical="671.330034207694" random="5" critical="4" accuracy="5" attackSpeed="253" type="FIST" range="40" distance="80" width="120" />
-			<defence physical="419.909422679506" magical="222.708469046307" />
-			<attribute>
-				<attack type="FIRE" value="100" />
-				<defence fire="100" water="50" wind="100" earth="100" holy="100" dark="100" />
-			</attribute>
-			<speed>
-				<walk ground="25" />
-				<run ground="170" />
-			</speed>
-			<hitTime>740</hitTime>
-			<abnormalResist physical="10" magical="10" />
-		</stats>
-		<status undying="false" />
-		<skillList>
-			<skill id="4085" level="1" /> <!-- Critical Damage -->
-			<skill id="4408" level="14" /> <!-- HP Increase (6x) -->
-			<skill id="4412" level="14" /> <!-- Strong P. Def. -->
-			<skill id="4414" level="1" /> <!-- Heavy Armor Type -->
-			<skill id="4415" level="1" /> <!-- Bare Hands -->
-			<skill id="4416" level="6" /> <!-- Humanoids -->
-			<skill id="4572" level="10" /> <!-- Triple Sonic Slash -->
-			<skill id="5301" level="3" /> <!-- Stun -->
-			<skill id="5462" level="1" /> <!-- Fire Attack -->
-		</skillList>
-		<exCrtEffect>false</exCrtEffect>
-		<sNpcPropHpRate>6</sNpcPropHpRate>
-		<ai clanHelpRange="500" aggroRange="450">
-			<clanList>
-				<clan>ORACLE</clan>
-			</clanList>
-		</ai>
-		<collision>
-			<radius normal="15" />
-			<height normal="38" />
-		</collision>
-	</npc>
-	<npc id="22310" level="82" type="Monster" name="Kechi's Guard">
-		<parameters>
-			<param name="MoveAroundSocial" value="0" />
-			<param name="MoveAroundSocial1" value="0" />
-			<param name="MoveAroundSocial2" value="0" />
-			<param name="AttackRange" value="2" />
-			<param name="MoveArounding" value="0" />
-			<param name="Party_Type" value="1" />
-			<param name="Party_Loyalty" value="1" />
-			<param name="Party_OneShot" value="50" />
-			<param name="Skill01_Check_Dist" value="1" />
-			<param name="Skill01_Dist_Min" value="150" />
-			<param name="Skill01_MainAttack" value="1" />
-			<param name="Skill02_Check_Dist" value="1" />
-			<param name="Skill02_Dist_Max" value="150" />
-			<skill name="Skill01_ID" id="4157" level="10" />
-			<skill name="Skill02_ID" id="4561" level="10" />
-		</parameters>
-		<race>DEMONIC</race>
-		<sex>MALE</sex>
-		<acquire exp="71823" sp="17" />
-		<stats str="79" int="34" dex="42" wit="66" con="75" men="12">
-			<vitals hp="3643.00736067298" hpRegen="8.5" mp="1743.71451743715" mpRegen="3" />
-			<attack physical="1456.62768031189" magical="671.364490340242" random="5" critical="4" accuracy="5" attackSpeed="253" type="FIST" range="40" distance="80" width="120" />
-			<defence physical="350.292397660819" magical="256.114739403253" />
-			<attribute>
-				<attack type="FIRE" value="100" />
-				<defence fire="100" water="50" wind="100" earth="100" holy="100" dark="100" />
-			</attribute>
-			<speed>
-				<walk ground="30" />
-				<run ground="200" />
-			</speed>
-			<hitTime>430</hitTime>
-			<abnormalResist physical="10" magical="10" />
-		</stats>
-		<status undying="false" />
-		<skillList>
-			<skill id="4157" level="10" /> <!-- Blaze -->
-			<skill id="4408" level="14" /> <!-- HP Increase (6x) -->
-			<skill id="4411" level="14" /> <!-- Strong M. Atk. -->
-			<skill id="4415" level="1" /> <!-- Bare Hands -->
-			<skill id="4416" level="9" /> <!-- Demons -->
-			<skill id="4439" level="5" /> <!-- Greater Hold Resistance -->
-			<skill id="4443" level="1" /> <!-- Greater Blunt Weapon Resistance -->
-			<skill id="4444" level="1" /> <!-- Greater Bow/Crossbow Resistance -->
-			<skill id="4561" level="10" /> <!-- Fire Burn -->
-			<skill id="5462" level="1" /> <!-- Fire Attack -->
-		</skillList>
-		<exCrtEffect>false</exCrtEffect>
-		<sNpcPropHpRate>6</sNpcPropHpRate>
-		<ai clanHelpRange="500" aggroRange="450">
-			<clanList>
-				<clan>ORACLE</clan>
-			</clanList>
-		</ai>
-		<collision>
-			<radius normal="23" />
-			<height normal="52" />
-		</collision>
-	</npc>
-	<npc id="22311" level="83" type="Monster" name="Parme's Guardian">
-		<parameters>
-			<param name="MoveAroundSocial" value="40" />
-			<param name="MoveAroundSocial1" value="40" />
-			<param name="MoveAroundSocial2" value="40" />
-			<param name="IsAggressive" value="1" />
-			<param name="Aggressive_Time" value="0" />
-			<param name="AttackRange" value="2" />
-			<param name="MoveArounding" value="0" />
-			<param name="Skill01_AttackSplash" value="1" />
-			<param name="Skill01_Check_Dist" value="1" />
-			<param name="Skill01_Dist_Min" value="150" />
-			<param name="Skill01_MainAttack" value="1" />
-			<param name="Skill02_Target" value="3" />
-			<param name="Skill02_AttackSplash" value="1" />
-			<param name="Skill02_Check_Dist" value="1" />
-			<param name="Skill02_Dist_Max" value="150" />
-			<skill name="Skill01_ID" id="5317" level="4" />
-			<skill name="Skill02_ID" id="5318" level="4" />
-		</parameters>
-		<race>BUG</race>
-		<sex>FEMALE</sex>
-		<acquire exp="324426" sp="77" />
-		<stats str="79" int="34" dex="42" wit="66" con="75" men="12">
-			<vitals hp="32829.0220820189" hpRegen="111.50705124295" mp="1777.77777777778" mpRegen="3" />
-			<attack physical="8025.19379844961" magical="3694.29013579323" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
-			<defence physical="453.488372093023" magical="731.248297326163" />
-			<attribute>
-				<attack type="WATER" value="100" />
-				<defence fire="50" water="100" wind="100" earth="100" holy="100" dark="100" />
-			</attribute>
-			<speed>
-				<walk ground="60" />
-				<run ground="180" />
-			</speed>
-			<hitTime>450</hitTime>
-			<abnormalResist physical="10" magical="10" />
-		</stats>
-		<status undying="false" />
-		<skillList>
-			<skill id="4408" level="10" /> <!-- HP Increase (2x) -->
-			<skill id="4411" level="13" /> <!-- Slightly Strong M. Atk. -->
-			<skill id="4413" level="13" /> <!-- Slightly Strong M. Def. -->
-			<skill id="4414" level="3" /> <!-- Light Armor Type -->
-			<skill id="4415" level="3" /> <!-- One-handed Sword -->
-			<skill id="4416" level="12" /> <!-- Bugs -->
-			<skill id="5317" level="4" /> <!-- Mass Hydro Blast -->
-			<skill id="5318" level="4" /> <!-- Frost Wall -->
-			<skill id="5463" level="1" /> <!-- Water Attack -->
-		</skillList>
-		<exCrtEffect>false</exCrtEffect>
-		<sNpcPropHpRate>2</sNpcPropHpRate>
-		<ai clanHelpRange="500" aggroRange="450">
-			<clanList>
-				<clan>ORACLE</clan>
-			</clanList>
-		</ai>
-		<collision>
-			<radius normal="25" />
-			<height normal="72" />
-		</collision>
-	</npc>
-	<npc id="22312" level="83" type="Monster" name="Fafurion's Henchman">
-		<parameters>
-			<param name="MoveAroundSocial" value="70" />
-			<param name="MoveAroundSocial1" value="70" />
-			<param name="MoveAroundSocial2" value="70" />
-			<param name="IsAggressive" value="1" />
-			<param name="Aggressive_Time" value="0" />
-			<param name="MoveArounding" value="0" />
-			<param name="Skill02_Target" value="3" />
-			<param name="Skill02_AttackSplash" value="1" />
-			<skill name="Skill01_ID" id="5282" level="4" />
-			<skill name="Skill02_ID" id="5283" level="4" />
-		</parameters>
-		<race>BUG</race>
-		<sex>MALE</sex>
-		<acquire exp="343670" sp="82" />
-		<stats str="79" int="34" dex="42" wit="66" con="75" men="12">
-			<vitals hp="65569.0851735016" hpRegen="111.355378460862" mp="1777.77777777778" mpRegen="3" />
-			<attack physical="7713.68829049368" magical="3551.31482667382" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
-			<defence physical="679.651162790698" magical="540.44296226727" />
-			<attribute>
-				<attack type="WATER" value="100" />
-				<defence fire="50" water="100" wind="100" earth="100" holy="100" dark="100" />
-			</attribute>
-			<speed>
-				<walk ground="60" />
-				<run ground="180" />
-			</speed>
-			<hitTime>540</hitTime>
-			<abnormalResist physical="10" magical="10" />
-		</stats>
-		<status undying="false" />
-		<skillList>
-			<skill id="4410" level="14" /> <!-- Strong P. Atk. -->
-			<skill id="4413" level="9" /> <!-- Slightly Weak M. Def. -->
-			<skill id="4414" level="1" /> <!-- Heavy Armor Type -->
-			<skill id="4415" level="3" /> <!-- One-handed Sword -->
-			<skill id="4416" level="12" /> <!-- Bugs -->
-			<skill id="5282" level="4" /> <!-- Power Shot -->
-			<skill id="5283" level="4" /> <!-- Spinning Slasher -->
-			<skill id="5463" level="1" /> <!-- Water Attack -->
-		</skillList>
-		<exCrtEffect>false</exCrtEffect>
-		<ai clanHelpRange="500" aggroRange="450">
-			<clanList>
-				<clan>ORACLE</clan>
-			</clanList>
-		</ai>
-		<collision>
-			<radius normal="37" />
-			<height normal="64" />
-		</collision>
-	</npc>
-	<npc id="22313" level="83" type="Monster" name="Garden Stakato">
-		<parameters>
-			<param name="MoveAroundSocial" value="62" />
-			<param name="MoveAroundSocial1" value="62" />
-			<param name="MoveAroundSocial2" value="62" />
-			<param name="IsAggressive" value="1" />
-			<param name="Aggressive_Time" value="0" />
-			<param name="MoveArounding" value="0" />
-			<param name="Skill01_Target" value="3" />
-			<param name="Skill01_AttackSplash" value="1" />
-			<param name="Skill01_Check_Dist" value="1" />
-			<param name="Skill01_Dist_Max" value="150" />
-			<param name="Skill02_Probablity" value="1500" />
-			<skill name="Skill01_ID" id="4072" level="10" />
-			<skill name="Skill02_ID" id="5282" level="4" />
-		</parameters>
-		<race>HUMANOID</race>
-		<sex>MALE</sex>
-		<equipment rhand="134" /> <!-- Sword of Nightmare -->
-		<acquire exp="109671" sp="26" />
-		<stats str="79" int="34" dex="42" wit="66" con="75" men="12">
-			<vitals hp="10943.2176656151" hpRegen="111.50705124295" mp="1777.77777777778" mpRegen="3" />
-			<attack physical="9348.83720930232" magical="4303.90827911839" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
-			<defence physical="453.488372093023" magical="731.147435492049" />
-			<attribute>
-				<attack type="WATER" value="100" />
-				<defence fire="50" water="100" wind="100" earth="100" holy="100" dark="100" />
-			</attribute>
-			<speed>
-				<walk ground="25" />
-				<run ground="180" />
-			</speed>
-			<hitTime>580</hitTime>
-			<abnormalResist physical="10" magical="10" />
-		</stats>
-		<status undying="false" />
-		<skillList>
-			<skill id="4072" level="10" /> <!-- Stun -->
-			<skill id="4086" level="1" /> <!-- Critical Chance -->
-			<skill id="4408" level="10" /> <!-- HP Increase (2x) -->
-			<skill id="4414" level="3" /> <!-- Light Armor Type -->
-			<skill id="4415" level="3" /> <!-- One-handed Sword -->
-			<skill id="4416" level="6" /> <!-- Humanoids -->
-			<skill id="5282" level="4" /> <!-- Power Shot -->
-			<skill id="5463" level="1" /> <!-- Water Attack -->
-		</skillList>
-		<exCrtEffect>false</exCrtEffect>
-		<sNpcPropHpRate>2</sNpcPropHpRate>
-		<ai clanHelpRange="500" aggroRange="450">
-			<clanList>
-				<clan>ORACLE</clan>
-			</clanList>
-		</ai>
-		<collision>
-			<radius normal="15" />
-			<height normal="39" />
-		</collision>
-	</npc>
-	<npc id="22314" level="83" type="Monster" name="Garden Poison Moth">
-		<parameters>
-			<param name="MoveAroundSocial" value="150" />
-			<param name="MoveAroundSocial1" value="150" />
-			<param name="MoveAroundSocial2" value="150" />
-			<param name="IsAggressive" value="1" />
-			<param name="Aggressive_Time" value="0" />
-			<param name="AttackRange" value="2" />
-			<param name="MoveArounding" value="0" />
-			<param name="Skill01_AttackSplash" value="1" />
-			<skill name="Skill01_ID" id="5333" level="4" />
-			<skill name="Skill02_ID" id="5310" level="4" />
-		</parameters>
-		<race>DEMONIC</race>
-		<sex>MALE</sex>
-		<acquire exp="107305" sp="25" />
-		<stats str="79" int="34" dex="42" wit="66" con="75" men="12">
-			<vitals hp="10943.2176656151" hpRegen="111.50705124295" mp="1777.77777777778" mpRegen="3" />
-			<attack physical="9348.83720930232" magical="4303.90827911839" random="5" critical="4" accuracy="5" attackSpeed="253" type="FIST" range="40" distance="80" width="120" />
-			<defence physical="566.279069767442" magical="621.475320168242" />
-			<attribute>
-				<attack type="WATER" value="100" />
-				<defence fire="50" water="100" wind="100" earth="100" holy="100" dark="100" />
-			</attribute>
-			<speed>
-				<walk ground="60" />
-				<run ground="180" />
+				<walk ground="45" />
+				<run ground="120" />
 			</speed>
 			<hitTime>460</hitTime>
 			<abnormalResist physical="10" magical="10" />
 		</stats>
-		<status undying="false" />
+		<status attackable="true" />
 		<skillList>
-			<skill id="4408" level="10" /> <!-- HP Increase (2x) -->
-			<skill id="4415" level="1" /> <!-- Bare Hands -->
-			<skill id="4416" level="9" /> <!-- Demons -->
-			<skill id="5310" level="4" /> <!-- Aura Burn -->
-			<skill id="5333" level="4" /> <!-- Poison -->
-			<skill id="5463" level="1" /> <!-- Water Attack -->
+			<skill id="4416" level="4" /> <!-- Animals -->
+			<skill id="4408" level="1" /> <!-- HP Increase (1x) -->
+			<skill id="4409" level="1" /> <!-- MP Increase (1x) -->
+			<skill id="4410" level="18" /> <!-- Extremely Strong P. Atk. -->
+			<skill id="4411" level="15" /> <!-- Strong M. Atk. -->
+			<skill id="4412" level="16" /> <!-- Very Strong P. Def. -->
+			<skill id="4413" level="14" /> <!-- Strong M. Def. -->
+			<skill id="4414" level="2" /> <!-- Standard Type -->
+			<skill id="4415" level="3" /> <!-- One-handed Sword -->
+			<skill id="4390" level="1" /> <!-- Mystic Immunity -->
+			<skill id="48046" level="1" /> <!-- Wind Attribute Monster -->
+			<skill id="4116" level="6" /> <!-- Magic Damage Resistance -->
+			<skill id="4071" level="4" /> <!-- Bow Resistance -->
 		</skillList>
-		<exCrtEffect>false</exCrtEffect>
-		<sNpcPropHpRate>2</sNpcPropHpRate>
-		<ai clanHelpRange="500" aggroRange="450">
-			<clanList>
-				<clan>ORACLE</clan>
-			</clanList>
-		</ai>
+		<collision>
+			<radius normal="17" />
+			<height normal="34" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="374" max="413" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22301" level="80" type="Monster" name="Big Honeybee" title="Honey Seeker" element="WIND">
+		<race>ANIMAL</race>
+		<sex>MALE</sex>
+		<acquire exp="3603" sp="33" attributeExp="1040" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="53341.77" hpRegen="8.5" mp="2227.484" mpRegen="3" />
+			<attack physical="2028.42347637464" magical="1385.15027788047" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="480.656" magical="351.72320128" />
+			<speed>
+				<walk ground="39" />
+				<run ground="120" />
+			</speed>
+			<hitTime>480</hitTime>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<status attackable="true" />
+		<skillList>
+			<skill id="4416" level="4" /> <!-- Animals -->
+			<skill id="4408" level="1" /> <!-- HP Increase (1x) -->
+			<skill id="4409" level="1" /> <!-- MP Increase (1x) -->
+			<skill id="4410" level="18" /> <!-- Extremely Strong P. Atk. -->
+			<skill id="4411" level="18" /> <!-- Extremely Strong M. Atk. -->
+			<skill id="4412" level="16" /> <!-- Very Strong P. Def. -->
+			<skill id="4413" level="14" /> <!-- Strong M. Def. -->
+			<skill id="4414" level="2" /> <!-- Standard Type -->
+			<skill id="4415" level="3" /> <!-- One-handed Sword -->
+			<skill id="4390" level="1" /> <!-- Mystic Immunity -->
+			<skill id="48046" level="1" /> <!-- Wind Attribute Monster -->
+			<skill id="4116" level="6" /> <!-- Magic Damage Resistance -->
+			<skill id="4071" level="4" /> <!-- Bow Resistance -->
+		</skillList>
+		<collision>
+			<radius normal="9.6" />
+			<height normal="24.6" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="374" max="413" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.0076">
+					<item id="2398" min="1" max="1" chance="8.603" /> <!-- Blue Wolf Tunic -->
+					<item id="287" min="1" max="1" chance="1.583" /> <!-- Bow of Peril -->
+					<item id="5289" min="1" max="1" chance="7.759" /> <!-- Sealed Dark Crystal Helmet -->
+					<item id="2403" min="1" max="1" chance="13.73" /> <!-- Blue Wolf Stockings -->
+					<item id="95783" min="1" max="1" chance="62.198" /> <!-- Aden's Soul Crystal Lv. 1 - Weapon -->
+					<item id="5288" min="1" max="1" chance="4.657" /> <!-- Sealed Dark Crystal Gaiters -->
+					<item id="150" min="1" max="1" chance="0.735" /> <!-- Elemental Sword -->
+					<item id="91889" min="1" max="1" chance="0.735" /> <!-- Divine Pain -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22302" level="80" type="Monster" name="Rude Tag" title="Slayer" element="WIND">
+		<race>ANIMAL</race>
+		<sex>MALE</sex>
+		<acquire exp="4158" sp="39" attributeExp="1040" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="35561.39" hpRegen="8.5" mp="2227.484" mpRegen="3" />
+			<attack physical="2212.82561059052" magical="1511.07303041506" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="436.96" magical="319.7483648" />
+			<speed>
+				<walk ground="26" />
+				<run ground="120" />
+			</speed>
+			<hitTime>500</hitTime>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<status attackable="true" />
+		<skillList>
+			<skill id="4416" level="4" /> <!-- Animals -->
+			<skill id="4408" level="1" /> <!-- HP Increase (1x) -->
+			<skill id="4409" level="1" /> <!-- MP Increase (1x) -->
+			<skill id="4410" level="18" /> <!-- Extremely Strong P. Atk. -->
+			<skill id="4411" level="18" /> <!-- Extremely Strong M. Atk. -->
+			<skill id="4412" level="16" /> <!-- Very Strong P. Def. -->
+			<skill id="4413" level="14" /> <!-- Strong M. Def. -->
+			<skill id="4414" level="2" /> <!-- Standard Type -->
+			<skill id="4415" level="3" /> <!-- One-handed Sword -->
+			<skill id="4390" level="1" /> <!-- Mystic Immunity -->
+			<skill id="48046" level="1" /> <!-- Wind Attribute Monster -->
+			<skill id="4116" level="6" /> <!-- Magic Damage Resistance -->
+			<skill id="4071" level="4" /> <!-- Bow Resistance -->
+		</skillList>
 		<collision>
 			<radius normal="20" />
-			<height normal="41" />
+			<height normal="33.5" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="412" max="455" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.276">
+					<item id="97433" min="1" max="1" chance="50" /> <!-- Scroll: Boost Guardian's Defense - Sealed -->
+					<item id="97432" min="1" max="1" chance="50" /> <!-- Scroll: Boost Guardian's Attack - Sealed -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22303" level="76" type="Monster" name="Rusty" element="WIND">
+		<race>FAIRY</race>
+		<sex>MALE</sex>
+		<acquire exp="678" sp="6" attributeExp="33" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="18107.6" hpRegen="7.5" mp="1789.914" mpRegen="2.7" />
+			<attack physical="1844.02134215877" magical="1259.22752534588" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="416.64968576" magical="304.88616576" />
+			<speed>
+				<walk ground="60" />
+				<run ground="80" />
+			</speed>
+			<hitTime>340</hitTime>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<status attackable="true" />
+		<skillList>
+			<skill id="4416" level="13" /> <!-- Fairies -->
+			<skill id="4408" level="1" /> <!-- HP Increase (1x) -->
+			<skill id="4409" level="1" /> <!-- MP Increase (1x) -->
+			<skill id="4410" level="19" /> <!-- Extremely Strong P. Atk. -->
+			<skill id="4411" level="17" /> <!-- Very Strong M. Atk. -->
+			<skill id="4412" level="16" /> <!-- Very Strong P. Def. -->
+			<skill id="4413" level="14" /> <!-- Strong M. Def. -->
+			<skill id="4414" level="2" /> <!-- Standard Type -->
+			<skill id="4415" level="3" /> <!-- One-handed Sword -->
+			<skill id="48046" level="1" /> <!-- Wind Attribute Monster -->
+			<skill id="4071" level="2" /> <!-- Bow Resistance -->
+			<skill id="4116" level="4" /> <!-- Magic Damage Resistance -->
+			<skill id="5620" level="3" /> <!-- Melee Attack Vulnerability -->
+		</skillList>
+		<collision>
+			<radius normal="15" />
+			<height normal="37.5" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="35" max="39" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22304" level="80" type="Monster" name="Giant Rusty" element="WIND">
+		<race>FAIRY</race>
+		<sex>MALE</sex>
+		<acquire exp="960" sp="9" attributeExp="1040" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="17780.38" hpRegen="8.5" mp="2227.484" mpRegen="3" />
+			<attack physical="1844.02134215877" magical="1259.22752534588" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="436.96" magical="319.7483648" />
+			<speed>
+				<walk ground="60" />
+				<run ground="80" />
+			</speed>
+			<hitTime>340</hitTime>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<status attackable="true" />
+		<skillList>
+			<skill id="4416" level="13" /> <!-- Fairies -->
+			<skill id="4408" level="1" /> <!-- HP Increase (1x) -->
+			<skill id="4409" level="1" /> <!-- MP Increase (1x) -->
+			<skill id="4410" level="19" /> <!-- Extremely Strong P. Atk. -->
+			<skill id="4411" level="18" /> <!-- Extremely Strong M. Atk. -->
+			<skill id="4412" level="16" /> <!-- Very Strong P. Def. -->
+			<skill id="4413" level="14" /> <!-- Strong M. Def. -->
+			<skill id="4414" level="2" /> <!-- Standard Type -->
+			<skill id="4415" level="3" /> <!-- One-handed Sword -->
+			<skill id="48046" level="1" /> <!-- Wind Attribute Monster -->
+			<skill id="4116" level="6" /> <!-- Magic Damage Resistance -->
+			<skill id="4071" level="4" /> <!-- Bow Resistance -->
+			<skill id="5620" level="3" /> <!-- Melee Attack Vulnerability -->
+		</skillList>
+		<collision>
+			<radius normal="20" />
+			<height normal="51" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="94" max="103" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22305" level="82" type="Monster" name="Combat Dragon" element="WIND">
+		<parameters>
+			<param name="MoveAroundSocial" value="80" />
+			<param name="MoveAroundSocial1" value="80" />
+			<param name="MoveAroundSocial2" value="80" />
+			<param name="SoulShot" value="200" />
+			<param name="SoulShotRate" value="5" />
+		</parameters>
+		<race>DRAGON</race>
+		<sex>MALE</sex>
+		<equipment rhand="94661" /> <!-- Dragontroop Soldier Sword -->
+		<acquire exp="1083" sp="9" attributeExp="1173" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="17725.32" hpRegen="17" mp="2614.5" mpRegen="6" />
+			<attack physical="11080.4990625" magical="5674.90875" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="1133.2702548" magical="829.278366777064" />
+			<speed>
+				<walk ground="56" />
+				<run ground="174" />
+			</speed>
+			<hitTime>450</hitTime>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<skillList>
+			<skill id="4416" level="10" /> <!-- Dragons -->
+			<skill id="4408" level="1" /> <!-- HP Increase (1x) -->
+			<skill id="4409" level="1" /> <!-- MP Increase (1x) -->
+			<skill id="4410" level="6" /> <!-- Very Weak P. Atk. -->
+			<skill id="4411" level="6" /> <!-- Very Weak M. Atk. -->
+			<skill id="4412" level="12" /> <!-- Slightly Strong P. Def. -->
+			<skill id="4413" level="12" /> <!-- Slightly Strong M. Def. -->
+			<skill id="4414" level="2" /> <!-- Standard Type -->
+			<skill id="4415" level="3" /> <!-- One-handed Sword -->
+			<skill id="48046" level="1" /> <!-- Wind Attribute Monster -->
+			<skill id="5620" level="3" /> <!-- Melee Attack Vulnerability -->
+		</skillList>
+		<status attackable="true" />
+		<ai isAggressive="true" aggroRange="350" />
+		<collision>
+			<radius normal="22" />
+			<height normal="42" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="412" max="456" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.0053">
+					<item id="91903" min="1" max="1" chance="2.889" /> <!-- Lacerator -->
+					<item id="6328" min="1" max="1" chance="59.981" /> <!-- Sealed Majestic Ring -->
+					<item id="270" min="1" max="1" chance="2.889" /> <!-- Dragon Grinder -->
+					<item id="6326" min="1" max="1" chance="29.991" /> <!-- Sealed Majestic Necklace -->
+					<item id="5233" min="1" max="1" chance="4.25" /> <!-- Keshanberk*Keshanberk -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22306" level="82" type="Monster" name="Dragon Lancer" element="WIND">
+		<parameters>
+			<param name="MoveAroundSocial" value="80" />
+			<param name="MoveAroundSocial1" value="80" />
+			<param name="MoveAroundSocial2" value="80" />
+			<param name="SoulShot" value="200" />
+			<param name="SoulShotRate" value="5" />
+		</parameters>
+		<race>DRAGON</race>
+		<sex>MALE</sex>
+		<equipment rhand="94664" /> <!-- Dragontroop Lancer Javeline -->
+		<acquire exp="1083" sp="9" attributeExp="1173" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="17725.32" hpRegen="17" mp="2614.5" mpRegen="6" />
+			<attack physical="11080.4990625" magical="5674.90875" random="5" critical="8" accuracy="0" attackSpeed="253" type="BOW" range="1100" distance="10" width="0" />
+			<defence physical="1133.2702548" magical="829.278366777064" />
+			<speed>
+				<walk ground="89" />
+				<run ground="174" />
+			</speed>
+			<hitTime>600</hitTime>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<skillList>
+			<skill id="4416" level="10" /> <!-- Dragons -->
+			<skill id="4408" level="1" /> <!-- HP Increase (1x) -->
+			<skill id="4409" level="1" /> <!-- MP Increase (1x) -->
+			<skill id="4410" level="6" /> <!-- Very Weak P. Atk. -->
+			<skill id="4411" level="6" /> <!-- Very Weak M. Atk. -->
+			<skill id="4412" level="12" /> <!-- Slightly Strong P. Def. -->
+			<skill id="4413" level="12" /> <!-- Slightly Strong M. Def. -->
+			<skill id="4414" level="2" /> <!-- Standard Type -->
+			<skill id="4415" level="9" /> <!-- Bow -->
+			<skill id="48046" level="1" /> <!-- Wind Attribute Monster -->
+			<skill id="5620" level="3" /> <!-- Melee Attack Vulnerability -->
+		</skillList>
+		<status attackable="true" />
+		<ai isAggressive="true" aggroRange="350" />
+		<collision>
+			<radius normal="25" />
+			<height normal="46.5" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="412" max="456" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.0019">
+					<item id="235" min="1" max="1" chance="4.553" /> <!-- Bloody Orchid -->
+					<item id="7902" min="1" max="1" chance="3.095" /> <!-- Doom Crusher -->
+					<item id="9437" min="1" max="1" chance="3.844" /> <!-- Hunter's Stockings -->
+					<item id="9432" min="1" max="1" chance="2.403" /> <!-- Hunter's Tunic -->
+					<item id="80" min="1" max="1" chance="4.553" /> <!-- Tallum Blade -->
+					<item id="97655" min="1" max="1" chance="5.278" /> <!-- Package: +4 ~ +12 Collector's Weapon C - Sealed -->
+					<item id="9421" min="1" max="1" chance="3.844" /> <!-- Hunter's Gaiters -->
+					<item id="9425" min="1" max="1" chance="2.403" /> <!-- Hunter's Leather Armor -->
+					<item id="5301" min="1" max="1" chance="14.787" /> <!-- Sealed Tallum Leather Armor -->
+					<item id="97656" min="1" max="1" chance="10.556" /> <!-- Package: +4 ~ +8 Collector's Armor C - Sealed -->
+					<item id="9416" min="1" max="1" chance="2.403" /> <!-- Hunter's Breastplate -->
+					<item id="9428" min="1" max="1" chance="3.844" /> <!-- Hunter's Leather Leggings -->
+					<item id="5305" min="1" max="1" chance="38.437" /> <!-- Sealed Tallum Stockings -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22307" level="82" type="Monster" name="Dragon Berserker" element="WIND">
+		<parameters>
+			<param name="MoveAroundSocial" value="80" />
+			<param name="MoveAroundSocial1" value="80" />
+			<param name="MoveAroundSocial2" value="80" />
+			<param name="SoulShot" value="200" />
+			<param name="SoulShotRate" value="5" />
+		</parameters>
+		<race>DRAGON</race>
+		<sex>MALE</sex>
+		<acquire exp="1800" sp="15" attributeExp="1173" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="29541.77" hpRegen="17" mp="2614.5" mpRegen="6" />
+			<attack physical="11080.4990625" magical="5674.90875" random="5" critical="4" accuracy="5" attackSpeed="253" type="FIST" range="40" distance="80" width="120" />
+			<defence physical="1133.2702548" magical="829.278366777064" />
+			<speed>
+				<walk ground="100" />
+				<run ground="174" />
+			</speed>
+			<hitTime>570</hitTime>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<skillList>
+			<skill id="4416" level="10" /> <!-- Dragons -->
+			<skill id="4408" level="1" /> <!-- HP Increase (1x) -->
+			<skill id="4409" level="1" /> <!-- MP Increase (1x) -->
+			<skill id="4410" level="7" /> <!-- Weak P. Atk. -->
+			<skill id="4411" level="7" /> <!-- Weak M. Atk. -->
+			<skill id="4412" level="11" /> <!-- Average P. Def. -->
+			<skill id="4413" level="11" /> <!-- Average M. Def. -->
+			<skill id="4414" level="2" /> <!-- Standard Type -->
+			<skill id="4415" level="1" /> <!-- Bare Hands -->
+			<skill id="48046" level="1" /> <!-- Wind Attribute Monster -->
+			<skill id="5620" level="3" /> <!-- Melee Attack Vulnerability -->
+		</skillList>
+		<status attackable="true" />
+		<ai isAggressive="true" aggroRange="350" />
+		<collision>
+			<radius normal="30" />
+			<height normal="55" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="494" max="547" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22308" level="82" type="Monster" name="Dragon Minion" element="WIND">
+		<parameters>
+			<param name="MoveAroundSocial" value="80" />
+			<param name="MoveAroundSocial1" value="80" />
+			<param name="MoveAroundSocial2" value="80" />
+			<param name="SoulShot" value="200" />
+			<param name="SoulShotRate" value="5" />
+		</parameters>
+		<race>DRAGON</race>
+		<sex>MALE</sex>
+		<acquire exp="1083" sp="9" attributeExp="1173" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="17725.32" hpRegen="17" mp="2614.5" mpRegen="6" />
+			<attack physical="11080.4990625" magical="5674.90875" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="1133.2702548" magical="829.278366777064" />
+			<speed>
+				<walk ground="92" />
+				<run ground="174" />
+			</speed>
+			<hitTime>480</hitTime>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<skillList>
+			<skill id="4416" level="10" /> <!-- Dragons -->
+			<skill id="4408" level="1" /> <!-- HP Increase (1x) -->
+			<skill id="4409" level="1" /> <!-- MP Increase (1x) -->
+			<skill id="4410" level="6" /> <!-- Very Weak P. Atk. -->
+			<skill id="4411" level="6" /> <!-- Very Weak M. Atk. -->
+			<skill id="4412" level="12" /> <!-- Slightly Strong P. Def. -->
+			<skill id="4413" level="12" /> <!-- Slightly Strong M. Def. -->
+			<skill id="4414" level="2" /> <!-- Standard Type -->
+			<skill id="4415" level="3" /> <!-- One-handed Sword -->
+			<skill id="48046" level="1" /> <!-- Wind Attribute Monster -->
+			<skill id="5620" level="3" /> <!-- Melee Attack Vulnerability -->
+		</skillList>
+		<status attackable="true" />
+		<ai isAggressive="true" aggroRange="350" />
+		<collision>
+			<radius normal="19.6" />
+			<height normal="36.2" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="412" max="456" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.0011">
+					<item id="9416" min="1" max="1" chance="6.951" /> <!-- Hunter's Breastplate -->
+					<item id="9428" min="1" max="1" chance="11.117" /> <!-- Hunter's Leather Leggings -->
+					<item id="97655" min="1" max="1" chance="15.266" /> <!-- Package: +4 ~ +12 Collector's Weapon C - Sealed -->
+					<item id="9437" min="1" max="1" chance="11.117" /> <!-- Hunter's Stockings -->
+					<item id="9432" min="1" max="1" chance="6.951" /> <!-- Hunter's Tunic -->
+					<item id="97656" min="1" max="1" chance="30.531" /> <!-- Package: +4 ~ +8 Collector's Armor C - Sealed -->
+					<item id="9421" min="1" max="1" chance="11.117" /> <!-- Hunter's Gaiters -->
+					<item id="9425" min="1" max="1" chance="6.951" /> <!-- Hunter's Leather Armor -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22309" level="82" type="Monster" name="Dragon Mage" element="WIND">
+		<parameters>
+			<param name="MoveAroundSocial" value="80" />
+			<param name="MoveAroundSocial1" value="80" />
+			<param name="MoveAroundSocial2" value="80" />
+			<param name="SoulShot" value="200" />
+			<param name="SoulShotRate" value="5" />
+		</parameters>
+		<race>DRAGON</race>
+		<sex>MALE</sex>
+		<equipment rhand="94663" /> <!-- Dragontroop Wizard Staff -->
+		<acquire exp="1083" sp="9" attributeExp="1173" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="17725.32" hpRegen="17" mp="2614.5" mpRegen="6" />
+			<attack physical="11080.4990625" magical="5674.90875" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="1133.2702548" magical="829.278366777064" />
+			<speed>
+				<walk ground="82" />
+				<run ground="174" />
+			</speed>
+			<hitTime>480</hitTime>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<skillList>
+			<skill id="4416" level="10" /> <!-- Dragons -->
+			<skill id="4408" level="1" /> <!-- HP Increase (1x) -->
+			<skill id="4409" level="1" /> <!-- MP Increase (1x) -->
+			<skill id="4410" level="6" /> <!-- Very Weak P. Atk. -->
+			<skill id="4411" level="6" /> <!-- Very Weak M. Atk. -->
+			<skill id="4412" level="12" /> <!-- Slightly Strong P. Def. -->
+			<skill id="4413" level="12" /> <!-- Slightly Strong M. Def. -->
+			<skill id="4414" level="2" /> <!-- Standard Type -->
+			<skill id="4415" level="3" /> <!-- One-handed Sword -->
+			<skill id="48046" level="1" /> <!-- Wind Attribute Monster -->
+			<skill id="5620" level="3" /> <!-- Melee Attack Vulnerability -->
+		</skillList>
+		<status attackable="true" />
+		<ai isAggressive="true" aggroRange="350" />
+		<collision>
+			<radius normal="25" />
+			<height normal="34.5" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="412" max="456" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.0011">
+					<item id="94885" min="1" max="1" chance="50" /> <!-- Scofield -->
+					<item id="288" min="1" max="1" chance="50" /> <!-- Carnage Bow -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22310" level="82" type="Monster" name="Elite Dragon Mage" title="Katuba's Servant" element="WIND">
+		<parameters>
+			<param name="MoveAroundSocial" value="80" />
+			<param name="MoveAroundSocial1" value="80" />
+			<param name="MoveAroundSocial2" value="80" />
+			<param name="SoulShot" value="200" />
+			<param name="SoulShotRate" value="5" />
+		</parameters>
+		<race>DRAGON</race>
+		<sex>MALE</sex>
+		<acquire exp="3600" sp="33" attributeExp="1173" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="59083.54" hpRegen="17" mp="2614.5" mpRegen="6" />
+			<attack physical="11080.4990625" magical="5674.90875" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="1133.2702548" magical="829.278366777064" />
+			<speed>
+				<walk ground="43" />
+				<run ground="174" />
+			</speed>
+			<hitTime>420</hitTime>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<skillList>
+			<skill id="4416" level="10" /> <!-- Dragons -->
+			<skill id="4408" level="1" /> <!-- HP Increase (1x) -->
+			<skill id="4409" level="1" /> <!-- MP Increase (1x) -->
+			<skill id="4410" level="7" /> <!-- Weak P. Atk. -->
+			<skill id="4411" level="7" /> <!-- Weak M. Atk. -->
+			<skill id="4412" level="11" /> <!-- Average P. Def. -->
+			<skill id="4413" level="11" /> <!-- Average M. Def. -->
+			<skill id="4414" level="2" /> <!-- Standard Type -->
+			<skill id="4415" level="3" /> <!-- One-handed Sword -->
+			<skill id="48046" level="1" /> <!-- Wind Attribute Monster -->
+			<skill id="5620" level="3" /> <!-- Melee Attack Vulnerability -->
+		</skillList>
+		<status attackable="true" />
+		<ai isAggressive="true" aggroRange="350" />
+		<collision>
+			<radius normal="29" />
+			<height normal="49.9" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="494" max="547" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.004">
+					<item id="2504" min="1" max="1" chance="3.361" /> <!-- Meteor Shower -->
+					<item id="5296" min="1" max="1" chance="53.241" /> <!-- Sealed Tallum Boots -->
+					<item id="91888" min="1" max="1" chance="2.285" /> <!-- Undertaker -->
+					<item id="5294" min="1" max="1" chance="35.468" /> <!-- Sealed Tallum Helmet -->
+					<item id="164" min="1" max="1" chance="2.285" /> <!-- Elysian -->
+					<item id="91889" min="1" max="1" chance="3.361" /> <!-- Divine Pain -->
+				</group>
+				<group chance="1.5166">
+					<item id="96623" min="1" max="1" chance="0.05" /> <!-- Dye Booster -->
+					<item id="92477" min="1" max="1" chance="99.95" /> <!-- Wood -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22311" level="82" type="Monster" name="Drake Minion" element="WIND">
+		<parameters>
+			<param name="MoveAroundSocial" value="80" />
+			<param name="MoveAroundSocial1" value="80" />
+			<param name="MoveAroundSocial2" value="80" />
+			<param name="SoulShot" value="200" />
+			<param name="SoulShotRate" value="5" />
+		</parameters>
+		<race>DRAGON</race>
+		<sex>MALE</sex>
+		<acquire exp="1083" sp="9" attributeExp="1173" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="17725.32" hpRegen="17" mp="2614.5" mpRegen="6" />
+			<attack physical="11080.4990625" magical="5674.90875" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="1133.2702548" magical="829.278366777064" />
+			<speed>
+				<walk ground="57" />
+				<run ground="174" />
+			</speed>
+			<hitTime>480</hitTime>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<skillList>
+			<skill id="4416" level="10" /> <!-- Dragons -->
+			<skill id="4408" level="1" /> <!-- HP Increase (1x) -->
+			<skill id="4409" level="1" /> <!-- MP Increase (1x) -->
+			<skill id="4410" level="6" /> <!-- Very Weak P. Atk. -->
+			<skill id="4411" level="6" /> <!-- Very Weak M. Atk. -->
+			<skill id="4412" level="12" /> <!-- Slightly Strong P. Def. -->
+			<skill id="4413" level="12" /> <!-- Slightly Strong M. Def. -->
+			<skill id="4414" level="2" /> <!-- Standard Type -->
+			<skill id="4415" level="3" /> <!-- One-handed Sword -->
+			<skill id="48046" level="1" /> <!-- Wind Attribute Monster -->
+			<skill id="5620" level="3" /> <!-- Melee Attack Vulnerability -->
+		</skillList>
+		<status attackable="true" />
+		<ai isAggressive="true" aggroRange="350" />
+		<collision>
+			<radius normal="19.2" />
+			<height normal="27.4" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="412" max="456" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22312" level="82" type="Monster" name="Mutated Drake" element="WIND">
+		<parameters>
+			<param name="MoveAroundSocial" value="80" />
+			<param name="MoveAroundSocial1" value="80" />
+			<param name="MoveAroundSocial2" value="80" />
+			<param name="SoulShot" value="200" />
+			<param name="SoulShotRate" value="5" />
+		</parameters>
+		<race>DRAGON</race>
+		<sex>MALE</sex>
+		<acquire exp="1083" sp="9" attributeExp="1173" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="17725.32" hpRegen="17" mp="2614.5" mpRegen="6" />
+			<attack physical="11080.4990625" magical="5674.90875" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="1133.2702548" magical="829.278366777064" />
+			<speed>
+				<walk ground="46" />
+				<run ground="174" />
+			</speed>
+			<hitTime>480</hitTime>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<skillList>
+			<skill id="4416" level="10" /> <!-- Dragons -->
+			<skill id="4408" level="1" /> <!-- HP Increase (1x) -->
+			<skill id="4409" level="1" /> <!-- MP Increase (1x) -->
+			<skill id="4410" level="6" /> <!-- Very Weak P. Atk. -->
+			<skill id="4411" level="6" /> <!-- Very Weak M. Atk. -->
+			<skill id="4412" level="12" /> <!-- Slightly Strong P. Def. -->
+			<skill id="4413" level="12" /> <!-- Slightly Strong M. Def. -->
+			<skill id="4414" level="2" /> <!-- Standard Type -->
+			<skill id="4415" level="3" /> <!-- One-handed Sword -->
+			<skill id="48046" level="1" /> <!-- Wind Attribute Monster -->
+			<skill id="5620" level="3" /> <!-- Melee Attack Vulnerability -->
+		</skillList>
+		<status attackable="true" />
+		<ai isAggressive="true" aggroRange="350" />
+		<collision>
+			<radius normal="28" />
+			<height normal="53.5" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="412" max="456" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22313" level="85" type="Monster" name="Twilight Witch" element="WIND">
+		<race>HUMANOID</race>
+		<sex>FEMALE</sex>
+		<acquire exp="3732" sp="36" attributeExp="1216" />
+		<equipment rhand="94725" /> <!-- npc weapon_One-handed Staff - Sealed -->
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="34150" hpRegen="51" mp="11080.8" mpRegen="18" />
+			<attack physical="14266.4711398802" magical="10959.9191768631" random="20" critical="1" accuracy="9" attackSpeed="253" type="BLUNT" range="40" distance="80" width="120" />
+			<defence physical="1085.36442" magical="794.22258" />
+			<speed>
+				<walk ground="50" />
+				<run ground="120" />
+			</speed>
+			<hitTime>600</hitTime>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="11" />
+			<height normal="25.5" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="6" /> <!-- Humanoids -->
+			<skill id="4408" level="1" /> <!-- HP Increase (1x) -->
+			<skill id="4409" level="1" /> <!-- MP Increase (1x) -->
+			<skill id="4410" level="10" /> <!-- Slightly Weak P. Atk. -->
+			<skill id="4411" level="10" /> <!-- Slightly Weak M. Atk. -->
+			<skill id="4412" level="11" /> <!-- Average P. Def. -->
+			<skill id="4413" level="11" /> <!-- Average M. Def. -->
+			<skill id="4414" level="2" /> <!-- Standard Type -->
+			<skill id="4415" level="5" /> <!-- Blunt Weapon -->
+			<skill id="48046" level="1" /> <!-- Wind Attribute Monster -->
+			<skill id="4116" level="2" /> <!-- Magic Damage Resistance -->
+			<skill id="5620" level="3" /> <!-- Melee Attack Vulnerability -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1455" max="1606" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22314" level="85" type="Monster" name="Twilight Warrior" element="WIND">
+		<race>HUMANOID</race>
+		<sex>MALE</sex>
+		<acquire exp="4149" sp="39" attributeExp="1216" />
+		<equipment rhand="94724" /> <!-- npc weapon_Two-handed Staff - Sealed -->
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="37544.3" hpRegen="51" mp="11080.8" mpRegen="18" />
+			<attack physical="14266.4711398802" magical="10959.9191768631" random="20" critical="1" accuracy="9" attackSpeed="253" type="BLUNT" range="40" distance="80" width="120" />
+			<defence physical="1085.36442" magical="794.22258" />
+			<speed>
+				<walk ground="50" />
+				<run ground="120" />
+			</speed>
+			<hitTime>600</hitTime>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="14" />
+			<height normal="29" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="6" /> <!-- Humanoids -->
+			<skill id="4408" level="1" /> <!-- HP Increase (1x) -->
+			<skill id="4409" level="1" /> <!-- MP Increase (1x) -->
+			<skill id="4410" level="10" /> <!-- Slightly Weak P. Atk. -->
+			<skill id="4411" level="10" /> <!-- Slightly Weak M. Atk. -->
+			<skill id="4412" level="11" /> <!-- Average P. Def. -->
+			<skill id="4413" level="11" /> <!-- Average M. Def. -->
+			<skill id="4414" level="2" /> <!-- Standard Type -->
+			<skill id="4415" level="5" /> <!-- Blunt Weapon -->
+			<skill id="48046" level="1" /> <!-- Wind Attribute Monster -->
+			<skill id="4116" level="2" /> <!-- Magic Damage Resistance -->
+			<skill id="5620" level="3" /> <!-- Melee Attack Vulnerability -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1455" max="1606" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22315" level="85" type="Monster" name="Demonic Wizard" title="Deiman's Cohort" element="WIND">
+		<race>DEMONIC</race>
+		<sex>FEMALE</sex>
+		<acquire exp="13182" sp="129" attributeExp="1216" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="63634.18" hpRegen="51" mp="11080.8" mpRegen="18" />
+			<attack physical="14266.4711398802" magical="10959.9191768631" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="1085.36442" magical="794.22258" />
+			<speed>
+				<walk ground="60" />
+				<run ground="174" />
+			</speed>
+			<hitTime>600</hitTime>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="17.5" />
+			<height normal="42.625" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="9" /> <!-- Demons -->
+			<skill id="4408" level="1" /> <!-- HP Increase (1x) -->
+			<skill id="4409" level="1" /> <!-- MP Increase (1x) -->
+			<skill id="4410" level="12" /> <!-- Slightly Strong P. Atk. -->
+			<skill id="4411" level="12" /> <!-- Slightly Strong M. Atk. -->
+			<skill id="4412" level="13" /> <!-- Slightly Strong P. Def. -->
+			<skill id="4413" level="13" /> <!-- Slightly Strong M. Def. -->
+			<skill id="4414" level="2" /> <!-- Standard Type -->
+			<skill id="4415" level="3" /> <!-- One-handed Sword -->
+			<skill id="48046" level="1" /> <!-- Wind Attribute Monster -->
+			<skill id="4116" level="2" /> <!-- Magic Damage Resistance -->
+			<skill id="5620" level="3" /> <!-- Melee Attack Vulnerability -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="2911" max="3213" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.6361">
+					<item id="94717" min="1" max="1" chance="99.503" /> <!-- Hellbound Energy - Sealed -->
+					<item id="101587" min="1" max="1" chance="0.498" /> <!-- Aden's Exploration Report Page - Sealed -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22316" level="85" type="Monster" name="Demonic Warrior" title="Deiman's Cohort" element="WIND">
+		<race>DEMONIC</race>
+		<sex>MALE</sex>
+		<acquire exp="19413" sp="192" attributeExp="1216" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="106056.3" hpRegen="51" mp="11080.8" mpRegen="18" />
+			<attack physical="14266.4711398802" magical="10959.9191768631" random="20" critical="1" accuracy="9" attackSpeed="253" type="BLUNT" range="40" distance="80" width="120" />
+			<defence physical="1085.36442" magical="794.22258" />
+			<speed>
+				<walk ground="60" />
+				<run ground="174" />
+			</speed>
+			<hitTime>600</hitTime>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="24.5" />
+			<height normal="74" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="9" /> <!-- Demons -->
+			<skill id="4408" level="1" /> <!-- HP Increase (1x) -->
+			<skill id="4409" level="1" /> <!-- MP Increase (1x) -->
+			<skill id="4410" level="12" /> <!-- Slightly Strong P. Atk. -->
+			<skill id="4411" level="12" /> <!-- Slightly Strong M. Atk. -->
+			<skill id="4412" level="13" /> <!-- Slightly Strong P. Def. -->
+			<skill id="4413" level="13" /> <!-- Slightly Strong M. Def. -->
+			<skill id="4414" level="2" /> <!-- Standard Type -->
+			<skill id="4415" level="5" /> <!-- Blunt Weapon -->
+			<skill id="48046" level="1" /> <!-- Wind Attribute Monster -->
+			<skill id="4116" level="2" /> <!-- Magic Damage Resistance -->
+			<skill id="5620" level="3" /> <!-- Melee Attack Vulnerability -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="3885" max="4289" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.8491">
+					<item id="101587" min="1" max="1" chance="0.498" /> <!-- Aden's Exploration Report Page - Sealed -->
+					<item id="94717" min="1" max="1" chance="99.503" /> <!-- Hellbound Energy - Sealed -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22317" level="85" type="Monster" name="Old Vampire" element="EARTH">
+		<race>DEMONIC</race>
+		<sex>MALE</sex>
+		<acquire exp="2685" sp="24" attributeExp="1216" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="28210.76" hpRegen="900" mp="11080.8" mpRegen="18" />
+			<attack physical="14266.4711398802" magical="10959.9191768631" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="1085.36442" magical="794.22258" />
+			<speed>
+				<walk ground="15" />
+				<run ground="174" />
+			</speed>
+			<hitTime>560</hitTime>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="7.5" />
+			<height normal="25.8" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="9" /> <!-- Demons -->
+			<skill id="4408" level="1" /> <!-- HP Increase (1x) -->
+			<skill id="4409" level="1" /> <!-- MP Increase (1x) -->
+			<skill id="4410" level="11" /> <!-- Average Damage Dealer -->
+			<skill id="4411" level="11" /> <!-- Average M. Atk. -->
+			<skill id="4412" level="11" /> <!-- Average P. Def. -->
+			<skill id="4413" level="11" /> <!-- Average M. Def. -->
+			<skill id="4414" level="2" /> <!-- Standard Type -->
+			<skill id="4415" level="3" /> <!-- One-handed Sword -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+			<skill id="4116" level="2" /> <!-- Magic Damage Resistance -->
+			<skill id="5620" level="3" /> <!-- Melee Attack Vulnerability -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1209" max="1335" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22318" level="85" type="Monster" name="Hunting Vampire" element="EARTH">
+		<race>DEMONIC</race>
+		<sex>MALE</sex>
+		<acquire exp="2904" sp="27" attributeExp="1216" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="30968.35" hpRegen="900" mp="11080.8" mpRegen="18" />
+			<attack physical="14266.4711398802" magical="10959.9191768631" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="1085.36442" magical="794.22258" />
+			<speed>
+				<walk ground="60" />
+				<run ground="174" />
+			</speed>
+			<hitTime>600</hitTime>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="15" />
+			<height normal="28.5" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="9" /> <!-- Demons -->
+			<skill id="4408" level="1" /> <!-- HP Increase (1x) -->
+			<skill id="4409" level="1" /> <!-- MP Increase (1x) -->
+			<skill id="4410" level="11" /> <!-- Average Damage Dealer -->
+			<skill id="4411" level="11" /> <!-- Average M. Atk. -->
+			<skill id="4412" level="11" /> <!-- Average P. Def. -->
+			<skill id="4413" level="11" /> <!-- Average M. Def. -->
+			<skill id="4414" level="2" /> <!-- Standard Type -->
+			<skill id="4415" level="3" /> <!-- One-handed Sword -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+			<skill id="4116" level="2" /> <!-- Magic Damage Resistance -->
+			<skill id="5620" level="3" /> <!-- Melee Attack Vulnerability -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1209" max="1335" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22319" level="85" type="Monster" name="Bloody Vampire" title="Satina's Elite Legionary" element="EARTH">
+		<race>DEMONIC</race>
+		<sex>MALE</sex>
+		<acquire exp="9228" sp="90" attributeExp="1216" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="42422.79" hpRegen="340" mp="11080.8" mpRegen="18" />
+			<attack physical="14266.4711398802" magical="10959.9191768631" random="10" critical="4" accuracy="5" attackSpeed="253" type="BOW" range="40" distance="80" width="120" />
+			<defence physical="1085.36442" magical="794.22258" />
+			<speed>
+				<walk ground="60" />
+				<run ground="174" />
+			</speed>
+			<hitTime>600</hitTime>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="18" />
+			<height normal="40.5" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="9" /> <!-- Demons -->
+			<skill id="4408" level="1" /> <!-- HP Increase (1x) -->
+			<skill id="4409" level="1" /> <!-- MP Increase (1x) -->
+			<skill id="4410" level="13" /> <!-- Slightly Strong P. Atk. -->
+			<skill id="4411" level="13" /> <!-- Slightly Strong M. Atk. -->
+			<skill id="4412" level="13" /> <!-- Slightly Strong P. Def. -->
+			<skill id="4413" level="13" /> <!-- Slightly Strong M. Def. -->
+			<skill id="4414" level="2" /> <!-- Standard Type -->
+			<skill id="4415" level="3" /> <!-- One-handed Sword -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+			<skill id="4116" level="2" /> <!-- Magic Damage Resistance -->
+			<skill id="5620" level="3" /> <!-- Melee Attack Vulnerability -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="2419" max="2670" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.5286">
+					<item id="94717" min="1" max="1" chance="99.503" /> <!-- Hellbound Energy - Sealed -->
+					<item id="101587" min="1" max="1" chance="0.498" /> <!-- Aden's Exploration Report Page - Sealed -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22320" level="85" type="Monster" name="Rueful Vampire" title="Satina's Elite Legionary" element="EARTH">
+		<race>DEMONIC</race>
+		<sex>MALE</sex>
+		<acquire exp="13590" sp="135" attributeExp="1216" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="84844.94" hpRegen="340" mp="11080.8" mpRegen="18" />
+			<attack physical="14266.4711398802" magical="10959.9191768631" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="1085.36442" magical="794.22258" />
+			<speed>
+				<walk ground="60" />
+				<run ground="174" />
+			</speed>
+			<hitTime>600</hitTime>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="33" />
+			<height normal="57" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="9" /> <!-- Demons -->
+			<skill id="4408" level="1" /> <!-- HP Increase (1x) -->
+			<skill id="4409" level="1" /> <!-- MP Increase (1x) -->
+			<skill id="4410" level="13" /> <!-- Slightly Strong P. Atk. -->
+			<skill id="4411" level="13" /> <!-- Slightly Strong M. Atk. -->
+			<skill id="4412" level="13" /> <!-- Slightly Strong P. Def. -->
+			<skill id="4413" level="13" /> <!-- Slightly Strong M. Def. -->
+			<skill id="4414" level="2" /> <!-- Standard Type -->
+			<skill id="4415" level="3" /> <!-- One-handed Sword -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+			<skill id="4116" level="2" /> <!-- Magic Damage Resistance -->
+			<skill id="5620" level="3" /> <!-- Melee Attack Vulnerability -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="3229" max="3565" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.7057">
+					<item id="94717" min="1" max="1" chance="99.503" /> <!-- Hellbound Energy - Sealed -->
+					<item id="101587" min="1" max="1" chance="0.498" /> <!-- Aden's Exploration Report Page - Sealed -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22321" level="78" type="Monster" name="Nos" title="Swampland Raider" element="WATER">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>HUMANOID</race>
+		<sex>MALE</sex>
+		<equipment rhand="5128" /> <!-- Crokian Blade - Not Available -->
+		<acquire exp="2175" sp="21" attributeExp="43" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="30048.1" hpRegen="8.5" mp="2295.93287680788" mpRegen="3" />
+			<attack physical="1424.8" magical="729.712" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="399.24" magical="251.9742" />
+			<speed>
+				<walk ground="18" />
+				<run ground="150" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="25.2" />
+			<height normal="41.8" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="6" /> <!-- Humanoids -->
+			<skill id="48045" level="1" /> <!-- Water Attribute Monster -->
+			<skill id="5620" level="3" /> <!-- Melee Attack Vulnerability -->
+		</skillList>
+	</npc>
+	<npc id="22322" level="88" type="Monster" name="Nos Lad" title="Swampland Raider" element="WATER">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>HUMANOID</race>
+		<sex>MALE</sex>
+		<equipment rhand="5128" /> <!-- Crokian Blade - Not Available -->
+		<acquire exp="5946" sp="57" attributeExp="1258" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="16498.9933786284" hpRegen="10.2" mp="2770.2" mpRegen="3.6" />
+			<attack physical="3057" magical="2087" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="1829" magical="919" />
+			<speed>
+				<walk ground="18" />
+				<run ground="150" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="25.2" />
+			<height normal="41.8" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="6" /> <!-- Humanoids -->
+			<skill id="48045" level="1" /> <!-- Water Attribute Monster -->
+		</skillList>
+	</npc>
+	<npc id="22323" level="90" type="Monster" name="Ultimate Knoriks" title="Antharas' Watcher" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>DEMONIC</race>
+		<sex>MALE</sex>
+		<acquire exp="106455" sp="1062" attributeExp="1647" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="1566456" hpRegen="10.2" mp="11928" mpRegen="3.6" />
+			<attack physical="3611" magical="2465" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="2383" magical="1045" />
+			<speed>
+				<walk ground="60" />
+				<run ground="160" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="25" />
+			<height normal="60" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="9" /> <!-- Demons -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+			<skill id="4085" level="1" /> <!-- Critical Damage -->
+			<skill id="4086" level="1" /> <!-- Critical Chance -->
+			<skill id="5599" level="11" /> <!-- Shock Resistance -->
+			<skill id="4071" level="1" /> <!-- Bow Resistance -->
+			<skill id="4116" level="2" /> <!-- Magic Damage Resistance -->
+			<skill id="5620" level="2" /> <!-- Melee Attack Vulnerability -->
+		</skillList>
+	</npc>
+	<npc id="22324" level="1" type="Monster" name="Training Dummy">
+		<race>ETC</race>
+		<sex>FEMALE</sex>
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="10">
+			<vitals hp="317" hpRegen="2" mp="40" mpRegen="0.9" />
+			<attack physical="10.24492" magical="6.99595" critical="4" attackSpeed="253" range="40" type="SWORD" distance="80" width="120" random="10" accuracy="5" />
+			<defence physical="47.91652" magical="35.06323" />
+			<speed>
+				<walk ground="50" />
+				<run ground="80" />
+			</speed>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<status attackable="false" />
+		<collision>
+			<radius normal="10" />
+			<height normal="30" />
 		</collision>
 	</npc>
-	<npc id="22315" level="83" type="Monster" name="Garden Guard">
+	<npc id="22325" level="3" type="Monster" name="Diffloe">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>ETC</race>
+		<sex>FEMALE</sex>
+		<acquire exp="3" sp="3" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="10">
+			<vitals hp="61" hpRegen="2" mp="54.64" mpRegen="0.9" />
+			<attack physical="10.0732600732601" magical="7.5514315231404" random="30" critical="4" accuracy="4.75" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="47.2527472527472" magical="33.8671871518587" />
+			<speed>
+				<walk ground="39" />
+				<run ground="80" />
+			</speed>
+		</stats>
+		<status attackable="false" />
+		<collision>
+			<radius normal="10" />
+			<height normal="14" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1" max="1" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.2142">
+					<item id="1100" min="1" max="1" chance="1.593" /> <!-- Cotton Tunic -->
+					<item id="22" min="1" max="1" chance="1.593" /> <!-- Leather Shirt -->
+					<item id="21" min="1" max="1" chance="26.327" /> <!-- Shirt -->
+					<item id="257" min="1" max="1" chance="0.016" /> <!-- Viper Fang -->
+					<item id="273" min="1" max="1" chance="0.016" /> <!-- Compound Bow -->
+					<item id="87" min="1" max="1" chance="0.016" /> <!-- Iron Hammer -->
+					<item id="102" min="1" max="1" chance="0.544" /> <!-- Round Shield -->
+					<item id="426" min="1" max="1" chance="26.327" /> <!-- Tunic -->
+					<item id="176" min="1" max="1" chance="0.029" /> <!-- Apprentice's Staff -->
+					<item id="49" min="1" max="1" chance="1.46" /> <!-- Gloves -->
+					<item id="28" min="1" max="1" chance="42.065" /> <!-- Pants -->
+					<item id="219" min="1" max="1" chance="0.016" /> <!-- Sword Breaker -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22326" level="5" type="Monster" name="Apis">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>ETC</race>
+		<sex>FEMALE</sex>
+		<acquire exp="3" sp="3" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="10">
+			<vitals hp="85" hpRegen="2" mp="69.6" mpRegen="0.9" />
+			<attack physical="12.6646403242148" magical="10.5445708750751" random="50" critical="4" accuracy="9" attackSpeed="253" type="BLUNT" range="40" distance="80" width="120" />
+			<defence physical="52.1276595744681" magical="37.9631067626098" />
+			<speed>
+				<walk ground="39" />
+				<run ground="80" />
+			</speed>
+		</stats>
+		<status attackable="false" />
+		<collision>
+			<radius normal="8" />
+			<height normal="20" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1" max="1" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.0272">
+					<item id="909" min="1" max="1" chance="3.194" /> <!-- Blue Diamond Necklace -->
+					<item id="115" min="1" max="1" chance="19.378" /> <!-- Earring of Wisdom -->
+					<item id="390" min="1" max="1" chance="3.351" /> <!-- Cotton Shirt -->
+					<item id="23" min="1" max="1" chance="8.545" /> <!-- Wooden Breastplate -->
+					<item id="114" min="1" max="1" chance="19.378" /> <!-- Earring of Strength -->
+					<item id="876" min="1" max="1" chance="29.067" /> <!-- Ring of Anguish -->
+					<item id="1102" min="1" max="1" chance="1.843" /> <!-- Tunic of Magic -->
+					<item id="24" min="1" max="1" chance="3.351" /> <!-- Bone Breastplate -->
+					<item id="429" min="1" max="1" chance="8.545" /> <!-- Leather Tunic -->
+					<item id="1101" min="1" max="1" chance="3.351" /> <!-- Tunic of Devotion -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22327" level="5" type="Monster" name="Echinu">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>ETC</race>
+		<sex>FEMALE</sex>
+		<acquire exp="3" sp="3" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="10">
+			<vitals hp="85" hpRegen="2" mp="69.6" mpRegen="0.9" />
+			<attack physical="15.625" magical="11.7434156523754" random="30" critical="4" accuracy="4.75" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="56.25" magical="41.3963233306299" />
+			<speed>
+				<walk ground="39" />
+				<run ground="80" />
+			</speed>
+		</stats>
+		<status attackable="false" />
+		<collision>
+			<radius normal="6" />
+			<height normal="10.5" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1" max="1" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.0464">
+					<item id="738" min="1" max="1" chance="1.796" /> <!-- Sword of Solidarity -->
+					<item id="255" min="1" max="1" chance="0.614" /> <!-- Fox Claw Gloves -->
+					<item id="67" min="1" max="1" chance="0.614" /> <!-- Orcish Sword -->
+					<item id="13" min="1" max="1" chance="43.258" /> <!-- Short Bow -->
+					<item id="253" min="1" max="1" chance="43.258" /> <!-- Spiked Gloves -->
+					<item id="14" min="1" max="1" chance="2.658" /> <!-- Bow -->
+					<item id="2" min="1" max="1" chance="0.244" /> <!-- Long Sword -->
+					<item id="981" min="1" max="1" chance="1.303" /> <!-- Red Sunset Sword -->
+					<item id="946" min="1" max="1" chance="0.499" /> <!-- Skeleton Dagger -->
+					<item id="254" min="1" max="1" chance="2.658" /> <!-- Iron Gloves -->
+					<item id="2374" min="1" max="1" chance="1.303" /> <!-- Red Sunset Dagger -->
+					<item id="153" min="1" max="1" chance="1.796" /> <!-- Sickle -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22328" level="15" type="Monster" name="Volatu">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>ETC</race>
+		<sex>FEMALE</sex>
+		<acquire exp="6" sp="3" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="10">
+			<vitals hp="261" hpRegen="2" mp="149.2" mpRegen="0.9" />
+			<attack physical="17.9018976011457" magical="12.8239333168738" random="30" critical="4" accuracy="4.75" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="59.8751897453196" magical="43.7729132392134" />
+			<speed>
+				<walk ground="39" />
+				<run ground="80" />
+			</speed>
+		</stats>
+		<status attackable="false" />
+		<collision>
+			<radius normal="6" />
+			<height normal="17" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="3" max="4" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="2.5022">
+					<item id="462" min="1" max="1" chance="19.188" /> <!-- Stockings -->
+					<item id="18" min="1" max="1" chance="45.264" /> <!-- Leather Shield -->
+					<item id="218" min="1" max="1" chance="0.013" /> <!-- Throwing Knife -->
+					<item id="91877" min="1" max="1" chance="0.007" /> <!-- Ancient Warrior's Sword -->
+					<item id="428" min="1" max="1" chance="0.727" /> <!-- Feriotic Tunic -->
+					<item id="29" min="1" max="1" chance="1.161" /> <!-- Leather Pants -->
+					<item id="15" min="1" max="1" chance="0.013" /> <!-- Short Spear -->
+					<item id="1103" min="1" max="1" chance="1.161" /> <!-- Cotton Stockings -->
+					<item id="464" min="1" max="1" chance="0.355" /> <!-- Leather Stockings -->
+					<item id="16" min="1" max="1" chance="0.007" /> <!-- Spear -->
+					<item id="94880" min="1" max="1" chance="0.007" /> <!-- Wooden Pistols -->
+					<item id="41" min="1" max="1" chance="32.096" /> <!-- Cloth Cap -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22329" level="15" type="Monster" name="Photoroni">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>ETC</race>
+		<sex>FEMALE</sex>
+		<acquire exp="6" sp="3" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="10">
+			<vitals hp="261" hpRegen="2" mp="149.2" mpRegen="0.9" />
+			<attack physical="19.6197564618617" magical="14.1072371222234" random="50" critical="4" accuracy="9" attackSpeed="253" type="BLUNT" range="40" distance="80" width="120" />
+			<defence physical="62.6262626262626" magical="45.8764449032089" evasion="10" />
+			<speed>
+				<walk ground="39" />
+				<run ground="80" />
+			</speed>
+		</stats>
+		<status attackable="false" />
+		<collision>
+			<radius normal="10" />
+			<height normal="15" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="3" max="4" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="2.5022">
+					<item id="1103" min="1" max="1" chance="1.161" /> <!-- Cotton Stockings -->
+					<item id="464" min="1" max="1" chance="0.355" /> <!-- Leather Stockings -->
+					<item id="16" min="1" max="1" chance="0.007" /> <!-- Spear -->
+					<item id="94880" min="1" max="1" chance="0.007" /> <!-- Wooden Pistols -->
+					<item id="41" min="1" max="1" chance="32.096" /> <!-- Cloth Cap -->
+					<item id="462" min="1" max="1" chance="19.188" /> <!-- Stockings -->
+					<item id="18" min="1" max="1" chance="45.264" /> <!-- Leather Shield -->
+					<item id="218" min="1" max="1" chance="0.013" /> <!-- Throwing Knife -->
+					<item id="91877" min="1" max="1" chance="0.007" /> <!-- Ancient Warrior's Sword -->
+					<item id="428" min="1" max="1" chance="0.727" /> <!-- Feriotic Tunic -->
+					<item id="29" min="1" max="1" chance="1.161" /> <!-- Leather Pants -->
+					<item id="15" min="1" max="1" chance="0.013" /> <!-- Short Spear -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22330" level="17" type="Monster" name="Ales">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>ETC</race>
+		<sex>FEMALE</sex>
+		<acquire exp="6" sp="3" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="10">
+			<vitals hp="298" hpRegen="2.5" mp="166.08" mpRegen="1.2" />
+			<attack physical="23.5737859500236" magical="16.4975710452675" random="30" critical="4" accuracy="4.75" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="66.3366336633663" magical="48.98300048983" />
+			<speed>
+				<walk ground="39" />
+				<run ground="80" />
+			</speed>
+		</stats>
+		<status attackable="false" />
+		<collision>
+			<radius normal="8" />
+			<height normal="27" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="4" max="4" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="4.0371">
+					<item id="2501" min="1" max="1" chance="0.009" /> <!-- Bone Club -->
+					<item id="463" min="1" max="1" chance="0.777" /> <!-- Feriotic Stockings -->
+					<item id="91891" min="1" max="1" chance="0.005" /> <!-- Warrior's Rapier -->
+					<item id="19" min="1" max="1" chance="1.851" /> <!-- Small Shield -->
+					<item id="35" min="1" max="1" chance="31.916" /> <!-- Cloth Shoes -->
+					<item id="36" min="1" max="1" chance="31.916" /> <!-- Leather Sandals -->
+					<item id="48" min="1" max="1" chance="31.916" /> <!-- Short Gloves -->
+					<item id="5284" min="1" max="1" chance="0.005" /> <!-- Zweihander -->
+					<item id="155" min="1" max="1" chance="0.005" /> <!-- Flanged Mace -->
+					<item id="42" min="1" max="1" chance="1.296" /> <!-- Leather Cap -->
+					<item id="217" min="1" max="1" chance="0.009" /> <!-- Shining Knife -->
+					<item id="43" min="1" max="1" chance="0.297" /> <!-- Wooden Helmet -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22331" level="45" type="Monster" name="Poison Guard" title="Transcendent Guardian">
 		<parameters>
 			<param name="MoveAroundSocial" value="0" />
 			<param name="MoveAroundSocial1" value="0" />
 			<param name="MoveAroundSocial2" value="0" />
-			<param name="IsAggressive" value="1" />
-			<param name="Aggressive_Time" value="0" />
-			<param name="MoveArounding" value="0" />
-			<skill name="Skill01_ID" id="5273" level="4" />
-			<skill name="Skill02_ID" id="5309" level="4" />
-		</parameters>
-		<race>GIANT</race>
-		<sex>MALE</sex>
-		<equipment rhand="5132" /> <!-- Monster Only (Giant Trident) -->
-		<acquire exp="62811" sp="15" />
-		<stats str="79" int="34" dex="42" wit="66" con="75" men="12">
-			<vitals hp="10943.2176656151" hpRegen="111.50705124295" mp="1777.77777777778" mpRegen="3" />
-			<attack physical="9349.17355371901" magical="4303.90827911839" random="10" critical="4" accuracy="0" attackSpeed="253" type="POLE" range="80" distance="80" width="120" />
-			<defence physical="679.651162790698" magical="540.585964109494" />
-			<attribute>
-				<attack type="WATER" value="100" />
-				<defence fire="50" water="100" wind="100" earth="100" holy="100" dark="100" />
-			</attribute>
-			<speed>
-				<walk ground="35" />
-				<run ground="160" />
-			</speed>
-			<hitTime>450</hitTime>
-			<abnormalResist physical="10" magical="10" />
-		</stats>
-		<status undying="false" />
-		<skillList>
-			<skill id="4410" level="13" /> <!-- Slightly Strong P. Atk. -->
-			<skill id="4413" level="8" /> <!-- Weak M. Def. -->
-			<skill id="4414" level="1" /> <!-- Heavy Armor Type -->
-			<skill id="4415" level="11" /> <!-- Spear -->
-			<skill id="4416" level="11" /> <!-- Giants -->
-			<skill id="5273" level="4" /> <!-- Power Strike -->
-			<skill id="5309" level="4" /> <!-- Bleed -->
-			<skill id="5463" level="1" /> <!-- Water Attack -->
-		</skillList>
-		<exCrtEffect>false</exCrtEffect>
-		<ai clanHelpRange="500" aggroRange="450">
-			<clanList>
-				<clan>ORACLE</clan>
-			</clanList>
-		</ai>
-		<collision>
-			<radius normal="13" />
-			<height normal="44" />
-		</collision>
-		<dropLists>
-			<drop>
-				<!-- Also drops herbs. -->
-				<item id="8600" min="1" max="1" chance="10" /> <!-- Herb of Life -->
-				<item id="8601" min="1" max="1" chance="8" /> <!-- Major Herb of Life -->
-				<item id="8602" min="1" max="1" chance="2" /> <!-- Superior Herb of Life -->
-				<item id="8603" min="1" max="1" chance="19.8" /> <!-- Herb of Mana -->
-				<item id="8604" min="1" max="1" chance="9.9" /> <!-- Major Herb of Mana -->
-				<item id="8605" min="1" max="1" chance="3.3" /> <!-- Superior Herb of Mana -->
-				<item id="34849" min="1" max="1" chance="0.7" /> <!-- Mysterious Herb of Power -->
-				<item id="34850" min="1" max="1" chance="0.7" /> <!-- Mysterious Herb of Magic -->
-				<item id="13028" min="1" max="1" chance="0.1" /> <!-- Vitality Replenishing Herb -->
-			</drop>
-		</dropLists>
-	</npc>
-	<npc id="22316" level="83" type="Monster" name="Garden Guardian Tree">
-		<parameters>
-			<param name="MoveAroundSocial" value="80" />
-			<param name="MoveAroundSocial1" value="80" />
-			<param name="MoveAroundSocial2" value="114" />
-			<param name="IsAggressive" value="1" />
-			<param name="Aggressive_Time" value="0" />
-			<param name="MoveArounding" value="0" />
-			<param name="Skill02_Type" value="2" />
-			<skill name="Skill01_ID" id="5273" level="4" />
-			<skill name="Skill02_ID" id="4463" level="3" />
+			<param name="SoulShot" value="200" />
+			<param name="SoulShotRate" value="5" />
+			<param name="SpiritShot" value="100" />
+			<param name="SpiritShotRate" value="10" />
+			<param name="LongRangeGuardRate" value="10" />
 		</parameters>
 		<race>PLANT</race>
 		<sex>FEMALE</sex>
-		<acquire exp="181770" sp="43" />
-		<stats str="79" int="34" dex="42" wit="66" con="75" men="12">
-			<vitals hp="32829.0220820189" hpRegen="111.50705124295" mp="1777.77777777778" mpRegen="3" />
-			<attack physical="8025.19379844961" magical="3694.34748546367" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
-			<defence physical="679.618662429583" magical="540.413321885427" />
-			<attribute>
-				<attack type="WATER" value="100" />
-				<defence fire="50" water="100" wind="100" earth="100" holy="100" dark="100" />
-			</attribute>
+		<acquire exp="24138" sp="240" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="10">
+			<vitals hp="37462" hpRegen="10.5" mp="610.8" mpRegen="3.6" />
 			<speed>
-				<walk ground="60" />
+				<walk ground="70" />
 				<run ground="180" />
 			</speed>
-			<abnormalResist physical="10" magical="10" />
+			<attack physical="450.2231755595" magical="331.5869440987" critical="4" attackSpeed="253" range="40" />
+			<defence physical="305.85106382979" magical="197.0297029703" />
 		</stats>
-		<status undying="false" />
-		<skillList>
-			<skill id="4411" level="14" /> <!-- Strong M. Atk. -->
-			<skill id="4412" level="16" /> <!-- Very Strong P. Def. -->
-			<skill id="4414" level="1" /> <!-- Heavy Armor Type -->
-			<skill id="4415" level="3" /> <!-- One-handed Sword -->
-			<skill id="4416" level="5" /> <!-- Plants -->
-			<skill id="4463" level="3" /> <!-- Surrender to Water -->
-			<skill id="5273" level="4" /> <!-- Power Strike -->
-			<skill id="5463" level="1" /> <!-- Water Attack -->
-		</skillList>
+		<status undying="false" canBeSown="true" />
+		<shots shotChance="30" spiritChance="30" />
 		<exCrtEffect>false</exCrtEffect>
-		<ai clanHelpRange="500" aggroRange="450">
-			<clanList>
-				<clan>ORACLE</clan>
-			</clanList>
-		</ai>
+		<ai aggroRange="1500" />
 		<collision>
-			<radius normal="60" />
-			<height normal="47" />
+			<radius normal="15" />
+			<height normal="31.3" />
 		</collision>
 	</npc>
-	<npc id="22317" level="83" type="Monster" name="Garden Castalia">
-		<parameters>
-			<param name="MoveAroundSocial" value="90" />
-			<param name="MoveAroundSocial1" value="90" />
-			<param name="MoveAroundSocial2" value="90" />
-			<param name="IsAggressive" value="1" />
-			<param name="Aggressive_Time" value="0" />
-			<param name="AttackRange" value="2" />
-			<param name="IsHealer" value="1" />
-			<param name="MoveArounding" value="0" />
-			<param name="Skill01_Check_Dist" value="1" />
-			<param name="Skill01_Dist_Min" value="150" />
-			<param name="Skill01_MainAttack" value="1" />
-			<param name="Skill02_Target" value="3" />
-			<param name="Skill02_AttackSplash" value="1" />
-			<param name="Skill02_Check_Dist" value="1" />
-			<param name="Skill02_Dist_Max" value="150" />
-			<param name="Skill03_Target" value="3" />
-			<param name="Skill03_Type" value="3" />
-			<param name="Skill03_AttackSplash" value="1" />
-			<param name="Skill03_Check_Dist" value="1" />
-			<param name="Skill03_Dist_Max" value="800" />
-			<skill name="Skill01_ID" id="5282" level="4" />
-			<skill name="Skill02_ID" id="5318" level="4" />
-			<skill name="Skill03_ID" id="4613" level="10" />
-		</parameters>
-		<race>ELEMENTAL</race>
+	<npc id="22332" level="55" type="Monster" name="Grave Guard" title="Transcendent Guardian">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>UNDEAD</race>
+		<sex>MALE</sex>
+		<acquire exp="40116" sp="399" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="52944.93671" hpRegen="6.5" mp="889.8" mpRegen="2.4" />
+			<attack physical="388.11142" magical="265.02979" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="223.6362" magical="163.64727" />
+			<speed>
+				<walk ground="50" />
+				<run ground="180" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="18" />
+			<height normal="30.6" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="1" /> <!-- Undead -->
+		</skillList>
+	</npc>
+	<npc id="22333" level="65" type="Monster" name="Guard of Honor" title="Transcendent Guardian">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>HUMANOID</race>
+		<sex>MALE</sex>
+		<equipment rhand="38448" /> <!-- Monster Only: Minotaur Two-handed Axe - Not Available -->
+		<acquire exp="58566" sp="585" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="76353.6255229982" hpRegen="7.5" mp="1188.8" mpRegen="2.7" />
+			<attack physical="582.81759" magical="397.98887" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="271.89033" magical="198.95754" />
+			<speed>
+				<walk ground="45" />
+				<run ground="180" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="36" />
+			<height normal="44.25" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="6" /> <!-- Humanoids -->
+		</skillList>
+	</npc>
+	<npc id="22334" level="75" type="Monster" name="Fierce Guard" title="Transcendent Guardian">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>ANIMAL</race>
+		<sex>MALE</sex>
+		<acquire exp="87093" sp="870" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="93174.8224996143" hpRegen="8.5" mp="1507.8" mpRegen="3" />
+			<attack physical="794.70901" magical="542.68324" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="319.24623" magical="233.61053" />
+			<speed>
+				<walk ground="51" />
+				<run ground="180" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="31.5" />
+			<height normal="44.7" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="4" /> <!-- Animals -->
+		</skillList>
+	</npc>
+	<npc id="22335" level="80" type="Monster" name="Dragon Guardian" title="Transcendent Guardian">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>DRAGON</race>
+		<sex>MALE</sex>
+		<acquire exp="112527" sp="1125" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="133354.129441241" hpRegen="10.2" mp="2227.484" mpRegen="3.6" />
+			<attack physical="1552.864" magical="795.304" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="409.65" magical="258.5499" />
+			<speed>
+				<walk ground="100" />
+				<run ground="180" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="30" />
+			<height normal="55" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="10" /> <!-- Dragons -->
+		</skillList>
+	</npc>
+	<npc id="22336" level="85" type="Monster" name="Steel Fighter" element="FIRE">
+		<race>ETC</race>
 		<sex>FEMALE</sex>
-		<equipment rhand="9639" lhand="9639" /> <!-- Tears r2 / Tears r2 -->
-		<acquire exp="26986" sp="6" />
-		<stats str="79" int="34" dex="42" wit="66" con="75" men="12">
-			<vitals hp="10943.8485804416" hpRegen="111.50705124295" mp="1777.77777777778" mpRegen="3" />
-			<attack physical="9348.83720930232" magical="4303.66085113402" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
-			<defence physical="566.279069767442" magical="621.475320168242" />
-			<attribute>
-				<attack type="WATER" value="100" />
-				<defence fire="50" water="100" wind="100" earth="100" holy="100" dark="100" />
-			</attribute>
+		<acquire exp="5211" sp="51" attributeExp="1216" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="10">
+			<vitals hp="42422.79" hpRegen="10.5" mp="11080.8" mpRegen="3.6" />
+			<speed>
+				<walk ground="30" />
+				<run ground="170" />
+			</speed>
+			<attack physical="2950.2231755595" magical="1331.5869440987" critical="4" attackSpeed="253" range="40" />
+			<defence physical="905.85106382979" magical="797.0297029703" />
+		</stats>
+		<status attackable="false" />
+		<collision>
+			<radius normal="17.5" />
+			<height normal="33" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1848" max="2043" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22337" level="85" type="Monster" name="Steel Worker" element="FIRE">
+		<race>ETC</race>
+		<sex>FEMALE</sex>
+		<acquire exp="5211" sp="51" attributeExp="1216" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="10">
+			<vitals hp="42422.79" hpRegen="10.5" mp="11080.8" mpRegen="3.6" />
+			<speed>
+				<walk ground="30" />
+				<run ground="170" />
+			</speed>
+			<attack physical="2950.2231755595" magical="1331.5869440987" critical="4" attackSpeed="253" range="40" />
+			<defence physical="905.85106382979" magical="797.0297029703" />
+		</stats>
+		<status attackable="false" />
+		<collision>
+			<radius normal="12" />
+			<height normal="31.5" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1848" max="2043" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="1.7379">
+					<item id="94717" min="1" max="1" chance="100" /> <!-- Hellbound Energy - Sealed -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22338" level="85" type="Monster" name="Steel Stalker" title="Steel Manager" element="FIRE">
+		<race>ETC</race>
+		<sex>FEMALE</sex>
+		<acquire exp="21210" sp="210" attributeExp="1216" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="10">
+			<vitals hp="84844.94" hpRegen="10.5" mp="11080.8" mpRegen="3.6" />
+			<speed>
+				<walk ground="30" />
+				<run ground="210" />
+			</speed>
+			<attack physical="2950.2231755595" magical="1331.5869440987" critical="4" attackSpeed="253" range="40" />
+			<defence physical="905.85106382979" magical="797.0297029703" />
+		</stats>
+		<status attackable="false" />
+		<collision>
+			<radius normal="25" />
+			<height normal="41.375" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="3695" max="4085" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="3.4754">
+					<item id="94717" min="1" max="1" chance="100" /> <!-- Hellbound Energy - Sealed -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22339" level="85" type="Monster" name="Steel Swordsman" title="Steel Manager" element="FIRE">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>HUMANOID</race>
+		<sex>MALE</sex>
+		<acquire exp="38715" sp="387" attributeExp="1216" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="127267.7" hpRegen="10.2" mp="11080.8" mpRegen="3.6" />
+			<attack physical="2226.2521499701" magical="1520.24164482038" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="998.10183" magical="730.36761" />
+			<speed>
+				<walk ground="30" />
+				<run ground="170" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="22.5" />
+			<height normal="48.25" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="6" /> <!-- Humanoids -->
+			<skill id="48044" level="1" /> <!-- Fire Attribute Monster -->
+			<skill id="5620" level="3" /> <!-- Melee Attack Vulnerability -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="4933" max="5454" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="2.3316">
+					<item id="94717" min="1" max="1" chance="99.503" /> <!-- Hellbound Energy - Sealed -->
+					<item id="101587" min="1" max="1" chance="0.498" /> <!-- Aden's Exploration Report Page - Sealed -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22340" level="85" type="Monster" name="Zamad" element="WATER">
+		<race>ETC</race>
+		<sex>FEMALE</sex>
+		<acquire exp="7353" sp="72" attributeExp="1216" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="10">
+			<vitals hp="63634.18" hpRegen="10.5" mp="11080.8" mpRegen="3.6" />
+			<speed>
+				<walk ground="45" />
+				<run ground="150" />
+			</speed>
+			<attack physical="2950.2231755595" magical="1331.5869440987" critical="4" attackSpeed="253" range="40" />
+			<defence physical="905.85106382979" magical="797.0297029703" />
+		</stats>
+		<status attackable="false" />
+		<collision>
+			<radius normal="14" />
+			<height normal="32.5" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1848" max="2043" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22341" level="85" type="Monster" name="Vegskytt" element="WATER">
+		<race>ETC</race>
+		<sex>FEMALE</sex>
+		<acquire exp="6123" sp="60" attributeExp="1216" />
+		<equipment rhand="15302" /> <!-- Transparent Bow (NPC) - Not Available -->
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="10">
+			<vitals hp="42422.79" hpRegen="10.5" mp="11080.8" mpRegen="3.6" />
+			<speed>
+				<walk ground="55" />
+				<run ground="150" />
+			</speed>
+			<attack physical="2950.2231755595" magical="1331.5869440987" critical="4" attackSpeed="253" range="40" />
+			<defence physical="905.85106382979" magical="797.0297029703" />
+		</stats>
+		<status attackable="false" />
+		<collision>
+			<radius normal="20" />
+			<height normal="34" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1848" max="2043" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="1.7379">
+					<item id="94717" min="1" max="1" chance="100" /> <!-- Hellbound Energy - Sealed -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22342" level="85" type="Monster" name="Shisuck" title="Ancient Hero Mutant" element="WATER">
+		<race>ETC</race>
+		<sex>FEMALE</sex>
+		<acquire exp="23595" sp="234" attributeExp="1216" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="10">
+			<vitals hp="106056.3" hpRegen="10.5" mp="11080.8" mpRegen="3.6" />
+			<speed>
+				<walk ground="60" />
+				<run ground="140" />
+			</speed>
+			<attack physical="2950.2231755595" magical="1331.5869440987" critical="4" attackSpeed="253" range="40" />
+			<defence physical="905.85106382979" magical="797.0297029703" />
+		</stats>
+		<status attackable="false" />
+		<collision>
+			<radius normal="25" />
+			<height normal="57" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="3695" max="4085" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="3.4754">
+					<item id="94717" min="1" max="1" chance="100" /> <!-- Hellbound Energy - Sealed -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22343" level="85" type="Monster" name="Drayzak" title="Ancient Hero Mutant" element="WATER">
+		<race>ETC</race>
+		<sex>FEMALE</sex>
+		<acquire exp="40449" sp="402" attributeExp="1216" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="10">
+			<vitals hp="148479.1" hpRegen="10.5" mp="11080.8" mpRegen="3.6" />
+			<speed>
+				<walk ground="45" />
+				<run ground="160" />
+			</speed>
+			<attack physical="2950.2231755595" magical="1331.5869440987" critical="4" attackSpeed="253" range="40" />
+			<defence physical="905.85106382979" magical="797.0297029703" />
+		</stats>
+		<status attackable="false" />
+		<collision>
+			<radius normal="12.5" />
+			<height normal="36.375" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="4933" max="5454" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="4.6399">
+					<item id="94717" min="1" max="1" chance="100" /> <!-- Hellbound Energy - Sealed -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22344" level="85" type="Monster" name="Beleth's Eye" title="Extraterrestrial Watchman">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>ETC</race>
+		<sex>FEMALE</sex>
+		<acquire exp="108375" sp="1083" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="10">
+			<vitals hp="254535.4" hpRegen="10.5" mp="11080.8" mpRegen="3.6" />
+			<speed>
+				<walk ground="90" />
+				<run ground="120" />
+			</speed>
+			<attack physical="2950.2231755595" magical="1331.5869440987" critical="4" attackSpeed="253" range="40" />
+			<defence physical="905.85106382979" magical="797.0297029703" />
+		</stats>
+		<status attackable="false" />
+		<collision>
+			<radius normal="16.5" />
+			<height normal="31.5" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="6238" max="6898" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="2.9486">
+					<item id="101587" min="1" max="1" chance="0.498" /> <!-- Aden's Exploration Report Page - Sealed -->
+					<item id="94717" min="1" max="1" chance="99.503" /> <!-- Hellbound Energy - Sealed -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22345" level="87" type="Monster" name="Frosty Knight" element="WATER">
+		<!-- FROST LORD CASTLEZONE -->
+		<race>ETC</race>
+		<sex>FEMALE</sex>
+		<acquire exp="30498" sp="303" attributeExp="1740" />
+		<stats str="88" int="79" dex="55" wit="77" con="82" men="78">
+			<vitals hp="150797.2" hpRegen="10.5" mp="11502" mpRegen="3.6" />
+			<speed>
+				<walk ground="70" />
+				<run ground="150" />
+			</speed>
+			<attack physical="2780" magical="1898" critical="4" attackSpeed="253" range="40" />
+			<defence physical="1552" magical="856" />
+		</stats>
+		<status attackable="false" />
+		<collision>
+			<radius normal="22.5" />
+			<height normal="48" />
+		</collision>
+		<skillList>
+			<skill id="48354" level="1" /> <!-- Ice Strike -->
+		</skillList>
+		<exCrtEffect>false</exCrtEffect>
+		<ai type="BALANCED" aggroRange="300" isAggressive="true">
+		</ai>
+		<dropLists>
+			<drop>
+				<group chance="100">
+					<item id="101560" min="1" max="1" chance="0.001" /> <!-- Ancient Ruins' Time Stone -->
+				</group>
+				<group chance="70">
+					<item id="57" min="2642" max="2915" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22346" level="87" type="Monster" name="Frosty Mage" element="WATER">
+		<!-- FROST LORD CASTLEZONE -->
+		<race>ETC</race>
+		<sex>FEMALE</sex>
+		<acquire exp="28311" sp="282" attributeExp="1740" />
+		<stats str="88" int="79" dex="78" wit="60" con="82" men="78">
+			<vitals hp="125664.3" hpRegen="10.5" mp="11502" mpRegen="3.6" />
+			<speed>
+				<walk ground="36" />
+				<run ground="180" />
+			</speed>
+			<attack physical="2780" magical="1898" critical="4" attackSpeed="253" range="40" />
+			<defence physical="1552" magical="856" />
+		</stats>
+		<status attackable="false" />
+		<collision>
+			<radius normal="18" />
+			<height normal="39" />
+		</collision>
+		<skillList>
+			<skill id="48365" level="1" /> <!-- Freezing Attack -->
+		</skillList>
+		<exCrtEffect>false</exCrtEffect>
+		<ai type="MAGE" aggroRange="500" isAggressive="true">
+		</ai>
+		<dropLists>
+			<drop>
+				<group chance="100">
+					<item id="101560" min="1" max="1" chance="0.001" /> <!-- Ancient Ruins' Time Stone -->
+				</group>
+				<group chance="70">
+					<item id="57" min="2501" max="2760" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22347" level="87" type="Monster" name="Frosty Sniper" element="WATER">
+		<!-- FROST LORD CASTLEZONE -->
+		<race>ETC</race>
+		<sex>FEMALE</sex>
+		<acquire exp="32217" sp="321" attributeExp="1740" />
+		<equipment rhand="15302" />
+		<stats str="88" int="79" dex="55" wit="78" con="82" men="78">
+			<vitals hp="125664.3" hpRegen="10.5" mp="11502" mpRegen="3.6" />
 			<speed>
 				<walk ground="60" />
 				<run ground="180" />
 			</speed>
-			<hitTime>450</hitTime>
-			<abnormalResist physical="10" magical="10" />
+			<attack physical="2780" magical="1898" random="5" critical="8" accuracy="0" attackSpeed="253" type="BOW" range="1100" distance="10" width="0" />
+			<defence physical="1552" magical="856" />
 		</stats>
-		<status undying="false" />
+		<status attackable="false" />
+		<collision>
+			<radius normal="15" />
+			<height normal="36.75" />
+		</collision>
 		<skillList>
-			<skill id="4408" level="9" /> <!-- HP Increase (1/2x) -->
-			<skill id="4411" level="13" /> <!-- Slightly Strong M. Atk. -->
-			<skill id="4415" level="3" /> <!-- One-handed Sword -->
-			<skill id="4416" level="7" /> <!-- Spirits -->
-			<skill id="4613" level="10" /> <!-- Clan Heal -->
-			<skill id="5282" level="4" /> <!-- Power Shot -->
-			<skill id="5318" level="4" /> <!-- Frost Wall -->
-			<skill id="5463" level="1" /> <!-- Water Attack -->
+			<skill id="48355" level="1" /> <!-- Ice Arrow -->
 		</skillList>
 		<exCrtEffect>false</exCrtEffect>
-		<sNpcPropHpRate>0.5</sNpcPropHpRate>
-		<ai clanHelpRange="500" aggroRange="450">
-			<clanList>
-				<clan>ORACLE</clan>
-			</clanList>
+		<ai type="ARCHER" aggroRange="600" isAggressive="true">
+		</ai>
+		<dropLists>
+			<drop>
+				<group chance="100">
+					<item id="101560" min="1" max="1" chance="0.001" /> <!-- Ancient Ruins' Time Stone -->
+				</group>
+				<group chance="70">
+					<item id="57" min="2703" max="2982" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="2.4045">
+					<item id="95782" min="1" max="1" chance="100" /> <!-- Frost Lord's Weapon Crystal -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22348" level="90" type="Monster" name="Emperor's Knight" element="WATER">
+		<!-- FROST LORD CASTLEZONE -->
+		<race>ETC</race>
+		<sex>FEMALE</sex>
+		<acquire exp="61239" sp="468" attributeExp="2070" />
+		<stats str="88" int="79" dex="55" wit="78" con="82" men="78">
+			<vitals hp="344016" hpRegen="10.5" mp="11928" mpRegen="3.6" />
+			<speed>
+				<walk ground="70" />
+				<run ground="150" />
+			</speed>
+			<attack physical="3611" magical="2465" critical="4" attackSpeed="253" range="20" />
+			<defence physical="2383" magical="1045" />
+		</stats>
+		<status attackable="false" />
+		<skillList>
+			<skill id="48354" level="1" /> <!-- Ice Strike -->
+		</skillList>
+		<exCrtEffect>false</exCrtEffect>
+		<ai type="BALANCED" aggroRange="500" isAggressive="true">
 		</ai>
 		<collision>
-			<radius normal="20" />
-			<height normal="27.5" />
+			<radius normal="22.5" />
+			<height normal="48" />
 		</collision>
+		<dropLists>
+			<drop>
+				<group chance="100">
+					<item id="101560" min="1" max="1" chance="0.001" /> <!-- Ancient Ruins' Time Stone -->
+				</group>
+				<group chance="70">
+					<item id="57" min="2886" max="3189" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="2.1374">
+					<item id="95782" min="1" max="1" chance="100" /> <!-- Frost Lord's Weapon Crystal -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22349" level="90" type="Monster" name="Emperor's Mage" element="WATER">
+		<!-- FROST LORD CASTLEZONE -->
+		<race>ETC</race>
+		<sex>FEMALE</sex>
+		<acquire exp="56451" sp="432" attributeExp="2070" />
+		<stats str="88" int="79" dex="55" wit="78" con="82" men="78">
+			<vitals hp="267568" hpRegen="10.5" mp="11928" mpRegen="3.6" />
+			<speed>
+				<walk ground="36" />
+				<run ground="180" />
+			</speed>
+			<attack physical="3611" magical="2465" critical="4" attackSpeed="253" range="40" />
+			<defence physical="2383" magical="1045" />
+		</stats>
+		<status attackable="false" />
+		<collision>
+			<radius normal="18" />
+			<height normal="39" />
+		</collision>
+		<skillList>
+			<skill id="48365" level="1" /> <!-- Freezing Attack -->
+		</skillList>
+		<exCrtEffect>false</exCrtEffect>
+		<ai type="MAGE" aggroRange="600" isAggressive="false">
+		</ai>
+		<dropLists>
+			<drop>
+				<group chance="100">
+					<item id="101560" min="1" max="1" chance="0.001" /> <!-- Ancient Ruins' Time Stone -->
+				</group>
+				<group chance="70">
+					<item id="57" min="2569" max="2839" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="1.9029">
+					<item id="95782" min="1" max="1" chance="100" /> <!-- Frost Lord's Weapon Crystal -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22350" level="90" type="Monster" name="Emperor's Sniper" element="WATER">
+		<!-- FROST LORD CASTLEZONE -->
+		<race>ETC</race>
+		<sex>FEMALE</sex>
+		<acquire exp="64296" sp="492" attributeExp="2070" />
+		<equipment rhand="15302" />
+		<stats str="88" int="79" dex="55" wit="45" con="82" men="78">
+			<vitals hp="267568" hpRegen="10.5" mp="11928" mpRegen="3.6" />
+			<speed>
+				<walk ground="60" />
+				<run ground="180" />
+			</speed>
+			<attack physical="3611" magical="2465" random="5" critical="8" accuracy="0" attackSpeed="253" type="BOW" range="1100" distance="10" width="0" />
+			<defence physical="2383" magical="1045" />
+		</stats>
+		<status attackable="false" />
+		<collision>
+			<radius normal="15" />
+			<height normal="36.75" />
+		</collision>
+		<skillList>
+			<skill id="48355" level="2" /> <!-- Ice Arrow -->
+		</skillList>
+		<exCrtEffect>false</exCrtEffect>
+		<ai type="ARCHER" aggroRange="600" isAggressive="true">
+		</ai>
+		<dropLists>
+			<drop>
+				<group chance="100">
+					<item id="101560" min="1" max="1" chance="0.001" /> <!-- Ancient Ruins' Time Stone -->
+				</group>
+				<group chance="70">
+					<item id="57" min="2866" max="3167" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="1.2086">
+					<item id="95782" min="1" max="1" chance="87.807" /> <!-- Frost Lord's Weapon Crystal -->
+					<item id="95803" min="1" max="1" chance="12.193" /> <!-- Hardin's Soul Crystal Lv. 1 -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22351" level="87" type="Monster" name="Frosty Archer" title="Enhanced with Crystal Energy" element="WATER">
+		<!-- FROST LORD CASTLEZONE -->
+		<race>ETC</race>
+		<sex>FEMALE</sex>
+		<acquire exp="32217" sp="321" attributeExp="1740" />
+		<equipment rhand="15302" />
+		<stats str="88" int="79" dex="55" wit="40" con="82" men="78">
+			<vitals hp="251329.5" hpRegen="10.5" mp="11502" mpRegen="3.6" />
+			<speed>
+				<walk ground="40" />
+				<run ground="180" />
+			</speed>
+			<attack physical="2780" magical="1898" random="5" critical="8" accuracy="0" attackSpeed="253" type="BOW" range="1100" distance="10" width="0" />
+			<defence physical="1552" magical="856" />
+		</stats>
+		<status attackable="false" />
+		<collision>
+			<radius normal="15" />
+			<height normal="36.75" />
+		</collision>
+		<skillList>
+			<skill id="48356" level="1" /> <!-- Ice Shot -->
+		</skillList>
+		<exCrtEffect>false</exCrtEffect>
+		<ai type="BALANCED" aggroRange="600" isAggressive="true">
+		</ai>
+		<dropLists>
+			<drop>
+				<group chance="100">
+					<item id="101560" min="1" max="1" chance="0.001" /> <!-- Ancient Ruins' Time Stone -->
+				</group>
+				<group chance="70">
+					<item id="57" min="2703" max="2982" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.8215">
+					<item id="95803" min="1" max="1" chance="12.193" /> <!-- Hardin's Soul Crystal Lv. 1 -->
+					<item id="95782" min="1" max="1" chance="87.807" /> <!-- Frost Lord's Weapon Crystal -->
+				</group>
+				<group chance="0.008">
+					<item id="101587" min="1" max="1" chance="100" /> <!-- Aden's Exploration Report Page - Sealed -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22352" level="90" type="Monster" name="Emperor's Archer" title="Enhanced with Crystal Energy" element="WATER">
+		<!-- FROST LORD CASTLEZONE -->
+		<race>ETC</race>
+		<sex>FEMALE</sex>
+		<acquire exp="64296" sp="492" attributeExp="2070" />
+		<equipment rhand="15302" />
+		<stats str="88" int="79" dex="55" wit="78" con="82" men="78">
+			<vitals hp="535137.3" hpRegen="10.5" mp="11928" mpRegen="3.6" />
+			<speed>
+				<walk ground="40" />
+				<run ground="180" />
+			</speed>
+			<attack physical="3611" magical="2465" random="5" critical="8" accuracy="0" attackSpeed="253" type="BOW" range="1100" distance="10" width="0" />
+			<defence physical="2383" magical="1045" />
+		</stats>
+		<status attackable="false" />
+		<skillList>
+			<skill id="48356" level="2" /> <!-- Ice Shot -->
+			<skill id="48355" level="1" /> <!-- Ice Arrow -->
+		</skillList>
+		<exCrtEffect>false</exCrtEffect>
+		<ai type="ARCHER" aggroRange="600" isAggressive="true">
+		</ai>
+		<collision>
+			<radius normal="15" />
+			<height normal="36.75" />
+		</collision>
+		<dropLists>
+			<drop>
+				<group chance="100">
+					<item id="101560" min="1" max="1" chance="0.001" /> <!-- Ancient Ruins' Time Stone -->
+				</group>
+				<group chance="70">
+					<item id="57" min="2866" max="3167" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.7252">
+					<item id="95803" min="1" max="1" chance="12.193" /> <!-- Hardin's Soul Crystal Lv. 1 -->
+					<item id="95782" min="1" max="1" chance="87.807" /> <!-- Frost Lord's Weapon Crystal -->
+				</group>
+				<group chance="0.0071">
+					<item id="101587" min="1" max="1" chance="100" /> <!-- Aden's Exploration Report Page - Sealed -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22353" level="87" type="Monster" name="Steel Chaser" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>HUMANOID</race>
+		<sex>MALE</sex>
+		<acquire exp="30579" sp="303" attributeExp="1740" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="180941.1" hpRegen="10.2" mp="11502" mpRegen="3.6" />
+			<attack physical="2780" magical="1898" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="1552" magical="856" />
+			<speed>
+				<walk ground="40" />
+				<run ground="120" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="25" />
+			<height normal="36" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="6" /> <!-- Humanoids -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1655" max="1831" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="1.4663">
+					<item id="94717" min="1" max="1" chance="100" /> <!-- Hellbound Energy - Sealed -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22354" level="87" type="Monster" name="Steel Lord" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>HUMANOID</race>
+		<sex>MALE</sex>
+		<acquire exp="35115" sp="351" attributeExp="1740" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="232638.6" hpRegen="10.2" mp="11502" mpRegen="3.6" />
+			<attack physical="2780" magical="1898" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="1552" magical="856" />
+			<speed>
+				<walk ground="40" />
+				<run ground="120" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="28" />
+			<height normal="46.15" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="6" /> <!-- Humanoids -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1998" max="2210" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.0929">
+					<item id="94719" min="1" max="1" chance="71.429" /> <!-- Scroll: Enchant Hellbound Ring -->
+					<item id="94718" min="1" max="1" chance="28.571" /> <!-- Hellbound Ring -->
+				</group>
+				<group chance="0.3558">
+					<item id="94717" min="1" max="1" chance="99.503" /> <!-- Hellbound Energy - Sealed -->
+					<item id="101587" min="1" max="1" chance="0.498" /> <!-- Aden's Exploration Report Page - Sealed -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22355" level="87" type="Monster" name="Steel Fighter" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>HUMANOID</race>
+		<sex>MALE</sex>
+		<acquire exp="32058" sp="318" attributeExp="1740" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="206789.9" hpRegen="10.2" mp="11502" mpRegen="3.6" />
+			<attack physical="2780" magical="1898" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="1552" magical="856" />
+			<speed>
+				<walk ground="40" />
+				<run ground="120" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="28" />
+			<height normal="46.15" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="6" /> <!-- Humanoids -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1826" max="2020" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22356" level="87" type="Monster" name="Steel Berserker" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>HUMANOID</race>
+		<sex>MALE</sex>
+		<acquire exp="36594" sp="363" attributeExp="1740" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="258486.7" hpRegen="10.2" mp="11502" mpRegen="3.6" />
+			<attack physical="2780" magical="1898" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="1552" magical="856" />
+			<speed>
+				<walk ground="50" />
+				<run ground="120" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="19.8" />
+			<height normal="34.2" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="6" /> <!-- Humanoids -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="2169" max="2400" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22357" level="90" type="Monster" name="Dark Chaser" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>HUMANOID</race>
+		<sex>MALE</sex>
+		<acquire exp="48885" sp="486" attributeExp="2070" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="275188" hpRegen="10.2" mp="11928" mpRegen="3.6" />
+			<attack physical="3611" magical="2465" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="2383" magical="1045" />
+			<speed>
+				<walk ground="50" />
+				<run ground="120" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="18" />
+			<height normal="50" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="6" /> <!-- Humanoids -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="3107" max="3433" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="2.7501">
+					<item id="94717" min="1" max="1" chance="100" /> <!-- Hellbound Energy - Sealed -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22358" level="90" type="Monster" name="Dark Ruler" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>HUMANOID</race>
+		<sex>MALE</sex>
+		<acquire exp="56634" sp="564" attributeExp="2070" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="353813.3" hpRegen="10.2" mp="11928" mpRegen="3.6" />
+			<attack physical="3611" magical="2465" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="2383" magical="1045" />
+			<speed>
+				<walk ground="50" />
+				<run ground="120" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="19" />
+			<height normal="43" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="6" /> <!-- Humanoids -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="3679" max="4066" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="3.2565">
+					<item id="94717" min="1" max="1" chance="100" /> <!-- Hellbound Energy - Sealed -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22359" level="90" type="Monster" name="Dark Fighter" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>HUMANOID</race>
+		<sex>MALE</sex>
+		<acquire exp="51000" sp="507" attributeExp="2070" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="314500.6" hpRegen="10.2" mp="11928" mpRegen="3.6" />
+			<attack physical="3611" magical="2465" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="2383" magical="1045" />
+			<speed>
+				<walk ground="50" />
+				<run ground="120" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="16" />
+			<height normal="42.5" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="6" /> <!-- Humanoids -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="3393" max="3749" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="3.003">
+					<item id="94717" min="1" max="1" chance="100" /> <!-- Hellbound Energy - Sealed -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22360" level="90" type="Monster" name="Dark Berserker" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>HUMANOID</race>
+		<sex>MALE</sex>
+		<acquire exp="58746" sp="585" attributeExp="2070" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="393125.9" hpRegen="10.2" mp="11928" mpRegen="3.6" />
+			<attack physical="3611" magical="2465" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="2383" magical="1045" />
+			<speed>
+				<walk ground="50" />
+				<run ground="120" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="18" />
+			<height normal="35" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="6" /> <!-- Humanoids -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="3965" max="4381" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.1579">
+					<item id="94718" min="1" max="1" chance="22.222" /> <!-- Hellbound Ring -->
+					<item id="94716" min="1" max="1" chance="22.222" /> <!-- Talisman of Hellbound Fragment -->
+					<item id="94719" min="1" max="1" chance="55.556" /> <!-- Scroll: Enchant Hellbound Ring -->
+				</group>
+				<group chance="0.7054">
+					<item id="101587" min="1" max="1" chance="0.498" /> <!-- Aden's Exploration Report Page - Sealed -->
+					<item id="94717" min="1" max="1" chance="99.503" /> <!-- Hellbound Energy - Sealed -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22361" level="80" type="Monster" name="Dragon" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>DRAGON</race>
+		<sex>MALE</sex>
+		<acquire exp="960" sp="9" attributeExp="1056" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="17780.38" hpRegen="10.2" mp="2227.484" mpRegen="3.6" />
+			<attack physical="1552.864" magical="795.304" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="409.65" magical="258.5499" />
+			<speed>
+				<walk ground="30" />
+				<run ground="170" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="16.1" />
+			<height normal="24.02" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="10" /> <!-- Dragons -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="224" max="248" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22362" level="80" type="Monster" name="Dragon" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>DRAGON</race>
+		<sex>MALE</sex>
+		<acquire exp="1134" sp="9" attributeExp="1056" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="23114.56" hpRegen="10.2" mp="2227.484" mpRegen="3.6" />
+			<attack physical="1552.864" magical="795.304" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="409.65" magical="258.5499" />
+			<speed>
+				<walk ground="40" />
+				<run ground="170" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="23" />
+			<height normal="35.6" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="10" /> <!-- Dragons -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="224" max="248" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.0027">
+					<item id="97653" min="1" max="1" chance="33.333" /> <!-- Collector's Weapon C - Sealed -->
+					<item id="97654" min="1" max="1" chance="66.667" /> <!-- Collector's Armor C - Sealed -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22363" level="83" type="Monster" name="Dragon" title="Enraged" element="WIND">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>DRAGON</race>
+		<sex>MALE</sex>
+		<acquire exp="6198" sp="51" attributeExp="1187" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="71701.27" hpRegen="10.2" mp="2666.1" mpRegen="3.6" />
+			<attack physical="1759.08" magical="900.92" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="424.63" magical="258.5499" />
+			<speed>
+				<walk ground="55" />
+				<run ground="170" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="75.6" />
+			<height normal="65.4" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="10" /> <!-- Dragons -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="610" max="674" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.0024">
+					<item id="97656" min="1" max="1" chance="5.487" /> <!-- Package: +4 ~ +8 Collector's Armor C - Sealed -->
+					<item id="5329" min="1" max="1" chance="5.053" /> <!-- Sealed Majestic Robe -->
+					<item id="9416" min="1" max="1" chance="1.249" /> <!-- Hunter's Breastplate -->
+					<item id="9428" min="1" max="1" chance="1.998" /> <!-- Hunter's Leather Leggings -->
+					<item id="5317" min="1" max="1" chance="16.418" /> <!-- Sealed Majestic Circlet -->
+					<item id="5316" min="1" max="1" chance="3.789" /> <!-- Sealed Majestic Plate Armor -->
+					<item id="9437" min="1" max="1" chance="1.998" /> <!-- Hunter's Stockings -->
+					<item id="9432" min="1" max="1" chance="1.249" /> <!-- Hunter's Tunic -->
+					<item id="5319" min="1" max="1" chance="24.621" /> <!-- Sealed Majestic Boots -->
+					<item id="5323" min="1" max="1" chance="5.053" /> <!-- Sealed Majestic Leather Armor -->
+					<item id="97655" min="1" max="1" chance="2.743" /> <!-- Package: +4 ~ +12 Collector's Weapon C - Sealed -->
+					<item id="8938" min="1" max="1" chance="1.237" /> <!-- Tallum Blade*Damascus Sword -->
+					<item id="9421" min="1" max="1" chance="1.998" /> <!-- Hunter's Gaiters -->
+					<item id="9425" min="1" max="1" chance="1.249" /> <!-- Hunter's Leather Armor -->
+					<item id="8682" min="1" max="1" chance="1.237" /> <!-- Naga's Storm -->
+					<item id="5318" min="1" max="1" chance="24.622" /> <!-- Sealed Majestic Gauntlets -->
+				</group>
+				<group chance="0.8706">
+					<item id="92481" min="1" max="1" chance="99.83" /> <!-- Cloth -->
+					<item id="101587" min="1" max="1" chance="0.02" /> <!-- Aden's Exploration Report Page - Sealed -->
+					<item id="96623" min="1" max="1" chance="0.05" /> <!-- Dye Booster -->
+					<item id="94188" min="1" max="1" chance="0.1" /> <!-- Augmenting Stone: Armor -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22364" level="80" type="Monster" name="Dragon" title="Enraged" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>DRAGON</race>
+		<sex>MALE</sex>
+		<acquire exp="1236" sp="12" attributeExp="1144" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="26670.89" hpRegen="10.2" mp="2227.484" mpRegen="3.6" />
+			<attack physical="1552.864" magical="795.304" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="409.65" magical="258.5499" />
+			<speed>
+				<walk ground="55" />
+				<run ground="170" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="63" />
+			<height normal="54" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="10" /> <!-- Dragons -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="224" max="248" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.0016">
+					<item id="97654" min="1" max="1" chance="66.667" /> <!-- Collector's Armor C - Sealed -->
+					<item id="97653" min="1" max="1" chance="33.333" /> <!-- Collector's Weapon C - Sealed -->
+				</group>
+				<group chance="0.656">
+					<item id="92477" min="1" max="1" chance="99.95" /> <!-- Wood -->
+					<item id="96623" min="1" max="1" chance="0.05" /> <!-- Dye Booster -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22365" level="83" type="Monster" name="Dragon" element="WIND">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>DRAGON</race>
+		<sex>MALE</sex>
+		<acquire exp="3099" sp="24" attributeExp="1187" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="35850.63" hpRegen="10.2" mp="2666.1" mpRegen="3.6" />
+			<attack physical="1759.08" magical="900.92" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="424.63" magical="233.046" />
+			<speed>
+				<walk ground="100" />
+				<run ground="170" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="55" />
+			<height normal="55" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="10" /> <!-- Dragons -->
+			<skill id="48046" level="1" /> <!-- Wind Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="487" max="539" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.002">
+					<item id="5317" min="1" max="1" chance="16.418" /> <!-- Sealed Majestic Circlet -->
+					<item id="5316" min="1" max="1" chance="3.789" /> <!-- Sealed Majestic Plate Armor -->
+					<item id="97655" min="1" max="1" chance="2.743" /> <!-- Package: +4 ~ +12 Collector's Weapon C - Sealed -->
+					<item id="9421" min="1" max="1" chance="1.998" /> <!-- Hunter's Gaiters -->
+					<item id="9425" min="1" max="1" chance="1.249" /> <!-- Hunter's Leather Armor -->
+					<item id="5319" min="1" max="1" chance="24.621" /> <!-- Sealed Majestic Boots -->
+					<item id="5323" min="1" max="1" chance="5.053" /> <!-- Sealed Majestic Leather Armor -->
+					<item id="97656" min="1" max="1" chance="5.487" /> <!-- Package: +4 ~ +8 Collector's Armor C - Sealed -->
+					<item id="8938" min="1" max="1" chance="1.237" /> <!-- Tallum Blade*Damascus Sword -->
+					<item id="9416" min="1" max="1" chance="1.249" /> <!-- Hunter's Breastplate -->
+					<item id="9428" min="1" max="1" chance="1.998" /> <!-- Hunter's Leather Leggings -->
+					<item id="8682" min="1" max="1" chance="1.237" /> <!-- Naga's Storm -->
+					<item id="5318" min="1" max="1" chance="24.622" /> <!-- Sealed Majestic Gauntlets -->
+					<item id="5329" min="1" max="1" chance="5.053" /> <!-- Sealed Majestic Robe -->
+					<item id="9437" min="1" max="1" chance="1.998" /> <!-- Hunter's Stockings -->
+					<item id="9432" min="1" max="1" chance="1.249" /> <!-- Hunter's Tunic -->
+				</group>
+				<group chance="0.0021">
+					<item id="94188" min="1" max="1" chance="66.667" /> <!-- Augmenting Stone: Armor -->
+					<item id="96623" min="1" max="1" chance="33.333" /> <!-- Dye Booster -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22366" level="82" type="Monster" name="Dragon" element="WIND">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>DRAGON</race>
+		<sex>MALE</sex>
+		<acquire exp="1611" sp="15" attributeExp="1173" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="17725.32" hpRegen="10.2" mp="2614.5" mpRegen="3.6" />
+			<attack physical="1688.456" magical="864.744" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="419.73" magical="230.358" />
+			<speed>
+				<walk ground="40" />
+				<run ground="170" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="23" />
+			<height normal="35.6" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="10" /> <!-- Dragons -->
+			<skill id="48046" level="1" /> <!-- Wind Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="484" max="537" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.0008">
+					<item id="97655" min="1" max="1" chance="15.266" /> <!-- Package: +4 ~ +12 Collector's Weapon C - Sealed -->
+					<item id="9421" min="1" max="1" chance="11.117" /> <!-- Hunter's Gaiters -->
+					<item id="9425" min="1" max="1" chance="6.951" /> <!-- Hunter's Leather Armor -->
+					<item id="97656" min="1" max="1" chance="30.531" /> <!-- Package: +4 ~ +8 Collector's Armor C - Sealed -->
+					<item id="9416" min="1" max="1" chance="6.951" /> <!-- Hunter's Breastplate -->
+					<item id="9428" min="1" max="1" chance="11.117" /> <!-- Hunter's Leather Leggings -->
+					<item id="9437" min="1" max="1" chance="11.117" /> <!-- Hunter's Stockings -->
+					<item id="9432" min="1" max="1" chance="6.951" /> <!-- Hunter's Tunic -->
+				</group>
+				<group chance="1.4866">
+					<item id="92477" min="1" max="1" chance="99.95" /> <!-- Wood -->
+					<item id="96623" min="1" max="1" chance="0.05" /> <!-- Dye Booster -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22367" level="82" type="Monster" name="Dragon" element="WIND">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>DRAGON</race>
+		<sex>MALE</sex>
+		<acquire exp="1935" sp="18" attributeExp="1173" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="23042.4" hpRegen="10.2" mp="2614.5" mpRegen="3.6" />
+			<attack physical="1688.456" magical="864.744" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="419.73" magical="230.358" />
+			<speed>
+				<walk ground="35" />
+				<run ground="170" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="22.4" />
+			<height normal="36.9" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="10" /> <!-- Dragons -->
+			<skill id="48046" level="1" /> <!-- Wind Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="484" max="537" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22368" level="82" type="Monster" name="Dragon" title="Enraged" element="WIND">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>DRAGON</race>
+		<sex>MALE</sex>
+		<acquire exp="3570" sp="33" attributeExp="1173" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="44312.66" hpRegen="10.2" mp="2614.5" mpRegen="3.6" />
+			<attack physical="1688.456" magical="864.744" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="419.73" magical="230.358" />
+			<speed>
+				<walk ground="55" />
+				<run ground="170" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="63" />
+			<height normal="54" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="10" /> <!-- Dragons -->
+			<skill id="48046" level="1" /> <!-- Wind Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="484" max="537" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.0008">
+					<item id="97655" min="1" max="1" chance="15.266" /> <!-- Package: +4 ~ +12 Collector's Weapon C - Sealed -->
+					<item id="9421" min="1" max="1" chance="11.117" /> <!-- Hunter's Gaiters -->
+					<item id="9425" min="1" max="1" chance="6.951" /> <!-- Hunter's Leather Armor -->
+					<item id="97656" min="1" max="1" chance="30.531" /> <!-- Package: +4 ~ +8 Collector's Armor C - Sealed -->
+					<item id="9416" min="1" max="1" chance="6.951" /> <!-- Hunter's Breastplate -->
+					<item id="9428" min="1" max="1" chance="11.117" /> <!-- Hunter's Leather Leggings -->
+					<item id="9437" min="1" max="1" chance="11.117" /> <!-- Hunter's Stockings -->
+					<item id="9432" min="1" max="1" chance="6.951" /> <!-- Hunter's Tunic -->
+				</group>
+				<group chance="0.0015">
+					<item id="96623" min="1" max="1" chance="100" /> <!-- Dye Booster -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22369" level="85" type="Monster" name="Giant Mercenary" title="Entry Watchman" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>HUMANOID</race>
+		<sex>MALE</sex>
+		<acquire exp="9045" sp="90" attributeExp="1029" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="86297.47" hpRegen="10.2" mp="2770.2" mpRegen="3.6" />
+			<attack physical="2226.2521499701" magical="1520.24164482038" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="998.10183" magical="730.36761" />
+			<speed>
+				<walk ground="50" />
+				<run ground="100" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="24" />
+			<height normal="29" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="6" /> <!-- Humanoids -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+			<skill id="5620" level="1" /> <!-- Melee Attack Vulnerability -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="784" max="866" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22370" level="85" type="Monster" name="Mutated Fighter" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>HUMANOID</race>
+		<sex>MALE</sex>
+		<acquire exp="2259" sp="21" attributeExp="1029" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="21574.68" hpRegen="10.2" mp="2770.2" mpRegen="3.6" />
+			<attack physical="2226.2521499701" magical="1520.24164482038" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="998.10183" magical="730.36761" />
+			<speed>
+				<walk ground="40" />
+				<run ground="120" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="28" />
+			<height normal="46.15" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="6" /> <!-- Humanoids -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+			<skill id="5620" level="1" /> <!-- Melee Attack Vulnerability -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="784" max="866" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.0054">
+					<item id="97655" min="1" max="1" chance="33.333" /> <!-- Package: +4 ~ +12 Collector's Weapon C - Sealed -->
+					<item id="97656" min="1" max="1" chance="66.667" /> <!-- Package: +4 ~ +8 Collector's Armor C - Sealed -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22371" level="85" type="Monster" name="Mutated Tracker" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>HUMANOID</race>
+		<sex>MALE</sex>
+		<acquire exp="3588" sp="33" attributeExp="1216" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="43148.73" hpRegen="10.2" mp="2770.2" mpRegen="3.6" />
+			<attack physical="2226.2521499701" magical="1520.24164482038" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="998.10183" magical="730.36761" />
+			<speed>
+				<walk ground="40" />
+				<run ground="120" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="28" />
+			<height normal="46.15" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="6" /> <!-- Humanoids -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+			<skill id="5620" level="1" /> <!-- Melee Attack Vulnerability -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1333" max="1471" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.0103">
+					<item id="5329" min="1" max="1" chance="4.353" /> <!-- Sealed Majestic Robe -->
+					<item id="91767" min="1" max="1" chance="20.941" /> <!-- Enchant Kit: Talisman of Aden - Sealed -->
+					<item id="9437" min="1" max="1" chance="1.721" /> <!-- Hunter's Stockings -->
+					<item id="9432" min="1" max="1" chance="1.076" /> <!-- Hunter's Tunic -->
+					<item id="5317" min="1" max="1" chance="14.144" /> <!-- Sealed Majestic Circlet -->
+					<item id="5316" min="1" max="1" chance="3.265" /> <!-- Sealed Majestic Plate Armor -->
+					<item id="8680" min="1" max="1" chance="1.066" /> <!-- Barakiel's Axe -->
+					<item id="9421" min="1" max="1" chance="1.721" /> <!-- Hunter's Gaiters -->
+					<item id="9425" min="1" max="1" chance="1.076" /> <!-- Hunter's Leather Armor -->
+					<item id="5319" min="1" max="1" chance="21.211" /> <!-- Sealed Majestic Boots -->
+					<item id="5323" min="1" max="1" chance="4.353" /> <!-- Sealed Majestic Leather Armor -->
+					<item id="9416" min="1" max="1" chance="1.076" /> <!-- Hunter's Breastplate -->
+					<item id="9428" min="1" max="1" chance="1.721" /> <!-- Hunter's Leather Leggings -->
+					<item id="91902" min="1" max="1" chance="1.066" /> <!-- Éclair Bijou -->
+					<item id="5318" min="1" max="1" chance="21.211" /> <!-- Sealed Majestic Gauntlets -->
+				</group>
+				<group chance="5.9304">
+					<item id="92478" min="1" max="1" chance="99.98" /> <!-- Varnish -->
+					<item id="101587" min="1" max="1" chance="0.02" /> <!-- Aden's Exploration Report Page - Sealed -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22372" level="85" type="Monster" name="Mutated Shooter" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>HUMANOID</race>
+		<sex>MALE</sex>
+		<equipment rhand="15304" /> <!-- Transparent Crossbow (NPC) - Not Available -->
+		<acquire exp="2259" sp="21" attributeExp="1029" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="21574.68" hpRegen="10.2" mp="2770.2" mpRegen="3.6" />
+			<attack physical="2226.2521499701" magical="1520.24164482038" random="5" critical="8" accuracy="0" attackSpeed="253" type="BOW" range="1100" distance="10" width="0" />
+			<defence physical="998.10183" magical="730.36761" />
+			<speed>
+				<walk ground="40" />
+				<run ground="120" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="28" />
+			<height normal="46.15" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="6" /> <!-- Humanoids -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+			<skill id="5620" level="1" /> <!-- Melee Attack Vulnerability -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="784" max="866" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22373" level="88" type="Monster" name="Kaze" title="Cave Scout" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>ETC</race>
+		<sex>MALE</sex>
+		<acquire exp="3366" sp="33" attributeExp="1258" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="29433.54" hpRegen="10.2" mp="2928.25" mpRegen="3.6" />
+			<attack physical="3057" magical="2087" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="1829" magical="919" />
+			<speed>
+				<walk ground="60" />
+				<run ground="180" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="13" />
+			<height normal="49" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="2" /> <!-- Magical Creatures -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+	</npc>
+	<npc id="22374" level="90" type="Monster" name="Guardian" title="Cave Watchman" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>HUMANOID</race>
+		<sex>MALE</sex>
+		<acquire exp="3519" sp="33" attributeExp="1800" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="78625.32" hpRegen="10.2" mp="11928" mpRegen="3.6" />
+			<attack physical="3611" magical="2465" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="2383" magical="1045" />
+			<speed>
+				<walk ground="60" />
+				<run ground="180" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="28.8" />
+			<height normal="57" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="6" /> <!-- Humanoids -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+	</npc>
+	<npc id="22375" level="88" type="Monster" name="Giant Aggregation" title="Inner Watchman" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>ETC</race>
+		<sex>MALE</sex>
+		<acquire exp="16731" sp="165" attributeExp="1258" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="176601.9" hpRegen="10.2" mp="2928.25" mpRegen="3.6" />
+			<attack physical="3057" magical="2087" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="1829" magical="919" />
+			<speed>
+				<walk ground="27" />
+				<run ground="150" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="24" />
+			<height normal="42.6" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="2" /> <!-- Magical Creatures -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1398" max="1546" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.0096">
+					<item id="9416" min="1" max="1" chance="1.084" /> <!-- Hunter's Breastplate -->
+					<item id="9428" min="1" max="1" chance="1.734" /> <!-- Hunter's Leather Leggings -->
+					<item id="5311" min="1" max="1" chance="3.289" /> <!-- Sealed Armor of Nightmare -->
+					<item id="5312" min="1" max="1" chance="14.248" /> <!-- Sealed Helm of Nightmare -->
+					<item id="5315" min="1" max="1" chance="20.36" /> <!-- Sealed Shield of Nightmare -->
+					<item id="9437" min="1" max="1" chance="1.734" /> <!-- Hunter's Stockings -->
+					<item id="9432" min="1" max="1" chance="1.084" /> <!-- Hunter's Tunic -->
+					<item id="5313" min="1" max="1" chance="21.367" /> <!-- Sealed Gauntlets of Nightmare -->
+					<item id="5326" min="1" max="1" chance="4.385" /> <!-- Sealed Robe of Nightmare -->
+					<item id="8683" min="1" max="1" chance="1.074" /> <!-- Tiphon's Spear -->
+					<item id="9421" min="1" max="1" chance="1.734" /> <!-- Hunter's Gaiters -->
+					<item id="9425" min="1" max="1" chance="1.084" /> <!-- Hunter's Leather Armor -->
+					<item id="5314" min="1" max="1" chance="21.367" /> <!-- Sealed Boots of Nightmare -->
+					<item id="5320" min="1" max="1" chance="4.385" /> <!-- Sealed Leather Armor of Nightmare -->
+					<item id="8678" min="1" max="1" chance="1.074" /> <!-- Sirra's Blade -->
+				</group>
+				<group chance="0.0022">
+					<item id="101587" min="1" max="1" chance="100" /> <!-- Aden's Exploration Report Page - Sealed -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22376" level="88" type="Monster" name="Lesser Giant Soldier" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>GIANT</race>
+		<sex>MALE</sex>
+		<equipment rhand="3937" /> <!-- Monster Only (Lesser Giant) - Not Available -->
+		<acquire exp="5577" sp="54" attributeExp="1258" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="58867.09" hpRegen="10.2" mp="2928.25" mpRegen="3.6" />
+			<attack physical="3057" magical="2087" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="1829" magical="919" />
+			<speed>
+				<walk ground="30" />
+				<run ground="180" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="25" />
+			<height normal="44" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="11" /> <!-- Giants -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1398" max="1546" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22377" level="88" type="Monster" name="Lesser Giant Archer" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>GIANT</race>
+		<sex>MALE</sex>
+		<equipment rhand="4028" /> <!-- Giant Cannon - Not Available -->
+		<acquire exp="5577" sp="54" attributeExp="1258" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="58867.09" hpRegen="10.2" mp="2928.25" mpRegen="3.6" />
+			<attack physical="3057" magical="2087" random="5" critical="8" accuracy="0" attackSpeed="253" type="BOW" range="1100" distance="10" width="0" />
+			<defence physical="1829" magical="919" />
+			<speed>
+				<walk ground="80" />
+				<run ground="180" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="30" />
+			<height normal="44" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="11" /> <!-- Giants -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1398" max="1546" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22378" level="88" type="Monster" name="Lesser Giant Wizard" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>GIANT</race>
+		<sex>MALE</sex>
+		<equipment rhand="3938" /> <!-- Monster Only (Lesser Giant Wizard's Weapon) - Not Available -->
+		<acquire exp="5577" sp="54" attributeExp="1258" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="58867.09" hpRegen="10.2" mp="2928.25" mpRegen="3.6" />
+			<attack physical="3057" magical="2087" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="1829" magical="919" />
+			<speed>
+				<walk ground="30" />
+				<run ground="180" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="22" />
+			<height normal="48.7" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="11" /> <!-- Giants -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1398" max="1546" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.209">
+					<item id="96901" min="1" max="1" chance="40" /> <!-- Aden's Soul Crystal Lv. 1 - Armor -->
+					<item id="95783" min="1" max="1" chance="60" /> <!-- Aden's Soul Crystal Lv. 1 - Weapon -->
+				</group>
+				<group chance="5.5742">
+					<item id="101587" min="1" max="1" chance="0.02" /> <!-- Aden's Exploration Report Page - Sealed -->
+					<item id="92480" min="1" max="1" chance="99.98" /> <!-- Leather -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22379" level="88" type="Monster" name="Lesser Warrior" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>GIANT</race>
+		<sex>MALE</sex>
+		<acquire exp="3528" sp="33" attributeExp="1258" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="29433.54" hpRegen="10.2" mp="2928.25" mpRegen="3.6" />
+			<attack physical="3057" magical="2087" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="1829" magical="919" />
+			<speed>
+				<walk ground="55" />
+				<run ground="130" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="24" />
+			<height normal="46" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="11" /> <!-- Giants -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="985" max="1089" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22380" level="88" type="Monster" name="Lesser Archer" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>GIANT</race>
+		<sex>MALE</sex>
+		<equipment rhand="15304" /> <!-- Transparent Crossbow (NPC) - Not Available -->
+		<acquire exp="3528" sp="33" attributeExp="1258" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="29433.54" hpRegen="10.2" mp="2928.25" mpRegen="3.6" />
+			<attack physical="3057" magical="2087" random="5" critical="8" accuracy="0" attackSpeed="253" type="BOW" range="1100" distance="10" width="0" />
+			<defence physical="1829" magical="919" />
+			<speed>
+				<walk ground="55" />
+				<run ground="130" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="24" />
+			<height normal="42.5" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="11" /> <!-- Giants -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="985" max="1089" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22381" level="88" type="Monster" name="Lesser Mage" title="Inner Watchman" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>GIANT</race>
+		<sex>MALE</sex>
+		<acquire exp="14118" sp="141" attributeExp="1258" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="117734.2" hpRegen="10.2" mp="2928.25" mpRegen="3.6" />
+			<attack physical="3057" magical="2087" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="1829" magical="919" />
+			<speed>
+				<walk ground="55" />
+				<run ground="130" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="26.4" />
+			<height normal="52.55" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="11" /> <!-- Giants -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="985" max="1089" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.1472">
+					<item id="96901" min="1" max="1" chance="40" /> <!-- Aden's Soul Crystal Lv. 1 - Armor -->
+					<item id="95783" min="1" max="1" chance="60" /> <!-- Aden's Soul Crystal Lv. 1 - Weapon -->
+				</group>
+				<group chance="3.9262">
+					<item id="101587" min="1" max="1" chance="0.02" /> <!-- Aden's Exploration Report Page - Sealed -->
+					<item id="92480" min="1" max="1" chance="99.98" /> <!-- Leather -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22382" level="88" type="Monster" name="Lesser Hunter" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>GIANT</race>
+		<sex>MALE</sex>
+		<acquire exp="3528" sp="33" attributeExp="1258" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="29433.54" hpRegen="10.2" mp="2928.25" mpRegen="3.6" />
+			<attack physical="3057" magical="2087" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="1829" magical="919" />
+			<speed>
+				<walk ground="55" />
+				<run ground="130" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="22" />
+			<height normal="40.78" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="11" /> <!-- Giants -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="985" max="1089" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.0113">
+					<item id="9416" min="1" max="1" chance="1.084" /> <!-- Hunter's Breastplate -->
+					<item id="9428" min="1" max="1" chance="1.734" /> <!-- Hunter's Leather Leggings -->
+					<item id="5311" min="1" max="1" chance="3.289" /> <!-- Sealed Armor of Nightmare -->
+					<item id="5312" min="1" max="1" chance="14.248" /> <!-- Sealed Helm of Nightmare -->
+					<item id="5315" min="1" max="1" chance="20.36" /> <!-- Sealed Shield of Nightmare -->
+					<item id="9437" min="1" max="1" chance="1.734" /> <!-- Hunter's Stockings -->
+					<item id="9432" min="1" max="1" chance="1.084" /> <!-- Hunter's Tunic -->
+					<item id="5313" min="1" max="1" chance="21.367" /> <!-- Sealed Gauntlets of Nightmare -->
+					<item id="5326" min="1" max="1" chance="4.385" /> <!-- Sealed Robe of Nightmare -->
+					<item id="8683" min="1" max="1" chance="1.074" /> <!-- Tiphon's Spear -->
+					<item id="9421" min="1" max="1" chance="1.734" /> <!-- Hunter's Gaiters -->
+					<item id="9425" min="1" max="1" chance="1.084" /> <!-- Hunter's Leather Armor -->
+					<item id="5314" min="1" max="1" chance="21.367" /> <!-- Sealed Boots of Nightmare -->
+					<item id="5320" min="1" max="1" chance="4.385" /> <!-- Sealed Leather Armor of Nightmare -->
+					<item id="8678" min="1" max="1" chance="1.074" /> <!-- Sirra's Blade -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22383" level="90" type="Monster" name="Evolved Lesser Giant Mercenary" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>HUMANOID</race>
+		<sex>MALE</sex>
+		<acquire exp="8571" sp="84" attributeExp="1800" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="117938" hpRegen="10.2" mp="11928" mpRegen="3.6" />
+			<attack physical="3611" magical="2465" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="2383" magical="1045" />
+			<speed>
+				<walk ground="50" />
+				<run ground="140" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="27" />
+			<height normal="52.8" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="6" /> <!-- Humanoids -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1412" max="1563" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22384" level="90" type="Monster" name="Evolved Lesser Giant Commander" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>GIANT</race>
+		<sex>MALE</sex>
+		<equipment rhand="96718" /> <!-- Monster Only (Lesser Giant A) - Not Available -->
+		<acquire exp="8571" sp="84" attributeExp="1800" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="117938" hpRegen="10.2" mp="11928" mpRegen="3.6" />
+			<attack physical="3611" magical="2465" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="2383" magical="1045" />
+			<speed>
+				<walk ground="30" />
+				<run ground="180" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="29.25" />
+			<height normal="51.99" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="11" /> <!-- Giants -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1412" max="1563" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22385" level="90" type="Monster" name="Evolved Lesser Giant Elder" title="Inner Manager" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>GIANT</race>
+		<sex>MALE</sex>
+		<equipment rhand="96719" /> <!-- Monster Only (Lesser Giant Wizard's Weapon A) - Not Available -->
+		<acquire exp="34287" sp="342" attributeExp="1800" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="471751.3" hpRegen="10.2" mp="11928" mpRegen="3.6" />
+			<attack physical="3611" magical="2465" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="2383" magical="1045" />
+			<speed>
+				<walk ground="30" />
+				<run ground="180" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="22" />
+			<height normal="48.7" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="11" /> <!-- Giants -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1412" max="1563" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.0186">
+					<item id="94184" min="1" max="1" chance="62.5" /> <!-- Scroll of Blessing - Weapon -->
+					<item id="97338" min="1" max="1" chance="37.5" /> <!-- Scroll of Blessing - Armor -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22386" level="90" type="Monster" name="Evolved Lesser Giant Bowman" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>GIANT</race>
+		<sex>MALE</sex>
+		<equipment rhand="4028" /> <!-- Giant Cannon - Not Available -->
+		<acquire exp="8571" sp="84" attributeExp="1800" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="117938" hpRegen="10.2" mp="11928" mpRegen="3.6" />
+			<attack physical="3611" magical="2465" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="2383" magical="1045" />
+			<speed>
+				<walk ground="80" />
+				<run ground="180" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="39" />
+			<height normal="58.1" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="11" /> <!-- Giants -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1412" max="1563" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22387" level="90" type="Monster" name="Baron's Warrior" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>GIANT</race>
+		<sex>MALE</sex>
+		<acquire exp="6057" sp="60" attributeExp="1800" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="78625.32" hpRegen="10.2" mp="11928" mpRegen="3.6" />
+			<attack physical="3611" magical="2465" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="2383" magical="1045" />
+			<speed>
+				<walk ground="55" />
+				<run ground="130" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="24" />
+			<height normal="46" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="11" /> <!-- Giants -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1109" max="1226" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22388" level="90" type="Monster" name="Baron's Templar" title="Inner Manager" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>GIANT</race>
+		<sex>MALE</sex>
+		<acquire exp="24237" sp="240" attributeExp="1800" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="314500.6" hpRegen="10.2" mp="11928" mpRegen="3.6" />
+			<attack physical="3611" magical="2465" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="2383" magical="1045" />
+			<speed>
+				<walk ground="55" />
+				<run ground="130" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="26.4" />
+			<height normal="52.55" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="11" /> <!-- Giants -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1109" max="1226" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22389" level="90" type="Monster" name="Baron's Ranger" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>GIANT</race>
+		<sex>MALE</sex>
+		<equipment rhand="15304" /> <!-- Transparent Crossbow (NPC) - Not Available -->
+		<acquire exp="6057" sp="60" attributeExp="1800" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="78625.32" hpRegen="10.2" mp="11928" mpRegen="3.6" />
+			<attack physical="3611" magical="2465" random="5" critical="8" accuracy="0" attackSpeed="253" type="BOW" range="1100" distance="10" width="0" />
+			<defence physical="2383" magical="1045" />
+			<speed>
+				<walk ground="55" />
+				<run ground="130" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="24" />
+			<height normal="42.5" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="11" /> <!-- Giants -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1109" max="1226" chance="100" /> <!-- Adena -->
+				</group>
+				<group chance="0.0132">
+					<item id="94184" min="1" max="1" chance="62.5" /> <!-- Scroll of Blessing - Weapon -->
+					<item id="97338" min="1" max="1" chance="37.5" /> <!-- Scroll of Blessing - Armor -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22390" level="90" type="Monster" name="Baron's Puncher" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>GIANT</race>
+		<sex>MALE</sex>
+		<acquire exp="6057" sp="60" attributeExp="1800" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="78625.32" hpRegen="10.2" mp="11928" mpRegen="3.6" />
+			<attack physical="3611" magical="2465" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="2383" magical="1045" />
+			<speed>
+				<walk ground="40" />
+				<run ground="140" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="32" />
+			<height normal="51" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="11" /> <!-- Giants -->
+			<skill id="48047" level="1" /> <!-- Earth Attribute Monster -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="70">
+					<item id="57" min="1109" max="1226" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22391" level="83" type="Monster" name="Mansion Manager" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>UNDEAD</race>
+		<sex>MALE</sex>
+		<equipment rhand="96867" /> <!-- For monsters_Dream Dungeon_Two-handed Sword - Not Available -->
+		<acquire exp="186003" sp="1860" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="224771.5" hpRegen="10.2" mp="11290.8" mpRegen="3.6" />
+			<attack physical="1759.08" magical="900.92" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="424.63" magical="233.046" />
+			<speed>
+				<walk ground="55" />
+				<run ground="170" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="15" />
+			<height normal="28.7" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="1" /> <!-- Undead -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="100">
+					<item id="94168" min="1" max="1" chance="1.563" /> <!-- Enchant Kit: Circlet of Hero - Sealed -->
+				</group>
+				<group chance="70">
+					<item id="57" min="6857" max="7582" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22392" level="83" type="Monster" name="Touchy Servant" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>UNDEAD</race>
+		<sex>MALE</sex>
+		<acquire exp="186003" sp="1860" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="224771.5" hpRegen="10.2" mp="11290.8" mpRegen="3.6" />
+			<attack physical="1759.08" magical="900.92" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="424.63" magical="233.046" />
+			<speed>
+				<walk ground="50" />
+				<run ground="170" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="25" />
+			<height normal="32" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="1" /> <!-- Undead -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="100">
+					<item id="94168" min="1" max="1" chance="1.563" /> <!-- Enchant Kit: Circlet of Hero - Sealed -->
+				</group>
+				<group chance="70">
+					<item id="57" min="6857" max="7582" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22393" level="83" type="Monster" name="Housekeeper" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>UNDEAD</race>
+		<sex>MALE</sex>
+		<acquire exp="186003" sp="1860" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="224771.5" hpRegen="10.2" mp="11290.8" mpRegen="3.6" />
+			<attack physical="1759.08" magical="900.92" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="424.63" magical="233.046" />
+			<speed>
+				<walk ground="33" />
+				<run ground="170" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="9" />
+			<height normal="21.6" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="1" /> <!-- Undead -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="100">
+					<item id="94168" min="1" max="1" chance="1.563" /> <!-- Enchant Kit: Circlet of Hero - Sealed -->
+				</group>
+				<group chance="70">
+					<item id="57" min="6857" max="7582" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22394" level="83" type="Monster" name="Cursed Girl" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>UNDEAD</race>
+		<sex>MALE</sex>
+		<acquire exp="186003" sp="1860" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="224771.5" hpRegen="10.2" mp="11290.8" mpRegen="3.6" />
+			<attack physical="1759.08" magical="900.92" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="424.63" magical="233.046" />
+			<speed>
+				<walk ground="18" />
+				<run ground="170" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="8" />
+			<height normal="17" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="1" /> <!-- Undead -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="100">
+					<item id="94168" min="1" max="1" chance="1.563" /> <!-- Enchant Kit: Circlet of Hero - Sealed -->
+				</group>
+				<group chance="70">
+					<item id="57" min="6857" max="7582" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22395" level="83" type="Monster" name="Guardian Angel of the Holy Grail" element="WIND">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>DIVINE</race>
+		<sex>MALE</sex>
+		<equipment rhand="15302" /> <!-- Transparent Bow (NPC) - Not Available -->
+		<acquire exp="186003" sp="1860" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="224771.5" hpRegen="10.2" mp="11290.8" mpRegen="3.6" />
+			<attack physical="1759.08" magical="900.92" random="5" critical="8" accuracy="0" attackSpeed="253" type="BOW" range="1100" distance="10" width="0" />
+			<defence physical="424.63" magical="233.046" />
+			<speed>
+				<walk ground="30" />
+				<run ground="170" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="13" />
+			<height normal="47" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="8" /> <!-- Angels -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="100">
+					<item id="91864" min="1" max="1" chance="3.125" /> <!-- Dragon Belt Pack - Sealed -->
+				</group>
+				<group chance="70">
+					<item id="57" min="6857" max="7582" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22396" level="83" type="Monster" name="Guardian Angel of the Holy Grail" element="WIND">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>DIVINE</race>
+		<sex>MALE</sex>
+		<equipment rhand="6718" /> <!-- Monster Only (Einhasad Shaman) -->
+		<acquire exp="186003" sp="1860" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="224771.5" hpRegen="10.2" mp="11290.8" mpRegen="3.6" />
+			<attack physical="1759.08" magical="900.92" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="424.63" magical="233.046" />
+			<speed>
+				<walk ground="50" />
+				<run ground="170" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="11" />
+			<height normal="38.5" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="8" /> <!-- Angels -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="100">
+					<item id="91864" min="1" max="1" chance="3.125" /> <!-- Dragon Belt Pack - Sealed -->
+				</group>
+				<group chance="70">
+					<item id="57" min="6857" max="7582" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22397" level="83" type="Monster" name="Guardian Angel of the Holy Grail" element="WIND">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>DIVINE</race>
+		<sex>MALE</sex>
+		<equipment rhand="91986" /> <!-- Monster Only (Grail Apostle Spear) -->
+		<acquire exp="186003" sp="1860" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="224771.5" hpRegen="10.2" mp="11290.8" mpRegen="3.6" />
+			<attack physical="1759.08" magical="900.92" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="424.63" magical="233.046" />
+			<speed>
+				<walk ground="30" />
+				<run ground="170" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="13" />
+			<height normal="47" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="8" /> <!-- Angels -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="100">
+					<item id="91864" min="1" max="1" chance="3.125" /> <!-- Dragon Belt Pack - Sealed -->
+				</group>
+				<group chance="70">
+					<item id="57" min="6857" max="7582" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22398" level="83" type="Monster" name="Guardian Angel of the Holy Grail" element="WIND">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>DIVINE</race>
+		<sex>MALE</sex>
+		<equipment rhand="6717" /> <!-- Monster Only (Einhasad Warrior) -->
+		<acquire exp="186003" sp="1860" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="224771.5" hpRegen="10.2" mp="11290.8" mpRegen="3.6" />
+			<attack physical="1759.08" magical="900.92" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="424.63" magical="233.046" />
+			<speed>
+				<walk ground="50" />
+				<run ground="170" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="8" />
+			<height normal="30" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="8" /> <!-- Angels -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="100">
+					<item id="91864" min="1" max="1" chance="3.125" /> <!-- Dragon Belt Pack - Sealed -->
+				</group>
+				<group chance="70">
+					<item id="57" min="6857" max="7582" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
+	</npc>
+	<npc id="22399" level="83" type="Monster" name="Ancient Swordsman" element="EARTH">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>HUMANOID</race>
+		<sex>MALE</sex>
+		<equipment rhand="15280" /> <!-- Transparent 1HS (NPC) - Not Available -->
+		<acquire exp="186003" sp="1860" />
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="224771.5" hpRegen="10.2" mp="11290.8" mpRegen="3.6" />
+			<attack physical="1759.08" magical="900.92" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="424.63" magical="233.046" />
+			<speed>
+				<walk ground="45" />
+				<run ground="170" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="30" />
+			<height normal="51" />
+		</collision>
+		<skillList>
+			<skill id="4416" level="6" /> <!-- Humanoids -->
+		</skillList>
+		<dropLists>
+			<drop>
+				<group chance="100">
+					<item id="93303" min="1" max="1" chance="3.571" /> <!-- Package: Cloak of Protection - Sealed -->
+				</group>
+				<group chance="70">
+					<item id="57" min="6857" max="7582" chance="100" /> <!-- Adena -->
+				</group>
+			</drop>
+		</dropLists>
 	</npc>
 </list>

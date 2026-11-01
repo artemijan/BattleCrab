@@ -16,16 +16,16 @@
  */
 package handlers.skill.effects;
 
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.clan.Clan;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
 import org.l2jmobius.gameserver.managers.FortManager;
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.clan.Clan;
-import org.l2jmobius.gameserver.model.effects.AbstractEffect;
-import org.l2jmobius.gameserver.model.item.instance.Item;
-import org.l2jmobius.gameserver.model.siege.Fort;
-import org.l2jmobius.gameserver.model.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.effects.AbstractEffect;
+import org.l2jmobius.gameserver.mechanics.siege.Fort;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 import org.l2jmobius.gameserver.network.serverpackets.SystemMessage;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * Take Fort Start effect implementation.
@@ -46,14 +46,16 @@ public class TakeFortStart extends AbstractEffect
 	@Override
 	public void instant(Creature effector, Creature effected, Skill skill, Item item)
 	{
-		if (effector.isPlayer())
+		if (!effector.isPlayer())
 		{
-			final Fort fort = FortManager.getInstance().getFort(effector);
-			final Clan clan = effector.getClan();
-			if ((fort != null) && (clan != null))
-			{
-				fort.getSiege().announceToPlayer(new SystemMessage(SystemMessageId.S1_CLAN_IS_TRYING_TO_DISPLAY_A_FLAG), clan.getName());
-			}
+			return;
+		}
+		
+		final Fort fort = FortManager.getInstance().getFort(effector);
+		final Clan clan = effector.getClan();
+		if ((fort != null) && (clan != null))
+		{
+			fort.getSiege().announceToPlayer(new SystemMessage(SystemMessageId.S1_IS_TRYING_TO_DISPLAY_THE_FLAG), effector.asPlayer().getName());
 		}
 	}
 }

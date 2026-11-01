@@ -1,28 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/items.xsd">
 	<item id="300" name="Great Axe" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_great_axe_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="POLE" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;66;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="DAMASCUS" />
 		<set name="weight" val="1940" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="SPEAR" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">175</stat>
-			<stat type="mAtk">91</stat>
+			<stat type="mAtk">102</stat>
 			<stat type="critRate">8</stat>
 			<stat type="accCombat">-3.75</stat>
 			<stat type="pAtkSpd">325</stat>
@@ -30,32 +30,33 @@
 			<stat type="pAtkRange">80</stat>
 		</stats>
 		<skills>
-			<skill id="3599" level="1" /> <!-- Polearm Multi-attack -->
+			<skill id="3599" level="1" /> <!-- Polearm Multiattack -->
+			<skill id="50405" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
 		</skills>
 	</item>
 	<item id="301" name="scorpion" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_scorpion_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="POLE" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;66;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="196" />
+		<set name="crystal_count" val="1912" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1990" />
-		<set name="price" val="735540" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
+		<set name="price" val="4780000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="SPEAR" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">144</stat>
-			<stat type="mAtk">78</stat>
+			<stat type="mAtk">85</stat>
 			<stat type="critRate">8</stat>
 			<stat type="accCombat">-3.75</stat>
 			<stat type="pAtkSpd">325</stat>
@@ -63,32 +64,33 @@
 			<stat type="pAtkRange">80</stat>
 		</stats>
 		<skills>
-			<skill id="3599" level="1" /> <!-- Polearm Multi-attack -->
+			<skill id="3599" level="1" /> <!-- Polearm Multiattack -->
+			<skill id="50405" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
 		</skills>
 	</item>
 	<item id="302" name="Body Slasher" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_body_slasher_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="POLE" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;66;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2030" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="SPEAR" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">107</stat>
-			<stat type="mAtk">61</stat>
+			<stat type="mAtk">67</stat>
 			<stat type="critRate">8</stat>
 			<stat type="accCombat">-3.75</stat>
 			<stat type="pAtkSpd">325</stat>
@@ -96,62 +98,33 @@
 			<stat type="pAtkRange">80</stat>
 		</stats>
 		<skills>
-			<skill id="3599" level="1" /> <!-- Polearm Multi-attack -->
+			<skill id="3599" level="1" /> <!-- Polearm Multiattack -->
+			<skill id="50405" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
 		</skills>
 	</item>
 	<item id="303" name="Widow Maker" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_widow_maker_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="POLE" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;66;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="196" />
+		<set name="crystal_count" val="1912" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1980" />
-		<set name="price" val="735540" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="SPEAR" />
-		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
-		<stats>
-			<stat type="pAtk">144</stat>
-			<stat type="mAtk">78</stat>
-			<stat type="critRate">8</stat>
-			<stat type="accCombat">-3.75</stat>
-			<stat type="pAtkSpd">325</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">80</stat>
-		</stats>
-		<skills>
-			<skill id="3599" level="1" /> <!-- Polearm Multi-attack -->
-		</skills>
-	</item>
-	<item id="304" name="Corroded Orcish Halberd" type="Weapon">
-		<set name="icon" val="icon.weapon_orcish_halbard_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="POLE" />
-		<set name="bodypart" val="lrhand" />
-		<set name="damage_range" val="0;0;66;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="1136" />
-		<set name="crystal_type" val="A" />
-		<set name="material" val="BLOOD_STEEL" />
-		<set name="weight" val="1880" />
-		<set name="price" val="21300000" />
+		<set name="price" val="4780000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="SPEAR" />
 		<set name="isAppearanceable" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
-			<stat type="pAtk">219</stat>
-			<stat type="mAtk">109</stat>
+			<stat type="pAtk">144</stat>
+			<stat type="mAtk">85</stat>
 			<stat type="critRate">8</stat>
 			<stat type="accCombat">-3.75</stat>
 			<stat type="pAtkSpd">325</stat>
@@ -159,18 +132,19 @@
 			<stat type="pAtkRange">80</stat>
 		</stats>
 		<skills>
-			<skill id="3599" level="1" /> <!-- Polearm Multi-attack -->
+			<skill id="3599" level="1" /> <!-- Polearm Multiattack -->
+			<skill id="50405" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
 		</skills>
 	</item>
 	<item id="305" name="Tallum Glaive" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_tallum_glaive_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="POLE" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;66;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="1106" />
+		<set name="crystal_count" val="1659" />
 		<set name="crystal_type" val="A" />
 		<set name="material" val="CHRYSOLITE" />
 		<set name="weight" val="1840" />
@@ -180,11 +154,11 @@
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="SPEAR" />
 		<set name="isAppearanceable" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">232</stat>
-			<stat type="mAtk">114</stat>
+			<stat type="mAtk">129</stat>
 			<stat type="critRate">8</stat>
 			<stat type="accCombat">-3.75</stat>
 			<stat type="pAtkSpd">325</stat>
@@ -192,71 +166,18 @@
 			<stat type="pAtkRange">80</stat>
 		</stats>
 		<skills>
-			<skill id="3599" level="1" /> <!-- Polearm Multi-attack -->
-		</skills>
-	</item>
-	<item id="306" name="Corroded Dragon Claw Axe" type="Weapon">
-		<set name="icon" val="icon.weapon_dragon_hunter_axe_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="POLE" />
-		<set name="bodypart" val="lrhand" />
-		<set name="damage_range" val="0;0;66;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="1129" />
-		<set name="crystal_type" val="S" />
-		<set name="material" val="BONE" />
-		<set name="weight" val="1820" />
-		<set name="price" val="35300000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="SPEAR" />
-		<set name="isAppearanceable" val="true" />
-		<stats>
-			<stat type="pAtk">251</stat>
-			<stat type="mAtk">121</stat>
-			<stat type="critRate">8</stat>
-			<stat type="accCombat">-3.75</stat>
-			<stat type="pAtkSpd">325</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">80</stat>
-		</stats>
-		<skills>
-			<skill id="3599" level="1" /> <!-- Polearm Multi-attack -->
-		</skills>
-	</item>
-	<item id="307" name="Aurakyria Lance" type="Weapon">
-		<set name="icon" val="icon.weapon_saint_spear_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="POLE" />
-		<set name="bodypart" val="lrhand" />
-		<set name="damage_range" val="0;0;66;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_type" val="S" />
-		<set name="material" val="ADAMANTAITE" />
-		<set name="weight" val="1800" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
-		<set name="is_tradable" val="false" />
-		<set name="is_dropable" val="false" />
-		<set name="is_sellable" val="false" />
-		<set name="is_depositable" val="false" />
-		<set name="isAppearanceable" val="true" />
-		<stats>
-			<stat type="pAtk">269</stat>
-			<stat type="mAtk">128</stat>
-			<stat type="critRate">8</stat>
-			<stat type="accCombat">-3.75</stat>
-			<stat type="pAtkSpd">325</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">80</stat>
-		</stats>
-		<skills>
-			<skill id="3599" level="1" /> <!-- Polearm Multi-attack -->
+			<skill id="3599" level="1" /> <!-- Polearm Multiattack -->
+			<skill id="50405" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+			<skill id="50406" level="1" type="ON_BLESSING" type_value="5" /> <!-- Blessing Effect: +5 A-grade Weapon -->
+			<skill id="50407" level="1" type="ON_BLESSING" type_value="6" /> <!-- Blessing Effect: +6 A-grade Weapon -->
+			<skill id="50408" level="1" type="ON_BLESSING" type_value="7" /> <!-- Blessing Effect: +7 A-grade Weapon -->
+			<skill id="50409" level="1" type="ON_BLESSING" type_value="8" /> <!-- Blessing Effect: +8 A-grade Weapon -->
+			<skill id="50410" level="1" type="ON_BLESSING" type_value="9" /> <!-- Blessing Effect: +9 A-grade Weapon -->
+			<skill id="50411" level="1" type="ON_BLESSING" type_value="10" /> <!-- Blessing Effect: +10 A-grade Weapon -->
 		</skills>
 	</item>
 	<item id="308" name="Buffalo's Horn" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_buffalo_horn_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
@@ -265,7 +186,7 @@
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="660" />
-		<set name="price" val="118" />
+		<set name="price" val="768" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="OTHER_WEAPON" />
@@ -281,6 +202,7 @@
 		</stats>
 	</item>
 	<item id="309" name="Tears of Eva" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_tears_of_eva_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
@@ -289,9 +211,9 @@
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="630" />
-		<set name="price" val="21000" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="136000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="OTHER_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
@@ -305,6 +227,7 @@
 		</stats>
 	</item>
 	<item id="310" name="Relic of the Saints" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_apprentices_spellbook_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
@@ -313,9 +236,9 @@
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="610" />
-		<set name="price" val="21000" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="136000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="OTHER_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
@@ -329,6 +252,7 @@
 		</stats>
 	</item>
 	<item id="311" name="Crucifix of Blessing" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_crucifix_of_blessing_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
@@ -337,9 +261,9 @@
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="620" />
-		<set name="price" val="37600" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="244000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="OTHER_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
@@ -353,23 +277,26 @@
 		</stats>
 	</item>
 	<item id="312" name="Branch of Life" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_branch_of_life_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="77" />
+		<set name="crystal_count" val="743" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="620" />
-		<set name="price" val="63000" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="409000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="OTHER_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">32</stat>
 			<stat type="mAtk">35</stat>
@@ -380,23 +307,26 @@
 		</stats>
 	</item>
 	<item id="313" name="Temptation of Abyss" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_temptation_of_abyss_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="77" />
+		<set name="crystal_count" val="743" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="610" />
-		<set name="price" val="63000" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="409000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="OTHER_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">32</stat>
 			<stat type="mAtk">35</stat>
@@ -407,23 +337,26 @@
 		</stats>
 	</item>
 	<item id="314" name="Proof of Revenge" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_proof_of_revenge_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="77" />
+		<set name="crystal_count" val="743" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="600" />
-		<set name="price" val="63000" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="409000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="OTHER_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">32</stat>
 			<stat type="mAtk">35</stat>
@@ -433,24 +366,27 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
-	<item id="315" name="Divine Tome" type="Weapon">
+	<item id="315" name="Divine Rod" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_divine_tome_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="122" />
+		<set name="crystal_count" val="1170" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="570" />
-		<set name="price" val="99100" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="644000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="OTHER_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">41</stat>
 			<stat type="mAtk">43</stat>
@@ -461,23 +397,26 @@
 		</stats>
 	</item>
 	<item id="316" name="Sage's Blood" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_blood_of_saints_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="183" />
+		<set name="crystal_count" val="1758" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="580" />
-		<set name="price" val="148700" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="967000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="OTHER_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">51</stat>
 			<stat type="mAtk">52</stat>
@@ -488,23 +427,26 @@
 		</stats>
 	</item>
 	<item id="317" name="Tome of Blood" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_tome_of_blood_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="183" />
+		<set name="crystal_count" val="1758" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="570" />
-		<set name="price" val="148700" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="967000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="OTHER_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">51</stat>
 			<stat type="mAtk">52</stat>
@@ -515,23 +457,26 @@
 		</stats>
 	</item>
 	<item id="318" name="Crucifix of Blood" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_crucifix_of_blood_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="264" />
+		<set name="crystal_count" val="2545" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="540" />
-		<set name="price" val="214800" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
+		<set name="price" val="1400000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="OTHER_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">63</stat>
 			<stat type="mAtk">63</stat>
@@ -542,23 +487,26 @@
 		</stats>
 	</item>
 	<item id="319" name="Eye of Infinity" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_apprentices_spellbook_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="344" />
+		<set name="crystal_count" val="2545" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1600" />
-		<set name="price" val="280000" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
+		<set name="price" val="1400000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="OTHER_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">63</stat>
 			<stat type="mAtk">63</stat>
@@ -569,23 +517,26 @@
 		</stats>
 	</item>
 	<item id="320" name="Blue Crystal Skull" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_apprentices_spellbook_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="374" />
+		<set name="crystal_count" val="2763" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1600" />
-		<set name="price" val="304000" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
+		<set name="price" val="1520000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="OTHER_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">67</stat>
 			<stat type="mAtk">66</stat>
@@ -596,23 +547,26 @@
 		</stats>
 	</item>
 	<item id="321" name="Demon's Fangs" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_demon_fangs_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="288" />
+		<set name="crystal_count" val="2763" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1600" />
-		<set name="price" val="234380" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
+		<set name="price" val="1520000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="OTHER_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">67</stat>
 			<stat type="mAtk">66</stat>
@@ -623,23 +577,26 @@
 		</stats>
 	</item>
 	<item id="322" name="Vajra Wand" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_apprentices_spellbook_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="443" />
+		<set name="crystal_count" val="3272" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1600" />
-		<set name="price" val="360000" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
+		<set name="price" val="1800000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="OTHER_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">74</stat>
 			<stat type="mAtk">72</stat>
@@ -650,23 +607,26 @@
 		</stats>
 	</item>
 	<item id="323" name="Ancient Reagent" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_apprentices_spellbook_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="443" />
+		<set name="crystal_count" val="3272" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1600" />
-		<set name="price" val="360000" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
+		<set name="price" val="1800000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="OTHER_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">74</stat>
 			<stat type="mAtk">72</stat>
@@ -676,626 +636,38 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
-	<item id="324" name="Tears of Fairy" type="Weapon">
-		<set name="icon" val="icon.weapon_apprentices_spellbook_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="ETC" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="153" />
-		<set name="crystal_type" val="C" />
-		<set name="material" val="STEEL" />
-		<set name="weight" val="1600" />
-		<set name="price" val="574000" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="OTHER_WEAPON" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<stats>
-			<stat type="pAtk">98</stat>
-			<stat type="mAtk">91</stat>
-			<stat type="critRate">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
 	<item id="325" name="Horn of Glory" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_horn_of_glory_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="SWORD" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="118" />
+		<set name="crystal_count" val="1148" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="540" />
-		<set name="price" val="441940" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="2870000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="OTHER_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">98</stat>
-			<stat type="mAtk">91</stat>
+			<stat type="mAtk">100</stat>
 			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">379</stat>
 			<stat type="randomDamage">10</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
-	</item>
-	<item id="326" name="Heathen's Book" type="Weapon">
-		<set name="icon" val="icon.weapon_heathens_book_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="ETC" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="176" />
-		<set name="crystal_type" val="C" />
-		<set name="material" val="STEEL" />
-		<set name="weight" val="560" />
-		<set name="price" val="660860" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="OTHER_WEAPON" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<stats>
-			<stat type="pAtk">111</stat>
-			<stat type="mAtk">101</stat>
-			<stat type="critRate">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="327" name="Hex Doll" type="Weapon">
-		<set name="icon" val="icon.weapon_apprentices_spellbook_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="ETC" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="229" />
-		<set name="crystal_type" val="C" />
-		<set name="material" val="STEEL" />
-		<set name="weight" val="1600" />
-		<set name="price" val="860000" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="OTHER_WEAPON" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<stats>
-			<stat type="pAtk">111</stat>
-			<stat type="mAtk">101</stat>
-			<stat type="critRate">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="328" name="Candle of Wisdom" type="Weapon">
-		<set name="icon" val="icon.weapon_apprentices_spellbook_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="ETC" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="327" />
-		<set name="crystal_type" val="C" />
-		<set name="material" val="STEEL" />
-		<set name="weight" val="1600" />
-		<set name="price" val="1226000" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="OTHER_WEAPON" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<stats>
-			<stat type="pAtk">125</stat>
-			<stat type="mAtk">111</stat>
-			<stat type="critRate">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="329" name="Blessed Branch" type="Weapon">
-		<set name="icon" val="icon.weapon_apprentices_spellbook_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="ETC" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="327" />
-		<set name="crystal_type" val="C" />
-		<set name="material" val="STEEL" />
-		<set name="weight" val="800" />
-		<set name="price" val="1226000" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="OTHER_WEAPON" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<stats>
-			<stat type="pAtk">125</stat>
-			<stat type="mAtk">111</stat>
-			<stat type="critRate">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="330" name="Phoenix Feather" type="Weapon">
-		<set name="icon" val="icon.weapon_apprentices_spellbook_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="ETC" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="327" />
-		<set name="crystal_type" val="C" />
-		<set name="material" val="STEEL" />
-		<set name="weight" val="800" />
-		<set name="price" val="1226000" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="OTHER_WEAPON" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<stats>
-			<stat type="pAtk">125</stat>
-			<stat type="mAtk">111</stat>
-			<stat type="critRate">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="331" name="Cerberus Eye" type="Weapon">
-		<set name="icon" val="icon.weapon_apprentices_spellbook_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="ETC" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="327" />
-		<set name="crystal_type" val="C" />
-		<set name="material" val="STEEL" />
-		<set name="weight" val="1600" />
-		<set name="price" val="1226000" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="OTHER_WEAPON" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<stats>
-			<stat type="pAtk">125</stat>
-			<stat type="mAtk">111</stat>
-			<stat type="critRate">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="332" name="Scroll of Destruction" type="Weapon">
-		<set name="icon" val="icon.weapon_apprentices_spellbook_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="ETC" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="327" />
-		<set name="crystal_type" val="C" />
-		<set name="material" val="STEEL" />
-		<set name="weight" val="1600" />
-		<set name="price" val="1226000" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="OTHER_WEAPON" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<stats>
-			<stat type="pAtk">125</stat>
-			<stat type="mAtk">111</stat>
-			<stat type="critRate">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="333" name="Black Dragon Claw" type="Weapon">
-		<set name="icon" val="icon.weapon_apprentices_spellbook_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="ETC" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="327" />
-		<set name="crystal_type" val="C" />
-		<set name="material" val="STEEL" />
-		<set name="weight" val="1600" />
-		<set name="price" val="1226000" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="OTHER_WEAPON" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<stats>
-			<stat type="pAtk">125</stat>
-			<stat type="mAtk">111</stat>
-			<stat type="critRate">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="334" name="Three Eyed Crow's Feather" type="Weapon">
-		<set name="icon" val="icon.weapon_apprentices_spellbook_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="ETC" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="327" />
-		<set name="crystal_type" val="C" />
-		<set name="material" val="STEEL" />
-		<set name="weight" val="1600" />
-		<set name="price" val="1226000" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="OTHER_WEAPON" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<stats>
-			<stat type="pAtk">125</stat>
-			<stat type="mAtk">111</stat>
-			<stat type="critRate">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="335" name="Soul Crystal" type="Weapon">
-		<set name="icon" val="icon.weapon_apprentices_spellbook_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="ETC" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="233" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="STEEL" />
-		<set name="weight" val="1600" />
-		<set name="price" val="2620000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="OTHER_WEAPON" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<stats>
-			<stat type="pAtk">155</stat>
-			<stat type="mAtk">132</stat>
-			<stat type="critRate">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="336" name="Scroll of Mana" type="Weapon">
-		<set name="icon" val="icon.weapon_apprentices_spellbook_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="ETC" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="325" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="STEEL" />
-		<set name="weight" val="1600" />
-		<set name="price" val="3660000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="OTHER_WEAPON" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<stats>
-			<stat type="pAtk">170</stat>
-			<stat type="mAtk">143</stat>
-			<stat type="critRate">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="337" name="Hit List" type="Weapon">
-		<set name="icon" val="icon.weapon_apprentices_spellbook_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="ETC" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="325" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="STEEL" />
-		<set name="weight" val="1600" />
-		<set name="price" val="3660000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="OTHER_WEAPON" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<stats>
-			<stat type="pAtk">170</stat>
-			<stat type="mAtk">143</stat>
-			<stat type="critRate">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="338" name="Wyvern's Skull" type="Weapon">
-		<set name="icon" val="icon.weapon_apprentices_spellbook_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="ETC" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="325" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="STEEL" />
-		<set name="weight" val="4800" />
-		<set name="price" val="3660000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="OTHER_WEAPON" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<stats>
-			<stat type="pAtk">170</stat>
-			<stat type="mAtk">143</stat>
-			<stat type="critRate">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="339" name="Blood Crystal" type="Weapon">
-		<set name="icon" val="icon.weapon_apprentices_spellbook_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="ETC" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="325" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="STEEL" />
-		<set name="weight" val="1600" />
-		<set name="price" val="3660000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="OTHER_WEAPON" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<stats>
-			<stat type="pAtk">170</stat>
-			<stat type="mAtk">143</stat>
-			<stat type="critRate">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="340" name="Unicorn's Horn" type="Weapon">
-		<set name="icon" val="icon.weapon_apprentices_spellbook_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="ETC" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="325" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="STEEL" />
-		<set name="weight" val="1600" />
-		<set name="price" val="3660000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="OTHER_WEAPON" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<stats>
-			<stat type="pAtk">170</stat>
-			<stat type="mAtk">143</stat>
-			<stat type="critRate">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="341" name="Forgotten Tome" type="Weapon">
-		<set name="icon" val="icon.weapon_apprentices_spellbook_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="ETC" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="1440" />
-		<set name="crystal_type" val="A" />
-		<set name="material" val="STEEL" />
-		<set name="weight" val="1600" />
-		<set name="price" val="27000000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="OTHER_WEAPON" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<stats>
-			<stat type="pAtk">186</stat>
-			<stat type="mAtk">152</stat>
-			<stat type="critRate">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="342" name="Enchanted Flute" type="Weapon">
-		<set name="icon" val="icon.weapon_apprentices_spellbook_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="ETC" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="1440" />
-		<set name="crystal_type" val="A" />
-		<set name="material" val="STEEL" />
-		<set name="weight" val="1600" />
-		<set name="price" val="27000000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="OTHER_WEAPON" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<stats>
-			<stat type="pAtk">186</stat>
-			<stat type="mAtk">152</stat>
-			<stat type="critRate">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="343" name="Headless Arrow" type="Weapon">
-		<set name="icon" val="icon.weapon_apprentices_spellbook_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="ETC" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="1440" />
-		<set name="crystal_type" val="A" />
-		<set name="material" val="STEEL" />
-		<set name="weight" val="1600" />
-		<set name="price" val="27000000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="OTHER_WEAPON" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<stats>
-			<stat type="pAtk">186</stat>
-			<stat type="mAtk">152</stat>
-			<stat type="critRate">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="344" name="Proof of Overlord" type="Weapon">
-		<set name="icon" val="icon.weapon_apprentices_spellbook_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="ETC" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="1440" />
-		<set name="crystal_type" val="A" />
-		<set name="material" val="STEEL" />
-		<set name="weight" val="1600" />
-		<set name="price" val="27000000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="OTHER_WEAPON" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<stats>
-			<stat type="pAtk">186</stat>
-			<stat type="mAtk">152</stat>
-			<stat type="critRate">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="345" name="Deathbringer Sword" type="Weapon">
-		<set name="icon" val="icon.weapon_apprentices_spellbook_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="ETC" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="1440" />
-		<set name="crystal_type" val="A" />
-		<set name="material" val="STEEL" />
-		<set name="weight" val="4800" />
-		<set name="price" val="27000000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="OTHER_WEAPON" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<stats>
-			<stat type="pAtk">186</stat>
-			<stat type="mAtk">152</stat>
-			<stat type="critRate">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="346" name="Tears of Fallen Angel" type="Weapon">
-		<set name="icon" val="icon.weapon_apprentices_spellbook_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="ETC" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="1129" />
-		<set name="crystal_type" val="S" />
-		<set name="material" val="STEEL" />
-		<set name="weight" val="1600" />
-		<set name="price" val="35300000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="OTHER_WEAPON" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<stats>
-			<stat type="pAtk">201</stat>
-			<stat type="mAtk">162</stat>
-			<stat type="critRate">8</stat>
-			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">10</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
+		<skills>
+			<skill id="50392" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="347" name="Ring Breastplate" type="Armor">
 		<set name="icon" val="icon.armor_t12_u_i00" />
@@ -1303,14 +675,15 @@
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="16" />
+		<set name="crystal_count" val="151" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="8820" />
-		<set name="price" val="12842" />
+		<set name="price" val="83500" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">77</stat>
 		</stats>
@@ -1321,14 +694,15 @@
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="26" />
+		<set name="crystal_count" val="241" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="8720" />
-		<set name="price" val="20500" />
+		<set name="price" val="133000" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">87</stat>
 		</stats>
@@ -1339,14 +713,15 @@
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="35" />
+		<set name="crystal_count" val="332" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="8620" />
-		<set name="price" val="28220" />
+		<set name="price" val="183000" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">95</stat>
 		</stats>
@@ -1357,14 +732,15 @@
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="35" />
+		<set name="crystal_count" val="332" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="8540" />
-		<set name="price" val="28220" />
+		<set name="price" val="183000" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">95</stat>
 		</stats>
@@ -1375,14 +751,15 @@
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="39" />
+		<set name="crystal_count" val="369" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="8420" />
-		<set name="price" val="31240" />
+		<set name="price" val="203000" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">97</stat>
 		</stats>
@@ -1393,14 +770,15 @@
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="57" />
+		<set name="crystal_count" val="543" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="8320" />
-		<set name="price" val="45940" />
+		<set name="price" val="299000" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">103</stat>
 		</stats>
@@ -1411,14 +789,15 @@
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="74" />
+		<set name="crystal_count" val="710" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="8220" />
-		<set name="price" val="60160" />
+		<set name="price" val="391000" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">111</stat>
 		</stats>
@@ -1429,14 +808,15 @@
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="21" />
+		<set name="crystal_count" val="202" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="8120" />
-		<set name="price" val="77720" />
+		<set name="price" val="505000" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">120</stat>
 		</stats>
@@ -1447,33 +827,35 @@
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="27" />
+		<set name="crystal_count" val="257" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="8070" />
-		<set name="price" val="99100" />
+		<set name="price" val="644000" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">129</stat>
 		</stats>
 	</item>
 	<item id="356" name="Full Plate Armor" type="Armor">
-		<!-- Full body armor. -->
+		<!-- Full-body armor. -->
 		<set name="icon" val="icon.armor_t62_ul_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="onepiece" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="96" />
+		<set name="crystal_count" val="836" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="10480" />
-		<set name="price" val="357600" />
+		<set name="price" val="2090000" />
 		<set name="commissionItemType" val="FULL_BODY" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">239</stat>
 		</stats>
@@ -1484,14 +866,15 @@
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="29" />
+		<set name="crystal_count" val="277" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="MITHRIL" />
 		<set name="weight" val="7970" />
-		<set name="price" val="319200" />
+		<set name="price" val="2080000" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">157</stat>
 		</stats>
@@ -1502,133 +885,81 @@
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="44" />
+		<set name="crystal_count" val="429" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="ORIHARUKON" />
 		<set name="weight" val="7820" />
-		<set name="price" val="495000" />
+		<set name="price" val="3220000" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">166</stat>
 		</stats>
 	</item>
-	<item id="359" name="Shining Dragon Armor" type="Armor">
-		<set name="icon" val="icon.armor_composite_armor_i02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="HEAVY" />
-		<set name="bodypart" val="onepiece" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="103" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="MITHRIL" />
-		<set name="weight" val="6400" />
-		<set name="price" val="1157600" />
-		<set name="commissionItemType" val="FULL_BODY" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">301</stat>
-		</stats>
-	</item>
-	<item id="360" name="Corroded Armor of Victory" type="Armor">
-		<set name="icon" val="icon.armor_dwarven_scale_mail_i00" />
+	<item id="360" name="Armor of Victory" additionalName="Not Available" type="Armor">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="44" />
+		<set name="crystal_count" val="429" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="ORIHARUKON" />
 		<set name="weight" val="3360" />
-		<set name="price" val="495000" />
+		<set name="price" val="3220000" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
 		<stats>
 			<stat type="pDef">175</stat>
 		</stats>
 	</item>
-	<item id="361" name="Breastplate of Valor" type="Armor">
-		<set name="icon" val="icon.armor_dwarven_scale_mail_i00" />
+	<item id="361" name="Breastplate of Valor" additionalName="Not Available" type="Armor">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="64" />
+		<set name="crystal_count" val="429" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="BLOOD_STEEL" />
 		<set name="weight" val="3360" />
-		<set name="price" val="712400" />
+		<set name="price" val="4630000" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
 		<stats>
 			<stat type="pDef">185</stat>
 		</stats>
 	</item>
-	<item id="362" name="Glorious Armor" type="Armor">
-		<set name="icon" val="icon.armor_composite_armor_i02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="HEAVY" />
-		<set name="bodypart" val="onepiece" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="72" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="FINE_STEEL" />
-		<set name="weight" val="6720" />
-		<set name="price" val="804400" />
-		<set name="commissionItemType" val="FULL_BODY" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">284</stat>
-		</stats>
-	</item>
-	<item id="363" name="Red Flame Armor" type="Armor">
-		<set name="icon" val="icon.armor_composite_armor_i02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="HEAVY" />
-		<set name="bodypart" val="onepiece" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="103" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="BLOOD_STEEL" />
-		<set name="weight" val="6400" />
-		<set name="price" val="1157600" />
-		<set name="commissionItemType" val="FULL_BODY" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">301</stat>
-		</stats>
-	</item>
-	<item id="364" name="Corroded Elven Crystal Breastplate" type="Armor">
-		<set name="icon" val="icon.armor_dwarven_scale_mail_i00" />
+	<item id="364" name="Elven Crystal Breastplate" additionalName="Not Available" type="Armor">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="44" />
+		<set name="crystal_count" val="429" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="CRYSTAL" />
 		<set name="weight" val="2400" />
-		<set name="price" val="495000" />
+		<set name="price" val="3220000" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
 		<stats>
 			<stat type="pDef">175</stat>
 		</stats>
 	</item>
 	<item id="365" name="Dark Crystal Breastplate" type="Armor">
+		<!-- <font color=bbaa88><Base effect></font>. CON +1. Overweight limit +1500. M. Def. +15. Paralysis Resistance +50% -->
 		<set name="icon" val="icon.armor_t74_u_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="189" />
+		<set name="crystal_count" val="285" />
 		<set name="crystal_type" val="A" />
 		<set name="material" val="CRYSTAL" />
 		<set name="weight" val="7700" />
@@ -1636,162 +967,32 @@
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">171</stat>
 		</stats>
-	</item>
-	<item id="366" name="Implosion Armor" type="Armor">
-		<set name="icon" val="icon.armor_composite_armor_i02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="HEAVY" />
-		<set name="bodypart" val="onepiece" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="72" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="DAMASCUS" />
-		<set name="weight" val="6080" />
-		<set name="price" val="804400" />
-		<set name="commissionItemType" val="FULL_BODY" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">284</stat>
-		</stats>
-	</item>
-	<item id="367" name="Dark Dragon Armor" type="Armor">
-		<set name="icon" val="icon.armor_composite_armor_i02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="HEAVY" />
-		<set name="bodypart" val="onepiece" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="103" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="DAMASCUS" />
-		<set name="weight" val="5760" />
-		<set name="price" val="1157600" />
-		<set name="commissionItemType" val="FULL_BODY" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">301</stat>
-		</stats>
-	</item>
-	<item id="368" name="Elven Vagian Armor" type="Armor">
-		<set name="icon" val="icon.armor_composite_armor_i02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="HEAVY" />
-		<set name="bodypart" val="onepiece" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="72" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="MITHRIL" />
-		<set name="weight" val="2400" />
-		<set name="price" val="804400" />
-		<set name="commissionItemType" val="FULL_BODY" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">284</stat>
-		</stats>
-	</item>
-	<item id="369" name="Dark Vagian Armor" type="Armor">
-		<set name="icon" val="icon.armor_composite_armor_i02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="HEAVY" />
-		<set name="bodypart" val="onepiece" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="103" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="MITHRIL" />
-		<set name="weight" val="2400" />
-		<set name="price" val="1157600" />
-		<set name="commissionItemType" val="FULL_BODY" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">301</stat>
-		</stats>
-	</item>
-	<item id="370" name="Complete Set of Plate Armor" type="Armor">
-		<set name="icon" val="icon.armor_composite_armor_i02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="HEAVY" />
-		<set name="bodypart" val="onepiece" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="72" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="FINE_STEEL" />
-		<set name="weight" val="6400" />
-		<set name="price" val="804400" />
-		<set name="commissionItemType" val="FULL_BODY" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">284</stat>
-		</stats>
-	</item>
-	<item id="371" name="Twilight Plate" type="Armor">
-		<set name="icon" val="icon.armor_composite_armor_i02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="HEAVY" />
-		<set name="bodypart" val="onepiece" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="103" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="BLOOD_STEEL" />
-		<set name="weight" val="6400" />
-		<set name="price" val="1157600" />
-		<set name="commissionItemType" val="FULL_BODY" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">301</stat>
-		</stats>
-	</item>
-	<item id="372" name="Art of Plate" type="Armor">
-		<set name="icon" val="icon.armor_composite_armor_i02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="HEAVY" />
-		<set name="bodypart" val="onepiece" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="72" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CHRYSOLITE" />
-		<set name="weight" val="6720" />
-		<set name="price" val="804400" />
-		<set name="commissionItemType" val="FULL_BODY" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">284</stat>
-		</stats>
-	</item>
-	<item id="373" name="Masterpiece Armor" type="Armor">
-		<set name="icon" val="icon.armor_composite_armor_i02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="HEAVY" />
-		<set name="bodypart" val="onepiece" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="103" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="ORIHARUKON" />
-		<set name="weight" val="5600" />
-		<set name="price" val="1157600" />
-		<set name="commissionItemType" val="FULL_BODY" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">301</stat>
-		</stats>
+		<skills>
+			<skill id="50221" level="1" /> <!-- Dark Crystal Breastplate -->
+			<skill id="50261" level="1" type="ON_ENCHANT" type_value="5" /> <!-- Enchant Effect: +5 A-grade Upper Armor -->
+			<skill id="50261" level="2" type="ON_ENCHANT" type_value="6" /> <!-- Enchant Effect: +6 A-grade Upper Armor -->
+			<skill id="50261" level="3" type="ON_ENCHANT" type_value="7" /> <!-- Enchant Effect: +7 A-grade Upper Armor -->
+			<skill id="50261" level="4" type="ON_ENCHANT" type_value="8" /> <!-- Enchant Effect: +8 A-grade Upper Armor -->
+			<skill id="50261" level="5" type="ON_ENCHANT" type_value="9" /> <!-- Enchant Effect: +9 A-grade Upper Armor -->
+			<skill id="50261" level="6" type="ON_ENCHANT" type_value="10" /> <!-- Enchant Effect: +10 A-grade Upper Armor -->
+			<skill id="83216" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Upper Armor -->
+			<skill id="83119" level="1" type="ON_BLESSING" type_value="6" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 6 Item Effect -->
+			<skill id="83120" level="1" type="ON_BLESSING" type_value="7" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 7 Item Effect -->
+			<skill id="83121" level="1" type="ON_BLESSING" type_value="8" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 8 Item Effect -->
+		</skills>
 	</item>
 	<item id="374" name="Armor of Nightmare" type="Armor">
-		<!-- Full body armor. -->
+		<!-- <font color=bbaa88><Base effect></font>. CON +2. Overweight limit +2500. M. Def. +25. Max HP +200. Sleep Resistance +70%. Hold Resistance +70% -->
 		<set name="icon" val="icon.armor_t80_ul_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="onepiece" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="469" />
+		<set name="crystal_count" val="704" />
 		<set name="crystal_type" val="A" />
 		<set name="material" val="BLOOD_STEEL" />
 		<set name="weight" val="9580" />
@@ -1799,29 +1000,23 @@
 		<set name="commissionItemType" val="FULL_BODY" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">293</stat>
 		</stats>
-	</item>
-	<item id="375" name="Dragon Scale Mail" type="Armor">
-		<set name="icon" val="icon.armor_t15_u_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="HEAVY" />
-		<set name="bodypart" val="chest" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="265" />
-		<set name="crystal_type" val="S" />
-		<set name="material" val="SCALE_OF_DRAGON" />
-		<set name="weight" val="7620" />
-		<set name="enchant_enabled" val="true" />
-		<set name="is_tradable" val="false" />
-		<set name="is_dropable" val="false" />
-		<set name="is_depositable" val="false" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_sellable" val="false" />
-		<stats>
-			<stat type="pDef">198</stat>
-		</stats>
+		<skills>
+			<skill id="50231" level="1" /> <!-- Armor of Nightmare -->
+			<skill id="50260" level="1" type="ON_ENCHANT" type_value="5" /> <!-- Enchant Effect: +5 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="2" type="ON_ENCHANT" type_value="6" /> <!-- Enchant Effect: +6 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="3" type="ON_ENCHANT" type_value="7" /> <!-- Enchant Effect: +7 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="4" type="ON_ENCHANT" type_value="8" /> <!-- Enchant Effect: +8 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="5" type="ON_ENCHANT" type_value="9" /> <!-- Enchant Effect: +9 A-grade Upper/ Lower Armor -->
+			<skill id="50260" level="6" type="ON_ENCHANT" type_value="10" /> <!-- Enchant Effect: +10 A-grade Upper/ Lower Armor -->
+			<skill id="83220" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Upper/ Lower Armor -->
+			<skill id="83119" level="1" type="ON_BLESSING" type_value="6" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 6 Item Effect -->
+			<skill id="83120" level="1" type="ON_BLESSING" type_value="7" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 7 Item Effect -->
+			<skill id="83121" level="1" type="ON_BLESSING" type_value="8" /> <!-- Common A-grade Upper Armor (Heavy/ Light) - 8 Item Effect -->
+		</skills>
 	</item>
 	<item id="376" name="Iron Plate Gaiters" type="Armor">
 		<set name="icon" val="icon.armor_t12_l_i00" />
@@ -1829,14 +1024,15 @@
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="10" />
+		<set name="crystal_count" val="94" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="3820" />
-		<set name="price" val="8020" />
+		<set name="price" val="52200" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">48</stat>
 		</stats>
@@ -1847,14 +1043,15 @@
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="16" />
+		<set name="crystal_count" val="151" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="3860" />
-		<set name="price" val="12820" />
+		<set name="price" val="83300" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">54</stat>
 		</stats>
@@ -1865,14 +1062,15 @@
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="24" />
+		<set name="crystal_count" val="230" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="3770" />
-		<set name="price" val="19520" />
+		<set name="price" val="127000" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">61</stat>
 		</stats>
@@ -1883,14 +1081,15 @@
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="24" />
+		<set name="crystal_count" val="230" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="3840" />
-		<set name="price" val="19520" />
+		<set name="price" val="127000" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">61</stat>
 		</stats>
@@ -1901,14 +1100,15 @@
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="47" />
+		<set name="crystal_count" val="443" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="3770" />
-		<set name="price" val="37600" />
+		<set name="price" val="244000" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">70</stat>
 		</stats>
@@ -1919,14 +1119,15 @@
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="13" />
+		<set name="crystal_count" val="126" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="3680" />
-		<set name="price" val="48580" />
+		<set name="price" val="316000" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">75</stat>
 		</stats>
@@ -1937,14 +1138,15 @@
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="17" />
+		<set name="crystal_count" val="161" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="3620" />
-		<set name="price" val="61940" />
+		<set name="price" val="403000" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">80</stat>
 		</stats>
@@ -1955,97 +1157,99 @@
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="18" />
+		<set name="crystal_count" val="173" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="MITHRIL" />
 		<set name="weight" val="3570" />
-		<set name="price" val="199540" />
+		<set name="price" val="1300000" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">98</stat>
 		</stats>
 	</item>
-	<item id="384" name="Wolf Gaiters" type="Armor">
-		<set name="icon" val="icon.armor_plate_gaiters_i00" />
+	<item id="384" name="Wolf Gaiters" additionalName="Not Available" type="Armor">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="28" />
+		<set name="crystal_count" val="173" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="ORIHARUKON" />
 		<set name="weight" val="2560" />
-		<set name="price" val="309420" />
+		<set name="price" val="2010000" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
 		<stats>
 			<stat type="pDef">109</stat>
 		</stats>
 	</item>
-	<item id="385" name="Corroded Gaiters of Victory" type="Armor">
-		<set name="icon" val="icon.armor_plate_gaiters_i00" />
+	<item id="385" name="Gaiters of Victory" additionalName="Not Available" type="Armor">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="28" />
+		<set name="crystal_count" val="173" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="ORIHARUKON" />
 		<set name="weight" val="2240" />
-		<set name="price" val="309420" />
+		<set name="price" val="2010000" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
 		<stats>
 			<stat type="pDef">109</stat>
 		</stats>
 	</item>
-	<item id="386" name="Gaiters of Valor" type="Armor">
-		<set name="icon" val="icon.armor_plate_gaiters_i00" />
+	<item id="386" name="Gaiters of Valor" additionalName="Not Available" type="Armor">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="40" />
+		<set name="crystal_count" val="173" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="BLOOD_STEEL" />
 		<set name="weight" val="2240" />
-		<set name="price" val="445200" />
+		<set name="price" val="2890000" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
 		<stats>
 			<stat type="pDef">116</stat>
 		</stats>
 	</item>
-	<item id="387" name="Corroded Elven Crystal Gaiters" type="Armor">
-		<set name="icon" val="icon.armor_plate_gaiters_i00" />
+	<item id="387" name="Elven Crystal Gaiters" additionalName="Not Available" type="Armor">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="28" />
+		<set name="crystal_count" val="173" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="CRYSTAL" />
 		<set name="weight" val="2240" />
-		<set name="price" val="309420" />
+		<set name="price" val="2010000" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
 		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
 		<stats>
 			<stat type="pDef">109</stat>
 		</stats>
 	</item>
 	<item id="388" name="Dark Crystal Gaiters" type="Armor">
+		<!-- <font color=bbaa88><Base effect></font>. CON +1. Overweight limit +1000. M. Def. +10. Max HP +200 -->
 		<set name="icon" val="icon.armor_t74_l_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="legs" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="118" />
+		<set name="crystal_count" val="178" />
 		<set name="crystal_type" val="A" />
 		<set name="material" val="CRYSTAL" />
 		<set name="weight" val="3320" />
@@ -2053,29 +1257,23 @@
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="ARMOR_PANTS" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">107</stat>
 		</stats>
-	</item>
-	<item id="389" name="Dragon Scale Gaiters" type="Armor">
-		<set name="icon" val="icon.armor_t15_l_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="armor_type" val="HEAVY" />
-		<set name="bodypart" val="legs" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="148" />
-		<set name="crystal_type" val="S" />
-		<set name="material" val="SCALE_OF_DRAGON" />
-		<set name="weight" val="3260" />
-		<set name="enchant_enabled" val="true" />
-		<set name="is_tradable" val="false" />
-		<set name="is_dropable" val="false" />
-		<set name="is_depositable" val="false" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_sellable" val="false" />
-		<stats>
-			<stat type="pDef">122</stat>
-		</stats>
+		<skills>
+			<skill id="50224" level="1" /> <!-- Dark Crystal Gaiters -->
+			<skill id="50262" level="1" type="ON_ENCHANT" type_value="5" /> <!-- Enchant Effect: +5 A-grade Lower Armor -->
+			<skill id="50262" level="2" type="ON_ENCHANT" type_value="6" /> <!-- Enchant Effect: +6 A-grade Lower Armor -->
+			<skill id="50262" level="3" type="ON_ENCHANT" type_value="7" /> <!-- Enchant Effect: +7 A-grade Lower Armor -->
+			<skill id="50262" level="4" type="ON_ENCHANT" type_value="8" /> <!-- Enchant Effect: +8 A-grade Lower Armor -->
+			<skill id="50262" level="5" type="ON_ENCHANT" type_value="9" /> <!-- Enchant Effect: +9 A-grade Lower Armor -->
+			<skill id="50262" level="6" type="ON_ENCHANT" type_value="10" /> <!-- Enchant Effect: +10 A-grade Lower Armor -->
+			<skill id="83218" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Lower Armor -->
+			<skill id="83143" level="1" type="ON_BLESSING" type_value="6" /> <!-- Common A-grade Lower Armor (Heavy/ Light) - 6 Item Effect -->
+			<skill id="83144" level="1" type="ON_BLESSING" type_value="7" /> <!-- Common A-grade Lower Armor (Heavy/ Light) - 7 Item Effect -->
+			<skill id="83145" level="1" type="ON_BLESSING" type_value="8" /> <!-- Common A-grade Lower Armor (Heavy/ Light) - 8 Item Effect -->
+		</skills>
 	</item>
 	<item id="390" name="Cotton Shirt" type="Armor">
 		<set name="icon" val="icon.armor_t07_u_i00" />
@@ -2087,7 +1285,7 @@
 		<set name="weight" val="4770" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="3120" />
+		<set name="price" val="20300" />
 		<stats>
 			<stat type="pDef">50</stat>
 		</stats>
@@ -2098,14 +1296,15 @@
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
+		<set name="crystal_count" val="113" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="4700" />
-		<set name="price" val="9640" />
+		<set name="price" val="62600" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">58</stat>
 		</stats>
@@ -2116,14 +1315,15 @@
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="19" />
+		<set name="crystal_count" val="181" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="4580" />
-		<set name="price" val="15380" />
+		<set name="price" val="99900" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">65</stat>
 		</stats>
@@ -2134,14 +1334,15 @@
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="29" />
+		<set name="crystal_count" val="276" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="MITHRIL" />
 		<set name="weight" val="4570" />
-		<set name="price" val="23400" />
+		<set name="price" val="152000" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">73</stat>
 		</stats>
@@ -2152,14 +1353,15 @@
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="29" />
+		<set name="crystal_count" val="276" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="4570" />
-		<set name="price" val="23400" />
+		<set name="price" val="152000" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">73</stat>
 		</stats>
@@ -2170,14 +1372,15 @@
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="43" />
+		<set name="crystal_count" val="407" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="4520" />
-		<set name="price" val="34400" />
+		<set name="price" val="224000" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">77</stat>
 		</stats>
@@ -2189,14 +1392,15 @@
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="onepiece" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="91" />
+		<set name="crystal_count" val="780" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="6100" />
-		<set name="price" val="73320" />
+		<set name="price" val="429000" />
 		<set name="commissionItemType" val="FULL_BODY" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">136</stat>
 		</stats>
@@ -2207,14 +1411,15 @@
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="16" />
+		<set name="crystal_count" val="151" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="MITHRIL" />
 		<set name="weight" val="4470" />
-		<set name="price" val="58200" />
+		<set name="price" val="379000" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">90</stat>
 		</stats>
@@ -2225,14 +1430,15 @@
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="19" />
+		<set name="crystal_count" val="178" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="4450" />
-		<set name="price" val="68600" />
+		<set name="price" val="446000" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">94</stat>
 		</stats>
@@ -2243,14 +1449,15 @@
 		<set name="armor_type" val="LIGHT" />
 		<set name="bodypart" val="chest" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="20" />
+		<set name="crystal_count" val="193" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="4420" />
-		<set name="price" val="74400" />
+		<set name="price" val="483000" />
 		<set name="commissionItemType" val="ARMOR_TOP" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">97</stat>
 		</stats>

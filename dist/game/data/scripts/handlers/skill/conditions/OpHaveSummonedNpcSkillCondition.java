@@ -20,23 +20,28 @@
  */
 package handlers.skill.conditions;
 
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.WorldObject;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.skill.ISkillCondition;
-import org.l2jmobius.gameserver.model.skill.Skill;
+import java.util.Arrays;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.l2jmobius.gameserver.entity.WorldObject;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.mechanics.skill.ISkillCondition;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
- * @author UnAfraid, Mobius
+ * @author Mobius, Liamxroy
  */
 public class OpHaveSummonedNpcSkillCondition implements ISkillCondition
 {
-	private final int _npcId;
+	private final Set<Integer> _npcIds;
 	
 	public OpHaveSummonedNpcSkillCondition(StatSet params)
 	{
-		_npcId = params.getInt("npcId");
+		final String npcIdString = params.getString("npcId");
+		_npcIds = Arrays.stream(npcIdString.split(",")).map(Integer::parseInt).collect(Collectors.toSet());
 	}
 	
 	@Override
@@ -44,7 +49,7 @@ public class OpHaveSummonedNpcSkillCondition implements ISkillCondition
 	{
 		for (Npc npc : caster.getSummonedNpcs())
 		{
-			if (npc.getId() == _npcId)
+			if (_npcIds.contains(npc.getId()))
 			{
 				return true;
 			}

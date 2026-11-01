@@ -18,10 +18,10 @@ package handlers.items;
 
 import org.l2jmobius.gameserver.data.holders.PetData;
 import org.l2jmobius.gameserver.data.xml.PetDataTable;
-import org.l2jmobius.gameserver.model.actor.Playable;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.item.holders.PetItemHolder;
-import org.l2jmobius.gameserver.model.item.instance.Item;
+import org.l2jmobius.gameserver.entity.actor.Playable;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.item.holders.PetItemHolder;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 
 /**
@@ -34,37 +34,37 @@ public class SummonItems extends ItemSkillsTemplate
 	{
 		if (!playable.isPlayer())
 		{
-			playable.sendPacket(SystemMessageId.YOUR_PET_CANNOT_CARRY_THIS_ITEM);
+			playable.sendPacket(SystemMessageId.THIS_ITEM_CANNOT_BE_TRANSFERRED_TO_A_GUARDIAN);
 			return false;
 		}
 		
 		final Player player = playable.asPlayer();
-		if (!player.getClient().getFloodProtectors().canUsePetSummonItem() || (player.getBlockCheckerArena() != -1) || player.inObserverMode() || player.isAllSkillsDisabled() || player.isCastingNow())
+		if (!player.getClient().getFloodProtectors().canUsePetSummonItem() || player.inObserverMode() || player.isAllSkillsDisabled() || player.isCastingNow())
 		{
 			return false;
 		}
 		
 		if (player.isSitting())
 		{
-			player.sendPacket(SystemMessageId.YOU_CANNOT_MOVE_WHILE_SITTING);
+			player.sendPacket(SystemMessageId.YOU_CANNOT_USE_ACTIONS_AND_SKILLS_WHILE_THE_CHARACTER_IS_SITTING);
 			return false;
 		}
 		
 		if (player.hasPet() || player.isMounted())
 		{
-			player.sendPacket(SystemMessageId.YOU_ALREADY_HAVE_A_PET);
+			player.sendPacket(SystemMessageId.YOU_ALREADY_HAVE_A_GUARDIAN);
 			return false;
 		}
 		
-		if (player.isAttackingNow() || player.isInCombat())
+		if (player.isAttackingNow())
 		{
-			player.sendPacket(SystemMessageId.YOU_CANNOT_SUMMON_DURING_COMBAT);
+			player.sendPacket(SystemMessageId.CANNOT_BE_SUMMONED_WHILE_IN_COMBAT);
 			return false;
 		}
 		
 		if ((player.getActiveTradeList() != null) || player.isInStoreMode())
 		{
-			player.sendPacket(SystemMessageId.YOU_CANNOT_SUMMON_DURING_A_TRADE_OR_WHILE_USING_A_PRIVATE_STORE);
+			player.sendPacket(SystemMessageId.CANNOT_BE_SUMMONED_WHILE_TRADING);
 			return false;
 		}
 		

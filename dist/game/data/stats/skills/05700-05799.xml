@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/skills.xsd">
-	<skill id="5700" toLevel="7" name="Decrease M. Def.">
-		<!-- M. Def. is decreased. Effect 3. -->
+	<skill id="5700" toLevel="7" name="M. Def. Reduction">
+		<!-- M. Def. is decreased. -->
 		<icon>icon.skill1263</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -23,13 +23,7 @@
 		</effects>
 	</skill>
 	<skill id="5701" toLevel="7" name="Decrease P. Atk.">
-		<!-- Level 1: P. Atk. is decreased. Effect 2. -->
-		<!-- Level 2: P. Atk. is decreased. Effect 2. -->
-		<!-- Level 3: P. Atk. is decreased. Effect 3. -->
-		<!-- Level 4: P. Atk. is decreased. Effect 3. -->
-		<!-- Level 5: P. Atk. is decreased. Effect 3. -->
-		<!-- Level 6: P. Atk. is decreased. Effect 3. -->
-		<!-- Level 7: P. Atk. is decreased. Effect 3. -->
+		<!-- Decreases P. Atk. -->
 		<icon>icon.skill4037</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -50,7 +44,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5702" toLevel="2" name="Adiantum Round Fighter">
+	<skill id="5702" toLevel="2" name="Adiantum Combatant">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>
@@ -78,8 +72,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>36</magicLevel>
-		<mpConsume>5</mpConsume>
-		<mpInitialConsume>2</mpInitialConsume>
+		<mpConsume>6</mpConsume>
+		<mpInitialConsume>1</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
 		<effects>
 			<effect name="MagicalDamage">
@@ -123,7 +117,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>36</magicLevel>
-		<mpConsume>7</mpConsume>
+		<mpConsume>6</mpConsume>
+		<mpInitialConsume>1</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
 	</skill>
 	<skill id="5705" toLevel="1" name="Fire Trap">
@@ -142,7 +137,7 @@
 		<magicLevel>36</magicLevel>
 	</skill>
 	<skill id="5706" toLevel="1" name="Poison">
-		<!-- HP decreases from Poison momentarily. The body is paralyzed after a set amount of time. Effect 7. -->
+		<!-- Momentarily decreases HP because of the poison. Soon your body will be paralyzed. -->
 		<icon>icon.skill4036</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -163,10 +158,11 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>61</magicLevel>
-		<mpConsume>57</mpConsume>
+		<mpConsume>46</mpConsume>
+		<mpInitialConsume>11</mpInitialConsume>
 		<reuseDelay>8000</reuseDelay>
 		<subordinationAbnormalType>POISON</subordinationAbnormalType>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 	</skill>
 	<skill id="5707" toLevel="1" name="Paralysis">
 		<!-- Paralyzed and unable to move momentarily. -->
@@ -211,9 +207,13 @@
 			<value level="2">83</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">57</value>
-			<value level="2">74</value>
+			<value level="1">46</value>
+			<value level="2">59</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">11</value>
+			<value level="2">15</value>
+		</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
 		<effects>
 			<effect name="MagicalDamage">
@@ -221,7 +221,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5709" toLevel="2" name="Whirlpool">
+	<skill id="5709" toLevel="2" name="Whirlpool Pit">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -244,9 +244,13 @@
 			<value level="2">83</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">44</value>
-			<value level="2">74</value>
+			<value level="1">35</value>
+			<value level="2">59</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">9</value>
+			<value level="2">15</value>
+		</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
 		<effects>
 			<effect name="PhysicalDamage">
@@ -286,7 +290,7 @@
 		</effects>
 	</skill>
 	<skill id="5711" toLevel="1" name="Power of Rage">
-		<!-- P. Atk. is greatly increased because of rage. -->
+		<!-- Greatly enhances attack skills. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -302,7 +306,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>61</magicLevel>
-		<mpConsume>57</mpConsume>
+		<mpConsume>46</mpConsume>
+		<mpInitialConsume>11</mpInitialConsume>
 		<reuseDelay>8000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 	</skill>
@@ -332,7 +337,7 @@
 		</effects>
 	</skill>
 	<skill id="5713" toLevel="5" name="Energy Ditch">
-		<!-- Has been given minions' M. Atk. Recovery bonus increased. -->
+		<!-- Increases HP Recovery Rate from your servitor's magic powers. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -408,7 +413,7 @@
 		</effects>
 	</skill>
 	<skill id="5716" toLevel="1" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -890,7 +895,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5730" toLevel="6" name="Made Fireball">
+	<skill id="5730" toLevel="6" name="Create Fireball">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -917,7 +922,7 @@
 			<value level="3">55</value>
 			<value level="4">58</value>
 			<value level="5">60</value>
-			<value level="6">61</value>
+			<value level="6">62</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">11</value>
@@ -925,7 +930,7 @@
 			<value level="3">14</value>
 			<value level="4">15</value>
 			<value level="5">15</value>
-			<value level="6">16</value>
+			<value level="6">15</value>
 		</mpInitialConsume>
 		<reuseDelay>8000</reuseDelay>
 		<effects>
@@ -967,7 +972,7 @@
 			<value level="3">55</value>
 			<value level="4">58</value>
 			<value level="5">60</value>
-			<value level="6">61</value>
+			<value level="6">62</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">11</value>
@@ -975,7 +980,7 @@
 			<value level="3">14</value>
 			<value level="4">15</value>
 			<value level="5">15</value>
-			<value level="6">16</value>
+			<value level="6">15</value>
 		</mpInitialConsume>
 		<effects>
 			<effect name="MagicalDamage">
@@ -1027,7 +1032,7 @@
 			<value level="3">55</value>
 			<value level="4">58</value>
 			<value level="5">60</value>
-			<value level="6">61</value>
+			<value level="6">62</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">11</value>
@@ -1035,7 +1040,7 @@
 			<value level="3">14</value>
 			<value level="4">15</value>
 			<value level="5">15</value>
-			<value level="6">16</value>
+			<value level="6">15</value>
 		</mpInitialConsume>
 		<reuseDelay>15000</reuseDelay>
 		<effects>
@@ -1052,7 +1057,7 @@
 		</effects>
 	</skill>
 	<skill id="5733" toLevel="6" name="Fear of Steward">
-		<!-- Afflicted with Fear and moving against own will momentarily. -->
+		<!-- The target runs away in fear. -->
 		<icon>icon.skill1092</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1086,7 +1091,7 @@
 			<value level="3">55</value>
 			<value level="4">58</value>
 			<value level="5">60</value>
-			<value level="6">61</value>
+			<value level="6">62</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">11</value>
@@ -1094,10 +1099,10 @@
 			<value level="3">14</value>
 			<value level="4">15</value>
 			<value level="5">15</value>
-			<value level="6">16</value>
+			<value level="6">15</value>
 		</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
-		<trait>DERANGEMENT</trait>
+		<trait>FEAR</trait>
 		<effects>
 			<effect name="MagicalDamage">
 				<power>
@@ -1140,7 +1145,7 @@
 			<value level="3">55</value>
 			<value level="4">58</value>
 			<value level="5">60</value>
-			<value level="6">61</value>
+			<value level="6">62</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">11</value>
@@ -1148,7 +1153,7 @@
 			<value level="3">14</value>
 			<value level="4">15</value>
 			<value level="5">15</value>
-			<value level="6">16</value>
+			<value level="6">15</value>
 		</mpInitialConsume>
 		<reuseDelay>8000</reuseDelay>
 		<effects>
@@ -1164,8 +1169,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5735" toLevel="6" name="Curse of Steward">
-		<!-- Momentarily inflicts Sleep on the target. Decrease probability of additional sleep state while effects last. -->
+	<skill id="5735" toLevel="6" name="Steward's Curse">
+		<!-- Momentarily inflicts Sleep on the target. The target cannot be affected by any Sleep attacks while the effect is active. -->
 		<icon>icon.skill1069</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1205,7 +1210,7 @@
 			<value level="3">55</value>
 			<value level="4">58</value>
 			<value level="5">60</value>
-			<value level="6">61</value>
+			<value level="6">62</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">11</value>
@@ -1213,7 +1218,7 @@
 			<value level="3">14</value>
 			<value level="4">15</value>
 			<value level="5">15</value>
-			<value level="6">16</value>
+			<value level="6">15</value>
 		</mpInitialConsume>
 		<removedOnDamage>true</removedOnDamage>
 		<reuseDelay>15000</reuseDelay>
@@ -1229,15 +1234,13 @@
 					<value level="6">63</value>
 				</power>
 			</effect>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 			<effect name="DefenceTrait">
 				<SLEEP>100</SLEEP>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5736" toLevel="6" name="Katar Trusting">
+	<skill id="5736" toLevel="6" name="Katar's Trust">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -1277,7 +1280,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5737" toLevel="6" name="Power Stamp">
+	<skill id="5737" toLevel="6" name="Power Strike">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1358,7 +1361,7 @@
 		</effects>
 	</skill>
 	<skill id="5739" toLevel="1" name="Invincibility">
-		<!-- Recently resurrected and temporarily immobile. -->
+		<!-- Resurrects and grants invincibility for some time. -->
 		<icon>icon.skill5739</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1382,14 +1385,6 @@
 				<type>BLOCK_MP</type>
 			</effect>
 			<effect name="DebuffBlock" />
-			<effect name="ResistDispelByCategory">
-				<amount>-100</amount>
-				<slot>ALL</slot>
-			</effect>
-			<effect name="ResistAbnormalByCategory">
-				<amount>-100</amount>
-				<slot>DEBUFF</slot>
-			</effect>
 		</effects>
 	</skill>
 	<skill id="5740" toLevel="1" name="Recovery Pot">
@@ -1476,23 +1471,6 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>99</magicLevel>
 		<specialLevel>-1</specialLevel>
-		<effects>
-			<effect name="DamageBlock">
-				<type>BLOCK_HP</type>
-			</effect>
-			<effect name="DamageBlock">
-				<type>BLOCK_MP</type>
-			</effect>
-			<effect name="DebuffBlock" />
-			<effect name="ResistDispelByCategory">
-				<amount>-100</amount>
-				<slot>ALL</slot>
-			</effect>
-			<effect name="ResistAbnormalByCategory">
-				<amount>-100</amount>
-				<slot>DEBUFF</slot>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="5745" toLevel="12" name="Death Blow">
 		<!-- Level 1: Draws on your HP to summon your strength and unleash a punishing attack. Power 183. -->
@@ -1593,18 +1571,18 @@
 		</effects>
 	</skill>
 	<skill id="5746" toLevel="12" name="Double Attack">
-		<!-- Level 1: Inflicts 2 devastatingly rapid attacks. Power 137. -->
-		<!-- Level 2: Inflicts 2 devastatingly rapid attacks. Power 314. -->
-		<!-- Level 3: Inflicts 2 devastatingly rapid attacks. Power 656. -->
-		<!-- Level 4: Inflicts 2 devastatingly rapid attacks. Power 1249. -->
-		<!-- Level 5: Inflicts 2 devastatingly rapid attacks. Power 2164. -->
-		<!-- Level 6: Inflicts 2 devastatingly rapid attacks. Power 3408. -->
-		<!-- Level 7: Inflicts 2 devastatingly rapid attacks. Power 4878. -->
-		<!-- Level 8: Inflicts 2 devastatingly rapid attacks. Power 5627. -->
-		<!-- Level 9: Inflicts 2 devastatingly rapid attacks. Power 6335. -->
-		<!-- Level 10: Inflicts 2 devastatingly rapid attacks. Power 6960. -->
-		<!-- Level 11: Inflicts 2 devastatingly rapid attacks. Power 7461. -->
-		<!-- Level 12: Inflicts 2 devastatingly rapid attacks. Power 7850. -->
+		<!-- Level 1: Makes two devastatingly rapid attacks. Power 137. -->
+		<!-- Level 2: Makes two devastatingly rapid attacks. Power 314. -->
+		<!-- Level 3: Makes two devastatingly rapid attacks. Power 656. -->
+		<!-- Level 4: Makes two devastatingly rapid attacks. Power 1249. -->
+		<!-- Level 5: Makes two devastatingly rapid attacks. Power 2164. -->
+		<!-- Level 6: Makes two devastatingly rapid attacks. Power 3408. -->
+		<!-- Level 7: Makes two devastatingly rapid attacks. Power 4878. -->
+		<!-- Level 8: Makes two devastatingly rapid attacks. Power 5627. -->
+		<!-- Level 9: Makes two devastatingly rapid attacks. Power 6335. -->
+		<!-- Level 10: Makes two devastatingly rapid attacks. Power 6960. -->
+		<!-- Level 11: Makes two devastatingly rapid attacks. Power 7461. -->
+		<!-- Level 12: Makes two devastatingly rapid attacks. Power 7850. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -1678,18 +1656,18 @@
 		</effects>
 	</skill>
 	<skill id="5747" toLevel="12" name="Spin Attack">
-		<!-- Level 1: Deals damage and shock simultaneously. Momentarily inflicts Stun on the enemy. 55 power. -->
-		<!-- Level 2: Deals damage and shock simultaneously. Momentarily inflicts Stun on the enemy. 126 power. -->
-		<!-- Level 3: Deals damage and shock simultaneously. Momentarily inflicts Stun on the enemy. 263 power. -->
-		<!-- Level 4: Deals damage and shock simultaneously. Momentarily inflicts Stun on the enemy. 500 power. -->
-		<!-- Level 5: Deals damage and shock simultaneously. Momentarily inflicts Stun on the enemy. 866 power. -->
-		<!-- Level 6: Deals damage and shock simultaneously. Momentarily inflicts Stun on the enemy. 1364 power. -->
-		<!-- Level 7: Deals damage and shock simultaneously. Momentarily inflicts Stun on the enemy. 1951 power. -->
-		<!-- Level 8: Deals damage and shock simultaneously. Momentarily inflicts Stun on the enemy. 2251 power. -->
-		<!-- Level 9: Deals damage and shock simultaneously. Momentarily inflicts Stun on the enemy. 2534 power. -->
-		<!-- Level 10: Deals damage and shock simultaneously. Momentarily inflicts Stun on the enemy. 2784 power. -->
-		<!-- Level 11: Deals damage and shock simultaneously. Momentarily inflicts Stun on the enemy. 2985 power. -->
-		<!-- Level 12: Deals damage and shock simultaneously. Momentarily inflicts Stun on the enemy. 3140 power. -->
+		<!-- Level 1: Momentarily stuns an enemy. Power 55. -->
+		<!-- Level 2: Momentarily stuns an enemy. Power 126. -->
+		<!-- Level 3: Momentarily stuns an enemy. Power 263. -->
+		<!-- Level 4: Momentarily stuns an enemy. Power 500. -->
+		<!-- Level 5: Momentarily stuns an enemy. Power 866. -->
+		<!-- Level 6: Momentarily stuns an enemy. Power 1364. -->
+		<!-- Level 7: Momentarily stuns an enemy. Power 1951. -->
+		<!-- Level 8: Momentarily stuns an enemy. Power 2251. -->
+		<!-- Level 9: Momentarily stuns an enemy. Power 2534. -->
+		<!-- Level 10: Momentarily stuns an enemy. Power 2784. -->
+		<!-- Level 11: Momentarily stuns an enemy. Power 2985. -->
+		<!-- Level 12: Momentarily stuns an enemy. Power 3140. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1755,23 +1733,21 @@
 		<effects>
 			<effect name="PhysicalDamage">
 				<power>
-					<value level="1">60</value>
-					<value level="2">136</value>
-					<value level="3">281</value>
-					<value level="4">530</value>
-					<value level="5">910</value>
-					<value level="6">1420</value>
-					<value level="7">2012</value>
-					<value level="8">2310</value>
-					<value level="9">2588</value>
-					<value level="10">2829</value>
-					<value level="11">3018</value>
-					<value level="12">3172</value>
+					<value level="1">55</value>
+					<value level="2">126</value>
+					<value level="3">263</value>
+					<value level="4">500</value>
+					<value level="5">866</value>
+					<value level="6">1364</value>
+					<value level="7">1951</value>
+					<value level="8">2251</value>
+					<value level="9">2534</value>
+					<value level="10">2784</value>
+					<value level="11">2985</value>
+					<value level="12">3140</value>
 				</power>
 			</effect>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="5748" toLevel="12" name="Meteor Shower">
@@ -1843,18 +1819,18 @@
 		<reuseDelay>20000</reuseDelay>
 	</skill>
 	<skill id="5749" toLevel="12" name="Thunder Bolt">
-		<!-- Level 1: Pours forth the power of thunder upon the enemy. Power 18. -->
-		<!-- Level 2: Pours forth the power of thunder upon the enemy. Power 26. -->
-		<!-- Level 3: Pours forth the power of thunder upon the enemy. Power 38. -->
-		<!-- Level 4: Pours forth the power of thunder upon the enemy. Power 52. -->
-		<!-- Level 5: Pours forth the power of thunder upon the enemy. Power 68. -->
-		<!-- Level 6: Pours forth the power of thunder upon the enemy. Power 85. -->
-		<!-- Level 7: Pours forth the power of thunder upon the enemy. Power 102. -->
-		<!-- Level 8: Pours forth the power of thunder upon the enemy. Power 110. -->
-		<!-- Level 9: Pours forth the power of thunder upon the enemy. Power 116. -->
-		<!-- Level 10: Pours forth the power of thunder upon the enemy. Power 122. -->
-		<!-- Level 11: Pours forth the power of thunder upon the enemy. Power 126. -->
-		<!-- Level 12: Pours forth the power of thunder upon the enemy. Power 129. -->
+		<!-- Level 1: Pours the power of thunder upon the enemies at the front. Power 18. -->
+		<!-- Level 2: Pours the power of thunder upon the enemies at the front. Power 26. -->
+		<!-- Level 3: Pours the power of thunder upon the enemies at the front. Power 38. -->
+		<!-- Level 4: Pours the power of thunder upon the enemies at the front. Power 52. -->
+		<!-- Level 5: Pours the power of thunder upon the enemies at the front. Power 68. -->
+		<!-- Level 6: Pours the power of thunder upon the enemies at the front. Power 85. -->
+		<!-- Level 7: Pours the power of thunder upon the enemies at the front. Power 102. -->
+		<!-- Level 8: Pours the power of thunder upon the enemies at the front. Power 110. -->
+		<!-- Level 9: Pours the power of thunder upon the enemies at the front. Power 116. -->
+		<!-- Level 10: Pours the power of thunder upon the enemies at the front. Power 122. -->
+		<!-- Level 11: Pours the power of thunder upon the enemies at the front. Power 126. -->
+		<!-- Level 12: Pours the power of thunder upon the enemies at the front. Power 129. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -1895,7 +1871,7 @@
 		<mpConsume>
 			<value level="1">10</value>
 			<value level="2">16</value>
-			<value level="3">21</value>
+			<value level="3">22</value>
 			<value level="4">28</value>
 			<value level="5">36</value>
 			<value level="6">44</value>
@@ -1903,9 +1879,23 @@
 			<value level="8">55</value>
 			<value level="9">58</value>
 			<value level="10">60</value>
-			<value level="11">61</value>
+			<value level="11">62</value>
 			<value level="12">62</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">3</value>
+			<value level="2">4</value>
+			<value level="3">5</value>
+			<value level="4">7</value>
+			<value level="5">9</value>
+			<value level="6">11</value>
+			<value level="7">13</value>
+			<value level="8">14</value>
+			<value level="9">15</value>
+			<value level="10">15</value>
+			<value level="11">15</value>
+			<value level="12">16</value>
+		</mpInitialConsume>
 		<reuseDelay>5000</reuseDelay>
 		<pveEffects>
 			<effect name="MagicalDamage">
@@ -1944,19 +1934,19 @@
 			</effect>
 		</pvpEffects>
 	</skill>
-	<skill id="5750" toLevel="12" name="Flash">
-		<!-- Level 1: Inflicts a swift magic attack upon contacted enemies nearby. Power 11. -->
-		<!-- Level 2: Inflicts a swift magic attack upon contacted enemies nearby. Power 16. -->
-		<!-- Level 3: Inflicts a swift magic attack upon contacted enemies nearby. Power 23. -->
-		<!-- Level 4: Inflicts a swift magic attack upon contacted enemies nearby. Power 31. -->
-		<!-- Level 5: Inflicts a swift magic attack upon contacted enemies nearby. Power 41. -->
-		<!-- Level 6: Inflicts a swift magic attack upon contacted enemies nearby. Power 51. -->
-		<!-- Level 7: Inflicts a swift magic attack upon contacted enemies nearby. Power 61. -->
-		<!-- Level 8: Inflicts a swift magic attack upon contacted enemies nearby. Power 66. -->
-		<!-- Level 9: Inflicts a swift magic attack upon contacted enemies nearby. Power 70. -->
-		<!-- Level 10: Inflicts a swift magic attack upon contacted enemies nearby. Power 73. -->
-		<!-- Level 11: Inflicts a swift magic attack upon contacted enemies nearby. Power 76. -->
-		<!-- Level 12: Inflicts a swift magic attack upon contacted enemies nearby. Power 78. -->
+	<skill id="5750" toLevel="12" name="Blaze">
+		<!-- Level 1: Inflicts a swift magic attack upon enemies nearby. Power 11. -->
+		<!-- Level 2: Inflicts a swift magic attack upon enemies nearby. Power 16. -->
+		<!-- Level 3: Inflicts a swift magic attack upon enemies nearby. Power 23. -->
+		<!-- Level 4: Inflicts a swift magic attack upon enemies nearby. Power 31. -->
+		<!-- Level 5: Inflicts a swift magic attack upon enemies nearby. Power 41. -->
+		<!-- Level 6: Inflicts a swift magic attack upon enemies nearby. Power 51. -->
+		<!-- Level 7: Inflicts a swift magic attack upon enemies nearby. Power 61. -->
+		<!-- Level 8: Inflicts a swift magic attack upon enemies nearby. Power 66. -->
+		<!-- Level 9: Inflicts a swift magic attack upon enemies nearby. Power 70. -->
+		<!-- Level 10: Inflicts a swift magic attack upon enemies nearby. Power 73. -->
+		<!-- Level 11: Inflicts a swift magic attack upon enemies nearby. Power 76. -->
+		<!-- Level 12: Inflicts a swift magic attack upon enemies nearby. Power 78. -->
 		<icon>icon.skill1417</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -1997,7 +1987,7 @@
 		<mpConsume>
 			<value level="1">10</value>
 			<value level="2">16</value>
-			<value level="3">21</value>
+			<value level="3">22</value>
 			<value level="4">28</value>
 			<value level="5">36</value>
 			<value level="6">44</value>
@@ -2005,9 +1995,23 @@
 			<value level="8">55</value>
 			<value level="9">58</value>
 			<value level="10">60</value>
-			<value level="11">61</value>
+			<value level="11">62</value>
 			<value level="12">62</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">3</value>
+			<value level="2">4</value>
+			<value level="3">5</value>
+			<value level="4">7</value>
+			<value level="5">9</value>
+			<value level="6">11</value>
+			<value level="7">13</value>
+			<value level="8">14</value>
+			<value level="9">15</value>
+			<value level="10">15</value>
+			<value level="11">15</value>
+			<value level="12">16</value>
+		</mpInitialConsume>
 		<reuseDelay>2000</reuseDelay>
 		<pveEffects>
 			<effect name="MagicalDamage">
@@ -2100,7 +2104,7 @@
 		<mpConsume>
 			<value level="1">10</value>
 			<value level="2">16</value>
-			<value level="3">21</value>
+			<value level="3">22</value>
 			<value level="4">28</value>
 			<value level="5">36</value>
 			<value level="6">44</value>
@@ -2108,9 +2112,23 @@
 			<value level="8">55</value>
 			<value level="9">58</value>
 			<value level="10">60</value>
-			<value level="11">61</value>
+			<value level="11">62</value>
 			<value level="12">62</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">3</value>
+			<value level="2">4</value>
+			<value level="3">5</value>
+			<value level="4">7</value>
+			<value level="5">9</value>
+			<value level="6">11</value>
+			<value level="7">13</value>
+			<value level="8">14</value>
+			<value level="9">15</value>
+			<value level="10">15</value>
+			<value level="11">15</value>
+			<value level="12">16</value>
+		</mpInitialConsume>
 		<reuseDelay>5000</reuseDelay>
 		<pveEffects>
 			<effect name="MagicalDamage">
@@ -2214,8 +2232,22 @@
 			<value level="12">95</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">10</value>
-			<value level="2">16</value>
+			<value level="1">38</value>
+			<value level="2">62</value>
+			<value level="3">84</value>
+			<value level="4">111</value>
+			<value level="5">143</value>
+			<value level="6">176</value>
+			<value level="7">207</value>
+			<value level="8">220</value>
+			<value level="9">231</value>
+			<value level="10">239</value>
+			<value level="11">244</value>
+			<value level="12">248</value>
+		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">9</value>
+			<value level="2">15</value>
 			<value level="3">21</value>
 			<value level="4">28</value>
 			<value level="5">36</value>
@@ -2226,7 +2258,7 @@
 			<value level="10">60</value>
 			<value level="11">61</value>
 			<value level="12">62</value>
-		</mpConsume>
+		</mpInitialConsume>
 		<reuseDelay>20000</reuseDelay>
 		<pveEffects>
 			<effect name="MagicalDamage">
@@ -2279,7 +2311,7 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>99</magicLevel>
-		<mpConsume>52</mpConsume>
+		<mpConsume>260</mpConsume>
 		<specialLevel>-1</specialLevel>
 	</skill>
 	<skill id="5754" toLevel="1" name="Presentation - Adiantum Round Fighter">
@@ -2359,16 +2391,8 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>73</magicLevel>
 	</skill>
-	<skill id="5760" toLevel="9" name="Critical Hit">
-		<!-- Level 1: Increases Critical Rate and Atk. Spd. Improves chance of a critical hit from range attacks. Effect 1. -->
-		<!-- Level 2: Increases Critical Rate and Atk. Spd. Improves chance of a critical hit from range attacks. Effect 2. -->
-		<!-- Level 3: Increases Critical Rate and Atk. Spd. Improves chance of a critical hit from range attacks. Effect 3. -->
-		<!-- Level 4: Increases Critical Rate and Atk. Spd. Improves chance of a critical hit from range attacks. Effect 4. -->
-		<!-- Level 5: Increases Critical Rate and Atk. Spd. Improves chance of a critical hit from range attacks. Effect 5. -->
-		<!-- Level 6: Increases Critical Rate and Atk. Spd. Improves chance of a critical hit from range attacks. Effect 6. -->
-		<!-- Level 7: Increases Critical Rate and Atk. Spd. Improves chance of a critical hit from range attacks. Effect 7. -->
-		<!-- Level 8: Increases Critical Rate and Atk. Spd. Improves chance of a critical hit from range attacks. Effect 8. -->
-		<!-- Level 9: Increases Critical Rate and Atk. Spd. Improves chance of a critical hit from range attacks. Effect 9. -->
+	<skill id="5760" toLevel="9" name="Critical Strike">
+		<!-- P. Critical Rate +30%, Atk. Spd. +33%. Allows you to gather energy for powerful long-ranged attacks from critical basic hits. -->
 		<icon>icon.skill5760</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2394,7 +2418,7 @@
 		<magicLevel>85</magicLevel>
 	</skill>
 	<skill id="5761" toLevel="2" name="Power Strike">
-		<!-- Strong pounding attack. -->
+		<!-- A powerful attack. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -2439,7 +2463,7 @@
 		<specialLevel>-1</specialLevel>
 	</skill>
 	<skill id="5763" toLevel="1" name="Wink">
-		<!-- See the summoned spirit perform cute tricks. -->
+		<!-- See the summoned agathion perform cute tricks. -->
 		<icon>icon.skill_agathion_cute</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -2474,9 +2498,10 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>95</magicLevel>
-		<mpConsume>43</mpConsume>
+		<mpConsume>34</mpConsume>
+		<mpInitialConsume>9</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
-		<trait>DERANGEMENT</trait>
+		<trait>FEAR</trait>
 	</skill>
 	<skill id="5765" toLevel="1" name="Naia Sprout">
 		<icon>icon.skill0000</icon>
@@ -2587,7 +2612,8 @@
 			<value level="11">90</value>
 			<value level="12">95</value>
 		</magicLevel>
-		<mpConsume>39</mpConsume>
+		<mpConsume>31</mpConsume>
+		<mpInitialConsume>8</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
 	</skill>
 	<skill id="5770" toLevel="12" name="not_used">
@@ -2615,11 +2641,12 @@
 			<value level="11">90</value>
 			<value level="12">95</value>
 		</magicLevel>
-		<mpConsume>39</mpConsume>
+		<mpConsume>31</mpConsume>
+		<mpInitialConsume>8</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
 	</skill>
 	<skill id="5771" toLevel="1" name="Buff Control">
-		<!-- Limits to prevent a buff upon the master. -->
+		<!-- Blocks applying buffs to the master. -->
 		<icon>icon.action113</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2636,7 +2663,7 @@
 		<specialLevel>-1</specialLevel>
 	</skill>
 	<skill id="5772" toLevel="1" name="Surrender to Fire">
-		<!-- Fire Resistance decreases and Water Resistance increases momentarily. Effect 4. -->
+		<!-- Fire Resistance decreases and Water Resistance increases momentarily. -->
 		<icon>icon.skill4279_new</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2655,7 +2682,7 @@
 		<specialLevel>-1</specialLevel>
 	</skill>
 	<skill id="5773" toLevel="1" name="Surrender to Water">
-		<!-- Water Resistance decreases and Fire Resistance increases momentarily. Effect 4. -->
+		<!-- Fire Resistance decreases and Water Resistance increases momentarily. -->
 		<icon>icon.skill4280_new</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2672,30 +2699,6 @@
 		<magicLevel>-1</magicLevel>
 		<reuseDelay>8000</reuseDelay>
 		<specialLevel>-1</specialLevel>
-	</skill>
-	<skill id="5774" toLevel="2" name="Replenish Pailaka Reward Vitality">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>TARGET</targetType>
-		<affectScope>SINGLE</affectScope>
-		<castRange>900</castRange>
-		<effectPoint>100</effectPoint>
-		<effectRange>1400</effectRange>
-		<hitCancelTime>0</hitCancelTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<conditions>
-			<condition name="CanUseVitalityIncreaseItem" />
-		</conditions>
-		<effects>
-			<effect name="VitalityPointUp">
-				<value>
-					<value level="1">10000</value>
-					<value level="2">20000</value>
-				</value>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="5775" toLevel="1" name="Greater Blessing of Pathfinder">
 		<!-- The Pathfinder's blessing. All battle abilities are increased. -->
@@ -2717,14 +2720,14 @@
 		<specialLevel>-1</specialLevel>
 	</skill>
 	<skill id="5776" toLevel="1" name="Raid Boss">
-		<!-- Lost Warden: Kamaloka - Leader of those who watch over the Labyrinth of the Abyss. He watches over those inside Kamaloka to make sure they properly perform their roles. -->
+		<!-- Lost Warden (Kamaloka) - The leader of those who watch over the Labyrinth of the Abyss. His job is to make sure they properly perform their roles in Kamaloka. -->
 		<icon>icon.skillraid</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="5777" toLevel="1" name="Raid Boss">
-		<!-- Lost Captain: Kamaloka - Leader of those who guard the Labyrinth of the Abyss. They protect Kamaloka from all enemies to try to infiltrate Kamaloka. -->
+		<!-- Lost Captain (Kamaloka) - The leader of those who guard the Labyrinth of the Abyss. They protect Kamaloka from enemies. -->
 		<icon>icon.skillraid</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -2872,36 +2875,6 @@
 			</condition>
 		</passiveConditions>
 	</skill>
-	<skill id="5780" toLevel="9" name="Agathion Collection">
-		<!-- The summoned Spirit collects the essence of the Seeds of Infinity and Destruction. -->
-		<icon>icon.skill_agathion_cute</icon>
-		<operateType>CA1</operateType>
-		<targetType>TARGET</targetType>
-		<affectScope>SINGLE</affectScope>
-		<castRange>100</castRange>
-		<channelingStart>1</channelingStart>
-		<channelingTickInterval>5.8</channelingTickInterval>
-		<effectPoint>-1</effectPoint>
-		<effectRange>400</effectRange>
-		<hitTime>6000</hitTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>10000</reuseDelay>
-		<conditions>
-			<condition name="OpNeedAgathion" />
-			<condition name="OpTargetNpc">
-				<npcIds>
-					<item>18678</item>
-					<item>18679</item>
-					<item>18680</item>
-					<item>18681</item>
-					<item>18682</item>
-					<item>18683</item>
-				</npcIds>
-			</condition>
-		</conditions>
-	</skill>
 	<skill id="5781" toLevel="1" name="Presentation - Lindvior Approach">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
@@ -3036,7 +3009,7 @@
 		<magicLevel>85</magicLevel>
 	</skill>
 	<skill id="5794" toLevel="1" name="Decrease Speed">
-		<!-- Speed decreases momentarily. Effect 3. -->
+		<!-- Momentarily the target's Speed -30%. -->
 		<icon>icon.skill1160</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -3058,11 +3031,13 @@
 		<lvlBonusRate>2</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>83</magicLevel>
-		<mpConsume>74</mpConsume>
+		<mpConsume>59</mpConsume>
+		<mpInitialConsume>15</mpInitialConsume>
 		<reuseDelay>3000</reuseDelay>
+		<trait>SUPPRESSION</trait>
 	</skill>
 	<skill id="5795" toLevel="1" name="Poison">
-		<!-- Poisons the target, causing them to lose 66 HP every second for 30 seconds. -->
+		<!-- Poisons the target, causing them to lose 66 HP every sec. for 30 sec. -->
 		<icon>icon.skill4035</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -3082,13 +3057,14 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>83</magicLevel>
-		<mpConsume>74</mpConsume>
+		<mpConsume>59</mpConsume>
+		<mpInitialConsume>15</mpInitialConsume>
 		<reuseDelay>3000</reuseDelay>
 		<subordinationAbnormalType>POISON</subordinationAbnormalType>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 	</skill>
 	<skill id="5796" toLevel="1" name="Decrease Speed">
-		<!-- Speed decreases momentarily. Effect 3. -->
+		<!-- Momentarily the target's Speed -30%. -->
 		<icon>icon.skill1160</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -3112,8 +3088,10 @@
 		<lvlBonusRate>2</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>83</magicLevel>
-		<mpConsume>74</mpConsume>
+		<mpConsume>59</mpConsume>
+		<mpInitialConsume>15</mpInitialConsume>
 		<reuseDelay>3000</reuseDelay>
+		<trait>SUPPRESSION</trait>
 	</skill>
 	<skill id="5797" toLevel="1" name="Bursting Flame">
 		<icon>icon.skill0000</icon>
@@ -3133,7 +3111,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>80</magicLevel>
-		<mpConsume>109</mpConsume>
+		<mpConsume>87</mpConsume>
+		<mpInitialConsume>22</mpInitialConsume>
 		<reuseDelay>4000</reuseDelay>
 	</skill>
 	<skill id="5798" toLevel="1" name="Fireball">
@@ -3151,11 +3130,12 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>80</magicLevel>
-		<mpConsume>73</mpConsume>
+		<mpConsume>58</mpConsume>
+		<mpInitialConsume>15</mpInitialConsume>
 		<reuseDelay>4000</reuseDelay>
 	</skill>
 	<skill id="5799" toLevel="1" name="Bleed">
-		<!-- Causes the target to bleed and lose 78 HP every second for 20 seconds. -->
+		<!-- Causes the target to bleed and lose 78 HP every sec. for 20 sec. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -3180,6 +3160,6 @@
 		<mpConsume>165</mpConsume>
 		<reuseDelay>6000</reuseDelay>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 	</skill>
 </list>

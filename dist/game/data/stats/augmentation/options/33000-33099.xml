@@ -1,97 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../xsd/optionsData.xsd">
-	<option id="33000" name="option_id_33000">
-		<!-- When Aquamarine Lv. 4 or higher is equipped, Max MP +10% -->
-		<passive_skill id="35007" level="2" />
-	</option>
-	<option id="33001" name="option_id_33001">
-		<!-- When Aquamarine Lv. 4 or higher is equipped, Max MP +20% -->
-		<passive_skill id="35007" level="3" />
-	</option>
-	<option id="33002" name="option_id_33002">
-		<!-- When Diamond Lv. 4 or higher is equipped, P. Def. +283 -->
-		<passive_skill id="35008" level="1" />
-	</option>
-	<option id="33003" name="option_id_33003">
-		<!-- When Diamond Lv. 4 or higher is equipped, P. Def. +567 -->
-		<passive_skill id="35008" level="2" />
-	</option>
-	<option id="33004" name="option_id_33004">
-		<!-- When Diamond Lv. 4 or higher is equipped, P. Def. +945 -->
-		<passive_skill id="35008" level="3" />
-	</option>
-	<option id="33005" name="option_id_33005">
-		<!-- When Pearl Lv. 4 or higher is equipped, M. Def. +283 -->
-		<passive_skill id="35009" level="1" />
-	</option>
-	<option id="33006" name="option_id_33006">
-		<!-- When Pearl Lv. 4 or higher is equipped, M. Def. +328 -->
-		<passive_skill id="35009" level="2" />
-	</option>
-	<option id="33007" name="option_id_33007">
-		<!-- When Pearl Lv. 4 or higher is equipped, M. Def. +548 -->
-		<passive_skill id="35009" level="3" />
-	</option>
-	<option id="33008" name="option_id_33008">
-		<!-- When Tanzanite Lv. 4 or higher is equipped, Received Damage -1% -->
-		<passive_skill id="35010" level="1" />
-	</option>
-	<option id="33009" name="option_id_33009">
-		<!-- When Tanzanite Lv. 4 or higher is equipped, Received Damage -2% -->
-		<passive_skill id="35010" level="2" />
-	</option>
-	<option id="33010" name="option_id_33010">
-		<!-- When Tanzanite Lv. 4 or higher is equipped, Received Damage -3% -->
-		<passive_skill id="35010" level="3" />
-	</option>
-	<option id="33011" name="option_id_33011">
-		<!-- When Garnet Lv. 4 or higher is equipped, Max HP +2% -->
-		<passive_skill id="35011" level="1" />
-	</option>
-	<option id="33012" name="option_id_33012">
-		<!-- When Garnet Lv. 4 or higher is equipped, Max HP +5% -->
-		<passive_skill id="35011" level="2" />
-	</option>
-	<option id="33013" name="option_id_33013">
-		<!-- When Garnet Lv. 4 or higher is equipped, Max HP +10% -->
-		<passive_skill id="35011" level="3" />
-	</option>
-	<option id="33014" name="option_id_33014">
-		<!-- When Vital Stone Lv. 4 or higher is equipped, Vitality Bonus XP +1% -->
-		<passive_skill id="35012" level="1" />
-	</option>
-	<option id="33015" name="option_id_33015">
-		<!-- When Vital Stone Lv. 4 or higher is equipped, Vitality Bonus XP +2% -->
-		<passive_skill id="35012" level="2" />
-	</option>
-	<option id="33016" name="option_id_33016">
-		<!-- When Vital Stone Lv. 4 or higher is equipped, Vitality Bonus XP +5% -->
-		<passive_skill id="35012" level="3" />
-	</option>
-	<option id="33017" name="option_id_33017">
-		<!-- When Red Cat's Eye Lv. 4 or higher is equipped, P. Skill Power +1% -->
-		<passive_skill id="35013" level="1" />
-	</option>
-	<option id="33018" name="option_id_33018">
-		<!-- When Red Cat's Eye Lv. 4 or higher is equipped, P. Skill Power +2% -->
-		<passive_skill id="35013" level="2" />
-	</option>
-	<option id="33019" name="option_id_33019">
-		<!-- When Red Cat's Eye Lv. 4 or higher is equipped, P. Skill Power +5% -->
-		<passive_skill id="35013" level="3" />
-	</option>
-	<option id="33020" name="option_id_33020">
-		<!-- When Blue Cat's Eye Lv. 4 or higher is equipped, M. Skill Power +1% -->
-		<passive_skill id="35014" level="1" />
-	</option>
-	<option id="33021" name="option_id_33021">
-		<!-- When Blue Cat's Eye Lv. 4 or higher is equipped, M. Skill Power +2% -->
-		<passive_skill id="35014" level="2" />
-	</option>
-	<option id="33022" name="option_id_33022">
-		<!-- When Blue Cat's Eye Lv. 4 or higher is equipped, M. Skill Power +5% -->
-		<passive_skill id="35014" level="3" />
-	</option>
 	<option id="33023" name="option_id_33023">
 	</option>
 	<option id="33024" name="option_id_33024">
@@ -157,28 +65,6 @@
 	<option id="33054" name="option_id_33054">
 	</option>
 	<option id="33055" name="option_id_33055">
-	</option>
-	<option id="33056" name="option_id_33056">
-	</option>
-	<option id="33057" name="option_id_33057">
-	</option>
-	<option id="33058" name="option_id_33058">
-	</option>
-	<option id="33059" name="option_id_33059">
-	</option>
-	<option id="33060" name="option_id_33060">
-	</option>
-	<option id="33061" name="option_id_33061">
-	</option>
-	<option id="33062" name="option_id_33062">
-	</option>
-	<option id="33063" name="option_id_33063">
-	</option>
-	<option id="33064" name="option_id_33064">
-	</option>
-	<option id="33065" name="option_id_33065">
-	</option>
-	<option id="33066" name="option_id_33066">
 	</option>
 	<option id="33067" name="option_id_33067">
 	</option>

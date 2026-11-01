@@ -1,237 +1,258 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/items.xsd">
 	<item id="200" name="Sage's Staff" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ Divine Templars/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_sages_staff_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;46;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="WOOD" />
 		<set name="weight" val="1000" />
-		<set name="price" val="660860" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
+		<set name="price" val="4300000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="TWO_HAND_MAGIC_BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">135</stat>
-			<stat type="mAtk">111</stat>
+			<stat type="mAtk">122</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">325</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50399" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="201" name="Club of Nature" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_club_of_nature_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="WOOD" />
 		<set name="weight" val="1100" />
-		<set name="price" val="660860" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
+		<set name="price" val="4300000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="is_magic_weapon" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="ONE_HAND_MAGIC_BLUNT_WEAPON" />
 		<stats>
 			<stat type="pAtk">111</stat>
-			<stat type="mAtk">101</stat>
+			<stat type="mAtk">111</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50397" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="202" name="Mace of Underworld" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_mace_of_underworld_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1090" />
-		<set name="price" val="660860" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
+		<set name="price" val="4300000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="ONE_HAND_MAGIC_BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">111</stat>
-			<stat type="mAtk">101</stat>
+			<stat type="mAtk">111</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">379</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50397" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="203" name="Pa'agrio Axe" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ Divine Templars/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_paagrio_axe_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;46;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="196" />
+		<set name="crystal_count" val="1912" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="BLOOD_STEEL" />
 		<set name="weight" val="990" />
-		<set name="price" val="735540" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
+		<set name="price" val="4780000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="TWO_HAND_MAGIC_BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">141</stat>
-			<stat type="mAtk">114</stat>
+			<stat type="mAtk">125</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">325</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50399" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="204" name="Deadman's Staff" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ Divine Templars/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_deadmans_staff_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;46;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="252" />
+		<set name="crystal_count" val="2452" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="BONE" />
 		<set name="weight" val="1010" />
-		<set name="price" val="942700" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
+		<set name="price" val="6130000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="TWO_HAND_MAGIC_BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">152</stat>
-			<stat type="mAtk">122</stat>
+			<stat type="mAtk">134</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">325</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50399" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="205" name="Ghoul's Staff" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ Divine Templars/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_ghouls_staff_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;46;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="252" />
+		<set name="crystal_count" val="2452" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="BONE" />
 		<set name="weight" val="1000" />
-		<set name="price" val="942700" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
+		<set name="price" val="6130000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="TWO_HAND_MAGIC_BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">152</stat>
-			<stat type="mAtk">122</stat>
+			<stat type="mAtk">134</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">325</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50399" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="206" name="Demon's Staff" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ Divine Templars/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_demons_staff_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;46;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="252" />
+		<set name="crystal_count" val="2452" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="WOOD" />
 		<set name="weight" val="990" />
-		<set name="price" val="942700" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
+		<set name="price" val="6130000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="TWO_HAND_MAGIC_BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">152</stat>
-			<stat type="mAtk">122</stat>
+			<stat type="mAtk">134</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">325</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50399" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
-	<item id="207" name="Staff of Phantom" type="Weapon">
-		<set name="icon" val="icon.weapon_apprentices_staff_i00" />
+	<item id="207" name="Staff of Phantom" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;46;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="155" />
+		<set name="crystal_count" val="2452" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="ORIHARUKON" />
 		<set name="weight" val="980" />
-		<set name="price" val="1736000" />
+		<set name="price" val="8680000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="TWO_HAND_MAGIC_BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
@@ -241,25 +262,25 @@
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">325</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
-	<item id="208" name="Staff of Seal" type="Weapon">
-		<set name="icon" val="icon.weapon_apprentices_staff_i00" />
+	<item id="208" name="Staff of Seal" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;46;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="155" />
+		<set name="crystal_count" val="2452" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="WOOD" />
 		<set name="weight" val="970" />
-		<set name="price" val="1736000" />
+		<set name="price" val="8680000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="TWO_HAND_MAGIC_BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
@@ -269,25 +290,25 @@
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">325</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
-	<item id="209" name="Corroded Divine Staff" type="Weapon">
-		<set name="icon" val="icon.weapon_apprentices_staff_i00" />
+	<item id="209" name="Divine Staff" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;46;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="233" />
+		<set name="crystal_count" val="2452" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="WOOD" />
 		<set name="weight" val="960" />
-		<set name="price" val="2620000" />
+		<set name="price" val="13100000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="TWO_HAND_MAGIC_BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
@@ -297,56 +318,59 @@
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">325</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
 	<item id="210" name="Staff of Evil Spirits" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ Divine Templars/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_staff_of_evil_sprit_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;46;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="180" />
+		<set name="crystal_count" val="1746" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="WOOD" />
 		<set name="weight" val="930" />
-		<set name="price" val="2018280" />
+		<set name="price" val="13100000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="is_magic_weapon" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="TWO_HAND_MAGIC_BLUNT_WEAPON" />
 		<stats>
 			<stat type="pAtk">189</stat>
-			<stat type="mAtk">145</stat>
+			<stat type="mAtk">163</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">325</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50399" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
-	<item id="211" name="Corroded Staff of Nobility" type="Weapon">
-		<set name="icon" val="icon.weapon_apprentices_staff_i00" />
+	<item id="211" name="Staff of Nobility" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;46;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="233" />
+		<set name="crystal_count" val="1746" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="WOOD" />
 		<set name="weight" val="910" />
-		<set name="price" val="2620000" />
+		<set name="price" val="13100000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="TWO_HAND_MAGIC_BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
@@ -356,19 +380,19 @@
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">325</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
 	<item id="212" name="Dasparion's Staff" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ Divine Templars/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dasparions_staff_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;46;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="751" />
+		<set name="crystal_count" val="1128" />
 		<set name="crystal_type" val="A" />
 		<set name="material" val="ADAMANTAITE" />
 		<set name="weight" val="920" />
@@ -379,27 +403,36 @@
 		<set name="commissionItemType" val="TWO_HAND_MAGIC_BLUNT_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">207</stat>
-			<stat type="mAtk">157</stat>
+			<stat type="mAtk">178</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">325</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50399" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+			<skill id="50406" level="1" type="ON_BLESSING" type_value="5" /> <!-- Blessing Effect: +5 A-grade Weapon -->
+			<skill id="50407" level="1" type="ON_BLESSING" type_value="6" /> <!-- Blessing Effect: +6 A-grade Weapon -->
+			<skill id="50408" level="1" type="ON_BLESSING" type_value="7" /> <!-- Blessing Effect: +7 A-grade Weapon -->
+			<skill id="50409" level="1" type="ON_BLESSING" type_value="8" /> <!-- Blessing Effect: +8 A-grade Weapon -->
+			<skill id="50410" level="1" type="ON_BLESSING" type_value="9" /> <!-- Blessing Effect: +9 A-grade Weapon -->
+			<skill id="50411" level="1" type="ON_BLESSING" type_value="10" /> <!-- Blessing Effect: +10 A-grade Weapon -->
+		</skills>
 	</item>
 	<item id="213" name="Branch of the Mother Tree" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ Divine Templars/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_worldtrees_branch_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BLUNT" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="1106" />
+		<set name="crystal_count" val="1659" />
 		<set name="crystal_type" val="A" />
 		<set name="material" val="WOOD" />
 		<set name="weight" val="900" />
@@ -408,49 +441,31 @@
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="is_magic_weapon" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="TWO_HAND_MAGIC_BLUNT_WEAPON" />
 		<stats>
 			<stat type="pAtk">226</stat>
-			<stat type="mAtk">167</stat>
+			<stat type="mAtk">190</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">325</stat>
-			<stat type="randomDamage">20</stat>
+			<stat type="randomDamage">19</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
-	</item>
-	<item id="214" name="Corroded Staff" type="Weapon">
-		<set name="icon" val="icon.weapon_imperial_staff_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="BLUNT" />
-		<set name="bodypart" val="lrhand" />
-		<set name="damage_range" val="0;0;46;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="1129" />
-		<set name="crystal_type" val="S" />
-		<set name="material" val="WOOD" />
-		<set name="weight" val="910" />
-		<set name="price" val="35300000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="TWO_HAND_MAGIC_BLUNT_WEAPON" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<stats>
-			<stat type="pAtk">245</stat>
-			<stat type="mAtk">162</stat>
-			<stat type="critRate">6</stat>
-			<stat type="accCombat">8</stat>
-			<stat type="pAtkSpd">325</stat>
-			<stat type="randomDamage">20</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
+		<skills>
+			<skill id="50399" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+			<skill id="50406" level="1" type="ON_BLESSING" type_value="5" /> <!-- Blessing Effect: +5 A-grade Weapon -->
+			<skill id="50407" level="1" type="ON_BLESSING" type_value="6" /> <!-- Blessing Effect: +6 A-grade Weapon -->
+			<skill id="50408" level="1" type="ON_BLESSING" type_value="7" /> <!-- Blessing Effect: +7 A-grade Weapon -->
+			<skill id="50409" level="1" type="ON_BLESSING" type_value="8" /> <!-- Blessing Effect: +8 A-grade Weapon -->
+			<skill id="50410" level="1" type="ON_BLESSING" type_value="9" /> <!-- Blessing Effect: +9 A-grade Weapon -->
+			<skill id="50411" level="1" type="ON_BLESSING" type_value="10" /> <!-- Blessing Effect: +10 A-grade Weapon -->
+		</skills>
 	</item>
 	<item id="215" name="Doom Dagger" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_doomed_dagger_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
@@ -459,7 +474,7 @@
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1130" />
-		<set name="price" val="1920" />
+		<set name="price" val="12500" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
@@ -475,6 +490,7 @@
 		</stats>
 	</item>
 	<item id="216" name="Dirk" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dirk_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
@@ -483,9 +499,9 @@
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1130" />
-		<set name="price" val="8320" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="54100" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
 		<stats>
@@ -499,6 +515,7 @@
 		</stats>
 	</item>
 	<item id="217" name="Shining Knife" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_shining_knife_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
@@ -507,9 +524,9 @@
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="MITHRIL" />
 		<set name="weight" val="1120" />
-		<set name="price" val="21000" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="136000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
 		<stats>
@@ -523,6 +540,7 @@
 		</stats>
 	</item>
 	<item id="218" name="Throwing Knife" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_throw_knife_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
@@ -531,9 +549,9 @@
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1120" />
-		<set name="price" val="21000" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="136000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
 		<stats>
@@ -547,6 +565,7 @@
 		</stats>
 	</item>
 	<item id="219" name="Sword Breaker" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_sword_breaker_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
@@ -555,9 +574,9 @@
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1110" />
-		<set name="price" val="37600" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="244000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
 		<stats>
@@ -571,22 +590,25 @@
 		</stats>
 	</item>
 	<item id="220" name="Crafted Dagger" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_handiwork_dagger_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="78" />
+		<set name="crystal_count" val="743" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="CHRYSOLITE" />
 		<set name="weight" val="1100" />
-		<set name="price" val="63000" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="409000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">35</stat>
 			<stat type="mAtk">26</stat>
@@ -598,22 +620,25 @@
 		</stats>
 	</item>
 	<item id="221" name="Assassin Knife" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_assassin_knife_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="78" />
+		<set name="crystal_count" val="743" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1100" />
-		<set name="price" val="63000" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="409000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">35</stat>
 			<stat type="mAtk">26</stat>
@@ -625,22 +650,25 @@
 		</stats>
 	</item>
 	<item id="222" name="Poniard Dagger" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dirk_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="122" />
+		<set name="crystal_count" val="1170" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1090" />
-		<set name="price" val="99100" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="644000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="DAGGER" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">45</stat>
 			<stat type="mAtk">32</stat>
@@ -652,22 +680,25 @@
 		</stats>
 	</item>
 	<item id="223" name="Kukuri" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_kukuri_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="183" />
+		<set name="crystal_count" val="1758" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1080" />
-		<set name="price" val="148700" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="967000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">56</stat>
 			<stat type="mAtk">39</stat>
@@ -679,22 +710,25 @@
 		</stats>
 	</item>
 	<item id="224" name="Maingauche" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_maingauche_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="265" />
+		<set name="crystal_count" val="2545" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1070" />
-		<set name="price" val="214800" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
+		<set name="price" val="1400000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">69</stat>
 			<stat type="mAtk">47</stat>
@@ -706,22 +740,25 @@
 		</stats>
 	</item>
 	<item id="225" name="Mithril Dagger" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_mithril_dagger_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="342" />
+		<set name="crystal_count" val="3272" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="MITHRIL" />
 		<set name="weight" val="1060" />
-		<set name="price" val="277400" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
+		<set name="price" val="1800000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">80</stat>
 			<stat type="mAtk">54</stat>
@@ -733,117 +770,93 @@
 		</stats>
 	</item>
 	<item id="226" name="Cursed Dagger" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_cursed_dagger_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="MITHRIL" />
 		<set name="weight" val="1040" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="DAGGER" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">94</stat>
-			<stat type="mAtk">61</stat>
+			<stat type="mAtk">67</stat>
 			<stat type="critRate">12</stat>
 			<stat type="accCombat">-3.75</stat>
 			<stat type="pAtkSpd">433</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50402" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="227" name="Stiletto" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_stiletto_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="118" />
+		<set name="crystal_count" val="1148" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1030" />
-		<set name="price" val="441940" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="2870000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">107</stat>
-			<stat type="mAtk">68</stat>
+			<stat type="mAtk">74</stat>
 			<stat type="critRate">12</stat>
 			<stat type="accCombat">-3.75</stat>
 			<stat type="pAtkSpd">433</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50402" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="228" name="Crystal Dagger" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_crystal_dagger_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="252" />
+		<set name="crystal_count" val="2452" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="CRYSTAL" />
 		<set name="weight" val="1000" />
-		<set name="price" val="942700" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
-		<set name="isAppearanceable" val="true" />
-		<set name="commissionItemType" val="DAGGER" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
-		<stats>
-			<stat type="pAtk">136</stat>
-			<stat type="mAtk">83</stat>
-			<stat type="critRate">12</stat>
-			<stat type="accCombat">-3.75</stat>
-			<stat type="pAtkSpd">433</stat>
-			<stat type="randomDamage">5</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="229" name="Kris" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
-		<set name="icon" val="icon.weapon_kris_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="DAGGER" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="MITHRIL" />
-		<set name="weight" val="980" />
-		<set name="price" val="1336100" />
+		<set name="price" val="6130000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="DAGGER" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
-			<stat type="pAtk">153</stat>
+			<stat type="pAtk">136</stat>
 			<stat type="mAtk">91</stat>
 			<stat type="critRate">12</stat>
 			<stat type="accCombat">-3.75</stat>
@@ -851,163 +864,217 @@
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50402" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
-	<item id="230" name="Needle Wolverine" type="Weapon">
+	<item id="229" name="Kris" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
+		<set name="icon" val="icon.weapon_kris_i00" />
+		<set name="default_action" val="EQUIP" />
+		<set name="weapon_type" val="DAGGER" />
+		<set name="bodypart" val="rhand" />
+		<set name="damage_range" val="0;0;40;120" />
+		<set name="immediate_effect" val="true" />
+		<set name="crystal_count" val="1157" />
+		<set name="crystal_type" val="B" />
+		<set name="material" val="MITHRIL" />
+		<set name="weight" val="980" />
+		<set name="price" val="8680000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
+		<set name="enchant_enabled" val="true" />
+		<set name="isAppearanceable" val="true" />
+		<set name="commissionItemType" val="DAGGER" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
+		<stats>
+			<stat type="pAtk">153</stat>
+			<stat type="mAtk">102</stat>
+			<stat type="critRate">12</stat>
+			<stat type="accCombat">-3.75</stat>
+			<stat type="pAtkSpd">433</stat>
+			<stat type="randomDamage">5</stat>
+			<stat type="pAtkRange">40</stat>
+		</stats>
+		<skills>
+			<skill id="50402" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
+	</item>
+	<item id="230" name="Wolverine Fang" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_needle_wolverine_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1040" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">94</stat>
-			<stat type="mAtk">61</stat>
+			<stat type="mAtk">67</stat>
 			<stat type="critRate">12</stat>
 			<stat type="accCombat">-3.75</stat>
 			<stat type="pAtkSpd">433</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50402" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="231" name="Grace Dagger" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_grace_dagger_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1020" />
-		<set name="price" val="660860" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
+		<set name="price" val="4300000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">122</stat>
-			<stat type="mAtk">76</stat>
+			<stat type="mAtk">83</stat>
 			<stat type="critRate">12</stat>
 			<stat type="accCombat">-3.75</stat>
 			<stat type="pAtkSpd">433</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50402" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="232" name="Dark Elven Dagger" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_darkelven_dagger_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1050" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="DAGGER" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">94</stat>
-			<stat type="mAtk">61</stat>
+			<stat type="mAtk">67</stat>
 			<stat type="critRate">12</stat>
 			<stat type="accCombat">-3.75</stat>
 			<stat type="pAtkSpd">433</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50402" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="233" name="Dark Screamer" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dark_screamer_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1010" />
-		<set name="price" val="660860" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
+		<set name="price" val="4300000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">122</stat>
-			<stat type="mAtk">76</stat>
+			<stat type="mAtk">83</stat>
 			<stat type="critRate">12</stat>
 			<stat type="accCombat">-3.75</stat>
 			<stat type="pAtkSpd">433</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50402" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="234" name="Demon's Dagger" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_demons_sword_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="180" />
+		<set name="crystal_count" val="1746" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="BLOOD_STEEL" />
 		<set name="weight" val="970" />
-		<set name="price" val="2018280" />
+		<set name="price" val="13100000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="DAGGER" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">170</stat>
-			<stat type="mAtk">99</stat>
+			<stat type="mAtk">111</stat>
 			<stat type="critRate">12</stat>
 			<stat type="accCombat">-3.75</stat>
 			<stat type="pAtkSpd">433</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50402" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="235" name="Bloody Orchid" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_bloody_orchid_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="751" />
+		<set name="crystal_count" val="1128" />
 		<set name="crystal_type" val="A" />
 		<set name="material" val="BLOOD_STEEL" />
 		<set name="weight" val="960" />
@@ -1017,27 +1084,36 @@
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">186</stat>
-			<stat type="mAtk">107</stat>
+			<stat type="mAtk">121</stat>
 			<stat type="critRate">12</stat>
 			<stat type="accCombat">-3.75</stat>
 			<stat type="pAtkSpd">433</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50402" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+			<skill id="50406" level="1" type="ON_BLESSING" type_value="5" /> <!-- Blessing Effect: +5 A-grade Weapon -->
+			<skill id="50407" level="1" type="ON_BLESSING" type_value="6" /> <!-- Blessing Effect: +6 A-grade Weapon -->
+			<skill id="50408" level="1" type="ON_BLESSING" type_value="7" /> <!-- Blessing Effect: +7 A-grade Weapon -->
+			<skill id="50409" level="1" type="ON_BLESSING" type_value="8" /> <!-- Blessing Effect: +8 A-grade Weapon -->
+			<skill id="50410" level="1" type="ON_BLESSING" type_value="9" /> <!-- Blessing Effect: +9 A-grade Weapon -->
+			<skill id="50411" level="1" type="ON_BLESSING" type_value="10" /> <!-- Blessing Effect: +10 A-grade Weapon -->
+		</skills>
 	</item>
 	<item id="236" name="Soul Separator" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_soul_separator_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="1106" />
+		<set name="crystal_count" val="1659" />
 		<set name="crystal_type" val="A" />
 		<set name="material" val="ORIHARUKON" />
 		<set name="weight" val="950" />
@@ -1047,63 +1123,48 @@
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="DAGGER" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">203</stat>
-			<stat type="mAtk">114</stat>
+			<stat type="mAtk">129</stat>
 			<stat type="critRate">12</stat>
 			<stat type="accCombat">-3.75</stat>
 			<stat type="pAtkSpd">433</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
-	</item>
-	<item id="237" name="Corroded Dragon's Tooth" type="Weapon">
-		<set name="icon" val="icon.weapon_angel_slayer_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="DAGGER" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="1129" />
-		<set name="crystal_type" val="S" />
-		<set name="material" val="BONE" />
-		<set name="weight" val="950" />
-		<set name="price" val="35300000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="commissionItemType" val="DAGGER" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pAtk">220</stat>
-			<stat type="mAtk">121</stat>
-			<stat type="critRate">12</stat>
-			<stat type="accCombat">-3.75</stat>
-			<stat type="pAtkSpd">433</stat>
-			<stat type="randomDamage">5</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
+		<skills>
+			<skill id="50402" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+			<skill id="50406" level="1" type="ON_BLESSING" type_value="5" /> <!-- Blessing Effect: +5 A-grade Weapon -->
+			<skill id="50407" level="1" type="ON_BLESSING" type_value="6" /> <!-- Blessing Effect: +6 A-grade Weapon -->
+			<skill id="50408" level="1" type="ON_BLESSING" type_value="7" /> <!-- Blessing Effect: +7 A-grade Weapon -->
+			<skill id="50409" level="1" type="ON_BLESSING" type_value="8" /> <!-- Blessing Effect: +8 A-grade Weapon -->
+			<skill id="50410" level="1" type="ON_BLESSING" type_value="9" /> <!-- Blessing Effect: +9 A-grade Weapon -->
+			<skill id="50411" level="1" type="ON_BLESSING" type_value="10" /> <!-- Blessing Effect: +10 A-grade Weapon -->
+		</skills>
 	</item>
 	<item id="238" name="Dagger of Mana" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dagger_of_mana_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="183" />
+		<set name="crystal_count" val="1758" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="750" />
-		<set name="price" val="148700" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="967000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">45</stat>
 			<stat type="mAtk">52</stat>
@@ -1115,23 +1176,26 @@
 		</stats>
 	</item>
 	<item id="239" name="Mystic Knife" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_mystic_knife_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="183" />
+		<set name="crystal_count" val="1758" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="760" />
-		<set name="price" val="148700" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="967000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">45</stat>
 			<stat type="mAtk">52</stat>
@@ -1143,23 +1207,26 @@
 		</stats>
 	</item>
 	<item id="240" name="Conjurer's Knife" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_conjure_knife_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="183" />
+		<set name="crystal_count" val="1758" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="750" />
-		<set name="price" val="148700" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="967000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">45</stat>
 			<stat type="mAtk">52</stat>
@@ -1170,24 +1237,27 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
-	<item id="241" name="Shilen Knife" type="Weapon">
+	<item id="241" name="Shillien Knife" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_knife_o'_silenus_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="183" />
+		<set name="crystal_count" val="1758" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="BRONZE" />
 		<set name="weight" val="750" />
-		<set name="price" val="148700" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="967000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">45</stat>
 			<stat type="mAtk">52</stat>
@@ -1199,68 +1269,75 @@
 		</stats>
 	</item>
 	<item id="242" name="Soulfire Dirk" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dagger_of_magicflame_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DAGGER" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="118" />
+		<set name="crystal_count" val="1148" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="750" />
-		<set name="price" val="441940" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="DAGGER" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_magic_weapon" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
-		<stats>
-			<stat type="pAtk">86</stat>
-			<stat type="mAtk">91</stat>
-			<stat type="critRate">12</stat>
-			<stat type="accCombat">-3.75</stat>
-			<stat type="pAtkSpd">433</stat>
-			<stat type="randomDamage">5</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="243" name="Twilight Knife" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
-		<set name="icon" val="icon.weapon_hell_knife_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="DAGGER" />
-		<set name="bodypart" val="rhand" />
-		<set name="damage_range" val="0;0;40;120" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="BLOOD_STEEL" />
-		<set name="weight" val="740" />
-		<set name="price" val="1336100" />
+		<set name="price" val="2870000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="DAGGER" />
 		<set name="isAppearanceable" val="true" />
 		<set name="is_magic_weapon" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
-			<stat type="pAtk">122</stat>
-			<stat type="mAtk">122</stat>
+			<stat type="pAtk">86</stat>
+			<stat type="mAtk">100</stat>
 			<stat type="critRate">12</stat>
 			<stat type="accCombat">-3.75</stat>
 			<stat type="pAtkSpd">433</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50402" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
-	<item id="244" name="Elven Fighter Fist" type="Weapon">
+	<item id="243" name="Twilight Knife" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ High Elves/ Wargs/ Samurais></font> -->
+		<set name="icon" val="icon.weapon_hell_knife_i00" />
+		<set name="default_action" val="EQUIP" />
+		<set name="weapon_type" val="DAGGER" />
+		<set name="bodypart" val="rhand" />
+		<set name="damage_range" val="0;0;40;120" />
+		<set name="immediate_effect" val="true" />
+		<set name="crystal_count" val="1157" />
+		<set name="crystal_type" val="B" />
+		<set name="material" val="BLOOD_STEEL" />
+		<set name="weight" val="740" />
+		<set name="price" val="8680000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
+		<set name="enchant_enabled" val="true" />
+		<set name="commissionItemType" val="DAGGER" />
+		<set name="isAppearanceable" val="true" />
+		<set name="is_magic_weapon" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
+		<stats>
+			<stat type="pAtk">122</stat>
+			<stat type="mAtk">137</stat>
+			<stat type="critRate">12</stat>
+			<stat type="accCombat">-3.75</stat>
+			<stat type="pAtkSpd">433</stat>
+			<stat type="randomDamage">5</stat>
+			<stat type="pAtkRange">40</stat>
+		</stats>
+		<skills>
+			<skill id="50402" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
+	</item>
+	<item id="244" name="Elven Fighter Fist" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. -->
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
@@ -1268,7 +1345,7 @@
 		<set name="material" val="LEATHER" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="5" />
+		<set name="price" val="22" />
 		<stats>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
@@ -1277,7 +1354,8 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
-	<item id="245" name="Dark Fighter Fist" type="Weapon">
+	<item id="245" name="Dark Fighter Fist" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. -->
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
@@ -1285,7 +1363,7 @@
 		<set name="material" val="LEATHER" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="7" />
+		<set name="price" val="33" />
 		<stats>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
@@ -1294,7 +1372,8 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
-	<item id="246" name="Human Fighter Fist" type="Weapon">
+	<item id="246" name="Human Fighter Fist" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. -->
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
@@ -1302,7 +1381,7 @@
 		<set name="material" val="LEATHER" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="9" />
+		<set name="price" val="44" />
 		<stats>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
@@ -1311,7 +1390,8 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
-	<item id="247" name="Dwarven Fighter Fist" type="Weapon">
+	<item id="247" name="Dwarven Fighter Fist" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. -->
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
@@ -1319,7 +1399,7 @@
 		<set name="material" val="LEATHER" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="12" />
+		<set name="price" val="56" />
 		<stats>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
@@ -1328,7 +1408,8 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
-	<item id="248" name="Orc Fighter Fist" type="Weapon">
+	<item id="248" name="Orc Fighter Fist" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. -->
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
@@ -1336,7 +1417,7 @@
 		<set name="material" val="LEATHER" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="14" />
+		<set name="price" val="67" />
 		<stats>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
@@ -1345,7 +1426,8 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
-	<item id="249" name="Elven Mystic Fist" type="Weapon">
+	<item id="249" name="Elven Wizard Fist" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. -->
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
@@ -1353,7 +1435,7 @@
 		<set name="material" val="LEATHER" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="3" />
+		<set name="price" val="11" />
 		<stats>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
@@ -1362,7 +1444,8 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
-	<item id="250" name="Dark Mystic Fist" type="Weapon">
+	<item id="250" name="Dark Wizard Fist" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. -->
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
@@ -1370,7 +1453,7 @@
 		<set name="material" val="LEATHER" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="5" />
+		<set name="price" val="22" />
 		<stats>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
@@ -1379,7 +1462,8 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
-	<item id="251" name="Human Mystic Fist" type="Weapon">
+	<item id="251" name="Human Wizard Fist" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. -->
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
@@ -1387,7 +1471,7 @@
 		<set name="material" val="LEATHER" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="7" />
+		<set name="price" val="33" />
 		<stats>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
@@ -1396,7 +1480,8 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
-	<item id="252" name="Orc Shaman Fist" type="Weapon">
+	<item id="252" name="Orc Shaman Fist" additionalName="Not Available" type="Weapon">
+		<!-- The item is not available. -->
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="rhand" />
 		<set name="damage_range" val="0;0;40;120" />
@@ -1404,7 +1489,7 @@
 		<set name="material" val="LEATHER" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="9" />
+		<set name="price" val="44" />
 		<stats>
 			<stat type="critRate">8</stat>
 			<stat type="pAtkSpd">379</stat>
@@ -1413,6 +1498,7 @@
 		</stats>
 	</item>
 	<item id="253" name="Spiked Gloves" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_spike_glove_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
@@ -1421,7 +1507,7 @@
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="1590" />
-		<set name="price" val="118" />
+		<set name="price" val="768" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
@@ -1437,6 +1523,7 @@
 		</stats>
 	</item>
 	<item id="254" name="Iron Gloves" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_iron_glove_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
@@ -1445,7 +1532,7 @@
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1580" />
-		<set name="price" val="1920" />
+		<set name="price" val="12500" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
@@ -1461,6 +1548,7 @@
 		</stats>
 	</item>
 	<item id="255" name="Fox Claw Gloves" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_foxs_nail_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
@@ -1469,9 +1557,9 @@
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1560" />
-		<set name="price" val="8320" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="54100" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<stats>
@@ -1485,6 +1573,7 @@
 		</stats>
 	</item>
 	<item id="256" name="Cestus" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_vipers_canine_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
@@ -1493,9 +1582,9 @@
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1570" />
-		<set name="price" val="21000" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="136000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<stats>
@@ -1509,6 +1598,7 @@
 		</stats>
 	</item>
 	<item id="257" name="Viper Fang" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_vipers_canine_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
@@ -1517,9 +1607,9 @@
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1560" />
-		<set name="price" val="37600" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="244000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<stats>
@@ -1533,22 +1623,25 @@
 		</stats>
 	</item>
 	<item id="258" name="Bagh-Nakh" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_baghnakh_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;32;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="78" />
+		<set name="crystal_count" val="743" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1540" />
-		<set name="price" val="63000" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="409000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">49</stat>
 			<stat type="mAtk">26</stat>
@@ -1559,23 +1652,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
-	<item id="259" name="Single-Edged Jamadhr" type="Weapon">
+	<item id="259" name="Single-edged Jamadhr" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_single-edged_jamadhr_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;32;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="122" />
+		<set name="crystal_count" val="1170" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1550" />
-		<set name="price" val="99100" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="644000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">62</stat>
 			<stat type="mAtk">32</stat>
@@ -1586,23 +1682,26 @@
 			<stat type="pAtkRange">40</stat>
 		</stats>
 	</item>
-	<item id="260" name="Triple-Edged Jamadhr" type="Weapon">
+	<item id="260" name="Triple-edged Jamadhr" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_triple-edged_jamadhr_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;32;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="183" />
+		<set name="crystal_count" val="1758" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1540" />
-		<set name="price" val="148700" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="967000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">78</stat>
 			<stat type="mAtk">39</stat>
@@ -1614,22 +1713,25 @@
 		</stats>
 	</item>
 	<item id="261" name="Bich'Hwa" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_bichhwa_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;32;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="265" />
+		<set name="crystal_count" val="2545" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1510" />
-		<set name="price" val="214800" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
+		<set name="price" val="1400000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">96</stat>
 			<stat type="mAtk">47</stat>
@@ -1641,22 +1743,25 @@
 		</stats>
 	</item>
 	<item id="262" name="Scallop Jamadhr" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_scallop_jamadhr_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;32;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="342" />
+		<set name="crystal_count" val="3272" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1520" />
-		<set name="price" val="277400" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
+		<set name="price" val="1800000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">112</stat>
 			<stat type="mAtk">54</stat>
@@ -1668,114 +1773,93 @@
 		</stats>
 	</item>
 	<item id="263" name="Chakram" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_chakram_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;32;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1490" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">130</stat>
-			<stat type="mAtk">61</stat>
+			<stat type="mAtk">67</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="264" name="Pata" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_chakram_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;42;90" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="140" />
+		<set name="crystal_count" val="1044" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1440" />
-		<set name="price" val="1566000" />
+		<set name="price" val="7830000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">204</stat>
-			<stat type="mAtk">89</stat>
+			<stat type="mAtk">100</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="265" name="Fisted Blade" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_fist_blade_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;40;90" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1480" />
-		<set name="price" val="660860" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
+		<set name="price" val="4300000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">169</stat>
-			<stat type="mAtk">76</stat>
-			<stat type="critRate">6</stat>
-			<stat type="accCombat">8</stat>
-			<stat type="pAtkSpd">325</stat>
-			<stat type="randomDamage">5</stat>
-			<stat type="pAtkRange">40</stat>
-		</stats>
-	</item>
-	<item id="266" name="Great Pata" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
-		<set name="icon" val="icon.weapon_great_pata_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="DUALFIST" />
-		<set name="bodypart" val="lrhand" />
-		<set name="damage_range" val="0;0;46;90" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="252" />
-		<set name="crystal_type" val="C" />
-		<set name="material" val="CHRYSOLITE" />
-		<set name="weight" val="1460" />
-		<set name="price" val="942700" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
-		<set name="enchant_enabled" val="true" />
-		<set name="isAppearanceable" val="true" />
-		<set name="commissionItemType" val="FIST_WEAPON" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
-		<stats>
-			<stat type="pAtk">190</stat>
 			<stat type="mAtk">83</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
@@ -1783,29 +1867,32 @@
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
-	<item id="267" name="Arthro Nail" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
-		<set name="icon" val="icon.weapon_arthro_nail_i00" />
+	<item id="266" name="Great Pata" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Samurais></font> -->
+		<set name="icon" val="icon.weapon_great_pata_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
 		<set name="bodypart" val="lrhand" />
-		<set name="damage_range" val="0;0;52;90" />
+		<set name="damage_range" val="0;0;46;90" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="BLOOD_STEEL" />
-		<set name="weight" val="1420" />
-		<set name="price" val="1336100" />
+		<set name="crystal_count" val="2452" />
+		<set name="crystal_type" val="C" />
+		<set name="material" val="CHRYSOLITE" />
+		<set name="weight" val="1460" />
+		<set name="price" val="6130000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
-			<stat type="pAtk">213</stat>
+			<stat type="pAtk">190</stat>
 			<stat type="mAtk">91</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
@@ -1813,46 +1900,85 @@
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
-	<item id="268" name="Bellion Cestus" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
-		<set name="icon" val="icon.weapon_bellion_cestus_i00" />
+	<item id="267" name="Arthro Nail" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Samurais></font> -->
+		<set name="icon" val="icon.weapon_arthro_nail_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
 		<set name="bodypart" val="lrhand" />
-		<set name="damage_range" val="0;0;32;120" />
+		<set name="damage_range" val="0;0;52;90" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="180" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
-		<set name="material" val="MITHRIL" />
-		<set name="weight" val="1390" />
-		<set name="price" val="2018280" />
+		<set name="material" val="BLOOD_STEEL" />
+		<set name="weight" val="1420" />
+		<set name="price" val="8680000" />
 		<set name="soulshots" val="1" />
 		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="FIST_WEAPON" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
-			<stat type="pAtk">236</stat>
-			<stat type="mAtk">99</stat>
+			<stat type="pAtk">213</stat>
+			<stat type="mAtk">102</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
+	</item>
+	<item id="268" name="Bellion Cestus" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Samurais></font> -->
+		<set name="icon" val="icon.weapon_bellion_cestus_i00" />
+		<set name="default_action" val="EQUIP" />
+		<set name="weapon_type" val="DUALFIST" />
+		<set name="bodypart" val="lrhand" />
+		<set name="damage_range" val="0;0;32;120" />
+		<set name="immediate_effect" val="true" />
+		<set name="crystal_count" val="1746" />
+		<set name="crystal_type" val="B" />
+		<set name="material" val="MITHRIL" />
+		<set name="weight" val="1390" />
+		<set name="price" val="13100000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
+		<set name="enchant_enabled" val="true" />
+		<set name="isAppearanceable" val="true" />
+		<set name="commissionItemType" val="FIST_WEAPON" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
+		<stats>
+			<stat type="pAtk">236</stat>
+			<stat type="mAtk">111</stat>
+			<stat type="critRate">6</stat>
+			<stat type="accCombat">8</stat>
+			<stat type="pAtkSpd">325</stat>
+			<stat type="randomDamage">5</stat>
+			<stat type="pAtkRange">40</stat>
+		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="269" name="Blood Tornado" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_blood_tornado_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;32;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="751" />
+		<set name="crystal_count" val="1128" />
 		<set name="crystal_type" val="A" />
 		<set name="material" val="BLOOD_STEEL" />
 		<set name="weight" val="1370" />
@@ -1862,27 +1988,36 @@
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">259</stat>
-			<stat type="mAtk">107</stat>
+			<stat type="mAtk">121</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+			<skill id="50406" level="1" type="ON_BLESSING" type_value="5" /> <!-- Blessing Effect: +5 A-grade Weapon -->
+			<skill id="50407" level="1" type="ON_BLESSING" type_value="6" /> <!-- Blessing Effect: +6 A-grade Weapon -->
+			<skill id="50408" level="1" type="ON_BLESSING" type_value="7" /> <!-- Blessing Effect: +7 A-grade Weapon -->
+			<skill id="50409" level="1" type="ON_BLESSING" type_value="8" /> <!-- Blessing Effect: +8 A-grade Weapon -->
+			<skill id="50410" level="1" type="ON_BLESSING" type_value="9" /> <!-- Blessing Effect: +9 A-grade Weapon -->
+			<skill id="50411" level="1" type="ON_BLESSING" type_value="10" /> <!-- Blessing Effect: +10 A-grade Weapon -->
+		</skills>
 	</item>
 	<item id="270" name="Dragon Grinder" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dragon_grinder_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="DUALFIST" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;32;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="1106" />
+		<set name="crystal_count" val="1659" />
 		<set name="crystal_type" val="A" />
 		<set name="material" val="ADAMANTAITE" />
 		<set name="weight" val="1350" />
@@ -1892,30 +2027,39 @@
 		<set name="commissionItemType" val="FIST_WEAPON" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">282</stat>
-			<stat type="mAtk">114</stat>
+			<stat type="mAtk">129</stat>
 			<stat type="critRate">6</stat>
 			<stat type="accCombat">8</stat>
 			<stat type="pAtkSpd">325</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">40</stat>
 		</stats>
+		<skills>
+			<skill id="50403" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+			<skill id="50406" level="1" type="ON_BLESSING" type_value="5" /> <!-- Blessing Effect: +5 A-grade Weapon -->
+			<skill id="50407" level="1" type="ON_BLESSING" type_value="6" /> <!-- Blessing Effect: +6 A-grade Weapon -->
+			<skill id="50408" level="1" type="ON_BLESSING" type_value="7" /> <!-- Blessing Effect: +7 A-grade Weapon -->
+			<skill id="50409" level="1" type="ON_BLESSING" type_value="8" /> <!-- Blessing Effect: +8 A-grade Weapon -->
+			<skill id="50410" level="1" type="ON_BLESSING" type_value="9" /> <!-- Blessing Effect: +9 A-grade Weapon -->
+			<skill id="50411" level="1" type="ON_BLESSING" type_value="10" /> <!-- Blessing Effect: +10 A-grade Weapon -->
+		</skills>
 	</item>
 	<item id="271" name="Hunting Bow" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_hunting_bow_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BOW" />
 		<set name="bodypart" val="lrhand" />
-		<set name="damage_range" val="0;0;10;0" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="WOOD" />
 		<set name="weight" val="1910" />
-		<set name="price" val="8320" />
-		<set name="soulshots" val="6" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="54100" />
+		<set name="soulshots" val="2" />
+		<set name="spiritshots" val="1" />
 		<set name="mp_consume" val="1" />
 		<set name="commissionItemType" val="BOW" />
 		<set name="isAppearanceable" val="true" />
@@ -1931,17 +2075,17 @@
 		</stats>
 	</item>
 	<item id="272" name="Forest Bow" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_short_bow_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BOW" />
 		<set name="bodypart" val="lrhand" />
-		<set name="damage_range" val="0;0;10;0" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="WOOD" />
 		<set name="weight" val="1900" />
-		<set name="price" val="21000" />
-		<set name="soulshots" val="7" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="136000" />
+		<set name="soulshots" val="2" />
+		<set name="spiritshots" val="1" />
 		<set name="mp_consume" val="1" />
 		<set name="commissionItemType" val="BOW" />
 		<set name="isAppearanceable" val="true" />
@@ -1957,17 +2101,17 @@
 		</stats>
 	</item>
 	<item id="273" name="Compound Bow" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_composition_bow_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BOW" />
 		<set name="bodypart" val="lrhand" />
-		<set name="damage_range" val="0;0;10;0" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1880" />
-		<set name="price" val="37600" />
-		<set name="soulshots" val="7" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="244000" />
+		<set name="soulshots" val="2" />
+		<set name="spiritshots" val="1" />
 		<set name="mp_consume" val="1" />
 		<set name="commissionItemType" val="BOW" />
 		<set name="isAppearanceable" val="true" />
@@ -1983,25 +2127,27 @@
 		</stats>
 	</item>
 	<item id="274" name="Reinforced Bow" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_strengthening_bow_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BOW" />
 		<set name="bodypart" val="lrhand" />
-		<set name="damage_range" val="0;0;10;0" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="78" />
+		<set name="crystal_count" val="743" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1870" />
-		<set name="price" val="63000" />
+		<set name="price" val="409000" />
 		<set name="change_weaponId" val="9212" />
-		<set name="soulshots" val="6" />
-		<set name="spiritshots" val="2" />
+		<set name="soulshots" val="2" />
+		<set name="spiritshots" val="1" />
 		<set name="mp_consume" val="2" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="BOW" />
 		<set name="isAppearanceable" val="true" />
 		<set name="reuse_delay" val="1500" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">82</stat>
 			<stat type="mAtk">26</stat>
@@ -2013,55 +2159,59 @@
 		</stats>
 	</item>
 	<item id="275" name="Longbow" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_long_bow_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BOW" />
 		<set name="bodypart" val="lrhand" />
-		<set name="damage_range" val="0;0;10;0" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="122" />
+		<set name="crystal_count" val="1170" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1830" />
-		<set name="price" val="99100" />
+		<set name="price" val="644000" />
 		<set name="change_weaponId" val="9217" />
-		<set name="soulshots" val="6" />
-		<set name="spiritshots" val="2" />
+		<set name="soulshots" val="2" />
+		<set name="spiritshots" val="1" />
 		<set name="mp_consume" val="2" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="BOW" />
 		<set name="isAppearanceable" val="true" />
 		<set name="reuse_delay" val="820" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">114</stat>
 			<stat type="mAtk">35</stat>
 			<stat type="critRate">12</stat>
 			<stat type="accCombat">-3.75</stat>
-			<stat type="pAtkSpd">227</stat>
+			<stat type="pAtkSpd">293</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">500</stat>
 		</stats>
 	</item>
 	<item id="276" name="Elven Bow" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_elven_bow_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BOW" />
 		<set name="bodypart" val="lrhand" />
-		<set name="damage_range" val="0;0;10;0" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="122" />
+		<set name="crystal_count" val="1170" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="MITHRIL" />
 		<set name="weight" val="1850" />
-		<set name="price" val="99100" />
+		<set name="price" val="644000" />
 		<set name="change_weaponId" val="9995" />
-		<set name="soulshots" val="6" />
-		<set name="spiritshots" val="2" />
+		<set name="soulshots" val="2" />
+		<set name="spiritshots" val="1" />
 		<set name="mp_consume" val="2" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="BOW" />
 		<set name="isAppearanceable" val="true" />
 		<set name="reuse_delay" val="1500" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">105</stat>
 			<stat type="mAtk">32</stat>
@@ -2073,25 +2223,27 @@
 		</stats>
 	</item>
 	<item id="277" name="Dark Elven Bow" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dark_elven_bow_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BOW" />
 		<set name="bodypart" val="lrhand" />
-		<set name="damage_range" val="0;0;10;0" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="122" />
+		<set name="crystal_count" val="1170" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1830" />
-		<set name="price" val="99100" />
+		<set name="price" val="644000" />
 		<set name="change_weaponId" val="9996" />
-		<set name="soulshots" val="6" />
-		<set name="spiritshots" val="2" />
+		<set name="soulshots" val="2" />
+		<set name="spiritshots" val="1" />
 		<set name="mp_consume" val="2" />
 		<set name="enchant_enabled" val="true" />
 		<set name="reuse_delay" val="1500" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="BOW" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">105</stat>
 			<stat type="mAtk">32</stat>
@@ -2103,25 +2255,27 @@
 		</stats>
 	</item>
 	<item id="278" name="Gastraphetes" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_gastraphetes_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BOW" />
 		<set name="bodypart" val="lrhand" />
-		<set name="damage_range" val="0;0;10;0" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="183" />
+		<set name="crystal_count" val="1758" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1840" />
-		<set name="price" val="148700" />
+		<set name="price" val="967000" />
 		<set name="change_weaponId" val="9221" />
-		<set name="soulshots" val="8" />
-		<set name="spiritshots" val="2" />
+		<set name="soulshots" val="2" />
+		<set name="spiritshots" val="1" />
 		<set name="mp_consume" val="2" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="BOW" />
 		<set name="isAppearanceable" val="true" />
 		<set name="reuse_delay" val="1500" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">132</stat>
 			<stat type="mAtk">39</stat>
@@ -2133,55 +2287,59 @@
 		</stats>
 	</item>
 	<item id="279" name="Reinforced Longbow" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_strengthening_long_bow_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BOW" />
 		<set name="bodypart" val="lrhand" />
-		<set name="damage_range" val="0;0;10;0" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="265" />
+		<set name="crystal_count" val="2545" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1820" />
-		<set name="price" val="214800" />
+		<set name="price" val="1400000" />
 		<set name="change_weaponId" val="9224" />
-		<set name="soulshots" val="10" />
-		<set name="spiritshots" val="3" />
+		<set name="soulshots" val="2" />
+		<set name="spiritshots" val="1" />
 		<set name="mp_consume" val="2" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="BOW" />
 		<set name="isAppearanceable" val="true" />
 		<set name="reuse_delay" val="820" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">179</stat>
 			<stat type="mAtk">51</stat>
 			<stat type="critRate">12</stat>
 			<stat type="accCombat">-3.75</stat>
-			<stat type="pAtkSpd">227</stat>
+			<stat type="pAtkSpd">293</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">500</stat>
 		</stats>
 	</item>
 	<item id="280" name="Light Bow" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_cyclone_bow_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BOW" />
 		<set name="bodypart" val="lrhand" />
-		<set name="damage_range" val="0;0;10;0" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="342" />
+		<set name="crystal_count" val="3272" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1810" />
-		<set name="price" val="277400" />
+		<set name="price" val="1800000" />
 		<set name="change_weaponId" val="9227" />
-		<set name="soulshots" val="10" />
-		<set name="spiritshots" val="3" />
+		<set name="soulshots" val="2" />
+		<set name="spiritshots" val="1" />
 		<set name="mp_consume" val="2" />
 		<set name="enchant_enabled" val="true" />
 		<set name="reuse_delay" val="1500" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="BOW" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">191</stat>
 			<stat type="mAtk">54</stat>
@@ -2193,245 +2351,262 @@
 		</stats>
 	</item>
 	<item id="281" name="Crystallized Ice Bow" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_crystallized_ice_bow_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BOW" />
 		<set name="bodypart" val="lrhand" />
-		<set name="damage_range" val="0;0;10;0" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="CRYSTAL" />
 		<set name="weight" val="1790" />
-		<set name="price" val="352580" />
+		<set name="price" val="2290000" />
 		<set name="change_weaponId" val="9236" />
-		<set name="soulshots" val="8" />
-		<set name="spiritshots" val="2" />
+		<set name="soulshots" val="2" />
+		<set name="spiritshots" val="1" />
 		<set name="mp_consume" val="3" />
 		<set name="enchant_enabled" val="true" />
 		<set name="reuse_delay" val="1500" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="BOW" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">220</stat>
-			<stat type="mAtk">61</stat>
+			<stat type="mAtk">67</stat>
 			<stat type="critRate">12</stat>
 			<stat type="accCombat">-3.75</stat>
 			<stat type="pAtkSpd">293</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">500</stat>
 		</stats>
+		<skills>
+			<skill id="50401" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="282" name="Elemental Bow" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_elemental_bow_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BOW" />
 		<set name="bodypart" val="lrhand" />
-		<set name="damage_range" val="0;0;10;0" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="118" />
+		<set name="crystal_count" val="1148" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1770" />
-		<set name="price" val="441940" />
+		<set name="price" val="2870000" />
 		<set name="change_weaponId" val="9256" />
-		<set name="soulshots" val="8" />
-		<set name="spiritshots" val="2" />
+		<set name="soulshots" val="2" />
+		<set name="spiritshots" val="1" />
 		<set name="mp_consume" val="3" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="BOW" />
 		<set name="isAppearanceable" val="true" />
 		<set name="reuse_delay" val="820" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">277</stat>
-			<stat type="mAtk">75</stat>
+			<stat type="mAtk">82</stat>
 			<stat type="critRate">12</stat>
 			<stat type="accCombat">-3.75</stat>
-			<stat type="pAtkSpd">227</stat>
+			<stat type="pAtkSpd">293</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">500</stat>
 		</stats>
+		<skills>
+			<skill id="50401" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="283" name="Akat Longbow" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_akat_long_bow_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BOW" />
 		<set name="bodypart" val="lrhand" />
-		<set name="damage_range" val="0;0;10;0" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="177" />
+		<set name="crystal_count" val="1720" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="HORN" />
 		<set name="weight" val="1740" />
-		<set name="price" val="660860" />
+		<set name="price" val="4300000" />
 		<set name="change_weaponId" val="9288" />
-		<set name="soulshots" val="9" />
-		<set name="spiritshots" val="3" />
+		<set name="soulshots" val="2" />
+		<set name="spiritshots" val="1" />
 		<set name="mp_consume" val="3" />
 		<set name="enchant_enabled" val="true" />
 		<set name="reuse_delay" val="820" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="BOW" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">316</stat>
-			<stat type="mAtk">84</stat>
+			<stat type="mAtk">92</stat>
 			<stat type="critRate">12</stat>
 			<stat type="accCombat">-3.75</stat>
-			<stat type="pAtkSpd">227</stat>
+			<stat type="pAtkSpd">293</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">500</stat>
 		</stats>
+		<skills>
+			<skill id="50401" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="284" name="Dark Elven Longbow" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dark_elven_long_bow_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BOW" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;10;0" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
+		<set name="crystal_count" val="1157" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="ORIHARUKON" />
 		<set name="weight" val="1720" />
-		<set name="price" val="1336100" />
+		<set name="price" val="8680000" />
 		<set name="change_weaponId" val="9312" />
-		<set name="soulshots" val="3" />
+		<set name="soulshots" val="2" />
 		<set name="spiritshots" val="1" />
 		<set name="mp_consume" val="4" />
 		<set name="enchant_enabled" val="true" />
 		<set name="reuse_delay" val="820" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="BOW" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">397</stat>
-			<stat type="mAtk">100</stat>
-			<stat type="critRate">12</stat>
-			<stat type="accCombat">-3.75</stat>
-			<stat type="pAtkSpd">227</stat>
-			<stat type="randomDamage">5</stat>
-			<stat type="pAtkRange">500</stat>
-		</stats>
-	</item>
-	<item id="285" name="Noble Elven Bow" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
-		<set name="icon" val="icon.weapon_noble_elven_bow_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="BOW" />
-		<set name="bodypart" val="lrhand" />
-		<set name="damage_range" val="0;0;10;0" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="118" />
-		<set name="crystal_type" val="C" />
-		<set name="material" val="MITHRIL" />
-		<set name="weight" val="1760" />
-		<set name="price" val="441940" />
-		<set name="change_weaponId" val="9260" />
-		<set name="soulshots" val="8" />
-		<set name="spiritshots" val="2" />
-		<set name="mp_consume" val="3" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="BOW" />
-		<set name="isAppearanceable" val="true" />
-		<set name="reuse_delay" val="1500" />
-		<set name="ensoulNormalSlots" val="1" />
-		<set name="ensoulSpecialSlots" val="1" />
-		<stats>
-			<stat type="pAtk">252</stat>
-			<stat type="mAtk">68</stat>
+			<stat type="mAtk">102</stat>
 			<stat type="critRate">12</stat>
 			<stat type="accCombat">-3.75</stat>
 			<stat type="pAtkSpd">293</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">500</stat>
 		</stats>
+		<skills>
+			<skill id="50401" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
+	</item>
+	<item id="285" name="Noble Elven Bow" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
+		<set name="icon" val="icon.weapon_noble_elven_bow_i00" />
+		<set name="default_action" val="EQUIP" />
+		<set name="weapon_type" val="BOW" />
+		<set name="bodypart" val="lrhand" />
+		<set name="immediate_effect" val="true" />
+		<set name="crystal_count" val="1148" />
+		<set name="crystal_type" val="C" />
+		<set name="material" val="MITHRIL" />
+		<set name="weight" val="1760" />
+		<set name="price" val="2870000" />
+		<set name="change_weaponId" val="9260" />
+		<set name="soulshots" val="2" />
+		<set name="spiritshots" val="1" />
+		<set name="mp_consume" val="3" />
+		<set name="enchant_enabled" val="true" />
+		<set name="commissionItemType" val="BOW" />
+		<set name="isAppearanceable" val="true" />
+		<set name="reuse_delay" val="1500" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
+		<stats>
+			<stat type="pAtk">252</stat>
+			<stat type="mAtk">74</stat>
+			<stat type="critRate">12</stat>
+			<stat type="accCombat">-3.75</stat>
+			<stat type="pAtkSpd">293</stat>
+			<stat type="randomDamage">5</stat>
+			<stat type="pAtkRange">500</stat>
+		</stats>
+		<skills>
+			<skill id="50401" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="286" name="Eminence Bow" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_eminence_bow_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BOW" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;10;0" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="252" />
+		<set name="crystal_count" val="2452" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="CHRYSOLITE" />
 		<set name="weight" val="1720" />
-		<set name="price" val="942700" />
+		<set name="price" val="6130000" />
 		<set name="change_weaponId" val="9300" />
-		<set name="soulshots" val="10" />
-		<set name="spiritshots" val="3" />
+		<set name="soulshots" val="2" />
+		<set name="spiritshots" val="1" />
 		<set name="mp_consume" val="3" />
 		<set name="enchant_enabled" val="true" />
 		<set name="reuse_delay" val="1500" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="BOW" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">323</stat>
-			<stat type="mAtk">83</stat>
+			<stat type="mAtk">91</stat>
 			<stat type="critRate">12</stat>
 			<stat type="accCombat">-3.75</stat>
 			<stat type="pAtkSpd">293</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">500</stat>
 		</stats>
+		<skills>
+			<skill id="50401" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="287" name="Bow of Peril" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_hazard_bow_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BOW" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;10;0" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="180" />
+		<set name="crystal_count" val="1746" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="BLOOD_STEEL" />
 		<set name="weight" val="1700" />
-		<set name="price" val="2018280" />
+		<set name="price" val="13100000" />
 		<set name="change_weaponId" val="9324" />
-		<set name="soulshots" val="3" />
+		<set name="soulshots" val="2" />
 		<set name="spiritshots" val="1" />
 		<set name="mp_consume" val="4" />
 		<set name="enchant_enabled" val="true" />
 		<set name="reuse_delay" val="1500" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="BOW" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">400</stat>
-			<stat type="mAtk">99</stat>
+			<stat type="mAtk">111</stat>
 			<stat type="critRate">12</stat>
 			<stat type="accCombat">-3.75</stat>
 			<stat type="pAtkSpd">293</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">500</stat>
 		</stats>
+		<skills>
+			<skill id="50401" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+		</skills>
 	</item>
 	<item id="288" name="Carnage Bow" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_carnium_bow_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BOW" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;10;0" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="751" />
+		<set name="crystal_count" val="1128" />
 		<set name="crystal_type" val="A" />
 		<set name="material" val="DAMASCUS" />
 		<set name="weight" val="1670" />
@@ -2444,27 +2619,36 @@
 		<set name="commissionItemType" val="BOW" />
 		<set name="isAppearanceable" val="true" />
 		<set name="reuse_delay" val="1500" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">440</stat>
-			<stat type="mAtk">107</stat>
+			<stat type="mAtk">121</stat>
 			<stat type="critRate">12</stat>
 			<stat type="accCombat">-3.75</stat>
 			<stat type="pAtkSpd">293</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">500</stat>
 		</stats>
+		<skills>
+			<skill id="50401" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+			<skill id="50406" level="1" type="ON_BLESSING" type_value="5" /> <!-- Blessing Effect: +5 A-grade Weapon -->
+			<skill id="50407" level="1" type="ON_BLESSING" type_value="6" /> <!-- Blessing Effect: +6 A-grade Weapon -->
+			<skill id="50408" level="1" type="ON_BLESSING" type_value="7" /> <!-- Blessing Effect: +7 A-grade Weapon -->
+			<skill id="50409" level="1" type="ON_BLESSING" type_value="8" /> <!-- Blessing Effect: +8 A-grade Weapon -->
+			<skill id="50410" level="1" type="ON_BLESSING" type_value="9" /> <!-- Blessing Effect: +9 A-grade Weapon -->
+			<skill id="50411" level="1" type="ON_BLESSING" type_value="10" /> <!-- Blessing Effect: +10 A-grade Weapon -->
+		</skills>
 	</item>
 	<item id="289" name="Soul Bow" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_soul_bow_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="BOW" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;10;0" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="1106" />
+		<set name="crystal_count" val="1659" />
 		<set name="crystal_type" val="A" />
 		<set name="material" val="ORIHARUKON" />
 		<set name="weight" val="1660" />
@@ -2477,64 +2661,47 @@
 		<set name="reuse_delay" val="820" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="BOW" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">528</stat>
-			<stat type="mAtk">125</stat>
-			<stat type="critRate">12</stat>
-			<stat type="accCombat">-3.75</stat>
-			<stat type="pAtkSpd">227</stat>
-			<stat type="randomDamage">5</stat>
-			<stat type="pAtkRange">500</stat>
-		</stats>
-	</item>
-	<item id="290" name="Corroded Bow" type="Weapon">
-		<set name="icon" val="icon.weapon_shining_bow_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="weapon_type" val="BOW" />
-		<set name="bodypart" val="lrhand" />
-		<set name="damage_range" val="0;0;10;0" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="1129" />
-		<set name="crystal_type" val="S" />
-		<set name="material" val="ADAMANTAITE" />
-		<set name="weight" val="1650" />
-		<set name="price" val="35300000" />
-		<set name="soulshots" val="1" />
-		<set name="spiritshots" val="1" />
-		<set name="mp_consume" val="6" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="BOW" />
-		<set name="isAppearanceable" val="true" />
-		<set name="reuse_delay" val="1500" />
-		<stats>
-			<stat type="pAtk">519</stat>
-			<stat type="mAtk">121</stat>
+			<stat type="mAtk">142</stat>
 			<stat type="critRate">12</stat>
 			<stat type="accCombat">-3.75</stat>
 			<stat type="pAtkSpd">293</stat>
 			<stat type="randomDamage">5</stat>
 			<stat type="pAtkRange">500</stat>
 		</stats>
+		<skills>
+			<skill id="50401" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
+			<skill id="50406" level="1" type="ON_BLESSING" type_value="5" /> <!-- Blessing Effect: +5 A-grade Weapon -->
+			<skill id="50407" level="1" type="ON_BLESSING" type_value="6" /> <!-- Blessing Effect: +6 A-grade Weapon -->
+			<skill id="50408" level="1" type="ON_BLESSING" type_value="7" /> <!-- Blessing Effect: +7 A-grade Weapon -->
+			<skill id="50409" level="1" type="ON_BLESSING" type_value="8" /> <!-- Blessing Effect: +8 A-grade Weapon -->
+			<skill id="50410" level="1" type="ON_BLESSING" type_value="9" /> <!-- Blessing Effect: +9 A-grade Weapon -->
+			<skill id="50411" level="1" type="ON_BLESSING" type_value="10" /> <!-- Blessing Effect: +10 A-grade Weapon -->
+		</skills>
 	</item>
 	<item id="291" name="Trident" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_trident_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="POLE" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;66;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="78" />
+		<set name="crystal_count" val="743" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="BRONZE" />
 		<set name="weight" val="2100" />
-		<set name="price" val="63000" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="409000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="SPEAR" />
 		<set name="isAppearanceable" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">40</stat>
 			<stat type="mAtk">26</stat>
@@ -2545,26 +2712,29 @@
 			<stat type="pAtkRange">80</stat>
 		</stats>
 		<skills>
-			<skill id="3599" level="1" /> <!-- Polearm Multi-attack -->
+			<skill id="3599" level="1" /> <!-- Polearm Multiattack -->
 		</skills>
 	</item>
 	<item id="292" name="Pike" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_pike_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="POLE" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;66;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="122" />
+		<set name="crystal_count" val="1170" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="2090" />
-		<set name="price" val="99100" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="644000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="SPEAR" />
 		<set name="isAppearanceable" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">51</stat>
 			<stat type="mAtk">32</stat>
@@ -2575,26 +2745,29 @@
 			<stat type="pAtkRange">80</stat>
 		</stats>
 		<skills>
-			<skill id="3599" level="1" /> <!-- Polearm Multi-attack -->
+			<skill id="3599" level="1" /> <!-- Polearm Multiattack -->
 		</skills>
 	</item>
-	<item id="293" name="War Hammer" type="Weapon">
+	<item id="293" name="Battle Hammer" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_war_hammer_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="POLE" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;66;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="183" />
+		<set name="crystal_count" val="1758" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2080" />
-		<set name="price" val="148700" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="967000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="SPEAR" />
 		<set name="isAppearanceable" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">64</stat>
 			<stat type="mAtk">39</stat>
@@ -2605,26 +2778,29 @@
 			<stat type="pAtkRange">80</stat>
 		</stats>
 		<skills>
-			<skill id="3599" level="1" /> <!-- Polearm Multi-attack -->
+			<skill id="3599" level="1" /> <!-- Polearm Multiattack -->
 		</skills>
 	</item>
 	<item id="294" name="War Pick" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_hammer_in_flames_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="POLE" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;66;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="265" />
+		<set name="crystal_count" val="2545" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2050" />
-		<set name="price" val="214800" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
+		<set name="price" val="1400000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="SPEAR" />
 		<set name="isAppearanceable" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">79</stat>
 			<stat type="mAtk">47</stat>
@@ -2635,26 +2811,29 @@
 			<stat type="pAtkRange">80</stat>
 		</stats>
 		<skills>
-			<skill id="3599" level="1" /> <!-- Polearm Multi-attack -->
+			<skill id="3599" level="1" /> <!-- Polearm Multiattack -->
 		</skills>
 	</item>
 	<item id="295" name="Dwarven Trident" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dwarven_trident_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="POLE" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;66;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="122" />
+		<set name="crystal_count" val="1170" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="2090" />
-		<set name="price" val="99100" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="644000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="SPEAR" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">51</stat>
 			<stat type="mAtk">32</stat>
@@ -2665,26 +2844,29 @@
 			<stat type="pAtkRange">80</stat>
 		</stats>
 		<skills>
-			<skill id="3599" level="1" /> <!-- Polearm Multi-attack -->
+			<skill id="3599" level="1" /> <!-- Polearm Multiattack -->
 		</skills>
 	</item>
 	<item id="296" name="Dwarven Pike" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_dwarven_pike_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="POLE" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;66;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="183" />
+		<set name="crystal_count" val="1758" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2070" />
-		<set name="price" val="148700" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="967000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="SPEAR" />
 		<set name="isAppearanceable" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">64</stat>
 			<stat type="mAtk">39</stat>
@@ -2695,26 +2877,29 @@
 			<stat type="pAtkRange">80</stat>
 		</stats>
 		<skills>
-			<skill id="3599" level="1" /> <!-- Polearm Multi-attack -->
+			<skill id="3599" level="1" /> <!-- Polearm Multiattack -->
 		</skills>
 	</item>
 	<item id="297" name="Glaive" type="Weapon">
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_glaive_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="POLE" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;66;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="342" />
+		<set name="crystal_count" val="3272" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2050" />
-		<set name="price" val="277400" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
+		<set name="price" val="1800000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="commissionItemType" val="SPEAR" />
 		<set name="isAppearanceable" val="true" />
+		<set name="ensoulNormalSlots" val="2" />
+		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">92</stat>
 			<stat type="mAtk">54</stat>
@@ -2725,32 +2910,32 @@
 			<stat type="pAtkRange">80</stat>
 		</stats>
 		<skills>
-			<skill id="3599" level="1" /> <!-- Polearm Multi-attack -->
+			<skill id="3599" level="1" /> <!-- Polearm Multiattack -->
 		</skills>
 	</item>
 	<item id="298" name="Orcish Glaive" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_orcish_glaive_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="POLE" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;66;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="94" />
+		<set name="crystal_count" val="916" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="2030" />
-		<set name="price" val="352580" />
-		<set name="soulshots" val="2" />
-		<set name="spiritshots" val="2" />
+		<set name="price" val="2290000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="SPEAR" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">107</stat>
-			<stat type="mAtk">61</stat>
+			<stat type="mAtk">67</stat>
 			<stat type="critRate">8</stat>
 			<stat type="accCombat">-3.75</stat>
 			<stat type="pAtkSpd">325</stat>
@@ -2758,32 +2943,33 @@
 			<stat type="pAtkRange">80</stat>
 		</stats>
 		<skills>
-			<skill id="3599" level="1" /> <!-- Polearm Multi-attack -->
+			<skill id="3599" level="1" /> <!-- Polearm Multiattack -->
+			<skill id="50405" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
 		</skills>
 	</item>
 	<item id="299" name="Orcish Poleaxe" type="Weapon">
-		<!-- Can bestow 1 regular Soul Crystal and 1 special Soul Crystal. -->
+		<!-- <font color=ff6666><Unavailable to Sylphs/ Assassins/ Blood Roses/ High Elves/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.weapon_orcish_poleaxe_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="weapon_type" val="POLE" />
 		<set name="bodypart" val="lrhand" />
 		<set name="damage_range" val="0;0;66;120" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="252" />
+		<set name="crystal_count" val="2452" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="BLOOD_STEEL" />
 		<set name="weight" val="1950" />
-		<set name="price" val="942700" />
-		<set name="soulshots" val="3" />
-		<set name="spiritshots" val="3" />
+		<set name="price" val="6130000" />
+		<set name="soulshots" val="1" />
+		<set name="spiritshots" val="1" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="SPEAR" />
-		<set name="ensoulNormalSlots" val="1" />
+		<set name="ensoulNormalSlots" val="2" />
 		<set name="ensoulSpecialSlots" val="1" />
 		<stats>
 			<stat type="pAtk">156</stat>
-			<stat type="mAtk">83</stat>
+			<stat type="mAtk">91</stat>
 			<stat type="critRate">8</stat>
 			<stat type="accCombat">-3.75</stat>
 			<stat type="pAtkSpd">325</stat>
@@ -2791,7 +2977,8 @@
 			<stat type="pAtkRange">80</stat>
 		</stats>
 		<skills>
-			<skill id="3599" level="1" /> <!-- Polearm Multi-attack -->
+			<skill id="3599" level="1" /> <!-- Polearm Multiattack -->
+			<skill id="50405" level="1" type="ON_BLESSING" /> <!-- Blessing Effect: Weapon -->
 		</skills>
 	</item>
 </list>

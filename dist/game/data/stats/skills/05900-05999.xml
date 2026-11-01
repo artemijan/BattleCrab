@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/skills.xsd">
-	<skill id="5900" toLevel="1" name="Burst of Oblivion">
-		<!-- When a blow is incurred, the target is continuously removed, and skills and magic cannot be used. -->
+	<skill id="5900" toLevel="1" name="Spark of Oblivion">
+		<!-- When receiving damage, the character's target is cancelled, and they cannot use skills. -->
 		<icon>icon.skill1481</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -24,8 +24,9 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>75</mpConsume>
-		<trait>DERANGEMENT</trait>
+		<mpConsume>60</mpConsume>
+		<mpInitialConsume>15</mpInitialConsume>
+		<trait>SILENCE</trait>
 		<effects>
 			<effect name="TriggerSkillByDamageDealt">
 				<!-- NPC Trigger Target Cancel -->
@@ -41,7 +42,7 @@
 		</effects>
 	</skill>
 	<skill id="5901" toLevel="2" name="Mist of Oblivion">
-		<!-- When a blow is incurred, the target is continuously removed, and skills and magic cannot be used. -->
+		<!-- When receiving damage, the character's target is cancelled, and they cannot use skills. -->
 		<icon>icon.skill1481</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -66,10 +67,14 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 		<mpConsume>
-			<value level="1">75</value>
-			<value level="2">224</value>
+			<value level="1">60</value>
+			<value level="2">179</value>
 		</mpConsume>
-		<trait>DERANGEMENT</trait>
+		<mpInitialConsume>
+			<value level="1">15</value>
+			<value level="2">45</value>
+		</mpInitialConsume>
+		<trait>SILENCE</trait>
 		<effects>
 			<effect name="TriggerSkillByDamageDealt">
 				<!-- NPC Trigger Target Cancel -->
@@ -121,7 +126,8 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>83</magicLevel>
-		<mpConsume>74</mpConsume>
+		<mpConsume>59</mpConsume>
+		<mpInitialConsume>15</mpInitialConsume>
 		<soulMaxConsumeCount>1</soulMaxConsumeCount>
 		<trait>DISARM</trait>
 		<effects>
@@ -155,12 +161,12 @@
 		<mpConsume>
 			<value level="1">146</value>
 			<value level="2">150</value>
-			<value level="3">153</value>
+			<value level="3">154</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">37</value>
 			<value level="2">38</value>
-			<value level="3">39</value>
+			<value level="3">38</value>
 		</mpInitialConsume>
 		<effects>
 			<effect name="HpDrain">
@@ -173,7 +179,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5905" toLevel="1" name="Confusing Nuph">
+	<skill id="5905" toLevel="3" name="Confusing Nuph">
 		<!-- Physical and magic skills are all blocked. -->
 		<icon>icon.skill1064</icon>
 		<operateType>A2</operateType>
@@ -195,8 +201,9 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>83</magicLevel>
-		<mpConsume>73</mpConsume>
-		<trait>DERANGEMENT</trait>
+		<mpConsume>58</mpConsume>
+		<mpInitialConsume>15</mpInitialConsume>
+		<trait>SILENCE</trait>
 	</skill>
 	<skill id="5906" toLevel="1" name="Ritual of Revive">
 		<icon>icon.skill0000</icon>
@@ -211,7 +218,7 @@
 		<magicLevel>85</magicLevel>
 	</skill>
 	<skill id="5907" toLevel="2" name="Ritual of Entombment">
-		<!-- Momentarily inflicts Hold on the enemy. Additional Hold is not available while effects last. -->
+		<!-- Temporarily inflicts Hold on the target. The target cannot be affected by any additional Hold attacks while the effect is active. -->
 		<icon>icon.skill1201</icon>
 		<operateType>A2</operateType>
 		<targetType>NPC_BODY</targetType>
@@ -236,7 +243,8 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>75</mpConsume>
+		<mpConsume>60</mpConsume>
+		<mpInitialConsume>15</mpInitialConsume>
 		<effects>
 			<effect name="DefenceTrait">
 				<HOLD>100</HOLD>
@@ -244,7 +252,7 @@
 		</effects>
 	</skill>
 	<skill id="5908" toLevel="2" name="Ritual of Entombment">
-		<!-- Momentarily inflicts Hold on the enemy. Additional Hold is not available while effects last. -->
+		<!-- Temporarily inflicts Hold on the target. The target cannot be affected by any additional Hold attacks while the effect is active. -->
 		<icon>icon.skill1201</icon>
 		<operateType>A2</operateType>
 		<targetType>PC_BODY</targetType>
@@ -269,7 +277,8 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>75</mpConsume>
+		<mpConsume>60</mpConsume>
+		<mpInitialConsume>15</mpInitialConsume>
 		<effects>
 			<effect name="DefenceTrait">
 				<HOLD>100</HOLD>
@@ -290,8 +299,7 @@
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="PhysicalDamage">
-				<!-- FIXME: value unconfirmed -->
-				<power>3000</power>
+				<power>3100</power>
 			</effect>
 		</effects>
 	</skill>
@@ -309,8 +317,7 @@
 		<reuseDelay>1000</reuseDelay>
 		<effects>
 			<effect name="PhysicalDamage">
-				<!-- FIXME: value unconfirmed -->
-				<power>5000</power>
+				<power>5200</power>
 			</effect>
 		</effects>
 	</skill>
@@ -321,7 +328,7 @@
 		<magicLevel>83</magicLevel>
 	</skill>
 	<skill id="5912" toLevel="1" name="Pestilence Cleanse">
-		<!-- P. Atk., M. Atk., Atk. Spd., Accuracy, Critical Rate, and Critical Impact are increased. Skill Cooldown is increased. -->
+		<!-- Decreases P. Atk., M. Atk., Atk. Spd., P. Accuracy, P. Critical Rate, and P. Critical Damage. Increases skill cooldown. -->
 		<icon>icon.skill1337</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -338,7 +345,7 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>83</magicLevel>
-		<trait>DERANGEMENT</trait>
+		<trait>SUPPRESSION</trait>
 	</skill>
 	<skill id="5913" toLevel="1" name="Putrefaction Cleanse">
 		<icon>icon.skill0000</icon>
@@ -360,7 +367,7 @@
 		</effects>
 	</skill>
 	<skill id="5914" toLevel="1" name="Putrefaction Cleanse">
-		<!-- P. Def., M. Def., Evasion, and Speed are decreased. -->
+		<!-- Decreases P./ M. Def., P. Evasion and Speed. -->
 		<icon>icon.skill1337</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -379,7 +386,7 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>83</magicLevel>
-		<trait>DERANGEMENT</trait>
+		<trait>SUPPRESSION</trait>
 	</skill>
 	<skill id="5915" toLevel="9" name="Mummifying Aura">
 		<icon>icon.skill0000</icon>
@@ -407,7 +414,7 @@
 		<magicLevel>-1</magicLevel>
 		<specialLevel>-1</specialLevel>
 	</skill>
-	<skill id="5916" toLevel="9" name="Cruising Aura">
+	<skill id="5916" toLevel="9" name="Aura of Anger">
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -459,8 +466,8 @@
 		<magicLevel>-1</magicLevel>
 		<specialLevel>-1</specialLevel>
 	</skill>
-	<skill id="5918" toLevel="10" name="Physical Root Vulnerability">
-		<!-- Physical Root Vulnerability -->
+	<skill id="5918" toLevel="10" name="Hold Vulnerability">
+		<!-- Vulnerable to Hold. -->
 		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -543,7 +550,7 @@
 		</effects>
 	</skill>
 	<skill id="5921" toLevel="1" name="Inhale">
-		<!-- P. Atk., Atk. Spd., M. Atk., Accuracy, critical attack rate and Critical Damage are decreased. -->
+		<!-- Decreases P. Atk., Atk. Spd., M. Atk., P. Accuracy, P. Critical Rate and P. Critical Damage. -->
 		<icon>icon.skill1337</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -601,7 +608,7 @@
 		</effects>
 	</skill>
 	<skill id="5922" toLevel="1" name="Exhale">
-		<!-- Evasion, P. Def., M. Def. and speed are decreased. -->
+		<!-- P. Evasion, P./ M. Def. and Speed are decreased. -->
 		<icon>icon.skill1263</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -793,7 +800,7 @@
 		<magicLevel>85</magicLevel>
 		<specialLevel>-1</specialLevel>
 	</skill>
-	<skill id="5930" toLevel="1" name="Shielding of the Lost">
+	<skill id="5930" toLevel="1" name="Labyrinth Shield">
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -811,7 +818,6 @@
 			<effect name="DefenceTrait">
 				<BOW>90</BOW>
 				<CROSSBOW>90</CROSSBOW>
-				<TWOHANDCROSSBOW>90</TWOHANDCROSSBOW>
 			</effect>
 		</effects>
 	</skill>
@@ -836,7 +842,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5932" toLevel="1" name="Dark Blade">
+	<skill id="5932" toLevel="1" name="Dark Flash">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -861,7 +867,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5933" toLevel="1" name="Dark Blade">
+	<skill id="5933" toLevel="1" name="Dark Flash">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -886,7 +892,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5934" toLevel="1" name="Meet the soul of darkness and fight against it.">
+	<skill id="5934" toLevel="1" name="Dark Spirit's Slayer">
 		<!-- Earth/ Dark Attack Resistance is greatly raised. -->
 		<icon>icon.skill5934</icon>
 		<operateType>A2</operateType>
@@ -968,7 +974,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 	</skill>
-	<skill id="5938" toLevel="5" name="P. Atk. Up">
+	<skill id="5938" toLevel="5" name="Enhance Attack">
 		<!-- Attack abilities are enhanced. -->
 		<icon>icon.skill1068</icon>
 		<operateType>A2</operateType>
@@ -984,7 +990,7 @@
 		<magicLevel>85</magicLevel>
 		<specialLevel>-1</specialLevel>
 	</skill>
-	<skill id="5939" toLevel="5" name="Defense Ability Up">
+	<skill id="5939" toLevel="5" name="Enhance Defense">
 		<!-- Defense abilities are enhanced. -->
 		<icon>icon.skill1040</icon>
 		<operateType>A2</operateType>
@@ -1000,8 +1006,8 @@
 		<magicLevel>85</magicLevel>
 		<specialLevel>-1</specialLevel>
 	</skill>
-	<skill id="5940" toLevel="12" name="Energy of Generation">
-		<!-- HP Recovery Bonus and MP Recovery Bonus are increased. -->
+	<skill id="5940" toLevel="12" name="Restorative Energy">
+		<!-- Increases HP/ MP Recovery. -->
 		<icon>icon.skill1044</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1044,7 +1050,7 @@
 		<specialLevel>-1</specialLevel>
 	</skill>
 	<skill id="5941" toLevel="1" name="Energy of Erosion">
-		<!-- Max HP and Max MP are decreased. -->
+		<!-- Decreases Max HP/ MP. -->
 		<icon>icon.skill0060</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1060,8 +1066,8 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>10</magicLevel>
 	</skill>
-	<skill id="5942" toLevel="1" name="Energy of Pollution">
-		<!-- HP/ MP Recovery Bonus magic effect decreases temporarily. -->
+	<skill id="5942" toLevel="1" name="Energy of Decay">
+		<!-- Temporarily decreases Received Healing and MP Recovery Rate. -->
 		<icon>icon.skill0052</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1077,8 +1083,8 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>10</magicLevel>
 	</skill>
-	<skill id="5943" toLevel="1" name="Energy of Contamination">
-		<!-- P. Def. is decreased and MP consumption for skills is increased. -->
+	<skill id="5943" toLevel="1" name="Energy of Degredation">
+		<!-- Decreases P. Def. -->
 		<icon>icon.skill0103</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1095,7 +1101,7 @@
 		<magicLevel>10</magicLevel>
 	</skill>
 	<skill id="5944" toLevel="1" name="Energy of Oblivion">
-		<!-- Accuracy is decreased. -->
+		<!-- P. Accuracy decreased. -->
 		<icon>icon.skill0107</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1128,7 +1134,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>10</magicLevel>
 	</skill>
-	<skill id="5946" toLevel="1" name="Large Firecracker">
+	<skill id="5946" toLevel="1" name="Lightning Strike">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -1141,7 +1147,7 @@
 		<magicLevel>1</magicLevel>
 		<reuseDelay>3000</reuseDelay>
 	</skill>
-	<skill id="5947" toLevel="1" name="Large Firecracker">
+	<skill id="5947" toLevel="1" name="Lightning Strike">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -1154,7 +1160,7 @@
 		<magicLevel>1</magicLevel>
 		<reuseDelay>3000</reuseDelay>
 	</skill>
-	<skill id="5948" toLevel="1" name="Large Firecracker">
+	<skill id="5948" toLevel="1" name="Lightning Strike">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -1167,7 +1173,7 @@
 		<magicLevel>1</magicLevel>
 		<reuseDelay>3000</reuseDelay>
 	</skill>
-	<skill id="5949" toLevel="1" name="Large Firecracker">
+	<skill id="5949" toLevel="1" name="Lightning Strike">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -1179,35 +1185,9 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 		<reuseDelay>3000</reuseDelay>
-	</skill>
-	<skill id="5950" toLevel="1" name="Birthday Gift">
-		<!-- Birthday cake received once a year. Recovers Vitality through the acquisition of XP. -->
-		<icon>icon.skill5950</icon>
-		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalLevel>9</abnormalLevel>
-		<abnormalTime>43200</abnormalTime>
-		<abnormalType>VP_UP</abnormalType>
-		<abnormalVisualEffect>VP_UP</abnormalVisualEffect>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<castRange>900</castRange>
-		<effectPoint>100</effectPoint>
-		<effectRange>1500</effectRange>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>4</isMagic> <!-- Item Skill -->
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>-1</magicLevel>
-		<reuseDelay>1000</reuseDelay>
-		<specialLevel>-1</specialLevel>
-		<effects>
-			<effect name="VitalityPointsRate">
-				<amount>-10</amount>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="5951" toLevel="1" name="Agathion's Blessing">
-		<!-- The summoned spirit uses a blessing. -->
+		<!-- Blessed Soul is used. -->
 		<icon>icon.skill_agathion_cute</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1222,7 +1202,7 @@
 		</conditions>
 	</skill>
 	<skill id="5952" toLevel="1" name="Agathion's Blessing">
-		<!-- The summoned spirit uses a blessing. -->
+		<!-- Blessed Soul is used. -->
 		<icon>icon.skill_agathion_cute</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1237,7 +1217,7 @@
 		</conditions>
 	</skill>
 	<skill id="5953" toLevel="1" name="Agathion's Blessing">
-		<!-- The summoned spirit uses a blessing. -->
+		<!-- Blessed Soul is used. -->
 		<icon>icon.skill_agathion_cute</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1251,8 +1231,8 @@
 			<condition name="OpNeedAgathion" />
 		</conditions>
 	</skill>
-	<skill id="5954" toLevel="1" name="Agathion Cute Trick - Tinplate Golem">
-		<!-- See the summoned spirit perform cute tricks. -->
+	<skill id="5954" toLevel="1" name="Agathion's Cute Trick - Tinplate Golem">
+		<!-- See the summoned agathion perform cute tricks. -->
 		<icon>icon.skill_agathion_cute</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1266,8 +1246,8 @@
 			<condition name="OpNeedAgathion" />
 		</conditions>
 	</skill>
-	<skill id="5955" toLevel="1" name="Agathion Cute Trick - Joy">
-		<!-- See the summoned spirit perform cute tricks. -->
+	<skill id="5955" toLevel="1" name="Agathion's Cute Trick - Joy">
+		<!-- See the summoned agathion perform cute tricks. -->
 		<icon>icon.skill_agathion_cute</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1281,8 +1261,8 @@
 			<condition name="OpNeedAgathion" />
 		</conditions>
 	</skill>
-	<skill id="5956" toLevel="1" name="Agathion Cute Trick - Angry Devil">
-		<!-- See the summoned spirit perform cute tricks. -->
+	<skill id="5956" toLevel="1" name="Agathion's Cute Trick - Angry Devil">
+		<!-- See the summoned agathion perform cute tricks. -->
 		<icon>icon.skill_agathion_cute</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1296,8 +1276,8 @@
 			<condition name="OpNeedAgathion" />
 		</conditions>
 	</skill>
-	<skill id="5957" toLevel="1" name="Agathion Cute Trick - Sorrow">
-		<!-- See the summoned spirit perform cute tricks. -->
+	<skill id="5957" toLevel="1" name="Agathion's Cute Trick - Sorrow">
+		<!-- See the summoned agathion perform cute tricks. -->
 		<icon>icon.skill_agathion_cute</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1311,8 +1291,8 @@
 			<condition name="OpNeedAgathion" />
 		</conditions>
 	</skill>
-	<skill id="5958" toLevel="1" name="Agathion Cute Trick - Teddy Boy">
-		<!-- See the summoned spirit perform cute tricks. -->
+	<skill id="5958" toLevel="1" name="Agathion's Cute Trick - Baby Bear">
+		<!-- See the summoned agathion perform cute tricks. -->
 		<icon>icon.skill_agathion_cute</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1326,8 +1306,8 @@
 			<condition name="OpNeedAgathion" />
 		</conditions>
 	</skill>
-	<skill id="5959" toLevel="1" name="Agathion Cute Trick - Teddy Girl">
-		<!-- See the summoned spirit perform cute tricks. -->
+	<skill id="5959" toLevel="1" name="Agathion's Cute Trick - Mommy Bear">
+		<!-- See the summoned agathion perform cute tricks. -->
 		<icon>icon.skill_agathion_cute</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1360,10 +1340,10 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>99</magicLevel>
 		<subordinationAbnormalType>POISON</subordinationAbnormalType>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 	</skill>
-	<skill id="5961" toLevel="1" name="Barrier Thunder Storm">
-		<!-- Momentarily immobile due to the Stun effect. -->
+	<skill id="5961" toLevel="1" name="Thunder Barrier">
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1427,7 +1407,7 @@
 		<magicLevel>1</magicLevel>
 		<reuseDelay>700</reuseDelay>
 	</skill>
-	<skill id="5965" toLevel="1" name="Fireworks">
+	<skill id="5965" toLevel="1" name="Firecrackers">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -1440,7 +1420,7 @@
 		<magicLevel>1</magicLevel>
 		<reuseDelay>1500</reuseDelay>
 	</skill>
-	<skill id="5966" toLevel="1" name="Large Firecracker">
+	<skill id="5966" toLevel="1" name="Lightning Strike">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -1475,8 +1455,7 @@
 		<staticReuse>true</staticReuse>
 	</skill>
 	<skill id="5968" toLevel="2" name="Rapid Shot">
-		<!-- Level 1: Momentarily increases your own bow Atk. Spd. Effect 1. -->
-		<!-- Level 2: Momentarily increases your own bow Atk. Spd. Effect 2. -->
+		<!-- Temporarily increases Atk. Spd. when using a bow. -->
 		<icon>icon.skill0099</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1506,8 +1485,8 @@
 		<specialLevel>-1</specialLevel>
 	</skill>
 	<skill id="5969" toLevel="2" name="Punch of Doom">
-		<!-- Level 1: Throws Iron Fist which inflicts significant damage to the enemy while inflicting Stun on you momentarily. Requires a fist weapon. Ignores Shield Defense. Over-hit. 10331 power. -->
-		<!-- Level 2: Throws Iron Fist which inflicts significant damage to the enemy while inflicting Stun on you momentarily. Requires a fist weapon. Ignores Shield Defense. Over-hit. 12288 power. -->
+		<!-- Level 1: Deals great damage to the enemy and inflicts stun on them. Power 10331. Requires a fist weapon. Ignores Shield Defense. Critical. Over-hit. -->
+		<!-- Level 2: Deals great damage to the enemy and inflicts stun on them. Power 12288. Requires a fist weapon. Ignores Shield Defense. Critical. Over-hit. -->
 		<icon>icon.skill005969</icon>
 		<operateType>A3</operateType>
 		<targetType>ENEMY</targetType>
@@ -1570,12 +1549,19 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>68</mpConsume>
+		<mpConsume>54</mpConsume>
+		<mpInitialConsume>14</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
 		<specialLevel>-1</specialLevel>
+		<effects>
+			<effect name="MaxMp">
+				<amount>10</amount>
+				<mode>DIFF</mode>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="5971" toLevel="1" name="Seduced Ranger's Help">
-		<!-- Seduced Ranger's help. HP Recovery Bonus increases. -->
+		<!-- Ranger's help. Increases HP Recovery. -->
 		<icon>icon.skill5970</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1591,7 +1577,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>68</mpConsume>
+		<mpConsume>54</mpConsume>
+		<mpInitialConsume>14</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 	</skill>
@@ -1612,12 +1599,19 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>68</mpConsume>
+		<mpConsume>54</mpConsume>
+		<mpInitialConsume>14</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
 		<specialLevel>-1</specialLevel>
+		<effects>
+			<effect name="MaxMp">
+				<amount>10</amount>
+				<mode>DIFF</mode>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="5973" toLevel="1" name="Seduced Warrior's Help">
-		<!-- Seduced Warrior's help. MP Recovery Bonus increases. -->
+		<!-- Warrior's help. Increases MP Recovery. -->
 		<icon>icon.skill5970</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1633,7 +1627,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>68</mpConsume>
+		<mpConsume>54</mpConsume>
+		<mpInitialConsume>14</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 	</skill>
@@ -1655,7 +1650,7 @@
 		<reuseDelay>1000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 	</skill>
-	<skill id="5975" toLevel="3" name="Dark Attack">
+	<skill id="5975" toLevel="3" name="Attack of Darkness">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -1778,7 +1773,7 @@
 		<magicLevel>85</magicLevel>
 		<reuseDelay>2500</reuseDelay>
 	</skill>
-	<skill id="5980" toLevel="3" name="Seal Isolation">
+	<skill id="5980" toLevel="3" name="Release Seal">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1814,7 +1809,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5981" toLevel="3" name="Lilith' Curse">
+	<skill id="5981" toLevel="3" name="Lilith's Curse">
 		<!-- Max HP and Speed are decreased. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
@@ -1835,104 +1830,8 @@
 			<value level="3">79</value>
 		</magicLevel>
 	</skill>
-	<skill id="5982" toLevel="1" name="Aura Bird - Falcon">
-		<!-- Mounts the Aura Bird - Falcon. -->
-		<icon>icon.skill0841</icon>
-		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>-1</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<castRange>900</castRange>
-		<effectPoint>1</effectPoint>
-		<effectRange>1200</effectRange>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2500</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>-2</magicLevel>
-		<mpConsume>75</mpConsume>
-		<reuseDelay>7200000</reuseDelay>
-		<specialLevel>-2</specialLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>8</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>8</transformationId>
-			</effect>
-			<effect name="ReduceDropPenalty">
-				<exp>-90</exp>
-				<mode>PER</mode>
-			</effect>
-			<effect name="ReduceDropPenalty">
-				<exp>-90</exp>
-				<mode>PER</mode>
-				<type>PK</type>
-			</effect>
-			<effect name="ReduceDropPenalty">
-				<exp>-90</exp>
-				<mode>PER</mode>
-				<type>RAID</type>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="5983" toLevel="1" name="Aura Bird - Owl">
-		<!-- Mounts the Aura Bird - Owl. -->
-		<icon>icon.skill0842</icon>
-		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>-1</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<castRange>900</castRange>
-		<effectPoint>1</effectPoint>
-		<effectRange>1200</effectRange>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2500</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>-2</magicLevel>
-		<mpConsume>75</mpConsume>
-		<reuseDelay>7200000</reuseDelay>
-		<specialLevel>-2</specialLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>9</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>9</transformationId>
-			</effect>
-			<effect name="ReduceDropPenalty">
-				<exp>-90</exp>
-				<mode>PER</mode>
-			</effect>
-			<effect name="ReduceDropPenalty">
-				<exp>-90</exp>
-				<mode>PER</mode>
-				<type>PK</type>
-			</effect>
-			<effect name="ReduceDropPenalty">
-				<exp>-90</exp>
-				<mode>PER</mode>
-				<type>RAID</type>
-			</effect>
-		</effects>
-	</skill>
 	<skill id="5984" toLevel="1" name="Hand of Death">
-		<!-- P. Def., M. Def., and speed are greatly decreased. -->
+		<!-- Decreases P./ M. Def. and Speed. -->
 		<icon>icon.skill0122</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1950,7 +1849,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 	</skill>
-	<skill id="5985" toLevel="9" name="Decaying Aura">
+	<skill id="5985" toLevel="9" name="Aura of Decay">
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2038,7 +1937,6 @@
 					<item>BLUNT</item>
 					<item>BOW</item>
 					<item>CROSSBOW</item>
-					<item>TWOHANDCROSSBOW</item>
 				</weaponType>
 			</effect>
 			<effect name="PhysicalAttackRange">
@@ -2047,7 +1945,6 @@
 				<weaponType>
 					<item>BOW</item>
 					<item>CROSSBOW</item>
-					<item>TWOHANDCROSSBOW</item>
 				</weaponType>
 			</effect>
 			<effect name="CriticalRate">
@@ -2067,7 +1964,7 @@
 		</effects>
 	</skill>
 	<skill id="5988" toLevel="1" name="Armor Maintenance">
-		<!-- Maintains the armor to increase defense ability. -->
+		<!-- Maintains the armor in optimal condition to increase Def. -->
 		<icon>icon.skill0828</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2124,7 +2021,7 @@
 		</effects>
 	</skill>
 	<skill id="5989" toLevel="1" name="Invincibility">
-		<!-- Invincible against standard attacks, skills and buffs/ debuffs. -->
+		<!-- Invincible to basic attacks, skills, and debuffs. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2152,10 +2049,6 @@
 				<amount>-100</amount>
 				<slot>ALL</slot>
 			</effect>
-			<effect name="ResistAbnormalByCategory">
-				<amount>-100</amount>
-				<slot>DEBUFF</slot>
-			</effect>
 		</effects>
 	</skill>
 	<skill id="5990" toLevel="3" name="Lesser Heal">
@@ -2180,10 +2073,15 @@
 			<value level="3">74</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">85</value>
-			<value level="2">88</value>
-			<value level="3">92</value>
+			<value level="1">68</value>
+			<value level="2">70</value>
+			<value level="3">74</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">17</value>
+			<value level="2">18</value>
+			<value level="3">18</value>
+		</mpInitialConsume>
 		<reuseDelay>3000</reuseDelay>
 	</skill>
 	<skill id="5991" toLevel="1" name="Presentation - Summon Tiat">
@@ -2243,7 +2141,7 @@
 		</magicLevel>
 	</skill>
 	<skill id="5993" toLevel="1" name="Command of Anchor">
-		<!-- When a blow is incurred, an opponent loses their target and cannot use skills and magic. -->
+		<!-- When receiving damage, the character's target is cancelled, and they cannot use skills. -->
 		<icon>icon.skill1481</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2266,7 +2164,7 @@
 		<magicLevel>85</magicLevel>
 		<mpConsume>60</mpConsume>
 		<mpInitialConsume>15</mpInitialConsume>
-		<trait>DERANGEMENT</trait>
+		<trait>SILENCE</trait>
 		<effects>
 			<effect name="MagicalDamage">
 				<power>171</power>
@@ -2285,7 +2183,7 @@
 		</effects>
 	</skill>
 	<skill id="5994" toLevel="1" name="Mysterious Effect">
-		<!-- The target's head is enlarged. -->
+		<!-- Increases your head's size. -->
 		<icon>icon.skill2513</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>

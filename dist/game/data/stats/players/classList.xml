@@ -91,74 +91,72 @@
 	<class classId="117" name="Fortune Seeker" parentClassId="55" />
 	<class classId="118" name="Maestro" parentClassId="57" />
 	<!-- Kamael -->
-	<class classId="123" name="Male Kamael Soldier" />
-	<class classId="124" name="Female Kamael Soldier" />
-	<class classId="125" name="Trooper" parentClassId="123" />
-	<class classId="126" name="Warder" parentClassId="124" />
-	<class classId="127" name="Berserker" parentClassId="125" />
-	<class classId="128" name="Male Soul Breaker" parentClassId="125" />
-	<class classId="129" name="Female Soul Breaker" parentClassId="126" />
+	<class classId="192" name="Jin Kamael Soldier" />
+	<class classId="125" name="Trooper" parentClassId="192" />
+	<class classId="193" name="Soul Finder" parentClassId="192" />
+	<class classId="126" name="Warden" parentClassId="192" />
+	<class classId="127" name="Beserker" parentClassId="125" />
+	<class classId="194" name="Soul Breaker" parentClassId="193" />
 	<class classId="130" name="Arbalester" parentClassId="126" />
 	<class classId="131" name="Doombringer" parentClassId="127" />
-	<class classId="132" name="Male Soul Hound" parentClassId="128" />
-	<class classId="133" name="Female Soul Hound" parentClassId="129" />
+	<class classId="195" name="Soul Hound" parentClassId="194" />
 	<class classId="134" name="Trickster" parentClassId="130" />
-	<class classId="135" name="Inspector" parentClassId="126" />
-	<class classId="136" name="Judicator" parentClassId="135" />
-	<!-- Goddess of Destruction -->
-	<!-- Shared 4th profession -->
-	<class classId="139" name="Balthus Knight Sigel Knight" />
-	<class classId="140" name="Balthus Knight Tyrr Warrior" />
-	<class classId="141" name="Balthus Knight Othell Rogue" />
-	<class classId="142" name="Balthus Knight Yul Archer" />
-	<class classId="143" name="Balthus Knight Feoh Wizard" />
-	<class classId="144" name="Balthus Knight Iss Enchanter" />
-	<class classId="145" name="Balthus Knight Wynn Summoner" />
-	<class classId="146" name="Balthus Knight Aeore Healer" />
-	<!-- Classified 4th profession -->
-	<class classId="148" name="Sigel Phoenix Knight" parentClassId="90" />
-	<class classId="149" name="Sigel Hell Knight" parentClassId="91" />
-	<class classId="150" name="Sigel Eva's Templar" parentClassId="99" />
-	<class classId="151" name="Sigel Shillien Templar" parentClassId="106" />
-	<class classId="152" name="Tyrr Duelist" parentClassId="88" />
-	<class classId="153" name="Tyrr Dreadnought" parentClassId="89" />
-	<class classId="154" name="Tyrr Titan" parentClassId="113" />
-	<class classId="155" name="Tyrr Grand Khavatari" parentClassId="114" />
-	<class classId="156" name="Tyrr Maestro" parentClassId="118" />
-	<class classId="157" name="Tyrr Doombringer" parentClassId="131" />
-	<class classId="158" name="Othell Adventurer" parentClassId="93" />
-	<class classId="159" name="Othell Wind Rider" parentClassId="101" />
-	<class classId="160" name="Othell Ghost Hunter" parentClassId="108" />
-	<class classId="161" name="Othell Fortune Seeker" parentClassId="117" />
-	<class classId="162" name="Yul Sagittarius" parentClassId="92" />
-	<class classId="163" name="Yul Moonlight Sentinel" parentClassId="102" />
-	<class classId="164" name="Yul Ghost Sentinel" parentClassId="109" />
-	<class classId="165" name="Yul Trickster" parentClassId="134" />
-	<class classId="166" name="Feoh Archmage" parentClassId="94" />
-	<class classId="167" name="Feoh Soultaker" parentClassId="95" />
-	<class classId="168" name="Feoh Mystic Muse" parentClassId="103" />
-	<class classId="169" name="Feoh Storm Screamer" parentClassId="110" />
-	<class classId="170" name="Feoh Soulhounds" parentClassId="132" /> <!-- There's also 133 because there are two different soul hounds! -->
-	<class classId="171" name="Iss Hierophant" parentClassId="98" />
-	<class classId="172" name="Iss Sword Muse" parentClassId="100" />
-	<class classId="173" name="Iss Spectral Dancer" parentClassId="107" />
-	<class classId="174" name="Iss Dominator" parentClassId="115" />
-	<class classId="175" name="Iss Doomcryer" parentClassId="116" />
-	<class classId="176" name="Wynn Arcana Lord" parentClassId="96" />
-	<class classId="177" name="Wynn Elemental Master" parentClassId="104" />
-	<class classId="178" name="Wynn Spectral Master" parentClassId="111" />
-	<class classId="179" name="Aeore Cardinal" parentClassId="97" />
-	<class classId="180" name="Aeore Eva's Saint" parentClassId="105" />
-	<class classId="181" name="Aeore Shillien Saint" parentClassId="112" />
-	<!-- Ertheia -->
-	<class classId="182" name="Ertheia Fighter" />
-	<class classId="183" name="Ertheia Wizard" />
-	<class classId="184" name="Marauder" parentClassId="182" />
-	<class classId="185" name="Cloud Breaker" parentClassId="183" />
-	<class classId="186" name="Ripper" parentClassId="184" />
-	<class classId="187" name="Stratomancer" parentClassId="185" />
-	<class classId="188" name="Eviscerator" parentClassId="186" />
-	<class classId="189" name="Sayha's Seer" parentClassId="187" />
-	<class classId="190" name="Balthus Knight Eviscerator" />
-	<class classId="191" name="Balthus Knight Sayha's Seer" />
+	<!-- Death Knight - Human -->
+	<class classId="196" name="Death Pilgrim" />
+	<class classId="197" name="Death Blade" parentClassId="196" />
+	<class classId="198" name="Death Messenger" parentClassId="197" />
+	<class classId="199" name="Death Knight" parentClassId="198" />
+	<!-- Death Knight - Elf -->
+	<class classId="200" name="Death Pilgrim" />
+	<class classId="201" name="Death Blade" parentClassId="200" />
+	<class classId="202" name="Death Messenger" parentClassId="201" />
+	<class classId="203" name="Death Knight" parentClassId="202" />
+	<!-- Death Knight - Dark Elf -->
+	<class classId="204" name="Death Pilgrim" />
+	<class classId="205" name="Death Blade" parentClassId="204" />
+	<class classId="206" name="Death Messenger" parentClassId="205" />
+	<class classId="207" name="Death Knight" parentClassId="206" />
+	<!-- Sylph -->
+	<class classId="208" name="Sylph Gunner" />
+	<class classId="209" name="Sharpshooter" parentClassId="208" />
+	<class classId="210" name="Wind Sniper" parentClassId="209" />
+	<class classId="211" name="Storm Blaster" parentClassId="210" />
+	<!-- Vanguard -->
+	<class classId="217" name="Orc Lancer" />
+	<class classId="218" name="Rider" parentClassId="217" />
+	<class classId="219" name="Dragoon" parentClassId="218" />
+	<class classId="220" name="Vanguard Rider" parentClassId="219" />
+	<!-- Assassin -->
+	<class classId="221" name="Assassin" />
+	<class classId="222" name="Assassin" parentClassId="221" />
+	<class classId="223" name="Assassin" parentClassId="222" />
+	<class classId="224" name="Assassin" parentClassId="223" />
+	<class classId="225" name="Assassin" />
+	<class classId="226" name="Assassin" parentClassId="225" />
+	<class classId="227" name="Assassin" parentClassId="226" />
+	<class classId="228" name="Assassin" parentClassId="227" />
+	<!-- High Elf -->
+	<class classId="236" name="Element Weaver" />
+	<class classId="237" name="Element Weaver" parentClassId="236" />
+	<class classId="238" name="Element Weaver" parentClassId="237" />
+	<class classId="239" name="Element Weaver" parentClassId="238" />
+	<class classId="240" name="Divine Templar" />
+	<class classId="241" name="Divine Templar" parentClassId="240" />
+	<class classId="242" name="Divine Templar" parentClassId="241" />
+	<class classId="243" name="Divine Templar" parentClassId="242" />
+	<!-- Warg -->
+	<class classId="247" name="Warg" />
+	<class classId="248" name="Warg" parentClassId="247" />
+	<class classId="249" name="Warg" parentClassId="248" />
+	<class classId="250" name="Warg" parentClassId="249" />
+	<!-- Blood Rose -->
+	<class classId="251" name="Blood Rose" />
+	<class classId="252" name="Blood Rose" parentClassId="251" />
+	<class classId="253" name="Blood Rose" parentClassId="252" />
+	<class classId="254" name="Blood Rose" parentClassId="253" />
+	<!-- Samurai -->
+	<class classId="260" name="Ashigaru" />
+	<class classId="261" name="Hatamoto" parentClassId="260" />
+	<class classId="262" name="Ronin" parentClassId="261" />
+	<class classId="263" name="Samurai" parentClassId="262" />
 </list>

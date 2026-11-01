@@ -16,14 +16,14 @@
  */
 package handlers.skill.effects;
 
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.effects.AbstractEffect;
-import org.l2jmobius.gameserver.model.item.instance.Item;
-import org.l2jmobius.gameserver.model.skill.Skill;
-import org.l2jmobius.gameserver.model.stats.Stat;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
+import org.l2jmobius.gameserver.mechanics.effects.AbstractEffect;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.stats.Stat;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 import org.l2jmobius.gameserver.network.serverpackets.SystemMessage;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * Cp Heal Percent effect implementation.
@@ -67,7 +67,7 @@ public class CpHealPercent extends AbstractEffect
 			amount += effected.getStat().getValue(Stat.ADDITIONAL_POTION_CP, 0);
 		}
 		
-		// Prevents overheal and negative amount
+		// Prevents overheal and negative amount.
 		amount = Math.max(Math.min(amount, effected.getMaxRecoverableCp() - effected.getCurrentCp()), 0);
 		if (amount != 0)
 		{
@@ -76,18 +76,21 @@ public class CpHealPercent extends AbstractEffect
 			effected.broadcastStatusUpdate(effector);
 		}
 		
-		if ((effector != null) && (effector != effected))
+		if (amount > 0)
 		{
-			final SystemMessage sm = new SystemMessage(SystemMessageId.S2_CP_HAS_BEEN_RESTORED_BY_C1);
-			sm.addString(effector.getName());
-			sm.addInt((int) amount);
-			effected.sendPacket(sm);
-		}
-		else
-		{
-			final SystemMessage sm = new SystemMessage(SystemMessageId.S1_CP_HAS_BEEN_RESTORED);
-			sm.addInt((int) amount);
-			effected.sendPacket(sm);
+			if ((effector != null) && (effector != effected))
+			{
+				final SystemMessage sm = new SystemMessage(SystemMessageId.YOU_HAVE_RECOVERED_S2_CP_WITH_C1_S_HELP);
+				sm.addString(effector.getName());
+				sm.addInt((int) amount);
+				effected.sendPacket(sm);
+			}
+			else
+			{
+				final SystemMessage sm = new SystemMessage(SystemMessageId.YOU_HAVE_RECOVERED_S1_CP);
+				sm.addInt((int) amount);
+				effected.sendPacket(sm);
+			}
 		}
 	}
 }

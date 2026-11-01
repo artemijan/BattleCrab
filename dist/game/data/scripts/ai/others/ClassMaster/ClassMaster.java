@@ -24,7 +24,6 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.StringTokenizer;
 import java.util.logging.Logger;
@@ -39,27 +38,24 @@ import org.l2jmobius.gameserver.data.enums.CategoryType;
 import org.l2jmobius.gameserver.data.xml.CategoryData;
 import org.l2jmobius.gameserver.data.xml.ClassListData;
 import org.l2jmobius.gameserver.data.xml.ItemData;
-import org.l2jmobius.gameserver.data.xml.SkillData;
-import org.l2jmobius.gameserver.data.xml.SkillTreeData;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.enums.creature.Race;
-import org.l2jmobius.gameserver.model.actor.enums.player.PlayerClass;
-import org.l2jmobius.gameserver.model.clan.Clan;
-import org.l2jmobius.gameserver.model.events.EventType;
-import org.l2jmobius.gameserver.model.events.ListenerRegisterType;
-import org.l2jmobius.gameserver.model.events.annotations.RegisterEvent;
-import org.l2jmobius.gameserver.model.events.annotations.RegisterType;
-import org.l2jmobius.gameserver.model.events.holders.actor.player.OnPlayerBypass;
-import org.l2jmobius.gameserver.model.events.holders.actor.player.OnPlayerLevelChanged;
-import org.l2jmobius.gameserver.model.events.holders.actor.player.OnPlayerLogin;
-import org.l2jmobius.gameserver.model.events.holders.actor.player.OnPlayerPressTutorialMark;
-import org.l2jmobius.gameserver.model.events.holders.actor.player.OnPlayerProfessionChange;
-import org.l2jmobius.gameserver.model.item.enums.ItemProcessType;
-import org.l2jmobius.gameserver.model.item.holders.ItemHolder;
-import org.l2jmobius.gameserver.model.script.Script;
-import org.l2jmobius.gameserver.model.skill.holders.SkillLearn;
-import org.l2jmobius.gameserver.model.spawns.SpawnTemplate;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.enums.creature.Race;
+import org.l2jmobius.gameserver.entity.actor.enums.player.PlayerClass;
+import org.l2jmobius.gameserver.entity.clan.Clan;
+import org.l2jmobius.gameserver.entity.item.enums.ItemProcessType;
+import org.l2jmobius.gameserver.entity.item.holders.ItemHolder;
+import org.l2jmobius.gameserver.entity.spawns.SpawnTemplate;
+import org.l2jmobius.gameserver.mechanics.events.EventType;
+import org.l2jmobius.gameserver.mechanics.events.ListenerRegisterType;
+import org.l2jmobius.gameserver.mechanics.events.annotations.RegisterEvent;
+import org.l2jmobius.gameserver.mechanics.events.annotations.RegisterType;
+import org.l2jmobius.gameserver.mechanics.events.holders.actor.player.OnPlayerBypass;
+import org.l2jmobius.gameserver.mechanics.events.holders.actor.player.OnPlayerLevelChanged;
+import org.l2jmobius.gameserver.mechanics.events.holders.actor.player.OnPlayerLogin;
+import org.l2jmobius.gameserver.mechanics.events.holders.actor.player.OnPlayerPressTutorialMark;
+import org.l2jmobius.gameserver.mechanics.events.holders.actor.player.OnPlayerProfessionChange;
+import org.l2jmobius.gameserver.mechanics.script.Script;
 import org.l2jmobius.gameserver.network.serverpackets.PlaySound;
 import org.l2jmobius.gameserver.network.serverpackets.TutorialCloseHtml;
 import org.l2jmobius.gameserver.network.serverpackets.TutorialShowQuestionMark;
@@ -84,7 +80,7 @@ public class ClassMaster extends Script implements IXmlReader
 	private boolean _isEnabled;
 	private boolean _spawnClassMasters;
 	private boolean _showPopupWindow;
-	private final List<ClassChangeData> _classChangeData = new LinkedList<>();
+	private final List<ClassChangeData> _classChangeData = new ArrayList<>();
 	
 	public ClassMaster()
 	{
@@ -135,9 +131,9 @@ public class ClassMaster extends Script implements IXmlReader
 							attrs = c.getAttributes();
 							if ("classChangeOption".equals(c.getNodeName()))
 							{
-								final List<CategoryType> appliedCategories = new LinkedList<>();
-								final List<ItemHolder> requiredItems = new LinkedList<>();
-								final List<ItemHolder> rewardedItems = new LinkedList<>();
+								final List<CategoryType> appliedCategories = new ArrayList<>();
+								final List<ItemHolder> requiredItems = new ArrayList<>();
+								final List<ItemHolder> rewardedItems = new ArrayList<>();
 								boolean setNoble = false;
 								boolean setHero = false;
 								final String optionName = parseString(attrs, "name", "");
@@ -260,26 +256,6 @@ public class ClassMaster extends Script implements IXmlReader
 				htmltext = npc.getId() == CLASS_MASTERS.get(0) ? "test_server_helper001a.html" : "test_server_helper001b.html";
 				break;
 			}
-			case "setnoble":
-			{
-				if (player.getNobleLevel() > 0)
-				{
-					htmltext = "test_server_helper025b.html";
-				}
-				else if (player.getLevel() < 75)
-				{
-					htmltext = "test_server_helper025a.html";
-				}
-				else
-				{
-					player.setNobleLevel(1);
-					player.broadcastUserInfo();
-					
-					// TODO: SetOneTimeQuestFlag(talker, 10385, 1);
-					htmltext = "test_server_helper025.html";
-				}
-				break;
-			}
 			case "firstclass":
 			{
 				htmltext = getFirstOccupationChangeHtml(player);
@@ -305,35 +281,9 @@ public class ClassMaster extends Script implements IXmlReader
 				{
 					htmltext = "test_server_helper011.html";
 				}
-				else if (player.isInCategory(CategoryType.SIXTH_CLASS_GROUP))
-				{
-					htmltext = "test_server_helper011a.html";
-				}
 				else
 				{
 					htmltext = "test_server_helper024.html";
-				}
-				break;
-			}
-			case "awaken":
-			{
-				if (player.isInCategory(CategoryType.FOURTH_CLASS_GROUP) && (player.getLevel() > 84))
-				{
-					if (changeToNextClass(player))
-					{
-						player.sendPacket(new PlaySound("ItemSound.quest_fanfare_2"));
-						player.broadcastUserInfo();
-						player.store(false); // Save player cause if server crashes before this char is saved, he will lose class and the money payed for class change.
-						htmltext = "test_server_helper021.html";
-					}
-				}
-				else if (player.isInCategory(CategoryType.SIXTH_CLASS_GROUP))
-				{
-					htmltext = "test_server_helper011a.html";
-				}
-				else
-				{
-					htmltext = "test_server_helper011b.html";
 				}
 				break;
 			}
@@ -346,7 +296,7 @@ public class ClassMaster extends Script implements IXmlReader
 				
 				final int classId = Integer.parseInt(st.nextToken());
 				boolean canChange = false;
-				if ((player.isInCategory(CategoryType.SECOND_CLASS_GROUP) || player.isInCategory(CategoryType.FIRST_CLASS_GROUP)) && (player.getLevel() >= 40)) // In retail you can skip first occupation
+				if ((player.isInCategory(CategoryType.SECOND_CLASS_GROUP) || player.isInCategory(CategoryType.FIRST_CLASS_GROUP)) && (player.getLevel() >= 40)) // In retail you can skip first occupation.
 				{
 					canChange = CategoryData.getInstance().isInCategory(CategoryType.THIRD_CLASS_GROUP, classId) || (player.isInCategory(CategoryType.FIRST_CLASS_GROUP) && CategoryData.getInstance().isInCategory(CategoryType.SECOND_CLASS_GROUP, classId));
 				}
@@ -357,10 +307,6 @@ public class ClassMaster extends Script implements IXmlReader
 				else if (player.isInCategory(CategoryType.THIRD_CLASS_GROUP) && (player.getLevel() >= 76))
 				{
 					canChange = CategoryData.getInstance().isInCategory(CategoryType.FOURTH_CLASS_GROUP, classId);
-				}
-				else if (player.isInCategory(CategoryType.FOURTH_CLASS_GROUP) && (player.getLevel() >= 85)) // 9
-				{
-					canChange = CategoryData.getInstance().isInCategory(CategoryType.SIXTH_CLASS_GROUP, classId); // 11
 				}
 				
 				// Validate that the requested class belongs to the player's own class tree, preventing bypass exploits.
@@ -414,7 +360,7 @@ public class ClassMaster extends Script implements IXmlReader
 						// Give possible nobless status reward.
 						if (data.isRewardNoblesse())
 						{
-							player.setNobleLevel(1);
+							player.setNoble(true);
 						}
 						
 						// Give possible hero status reward.
@@ -432,15 +378,6 @@ public class ClassMaster extends Script implements IXmlReader
 					else
 					{
 						player.setBaseClass(player.getActiveClass());
-					}
-					
-					if (player.isInCategory(CategoryType.SIXTH_CLASS_GROUP))
-					{
-						SkillTreeData.getInstance().cleanSkillUponAwakening(player);
-						for (SkillLearn skill : SkillTreeData.getInstance().getRaceSkillTree(player.getRace()))
-						{
-							player.addSkill(SkillData.getInstance().getSkill(skill.getSkillId(), skill.getSkillLevel()), true);
-						}
 					}
 					
 					if (PlayerConfig.AUTO_LEARN_SKILLS)
@@ -463,15 +400,7 @@ public class ClassMaster extends Script implements IXmlReader
 			}
 			case "learnskills":
 			{
-				// Retail class master only lets you learn all third class skills.
-				if (player.isInCategory(CategoryType.SIXTH_CLASS_GROUP))
-				{
-					htmltext = "test_server_helper001_failed.html";
-				}
-				else
-				{
-					player.giveAvailableSkills(true, true, true);
-				}
+				player.giveAvailableSkills(true, true, true);
 				break;
 			}
 			case "clanlevelup":
@@ -479,7 +408,8 @@ public class ClassMaster extends Script implements IXmlReader
 				final Clan clan = player.getClan();
 				if ((clan == null) || !player.isClanLeader())
 				{
-					return null;
+					htmltext = "pl014.html";
+					break;
 				}
 				
 				if (clan.getLevel() >= 10)
@@ -490,6 +420,7 @@ public class ClassMaster extends Script implements IXmlReader
 				{
 					clan.changeLevel(clan.getLevel() + 1);
 					clan.broadcastClanStatus();
+					htmltext = "test_server_helper022c.html";
 				}
 				break;
 			}
@@ -568,14 +499,69 @@ public class ClassMaster extends Script implements IXmlReader
 						htmltext = "test_server_helper026i.html";
 						break;
 					}
-					case MALE_SOLDIER:
+					case KAMAEL_SOLDIER:
 					{
 						htmltext = "test_server_helper026j.html";
 						break;
 					}
-					case FEMALE_SOLDIER:
+					case DEATH_PILGRIM_HUMAN:
 					{
 						htmltext = "test_server_helper026k.html";
+						break;
+					}
+					case DEATH_PILGRIM_ELF:
+					{
+						htmltext = "test_server_helper026l.html";
+						break;
+					}
+					case DEATH_PILGRIM_DARK_ELF:
+					{
+						htmltext = "test_server_helper026m.html";
+						break;
+					}
+					case SYLPH_GUNNER:
+					{
+						htmltext = "test_server_helper026n.html";
+						break;
+					}
+					case ORC_LANCER:
+					{
+						htmltext = "test_server_helper026o.html";
+						break;
+					}
+					case ASSASSIN_MALE_0:
+					{
+						htmltext = "test_server_helper026p.html";
+						break;
+					}
+					case ASSASSIN_FEMALE_0:
+					{
+						htmltext = "test_server_helper026q.html";
+						break;
+					}
+					case ELEMENT_WEAVER_0:
+					{
+						htmltext = "test_server_helper026r.html";
+						break;
+					}
+					case DIVINE_TEMPLAR_0:
+					{
+						htmltext = "test_server_helper026s.html";
+						break;
+					}
+					case WARG_0:
+					{
+						htmltext = "test_server_helper026t.html";
+						break;
+					}
+					case BLOOD_ROSE_0:
+					{
+						htmltext = "test_server_helper026u.html";
+						break;
+					}
+					case ASHIGARU:
+					{
+						htmltext = "test_server_helper026v.html";
 						break;
 					}
 				}
@@ -592,10 +578,6 @@ public class ClassMaster extends Script implements IXmlReader
 		else if (player.isInCategory(CategoryType.FOURTH_CLASS_GROUP))
 		{
 			htmltext = "test_server_helper011.html";
-		}
-		else if (player.isInCategory(CategoryType.SIXTH_CLASS_GROUP))
-		{
-			htmltext = "test_server_helper011a.html";
 		}
 		
 		return htmltext;
@@ -745,26 +727,79 @@ public class ClassMaster extends Script implements IXmlReader
 						htmltext = "test_server_helper020a.html";
 						break;
 					}
-					case MALE_SOLDIER:
 					case TROOPER:
 					{
 						htmltext = "test_server_helper020c.html";
 						break;
 					}
-					case FEMALE_SOLDIER:
-					case WARDER:
+					case SOUL_FINDER:
 					{
 						htmltext = "test_server_helper020d.html";
 						break;
 					}
-					case ERTHEIA_FIGHTER:
+					case WARDER:
 					{
 						htmltext = "test_server_helper020e.html";
 						break;
 					}
-					case ERTHEIA_WIZARD:
+					case DEATH_BLADE_HUMAN:
 					{
 						htmltext = "test_server_helper020f.html";
+						break;
+					}
+					case DEATH_BLADE_ELF:
+					{
+						htmltext = "test_server_helper020g.html";
+						break;
+					}
+					case DEATH_BLADE_DARK_ELF:
+					{
+						htmltext = "test_server_helper020h.html";
+						break;
+					}
+					case SHARPSHOOTER:
+					{
+						htmltext = "test_server_helper020i.html";
+						break;
+					}
+					case RIDER:
+					{
+						htmltext = "test_server_helper020j.html";
+						break;
+					}
+					case ASSASSIN_MALE_1:
+					{
+						htmltext = "test_server_helper020k.html";
+						break;
+					}
+					case ASSASSIN_FEMALE_1:
+					{
+						htmltext = "test_server_helper020l.html";
+						break;
+					}
+					case ELEMENT_WEAVER_1:
+					{
+						htmltext = "test_server_helper020m.html";
+						break;
+					}
+					case DIVINE_TEMPLAR_1:
+					{
+						htmltext = "test_server_helper020n.html";
+						break;
+					}
+					case WARG_1:
+					{
+						htmltext = "test_server_helper020o.html";
+						break;
+					}
+					case BLOOD_ROSE_1:
+					{
+						htmltext = "test_server_helper020p.html";
+						break;
+					}
+					case HATAMOTO:
+					{
+						htmltext = "test_server_helper020q.html";
 						break;
 					}
 				}
@@ -778,10 +813,6 @@ public class ClassMaster extends Script implements IXmlReader
 		{
 			htmltext = "test_server_helper011.html";
 		}
-		else if (player.isInCategory(CategoryType.SIXTH_CLASS_GROUP))
-		{
-			htmltext = "test_server_helper011a.html";
-		}
 		else
 		{
 			htmltext = "test_server_helper029.html";
@@ -792,16 +823,7 @@ public class ClassMaster extends Script implements IXmlReader
 	
 	private boolean changeToNextClass(Player player)
 	{
-		PlayerClass newClass = null;
-		if (player.getPlayerClass() == PlayerClass.FEMALE_SOUL_HOUND)
-		{
-			newClass = PlayerClass.FEOH_SOUL_HOUND; // Fix for Female Soulhounds
-		}
-		else
-		{
-			newClass = Arrays.stream(PlayerClass.values()).filter(cid -> player.getPlayerClass() == cid.getParent()).findAny().orElse(null);
-		}
-		
+		final PlayerClass newClass = Arrays.stream(PlayerClass.values()).filter(cid -> player.getPlayerClass() == cid.getParent()).findAny().orElse(null);
 		if (newClass == null)
 		{
 			LOGGER.warning(getClass().getSimpleName() + ": No new classId found for " + player);
@@ -864,7 +886,7 @@ public class ClassMaster extends Script implements IXmlReader
 				// Give possible nobless status reward.
 				if (data.isRewardNoblesse())
 				{
-					player.setNobleLevel(1);
+					player.setNoble(true);
 				}
 				
 				// Give possible hero status reward.
@@ -882,15 +904,6 @@ public class ClassMaster extends Script implements IXmlReader
 			else
 			{
 				player.setBaseClass(player.getActiveClass());
-			}
-			
-			if (player.isInCategory(CategoryType.SIXTH_CLASS_GROUP))
-			{
-				SkillTreeData.getInstance().cleanSkillUponAwakening(player);
-				for (SkillLearn skill : SkillTreeData.getInstance().getRaceSkillTree(player.getRace()))
-				{
-					player.addSkill(SkillData.getInstance().getSkill(skill.getSkillId(), skill.getSkillLevel()), true);
-				}
 			}
 			
 			if (PlayerConfig.AUTO_LEARN_SKILLS)
@@ -915,11 +928,10 @@ public class ClassMaster extends Script implements IXmlReader
 		// @formatter:off
 		if ((player.isInCategory(CategoryType.FIRST_CLASS_GROUP) && (player.getLevel() >= 20)) ||
 			((player.isInCategory(CategoryType.SECOND_CLASS_GROUP) || player.isInCategory(CategoryType.FIRST_CLASS_GROUP)) && (player.getLevel() >= 40)) ||
-			(player.isInCategory(CategoryType.THIRD_CLASS_GROUP) && (player.getLevel() >= 76)) ||
-			(player.isInCategory(CategoryType.FOURTH_CLASS_GROUP) && (player.getLevel() >= 85)))
+			(player.isInCategory(CategoryType.THIRD_CLASS_GROUP) && (player.getLevel() >= 76)))
 		// @formatter:on
 		{
-			player.sendPacket(new TutorialShowQuestionMark(1, 0)); // mark id was 1001 - used 1 for tutorial text
+			player.sendPacket(new TutorialShowQuestionMark(102, 0));
 		}
 	}
 	
@@ -927,14 +939,15 @@ public class ClassMaster extends Script implements IXmlReader
 	@RegisterType(ListenerRegisterType.GLOBAL_PLAYERS)
 	public void onPlayerPressTutorialMark(OnPlayerPressTutorialMark event)
 	{
-		final Player player = event.getPlayer();
-		if (!_showPopupWindow || (event.getMarkId() != 1)) // mark id was 1001 - used 1 for tutorial text
+		if (!_showPopupWindow || (event.getMarkId() != 102))
 		{
 			return;
 		}
 		
 		String html = null;
-		if ((player.isInCategory(CategoryType.SECOND_CLASS_GROUP) || player.isInCategory(CategoryType.FIRST_CLASS_GROUP)) && (player.getLevel() >= 40)) // In retail you can skip first occupation
+		final Player player = event.getPlayer();
+		if ((player.isInCategory(CategoryType.SECOND_CLASS_GROUP) || (player.isInCategory(CategoryType.FIRST_CLASS_GROUP) && (player.getRace() != Race.KAMAEL) && (player.getPlayerClass().getId() < PlayerClass.DEATH_PILGRIM_HUMAN.getId()))) && (player.getLevel() >= 40)) // In retail you can skip
+																																																																				// first occupation
 		{
 			html = getHtm(player, getSecondOccupationChangeHtml(player));
 		}
@@ -946,15 +959,10 @@ public class ClassMaster extends Script implements IXmlReader
 		{
 			html = getHtm(player, "qm_thirdclass.html");
 		}
-		else if (player.isInCategory(CategoryType.FOURTH_CLASS_GROUP) && (player.getLevel() >= 85)) // 9
-		{
-			html = getHtm(player, "qm_awaken.html");
-		}
 		
 		if (html != null)
 		{
 			showResult(event.getPlayer(), html);
-			// player.sendPacket(new TutorialShowHtml(html));
 		}
 	}
 	
@@ -1141,7 +1149,7 @@ public class ClassMaster extends Script implements IXmlReader
 	{
 		boolean showOptions = false;
 		
-		// Check if there are requirements
+		// Check if there are requirements.
 		for (ClassChangeData ccd : _classChangeData)
 		{
 			if (!ccd.getItemsRequired().isEmpty() && ccd.isInCategory(player))

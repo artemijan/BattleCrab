@@ -6,6 +6,6 @@
 			<npc id="33360" /> <!-- Maid -->
 		</npcs>
 		<ownerRestartPoint x="-121864" y="-111230" z="-5989" />
-		<banishPoint x="-111158" y="256057" z="-1449" />
+		<banishPoint x="-83246" y="242118" z="-3730" />
 	</clanHall>
 </list>

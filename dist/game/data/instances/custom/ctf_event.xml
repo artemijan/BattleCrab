@@ -20,12 +20,14 @@
 			<openStatus default="close" />
 		</door>
 	</doorlist>
-	<spawnlist>
+	<!-- You can activate this on non-Classic clients. -->
+	<!-- <spawnlist>
 		<group>
-			<npc id="82018" x="148487" y="46703" z="-3414" heading="297" /> <!-- Blue Team Spot -->
+			<npc id="82018" x="148487" y="46703" z="-3414" heading="297" /> Blue Team Spot
 		</group>
-		<group>
-			<npc id="82018" x="150452" y="46714" z="-3414" heading="34490" /> <!-- Red Team Spot -->
+		<group>	
+			<npc id="82018" x="150452" y="46714" z="-3414" heading="34490" /> Red Team Spot 
 		</group>
 	</spawnlist>
+	-->
 </instance>

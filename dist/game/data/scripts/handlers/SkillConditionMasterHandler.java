@@ -31,6 +31,8 @@ public class SkillConditionMasterHandler
 {
 	public static void main(String[] args)
 	{
+		SkillConditionHandler.getInstance().registerHandler("AssassinationPoints", AssassinationPointsSkillCondition::new);
+		SkillConditionHandler.getInstance().registerHandler("BeastPoints", BeastPointsSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("BuildAdvanceBase", BuildAdvanceBaseSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("BuildCamp", BuildCampSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("CanAddMaxEntranceInzone", CanAddMaxEntranceInzoneSkillCondition::new);
@@ -45,16 +47,21 @@ public class SkillConditionMasterHandler
 		SkillConditionHandler.getInstance().registerHandler("CanSummonMulti", CanSummonMultiSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("CanSummonPet", CanSummonPetSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("CanSummonSiegeGolem", CanSummonSiegeGolemSkillCondition::new);
+		SkillConditionHandler.getInstance().registerHandler("CanTakeFort", CanTakeFortSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("CanTransform", CanTransformSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("CanTransformInDominion", CanTransformInDominionSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("CanUntransform", CanUntransformSkillCondition::new);
+		SkillConditionHandler.getInstance().registerHandler("CanUseHuntingTimeIncreaseItem", CanUseHuntingTimeIncreaseItemSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("CanUseInBattlefield", CanUseInBattlefieldSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("CanUseInDragonLair", CanUseInDragonLairSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("CanUseSwoopCannon", CanUseSwoopCannonSkillCondition::new);
+		SkillConditionHandler.getInstance().registerHandler("HasVitalityPoints", HasVitalityPointsSkillCondition::new);
+		SkillConditionHandler.getInstance().registerHandler("LightPoints", LightPointsSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("CanUseVitalityIncreaseItem", CanUseVitalityIncreaseItemSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("CheckLevel", CheckLevelSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("CheckSex", CheckSexSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("ConsumeBody", ConsumeBodySkillCondition::new);
+		SkillConditionHandler.getInstance().registerHandler("DeathPoints", DeathPointsSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("EnergySaved", EnergySavedSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("EquipArmor", EquipArmorSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("EquippedCloakEnchant", EquippedCloakEnchantSkillCondition::new);
@@ -97,6 +104,7 @@ public class SkillConditionMasterHandler
 		SkillConditionHandler.getInstance().registerHandler("OpFishingCast", OpFishingCastSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("OpFishingPumping", OpFishingPumpingSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("OpFishingReeling", OpFishingReelingSkillCondition::new);
+		SkillConditionHandler.getInstance().registerHandler("OpHasRecallCreature", OpHasRecallCreatureSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("OpHaveSummon", OpHaveSummonSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("OpHaveSummonedNpc", OpHaveSummonedNpcSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("OpHome", OpHomeSkillCondition::new);
@@ -110,7 +118,6 @@ public class SkillConditionMasterHandler
 		SkillConditionHandler.getInstance().registerHandler("OpNonMagicWeapon", OpNonMagicWeaponSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("OpNotAffectedBySkill", OpNotAffectedBySkillSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("OpNotCursed", OpNotCursedSkillCondition::new);
-		SkillConditionHandler.getInstance().registerHandler("OpNotInEvent", OpNotInEventSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("OpNotInPeacezone", OpNotInPeacezoneSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("OpNotInstantzone", OpNotInstantzoneSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("OpNotOlympiad", OpNotOlympiadSkillCondition::new);
@@ -153,5 +160,6 @@ public class SkillConditionMasterHandler
 		SkillConditionHandler.getInstance().registerHandler("TargetMyPledge", TargetMyPledgeSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("TargetNotAffectedBySkill", TargetNotAffectedBySkillSkillCondition::new);
 		SkillConditionHandler.getInstance().registerHandler("TargetRace", TargetRaceSkillCondition::new);
+		SkillConditionHandler.getInstance().registerHandler("WolfPoints", WolfPointsSkillCondition::new);
 	}
 }

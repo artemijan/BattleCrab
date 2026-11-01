@@ -1,28 +1,52 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/skills.xsd">
-	<skill id="5600" toLevel="1" name="Betrayal Mark">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectObject>FRIEND</affectObject>
-		<affectRange>1000</affectRange>
-		<affectScope>SINGLE</affectScope>
-		<castRange>900</castRange>
-		<effectPoint>-100</effectPoint>
-		<effectRange>1400</effectRange>
+	<skill id="5600" toLevel="6" name="Rush Impact">
+		<!-- Stuns making unable to move. -->
+		<icon>icon.skill0793</icon>
+		<operateType>DA2</operateType>
+		<targetType>ENEMY</targetType>
+		<abnormalLevel>
+			<value level="1">2</value>
+			<value level="2">3</value>
+			<value level="3">4</value>
+			<value level="4">5</value>
+			<value level="5">6</value>
+			<value level="6">7</value>
+		</abnormalLevel>
+		<abnormalTime>3</abnormalTime>
+		<abnormalType>STUN</abnormalType>
+		<abnormalVisualEffect>STUN</abnormalVisualEffect>
+		<activateRate>100</activateRate>
+		<affectLimit>5-12</affectLimit>
+		<affectObject>NOT_FRIEND</affectObject>
+		<affectRange>600</affectRange>
+		<affectScope>FAN</affectScope>
+		<basicProperty>PHYSICAL</basicProperty>
+		<castRange>700</castRange>
+		<effectPoint>
+			<value level="1">-600</value>
+			<value level="2">-700</value>
+			<value level="3">-800</value>
+			<value level="4">-850</value>
+			<value level="5">-900</value>
+			<value level="6">-910</value>
+		</effectPoint>
+		<effectRange>800</effectRange>
+		<fanRange>0;0;600;60</fanRange>
 		<isDebuff>true</isDebuff>
-		<isMagic>2</isMagic> <!-- Static Skill -->
 		<isTriggeredSkill>true</isTriggeredSkill>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>81</magicLevel>
+		<lvlBonusRate>20</lvlBonusRate>
+		<magicCriticalRate>5</magicCriticalRate>
+		<reuseDelay>20000</reuseDelay>
+		<trait>ANOMALY</trait>
 		<effects>
-			<effect name="MagicalDamage">
-				<power>47</power>
+			<effect name="BlockActions">
+				<allowedSkills>35016</allowedSkills>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="5601" toLevel="12" name="Melee Attack Resistance">
-		<!-- Resistant to melee physical attack. -->
+		<!-- Resistant to physical melee attacks. -->
 		<icon>icon.skill5601</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -186,7 +210,7 @@
 		</effects>
 	</skill>
 	<skill id="5603" toLevel="1" name="Dagger Mastery">
-		<!-- A state in which MP consumption of skills is greatly decreased, and the Vital Spot Attack Rate is increased. -->
+		<!-- Skill MP Consumption is greatly decreased, and Vital Point Attack Rate is increased. -->
 		<icon>icon.skill0209</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -213,8 +237,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5604" toLevel="1" name="Sword/Blunt Weapon Mastery">
-		<!-- A state in which MP consumption of skills is greatly decreased, and the success rate of stun attack is increased. -->
+	<skill id="5604" toLevel="1" name="Blessing of Stun">
+		<!-- P. Skill MP Consumption -60%. Shock Atk. Rate +30% -->
 		<icon>icon.skill0217</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -231,7 +255,7 @@
 		<reuseDelay>8000</reuseDelay>
 		<effects>
 			<effect name="AttackTrait">
-				<SHOCK>20</SHOCK>
+				<SHOCK>30</SHOCK>
 			</effect>
 			<effect name="MagicMpCost">
 				<amount>-60</amount>
@@ -241,7 +265,8 @@
 		</effects>
 	</skill>
 	<skill id="5605" toLevel="2" name="Power of Apella">
-		<!-- Power of Apella. Increased M. Def., increased Critical Rate, and decreased Critical Damage. -->
+		<!-- Level 1: The power of Apella, increases M. Def., but decreases received P. Critical Rate. -->
+		<!-- Level 2: The power of Apella, increases M. Def. and P. Critical Rate, but decreases received P. Critical Rate. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -284,7 +309,8 @@
 		</effects>
 	</skill>
 	<skill id="5607" toLevel="2" name="Power of Apella">
-		<!-- Power of Apella. Increased Evasion, increased Atk. Spd., and decreased Critical Damage. -->
+		<!-- Level 1: The power of Apella, increases P. Evasion, decreases received P. Critical Damage. -->
+		<!-- Level 2: The power of Apella, increases P. Evasion and Atk. Spd., decreases received P. Critical Damage. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -327,7 +353,8 @@
 		</effects>
 	</skill>
 	<skill id="5608" toLevel="2" name="Power of Apella">
-		<!-- Power of Apella. Increased P. Def., increased M. Atk., and decreased Speed. -->
+		<!-- Level 1: The power of Apella, increased P. Def. and M. Atk., decreased Speed. -->
+		<!-- Level 2: The power of Apella, increased Speed and P. Def./ M. Atk. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -407,18 +434,42 @@
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="5613" toLevel="4" name="Vampiric Rage">
-		<!-- Provides the ability to recover HP temporarily by damaging the enemy with a certain probability. Effect 4. -->
+		<!-- Temporarily increases the amount of HP recovered on absorbing a part of inflicted damage as HP. -->
 		<icon>icon.skill1268</icon>
 		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>4</abnormalLevel>
+		<targetType>TARGET</targetType>
+		<abnormalLevel>
+			<value level="1">1</value>
+			<value level="2">2</value>
+			<value level="3">3</value>
+			<value level="4">4</value>
+		</abnormalLevel>
 		<abnormalTime>1200</abnormalTime>
 		<abnormalType>VAMPIRIC_ATTACK</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
+		<effectRange>900</effectRange>
+		<hitCancelTime>0</hitCancelTime>
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>72</magicLevel>
+		<magicLevel>1</magicLevel>
+		<mpConsume>
+			<value level="1">200</value>
+			<value level="2">0</value>
+			<value level="3">0</value>
+			<value level="4">400</value>
+		</mpConsume>
+		<effects>
+			<effect name="VampiricAttack">
+				<amount>
+					<value level="1">6</value>
+					<value level="2">7</value>
+					<value level="3">8</value>
+					<value level="4">9</value>
+				</amount>
+				<chance>80</chance>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="5614" toLevel="1" name="Raid Boss (Lv. 87)">
 		<!-- He was one of the Devil's retainers from Asmodae, and Beleth placed him among the people in order to rule Hellbound. Although he took over the power and turned Hellbound into the devil's territory after Beleth disappeared for magic experiments. Beleth does not really care about it. -->
@@ -428,28 +479,28 @@
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="5615" toLevel="1" name="Raid Boss (Lv. 87)">
-		<!-- He was created when a large number of elemental spirits that were constrained in the basement of Tower of Naia were transformed after being affected by Beleth' magic and Core Naia. Although it is a monster with an unstable shape and mind, which is about to be destroyed, it is still slightly conscious as a nature spirit. -->
+		<!-- It was created when a large number of elemental spirits that were constrained in the basement of Tower of Naia were transformed after being affected by Beleth's magic and Core Naia. Although it is a monster with an unstable shape and mind, which is about to be destroyed, it is still slightly conscious as a nature spirit. -->
 		<icon>icon.skillraid</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="5616" toLevel="1" name="Raid Boss (Lv. 87)">
-		<!-- He was created when a large number of elemental spirits that were constrained in the basement of Tower of Naia were transformed after being affected by Beleth' magic and Core Naia. Although it is a monster with an unstable shape and mind, which is about to be destroyed, it is still slightly conscious as a nature spirit. -->
+		<!-- It was created when a large number of elemental spirits that were constrained in the basement of Tower of Naia were transformed after being affected by Beleth's magic and Core Naia. Although it is a monster with an unstable shape and mind, which is about to be destroyed, it is still slightly conscious as a nature spirit. -->
 		<icon>icon.skillraid</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="5617" toLevel="1" name="Raid Boss (Lv. 87)">
-		<!-- He was created when a large number of elemental spirits that were constrained in the basement of Tower of Naia were transformed after being affected by Beleth' magic and Core Naia. Although it is a monster with an unstable shape and mind, which is about to be destroyed, it is still slightly conscious as a nature spirit. -->
+		<!-- It was created when a large number of elemental spirits that were constrained in the basement of Tower of Naia were transformed after being affected by Beleth's magic and Core Naia. Although it is a monster with an unstable shape and mind, which is about to be destroyed, it is still slightly conscious as a nature spirit. -->
 		<icon>icon.skillraid</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="5618" toLevel="1" name="Raid Boss (Lv. 87)">
-		<!-- He was created when a large number of elemental spirits that were constrained in the basement of Tower of Naia were transformed after being affected by Beleth' magic and Core Naia. Although it is a monster with an unstable shape and mind, which is about to be destroyed, it is still slightly conscious as a nature spirit. -->
+		<!-- It was created when a large number of elemental spirits that were constrained in the basement of Tower of Naia were transformed after being affected by Beleth's magic and Core Naia. Although it is a monster with an unstable shape and mind, which is about to be destroyed, it is still slightly conscious as a nature spirit. -->
 		<icon>icon.skillraid</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -465,7 +516,7 @@
 		<magicLevel>76</magicLevel>
 	</skill>
 	<skill id="5620" toLevel="12" name="Melee Attack Vulnerability">
-		<!-- Renders target vulnerable to melee attacks. -->
+		<!-- Vulnerable to melee attack. -->
 		<icon>icon.skill5620</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -643,7 +694,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5622" toLevel="7" name="Double Skill Attack">
+	<skill id="5622" toLevel="7" name="8 Times Skill Attack">
 		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -668,8 +719,8 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="5624" toLevel="1" name="Soul Confinement">
-		<!-- The soul is confined, making it impossible to move, but in addition, damage is not incurred. Effect 1. -->
+	<skill id="5624" toLevel="1" name="Soul's Confinement">
+		<!-- The soul is confined, making it impossible to move, but in addition, damage is not incurred. -->
 		<icon>icon.skill1201</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -687,26 +738,9 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>51</magicLevel>
-		<effects>
-			<effect name="DamageBlock">
-				<type>BLOCK_HP</type>
-			</effect>
-			<effect name="DamageBlock">
-				<type>BLOCK_MP</type>
-			</effect>
-			<effect name="DebuffBlock" />
-			<effect name="ResistDispelByCategory">
-				<amount>-100</amount>
-				<slot>ALL</slot>
-			</effect>
-			<effect name="ResistAbnormalByCategory">
-				<amount>-100</amount>
-				<slot>DEBUFF</slot>
-			</effect>
-		</effects>
 	</skill>
-	<skill id="5625" toLevel="1" name="Soul Confinement">
-		<!-- The soul is confined, making it impossible to move, but in addition, damage is not incurred. Effect 1. -->
+	<skill id="5625" toLevel="1" name="Soul's Confinement">
+		<!-- The soul is confined, making it impossible to move, but in addition, damage is not incurred. -->
 		<icon>icon.skill1201</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -724,23 +758,6 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>95</magicLevel>
-		<effects>
-			<effect name="DamageBlock">
-				<type>BLOCK_HP</type>
-			</effect>
-			<effect name="DamageBlock">
-				<type>BLOCK_MP</type>
-			</effect>
-			<effect name="DebuffBlock" />
-			<effect name="ResistDispelByCategory">
-				<amount>-100</amount>
-				<slot>ALL</slot>
-			</effect>
-			<effect name="ResistAbnormalByCategory">
-				<amount>-100</amount>
-				<slot>DEBUFF</slot>
-			</effect>
-		</effects>
 	</skill>
 	<skill id="5626" toLevel="1" name="Raid Boss">
 		<!-- Mutants that suddenly appeared in Aden world. They often possess great strength and special abilities, but their activity is limited, so they seem unable to directly walk around on Aden's ground. -->
@@ -750,10 +767,10 @@
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="5627" toLevel="1" name="Adventurer's Wind Walk">
-		<!-- For 60 minutes, Spd. increases by 33. -->
+		<!-- For 60 min., Speed +33. -->
 		<icon>icon.skill1204</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>3</abnormalLevel>
 		<abnormalTime>3600</abnormalTime>
 		<abnormalType>SPEED_UP</abnormalType>
@@ -773,10 +790,10 @@
 		</effects>
 	</skill>
 	<skill id="5628" toLevel="1" name="Adventurer's Shield">
-		<!-- For 60 minutes P. Def. increases by 15% -->
+		<!-- For 60 min., P. Def. +15%. -->
 		<icon>icon.skill1040</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>4</abnormalLevel>
 		<abnormalTime>3600</abnormalTime>
 		<abnormalType>PD_UP</abnormalType>
@@ -796,10 +813,10 @@
 		</effects>
 	</skill>
 	<skill id="5629" toLevel="1" name="Adventurer's Blessed Body">
-		<!-- For 60 minutes, Max HP increases by 35%. -->
+		<!-- For 60 min., Max HP +35%. -->
 		<icon>icon.skill1045</icon>
 		<operateType>A2</operateType>
-		<targetType>ENEMY_NOT</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>7</abnormalLevel>
 		<abnormalTime>3600</abnormalTime>
 		<abnormalType>MAX_HP_UP</abnormalType>
@@ -819,10 +836,10 @@
 		</effects>
 	</skill>
 	<skill id="5630" toLevel="1" name="Adventurer's Vampiric Rage">
-		<!-- For 60 minutes, 9% of the physical damage inflicted on the enemy is recovered as HP with a certain probability. -->
+		<!-- For 60 min., with a certain chance, absorbs 9% of inflicted damage as HP. -->
 		<icon>icon.skill1268</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>5</abnormalLevel>
 		<abnormalTime>3600</abnormalTime>
 		<abnormalType>VAMPIRIC_ATTACK</abnormalType>
@@ -842,10 +859,10 @@
 		</effects>
 	</skill>
 	<skill id="5631" toLevel="1" name="Adventurer's Regeneration">
-		<!-- For 60 minutes, HP Recovery Bonus Rate increases by 20%. -->
+		<!-- For 60 min., HP Recovery Rate +20%. -->
 		<icon>icon.skill1044</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>4</abnormalLevel>
 		<abnormalTime>3600</abnormalTime>
 		<abnormalType>HP_REGEN_UP</abnormalType>
@@ -865,10 +882,10 @@
 		</effects>
 	</skill>
 	<skill id="5632" toLevel="1" name="Adventurer's Haste">
-		<!-- Increases Atk. Spd. by 33% for 60 minutes. -->
+		<!-- For 60 min., Atk. Spd. +33%. -->
 		<icon>icon.skill1086</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>3</abnormalLevel>
 		<abnormalTime>3600</abnormalTime>
 		<abnormalType>ATTACK_TIME_DOWN</abnormalType>
@@ -888,10 +905,10 @@
 		</effects>
 	</skill>
 	<skill id="5633" toLevel="1" name="Adventurer's Blessed Soul">
-		<!-- For 60 minutes, Max HP is increased by 35%. -->
+		<!-- For 60 min., Max MP +35%. -->
 		<icon>icon.skill1048</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>7</abnormalLevel>
 		<abnormalTime>3600</abnormalTime>
 		<abnormalType>MAX_MP_UP</abnormalType>
@@ -911,10 +928,10 @@
 		</effects>
 	</skill>
 	<skill id="5634" toLevel="1" name="Adventurer's Acumen">
-		<!-- For 60 minutes, Casting Spd. increases by 30% -->
+		<!-- For 60 min., Casting Spd. +30%. -->
 		<icon>icon.skill1085</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>4</abnormalLevel>
 		<abnormalTime>3600</abnormalTime>
 		<abnormalType>CASTING_TIME_DOWN</abnormalType>
@@ -934,10 +951,10 @@
 		</effects>
 	</skill>
 	<skill id="5635" toLevel="1" name="Adventurer's Concentration">
-		<!-- For 60 minutes, decreases magic cancel rate by 18. -->
+		<!-- Buff Cancel Rate -18 for 60 min. -->
 		<icon>icon.skill1078</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>2</abnormalLevel>
 		<abnormalTime>3600</abnormalTime>
 		<abnormalType>CANCEL_PROB_DOWN</abnormalType>
@@ -957,10 +974,10 @@
 		</effects>
 	</skill>
 	<skill id="5636" toLevel="1" name="Adventurer's Empower">
-		<!-- For 60 minutes, M. Atk. increases by 55%. -->
+		<!-- For 60 min., M. Atk. +100. -->
 		<icon>icon.skill1059</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>2</abnormalLevel>
 		<abnormalTime>3600</abnormalTime>
 		<abnormalType>MA_UP</abnormalType>
@@ -980,10 +997,10 @@
 		</effects>
 	</skill>
 	<skill id="5637" toLevel="1" name="Adventurer's Magic Barrier">
-		<!-- Increases M. Def. by 30% for 60 minutes. -->
+		<!-- For 60 min., M. Def. +30%. -->
 		<icon>icon.skill1036</icon>
 		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
+		<targetType>SELF</targetType>
 		<abnormalLevel>4</abnormalLevel>
 		<abnormalTime>3600</abnormalTime>
 		<abnormalType>MD_UP</abnormalType>
@@ -1003,10 +1020,7 @@
 		</effects>
 	</skill>
 	<skill id="5638" toLevel="4" name="Feline Queen - Blessed Body">
-		<!-- Level 1: Increases maximum HP temporarily. Effect 3. -->
-		<!-- Level 2: Increases maximum HP temporarily. Effect 4. -->
-		<!-- Level 3: Increases maximum HP temporarily. Effect 5. -->
-		<!-- Level 4: Increases maximum HP temporarily. Effect 6. -->
+		<!-- Increases Max HP for a certain amount of time. -->
 		<icon>icon.skill1045</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_NOT</targetType>
@@ -1039,15 +1053,15 @@
 		</magicLevel>
 		<mpConsume>
 			<value level="1">38</value>
-			<value level="2">41</value>
+			<value level="2">42</value>
 			<value level="3">48</value>
-			<value level="4">53</value>
+			<value level="4">54</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
-			<value level="2">11</value>
+			<value level="2">10</value>
 			<value level="3">12</value>
-			<value level="4">14</value>
+			<value level="4">13</value>
 		</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
 		<effects>
@@ -1063,10 +1077,7 @@
 		</effects>
 	</skill>
 	<skill id="5639" toLevel="4" name="Feline Queen - Blessed Soul">
-		<!-- Level 1: Increases maximum MP temporarily. Effect 3. -->
-		<!-- Level 2: Increases maximum MP temporarily. Effect 4. -->
-		<!-- Level 3: Increases maximum MP temporarily. Effect 5. -->
-		<!-- Level 4: Increases maximum MP temporarily. Effect 6. -->
+		<!-- Increases Max MP for a certain amount of time. -->
 		<icon>icon.skill1048</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1099,13 +1110,13 @@
 		</magicLevel>
 		<mpConsume>
 			<value level="1">38</value>
-			<value level="2">41</value>
+			<value level="2">42</value>
 			<value level="3">46</value>
 			<value level="4">52</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">10</value>
-			<value level="2">11</value>
+			<value level="2">10</value>
 			<value level="3">12</value>
 			<value level="4">13</value>
 		</mpInitialConsume>
@@ -1123,8 +1134,7 @@
 		</effects>
 	</skill>
 	<skill id="5640" toLevel="2" name="Feline Queen - Haste">
-		<!-- Level 1: Atk. Spd. increases temporarily. Effect 1. -->
-		<!-- Level 2: Atk. Spd. increases temporarily. Effect 2. -->
+		<!-- Increases Atk. Spd. for a certain amount of time. -->
 		<icon>icon.skill1086</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1169,7 +1179,6 @@
 		</effects>
 	</skill>
 	<skill id="5641" toLevel="1" name="not_used">
-		<icon>icon.skill1086</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>3</abnormalLevel>
@@ -1189,7 +1198,6 @@
 		<specialLevel>-1</specialLevel>
 	</skill>
 	<skill id="5642" toLevel="4" name="not_used">
-		<icon>icon.skill1243</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>
@@ -1229,7 +1237,7 @@
 		<specialLevel>-1</specialLevel>
 	</skill>
 	<skill id="5643" toLevel="1" name="Seraphim the Unicorn - Acumen">
-		<!-- Increases Casting Spd. temporarily. Effect 3. -->
+		<!-- Increases Casting Spd. for a certain amount of time. -->
 		<icon>icon.skill1085</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1256,7 +1264,6 @@
 		</effects>
 	</skill>
 	<skill id="5644" toLevel="1" name="not_used">
-		<icon>icon.skill1204</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>2</abnormalLevel>
@@ -1276,7 +1283,6 @@
 		<specialLevel>-1</specialLevel>
 	</skill>
 	<skill id="5645" toLevel="3" name="not_used">
-		<icon>icon.skill1035</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>
@@ -1330,26 +1336,19 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5646" toLevel="3" name="Seraphim the Unicorn - Wild Magic">
-		<!-- Level 1: Momentarily increases the M. Critical Rate. Effect 1. -->
-		<!-- Level 2: Momentarily increases the M. Critical Rate. Effect 2. -->
-		<icon>
-			<value level="1">icon.skill1303</value>
-			<value level="2">icon.skill1303</value>
-			<value level="3">icon.skill1240</value>
-		</icon>
+	<skill id="5646" toLevel="2" name="Seraphim the Unicorn - Wild Magic">
+		<!-- Temporarily increases M. Skill Critical Rate. -->
+		<icon>icon.skill1303</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>
 			<value level="1">1</value>
 			<value level="2">2</value>
-			<value level="3">3</value>
 		</abnormalLevel>
 		<abnormalTime>1200</abnormalTime>
 		<abnormalType>
 			<value level="1">MAGIC_CRITICAL_UP</value>
 			<value level="2">MAGIC_CRITICAL_UP</value>
-			<value level="3">HIT_UP</value>
 		</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
@@ -1357,7 +1356,6 @@
 		<effectPoint>
 			<value level="1">582</value>
 			<value level="2">635</value>
-			<value level="3">532</value>
 		</effectPoint>
 		<effectRange>900</effectRange>
 		<hitTime>4000</hitTime>
@@ -1366,17 +1364,14 @@
 		<magicLevel>
 			<value level="1">64</value>
 			<value level="2">72</value>
-			<value level="3">56</value>
 		</magicLevel>
 		<mpConsume>
 			<value level="1">46</value>
 			<value level="2">52</value>
-			<value level="3">42</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">12</value>
 			<value level="2">13</value>
-			<value level="3">10</value>
 		</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
 		<effects>
@@ -1384,16 +1379,15 @@
 				<amount>
 					<value level="1">2</value>
 					<value level="2">3</value>
-					<value level="3">4</value>
 				</amount>
 				<mode>DIFF</mode>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="5647" toLevel="3" name="Seraphim the Unicorn - Clarity">
-		<!-- Level 1: Momentarily decreases the MP consumption of skills of the target. Consumes 1 Spirit Ore. Effect 1. -->
-		<!-- Level 2: Momentarily decreases the MP consumption of skills of the target. Consumes 2 Spirit Ore. Effect 2. -->
-		<!-- Level 3: Momentarily decreases the MP consumption of skills of the target. Consumes 3 Spirit Ore. Effect 3. -->
+		<!-- Level 1: Temporarily decreases the target's Skill MP Consumption. Consumes 1 Spirit Ore. -->
+		<!-- Level 2: Temporarily decreases the target's Skill MP Consumption. Consumes 2 Spirit Ore. -->
+		<!-- Level 3: Temporarily decreases the target's Skill MP Consumption. Consumes 3 Spirit Ore. -->
 		<icon>icon.skill1397</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1429,12 +1423,12 @@
 		</magicLevel>
 		<mpConsume>
 			<value level="1">43</value>
-			<value level="2">49</value>
+			<value level="2">50</value>
 			<value level="3">55</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">11</value>
-			<value level="2">13</value>
+			<value level="2">12</value>
 			<value level="3">14</value>
 		</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
@@ -1469,8 +1463,7 @@
 		</effects>
 	</skill>
 	<skill id="5648" toLevel="2" name="Seraphim the Unicorn - Empower">
-		<!-- Level 1: Increases M. Atk. power temporarily. Effect 2. -->
-		<!-- Level 2: Increases M. Atk. power temporarily. Effect 3. -->
+		<!-- Temporarily M. Atk. +65%. -->
 		<icon>icon.skill1059</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1515,7 +1508,6 @@
 		</effects>
 	</skill>
 	<skill id="5649" toLevel="2" name="not_used">
-		<icon>icon.skill1087</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>
@@ -1546,7 +1538,6 @@
 		<reuseDelay>6000</reuseDelay>
 	</skill>
 	<skill id="5650" toLevel="3" name="not_used">
-		<icon>icon.skill1078</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>
@@ -1581,7 +1572,6 @@
 		<reuseDelay>6000</reuseDelay>
 	</skill>
 	<skill id="5651" toLevel="1" name="not_used">
-		<icon>icon.skill1068</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>3</abnormalLevel>
@@ -1600,9 +1590,7 @@
 		<reuseDelay>6000</reuseDelay>
 	</skill>
 	<skill id="5652" toLevel="3" name="Nightshade - Death Whisper">
-		<!-- Level 1: Momentarily increases critical P. Atk. Effect 1. -->
-		<!-- Level 2: Momentarily increases critical P. Atk. Effect 2. -->
-		<!-- Level 3: Momentarily increases critical P. Atk. Effect 3. -->
+		<!-- Temporarily P. Critical Damage +25%. -->
 		<icon>icon.skill1242</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1633,12 +1621,12 @@
 		<mpConsume>
 			<value level="1">28</value>
 			<value level="2">35</value>
-			<value level="3">41</value>
+			<value level="3">42</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">7</value>
 			<value level="2">9</value>
-			<value level="3">11</value>
+			<value level="3">10</value>
 		</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
 		<effects>
@@ -1653,8 +1641,7 @@
 		</effects>
 	</skill>
 	<skill id="5653" toLevel="2" name="Nightshade - Focus">
-		<!-- Level 1: Momentarily increases critical P. Atk. rate. Effect 2. -->
-		<!-- Level 2: Momentarily increases critical P. Atk. rate. Effect 3. -->
+		<!-- Temporarily P. Critical Rate +25%. -->
 		<icon>icon.skill1077</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1699,9 +1686,7 @@
 		</effects>
 	</skill>
 	<skill id="5654" toLevel="3" name="Nightshade - Guidance">
-		<!-- Level 1: Increases Accuracy temporarily. Effect 1. -->
-		<!-- Level 2: Increases Accuracy temporarily. Effect 2. -->
-		<!-- Level 3: Increases Accuracy temporarily. Effect 3. -->
+		<!-- Temporarily P. Accuracy +2. -->
 		<icon>icon.skill1240</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1732,12 +1717,12 @@
 		<mpConsume>
 			<value level="1">28</value>
 			<value level="2">35</value>
-			<value level="3">41</value>
+			<value level="3">42</value>
 		</mpConsume>
 		<mpInitialConsume>
 			<value level="1">7</value>
 			<value level="2">9</value>
-			<value level="3">11</value>
+			<value level="3">10</value>
 		</mpInitialConsume>
 		<reuseDelay>6000</reuseDelay>
 		<effects>
@@ -1751,680 +1736,92 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5655" toLevel="1" name="Transform Gatekeeper">
-		<!-- Transforms into a gatekeeper. -->
-		<icon>icon.skilltransform1</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>7200</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2500</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>-1</magicLevel>
-		<mpConsume>31</mpConsume>
-		<specialLevel>-1</specialLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>107</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>319</transformationId>
-			</effect>
-			<effect name="VitalityPointsRate">
-				<amount>-10</amount>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="5656" toLevel="85" name="Gatekeeper Aura Flare">
-		<!-- Level 1: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 60. -->
-		<!-- Level 2: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 64. -->
-		<!-- Level 3: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 68. -->
-		<!-- Level 4: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 73. -->
-		<!-- Level 5: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 77. -->
-		<!-- Level 6: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 82. -->
-		<!-- Level 7: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 87. -->
-		<!-- Level 8: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 93. -->
-		<!-- Level 9: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 98. -->
-		<!-- Level 10: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 104. -->
-		<!-- Level 11: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 110. -->
-		<!-- Level 12: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 116. -->
-		<!-- Level 13: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 122. -->
-		<!-- Level 14: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 129. -->
-		<!-- Level 15: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 136. -->
-		<!-- Level 16: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 142. -->
-		<!-- Level 17: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 150. -->
-		<!-- Level 18: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 157. -->
-		<!-- Level 19: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 165. -->
-		<!-- Level 20: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 173. -->
-		<!-- Level 21: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 181. -->
-		<!-- Level 22: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 189. -->
-		<!-- Level 23: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 197. -->
-		<!-- Level 24: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 206. -->
-		<!-- Level 25: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 215. -->
-		<!-- Level 26: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 224. -->
-		<!-- Level 27: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 233. -->
-		<!-- Level 28: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 243. -->
-		<!-- Level 29: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 253. -->
-		<!-- Level 30: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 263. -->
-		<!-- Level 31: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 273. -->
-		<!-- Level 32: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 283. -->
-		<!-- Level 33: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 294. -->
-		<!-- Level 34: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 305. -->
-		<!-- Level 35: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 316. -->
-		<!-- Level 36: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 327. -->
-		<!-- Level 37: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 338. -->
-		<!-- Level 38: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 350. -->
-		<!-- Level 39: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 361. -->
-		<!-- Level 40: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 373. -->
-		<!-- Level 41: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 385. -->
-		<!-- Level 42: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 397. -->
-		<!-- Level 43: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 410. -->
-		<!-- Level 44: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 422. -->
-		<!-- Level 45: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 435. -->
-		<!-- Level 46: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 447. -->
-		<!-- Level 47: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 460. -->
-		<!-- Level 48: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 473. -->
-		<!-- Level 49: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 486. -->
-		<!-- Level 50: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 499. -->
-		<!-- Level 51: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 512. -->
-		<!-- Level 52: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 525. -->
-		<!-- Level 53: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 539. -->
-		<!-- Level 54: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 552. -->
-		<!-- Level 55: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 565. -->
-		<!-- Level 56: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 579. -->
-		<!-- Level 57: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 592. -->
-		<!-- Level 58: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 605. -->
-		<!-- Level 59: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 619. -->
-		<!-- Level 60: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 632. -->
-		<!-- Level 61: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 645. -->
-		<!-- Level 62: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 658. -->
-		<!-- Level 63: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 672. -->
-		<!-- Level 64: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 685. -->
-		<!-- Level 65: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 697. -->
-		<!-- Level 66: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 710. -->
-		<!-- Level 67: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 723. -->
-		<!-- Level 68: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 735. -->
-		<!-- Level 69: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 748. -->
-		<!-- Level 70: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 760. -->
-		<!-- Level 71: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 772. -->
-		<!-- Level 72: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 784. -->
-		<!-- Level 73: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 795. -->
-		<!-- Level 74: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 806. -->
-		<!-- Level 75: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 817. -->
-		<!-- Level 76: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 830. -->
-		<!-- Level 77: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 845. -->
-		<!-- Level 78: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 862. -->
-		<!-- Level 79: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 884. -->
-		<!-- Level 80: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 906. -->
-		<!-- Level 81: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 929. -->
-		<!-- Level 82: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 952. -->
-		<!-- Level 83: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 976. -->
-		<!-- Level 84: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 1001. -->
-		<!-- Level 85: Attacks target using a non-attribute attack; momentarily decreases M. Atk. during PvP. Power 1024. -->
-		<icon>icon.skill1231</icon>
-		<operateType>A3</operateType>
-		<targetType>ENEMY</targetType>
-		<abnormalLevel>0</abnormalLevel>
-		<abnormalTime>3</abnormalTime>
-		<abnormalType>MA_DOWN</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<castRange>150</castRange>
-		<effectPoint>
-			<value level="1">-74</value>
-			<value level="2">-77</value>
-			<value level="3">-81</value>
-			<value level="4">-85</value>
-			<value level="5">-89</value>
-			<value level="6">-93</value>
-			<value level="7">-97</value>
-			<value level="8">-101</value>
-			<value level="9">-106</value>
-			<value level="10">-110</value>
-			<value level="11">-115</value>
-			<value level="12">-120</value>
-			<value level="13">-125</value>
-			<value level="14">-130</value>
-			<value level="15">-135</value>
-			<value level="16">-140</value>
-			<value level="17">-146</value>
-			<value level="18">-151</value>
-			<value level="19">-157</value>
-			<value level="20">-163</value>
-			<value level="21">-169</value>
-			<value level="22">-175</value>
-			<value level="23">-181</value>
-			<value level="24">-188</value>
-			<value level="25">-194</value>
-			<value level="26">-201</value>
-			<value level="27">-208</value>
-			<value level="28">-214</value>
-			<value level="29">-221</value>
-			<value level="30">-228</value>
-			<value level="31">-236</value>
-			<value level="32">-243</value>
-			<value level="33">-250</value>
-			<value level="34">-258</value>
-			<value level="35">-265</value>
-			<value level="36">-273</value>
-			<value level="37">-280</value>
-			<value level="38">-288</value>
-			<value level="39">-296</value>
-			<value level="40">-303</value>
-			<value level="41">-311</value>
-			<value level="42">-319</value>
-			<value level="43">-327</value>
-			<value level="44">-335</value>
-			<value level="45">-343</value>
-			<value level="46">-350</value>
-			<value level="47">-358</value>
-			<value level="48">-366</value>
-			<value level="49">-374</value>
-			<value level="50">-381</value>
-			<value level="51">-389</value>
-			<value level="52">-396</value>
-			<value level="53">-404</value>
-			<value level="54">-411</value>
-			<value level="55">-419</value>
-			<value level="56">-426</value>
-			<value level="57">-433</value>
-			<value level="58">-440</value>
-			<value level="59">-446</value>
-			<value level="60">-453</value>
-			<value level="61">-459</value>
-			<value level="62">-466</value>
-			<value level="63">-472</value>
-			<value level="64">-478</value>
-			<value level="65">-483</value>
-			<value level="66">-489</value>
-			<value level="67">-494</value>
-			<value level="68">-499</value>
-			<value level="69">-504</value>
-			<value level="70">-508</value>
-			<value level="71">-513</value>
-			<value level="72">-517</value>
-			<value level="73">-520</value>
-			<value level="74">-524</value>
-			<value level="75">-527</value>
-			<value level="76">-530</value>
-			<value level="77">-533</value>
-			<value level="78">-536</value>
-			<value level="79">-538</value>
-			<value level="80">-541</value>
-			<value level="81">-543</value>
-			<value level="82">-545</value>
-			<value level="83">-547</value>
-			<value level="84">-549</value>
-			<value level="85">-551</value>
-		</effectPoint>
-		<effectRange>650</effectRange>
-		<hitTime>1000</hitTime>
-		<isDebuff>true</isDebuff>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>
-			<value level="1">1</value>
-			<value level="2">2</value>
-			<value level="3">3</value>
-			<value level="4">4</value>
-			<value level="5">5</value>
-			<value level="6">6</value>
-			<value level="7">7</value>
-			<value level="8">8</value>
-			<value level="9">9</value>
-			<value level="10">10</value>
-			<value level="11">11</value>
-			<value level="12">12</value>
-			<value level="13">13</value>
-			<value level="14">14</value>
-			<value level="15">15</value>
-			<value level="16">16</value>
-			<value level="17">17</value>
-			<value level="18">18</value>
-			<value level="19">19</value>
-			<value level="20">20</value>
-			<value level="21">21</value>
-			<value level="22">22</value>
-			<value level="23">23</value>
-			<value level="24">24</value>
-			<value level="25">25</value>
-			<value level="26">26</value>
-			<value level="27">27</value>
-			<value level="28">28</value>
-			<value level="29">29</value>
-			<value level="30">30</value>
-			<value level="31">31</value>
-			<value level="32">32</value>
-			<value level="33">33</value>
-			<value level="34">34</value>
-			<value level="35">35</value>
-			<value level="36">36</value>
-			<value level="37">37</value>
-			<value level="38">38</value>
-			<value level="39">39</value>
-			<value level="40">40</value>
-			<value level="41">41</value>
-			<value level="42">42</value>
-			<value level="43">43</value>
-			<value level="44">44</value>
-			<value level="45">45</value>
-			<value level="46">46</value>
-			<value level="47">47</value>
-			<value level="48">48</value>
-			<value level="49">49</value>
-			<value level="50">50</value>
-			<value level="51">51</value>
-			<value level="52">52</value>
-			<value level="53">53</value>
-			<value level="54">54</value>
-			<value level="55">55</value>
-			<value level="56">56</value>
-			<value level="57">57</value>
-			<value level="58">58</value>
-			<value level="59">59</value>
-			<value level="60">60</value>
-			<value level="61">61</value>
-			<value level="62">62</value>
-			<value level="63">63</value>
-			<value level="64">64</value>
-			<value level="65">65</value>
-			<value level="66">66</value>
-			<value level="67">67</value>
-			<value level="68">68</value>
-			<value level="69">69</value>
-			<value level="70">70</value>
-			<value level="71">71</value>
-			<value level="72">72</value>
-			<value level="73">73</value>
-			<value level="74">74</value>
-			<value level="75">75</value>
-			<value level="76">76</value>
-			<value level="77">77</value>
-			<value level="78">78</value>
-			<value level="79">79</value>
-			<value level="80">80</value>
-			<value level="81">81</value>
-			<value level="82">82</value>
-			<value level="83">83</value>
-			<value level="84">84</value>
-			<value level="85">85</value>
-		</magicLevel>
-		<mpConsume>
-			<value level="1">9</value>
-			<value level="2">9</value>
-			<value level="3">9</value>
-			<value level="4">9</value>
-			<value level="5">10</value>
-			<value level="6">10</value>
-			<value level="7">10</value>
-			<value level="8">12</value>
-			<value level="9">12</value>
-			<value level="10">13</value>
-			<value level="11">14</value>
-			<value level="12">15</value>
-			<value level="13">15</value>
-			<value level="14">15</value>
-			<value level="15">17</value>
-			<value level="16">17</value>
-			<value level="17">18</value>
-			<value level="18">19</value>
-			<value level="19">19</value>
-			<value level="20">20</value>
-			<value level="21">20</value>
-			<value level="22">20</value>
-			<value level="23">22</value>
-			<value level="24">22</value>
-			<value level="25">23</value>
-			<value level="26">24</value>
-			<value level="27">24</value>
-			<value level="28">25</value>
-			<value level="29">27</value>
-			<value level="30">27</value>
-			<value level="31">28</value>
-			<value level="32">28</value>
-			<value level="33">29</value>
-			<value level="34">30</value>
-			<value level="35">30</value>
-			<value level="36">32</value>
-			<value level="37">33</value>
-			<value level="38">34</value>
-			<value level="39">34</value>
-			<value level="40">35</value>
-			<value level="41">37</value>
-			<value level="42">38</value>
-			<value level="43">38</value>
-			<value level="44">39</value>
-			<value level="45">40</value>
-			<value level="46">42</value>
-			<value level="47">43</value>
-			<value level="48">44</value>
-			<value level="49">44</value>
-			<value level="50">45</value>
-			<value level="51">47</value>
-			<value level="52">48</value>
-			<value level="53">49</value>
-			<value level="54">49</value>
-			<value level="55">50</value>
-			<value level="56">52</value>
-			<value level="57">53</value>
-			<value level="58">54</value>
-			<value level="59">55</value>
-			<value level="60">55</value>
-			<value level="61">57</value>
-			<value level="62">58</value>
-			<value level="63">59</value>
-			<value level="64">60</value>
-			<value level="65">60</value>
-			<value level="66">62</value>
-			<value level="67">63</value>
-			<value level="68">64</value>
-			<value level="69">64</value>
-			<value level="70">65</value>
-			<value level="71">67</value>
-			<value level="72">67</value>
-			<value level="73">68</value>
-			<value level="74">69</value>
-			<value level="75">69</value>
-			<value level="76">70</value>
-			<value level="77">70</value>
-			<value level="78">72</value>
-			<value level="79">73</value>
-			<value level="80">73</value>
-			<value level="81">73</value>
-			<value level="82">74</value>
-			<value level="83">74</value>
-			<value level="84">75</value>
-			<value level="85">75</value>
-		</mpConsume>
-		<reuseDelay>1500</reuseDelay>
-		<specialLevel>-1</specialLevel>
-		<pveEffects>
-			<effect name="MagicalDamage">
-				<power>
-					<value level="1">60</value>
-					<value level="2">64</value>
-					<value level="3">68</value>
-					<value level="4">73</value>
-					<value level="5">77</value>
-					<value level="6">82</value>
-					<value level="7">87</value>
-					<value level="8">93</value>
-					<value level="9">98</value>
-					<value level="10">104</value>
-					<value level="11">110</value>
-					<value level="12">116</value>
-					<value level="13">122</value>
-					<value level="14">129</value>
-					<value level="15">136</value>
-					<value level="16">142</value>
-					<value level="17">150</value>
-					<value level="18">157</value>
-					<value level="19">165</value>
-					<value level="20">173</value>
-					<value level="21">181</value>
-					<value level="22">189</value>
-					<value level="23">197</value>
-					<value level="24">206</value>
-					<value level="25">215</value>
-					<value level="26">224</value>
-					<value level="27">233</value>
-					<value level="28">243</value>
-					<value level="29">253</value>
-					<value level="30">263</value>
-					<value level="31">273</value>
-					<value level="32">283</value>
-					<value level="33">294</value>
-					<value level="34">305</value>
-					<value level="35">316</value>
-					<value level="36">327</value>
-					<value level="37">338</value>
-					<value level="38">350</value>
-					<value level="39">361</value>
-					<value level="40">373</value>
-					<value level="41">385</value>
-					<value level="42">397</value>
-					<value level="43">410</value>
-					<value level="44">422</value>
-					<value level="45">435</value>
-					<value level="46">447</value>
-					<value level="47">460</value>
-					<value level="48">473</value>
-					<value level="49">486</value>
-					<value level="50">499</value>
-					<value level="51">512</value>
-					<value level="52">525</value>
-					<value level="53">539</value>
-					<value level="54">552</value>
-					<value level="55">565</value>
-					<value level="56">579</value>
-					<value level="57">592</value>
-					<value level="58">605</value>
-					<value level="59">619</value>
-					<value level="60">632</value>
-					<value level="61">645</value>
-					<value level="62">658</value>
-					<value level="63">672</value>
-					<value level="64">685</value>
-					<value level="65">697</value>
-					<value level="66">710</value>
-					<value level="67">723</value>
-					<value level="68">735</value>
-					<value level="69">748</value>
-					<value level="70">760</value>
-					<value level="71">772</value>
-					<value level="72">784</value>
-					<value level="73">795</value>
-					<value level="74">806</value>
-					<value level="75">817</value>
-					<value level="76">830</value>
-					<value level="77">845</value>
-					<value level="78">862</value>
-					<value level="79">884</value>
-					<value level="80">906</value>
-					<value level="81">929</value>
-					<value level="82">952</value>
-					<value level="83">976</value>
-					<value level="84">1001</value>
-					<value level="85">1024</value>
-				</power>
-			</effect>
-			<effect name="PvpMagicalSkillDamageBonus">
-				<amount>-50</amount>
-				<model>PER</model>
-			</effect>
-		</pveEffects>
-		<pvpEffects>
-			<effect name="MagicalDamage">
-				<power>
-					<value level="1">38</value>
-					<value level="2">40</value>
-					<value level="3">43</value>
-					<value level="4">46</value>
-					<value level="5">49</value>
-					<value level="6">52</value>
-					<value level="7">55</value>
-					<value level="8">58</value>
-					<value level="9">62</value>
-					<value level="10">65</value>
-					<value level="11">69</value>
-					<value level="12">73</value>
-					<value level="13">77</value>
-					<value level="14">81</value>
-					<value level="15">85</value>
-					<value level="16">89</value>
-					<value level="17">94</value>
-					<value level="18">98</value>
-					<value level="19">103</value>
-					<value level="20">108</value>
-					<value level="21">113</value>
-					<value level="22">118</value>
-					<value level="23">124</value>
-					<value level="24">129</value>
-					<value level="25">135</value>
-					<value level="26">140</value>
-					<value level="27">146</value>
-					<value level="28">152</value>
-					<value level="29">158</value>
-					<value level="30">164</value>
-					<value level="31">171</value>
-					<value level="32">177</value>
-					<value level="33">184</value>
-					<value level="34">191</value>
-					<value level="35">197</value>
-					<value level="36">204</value>
-					<value level="37">212</value>
-					<value level="38">219</value>
-					<value level="39">226</value>
-					<value level="40">233</value>
-					<value level="41">241</value>
-					<value level="42">248</value>
-					<value level="43">256</value>
-					<value level="44">264</value>
-					<value level="45">272</value>
-					<value level="46">280</value>
-					<value level="47">288</value>
-					<value level="48">296</value>
-					<value level="49">304</value>
-					<value level="50">312</value>
-					<value level="51">320</value>
-					<value level="52">329</value>
-					<value level="53">337</value>
-					<value level="54">345</value>
-					<value level="55">354</value>
-					<value level="56">362</value>
-					<value level="57">370</value>
-					<value level="58">379</value>
-					<value level="59">387</value>
-					<value level="60">395</value>
-					<value level="61">403</value>
-					<value level="62">412</value>
-					<value level="63">420</value>
-					<value level="64">428</value>
-					<value level="65">436</value>
-					<value level="66">444</value>
-					<value level="67">452</value>
-					<value level="68">460</value>
-					<value level="69">468</value>
-					<value level="70">475</value>
-					<value level="71">483</value>
-					<value level="72">490</value>
-					<value level="73">497</value>
-					<value level="74">504</value>
-					<value level="75">511</value>
-					<value level="76">519</value>
-					<value level="77">528</value>
-					<value level="78">539</value>
-					<value level="79">552</value>
-					<value level="80">566</value>
-					<value level="81">581</value>
-					<value level="82">595</value>
-					<value level="83">610</value>
-					<value level="84">626</value>
-					<value level="85">640</value>
-				</power>
-			</effect>
-			<effect name="PvpMagicalSkillDamageBonus">
-				<amount>-50</amount>
-				<model>PER</model>
-			</effect>
-		</pvpEffects>
-	</skill>
-	<skill id="5657" toLevel="85" name="Gatekeeper Prominence">
-		<!-- Level 1: Compresses air until it bursts into flames. Power 75. -->
-		<!-- Level 2: Compresses air until it bursts into flames. Power 80. -->
-		<!-- Level 3: Compresses air until it bursts into flames. Power 85. -->
-		<!-- Level 4: Compresses air until it bursts into flames. Power 91. -->
-		<!-- Level 5: Compresses air until it bursts into flames. Power 97. -->
-		<!-- Level 6: Compresses air until it bursts into flames. Power 103. -->
-		<!-- Level 7: Compresses air until it bursts into flames. Power 109. -->
-		<!-- Level 8: Compresses air until it bursts into flames. Power 116. -->
-		<!-- Level 9: Compresses air until it bursts into flames. Power 123. -->
-		<!-- Level 10: Compresses air until it bursts into flames. Power 130. -->
-		<!-- Level 11: Compresses air until it bursts into flames. Power 137. -->
-		<!-- Level 12: Compresses air until it bursts into flames. Power 145. -->
-		<!-- Level 13: Compresses air until it bursts into flames. Power 153. -->
-		<!-- Level 14: Compresses air until it bursts into flames. Power 161. -->
-		<!-- Level 15: Compresses air until it bursts into flames. Power 169. -->
-		<!-- Level 16: Compresses air until it bursts into flames. Power 178. -->
-		<!-- Level 17: Compresses air until it bursts into flames. Power 187. -->
-		<!-- Level 18: Compresses air until it bursts into flames. Power 196. -->
-		<!-- Level 19: Compresses air until it bursts into flames. Power 206. -->
-		<!-- Level 20: Compresses air until it bursts into flames. Power 216. -->
-		<!-- Level 21: Compresses air until it bursts into flames. Power 226. -->
-		<!-- Level 22: Compresses air until it bursts into flames. Power 236. -->
-		<!-- Level 23: Compresses air until it bursts into flames. Power 247. -->
-		<!-- Level 24: Compresses air until it bursts into flames. Power 257. -->
-		<!-- Level 25: Compresses air until it bursts into flames. Power 269. -->
-		<!-- Level 26: Compresses air until it bursts into flames. Power 280. -->
-		<!-- Level 27: Compresses air until it bursts into flames. Power 292. -->
-		<!-- Level 28: Compresses air until it bursts into flames. Power 304. -->
-		<!-- Level 29: Compresses air until it bursts into flames. Power 316. -->
-		<!-- Level 30: Compresses air until it bursts into flames. Power 328. -->
-		<!-- Level 31: Compresses air until it bursts into flames. Power 341. -->
-		<!-- Level 32: Compresses air until it bursts into flames. Power 354. -->
-		<!-- Level 33: Compresses air until it bursts into flames. Power 367. -->
-		<!-- Level 34: Compresses air until it bursts into flames. Power 381. -->
-		<!-- Level 35: Compresses air until it bursts into flames. Power 394. -->
-		<!-- Level 36: Compresses air until it bursts into flames. Power 408. -->
-		<!-- Level 37: Compresses air until it bursts into flames. Power 423. -->
-		<!-- Level 38: Compresses air until it bursts into flames. Power 437. -->
-		<!-- Level 39: Compresses air until it bursts into flames. Power 451. -->
-		<!-- Level 40: Compresses air until it bursts into flames. Power 466. -->
-		<!-- Level 41: Compresses air until it bursts into flames. Power 481. -->
-		<!-- Level 42: Compresses air until it bursts into flames. Power 496. -->
-		<!-- Level 43: Compresses air until it bursts into flames. Power 512. -->
-		<!-- Level 44: Compresses air until it bursts into flames. Power 527. -->
-		<!-- Level 45: Compresses air until it bursts into flames. Power 543. -->
-		<!-- Level 46: Compresses air until it bursts into flames. Power 559. -->
-		<!-- Level 47: Compresses air until it bursts into flames. Power 575. -->
-		<!-- Level 48: Compresses air until it bursts into flames. Power 591. -->
-		<!-- Level 49: Compresses air until it bursts into flames. Power 607. -->
-		<!-- Level 50: Compresses air until it bursts into flames. Power 624. -->
-		<!-- Level 51: Compresses air until it bursts into flames. Power 640. -->
-		<!-- Level 52: Compresses air until it bursts into flames. Power 657. -->
-		<!-- Level 53: Compresses air until it bursts into flames. Power 673. -->
-		<!-- Level 54: Compresses air until it bursts into flames. Power 690. -->
-		<!-- Level 55: Compresses air until it bursts into flames. Power 707. -->
-		<!-- Level 56: Compresses air until it bursts into flames. Power 723. -->
-		<!-- Level 57: Compresses air until it bursts into flames. Power 740. -->
-		<!-- Level 58: Compresses air until it bursts into flames. Power 757. -->
-		<!-- Level 59: Compresses air until it bursts into flames. Power 773. -->
-		<!-- Level 60: Compresses air until it bursts into flames. Power 790. -->
-		<!-- Level 61: Compresses air until it bursts into flames. Power 806. -->
-		<!-- Level 62: Compresses air until it bursts into flames. Power 823. -->
-		<!-- Level 63: Compresses air until it bursts into flames. Power 839. -->
-		<!-- Level 64: Compresses air until it bursts into flames. Power 856. -->
-		<!-- Level 65: Compresses air until it bursts into flames. Power 872. -->
-		<!-- Level 66: Compresses air until it bursts into flames. Power 888. -->
-		<!-- Level 67: Compresses air until it bursts into flames. Power 903. -->
-		<!-- Level 68: Compresses air until it bursts into flames. Power 919. -->
-		<!-- Level 69: Compresses air until it bursts into flames. Power 935. -->
-		<!-- Level 70: Compresses air until it bursts into flames. Power 950. -->
-		<!-- Level 71: Compresses air until it bursts into flames. Power 965. -->
-		<!-- Level 72: Compresses air until it bursts into flames. Power 979. -->
-		<!-- Level 73: Compresses air until it bursts into flames. Power 994. -->
-		<!-- Level 74: Compresses air until it bursts into flames. Power 1008. -->
-		<!-- Level 75: Compresses air until it bursts into flames. Power 1022. -->
-		<!-- Level 76: Compresses air until it bursts into flames. Power 1037. -->
-		<!-- Level 77: Compresses air until it bursts into flames. Power 1056. -->
-		<!-- Level 78: Compresses air until it bursts into flames. Power 1077. -->
-		<!-- Level 79: Compresses air until it bursts into flames. Power 1104. -->
-		<!-- Level 80: Compresses air until it bursts into flames. Power 1132. -->
-		<!-- Level 81: Compresses air until it bursts into flames. Power 1161. -->
-		<!-- Level 82: Compresses air until it bursts into flames. Power 1190. -->
-		<!-- Level 83: Compresses air until it bursts into flames. Power 1220. -->
-		<!-- Level 84: Compresses air until it bursts into flames. Power 1251. -->
-		<!-- Level 85: Compresses air until it bursts into flames. Power 1279. -->
+	<skill id="5657" toLevel="85" name="Gatekeeper's Prominence">
+		<!-- Level 1: Detonates a fireball by compressing the air around the caster. Power 75. -->
+		<!-- Level 2: Detonates a fireball by compressing the air around the caster. Power 80. -->
+		<!-- Level 3: Detonates a fireball by compressing the air around the caster. Power 85. -->
+		<!-- Level 4: Detonates a fireball by compressing the air around the caster. Power 91. -->
+		<!-- Level 5: Detonates a fireball by compressing the air around the caster. Power 97. -->
+		<!-- Level 6: Detonates a fireball by compressing the air around the caster. Power 103. -->
+		<!-- Level 7: Detonates a fireball by compressing the air around the caster. Power 109. -->
+		<!-- Level 8: Detonates a fireball by compressing the air around the caster. Power 116. -->
+		<!-- Level 9: Detonates a fireball by compressing the air around the caster. Power 123. -->
+		<!-- Level 10: Detonates a fireball by compressing the air around the caster. Power 130. -->
+		<!-- Level 11: Detonates a fireball by compressing the air around the caster. Power 137. -->
+		<!-- Level 12: Detonates a fireball by compressing the air around the caster. Power 145. -->
+		<!-- Level 13: Detonates a fireball by compressing the air around the caster. Power 153. -->
+		<!-- Level 14: Detonates a fireball by compressing the air around the caster. Power 161. -->
+		<!-- Level 15: Detonates a fireball by compressing the air around the caster. Power 169. -->
+		<!-- Level 16: Detonates a fireball by compressing the air around the caster. Power 178. -->
+		<!-- Level 17: Detonates a fireball by compressing the air around the caster. Power 187. -->
+		<!-- Level 18: Detonates a fireball by compressing the air around the caster. Power 196. -->
+		<!-- Level 19: Detonates a fireball by compressing the air around the caster. Power 206. -->
+		<!-- Level 20: Detonates a fireball by compressing the air around the caster. Power 216. -->
+		<!-- Level 21: Detonates a fireball by compressing the air around the caster. Power 226. -->
+		<!-- Level 22: Detonates a fireball by compressing the air around the caster. Power 236. -->
+		<!-- Level 23: Detonates a fireball by compressing the air around the caster. Power 247. -->
+		<!-- Level 24: Detonates a fireball by compressing the air around the caster. Power 257. -->
+		<!-- Level 25: Detonates a fireball by compressing the air around the caster. Power 269. -->
+		<!-- Level 26: Detonates a fireball by compressing the air around the caster. Power 280. -->
+		<!-- Level 27: Detonates a fireball by compressing the air around the caster. Power 292. -->
+		<!-- Level 28: Detonates a fireball by compressing the air around the caster. Power 304. -->
+		<!-- Level 29: Detonates a fireball by compressing the air around the caster. Power 316. -->
+		<!-- Level 30: Detonates a fireball by compressing the air around the caster. Power 328. -->
+		<!-- Level 31: Detonates a fireball by compressing the air around the caster. Power 341. -->
+		<!-- Level 32: Detonates a fireball by compressing the air around the caster. Power 354. -->
+		<!-- Level 33: Detonates a fireball by compressing the air around the caster. Power 367. -->
+		<!-- Level 34: Detonates a fireball by compressing the air around the caster. Power 381. -->
+		<!-- Level 35: Detonates a fireball by compressing the air around the caster. Power 394. -->
+		<!-- Level 36: Detonates a fireball by compressing the air around the caster. Power 408. -->
+		<!-- Level 37: Detonates a fireball by compressing the air around the caster. Power 423. -->
+		<!-- Level 38: Detonates a fireball by compressing the air around the caster. Power 437. -->
+		<!-- Level 39: Detonates a fireball by compressing the air around the caster. Power 451. -->
+		<!-- Level 40: Detonates a fireball by compressing the air around the caster. Power 466. -->
+		<!-- Level 41: Detonates a fireball by compressing the air around the caster. Power 481. -->
+		<!-- Level 42: Detonates a fireball by compressing the air around the caster. Power 496. -->
+		<!-- Level 43: Detonates a fireball by compressing the air around the caster. Power 512. -->
+		<!-- Level 44: Detonates a fireball by compressing the air around the caster. Power 527. -->
+		<!-- Level 45: Detonates a fireball by compressing the air around the caster. Power 543. -->
+		<!-- Level 46: Detonates a fireball by compressing the air around the caster. Power 559. -->
+		<!-- Level 47: Detonates a fireball by compressing the air around the caster. Power 575. -->
+		<!-- Level 48: Detonates a fireball by compressing the air around the caster. Power 591. -->
+		<!-- Level 49: Detonates a fireball by compressing the air around the caster. Power 607. -->
+		<!-- Level 50: Detonates a fireball by compressing the air around the caster. Power 624. -->
+		<!-- Level 51: Detonates a fireball by compressing the air around the caster. Power 640. -->
+		<!-- Level 52: Detonates a fireball by compressing the air around the caster. Power 657. -->
+		<!-- Level 53: Detonates a fireball by compressing the air around the caster. Power 673. -->
+		<!-- Level 54: Detonates a fireball by compressing the air around the caster. Power 690. -->
+		<!-- Level 55: Detonates a fireball by compressing the air around the caster. Power 707. -->
+		<!-- Level 56: Detonates a fireball by compressing the air around the caster. Power 723. -->
+		<!-- Level 57: Detonates a fireball by compressing the air around the caster. Power 740. -->
+		<!-- Level 58: Detonates a fireball by compressing the air around the caster. Power 757. -->
+		<!-- Level 59: Detonates a fireball by compressing the air around the caster. Power 773. -->
+		<!-- Level 60: Detonates a fireball by compressing the air around the caster. Power 790. -->
+		<!-- Level 61: Detonates a fireball by compressing the air around the caster. Power 806. -->
+		<!-- Level 62: Detonates a fireball by compressing the air around the caster. Power 823. -->
+		<!-- Level 63: Detonates a fireball by compressing the air around the caster. Power 839. -->
+		<!-- Level 64: Detonates a fireball by compressing the air around the caster. Power 856. -->
+		<!-- Level 65: Detonates a fireball by compressing the air around the caster. Power 872. -->
+		<!-- Level 66: Detonates a fireball by compressing the air around the caster. Power 888. -->
+		<!-- Level 67: Detonates a fireball by compressing the air around the caster. Power 903. -->
+		<!-- Level 68: Detonates a fireball by compressing the air around the caster. Power 919. -->
+		<!-- Level 69: Detonates a fireball by compressing the air around the caster. Power 935. -->
+		<!-- Level 70: Detonates a fireball by compressing the air around the caster. Power 950. -->
+		<!-- Level 71: Detonates a fireball by compressing the air around the caster. Power 965. -->
+		<!-- Level 72: Detonates a fireball by compressing the air around the caster. Power 979. -->
+		<!-- Level 73: Detonates a fireball by compressing the air around the caster. Power 994. -->
+		<!-- Level 74: Detonates a fireball by compressing the air around the caster. Power 1008. -->
+		<!-- Level 75: Detonates a fireball by compressing the air around the caster. Power 1022. -->
+		<!-- Level 76: Detonates a fireball by compressing the air around the caster. Power 1037. -->
+		<!-- Level 77: Detonates a fireball by compressing the air around the caster. Power 1056. -->
+		<!-- Level 78: Detonates a fireball by compressing the air around the caster. Power 1077. -->
+		<!-- Level 79: Detonates a fireball by compressing the air around the caster. Power 1104. -->
+		<!-- Level 80: Detonates a fireball by compressing the air around the caster. Power 1132. -->
+		<!-- Level 81: Detonates a fireball by compressing the air around the caster. Power 1161. -->
+		<!-- Level 82: Detonates a fireball by compressing the air around the caster. Power 1190. -->
+		<!-- Level 83: Detonates a fireball by compressing the air around the caster. Power 1220. -->
+		<!-- Level 84: Detonates a fireball by compressing the air around the caster. Power 1251. -->
+		<!-- Level 85: Detonates a fireball by compressing the air around the caster. Power 1279. -->
 		<icon>icon.skill1230</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -2611,92 +2008,179 @@
 			<value level="85">85</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">9</value>
-			<value level="2">9</value>
-			<value level="3">9</value>
-			<value level="4">9</value>
-			<value level="5">10</value>
-			<value level="6">10</value>
-			<value level="7">10</value>
-			<value level="8">12</value>
-			<value level="9">12</value>
-			<value level="10">13</value>
-			<value level="11">14</value>
-			<value level="12">15</value>
-			<value level="13">15</value>
-			<value level="14">15</value>
-			<value level="15">17</value>
-			<value level="16">17</value>
-			<value level="17">18</value>
-			<value level="18">19</value>
-			<value level="19">19</value>
-			<value level="20">20</value>
-			<value level="21">20</value>
-			<value level="22">20</value>
-			<value level="23">22</value>
-			<value level="24">22</value>
-			<value level="25">23</value>
-			<value level="26">24</value>
-			<value level="27">24</value>
-			<value level="28">25</value>
-			<value level="29">27</value>
-			<value level="30">27</value>
-			<value level="31">28</value>
-			<value level="32">28</value>
-			<value level="33">29</value>
-			<value level="34">30</value>
-			<value level="35">30</value>
-			<value level="36">32</value>
-			<value level="37">33</value>
-			<value level="38">34</value>
-			<value level="39">34</value>
-			<value level="40">35</value>
-			<value level="41">37</value>
-			<value level="42">38</value>
-			<value level="43">38</value>
-			<value level="44">39</value>
-			<value level="45">40</value>
-			<value level="46">42</value>
-			<value level="47">43</value>
-			<value level="48">44</value>
-			<value level="49">44</value>
-			<value level="50">45</value>
-			<value level="51">47</value>
-			<value level="52">48</value>
-			<value level="53">49</value>
-			<value level="54">49</value>
-			<value level="55">50</value>
-			<value level="56">52</value>
-			<value level="57">53</value>
-			<value level="58">54</value>
-			<value level="59">55</value>
-			<value level="60">55</value>
-			<value level="61">57</value>
-			<value level="62">58</value>
-			<value level="63">59</value>
-			<value level="64">60</value>
-			<value level="65">60</value>
-			<value level="66">62</value>
-			<value level="67">63</value>
-			<value level="68">64</value>
-			<value level="69">64</value>
-			<value level="70">65</value>
-			<value level="71">67</value>
-			<value level="72">67</value>
-			<value level="73">68</value>
-			<value level="74">69</value>
-			<value level="75">69</value>
-			<value level="76">70</value>
-			<value level="77">70</value>
-			<value level="78">72</value>
-			<value level="79">73</value>
-			<value level="80">73</value>
-			<value level="81">73</value>
-			<value level="82">74</value>
-			<value level="83">74</value>
-			<value level="84">75</value>
-			<value level="85">75</value>
+			<value level="1">7</value>
+			<value level="2">7</value>
+			<value level="3">7</value>
+			<value level="4">7</value>
+			<value level="5">8</value>
+			<value level="6">8</value>
+			<value level="7">8</value>
+			<value level="8">10</value>
+			<value level="9">10</value>
+			<value level="10">10</value>
+			<value level="11">11</value>
+			<value level="12">12</value>
+			<value level="13">12</value>
+			<value level="14">12</value>
+			<value level="15">14</value>
+			<value level="16">14</value>
+			<value level="17">14</value>
+			<value level="18">15</value>
+			<value level="15">14</value>
+			<value level="16">14</value>
+			<value level="21">16</value>
+			<value level="22">16</value>
+			<value level="23">18</value>
+			<value level="24">18</value>
+			<value level="25">18</value>
+			<value level="26">19</value>
+			<value level="27">19</value>
+			<value level="28">20</value>
+			<value level="29">22</value>
+			<value level="30">22</value>
+			<value level="31">22</value>
+			<value level="32">22</value>
+			<value level="33">23</value>
+			<value level="34">24</value>
+			<value level="35">24</value>
+			<value level="36">26</value>
+			<value level="37">26</value>
+			<value level="38">27</value>
+			<value level="39">27</value>
+			<value level="40">28</value>
+			<value level="41">30</value>
+			<value level="42">30</value>
+			<value level="43">30</value>
+			<value level="44">31</value>
+			<value level="45">32</value>
+			<value level="46">34</value>
+			<value level="47">34</value>
+			<value level="48">35</value>
+			<value level="49">35</value>
+			<value level="50">36</value>
+			<value level="51">38</value>
+			<value level="52">38</value>
+			<value level="53">39</value>
+			<value level="54">39</value>
+			<value level="55">40</value>
+			<value level="56">42</value>
+			<value level="57">42</value>
+			<value level="58">43</value>
+			<value level="59">44</value>
+			<value level="60">44</value>
+			<value level="61">46</value>
+			<value level="62">46</value>
+			<value level="63">47</value>
+			<value level="64">48</value>
+			<value level="65">48</value>
+			<value level="66">50</value>
+			<value level="67">50</value>
+			<value level="68">51</value>
+			<value level="69">51</value>
+			<value level="70">52</value>
+			<value level="71">54</value>
+			<value level="72">54</value>
+			<value level="73">54</value>
+			<value level="74">55</value>
+			<value level="75">55</value>
+			<value level="76">56</value>
+			<value level="77">56</value>
+			<value level="78">58</value>
+			<value level="79">58</value>
+			<value level="80">58</value>
+			<value level="81">58</value>
+			<value level="82">59</value>
+			<value level="83">59</value>
+			<value level="84">60</value>
+			<value level="85">60</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">2</value>
+			<value level="2">2</value>
+			<value level="3">2</value>
+			<value level="4">2</value>
+			<value level="5">2</value>
+			<value level="6">2</value>
+			<value level="7">2</value>
+			<value level="8">2</value>
+			<value level="9">2</value>
+			<value level="10">3</value>
+			<value level="11">3</value>
+			<value level="12">3</value>
+			<value level="13">3</value>
+			<value level="14">3</value>
+			<value level="15">3</value>
+			<value level="16">3</value>
+			<value level="17">4</value>
+			<value level="18">4</value>
+			<value level="19">4</value>
+			<value level="20">4</value>
+			<value level="21">4</value>
+			<value level="22">4</value>
+			<value level="23">4</value>
+			<value level="24">4</value>
+			<value level="25">5</value>
+			<value level="26">5</value>
+			<value level="27">5</value>
+			<value level="28">5</value>
+			<value level="29">5</value>
+			<value level="30">5</value>
+			<value level="31">6</value>
+			<value level="32">6</value>
+			<value level="33">6</value>
+			<value level="34">6</value>
+			<value level="35">6</value>
+			<value level="36">6</value>
+			<value level="37">7</value>
+			<value level="38">7</value>
+			<value level="39">7</value>
+			<value level="40">7</value>
+			<value level="41">7</value>
+			<value level="42">8</value>
+			<value level="43">8</value>
+			<value level="44">8</value>
+			<value level="45">8</value>
+			<value level="46">8</value>
+			<value level="47">9</value>
+			<value level="48">9</value>
+			<value level="49">9</value>
+			<value level="50">9</value>
+			<value level="51">9</value>
+			<value level="52">10</value>
+			<value level="53">10</value>
+			<value level="54">10</value>
+			<value level="55">10</value>
+			<value level="56">10</value>
+			<value level="57">11</value>
+			<value level="58">11</value>
+			<value level="59">11</value>
+			<value level="60">11</value>
+			<value level="61">11</value>
+			<value level="62">12</value>
+			<value level="63">12</value>
+			<value level="64">12</value>
+			<value level="65">12</value>
+			<value level="66">12</value>
+			<value level="67">13</value>
+			<value level="68">13</value>
+			<value level="69">13</value>
+			<value level="70">13</value>
+			<value level="71">13</value>
+			<value level="72">13</value>
+			<value level="73">14</value>
+			<value level="74">14</value>
+			<value level="75">14</value>
+			<value level="76">14</value>
+			<value level="77">14</value>
+			<value level="78">14</value>
+			<value level="79">15</value>
+			<value level="80">15</value>
+			<value level="81">15</value>
+			<value level="82">15</value>
+			<value level="83">15</value>
+			<value level="84">15</value>
+			<value level="85">15</value>
+		</mpInitialConsume>
 		<reuseDelay>2000</reuseDelay>
 		<pveEffects>
 			<effect name="MagicalDamage">
@@ -2882,91 +2366,91 @@
 		</pvpEffects>
 	</skill>
 	<skill id="5658" toLevel="85" name="Gatekeeper Flame Strike">
-		<!-- Level 1: Hurls a destructive long-range fireball at multiple enemies. Power 38. -->
-		<!-- Level 2: Hurls a destructive long-range fireball at multiple enemies. Power 40. -->
-		<!-- Level 3: Hurls a destructive long-range fireball at multiple enemies. Power 43. -->
-		<!-- Level 4: Hurls a destructive long-range fireball at multiple enemies. Power 46. -->
-		<!-- Level 5: Hurls a destructive long-range fireball at multiple enemies. Power 49. -->
-		<!-- Level 6: Hurls a destructive long-range fireball at multiple enemies. Power 52. -->
-		<!-- Level 7: Hurls a destructive long-range fireball at multiple enemies. Power 55. -->
-		<!-- Level 8: Hurls a destructive long-range fireball at multiple enemies. Power 58. -->
-		<!-- Level 9: Hurls a destructive long-range fireball at multiple enemies. Power 62. -->
-		<!-- Level 10: Hurls a destructive long-range fireball at multiple enemies. Power 65. -->
-		<!-- Level 11: Hurls a destructive long-range fireball at multiple enemies. Power 69. -->
-		<!-- Level 12: Hurls a destructive long-range fireball at multiple enemies. Power 73. -->
-		<!-- Level 13: Hurls a destructive long-range fireball at multiple enemies. Power 77. -->
-		<!-- Level 14: Hurls a destructive long-range fireball at multiple enemies. Power 81. -->
-		<!-- Level 15: Hurls a destructive long-range fireball at multiple enemies. Power 85. -->
-		<!-- Level 16: Hurls a destructive long-range fireball at multiple enemies. Power 89. -->
-		<!-- Level 17: Hurls a destructive long-range fireball at multiple enemies. Power 94. -->
-		<!-- Level 18: Hurls a destructive long-range fireball at multiple enemies. Power 98. -->
-		<!-- Level 19: Hurls a destructive long-range fireball at multiple enemies. Power 103. -->
-		<!-- Level 20: Hurls a destructive long-range fireball at multiple enemies. Power 108. -->
-		<!-- Level 21: Hurls a destructive long-range fireball at multiple enemies. Power 113. -->
-		<!-- Level 22: Hurls a destructive long-range fireball at multiple enemies. Power 118. -->
-		<!-- Level 23: Hurls a destructive long-range fireball at multiple enemies. Power 124. -->
-		<!-- Level 24: Hurls a destructive long-range fireball at multiple enemies. Power 129. -->
-		<!-- Level 25: Hurls a destructive long-range fireball at multiple enemies. Power 135. -->
-		<!-- Level 26: Hurls a destructive long-range fireball at multiple enemies. Power 140. -->
-		<!-- Level 27: Hurls a destructive long-range fireball at multiple enemies. Power 146. -->
-		<!-- Level 28: Hurls a destructive long-range fireball at multiple enemies. Power 152. -->
-		<!-- Level 29: Hurls a destructive long-range fireball at multiple enemies. Power 158. -->
-		<!-- Level 30: Hurls a destructive long-range fireball at multiple enemies. Power 164. -->
-		<!-- Level 31: Hurls a destructive long-range fireball at multiple enemies. Power 171. -->
-		<!-- Level 32: Hurls a destructive long-range fireball at multiple enemies. Power 177. -->
-		<!-- Level 33: Hurls a destructive long-range fireball at multiple enemies. Power 184. -->
-		<!-- Level 34: Hurls a destructive long-range fireball at multiple enemies. Power 191. -->
-		<!-- Level 35: Hurls a destructive long-range fireball at multiple enemies. Power 197. -->
-		<!-- Level 36: Hurls a destructive long-range fireball at multiple enemies. Power 204. -->
-		<!-- Level 37: Hurls a destructive long-range fireball at multiple enemies. Power 212. -->
-		<!-- Level 38: Hurls a destructive long-range fireball at multiple enemies. Power 219. -->
-		<!-- Level 39: Hurls a destructive long-range fireball at multiple enemies. Power 226. -->
-		<!-- Level 40: Hurls a destructive long-range fireball at multiple enemies. Power 233. -->
-		<!-- Level 41: Hurls a destructive long-range fireball at multiple enemies. Power 241. -->
-		<!-- Level 42: Hurls a destructive long-range fireball at multiple enemies. Power 248. -->
-		<!-- Level 43: Hurls a destructive long-range fireball at multiple enemies. Power 256. -->
-		<!-- Level 44: Hurls a destructive long-range fireball at multiple enemies. Power 264. -->
-		<!-- Level 45: Hurls a destructive long-range fireball at multiple enemies. Power 272. -->
-		<!-- Level 46: Hurls a destructive long-range fireball at multiple enemies. Power 280. -->
-		<!-- Level 47: Hurls a destructive long-range fireball at multiple enemies. Power 288. -->
-		<!-- Level 48: Hurls a destructive long-range fireball at multiple enemies. Power 296. -->
-		<!-- Level 49: Hurls a destructive long-range fireball at multiple enemies. Power 304. -->
-		<!-- Level 50: Hurls a destructive long-range fireball at multiple enemies. Power 312. -->
-		<!-- Level 51: Hurls a destructive long-range fireball at multiple enemies. Power 320. -->
-		<!-- Level 52: Hurls a destructive long-range fireball at multiple enemies. Power 329. -->
-		<!-- Level 53: Hurls a destructive long-range fireball at multiple enemies. Power 337. -->
-		<!-- Level 54: Hurls a destructive long-range fireball at multiple enemies. Power 345. -->
-		<!-- Level 55: Hurls a destructive long-range fireball at multiple enemies. Power 354. -->
-		<!-- Level 56: Hurls a destructive long-range fireball at multiple enemies. Power 362. -->
-		<!-- Level 57: Hurls a destructive long-range fireball at multiple enemies. Power 370. -->
-		<!-- Level 58: Hurls a destructive long-range fireball at multiple enemies. Power 379. -->
-		<!-- Level 59: Hurls a destructive long-range fireball at multiple enemies. Power 387. -->
-		<!-- Level 60: Hurls a destructive long-range fireball at multiple enemies. Power 395. -->
-		<!-- Level 61: Hurls a destructive long-range fireball at multiple enemies. Power 403. -->
-		<!-- Level 62: Hurls a destructive long-range fireball at multiple enemies. Power 412. -->
-		<!-- Level 63: Hurls a destructive long-range fireball at multiple enemies. Power 420. -->
-		<!-- Level 64: Hurls a destructive long-range fireball at multiple enemies. Power 428. -->
-		<!-- Level 65: Hurls a destructive long-range fireball at multiple enemies. Power 436. -->
-		<!-- Level 66: Hurls a destructive long-range fireball at multiple enemies. Power 444. -->
-		<!-- Level 67: Hurls a destructive long-range fireball at multiple enemies. Power 452. -->
-		<!-- Level 68: Hurls a destructive long-range fireball at multiple enemies. Power 460. -->
-		<!-- Level 69: Hurls a destructive long-range fireball at multiple enemies. Power 468. -->
-		<!-- Level 70: Hurls a destructive long-range fireball at multiple enemies. Power 475. -->
-		<!-- Level 71: Hurls a destructive long-range fireball at multiple enemies. Power 483. -->
-		<!-- Level 72: Hurls a destructive long-range fireball at multiple enemies. Power 490. -->
-		<!-- Level 73: Hurls a destructive long-range fireball at multiple enemies. Power 497. -->
-		<!-- Level 74: Hurls a destructive long-range fireball at multiple enemies. Power 504. -->
-		<!-- Level 75: Hurls a destructive long-range fireball at multiple enemies. Power 511. -->
-		<!-- Level 76: Hurls a destructive long-range fireball at multiple enemies. Power 519. -->
-		<!-- Level 77: Hurls a destructive long-range fireball at multiple enemies. Power 528. -->
-		<!-- Level 78: Hurls a destructive long-range fireball at multiple enemies. Power 539. -->
-		<!-- Level 79: Hurls a destructive long-range fireball at multiple enemies. Power 552. -->
-		<!-- Level 80: Hurls a destructive long-range fireball at multiple enemies. Power 566. -->
-		<!-- Level 81: Hurls a destructive long-range fireball at multiple enemies. Power 581. -->
-		<!-- Level 82: Hurls a destructive long-range fireball at multiple enemies. Power 595. -->
-		<!-- Level 83: Hurls a destructive long-range fireball at multiple enemies. Power 610. -->
-		<!-- Level 84: Hurls a destructive long-range fireball at multiple enemies. Power 626. -->
-		<!-- Level 85: Hurls a destructive long-range fireball at multiple enemies. Power 640. -->
+		<!-- Level 1: Sets the closest area on fire and hurls a fireball. Power 38. -->
+		<!-- Level 2: Sets the closest area on fire and hurls a fireball. Power 40. -->
+		<!-- Level 3: Sets the closest area on fire and hurls a fireball. Power 43. -->
+		<!-- Level 4: Sets the closest area on fire and hurls a fireball. Power 46. -->
+		<!-- Level 5: Sets the closest area on fire and hurls a fireball. Power 49. -->
+		<!-- Level 6: Sets the closest area on fire and hurls a fireball. Power 52. -->
+		<!-- Level 7: Sets the closest area on fire and hurls a fireball. Power 55. -->
+		<!-- Level 8: Sets the closest area on fire and hurls a fireball. Power 58. -->
+		<!-- Level 9: Sets the closest area on fire and hurls a fireball. Power 62. -->
+		<!-- Level 10: Sets the closest area on fire and hurls a fireball. Power 65. -->
+		<!-- Level 11: Sets the closest area on fire and hurls a fireball. Power 69. -->
+		<!-- Level 12: Sets the closest area on fire and hurls a fireball. Power 73. -->
+		<!-- Level 13: Sets the closest area on fire and hurls a fireball. Power 77. -->
+		<!-- Level 14: Sets the closest area on fire and hurls a fireball. Power 81. -->
+		<!-- Level 15: Sets the closest area on fire and hurls a fireball. Power 85. -->
+		<!-- Level 16: Sets the closest area on fire and hurls a fireball. Power 89. -->
+		<!-- Level 17: Sets the closest area on fire and hurls a fireball. Power 94. -->
+		<!-- Level 18: Sets the closest area on fire and hurls a fireball. Power 98. -->
+		<!-- Level 19: Sets the closest area on fire and hurls a fireball. Power 103. -->
+		<!-- Level 20: Sets the closest area on fire and hurls a fireball. Power 108. -->
+		<!-- Level 21: Sets the closest area on fire and hurls a fireball. Power 113. -->
+		<!-- Level 22: Sets the closest area on fire and hurls a fireball. Power 118. -->
+		<!-- Level 23: Sets the closest area on fire and hurls a fireball. Power 124. -->
+		<!-- Level 24: Sets the closest area on fire and hurls a fireball. Power 129. -->
+		<!-- Level 25: Sets the closest area on fire and hurls a fireball. Power 135. -->
+		<!-- Level 26: Sets the closest area on fire and hurls a fireball. Power 140. -->
+		<!-- Level 27: Sets the closest area on fire and hurls a fireball. Power 146. -->
+		<!-- Level 28: Sets the closest area on fire and hurls a fireball. Power 152. -->
+		<!-- Level 29: Sets the closest area on fire and hurls a fireball. Power 158. -->
+		<!-- Level 30: Sets the closest area on fire and hurls a fireball. Power 164. -->
+		<!-- Level 31: Sets the closest area on fire and hurls a fireball. Power 171. -->
+		<!-- Level 32: Sets the closest area on fire and hurls a fireball. Power 177. -->
+		<!-- Level 33: Sets the closest area on fire and hurls a fireball. Power 184. -->
+		<!-- Level 34: Sets the closest area on fire and hurls a fireball. Power 191. -->
+		<!-- Level 35: Sets the closest area on fire and hurls a fireball. Power 197. -->
+		<!-- Level 36: Sets the closest area on fire and hurls a fireball. Power 204. -->
+		<!-- Level 37: Sets the closest area on fire and hurls a fireball. Power 212. -->
+		<!-- Level 38: Sets the closest area on fire and hurls a fireball. Power 219. -->
+		<!-- Level 39: Sets the closest area on fire and hurls a fireball. Power 226. -->
+		<!-- Level 40: Sets the closest area on fire and hurls a fireball. Power 233. -->
+		<!-- Level 41: Sets the closest area on fire and hurls a fireball. Power 241. -->
+		<!-- Level 42: Sets the closest area on fire and hurls a fireball. Power 248. -->
+		<!-- Level 43: Sets the closest area on fire and hurls a fireball. Power 256. -->
+		<!-- Level 44: Sets the closest area on fire and hurls a fireball. Power 264. -->
+		<!-- Level 45: Sets the closest area on fire and hurls a fireball. Power 272. -->
+		<!-- Level 46: Sets the closest area on fire and hurls a fireball. Power 280. -->
+		<!-- Level 47: Sets the closest area on fire and hurls a fireball. Power 288. -->
+		<!-- Level 48: Sets the closest area on fire and hurls a fireball. Power 296. -->
+		<!-- Level 49: Sets the closest area on fire and hurls a fireball. Power 304. -->
+		<!-- Level 50: Sets the closest area on fire and hurls a fireball. Power 312. -->
+		<!-- Level 51: Sets the closest area on fire and hurls a fireball. Power 320. -->
+		<!-- Level 52: Sets the closest area on fire and hurls a fireball. Power 329. -->
+		<!-- Level 53: Sets the closest area on fire and hurls a fireball. Power 337. -->
+		<!-- Level 54: Sets the closest area on fire and hurls a fireball. Power 345. -->
+		<!-- Level 55: Sets the closest area on fire and hurls a fireball. Power 354. -->
+		<!-- Level 56: Sets the closest area on fire and hurls a fireball. Power 362. -->
+		<!-- Level 57: Sets the closest area on fire and hurls a fireball. Power 370. -->
+		<!-- Level 58: Sets the closest area on fire and hurls a fireball. Power 379. -->
+		<!-- Level 59: Sets the closest area on fire and hurls a fireball. Power 387. -->
+		<!-- Level 60: Sets the closest area on fire and hurls a fireball. Power 395. -->
+		<!-- Level 61: Sets the closest area on fire and hurls a fireball. Power 403. -->
+		<!-- Level 62: Sets the closest area on fire and hurls a fireball. Power 412. -->
+		<!-- Level 63: Sets the closest area on fire and hurls a fireball. Power 420. -->
+		<!-- Level 64: Sets the closest area on fire and hurls a fireball. Power 428. -->
+		<!-- Level 65: Sets the closest area on fire and hurls a fireball. Power 436. -->
+		<!-- Level 66: Sets the closest area on fire and hurls a fireball. Power 444. -->
+		<!-- Level 67: Sets the closest area on fire and hurls a fireball. Power 452. -->
+		<!-- Level 68: Sets the closest area on fire and hurls a fireball. Power 460. -->
+		<!-- Level 69: Sets the closest area on fire and hurls a fireball. Power 468. -->
+		<!-- Level 70: Sets the closest area on fire and hurls a fireball. Power 475. -->
+		<!-- Level 71: Sets the closest area on fire and hurls a fireball. Power 483. -->
+		<!-- Level 72: Sets the closest area on fire and hurls a fireball. Power 490. -->
+		<!-- Level 73: Sets the closest area on fire and hurls a fireball. Power 497. -->
+		<!-- Level 74: Sets the closest area on fire and hurls a fireball. Power 504. -->
+		<!-- Level 75: Sets the closest area on fire and hurls a fireball. Power 511. -->
+		<!-- Level 76: Sets the closest area on fire and hurls a fireball. Power 519. -->
+		<!-- Level 77: Sets the closest area on fire and hurls a fireball. Power 528. -->
+		<!-- Level 78: Sets the closest area on fire and hurls a fireball. Power 539. -->
+		<!-- Level 79: Sets the closest area on fire and hurls a fireball. Power 552. -->
+		<!-- Level 80: Sets the closest area on fire and hurls a fireball. Power 566. -->
+		<!-- Level 81: Sets the closest area on fire and hurls a fireball. Power 581. -->
+		<!-- Level 82: Sets the closest area on fire and hurls a fireball. Power 595. -->
+		<!-- Level 83: Sets the closest area on fire and hurls a fireball. Power 610. -->
+		<!-- Level 84: Sets the closest area on fire and hurls a fireball. Power 626. -->
+		<!-- Level 85: Sets the closest area on fire and hurls a fireball. Power 640. -->
 		<icon>icon.skill1181</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -3156,92 +2640,179 @@
 			<value level="85">85</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">13</value>
-			<value level="2">13</value>
-			<value level="3">13</value>
-			<value level="4">14</value>
-			<value level="5">14</value>
-			<value level="6">15</value>
-			<value level="7">15</value>
-			<value level="8">17</value>
-			<value level="9">17</value>
-			<value level="10">18</value>
-			<value level="11">20</value>
-			<value level="12">22</value>
-			<value level="13">23</value>
-			<value level="14">23</value>
-			<value level="15">24</value>
-			<value level="16">25</value>
-			<value level="17">27</value>
-			<value level="18">28</value>
-			<value level="19">28</value>
-			<value level="20">29</value>
-			<value level="21">29</value>
-			<value level="22">30</value>
-			<value level="23">32</value>
-			<value level="24">33</value>
-			<value level="25">34</value>
-			<value level="26">35</value>
-			<value level="27">37</value>
-			<value level="28">38</value>
-			<value level="29">39</value>
-			<value level="30">40</value>
-			<value level="31">40</value>
-			<value level="32">42</value>
-			<value level="33">43</value>
-			<value level="34">44</value>
-			<value level="35">45</value>
-			<value level="36">47</value>
-			<value level="37">49</value>
-			<value level="38">50</value>
-			<value level="39">52</value>
-			<value level="40">53</value>
-			<value level="41">54</value>
-			<value level="42">55</value>
-			<value level="43">57</value>
-			<value level="44">59</value>
-			<value level="45">60</value>
-			<value level="46">62</value>
-			<value level="47">63</value>
-			<value level="48">65</value>
-			<value level="49">67</value>
-			<value level="50">68</value>
-			<value level="51">69</value>
-			<value level="52">70</value>
-			<value level="53">73</value>
-			<value level="54">74</value>
-			<value level="55">75</value>
-			<value level="56">77</value>
-			<value level="57">79</value>
-			<value level="58">80</value>
-			<value level="59">82</value>
-			<value level="60">83</value>
-			<value level="61">85</value>
-			<value level="62">87</value>
-			<value level="63">88</value>
-			<value level="64">89</value>
-			<value level="65">90</value>
-			<value level="66">93</value>
-			<value level="67">94</value>
-			<value level="68">95</value>
-			<value level="69">97</value>
-			<value level="70">98</value>
-			<value level="71">99</value>
-			<value level="72">100</value>
-			<value level="73">102</value>
-			<value level="74">103</value>
-			<value level="75">104</value>
-			<value level="76">105</value>
-			<value level="77">105</value>
-			<value level="78">107</value>
-			<value level="79">108</value>
-			<value level="80">109</value>
-			<value level="81">109</value>
-			<value level="82">110</value>
-			<value level="83">112</value>
-			<value level="84">112</value>
-			<value level="85">113</value>
+			<value level="1">10</value>
+			<value level="2">10</value>
+			<value level="3">10</value>
+			<value level="4">11</value>
+			<value level="5">11</value>
+			<value level="6">12</value>
+			<value level="7">12</value>
+			<value level="8">14</value>
+			<value level="9">14</value>
+			<value level="10">14</value>
+			<value level="11">16</value>
+			<value level="12">18</value>
+			<value level="13">18</value>
+			<value level="14">18</value>
+			<value level="15">19</value>
+			<value level="16">20</value>
+			<value level="17">22</value>
+			<value level="18">22</value>
+			<value level="19">22</value>
+			<value level="20">23</value>
+			<value level="21">23</value>
+			<value level="22">24</value>
+			<value level="23">26</value>
+			<value level="24">26</value>
+			<value level="25">27</value>
+			<value level="26">28</value>
+			<value level="27">30</value>
+			<value level="28">30</value>
+			<value level="29">31</value>
+			<value level="30">32</value>
+			<value level="31">32</value>
+			<value level="32">34</value>
+			<value level="33">34</value>
+			<value level="34">35</value>
+			<value level="35">36</value>
+			<value level="36">38</value>
+			<value level="37">39</value>
+			<value level="38">40</value>
+			<value level="39">42</value>
+			<value level="40">42</value>
+			<value level="41">43</value>
+			<value level="42">44</value>
+			<value level="43">46</value>
+			<value level="44">47</value>
+			<value level="45">48</value>
+			<value level="46">50</value>
+			<value level="47">50</value>
+			<value level="48">52</value>
+			<value level="49">54</value>
+			<value level="50">54</value>
+			<value level="51">55</value>
+			<value level="52">56</value>
+			<value level="53">58</value>
+			<value level="54">59</value>
+			<value level="55">60</value>
+			<value level="56">62</value>
+			<value level="57">63</value>
+			<value level="58">64</value>
+			<value level="59">66</value>
+			<value level="60">66</value>
+			<value level="61">68</value>
+			<value level="62">70</value>
+			<value level="63">70</value>
+			<value level="64">71</value>
+			<value level="65">72</value>
+			<value level="66">74</value>
+			<value level="67">75</value>
+			<value level="68">76</value>
+			<value level="69">78</value>
+			<value level="70">78</value>
+			<value level="71">79</value>
+			<value level="72">80</value>
+			<value level="73">82</value>
+			<value level="74">82</value>
+			<value level="75">83</value>
+			<value level="76">84</value>
+			<value level="77">84</value>
+			<value level="78">86</value>
+			<value level="79">86</value>
+			<value level="80">87</value>
+			<value level="81">87</value>
+			<value level="82">88</value>
+			<value level="83">90</value>
+			<value level="84">90</value>
+			<value level="85">90</value>
 		</mpConsume>
+		<mpInitialConsume>
+			<value level="1">3</value>
+			<value level="2">3</value>
+			<value level="3">3</value>
+			<value level="4">3</value>
+			<value level="5">3</value>
+			<value level="6">3</value>
+			<value level="7">3</value>
+			<value level="8">3</value>
+			<value level="9">3</value>
+			<value level="10">4</value>
+			<value level="11">4</value>
+			<value level="12">4</value>
+			<value level="13">5</value>
+			<value level="14">5</value>
+			<value level="15">5</value>
+			<value level="16">5</value>
+			<value level="17">5</value>
+			<value level="18">6</value>
+			<value level="19">6</value>
+			<value level="20">6</value>
+			<value level="21">6</value>
+			<value level="22">6</value>
+			<value level="23">6</value>
+			<value level="24">7</value>
+			<value level="25">7</value>
+			<value level="26">7</value>
+			<value level="27">7</value>
+			<value level="28">8</value>
+			<value level="29">8</value>
+			<value level="30">8</value>
+			<value level="31">8</value>
+			<value level="32">8</value>
+			<value level="33">9</value>
+			<value level="34">9</value>
+			<value level="35">9</value>
+			<value level="36">9</value>
+			<value level="37">10</value>
+			<value level="38">10</value>
+			<value level="39">10</value>
+			<value level="40">11</value>
+			<value level="41">11</value>
+			<value level="42">11</value>
+			<value level="43">11</value>
+			<value level="44">12</value>
+			<value level="45">12</value>
+			<value level="46">12</value>
+			<value level="47">13</value>
+			<value level="48">13</value>
+			<value level="49">13</value>
+			<value level="50">14</value>
+			<value level="51">14</value>
+			<value level="52">14</value>
+			<value level="53">15</value>
+			<value level="54">15</value>
+			<value level="55">15</value>
+			<value level="56">15</value>
+			<value level="57">16</value>
+			<value level="58">16</value>
+			<value level="59">16</value>
+			<value level="60">17</value>
+			<value level="61">17</value>
+			<value level="62">17</value>
+			<value level="63">18</value>
+			<value level="64">18</value>
+			<value level="65">18</value>
+			<value level="66">19</value>
+			<value level="67">19</value>
+			<value level="68">19</value>
+			<value level="69">19</value>
+			<value level="70">20</value>
+			<value level="71">20</value>
+			<value level="72">20</value>
+			<value level="73">20</value>
+			<value level="74">21</value>
+			<value level="75">21</value>
+			<value level="76">21</value>
+			<value level="77">21</value>
+			<value level="78">21</value>
+			<value level="79">22</value>
+			<value level="80">22</value>
+			<value level="81">22</value>
+			<value level="82">22</value>
+			<value level="83">22</value>
+			<value level="84">22</value>
+			<value level="85">23</value>
+		</mpInitialConsume>
 		<reuseDelay>7000</reuseDelay>
 		<pveEffects>
 			<effect name="MagicalDamage">
@@ -3427,8 +2998,8 @@
 		</pvpEffects>
 	</skill>
 	<skill id="5659" toLevel="2" name="Gatekeeper Berserker Spirit">
-		<!-- Level 1: P. Def. decreases momentarily./ M. Def./ evasion and increases P. Atk./ M. Atk./ Atk. Spd./ Casting Spd./ Speed. Effect 1. -->
-		<!-- Level 2: P. Def. decreases momentarily./ M. Def./ evasion and increases P. Atk./ M. Atk./ Atk. Spd./ Casting Spd./ Speed. Effect 2. -->
+		<!-- Level 1: Temporarily Max HP/ MP -20%, P. Atk. +5%, M. Atk. +10%, Atk. Spd. +5%, Casting Spd. +5%, Speed +5. -->
+		<!-- Level 2: Temporarily Max HP/ MP -15%, P. Atk. +10%, M. Atk. +20%, Atk. Spd. +8%, Casting Spd. +8%, Speed +8. -->
 		<icon>icon.skill1062</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -3522,11 +3093,7 @@
 		</effects>
 	</skill>
 	<skill id="5660" toLevel="5" name="Battleground Death Syndrome">
-		<!-- Level 1: Combat power is decreased after death on the battleground. Effect 1. -->
-		<!-- Level 2: Combat power is decreased after death on the battleground. Effect 2. -->
-		<!-- Level 3: Combat power is decreased after death on the battleground. Effect 3. -->
-		<!-- Level 4: Combat power is decreased after death on the battleground. Effect 4. -->
-		<!-- Level 5: Combat power is decreased after death on the battleground. Effect 5. -->
+		<!-- Combat ability is decreased due to death. -->
 		<icon>icon.skill5076_a</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -3637,7 +3204,7 @@
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="5663" toLevel="5" name="Ancient Sword Resistance">
-		<!-- Strong against ancient sword attacks. -->
+		<!-- Increases Ancient Sword Resistance. -->
 		<icon>icon.skill5663</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -3655,7 +3222,7 @@
 		</effects>
 	</skill>
 	<skill id="5664" toLevel="5" name="Ancient Sword Vulnerability">
-		<!-- Weak against ancient sword attacks. -->
+		<!-- Vulnerable to ancient sword attacks. -->
 		<icon>icon.skill5664</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -3673,7 +3240,7 @@
 		</effects>
 	</skill>
 	<skill id="5665" toLevel="1" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -3695,13 +3262,11 @@
 		<magicLevel>70</magicLevel>
 		<trait>SHOCK</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="5666" toLevel="1" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -3723,13 +3288,11 @@
 		<magicLevel>70</magicLevel>
 		<trait>SHOCK</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="5667" toLevel="1" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -3751,13 +3314,11 @@
 		<magicLevel>70</magicLevel>
 		<trait>SHOCK</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="5668" toLevel="1" name="Poison">
-		<!-- HP decreases from Poison momentarily. Effect 8. -->
+		<!-- Instantly decreases HP. -->
 		<icon>icon.skill4035</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -3779,7 +3340,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>70</magicLevel>
 		<subordinationAbnormalType>POISON</subordinationAbnormalType>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>63</power>
@@ -3788,7 +3349,7 @@
 		</effects>
 	</skill>
 	<skill id="5669" toLevel="1" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -3810,13 +3371,11 @@
 		<magicLevel>70</magicLevel>
 		<trait>SHOCK</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="5670" toLevel="1" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -3838,13 +3397,11 @@
 		<magicLevel>70</magicLevel>
 		<trait>SHOCK</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="5671" toLevel="1" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -3866,13 +3423,11 @@
 		<magicLevel>61</magicLevel>
 		<trait>SHOCK</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="5672" toLevel="1" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -3894,13 +3449,10 @@
 		<magicLevel>80</magicLevel>
 		<trait>SHOCK</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="5673" toLevel="1" name="Evasion Counter">
-		<icon>icon.skill0818</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -3922,14 +3474,11 @@
 		<reuseDelay>5000</reuseDelay>
 		<trait>SHOCK</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="5674" toLevel="1" name="Evasion Chance">
-		<!-- For 2 minutes, increases Vital Spot Attack Rate by 10%. -->
-		<icon>icon.skill0819</icon>
+		<!-- For 2 min., vital points attacks success rate +10%. -->
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -3952,8 +3501,7 @@
 		</effects>
 	</skill>
 	<skill id="5675" toLevel="1" name="Evasion Haste">
-		<!-- Increases Atk. Spd. by 15% for 10 seconds. -->
-		<icon>icon.skill0820</icon>
+		<!-- Atk. Spd. +15% for 10 sec. -->
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -3975,8 +3523,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5676" toLevel="1" name="Steal Mana">
-		<icon>icon.skill0000</icon>
+	<skill id="5676" toLevel="1" name="Mana Drain">
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -3992,8 +3539,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5677" toLevel="1" name="Steal Mana">
-		<icon>icon.skill0000</icon>
+	<skill id="5677" toLevel="1" name="Mana Drain">
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -4009,8 +3555,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5678" toLevel="1" name="Steal Mana">
-		<icon>icon.skill0000</icon>
+	<skill id="5678" toLevel="1" name="Mana Drain">
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -4027,7 +3572,7 @@
 		</effects>
 	</skill>
 	<skill id="5679" toLevel="3" name="Oblivion Trap">
-		<!-- Trap of forgetfulness. when attacking, the enemy has a chance to lose their target. -->
+		<!-- A trap of forgetfulness. With a certain chance, makes the enemy lose their target on attack. -->
 		<icon>icon.skill0836</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -4127,7 +3672,7 @@
 		</effects>
 	</skill>
 	<skill id="5683" toLevel="1" name="PvP Weapon - Ignore Shield Defense">
-		<!-- Shield Defense greatly decreases momentarily. -->
+		<!-- Immediately greatly decreases Shield Defense. -->
 		<icon>icon.skill1304</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -4177,7 +3722,7 @@
 		</effects>
 	</skill>
 	<skill id="5685" toLevel="1" name="PvP Weapon - Casting">
-		<!-- Casting Spd. increases momentarily. -->
+		<!-- Momentarily increases Casting Spd. -->
 		<icon>icon.skill0228</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -4204,7 +3749,7 @@
 		</effects>
 	</skill>
 	<skill id="5686" toLevel="1" name="PvP Weapon - Rapid Fire">
-		<!-- Bow/ Crossbow Atk. Spd. increases momentarily. -->
+		<!-- Immediately increases Atk. Spd. with bow. -->
 		<icon>icon.skill0413</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -4226,16 +3771,11 @@
 			<effect name="PhysicalAttackSpeed">
 				<amount>15</amount>
 				<mode>PER</mode>
-				<weaponType>
-					<item>BOW</item>
-					<item>CROSSBOW</item>
-					<item>TWOHANDCROSSBOW</item>
-				</weaponType>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="5687" toLevel="1" name="PvP Weapon - Decrease Range">
-		<!-- Bow/ Crossbow range decreases momentarily. -->
+		<!-- Immediately decreases attack range with bow. -->
 		<icon>icon.skill0486</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -4262,7 +3802,6 @@
 				<weaponType>
 					<item>BOW</item>
 					<item>CROSSBOW</item>
-					<item>TWOHANDCROSSBOW</item>
 				</weaponType>
 			</effect>
 		</effects>
@@ -4314,8 +3853,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5689" toLevel="1" name="PvP Shield - Reflect Damage">
-		<!-- Able to return some of the received damage back to the enemy momentarily. -->
+	<skill id="5689" toLevel="1" name="PvP Shield - Damage Reflection">
+		<!-- Temporarily reflects some of received damage back to the enemy. -->
 		<icon>icon.skill0086</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -4337,145 +3876,6 @@
 			<effect name="DamageShield">
 				<amount>50</amount>
 			</effect>
-		</effects>
-	</skill>
-	<skill id="5690" toLevel="1" name="PvP Armor - Damage Down">
-		<!-- Damage received during PvP is decreased. -->
-		<icon>icon.skill1040</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>10</abnormalTime>
-		<abnormalType>PVP_WEAPON_BUFF</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>100</hitTime>
-		<isMagic>4</isMagic>
-		<isTriggeredSkill>true</isTriggeredSkill>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>80</magicLevel>
-		<reuseDelay>10000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<effects>
-			<effect name="PvpPhysicalAttackDefenceBonus">
-				<amount>30</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpMagicalSkillDefenceBonus">
-				<amount>30</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpPhysicalSkillDefenceBonus">
-				<amount>30</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="5691" toLevel="1" name="PvP Armor - Critical Down">
-		<!-- The chance of receiving critical attacks and the amount of received critical damage decreases temporarily. -->
-		<icon>icon.skill1242</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>10</abnormalTime>
-		<abnormalType>PVP_WEAPON_BUFF</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>100</hitTime>
-		<isMagic>4</isMagic>
-		<isTriggeredSkill>true</isTriggeredSkill>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>80</magicLevel>
-		<reuseDelay>10000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<effects>
-			<effect name="DefenceCriticalDamage">
-				<amount>15</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="DefenceCriticalRate">
-				<amount>15</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="5692" toLevel="1" name="PvP Armor - Heal">
-		<icon>icon.skill1011</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>100</hitTime>
-		<isTriggeredSkill>true</isTriggeredSkill>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>80</magicLevel>
-		<reuseDelay>10000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<effects>
-			<effect name="Heal">
-				<power>200</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="5693" toLevel="1" name="PvP Armor - Speed Down">
-		<!-- All speeds decreases momentarily. -->
-		<icon>icon.skill1160</icon>
-		<operateType>A2</operateType>
-		<targetType>ENEMY</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>10</abnormalTime>
-		<abnormalType>PVP_WEAPON_DEBUFF</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<castRange>600</castRange>
-		<effectPoint>-1</effectPoint>
-		<effectRange>1100</effectRange>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>100</hitTime>
-		<isDebuff>true</isDebuff>
-		<isTriggeredSkill>true</isTriggeredSkill>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>80</magicLevel>
-		<reuseDelay>10000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<effects>
-			<effect name="Speed">
-				<amount>-20</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PhysicalAttackSpeed">
-				<amount>-20</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="MagicalAttackSpeed">
-				<amount>-30</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="5694" toLevel="1" name="PvP Armor - Mirage">
-		<icon>icon.skill0445</icon>
-		<operateType>A1</operateType>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<castRange>600</castRange>
-		<effectPoint>-1</effectPoint>
-		<effectRange>1100</effectRange>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>100</hitTime>
-		<isDebuff>true</isDebuff>
-		<isTriggeredSkill>true</isTriggeredSkill>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>80</magicLevel>
-		<reuseDelay>10000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<effects>
-			<effect name="TargetCancel" />
 		</effects>
 	</skill>
 	<skill id="5695" toLevel="1" name="Talisman - Increase Momentum">
@@ -4529,7 +3929,7 @@
 		</effects>
 	</skill>
 	<skill id="5697" toLevel="4" name="Seal">
-		<!-- Unable to use physical/ magic skills momentarily. -->
+		<!-- Immediately physical/ magic skills are blocked. -->
 		<icon>icon.skill0835</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -4552,18 +3952,17 @@
 			<value level="3">72</value>
 			<value level="4">74</value>
 		</magicLevel>
-		<trait>DERANGEMENT</trait>
+		<trait>SILENCE</trait>
 		<effects>
 			<effect name="Mute" />
 			<effect name="PhysicalMute" />
 		</effects>
 	</skill>
 	<skill id="5698" toLevel="37" name="Blessed Blood">
-		<icon>icon.skill3080</icon>
+		<isMagic>2</isMagic> <!-- Static Skill -->
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
-		<isMagic>2</isMagic> <!-- Static Skill -->
 		<isTriggeredSkill>true</isTriggeredSkill>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>
@@ -4652,8 +4051,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="5699" toLevel="7" name="Decrease P. Def.">
-		<!-- P. Def. is decreased. Effect 3. -->
+	<skill id="5699" toLevel="7" name="P. Def. Reduction">
+		<!-- P. Def. decreased. -->
 		<icon>icon.skill0122</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>

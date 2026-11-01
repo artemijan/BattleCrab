@@ -1,1428 +1,335 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/skills.xsd">
-	<skill id="18000" toLevel="1" name="Scroll of Escape: Cemetery">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitTime>1000</hitTime>
-		<isMagic>2</isMagic>
-		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>47062</itemConsumeId> <!-- Scroll of Escape: Cemetery -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<conditions>
-			<condition name="OpAlignment">
-				<affectType>CASTER</affectType>
-				<alignment>LAWFUL</alignment>
-			</condition>
-			<condition name="OpCanEscape" />
-		</conditions>
-		<effects>
-			<effect name="Teleport">
-				<x>186256</x>
-				<y>20288</y>
-				<z>-3376</z>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18001" toLevel="1" name="Scroll of Escape: Guillotine Fortress">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitTime>1000</hitTime>
-	</skill>
-	<skill id="18002" toLevel="1" name="Scroll of Escape: Orbis Temple">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitTime>1000</hitTime>
-	</skill>
-	<skill id="18003" toLevel="1" name="Scroll of Escape: Heine">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitTime>1000</hitTime>
-	</skill>
-	<skill id="18004" toLevel="1" name="Scroll of Escape: Valley of Saints">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitTime>1000</hitTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>39514</itemConsumeId>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<conditions msgId="113" addName="1">
-			<and>
-				<player canEscape="true" />
-				<not>
-					<player insideZoneId="10501, 10502, 10503, 10504, 10505, 10506, 10507, 10508" />
-				</not>
-			</and>
-		</conditions>
-		<effects>
-			<effect name="Teleport">
-				<x>78301</x>
-				<y>-83468</y>
-				<z>-3608</z>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18005" toLevel="1" name="Scroll of Escape: Forge of the Gods">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitTime>1000</hitTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>39515</itemConsumeId>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<conditions msgId="113" addName="1">
-			<and>
-				<player canEscape="true" />
-				<not>
-					<player insideZoneId="10501, 10502, 10503, 10504, 10505, 10506, 10507, 10508" />
-				</not>
-			</and>
-		</conditions>
-		<effects>
-			<effect name="Teleport">
-				<x>179809</x>
-				<y>-111771</y>
-				<z>-5832</z>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18006" toLevel="1" name="Scroll of Escape: Ivory Tower">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitTime>1000</hitTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>39516</itemConsumeId>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<conditions msgId="113" addName="1">
-			<and>
-				<player canEscape="true" />
-				<not>
-					<player insideZoneId="10501, 10502, 10503, 10504, 10505, 10506, 10507, 10508" />
-				</not>
-			</and>
-		</conditions>
-		<effects>
-			<effect name="Teleport">
-				<x>85233</x>
-				<y>16072</y>
-				<z>-3672</z>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18007" toLevel="1" name="Scroll of Escape: Secret Room">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitTime>1000</hitTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>39517</itemConsumeId>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<conditions msgId="113" addName="1">
-			<and>
-				<player canEscape="true" />
-				<not>
-					<player insideZoneId="10501, 10502, 10503, 10504, 10505, 10506, 10507, 10508" />
-				</not>
-			</and>
-		</conditions>
-		<effects>
-			<effect name="Teleport">
-				<x>147416</x>
-				<y>-52553</y>
-				<z>-2733</z>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18008" toLevel="1" name="Scroll of Escape: The Cemetery">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitTime>1000</hitTime>
-	</skill>
-	<skill id="18009" toLevel="1" name="Tempest Stone">
-		<!-- Double-click for a chance to obtain either a Low/ Mid/ High-grade Dye Pack, or Talisman - Wind Pack. -->
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitCancelTime>0</hitCancelTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>39592</itemConsumeId>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<conditions>
-			<condition name="OpEncumbered">
-				<weightPercent>10</weightPercent>
-				<slotsPercent>10</slotsPercent>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="RestorationRandom">
-				<items>
-					<value level="1">
-						<item chance="31.66">
-							<item id="39562" count="1" /> <!-- High-grade Wind Dye Pack -->
-						</item>
-						<item chance="31.67">
-							<item id="39561" count="1" /> <!-- Mid-grade Wind Dye Pack -->
-						</item>
-						<item chance="31.67">
-							<item id="39560" count="1" /> <!-- Low-grade Wind Dye Pack -->
-						</item>
-						<item chance="5">
-							<item id="48422" count="1" /> <!-- Talisman - Wind Pack -->
-						</item>
-					</value>
-				</items>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18010" toLevel="1" name="Love Potion: Atk. Spd.">
-		<!-- Feel the power of love! For 30 sec., Attribute Resistance +30, and Atk. Spd. +1500. -->
-		<icon>icon.love_potion_attack_speed</icon>
-		<operateType>A2</operateType>
-		<reuseDelay>600000</reuseDelay>
-	</skill>
-	<skill id="18011" toLevel="1" name="Love Potion: Casting Spd.">
-		<!-- Feel the power of love! For 30 sec., Attribute Resistance +30, and Casting Spd. +1999. -->
-		<icon>icon.love_potion_magic_speed</icon>
-		<operateType>A2</operateType>
-		<reuseDelay>600000</reuseDelay>
-	</skill>
-	<skill id="18012" toLevel="1" name="Love Potion: Speed">
-		<!-- Feel the power of love! For 30 sec., Attribute Resistance +30, and Speed +300. -->
-		<icon>icon.love_potion_move_speed</icon>
-		<operateType>A2</operateType>
-		<reuseDelay>600000</reuseDelay>
-	</skill>
-	<skill id="18013" toLevel="1" name="Love Potion: P. Critical Rate">
-		<!-- Feel the power of love! For 30 sec., Attribute Resistance +30, and P. Critical Rate +50. -->
-		<icon>icon.love_potion_ad_ctr</icon>
-		<operateType>A2</operateType>
-		<reuseDelay>600000</reuseDelay>
-	</skill>
-	<skill id="18014" toLevel="1" name="Love Potion: M. Critical Rate">
-		<!-- Feel the power of love! For 30 sec., Attribute Resistance +30, and M. Critical Rate +50. -->
-		<icon>icon.love_potion_ap_ctr</icon>
-		<operateType>A2</operateType>
-		<reuseDelay>600000</reuseDelay>
-	</skill>
-	<skill id="18015" toLevel="1" name="Cruel Love">
-		<!-- Exhausted by cruel love. For 3 sec., Speed and Atk./ Casting Spd. significantly decrease. -->
-		<icon>icon.love_potion_sad</icon>
-		<operateType>A2</operateType>
-		<reuseDelay>600000</reuseDelay>
-	</skill>
-	<skill id="18016" toLevel="1" name="Wondrous Love">
-		<!-- Feel the power of love! For 30 sec., Speed +300, Atk. Spd. +1500, Casting Spd. +1999, Debuff Resistance +50, and P./ M. Critical Rate +50. -->
-		<icon>icon.love_potion_blessed</icon>
-		<operateType>A2</operateType>
-		<reuseDelay>600000</reuseDelay>
-	</skill>
-	<skill id="18017" toLevel="1" name="Fortune Bag">
-		<!-- Use to obtain 400,000 XP. Can combine 2 Lv. 1 pouches. Below Lv. 85 only. -->
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitCancelTime>0</hitCancelTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>39629</itemConsumeId> <!-- Fortune Pocket - Stage 1 -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<reuseDelay>1000</reuseDelay>
-		<effects>
-			<effect name="GiveXp">
-				<xp>400000</xp>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18018" toLevel="1" name="Fortune Bag">
-		<!-- Use to obtain 1,600,000 XP. Can combine 2 Lv. 2 pouches. Below Lv. 85 only. -->
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitCancelTime>0</hitCancelTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>39630</itemConsumeId> <!-- Fortune Pocket - Stage 2 -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<reuseDelay>1000</reuseDelay>
-		<effects>
-			<effect name="GiveXp">
-				<xp>1600000</xp>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18019" toLevel="1" name="Fortune Bag">
-		<!-- Use to obtain 6,400,000 XP. Below Lv. 85 only. -->
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitCancelTime>0</hitCancelTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>39631</itemConsumeId> <!-- Fortune Pocket - Stage 3 -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<reuseDelay>5000</reuseDelay>
-		<effects>
-			<effect name="GiveXp">
-				<xp>6400000</xp>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18020" toLevel="2" name="Fortune Bag">
-		<!-- Random Prize. -->
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitCancelTime>0</hitCancelTime>
-		<isMagic>2</isMagic>
-		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>39631</itemConsumeId>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<effects>
-			<effect name="RestorationRandom">
-				<items>
-					<item chance="1">
-						<item id="39631" count="10" /> <!-- Fortune Pocket - Stage 3 -->
-					</item>
-					<item chance="4.5">
-						<item id="39386" count="1" /> <!-- Lv. 1 Windy LUC Dye - LUC +1 -->
-					</item>
-					<item chance="3.5">
-						<item id="39387" count="1" /> <!-- Lv. 2 Windy LUC Dye - LUC +2 -->
-					</item>
-					<item chance="0.5">
-						<item id="39388" count="1" /> <!-- Lv. 3 Windy LUC Dye - LUC +3 -->
-					</item>
-					<item chance="2">
-						<item id="39720" count="1" /> <!-- Maphr's Luck Potion -->
-					</item>
-					<item chance="30">
-						<item id="57" count="20000" /> <!-- Adena -->
-					</item>
-					<item chance="30">
-						<item id="57" count="200000" /> <!-- Adena -->
-					</item>
-					<item chance="30">
-						<item id="57" count="2000000" /> <!-- Adena -->
-					</item>
-				</items>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18021" toLevel="1" name="Fortune Bag">
-		<!-- Use to obtain 80,000 XP. Can combine 2 Lv. 4 pouches. -->
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>200</hitTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>39632</itemConsumeId> <!-- Fortune Pocket - Stage 4 -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<reuseDelay>1000</reuseDelay>
-		<effects>
-			<effect name="GiveSp">
-				<sp>80000</sp>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18022" toLevel="1" name="Fortune Bag">
-		<!-- Use to obtain 256,000 SP. -->
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>200</hitTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>39633</itemConsumeId> <!-- Fortune Pocket - Stage 5 -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<reuseDelay>3000</reuseDelay>
-		<effects>
-			<effect name="GiveSp">
-				<sp>256000</sp>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18023" toLevel="2" name="Fortune Bag">
-		<!-- Random Prize. -->
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitCancelTime>0</hitCancelTime>
-		<isMagic>2</isMagic>
-		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>39633</itemConsumeId>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<effects>
-			<effect name="RestorationRandom">
-				<items>
-					<item chance="4.5">
-						<item id="39633" count="10" /> <!-- Fortune Pocket - Stage 5 -->
-					</item>
-					<item chance="2">
-						<item id="39389" count="1" /> <!-- Lv. 4 Windy LUC Dye - LUC +4 -->
-					</item>
-					<item chance="0.5">
-						<item id="39390" count="1" /> <!-- Lv. 5 Windy LUC Dye - LUC +5 -->
-					</item>
-					<item chance="15.5">
-						<item id="39720" count="1" /> <!-- Maphr's Luck Potion -->
-					</item>
-					<item chance="3">
-						<item id="57" count="100000000" /> <!-- Adena -->
-					</item>
-					<item chance="3">
-						<item id="57" count="1000000000" /> <!-- Adena -->
-					</item>
-					<item chance="30">
-						<item id="57" count="100000" /> <!-- Adena -->
-					</item>
-					<item chance="30">
-						<item id="57" count="1000000" /> <!-- Adena -->
-					</item>
-					<item chance="30">
-						<item id="57" count="10000000" /> <!-- Adena -->
-					</item>
-				</items>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18024" toLevel="24" name="Venir's Talisman">
-		<!-- Level 1: MEN +1. -->
-		<!-- Level 2: MEN/ WIT +1. -->
-		<!-- Level 3: MEN/ WIT/ CON +1. -->
-		<!-- Level 4: MEN/ WIT/ CON/ INT +1. -->
-		<!-- Level 5: MEN/ WIT/ CON/ INT/ DEX +1. -->
-		<!-- Level 6: MEN/ WIT/ CON/ INT/ DEX/ STR +1. -->
-		<!-- Level 7: MEN/ WIT/ CON/ INT/ DEX/ STR/ LUC +1. -->
-		<!-- Level 8: MEN/ WIT/ CON/ INT/ DEX/ STR/ LUC/ CHA +1. -->
-		<!-- Level 9: MEN +2, and WIT/ CON/ INT/ DEX/ STR/ LUC/ CHA +1. -->
-		<!-- Level 10: MEN/ WIT +2, and CON/ INT/ DEX/ STR/ LUC/ CHA +1. -->
-		<!-- Level 11: MEN/ WIT/ CON +2, and INT/ DEX/ STR/ LUC/ CHA +1. -->
-		<!-- Level 12: MEN/ WIT/ CON/ INT +2, and DEX/ STR/ LUC/ CHA +1. -->
-		<!-- Level 13: MEN/ WIT/ CON/ INT/ DEX +2, and STR/ LUC/ CHA +1. -->
-		<!-- Level 14: MEN/ WIT/ CON/ INT/ DEX/ STR +2, and LUC/ CHA +1. -->
-		<!-- Level 15: MEN/ WIT/ CON/ INT/ DEX/ STR/ LUC +2, and CHA +1. -->
-		<!-- Level 16: MEN/ WIT/ CON/ INT/ DEX/ STR/ LUC/ CHA +2. -->
-		<!-- Level 17: MEN +3, and WIT/ CON/ INT/ DEX/ STR/ LUC/ CHA +2. -->
-		<!-- Level 18: MEN/ WIT +3, and CON/ INT/ DEX/ STR/ LUC/ CHA +2. -->
-		<!-- Level 19: MEN/ WIT/ CON +3, and INT/ DEX/ STR/ LUC/ CHA +2. -->
-		<!-- Level 20: MEN/ WIT/ CON/ INT +3, and DEX/ STR/ LUC/ CHA +2. -->
-		<!-- Level 21: MEN/ WIT/ CON/ INT/ DEX +3, and STR/ LUC/ CHA +2. -->
-		<!-- Level 22: MEN/ WIT/ CON/ INT/ DEX/ STR +3, and LUC/ CHA +2. -->
-		<!-- Level 23: MEN/ WIT/ CON/ INT/ DEX/ STR/ LUC +3, and CHA +2. -->
-		<!-- Level 24: MEN/ WIT/ CON/ INT/ DEX/ STR/ LUC/ CHA +3. -->
-		<icon>BranchIcon.Icon.etc_allstat_talisman_i02</icon>
+	<skill id="18024" toLevel="30" name="Venir's Talisman">
+		<!-- Level 1: The talisman's mysterious power boosts your abilities. <Effect>. CON +1 -->
+		<!-- Level 2: The talisman's mysterious power boosts your abilities. <Effect>. CON +1. MEN +1 -->
+		<!-- Level 3: The talisman's mysterious power boosts your abilities. <Effect>. CON +1. MEN +1. DEX +1 -->
+		<!-- Level 4: The talisman's mysterious power boosts your abilities. <Effect>. CON +1. MEN +1. DEX +1. WIT +1 -->
+		<!-- Level 5: The talisman's mysterious power boosts your abilities. <Effect>. CON +1. MEN +1. DEX +1. WIT +1. STR +1 -->
+		<!-- Level 6: The talisman's mysterious power boosts your abilities. <Effect>. CON +1. MEN +1. DEX +1. WIT +1. STR +1. INT +1 -->
+		<!-- Level 7: The talisman's mysterious power boosts your abilities. <Effect>. CON +2. MEN +1. DEX +1. WIT +1. STR +1. INT +1 -->
+		<!-- Level 8: The talisman's mysterious power boosts your abilities. <Effect>. CON +2. MEN +2. DEX +1. WIT +1. STR +1. INT +1 -->
+		<!-- Level 9: The talisman's mysterious power boosts your abilities. <Effect>. CON +2. MEN +2. DEX +2. WIT +1. STR +1. INT +1 -->
+		<!-- Level 10: The talisman's mysterious power boosts your abilities. <Effect>. CON +2. MEN +2. DEX +2. WIT +2. STR +1. INT +1 -->
+		<!-- Level 11: The talisman's mysterious power boosts your abilities. <Effect>. CON +2. MEN +2. DEX +2. WIT +2. STR +2. INT +1 -->
+		<!-- Level 12: The talisman's mysterious power boosts your abilities. <Effect>. CON +2. MEN +2. DEX +2. WIT +2. STR +2. INT +2. All received Critical Rate -2%. P./ M. Skill Cooldown -1% -->
+		<!-- Level 13: The talisman's mysterious power boosts your abilities. <Effect>. CON +3. MEN +2. DEX +2. WIT +2. STR +2. INT +2. All received Critical Rate -4%. P./ M. Skill Cooldown -3% -->
+		<!-- Level 14: The talisman's mysterious power boosts your abilities. <Effect>. CON +3. MEN +3. DEX +2. WIT +2. STR +2. INT +2. All received Critical Rate -6%. P./ M. Skill Cooldown -5% -->
+		<!-- Level 15: The talisman's mysterious power boosts your abilities. <Effect>. CON +3. MEN +3. DEX +3. WIT +2. STR +2. INT +2. All received Critical Rate -8%. P./ M. Skill Cooldown -7% -->
+		<!-- Level 16: The talisman's mysterious power boosts your abilities. <Effect>. CON +3. MEN +3. DEX +3. WIT +3. STR +2. INT +2. Max HP +100. Max MP +100. Max CP +100. All received Critical Rate -10%. P./ M. Skill Cooldown -7% -->
+		<!-- Level 17: The talisman's mysterious power boosts your abilities. <Effect>. CON +3. MEN +3. DEX +3. WIT +3. STR +3. INT +2. Max HP +200. Max MP +200. Max CP +200. All received Critical Rate -10%. P./ M. Skill Cooldown -9% -->
+		<!-- Level 18: The talisman's mysterious power boosts your abilities. <Effect>. CON +3. MEN +3. DEX +3. WIT +3. STR +3. INT +3. Max HP +300. Max MP +300. Max CP +300. All received Critical Rate -12%. P./ M. Skill Cooldown -9% -->
+		<!-- Level 19: The talisman's mysterious power boosts your abilities. <Effect>. CON +4. MEN +4. DEX +3. WIT +3. STR +3. INT +3. Max HP +400. Max MP +400. Max CP +400. All received Critical Rate -12%. P./ M. Skill Cooldown -11% -->
+		<!-- Level 20: The talisman's mysterious power boosts your abilities. <Effect>. CON +4. MEN +4. DEX +4. WIT +4. STR +3. INT +3. Max HP +500. Max MP +500. Max CP +500. All received Critical Rate -14%. P./ M. Skill Cooldown -11% -->
+		<!-- Level 21: The talisman's mysterious power boosts your abilities. <Effect>. CON +4. MEN +4. DEX +4. WIT +4. STR +4. INT +4. Max HP +600. Max MP +600. Max CP +600. All received Critical Rate -14%. P./ M. Skill Cooldown -13% -->
+		<!-- Level 22: The talisman's mysterious power boosts your abilities. <Effect>. CON +5. MEN +5. DEX +4. WIT +4. STR +4. INT +4. Max HP +700. Max MP +700. Max CP +700. All received Critical Rate -16%. P./ M. Skill Cooldown -13% -->
+		<!-- Level 23: The talisman's mysterious power boosts your abilities. <Effect>. CON +5. MEN +5. DEX +5. WIT +5. STR +4. INT +4. Max HP +800. Max MP +800. Max CP +800. All received Critical Rate -16%. P./ M. Skill Cooldown -15% -->
+		<!-- Level 24: The talisman's mysterious power boosts your abilities. <Effect>. CON +5. MEN +5. DEX +5. WIT +5. STR +5. INT +5. Max HP +900. Max MP +900. Max CP +900. All received Critical Rate -18%. P./ M. Skill Cooldown -15% -->
+		<!-- Level 25: The talisman's mysterious power boosts your abilities. <Effect>. CON +6. MEN +6. DEX +6. WIT +6. STR +6. INT +6. Max HP +1000. Max MP +1000. Max CP +1000. All received Critical Rate -18%. P./ M. Skill Cooldown -17% -->
+		<!-- Level 26: The talisman's mysterious power boosts your abilities. <Effect>. CON +7. MEN +6. DEX +6. WIT +6. STR +6. INT +6. Max HP +1200. Max MP +1200. Max CP +1200. All received Critical Rate -18%. P./ M. Skill Cooldown -17%. Skill Power +70 -->
+		<!-- Level 27: The talisman's mysterious power boosts your abilities. <Effect>. CON +7. MEN +7. DEX +6. WIT +6. STR +6. INT +6. Max HP +1400. Max MP +1400. Max CP +1400. All received Critical Rate -18%. P./ M. Skill Cooldown -17%. Skill Power +70 -->
+		<!-- Level 28: The talisman's mysterious power boosts your abilities. <Effect>. CON +7. MEN +7. DEX +7. WIT +6. STR +6. INT +6. Max HP +1600. Max MP +1600. Max CP +1600. All received Critical Rate -18%. P./ M. Skill Cooldown -18%. Skill Power +70 -->
+		<!-- Level 29: The talisman's mysterious power boosts your abilities. <Effect>. CON +7. MEN +7. DEX +7. WIT +7. STR +6. INT +6. Max HP +1800. Max MP +1800. Max CP +1800. All received Critical Rate -18%. P./ M. Skill Cooldown -18%. Skill Power +70 -->
+		<!-- Level 30: The talisman's mysterious power boosts your abilities. <Effect>. CON +7. MEN +7. DEX +7. WIT +7. STR +7. INT +7. Max HP +2000. Max MP +2000. Max CP +2000. All received Critical Rate -18%. P./ M. Skill Cooldown -18%. Skill Power +70 -->
+		<!-- Level 31: The talisman's mysterious power boosts your abilities. <Effect>. CON +8. MEN +8. DEX +8. WIT +8. STR +7. INT +7. Max HP +4000. Max MP +4000. Max CP +4000. All received Critical Rate +80. P./ M. Skill Cooldown +81. Skill Power +82. Acquired XP/ SP +83 -->
+		<!-- Level 32: The talisman's mysterious power boosts your abilities. <Effect>. CON +8. MEN +8. DEX +8. WIT +8. STR +8. INT +8. Max HP +6000. Max MP +6000. Max CP +6000. All received Critical Rate +80. P./ M. Skill Cooldown +81. Skill Power +82. Acquired XP/ SP +83 -->
+		<!-- Level 33: The talisman's mysterious power boosts your abilities. <Effect>. CON +9. MEN +9. DEX +9. WIT +9. STR +8. INT +8. Max HP +8000. Max MP +8000. Max CP +8000. All received Critical Rate +90. P./ M. Skill Cooldown +91. Skill Power +92. Acquired XP/ SP +93 -->
+		<!-- Level 34: The talisman's mysterious power boosts your abilities. <Effect>. CON +9. MEN +9. DEX +9. WIT +9. STR +9. INT +9. Max HP +10,000. Max MP +10,000. Max CP +10,000. All received Critical Rate +90. P./ M. Skill Cooldown +91. Skill Power +92. Acquired XP/ SP +93 -->
+		<!-- Level 35: The talisman's mysterious power boosts your abilities. <Effect>. CON +10. MEN +10. DEX +10. WIT +10. STR +9. INT +9. Max HP +12,000. Max MP +12,000. Max CP +12,000. All received Critical Rate +100. P./ M. Skill Cooldown +101. Skill Power +102. Acquired XP/ SP +103 -->
+		<!-- Level 36: The talisman's mysterious power boosts your abilities. <Effect>. CON +10. MEN +10. DEX +10. WIT +10. STR +10. INT +10. Max HP +15,000. Max MP +15,000. Max CP +15,000. All received Critical Rate +100. P./ M. Skill Cooldown +101. Skill Power +102. Acquired XP/ SP +103 -->
+		<icon>
+			<value level="1">icon.benir_talisman_i00</value>
+			<value level="2">icon.benir_talisman_i00</value>
+			<value level="3">icon.benir_talisman_i00</value>
+			<value level="4">icon.benir_talisman_i00</value>
+			<value level="5">icon.benir_talisman_i00</value>
+			<value level="6">icon.benir_talisman_i00</value>
+			<value level="7">icon.benir_talisman_i00</value>
+			<value level="8">icon.benir_talisman_i00</value>
+			<value level="9">icon.benir_talisman_i00</value>
+			<value level="10">icon.benir_talisman_i00</value>
+			<value level="11">icon.benir_talisman_i00</value>
+			<value level="12">icon.benir_talisman_i00</value>
+			<value level="13">icon.benir_talisman_i01</value>
+			<value level="14">icon.benir_talisman_i01</value>
+			<value level="15">icon.benir_talisman_i01</value>
+			<value level="16">icon.benir_talisman_i01</value>
+			<value level="17">icon.benir_talisman_i01</value>
+			<value level="18">icon.benir_talisman_i01</value>
+			<value level="19">icon.benir_talisman_i01</value>
+			<value level="20">icon.benir_talisman_i01</value>
+			<value level="21">icon.benir_talisman_i01</value>
+			<value level="22">icon.benir_talisman_i01</value>
+			<value level="23">icon.benir_talisman_i01</value>
+			<value level="24">icon.benir_talisman_i01</value>
+			<value level="25">icon.benir_talisman_i01</value>
+			<value level="26">icon.benir_talisman_i01</value>
+			<value level="27">icon.benir_talisman_i01</value>
+			<value level="28">icon.benir_talisman_i01</value>
+			<value level="29">icon.benir_talisman_i01</value>
+			<value level="30">icon.benir_talisman_i01</value>
+		</icon>
 		<operateType>P</operateType>
 		<effects>
 			<effect name="StatUp">
 				<amount>
-					<value level="1">0</value>
-					<value level="2">0</value>
-					<value level="3">0</value>
-					<value level="4">0</value>
-					<value level="5">0</value>
-					<value level="6">1</value>
-					<value level="7">1</value>
-					<value level="8">1</value>
-					<value level="9">1</value>
-					<value level="10">1</value>
-					<value level="11">1</value>
-					<value level="12">1</value>
-					<value level="13">1</value>
-					<value level="14">2</value>
-					<value level="15">2</value>
-					<value level="16">2</value>
-					<value level="17">2</value>
-					<value level="18">2</value>
-					<value level="19">2</value>
-					<value level="20">2</value>
-					<value level="21">2</value>
-					<value level="22">3</value>
-					<value level="23">3</value>
-					<value level="24">3</value>
-				</amount>
-				<stat>STR</stat>
-			</effect>
-			<effect name="StatUp">
-				<amount>
-					<value level="1">0</value>
-					<value level="2">0</value>
-					<value level="3">0</value>
-					<value level="4">1</value>
-					<value level="5">1</value>
-					<value level="6">1</value>
-					<value level="7">1</value>
-					<value level="8">1</value>
-					<value level="9">1</value>
-					<value level="10">1</value>
-					<value level="11">1</value>
-					<value level="12">2</value>
-					<value level="13">2</value>
-					<value level="14">2</value>
-					<value level="15">2</value>
-					<value level="16">2</value>
-					<value level="17">2</value>
-					<value level="18">2</value>
-					<value level="19">2</value>
-					<value level="20">3</value>
-					<value level="21">3</value>
-					<value level="22">3</value>
-					<value level="23">3</value>
-					<value level="24">3</value>
-				</amount>
-				<stat>INT</stat>
-			</effect>
-			<effect name="StatUp">
-				<amount>
-					<value level="1">0</value>
-					<value level="2">0</value>
-					<value level="3">1</value>
-					<value level="4">1</value>
-					<value level="5">1</value>
-					<value level="6">1</value>
-					<value level="7">1</value>
-					<value level="8">1</value>
-					<value level="9">1</value>
-					<value level="10">1</value>
-					<value level="11">2</value>
-					<value level="12">2</value>
-					<value level="13">2</value>
-					<value level="14">2</value>
-					<value level="15">2</value>
-					<value level="16">2</value>
-					<value level="17">2</value>
-					<value level="18">2</value>
-					<value level="19">3</value>
-					<value level="20">3</value>
-					<value level="21">3</value>
-					<value level="22">3</value>
-					<value level="23">3</value>
-					<value level="24">3</value>
+					<value fromLevel="1" toLevel="6">1</value>
+					<value fromLevel="7" toLevel="12">2</value>
+					<value fromLevel="13" toLevel="18">3</value>
+					<value fromLevel="19" toLevel="21">4</value>
+					<value fromLevel="22" toLevel="24">5</value>
+					<value level="25">6</value>
+					<value fromLevel="26" toLevel="30">7</value>
 				</amount>
 				<stat>CON</stat>
 			</effect>
 			<effect name="StatUp">
 				<amount>
-					<value level="1">0</value>
-					<value level="2">0</value>
-					<value level="3">0</value>
-					<value level="4">0</value>
-					<value level="5">1</value>
-					<value level="6">1</value>
-					<value level="7">1</value>
-					<value level="8">1</value>
-					<value level="9">1</value>
-					<value level="10">1</value>
-					<value level="11">1</value>
-					<value level="12">1</value>
-					<value level="13">2</value>
-					<value level="14">2</value>
-					<value level="15">2</value>
-					<value level="16">2</value>
-					<value level="17">2</value>
-					<value level="18">2</value>
-					<value level="19">2</value>
-					<value level="20">2</value>
-					<value level="21">3</value>
-					<value level="22">3</value>
-					<value level="23">3</value>
-					<value level="24">3</value>
-				</amount>
-				<stat>DEX</stat>
-			</effect>
-			<effect name="StatUp">
-				<amount>
-					<value level="1">0</value>
-					<value level="2">1</value>
-					<value level="3">1</value>
-					<value level="4">1</value>
-					<value level="5">1</value>
-					<value level="6">1</value>
-					<value level="7">1</value>
-					<value level="8">1</value>
-					<value level="9">1</value>
-					<value level="10">2</value>
-					<value level="11">2</value>
-					<value level="12">2</value>
-					<value level="13">2</value>
-					<value level="14">2</value>
-					<value level="15">2</value>
-					<value level="16">2</value>
-					<value level="17">2</value>
-					<value level="18">3</value>
-					<value level="19">3</value>
-					<value level="20">3</value>
-					<value level="21">3</value>
-					<value level="22">3</value>
-					<value level="23">3</value>
-					<value level="24">3</value>
-				</amount>
-				<stat>WIT</stat>
-			</effect>
-			<effect name="StatUp">
-				<amount>
-					<value level="1">1</value>
-					<value level="2">1</value>
-					<value level="3">1</value>
-					<value level="4">1</value>
-					<value level="5">1</value>
-					<value level="6">1</value>
-					<value level="7">1</value>
-					<value level="8">1</value>
-					<value level="9">2</value>
-					<value level="10">2</value>
-					<value level="11">2</value>
-					<value level="12">2</value>
-					<value level="13">2</value>
-					<value level="14">2</value>
-					<value level="15">2</value>
-					<value level="16">2</value>
-					<value level="17">3</value>
-					<value level="18">3</value>
-					<value level="19">3</value>
-					<value level="20">3</value>
-					<value level="21">3</value>
-					<value level="22">3</value>
-					<value level="23">3</value>
-					<value level="24">3</value>
+					<value fromLevel="2" toLevel="7">1</value>
+					<value fromLevel="8" toLevel="13">2</value>
+					<value fromLevel="14" toLevel="18">3</value>
+					<value fromLevel="19" toLevel="21">4</value>
+					<value fromLevel="22" toLevel="24">5</value>
+					<value fromLevel="25" toLevel="26">6</value>
+					<value fromLevel="27" toLevel="30">7</value>
 				</amount>
 				<stat>MEN</stat>
 			</effect>
 			<effect name="StatUp">
 				<amount>
-					<value level="1">0</value>
-					<value level="2">0</value>
-					<value level="3">0</value>
-					<value level="4">0</value>
-					<value level="5">0</value>
-					<value level="6">0</value>
-					<value level="7">0</value>
-					<value level="8">1</value>
-					<value level="9">1</value>
-					<value level="10">1</value>
-					<value level="11">1</value>
-					<value level="12">1</value>
-					<value level="13">1</value>
-					<value level="14">1</value>
-					<value level="15">1</value>
-					<value level="16">2</value>
-					<value level="17">2</value>
-					<value level="18">2</value>
-					<value level="19">2</value>
-					<value level="20">2</value>
-					<value level="21">2</value>
-					<value level="22">2</value>
-					<value level="23">2</value>
-					<value level="24">3</value>
+					<value fromLevel="3" toLevel="8">1</value>
+					<value fromLevel="9" toLevel="14">2</value>
+					<value fromLevel="15" toLevel="19">3</value>
+					<value fromLevel="20" toLevel="22">4</value>
+					<value fromLevel="23" toLevel="24">5</value>
+					<value fromLevel="25" toLevel="27">6</value>
+					<value fromLevel="28" toLevel="30">7</value>
 				</amount>
-				<stat>CHA</stat>
+				<stat>DEX</stat>
 			</effect>
 			<effect name="StatUp">
 				<amount>
-					<value level="1">0</value>
-					<value level="2">0</value>
-					<value level="3">0</value>
-					<value level="4">0</value>
-					<value level="5">0</value>
-					<value level="6">0</value>
-					<value level="7">1</value>
-					<value level="8">1</value>
-					<value level="9">1</value>
-					<value level="10">1</value>
-					<value level="11">1</value>
-					<value level="12">1</value>
-					<value level="13">1</value>
-					<value level="14">1</value>
-					<value level="15">2</value>
-					<value level="16">2</value>
-					<value level="17">2</value>
-					<value level="18">2</value>
-					<value level="19">2</value>
-					<value level="20">2</value>
-					<value level="21">2</value>
-					<value level="22">2</value>
-					<value level="23">3</value>
-					<value level="24">3</value>
+					<value fromLevel="4" toLevel="9">1</value>
+					<value fromLevel="10" toLevel="15">2</value>
+					<value fromLevel="16" toLevel="19">3</value>
+					<value fromLevel="20" toLevel="22">4</value>
+					<value fromLevel="23" toLevel="24">5</value>
+					<value fromLevel="25" toLevel="28">6</value>
+					<value fromLevel="29" toLevel="30">7</value>
 				</amount>
-				<stat>LUC</stat>
+				<stat>WIT</stat>
 			</effect>
-		</effects>
-	</skill>
-	<skill id="18048" toLevel="1" name="Hair Accessory (LUC)">
-		<!-- LUC +3. -->
-		<icon>icon.etc_hairacc_pandent_i00</icon>
-		<operateType>P</operateType>
-		<effects>
 			<effect name="StatUp">
-				<amount>3</amount>
-				<stat>LUC</stat>
+				<amount>
+					<value fromLevel="5" toLevel="10">1</value>
+					<value fromLevel="11" toLevel="16">2</value>
+					<value fromLevel="17" toLevel="20">3</value>
+					<value fromLevel="21" toLevel="23">4</value>
+					<value level="24">5</value>
+					<value fromLevel="25" toLevel="29">6</value>
+					<value level="30">7</value>
+				</amount>
+				<stat>STR</stat>
 			</effect>
-		</effects>
-	</skill>
-	<skill id="18049" toLevel="1" name="Hair Accessory (CHA)">
-		<!-- CHA +3. -->
-		<icon>icon.etc_hairacc_pandent_i00</icon>
-		<operateType>P</operateType>
-		<effects>
 			<effect name="StatUp">
-				<amount>3</amount>
-				<stat>CHA</stat>
+				<amount>
+					<value fromLevel="6" toLevel="11">1</value>
+					<value fromLevel="12" toLevel="17">2</value>
+					<value fromLevel="18" toLevel="20">3</value>
+					<value fromLevel="21" toLevel="23">4</value>
+					<value level="24">5</value>
+					<value fromLevel="25" toLevel="29">6</value>
+					<value level="30">7</value>
+				</amount>
+				<stat>INT</stat>
 			</effect>
-		</effects>
-	</skill>
-	<skill id="18050" toLevel="1" name="Luck Potion">
-		<!-- For 15 sec., LUC +5. -->
-		<icon>icon.etc_instant_lucky_potion_i00</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>15</abnormalTime>
-		<abnormalType>HP_RECOVER</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<hitCancelTime>0</hitCancelTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<reuseDelay>20000</reuseDelay>
-		<effects>
-			<effect name="StatUp">
-				<amount>5</amount>
-				<stat>LUC</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18051" toLevel="1" name="Prevailing Sonata - Dance">
-		<!-- For 1 hr., Atk. Spd. +15%, Casting Spd. +30%, Max HP +30%, MP Recovery Bonus +20%, and M. Skill MP Consumption -10%. Decreases chance of being interrupted mid-spell. Cooldown is 1 hr. Remains after death. -->
-		<icon>icon.etc_bm_sonata_cookie</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
-		<abnormalType>BUFF_SPECIAL_AURA</abnormalType>
-		<affectObject>FRIEND</affectObject>
-		<affectRange>1000</affectRange>
-		<affectScope>PARTY</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>687</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<isMagic>22</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="MaxHp">
-				<amount>30</amount>
+			<effect name="DefenceCriticalRate">
+				<amount>
+					<value level="12">2</value>
+					<value level="13">4</value>
+					<value level="14">6</value>
+					<value level="15">8</value>
+					<value level="16">10</value>
+					<value level="17">10</value>
+					<value level="18">12</value>
+					<value level="19">12</value>
+					<value level="20">14</value>
+					<value level="21">14</value>
+					<value level="22">16</value>
+					<value level="23">16</value>
+					<value fromLevel="24" toLevel="30">18</value>
+				</amount>
 				<mode>PER</mode>
 			</effect>
-			<effect name="DispelBySlotProbability">
-				<dispel>DANCE_OF_BLADESTORM;SONG_OF_CHAMPION;SONG_OF_EARTH;SONG_OF_HUNTER;SONG_OF_LIFE;SONG_OF_MEDITATION;SONG_OF_RENEWAL;SONG_OF_VENGEANCE;SONG_OF_VITALITY;SONG_OF_WARDING;SONG_OF_WATER;SONG_OF_WIND;DANCE_OF_BERSERKER;DANCE_OF_CONCENTRATION;DANCE_OF_FIRE;DANCE_OF_FURY;DANCE_OF_INSPIRATION;DANCE_OF_MYSTIC;DANCE_OF_SIREN;DANCE_OF_VAMPIRE;DANCE_OF_WARRIOR;SONG_OF_PURIFICATION;WISPERING_OF_BATTLE;SONG_OF_WINDSTORM;MOTION_OF_DEFENCE;BUFF_UNICORN_SERAPHIM;BUFF_QUEEN_OF_CAT;KNIGHT_AURA;DMG_SHIELD;AVOID_UP</dispel>
-				<rate>100</rate>
-			</effect>
-			<effect name="BlockAbnormalSlot">
-				<slot>DANCE_OF_BLADESTORM;SONG_OF_CHAMPION;SONG_OF_EARTH;SONG_OF_HUNTER;SONG_OF_LIFE;SONG_OF_MEDITATION;SONG_OF_RENEWAL;SONG_OF_VENGEANCE;SONG_OF_VITALITY;SONG_OF_WARDING;SONG_OF_WATER;SONG_OF_WIND;DANCE_OF_BERSERKER;DANCE_OF_CONCENTRATION;DANCE_OF_FIRE;DANCE_OF_FURY;DANCE_OF_INSPIRATION;DANCE_OF_MYSTIC;DANCE_OF_SIREN;DANCE_OF_VAMPIRE;DANCE_OF_WARRIOR;SONG_OF_PURIFICATION;WISPERING_OF_BATTLE;SONG_OF_WINDSTORM;MOTION_OF_DEFENCE;BUFF_UNICORN_SERAPHIM;BUFF_QUEEN_OF_CAT;KNIGHT_AURA;DMG_SHIELD;AVOID_UP</slot>
-			</effect>
-			<effect name="PhysicalAttackSpeed">
-				<amount>15</amount>
+			<effect name="DefencePhysicalSkillCriticalRate">
+				<amount>
+					<value level="12">2</value>
+					<value level="13">4</value>
+					<value level="14">6</value>
+					<value level="15">8</value>
+					<value level="16">10</value>
+					<value level="17">10</value>
+					<value level="18">12</value>
+					<value level="19">12</value>
+					<value level="20">14</value>
+					<value level="21">14</value>
+					<value level="22">16</value>
+					<value level="23">16</value>
+					<value fromLevel="24" toLevel="30">18</value>
+				</amount>
 				<mode>PER</mode>
 			</effect>
-			<effect name="MagicalAttackSpeed">
-				<amount>30</amount>
+			<effect name="DefenceMagicCriticalRate">
+				<amount>
+					<value level="12">2</value>
+					<value level="13">4</value>
+					<value level="14">6</value>
+					<value level="15">8</value>
+					<value level="16">10</value>
+					<value level="17">10</value>
+					<value level="18">12</value>
+					<value level="19">12</value>
+					<value level="20">14</value>
+					<value level="21">14</value>
+					<value level="22">16</value>
+					<value level="23">16</value>
+					<value fromLevel="24" toLevel="30">18</value>
+				</amount>
 				<mode>PER</mode>
 			</effect>
-			<effect name="MpRegen">
-				<amount>20</amount>
+			<effect name="Reuse">
+				<amount>
+					<value level="12">-1</value>
+					<value level="13">-3</value>
+					<value level="14">-5</value>
+					<value level="15">-7</value>
+					<value level="16">-7</value>
+					<value level="17">-9</value>
+					<value level="18">-9</value>
+					<value level="19">-11</value>
+					<value level="20">-11</value>
+					<value level="21">-13</value>
+					<value level="22">-13</value>
+					<value level="23">-15</value>
+					<value level="24">-15</value>
+					<value level="25">-15</value>
+					<value level="26">-17</value>
+					<value level="27">-17</value>
+					<value level="28">-18</value>
+					<value level="29">-18</value>
+					<value level="30">-18</value>
+				</amount>
 				<mode>PER</mode>
+				<magicType>0</magicType>
 			</effect>
-			<effect name="ReduceCancel">
-				<amount>-53</amount>
-				<mode>DIFF</mode>
-			</effect>
-			<effect name="MagicMpCost">
-				<amount>-10</amount>
+			<effect name="Reuse">
+				<amount>
+					<value level="12">-1</value>
+					<value level="13">-3</value>
+					<value level="14">-5</value>
+					<value level="15">-7</value>
+					<value level="16">-7</value>
+					<value level="17">-9</value>
+					<value level="18">-9</value>
+					<value level="19">-11</value>
+					<value level="21">-13</value>
+					<value level="22">-15</value>
+					<value level="23">-15</value>
+					<value level="24">-17</value>
+					<value level="25">-17</value>
+					<value level="26">-17</value>
+					<value level="27">-17</value>
+					<value level="28">-18</value>
+					<value level="29">-18</value>
+					<value level="30">-18</value>
+				</amount>
 				<mode>PER</mode>
 				<magicType>1</magicType>
 			</effect>
-			<effect name="VampiricAttack">
-				<amount>9</amount>
-				<chance>30</chance>
+			<effect name="MaxHp">
+				<amount>
+					<value fromLevel="1" toLevel="15">0</value>
+					<value level="16">100</value>
+					<value level="17">200</value>
+					<value level="18">300</value>
+					<value level="19">400</value>
+					<value level="20">500</value>
+					<value level="21">600</value>
+					<value level="22">700</value>
+					<value level="23">800</value>
+					<value level="24">900</value>
+					<value level="25">1000</value>
+					<value level="26">1200</value>
+					<value level="27">1400</value>
+					<value level="28">1600</value>
+					<value level="29">1800</value>
+					<value level="30">2000</value>
+				</amount>
+				<mode>DIFF</mode>
 			</effect>
-		</effects>
-	</skill>
-	<skill id="18052" toLevel="1" name="Dimensional Bracelet">
-		<!-- Can equip 1 Talisman. -->
-		<icon>icon.dimension_bracelet_i00</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="TalismanSlot">
-				<slots>1</slots>
+			<effect name="MaxMp">
+				<amount>
+					<value fromLevel="1" toLevel="15">0</value>
+					<value level="16">100</value>
+					<value level="17">200</value>
+					<value level="18">300</value>
+					<value level="19">400</value>
+					<value level="20">500</value>
+					<value level="21">600</value>
+					<value level="22">700</value>
+					<value level="23">800</value>
+					<value level="24">900</value>
+					<value level="25">1000</value>
+					<value level="26">1200</value>
+					<value level="27">1400</value>
+					<value level="28">1600</value>
+					<value level="29">1800</value>
+					<value level="30">2000</value>
+				</amount>
+				<mode>DIFF</mode>
 			</effect>
-		</effects>
-	</skill>
-	<skill id="18053" toLevel="1" name="Dimensional Bracelet">
-		<!-- Can equip 2 Talismans. -->
-		<icon>icon.dimension_bracelet_i01</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="TalismanSlot">
-				<slots>2</slots>
+			<effect name="MaxCp">
+				<amount>
+					<value fromLevel="1" toLevel="15">0</value>
+					<value level="16">100</value>
+					<value level="17">200</value>
+					<value level="18">300</value>
+					<value level="19">400</value>
+					<value level="20">500</value>
+					<value level="21">600</value>
+					<value level="22">700</value>
+					<value level="23">800</value>
+					<value level="24">900</value>
+					<value level="25">1000</value>
+					<value level="26">1200</value>
+					<value level="27">1400</value>
+					<value level="28">1600</value>
+					<value level="29">1800</value>
+					<value level="30">2000</value>
+				</amount>
+				<mode>DIFF</mode>
 			</effect>
-		</effects>
-	</skill>
-	<skill id="18054" toLevel="1" name="Dimensional Bracelet">
-		<!-- Can equip 3 Talismans. -->
-		<icon>icon.dimension_bracelet_i02</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="TalismanSlot">
-				<slots>3</slots>
+			<effect name="PhysicalSkillPower">
+				<amount>
+					<value fromLevel="1" toLevel="25">0</value>
+					<value level="26">1</value>
+					<value level="27">2</value>
+					<value level="28">3</value>
+					<value level="29">4</value>
+					<value level="30">5</value>
+				</amount>
+				<mode>PER</mode>
 			</effect>
-		</effects>
-	</skill>
-	<skill id="18055" toLevel="1" name="Dimensional Bracelet">
-		<!-- Can equip 4 Talismans. -->
-		<icon>icon.dimension_bracelet_i03</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="TalismanSlot">
-				<slots>4</slots>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18056" toLevel="1" name="Dimensional Bracelet">
-		<!-- Can equip 5 talismans. -->
-		<icon>icon.dimension_bracelet_i04</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="TalismanSlot">
-				<slots>5</slots>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18057" toLevel="1" name="Dimensional Bracelet">
-		<!-- Can equip 6 Talismans. -->
-		<icon>icon.dimension_bracelet_i05</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="TalismanSlot">
-				<slots>6</slots>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18058" toLevel="1" name="Dimensional Bracelet">
-		<!-- STR +1. -->
-		<icon>icon.dimension_bracelet_i00</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>1</amount>
-				<stat>STR</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18059" toLevel="1" name="Dimensional Bracelet">
-		<!-- STR +2. -->
-		<icon>icon.dimension_bracelet_i01</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>2</amount>
-				<stat>STR</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18060" toLevel="1" name="Dimensional Bracelet">
-		<!-- STR +3. -->
-		<icon>icon.dimension_bracelet_i02</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>3</amount>
-				<stat>STR</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18061" toLevel="1" name="Dimensional Bracelet">
-		<!-- STR +4. -->
-		<icon>icon.dimension_bracelet_i03</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>4</amount>
-				<stat>STR</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18062" toLevel="1" name="Dimensional Bracelet">
-		<!-- STR +5. -->
-		<icon>icon.dimension_bracelet_i04</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>5</amount>
-				<stat>STR</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18063" toLevel="1" name="Dimensional Bracelet">
-		<!-- DEX +1. -->
-		<icon>icon.dimension_bracelet_i00</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>1</amount>
-				<stat>DEX</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18064" toLevel="1" name="Dimensional Bracelet">
-		<!-- DEX +2. -->
-		<icon>icon.dimension_bracelet_i01</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>2</amount>
-				<stat>DEX</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18065" toLevel="1" name="Dimensional Bracelet">
-		<!-- DEX +3. -->
-		<icon>icon.dimension_bracelet_i02</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>3</amount>
-				<stat>DEX</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18066" toLevel="1" name="Dimensional Bracelet">
-		<!-- DEX +4. -->
-		<icon>icon.dimension_bracelet_i03</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>4</amount>
-				<stat>DEX</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18067" toLevel="1" name="Dimensional Bracelet">
-		<!-- DEX +5. -->
-		<icon>icon.dimension_bracelet_i04</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>5</amount>
-				<stat>DEX</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18068" toLevel="1" name="Dimensional Bracelet">
-		<!-- CON +1. -->
-		<icon>icon.dimension_bracelet_i00</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>1</amount>
-				<stat>CON</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18069" toLevel="1" name="Dimensional Bracelet">
-		<!-- CON +2. -->
-		<icon>icon.dimension_bracelet_i01</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>2</amount>
-				<stat>CON</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18070" toLevel="1" name="Dimensional Bracelet">
-		<!-- CON +3. -->
-		<icon>icon.dimension_bracelet_i02</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>3</amount>
-				<stat>CON</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18071" toLevel="1" name="Dimensional Bracelet">
-		<!-- CON +4. -->
-		<icon>icon.dimension_bracelet_i03</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>4</amount>
-				<stat>CON</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18072" toLevel="1" name="Dimensional Bracelet">
-		<!-- CON +5. -->
-		<icon>icon.dimension_bracelet_i04</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>5</amount>
-				<stat>CON</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18073" toLevel="1" name="Dimensional Bracelet">
-		<!-- INT +1. -->
-		<icon>icon.dimension_bracelet_i00</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>1</amount>
-				<stat>INT</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18074" toLevel="1" name="Dimensional Bracelet">
-		<!-- INT +2. -->
-		<icon>icon.dimension_bracelet_i01</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>2</amount>
-				<stat>INT</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18075" toLevel="1" name="Dimensional Bracelet">
-		<!-- INT +3. -->
-		<icon>icon.dimension_bracelet_i02</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>3</amount>
-				<stat>INT</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18076" toLevel="1" name="Dimensional Bracelet">
-		<!-- INT +4. -->
-		<icon>icon.dimension_bracelet_i03</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>4</amount>
-				<stat>INT</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18077" toLevel="1" name="Dimensional Bracelet">
-		<!-- INT +5. -->
-		<icon>icon.dimension_bracelet_i04</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>5</amount>
-				<stat>INT</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18078" toLevel="1" name="Dimensional Bracelet">
-		<!-- MEN +1. -->
-		<icon>icon.dimension_bracelet_i00</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>1</amount>
-				<stat>MEN</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18079" toLevel="1" name="Dimensional Bracelet">
-		<!-- MEN +2. -->
-		<icon>icon.dimension_bracelet_i01</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>2</amount>
-				<stat>MEN</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18080" toLevel="1" name="Dimensional Bracelet">
-		<!-- MEN +3. -->
-		<icon>icon.dimension_bracelet_i02</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>3</amount>
-				<stat>MEN</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18081" toLevel="1" name="Dimensional Bracelet">
-		<!-- MEN +4. -->
-		<icon>icon.dimension_bracelet_i03</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>4</amount>
-				<stat>MEN</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18082" toLevel="1" name="Dimensional Bracelet">
-		<!-- MEN +5. -->
-		<icon>icon.dimension_bracelet_i04</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>5</amount>
-				<stat>MEN</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18083" toLevel="1" name="Dimensional Bracelet">
-		<!-- WIT +1. -->
-		<icon>icon.dimension_bracelet_i00</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>1</amount>
-				<stat>WIT</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18084" toLevel="1" name="Dimensional Bracelet">
-		<!-- WIT +2. -->
-		<icon>icon.dimension_bracelet_i01</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>2</amount>
-				<stat>WIT</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18085" toLevel="1" name="Dimensional Bracelet">
-		<!-- WIT +3. -->
-		<icon>icon.dimension_bracelet_i02</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>3</amount>
-				<stat>WIT</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18086" toLevel="1" name="Dimensional Bracelet">
-		<!-- WIT +4. -->
-		<icon>icon.dimension_bracelet_i03</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>4</amount>
-				<stat>WIT</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18087" toLevel="1" name="Dimensional Bracelet">
-		<!-- WIT +5. -->
-		<icon>icon.dimension_bracelet_i04</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>5</amount>
-				<stat>WIT</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18088" toLevel="1" name="Dimensional Bracelet">
-		<!-- LUC +1. -->
-		<icon>icon.dimension_bracelet_i00</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>1</amount>
-				<stat>LUC</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18089" toLevel="1" name="Dimensional Bracelet">
-		<!-- LUC +2. -->
-		<icon>icon.dimension_bracelet_i01</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>2</amount>
-				<stat>LUC</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18090" toLevel="1" name="Dimensional Bracelet">
-		<!-- LUC +3. -->
-		<icon>icon.dimension_bracelet_i02</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>3</amount>
-				<stat>LUC</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18091" toLevel="1" name="Dimensional Bracelet">
-		<!-- LUC +4. -->
-		<icon>icon.dimension_bracelet_i03</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>4</amount>
-				<stat>LUC</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18092" toLevel="1" name="Dimensional Bracelet">
-		<!-- LUC +5. -->
-		<icon>icon.dimension_bracelet_i04</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>5</amount>
-				<stat>LUC</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18093" toLevel="1" name="Dimensional Bracelet">
-		<!-- CHA +1. -->
-		<icon>icon.dimension_bracelet_i00</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>1</amount>
-				<stat>CHA</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18094" toLevel="1" name="Dimensional Bracelet">
-		<!-- CHA +2. -->
-		<icon>icon.dimension_bracelet_i01</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>2</amount>
-				<stat>CHA</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18095" toLevel="1" name="Dimensional Bracelet">
-		<!-- CHA +3. -->
-		<icon>icon.dimension_bracelet_i02</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>3</amount>
-				<stat>CHA</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18096" toLevel="1" name="Dimensional Bracelet">
-		<!-- CHA +4. -->
-		<icon>icon.dimension_bracelet_i03</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="StatUp">
-				<amount>4</amount>
-				<stat>CHA</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18097" toLevel="1" name="Dimensional Bracelet">
-		<!-- CHA +5. -->
-		<icon>icon.dimension_bracelet_i04</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="TalismanSlot">
-				<slots>6</slots>
-			</effect>
-			<effect name="StatUp">
-				<amount>5</amount>
-				<stat>CHA</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18098" toLevel="1" name="Scroll: 1,000 SP">
-		<!-- Instantly boosts 1,000 SP. -->
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>200</hitTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>40049</itemConsumeId> <!-- Scroll: 1,000 SP -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<reuseDelay>3000</reuseDelay>
-		<effects>
-			<effect name="GiveSp">
-				<sp>1000</sp>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="18099" toLevel="1" name="Scroll: 10,000 SP">
-		<!-- Instantly boosts 10,000 SP. -->
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>200</hitTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>40050</itemConsumeId> <!-- Scroll: 10,000 SP -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<reuseDelay>3000</reuseDelay>
-		<effects>
-			<effect name="GiveSp">
-				<sp>10000</sp>
+			<effect name="MagicalSkillPower">
+				<amount>
+					<value fromLevel="1" toLevel="25">0</value>
+					<value level="26">1</value>
+					<value level="27">2</value>
+					<value level="28">3</value>
+					<value level="29">4</value>
+					<value level="30">5</value>
+				</amount>
+				<mode>PER</mode>
 			</effect>
 		</effects>
 	</skill>

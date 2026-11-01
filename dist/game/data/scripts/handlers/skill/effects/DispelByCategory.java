@@ -24,16 +24,17 @@ import java.util.List;
 
 import org.l2jmobius.commons.threads.ThreadPool;
 import org.l2jmobius.gameserver.config.custom.CancelReturnConfig;
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.effects.AbstractEffect;
-import org.l2jmobius.gameserver.model.effects.EffectType;
-import org.l2jmobius.gameserver.model.item.instance.Item;
-import org.l2jmobius.gameserver.model.skill.BuffInfo;
-import org.l2jmobius.gameserver.model.skill.Skill;
-import org.l2jmobius.gameserver.model.skill.enums.DispelSlotType;
-import org.l2jmobius.gameserver.model.skill.enums.SkillFinishType;
-import org.l2jmobius.gameserver.model.stats.Formulas;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
+import org.l2jmobius.gameserver.mechanics.effects.AbstractEffect;
+import org.l2jmobius.gameserver.mechanics.effects.EffectType;
+import org.l2jmobius.gameserver.mechanics.skill.AbnormalType;
+import org.l2jmobius.gameserver.mechanics.skill.BuffInfo;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.skill.enums.DispelSlotType;
+import org.l2jmobius.gameserver.mechanics.skill.enums.SkillFinishType;
+import org.l2jmobius.gameserver.mechanics.stats.Formulas;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * Dispel By Category effect implementation.
@@ -110,6 +111,22 @@ public class DispelByCategory extends AbstractEffect
 			
 			for (BuffInfo info : canceled)
 			{
+				if (info.isAbnormalType(AbnormalType.STAT_SKILL) //
+					|| info.isAbnormalType(AbnormalType.POWER_STAT) //
+					|| info.isAbnormalType(AbnormalType.STAT_SKILL_COMBAT) //
+					|| info.isAbnormalType(AbnormalType.STAT_SKILL_PDEF) //
+					|| info.isAbnormalType(AbnormalType.STAT_SKILL_MDEF) //
+					|| info.isAbnormalType(AbnormalType.STAT_SKILL_PATK) //
+					|| info.isAbnormalType(AbnormalType.STAT_SKILL_MATK) //
+					|| info.isAbnormalType(AbnormalType.STAT_SKILL_STR) //
+					|| info.isAbnormalType(AbnormalType.STAT_SKILL_DEX) //
+					|| info.isAbnormalType(AbnormalType.STAT_SKILL_INT) //
+					|| info.isAbnormalType(AbnormalType.STAT_SKILL_WIT) //
+					|| info.isAbnormalType(AbnormalType.STAT_SKILL_CON))
+				{
+					continue;
+				}
+				
 				final Skill sk = info.getSkill();
 				final int timeLeft = info.getTime();
 				
@@ -140,6 +157,22 @@ public class DispelByCategory extends AbstractEffect
 		final List<BuffInfo> canceled = Formulas.calcCancelStealEffects(effector, effected, skill, _slot, _rate, _max);
 		for (BuffInfo info : canceled)
 		{
+			if (info.isAbnormalType(AbnormalType.STAT_SKILL) //
+				|| info.isAbnormalType(AbnormalType.POWER_STAT) //
+				|| info.isAbnormalType(AbnormalType.STAT_SKILL_COMBAT) //
+				|| info.isAbnormalType(AbnormalType.STAT_SKILL_PDEF) //
+				|| info.isAbnormalType(AbnormalType.STAT_SKILL_MDEF) //
+				|| info.isAbnormalType(AbnormalType.STAT_SKILL_PATK) //
+				|| info.isAbnormalType(AbnormalType.STAT_SKILL_MATK) //
+				|| info.isAbnormalType(AbnormalType.STAT_SKILL_STR) //
+				|| info.isAbnormalType(AbnormalType.STAT_SKILL_DEX) //
+				|| info.isAbnormalType(AbnormalType.STAT_SKILL_INT) //
+				|| info.isAbnormalType(AbnormalType.STAT_SKILL_WIT) //
+				|| info.isAbnormalType(AbnormalType.STAT_SKILL_CON))
+			{
+				continue;
+			}
+			
 			effected.getEffectList().stopSkillEffects(SkillFinishType.REMOVED, info.getSkill());
 		}
 	}

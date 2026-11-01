@@ -6,79 +6,73 @@
 	<item>
 		<!-- Adena -->
 		<ingredient count="10000000" id="57" />
-		<!-- Soulshot Pack (D-grade) -->
-		<production count="1" id="22104" />
+		<!-- Spellbook: White Guardian -->
+		<production count="1" id="92401" />
 	</item>
 	<item>
 		<!-- Adena -->
 		<ingredient count="10000000" id="57" />
-		<!-- Soulshot Pack (C-grade) -->
-		<production count="1" id="22105" />
+		<!-- Spellbook: Devour -->
+		<production count="1" id="94137" />
 	</item>
 	<item>
 		<!-- Adena -->
 		<ingredient count="10000000" id="57" />
-		<!-- Soulshot Pack (B-grade) -->
-		<production count="1" id="22106" />
+		<!-- Spellbook: Hellfire -->
+		<production count="1" id="93631" />
 	</item>
 	<item>
 		<!-- Adena -->
 		<ingredient count="10000000" id="57" />
-		<!-- Soulshot Pack (S-grade) -->
-		<production count="1" id="22108" />
+		<!-- Spellbook: Ultimate Death Knight Transformation -->
+		<production count="1" id="93387" />
 	</item>
 	<item>
 		<!-- Adena -->
 		<ingredient count="10000000" id="57" />
-		<!-- Beast Soulshot Pack -->
-		<production count="1" id="20326" />
+		<!-- Spellbook: Divine Beam -->
+		<production count="1" id="93103" />
 	</item>
 	<item>
 		<!-- Adena -->
 		<ingredient count="10000000" id="57" />
-		<!-- Soulshot Pack (R-grade) -->
-		<production count="1" id="30276" />
+		<!-- Book of Shadows -->
+		<production count="1" id="91945" />
 	</item>
 	<item>
 		<!-- Adena -->
 		<ingredient count="10000000" id="57" />
-		<!-- Blessed Spiritshot Pack (D-grade) -->
-		<production count="1" id="22094" />
+		<!-- Book of Light -->
+		<production count="1" id="91944" />
 	</item>
 	<item>
 		<!-- Adena -->
 		<ingredient count="10000000" id="57" />
-		<!-- Blessed Spiritshot Pack (C-grade) -->
-		<production count="1" id="22095" />
+		<!-- Spellbook: Elemental Burst -->
+		<production count="1" id="93869" />
 	</item>
 	<item>
 		<!-- Adena -->
 		<ingredient count="10000000" id="57" />
-		<!-- Blessed Spiritshot Pack (B-grade) -->
-		<production count="1" id="22096" />
+		<!-- Spellbook: Ethereal Strike -->
+		<production count="1" id="93870" />
 	</item>
 	<item>
 		<!-- Adena -->
 		<ingredient count="10000000" id="57" />
-		<!-- Blessed Spiritshot Pack (A-grade) -->
-		<production count="1" id="22097" />
+		<!-- Spellbook: Burning Field -->
+		<production count="1" id="93384" />
 	</item>
 	<item>
 		<!-- Adena -->
 		<ingredient count="10000000" id="57" />
-		<!-- Blessed Spiritshot Pack (S-grade) -->
-		<production count="1" id="22098" />
+		<!-- Spellbook: Frozen Field -->
+		<production count="1" id="93385" />
 	</item>
 	<item>
 		<!-- Adena -->
 		<ingredient count="10000000" id="57" />
-		<!-- Blessed Beast Spiritshot Pack -->
-		<production count="1" id="20328" />
-	</item>
-	<item>
-		<!-- Adena -->
-		<ingredient count="10000000" id="57" />
-		<!-- Blessed Spiritshot (R-grade) -->
-		<production count="5000" id="19442" />
+		<!-- Spellbook: Lightning Storm -->
+		<production count="1" id="93386" />
 	</item>
 </list>

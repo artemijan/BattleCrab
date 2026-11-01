@@ -1,15 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/items.xsd">
 	<item id="600" name="Sealed Avadon Boots" type="Armor">
+		<!-- Sealed Equipment that lost all its power. Can be sold at a shop. -->
 		<set name="icon" val="icon.armor_t66_b_i02" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="feet" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="8" />
+		<set name="crystal_count" val="69" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="DAMASCUS" />
 		<set name="weight" val="1170" />
-		<set name="price" val="79820" />
+		<set name="price" val="519000" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="FEET" />
@@ -18,15 +19,16 @@
 		</stats>
 	</item>
 	<item id="601" name="Sealed Doom Boots" type="Armor">
+		<!-- Sealed Equipment that lost all its power. Can be sold at a shop. -->
 		<set name="icon" val="icon.armor_t71_b_i02" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="feet" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="11" />
+		<set name="crystal_count" val="107" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="MITHRIL" />
 		<set name="weight" val="1130" />
-		<set name="price" val="123760" />
+		<set name="price" val="804000" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="FEET" />
@@ -34,36 +36,20 @@
 			<stat type="pDef">44</stat>
 		</stats>
 	</item>
-	<item id="602" name="Boots of Pledge" type="Armor">
-		<set name="icon" val="icon.armor_iron_boots_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="feet" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="16" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CHRYSOLITE" />
-		<set name="weight" val="1130" />
-		<set name="price" val="178000" />
-		<set name="commissionItemType" val="FEET" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">45</stat>
-		</stats>
-	</item>
 	<item id="603" name="Divine Boots" type="Armor">
 		<set name="icon" val="icon.armor_t67_b_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="feet" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="15" />
+		<set name="crystal_count" val="143" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="ADAMANTAITE" />
 		<set name="weight" val="1200" />
-		<set name="price" val="55020" />
+		<set name="price" val="358000" />
 		<set name="commissionItemType" val="FEET" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">39</stat>
 		</stats>
@@ -73,14 +59,15 @@
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="gloves" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="4" />
+		<set name="crystal_count" val="38" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="650" />
-		<set name="price" val="3220" />
+		<set name="price" val="20900" />
 		<set name="commissionItemType" val="GLOVES" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">19</stat>
 		</stats>
@@ -90,14 +77,15 @@
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="gloves" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="7" />
+		<set name="crystal_count" val="60" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="640" />
-		<set name="price" val="5120" />
+		<set name="price" val="33300" />
 		<set name="commissionItemType" val="GLOVES" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">22</stat>
 		</stats>
@@ -107,14 +95,15 @@
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="gloves" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="15" />
+		<set name="crystal_count" val="135" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="LEATHER" />
 		<set name="weight" val="630" />
-		<set name="price" val="11480" />
+		<set name="price" val="74700" />
 		<set name="commissionItemType" val="GLOVES" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">27</stat>
 		</stats>
@@ -124,14 +113,15 @@
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="gloves" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="19" />
+		<set name="crystal_count" val="177" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="620" />
-		<set name="price" val="15040" />
+		<set name="price" val="97800" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="GLOVES" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">29</stat>
 		</stats>
@@ -141,14 +131,15 @@
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="gloves" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="10" />
+		<set name="crystal_count" val="98" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="MITHRIL" />
 		<set name="weight" val="600" />
-		<set name="price" val="37760" />
+		<set name="price" val="245000" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="GLOVES" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">36</stat>
 		</stats>
@@ -158,62 +149,30 @@
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="gloves" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="15" />
+		<set name="crystal_count" val="143" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="BLOOD_STEEL" />
 		<set name="weight" val="1920" />
-		<set name="price" val="55020" />
+		<set name="price" val="275100" />
 		<set name="commissionItemType" val="GLOVES" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
+		<set name="ensoulNormalSlots" val="1" />
 		<stats>
 			<stat type="pDef">39</stat>
 		</stats>
 	</item>
-	<item id="610" name="Saint Knight's Gauntlets" type="Armor">
-		<set name="icon" val="icon.armor_gauntlet_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="gloves" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="8" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="ORIHARUKON" />
-		<set name="weight" val="6400" />
-		<set name="price" val="79820" />
-		<set name="commissionItemType" val="GLOVES" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">41</stat>
-		</stats>
-	</item>
-	<item id="611" name="Soul Leech Gauntlets" type="Armor">
-		<set name="icon" val="icon.armor_gauntlet_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="gloves" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="11" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="BLOOD_STEEL" />
-		<set name="weight" val="4800" />
-		<set name="price" val="123760" />
-		<set name="commissionItemType" val="GLOVES" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">44</stat>
-		</stats>
-	</item>
 	<item id="612" name="Sealed Zubei's Gauntlets" type="Armor">
+		<!-- Sealed Equipment that lost all its power. Can be sold at a shop. -->
 		<set name="icon" val="icon.armor_t64_g_i02" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="gloves" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="8" />
+		<set name="crystal_count" val="69" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="MITHRIL" />
 		<set name="weight" val="590" />
-		<set name="price" val="79820" />
+		<set name="price" val="519000" />
 		<set name="commissionItemType" val="GLOVES" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
@@ -221,198 +180,8 @@
 			<stat type="pDef">41</stat>
 		</stats>
 	</item>
-	<item id="613" name="Sand Dragon Gloves" type="Armor">
-		<set name="icon" val="icon.armor_gauntlet_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="gloves" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="72" />
-		<set name="crystal_type" val="A" />
-		<set name="material" val="DAMASCUS" />
-		<set name="weight" val="3200" />
-		<set name="price" val="1355000" />
-		<set name="commissionItemType" val="GLOVES" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">48</stat>
-		</stats>
-	</item>
-	<item id="614" name="Knight's Cloak" type="Armor">
-		<set name="icon" val="icon.armor_back04" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="back" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="32" />
-		<set name="crystal_type" val="D" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="240" />
-		<set name="price" val="20900" />
-		<set name="commissionItemType" val="CLOAK" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">7</stat>
-		</stats>
-	</item>
-	<item id="615" name="Cobweb Cloak" type="Armor">
-		<set name="icon" val="icon.armor_back05" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="back" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="51" />
-		<set name="crystal_type" val="D" />
-		<set name="material" val="COBWEB" />
-		<set name="weight" val="240" />
-		<set name="price" val="33300" />
-		<set name="commissionItemType" val="CLOAK" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">8</stat>
-		</stats>
-	</item>
-	<item id="616" name="Magic Cloak" type="Armor">
-		<set name="icon" val="icon.armor_back06" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="back" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="114" />
-		<set name="crystal_type" val="D" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="240" />
-		<set name="price" val="74700" />
-		<set name="commissionItemType" val="CLOAK" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">11</stat>
-		</stats>
-	</item>
-	<item id="617" name="Mithril Cloak" type="Armor">
-		<set name="icon" val="icon.armor_back07" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="back" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="150" />
-		<set name="crystal_type" val="D" />
-		<set name="material" val="MITHRIL" />
-		<set name="weight" val="240" />
-		<set name="price" val="97800" />
-		<set name="commissionItemType" val="CLOAK" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">11</stat>
-		</stats>
-	</item>
-	<item id="618" name="Cloak of Self Protection" type="Armor">
-		<set name="icon" val="icon.armor_back08" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="back" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="53" />
-		<set name="crystal_type" val="C" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="240" />
-		<set name="price" val="161000" />
-		<set name="commissionItemType" val="CLOAK" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">13</stat>
-		</stats>
-	</item>
-	<item id="619" name="(Not in Use) Ancient Cloak" type="Armor">
-		<set name="icon" val="icon.armor_back09" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="back" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="81" />
-		<set name="crystal_type" val="C" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="230" />
-		<set name="price" val="245000" />
-		<set name="commissionItemType" val="CLOAK" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">15</stat>
-		</stats>
-	</item>
-	<item id="620" name="Cloak of Protection" type="Armor">
-		<set name="icon" val="icon.armor_back09" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="back" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="119" />
-		<set name="crystal_type" val="C" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="230" />
-		<set name="price" val="358000" />
-		<set name="commissionItemType" val="CLOAK" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">16</stat>
-		</stats>
-	</item>
-	<item id="621" name="Cloak of Hell" type="Armor">
-		<set name="icon" val="icon.armor_back09" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="back" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="89" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="220" />
-		<set name="price" val="804000" />
-		<set name="commissionItemType" val="CLOAK" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">18</stat>
-		</stats>
-	</item>
-	<item id="622" name="(Not in Use) Holy Spirit's Cloak" type="Armor">
-		<set name="icon" val="icon.armor_back09" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="back" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="61" />
-		<set name="crystal_type" val="A" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="220" />
-		<set name="price" val="1160000" />
-		<set name="commissionItemType" val="CLOAK" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">18</stat>
-		</stats>
-	</item>
-	<item id="623" name="Divine Cloak" type="Armor">
-		<set name="icon" val="icon.armor_back09" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="back" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="93" />
-		<set name="crystal_type" val="A" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="220" />
-		<set name="price" val="1760000" />
-		<set name="commissionItemType" val="CLOAK" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">19</stat>
-		</stats>
-	</item>
-	<item id="624" name="Cloak of Invisibility" type="Armor">
-		<set name="icon" val="icon.armor_back09" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="back" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="260" />
-		<set name="price" val="37" />
-		<set name="commissionItemType" val="CLOAK" />
-		<set name="is_dropable" val="false" />
-		<stats>
-			<stat type="pDef">2</stat>
-		</stats>
-	</item>
 	<item id="625" name="Bone Shield" type="Armor">
+		<!-- <Unavailable to Death Knights/ Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ Element Weavers/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.shield_bone_shield_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="lhand" />
@@ -421,7 +190,7 @@
 		<set name="weight" val="1380" />
 		<set name="commissionItemType" val="SHIELD" />
 		<set name="isAppearanceable" val="true" />
-		<set name="price" val="1980" />
+		<set name="price" val="12900" />
 		<stats>
 			<stat type="rEvas">-8</stat>
 			<stat type="rShld">20</stat>
@@ -429,15 +198,16 @@
 		</stats>
 	</item>
 	<item id="626" name="Bronze Shield" type="Armor">
+		<!-- <Unavailable to Death Knights/ Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ Element Weavers/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.shield_bronze_shield_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="lhand" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="5" />
+		<set name="crystal_count" val="39" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="BRONZE" />
 		<set name="weight" val="1370" />
-		<set name="price" val="3380" />
+		<set name="price" val="21900" />
 		<set name="commissionItemType" val="SHIELD" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
@@ -448,15 +218,16 @@
 		</stats>
 	</item>
 	<item id="627" name="Aspis" type="Armor">
+		<!-- <Unavailable to Death Knights/ Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ Element Weavers/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.shield_aspis_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="lhand" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="7" />
+		<set name="crystal_count" val="63" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="STEEL" />
 		<set name="weight" val="1350" />
-		<set name="price" val="5380" />
+		<set name="price" val="35000" />
 		<set name="commissionItemType" val="SHIELD" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
@@ -467,15 +238,16 @@
 		</stats>
 	</item>
 	<item id="628" name="Hoplon" type="Armor">
+		<!-- <Unavailable to Death Knights/ Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ Element Weavers/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.shield_hoplon_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="lhand" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="11" />
+		<set name="crystal_count" val="96" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1340" />
-		<set name="price" val="8200" />
+		<set name="price" val="53300" />
 		<set name="commissionItemType" val="SHIELD" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
@@ -486,15 +258,16 @@
 		</stats>
 	</item>
 	<item id="629" name="Kite Shield" type="Armor">
+		<!-- <Unavailable to Death Knights/ Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ Element Weavers/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.shield_kite_shield_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="lhand" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="15" />
+		<set name="crystal_count" val="142" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1320" />
-		<set name="price" val="12060" />
+		<set name="price" val="78400" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="SHIELD" />
@@ -505,15 +278,16 @@
 		</stats>
 	</item>
 	<item id="630" name="Square Shield" type="Armor">
+		<!-- <Unavailable to Death Knights/ Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ Element Weavers/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.shield_square_shield_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="lhand" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="20" />
+		<set name="crystal_count" val="187" />
 		<set name="crystal_type" val="D" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1310" />
-		<set name="price" val="15800" />
+		<set name="price" val="103000" />
 		<set name="commissionItemType" val="SHIELD" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
@@ -524,15 +298,16 @@
 		</stats>
 	</item>
 	<item id="631" name="Eldarake" type="Armor">
+		<!-- <Unavailable to Death Knights/ Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ Element Weavers/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.shield_eldarake_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="lhand" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="6" />
+		<set name="crystal_count" val="53" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1290" />
-		<set name="price" val="20400" />
+		<set name="price" val="133000" />
 		<set name="commissionItemType" val="SHIELD" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
@@ -543,15 +318,16 @@
 		</stats>
 	</item>
 	<item id="632" name="Knight's Shield" type="Armor">
+		<!-- <Unavailable to Death Knights/ Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ Element Weavers/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.shield_knight_shield_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="lhand" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="7" />
+		<set name="crystal_count" val="67" />
 		<set name="crystal_type" val="C" />
 		<set name="material" val="FINE_STEEL" />
 		<set name="weight" val="1260" />
-		<set name="price" val="26020" />
+		<set name="price" val="169000" />
 		<set name="commissionItemType" val="SHIELD" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
@@ -562,152 +338,19 @@
 		</stats>
 	</item>
 	<item id="633" name="Zubei's Shield" type="Armor">
+		<!-- <Unavailable to Death Knights/ Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ Element Weavers/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.shield_shrnoens_shield_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="lhand" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="8" />
+		<set name="crystal_count" val="72" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="MITHRIL" />
 		<set name="weight" val="1210" />
-		<set name="price" val="83800" />
+		<set name="price" val="545000" />
 		<set name="enchant_enabled" val="true" />
 		<set name="isAppearanceable" val="true" />
 		<set name="commissionItemType" val="SHIELD" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">216</stat>
-		</stats>
-	</item>
-	<item id="634" name="Dragon Shield" type="Armor">
-		<set name="icon" val="icon.shield_shield_of_nightmare_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="62" />
-		<set name="crystal_type" val="S" />
-		<set name="material" val="BONE" />
-		<set name="weight" val="1170" />
-		<set name="price" val="1949000" />
-		<set name="enchant_enabled" val="true" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="is_dropable" val="false" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">269</stat>
-		</stats>
-	</item>
-	<item id="635" name="Wolf Shield" type="Armor">
-		<set name="icon" val="icon.shield_small_shield_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="8" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="ORIHARUKON" />
-		<set name="weight" val="640" />
-		<set name="price" val="83800" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">216</stat>
-		</stats>
-	</item>
-	<item id="636" name="Shining Dragon Shield" type="Armor">
-		<set name="icon" val="icon.shield_doom_shield_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="MITHRIL" />
-		<set name="weight" val="720" />
-		<set name="price" val="129960" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">230</stat>
-		</stats>
-	</item>
-	<item id="637" name="Shield of Valor" type="Armor">
-		<set name="icon" val="icon.shield_small_shield_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="BLOOD_STEEL" />
-		<set name="weight" val="720" />
-		<set name="price" val="129960" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">230</stat>
-		</stats>
-	</item>
-	<item id="638" name="Glorious Shield" type="Armor">
-		<set name="icon" val="icon.shield_shield_of_victory_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="8" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="FINE_STEEL" />
-		<set name="weight" val="800" />
-		<set name="price" val="83800" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">216</stat>
-		</stats>
-	</item>
-	<item id="639" name="Red Flame Shield" type="Armor">
-		<set name="icon" val="icon.shield_tower_shield_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="BLOOD_STEEL" />
-		<set name="weight" val="960" />
-		<set name="price" val="129960" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">230</stat>
-		</stats>
-	</item>
-	<item id="640" name="Elven Crystal Shield" type="Armor">
-		<set name="icon" val="icon.shield_masterpiece_shield_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="8" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CRYSTAL" />
-		<set name="weight" val="720" />
-		<set name="price" val="83800" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
 		<stats>
 			<stat type="rEvas">-8</stat>
 			<stat type="rShld">20</stat>
@@ -715,11 +358,12 @@
 		</stats>
 	</item>
 	<item id="641" name="Dark Crystal Shield" type="Armor">
+		<!-- <Unavailable to Death Knights/ Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ Element Weavers/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.shield_dark_crystal_shield_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="lhand" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="49" />
+		<set name="crystal_count" val="75" />
 		<set name="crystal_type" val="A" />
 		<set name="material" val="CRYSTAL" />
 		<set name="weight" val="1190" />
@@ -730,608 +374,33 @@
 		<stats>
 			<stat type="rEvas">-8</stat>
 			<stat type="rShld">20</stat>
-			<stat type="sDef">243</stat>
+			<stat type="sDef">256</stat>
 		</stats>
-	</item>
-	<item id="642" name="Elven Bejian Shield" type="Armor">
-		<set name="icon" val="icon.shield_shield_of_victory_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="8" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="MITHRIL" />
-		<set name="weight" val="560" />
-		<set name="price" val="83800" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">216</stat>
-		</stats>
-	</item>
-	<item id="643" name="Dark Bejian Shield" type="Armor">
-		<set name="icon" val="icon.shield_shield_of_victory_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="MITHRIL" />
-		<set name="weight" val="560" />
-		<set name="price" val="129960" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">230</stat>
-		</stats>
-	</item>
-	<item id="644" name="Twilight Shield" type="Armor">
-		<set name="icon" val="icon.shield_shield_of_grace_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="BLOOD_STEEL" />
-		<set name="weight" val="640" />
-		<set name="price" val="129960" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">230</stat>
-		</stats>
-	</item>
-	<item id="645" name="Art of Shield" type="Armor">
-		<set name="icon" val="icon.shield_knight_shield_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="8" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CHRYSOLITE" />
-		<set name="weight" val="560" />
-		<set name="price" val="83800" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">216</stat>
-		</stats>
-	</item>
-	<item id="646" name="Shield of Silence" type="Armor">
-		<set name="icon" val="icon.shield_shield_of_assistance_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="8" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="DAMASCUS" />
-		<set name="weight" val="640" />
-		<set name="price" val="83800" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">216</stat>
-		</stats>
-	</item>
-	<item id="647" name="Gust Shield" type="Armor">
-		<set name="icon" val="icon.shield_shield_of_grace_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="BLOOD_STEEL" />
-		<set name="weight" val="720" />
-		<set name="price" val="129960" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">230</stat>
-		</stats>
-	</item>
-	<item id="648" name="Prairie Shield" type="Armor">
-		<set name="icon" val="icon.shield_knight_shield_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="8" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CHRYSOLITE" />
-		<set name="weight" val="800" />
-		<set name="price" val="83800" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">216</stat>
-		</stats>
-	</item>
-	<item id="649" name="Shield of Underworld" type="Armor">
-		<set name="icon" val="icon.shield_knight_shield_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="DAMASCUS" />
-		<set name="weight" val="880" />
-		<set name="price" val="129960" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">230</stat>
-		</stats>
-	</item>
-	<item id="650" name="Shield of Concentration" type="Armor">
-		<set name="icon" val="icon.shield_shield_of_grace_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="8" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="ORIHARUKON" />
-		<set name="weight" val="960" />
-		<set name="price" val="83800" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">216</stat>
-		</stats>
-	</item>
-	<item id="651" name="Ace's Shield" type="Armor">
-		<set name="icon" val="icon.shield_shield_of_assistance_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="ORIHARUKON" />
-		<set name="weight" val="1040" />
-		<set name="price" val="129960" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">230</stat>
-		</stats>
-	</item>
-	<item id="652" name="Guardian's Shield" type="Armor">
-		<set name="icon" val="icon.shield_knight_shield_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="8" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="MITHRIL" />
-		<set name="weight" val="1120" />
-		<set name="price" val="83800" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">216</stat>
-		</stats>
-	</item>
-	<item id="653" name="Marksman Shield" type="Armor">
-		<set name="icon" val="icon.shield_doom_shield_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="LEATHER" />
-		<set name="weight" val="1200" />
-		<set name="price" val="129960" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">230</stat>
-		</stats>
-	</item>
-	<item id="654" name="Shield of Mana" type="Armor">
-		<set name="icon" val="icon.shield_shield_of_pledge_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="8" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="MITHRIL" />
-		<set name="weight" val="480" />
-		<set name="price" val="83800" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">216</stat>
-		</stats>
-	</item>
-	<item id="655" name="Sage's Shield" type="Armor">
-		<set name="icon" val="icon.shield_sages_shield_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="STEEL" />
-		<set name="weight" val="560" />
-		<set name="price" val="129960" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">230</stat>
-		</stats>
-	</item>
-	<item id="656" name="Paradia Shield" type="Armor">
-		<set name="icon" val="icon.shield_knight_shield_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="8" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CHRYSOLITE" />
-		<set name="weight" val="480" />
-		<set name="price" val="83800" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">216</stat>
-		</stats>
-	</item>
-	<item id="657" name="Inferno Shield" type="Armor">
-		<set name="icon" val="icon.shield_shield_of_victory_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="BLOOD_STEEL" />
-		<set name="weight" val="560" />
-		<set name="price" val="129960" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">230</stat>
-		</stats>
-	</item>
-	<item id="658" name="Black Ore Shield" type="Armor">
-		<set name="icon" val="icon.shield_composite_shield_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="DAMASCUS" />
-		<set name="weight" val="560" />
-		<set name="price" val="129960" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">230</stat>
-		</stats>
-	</item>
-	<item id="659" name="Summoning Shield" type="Armor">
-		<set name="icon" val="icon.shield_shield_of_sola_eclipse_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="8" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="LEATHER" />
-		<set name="weight" val="480" />
-		<set name="price" val="83800" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">216</stat>
-		</stats>
-	</item>
-	<item id="660" name="Otherworldly Shield" type="Armor">
-		<set name="icon" val="icon.shield_round_shield_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="ADAMANTAITE" />
-		<set name="weight" val="560" />
-		<set name="price" val="129960" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">230</stat>
-		</stats>
-	</item>
-	<item id="661" name="Elemental Shield" type="Armor">
-		<set name="icon" val="icon.shield_knight_shield_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="8" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="MITHRIL" />
-		<set name="weight" val="480" />
-		<set name="price" val="83800" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">216</stat>
-		</stats>
-	</item>
-	<item id="662" name="Shield of Phantom" type="Armor">
-		<set name="icon" val="icon.shield_shield_of_assistance_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="ORIHARUKON" />
-		<set name="weight" val="560" />
-		<set name="price" val="129960" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">230</stat>
-		</stats>
-	</item>
-	<item id="663" name="Shield of Grace" type="Armor">
-		<set name="icon" val="icon.shield_leather_shield_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="8" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="MITHRIL" />
-		<set name="weight" val="480" />
-		<set name="price" val="83800" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">216</stat>
-		</stats>
-	</item>
-	<item id="664" name="Shield of Holy Spirit" type="Armor">
-		<set name="icon" val="icon.shield_composite_shield_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CHRYSOLITE" />
-		<set name="weight" val="560" />
-		<set name="price" val="129960" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">230</stat>
-		</stats>
-	</item>
-	<item id="665" name="Phoenix Shield" type="Armor">
-		<set name="icon" val="icon.shield_knight_shield_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="8" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="BLOOD_STEEL" />
-		<set name="weight" val="480" />
-		<set name="price" val="83800" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">216</stat>
-		</stats>
-	</item>
-	<item id="666" name="Cerberus Shield" type="Armor">
-		<set name="icon" val="icon.shield_doom_shield_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="DAMASCUS" />
-		<set name="weight" val="560" />
-		<set name="price" val="129960" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">230</stat>
-		</stats>
-	</item>
-	<item id="667" name="Shield of Aid" type="Armor">
-		<set name="icon" val="icon.shield_shield_of_assistance_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="8" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="FINE_STEEL" />
-		<set name="weight" val="480" />
-		<set name="price" val="83800" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">216</stat>
-		</stats>
-	</item>
-	<item id="668" name="Shield of Blessing" type="Armor">
-		<set name="icon" val="icon.shield_shield_of_pledge_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="ADAMANTAITE" />
-		<set name="weight" val="560" />
-		<set name="price" val="129960" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">230</stat>
-		</stats>
-	</item>
-	<item id="669" name="Flame Shield" type="Armor">
-		<set name="icon" val="icon.shield_composite_shield_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="8" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="BLOOD_STEEL" />
-		<set name="weight" val="480" />
-		<set name="price" val="83800" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">216</stat>
-		</stats>
-	</item>
-	<item id="670" name="Shield of Bravery" type="Armor">
-		<set name="icon" val="icon.shield_shield_of_assistance_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CHRYSOLITE" />
-		<set name="weight" val="560" />
-		<set name="price" val="129960" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">230</stat>
-		</stats>
-	</item>
-	<item id="671" name="Blood Shield" type="Armor">
-		<set name="icon" val="icon.shield_knight_shield_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="8" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="BLOOD_STEEL" />
-		<set name="weight" val="480" />
-		<set name="price" val="83800" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">216</stat>
-		</stats>
-	</item>
-	<item id="672" name="Absolute Shield" type="Armor">
-		<set name="icon" val="icon.shield_knight_shield_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="MITHRIL" />
-		<set name="weight" val="560" />
-		<set name="price" val="129960" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">230</stat>
-		</stats>
+		<skills>
+			<skill id="50311" level="1" /> <!-- Enchant Effect: A-grade Shield -->
+			<skill id="50311" level="2" type="ON_ENCHANT" type_value="1" /> <!-- Enchant Effect: +1 A-grade Shield -->
+			<skill id="50311" level="3" type="ON_ENCHANT" type_value="2" /> <!-- Enchant Effect: +2 A-grade Shield -->
+			<skill id="50311" level="4" type="ON_ENCHANT" type_value="3" /> <!-- Enchant Effect: +3 A-grade Shield -->
+			<skill id="50311" level="5" type="ON_ENCHANT" type_value="4" /> <!-- Enchant Effect: +4 A-grade Shield -->
+			<skill id="50311" level="6" type="ON_ENCHANT" type_value="5" /> <!-- Enchant Effect: +5 A-grade Shield -->
+			<skill id="50311" level="7" type="ON_ENCHANT" type_value="6" /> <!-- Enchant Effect: +6 A-grade Shield -->
+			<skill id="50311" level="8" type="ON_ENCHANT" type_value="7" /> <!-- Enchant Effect: +7 A-grade Shield -->
+			<skill id="50311" level="9" type="ON_ENCHANT" type_value="8" /> <!-- Enchant Effect: +8 A-grade Shield -->
+			<skill id="50311" level="10" type="ON_ENCHANT" type_value="9" /> <!-- Enchant Effect: +9 A-grade Shield -->
+			<skill id="50311" level="11" type="ON_ENCHANT" type_value="10" /> <!-- Enchant Effect: +10 A-grade Shield -->
+		</skills>
 	</item>
 	<item id="673" name="Avadon Shield" type="Armor">
+		<!-- <Unavailable to Death Knights/ Sylphs/ Vanguard Riders/ Assassins/ Blood Roses/ Element Weavers/ Wargs/ Samurais></font> -->
 		<set name="icon" val="icon.shield_avadon_shield_i00" />
 		<set name="default_action" val="EQUIP" />
 		<set name="bodypart" val="lhand" />
 		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="8" />
+		<set name="crystal_count" val="72" />
 		<set name="crystal_type" val="B" />
 		<set name="material" val="DAMASCUS" />
 		<set name="weight" val="1210" />
-		<set name="price" val="83800" />
+		<set name="price" val="545000" />
 		<set name="commissionItemType" val="SHIELD" />
 		<set name="isAppearanceable" val="true" />
 		<set name="enchant_enabled" val="true" />
@@ -1341,198 +410,9 @@
 			<stat type="sDef">216</stat>
 		</stats>
 	</item>
-	<item id="674" name="Divine Shield" type="Armor">
-		<set name="icon" val="icon.shield_knight_shield_i00" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="lhand" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="12" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="ADAMANTAITE" />
-		<set name="weight" val="560" />
-		<set name="price" val="129960" />
-		<set name="commissionItemType" val="SHIELD" />
-		<set name="isAppearanceable" val="true" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="rEvas">-8</stat>
-			<stat type="rShld">20</stat>
-			<stat type="sDef">230</stat>
-		</stats>
-	</item>
-	<item id="675" name="Silk Yarn Undergarment Set" type="Armor">
-		<set name="icon" val="icon.armor_underwear01" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="underwear" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="170" />
-		<set name="commissionItemType" val="UNDERWEAR" />
-		<set name="price" val="266" />
-		<stats>
-			<stat type="pDef">6</stat>
-		</stats>
-	</item>
-	<item id="676" name="Pure White Undergarment Set" type="Armor">
-		<set name="icon" val="icon.armor_underwear01" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="underwear" />
-		<set name="immediate_effect" val="true" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="160" />
-		<set name="commissionItemType" val="UNDERWEAR" />
-		<set name="price" val="1230" />
-		<stats>
-			<stat type="pDef">9</stat>
-		</stats>
-	</item>
-	<item id="677" name="One-Piece Swimsuit" type="Armor">
-		<set name="icon" val="icon.armor_underwear01" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="underwear" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="3" />
-		<set name="crystal_type" val="D" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="150" />
-		<set name="price" val="2080" />
-		<set name="commissionItemType" val="UNDERWEAR" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">10</stat>
-		</stats>
-	</item>
-	<item id="678" name="Bikini Set" type="Armor">
-		<set name="icon" val="icon.armor_underwear02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="underwear" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="4" />
-		<set name="crystal_type" val="D" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="150" />
-		<set name="price" val="3340" />
-		<set name="commissionItemType" val="UNDERWEAR" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">11</stat>
-		</stats>
-	</item>
-	<item id="679" name="Cursed Undergarment Set" type="Armor">
-		<set name="icon" val="icon.armor_underwear01" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="underwear" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="7" />
-		<set name="crystal_type" val="D" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="150" />
-		<set name="price" val="5080" />
-		<set name="commissionItemType" val="UNDERWEAR" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">12</stat>
-		</stats>
-	</item>
-	<item id="680" name="Mithril Undergarment Set" type="Armor">
-		<set name="icon" val="icon.armor_underwear01" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="underwear" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="4" />
-		<set name="crystal_type" val="C" />
-		<set name="material" val="MITHRIL" />
-		<set name="weight" val="140" />
-		<set name="price" val="12620" />
-		<set name="commissionItemType" val="UNDERWEAR" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">16</stat>
-		</stats>
-	</item>
-	<item id="681" name="Fascination Undergarment Set" type="Armor">
-		<set name="icon" val="icon.armor_underwear01" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="underwear" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="5" />
-		<set name="crystal_type" val="C" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="140" />
-		<set name="price" val="16100" />
-		<set name="commissionItemType" val="UNDERWEAR" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">17</stat>
-		</stats>
-	</item>
-	<item id="682" name="Demon's Undergarment Set" type="Armor">
-		<set name="icon" val="icon.armor_underwear01" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="underwear" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="10" />
-		<set name="crystal_type" val="C" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="140" />
-		<set name="price" val="35800" />
-		<set name="commissionItemType" val="UNDERWEAR" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">19</stat>
-		</stats>
-	</item>
-	<item id="683" name="Holy Undergarment Set" type="Armor">
-		<set name="icon" val="icon.armor_underwear01" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="underwear" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="8" />
-		<set name="crystal_type" val="B" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="140" />
-		<set name="price" val="80400" />
-		<set name="commissionItemType" val="UNDERWEAR" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">22</stat>
-		</stats>
-	</item>
-	<item id="684" name="Underwear of Rule" type="Armor">
-		<set name="icon" val="icon.armor_underwear02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="underwear" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="46" />
-		<set name="crystal_type" val="A" />
-		<set name="material" val="CLOTH" />
-		<set name="weight" val="140" />
-		<set name="price" val="880000" />
-		<set name="commissionItemType" val="UNDERWEAR" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">24</stat>
-		</stats>
-	</item>
-	<item id="685" name="Crystal Swimsuit Set" type="Armor">
-		<set name="icon" val="icon.armor_underwear02" />
-		<set name="default_action" val="EQUIP" />
-		<set name="bodypart" val="underwear" />
-		<set name="immediate_effect" val="true" />
-		<set name="crystal_count" val="41" />
-		<set name="crystal_type" val="S" />
-		<set name="material" val="CRYSTAL" />
-		<set name="weight" val="130" />
-		<set name="price" val="1310000" />
-		<set name="commissionItemType" val="UNDERWEAR" />
-		<set name="enchant_enabled" val="true" />
-		<stats>
-			<stat type="pDef">26</stat>
-		</stats>
-	</item>
-	<item id="686" name="Chair" type="EtcItem">
-		<!-- Chair -->
-		<set name="icon" val="icon.etc_branch_blue_i00" />
+	<item id="686" name="Chair" additionalName="Not Available" type="EtcItem">
+		<!-- The item is not available. Chair. -->
+		<set name="icon" val="icon.etc_ertheia2" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="WOOD" />
 		<set name="weight" val="100" />
@@ -1540,7 +420,7 @@
 		<set name="price" val="1000" />
 	</item>
 	<item id="687" name="Darin's Letter" type="EtcItem">
-		<!-- The love letter that Darin Has written to Roxxy. Darin Has asked you to deliver this letter to Gatekeeper Roxxy. -->
+		<!-- The love letter that Darin has written to Roxxy. Darin has asked you to deliver this letter to Gatekeeper Roxxy. -->
 		<set name="icon" val="icon.etc_scroll_gray_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -1551,7 +431,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="688" name="Roxxy's Kerchief" type="EtcItem">
-		<!-- Roxxy's handkerchief. This is the reply that Roxxy Has given to Darin's letter, and must be delivered to Darin. -->
+		<!-- Roxxy's handkerchief, a reply to Darin's letter. Take it to Darin. -->
 		<set name="icon" val="icon.etc_piece_of_cloth_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="CLOTH" />
@@ -1573,7 +453,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="690" name="Lyrics Book" type="EtcItem">
-		<!-- The lyrics book of Herbien -->
+		<!-- The lyrics book of Herbiel. -->
 		<set name="icon" val="icon.item_normal06" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -1595,7 +475,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="692" name="Arujien's Letter" type="EtcItem">
-		<!-- Arujien's letter -->
+		<!-- Arujien's letter. -->
 		<set name="icon" val="icon.item_canuse37" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -1606,7 +486,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="693" name="Greenis' Letter" type="EtcItem">
-		<!-- Greenis' letter, refusing Arujien's love. Take this to Arujien. -->
+		<!-- Greenis' letter, in which she refuses Arujien's love. Take it to Arujien. -->
 		<set name="icon" val="icon.etc_letter_white_i00" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -1617,7 +497,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="694" name="Ingredient List" type="EtcItem">
-		<!-- List of ingredients: 3 omen Animal Bloods, 2 mana seeker husks, 2 gargoyle horns -->
+		<!-- List of ingredients: 3 omen Onyx Beast Bloods, 2 Mana Seeker husks, 2 Gargoyle horns -->
 		<set name="icon" val="icon.item_normal37" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="PAPER" />
@@ -1640,7 +520,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="696" name="Mana Seeker's Husk" type="EtcItem">
-		<!-- The husk of a mana seeker. -->
+		<!-- A husk of a Mana Seeker. -->
 		<set name="icon" val="icon.item_normal30" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1652,7 +532,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="697" name="Gargoyle's Horn" type="EtcItem">
-		<!-- The horn of a gargoyle. -->
+		<!-- A horn of a Gargoyle. -->
 		<set name="icon" val="icon.item_normal24" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1664,7 +544,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="698" name="Gilbert's List" type="EtcItem">
-		<!-- List of things to eliminate: orcs, hobgoblins, walking fungus -->
+		<!-- A list of monsters to eliminate: Orcs, Hobgoblins, Walking Fungi. -->
 		<set name="icon" val="icon.item_normal37" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />
@@ -1675,7 +555,7 @@
 		<set name="is_questitem" val="true" />
 	</item>
 	<item id="699" name="Orc's Nose" type="EtcItem">
-		<!-- The nose of an orc. -->
+		<!-- An Orc's nose. -->
 		<set name="icon" val="icon.item_canuse05" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="STEEL" />

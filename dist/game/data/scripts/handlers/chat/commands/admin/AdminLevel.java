@@ -24,9 +24,9 @@ import java.util.StringTokenizer;
 
 import org.l2jmobius.gameserver.config.PlayerConfig;
 import org.l2jmobius.gameserver.data.xml.ExperienceData;
+import org.l2jmobius.gameserver.entity.WorldObject;
+import org.l2jmobius.gameserver.entity.actor.Player;
 import org.l2jmobius.gameserver.handler.IAdminCommandHandler;
-import org.l2jmobius.gameserver.model.WorldObject;
-import org.l2jmobius.gameserver.model.actor.Player;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 
 public class AdminLevel implements IAdminCommandHandler
@@ -55,7 +55,7 @@ public class AdminLevel implements IAdminCommandHandler
 			{
 				if ((targetChar != null) && targetChar.isPlayable())
 				{
-					targetChar.asPlayable().getStat().addLevel(Byte.parseByte(val));
+					targetChar.asPlayable().getStat().addLevel(Integer.parseInt(val));
 				}
 			}
 			catch (NumberFormatException e)
@@ -80,7 +80,7 @@ public class AdminLevel implements IAdminCommandHandler
 			
 			try
 			{
-				final byte level = Byte.parseByte(val);
+				final int level = Integer.parseInt(val);
 				if ((level >= 1) && (level <= maxLevel))
 				{
 					final long pXp = targetPlayer.getExp();

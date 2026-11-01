@@ -20,14 +20,13 @@
  */
 package ai.others;
 
-import org.l2jmobius.gameserver.ai.Intention;
+import org.l2jmobius.gameserver.entity.Location;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.Summon;
 import org.l2jmobius.gameserver.geoengine.GeoEngine;
-import org.l2jmobius.gameserver.model.Location;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.Summon;
-import org.l2jmobius.gameserver.model.interfaces.ILocational;
-import org.l2jmobius.gameserver.model.script.Script;
+import org.l2jmobius.gameserver.interfaces.ILocational;
+import org.l2jmobius.gameserver.mechanics.script.Script;
 import org.l2jmobius.gameserver.util.LocationUtil;
 
 /**
@@ -39,17 +38,8 @@ public class FleeMonsters extends Script
 	// NPCs
 	private static final int[] MOBS =
 	{
-		18150, // Victim
-		18151, // Victim
-		18152, // Victim
-		18153, // Victim
-		18154, // Victim
-		18155, // Victim
-		18156, // Victim
-		18157, // Victim
 		20002, // Rabbit
-		22228, // Grey Elpy
-		25604, // Mutated Elpy
+		20432, // Elpy
 	};
 	
 	// Misc
@@ -73,7 +63,7 @@ public class FleeMonsters extends Script
 		final int posY = (int) (npc.getY() + (FLEE_DISTANCE * Math.sin(radians)));
 		final int posZ = npc.getZ();
 		final Location destination = GeoEngine.getInstance().getValidLocation(npc.getX(), npc.getY(), npc.getZ(), posX, posY, posZ, npc.getInstanceWorld());
-		npc.getAI().setIntention(Intention.MOVE_TO, destination);
+		npc.getAI().setIntentionMoveTo(destination);
 	}
 	
 	public static void main(String[] args)

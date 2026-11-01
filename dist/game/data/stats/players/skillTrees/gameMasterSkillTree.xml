@@ -2,7 +2,6 @@
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../xsd/skillTrees.xsd">
 	<skillTree type="gameMasterSkillTree">
 		<skill skillName="Super Haste" skillId="7029" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Call" skillId="23249" skillLevel="1" getLevel="1" />
 		<skill skillName="Master's Blessing - Focus" skillId="7041" skillLevel="1" getLevel="1" />
 		<skill skillName="Master's Blessing - Death Whisper" skillId="7042" skillLevel="1" getLevel="1" />
 		<skill skillName="Master's Blessing - Haste" skillId="7043" skillLevel="1" getLevel="1" />
@@ -36,31 +35,5 @@
 		<skill skillName="Master's Blessing - Sharpen Edge" skillId="7094" skillLevel="1" getLevel="1" />
 		<skill skillName="Master's Blessing - Face Harden" skillId="7095" skillLevel="1" getLevel="1" />
 		<skill skillName="Master's Blessing - Blessing of Noblesse" skillId="7096" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Blessing - Eye of Pa'agrio" skillId="23238" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Blessing - Soul of Pa'agrio" skillId="23239" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Blessing - Chant of Magnus" skillId="23240" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Blessing - Chant of Blood Awakening" skillId="23241" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Blessing - Spike" skillId="23242" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Blessing - Bowstring" skillId="23243" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Blessing - Hard Tanning" skillId="23244" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Blessing - Embroider" skillId="23245" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Blessing - Counter Critical" skillId="23246" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Blessing - Elemental Protection" skillId="23247" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Blessing - Arcane Protection" skillId="23248" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Blessing - Horn Melody" skillId="14779" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Blessing - Drum Melody" skillId="14780" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Blessing - Pipe Organ Melody" skillId="14781" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Blessing - Guitar Melody" skillId="14782" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Blessing - Harp Melody" skillId="14783" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Blessing - Lute Melody" skillId="14784" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Blessing - Knight's Harmony" skillId="14785" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Blessing - Warrior's Harmony" skillId="14786" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Blessing - Wizard's Harmony" skillId="14787" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Blessing - Elemental Resistance" skillId="14788" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Blessing - Holy Attack Resistance" skillId="14789" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Blessing - Mental Attack Resistance" skillId="14790" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Blessing - Prevailing Sonata" skillId="14993" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Blessing - Daring Sonata" skillId="14994" skillLevel="1" getLevel="1" />
-		<skill skillName="Master's Blessing - Refreshing Sonata" skillId="14995" skillLevel="1" getLevel="1" />
 	</skillTree>
 </list>

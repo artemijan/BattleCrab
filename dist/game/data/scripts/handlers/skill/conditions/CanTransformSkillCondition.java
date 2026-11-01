@@ -20,16 +20,18 @@
  */
 package handlers.skill.conditions;
 
+import org.l2jmobius.gameserver.data.enums.CategoryType;
+import org.l2jmobius.gameserver.data.xml.CategoryData;
 import org.l2jmobius.gameserver.data.xml.TransformData;
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.World;
-import org.l2jmobius.gameserver.model.WorldObject;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.transform.Transform;
-import org.l2jmobius.gameserver.model.skill.ISkillCondition;
-import org.l2jmobius.gameserver.model.skill.Skill;
+import org.l2jmobius.gameserver.entity.World;
+import org.l2jmobius.gameserver.entity.WorldObject;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.transform.Transform;
+import org.l2jmobius.gameserver.mechanics.skill.ISkillCondition;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
 import org.l2jmobius.gameserver.network.SystemMessageId;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * @author Sdw, Mobius
@@ -60,10 +62,19 @@ public class CanTransformSkillCondition implements ISkillCondition
 			return false;
 		}
 		
-		if ((transform != null) && transform.isFlying() && (player.getX() > World.GRACIA_MAX_X))
+		if (transform != null)
 		{
-			player.sendMessage("You cannot transform in this location.");
-			return false;
+			if (transform.isFlying() && (player.getX() > World.GRACIA_MAX_X))
+			{
+				player.sendPacket(SystemMessageId.YOU_CANNOT_TRANSFORM_IN_THIS_LOCATION);
+				return false;
+			}
+			
+			if (transform.isRiding() && CategoryData.getInstance().isInCategory(CategoryType.VANGUARD_ALL_CLASS, player.getPlayerClass().getId()))
+			{
+				player.sendPacket(SystemMessageId.YOU_CANNOT_TRANSFORM_WHILE_RIDING_A_GUARDIAN);
+				return false;
+			}
 		}
 		
 		if (player.isSitting())
@@ -80,13 +91,13 @@ public class CanTransformSkillCondition implements ISkillCondition
 		
 		if (player.isInWater())
 		{
-			player.sendPacket(SystemMessageId.YOU_CANNOT_POLYMORPH_INTO_THE_DESIRED_FORM_IN_WATER);
+			player.sendPacket(SystemMessageId.YOU_CANNOT_TRANSFORM_WHILE_IN_THE_WATER);
 			return false;
 		}
 		
 		if (player.isFlyingMounted() || player.isMounted())
 		{
-			player.sendPacket(SystemMessageId.YOU_CANNOT_TRANSFORM_WHILE_RIDING_A_PET);
+			player.sendPacket(SystemMessageId.YOU_CANNOT_TRANSFORM_WHILE_RIDING_A_GUARDIAN);
 			return false;
 		}
 		

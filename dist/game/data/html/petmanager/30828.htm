@@ -1,12 +1,19 @@
-<html><body>
-Pet Manager Waters:<br>
-Here, try this delicious new Wolf food. With this, even a Turek War Hound will go down in one bite! And here are the Steel Teeth that a Dwarven knife sharpener spent weeks making. Ah, and see these new Hatchling items! Look around -- a good pet owner always comes to the Dion Pet Center!<br>
-<Button ALIGN=LEFT ICON="NORMAL" action="bypass npc_%objectId%_Link petmanager/instructions.htm">"Tell me how to raise a pet."</Button>
-<Button ALIGN=LEFT ICON="NORMAL" action="bypass -h npc_%objectId%_Buy 3082800">"Let's trade pet items."</Button>
-<Button ALIGN=LEFT ICON="NORMAL" action="bypass -h npc_%objectId%_exc_multisell 1000">"I want to exchange pet equipment for higher grade equipment."</Button>
-<Button ALIGN=LEFT ICON="NORMAL" action="bypass -h npc_%objectId%_multisell 999">"I'd like to exchange Hatchling equipment for Strider equipment."</Button>
-<Button ALIGN=LEFT ICON="NORMAL" action="bypass npc_%objectId%_Link petmanager/evolve.htm">"I want to evolve a pet."</Button>
-<Button ALIGN=LEFT ICON="NORMAL" action="bypass npc_%objectId%_Link petmanager/exchange.htm">"Here is a Pet Coupon. Give me a pet."</Button>
-<Button ALIGN=LEFT ICON="NORMAL" action="bypass npc_%objectId%_TerritoryStatus">"Can you tell me about the local lord and tax rate?"</Button>
-<Button ALIGN=LEFT ICON="QUEST" action="bypass Script">Quest</Button>
+<html><head><body scroll="no">
+<table border=0 cellpadding=0 cellspacing=0 width=292 height=358 background="L2UI_CH3.refinewnd_back_Pattern">
+<tr><td valign="top" align="center">
+ <!-- Invitation Emblem -->
+ <table border=0 cellpadding=0 cellspacing=0>
+  <tr><td width=276 height=185 background="L2UI_EPIC.HtmlWnd.HtmlWnd_PetDialogWnd_IMG"></td></tr>
+ </table>
+ <!-- //Invitation Emblem -->
+	<table border=0 cellpadding=0 cellspacing=0 width="272">
+		<tr><td align="center" height="30"><font color="af9878">Here you find anything you need for your guardians.</font></td></tr>
+		<tr><td height="10"></td></tr>
+		<tr><td align=center><button action="bypass -h npc_%objectId%_pet_extract_window" value="Guardian power extraction" width=200 height=31 back="L2UI_CT1.HtmlWnd_DF_Awake_Down" fore="L2UI_CT1.HtmlWnd_DF_Awake"></td></tr>
+		<tr><td align=center><button action="bypass -h npc_%objectId%_Buy 100" value="Guardian supplies" width=200 height=31 back="L2UI_CT1.OlympiadWnd.OlympiadWnd_DF_BuyEtc_Down" fore="L2UI_CT1.OlympiadWnd.OlympiadWnd_DF_BuyEtc"></td></tr>
+		<tr><td align=center><button action="bypass -h npc_%objectId%_Multisell 100" value="Guardian Contract/Necklace" width=200 height=31 back="L2UI_CT1.OlympiadWnd.OlympiadWnd_DF_BuyEtc_Down" fore="L2UI_CT1.OlympiadWnd.OlympiadWnd_DF_BuyEtc"></td></tr>
+		<tr><td align=center><button action="bypass npc_%objectId%_Link petmanager/instructions1.htm" value="Learn more about guardians" width=200 height=31 back="BranchSys3.icon2.ArmyTrainingInfo_down" fore="BranchSys3.icon2.ArmyTrainingInfo"></td></tr>
+		<tr><td height="10"></td></tr>
+	</table>
+</td></tr></table>
 </body></html>

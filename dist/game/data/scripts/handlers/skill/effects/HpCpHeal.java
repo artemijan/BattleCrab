@@ -21,20 +21,21 @@
 package handlers.skill.effects;
 
 import org.l2jmobius.gameserver.config.custom.ClassBalanceConfig;
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.effects.AbstractEffect;
-import org.l2jmobius.gameserver.model.effects.EffectFlag;
-import org.l2jmobius.gameserver.model.effects.EffectType;
-import org.l2jmobius.gameserver.model.item.enums.ShotType;
-import org.l2jmobius.gameserver.model.item.instance.Item;
-import org.l2jmobius.gameserver.model.item.type.CrystalType;
-import org.l2jmobius.gameserver.model.skill.Skill;
-import org.l2jmobius.gameserver.model.stats.Formulas;
-import org.l2jmobius.gameserver.model.stats.Stat;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.item.enums.ShotType;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
+import org.l2jmobius.gameserver.entity.item.type.CrystalType;
+import org.l2jmobius.gameserver.mechanics.effects.AbstractEffect;
+import org.l2jmobius.gameserver.mechanics.effects.EffectFlag;
+import org.l2jmobius.gameserver.mechanics.effects.EffectType;
+import org.l2jmobius.gameserver.mechanics.skill.CommonSkill;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.stats.Formulas;
+import org.l2jmobius.gameserver.mechanics.stats.Stat;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 import org.l2jmobius.gameserver.network.serverpackets.ExMagicAttackInfo;
 import org.l2jmobius.gameserver.network.serverpackets.SystemMessage;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * HpCpHeal effect implementation.
@@ -104,7 +105,7 @@ public class HpCpHeal extends AbstractEffect
 			final Item weaponInst = effector.getActiveWeaponInstance();
 			if (weaponInst != null)
 			{
-				mAtkMul = weaponInst.getTemplate().getCrystalTypePlus() == CrystalType.R ? 4 : weaponInst.getTemplate().getCrystalTypePlus() == CrystalType.S ? 2 : 1;
+				mAtkMul = weaponInst.getTemplate().getCrystalType() == CrystalType.S84 ? 4 : weaponInst.getTemplate().getCrystalType() == CrystalType.S80 ? 2 : 1;
 			}
 			
 			// shot dynamic bonus
@@ -118,7 +119,7 @@ public class HpCpHeal extends AbstractEffect
 			amount += effected.getStat().getValue(Stat.HEAL_EFFECT_ADD, 0);
 			amount *= (item == null) && effector.isPlayable() ? ClassBalanceConfig.PLAYER_HEALING_SKILL_MULTIPLIERS[effector.asPlayer().getPlayerClass().getId()] : 1f;
 			
-			// Heal critic, since CT2.3 Gracia Final
+			// Heal critic, since CT2.3 Gracia Final.
 			if (skill.isMagic() && (Formulas.calcCrit(skill.getMagicCriticalRate(), effector, effected, skill) || effector.isAffected(EffectFlag.HPCPHEAL_CRITICAL)))
 			{
 				amount *= 3;
@@ -133,18 +134,28 @@ public class HpCpHeal extends AbstractEffect
 		
 		// Additional potion HP.
 		double additionalHp = 0;
+		double additionalHpPer = 1;
 		
 		// Additional potion CP.
 		double additionalCp = 0;
+		double additionalCpPer = 1;
 		
-		if ((item != null) && (item.isPotion() || item.isElixir()))
+		final boolean isPotion = (item != null) && (item.isPotion() || item.isElixir());
+		if (isPotion)
 		{
 			additionalHp = effected.getStat().getValue(Stat.ADDITIONAL_POTION_HP, 0);
 			additionalCp = effected.getStat().getValue(Stat.ADDITIONAL_POTION_CP, 0);
+			
+			additionalHpPer = ((effected.getStat().getValue(Stat.ADDITIONAL_POTION_HP_PER, 0) / 100) + 1);
+			additionalCpPer = ((effected.getStat().getValue(Stat.ADDITIONAL_POTION_CP_PER, 0) / 100) + 1);
+			
+			// Classic Potion Mastery
+			// TODO: Create an effect if more mastery skills are added.
+			amount *= 1 + (effected.getAffectedSkillLevel(CommonSkill.POTION_MASTERY.getId()) / 100);
 		}
 		
-		// Prevents overheal and negative amount
-		final double healAmount = Math.max(Math.min(amount, effected.getMaxRecoverableHp() - effected.getCurrentHp()), 0);
+		// Prevents overheal and negative amount.
+		final double healAmount = Math.max(Math.min(amount * (isPotion ? additionalHpPer : 1), effected.getMaxRecoverableHp() - effected.getCurrentHp()), 0);
 		if (healAmount != 0)
 		{
 			final double newHp = healAmount + effected.getCurrentHp();
@@ -157,14 +168,14 @@ public class HpCpHeal extends AbstractEffect
 			
 			if (effector.isPlayer() && (effector != effected))
 			{
-				final SystemMessage sm = new SystemMessage(SystemMessageId.S2_HP_HAS_BEEN_RESTORED_BY_C1);
+				final SystemMessage sm = new SystemMessage(SystemMessageId.S2_HP_HAS_BEEN_RECOVERED_BY_C1);
 				sm.addString(effector.getName());
 				sm.addInt((int) (healAmount + additionalHp));
 				effected.sendPacket(sm);
 			}
 			else
 			{
-				final SystemMessage sm = new SystemMessage(SystemMessageId.S1_HP_HAS_BEEN_RESTORED);
+				final SystemMessage sm = new SystemMessage(SystemMessageId.YOU_VE_RECOVERED_S1_HP);
 				sm.addInt((int) (healAmount + additionalHp));
 				effected.sendPacket(sm);
 			}
@@ -173,7 +184,7 @@ public class HpCpHeal extends AbstractEffect
 		// CP recovery.
 		if (effected.isPlayer())
 		{
-			amount = Math.max(Math.min(amount - healAmount, effected.getMaxRecoverableCp() - effected.getCurrentCp()), 0);
+			amount = Math.max(Math.min((amount - healAmount) * (isPotion ? additionalCpPer : 1), effected.getMaxRecoverableCp() - effected.getCurrentCp()), 0);
 			if (amount != 0)
 			{
 				final double newCp = amount + effected.getCurrentCp();
@@ -186,14 +197,14 @@ public class HpCpHeal extends AbstractEffect
 				
 				if (effector != effected)
 				{
-					final SystemMessage sm = new SystemMessage(SystemMessageId.S2_CP_HAS_BEEN_RESTORED_BY_C1);
+					final SystemMessage sm = new SystemMessage(SystemMessageId.YOU_HAVE_RECOVERED_S2_CP_WITH_C1_S_HELP);
 					sm.addString(effector.getName());
 					sm.addInt((int) (amount + additionalCp));
 					effected.sendPacket(sm);
 				}
 				else
 				{
-					final SystemMessage sm = new SystemMessage(SystemMessageId.S1_CP_HAS_BEEN_RESTORED);
+					final SystemMessage sm = new SystemMessage(SystemMessageId.YOU_HAVE_RECOVERED_S1_CP);
 					sm.addInt((int) (amount + additionalCp));
 					effected.sendPacket(sm);
 				}

@@ -1,80 +1,73 @@
 /*
- * This file is part of the L2J Mobius project.
+ * Copyright (c) 2013 L2jMobius
  * 
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
  * 
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
- * General Public License for more details.
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
  * 
- * You should have received a copy of the GNU General Public License
- * along with this program. If not, see <http://www.gnu.org/licenses/>.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+ * IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 package ai.others.MonumentOfHeroes;
 
 import java.util.List;
 
 import org.l2jmobius.gameserver.config.OlympiadConfig;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.olympiad.Hero;
-import org.l2jmobius.gameserver.model.olympiad.Olympiad;
-import org.l2jmobius.gameserver.model.script.Script;
-import org.l2jmobius.gameserver.network.NpcStringId;
+import org.l2jmobius.gameserver.data.enums.CategoryType;
+import org.l2jmobius.gameserver.data.xml.ClassListData;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.mechanics.olympiad.Hero;
+import org.l2jmobius.gameserver.mechanics.olympiad.Olympiad;
+import org.l2jmobius.gameserver.mechanics.script.Script;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 import org.l2jmobius.gameserver.network.serverpackets.ExHeroList;
-import org.l2jmobius.gameserver.network.serverpackets.ExShowScreenMessage;
 import org.l2jmobius.gameserver.network.serverpackets.PlaySound;
 
 /**
  * Monument of Heroes AI.
- * @author St3eT
+ * @author St3eT, Mobius
  */
 public class MonumentOfHeroes extends Script
 {
-	// NPCs
-	private static final int[] MONUMENTS =
-	{
-		31690,
-		31769,
-		31770,
-		31771,
-		31772,
-	};
+	// NPC
+	private static final int MONUMENT = 31690;
 	
 	// Items
 	private static final int HERO_CLOAK = 30372;
-	private static final int GLORIOUS_CLOAK = 30373;
+	// private static final int GLORIOUS_CLOAK = 30373;
 	private static final int WINGS_OF_DESTINY_CIRCLET = 6842;
 	private static final int[] WEAPONS =
 	{
-		30392, // Infinity Shaper (dagger)
-		30393, // Infinity Cutter (1-H Sword)
-		30394, // Infinity Slasher (2-H Sword)
-		30395, // Infinity Avenger (1-H Blunt Weapon)
-		30396, // Infinity Fighter (Fist)
-		30397, // Infinity Stormer (Polearm)
-		30398, // Infinity Thrower (bow)
-		30399, // Infinity Shooter (crossbow)
-		30400, // Infinity Buster (magic sword)
-		30401, // Infinity Caster (magic blunt weapon)
-		30402, // Infinity Retributer (two-handed magic blunt weapon)
-		30403, // Infinity Dual Sword (Dual Swords)
-		30404, // Infinity Dual Dagger (Dual Daggers)
-		30405, // Infinity Dual Blunt Weapon (Dual Blunt Weapon)
+		6611, // Infinity Blade
+		6612, // Infinity Cleaver
+		6613, // Infinity Axe
+		6614, // Infinity Rod
+		6616, // Infinity Scepter
+		6617, // Infinity Stinger
+		6618, // Infinity Fang
+		6619, // Infinity Bow
+		6620, // Infinity Wing
+		6621, // Infinity Spear
 	};
 	
 	private MonumentOfHeroes()
 	{
 		if (OlympiadConfig.OLYMPIAD_ENABLED)
 		{
-			addStartNpc(MONUMENTS);
-			addFirstTalkId(MONUMENTS);
-			addTalkId(MONUMENTS);
+			addStartNpc(MONUMENT);
+			addFirstTalkId(MONUMENT);
+			addTalkId(MONUMENT);
 		}
 	}
 	
@@ -104,7 +97,7 @@ public class MonumentOfHeroes extends Script
 				final int olympiadRank = getOlympiadRank(player);
 				if (olympiadRank == 1)
 				{
-					if (!hasAtLeastOneQuestItem(player, HERO_CLOAK, GLORIOUS_CLOAK))
+					if (!hasAtLeastOneQuestItem(player, HERO_CLOAK/* , GLORIOUS_CLOAK */))
 					{
 						if (player.isInventoryUnder80(false))
 						{
@@ -120,24 +113,10 @@ public class MonumentOfHeroes extends Script
 						htmltext = "MonumentOfHeroes-cloakHave.html";
 					}
 				}
-				else if ((olympiadRank == 2) || (olympiadRank == 3))
-				{
-					if (!hasAtLeastOneQuestItem(player, HERO_CLOAK, GLORIOUS_CLOAK))
-					{
-						if (player.isInventoryUnder80(false))
-						{
-							giveItems(player, GLORIOUS_CLOAK, 1);
-						}
-						else
-						{
-							player.sendPacket(SystemMessageId.UNABLE_TO_PROCESS_THIS_REQUEST_UNTIL_YOUR_INVENTORY_S_WEIGHT_AND_SLOT_COUNT_ARE_LESS_THAN_80_PERCENT_OF_CAPACITY);
-						}
-					}
-					else
-					{
-						htmltext = "MonumentOfHeroes-cloakHave.html";
-					}
-				}
+				/*
+				 * else if ((olympiadRank == 2) || (olympiadRank == 3)) { if (!hasAtLeastOneQuestItem(player, HERO_CLOAK, GLORIOUS_CLOAK)) { if (player.isInventoryUnder80(false)) { giveItems(player, GLORIOUS_CLOAK, 1); } else {
+				 * player.sendPacket(SystemMessageId.UNABLE_TO_PROCESS_THIS_REQUEST_UNTIL_YOUR_INVENTORY_S_WEIGHT_AND_SLOT_COUNT_ARE_LESS_THAN_80_PERCENT_OF_CAPACITY); } } else { htmltext = "MonumentOfHeroes-cloakHave.html"; } }
+				 */
 				else
 				{
 					htmltext = "MonumentOfHeroes-cloakNo.html";
@@ -208,10 +187,10 @@ public class MonumentOfHeroes extends Script
 				{
 					if (!player.isSubClassActive())
 					{
-						if (player.getLevel() >= 85)
+						if (player.getLevel() >= 55)
 						{
 							Hero.getInstance().claimHero(player);
-							showOnScreenMsg(player, (NpcStringId.getNpcStringId(13357 + player.getPlayerClass().getId())), ExShowScreenMessage.TOP_CENTER, 5000);
+							showOnScreenMsg(player, "Congratulations, " + player.getName() + "! You have become the Hero of " + ClassListData.getInstance().getClass(player.getPlayerClass()).getClassName(), 10000);
 							player.broadcastPacket(new PlaySound(1, "ns01_f", 0, 0, 0, 0, 0));
 							htmltext = "MonumentOfHeroes-heroCertificationsDone.html";
 						}
@@ -231,20 +210,16 @@ public class MonumentOfHeroes extends Script
 				}
 				break;
 			}
-			case "give_30392": // Infinity Shaper (dagger)
-			case "give_30393": // Infinity Cutter (1-H Sword)
-			case "give_30394": // Infinity Slasher (2-H Sword)
-			case "give_30395": // Infinity Avenger (1-H Blunt Weapon)
-			case "give_30396": // Infinity Fighter (Fist)
-			case "give_30397": // Infinity Stormer (Polearm)
-			case "give_30398": // Infinity Thrower (bow)
-			case "give_30399": // Infinity Shooter (crossbow)
-			case "give_30400": // Infinity Buster (magic sword)
-			case "give_30401": // Infinity Caster (magic blunt weapon)
-			case "give_30402": // Infinity Retributer (two-handed magic blunt weapon)
-			case "give_30403": // Infinity Dual Sword (Dual Swords)
-			case "give_30404": // Infinity Dual Dagger (Dual Daggers)
-			case "give_30405": // Infinity Dual Blunt Weapon (Dual Blunt Weapon)
+			case "give_6611": // Infinity Blade
+			case "give_6612": // Infinity Cleaver
+			case "give_6613": // Infinity Axe
+			case "give_6614": // Infinity Rod
+			case "give_6616": // Infinity Scepter
+			case "give_6617": // Infinity Stinger
+			case "give_6618": // Infinity Fang
+			case "give_6619": // Infinity Bow
+			case "give_6620": // Infinity Wing
+			case "give_6621": // Infinity Spear
 			{
 				final int weaponId = Integer.parseInt(event.replace("give_", ""));
 				giveItems(player, weaponId, 1);
@@ -258,7 +233,12 @@ public class MonumentOfHeroes extends Script
 	@Override
 	public String onFirstTalk(Npc npc, Player player)
 	{
-		return player.getNobleLevel() > 0 ? "MonumentOfHeroes-noblesse.html" : "MonumentOfHeroes-noNoblesse.html";
+		if ((!player.isInCategory(CategoryType.THIRD_CLASS_GROUP) && !player.isInCategory(CategoryType.FOURTH_CLASS_GROUP)) || (player.getLevel() < 55))
+		{
+			return "MonumentOfHeroes-noNoblesse.html";
+		}
+		
+		return "MonumentOfHeroes-noblesse.html";
 	}
 	
 	private int getOlympiadRank(Player player)

@@ -56,7 +56,8 @@
 			<height normal="80" />
 		</collision>
 	</npc>
-	<npc id="82018" displayId="32027" name="Manager" usingServerSideName="true" title="CtF Manager" usingServerSideTitle="false" type="Folk">
+	<!-- You can activate this on non-Classic clients. -->
+	<!-- <npc id="82018" displayId="32027" name="Manager" usingServerSideName="true" title="CtF Manager" usingServerSideTitle="false" type="Folk">
 		<race>ETC</race>
 		<sex>ETC</sex>
 		<equipment rhand="7884" />
@@ -74,5 +75,6 @@
 			<radius normal="30" />
 			<height normal="31" />
 		</collision>
-	</npc>
+	</npc>			
+	-->
 </list>

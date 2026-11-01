@@ -20,11 +20,11 @@
  */
 package handlers.items;
 
+import org.l2jmobius.gameserver.entity.actor.Playable;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
 import org.l2jmobius.gameserver.handler.IItemHandler;
-import org.l2jmobius.gameserver.model.actor.Playable;
-import org.l2jmobius.gameserver.model.item.instance.Item;
 import org.l2jmobius.gameserver.network.SystemMessageId;
-import org.l2jmobius.gameserver.network.serverpackets.ExRequestChangeNicknameColor;
+import org.l2jmobius.gameserver.network.serverpackets.ExChangeNicknameEmote;
 
 public class NicknameColor implements IItemHandler
 {
@@ -33,11 +33,11 @@ public class NicknameColor implements IItemHandler
 	{
 		if (!playable.isPlayer())
 		{
-			playable.sendPacket(SystemMessageId.YOUR_PET_CANNOT_CARRY_THIS_ITEM);
+			playable.sendPacket(SystemMessageId.THIS_ITEM_CANNOT_BE_TRANSFERRED_TO_A_GUARDIAN);
 			return false;
 		}
 		
-		playable.sendPacket(new ExRequestChangeNicknameColor(item.getId()));
+		playable.sendPacket(new ExChangeNicknameEmote(item.getId()));
 		return true;
 	}
 }

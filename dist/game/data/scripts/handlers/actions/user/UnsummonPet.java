@@ -17,9 +17,9 @@
 package handlers.actions.user;
 
 import org.l2jmobius.gameserver.data.holders.ActionDataHolder;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.Summon;
 import org.l2jmobius.gameserver.handler.IActionUserHandler;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.Summon;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 
 /**
@@ -34,31 +34,37 @@ public class UnsummonPet implements IActionUserHandler
 		final Summon pet = player.getPet();
 		if (pet == null)
 		{
-			player.sendPacket(SystemMessageId.YOU_DO_NOT_HAVE_A_PET);
+			player.sendPacket(SystemMessageId.YOU_DO_NOT_HAVE_A_GUARDIAN);
 		}
 		else if (pet.asPet().isUncontrollable())
 		{
-			player.sendPacket(SystemMessageId.WHEN_YOUR_PET_S_HUNGER_GAUGE_IS_AT_0_YOU_CANNOT_USE_YOUR_PET);
+			player.sendPacket(SystemMessageId.WHEN_YOUR_GUARDIAN_S_SATIETY_REACHES_0_YOU_CANNOT_CONTROL_IT);
 		}
 		else if (pet.isBetrayed())
 		{
-			player.sendPacket(SystemMessageId.WHEN_YOUR_PET_S_HUNGER_GAUGE_IS_AT_0_YOU_CANNOT_USE_YOUR_PET);
+			player.sendPacket(SystemMessageId.WHEN_YOUR_GUARDIAN_S_SATIETY_REACHES_0_YOU_CANNOT_CONTROL_IT);
 		}
 		else if (pet.isDead())
 		{
-			player.sendPacket(SystemMessageId.DEAD_PETS_CANNOT_BE_RETURNED_TO_THEIR_SUMMONING_ITEM);
+			player.sendPacket(SystemMessageId.YOU_CANNOT_SUMMON_A_DEAD_GUARDIAN);
 		}
 		else if (pet.isAttackingNow() || pet.isInCombat() || pet.isMovementDisabled())
 		{
-			player.sendPacket(SystemMessageId.A_PET_CANNOT_BE_UNSUMMONED_DURING_BATTLE);
+			player.sendPacket(SystemMessageId.A_GUARDIAN_CANNOT_BE_UNSUMMONED_WHILE_IN_COMBAT);
 		}
 		else if (pet.isHungry())
 		{
-			player.sendPacket(SystemMessageId.YOU_MAY_NOT_RESTORE_A_HUNGRY_PET);
+			player.sendPacket(SystemMessageId.YOU_CANNOT_RETURN_A_HUNGRY_GUARDIAN);
 		}
 		else
 		{
 			pet.unSummon(player);
 		}
+	}
+	
+	@Override
+	public boolean isPetAction()
+	{
+		return true;
 	}
 }

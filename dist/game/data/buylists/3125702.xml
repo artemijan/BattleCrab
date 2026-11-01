@@ -1,23 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<list baseTax="20" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../xsd/buylist.xsd">
+<list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../xsd/buylist.xsd">
 	<npcs>
 		<npc>31257</npc> <!-- Veronica -->
 	</npcs>
-	<item id="11614" /> <!-- Common Item - Saber -->
-	<item id="11605" /> <!-- Common Item - Steel Sword -->
-	<item id="11613" /> <!-- Common Item - Crafted Dagger -->
-	<item id="11617" /> <!-- Common Item - Assassin Knife -->
-	<item id="11606" /> <!-- Common Item - Reinforced Bow -->
-	<item id="11623" /> <!-- Common Item - Hand Axe -->
-	<item id="11626" /> <!-- Common Item - Heavy Mace -->
-	<item id="11618" /> <!-- Common Item - Work Hammer -->
-	<item id="11622" /> <!-- Common Item - Trident -->
-	<item id="11635" /> <!-- Common Item - Bastard Sword -->
-	<item id="11646" /> <!-- Common Item - Poniard Dagger -->
-	<item id="11632" /> <!-- Common Item - Long Bow -->
-	<item id="11629" /> <!-- Common Item - Dark Elven Bow -->
-	<item id="11647" /> <!-- Common Item - Pike -->
-	<item id="11631" /> <!-- Common Item - Dwarven Trident -->
-	<item id="11608" /> <!-- Common Item - Bagh-Nakh -->
-	<item id="11642" /> <!-- Common Item - Single-Edged Jamadhr -->
+	<item id="176" price="136000" /> <!-- Apprentice's Staff -->
+	<item id="310" price="136000" /> <!-- Relic of the Saints -->
+	<item id="177" price="244000" /> <!-- Mage Staff -->
+	<item id="311" price="244000" /> <!-- Crucifix of Blessing -->
+	<item id="100" price="244000" /> <!-- Voodoo Doll -->
+	<item id="178" price="409000" /> <!-- Bone Staff -->
+	<item id="101" price="409000" /> <!-- Scroll of Wisdom -->
+	<item id="7885" price="409000" /> <!-- Priest Sword -->
+	<item id="312" price="409000" /> <!-- Branch of Life -->
+	<item id="314" price="409000" /> <!-- Proof of Revenge -->
+	<item id="179" price="644000" /> <!-- Mace of Prayer -->
+	<item id="182" price="644000" /> <!-- Doom Hammer -->
+	<item id="183" price="644000" /> <!-- Mystic Staff -->
+	<item id="185" price="644000" /> <!-- Staff of Mana -->
+	<item id="315" price="644000" /> <!-- Divine Tome -->
+	<item id="83" price="716000" /> <!-- Sword of Magic -->
+	<item id="143" price="716000" /> <!-- Sword of Mystic -->
+	<item id="144" price="716000" /> <!-- Sword of Occult -->
+	<item id="238" price="967000" /> <!-- Dagger of Mana -->
+	<item id="239" price="967000" /> <!-- Mystic Knife -->
+	<item id="240" price="967000" /> <!-- Conjurer's Knife -->
 </list>

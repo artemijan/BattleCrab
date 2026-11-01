@@ -28,19 +28,19 @@ import java.util.Map.Entry;
 
 import org.l2jmobius.commons.util.Rnd;
 import org.l2jmobius.gameserver.config.RatesConfig;
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.effects.AbstractEffect;
-import org.l2jmobius.gameserver.model.effects.EffectType;
-import org.l2jmobius.gameserver.model.item.enums.ItemProcessType;
-import org.l2jmobius.gameserver.model.item.holders.ExtractableProductItem;
-import org.l2jmobius.gameserver.model.item.holders.RestorationItemHolder;
-import org.l2jmobius.gameserver.model.item.instance.Item;
-import org.l2jmobius.gameserver.model.skill.Skill;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.item.enums.ItemProcessType;
+import org.l2jmobius.gameserver.entity.item.holders.ExtractableProductItem;
+import org.l2jmobius.gameserver.entity.item.holders.RestorationItemHolder;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
+import org.l2jmobius.gameserver.mechanics.effects.AbstractEffect;
+import org.l2jmobius.gameserver.mechanics.effects.EffectType;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 import org.l2jmobius.gameserver.network.serverpackets.InventoryUpdate;
 import org.l2jmobius.gameserver.network.serverpackets.SystemMessage;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * Restoration Random effect implementation.<br>
@@ -104,7 +104,7 @@ public class RestorationRandom extends AbstractEffect
 		final Player player = effected.asPlayer();
 		if (creationList.isEmpty())
 		{
-			player.sendPacket(SystemMessageId.THERE_WAS_NOTHING_FOUND_INSIDE);
+			player.sendPacket(SystemMessageId.FAILED_TO_CHANGE_THE_ITEM);
 			return;
 		}
 		
@@ -124,14 +124,7 @@ public class RestorationRandom extends AbstractEffect
 				newItem.setEnchantLevel(Rnd.get(createdItem.getMinEnchant(), createdItem.getMaxEnchant()));
 			}
 			
-			if (extractedItems.containsKey(newItem))
-			{
-				extractedItems.put(newItem, extractedItems.get(newItem) + itemCount);
-			}
-			else
-			{
-				extractedItems.put(newItem, itemCount);
-			}
+			extractedItems.merge(newItem, itemCount, Long::sum);
 		}
 		
 		if (!extractedItems.isEmpty())
@@ -169,13 +162,13 @@ public class RestorationRandom extends AbstractEffect
 		final SystemMessage sm;
 		if (count > 1)
 		{
-			sm = new SystemMessage(SystemMessageId.YOU_HAVE_OBTAINED_S2_S1);
+			sm = new SystemMessage(SystemMessageId.YOU_HAVE_OBTAINED_S1_X_S2);
 			sm.addItemName(item);
 			sm.addLong(count);
 		}
 		else if (item.isEnchanted())
 		{
-			sm = new SystemMessage(SystemMessageId.YOU_HAVE_OBTAINED_A_S1_S2);
+			sm = new SystemMessage(SystemMessageId.YOU_HAVE_OBTAINED_S1_S2);
 			sm.addInt(item.getEnchantLevel());
 			sm.addItemName(item);
 		}

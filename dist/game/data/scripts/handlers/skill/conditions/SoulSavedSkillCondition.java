@@ -16,27 +16,30 @@
  */
 package handlers.skill.conditions;
 
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.WorldObject;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.skill.ISkillCondition;
-import org.l2jmobius.gameserver.model.skill.Skill;
+import org.l2jmobius.gameserver.entity.WorldObject;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.mechanics.skill.ISkillCondition;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.skill.enums.SoulType;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * @author UnAfraid
  */
 public class SoulSavedSkillCondition implements ISkillCondition
 {
+	private final SoulType _type;
 	private final int _amount;
 	
 	public SoulSavedSkillCondition(StatSet params)
 	{
+		_type = params.getEnum("type", SoulType.class, SoulType.LIGHT);
 		_amount = params.getInt("amount");
 	}
 	
 	@Override
 	public boolean canUse(Creature caster, Skill skill, WorldObject target)
 	{
-		return caster.isPlayer() && (caster.asPlayer().getChargedSouls() >= _amount);
+		return caster.isPlayer() && (caster.asPlayer().getChargedSouls(_type) >= _amount);
 	}
 }

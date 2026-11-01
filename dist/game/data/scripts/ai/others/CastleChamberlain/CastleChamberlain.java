@@ -28,28 +28,29 @@ import org.l2jmobius.gameserver.config.FeatureConfig;
 import org.l2jmobius.gameserver.config.GeneralConfig;
 import org.l2jmobius.gameserver.data.sql.ClanTable;
 import org.l2jmobius.gameserver.data.xml.TeleporterData;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.instance.Door;
+import org.l2jmobius.gameserver.entity.actor.instance.Merchant;
+import org.l2jmobius.gameserver.entity.clan.Clan;
+import org.l2jmobius.gameserver.entity.clan.ClanAccess;
+import org.l2jmobius.gameserver.entity.itemcontainer.Inventory;
+import org.l2jmobius.gameserver.entity.teleporter.TeleportHolder;
 import org.l2jmobius.gameserver.managers.CastleManorManager;
 import org.l2jmobius.gameserver.managers.FortManager;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.instance.Door;
-import org.l2jmobius.gameserver.model.actor.instance.Merchant;
-import org.l2jmobius.gameserver.model.clan.Clan;
-import org.l2jmobius.gameserver.model.clan.ClanAccess;
-import org.l2jmobius.gameserver.model.events.EventType;
-import org.l2jmobius.gameserver.model.events.ListenerRegisterType;
-import org.l2jmobius.gameserver.model.events.annotations.Id;
-import org.l2jmobius.gameserver.model.events.annotations.RegisterEvent;
-import org.l2jmobius.gameserver.model.events.annotations.RegisterType;
-import org.l2jmobius.gameserver.model.events.holders.actor.npc.OnNpcManorBypass;
-import org.l2jmobius.gameserver.model.itemcontainer.Inventory;
-import org.l2jmobius.gameserver.model.script.Script;
-import org.l2jmobius.gameserver.model.siege.Castle;
-import org.l2jmobius.gameserver.model.siege.Castle.CastleFunction;
-import org.l2jmobius.gameserver.model.siege.CastleSide;
-import org.l2jmobius.gameserver.model.siege.Fort;
-import org.l2jmobius.gameserver.model.skill.holders.SkillHolder;
-import org.l2jmobius.gameserver.model.teleporter.TeleportHolder;
+import org.l2jmobius.gameserver.managers.GlobalVariablesManager;
+import org.l2jmobius.gameserver.mechanics.events.EventType;
+import org.l2jmobius.gameserver.mechanics.events.ListenerRegisterType;
+import org.l2jmobius.gameserver.mechanics.events.annotations.Id;
+import org.l2jmobius.gameserver.mechanics.events.annotations.RegisterEvent;
+import org.l2jmobius.gameserver.mechanics.events.annotations.RegisterType;
+import org.l2jmobius.gameserver.mechanics.events.holders.actor.npc.OnNpcManorBypass;
+import org.l2jmobius.gameserver.mechanics.script.Script;
+import org.l2jmobius.gameserver.mechanics.siege.Castle;
+import org.l2jmobius.gameserver.mechanics.siege.Castle.CastleFunction;
+import org.l2jmobius.gameserver.mechanics.siege.CastleSide;
+import org.l2jmobius.gameserver.mechanics.siege.Fort;
+import org.l2jmobius.gameserver.mechanics.skill.holders.SkillHolder;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 import org.l2jmobius.gameserver.network.serverpackets.ExShowCropInfo;
 import org.l2jmobius.gameserver.network.serverpackets.ExShowCropSetting;
@@ -75,17 +76,17 @@ public class CastleChamberlain extends Script
 		35184, 36655, // Giran
 		35226, 36656, // Oren
 		35274, 36657, // Aden
-		35316, 36658, // Innadril
+		// 35316, 36658, // Innadril
 		35363, 36659, // Goddard
-		35509, 36660, // Rune
-		35555, 36661, // Schuttgart
+		// 35509, 36660, // Rune
+		// 35555, 36661, // Schuttgart
 	};
 	// @formatter:on
 	
 	// Item
 	private static final int CROWN = 6841;
-	private static final int LORD_CLOAK_OF_LIGHT = 34996;
-	private static final int LORD_CLOAK_OF_DARK = 34997;
+	private static final int LORD_CLOAK_OF_LIGHT = 34925;
+	private static final int LORD_CLOAK_OF_DARK = 34926;
 	
 	// Fortress
 	private static final Map<Integer, List<Integer>> FORTRESS = new HashMap<>();
@@ -149,7 +150,7 @@ public class CastleChamberlain extends Script
 		return packet;
 	}
 	
-	private final String funcConfirmHtml(Player player, Npc npc, Castle castle, int func, int level)
+	private String funcConfirmHtml(Player player, Npc npc, Castle castle, int func, int level)
 	{
 		if (isOwner(player, npc) && player.hasAccess(ClanAccess.CASTLE_MANAGE_FUNCTIONS))
 		{
@@ -202,7 +203,7 @@ public class CastleChamberlain extends Script
 		}
 	}
 	
-	private final int getFunctionFee(int func, int level)
+	private int getFunctionFee(int func, int level)
 	{
 		int fee = 0;
 		switch (func)
@@ -237,7 +238,7 @@ public class CastleChamberlain extends Script
 		return fee;
 	}
 	
-	private final long getFunctionRatio(int func)
+	private long getFunctionRatio(int func)
 	{
 		long ratio = 0;
 		switch (func)
@@ -272,7 +273,7 @@ public class CastleChamberlain extends Script
 		return ratio;
 	}
 	
-	private final int getDoorUpgradePrice(int type, int level)
+	private int getDoorUpgradePrice(int type, int level)
 	{
 		int price = 0;
 		switch (type)
@@ -348,7 +349,7 @@ public class CastleChamberlain extends Script
 		return price;
 	}
 	
-	private final int getTrapUpgradePrice(int level)
+	private int getTrapUpgradePrice(int level)
 	{
 		int price = 0;
 		switch (level)
@@ -378,23 +379,22 @@ public class CastleChamberlain extends Script
 		return price;
 	}
 	
-	private final boolean isDomainFortressInContractStatus(int castleId)
-	{
-		final int numFort = ((castleId == 1) || (castleId == 5)) ? 2 : 1;
-		final List<Integer> fortList = FORTRESS.get(castleId);
-		for (int i = 0; i < numFort; i++)
-		{
-			final Fort fortress = FortManager.getInstance().getFortById(fortList.get(i));
-			if (fortress.getFortState() == 2)
-			{
-				return true;
-			}
-		}
-		
-		return false;
-	}
+	// private final boolean isDomainFortressInContractStatus(int castleId)
+	// {
+	// final int numFort = ((castleId == 1) || (castleId == 5)) ? 2 : 1;
+	// final List<Integer> fortList = FORTRESS.get(castleId);
+	// for (int i = 0; i < numFort; i++)
+	// {
+	// final Fort fortress = FortManager.getInstance().getFortById(fortList.get(i));
+	// if (fortress.getFortState() == 2)
+	// {
+	// return true;
+	// }
+	// }
+	// return false;
+	// }
 	
-	private final boolean isOwner(Player player, Npc npc)
+	private boolean isOwner(Player player, Npc npc)
 	{
 		return player.isGM() || ((player.getClan() != null) && (player.getClanId() == npc.getCastle().getOwnerId()));
 	}
@@ -477,10 +477,10 @@ public class CastleChamberlain extends Script
 					{
 						htmltext = "chamberlain-08.html";
 					}
-					else if (!isDomainFortressInContractStatus(castle.getResidenceId()))
-					{
-						htmltext = "chamberlain-27.html";
-					}
+					// else if (!isDomainFortressInContractStatus(castle.getResidenceId()))
+					// {
+					// htmltext = "chamberlain-27.html";
+					// }
 					else
 					{
 						htmltext = "chamberlain-12.html";
@@ -755,7 +755,7 @@ public class CastleChamberlain extends Script
 						}
 						else
 						{
-							player.sendPacket(SystemMessageId.YOU_DO_NOT_HAVE_ENOUGH_ADENA);
+							player.sendPacket(SystemMessageId.NOT_ENOUGH_ADENA);
 						}
 					}
 					
@@ -772,7 +772,11 @@ public class CastleChamberlain extends Script
 				if (isOwner(player, npc) && player.hasAccess(ClanAccess.CASTLE_VAULT))
 				{
 					final long amount = (st.hasMoreTokens()) ? Long.parseLong(st.nextToken()) : 0;
-					if (amount <= castle.getTreasury())
+					if (amount <= 0)
+					{
+						htmltext = "chamberlain-01.html";
+					}
+					else if (amount <= castle.getTreasury())
 					{
 						castle.addToTreasuryNoTax((-1) * amount);
 						giveAdena(player, amount, false);
@@ -1106,6 +1110,33 @@ public class CastleChamberlain extends Script
 				}
 				break;
 			}
+			case "manage_taxes":
+			{
+				if (isOwner(player, npc) && player.hasAccess(ClanAccess.CASTLE_VAULT))
+				{
+					final NpcHtmlMessage html = getHtmlPacket(player, npc, "castle_tax_manage.html");
+					html.replace("%current_tax%", GlobalVariablesManager.getInstance().getInt(Clan.TAX_RATE_VAR + castle.getResidenceId(), 0));
+					player.sendPacket(html);
+				}
+				else
+				{
+					htmltext = "chamberlain-21.html";
+				}
+				break;
+			}
+			case "change_tax":
+			{
+				if (isOwner(player, npc) && player.hasAccess(ClanAccess.CASTLE_VAULT))
+				{
+					int newTax = Integer.parseInt(st.nextToken());
+					GlobalVariablesManager.getInstance().set(Clan.TAX_RATE_VAR + castle.getResidenceId(), Math.min(newTax, Clan.MAX_TAX_RATE));
+				}
+				else
+				{
+					htmltext = "chamberlain-21.html";
+				}
+				break;
+			}
 			case "manor":
 			{
 				if (GeneralConfig.ALLOW_MANOR)
@@ -1246,7 +1277,7 @@ public class CastleChamberlain extends Script
 				{
 					if (manor.isManorApproved())
 					{
-						player.sendPacket(SystemMessageId.A_MANOR_CANNOT_BE_SET_UP_BETWEEN_4_30_AM_AND_8_PM);
+						player.sendPacket(SystemMessageId.A_MANOR_CANNOT_BE_SET_UP_BETWEEN_6_00_AM_AND_8_00_PM);
 						return;
 					}
 					
@@ -1257,7 +1288,7 @@ public class CastleChamberlain extends Script
 				{
 					if (manor.isManorApproved())
 					{
-						player.sendPacket(SystemMessageId.A_MANOR_CANNOT_BE_SET_UP_BETWEEN_4_30_AM_AND_8_PM);
+						player.sendPacket(SystemMessageId.A_MANOR_CANNOT_BE_SET_UP_BETWEEN_6_00_AM_AND_8_00_PM);
 						return;
 					}
 					

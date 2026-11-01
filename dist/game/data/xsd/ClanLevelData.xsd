@@ -2,14 +2,12 @@
 	<xs:element name="list">
 		<xs:complexType>
 			<xs:sequence>
-				<xs:element name="clan" maxOccurs="16" minOccurs="16">
+				<xs:element name="clan" maxOccurs="12" minOccurs="12">
 					<xs:complexType>
 						<xs:simpleContent>
 							<xs:extension base="xs:string">
 								<xs:attribute type="xs:byte" name="level" use="required" />
 								<xs:attribute type="xs:int" name="exp" use="required" />
-								<xs:attribute type="xs:short" name="commonMembers" use="required" />
-								<xs:attribute type="xs:byte" name="eliteMembers" use="required" />
 							</xs:extension>
 						</xs:simpleContent>
 					</xs:complexType>

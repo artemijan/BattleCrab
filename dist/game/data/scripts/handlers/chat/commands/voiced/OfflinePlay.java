@@ -23,14 +23,14 @@ package handlers.chat.commands.voiced;
 import java.util.function.Consumer;
 
 import org.l2jmobius.gameserver.config.custom.OfflinePlayConfig;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.enums.player.PlayerAction;
+import org.l2jmobius.gameserver.entity.zone.ZoneId;
 import org.l2jmobius.gameserver.handler.IVoicedCommandHandler;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.enums.player.PlayerAction;
-import org.l2jmobius.gameserver.model.events.Containers;
-import org.l2jmobius.gameserver.model.events.EventType;
-import org.l2jmobius.gameserver.model.events.holders.actor.player.OnPlayerLogin;
-import org.l2jmobius.gameserver.model.events.listeners.ConsumerEventListener;
-import org.l2jmobius.gameserver.model.zone.ZoneId;
+import org.l2jmobius.gameserver.mechanics.events.Containers;
+import org.l2jmobius.gameserver.mechanics.events.EventType;
+import org.l2jmobius.gameserver.mechanics.events.holders.actor.player.OnPlayerLogin;
+import org.l2jmobius.gameserver.mechanics.events.listeners.ConsumerEventListener;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 import org.l2jmobius.gameserver.network.enums.ChatType;
 import org.l2jmobius.gameserver.network.serverpackets.ActionFailed;
@@ -94,6 +94,14 @@ public class OfflinePlay implements IVoicedCommandHandler
 			{
 				player.sendPacket(new ExShowScreenMessage("Cannot use this command while registered on an event.", 5000));
 				player.sendMessage("Cannot use this command while registered on an event.");
+				player.sendPacket(ActionFailed.STATIC_PACKET);
+				return false;
+			}
+			
+			if (player.isPrisoner())
+			{
+				player.sendPacket(new ExShowScreenMessage("Cannot use this command while you are prisoner.", 5000));
+				player.sendMessage("Cannot use this command while you are prisoner.");
 				player.sendPacket(ActionFailed.STATIC_PACKET);
 				return false;
 			}

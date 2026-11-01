@@ -27,7 +27,6 @@ import java.util.Map.Entry;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import org.l2jmobius.gameserver.config.custom.AutoPlayConfig;
 import org.l2jmobius.gameserver.config.custom.AutoPotionsConfig;
 import org.l2jmobius.gameserver.config.custom.BankingConfig;
 import org.l2jmobius.gameserver.config.custom.ChatModerationConfig;
@@ -115,13 +114,17 @@ import handlers.bypass.npc.Link;
 import handlers.bypass.npc.Multisell;
 import handlers.bypass.npc.NpcViewMod;
 import handlers.bypass.npc.Observation;
+import handlers.bypass.npc.PetExtractWindow;
 import handlers.bypass.npc.PlayerHelp;
 import handlers.bypass.npc.PrivateWarehouse;
 import handlers.bypass.npc.ReleaseAttribute;
 import handlers.bypass.npc.ScriptLink;
 import handlers.bypass.npc.SkillList;
+import handlers.bypass.npc.SupportBlessing;
+import handlers.bypass.npc.SupportMagic;
 import handlers.bypass.npc.TerritoryStatus;
 import handlers.bypass.npc.TutorialClose;
+import handlers.bypass.npc.UpgradeEquipment;
 import handlers.bypass.npc.VoiceCommand;
 import handlers.bypass.npc.Wear;
 import handlers.chat.channels.ChatAlliance;
@@ -135,8 +138,10 @@ import handlers.chat.channels.ChatPartyRoomCommander;
 import handlers.chat.channels.ChatPetition;
 import handlers.chat.channels.ChatShout;
 import handlers.chat.channels.ChatTrade;
+import handlers.chat.channels.ChatUniversal;
 import handlers.chat.channels.ChatWhisper;
 import handlers.chat.channels.ChatWorld;
+import handlers.chat.commands.admin.AdminAdenLab;
 import handlers.chat.commands.admin.AdminAdmin;
 import handlers.chat.commands.admin.AdminAnnouncements;
 import handlers.chat.commands.admin.AdminAugment;
@@ -168,7 +173,6 @@ import handlers.chat.commands.admin.AdminGm;
 import handlers.chat.commands.admin.AdminGmChat;
 import handlers.chat.commands.admin.AdminGmSpeed;
 import handlers.chat.commands.admin.AdminGoto;
-import handlers.chat.commands.admin.AdminGraciaSeeds;
 import handlers.chat.commands.admin.AdminGrandBoss;
 import handlers.chat.commands.admin.AdminHeal;
 import handlers.chat.commands.admin.AdminHelp;
@@ -234,7 +238,6 @@ import handlers.chat.commands.user.PartyInfo;
 import handlers.chat.commands.user.SiegeStatus;
 import handlers.chat.commands.user.Time;
 import handlers.chat.commands.user.Unstuck;
-import handlers.chat.commands.voiced.AutoPlay;
 import handlers.chat.commands.voiced.AutoPotion;
 import handlers.chat.commands.voiced.Banking;
 import handlers.chat.commands.voiced.ChangePassword;
@@ -246,32 +249,37 @@ import handlers.chat.commands.voiced.OfflinePlay;
 import handlers.chat.commands.voiced.Online;
 import handlers.chat.commands.voiced.Premium;
 import handlers.chat.commands.voiced.Wedding;
+import handlers.items.AddSpiritExp;
 import handlers.items.Appearance;
 import handlers.items.BeastSoulShot;
 import handlers.items.BeastSpiritShot;
+import handlers.items.BlackCoupon;
 import handlers.items.BlessedSoulShots;
 import handlers.items.BlessedSpiritShot;
+import handlers.items.BlessingScrolls;
 import handlers.items.Book;
 import handlers.items.Bypass;
 import handlers.items.Calculator;
+import handlers.items.ChallengePointsCoupon;
 import handlers.items.ChangeAttributeCrystal;
 import handlers.items.CharmOfCourage;
+import handlers.items.ClassChangeCoupon;
 import handlers.items.Elixir;
 import handlers.items.EnchantAttribute;
 import handlers.items.EnchantScrolls;
-import handlers.items.EventItem;
 import handlers.items.ExtractableItems;
 import handlers.items.FatedSupportBox;
 import handlers.items.FishShots;
 import handlers.items.Harvester;
 import handlers.items.ItemSkills;
 import handlers.items.ItemSkillsTemplate;
+import handlers.items.LimitedSayha;
 import handlers.items.Maps;
 import handlers.items.MercTicket;
 import handlers.items.NicknameColor;
-import handlers.items.PaulinasSupportBox;
 import handlers.items.PetFood;
 import handlers.items.Recipes;
+import handlers.items.RelicSummonCoupon;
 import handlers.items.RollingDice;
 import handlers.items.Seed;
 import handlers.items.SoulShots;
@@ -298,9 +306,12 @@ import handlers.skill.targets.NpcBody;
 import handlers.skill.targets.Others;
 import handlers.skill.targets.OwnerPet;
 import handlers.skill.targets.PcBody;
+import handlers.skill.targets.Pet;
+import handlers.skill.targets.RecallCreature;
 import handlers.skill.targets.Self;
 import handlers.skill.targets.Summon;
 import handlers.skill.targets.Target;
+import handlers.skill.targets.TargetOrSelf;
 import handlers.skill.targets.WyvernTarget;
 import handlers.skill.targets.affectobject.All;
 import handlers.skill.targets.affectobject.Clan;
@@ -385,6 +396,7 @@ public class MasterHandler
 		},
 		{
 			// Admin Command Handlers
+			AdminAdenLab.class,
 			AdminAdmin.class,
 			AdminAnnouncements.class,
 			AdminAugment.class,
@@ -416,7 +428,6 @@ public class MasterHandler
 			AdminGmChat.class,
 			AdminGmSpeed.class,
 			AdminGoto.class,
-			AdminGraciaSeeds.class,
 			AdminGrandBoss.class,
 			AdminHeal.class,
 			AdminHelp.class,
@@ -482,13 +493,17 @@ public class MasterHandler
 			Multisell.class,
 			NpcViewMod.class,
 			Observation.class,
+			PetExtractWindow.class,
 			PlayerHelp.class,
 			PrivateWarehouse.class,
 			ReleaseAttribute.class,
 			ScriptLink.class,
 			SkillList.class,
+			SupportBlessing.class,
+			SupportMagic.class,
 			TerritoryStatus.class,
 			TutorialClose.class,
+			UpgradeEquipment.class,
 			VoiceCommand.class,
 			Wear.class,
 		},
@@ -507,6 +522,7 @@ public class MasterHandler
 			ChatWhisper.class,
 			ChatTrade.class,
 			ChatWorld.class,
+			ChatUniversal.class,
 		},
 		{
 			// Community Board
@@ -522,32 +538,37 @@ public class MasterHandler
 		},
 		{
 			// Item Handlers
+			AddSpiritExp.class,
 			Appearance.class,
+			BlackCoupon.class,
 			BeastSoulShot.class,
 			BeastSpiritShot.class,
 			BlessedSoulShots.class,
 			BlessedSpiritShot.class,
+			BlessingScrolls.class,
 			Book.class,
 			Bypass.class,
 			Calculator.class,
+			ChallengePointsCoupon.class,
 			ChangeAttributeCrystal.class,
 			CharmOfCourage.class,
+			ClassChangeCoupon.class,
 			Elixir.class,
 			EnchantAttribute.class,
 			EnchantScrolls.class,
-			EventItem.class,
 			ExtractableItems.class,
 			FatedSupportBox.class,
 			FishShots.class,
 			Harvester.class,
 			ItemSkills.class,
 			ItemSkillsTemplate.class,
+			LimitedSayha.class,
 			Maps.class,
 			MercTicket.class,
 			NicknameColor.class,
-			PaulinasSupportBox.class,
 			PetFood.class,
 			Recipes.class,
+			RelicSummonCoupon.class,
 			RollingDice.class,
 			Seed.class,
 			SoulShots.class,
@@ -585,7 +606,6 @@ public class MasterHandler
 			// ClanHandler.class,
 			ExperienceGain.class,
 			WeddingConfig.ALLOW_WEDDING ? Wedding.class : null,
-			AutoPlayConfig.ENABLE_AUTO_PLAY ? AutoPlay.class : null,
 			BankingConfig.BANKING_SYSTEM_ENABLED ? Banking.class : null,
 			ChatModerationConfig.CHAT_ADMIN ? ChatAdmin.class : null,
 			MultilingualSupportConfig.MULTILANG_ENABLE && MultilingualSupportConfig.MULTILANG_VOICED_ALLOW ? Lang.class : null,
@@ -615,9 +635,12 @@ public class MasterHandler
 			Others.class,
 			OwnerPet.class,
 			PcBody.class,
+			Pet.class,
 			Self.class,
+			RecallCreature.class,
 			Summon.class,
 			Target.class,
+			TargetOrSelf.class,
 			WyvernTarget.class,
 		},
 		{

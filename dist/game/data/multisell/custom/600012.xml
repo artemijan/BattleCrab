@@ -17,98 +17,26 @@
 	</item>
 	<item>
 		<!-- Adena -->
-		<ingredient count="10000000" id="57" />
+		<ingredient count="400000" id="57" />
 		<!-- Blessed Scroll of Resurrection -->
 		<production count="1" id="3936" />
 	</item>
 	<item>
 		<!-- Adena -->
-		<ingredient count="10000000" id="57" />
-		<!-- Scroll: Enchant Weapon (A-grade) -->
-		<production count="1" id="729" />
+		<ingredient count="5000" id="57" />
+		<!-- HP Replenishing Potion (Exchangeable)) -->
+		<production count="1" id="1060" />
 	</item>
 	<item>
 		<!-- Adena -->
-		<ingredient count="10000000" id="57" />
-		<!-- Scroll: Enchant Armor (A-grade) -->
-		<production count="1" id="730" />
+		<ingredient count="1000" id="57" />
+		<!-- Soulstone -->
+		<production count="1" id="1785" />
 	</item>
 	<item>
 		<!-- Adena -->
-		<ingredient count="10000000" id="57" />
-		<!-- Scroll: Enchant Weapon (B-grade) -->
-		<production count="1" id="947" />
-	</item>
-	<item>
-		<!-- Adena -->
-		<ingredient count="10000000" id="57" />
-		<!-- Scroll: Enchant Armor (B-grade) -->
-		<production count="1" id="948" />
-	</item>
-	<item>
-		<!-- Adena -->
-		<ingredient count="10000000" id="57" />
-		<!-- Scroll: Enchant Weapon (C-grade) -->
-		<production count="1" id="951" />
-	</item>
-	<item>
-		<!-- Adena -->
-		<ingredient count="10000000" id="57" />
-		<!-- Scroll: Enchant Armor (C-grade) -->
-		<production count="1" id="952" />
-	</item>
-	<item>
-		<!-- Adena -->
-		<ingredient count="10000000" id="57" />
-		<!-- Scroll: Enchant Armor (D-grade) -->
-		<production count="1" id="956" />
-	</item>
-	<item>
-		<!-- Adena -->
-		<ingredient count="10000000" id="57" />
-		<!-- Scroll: Enchant Weapon (D-grade) -->
-		<production count="1" id="955" />
-	</item>
-	<item>
-		<!-- Adena -->
-		<ingredient count="10000000" id="57" />
-		<!-- Scroll: Enchant Armor (S-grade) -->
-		<production count="1" id="960" />
-	</item>
-	<item>
-		<!-- Adena -->
-		<ingredient count="10000000" id="57" />
-		<!-- Scroll: Enchant Weapon (S-grade) -->
-		<production count="1" id="959" />
-	</item>
-	<item>
-		<!-- Adena -->
-		<ingredient count="10000000" id="57" />
-		<!-- My Teleport Scroll -->
-		<production count="1" id="20025" />
-	</item>
-	<item>
-		<!-- Adena -->
-		<ingredient count="10000000" id="57" />
-		<!-- My Teleport Scroll Pack -->
-		<production count="1" id="20054" />
-	</item>
-	<item>
-		<!-- Adena -->
-		<ingredient count="10000000" id="57" />
-		<!-- My Teleport Scroll 5-unit Pack -->
-		<production count="1" id="20181" />
-	</item>
-	<item>
-		<!-- Adena -->
-		<ingredient count="10000000" id="57" />
-		<!-- Scroll: Enchant Armor (R-grade) -->
-		<production count="1" id="17527" />
-	</item>
-	<item>
-		<!-- Adena -->
-		<ingredient count="10000000" id="57" />
-		<!-- Scroll: Enchant Weapon (R-grade) -->
-		<production count="1" id="17526" />
+		<ingredient count="500" id="57" />
+		<!-- Scroll: Spirit Ore -->
+		<production count="1" id="3031" />
 	</item>
 </list>

@@ -1866,8 +1866,8 @@
 			<value level="28">85</value>
 		</mpConsume>
 	</skill>
-	<skill id="6618" toLevel="7" name="Maguen Strike">
-		<!-- Speed. Is decreased by 50% for 10 seconds. -->
+	<skill id="6618" toLevel="7" name="Maguen's Strike">
+		<!-- For 10 sec., Speed -50%. -->
 		<icon>icon.skill1160</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1921,8 +1921,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6619" toLevel="7" name="Maguen Power Strike">
-		<!-- Speed. Is decreased by 90% for 10 seconds. -->
+	<skill id="6619" toLevel="7" name="Maguen's Power Strike">
+		<!-- For 10 sec., Speed -90%. -->
 		<icon>icon.skill1160</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1976,8 +1976,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6620" toLevel="7" name="Maguen Plasma">
-		<!-- P. Atk. and M. Atk. are increased. -->
+	<skill id="6620" toLevel="7" name="Maguen's Plasma">
+		<!-- Increases P./ M. Atk. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2024,8 +2024,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6621" toLevel="7" name="Maguen Plasma">
-		<!-- P. Atk. and M. Atk. are increased. -->
+	<skill id="6621" toLevel="7" name="Maguen's Plasma">
+		<!-- Increases P./ M. Atk. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2073,7 +2073,7 @@
 		</effects>
 	</skill>
 	<skill id="6622" toLevel="1" name="Stun">
-		<!-- Stunned for 20 seconds and momentarily immobile with a boosted chance by 50% for getting hit by critical damage. -->
+		<!-- For 20 sec., immobilizes and stuns the target, their received P. Critical Rate +50%. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2104,7 +2104,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6623" toLevel="1" name="Fungus Herb">
+	<skill id="6623" toLevel="1" name="Fungus Herb Drink">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -2118,7 +2118,7 @@
 		<mpConsume>110</mpConsume>
 	</skill>
 	<skill id="6624" toLevel="1" name="Stun">
-		<!-- Stunned for 9 seconds and momentarily immobile. Your chance of getting hit by Critical Damage is increased by 50%. -->
+		<!-- For 9 sec., immobilizes and stuns the target, their received P. Critical Rate +50%. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2136,7 +2136,7 @@
 		<mpConsume>121</mpConsume>
 		<trait>SHOCK</trait>
 	</skill>
-	<skill id="6625" toLevel="1" name="Energy of Life">
+	<skill id="6625" toLevel="1" name="Inspiration of Life">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -2155,7 +2155,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6626" toLevel="1" name="Major Energy of Life">
+	<skill id="6626" toLevel="1" name="Major Inspiration of Life">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -2174,7 +2174,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6627" toLevel="1" name="Superior Energy of Life">
+	<skill id="6627" toLevel="1" name="Superior Inspiration of Life">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -2193,7 +2193,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6628" toLevel="1" name="Energy of Mana">
+	<skill id="6628" toLevel="1" name="Inspiration of Mana">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -2212,7 +2212,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6629" toLevel="1" name="Major Energy of Mana">
+	<skill id="6629" toLevel="1" name="Major Inspiration of Mana">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -2231,7 +2231,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6630" toLevel="1" name="Superior Energy of Mana">
+	<skill id="6630" toLevel="1" name="Superior Inspiration of Mana">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -2250,8 +2250,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6631" toLevel="1" name="Energy of Power">
-		<!-- Increases P. Atk. temporarily. Effect 3. -->
+	<skill id="6631" toLevel="1" name="Inspiration of Power">
+		<!-- Temporarily P. Atk. +15%. -->
 		<icon>icon.etc_herb_red_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2277,8 +2277,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6632" toLevel="1" name="Energy of Magic">
-		<!-- Increases M. Atk. temporarily. Effect 3. -->
+	<skill id="6632" toLevel="1" name="Magic Power Inspiration">
+		<!-- Temporarily M. Atk. +75%. -->
 		<icon>icon.etc_herb_blue_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2299,7 +2299,7 @@
 		<specialLevel>-1</specialLevel>
 	</skill>
 	<skill id="6633" toLevel="1" name="Energy of Atk. Spd.">
-		<!-- Increases Speed. temporarily. Effect 2. -->
+		<!-- Temporarily Atk. Spd. +33%. -->
 		<icon>icon.etc_attack_sp_herb_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2326,7 +2326,7 @@
 		</effects>
 	</skill>
 	<skill id="6634" toLevel="1" name="Energy of Casting Spd.">
-		<!-- Increases Casting Spd. temporarily. Effect 3. -->
+		<!-- Temporarily Atk. Spd. +30%. -->
 		<icon>icon.etc_magic_sp_herb_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2345,9 +2345,15 @@
 		<magicLevel>48</magicLevel>
 		<reuseDelay>2000</reuseDelay>
 		<specialLevel>-1</specialLevel>
+		<effects>
+			<effect name="MagicalAttackSpeed">
+				<amount>30</amount>
+				<mode>PER</mode>
+			</effect>
+		</effects>
 	</skill>
-	<skill id="6635" toLevel="1" name="Energy of Crtical Attack">
-		<!-- Increases Critical attack rate temporarily. Effect 3. -->
+	<skill id="6635" toLevel="1" name="Inspiration of Critical Attack">
+		<!-- Temporarily P. Critical Rate +30%. -->
 		<icon>icon.etc_critical_herb_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2374,7 +2380,7 @@
 		</effects>
 	</skill>
 	<skill id="6636" toLevel="1" name="Energy of Speed">
-		<!-- Increases Speed. temporarily. Effect 2. -->
+		<!-- Temporarily Speed +33. -->
 		<icon>icon.etc_move_herb_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2400,8 +2406,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6637" toLevel="1" name="Energy of HP Drain">
-		<!-- Uses damage inflicted upon the enemy to temporarily restore HP with a certain probability. Effect 4. -->
+	<skill id="6637" toLevel="1" name="Inspiration of HP Drain">
+		<!-- Temporarily increases the amount of HP recovered on absorbing a part of inflicted damage as HP. -->
 		<icon>icon.skill6637</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2432,7 +2438,7 @@
 		</effects>
 	</skill>
 	<skill id="6638" toLevel="1" name="Mysterious Aura">
-		<!-- You've got a big head. -->
+		<!-- Increases your head's size. -->
 		<icon>icon.skill2513</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2468,8 +2474,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6639" toLevel="1" name="Energy of Crtical Rate: Damage">
-		<!-- Increases Critical P. Atk. temporarily. Effect 3. -->
+	<skill id="6639" toLevel="1" name="Inspiration of Critical Attack - Damage">
+		<!-- Increases P. Critical Damage for a certain amount of time. -->
 		<icon>icon.skill2514</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2492,33 +2498,6 @@
 			<effect name="CriticalDamage">
 				<amount>35</amount>
 				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="6640" toLevel="1" name="Vitality Replenishing Aura">
-		<!-- Recovers Vitality upon acquiring XP. -->
-		<icon>icon.skilltransform4</icon>
-		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalInstant>true</abnormalInstant>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>300</abnormalTime>
-		<abnormalType>VP_UP</abnormalType>
-		<abnormalVisualEffect>VP_UP</abnormalVisualEffect>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<castRange>2000</castRange>
-		<effectPoint>100</effectPoint>
-		<effectRange>2000</effectRange>
-		<hitTime>100</hitTime>
-		<isMagic>4</isMagic> <!-- Item Skill -->
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>-1</magicLevel>
-		<reuseDelay>2000</reuseDelay>
-		<specialLevel>-1</specialLevel>
-		<effects>
-			<effect name="VitalityPointsRate">
-				<amount>-10</amount>
 			</effect>
 		</effects>
 	</skill>
@@ -2597,14 +2576,14 @@
 		</effects>
 	</skill>
 	<skill id="6644" toLevel="1" name="Ice Queen Freya">
-		<!-- Once known as friendly and kind, Princess Felicia was the darling of the kingdom. until she was betrayed and exiled for crimes she did not commit. Through the trickery of those rebels who would see her kingdom fall, Felicia was touched by the power of ice and was henceforth known as Freya. Fueled by hatred, she now maliciously wields the power of ice in hopes of destroying the land she once called home. -->
+		<!-- A creature created by awakening the ice witch's soul in Maliss' body. Sirra's Frozen Core was used for the ritual, however, it has not been completed. -->
 		<icon>icon.skillraid</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="6645" toLevel="1" name="Cooker Invincibility On">
-		<!-- Invincible against standard targets and skills and buffs/ debuffs. -->
+	<skill id="6645" toLevel="1" name="Chef's Invincibility On">
+		<!-- Invincible to basic attacks, skills, and debuffs. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2618,8 +2597,21 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 		<specialLevel>-1</specialLevel>
+		<effects>
+			<effect name="DamageBlock">
+				<type>BLOCK_HP</type>
+			</effect>
+			<effect name="DamageBlock">
+				<type>BLOCK_MP</type>
+			</effect>
+			<effect name="DebuffBlock" />
+			<effect name="ResistDispelByCategory">
+				<amount>-100</amount>
+				<slot>ALL</slot>
+			</effect>
+		</effects>
 	</skill>
-	<skill id="6646" toLevel="1" name="Cooker Invincibility Off">
+	<skill id="6646" toLevel="1" name="Chef's Invincibility Off">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -2628,7 +2620,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 	</skill>
-	<skill id="6647" toLevel="1" name="Presentation - Ice Knight">
+	<skill id="6647" toLevel="1" name="Presentation - Frozen Labyrinth' Knight">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -2650,42 +2642,8 @@
 		<magicLevel>84</magicLevel>
 		<mpConsume>110</mpConsume>
 	</skill>
-	<skill id="6649" toLevel="1" name="Transform Treykan">
-		<!-- Transforms you into a fearsome Treykan. -->
-		<icon>icon.skilltransform1</icon>
-		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<blockedInOlympiad>true</blockedInOlympiad>
-		<castRange>2000</castRange>
-		<effectPoint>1</effectPoint>
-		<effectRange>2000</effectRange>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2500</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>-1</magicLevel>
-		<mpConsume>31</mpConsume>
-		<specialLevel>-1</specialLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>126</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>126</transformationId>
-			</effect>
-		</effects>
-	</skill>
 	<skill id="6650" toLevel="1" name="Tacrakahn's Alienation">
-		<!-- All actions are sealed by Tacrakahn's special ability. Impossible to dispel. -->
+		<!-- All actions are sealed by Taklacan's special ability. -->
 		<icon>icon.skill4111</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -2704,7 +2662,7 @@
 		<specialLevel>-1</specialLevel>
 	</skill>
 	<skill id="6651" toLevel="1" name="Dopagen's Alienation">
-		<!-- All actions are sealed by Dopagen's special ability. Impossible to dispel. -->
+		<!-- All actions are sealed by Dopagen's special ability. -->
 		<icon>icon.skill4111</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -2723,27 +2681,27 @@
 		<specialLevel>-1</specialLevel>
 	</skill>
 	<skill id="6652" toLevel="1" name="Raid Boss (Lv. 89)">
-		<!-- Head of the Bistakon, a race that is one of Istina's numerous descendants. He became the head of the race through physical strength and superior power. They are enemies with the Kokracon and Reptilikon races, maintaining the balance of power. -->
+		<!-- Head of the Bistakon, he rose to power due to his physical prowess. At odds with Kokracon and Reptilikon, but maintains the balance of power. -->
 		<icon>icon.skillraid</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="6653" toLevel="1" name="Raid Boss (Lv. 89)">
-		<!-- Head of the Leptilikon, a race that is one of Istina's numerous descendants. He boasts perfect defense, but is weak against Treykan. They are enemies with the Kokracon and Bistakon races, maintaining the balance of power. -->
+		<!-- Head of the Reptilikon, he boasts perfect defense, but is weak against Treykan. At odds with Kokracon and Bistakon, but maintains the balance of power. -->
 		<icon>icon.skillraid</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="6654" toLevel="1" name="Raid Boss (Lv. 89)">
-		<!-- Head of the Kokracon, a race that is one of Istina's numerous descendants. He has exceptional intelligence among his race. They are enemies with the Bistakon and Leptilikon races, maintaining the balance of power. -->
+		<!-- Head of the Kokracon, he has exceptional intelligence among his race. At odds with Reptilikon and Bistakon, but maintains the balance of power. -->
 		<icon>icon.skillraid</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="6655" toLevel="1" name="Tarask Carapace">
+	<skill id="6655" toLevel="1" name="Tarask's Carapace">
 		<icon>icon.skill0000</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -2779,7 +2737,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>99</magicLevel>
-		<mpConsume>110</mpConsume>
+		<mpConsume>88</mpConsume>
+		<mpInitialConsume>22</mpInitialConsume>
 	</skill>
 	<skill id="6658" toLevel="1" name="Raid Boss (Lv. 84)">
 		<!-- Raid Boss Darnel -->
@@ -2809,9 +2768,9 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="6662" toLevel="2" name="Freeze">
-		<!-- Level 1: All actions are prohibited for 7 seconds, and you lose 115 HP per second. -->
-		<!-- Level 2: All actions are prohibited for 15 seconds, and you lose 115 HP per second. -->
+	<skill id="6662" toLevel="2" name="Ice Crystal">
+		<!-- Level 1: Immobilizes for 7 sec. and 115 HP is lost per sec. -->
+		<!-- Level 2: Immobilizes for 15 sec. and 115 HP is lost per sec. -->
 		<icon>icon.skill6274</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -2841,7 +2800,9 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 		<effects>
-			<effect name="BlockActions" />
+			<effect name="BlockActions">
+				<allowedSkills>35016</allowedSkills>
+			</effect>
 			<effect name="DamOverTime">
 				<power>115</power>
 				<ticks>5</ticks>
@@ -2855,14 +2816,14 @@
 		</endEffects>
 	</skill>
 	<skill id="6663" toLevel="1" name="Raid Boss (Lv. 76)">
-		<!-- Powerful gigantic golem created by Dr. Kaos using the Pael ruins star stone. Dr. Chaos was once the Golem Maestro for all guilds, but he tried to steal the Leader's Blueprints. Was assigned to obtaining revenge for the Black Anvil Guild, and he led the golem army that he made to Pavel's Ruins. When an outsider is found, in order to punish himself, consider it troops from the Black Anvil Guild, and just attack. His ultimate goal is world domination. -->
+		<!-- This powerful Chaos Golem was made from Star Stones gathered from the Ruins of Pavel by the mad scientist Dr. Chaos, who styles himself the Emperor of Evil. Once a Golem Maestro, Dr. Chaos was expelled from the Black Anvil Guild for trying to steal a blueprint from the elders. He swore revenge on the Black Anvil Guild, conquering the Ruins of Pavel with the horrifying golem army he created. He views all outsiders as assassins sent by the Guild and will attack immediately. His ultimate goal is world domination. -->
 		<icon>icon.skillraid</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="6664" toLevel="1" name="Raid Boss (Lv. 84)">
-		<!-- Though it appears human, it is actually an archangel who speaks directly with Einhasad. The ancient religious text discovered at the Tower of Insolence gave evidence that the grail was hidden somewhere in the Monastery of Silence. Afterward, extensive searches for the grail took place in the Temple of Bishop, but no one could escape the judgment of the Master of Splendor. -->
+		<!-- Looks like a mere human, but in reality he is a high-ranking angel that protects the Holy Grail. -->
 		<icon>icon.skillraid</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>-5</magicCriticalRate>
@@ -2881,7 +2842,7 @@
 		<magicLevel>85</magicLevel>
 	</skill>
 	<skill id="6666" toLevel="1" name="Feral Shield">
-		<!-- Increases P. Def. by 18% by 5 minutes. -->
+		<!-- For 5 min., P. Def. +18%. -->
 		<icon>icon.skill1040</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2897,7 +2858,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>84</magicLevel>
-		<mpConsume>110</mpConsume>
+		<mpConsume>88</mpConsume>
+		<mpInitialConsume>22</mpInitialConsume>
 		<reuseDelay>90000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 		<effects>
@@ -2908,7 +2870,7 @@
 		</effects>
 	</skill>
 	<skill id="6667" toLevel="1" name="Feral Wind Walk">
-		<!-- Increases Speed. by 33 for 5 minutes. -->
+		<!-- For 5 min., Speed +33. -->
 		<icon>icon.skill1204</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2924,7 +2886,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>84</magicLevel>
-		<mpConsume>110</mpConsume>
+		<mpConsume>88</mpConsume>
+		<mpInitialConsume>22</mpInitialConsume>
 		<reuseDelay>90000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 		<effects>
@@ -2935,7 +2898,7 @@
 		</effects>
 	</skill>
 	<skill id="6668" toLevel="1" name="Feral Death Whisper">
-		<!-- Increases critical P. Atk. by 35% for 5 minutes. -->
+		<!-- For 5 min., P. Critical Damage +35%. -->
 		<icon>icon.skill1242</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -2951,7 +2914,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>84</magicLevel>
-		<mpConsume>110</mpConsume>
+		<mpConsume>88</mpConsume>
+		<mpInitialConsume>22</mpInitialConsume>
 		<reuseDelay>90000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 		<effects>
@@ -2962,7 +2926,7 @@
 		</effects>
 	</skill>
 	<skill id="6669" toLevel="1" name="Feral Blessed Body">
-		<!-- Increases Max HP by 35% for 5 minutes. -->
+		<!-- For 5 min., Max HP +35%. -->
 		<icon>icon.skill1045</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_NOT</targetType>
@@ -2978,7 +2942,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>84</magicLevel>
-		<mpConsume>110</mpConsume>
+		<mpConsume>88</mpConsume>
+		<mpInitialConsume>22</mpInitialConsume>
 		<reuseDelay>90000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 		<effects>
@@ -2989,7 +2954,7 @@
 		</effects>
 	</skill>
 	<skill id="6670" toLevel="1" name="Feral Vampiric Rage">
-		<!-- For 5 minutes, 9% of the physical damage inflicted on the enemy is recovered as HP with a certain probability. -->
+		<!-- For 5 min., with a certain chance, absorbs 9% of inflicted damage as HP. -->
 		<icon>icon.skill1268</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -3005,7 +2970,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>84</magicLevel>
-		<mpConsume>110</mpConsume>
+		<mpConsume>88</mpConsume>
+		<mpInitialConsume>22</mpInitialConsume>
 		<reuseDelay>90000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 		<effects>
@@ -3016,7 +2982,7 @@
 		</effects>
 	</skill>
 	<skill id="6671" toLevel="1" name="Feral Berserker Spirit">
-		<!-- P. Def. decreases momentarily. by 8%, M. Def. by 16%, Evasion by 4 and increases P. Atk. by 8%, M. Atk. by 16%, Atk. Spd. by 8%, Casting Spd. by 8%, and Speed. by 8 for 5 minutes. -->
+		<!-- For 5 min., P. Def. -8%, M. Def. -16%, Evasion -4, P. Atk. +8%, M. Atk. +16%, Atk. Spd. +8%, Casting Spd. +8%, Speed +8. -->
 		<icon>icon.skill1062</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -3032,7 +2998,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>84</magicLevel>
-		<mpConsume>110</mpConsume>
+		<mpConsume>88</mpConsume>
+		<mpInitialConsume>22</mpInitialConsume>
 		<reuseDelay>90000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 		<effects>
@@ -3071,12 +3038,12 @@
 		</effects>
 	</skill>
 	<skill id="6672" toLevel="1" name="Feral Blessed Shield">
-		<!-- Increases Shield defense rate by 5% for 30 minutes. -->
+		<!-- Increases Shield defense rate by 5% for 30 min. -->
 		<icon>icon.skill1243</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>6</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
+		<abnormalTime>315</abnormalTime>
 		<abnormalType>SHIELD_PROB_UP</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
@@ -3087,7 +3054,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>84</magicLevel>
-		<mpConsume>110</mpConsume>
+		<mpConsume>88</mpConsume>
+		<mpInitialConsume>22</mpInitialConsume>
 		<reuseDelay>90000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 		<effects>
@@ -3111,8 +3079,8 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 	</skill>
-	<skill id="6674" toLevel="1" name="Energy of Range Increment">
-		<!-- Bow/ Crossbow range is temporarily increased by 50. -->
+	<skill id="6674" toLevel="1" name="Inspiration of Range Up">
+		<!-- Temporarily attack range +50 when using a bow. -->
 		<icon>icon.etc_magic_sp_herb_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -3136,7 +3104,6 @@
 				<weaponType>
 					<item>BOW</item>
 					<item>CROSSBOW</item>
-					<item>TWOHANDCROSSBOW</item>
 				</weaponType>
 			</effect>
 		</effects>
@@ -3177,7 +3144,7 @@
 		</effects>
 	</skill>
 	<skill id="6677" toLevel="1" name="Hold">
-		<!-- Afflicted with Hold and unable to move temporarily. -->
+		<!-- Holds the target. -->
 		<icon>icon.skill4047</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -3248,7 +3215,7 @@
 		<mpConsume>82</mpConsume>
 	</skill>
 	<skill id="6681" toLevel="1" name="Maguen Wind Walk">
-		<!-- Speed. increases by 40 for 20 minutes. -->
+		<!-- For 20 min., Speed +40. -->
 		<icon>icon.skill1204</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -3276,7 +3243,7 @@
 		</effects>
 	</skill>
 	<skill id="6682" toLevel="1" name="Elite Maguen Wind Walk">
-		<!-- Speed. increases by 45 for 20 minutes. -->
+		<!-- For 20 min., Speed +45. -->
 		<icon>icon.skill1204</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -3353,29 +3320,6 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6685" toLevel="1" name="Santa's Gift">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<coolTime>1000</coolTime>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2700</hitTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>55</magicLevel>
-		<reuseDelay>1800000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="OpNeedAgathion" />
-		</conditions>
-		<effects>
-			<effect name="Restoration">
-				<itemId>17003</itemId>
-				<itemCount>1</itemCount>
-			</effect>
-		</effects>
-	</skill>
 	<skill id="6686" toLevel="1" name="Cancel Holy Protection">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
@@ -3393,8 +3337,7 @@
 		</effects>
 	</skill>
 	<skill id="6687" toLevel="1" name="Patience">
-		<!-- Skill Power is increased. -->
-		<icon>icon.skill0983</icon>
+		<!-- P. Skill Power is increased. -->
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -3415,7 +3358,7 @@
 		</effects>
 	</skill>
 	<skill id="6688" toLevel="1" name="Awful Soup">
-		<!-- Atk. Spd. increases by 20% and HP decreases 0.5% per second for 3 minutes. -->
+		<!-- Atk. Spd. increases by 20% and HP decreases 0.5% per second for 3 min. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -3433,6 +3376,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 		<reuseDelay>1000</reuseDelay>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTimePercent">
 				<power>0.02</power>
@@ -3444,7 +3388,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6689" toLevel="1" name="HP/MP Drain">
+	<skill id="6689" toLevel="1" name="HP/ MP Drain">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
@@ -3461,15 +3405,18 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>83</magicLevel>
 		<effects>
-			<!-- TODO i_hp_drain 131 40 -->
 			<effect name="Mp">
 				<amount>-491</amount>
+				<mode>DIFF</mode>
+			</effect>
+			<effect name="Hp">
+				<amount>-131</amount>
 				<mode>DIFF</mode>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="6690" toLevel="1" name="Hold">
-		<!-- Afflicted with Hold and unable to move temporarily. -->
+		<!-- Holds the target. -->
 		<icon>icon.skill1201</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -3503,7 +3450,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>83</magicLevel>
 	</skill>
-	<skill id="6692" toLevel="1" name="Dual Sword Range Deadly Move">
+	<skill id="6692" toLevel="1" name="Deadly Dual Swords: Ranged Attack">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -3597,7 +3544,7 @@
 			<value level="12">87</value>
 		</mpConsume>
 	</skill>
-	<skill id="6695" toLevel="12" name="Spinning Slasher">
+	<skill id="6695" toLevel="12" name="Vortex">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -3637,7 +3584,7 @@
 			<value level="12">87</value>
 		</mpConsume>
 	</skill>
-	<skill id="6696" toLevel="1" name="Presentation - Quest Done">
+	<skill id="6696" toLevel="1" name="Presentation - Quest Complete">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -3673,13 +3620,13 @@
 				<power>45257</power>
 			</effect>
 			<effect name="CallSkill">
-				<skillId>6698</skillId> <!-- Freeze - Eternal Ice -->
+				<skillId>6698</skillId> <!-- Ice Crystal -->
 				<skillLevel>1</skillLevel>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6698" toLevel="1" name="Freeze - Eternal Ice">
-		<!-- Actions prohibited for 15 seconds. HP decreases by 115 and MP decreases by 5% per second. -->
+	<skill id="6698" toLevel="1" name="Ice Crystal">
+		<!-- Actions prohibited for 15 sec. HP decreases by 115 and MP decreases by 5% per second. -->
 		<icon>icon.skill6274</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -3699,6 +3646,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>-1</magicLevel>
 		<specialLevel>-1</specialLevel>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="BlockActions" />
 			<effect name="DamOverTime">
@@ -3717,8 +3665,8 @@
 			</effect>
 		</endEffects>
 	</skill>
-	<skill id="6699" toLevel="1" name="Ball Trapping Gnosian Agathion Cute Trick">
-		<!-- See the summoned spirit perform cute tricks. -->
+	<skill id="6699" toLevel="1" name="Agathion's Cute Trick - Ball-trapping Gnosian">
+		<!-- See the summoned agathion perform cute tricks. -->
 		<icon>icon.skill_agathion_cute</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>

@@ -2,7 +2,6 @@
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/skills.xsd">
 	<skill id="800" toLevel="3" name="Master Ability: M. Def.">
 		<!-- Increases M. Def. -->
-		<icon>icon.skill0142</icon>
 		<operateType>P</operateType>
 		<excludedFromCheck>true</excludedFromCheck>
 		<magicCriticalRate>5</magicCriticalRate>
@@ -20,7 +19,6 @@
 	</skill>
 	<skill id="801" toLevel="1" name="Warrior Ability: Boost CP">
 		<!-- Increases Max. CP. -->
-		<icon>icon.skill0440</icon>
 		<operateType>P</operateType>
 		<excludedFromCheck>true</excludedFromCheck>
 		<magicCriticalRate>5</magicCriticalRate>
@@ -33,8 +31,7 @@
 		</effects>
 	</skill>
 	<skill id="802" toLevel="1" name="Wizard Ability: Anti-magic">
-		<!-- Increases the chance of resisting magic damage. -->
-		<icon>icon.skill0146</icon>
+		<!-- Resistance to magic attack +5%. -->
 		<operateType>P</operateType>
 		<excludedFromCheck>true</excludedFromCheck>
 		<magicCriticalRate>5</magicCriticalRate>
@@ -48,7 +45,6 @@
 	</skill>
 	<skill id="803" toLevel="1" name="Healer Ability: Divine Protection">
 		<!-- Increases Dark/ Holy Attack Resistance. -->
-		<icon>icon.skill1353</icon>
 		<operateType>P</operateType>
 		<excludedFromCheck>true</excludedFromCheck>
 		<magicCriticalRate>5</magicCriticalRate>
@@ -65,8 +61,7 @@
 		</effects>
 	</skill>
 	<skill id="804" toLevel="1" name="Knight Ability: Critical Damage Resistance">
-		<!-- Decreases received Critical Damage. -->
-		<icon>icon.skill0232</icon>
+		<!-- Decreases Received P. Critical Damage. -->
 		<operateType>P</operateType>
 		<excludedFromCheck>true</excludedFromCheck>
 		<magicCriticalRate>5</magicCriticalRate>
@@ -79,14 +74,12 @@
 		</effects>
 	</skill>
 	<skill id="805" toLevel="1" name="Not in Use">
-		<icon>icon.skill0142</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>75</magicLevel>
 	</skill>
 	<skill id="806" toLevel="1" name="Magic Obstacle">
 		<!-- Blows away Enhanced Abnormal Conditions of the enemies around the golem. -->
-		<icon>icon.skill_transform_etc</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectObject>NOT_FRIEND</affectObject>
@@ -108,7 +101,6 @@
 	</skill>
 	<skill id="807" toLevel="1" name="Over-hit">
 		<!-- Increases the golem's power more by filling him up with special fuel. -->
-		<icon>icon.skill_transform_buff</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>99</abnormalLevel>
@@ -130,8 +122,7 @@
 		</effects>
 	</skill>
 	<skill id="808" toLevel="1" name="Golem Punch">
-		<!-- Throws a strong punch to inflict damage and Stun. Over-hit. 11205 power. -->
-		<icon>icon.skill_transform_debuff</icon>
+		<!-- Throws a strong punch to inflict damage and stun the enemy with 11,205 power. Over-hit. -->
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -158,14 +149,11 @@
 				<power>11205</power>
 				<overHit>true</overHit>
 			</effect>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="809" toLevel="1" name="Golem Tornado Swing">
-		<!-- Spinning attack strikes enemy with 6199 Power. Over-hit. -->
-		<icon>icon.skill_transform_s_attack</icon>
+		<!-- Spins attacking the enemy with 6199 power. Over-hit. -->
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectObject>NOT_FRIEND</affectObject>
@@ -185,468 +173,88 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="810" toLevel="1" name="Vanguard">
-		<!-- Goes forth as the advance guard and displays valor. Receives the ability to attack more freely because a two-handed sword is equipped. Decreases Shield Defense by 50%. -->
-		<icon>icon.skill0810</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>21600</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>5000</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>40</magicLevel>
-		<mpConsume>31</mpConsume>
-		<reuseDelay>30000</reuseDelay>
-		<specialLevel>-1</specialLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>312</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>312</transformationId>
-			</effect>
-			<effect name="ShieldDefence">
-				<amount>-50</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="TwoHandedSwordBonus">
-				<pAccuracyAmount>1</pAccuracyAmount>
-				<pAccuracyMode>DIFF</pAccuracyMode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="811" toLevel="1" name="Vanguard">
-		<!-- Goes forth as the advance guard and displays valor. Receives the ability to attack more freely because a dual sword is equipped. Decreases Shield Defense by 50%. -->
-		<icon>icon.skill0810</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>21600</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>5000</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>40</magicLevel>
-		<mpConsume>31</mpConsume>
-		<reuseDelay>30000</reuseDelay>
-		<specialLevel>-1</specialLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>313</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>313</transformationId>
-			</effect>
-			<effect name="ShieldDefence">
-				<amount>-50</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PhysicalAttackSpeed">
-				<amount>8</amount>
-				<mode>PER</mode>
-				<weaponType>
-					<item>DUAL</item>
-				</weaponType>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="812" toLevel="1" name="Vanguard">
-		<!-- Goes forth as the advance guard and displays valor. Receives the ability to attack more freely because a two-handed sword is equipped. Decreases Shield Defense by 50%. -->
-		<icon>icon.skill0810</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>21600</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>5000</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>40</magicLevel>
-		<mpConsume>31</mpConsume>
-		<reuseDelay>30000</reuseDelay>
-		<specialLevel>-1</specialLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>314</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>314</transformationId>
-			</effect>
-			<effect name="ShieldDefence">
-				<amount>-50</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="TwoHandedSwordBonus">
-				<pAccuracyAmount>1</pAccuracyAmount>
-				<pAccuracyMode>DIFF</pAccuracyMode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="813" toLevel="1" name="Vanguard">
-		<!-- Goes forth as the advance guard and displays valor. Receives the ability to attack more freely because a dual sword is equipped. Decreases Shield Defense by 50%. -->
-		<icon>icon.skill0810</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>21600</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>5000</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>40</magicLevel>
-		<mpConsume>31</mpConsume>
-		<reuseDelay>30000</reuseDelay>
-		<specialLevel>-1</specialLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>315</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>315</transformationId>
-			</effect>
-			<effect name="PhysicalAttackSpeed">
-				<amount>8</amount>
-				<mode>PER</mode>
-				<weaponType>
-					<item>DUAL</item>
-				</weaponType>
-			</effect>
-			<effect name="ShieldDefence">
-				<amount>-50</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="814" toLevel="43" name="Full Swing">
-		<!-- Level 1: Widely swings a weapon to attack nearby enemies with 893 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 2: Widely swings a weapon to attack nearby enemies with 945 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 3: Widely swings a weapon to attack nearby enemies with 998 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 4: Widely swings a weapon to attack nearby enemies with 1054 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 5: Widely swings a weapon to attack nearby enemies with 1112 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 6: Widely swings a weapon to attack nearby enemies with 1172 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 7: Widely swings a weapon to attack nearby enemies with 1234 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 8: Widely swings a weapon to attack nearby enemies with 1298 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 9: Widely swings a weapon to attack nearby enemies with 1365 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 10: Widely swings a weapon to attack nearby enemies with 1433 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 11: Widely swings a weapon to attack nearby enemies with 1503 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 12: Widely swings a weapon to attack nearby enemies with 1575 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 13: Widely swings a weapon to attack nearby enemies with 1649 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 14: Widely swings a weapon to attack nearby enemies with 1725 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 15: Widely swings a weapon to attack nearby enemies with 1803 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 16: Widely swings a weapon to attack nearby enemies with 1882 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 17: Widely swings a weapon to attack nearby enemies with 1963 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 18: Widely swings a weapon to attack nearby enemies with 2045 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 19: Widely swings a weapon to attack nearby enemies with 2129 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 20: Widely swings a weapon to attack nearby enemies with 2214 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 21: Widely swings a weapon to attack nearby enemies with 2301 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 22: Widely swings a weapon to attack nearby enemies with 2388 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 23: Widely swings a weapon to attack nearby enemies with 2476 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 24: Widely swings a weapon to attack nearby enemies with 2565 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 25: Widely swings a weapon to attack nearby enemies with 2655 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 26: Widely swings a weapon to attack nearby enemies with 2745 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 27: Widely swings a weapon to attack nearby enemies with 2836 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 28: Widely swings a weapon to attack nearby enemies with 2927 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 29: Widely swings a weapon to attack nearby enemies with 3018 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 30: Widely swings a weapon to attack nearby enemies with 3108 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 31: Widely swings a weapon to attack nearby enemies with 3198 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 32: Widely swings a weapon to attack nearby enemies with 3288 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 33: Widely swings a weapon to attack nearby enemies with 3376 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 34: Widely swings a weapon to attack nearby enemies with 3464 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 35: Widely swings a weapon to attack nearby enemies with 3551 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 36: Widely swings a weapon to attack nearby enemies with 3636 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 37: Widely swings a weapon to attack nearby enemies with 3720 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 38: Widely swings a weapon to attack nearby enemies with 3801 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 39: Widely swings a weapon to attack nearby enemies with 3881 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 40: Widely swings a weapon to attack nearby enemies with 3959 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 41: Widely swings a weapon to attack nearby enemies with 4034 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 42: Widely swings a weapon to attack nearby enemies with 4107 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 43: Widely swings a weapon to attack nearby enemies with 4176 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
+	<skill id="814" toLevel="9" name="Full Swing">
+		<!-- Level 1: A powerful strike with the two-handed sword. Character attacks nearby targets. Power 2424. Ignores Shield Defense. -->
+		<!-- Level 2: A powerful strike with the two-handed sword. Character attacks nearby targets. Power 2485. Ignores Shield Defense. -->
+		<!-- Level 3: A powerful strike with the two-handed sword. Character attacks nearby targets. Power 2545. Ignores Shield Defense. -->
+		<!-- Level 4: A powerful strike with the two-handed sword. Character attacks nearby targets. Power 2604. Ignores Shield Defense. -->
+		<!-- Level 5: A powerful strike with the two-handed sword. Character attacks nearby targets. Power 2660. Ignores Shield Defense. -->
+		<!-- Level 6: A powerful strike with the two-handed sword. Character attacks nearby targets. Power 2716. Ignores Shield Defense. -->
+		<!-- Level 7: A powerful strike with the two-handed sword. Character attacks nearby targets. Power 2771. Ignores Shield Defense. -->
+		<!-- Level 8: A powerful strike with the two-handed sword. Character attacks nearby targets. Power 2823. Ignores Shield Defense. -->
+		<!-- Level 9: A powerful strike with the two-handed sword. Character attacks nearby targets. Power 2874. Ignores Shield Defense. -->
 		<icon>icon.skill0814</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
-		<affectLimit>6-12</affectLimit>
+		<affectLimit>5-12</affectLimit>
 		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>200</affectRange>
+		<affectRange>150</affectRange>
 		<affectScope>POINT_BLANK</affectScope>
-		<coolTime>733</coolTime>
+		<basicProperty>PHYSICAL</basicProperty>
+		<coolTime>730</coolTime>
 		<effectPoint>
-			<value level="1">-208</value>
-			<value level="2">-213</value>
-			<value level="3">-218</value>
-			<value level="4">-223</value>
-			<value level="5">-228</value>
-			<value level="6">-233</value>
-			<value level="7">-237</value>
-			<value level="8">-242</value>
-			<value level="9">-247</value>
-			<value level="10">-252</value>
-			<value level="11">-257</value>
-			<value level="12">-261</value>
-			<value level="13">-266</value>
-			<value level="14">-271</value>
-			<value level="15">-275</value>
-			<value level="16">-279</value>
-			<value level="17">-284</value>
-			<value level="18">-288</value>
-			<value level="19">-292</value>
-			<value level="20">-296</value>
-			<value level="21">-300</value>
-			<value level="22">-304</value>
-			<value level="23">-307</value>
-			<value level="24">-311</value>
-			<value level="25">-314</value>
-			<value level="26">-317</value>
-			<value level="27">-320</value>
-			<value level="28">-323</value>
-			<value level="29">-326</value>
-			<value level="30">-328</value>
-			<value level="31">-331</value>
-			<value level="32">-333</value>
-			<value level="33">-335</value>
-			<value level="34">-337</value>
-			<value level="35">-338</value>
-			<value level="36">-340</value>
-			<value level="37">-341</value>
-			<value level="38">-342</value>
-			<value level="39">-343</value>
-			<value level="40">-344</value>
-			<value level="41">-345</value>
-			<value level="42">-346</value>
-			<value level="43">-347</value>
+			<value level="1">-1160</value>
+			<value level="2">-1175</value>
+			<value level="3">-1190</value>
+			<value level="4">-1205</value>
+			<value level="5">-1220</value>
+			<value level="6">-1235</value>
+			<value level="7">-1250</value>
+			<value level="8">-1265</value>
+			<value level="9">-1280</value>
 		</effectPoint>
-		<hitTime>1067</hitTime>
-		<magicCriticalRate>5</magicCriticalRate>
+		<hitTime>1000</hitTime>
+		<isMagic>0</isMagic>
 		<magicLevel>
-			<value level="1">43</value>
-			<value level="2">44</value>
-			<value level="3">45</value>
-			<value level="4">46</value>
-			<value level="5">47</value>
-			<value level="6">48</value>
-			<value level="7">49</value>
-			<value level="8">50</value>
-			<value level="9">51</value>
-			<value level="10">52</value>
-			<value level="11">53</value>
-			<value level="12">54</value>
-			<value level="13">55</value>
-			<value level="14">56</value>
-			<value level="15">57</value>
-			<value level="16">58</value>
-			<value level="17">59</value>
-			<value level="18">60</value>
-			<value level="19">61</value>
-			<value level="20">62</value>
-			<value level="21">63</value>
-			<value level="22">64</value>
-			<value level="23">65</value>
-			<value level="24">66</value>
-			<value level="25">67</value>
-			<value level="26">68</value>
-			<value level="27">69</value>
-			<value level="28">70</value>
-			<value level="29">71</value>
-			<value level="30">72</value>
-			<value level="31">73</value>
-			<value level="32">74</value>
-			<value level="33">75</value>
-			<value level="34">76</value>
-			<value level="35">77</value>
-			<value level="36">78</value>
-			<value level="37">79</value>
-			<value level="38">80</value>
-			<value level="39">81</value>
-			<value level="40">82</value>
-			<value level="41">83</value>
-			<value level="42">84</value>
-			<value level="43">85</value>
+			<value level="1">76</value>
+			<value level="2">77</value>
+			<value level="3">78</value>
+			<value level="4">79</value>
+			<value level="5">80</value>
+			<value level="6">81</value>
+			<value level="7">82</value>
+			<value level="8">83</value>
+			<value level="9">84</value>
 		</magicLevel>
 		<mpConsume>
-			<value level="1">41</value>
-			<value level="2">42</value>
-			<value level="3">43</value>
-			<value level="4">44</value>
-			<value level="5">46</value>
-			<value level="6">47</value>
-			<value level="7">48</value>
-			<value level="8">50</value>
-			<value level="9">50</value>
-			<value level="10">51</value>
-			<value level="11">52</value>
-			<value level="12">53</value>
-			<value level="13">55</value>
-			<value level="14">56</value>
-			<value level="15">57</value>
-			<value level="16">58</value>
-			<value level="17">60</value>
-			<value level="18">61</value>
-			<value level="19">61</value>
-			<value level="20">62</value>
-			<value level="21">63</value>
-			<value level="22">65</value>
-			<value level="23">66</value>
-			<value level="24">67</value>
-			<value level="25">68</value>
-			<value level="26">69</value>
-			<value level="27">70</value>
-			<value level="28">71</value>
-			<value level="29">72</value>
-			<value level="30">73</value>
-			<value level="31">74</value>
-			<value level="32">75</value>
-			<value level="33">76</value>
-			<value level="34">77</value>
-			<value level="35">78</value>
-			<value level="36">78</value>
-			<value level="37">79</value>
-			<value level="38">80</value>
-			<value level="39">80</value>
-			<value level="40">81</value>
-			<value level="41">82</value>
-			<value level="42">82</value>
-			<value level="43">83</value>
+			<value level="1">85</value>
+			<value level="2">86</value>
+			<value level="3">87</value>
+			<value level="4">88</value>
+			<value level="5">89</value>
+			<value level="6">91</value>
+			<value level="7">92</value>
+			<value level="8">93</value>
+			<value level="9">94</value>
 		</mpConsume>
-		<reuseDelay>11000</reuseDelay>
+		<reuseDelay>3000</reuseDelay>
 		<conditions>
 			<condition name="Op2hWeapon">
 				<weaponType>
 					<item>SWORD</item>
-					<item>BLUNT</item>
 				</weaponType>
 			</condition>
 		</conditions>
 		<effects>
 			<effect name="PhysicalDamage">
 				<power>
-					<value level="1">893</value>
-					<value level="2">945</value>
-					<value level="3">998</value>
-					<value level="4">1054</value>
-					<value level="5">1112</value>
-					<value level="6">1172</value>
-					<value level="7">1234</value>
-					<value level="8">1298</value>
-					<value level="9">1365</value>
-					<value level="10">1433</value>
-					<value level="11">1503</value>
-					<value level="12">1575</value>
-					<value level="13">1649</value>
-					<value level="14">1725</value>
-					<value level="15">1803</value>
-					<value level="16">1882</value>
-					<value level="17">1963</value>
-					<value level="18">2045</value>
-					<value level="19">2129</value>
-					<value level="20">2214</value>
-					<value level="21">2301</value>
-					<value level="22">2388</value>
-					<value level="23">2476</value>
-					<value level="24">2565</value>
-					<value level="25">2655</value>
-					<value level="26">2745</value>
-					<value level="27">2836</value>
-					<value level="28">2927</value>
-					<value level="29">3018</value>
-					<value level="30">3108</value>
-					<value level="31">3198</value>
-					<value level="32">3288</value>
-					<value level="33">3376</value>
-					<value level="34">3464</value>
-					<value level="35">3551</value>
-					<value level="36">3636</value>
-					<value level="37">3720</value>
-					<value level="38">3801</value>
-					<value level="39">3881</value>
-					<value level="40">3959</value>
-					<value level="41">4034</value>
-					<value level="42">4107</value>
-					<value level="43">4176</value>
+					<value level="1">2424</value>
+					<value level="2">2485</value>
+					<value level="3">2545</value>
+					<value level="4">2604</value>
+					<value level="5">2660</value>
+					<value level="6">2716</value>
+					<value level="7">2771</value>
+					<value level="8">2823</value>
+					<value level="9">2874</value>
 				</power>
 				<ignoreShieldDefence>true</ignoreShieldDefence>
 				<criticalChance>15</criticalChance>
-				<overHit>true</overHit>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="815" toLevel="43" name="Blade Hurricane">
-		<!-- Level 1: Attacks nearby enemies with 893 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 2: Attacks nearby enemies with 945 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 3: Attacks nearby enemies with 998 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 4: Attacks nearby enemies with 1054 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 5: Attacks nearby enemies with 1112 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 6: Attacks nearby enemies with 1172 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 7: Attacks nearby enemies with 1234 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 8: Attacks nearby enemies with 1298 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 9: Attacks nearby enemies with 1365 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 10: Attacks nearby enemies with 1433 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 11: Attacks nearby enemies with 1503 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 12: Attacks nearby enemies with 1575 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 13: Attacks nearby enemies with 1649 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 14: Attacks nearby enemies with 1725 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 15: Attacks nearby enemies with 1803 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 16: Attacks nearby enemies with 1882 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 17: Attacks nearby enemies with 1963 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 18: Attacks nearby enemies with 2045 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 19: Attacks nearby enemies with 2129 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 20: Attacks nearby enemies with 2214 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 21: Attacks nearby enemies with 2301 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 22: Attacks nearby enemies with 2388 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 23: Attacks nearby enemies with 2476 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 24: Attacks nearby enemies with 2565 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 25: Attacks nearby enemies with 2655 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 26: Attacks nearby enemies with 2745 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 27: Attacks nearby enemies with 2836 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 28: Attacks nearby enemies with 2927 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 29: Attacks nearby enemies with 3018 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 30: Attacks nearby enemies with 3108 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 31: Attacks nearby enemies with 3198 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 32: Attacks nearby enemies with 3288 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 33: Attacks nearby enemies with 3376 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 34: Attacks nearby enemies with 3464 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 35: Attacks nearby enemies with 3551 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 36: Attacks nearby enemies with 3636 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 37: Attacks nearby enemies with 3720 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 38: Attacks nearby enemies with 3801 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 39: Attacks nearby enemies with 3881 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 40: Attacks nearby enemies with 3959 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 41: Attacks nearby enemies with 4034 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 42: Attacks nearby enemies with 4107 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 43: Attacks nearby enemies with 4176 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<icon>icon.skill0815</icon>
+		<!-- Attacks nearby enemies with $s1 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Critical. Over-hit. -->
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectLimit>6-12</affectLimit>
@@ -854,50 +462,7 @@
 		</effects>
 	</skill>
 	<skill id="816" toLevel="43" name="Cleave">
-		<!-- Level 1: Inflicts a powerful blow on the enemy with 992 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 2: Inflicts a powerful blow on the enemy with 1049 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 3: Inflicts a powerful blow on the enemy with 1109 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 4: Inflicts a powerful blow on the enemy with 1171 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 5: Inflicts a powerful blow on the enemy with 1236 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 6: Inflicts a powerful blow on the enemy with 1302 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 7: Inflicts a powerful blow on the enemy with 1371 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 8: Inflicts a powerful blow on the enemy with 1443 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 9: Inflicts a powerful blow on the enemy with 1516 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 10: Inflicts a powerful blow on the enemy with 1592 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 11: Inflicts a powerful blow on the enemy with 1670 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 12: Inflicts a powerful blow on the enemy with 1750 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 13: Inflicts a powerful blow on the enemy with 1832 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 14: Inflicts a powerful blow on the enemy with 1917 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 15: Inflicts a powerful blow on the enemy with 2003 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 16: Inflicts a powerful blow on the enemy with 2091 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 17: Inflicts a powerful blow on the enemy with 2181 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 18: Inflicts a powerful blow on the enemy with 2272 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 19: Inflicts a powerful blow on the enemy with 2366 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 20: Inflicts a powerful blow on the enemy with 2460 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 21: Inflicts a powerful blow on the enemy with 2556 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 22: Inflicts a powerful blow on the enemy with 2653 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 23: Inflicts a powerful blow on the enemy with 2751 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 24: Inflicts a powerful blow on the enemy with 2850 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 25: Inflicts a powerful blow on the enemy with 2950 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 26: Inflicts a powerful blow on the enemy with 3050 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 27: Inflicts a powerful blow on the enemy with 3151 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 28: Inflicts a powerful blow on the enemy with 3252 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 29: Inflicts a powerful blow on the enemy with 3353 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 30: Inflicts a powerful blow on the enemy with 3453 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 31: Inflicts a powerful blow on the enemy with 3553 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 32: Inflicts a powerful blow on the enemy with 3653 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 33: Inflicts a powerful blow on the enemy with 3752 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 34: Inflicts a powerful blow on the enemy with 3849 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 35: Inflicts a powerful blow on the enemy with 3945 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 36: Inflicts a powerful blow on the enemy with 4040 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 37: Inflicts a powerful blow on the enemy with 4133 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 38: Inflicts a powerful blow on the enemy with 4224 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 39: Inflicts a powerful blow on the enemy with 4312 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 40: Inflicts a powerful blow on the enemy with 4399 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 41: Inflicts a powerful blow on the enemy with 4482 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 42: Inflicts a powerful blow on the enemy with 4563 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 43: Inflicts a powerful blow on the enemy with 4640 Power added to P. Atk. Requires a sword or blunt weapon to be equipped. Ignores Shield Defense. Over-hit. Critical. -->
-		<icon>icon.skill0816</icon>
+		<!-- Attack with $s1 Power added to P. Atk. Ignores Shield Defense. Requires a two-handed sword/ two-handed blunt to be equipped. Critical. Over-hit. -->
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -1106,50 +671,7 @@
 		</effects>
 	</skill>
 	<skill id="817" toLevel="43" name="Double Attack">
-		<!-- Level 1: Uses two swords to inflict a powerful blow on the enemy with 992 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 2: Uses two swords to inflict a powerful blow on the enemy with 1049 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 3: Uses two swords to inflict a powerful blow on the enemy with 1109 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 4: Uses two swords to inflict a powerful blow on the enemy with 1171 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 5: Uses two swords to inflict a powerful blow on the enemy with 1236 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 6: Uses two swords to inflict a powerful blow on the enemy with 1302 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 7: Uses two swords to inflict a powerful blow on the enemy with 1371 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 8: Uses two swords to inflict a powerful blow on the enemy with 1443 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 9: Uses two swords to inflict a powerful blow on the enemy with 1516 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 10: Uses two swords to inflict a powerful blow on the enemy with 1592 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 11: Uses two swords to inflict a powerful blow on the enemy with 1670 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 12: Uses two swords to inflict a powerful blow on the enemy with 1750 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 13: Uses two swords to inflict a powerful blow on the enemy with 1832 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 14: Uses two swords to inflict a powerful blow on the enemy with 1917 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 15: Uses two swords to inflict a powerful blow on the enemy with 2003 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 16: Uses two swords to inflict a powerful blow on the enemy with 2091 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 17: Uses two swords to inflict a powerful blow on the enemy with 2181 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 18: Uses two swords to inflict a powerful blow on the enemy with 2272 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 19: Uses two swords to inflict a powerful blow on the enemy with 2366 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 20: Uses two swords to inflict a powerful blow on the enemy with 2460 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 21: Uses two swords to inflict a powerful blow on the enemy with 2556 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 22: Uses two swords to inflict a powerful blow on the enemy with 2653 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 23: Uses two swords to inflict a powerful blow on the enemy with 2751 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 24: Uses two swords to inflict a powerful blow on the enemy with 2850 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 25: Uses two swords to inflict a powerful blow on the enemy with 2950 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 26: Uses two swords to inflict a powerful blow on the enemy with 3050 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 27: Uses two swords to inflict a powerful blow on the enemy with 3151 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 28: Uses two swords to inflict a powerful blow on the enemy with 3252 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 29: Uses two swords to inflict a powerful blow on the enemy with 3353 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 30: Uses two swords to inflict a powerful blow on the enemy with 3453 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 31: Uses two swords to inflict a powerful blow on the enemy with 3553 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 32: Uses two swords to inflict a powerful blow on the enemy with 3653 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 33: Uses two swords to inflict a powerful blow on the enemy with 3752 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 34: Uses two swords to inflict a powerful blow on the enemy with 3849 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 35: Uses two swords to inflict a powerful blow on the enemy with 3945 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 36: Uses two swords to inflict a powerful blow on the enemy with 4040 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 37: Uses two swords to inflict a powerful blow on the enemy with 4133 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 38: Uses two swords to inflict a powerful blow on the enemy with 4224 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 39: Uses two swords to inflict a powerful blow on the enemy with 4312 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 40: Uses two swords to inflict a powerful blow on the enemy with 4399 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 41: Uses two swords to inflict a powerful blow on the enemy with 4482 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 42: Uses two swords to inflict a powerful blow on the enemy with 4563 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<!-- Level 43: Uses two swords to inflict a powerful blow on the enemy with 4640 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Over-hit. Critical. -->
-		<icon>icon.skill0817</icon>
+		<!-- Attacks by powerful strike of dual sword with $s1 Power added to P. Atk. Requires a dual sword. Ignores Shield Defense. Critical. Over-hit. -->
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -1357,8 +879,7 @@
 		</effects>
 	</skill>
 	<skill id="818" toLevel="1" name="Evasion Counter">
-		<!-- During Evasion, counters by stunning the enemy and renders him senseless. -->
-		<icon>icon.skill0818</icon>
+		<!-- After successful P. Evasion has a chance to counter attack and stun the enemy. -->
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>74</magicLevel>
@@ -1373,8 +894,7 @@
 		</effects>
 	</skill>
 	<skill id="819" toLevel="1" name="Evasion Chance">
-		<!-- During Evasion, increases the rate of successfully striking the enemy's vital organs. -->
-		<icon>icon.skill0819</icon>
+		<!-- After successful P. Evasion, increases the rate of successfully striking the enemy's vital organs. -->
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>74</magicLevel>
@@ -1389,8 +909,7 @@
 		</effects>
 	</skill>
 	<skill id="820" toLevel="1" name="Evasion Haste">
-		<!-- During Evasion, increases your Atk. Spd. -->
-		<icon>icon.skill0820</icon>
+		<!-- During P. Evasion, increases your Atk. Spd. -->
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>74</magicLevel>
@@ -1404,24 +923,74 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="821" toLevel="1" name="Shadow Step">
-		<!-- Allows user to stealthily approach the enemy from behind. Target cancel is possible. -->
+	<skill id="821" toLevel="12" name="Shadow Step">
+		<!-- <<font color="FF8000">Teleport/ suppression skill</font>>. Instantly teleports behind target's back. Target's Speed -30% -->
 		<icon>icon.skill0821</icon>
-		<operateType>A1</operateType>
+		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>10</abnormalTime>
+		<abnormalType>SPEED_DOWN</abnormalType>
+		<activateRate>70</activateRate>
 		<affectScope>SINGLE</affectScope>
+		<basicProperty>PHYSICAL</basicProperty>
 		<castRange>600</castRange>
-		<coolTime>200</coolTime>
-		<effectPoint>-1</effectPoint>
+		<effectPoint>
+			<value level="1">-500</value>
+			<value level="2">-540</value>
+			<value level="3">-580</value>
+			<value level="4">-620</value>
+			<value level="5">-660</value>
+			<value level="6">-700</value>
+			<value level="7">-740</value>
+			<value level="8">-780</value>
+			<value level="9">-820</value>
+			<value level="10">-860</value>
+			<value level="11">-880</value>
+			<value level="12">-900</value>
+		</effectPoint>
 		<effectRange>1100</effectRange>
-		<hitTime>100</hitTime>
+		<hitTime>500</hitTime>
+		<isDebuff>true</isDebuff>
+		<lvlBonusRate>20</lvlBonusRate>
 		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>40</magicLevel>
-		<mpConsume>50</mpConsume>
-		<reuseDelay>75000</reuseDelay>
+		<magicLevel>
+			<value level="1">50</value>
+			<value level="2">54</value>
+			<value level="3">58</value>
+			<value level="4">62</value>
+			<value level="5">66</value>
+			<value level="6">70</value>
+			<value level="7">74</value>
+			<value level="8">78</value>
+			<value level="9">82</value>
+			<value level="10">86</value>
+			<value level="11">88</value>
+			<value level="12">90</value>
+		</magicLevel>
+		<mpConsume>
+			<value level="1">37</value>
+			<value level="2">41</value>
+			<value level="3">45</value>
+			<value level="4">48</value>
+			<value level="5">52</value>
+			<value level="6">56</value>
+			<value level="7">60</value>
+			<value level="8">63</value>
+			<value level="9">67</value>
+			<value level="10">71</value>
+			<value level="11">75</value>
+			<value level="12">80</value>
+		</mpConsume>
+		<reuseDelay>30000</reuseDelay>
+		<trait>ANOMALY</trait>
 		<effects>
 			<effect name="TeleportToTarget" />
 			<effect name="TargetCancel" />
+			<effect name="Speed">
+				<amount>-30</amount>
+				<mode>PER</mode>
+			</effect>
 		</effects>
 	</skill>
 	<skill id="822" toLevel="3" name="Repair Golem">
@@ -1469,9 +1038,9 @@
 		</effects>
 	</skill>
 	<skill id="823" toLevel="3" name="Strengthen Golem">
-		<!-- Level 1: Increases the summoned golem's P. Atk. by 8% and Atk. Spd. by 3% for 20 minutes. -->
-		<!-- Level 2: Increases the summoned golem's P. Atk. by 12% and Atk. Spd. by 6% for 20 minutes. -->
-		<!-- Level 3: Increases the summoned golem's P. Atk. by 15% and Atk. Spd. by 9% for 20 minutes. -->
+		<!-- Level 1: The effect is applied on servitors. P. Atk. +8%. Atk. Spd. +3% -->
+		<!-- Level 2: The effect is applied on servitors. P. Atk. +12%. Atk. Spd. +6% -->
+		<!-- Level 3: The effect is applied on servitors. P. Atk. +15%. P. Atk. +300. M. Atk. +300. Atk. Spd. +9%. Skill Power +3% -->
 		<icon>icon.skill0823</icon>
 		<operateType>A2</operateType>
 		<targetType>SUMMON</targetType>
@@ -1482,13 +1051,8 @@
 		<basicProperty>NONE</basicProperty>
 		<castRange>40</castRange>
 		<coolTime>500</coolTime>
-		<effectPoint>
-			<value level="1">408</value>
-			<value level="2">495</value>
-			<value level="3">549</value>
-		</effectPoint>
 		<effectRange>400</effectRange>
-		<hitTime>4000</hitTime>
+		<hitTime>2500</hitTime>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">43</value>
@@ -1500,7 +1064,7 @@
 			<value level="2">36</value>
 			<value level="3">42</value>
 		</mpConsume>
-		<reuseDelay>2000</reuseDelay>
+		<reuseDelay>10000</reuseDelay>
 		<targetConditions>
 			<condition name="TargetRace">
 				<race>CONSTRUCT</race>
@@ -1526,9 +1090,9 @@
 		</effects>
 	</skill>
 	<skill id="824" toLevel="3" name="Golem Reinforcement">
-		<!-- Level 1: For 20 minutes, equips a summoned golem with an additional armor plate to increase P. Def. by 8% and Max HP by 5%. -->
-		<!-- Level 2: For 20 minutes, equips a summoned golem with an additional armor plate to increase P. Def. by 12% and Max HP by 8%. -->
-		<!-- Level 3: For 20 minutes, equips a summoned golem with an additional armor plate to increase P. Def. by 15% and Max HP by 10%. -->
+		<!-- Level 1: The effect is applied on servitors. P. Def. +8%. Max HP +5% -->
+		<!-- Level 2: The effect is applied on servitors. P. Def. +12%. Max HP +8% -->
+		<!-- Level 3: The effect is applied on servitors. P. Def. +15%. P. Def. +500. Max HP +10%. Skill MP Consumption -20% -->
 		<icon>icon.skill0824</icon>
 		<operateType>A2</operateType>
 		<targetType>SUMMON</targetType>
@@ -1539,13 +1103,9 @@
 		<basicProperty>NONE</basicProperty>
 		<castRange>40</castRange>
 		<coolTime>500</coolTime>
-		<effectPoint>
-			<value level="1">379</value>
-			<value level="2">467</value>
-			<value level="3">523</value>
-		</effectPoint>
+		<effectPoint>0</effectPoint>
 		<effectRange>400</effectRange>
-		<hitTime>4000</hitTime>
+		<hitTime>2500</hitTime>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
 			<value level="1">40</value>
@@ -1557,7 +1117,7 @@
 			<value level="2">44</value>
 			<value level="3">44</value>
 		</mpConsume>
-		<reuseDelay>2000</reuseDelay>
+		<reuseDelay>10000</reuseDelay>
 		<targetConditions>
 			<condition name="TargetRace">
 				<race>CONSTRUCT</race>
@@ -1583,8 +1143,7 @@
 		</effects>
 	</skill>
 	<skill id="825" toLevel="1" name="Sharpen Edge">
-		<!-- Sharpens a bladed weapon to increase P. Atk. by 5% and Critical Rate by 20% for 20 minutes. -->
-		<icon>icon.skill0825</icon>
+		<!-- Sharpens a bladed weapon to get P. Atk. +5% and P. Critical Rate +20% for 20 min. -->
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -1632,41 +1191,41 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="826" toLevel="1" name="Spike">
-		<!-- Adds Spike to the Blunt weapon to increase Attack by 5% and weighted value to Stun by 8% for 20 minutes. -->
+	<skill id="826" toLevel="2" name="Spike">
+		<!-- Level 1: M. Atk. +10%. P. Atk. +120. Shock Atk. Rate +15% -->
+		<!-- Level 2: M. Atk. +15%. P. Atk. +200. Shock Atk. Rate +20% -->
 		<icon>icon.skill0826</icon>
-		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1200</abnormalTime>
-		<abnormalType>DWARF_ATTACK_BUFF</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<castRange>400</castRange>
-		<coolTime>500</coolTime>
-		<effectPoint>467</effectPoint>
-		<effectRange>900</effectRange>
-		<hitTime>4000</hitTime>
+		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>49</magicLevel>
-		<mpConsume>44</mpConsume>
-		<reuseDelay>2000</reuseDelay>
+		<magicLevel>
+			<value level="1">49</value>
+			<value level="2">80</value>
+		</magicLevel>
 		<effects>
 			<effect name="AttackTrait">
-				<SHOCK>8</SHOCK>
+				<SHOCK>
+					<value level="1">15</value>
+					<value level="2">20</value>
+				</SHOCK>
+			</effect>
+			<effect name="MagicalAttack">
+				<amount>
+					<value level="1">10</value>
+					<value level="2">15</value>
+				</amount>
+				<mode>PER</mode>
 			</effect>
 			<effect name="PhysicalAttack">
-				<amount>5</amount>
-				<mode>PER</mode>
-				<weaponType>
-					<item>BLUNT</item>
-				</weaponType>
+				<amount>
+					<value level="1">120</value>
+					<value level="2">200</value>
+				</amount>
+				<mode>DIFF</mode>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="827" toLevel="1" name="Bowstring">
-		<!-- Enhances the string of a bow or crossbow to increase P. Atk. by 5% and range by 100 for 20 minute(s). -->
-		<icon>icon.skill0827</icon>
+		<!-- Enhances the string of a bow to get P. Atk. +5% and range +100 for 20 min. -->
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -1690,7 +1249,6 @@
 				<weaponType>
 					<item>BOW</item>
 					<item>CROSSBOW</item>
-					<item>TWOHANDCROSSBOW</item>
 				</weaponType>
 			</effect>
 			<effect name="PhysicalAttackRange">
@@ -1699,43 +1257,32 @@
 				<weaponType>
 					<item>BOW</item>
 					<item>CROSSBOW</item>
-					<item>TWOHANDCROSSBOW</item>
 				</weaponType>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="828" toLevel="1" name="Encase Armor">
-		<!-- Thickens the surface of heavy armor to increase P. Def. by 10% for 20 minute(s). -->
+	<skill id="828" toLevel="2" name="Encase Armor">
+		<!-- Level 1: P. Def. +100 -->
+		<!-- Level 2: P. Def. +200 -->
 		<icon>icon.skill0828</icon>
-		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1200</abnormalTime>
-		<abnormalType>DWARF_DEFENCE_BUFF</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<castRange>400</castRange>
-		<coolTime>500</coolTime>
-		<effectPoint>438</effectPoint>
-		<effectRange>900</effectRange>
-		<hitTime>4000</hitTime>
+		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>46</magicLevel>
-		<mpConsume>41</mpConsume>
-		<reuseDelay>2000</reuseDelay>
+		<magicLevel>
+			<value level="1">46</value>
+			<value level="2">78</value>
+		</magicLevel>
 		<effects>
 			<effect name="PhysicalDefence">
-				<amount>10</amount>
-				<mode>PER</mode>
-				<armorType>
-					<item>HEAVY</item>
-				</armorType>
+				<amount>
+					<value level="1">100</value>
+					<value level="2">200</value>
+				</amount>
+				<mode>DIFF</mode>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="829" toLevel="1" name="Hard Tanning">
-		<!-- Tans light armor to increase P. Def. by 5% and Evasion by 2 for 20 minutes. Cannot be used on pets. -->
-		<icon>icon.skill0829</icon>
+		<!-- Tans light armor to get P. Def. +5% and P. Evasion +2 for 20 min. Cannot be used on pets. -->
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -1770,8 +1317,7 @@
 		</effects>
 	</skill>
 	<skill id="830" toLevel="1" name="Embroider">
-		<!-- Embroiders a robe to increase P. Def. by 5% and MP Recovery Bonus by 2 for 20 minutes. -->
-		<icon>icon.skill0830</icon>
+		<!-- Embroiders a robe to get P. Def. +5% and MP Recovery Bonus +2 for 20 min. -->
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -1805,31 +1351,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="831" toLevel="1" name="Summon Merchant Golem">
-		<!-- Summons a trader association golem who can do basic transactions. No effect if used in the Dimensional Space. Consumes 5 D-grade Crystals when summoning. -->
-		<icon>icon.skill0831</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitTime>15000</hitTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<itemConsumeCount>5</itemConsumeCount>
-		<itemConsumeId>1458</itemConsumeId> <!-- Crystal (D-Grade) -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>52</magicLevel>
-		<mpConsume>122</mpConsume>
-		<reuseDelay>75000</reuseDelay>
-		<effects>
-			<effect name="SummonNpc">
-				<npcId>13128</npcId> <!-- Golem Trader -->
-				<npcCount>1</npcCount>
-				<despawnDelay>180000</despawnDelay>
-			</effect>
-		</effects>
-	</skill>
 	<skill id="832" toLevel="2" name="Fast Recovery">
 		<!-- Increases HP/ MP/ CP Recovery Bonus. -->
-		<icon>icon.skill0832</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>
@@ -1862,7 +1385,6 @@
 	</skill>
 	<skill id="833" toLevel="1" name="Body Reconstruction">
 		<!-- Recovers all HP by reconstructing your body. -->
-		<icon>icon.skill0833</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -1879,8 +1401,7 @@
 		</effects>
 	</skill>
 	<skill id="834" toLevel="1" name="Blood Pact">
-		<!-- Through a blood contract, increases party members' Max HP by 10% and HP Recovery Bonus by 10 for 2 minutes. -->
-		<icon>icon.skill0834</icon>
+		<!-- Through a blood contract, party members' Max HP +10% and HP Recovery Bonus +10 for 2 min. -->
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -1908,8 +1429,7 @@
 		</effects>
 	</skill>
 	<skill id="835" toLevel="4" name="Imbue Seed of Destruction">
-		<!-- Plants a Seed of Destruction in the enemy's body. The seed grows inside the body, sucking up the enemy's mana, and blocks the enemy's skill use when it becomes fully grown. Consumes 1 Dark Seed. -->
-		<icon>icon.skill0835</icon>
+		<!-- Plants a Seed of Destruction in the enemy's body. The seed grows inside the body, sucking up the enemy's mana, and blocks the enemy's skill use when it becomes fully grown. Consumes $s1 Dark Seed. -->
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>8</abnormalLevel>
@@ -1943,7 +1463,7 @@
 		<mpConsume>30</mpConsume>
 		<nextAction>ATTACK</nextAction>
 		<reuseDelay>15000</reuseDelay>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="ManaDamOverTime">
 				<power>
@@ -1967,37 +1487,8 @@
 			</effect>
 		</endEffects>
 	</skill>
-	<skill id="836" toLevel="3" name="Oblivion Trap">
-		<!-- Creates a trap that when triggered makes the enemy lose focus, potentially causing them to lose their target when attacking. -->
-		<icon>icon.skill0836</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<effectPoint>-1</effectPoint>
-		<hitTime>3000</hitTime>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>
-			<value level="1">64</value>
-			<value level="2">68</value>
-			<value level="3">72</value>
-		</magicLevel>
-		<mpConsume>40</mpConsume>
-		<mpInitialConsume>10</mpInitialConsume>
-		<reuseDelay>45000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<effects>
-			<effect name="SummonTrap">
-				<npcId>
-					<value level="1">13125</value>
-					<value level="2">13126</value>
-					<value level="3">13127</value>
-				</npcId>
-			</effect>
-		</effects>
-	</skill>
 	<skill id="837" toLevel="1" name="Painkiller">
-		<!-- For 8 seconds, becomes invincible, suppressing pain and not incurring damage. -->
-		<icon>icon.skill0837</icon>
+		<!-- For 8 sec., becomes invincible, suppressing pain and not incurring damage. -->
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -2022,19 +1513,10 @@
 				<type>BLOCK_MP</type>
 			</effect>
 			<effect name="DebuffBlock" />
-			<effect name="ResistDispelByCategory">
-				<amount>-100</amount>
-				<slot>ALL</slot>
-			</effect>
-			<effect name="ResistAbnormalByCategory">
-				<amount>-100</amount>
-				<slot>DEBUFF</slot>
-			</effect>
 		</effects>
 	</skill>
 	<skill id="838" toLevel="1" name="Switch Stance">
 		<!-- Switches from an attack stance to a basic stance. -->
-		<icon>icon.skilltransform2</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -2063,182 +1545,12 @@
 		<magicLevel>56</magicLevel>
 		<effects>
 			<effect name="DispelBySlot">
-				<dispel>TRANSFORM,-1</dispel>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="840" toLevel="1" name="Final Flying Form">
-		<!-- Transforms target into the final flying battle mode. Consumes 20 souls. -->
-		<icon>icon.skill0840</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>-1</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2500</hitTime>
-		<hpConsume>200</hpConsume>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>75</magicLevel>
-		<mpConsume>72</mpConsume>
-		<reuseDelay>10000</reuseDelay>
-		<soulMaxConsumeCount>20</soulMaxConsumeCount>
-		<specialLevel>-2</specialLevel>
-		<staticReuse>true</staticReuse>
-		<stayAfterDeath>true</stayAfterDeath>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>260</transformId>
-			</condition>
-			<condition name="SoulSaved">
-				<amount>20</amount>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>260</transformationId>
-			</effect>
-			<effect name="MagicalDefence">
-				<amount>-30</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PhysicalDefence">
-				<amount>-30</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="ReduceDropPenalty">
-				<exp>-90</exp>
-				<mode>PER</mode>
-			</effect>
-			<effect name="ReduceDropPenalty">
-				<exp>-90</exp>
-				<mode>PER</mode>
-				<type>PK</type>
-			</effect>
-			<effect name="ReduceDropPenalty">
-				<exp>-90</exp>
-				<mode>PER</mode>
-				<type>RAID</type>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="841" toLevel="1" name="Aura Bird - Falcon">
-		<!-- Mounts the Aura Bird - Falcon. -->
-		<icon>icon.skill0841</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>-1</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2500</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>75</magicLevel>
-		<mpConsume>72</mpConsume>
-		<reuseDelay>10000</reuseDelay>
-		<specialLevel>-2</specialLevel>
-		<staticReuse>true</staticReuse>
-		<stayAfterDeath>true</stayAfterDeath>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>8</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>8</transformationId>
-			</effect>
-			<effect name="MagicalDefence">
-				<amount>-30</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PhysicalDefence">
-				<amount>-30</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="ReduceDropPenalty">
-				<exp>-90</exp>
-				<mode>PER</mode>
-			</effect>
-			<effect name="ReduceDropPenalty">
-				<exp>-90</exp>
-				<mode>PER</mode>
-				<type>PK</type>
-			</effect>
-			<effect name="ReduceDropPenalty">
-				<exp>-90</exp>
-				<mode>PER</mode>
-				<type>RAID</type>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="842" toLevel="1" name="Aura Bird - Owl">
-		<!-- Mounts the Aura Bird - Owl. -->
-		<icon>icon.skill0842</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>-1</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2500</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>75</magicLevel>
-		<mpConsume>72</mpConsume>
-		<reuseDelay>10000</reuseDelay>
-		<specialLevel>-2</specialLevel>
-		<staticReuse>true</staticReuse>
-		<stayAfterDeath>true</stayAfterDeath>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>9</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>9</transformationId>
-			</effect>
-			<effect name="MagicalDefence">
-				<amount>-30</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PhysicalDefence">
-				<amount>-30</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="ReduceDropPenalty">
-				<exp>-90</exp>
-				<mode>PER</mode>
-			</effect>
-			<effect name="ReduceDropPenalty">
-				<exp>-90</exp>
-				<mode>PER</mode>
-				<type>PK</type>
-			</effect>
-			<effect name="ReduceDropPenalty">
-				<exp>-90</exp>
-				<mode>PER</mode>
-				<type>RAID</type>
+				<dispel>TRANSFORM,-1;SPECIAL_RIDE,1</dispel>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="843" toLevel="1" name="Shooting Star">
 		<!-- Fires a star fragment. Power 3422. -->
-		<icon>icon.skill0843</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -2269,7 +1581,6 @@
 		<itemConsumeId>2132</itemConsumeId> <!-- Gemstone B -->
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>-1</magicLevel>
-		<mpInitialConsume>30</mpInitialConsume>
 		<reuseDelay>600000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 		<conditions>
@@ -2288,7 +1599,8 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>-1</magicLevel>
-		<mpConsume>30</mpConsume>
+		<mpConsume>24</mpConsume>
+		<mpInitialConsume>6</mpInitialConsume>
 		<reuseDelay>600000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 	</skill>
@@ -2322,7 +1634,7 @@
 		</effects>
 	</skill>
 	<skill id="847" toLevel="1" name="Ward Transport">
-		<!-- With an opposing ward in hand, go back to your outpost and use this skill to move the ward back to your castle. -->
+		<!-- With an opposing banner in hand, go back to your outpost and use this skill to move the banner back to your castle. -->
 		<icon>icon.weapon_fort_flag_i00</icon>
 		<operateType>CA1</operateType>
 		<targetType>ADVANCE_BASE</targetType>
@@ -2339,8 +1651,7 @@
 		<reuseDelay>1000</reuseDelay>
 	</skill>
 	<skill id="848" toLevel="1" name="Gludio Territory Benefaction">
-		<!-- STR +1/ INT+1. -->
-		<icon>icon.weapon_fort_flag_i00</icon>
+		<!-- STR +1/ INT +1 -->
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -2356,8 +1667,7 @@
 		</effects>
 	</skill>
 	<skill id="849" toLevel="1" name="Dion Territory Benefaction">
-		<!-- DEX +1/ WIT +1. -->
-		<icon>icon.weapon_fort_flag_i00</icon>
+		<!-- DEX +1/ WIT +1 -->
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -2373,8 +1683,7 @@
 		</effects>
 	</skill>
 	<skill id="850" toLevel="1" name="Giran Territory Benefaction">
-		<!-- STR +1/ MEN +1. -->
-		<icon>icon.weapon_fort_flag_i00</icon>
+		<!-- STR +1/ MEN +1 -->
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -2390,8 +1699,7 @@
 		</effects>
 	</skill>
 	<skill id="851" toLevel="1" name="Oren Territory Benefaction">
-		<!-- CON +1/ MEN +1. -->
-		<icon>icon.weapon_fort_flag_i00</icon>
+		<!-- CON +1/ MEN +1 -->
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -2407,8 +1715,7 @@
 		</effects>
 	</skill>
 	<skill id="852" toLevel="1" name="Aden Territory Benefaction">
-		<!-- DEX +1/ MEN +1. -->
-		<icon>icon.weapon_fort_flag_i00</icon>
+		<!-- DEX +1/ MEN +1 -->
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -2424,8 +1731,7 @@
 		</effects>
 	</skill>
 	<skill id="853" toLevel="1" name="Innadril Territory Benefaction">
-		<!-- CON +1/ INT+1. -->
-		<icon>icon.weapon_fort_flag_i00</icon>
+		<!-- CON +1/ INT +1 -->
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -2441,8 +1747,7 @@
 		</effects>
 	</skill>
 	<skill id="854" toLevel="1" name="Goddard Territory Benefaction">
-		<!-- DEX +1/ INT+1. -->
-		<icon>icon.weapon_fort_flag_i00</icon>
+		<!-- DEX +1/ INT +1 -->
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -2458,8 +1763,7 @@
 		</effects>
 	</skill>
 	<skill id="855" toLevel="1" name="Rune Territory Benefaction">
-		<!-- STR +1/ WIT +1. -->
-		<icon>icon.weapon_fort_flag_i00</icon>
+		<!-- STR +1/ WIT +1 -->
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -2475,8 +1779,7 @@
 		</effects>
 	</skill>
 	<skill id="856" toLevel="1" name="Schuttgart Territory Benefaction">
-		<!-- CON +1/ WIT +1. -->
-		<icon>icon.weapon_fort_flag_i00</icon>
+		<!-- CON +1/ WIT +1 -->
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -2491,401 +1794,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="857" toLevel="1" name="Human Mercenary">
-		<!-- Transforms player into a human mercenary. -->
-		<icon>icon.skilltransform1</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2500</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>-2</magicLevel>
-		<mpConsume>31</mpConsume>
-		<reuseDelay>14400000</reuseDelay>
-		<specialLevel>-2</specialLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>201</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>10</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="858" toLevel="1" name="Elf Mercenary">
-		<!-- Transforms player into an Elf mercenary. -->
-		<icon>icon.skilltransform1</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2500</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>-2</magicLevel>
-		<mpConsume>31</mpConsume>
-		<reuseDelay>14400000</reuseDelay>
-		<specialLevel>-2</specialLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>201</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>11</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="859" toLevel="1" name="Dark Elf Mercenary">
-		<!-- Transforms player into a Dark Elf mercenary. -->
-		<icon>icon.skilltransform1</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2500</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>-2</magicLevel>
-		<mpConsume>31</mpConsume>
-		<reuseDelay>14400000</reuseDelay>
-		<specialLevel>-2</specialLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>201</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>12</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="860" toLevel="1" name="Orc Mercenary">
-		<!-- Transforms player into an Orc mercenary. -->
-		<icon>icon.skilltransform1</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2500</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>-2</magicLevel>
-		<mpConsume>31</mpConsume>
-		<reuseDelay>14400000</reuseDelay>
-		<specialLevel>-2</specialLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>201</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>13</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="861" toLevel="1" name="Dwarf Mercenary">
-		<!-- Transforms player into a Dwarf mercenary. -->
-		<icon>icon.skilltransform1</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2500</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>-2</magicLevel>
-		<mpConsume>31</mpConsume>
-		<reuseDelay>14400000</reuseDelay>
-		<specialLevel>-2</specialLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>201</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>14</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="862" toLevel="1" name="Kamael Mercenary">
-		<!-- Transforms player into a Kamael mercenary. -->
-		<icon>icon.skilltransform1</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2500</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>-2</magicLevel>
-		<mpConsume>31</mpConsume>
-		<reuseDelay>14400000</reuseDelay>
-		<specialLevel>-2</specialLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>201</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>15</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="863" toLevel="1" name="Royal Guard Captain">
-		<!-- Transforms player into a Royal Guard Captain. -->
-		<icon>icon.skilltransform1</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2500</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>-2</magicLevel>
-		<mpConsume>31</mpConsume>
-		<reuseDelay>14400000</reuseDelay>
-		<specialLevel>-2</specialLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>201</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>16</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="864" toLevel="1" name="Archer Captain">
-		<!-- Transforms player into an Archer Captain. -->
-		<icon>icon.skilltransform1</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2500</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>-2</magicLevel>
-		<mpConsume>31</mpConsume>
-		<reuseDelay>14400000</reuseDelay>
-		<specialLevel>-2</specialLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>201</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>17</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="865" toLevel="1" name="Wizard Captain">
-		<!-- Transforms player into a Wizard Captain. -->
-		<icon>icon.skilltransform1</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2500</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>-2</magicLevel>
-		<mpConsume>31</mpConsume>
-		<reuseDelay>14400000</reuseDelay>
-		<specialLevel>-2</specialLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>201</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>18</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="866" toLevel="1" name="Centurion">
-		<!-- Transforms player into a Centurion. -->
-		<icon>icon.skilltransform1</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2500</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>-2</magicLevel>
-		<mpConsume>31</mpConsume>
-		<reuseDelay>14400000</reuseDelay>
-		<specialLevel>-2</specialLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>201</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>19</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="867" toLevel="1" name="Knight Captain">
-		<!-- Transforms player into a Knight of Dawn. -->
-		<icon>icon.skilltransform1</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2500</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>-2</magicLevel>
-		<mpConsume>31</mpConsume>
-		<reuseDelay>14400000</reuseDelay>
-		<specialLevel>-2</specialLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>201</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>20</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="868" toLevel="1" name="Commander">
-		<!-- Transforms player into a Fortress Commander. -->
-		<icon>icon.skilltransform1</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2500</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>-2</magicLevel>
-		<mpConsume>31</mpConsume>
-		<reuseDelay>14400000</reuseDelay>
-		<specialLevel>-2</specialLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>201</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>21</transformationId>
-			</effect>
-		</effects>
-	</skill>
 	<skill id="869" toLevel="9" name="Mercenary Power Strike">
-		<!-- Level 1: Delivers a powerful blow that strikes the target with 2272 Power added to P. Atk. -->
-		<!-- Level 2: Delivers a powerful blow that strikes the target with 3252 Power added to P. Atk. -->
-		<!-- Level 3: Delivers a powerful blow that strikes the target with 4224 Power added to P. Atk. -->
-		<!-- Level 4: Delivers a powerful blow that strikes the target with 4312 Power added to P. Atk. -->
-		<!-- Level 5: Delivers a powerful blow that strikes the target with 4399 Power added to P. Atk. -->
-		<!-- Level 6: Delivers a powerful blow that strikes the target with 4482 Power added to P. Atk. -->
-		<!-- Level 7: Delivers a powerful blow that strikes the target with 4563 Power added to P. Atk. -->
-		<!-- Level 8: Delivers a powerful blow that strikes the target with 4640 Power added to P. Atk. -->
-		<!-- Level 9: Delivers a powerful blow that strikes the target with 4715 Power added to P. Atk. -->
-		<icon>icon.skill0003</icon>
+		<!-- Delivers a powerful blow that strikes the target with $s1 Power added to P. Atk. -->
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -2926,15 +1836,7 @@
 		</effects>
 	</skill>
 	<skill id="870" toLevel="8" name="Royal Guard Captain Power Strike">
-		<!-- Level 1: Delivers a powerful blow that strikes the target with 3252 Power added to P. Atk. -->
-		<!-- Level 2: Delivers a powerful blow that strikes the target with 4224 Power added to P. Atk. -->
-		<!-- Level 3: Delivers a powerful blow that strikes the target with 4312 Power added to P. Atk. -->
-		<!-- Level 4: Delivers a powerful blow that strikes the target with 4399 Power added to P. Atk. -->
-		<!-- Level 5: Delivers a powerful blow that strikes the target with 4482 Power added to P. Atk. -->
-		<!-- Level 6: Delivers a powerful blow that strikes the target with 4563 Power added to P. Atk. -->
-		<!-- Level 7: Delivers a powerful blow that strikes the target with 4640 Power added to P. Atk. -->
-		<!-- Level 8: Delivers a powerful blow that strikes the target with 4715 Power added to P. Atk. -->
-		<icon>icon.skill0003</icon>
+		<!-- Delivers a powerful blow that strikes the target with $s1 Power added to P. Atk. -->
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -2982,8 +1884,7 @@
 		</effects>
 	</skill>
 	<skill id="871" toLevel="1" name="Might">
-		<!-- Increases P. Atk. by 15% for 20 minutes -->
-		<icon>icon.skill1068</icon>
+		<!-- For 20 min., P. Atk. +15%. -->
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>3</abnormalLevel>
@@ -3009,15 +1910,7 @@
 		</effects>
 	</skill>
 	<skill id="872" toLevel="8" name="Archer Captain Power Shot">
-		<!-- Level 1: Uses a bow to attack a distant enemy with 4336 Power added to P. Atk. Over-hit. -->
-		<!-- Level 2: Uses a bow to attack a distant enemy with 5632 Power added to P. Atk. Over-hit. -->
-		<!-- Level 3: Uses a bow to attack a distant enemy with 5750 Power added to P. Atk. Over-hit. -->
-		<!-- Level 4: Uses a bow to attack a distant enemy with 5865 Power added to P. Atk. Over-hit. -->
-		<!-- Level 5: Uses a bow to attack a distant enemy with 5976 Power added to P. Atk. Over-hit. -->
-		<!-- Level 6: Uses a bow to attack a distant enemy with 6084 Power added to P. Atk. Over-hit. -->
-		<!-- Level 7: Uses a bow to attack a distant enemy with 6187 Power added to P. Atk. Over-hit. -->
-		<!-- Level 8: Uses a bow to attack a distant enemy with 6286 Power added to P. Atk. Over-hit. -->
-		<icon>icon.skill0056</icon>
+		<!-- Uses a bow to attack a distant enemy with $s1 power. Over-hit. -->
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -3065,8 +1958,7 @@
 		</effects>
 	</skill>
 	<skill id="873" toLevel="1" name="Rapid Shot">
-		<!-- Increases your own bow Atk. Spd by 12% for 20 minutes. -->
-		<icon>icon.skill0099</icon>
+		<!-- Bow Atk. Spd. +12% for 20 min. -->
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>2</abnormalLevel>
@@ -3091,15 +1983,7 @@
 		</effects>
 	</skill>
 	<skill id="874" toLevel="8" name="Wizard Captain Flame Strike">
-		<!-- Level 1: Launches a flaming swath of energy that inflicts Fire damage on the enemy with 68 Power. -->
-		<!-- Level 2: Launches a flaming swath of energy that inflicts Fire damage on the enemy with 78 Power. -->
-		<!-- Level 3: Launches a flaming swath of energy that inflicts Fire damage on the enemy with 78 Power. -->
-		<!-- Level 4: Launches a flaming swath of energy that inflicts Fire damage on the enemy with 79 Power. -->
-		<!-- Level 5: Launches a flaming swath of energy that inflicts Fire damage on the enemy with 80 Power. -->
-		<!-- Level 6: Launches a flaming swath of energy that inflicts Fire damage on the enemy with 81 Power. -->
-		<!-- Level 7: Launches a flaming swath of energy that inflicts Fire damage on the enemy with 81 Power. -->
-		<!-- Level 8: Launches a flaming swath of energy that inflicts Fire damage on the enemy with 82 Power. -->
-		<icon>icon.skill1181</icon>
+		<!-- Launches an exploding fireball that inflicts damage on the enemy with $s1 Power. -->
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
 		<affectLimit>5-12</affectLimit>
@@ -3161,8 +2045,7 @@
 		</effects>
 	</skill>
 	<skill id="875" toLevel="1" name="Empower">
-		<!-- Increases M. Atk. power by 75% for 20 minutes. -->
-		<icon>icon.skill1059</icon>
+		<!-- For 20 min., M. Atk. +75%. -->
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
 		<abnormalLevel>3</abnormalLevel>
@@ -3188,15 +2071,7 @@
 		</effects>
 	</skill>
 	<skill id="876" toLevel="8" name="Centurion Enuma Elish">
-		<!-- Level 1: Attacks the enemy using the mighty Sword of Creation with 4878 Power added to P. Atk. -->
-		<!-- Level 2: Attacks the enemy using the mighty Sword of Creation with 6335 Power added to P. Atk. -->
-		<!-- Level 3: Attacks the enemy using the mighty Sword of Creation with 6468 Power added to P. Atk. -->
-		<!-- Level 4: Attacks the enemy using the mighty Sword of Creation with 6598 Power added to P. Atk. -->
-		<!-- Level 5: Attacks the enemy using the mighty Sword of Creation with 6723 Power added to P. Atk. -->
-		<!-- Level 6: Attacks the enemy using the mighty Sword of Creation with 6844 Power added to P. Atk. -->
-		<!-- Level 7: Attacks the enemy using the mighty Sword of Creation with 6960 Power added to P. Atk. -->
-		<!-- Level 8: Attacks the enemy using the mighty Sword of Creation with 7072 Power added to P. Atk. -->
-		<icon>icon.skill0526</icon>
+		<!-- Attacks the enemy using the mighty Sword of Creation with $s1 Power added to P. Atk. -->
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
 		<affectLimit>5-12</affectLimit>
@@ -3249,8 +2124,7 @@
 		</effects>
 	</skill>
 	<skill id="877" toLevel="8" name="Centurion Disarm">
-		<!-- Disarms the enemy and prevents him from equipping a weapon for 5 seconds. -->
-		<icon>icon.skill0485</icon>
+		<!-- Disarms the enemy and prevents them from equipping a weapon for $s1 -->
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -3300,14 +2174,7 @@
 		</effects>
 	</skill>
 	<skill id="878" toLevel="7" name="Knight Captain Power Strike">
-		<!-- Level 1: Delivers a powerful blow that strikes the target with 5068 Power added to P. Atk. -->
-		<!-- Level 2: Delivers a powerful blow that strikes the target with 5175 Power added to P. Atk. -->
-		<!-- Level 3: Delivers a powerful blow that strikes the target with 5278 Power added to P. Atk. -->
-		<!-- Level 4: Delivers a powerful blow that strikes the target with 5379 Power added to P. Atk. -->
-		<!-- Level 5: Delivers a powerful blow that strikes the target with 5475 Power added to P. Atk. -->
-		<!-- Level 6: Delivers a powerful blow that strikes the target with 5568 Power added to P. Atk. -->
-		<!-- Level 7: Delivers a powerful blow that strikes the target with 5658 Power added to P. Atk. -->
-		<icon>icon.skill0003</icon>
+		<!-- Delivers a powerful blow that strikes the target with $s1 Power added to P. Atk. -->
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -3353,7 +2220,6 @@
 	</skill>
 	<skill id="879" toLevel="7" name="Knight Captain Curse Fear">
 		<!-- Causes your enemy to flee in fear. -->
-		<icon>icon.skill1169</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -3383,15 +2249,14 @@
 		<mpConsume>56</mpConsume>
 		<mpInitialConsume>14</mpInitialConsume>
 		<reuseDelay>3000</reuseDelay>
-		<trait>DERANGEMENT</trait>
+		<trait>FEAR</trait>
 		<effects>
 			<effect name="BlockControl" />
 			<effect name="Fear" />
 		</effects>
 	</skill>
 	<skill id="880" toLevel="1" name="Knight Captain Ultimate Defense">
-		<!-- For 30 sec., increases P. Def. by 3600, M. Def. by 2700 and Buff-canceling Attack Resistance by 80%. The player cannot move while the effect lasts. -->
-		<icon>icon.skill0110</icon>
+		<!-- For 30 sec., P. Def. +3600, M. Def. +2700, Buff Cancel Resistance +80%. Impossible to move while the effect is active. -->
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>2</abnormalLevel>
@@ -3424,14 +2289,7 @@
 		</effects>
 	</skill>
 	<skill id="881" toLevel="7" name="Commander Twister">
-		<!-- Level 1: Creates a powerful cyclone that inflicts Wind damage on the enemy. 116 Power. -->
-		<!-- Level 2: Creates a powerful cyclone that inflicts Wind damage on the enemy. 117 Power. -->
-		<!-- Level 3: Creates a powerful cyclone that inflicts Wind damage on the enemy. 119 Power. -->
-		<!-- Level 4: Creates a powerful cyclone that inflicts Wind damage on the enemy. 120 Power. -->
-		<!-- Level 5: Creates a powerful cyclone that inflicts Wind damage on the enemy. 121 Power. -->
-		<!-- Level 6: Creates a powerful cyclone that inflicts Wind damage on the enemy. 122 Power. -->
-		<!-- Level 7: Creates a powerful cyclone that inflicts Wind damage on the enemy. 123 Power. -->
-		<icon>icon.skill1178</icon>
+		<!-- Creates a powerful cyclone that inflicts damage on the enemy. $s1 Power. -->
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -3479,14 +2337,7 @@
 		</effects>
 	</skill>
 	<skill id="882" toLevel="7" name="Commander Blaze">
-		<!-- Level 1: Ignites your body. Power 116. -->
-		<!-- Level 2: Ignites your body. Power 117. -->
-		<!-- Level 3: Ignites your body. Power 119. -->
-		<!-- Level 4: Ignites your body. Power 120. -->
-		<!-- Level 5: Ignites your body. Power 121. -->
-		<!-- Level 6: Ignites your body. Power 122. -->
-		<!-- Level 7: Ignites your body. Power 123. -->
-		<icon>icon.skill1220</icon>
+		<!-- Ignites your body. Power $s1 -->
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -3533,8 +2384,7 @@
 		</effects>
 	</skill>
 	<skill id="883" toLevel="7" name="Commander Seal of Binding">
-		<!-- Holds nearby enemies for 30 seconds. -->
-		<icon>icon.skill1208</icon>
+		<!-- Immobilizes nearby enemies for $s1 -->
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -3575,7 +2425,6 @@
 	</skill>
 	<skill id="884" toLevel="11" name="Air Assault">
 		<!-- Moves forward quickly and inflicts damage on nearby enemies. -->
-		<icon>icon.skill_transform_etc</icon>
 		<operateType>DA1</operateType>
 		<targetType>ENEMY</targetType>
 		<affectRange>100</affectRange>
@@ -3613,58 +2462,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="885" toLevel="1" name="Air Blink">
-		<!-- Momentarily inflicts damage on nearby enemies, then teleports you behind your targeted enemy. -->
-		<icon>icon.skill_transform_etc</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectLimit>6-12</affectLimit>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>150</affectRange>
-		<affectScope>POINT_BLANK</affectScope>
-		<coolTime>200</coolTime>
-		<effectPoint>-659</effectPoint>
-		<hitTime>100</hitTime>
-		<isDebuff>true</isDebuff>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>75</magicLevel>
-		<mpConsume>100</mpConsume>
-		<reuseDelay>23000</reuseDelay>
-		<conditions>
-			<condition name="OpBlink">
-				<direction>BACK</direction>
-				<range>1000</range>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>100</power>
-			</effect>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
-		</effects>
-		<selfEffects>
-			<effect name="Blink">
-				<!-- Teleport to Back -->
-				<angle>0</angle>
-				<range>500</range>
-			</effect>
-		</selfEffects>
-	</skill>
 	<skill id="886" toLevel="11" name="Air Shock Bomb">
-		<!-- Level 1: Deals damage and shock to the target to inflict Stun momentarily. Momentarily immobile due to the Stun effect. 2251 power. -->
-		<!-- Level 2: Deals damage and shock to the target to inflict Stun momentarily. Momentarily immobile due to the Stun effect. 2310 power. -->
-		<!-- Level 3: Deals damage and shock to the target to inflict Stun momentarily. Momentarily immobile due to the Stun effect. 2367 power. -->
-		<!-- Level 4: Deals damage and shock to the target to inflict Stun momentarily. Momentarily immobile due to the Stun effect. 2424 power. -->
-		<!-- Level 5: Deals damage and shock to the target to inflict Stun momentarily. Momentarily immobile due to the Stun effect. 2480 power. -->
-		<!-- Level 6: Deals damage and shock to the target to inflict Stun momentarily. Momentarily immobile due to the Stun effect. 2534 power. -->
-		<!-- Level 7: Deals damage and shock to the target to inflict Stun momentarily. Momentarily immobile due to the Stun effect. 2588 power. -->
-		<!-- Level 8: Deals damage and shock to the target to inflict Stun momentarily. Momentarily immobile due to the Stun effect. 2639 power. -->
-		<!-- Level 9: Deals damage and shock to the target to inflict Stun momentarily. Momentarily immobile due to the Stun effect. 2690 power. -->
-		<!-- Level 10: Deals damage and shock to the target to inflict Stun momentarily. Momentarily immobile due to the Stun effect. 2738 power. -->
-		<!-- Level 11: Deals damage and shock to the target to inflict Stun momentarily. Momentarily immobile due to the Stun effect. 2784 power. -->
-		<icon>icon.skill_transform_debuff</icon>
+		<!-- Damages and stuns the target with $s1 Power, momentarily preventing movement. -->
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -3738,23 +2537,12 @@
 				</power>
 			</effect>
 			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
+				<allowedSkills>10279;10517;11264;11093;1904;1912;13314;13542;30010;30018;30516;461;35016;35045</allowedSkills>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="887" toLevel="11" name="Sky Clutch">
-		<!-- Level 1: Inflicts damage and simultaneously holds the targeted enemy with 110 Power. Only one root effect can be used at a time. -->
-		<!-- Level 2: Inflicts damage and simultaneously holds the targeted enemy with 111 Power. Only one root effect can be used at a time. -->
-		<!-- Level 3: Inflicts damage and simultaneously holds the targeted enemy with 112 Power. Only one root effect can be used at a time. -->
-		<!-- Level 4: Inflicts damage and simultaneously holds the targeted enemy with 114 Power. Only one root effect can be used at a time. -->
-		<!-- Level 5: Inflicts damage and simultaneously holds the targeted enemy with 115 Power. Only one root effect can be used at a time. -->
-		<!-- Level 6: Inflicts damage and simultaneously holds the targeted enemy with 116 Power. Only one root effect can be used at a time. -->
-		<!-- Level 7: Inflicts damage and simultaneously holds the targeted enemy with 117 Power. Only one root effect can be used at a time. -->
-		<!-- Level 8: Inflicts damage and simultaneously holds the targeted enemy with 119 Power. Only one root effect can be used at a time. -->
-		<!-- Level 9: Inflicts damage and simultaneously holds the targeted enemy with 120 Power. Only one root effect can be used at a time. -->
-		<!-- Level 10: Inflicts damage and simultaneously holds the targeted enemy with 121 Power. Only one root effect can be used at a time. -->
-		<!-- Level 11: Inflicts damage and simultaneously holds the targeted enemy with 122 Power. Only one root effect can be used at a time. -->
-		<icon>icon.skill_transform_debuff</icon>
+		<!-- Inflicts damage and simultaneously holds the targeted enemy with $s1 Power. Only one root effect can be used at a time. -->
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -3832,18 +2620,7 @@
 		</effects>
 	</skill>
 	<skill id="888" toLevel="11" name="Energy Storm">
-		<!-- Level 1: Delivers a powerful strike with 3752 Power. -->
-		<!-- Level 2: Delivers a powerful strike with 3849 Power. -->
-		<!-- Level 3: Delivers a powerful strike with 3945 Power. -->
-		<!-- Level 4: Delivers a powerful strike with 4040 Power. -->
-		<!-- Level 5: Delivers a powerful strike with 4133 Power. -->
-		<!-- Level 6: Delivers a powerful strike with 4224 Power. -->
-		<!-- Level 7: Delivers a powerful strike with 4312 Power. -->
-		<!-- Level 8: Delivers a powerful strike with 4399 Power. -->
-		<!-- Level 9: Delivers a powerful strike with 4482 Power. -->
-		<!-- Level 10: Delivers a powerful strike with 4563 Power. -->
-		<!-- Level 11: Delivers a powerful strike with 4640 Power. -->
-		<icon>icon.skill_transform_etc</icon>
+		<!-- Delivers a powerful strike with $s1 Power. -->
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -3910,18 +2687,7 @@
 		</effects>
 	</skill>
 	<skill id="889" toLevel="11" name="Energy Storm">
-		<!-- Level 1: Delivers a powerful strike with 3752 Power. -->
-		<!-- Level 2: Delivers a powerful strike with 3849 Power. -->
-		<!-- Level 3: Delivers a powerful strike with 3945 Power. -->
-		<!-- Level 4: Delivers a powerful strike with 4040 Power. -->
-		<!-- Level 5: Delivers a powerful strike with 4133 Power. -->
-		<!-- Level 6: Delivers a powerful strike with 4224 Power. -->
-		<!-- Level 7: Delivers a powerful strike with 4312 Power. -->
-		<!-- Level 8: Delivers a powerful strike with 4399 Power. -->
-		<!-- Level 9: Delivers a powerful strike with 4482 Power. -->
-		<!-- Level 10: Delivers a powerful strike with 4563 Power. -->
-		<!-- Level 11: Delivers a powerful strike with 4640 Power. -->
-		<icon>icon.skill_transform_etc</icon>
+		<!-- Delivers a powerful strike with $s1 Power. -->
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -3988,18 +2754,7 @@
 		</effects>
 	</skill>
 	<skill id="890" toLevel="11" name="Prodigious Flare">
-		<!-- Level 1: Delivers a powerful strike with 5627 Power. -->
-		<!-- Level 2: Delivers a powerful strike with 5773 Power. -->
-		<!-- Level 3: Delivers a powerful strike with 5918 Power. -->
-		<!-- Level 4: Delivers a powerful strike with 6060 Power. -->
-		<!-- Level 5: Delivers a powerful strike with 6199 Power. -->
-		<!-- Level 6: Delivers a powerful strike with 6335 Power. -->
-		<!-- Level 7: Delivers a powerful strike with 6468 Power. -->
-		<!-- Level 8: Delivers a powerful strike with 6598 Power. -->
-		<!-- Level 9: Delivers a powerful strike with 6723 Power. -->
-		<!-- Level 10: Delivers a powerful strike with 6844 Power. -->
-		<!-- Level 11: Delivers a powerful strike with 6960 Power. -->
-		<icon>icon.skill_transform_s_attack</icon>
+		<!-- Delivers a powerful strike with $s1 Power. -->
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -4066,18 +2821,7 @@
 		</effects>
 	</skill>
 	<skill id="891" toLevel="11" name="Energy Shot">
-		<!-- Level 1: Inflicts a powerful ranged attack with 88 Power. -->
-		<!-- Level 2: Inflicts a powerful ranged attack with 89 Power. -->
-		<!-- Level 3: Inflicts a powerful ranged attack with 90 Power. -->
-		<!-- Level 4: Inflicts a powerful ranged attack with 91 Power. -->
-		<!-- Level 5: Inflicts a powerful ranged attack with 92 Power. -->
-		<!-- Level 6: Inflicts a powerful ranged attack with 93 Power. -->
-		<!-- Level 7: Inflicts a powerful ranged attack with 94 Power. -->
-		<!-- Level 8: Inflicts a powerful ranged attack with 95 Power. -->
-		<!-- Level 9: Inflicts a powerful ranged attack with 96 Power. -->
-		<!-- Level 10: Inflicts a powerful ranged attack with 97 Power. -->
-		<!-- Level 11: Inflicts a powerful ranged attack with 98 Power. -->
-		<icon>icon.skill_transform_etc</icon>
+		<!-- Inflicts a powerful ranged attack with $s1 Power. -->
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -4145,18 +2889,7 @@
 		</effects>
 	</skill>
 	<skill id="892" toLevel="11" name="Energy Shot">
-		<!-- Level 1: Inflicts a powerful ranged attack with 131 Power. -->
-		<!-- Level 2: Inflicts a powerful ranged attack with 133 Power. -->
-		<!-- Level 3: Inflicts a powerful ranged attack with 135 Power. -->
-		<!-- Level 4: Inflicts a powerful ranged attack with 136 Power. -->
-		<!-- Level 5: Inflicts a powerful ranged attack with 138 Power. -->
-		<!-- Level 6: Inflicts a powerful ranged attack with 139 Power. -->
-		<!-- Level 7: Inflicts a powerful ranged attack with 141 Power. -->
-		<!-- Level 8: Inflicts a powerful ranged attack with 142 Power. -->
-		<!-- Level 9: Inflicts a powerful ranged attack with 144 Power. -->
-		<!-- Level 10: Inflicts a powerful ranged attack with 145 Power. -->
-		<!-- Level 11: Inflicts a powerful ranged attack with 146 Power. -->
-		<icon>icon.skill_transform_etc</icon>
+		<!-- Inflicts a powerful ranged attack with $s1 Power. -->
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -4224,18 +2957,7 @@
 		</effects>
 	</skill>
 	<skill id="893" toLevel="11" name="Concentrated Energy Shot">
-		<!-- Level 1: Gathers strength to inflict a powerful ranged attack with 197 Power. -->
-		<!-- Level 2: Gathers strength to inflict a powerful ranged attack with 199 Power. -->
-		<!-- Level 3: Gathers strength to inflict a powerful ranged attack with 202 Power. -->
-		<!-- Level 4: Gathers strength to inflict a powerful ranged attack with 204 Power. -->
-		<!-- Level 5: Gathers strength to inflict a powerful ranged attack with 206 Power. -->
-		<!-- Level 6: Gathers strength to inflict a powerful ranged attack with 209 Power. -->
-		<!-- Level 7: Gathers strength to inflict a powerful ranged attack with 211 Power. -->
-		<!-- Level 8: Gathers strength to inflict a powerful ranged attack with 213 Power. -->
-		<!-- Level 9: Gathers strength to inflict a powerful ranged attack with 215 Power. -->
-		<!-- Level 10: Gathers strength to inflict a powerful ranged attack with 217 Power. -->
-		<!-- Level 11: Gathers strength to inflict a powerful ranged attack with 219 Power. -->
-		<icon>icon.skill_transform_s_attack</icon>
+		<!-- Gathers strength to inflict a powerful ranged attack with $s1 Power. -->
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -4304,7 +3026,6 @@
 	</skill>
 	<skill id="894" toLevel="1" name="Exhilarate">
 		<!-- Increases your overall attack abilities. -->
-		<icon>icon.skill_transform_buff</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -4339,7 +3060,6 @@
 	</skill>
 	<skill id="895" toLevel="1" name="Exhilarate">
 		<!-- Increases your overall attack abilities. -->
-		<icon>icon.skill_transform_buff</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -4384,14 +3104,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="896" toLevel="6" name="Rolling Step">
-		<!-- Level 1: Delivers a powerful strike with 9503 Power. -->
-		<!-- Level 2: Delivers a powerful strike with 9702 Power. -->
-		<!-- Level 3: Delivers a powerful strike with 9896 Power. -->
-		<!-- Level 4: Delivers a powerful strike with 10084 Power. -->
-		<!-- Level 5: Delivers a powerful strike with 10266 Power. -->
-		<!-- Level 6: Delivers a powerful strike with 10440 Power. -->
-		<icon>icon.skill_transform_etc</icon>
+	<skill id="896" toLevel="6" name="Rolling Attack">
+		<!-- Delivers a powerful strike with $s1 Power. -->
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -4451,13 +3165,7 @@
 		</pvpEffects>
 	</skill>
 	<skill id="897" toLevel="6" name="Double Blast">
-		<!-- Level 1: Inflicts a powerful ranged attack with 9503 Power. -->
-		<!-- Level 2: Inflicts a powerful ranged attack with 9702 Power. -->
-		<!-- Level 3: Inflicts a powerful ranged attack with 9896 Power. -->
-		<!-- Level 4: Inflicts a powerful ranged attack with 10084 Power. -->
-		<!-- Level 5: Inflicts a powerful ranged attack with 10266 Power. -->
-		<!-- Level 6: Inflicts a powerful ranged attack with 10440 Power. -->
-		<icon>icon.skill_transform_etc</icon>
+		<!-- Inflicts a powerful ranged attack with $s1 Power. -->
 		<operateType>A1</operateType>
 		<targetType>ENEMY</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -4516,13 +3224,7 @@
 		</pvpEffects>
 	</skill>
 	<skill id="898" toLevel="6" name="Tornado Slash">
-		<!-- Level 1: Inflicts a powerful blow on nearby enemies with 5068 Power. -->
-		<!-- Level 2: Inflicts a powerful blow on nearby enemies with 5175 Power. -->
-		<!-- Level 3: Inflicts a powerful blow on nearby enemies with 5278 Power. -->
-		<!-- Level 4: Inflicts a powerful blow on nearby enemies with 5379 Power. -->
-		<!-- Level 5: Inflicts a powerful blow on nearby enemies with 5475 Power. -->
-		<!-- Level 6: Inflicts a powerful blow on nearby enemies with 5568 Power. -->
-		<icon>icon.skill_transform_etc</icon>
+		<!-- Attacks enemies in front of you. Power $s1. -->
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectLimit>6-12</affectLimit>
@@ -4582,13 +3284,7 @@
 		</pvpEffects>
 	</skill>
 	<skill id="899" toLevel="6" name="Cat Roar">
-		<!-- Level 1: Uses the cry of danger to decrease P. Def./ M. Def./ Speed/ Atk. Spd. of nearby enemies and decreases Magic Spd. Power 3168. -->
-		<!-- Level 2: Uses the cry of danger to decrease P. Def./ M. Def./ Speed/ Atk. Spd. of nearby enemies and decreases Magic Spd. Power 3234. -->
-		<!-- Level 3: Uses the cry of danger to decrease P. Def./ M. Def./ Speed/ Atk. Spd. of nearby enemies and decreases Magic Spd. Power 3299. -->
-		<!-- Level 4: Uses the cry of danger to decrease P. Def./ M. Def./ Speed/ Atk. Spd. of nearby enemies and decreases Magic Spd. Power 3362. -->
-		<!-- Level 5: Uses the cry of danger to decrease P. Def./ M. Def./ Speed/ Atk. Spd. of nearby enemies and decreases Magic Spd. Power 3422. -->
-		<!-- Level 6: Uses the cry of danger to decrease P. Def./ M. Def./ Speed/ Atk. Spd. of nearby enemies and decreases Magic Spd. Power 3480. -->
-		<icon>icon.skill_transform_debuff</icon>
+		<!-- Uses the cry of danger to decrease P. Def./ M. Def./ Speed/ Atk. Spd. and Magic Spd. of nearby enemies. Power $s1. -->
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -4629,7 +3325,7 @@
 			<value level="6">75</value>
 		</mpConsume>
 		<reuseDelay>2000</reuseDelay>
-		<trait>DERANGEMENT</trait>
+		<trait>SUPPRESSION</trait>
 		<effects>
 			<effect name="Speed">
 				<amount>-40</amount>

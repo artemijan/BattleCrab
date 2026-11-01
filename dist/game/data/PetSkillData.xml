@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="xsd/PetSkillData.xsd">
 	<!-- SUMMON CORRUPTED MAN ACTIVE SKILLS -->
-	<skill npcId="14038" skillId="4260" skillLevel="0" />
-	<skill npcId="14039" skillId="4260" skillLevel="0" />
-	<skill npcId="14040" skillId="4260" skillLevel="0" />
-	<skill npcId="14041" skillId="4260" skillLevel="0" />
-	<skill npcId="14042" skillId="4260" skillLevel="0" />
-	<skill npcId="14043" skillId="4260" skillLevel="0" />
+	<skill npcId="14038" skillId="4260" skillLevel="4" />
+	<skill npcId="14039" skillId="4260" skillLevel="5" />
+	<skill npcId="14040" skillId="4260" skillLevel="5" />
+	<skill npcId="14041" skillId="4260" skillLevel="6" />
+	<skill npcId="14042" skillId="4260" skillLevel="6" />
+	<skill npcId="14043" skillId="4260" skillLevel="7" />
 	<skill npcId="14044" skillId="4260" skillLevel="0" />
 	<skill npcId="14045" skillId="4260" skillLevel="0" />
 	<skill npcId="14046" skillId="4260" skillLevel="0" />
@@ -51,10 +51,10 @@
 	<skill npcId="14078" skillId="4709" skillLevel="0" />
 	<skill npcId="14079" skillId="4708" skillLevel="0" />
 	<skill npcId="14079" skillId="4709" skillLevel="0" />
-	<skill npcId="14080" skillId="4708" skillLevel="0" />
-	<skill npcId="14080" skillId="4709" skillLevel="0" />
-	<skill npcId="14081" skillId="4708" skillLevel="0" />
-	<skill npcId="14081" skillId="4709" skillLevel="0" />
+	<skill npcId="14080" skillId="4708" skillLevel="1" />
+	<skill npcId="14080" skillId="4709" skillLevel="1" />
+	<skill npcId="14081" skillId="4708" skillLevel="2" />
+	<skill npcId="14081" skillId="4709" skillLevel="2" />
 	<skill npcId="14082" skillId="4708" skillLevel="0" />
 	<skill npcId="14082" skillId="4709" skillLevel="0" />
 	<skill npcId="14083" skillId="4708" skillLevel="0" />
@@ -115,24 +115,24 @@
 	<skill npcId="14110" skillId="4709" skillLevel="0" />
 
 	<!-- SUMMON KAT THE CAT ACTIVE SKILLS -->
-	<skill npcId="14111" skillId="4025" skillLevel="0" />
-	<skill npcId="14112" skillId="4025" skillLevel="0" />
-	<skill npcId="14113" skillId="4025" skillLevel="0" />
-	<skill npcId="14114" skillId="4025" skillLevel="0" />
-	<skill npcId="14115" skillId="4025" skillLevel="0" />
-	<skill npcId="14116" skillId="4025" skillLevel="0" />
-	<skill npcId="14117" skillId="4025" skillLevel="0" />
-	<skill npcId="14118" skillId="4025" skillLevel="0" />
-	<skill npcId="14119" skillId="4025" skillLevel="0" />
-	<skill npcId="14120" skillId="4025" skillLevel="0" />
-	<skill npcId="14121" skillId="4025" skillLevel="0" />
-	<skill npcId="14122" skillId="4025" skillLevel="0" />
-	<skill npcId="14123" skillId="4025" skillLevel="0" />
-	<skill npcId="14124" skillId="4025" skillLevel="0" />
-	<skill npcId="14125" skillId="4025" skillLevel="0" />
-	<skill npcId="14126" skillId="4025" skillLevel="0" />
-	<skill npcId="14127" skillId="4025" skillLevel="0" />
-	<skill npcId="14128" skillId="4025" skillLevel="0" />
+	<skill npcId="14111" skillId="4025" skillLevel="2" />
+	<skill npcId="14112" skillId="4025" skillLevel="2" />
+	<skill npcId="14113" skillId="4025" skillLevel="3" />
+	<skill npcId="14114" skillId="4025" skillLevel="3" />
+	<skill npcId="14115" skillId="4025" skillLevel="4" />
+	<skill npcId="14116" skillId="4025" skillLevel="4" />
+	<skill npcId="14117" skillId="4025" skillLevel="5" />
+	<skill npcId="14118" skillId="4025" skillLevel="5" />
+	<skill npcId="14119" skillId="4025" skillLevel="5" />
+	<skill npcId="14120" skillId="4025" skillLevel="6" />
+	<skill npcId="14121" skillId="4025" skillLevel="6" />
+	<skill npcId="14122" skillId="4025" skillLevel="6" />
+	<skill npcId="14123" skillId="4025" skillLevel="6" />
+	<skill npcId="14124" skillId="4025" skillLevel="6" />
+	<skill npcId="14125" skillId="4025" skillLevel="7" />
+	<skill npcId="14126" skillId="4025" skillLevel="7" />
+	<skill npcId="14127" skillId="4025" skillLevel="7" />
+	<skill npcId="14128" skillId="4025" skillLevel="7" />
 	<skill npcId="14129" skillId="4025" skillLevel="0" />
 	<skill npcId="14130" skillId="4025" skillLevel="0" />
 	<skill npcId="14131" skillId="4025" skillLevel="0" />
@@ -165,24 +165,24 @@
 	<skill npcId="14158" skillId="4025" skillLevel="0" />
 
 	<!-- SUMMON MEW THE CAT ACTIVE SKILLS -->
-	<skill npcId="14159" skillId="4261" skillLevel="0" />
-	<skill npcId="14160" skillId="4261" skillLevel="0" />
-	<skill npcId="14161" skillId="4261" skillLevel="0" />
-	<skill npcId="14162" skillId="4261" skillLevel="0" />
-	<skill npcId="14163" skillId="4261" skillLevel="0" />
-	<skill npcId="14164" skillId="4261" skillLevel="0" />
-	<skill npcId="14165" skillId="4261" skillLevel="0" />
-	<skill npcId="14166" skillId="4261" skillLevel="0" />
-	<skill npcId="14167" skillId="4261" skillLevel="0" />
-	<skill npcId="14168" skillId="4261" skillLevel="0" />
-	<skill npcId="14169" skillId="4261" skillLevel="0" />
-	<skill npcId="14170" skillId="4261" skillLevel="0" />
-	<skill npcId="14171" skillId="4261" skillLevel="0" />
-	<skill npcId="14172" skillId="4261" skillLevel="0" />
-	<skill npcId="14173" skillId="4261" skillLevel="0" />
-	<skill npcId="14174" skillId="4261" skillLevel="0" />
-	<skill npcId="14175" skillId="4261" skillLevel="0" />
-	<skill npcId="14176" skillId="4261" skillLevel="0" />
+	<skill npcId="14159" skillId="4261" skillLevel="2" />
+	<skill npcId="14160" skillId="4261" skillLevel="2" />
+	<skill npcId="14161" skillId="4261" skillLevel="3" />
+	<skill npcId="14162" skillId="4261" skillLevel="3" />
+	<skill npcId="14163" skillId="4261" skillLevel="4" />
+	<skill npcId="14164" skillId="4261" skillLevel="4" />
+	<skill npcId="14165" skillId="4261" skillLevel="5" />
+	<skill npcId="14166" skillId="4261" skillLevel="5" />
+	<skill npcId="14167" skillId="4261" skillLevel="5" />
+	<skill npcId="14168" skillId="4261" skillLevel="6" />
+	<skill npcId="14169" skillId="4261" skillLevel="6" />
+	<skill npcId="14170" skillId="4261" skillLevel="6" />
+	<skill npcId="14171" skillId="4261" skillLevel="6" />
+	<skill npcId="14172" skillId="4261" skillLevel="6" />
+	<skill npcId="14173" skillId="4261" skillLevel="7" />
+	<skill npcId="14174" skillId="4261" skillLevel="7" />
+	<skill npcId="14175" skillId="4261" skillLevel="7" />
+	<skill npcId="14176" skillId="4261" skillLevel="7" />
 	<skill npcId="14177" skillId="4261" skillLevel="0" />
 	<skill npcId="14178" skillId="4261" skillLevel="0" />
 	<skill npcId="14179" skillId="4261" skillLevel="0" />
@@ -215,20 +215,20 @@
 	<skill npcId="14206" skillId="4261" skillLevel="0" />
 
 	<!-- SUMMON KAI THE CAT ACTIVE SKILLS -->
-	<skill npcId="14207" skillId="4378" skillLevel="0" />
-	<skill npcId="14208" skillId="4378" skillLevel="0" />
-	<skill npcId="14209" skillId="4378" skillLevel="0" />
-	<skill npcId="14210" skillId="4378" skillLevel="0" />
-	<skill npcId="14211" skillId="4378" skillLevel="0" />
-	<skill npcId="14212" skillId="4378" skillLevel="0" />
-	<skill npcId="14213" skillId="4378" skillLevel="0" />
-	<skill npcId="14214" skillId="4378" skillLevel="0" />
-	<skill npcId="14215" skillId="4378" skillLevel="0" />
-	<skill npcId="14216" skillId="4378" skillLevel="0" />
-	<skill npcId="14217" skillId="4378" skillLevel="0" />
-	<skill npcId="14218" skillId="4378" skillLevel="0" />
-	<skill npcId="14219" skillId="4378" skillLevel="0" />
-	<skill npcId="14220" skillId="4378" skillLevel="0" />
+	<skill npcId="14207" skillId="4378" skillLevel="4" />
+	<skill npcId="14208" skillId="4378" skillLevel="4" />
+	<skill npcId="14209" skillId="4378" skillLevel="5" />
+	<skill npcId="14210" skillId="4378" skillLevel="5" />
+	<skill npcId="14211" skillId="4378" skillLevel="5" />
+	<skill npcId="14212" skillId="4378" skillLevel="6" />
+	<skill npcId="14213" skillId="4378" skillLevel="6" />
+	<skill npcId="14214" skillId="4378" skillLevel="6" />
+	<skill npcId="14215" skillId="4378" skillLevel="6" />
+	<skill npcId="14216" skillId="4378" skillLevel="6" />
+	<skill npcId="14217" skillId="4378" skillLevel="7" />
+	<skill npcId="14218" skillId="4378" skillLevel="7" />
+	<skill npcId="14219" skillId="4378" skillLevel="7" />
+	<skill npcId="14220" skillId="4378" skillLevel="7" />
 	<skill npcId="14221" skillId="4378" skillLevel="0" />
 	<skill npcId="14222" skillId="4378" skillLevel="0" />
 	<skill npcId="14223" skillId="4378" skillLevel="0" />
@@ -261,39 +261,39 @@
 	<skill npcId="14250" skillId="4378" skillLevel="0" />
 
 	<!-- SUMMON FELINE QUEEN ACTIVE SKILLS -->
-	<skill npcId="14251" skillId="4699" skillLevel="0" />
-	<skill npcId="14251" skillId="4700" skillLevel="0" />
-	<skill npcId="14251" skillId="4701" skillLevel="0" />
+	<skill npcId="14251" skillId="4699" skillLevel="1" />
+	<skill npcId="14251" skillId="4700" skillLevel="1" />
+	<skill npcId="14251" skillId="4701" skillLevel="1" />
 	<skill npcId="14251" skillId="5638" skillLevel="1" />
 	<skill npcId="14251" skillId="5639" skillLevel="1" />
 	<skill npcId="14251" skillId="5640" skillLevel="1" />
-	<skill npcId="14252" skillId="4699" skillLevel="0" />
-	<skill npcId="14252" skillId="4700" skillLevel="0" />
-	<skill npcId="14252" skillId="4701" skillLevel="0" />
+	<skill npcId="14252" skillId="4699" skillLevel="2" />
+	<skill npcId="14252" skillId="4700" skillLevel="2" />
+	<skill npcId="14252" skillId="4701" skillLevel="2" />
 	<skill npcId="14252" skillId="5638" skillLevel="1" />
 	<skill npcId="14252" skillId="5639" skillLevel="1" />
 	<skill npcId="14252" skillId="5640" skillLevel="2" />
-	<skill npcId="14253" skillId="4699" skillLevel="0" />
-	<skill npcId="14253" skillId="4700" skillLevel="0" />
-	<skill npcId="14253" skillId="4701" skillLevel="0" />
+	<skill npcId="14253" skillId="4699" skillLevel="3" />
+	<skill npcId="14253" skillId="4700" skillLevel="3" />
+	<skill npcId="14253" skillId="4701" skillLevel="3" />
 	<skill npcId="14253" skillId="5638" skillLevel="2" />
 	<skill npcId="14253" skillId="5639" skillLevel="1" />
 	<skill npcId="14253" skillId="5640" skillLevel="2" />
-	<skill npcId="14254" skillId="4699" skillLevel="0" />
-	<skill npcId="14254" skillId="4700" skillLevel="0" />
-	<skill npcId="14254" skillId="4701" skillLevel="0" />
+	<skill npcId="14254" skillId="4699" skillLevel="4" />
+	<skill npcId="14254" skillId="4700" skillLevel="4" />
+	<skill npcId="14254" skillId="4701" skillLevel="4" />
 	<skill npcId="14254" skillId="5638" skillLevel="2" />
 	<skill npcId="14254" skillId="5639" skillLevel="2" />
 	<skill npcId="14254" skillId="5640" skillLevel="2" />
-	<skill npcId="14255" skillId="4699" skillLevel="0" />
-	<skill npcId="14255" skillId="4700" skillLevel="0" />
-	<skill npcId="14255" skillId="4701" skillLevel="0" />
+	<skill npcId="14255" skillId="4699" skillLevel="5" />
+	<skill npcId="14255" skillId="4700" skillLevel="5" />
+	<skill npcId="14255" skillId="4701" skillLevel="5" />
 	<skill npcId="14255" skillId="5638" skillLevel="2" />
 	<skill npcId="14255" skillId="5639" skillLevel="2" />
 	<skill npcId="14255" skillId="5640" skillLevel="2" />
-	<skill npcId="14256" skillId="4699" skillLevel="0" />
-	<skill npcId="14256" skillId="4700" skillLevel="0" />
-	<skill npcId="14256" skillId="4701" skillLevel="0" />
+	<skill npcId="14256" skillId="4699" skillLevel="6" />
+	<skill npcId="14256" skillId="4700" skillLevel="6" />
+	<skill npcId="14256" skillId="4701" skillLevel="6" />
 	<skill npcId="14256" skillId="5638" skillLevel="2" />
 	<skill npcId="14256" skillId="5639" skillLevel="2" />
 	<skill npcId="14256" skillId="5640" skillLevel="2" />
@@ -527,24 +527,24 @@
 	<skill npcId="14294" skillId="5640" skillLevel="2" />
 
 	<!-- SUMMON BOXER THE UNICORN ACTIVE SKILLS -->
-	<skill npcId="14295" skillId="4025" skillLevel="0" />
-	<skill npcId="14296" skillId="4025" skillLevel="0" />
-	<skill npcId="14297" skillId="4025" skillLevel="0" />
-	<skill npcId="14298" skillId="4025" skillLevel="0" />
-	<skill npcId="14299" skillId="4025" skillLevel="0" />
-	<skill npcId="14300" skillId="4025" skillLevel="0" />
-	<skill npcId="14301" skillId="4025" skillLevel="0" />
-	<skill npcId="14302" skillId="4025" skillLevel="0" />
-	<skill npcId="14303" skillId="4025" skillLevel="0" />
+	<skill npcId="14295" skillId="4025" skillLevel="2" />
+	<skill npcId="14296" skillId="4025" skillLevel="3" />
+	<skill npcId="14297" skillId="4025" skillLevel="4" />
+	<skill npcId="14298" skillId="4025" skillLevel="5" />
+	<skill npcId="14299" skillId="4025" skillLevel="5" />
+	<skill npcId="14300" skillId="4025" skillLevel="2" />
+	<skill npcId="14301" skillId="4025" skillLevel="3" />
+	<skill npcId="14302" skillId="4025" skillLevel="4" />
+	<skill npcId="14303" skillId="4025" skillLevel="5" />
 	<skill npcId="14304" skillId="4025" skillLevel="0" />
-	<skill npcId="14305" skillId="4025" skillLevel="0" />
-	<skill npcId="14306" skillId="4025" skillLevel="0" />
-	<skill npcId="14307" skillId="4025" skillLevel="0" />
-	<skill npcId="14308" skillId="4025" skillLevel="0" />
-	<skill npcId="14309" skillId="4025" skillLevel="0" />
-	<skill npcId="14310" skillId="4025" skillLevel="0" />
-	<skill npcId="14311" skillId="4025" skillLevel="0" />
-	<skill npcId="14312" skillId="4025" skillLevel="0" />
+	<skill npcId="14305" skillId="4025" skillLevel="6" />
+	<skill npcId="14306" skillId="4025" skillLevel="6" />
+	<skill npcId="14307" skillId="4025" skillLevel="6" />
+	<skill npcId="14308" skillId="4025" skillLevel="6" />
+	<skill npcId="14309" skillId="4025" skillLevel="6" />
+	<skill npcId="14310" skillId="4025" skillLevel="7" />
+	<skill npcId="14311" skillId="4025" skillLevel="7" />
+	<skill npcId="14312" skillId="4025" skillLevel="7" />
 	<skill npcId="14313" skillId="4025" skillLevel="0" />
 	<skill npcId="14314" skillId="4025" skillLevel="0" />
 	<skill npcId="14315" skillId="4025" skillLevel="0" />
@@ -577,24 +577,24 @@
 	<skill npcId="14342" skillId="4025" skillLevel="0" />
 
 	<!-- SUMMON MIRAGE THE UNICORN ACTIVE SKILLS -->
-	<skill npcId="14343" skillId="4261" skillLevel="0" />
-	<skill npcId="14344" skillId="4261" skillLevel="0" />
-	<skill npcId="14345" skillId="4261" skillLevel="0" />
-	<skill npcId="14346" skillId="4261" skillLevel="0" />
-	<skill npcId="14347" skillId="4261" skillLevel="0" />
-	<skill npcId="14348" skillId="4261" skillLevel="0" />
-	<skill npcId="14349" skillId="4261" skillLevel="0" />
-	<skill npcId="14350" skillId="4261" skillLevel="0" />
-	<skill npcId="14351" skillId="4261" skillLevel="0" />
-	<skill npcId="14352" skillId="4261" skillLevel="0" />
-	<skill npcId="14353" skillId="4261" skillLevel="0" />
-	<skill npcId="14354" skillId="4261" skillLevel="0" />
-	<skill npcId="14355" skillId="4261" skillLevel="0" />
-	<skill npcId="14356" skillId="4261" skillLevel="0" />
-	<skill npcId="14357" skillId="4261" skillLevel="0" />
-	<skill npcId="14358" skillId="4261" skillLevel="0" />
-	<skill npcId="14359" skillId="4261" skillLevel="0" />
-	<skill npcId="14360" skillId="4261" skillLevel="0" />
+	<skill npcId="14343" skillId="4261" skillLevel="2" />
+	<skill npcId="14344" skillId="4261" skillLevel="3" />
+	<skill npcId="14345" skillId="4261" skillLevel="4" />
+	<skill npcId="14346" skillId="4261" skillLevel="5" />
+	<skill npcId="14347" skillId="4261" skillLevel="5" />
+	<skill npcId="14348" skillId="4261" skillLevel="3" />
+	<skill npcId="14349" skillId="4261" skillLevel="4" />
+	<skill npcId="14350" skillId="4261" skillLevel="5" />
+	<skill npcId="14351" skillId="4261" skillLevel="5" />
+	<skill npcId="14352" skillId="4261" skillLevel="6" />
+	<skill npcId="14353" skillId="4261" skillLevel="6" />
+	<skill npcId="14354" skillId="4261" skillLevel="6" />
+	<skill npcId="14355" skillId="4261" skillLevel="6" />
+	<skill npcId="14356" skillId="4261" skillLevel="6" />
+	<skill npcId="14357" skillId="4261" skillLevel="7" />
+	<skill npcId="14358" skillId="4261" skillLevel="7" />
+	<skill npcId="14359" skillId="4261" skillLevel="7" />
+	<skill npcId="14360" skillId="4261" skillLevel="7" />
 	<skill npcId="14361" skillId="4261" skillLevel="0" />
 	<skill npcId="14362" skillId="4261" skillLevel="0" />
 	<skill npcId="14363" skillId="4261" skillLevel="0" />
@@ -627,20 +627,20 @@
 	<skill npcId="14390" skillId="4261" skillLevel="0" />
 
 	<!-- SUMMON MERROW THE UNICORN ACTIVE SKILLS -->
-	<skill npcId="14391" skillId="4137" skillLevel="0" />
-	<skill npcId="14392" skillId="4137" skillLevel="0" />
-	<skill npcId="14393" skillId="4137" skillLevel="0" />
-	<skill npcId="14394" skillId="4137" skillLevel="0" />
-	<skill npcId="14395" skillId="4137" skillLevel="0" />
-	<skill npcId="14396" skillId="4137" skillLevel="0" />
-	<skill npcId="14397" skillId="4137" skillLevel="0" />
-	<skill npcId="14398" skillId="4137" skillLevel="0" />
-	<skill npcId="14399" skillId="4137" skillLevel="0" />
-	<skill npcId="14400" skillId="4137" skillLevel="0" />
-	<skill npcId="14401" skillId="4137" skillLevel="0" />
-	<skill npcId="14402" skillId="4137" skillLevel="0" />
-	<skill npcId="14403" skillId="4137" skillLevel="0" />
-	<skill npcId="14404" skillId="4137" skillLevel="0" />
+	<skill npcId="14391" skillId="4137" skillLevel="4" />
+	<skill npcId="14392" skillId="4137" skillLevel="4" />
+	<skill npcId="14393" skillId="4137" skillLevel="5" />
+	<skill npcId="14394" skillId="4137" skillLevel="5" />
+	<skill npcId="14395" skillId="4137" skillLevel="5" />
+	<skill npcId="14396" skillId="4137" skillLevel="6" />
+	<skill npcId="14397" skillId="4137" skillLevel="6" />
+	<skill npcId="14398" skillId="4137" skillLevel="6" />
+	<skill npcId="14399" skillId="4137" skillLevel="6" />
+	<skill npcId="14400" skillId="4137" skillLevel="6" />
+	<skill npcId="14401" skillId="4137" skillLevel="7" />
+	<skill npcId="14402" skillId="4137" skillLevel="7" />
+	<skill npcId="14403" skillId="4137" skillLevel="7" />
+	<skill npcId="14404" skillId="4137" skillLevel="7" />
 	<skill npcId="14405" skillId="4137" skillLevel="0" />
 	<skill npcId="14406" skillId="4137" skillLevel="0" />
 	<skill npcId="14407" skillId="4137" skillLevel="0" />
@@ -673,40 +673,40 @@
 	<skill npcId="14434" skillId="4137" skillLevel="0" />
 
 	<!-- SUMMON UNICORN SERAPHIM ACTIVE SKILLS -->
-	<skill npcId="14435" skillId="4702" skillLevel="0" />
-	<skill npcId="14435" skillId="4703" skillLevel="0" />
-	<skill npcId="14435" skillId="4704" skillLevel="0" />
+	<skill npcId="14435" skillId="4702" skillLevel="1" />
+	<skill npcId="14435" skillId="4703" skillLevel="1" />
+	<skill npcId="14435" skillId="4704" skillLevel="1" />
 	<skill npcId="14435" skillId="5643" skillLevel="1" />
 	<skill npcId="14435" skillId="5648" skillLevel="1" />
 	<skill npcId="14435" skillId="5647" skillLevel="1" />
-	<skill npcId="14436" skillId="4702" skillLevel="0" />
-	<skill npcId="14436" skillId="4703" skillLevel="0" />
-	<skill npcId="14436" skillId="4704" skillLevel="0" />
+	<skill npcId="14436" skillId="4702" skillLevel="2" />
+	<skill npcId="14436" skillId="4703" skillLevel="2" />
+	<skill npcId="14436" skillId="4704" skillLevel="2" />
 	<skill npcId="14436" skillId="5643" skillLevel="1" />
 	<skill npcId="14436" skillId="5648" skillLevel="2" />
 	<skill npcId="14436" skillId="5647" skillLevel="1" />
-	<skill npcId="14437" skillId="4702" skillLevel="0" />
-	<skill npcId="14437" skillId="4703" skillLevel="0" />
-	<skill npcId="14437" skillId="4704" skillLevel="0" />
+	<skill npcId="14437" skillId="4702" skillLevel="3" />
+	<skill npcId="14437" skillId="4703" skillLevel="3" />
+	<skill npcId="14437" skillId="4704" skillLevel="3" />
 	<skill npcId="14437" skillId="5643" skillLevel="1" />
 	<skill npcId="14437" skillId="5648" skillLevel="2" />
 	<skill npcId="14437" skillId="5647" skillLevel="1" />
-	<skill npcId="14438" skillId="4702" skillLevel="0" />
-	<skill npcId="14438" skillId="4703" skillLevel="0" />
-	<skill npcId="14438" skillId="4704" skillLevel="0" />
+	<skill npcId="14438" skillId="4702" skillLevel="4" />
+	<skill npcId="14438" skillId="4703" skillLevel="4" />
+	<skill npcId="14438" skillId="4704" skillLevel="4" />
 	<skill npcId="14438" skillId="5643" skillLevel="1" />
 	<skill npcId="14438" skillId="5648" skillLevel="2" />
 	<skill npcId="14438" skillId="5647" skillLevel="1" />
-	<skill npcId="14439" skillId="4702" skillLevel="0" />
-	<skill npcId="14439" skillId="4703" skillLevel="0" />
-	<skill npcId="14439" skillId="4704" skillLevel="0" />
+	<skill npcId="14439" skillId="4702" skillLevel="5" />
+	<skill npcId="14439" skillId="4703" skillLevel="5" />
+	<skill npcId="14439" skillId="4704" skillLevel="5" />
 	<skill npcId="14439" skillId="5643" skillLevel="1" />
 	<skill npcId="14439" skillId="5648" skillLevel="2" />
 	<skill npcId="14439" skillId="5647" skillLevel="1" />
 	<skill npcId="14439" skillId="5646" skillLevel="1" />
-	<skill npcId="14440" skillId="4702" skillLevel="0" />
-	<skill npcId="14440" skillId="4703" skillLevel="0" />
-	<skill npcId="14440" skillId="4704" skillLevel="0" />
+	<skill npcId="14440" skillId="4702" skillLevel="6" />
+	<skill npcId="14440" skillId="4703" skillLevel="6" />
+	<skill npcId="14440" skillId="4704" skillLevel="6" />
 	<skill npcId="14440" skillId="5643" skillLevel="1" />
 	<skill npcId="14440" skillId="5648" skillLevel="2" />
 	<skill npcId="14440" skillId="5647" skillLevel="1" />
@@ -1079,49 +1079,49 @@
 	<skill npcId="14574" skillId="4260" skillLevel="0" />
 
 	<!-- SUMMON SOULLESS ACTIVE SKILLS -->
-	<skill npcId="14575" skillId="4138" skillLevel="0" />
+	<skill npcId="14575" skillId="4138" skillLevel="4" />
 	<skill npcId="14575" skillId="4140" skillLevel="0" />
-	<skill npcId="14575" skillId="4259" skillLevel="0" />
-	<skill npcId="14576" skillId="4138" skillLevel="0" />
+	<skill npcId="14575" skillId="4259" skillLevel="4" />
+	<skill npcId="14576" skillId="4138" skillLevel="4" />
 	<skill npcId="14576" skillId="4140" skillLevel="0" />
-	<skill npcId="14576" skillId="4259" skillLevel="0" />
-	<skill npcId="14577" skillId="4138" skillLevel="0" />
+	<skill npcId="14576" skillId="4259" skillLevel="4" />
+	<skill npcId="14577" skillId="4138" skillLevel="5" />
 	<skill npcId="14577" skillId="4140" skillLevel="0" />
-	<skill npcId="14577" skillId="4259" skillLevel="0" />
-	<skill npcId="14578" skillId="4138" skillLevel="0" />
+	<skill npcId="14577" skillId="4259" skillLevel="5" />
+	<skill npcId="14578" skillId="4138" skillLevel="5" />
 	<skill npcId="14578" skillId="4140" skillLevel="0" />
-	<skill npcId="14578" skillId="4259" skillLevel="0" />
-	<skill npcId="14579" skillId="4138" skillLevel="0" />
+	<skill npcId="14578" skillId="4259" skillLevel="5" />
+	<skill npcId="14579" skillId="4138" skillLevel="5" />
 	<skill npcId="14579" skillId="4140" skillLevel="0" />
-	<skill npcId="14579" skillId="4259" skillLevel="0" />
-	<skill npcId="14580" skillId="4138" skillLevel="0" />
+	<skill npcId="14579" skillId="4259" skillLevel="5" />
+	<skill npcId="14580" skillId="4138" skillLevel="6" />
 	<skill npcId="14580" skillId="4140" skillLevel="0" />
-	<skill npcId="14580" skillId="4259" skillLevel="0" />
-	<skill npcId="14581" skillId="4138" skillLevel="0" />
+	<skill npcId="14580" skillId="4259" skillLevel="6" />
+	<skill npcId="14581" skillId="4138" skillLevel="6" />
 	<skill npcId="14581" skillId="4140" skillLevel="0" />
-	<skill npcId="14581" skillId="4259" skillLevel="0" />
-	<skill npcId="14582" skillId="4138" skillLevel="0" />
+	<skill npcId="14581" skillId="4259" skillLevel="6" />
+	<skill npcId="14582" skillId="4138" skillLevel="6" />
 	<skill npcId="14582" skillId="4140" skillLevel="0" />
-	<skill npcId="14582" skillId="4259" skillLevel="0" />
+	<skill npcId="14582" skillId="4259" skillLevel="6" />
 	<skill npcId="14583" skillId="4138" skillLevel="0" />
-	<skill npcId="14583" skillId="4140" skillLevel="0" />
+	<skill npcId="14583" skillId="4140" skillLevel="6" />
 	<skill npcId="14583" skillId="4259" skillLevel="0" />
-	<skill npcId="14584" skillId="4138" skillLevel="0" />
-	<skill npcId="14584" skillId="4140" skillLevel="0" />
+	<skill npcId="14584" skillId="4138" skillLevel="6" />
+	<skill npcId="14584" skillId="4140" skillLevel="6" />
 	<skill npcId="14584" skillId="4259" skillLevel="0" />
-	<skill npcId="14585" skillId="4138" skillLevel="0" />
-	<skill npcId="14585" skillId="4140" skillLevel="0" />
+	<skill npcId="14585" skillId="4138" skillLevel="6" />
+	<skill npcId="14585" skillId="4140" skillLevel="7" />
 	<skill npcId="14585" skillId="4259" skillLevel="0" />
-	<skill npcId="14586" skillId="4138" skillLevel="0" />
-	<skill npcId="14586" skillId="4140" skillLevel="0" />
+	<skill npcId="14586" skillId="4138" skillLevel="7" />
+	<skill npcId="14586" skillId="4140" skillLevel="7" />
 	<skill npcId="14586" skillId="4259" skillLevel="0" />
-	<skill npcId="14587" skillId="4138" skillLevel="0" />
-	<skill npcId="14587" skillId="4140" skillLevel="0" />
+	<skill npcId="14587" skillId="4138" skillLevel="7" />
+	<skill npcId="14587" skillId="4140" skillLevel="7" />
 	<skill npcId="14587" skillId="4259" skillLevel="0" />
-	<skill npcId="14588" skillId="4138" skillLevel="0" />
-	<skill npcId="14588" skillId="4140" skillLevel="0" />
+	<skill npcId="14588" skillId="4138" skillLevel="7" />
+	<skill npcId="14588" skillId="4140" skillLevel="7" />
 	<skill npcId="14588" skillId="4259" skillLevel="0" />
-	<skill npcId="14589" skillId="4138" skillLevel="0" />
+	<skill npcId="14589" skillId="4138" skillLevel="7" />
 	<skill npcId="14589" skillId="4140" skillLevel="0" />
 	<skill npcId="14589" skillId="4259" skillLevel="0" />
 	<skill npcId="14590" skillId="4138" skillLevel="0" />
@@ -1213,39 +1213,39 @@
 	<skill npcId="14618" skillId="4259" skillLevel="0" />
 
 	<!-- SUMMON NIGHTSHADE ACTIVE SKILLS -->
-	<skill npcId="14619" skillId="4705" skillLevel="0" />
-	<skill npcId="14619" skillId="4706" skillLevel="0" />
-	<skill npcId="14619" skillId="4707" skillLevel="0" />
+	<skill npcId="14619" skillId="4705" skillLevel="1" />
+	<skill npcId="14619" skillId="4706" skillLevel="1" />
+	<skill npcId="14619" skillId="50094" skillLevel="1" />
 	<skill npcId="14619" skillId="5652" skillLevel="0" />
 	<skill npcId="14619" skillId="5653" skillLevel="0" />
 	<skill npcId="14619" skillId="5654" skillLevel="0" />
-	<skill npcId="14620" skillId="4705" skillLevel="0" />
-	<skill npcId="14620" skillId="4706" skillLevel="0" />
-	<skill npcId="14620" skillId="4707" skillLevel="0" />
-	<skill npcId="14620" skillId="5652" skillLevel="2" />
-	<skill npcId="14620" skillId="5653" skillLevel="2" />
-	<skill npcId="14620" skillId="5654" skillLevel="1" />
-	<skill npcId="14621" skillId="4705" skillLevel="0" />
-	<skill npcId="14621" skillId="4706" skillLevel="0" />
-	<skill npcId="14621" skillId="4707" skillLevel="0" />
-	<skill npcId="14621" skillId="5652" skillLevel="2" />
-	<skill npcId="14621" skillId="5653" skillLevel="2" />
-	<skill npcId="14621" skillId="5654" skillLevel="1" />
-	<skill npcId="14622" skillId="4705" skillLevel="0" />
-	<skill npcId="14622" skillId="4706" skillLevel="0" />
-	<skill npcId="14622" skillId="4707" skillLevel="0" />
-	<skill npcId="14622" skillId="5652" skillLevel="3" />
-	<skill npcId="14622" skillId="5653" skillLevel="2" />
-	<skill npcId="14622" skillId="5654" skillLevel="2" />
-	<skill npcId="14623" skillId="4705" skillLevel="0" />
-	<skill npcId="14623" skillId="4706" skillLevel="0" />
-	<skill npcId="14623" skillId="4707" skillLevel="0" />
-	<skill npcId="14623" skillId="5652" skillLevel="3" />
-	<skill npcId="14623" skillId="5653" skillLevel="2" />
-	<skill npcId="14623" skillId="5654" skillLevel="3" />
-	<skill npcId="14624" skillId="4705" skillLevel="0" />
-	<skill npcId="14624" skillId="4706" skillLevel="0" />
-	<skill npcId="14624" skillId="4707" skillLevel="0" />
+	<skill npcId="14620" skillId="4705" skillLevel="2" />
+	<skill npcId="14620" skillId="4706" skillLevel="2" />
+	<skill npcId="14620" skillId="50094" skillLevel="2" />
+	<skill npcId="14620" skillId="5652" skillLevel="0" />
+	<skill npcId="14620" skillId="5653" skillLevel="0" />
+	<skill npcId="14620" skillId="5654" skillLevel="0" />
+	<skill npcId="14621" skillId="4705" skillLevel="3" />
+	<skill npcId="14621" skillId="4706" skillLevel="3" />
+	<skill npcId="14621" skillId="50094" skillLevel="3" />
+	<skill npcId="14621" skillId="5652" skillLevel="0" />
+	<skill npcId="14621" skillId="5653" skillLevel="0" />
+	<skill npcId="14621" skillId="5654" skillLevel="0" />
+	<skill npcId="14622" skillId="4705" skillLevel="4" />
+	<skill npcId="14622" skillId="4706" skillLevel="4" />
+	<skill npcId="14622" skillId="50094" skillLevel="4" />
+	<skill npcId="14622" skillId="5652" skillLevel="0" />
+	<skill npcId="14622" skillId="5653" skillLevel="0" />
+	<skill npcId="14622" skillId="5654" skillLevel="0" />
+	<skill npcId="14623" skillId="4705" skillLevel="5" />
+	<skill npcId="14623" skillId="4706" skillLevel="5" />
+	<skill npcId="14623" skillId="50094" skillLevel="5" />
+	<skill npcId="14623" skillId="5652" skillLevel="0" />
+	<skill npcId="14623" skillId="5653" skillLevel="0" />
+	<skill npcId="14623" skillId="5654" skillLevel="0" />
+	<skill npcId="14624" skillId="4705" skillLevel="6" />
+	<skill npcId="14624" skillId="4706" skillLevel="6" />
+	<skill npcId="14624" skillId="50094" skillLevel="6" />
 	<skill npcId="14624" skillId="5652" skillLevel="3" />
 	<skill npcId="14624" skillId="5653" skillLevel="2" />
 	<skill npcId="14624" skillId="5654" skillLevel="3" />
@@ -1294,45 +1294,45 @@
 	<skill npcId="14632" skillId="4705" skillLevel="0" />
 	<skill npcId="14632" skillId="4706" skillLevel="0" />
 	<skill npcId="14632" skillId="4707" skillLevel="0" />
-	<skill npcId="14632" skillId="5652" skillLevel="3" />
-	<skill npcId="14632" skillId="5653" skillLevel="2" />
-	<skill npcId="14632" skillId="5654" skillLevel="2" />
-	<skill npcId="14633" skillId="4705" skillLevel="0" />
-	<skill npcId="14633" skillId="4706" skillLevel="0" />
-	<skill npcId="14633" skillId="4707" skillLevel="0" />
-	<skill npcId="14633" skillId="5652" skillLevel="3" />
-	<skill npcId="14633" skillId="5653" skillLevel="2" />
-	<skill npcId="14633" skillId="5654" skillLevel="3" />
-	<skill npcId="14634" skillId="4705" skillLevel="0" />
-	<skill npcId="14634" skillId="4706" skillLevel="0" />
-	<skill npcId="14634" skillId="4707" skillLevel="0" />
-	<skill npcId="14634" skillId="5652" skillLevel="3" />
-	<skill npcId="14634" skillId="5653" skillLevel="2" />
-	<skill npcId="14634" skillId="5654" skillLevel="3" />
-	<skill npcId="14635" skillId="4705" skillLevel="0" />
-	<skill npcId="14635" skillId="4706" skillLevel="0" />
-	<skill npcId="14635" skillId="4707" skillLevel="0" />
-	<skill npcId="14635" skillId="5652" skillLevel="3" />
-	<skill npcId="14635" skillId="5653" skillLevel="2" />
-	<skill npcId="14635" skillId="5654" skillLevel="3" />
-	<skill npcId="14636" skillId="4705" skillLevel="0" />
-	<skill npcId="14636" skillId="4706" skillLevel="0" />
-	<skill npcId="14636" skillId="4707" skillLevel="0" />
-	<skill npcId="14636" skillId="5652" skillLevel="3" />
-	<skill npcId="14636" skillId="5653" skillLevel="2" />
-	<skill npcId="14636" skillId="5654" skillLevel="3" />
-	<skill npcId="14637" skillId="4705" skillLevel="0" />
-	<skill npcId="14637" skillId="4706" skillLevel="0" />
-	<skill npcId="14637" skillId="4707" skillLevel="0" />
-	<skill npcId="14637" skillId="5652" skillLevel="3" />
-	<skill npcId="14637" skillId="5653" skillLevel="2" />
-	<skill npcId="14637" skillId="5654" skillLevel="3" />
-	<skill npcId="14638" skillId="4705" skillLevel="0" />
-	<skill npcId="14638" skillId="4706" skillLevel="0" />
-	<skill npcId="14638" skillId="4707" skillLevel="0" />
-	<skill npcId="14638" skillId="5652" skillLevel="3" />
-	<skill npcId="14638" skillId="5653" skillLevel="2" />
-	<skill npcId="14638" skillId="5654" skillLevel="3" />
+	<skill npcId="14632" skillId="5652" skillLevel="0" />
+	<skill npcId="14632" skillId="5653" skillLevel="0" />
+	<skill npcId="14632" skillId="5654" skillLevel="0" />
+	<skill npcId="14633" skillId="4705" skillLevel="1" />
+	<skill npcId="14633" skillId="4706" skillLevel="1" />
+	<skill npcId="14633" skillId="4707" skillLevel="1" />
+	<skill npcId="14633" skillId="5652" skillLevel="0" />
+	<skill npcId="14633" skillId="5653" skillLevel="0" />
+	<skill npcId="14633" skillId="5654" skillLevel="0" />
+	<skill npcId="14634" skillId="4705" skillLevel="2" />
+	<skill npcId="14634" skillId="4706" skillLevel="2" />
+	<skill npcId="14634" skillId="4707" skillLevel="2" />
+	<skill npcId="14634" skillId="5652" skillLevel="0" />
+	<skill npcId="14634" skillId="5653" skillLevel="0" />
+	<skill npcId="14634" skillId="5654" skillLevel="0" />
+	<skill npcId="14635" skillId="4705" skillLevel="3" />
+	<skill npcId="14635" skillId="4706" skillLevel="3" />
+	<skill npcId="14635" skillId="4707" skillLevel="3" />
+	<skill npcId="14635" skillId="5652" skillLevel="0" />
+	<skill npcId="14635" skillId="5653" skillLevel="0" />
+	<skill npcId="14635" skillId="5654" skillLevel="0" />
+	<skill npcId="14636" skillId="4705" skillLevel="4" />
+	<skill npcId="14636" skillId="4706" skillLevel="4" />
+	<skill npcId="14636" skillId="4707" skillLevel="4" />
+	<skill npcId="14636" skillId="5652" skillLevel="0" />
+	<skill npcId="14636" skillId="5653" skillLevel="0" />
+	<skill npcId="14636" skillId="5654" skillLevel="0" />
+	<skill npcId="14637" skillId="4705" skillLevel="5" />
+	<skill npcId="14637" skillId="4706" skillLevel="5" />
+	<skill npcId="14637" skillId="4707" skillLevel="5" />
+	<skill npcId="14637" skillId="5652" skillLevel="0" />
+	<skill npcId="14637" skillId="5653" skillLevel="0" />
+	<skill npcId="14637" skillId="5654" skillLevel="0" />
+	<skill npcId="14638" skillId="4705" skillLevel="6" />
+	<skill npcId="14638" skillId="4706" skillLevel="6" />
+	<skill npcId="14638" skillId="4707" skillLevel="6" />
+	<skill npcId="14638" skillId="5652" skillLevel="0" />
+	<skill npcId="14638" skillId="5653" skillLevel="0" />
+	<skill npcId="14638" skillId="5654" skillLevel="0" />
 	<skill npcId="14639" skillId="4705" skillLevel="0" />
 	<skill npcId="14639" skillId="4706" skillLevel="0" />
 	<skill npcId="14639" skillId="4707" skillLevel="0" />
@@ -1654,33 +1654,33 @@
 	<skill npcId="14798" skillId="4230" skillLevel="1" />
 
 	<!-- SUMMON DARK PANTHER ACTIVE SKILLS -->
-	<skill npcId="14799" skillId="6095" skillLevel="0" />
-	<skill npcId="14800" skillId="6095" skillLevel="0" />
-	<skill npcId="14801" skillId="6095" skillLevel="0" />
-	<skill npcId="14801" skillId="6096" skillLevel="0" />
-	<skill npcId="14802" skillId="6095" skillLevel="0" />
-	<skill npcId="14802" skillId="6096" skillLevel="0" />
-	<skill npcId="14803" skillId="6094" skillLevel="0" />
-	<skill npcId="14803" skillId="6095" skillLevel="0" />
-	<skill npcId="14803" skillId="6096" skillLevel="0" />
-	<skill npcId="14804" skillId="6094" skillLevel="0" />
-	<skill npcId="14804" skillId="6095" skillLevel="0" />
-	<skill npcId="14804" skillId="6096" skillLevel="0" />
-	<skill npcId="14805" skillId="6094" skillLevel="0" />
-	<skill npcId="14805" skillId="6095" skillLevel="0" />
-	<skill npcId="14805" skillId="6096" skillLevel="0" />
-	<skill npcId="14806" skillId="6094" skillLevel="0" />
-	<skill npcId="14806" skillId="6095" skillLevel="0" />
-	<skill npcId="14806" skillId="6096" skillLevel="0" />
-	<skill npcId="14807" skillId="6094" skillLevel="0" />
-	<skill npcId="14807" skillId="6095" skillLevel="0" />
-	<skill npcId="14807" skillId="6096" skillLevel="0" />
-	<skill npcId="14808" skillId="6094" skillLevel="0" />
-	<skill npcId="14808" skillId="6095" skillLevel="0" />
-	<skill npcId="14808" skillId="6096" skillLevel="0" />
-	<skill npcId="14809" skillId="6094" skillLevel="0" />
-	<skill npcId="14809" skillId="6095" skillLevel="0" />
-	<skill npcId="14809" skillId="6096" skillLevel="0" />
+	<skill npcId="14799" skillId="6095" skillLevel="1" />
+	<skill npcId="14800" skillId="6095" skillLevel="2" />
+	<skill npcId="14801" skillId="6095" skillLevel="3" />
+	<skill npcId="14801" skillId="6096" skillLevel="1" />
+	<skill npcId="14802" skillId="6095" skillLevel="4" />
+	<skill npcId="14802" skillId="6096" skillLevel="2" />
+	<skill npcId="14803" skillId="6094" skillLevel="1" />
+	<skill npcId="14803" skillId="6095" skillLevel="5" />
+	<skill npcId="14803" skillId="6096" skillLevel="3" />
+	<skill npcId="14804" skillId="6094" skillLevel="2" />
+	<skill npcId="14804" skillId="6095" skillLevel="6" />
+	<skill npcId="14804" skillId="6096" skillLevel="4" />
+	<skill npcId="14805" skillId="6094" skillLevel="3" />
+	<skill npcId="14805" skillId="6095" skillLevel="7" />
+	<skill npcId="14805" skillId="6096" skillLevel="5" />
+	<skill npcId="14806" skillId="6094" skillLevel="4" />
+	<skill npcId="14806" skillId="6095" skillLevel="8" />
+	<skill npcId="14806" skillId="6096" skillLevel="6" />
+	<skill npcId="14807" skillId="6094" skillLevel="8" />
+	<skill npcId="14807" skillId="6095" skillLevel="12" />
+	<skill npcId="14807" skillId="6096" skillLevel="10" />
+	<skill npcId="14808" skillId="6094" skillLevel="9" />
+	<skill npcId="14808" skillId="6095" skillLevel="13" />
+	<skill npcId="14808" skillId="6096" skillLevel="11" />
+	<skill npcId="14809" skillId="6094" skillLevel="10" />
+	<skill npcId="14809" skillId="6095" skillLevel="14" />
+	<skill npcId="14809" skillId="6096" skillLevel="12" />
 	<skill npcId="14810" skillId="6094" skillLevel="0" />
 	<skill npcId="14810" skillId="6095" skillLevel="0" />
 	<skill npcId="14810" skillId="6096" skillLevel="0" />
@@ -1760,19 +1760,10 @@
 	<skill npcId="14835" skillId="6095" skillLevel="0" />
 	<skill npcId="14835" skillId="6096" skillLevel="0" />
 
-	<!-- SUMMON FELINE KING ACTIVE SKILLS -->
-	<skill npcId="14836" skillId="5135" skillLevel="1" />
-	<skill npcId="14836" skillId="5136" skillLevel="1" />
-	<skill npcId="14836" skillId="5137" skillLevel="1" />
 
 	<!-- SUMMON MAGNUS THE UNICORN ACTIVE SKILLS -->
-	<skill npcId="14837" skillId="5138" skillLevel="1" />
-	<skill npcId="14837" skillId="5139" skillLevel="1" />
-
-	<!-- SUMMON SPECTRAL LORD ACTIVE SKILLS -->
-	<skill npcId="14838" skillId="5140" skillLevel="1" />
-	<skill npcId="14838" skillId="5141" skillLevel="1" />
-	<skill npcId="14838" skillId="5142" skillLevel="1" />
+	<!-- <skill npcId="14886" skillId="5138" skillLevel="1" /> 14837 -->
+	<!-- <skill npcId="14886" skillId="5139" skillLevel="1" /> 14837 -->
 
 	<!-- SUMMON SWOOP CANNON ACTIVE SKILLS -->
 	<skill npcId="14839" skillId="5110" skillLevel="1" />
@@ -1844,6 +1835,12 @@
 	<skill npcId="14870" skillId="5582" skillLevel="1" />
 	<skill npcId="14870" skillId="5583" skillLevel="1" />
 
+
+	<!-- SUMMON FELINE KING ACTIVE SKILLS -->
+	<skill npcId="14836" skillId="5135" skillLevel="1" />
+	<skill npcId="14836" skillId="5136" skillLevel="1" />
+	<skill npcId="14836" skillId="5137" skillLevel="1" />
+
 	<!-- SUMMON FELINE KING ACTIVE SKILLS -->
 	<skill npcId="14871" skillId="5135" skillLevel="1" />
 	<skill npcId="14871" skillId="5136" skillLevel="1" />
@@ -1854,20 +1851,20 @@
 	<skill npcId="14873" skillId="5135" skillLevel="1" />
 	<skill npcId="14873" skillId="5136" skillLevel="1" />
 	<skill npcId="14873" skillId="5137" skillLevel="1" />
-	<skill npcId="14874" skillId="5135" skillLevel="1" />
-	<skill npcId="14874" skillId="5136" skillLevel="1" />
+	<skill npcId="14874" skillId="5135" skillLevel="2" />
+	<skill npcId="14874" skillId="5136" skillLevel="2" />
 	<skill npcId="14874" skillId="5137" skillLevel="1" />
-	<skill npcId="14875" skillId="5135" skillLevel="1" />
-	<skill npcId="14875" skillId="5136" skillLevel="1" />
+	<skill npcId="14875" skillId="5135" skillLevel="3" />
+	<skill npcId="14875" skillId="5136" skillLevel="3" />
 	<skill npcId="14875" skillId="5137" skillLevel="1" />
-	<skill npcId="14876" skillId="5135" skillLevel="1" />
-	<skill npcId="14876" skillId="5136" skillLevel="1" />
+	<skill npcId="14876" skillId="5135" skillLevel="4" />
+	<skill npcId="14876" skillId="5136" skillLevel="4" />
 	<skill npcId="14876" skillId="5137" skillLevel="1" />
-	<skill npcId="14877" skillId="5135" skillLevel="1" />
-	<skill npcId="14877" skillId="5136" skillLevel="1" />
+	<skill npcId="14877" skillId="5135" skillLevel="5" />
+	<skill npcId="14877" skillId="5136" skillLevel="5" />
 	<skill npcId="14877" skillId="5137" skillLevel="1" />
-	<skill npcId="14878" skillId="5135" skillLevel="1" />
-	<skill npcId="14878" skillId="5136" skillLevel="1" />
+	<skill npcId="14878" skillId="5135" skillLevel="6" />
+	<skill npcId="14878" skillId="5136" skillLevel="6" />
 	<skill npcId="14878" skillId="5137" skillLevel="1" />
 	<skill npcId="14879" skillId="5135" skillLevel="1" />
 	<skill npcId="14879" skillId="5136" skillLevel="1" />
@@ -1894,20 +1891,22 @@
 	<!-- SUMMON MAGNUS THE UNICORN ACTIVE SKILLS -->
 	<skill npcId="14886" skillId="5138" skillLevel="1" />
 	<skill npcId="14886" skillId="5139" skillLevel="1" />
-	<skill npcId="14887" skillId="5138" skillLevel="1" />
-	<skill npcId="14887" skillId="5139" skillLevel="1" />
-	<skill npcId="14888" skillId="5138" skillLevel="1" />
-	<skill npcId="14888" skillId="5139" skillLevel="1" />
+	<skill npcId="14887" skillId="5138" skillLevel="2" />
+	<skill npcId="14887" skillId="5139" skillLevel="2" />
+	<skill npcId="14888" skillId="5138" skillLevel="3" />
+	<skill npcId="14888" skillId="5139" skillLevel="3" />
 	<skill npcId="14889" skillId="5138" skillLevel="1" />
 	<skill npcId="14889" skillId="5139" skillLevel="1" />
-	<skill npcId="14890" skillId="5138" skillLevel="1" />
-	<skill npcId="14890" skillId="5139" skillLevel="1" />
-	<skill npcId="14891" skillId="5138" skillLevel="1" />
-	<skill npcId="14891" skillId="5139" skillLevel="1" />
-	<skill npcId="14892" skillId="5138" skillLevel="1" />
-	<skill npcId="14892" skillId="5139" skillLevel="1" />
-	<skill npcId="14893" skillId="5138" skillLevel="1" />
-	<skill npcId="14893" skillId="5139" skillLevel="1" />
+	<skill npcId="14890" skillId="5138" skillLevel="2" />
+	<skill npcId="14890" skillId="5139" skillLevel="2" />
+	<skill npcId="14891" skillId="5138" skillLevel="3" />
+	<skill npcId="14891" skillId="5139" skillLevel="3" />
+	<skill npcId="14837" skillId="5138" skillLevel="6" />
+	<skill npcId="14837" skillId="5139" skillLevel="6" />
+	<skill npcId="14892" skillId="5138" skillLevel="4" />
+	<skill npcId="14892" skillId="5139" skillLevel="4" />
+	<skill npcId="14893" skillId="5138" skillLevel="5" />
+	<skill npcId="14893" skillId="5139" skillLevel="5" />
 	<skill npcId="14894" skillId="5138" skillLevel="1" />
 	<skill npcId="14894" skillId="5139" skillLevel="1" />
 	<skill npcId="14895" skillId="5138" skillLevel="1" />
@@ -1923,6 +1922,12 @@
 	<skill npcId="14900" skillId="5138" skillLevel="1" />
 	<skill npcId="14900" skillId="5139" skillLevel="1" />
 
+
+	<!-- SUMMON SPECTRAL LORD ACTIVE SKILLS -->
+	<skill npcId="14838" skillId="5140" skillLevel="1" />
+	<skill npcId="14838" skillId="5141" skillLevel="1" />
+	<skill npcId="14838" skillId="5142" skillLevel="1" />
+
 	<!-- SUMMON SPECTRAL LORD ACTIVE SKILLS -->
 	<skill npcId="14901" skillId="5140" skillLevel="1" />
 	<skill npcId="14901" skillId="5141" skillLevel="1" />
@@ -1933,21 +1938,21 @@
 	<skill npcId="14903" skillId="5140" skillLevel="1" />
 	<skill npcId="14903" skillId="5141" skillLevel="1" />
 	<skill npcId="14903" skillId="5142" skillLevel="1" />
-	<skill npcId="14904" skillId="5140" skillLevel="1" />
-	<skill npcId="14904" skillId="5141" skillLevel="1" />
-	<skill npcId="14904" skillId="5142" skillLevel="1" />
-	<skill npcId="14905" skillId="5140" skillLevel="1" />
-	<skill npcId="14905" skillId="5141" skillLevel="1" />
-	<skill npcId="14905" skillId="5142" skillLevel="1" />
-	<skill npcId="14906" skillId="5140" skillLevel="1" />
-	<skill npcId="14906" skillId="5141" skillLevel="1" />
-	<skill npcId="14906" skillId="5142" skillLevel="1" />
-	<skill npcId="14907" skillId="5140" skillLevel="1" />
-	<skill npcId="14907" skillId="5141" skillLevel="1" />
-	<skill npcId="14907" skillId="5142" skillLevel="1" />
-	<skill npcId="14908" skillId="5140" skillLevel="1" />
-	<skill npcId="14908" skillId="5141" skillLevel="1" />
-	<skill npcId="14908" skillId="5142" skillLevel="1" />
+	<skill npcId="14904" skillId="5140" skillLevel="2" />
+	<skill npcId="14904" skillId="5141" skillLevel="2" />
+	<skill npcId="14904" skillId="5142" skillLevel="2" />
+	<skill npcId="14905" skillId="5140" skillLevel="3" />
+	<skill npcId="14905" skillId="5141" skillLevel="3" />
+	<skill npcId="14905" skillId="5142" skillLevel="3" />
+	<skill npcId="14906" skillId="5140" skillLevel="4" />
+	<skill npcId="14906" skillId="5141" skillLevel="4" />
+	<skill npcId="14906" skillId="5142" skillLevel="4" />
+	<skill npcId="14907" skillId="5140" skillLevel="5" />
+	<skill npcId="14907" skillId="5141" skillLevel="5" />
+	<skill npcId="14907" skillId="5142" skillLevel="5" />
+	<skill npcId="14908" skillId="5140" skillLevel="6" />
+	<skill npcId="14908" skillId="5141" skillLevel="6" />
+	<skill npcId="14908" skillId="5142" skillLevel="6" />
 	<skill npcId="14909" skillId="5140" skillLevel="1" />
 	<skill npcId="14909" skillId="5141" skillLevel="1" />
 	<skill npcId="14909" skillId="5142" skillLevel="1" />
@@ -1976,571 +1981,182 @@
 	<skill npcId="14918" skillId="6043" skillLevel="1" />
 	<skill npcId="14918" skillId="6044" skillLevel="1" />
 
-	<!-- Cute Bear -->
-	<skill npcId="14929" skillId="11278" skillLevel="1" />
-	<skill npcId="14947" skillId="11278" skillLevel="2" />
-	<skill npcId="14948" skillId="11278" skillLevel="3" />
-	<skill npcId="14949" skillId="11278" skillLevel="4" />
-	<skill npcId="14950" skillId="11278" skillLevel="5" />
-	<skill npcId="14951" skillId="11278" skillLevel="6" />
-	<skill npcId="14952" skillId="11278" skillLevel="7" />
-	<skill npcId="14953" skillId="11278" skillLevel="8" />
-
-	<skill npcId="14929" skillId="11279" skillLevel="1" />
-	<skill npcId="14947" skillId="11279" skillLevel="2" />
-	<skill npcId="14948" skillId="11279" skillLevel="3" />
-	<skill npcId="14949" skillId="11279" skillLevel="4" />
-	<skill npcId="14950" skillId="11279" skillLevel="5" />
-	<skill npcId="14951" skillId="11279" skillLevel="6" />
-	<skill npcId="14952" skillId="11279" skillLevel="7" />
-	<skill npcId="14953" skillId="11279" skillLevel="8" />
-
-	<!-- Saber Tooth Cougar -->
-	<skill npcId="14930" skillId="11280" skillLevel="1" />
-	<skill npcId="14954" skillId="11280" skillLevel="2" />
-	<skill npcId="14955" skillId="11280" skillLevel="3" />
-	<skill npcId="14956" skillId="11280" skillLevel="4" />
-	<skill npcId="14957" skillId="11280" skillLevel="5" />
-	<skill npcId="14958" skillId="11280" skillLevel="6" />
-	<skill npcId="14959" skillId="11280" skillLevel="7" />
-	<skill npcId="14960" skillId="11280" skillLevel="8" />
-
-	<skill npcId="14930" skillId="11281" skillLevel="1" />
-	<skill npcId="14954" skillId="11281" skillLevel="2" />
-	<skill npcId="14955" skillId="11281" skillLevel="3" />
-	<skill npcId="14956" skillId="11281" skillLevel="4" />
-	<skill npcId="14957" skillId="11281" skillLevel="5" />
-	<skill npcId="14958" skillId="11281" skillLevel="6" />
-	<skill npcId="14959" skillId="11281" skillLevel="7" />
-	<skill npcId="14960" skillId="11281" skillLevel="8" />
-
-	<!-- Grim Reaper -->
-	<skill npcId="14931" skillId="11282" skillLevel="1" />
-	<skill npcId="14961" skillId="11282" skillLevel="2" />
-	<skill npcId="14962" skillId="11282" skillLevel="3" />
-	<skill npcId="14963" skillId="11282" skillLevel="4" />
-	<skill npcId="14964" skillId="11282" skillLevel="5" />
-	<skill npcId="14965" skillId="11282" skillLevel="6" />
-	<skill npcId="14966" skillId="11282" skillLevel="7" />
-	<skill npcId="14967" skillId="11282" skillLevel="8" />
-
-	<skill npcId="14931" skillId="11283" skillLevel="1" />
-	<skill npcId="14961" skillId="11283" skillLevel="2" />
-	<skill npcId="14962" skillId="11283" skillLevel="3" />
-	<skill npcId="14963" skillId="11283" skillLevel="4" />
-	<skill npcId="14964" skillId="11283" skillLevel="5" />
-	<skill npcId="14965" skillId="11283" skillLevel="6" />
-	<skill npcId="14966" skillId="11283" skillLevel="7" />
-	<skill npcId="14967" skillId="11283" skillLevel="8" />
-
-	<!-- Wynn Kai the Cat -->
-	<skill npcId="15066" skillId="11323" skillLevel="1" />
-	<skill npcId="15067" skillId="11323" skillLevel="2" />
-	<skill npcId="15068" skillId="11323" skillLevel="3" />
-	<skill npcId="15069" skillId="11323" skillLevel="4" />
-	<skill npcId="15070" skillId="11323" skillLevel="5" />
-	<skill npcId="15071" skillId="11323" skillLevel="6" />
-	<skill npcId="15072" skillId="11323" skillLevel="7" />
-	<skill npcId="15073" skillId="11323" skillLevel="8" />
-
-	<skill npcId="15066" skillId="11324" skillLevel="1" />
-	<skill npcId="15067" skillId="11324" skillLevel="2" />
-	<skill npcId="15068" skillId="11324" skillLevel="3" />
-	<skill npcId="15069" skillId="11324" skillLevel="4" />
-	<skill npcId="15070" skillId="11324" skillLevel="5" />
-	<skill npcId="15071" skillId="11324" skillLevel="6" />
-	<skill npcId="15072" skillId="11324" skillLevel="7" />
-	<skill npcId="15073" skillId="11324" skillLevel="8" />
-
-	<!-- Wynn Feline King -->
-	<skill npcId="15074" skillId="11325" skillLevel="1" />
-	<skill npcId="15075" skillId="11325" skillLevel="2" />
-	<skill npcId="15076" skillId="11325" skillLevel="3" />
-	<skill npcId="15077" skillId="11325" skillLevel="4" />
-	<skill npcId="15078" skillId="11325" skillLevel="5" />
-	<skill npcId="15079" skillId="11325" skillLevel="6" />
-	<skill npcId="15080" skillId="11325" skillLevel="7" />
-	<skill npcId="15081" skillId="11325" skillLevel="8" />
-
-	<skill npcId="15074" skillId="11326" skillLevel="1" />
-	<skill npcId="15075" skillId="11326" skillLevel="2" />
-	<skill npcId="15076" skillId="11326" skillLevel="3" />
-	<skill npcId="15077" skillId="11326" skillLevel="4" />
-	<skill npcId="15078" skillId="11326" skillLevel="5" />
-	<skill npcId="15079" skillId="11326" skillLevel="6" />
-	<skill npcId="15080" skillId="11326" skillLevel="7" />
-	<skill npcId="15081" skillId="11326" skillLevel="8" />
-
-	<!-- Wynn Feline Queen -->
-	<skill npcId="15082" skillId="11327" skillLevel="1" />
-	<skill npcId="15083" skillId="11327" skillLevel="2" />
-	<skill npcId="15084" skillId="11327" skillLevel="3" />
-	<skill npcId="15085" skillId="11327" skillLevel="4" />
-	<skill npcId="15086" skillId="11327" skillLevel="5" />
-	<skill npcId="15087" skillId="11327" skillLevel="6" />
-	<skill npcId="15088" skillId="11327" skillLevel="7" />
-	<skill npcId="15089" skillId="11327" skillLevel="8" />
-
-	<skill npcId="15082" skillId="11328" skillLevel="1" />
-	<skill npcId="15083" skillId="11328" skillLevel="2" />
-	<skill npcId="15084" skillId="11328" skillLevel="3" />
-	<skill npcId="15085" skillId="11328" skillLevel="4" />
-	<skill npcId="15086" skillId="11328" skillLevel="5" />
-	<skill npcId="15087" skillId="11328" skillLevel="6" />
-	<skill npcId="15088" skillId="11328" skillLevel="7" />
-	<skill npcId="15089" skillId="11328" skillLevel="8" />
-
-	<!-- Wynn Merrow -->
-	<skill npcId="15114" skillId="11332" skillLevel="1" />
-	<skill npcId="15115" skillId="11332" skillLevel="2" />
-	<skill npcId="15116" skillId="11332" skillLevel="3" />
-	<skill npcId="15117" skillId="11332" skillLevel="4" />
-	<skill npcId="15118" skillId="11332" skillLevel="5" />
-	<skill npcId="15119" skillId="11332" skillLevel="6" />
-	<skill npcId="15120" skillId="11332" skillLevel="7" />
-	<skill npcId="15121" skillId="11332" skillLevel="8" />
-
-	<skill npcId="15114" skillId="11333" skillLevel="1" />
-	<skill npcId="15115" skillId="11333" skillLevel="2" />
-	<skill npcId="15116" skillId="11333" skillLevel="3" />
-	<skill npcId="15117" skillId="11333" skillLevel="4" />
-	<skill npcId="15118" skillId="11333" skillLevel="5" />
-	<skill npcId="15119" skillId="11333" skillLevel="6" />
-	<skill npcId="15120" skillId="11333" skillLevel="7" />
-	<skill npcId="15121" skillId="11333" skillLevel="8" />
-
-	<!-- Wynn Magnus -->
-	<skill npcId="15122" skillId="11334" skillLevel="1" />
-	<skill npcId="15123" skillId="11334" skillLevel="2" />
-	<skill npcId="15124" skillId="11334" skillLevel="3" />
-	<skill npcId="15125" skillId="11334" skillLevel="4" />
-	<skill npcId="15126" skillId="11334" skillLevel="5" />
-	<skill npcId="15127" skillId="11334" skillLevel="6" />
-	<skill npcId="15128" skillId="11334" skillLevel="7" />
-	<skill npcId="15129" skillId="11334" skillLevel="8" />
-
-	<skill npcId="15122" skillId="11335" skillLevel="1" />
-	<skill npcId="15123" skillId="11335" skillLevel="2" />
-	<skill npcId="15124" skillId="11335" skillLevel="3" />
-	<skill npcId="15125" skillId="11335" skillLevel="4" />
-	<skill npcId="15126" skillId="11335" skillLevel="5" />
-	<skill npcId="15127" skillId="11335" skillLevel="6" />
-	<skill npcId="15128" skillId="11335" skillLevel="7" />
-	<skill npcId="15129" skillId="11335" skillLevel="8" />
-
-	<!-- Wynn Seraphim -->
-	<skill npcId="15130" skillId="11336" skillLevel="1" />
-	<skill npcId="15131" skillId="11336" skillLevel="2" />
-	<skill npcId="15132" skillId="11336" skillLevel="3" />
-	<skill npcId="15133" skillId="11336" skillLevel="4" />
-	<skill npcId="15134" skillId="11336" skillLevel="5" />
-	<skill npcId="15135" skillId="11336" skillLevel="6" />
-	<skill npcId="15136" skillId="11336" skillLevel="7" />
-	<skill npcId="15137" skillId="11336" skillLevel="8" />
-
-	<skill npcId="15130" skillId="11337" skillLevel="1" />
-	<skill npcId="15131" skillId="11337" skillLevel="2" />
-	<skill npcId="15132" skillId="11337" skillLevel="3" />
-	<skill npcId="15133" skillId="11337" skillLevel="4" />
-	<skill npcId="15134" skillId="11337" skillLevel="5" />
-	<skill npcId="15135" skillId="11337" skillLevel="6" />
-	<skill npcId="15136" skillId="11337" skillLevel="7" />
-	<skill npcId="15137" skillId="11337" skillLevel="8" />
-
-	<!-- Wynn Nightshade -->
-	<skill npcId="15090" skillId="11341" skillLevel="1" />
-	<skill npcId="15091" skillId="11341" skillLevel="2" />
-	<skill npcId="15092" skillId="11341" skillLevel="3" />
-	<skill npcId="15093" skillId="11341" skillLevel="4" />
-	<skill npcId="15094" skillId="11341" skillLevel="5" />
-	<skill npcId="15095" skillId="11341" skillLevel="6" />
-	<skill npcId="15096" skillId="11341" skillLevel="7" />
-	<skill npcId="15097" skillId="11341" skillLevel="8" />
-
-	<skill npcId="15090" skillId="11342" skillLevel="1" />
-	<skill npcId="15091" skillId="11342" skillLevel="2" />
-	<skill npcId="15092" skillId="11342" skillLevel="3" />
-	<skill npcId="15093" skillId="11342" skillLevel="4" />
-	<skill npcId="15094" skillId="11342" skillLevel="5" />
-	<skill npcId="15095" skillId="11342" skillLevel="6" />
-	<skill npcId="15096" skillId="11342" skillLevel="7" />
-	<skill npcId="15097" skillId="11342" skillLevel="8" />
-
-	<!-- Wynn Spectral Lord -->
-	<skill npcId="15098" skillId="11343" skillLevel="1" />
-	<skill npcId="15099" skillId="11343" skillLevel="2" />
-	<skill npcId="15100" skillId="11343" skillLevel="3" />
-	<skill npcId="15101" skillId="11343" skillLevel="4" />
-	<skill npcId="15102" skillId="11343" skillLevel="5" />
-	<skill npcId="15103" skillId="11343" skillLevel="6" />
-	<skill npcId="15104" skillId="11343" skillLevel="7" />
-	<skill npcId="15105" skillId="11343" skillLevel="8" />
-
-	<skill npcId="15098" skillId="11344" skillLevel="1" />
-	<skill npcId="15099" skillId="11344" skillLevel="2" />
-	<skill npcId="15100" skillId="11344" skillLevel="3" />
-	<skill npcId="15101" skillId="11344" skillLevel="4" />
-	<skill npcId="15102" skillId="11344" skillLevel="5" />
-	<skill npcId="15103" skillId="11344" skillLevel="6" />
-	<skill npcId="15104" skillId="11344" skillLevel="7" />
-	<skill npcId="15105" skillId="11344" skillLevel="8" />
-
-	<!-- Wynn Soulless -->
-	<skill npcId="15106" skillId="11345" skillLevel="1" />
-	<skill npcId="15107" skillId="11345" skillLevel="2" />
-	<skill npcId="15108" skillId="11345" skillLevel="3" />
-	<skill npcId="15109" skillId="11345" skillLevel="4" />
-	<skill npcId="15110" skillId="11345" skillLevel="5" />
-	<skill npcId="15111" skillId="11345" skillLevel="6" />
-	<skill npcId="15112" skillId="11345" skillLevel="7" />
-	<skill npcId="15113" skillId="11345" skillLevel="8" />
-
-	<skill npcId="15106" skillId="11346" skillLevel="1" />
-	<skill npcId="15107" skillId="11346" skillLevel="2" />
-	<skill npcId="15108" skillId="11346" skillLevel="3" />
-	<skill npcId="15109" skillId="11346" skillLevel="4" />
-	<skill npcId="15110" skillId="11346" skillLevel="5" />
-	<skill npcId="15111" skillId="11346" skillLevel="6" />
-	<skill npcId="15112" skillId="11346" skillLevel="7" />
-	<skill npcId="15113" skillId="11346" skillLevel="8" />
-
-	<!-- Blood Panther -->
-	<skill npcId="15138" skillId="10087" skillLevel="1" />
-	<skill npcId="15139" skillId="10087" skillLevel="2" />
-	<skill npcId="15140" skillId="10087" skillLevel="3" />
-	<skill npcId="15141" skillId="10087" skillLevel="4" />
-	<skill npcId="15191" skillId="10087" skillLevel="5" />
-	<skill npcId="15192" skillId="10087" skillLevel="6" />
-	<skill npcId="15193" skillId="10087" skillLevel="7" />
-
-	<skill npcId="15138" skillId="10088" skillLevel="1" />
-	<skill npcId="15139" skillId="10088" skillLevel="2" />
-	<skill npcId="15140" skillId="10088" skillLevel="3" />
-	<skill npcId="15141" skillId="10088" skillLevel="4" />
-	<skill npcId="15191" skillId="10088" skillLevel="5" />
-	<skill npcId="15192" skillId="10088" skillLevel="6" />
-	<skill npcId="15193" skillId="10088" skillLevel="7" />
-
-	<skill npcId="15138" skillId="10095" skillLevel="1" />
-	<skill npcId="15139" skillId="10095" skillLevel="1" />
-	<skill npcId="15140" skillId="10095" skillLevel="1" />
-	<skill npcId="15141" skillId="10095" skillLevel="1" />
-	<skill npcId="15191" skillId="10095" skillLevel="1" />
-	<skill npcId="15192" skillId="10095" skillLevel="1" />
-	<skill npcId="15193" skillId="10095" skillLevel="1" />
-
-	<!-- Golden Lion -->
-	<skill npcId="14936" skillId="10051" skillLevel="1" />
-	<skill npcId="14937" skillId="10051" skillLevel="2" />
-	<skill npcId="14938" skillId="10051" skillLevel="3" />
-	<skill npcId="14939" skillId="10051" skillLevel="4" />
-	<skill npcId="14974" skillId="10051" skillLevel="5" />
-	<skill npcId="14975" skillId="10051" skillLevel="6" />
-
-	<skill npcId="14936" skillId="10052" skillLevel="1" />
-	<skill npcId="14937" skillId="10052" skillLevel="2" />
-	<skill npcId="14938" skillId="10052" skillLevel="3" />
-	<skill npcId="14939" skillId="10052" skillLevel="4" />
-	<skill npcId="14974" skillId="10052" skillLevel="5" />
-	<skill npcId="14975" skillId="10052" skillLevel="6" />
-
-	<skill npcId="14936" skillId="10053" skillLevel="1" />
-	<skill npcId="14937" skillId="10053" skillLevel="2" />
-	<skill npcId="14938" skillId="10053" skillLevel="3" />
-	<skill npcId="14939" skillId="10053" skillLevel="4" />
-	<skill npcId="14974" skillId="10053" skillLevel="5" />
-	<skill npcId="14975" skillId="10053" skillLevel="6" />
-
-	<skill npcId="14936" skillId="10054" skillLevel="1" />
-	<skill npcId="14937" skillId="10054" skillLevel="2" />
-	<skill npcId="14938" skillId="10054" skillLevel="3" />
-	<skill npcId="14939" skillId="10054" skillLevel="4" />
-	<skill npcId="14974" skillId="10054" skillLevel="5" />
-	<skill npcId="14975" skillId="10054" skillLevel="6" />
-
-	<!-- Thunder Hawk -->
-	<skill npcId="14932" skillId="10794" skillLevel="1" />
-	<skill npcId="14940" skillId="10794" skillLevel="2" />
-	<skill npcId="14941" skillId="10794" skillLevel="3" />
-	<skill npcId="14942" skillId="10794" skillLevel="4" />
-	<skill npcId="14986" skillId="10794" skillLevel="5" />
-	<skill npcId="14987" skillId="10794" skillLevel="6" />
-	<skill npcId="14988" skillId="10794" skillLevel="7" />
-	<skill npcId="14989" skillId="10794" skillLevel="8" />
-
-	<skill npcId="14932" skillId="10795" skillLevel="1" />
-	<skill npcId="14940" skillId="10795" skillLevel="1" />
-	<skill npcId="14941" skillId="10795" skillLevel="1" />
-	<skill npcId="14942" skillId="10795" skillLevel="1" />
-	<skill npcId="14986" skillId="10795" skillLevel="1" />
-	<skill npcId="14987" skillId="10795" skillLevel="1" />
-	<skill npcId="14988" skillId="10795" skillLevel="1" />
-	<skill npcId="14989" skillId="10795" skillLevel="1" />
-
-	<skill npcId="14932" skillId="10797" skillLevel="1" />
-	<skill npcId="14940" skillId="10797" skillLevel="2" />
-	<skill npcId="14941" skillId="10797" skillLevel="3" />
-	<skill npcId="14942" skillId="10797" skillLevel="4" />
-	<skill npcId="14986" skillId="10797" skillLevel="5" />
-	<skill npcId="14987" skillId="10797" skillLevel="6" />
-	<skill npcId="14988" skillId="10797" skillLevel="7" />
-	<skill npcId="14989" skillId="10797" skillLevel="8" />
-
-	<skill npcId="14932" skillId="10798" skillLevel="1" />
-	<skill npcId="14940" skillId="10798" skillLevel="2" />
-	<skill npcId="14941" skillId="10798" skillLevel="3" />
-	<skill npcId="14942" skillId="10798" skillLevel="4" />
-	<skill npcId="14986" skillId="10798" skillLevel="5" />
-	<skill npcId="14987" skillId="10798" skillLevel="6" />
-	<skill npcId="14988" skillId="10798" skillLevel="7" />
-	<skill npcId="14989" skillId="10798" skillLevel="8" />
-
-	<!-- Commando Cat -->
-	<skill npcId="15155" skillId="11375" skillLevel="1" />
-	<skill npcId="15156" skillId="11375" skillLevel="1" />
-	<skill npcId="15157" skillId="11375" skillLevel="2" />
-	<skill npcId="15158" skillId="11375" skillLevel="2" />
-	<skill npcId="15159" skillId="11375" skillLevel="3" />
-	<skill npcId="15160" skillId="11375" skillLevel="3" />
-
-	<skill npcId="15155" skillId="11376" skillLevel="1" />
-	<skill npcId="15156" skillId="11376" skillLevel="1" />
-	<skill npcId="15157" skillId="11376" skillLevel="2" />
-	<skill npcId="15158" skillId="11376" skillLevel="2" />
-	<skill npcId="15159" skillId="11376" skillLevel="3" />
-	<skill npcId="15160" skillId="11376" skillLevel="3" />
-
-	<!-- Witch Cat -->
-	<skill npcId="15161" skillId="11377" skillLevel="1" />
-	<skill npcId="15162" skillId="11377" skillLevel="1" />
-	<skill npcId="15163" skillId="11377" skillLevel="2" />
-	<skill npcId="15164" skillId="11377" skillLevel="2" />
-	<skill npcId="15165" skillId="11377" skillLevel="3" />
-	<skill npcId="15166" skillId="11377" skillLevel="3" />
-
-	<skill npcId="15161" skillId="11378" skillLevel="1" />
-	<skill npcId="15162" skillId="11378" skillLevel="1" />
-	<skill npcId="15163" skillId="11378" skillLevel="2" />
-	<skill npcId="15164" skillId="11378" skillLevel="2" />
-	<skill npcId="15165" skillId="11378" skillLevel="3" />
-	<skill npcId="15166" skillId="11378" skillLevel="3" />
-
-	<!-- Unicorn Lancer -->
-	<skill npcId="15167" skillId="11379" skillLevel="1" />
-	<skill npcId="15168" skillId="11379" skillLevel="1" />
-	<skill npcId="15169" skillId="11379" skillLevel="2" />
-	<skill npcId="15170" skillId="11379" skillLevel="2" />
-	<skill npcId="15171" skillId="11379" skillLevel="3" />
-	<skill npcId="15172" skillId="11379" skillLevel="3" />
-
-	<skill npcId="15167" skillId="11380" skillLevel="1" />
-	<skill npcId="15168" skillId="11380" skillLevel="1" />
-	<skill npcId="15169" skillId="11380" skillLevel="2" />
-	<skill npcId="15170" skillId="11380" skillLevel="2" />
-	<skill npcId="15171" skillId="11380" skillLevel="3" />
-	<skill npcId="15172" skillId="11380" skillLevel="3" />
-
-	<!-- Unicorn Cherub -->
-	<skill npcId="15173" skillId="11381" skillLevel="1" />
-	<skill npcId="15174" skillId="11381" skillLevel="1" />
-	<skill npcId="15175" skillId="11381" skillLevel="2" />
-	<skill npcId="15176" skillId="11381" skillLevel="2" />
-	<skill npcId="15177" skillId="11381" skillLevel="3" />
-	<skill npcId="15178" skillId="11381" skillLevel="3" />
-
-	<skill npcId="15173" skillId="11382" skillLevel="1" />
-	<skill npcId="15174" skillId="11382" skillLevel="1" />
-	<skill npcId="15175" skillId="11382" skillLevel="2" />
-	<skill npcId="15176" skillId="11382" skillLevel="2" />
-	<skill npcId="15177" skillId="11382" skillLevel="3" />
-	<skill npcId="15178" skillId="11382" skillLevel="3" />
-
-	<!-- Dark Crusader -->
-	<skill npcId="15179" skillId="11383" skillLevel="1" />
-	<skill npcId="15180" skillId="11383" skillLevel="1" />
-	<skill npcId="15181" skillId="11383" skillLevel="2" />
-	<skill npcId="15182" skillId="11383" skillLevel="2" />
-	<skill npcId="15183" skillId="11383" skillLevel="3" />
-	<skill npcId="15184" skillId="11383" skillLevel="3" />
-
-	<skill npcId="15179" skillId="11384" skillLevel="1" />
-	<skill npcId="15180" skillId="11384" skillLevel="1" />
-	<skill npcId="15181" skillId="11384" skillLevel="2" />
-	<skill npcId="15182" skillId="11384" skillLevel="2" />
-	<skill npcId="15183" skillId="11384" skillLevel="3" />
-	<skill npcId="15184" skillId="11384" skillLevel="3" />
-
-	<!-- Banshee Queen -->
-	<skill npcId="15185" skillId="11385" skillLevel="1" />
-	<skill npcId="15186" skillId="11385" skillLevel="1" />
-	<skill npcId="15187" skillId="11385" skillLevel="2" />
-	<skill npcId="15188" skillId="11385" skillLevel="2" />
-	<skill npcId="15189" skillId="11385" skillLevel="3" />
-	<skill npcId="15190" skillId="11385" skillLevel="3" />
-
-	<skill npcId="15185" skillId="11386" skillLevel="1" />
-	<skill npcId="15186" skillId="11386" skillLevel="1" />
-	<skill npcId="15187" skillId="11386" skillLevel="2" />
-	<skill npcId="15188" skillId="11386" skillLevel="2" />
-	<skill npcId="15189" skillId="11386" skillLevel="3" />
-	<skill npcId="15190" skillId="11386" skillLevel="3" />
-
-	<!-- Curse Man -->
-	<skill npcId="15142" skillId="4708" skillLevel="9" />
-	<skill npcId="15143" skillId="4708" skillLevel="10" />
-	<skill npcId="15144" skillId="4708" skillLevel="11" />
-	<skill npcId="15145" skillId="4708" skillLevel="12" />
-	<skill npcId="15146" skillId="4708" skillLevel="13" />
-	<skill npcId="15147" skillId="4708" skillLevel="14" />
-	<skill npcId="15194" skillId="4708" skillLevel="15" />
-	<skill npcId="15195" skillId="4708" skillLevel="16" />
-	<skill npcId="15196" skillId="4708" skillLevel="17" />
-
-	<skill npcId="15142" skillId="4709" skillLevel="9" />
-	<skill npcId="15143" skillId="4709" skillLevel="10" />
-	<skill npcId="15144" skillId="4709" skillLevel="11" />
-	<skill npcId="15145" skillId="4709" skillLevel="12" />
-	<skill npcId="15146" skillId="4709" skillLevel="13" />
-	<skill npcId="15147" skillId="4709" skillLevel="14" />
-	<skill npcId="15194" skillId="4709" skillLevel="15" />
-	<skill npcId="15195" skillId="4709" skillLevel="16" />
-	<skill npcId="15196" skillId="4709" skillLevel="17" />
-
 	<!-- Pailaka Tigress -->
 	<skill npcId="14916" skillId="5761" skillLevel="1" />
 	<skill npcId="14917" skillId="5761" skillLevel="2" />
+
+	<!-- SUMMON CAT EMPEROR ACTIVE SKILLS -->
+	<skill npcId="14918" skillId="47902" skillLevel="1" />
+	<skill npcId="14918" skillId="47903" skillLevel="1" />
+	<skill npcId="14918" skillId="4025" skillLevel="12" />
+
+	<!-- SUMMON UNICORN GUARD ACTIVE SKILLS -->
+	<skill npcId="14919" skillId="47905" skillLevel="1" />
+	<skill npcId="14919" skillId="47906" skillLevel="1" />
+	<skill npcId="14919" skillId="4025" skillLevel="12" />
+
+	<!-- SUMMON LORD RAISE ACTIVE SKILLS -->
+	<skill npcId="14920" skillId="47908" skillLevel="1" />
+	<skill npcId="14920" skillId="47909" skillLevel="1" />
+	<skill npcId="14920" skillId="4025" skillLevel="12" />
 	
-	<!-- Super Feline Queen Z Summon -->
-	<skill skillId="5749" skillLevel="1" npcId="1601" />
-	<skill skillId="5749" skillLevel="2" npcId="1601" />
-	<skill skillId="5749" skillLevel="3" npcId="1601" />
-	<skill skillId="5749" skillLevel="4" npcId="1601" />
-	<skill skillId="5749" skillLevel="5" npcId="1601" />
-	<skill skillId="5749" skillLevel="6" npcId="1601" />
-	<skill skillId="5749" skillLevel="7" npcId="1601" />
-	<skill skillId="5749" skillLevel="8" npcId="1601" />
-	<skill skillId="5749" skillLevel="9" npcId="1601" />
-	<skill skillId="5749" skillLevel="10" npcId="1601" />
-	<skill skillId="5749" skillLevel="11" npcId="1601" />
-	<skill skillId="5749" skillLevel="12" npcId="1601" />
-	<skill skillId="5750" skillLevel="1" npcId="1601" />
-	<skill skillId="5750" skillLevel="2" npcId="1601" />
-	<skill skillId="5750" skillLevel="3" npcId="1601" />
-	<skill skillId="5750" skillLevel="4" npcId="1601" />
-	<skill skillId="5750" skillLevel="5" npcId="1601" />
-	<skill skillId="5750" skillLevel="6" npcId="1601" />
-	<skill skillId="5750" skillLevel="7" npcId="1601" />
-	<skill skillId="5750" skillLevel="8" npcId="1601" />
-	<skill skillId="5750" skillLevel="9" npcId="1601" />
-	<skill skillId="5750" skillLevel="10" npcId="1601" />
-	<skill skillId="5750" skillLevel="11" npcId="1601" />
-	<skill skillId="5750" skillLevel="12" npcId="1601" />
-	<skill skillId="5751" skillLevel="1" npcId="1601" />
-	<skill skillId="5751" skillLevel="2" npcId="1601" />
-	<skill skillId="5751" skillLevel="3" npcId="1601" />
-	<skill skillId="5751" skillLevel="4" npcId="1601" />
-	<skill skillId="5751" skillLevel="5" npcId="1601" />
-	<skill skillId="5751" skillLevel="6" npcId="1601" />
-	<skill skillId="5751" skillLevel="7" npcId="1601" />
-	<skill skillId="5751" skillLevel="8" npcId="1601" />
-	<skill skillId="5751" skillLevel="9" npcId="1601" />
-	<skill skillId="5751" skillLevel="10" npcId="1601" />
-	<skill skillId="5751" skillLevel="11" npcId="1601" />
-	<skill skillId="5751" skillLevel="12" npcId="1601" />
-	<skill skillId="5771" skillLevel="1" npcId="1601" />
-	<skill skillId="6054" skillLevel="1" npcId="1601" />
+	<!-- RAVEN 1 -->
+	<skill npcId="16115" skillId="49093" skillLevel="8" /> <!-- Mercenary: Raven -->
+	<skill npcId="16115" skillId="49095" skillLevel="8" /> <!-- Raven's Combat Mastery -->
+	<skill npcId="16115" skillId="49075" skillLevel="12" /> <!-- Spear Howl -->
+	<skill npcId="16115" skillId="49076" skillLevel="15" /> <!-- Spear Flight -->
+	<skill npcId="16115" skillId="49078" skillLevel="6" /> <!-- Spear Thrust -->
+	<skill npcId="16115" skillId="49079" skillLevel="1" /> <!-- Raven's Gate -->
+	<skill npcId="16115" skillId="49080" skillLevel="3" /> <!-- Accelerated Recharge -->
+	<skill npcId="16115" skillId="49092" skillLevel="1" /> <!-- Raven's Gate -->
 	
-	<!-- Super Kat the Cat Z Summon -->
-	<skill skillId="6049" skillLevel="1" npcId="1602" />
-	<skill skillId="6049" skillLevel="2" npcId="1602" />
-	<skill skillId="6049" skillLevel="3" npcId="1602" />
-	<skill skillId="6049" skillLevel="4" npcId="1602" />
-	<skill skillId="6046" skillLevel="1" npcId="1602" />
-	<skill skillId="6046" skillLevel="2" npcId="1602" />
-	<skill skillId="6046" skillLevel="3" npcId="1602" />
-	<skill skillId="6046" skillLevel="4" npcId="1602" />
-	<skill skillId="6046" skillLevel="5" npcId="1602" />
-	<skill skillId="6046" skillLevel="6" npcId="1602" />
-	<skill skillId="6046" skillLevel="7" npcId="1602" />
-	<skill skillId="6046" skillLevel="8" npcId="1602" />
-	<skill skillId="6046" skillLevel="9" npcId="1602" />
-	<skill skillId="6046" skillLevel="10" npcId="1602" />
-	<skill skillId="6046" skillLevel="11" npcId="1602" />
-	<skill skillId="6046" skillLevel="12" npcId="1602" />
-	<skill skillId="6046" skillLevel="13" npcId="1602" />
-	<skill skillId="6046" skillLevel="14" npcId="1602" />
-	<skill skillId="6047" skillLevel="1" npcId="1602" />
-	<skill skillId="6047" skillLevel="2" npcId="1602" />
-	<skill skillId="6047" skillLevel="3" npcId="1602" />
-	<skill skillId="6047" skillLevel="4" npcId="1602" />
-	<skill skillId="6047" skillLevel="5" npcId="1602" />
-	<skill skillId="6047" skillLevel="6" npcId="1602" />
-	<skill skillId="6047" skillLevel="7" npcId="1602" />
-	<skill skillId="6047" skillLevel="8" npcId="1602" />
-	<skill skillId="6047" skillLevel="9" npcId="1602" />
-	<skill skillId="6047" skillLevel="10" npcId="1602" />
-	<skill skillId="6047" skillLevel="11" npcId="1602" />
-	<skill skillId="6047" skillLevel="12" npcId="1602" />
-	<skill skillId="6047" skillLevel="13" npcId="1602" />
-	<skill skillId="6047" skillLevel="14" npcId="1602" />
-	<skill skillId="6048" skillLevel="1" npcId="1602" />
-	<skill skillId="6048" skillLevel="2" npcId="1602" />
-	<skill skillId="6048" skillLevel="3" npcId="1602" />
-	<skill skillId="6048" skillLevel="4" npcId="1602" />
-	<skill skillId="6048" skillLevel="5" npcId="1602" />
-	<skill skillId="6048" skillLevel="6" npcId="1602" />
-	<skill skillId="6048" skillLevel="7" npcId="1602" />
-	<skill skillId="6048" skillLevel="8" npcId="1602" />
-	<skill skillId="6048" skillLevel="9" npcId="1602" />
-	<skill skillId="6048" skillLevel="10" npcId="1602" />
-	<skill skillId="6048" skillLevel="11" npcId="1602" />
-	<skill skillId="6048" skillLevel="12" npcId="1602" />
-	<skill skillId="6048" skillLevel="13" npcId="1602" />
-	<skill skillId="6048" skillLevel="14" npcId="1602" />
-	<skill skillId="5771" skillLevel="1" npcId="1602" />
-	<skill skillId="6054" skillLevel="1" npcId="1602" />
+	<!-- RAVEN 2 -->
+	<skill npcId="16116" skillId="49093" skillLevel="8" /> <!-- Mercenary: Raven -->
+	<skill npcId="16116" skillId="49095" skillLevel="8" /> <!-- Raven's Combat Mastery -->
+	<skill npcId="16116" skillId="49075" skillLevel="12" /> <!-- Spear Howl -->
+	<skill npcId="16116" skillId="49076" skillLevel="15" /> <!-- Spear Flight -->
+	<skill npcId="16116" skillId="49078" skillLevel="6" /> <!-- Spear Thrust -->
+	<skill npcId="16116" skillId="49079" skillLevel="1" /> <!-- Raven's Gate -->
+	<skill npcId="16116" skillId="49080" skillLevel="3" /> <!-- Accelerated Recharge -->
+	<skill npcId="16116" skillId="49092" skillLevel="1" /> <!-- Raven's Gate -->
 	
-	<!-- Super Mew the Cat Z Summon -->
-	<skill skillId="6050" skillLevel="1" npcId="1603" />
-	<skill skillId="6050" skillLevel="2" npcId="1603" />
-	<skill skillId="6050" skillLevel="3" npcId="1603" />
-	<skill skillId="6050" skillLevel="4" npcId="1603" />
-	<skill skillId="6050" skillLevel="5" npcId="1603" />
-	<skill skillId="6050" skillLevel="6" npcId="1603" />
-	<skill skillId="6050" skillLevel="7" npcId="1603" />
-	<skill skillId="6050" skillLevel="8" npcId="1603" />
-	<skill skillId="6050" skillLevel="9" npcId="1603" />
-	<skill skillId="6050" skillLevel="10" npcId="1603" />
-	<skill skillId="6050" skillLevel="11" npcId="1603" />
-	<skill skillId="6050" skillLevel="12" npcId="1603" />
-	<skill skillId="6051" skillLevel="1" npcId="1603" />
-	<skill skillId="6051" skillLevel="2" npcId="1603" />
-	<skill skillId="6051" skillLevel="3" npcId="1603" />
-	<skill skillId="6051" skillLevel="4" npcId="1603" />
-	<skill skillId="6051" skillLevel="5" npcId="1603" />
-	<skill skillId="6051" skillLevel="6" npcId="1603" />
-	<skill skillId="6051" skillLevel="7" npcId="1603" />
-	<skill skillId="6051" skillLevel="8" npcId="1603" />
-	<skill skillId="6051" skillLevel="9" npcId="1603" />
-	<skill skillId="6051" skillLevel="10" npcId="1603" />
-	<skill skillId="6051" skillLevel="11" npcId="1603" />
-	<skill skillId="6051" skillLevel="12" npcId="1603" />
-	<skill skillId="6052" skillLevel="1" npcId="1603" />
-	<skill skillId="6052" skillLevel="2" npcId="1603" />
-	<skill skillId="6052" skillLevel="3" npcId="1603" />
-	<skill skillId="6052" skillLevel="4" npcId="1603" />
-	<skill skillId="6052" skillLevel="5" npcId="1603" />
-	<skill skillId="6052" skillLevel="6" npcId="1603" />
-	<skill skillId="6052" skillLevel="7" npcId="1603" />
-	<skill skillId="6052" skillLevel="8" npcId="1603" />
-	<skill skillId="6052" skillLevel="9" npcId="1603" />
-	<skill skillId="6052" skillLevel="10" npcId="1603" />
-	<skill skillId="6052" skillLevel="11" npcId="1603" />
-	<skill skillId="6052" skillLevel="12" npcId="1603" />
-	<skill skillId="6053" skillLevel="1" npcId="1603" />
-	<skill skillId="6053" skillLevel="2" npcId="1603" />
-	<skill skillId="6053" skillLevel="3" npcId="1603" />
-	<skill skillId="6053" skillLevel="4" npcId="1603" />
-	<skill skillId="5771" skillLevel="1" npcId="1603" />
-	<skill skillId="6054" skillLevel="1" npcId="1603" />
+	<!-- RAVEN 3 -->
+	<skill npcId="16117" skillId="49093" skillLevel="8" /> <!-- Mercenary: Raven -->
+	<skill npcId="16117" skillId="49095" skillLevel="8" /> <!-- Raven's Combat Mastery -->
+	<skill npcId="16117" skillId="49075" skillLevel="12" /> <!-- Spear Howl -->
+	<skill npcId="16117" skillId="49076" skillLevel="15" /> <!-- Spear Flight -->
+	<skill npcId="16117" skillId="49078" skillLevel="6" /> <!-- Spear Thrust -->
+	<skill npcId="16117" skillId="49079" skillLevel="1" /> <!-- Raven's Gate -->
+	<skill npcId="16117" skillId="49080" skillLevel="3" /> <!-- Accelerated Recharge -->
+	<skill npcId="16117" skillId="49092" skillLevel="1" /> <!-- Raven's Gate -->
+	
+	<!-- RAVEN 4 -->
+	<skill npcId="16118" skillId="49093" skillLevel="8" /> <!-- Mercenary: Raven -->
+	<skill npcId="16118" skillId="49095" skillLevel="8" /> <!-- Raven's Combat Mastery -->
+	<skill npcId="16118" skillId="49075" skillLevel="12" /> <!-- Spear Howl -->
+	<skill npcId="16118" skillId="49076" skillLevel="15" /> <!-- Spear Flight -->
+	<skill npcId="16118" skillId="49078" skillLevel="6" /> <!-- Spear Thrust -->
+	<skill npcId="16118" skillId="49079" skillLevel="1" /> <!-- Raven's Gate -->
+	<skill npcId="16118" skillId="49080" skillLevel="3" /> <!-- Accelerated Recharge -->
+	<skill npcId="16118" skillId="49092" skillLevel="1" /> <!-- Raven's Gate -->
+	
+	<!-- RAVEN 5 -->
+	<skill npcId="16119" skillId="49093" skillLevel="8" /> <!-- Mercenary: Raven -->
+	<skill npcId="16119" skillId="49095" skillLevel="8" /> <!-- Raven's Combat Mastery -->
+	<skill npcId="16119" skillId="49075" skillLevel="12" /> <!-- Spear Howl -->
+	<skill npcId="16119" skillId="49076" skillLevel="15" /> <!-- Spear Flight -->
+	<skill npcId="16119" skillId="49078" skillLevel="6" /> <!-- Spear Thrust -->
+	<skill npcId="16119" skillId="49079" skillLevel="1" /> <!-- Raven's Gate -->
+	<skill npcId="16119" skillId="49080" skillLevel="3" /> <!-- Accelerated Recharge -->
+	<skill npcId="16119" skillId="49092" skillLevel="1" /> <!-- Raven's Gate -->
+	
+	<!-- VULCAN 1 -->
+	<skill npcId="16120" skillId="49094" skillLevel="8" /> <!-- Mercenary: Vulcan -->
+	<skill npcId="16120" skillId="49096" skillLevel="8" /> <!-- Vulcan's Combat Mastery -->
+	<skill npcId="16120" skillId="49082" skillLevel="12" /> <!-- Mace Attack -->
+	<skill npcId="16120" skillId="49083" skillLevel="3" /> <!-- Heavy Burden -->
+	<skill npcId="16120" skillId="49085" skillLevel="3" /> <!-- Vulcan's Soul -->
+	<skill npcId="16120" skillId="49086" skillLevel="6" /> <!-- Mace Smash -->
+	<skill npcId="16120" skillId="49087" skillLevel="1" /> <!-- Iron Age -->
+	<skill npcId="16120" skillId="49089" skillLevel="1" /> <!-- Iron Age -->
+	<skill npcId="16120" skillId="49090" skillLevel="15" /> <!-- Hammer Fall -->
+	<skill npcId="16120" skillId="49097" skillLevel="8" /> <!-- Furnace Destroyer -->
+	
+	<!-- VULCAN 2 -->
+	<skill npcId="16121" skillId="49094" skillLevel="8" /> <!-- Mercenary: Vulcan -->
+	<skill npcId="16121" skillId="49096" skillLevel="8" /> <!-- Vulcan's Combat Mastery -->
+	<skill npcId="16121" skillId="49082" skillLevel="12" /> <!-- Mace Attack -->
+	<skill npcId="16121" skillId="49083" skillLevel="3" /> <!-- Heavy Burden -->
+	<skill npcId="16121" skillId="49085" skillLevel="3" /> <!-- Vulcan's Soul -->
+	<skill npcId="16121" skillId="49086" skillLevel="6" /> <!-- Mace Smash -->
+	<skill npcId="16121" skillId="49087" skillLevel="1" /> <!-- Iron Age -->
+	<skill npcId="16121" skillId="49089" skillLevel="1" /> <!-- Iron Age -->
+	<skill npcId="16121" skillId="49090" skillLevel="15" /> <!-- Hammer Fall -->
+	<skill npcId="16121" skillId="49097" skillLevel="8" /> <!-- Furnace Destroyer -->
+	
+	<!-- VULCAN 3 -->
+	<skill npcId="16122" skillId="49094" skillLevel="8" /> <!-- Mercenary: Vulcan -->
+	<skill npcId="16122" skillId="49096" skillLevel="8" /> <!-- Vulcan's Combat Mastery -->
+	<skill npcId="16122" skillId="49082" skillLevel="12" /> <!-- Mace Attack -->
+	<skill npcId="16122" skillId="49083" skillLevel="3" /> <!-- Heavy Burden -->
+	<skill npcId="16122" skillId="49085" skillLevel="3" /> <!-- Vulcan's Soul -->
+	<skill npcId="16122" skillId="49086" skillLevel="6" /> <!-- Mace Smash -->
+	<skill npcId="16122" skillId="49087" skillLevel="1" /> <!-- Iron Age -->
+	<skill npcId="16122" skillId="49089" skillLevel="1" /> <!-- Iron Age -->
+	<skill npcId="16122" skillId="49090" skillLevel="15" /> <!-- Hammer Fall -->
+	<skill npcId="16122" skillId="49097" skillLevel="8" /> <!-- Furnace Destroyer -->
+	
+	<!-- VULCAN 4 -->
+	<skill npcId="16123" skillId="49094" skillLevel="8" /> <!-- Mercenary: Vulcan -->
+	<skill npcId="16123" skillId="49096" skillLevel="8" /> <!-- Vulcan's Combat Mastery -->
+	<skill npcId="16123" skillId="49082" skillLevel="12" /> <!-- Mace Attack -->
+	<skill npcId="16123" skillId="49083" skillLevel="3" /> <!-- Heavy Burden -->
+	<skill npcId="16123" skillId="49085" skillLevel="3" /> <!-- Vulcan's Soul -->
+	<skill npcId="16123" skillId="49086" skillLevel="6" /> <!-- Mace Smash -->
+	<skill npcId="16123" skillId="49087" skillLevel="1" /> <!-- Iron Age -->
+	<skill npcId="16123" skillId="49089" skillLevel="1" /> <!-- Iron Age -->
+	<skill npcId="16123" skillId="49090" skillLevel="15" /> <!-- Hammer Fall -->
+	<skill npcId="16123" skillId="49097" skillLevel="8" /> <!-- Furnace Destroyer -->
+	
+	<!-- VULCAN 5 -->
+	<skill npcId="16124" skillId="49094" skillLevel="8" /> <!-- Mercenary: Vulcan -->
+	<skill npcId="16124" skillId="49096" skillLevel="8" /> <!-- Vulcan's Combat Mastery -->
+	<skill npcId="16124" skillId="49082" skillLevel="12" /> <!-- Mace Attack -->
+	<skill npcId="16124" skillId="49083" skillLevel="3" /> <!-- Heavy Burden -->
+	<skill npcId="16124" skillId="49085" skillLevel="3" /> <!-- Vulcan's Soul -->
+	<skill npcId="16124" skillId="49086" skillLevel="6" /> <!-- Mace Smash -->
+	<skill npcId="16124" skillId="49087" skillLevel="1" /> <!-- Iron Age -->
+	<skill npcId="16124" skillId="49089" skillLevel="1" /> <!-- Iron Age -->
+	<skill npcId="16124" skillId="49090" skillLevel="15" /> <!-- Hammer Fall -->
+	<skill npcId="16124" skillId="49097" skillLevel="8" /> <!-- Furnace Destroyer -->
+	
+	<!-- GLASSIA 1 -->
+	<skill npcId="16125" skillId="49185" skillLevel="8" /> <!-- Mercenary: Glassia -->
+	<skill npcId="16125" skillId="49186" skillLevel="8" /> <!-- Glassia's Combat Mastery -->
+	<skill npcId="16125" skillId="49168" skillLevel="20" /> <!-- Whip Crack -->
+	<skill npcId="16125" skillId="49172" skillLevel="16" /> <!-- Paranoia -->
+	<skill npcId="16125" skillId="49176" skillLevel="12" /> <!-- Bloody Mary -->
+	<skill npcId="16125" skillId="49179" skillLevel="1" /> <!-- Avalanche -->
+	<skill npcId="16125" skillId="49183" skillLevel="8" /> <!-- True Massacre -->
+	<skill npcId="16125" skillId="49557" skillLevel="8" /> <!-- Mistress of the Snowy Mountains -->
+	
+	<!-- GLASSIA 2 -->
+	<skill npcId="16126" skillId="49185" skillLevel="8" /> <!-- Mercenary: Glassia -->
+	<skill npcId="16126" skillId="49186" skillLevel="8" /> <!-- Glassia's Combat Mastery -->
+	<skill npcId="16126" skillId="49168" skillLevel="20" /> <!-- Whip Crack -->
+	<skill npcId="16126" skillId="49172" skillLevel="16" /> <!-- Paranoia -->
+	<skill npcId="16126" skillId="49176" skillLevel="12" /> <!-- Bloody Mary -->
+	<skill npcId="16126" skillId="49179" skillLevel="1" /> <!-- Avalanche -->
+	<skill npcId="16126" skillId="49183" skillLevel="8" /> <!-- True Massacre -->
+	<skill npcId="16126" skillId="49557" skillLevel="8" /> <!-- Mistress of the Snowy Mountains -->
+	
+	<!-- GLASSIA 3 -->
+	<skill npcId="16127" skillId="49185" skillLevel="8" /> <!-- Mercenary: Glassia -->
+	<skill npcId="16127" skillId="49186" skillLevel="8" /> <!-- Glassia's Combat Mastery -->
+	<skill npcId="16127" skillId="49168" skillLevel="20" /> <!-- Whip Crack -->
+	<skill npcId="16127" skillId="49172" skillLevel="16" /> <!-- Paranoia -->
+	<skill npcId="16127" skillId="49176" skillLevel="12" /> <!-- Bloody Mary -->
+	<skill npcId="16127" skillId="49179" skillLevel="1" /> <!-- Avalanche -->
+	<skill npcId="16127" skillId="49183" skillLevel="8" /> <!-- True Massacre -->
+	<skill npcId="16127" skillId="49557" skillLevel="8" /> <!-- Mistress of the Snowy Mountains -->
+	
+	<!-- GLASSIA 4 -->
+	<skill npcId="16128" skillId="49185" skillLevel="8" /> <!-- Mercenary: Glassia -->
+	<skill npcId="16128" skillId="49186" skillLevel="8" /> <!-- Glassia's Combat Mastery -->
+	<skill npcId="16128" skillId="49168" skillLevel="20" /> <!-- Whip Crack -->
+	<skill npcId="16128" skillId="49172" skillLevel="16" /> <!-- Paranoia -->
+	<skill npcId="16128" skillId="49176" skillLevel="12" /> <!-- Bloody Mary -->
+	<skill npcId="16128" skillId="49179" skillLevel="1" /> <!-- Avalanche -->
+	<skill npcId="16128" skillId="49183" skillLevel="8" /> <!-- True Massacre -->
+	<skill npcId="16128" skillId="49557" skillLevel="8" /> <!-- Mistress of the Snowy Mountains -->
+	
+	<!-- GLASSIA 5 -->
+	<skill npcId="16129" skillId="49185" skillLevel="8" /> <!-- Mercenary: Glassia -->
+	<skill npcId="16129" skillId="49186" skillLevel="8" /> <!-- Glassia's Combat Mastery -->
+	<skill npcId="16129" skillId="49168" skillLevel="20" /> <!-- Whip Crack -->
+	<skill npcId="16129" skillId="49172" skillLevel="16" /> <!-- Paranoia -->
+	<skill npcId="16129" skillId="49176" skillLevel="12" /> <!-- Bloody Mary -->
+	<skill npcId="16129" skillId="49179" skillLevel="1" /> <!-- Avalanche -->
+	<skill npcId="16129" skillId="49183" skillLevel="8" /> <!-- True Massacre -->
+	<skill npcId="16129" skillId="49557" skillLevel="8" /> <!-- Mistress of the Snowy Mountains -->
 </list>

@@ -20,7 +20,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2002" toLevel="1" name="Healing Drug">
+	<skill id="2002" toLevel="1" name="Auxiliary Healing Potion">
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -40,7 +40,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2003" toLevel="1" name="Squash Seed">
+	<skill id="2003" toLevel="1" name="Pumpkin Seed">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -58,13 +58,13 @@
 		</conditions>
 		<effects>
 			<effect name="SummonNpc">
-				<npcId>12774</npcId> <!-- Young Squash -->
+				<npcId>12774</npcId> <!-- Young Pumpkin -->
 				<npcCount>1</npcCount>
 				<despawnDelay>180000</despawnDelay>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2004" toLevel="1" name="Large Squash Seed">
+	<skill id="2004" toLevel="1" name="Large Pumpkin Seed">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -82,7 +82,7 @@
 		</conditions>
 		<effects>
 			<effect name="SummonNpc">
-				<npcId>12777</npcId> <!-- Large Young Squash -->
+				<npcId>12777</npcId> <!-- Young Large Pumpkin -->
 				<npcCount>1</npcCount>
 				<despawnDelay>180000</despawnDelay>
 			</effect>
@@ -103,8 +103,31 @@
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 		<reuseDelay>2000</reuseDelay>
+		<conditions>
+			<condition name="OpCanNotUseAirship" />
+			<condition name="OpTargetNpc">
+				<npcIds>
+					<item>12774</item>
+					<item>12775</item>
+					<item>12776</item>
+					<item>12777</item>
+					<item>12778</item>
+					<item>12779</item>
+					<item>13016</item>
+					<item>13017</item>
+					<item>13271</item>
+					<item>13272</item>
+					<item>13273</item>
+					<item>13274</item>
+					<item>13275</item>
+					<item>13276</item>
+					<item>13277</item>
+					<item>13278</item>
+				</npcIds>
+			</condition>
+		</conditions>
 	</skill>
-	<skill id="2006" toLevel="1" name="Scroll: Enchant Weapon (A-grade)">
+	<skill id="2006" toLevel="1" name="Scroll: Enchant A-grade Weapon">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ITEM</targetType>
@@ -114,7 +137,7 @@
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="2007" toLevel="1" name="Scroll: Enchant Armor (A-grade)">
+	<skill id="2007" toLevel="1" name="Scroll: Enchant A-grade Armor">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ITEM</targetType>
@@ -165,7 +188,7 @@
 		</effects>
 	</skill>
 	<skill id="2011" toLevel="1" name="Wind Walk Potion">
-		<!-- Increases Speed. Effect 1. -->
+		<!-- Speed +20. -->
 		<icon>icon.etc_potion_green_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -186,7 +209,7 @@
 		</effects>
 	</skill>
 	<skill id="2012" toLevel="1" name="Haste Potion">
-		<!-- Temporarily increases Atk. Spd. Effect 1. -->
+		<!-- Atk. Spd. +15%. -->
 		<icon>icon.etc_reagent_green_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -206,12 +229,15 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2013" toLevel="1" name="Scroll of Escape">
+	<skill id="2013" toLevel="2" name="Blessed Scroll of Escape">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
-		<hitTime>20000</hitTime>
+		<hitTime>
+			<value level="1">8000</value>
+			<value level="2">1000</value>
+		</hitTime>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<itemConsumeCount>1</itemConsumeCount>
 		<itemConsumeId>736</itemConsumeId> <!-- Scroll of Escape -->
@@ -248,7 +274,7 @@
 			<effect name="Resurrection" />
 		</effects>
 	</skill>
-	<skill id="2015" toLevel="1" name="Scroll: Enchant Weapon (B-grade)">
+	<skill id="2015" toLevel="1" name="Scroll: Enchant B-grade Weapon">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ITEM</targetType>
@@ -258,7 +284,7 @@
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="2016" toLevel="1" name="Scroll: Enchant Armor (B-grade)">
+	<skill id="2016" toLevel="1" name="Scroll: Enchant B-grade Armor">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ITEM</targetType>
@@ -268,7 +294,7 @@
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="2017" toLevel="1" name="Scroll: Enchant Weapon (C-grade)">
+	<skill id="2017" toLevel="1" name="Scroll: Enchant C-grade Weapon">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ITEM</targetType>
@@ -278,7 +304,7 @@
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="2018" toLevel="1" name="Scroll: Enchant Armor (C-grade)">
+	<skill id="2018" toLevel="1" name="Scroll: Enchant C-grade Armor">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ITEM</targetType>
@@ -288,7 +314,7 @@
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="2019" toLevel="1" name="Scroll: Enchant Weapon (D-grade)">
+	<skill id="2019" toLevel="1" name="Scroll: Enchant D-grade Weapon">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ITEM</targetType>
@@ -298,7 +324,7 @@
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="2020" toLevel="1" name="Scroll: Enchant Armor (D-grade)">
+	<skill id="2020" toLevel="1" name="Scroll: Enchant D-grade Armor">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ITEM</targetType>
@@ -308,7 +334,7 @@
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="2021" toLevel="1" name="Scroll: Enchant Weapon (S-grade)">
+	<skill id="2021" toLevel="1" name="Scroll: Enchant S-grade Weapon">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ITEM</targetType>
@@ -318,7 +344,7 @@
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="2022" toLevel="1" name="Scroll: Enchant Armor (S-grade)">
+	<skill id="2022" toLevel="1" name="Scroll: Enchant S-grade Armor">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ITEM</targetType>
@@ -341,7 +367,7 @@
 		<magicLevel>1</magicLevel>
 		<reuseDelay>700</reuseDelay>
 	</skill>
-	<skill id="2024" toLevel="1" name="Firecracker">
+	<skill id="2024" toLevel="2" name="Firecracker">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -354,7 +380,7 @@
 		<magicLevel>1</magicLevel>
 		<reuseDelay>1500</reuseDelay>
 	</skill>
-	<skill id="2025" toLevel="1" name="Large Firecracker">
+	<skill id="2025" toLevel="1" name="Lightning Strike">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -367,7 +393,7 @@
 		<magicLevel>1</magicLevel>
 		<reuseDelay>3000</reuseDelay>
 	</skill>
-	<skill id="2026" toLevel="1" name="Blessed Scroll: Enchant Weapon (S-grade)">
+	<skill id="2027" toLevel="1" name="Protecting Scroll: Enchant A-grade Weapon">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ITEM</targetType>
@@ -377,7 +403,7 @@
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="2027" toLevel="1" name="Blessed Scroll: Enchant Weapon (A-grade)">
+	<skill id="2028" toLevel="1" name="Protecting Scroll: Enchant B-grade Weapon">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ITEM</targetType>
@@ -387,7 +413,7 @@
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="2028" toLevel="1" name="Blessed Scroll: Enchant Weapon (B-grade)">
+	<skill id="2029" toLevel="1" name="Protecting Scroll: Enchant C-grade Weapon">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ITEM</targetType>
@@ -397,17 +423,7 @@
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="2029" toLevel="1" name="Blessed Scroll: Enchant Weapon (C-grade)">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>ITEM</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitCancelTime>0</hitCancelTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-	</skill>
-	<skill id="2030" toLevel="1" name="Blessed Scroll: Enchant Weapon (D-grade)">
+	<skill id="2030" toLevel="1" name="Protecting Scroll: Enchant D-grade Weapon">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ITEM</targetType>
@@ -418,7 +434,7 @@
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="2031" toLevel="1" name="Healing Potion">
-		<!-- Greatly increases HP Recovery Bonus. Effect 1. -->
+		<!-- Increases HP Recovery Rate. -->
 		<icon>icon.etc_lesser_potion_red_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -431,7 +447,6 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
-		<reuseDelay>10000</reuseDelay>
 		<effects>
 			<effect name="HealOverTime">
 				<power>8</power>
@@ -439,8 +454,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2032" toLevel="1" name="Greater Healing Potion">
-		<!-- Greatly increases HP Recovery Bonus. Effect 2. -->
+	<skill id="2032" toLevel="1" name="Large Healing Potion">
+		<!-- Slightly increases HP Recovery Rate. -->
 		<icon>icon.etc_potion_scarlet_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -453,7 +468,6 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
-		<reuseDelay>10000</reuseDelay>
 		<effects>
 			<effect name="HealOverTime">
 				<power>24</power>
@@ -461,7 +475,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2033" toLevel="1" name="Item - Beast Soul Shot">
+	<skill id="2033" toLevel="1" name="Item - Beast Soulshot">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -471,8 +485,8 @@
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="2034" toLevel="1" name="Greater Wind Walk Potion">
-		<!-- Increases Speed. Effect 2. -->
+	<skill id="2034" toLevel="1" name="Large Wind Walk Potion">
+		<!-- Speed +33. -->
 		<icon>icon.etc_lesser_potion_green_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -493,7 +507,7 @@
 		</effects>
 	</skill>
 	<skill id="2035" toLevel="1" name="Greater Haste Potion">
-		<!-- Increases Atk. Spd. Effect 2. -->
+		<!-- Atk. Spd. +33%. -->
 		<icon>icon.etc_lesser_potion_purple_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -513,7 +527,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2036" toLevel="2" name="Blessed Scroll of Escape">
+	<skill id="2036" toLevel="2" name="Improved Scroll of Escape L2day">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -537,8 +551,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2037" toLevel="1" name="Major Healing Potion">
-		<!-- Greatly increases HP Recovery Bonus. Effect 3. -->
+	<skill id="2037" toLevel="1" name="Potent Healing Potion">
+		<!-- Greatly increases HP Recovery Rate. -->
 		<icon>icon.etc_reagent_white_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -551,7 +565,6 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
-		<reuseDelay>10000</reuseDelay>
 		<effects>
 			<effect name="HealOverTime">
 				<power>50</power>
@@ -559,7 +572,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2038" toLevel="1" name="Quick Healing Potion">
+	<skill id="2038" toLevel="1" name="High-grade HP Recovery Potion">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -575,7 +588,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2039" toLevel="1" name="Soulshot (No-grade)">
+	<skill id="2039" toLevel="1" name="Soulshot">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -590,7 +603,7 @@
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
-		<hitTime>20000</hitTime>
+		<hitTime>8000</hitTime>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<itemConsumeCount>1</itemConsumeCount>
 		<itemConsumeId>1829</itemConsumeId> <!-- Scroll of Escape: Clan Hall -->
@@ -610,7 +623,7 @@
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
-		<hitTime>20000</hitTime>
+		<hitTime>8000</hitTime>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<itemConsumeCount>1</itemConsumeCount>
 		<itemConsumeId>1830</itemConsumeId> <!-- Scroll of Escape: Castle -->
@@ -640,7 +653,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2043" toLevel="1" name="Greater Antidote">
+	<skill id="2043" toLevel="1" name="Refined Antidote">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -666,7 +679,9 @@
 		<magicLevel>1</magicLevel>
 		<effects>
 			<effect name="DispelBySlot">
-				<dispel>BLEEDING,3</dispel>
+				<dispel>
+					<value level="1">POISON,3;BLEEDING,3;DOT_MP,3</value>
+				</dispel>
 			</effect>
 		</effects>
 	</skill>
@@ -685,12 +700,15 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2046" toLevel="2" name="Summon Pet">
+	<skill id="2046" toLevel="2" name="Summon Guardian">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
-		<hitTime>5000</hitTime>
+		<hitTime>
+			<value level="1">1000</value>
+			<value level="2">5000</value>
+		</hitTime>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
@@ -698,6 +716,8 @@
 			<condition name="CanSummonPet" />
 			<condition name="OpCheckResidence">
 				<residenceIds>
+					<item>32</item>
+					<item>33</item>
 					<item>36</item>
 					<item>37</item>
 					<item>38</item>
@@ -719,7 +739,7 @@
 			<effect name="SummonPet" />
 		</effects>
 	</skill>
-	<skill id="2047" toLevel="1" name="Spiritshot (No-grade)">
+	<skill id="2047" toLevel="1" name="Spiritshot">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -732,17 +752,15 @@
 	<skill id="2048" toLevel="1" name="Wolf Food">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
+		<targetType>PET</targetType>
 		<affectScope>SINGLE</affectScope>
-		<hitCancelTime>0</hitCancelTime>
 		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
+		<itemConsumeCount>1</itemConsumeCount>
+		<itemConsumeId>93966</itemConsumeId>
 		<magicLevel>1</magicLevel>
 		<effects>
 			<effect name="Feed">
-				<normal>100</normal>
-				<ride>100</ride>
-				<wyvern>0</wyvern>
+				<normal>1000</normal>
 			</effect>
 		</effects>
 	</skill>
@@ -771,180 +789,180 @@
 		</effects>
 	</skill>
 	<skill id="2050" toLevel="1" name="Scroll: Guidance">
-		<!-- Increases Accuracy. Effect 3. -->
+		<!-- For 20 min., P. Accuracy +2. -->
 		<icon>icon.etc_scroll_white_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>4</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
+		<abnormalTime>1200</abnormalTime>
 		<abnormalType>HIT_UP</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
 		<hitTime>4000</hitTime>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>3926</itemConsumeId> <!-- L2Day - Guidance Scroll -->
+		<itemConsumeId>3926</itemConsumeId>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 		<effects>
 			<effect name="Accuracy">
-				<amount>4</amount>
+				<amount>2</amount>
 				<mode>DIFF</mode>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="2051" toLevel="1" name="Scroll: Death Whisper">
-		<!-- Increases Critical Damage. Effect 3. -->
+		<!-- For 20 min., P. Critical Damage +25%. -->
 		<icon>icon.etc_scroll_white_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>4</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
+		<abnormalTime>1200</abnormalTime>
 		<abnormalType>CRITICAL_DMG_UP</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
 		<hitTime>4000</hitTime>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>3927</itemConsumeId> <!-- L2Day - Death Whisper Scroll -->
+		<itemConsumeId>3927</itemConsumeId>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 		<effects>
 			<effect name="CriticalDamage">
-				<amount>35</amount>
+				<amount>25</amount>
 				<mode>PER</mode>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="2052" toLevel="1" name="Scroll: Focus">
-		<!-- Increases Critical Rate. Effect 3. -->
+		<!-- For 20 min., P. Critical Rate +20%. -->
 		<icon>icon.etc_scroll_white_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>4</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
+		<abnormalTime>1200</abnormalTime>
 		<abnormalType>CRITICAL_PROB_UP</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
 		<hitTime>4000</hitTime>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>3928</itemConsumeId> <!-- L2Day - Focus Scroll -->
+		<itemConsumeId>3928</itemConsumeId>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 		<effects>
 			<effect name="CriticalRate">
-				<amount>30</amount>
+				<amount>20</amount>
 				<mode>PER</mode>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="2053" toLevel="1" name="Scroll: Acumen">
-		<!-- Increases Casting Spd. Effect 3. -->
+		<!-- For 20 min., Casting Spd. +15%. -->
 		<icon>icon.etc_scroll_white_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>4</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
+		<abnormalTime>1200</abnormalTime>
 		<abnormalType>CASTING_TIME_DOWN</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
 		<hitTime>4000</hitTime>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>3929</itemConsumeId> <!-- L2Day - Greater Acumen Scroll -->
+		<itemConsumeId>3929</itemConsumeId>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 		<effects>
 			<effect name="MagicalAttackSpeed">
-				<amount>30</amount>
+				<amount>15</amount>
 				<mode>PER</mode>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="2054" toLevel="1" name="Scroll: Haste">
-		<!-- Increases Atk. Spd. Effect 2. -->
+		<!-- For 20 min., Atk. Spd. +15%. -->
 		<icon>icon.etc_scroll_white_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
-		<abnormalLevel>3</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
+		<abnormalLevel>4</abnormalLevel>
+		<abnormalTime>1200</abnormalTime>
 		<abnormalType>ATTACK_TIME_DOWN</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
 		<hitTime>4000</hitTime>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>3930</itemConsumeId> <!-- L2Day - Haste Scroll -->
+		<itemConsumeId>3930</itemConsumeId>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 		<effects>
 			<effect name="PhysicalAttackSpeed">
-				<amount>33</amount>
+				<amount>15</amount>
 				<mode>PER</mode>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="2055" toLevel="1" name="Scroll: Agility">
-		<!-- Increases Evasion. Effect 3. -->
+		<!-- For 20 min., Speed +20. -->
 		<icon>icon.etc_scroll_white_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>4</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
+		<abnormalTime>1200</abnormalTime>
 		<abnormalType>AVOID_UP</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
 		<hitTime>4000</hitTime>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>3931</itemConsumeId> <!-- L2Day - Agility Scroll -->
+		<itemConsumeId>3931</itemConsumeId>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 		<effects>
 			<effect name="PhysicalEvasion">
-				<amount>4</amount>
+				<amount>2</amount>
 				<mode>DIFF</mode>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="2056" toLevel="1" name="Scroll: Empower">
-		<!-- Increases M. Atk. Effect 3. -->
+		<!-- For 20 min., M. Atk. +55%. -->
 		<icon>icon.etc_scroll_white_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>4</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
+		<abnormalTime>1200</abnormalTime>
 		<abnormalType>MA_UP</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
 		<hitTime>4000</hitTime>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>3932</itemConsumeId> <!-- L2Day - Mystic Empower Scroll -->
+		<itemConsumeId>3932</itemConsumeId>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 		<effects>
 			<effect name="MagicalAttack">
-				<amount>75</amount>
+				<amount>55</amount>
 				<mode>PER</mode>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="2057" toLevel="1" name="Scroll: Might">
-		<!-- Increases P. Atk. Effect 3. -->
+		<!-- For 20 min., P. Atk. +230. -->
 		<icon>icon.etc_scroll_white_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>4</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
+		<abnormalTime>1200</abnormalTime>
 		<abnormalType>PA_UP</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
 		<hitTime>4000</hitTime>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>3933</itemConsumeId> <!-- L2Day - Might Scroll -->
+		<itemConsumeId>3933</itemConsumeId>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 		<effects>
@@ -955,42 +973,42 @@
 		</effects>
 	</skill>
 	<skill id="2058" toLevel="1" name="Scroll: Wind Walk">
-		<!-- Increases Speed. Effect 2. -->
+		<!-- For 20 min., Speed +20. -->
 		<icon>icon.etc_scroll_white_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>3</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
+		<abnormalTime>1200</abnormalTime>
 		<abnormalType>SPEED_UP</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
 		<hitTime>4000</hitTime>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>3934</itemConsumeId> <!-- L2Day - Windwalk Scroll -->
+		<itemConsumeId>3934</itemConsumeId>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 		<effects>
 			<effect name="Speed">
-				<amount>33</amount>
+				<amount>20</amount>
 				<mode>DIFF</mode>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="2059" toLevel="1" name="Scroll: Shield">
-		<!-- Increases P. Def. Effect 3. -->
+		<!-- For 20 min., P. Def. +15%. -->
 		<icon>icon.etc_scroll_white_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>4</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
+		<abnormalTime>1200</abnormalTime>
 		<abnormalType>PD_UP</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
 		<hitTime>4000</hitTime>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>3935</itemConsumeId> <!-- L2Day - Shield Scroll -->
+		<itemConsumeId>3935</itemConsumeId>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 		<effects>
@@ -1003,7 +1021,8 @@
 	<skill id="2060" toLevel="1" name="Healing Medicine">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
+		<targetType>PET</targetType>
+		<abnormalTime>300</abnormalTime>
 		<affectScope>SINGLE</affectScope>
 		<hitCancelTime>0</hitCancelTime>
 		<isMagic>2</isMagic> <!-- Static Skill -->
@@ -1015,7 +1034,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2061" toLevel="1" name="Blessed Spiritshot (No-grade)">
+	<skill id="2061" toLevel="1" name="Blessed Spiritshot">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1067,19 +1086,19 @@
 		</effects>
 	</skill>
 	<skill id="2064" toLevel="1" name="Scroll: Mana Regeneration">
-		<!-- Greatly increases MP Recovery Bonus. Effect 4. -->
+		<!-- Increases MP Recovery Rate. -->
 		<icon>icon.etc_scroll_white_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>4</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
+		<abnormalTime>1200</abnormalTime>
 		<abnormalType>MP_REGEN_UP</abnormalType>
 		<affectScope>SINGLE</affectScope>
 		<basicProperty>NONE</basicProperty>
 		<hitTime>4000</hitTime>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<itemConsumeCount>1</itemConsumeCount>
-		<itemConsumeId>4218</itemConsumeId> <!-- L2 Day - Scroll of Mana Regeneration -->
+		<itemConsumeId>29688</itemConsumeId>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 		<effects>
@@ -1249,8 +1268,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2076" toLevel="1" name="Eva's Blessing">
-		<!-- Increase lung capacity. Effect 1. -->
+	<skill id="2076" toLevel="1" name="Eva's Offering">
+		<!-- Breath gauge +400%. -->
 		<icon>icon.etc_bless_of_eva_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1271,7 +1290,7 @@
 		</effects>
 	</skill>
 	<skill id="2077" toLevel="1" name="Potion of Revenge">
-		<!-- Decreases P. Def. and reflects a certain amount of damage back to the enemy. Effect 3. -->
+		<!-- P. Def. -17%, reflects a certain amount of damage back to the enemy -->
 		<icon>icon.etc_potion_blue_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1294,7 +1313,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2078" toLevel="1" name="Soulshot Compressed Package (No-grade)">
+	<skill id="2078" toLevel="1" name="Compressed Package: No-grade Soulshots">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1316,7 +1335,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2079" toLevel="1" name="Soulshot Compressed Package (D-grade)">
+	<skill id="2079" toLevel="1" name="Compressed Package: D-grade Soulshots">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1338,7 +1357,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2080" toLevel="1" name="Soulshot Compressed Package (C-grade)">
+	<skill id="2080" toLevel="1" name="Compressed Package: C-grade Soulshots">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1360,7 +1379,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2081" toLevel="1" name="Soulshot Compressed Package (B-grade)">
+	<skill id="2081" toLevel="1" name="Compressed Package: B-grade Soulshots">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1382,7 +1401,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2082" toLevel="1" name="Soulshot Compressed Package (A-grade)">
+	<skill id="2082" toLevel="1" name="Compressed Package: A-grade Soulshots">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1404,29 +1423,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2083" toLevel="1" name="Soulshot Compressed Package (S-grade)">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitCancelTime>0</hitCancelTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<conditions>
-			<condition name="OpEncumbered">
-				<weightPercent>10</weightPercent>
-				<slotsPercent>10</slotsPercent>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Restoration">
-				<itemId>1467</itemId>
-				<itemCount>300</itemCount>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="2084" toLevel="1" name="Spiritshot Compressed Package (No-grade)">
+	<skill id="2084" toLevel="1" name="Compressed Package: No-grade Spiritshots">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1448,7 +1445,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2085" toLevel="1" name="Spiritshot Compressed Package (D-grade)">
+	<skill id="2085" toLevel="1" name="Compressed Package: D-grade Spiritshots">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1470,7 +1467,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2086" toLevel="1" name="Spiritshot Compressed Package (C-grade)">
+	<skill id="2086" toLevel="1" name="Compressed Package: C-grade Spiritshots">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1492,7 +1489,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2087" toLevel="1" name="Spiritshot Compressed Package (B-grade)">
+	<skill id="2087" toLevel="1" name="Compressed Package: B-grade Spiritshots">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1514,7 +1511,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2088" toLevel="1" name="Spiritshot Compressed Package (A-grade)">
+	<skill id="2088" toLevel="1" name="Compressed Package: A-grade Spiritshots">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1536,29 +1533,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2089" toLevel="1" name="Spiritshot Compressed Package (S-grade)">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitCancelTime>0</hitCancelTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<conditions>
-			<condition name="OpEncumbered">
-				<weightPercent>10</weightPercent>
-				<slotsPercent>10</slotsPercent>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Restoration">
-				<itemId>2514</itemId>
-				<itemCount>300</itemCount>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="2090" toLevel="1" name="Blessed Spiritshot Compressed Package (No-grade)">
+	<skill id="2090" toLevel="1" name="Compressed Package: Blessed No-grade Spiritshots">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1580,7 +1555,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2091" toLevel="1" name="Blessed Spiritshot Compressed Package (D-grade)">
+	<skill id="2091" toLevel="1" name="Compressed Package: Blessed D-grade Spiritshots">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1602,7 +1577,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2092" toLevel="1" name="Blessed Spiritshot Compressed Package (C-grade)">
+	<skill id="2092" toLevel="1" name="Compressed Package: Blessed C-grade Spiritshots">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1624,7 +1599,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2093" toLevel="1" name="Blessed Spiritshot Compressed Package (B-grade)">
+	<skill id="2093" toLevel="1" name="Compressed Package: Blessed B-grade Spiritshots">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1646,7 +1621,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2094" toLevel="1" name="Blessed Spiritshot Compressed Package (A-grade)">
+	<skill id="2094" toLevel="1" name="Compressed Package: Blessed A-grade Spiritshots">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1668,28 +1643,6 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="2095" toLevel="1" name="Blessed Spiritshot Compressed Package (S-grade)">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitCancelTime>0</hitCancelTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<conditions>
-			<condition name="OpEncumbered">
-				<weightPercent>10</weightPercent>
-				<slotsPercent>10</slotsPercent>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Restoration">
-				<itemId>3952</itemId>
-				<itemCount>300</itemCount>
-			</effect>
-		</effects>
-	</skill>
 	<skill id="2096" toLevel="1" name="Soul Crystal">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
@@ -1703,53 +1656,11 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
-		<mpConsume>26</mpConsume>
+		<mpConsume>21</mpConsume>
+		<mpInitialConsume>5</mpInitialConsume>
 		<reuseDelay>3000</reuseDelay>
 	</skill>
-	<skill id="2097" toLevel="3" name="Sowing">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<castRange>150</castRange>
-		<effectRange>400</effectRange>
-		<hitTime>1800</hitTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>
-			<value level="1">10</value>
-			<value level="2">20</value>
-			<value level="3">30</value>
-		</magicLevel>
-		<mpConsume>
-			<value level="1">4</value>
-			<value level="2">6</value>
-			<value level="3">8</value>
-		</mpConsume>
-		<nextAction>ATTACK</nextAction>
-		<reuseDelay>10000</reuseDelay>
-		<effects>
-			<effect name="Sow" />
-		</effects>
-	</skill>
-	<skill id="2098" toLevel="1" name="Harvesting">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>NPC_BODY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<castRange>20</castRange>
-		<effectRange>400</effectRange>
-		<hitTime>500</hitTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<mpConsume>3</mpConsume>
-		<reuseDelay>1000</reuseDelay>
-		<effects>
-			<effect name="Harvesting" />
-		</effects>
-	</skill>
-	<skill id="2099" toLevel="1" name="Escape (5-minute)">
+	<skill id="2099" toLevel="1" name="Escape (5 min.)">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>

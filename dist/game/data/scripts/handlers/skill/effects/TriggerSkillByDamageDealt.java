@@ -1,18 +1,22 @@
 /*
- * This file is part of the L2J Mobius project.
+ * Copyright (c) 2013 L2jMobius
  * 
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
  * 
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
- * General Public License for more details.
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
  * 
- * You should have received a copy of the GNU General Public License
- * along with this program. If not, see <http://www.gnu.org/licenses/>.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+ * IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 package handlers.skill.effects;
 
@@ -23,27 +27,28 @@ import java.util.logging.Level;
 
 import org.l2jmobius.commons.util.Rnd;
 import org.l2jmobius.gameserver.data.xml.SkillData;
+import org.l2jmobius.gameserver.entity.WorldObject;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.actor.enums.creature.InstanceType;
+import org.l2jmobius.gameserver.entity.item.Weapon;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
+import org.l2jmobius.gameserver.entity.item.type.WeaponType;
 import org.l2jmobius.gameserver.handler.TargetHandler;
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.WorldObject;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.actor.enums.creature.InstanceType;
-import org.l2jmobius.gameserver.model.effects.AbstractEffect;
-import org.l2jmobius.gameserver.model.events.EventType;
-import org.l2jmobius.gameserver.model.events.holders.actor.creature.OnCreatureDamageDealt;
-import org.l2jmobius.gameserver.model.events.listeners.ConsumerEventListener;
-import org.l2jmobius.gameserver.model.item.instance.Item;
-import org.l2jmobius.gameserver.model.item.type.WeaponType;
-import org.l2jmobius.gameserver.model.skill.BuffInfo;
-import org.l2jmobius.gameserver.model.skill.Skill;
-import org.l2jmobius.gameserver.model.skill.SkillCaster;
-import org.l2jmobius.gameserver.model.skill.enums.SkillFinishType;
-import org.l2jmobius.gameserver.model.skill.holders.SkillHolder;
-import org.l2jmobius.gameserver.model.skill.targets.TargetType;
+import org.l2jmobius.gameserver.mechanics.effects.AbstractEffect;
+import org.l2jmobius.gameserver.mechanics.events.EventType;
+import org.l2jmobius.gameserver.mechanics.events.holders.actor.creature.OnCreatureDamageDealt;
+import org.l2jmobius.gameserver.mechanics.events.listeners.ConsumerEventListener;
+import org.l2jmobius.gameserver.mechanics.skill.BuffInfo;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.skill.SkillCaster;
+import org.l2jmobius.gameserver.mechanics.skill.enums.SkillFinishType;
+import org.l2jmobius.gameserver.mechanics.skill.holders.SkillHolder;
+import org.l2jmobius.gameserver.mechanics.skill.targets.TargetType;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * Trigger skill by damage dealt effect implementation.
- * @author Zealar
+ * @author Zealar, Mobius
  */
 public class TriggerSkillByDamageDealt extends AbstractEffect
 {
@@ -56,8 +61,11 @@ public class TriggerSkillByDamageDealt extends AbstractEffect
 	private final InstanceType _attackerType;
 	private int _allowWeapons;
 	private final boolean _isCritical;
+	private final boolean _renewDuration;
 	private final boolean _allowNormalAttack;
 	private final boolean _allowSkillAttack;
+	private final boolean _onlyMagicSkill;
+	private final boolean _onlyPhysicalSkill;
 	private final boolean _allowReflect;
 	private final int _skillLevelScaleTo;
 	private final List<SkillHolder> _triggerSkills;
@@ -72,8 +80,11 @@ public class TriggerSkillByDamageDealt extends AbstractEffect
 		_targetType = params.getEnum("targetType", TargetType.class, TargetType.SELF);
 		_attackerType = params.getEnum("attackerType", InstanceType.class, InstanceType.Creature);
 		_isCritical = params.getBoolean("isCritical", false);
+		_renewDuration = params.getBoolean("renewDuration", false);
 		_allowNormalAttack = params.getBoolean("allowNormalAttack", true);
 		_allowSkillAttack = params.getBoolean("allowSkillAttack", false);
+		_onlyMagicSkill = params.getBoolean("onlyMagicSkill", false);
+		_onlyPhysicalSkill = params.getBoolean("onlyPhysicalSkill", false);
 		_allowReflect = params.getBoolean("allowReflect", false);
 		_skillLevelScaleTo = params.getInt("skillLevelScaleTo", 0);
 		
@@ -120,14 +131,26 @@ public class TriggerSkillByDamageDealt extends AbstractEffect
 			return;
 		}
 		
+		// When no normal attacks are allowed.
+		if (!_allowNormalAttack && (event.getSkill() == null))
+		{
+			return;
+		}
+		
 		// When no skill attacks are allowed.
 		if (!_allowSkillAttack && (event.getSkill() != null))
 		{
 			return;
 		}
 		
-		// When no normal attacks are allowed.
-		if (!_allowNormalAttack && (event.getSkill() == null))
+		// When only physical skills are allowed (allowSkillAttack should be set to true).
+		if (_onlyPhysicalSkill && ((event.getSkill() == null) || event.getSkill().isMagic()))
+		{
+			return;
+		}
+		
+		// When only magic skills are allowed (allowSkillAttack should be set to true).
+		if (_onlyMagicSkill && ((event.getSkill() == null) || !event.getSkill().isMagic()))
 		{
 			return;
 		}
@@ -147,14 +170,28 @@ public class TriggerSkillByDamageDealt extends AbstractEffect
 			return;
 		}
 		
-		if ((event.getDamage() < _minDamage) || (Rnd.get(100) > _chance) || !event.getAttacker().getInstanceType().isType(_attackerType))
+		if (event.getDamage() < _minDamage)
 		{
 			return;
 		}
 		
-		if ((_allowWeapons > 0) && ((event.getAttacker().getActiveWeaponItem() == null) || ((event.getAttacker().getActiveWeaponItem().getItemType().mask() & _allowWeapons) == 0)))
+		if ((_chance < 100) && (Rnd.get(100) > _chance))
 		{
 			return;
+		}
+		
+		if (!event.getAttacker().getInstanceType().isType(_attackerType))
+		{
+			return;
+		}
+		
+		if (_allowWeapons > 0)
+		{
+			final Weapon weapon = event.getAttacker().getActiveWeaponItem();
+			if ((weapon == null) || ((weapon.getItemType().mask() & _allowWeapons) == 0))
+			{
+				return;
+			}
 		}
 		
 		WorldObject target = null;
@@ -190,7 +227,13 @@ public class TriggerSkillByDamageDealt extends AbstractEffect
 				}
 			}
 			
-			if ((buffInfo == null) || (buffInfo.getSkill().getLevel() < triggerSkill.getLevel()))
+			// A missing id or level pair, or a scale past the last level, leaves no skill to trigger.
+			if (triggerSkill == null)
+			{
+				return;
+			}
+			
+			if ((buffInfo == null) || (buffInfo.getSkill().getLevel() < triggerSkill.getLevel()) || _renewDuration)
 			{
 				SkillCaster.triggerCast(event.getAttacker(), target.asCreature(), triggerSkill);
 			}
@@ -201,6 +244,11 @@ public class TriggerSkillByDamageDealt extends AbstractEffect
 			while (iterator.hasNext())
 			{
 				final Skill nextSkill = iterator.next().getSkill();
+				if (nextSkill == null)
+				{
+					continue;
+				}
+				
 				if (target.asCreature().isAffectedBySkill(nextSkill.getId()))
 				{
 					if (iterator.hasNext())
@@ -211,13 +259,23 @@ public class TriggerSkillByDamageDealt extends AbstractEffect
 					}
 					
 					// Already at last skill.
-					return;
+					if (!_renewDuration)
+					{
+						return;
+					}
+					
+					triggerSkill = nextSkill;
 				}
 			}
 			
 			if (triggerSkill == null)
 			{
 				triggerSkill = _triggerSkills.get(0).getSkill();
+			}
+			
+			if (triggerSkill == null)
+			{
+				return;
 			}
 			
 			SkillCaster.triggerCast(event.getAttacker(), target.asCreature(), triggerSkill);

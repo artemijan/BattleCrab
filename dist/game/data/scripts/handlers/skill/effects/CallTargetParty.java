@@ -16,13 +16,13 @@
  */
 package handlers.skill.effects;
 
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.effects.AbstractEffect;
-import org.l2jmobius.gameserver.model.groups.Party;
-import org.l2jmobius.gameserver.model.item.instance.Item;
-import org.l2jmobius.gameserver.model.skill.Skill;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.groups.Party;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
+import org.l2jmobius.gameserver.mechanics.effects.AbstractEffect;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * GM Effect: Call Target's Party around target effect implementation.
@@ -44,7 +44,7 @@ public class CallTargetParty extends AbstractEffect
 	public void instant(Creature effector, Creature effected, Skill skill, Item item)
 	{
 		final Player player = effected.asPlayer();
-		if ((player == null))
+		if (player == null)
 		{
 			return;
 		}
@@ -54,7 +54,7 @@ public class CallTargetParty extends AbstractEffect
 		{
 			for (Player member : party.getMembers())
 			{
-				if ((member != player) && CallPc.checkSummonTargetStatus(member, effector))
+				if ((member != player) && CallPc.checkSummonTargetStatus(member, effector.asPlayer()))
 				{
 					member.teleToLocation(player.getLocation(), true);
 				}

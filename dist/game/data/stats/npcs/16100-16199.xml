@@ -1,231 +1,741 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/npcs.xsd">
-	<npc id="16100" level="55" type="Folk" name="Sin Eater">
-		<!-- AUTO GENERATED NPC TODO: FIX IT -->
-		<race>DEMONIC</race>
+	<npc id="16100" level="55" type="Monster" name="Red Hawk">
+		<race>ANIMAL</race>
 		<sex>MALE</sex>
-		<stats str="88" int="79" dex="55" wit="78" con="82" men="78">
+		<stats str="41" int="21" dex="44" wit="20" con="39" men="25">
+			<vitals hp="1673.05473" hpRegen="6.5" mp="889.8" mpRegen="2.4" />
+			<attack physical="388.11142" magical="265.02979" random="5" critical="4" accuracy="4.75" attackSpeed="253" type="FIST" range="40" distance="80" width="120" />
+			<defence physical="223.6362" magical="163.64727" />
+			<speed>
+				<walk ground="50" />
+				<run ground="94" />
+			</speed>
+			<hitTime>600</hitTime>
+			<attribute>
+				<defence fire="20" water="20" wind="20" earth="20" holy="20" dark="20" />
+			</attribute>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="15.6" />
+			<height normal="59.4" />
+		</collision>
+	</npc>
+	<npc id="16101" level="55" type="Monster" name="Blue Hawk">
+		<race>ANIMAL</race>
+		<sex>MALE</sex>
+		<stats str="41" int="21" dex="44" wit="20" con="39" men="25">
+			<vitals hp="1673.05473" hpRegen="6.5" mp="889.8" mpRegen="2.4" />
+			<attack physical="388.11142" magical="265.02979" random="5" critical="4" accuracy="4.75" attackSpeed="253" type="FIST" range="40" distance="80" width="120" />
+			<defence physical="223.6362" magical="163.64727" />
+			<speed>
+				<walk ground="50" />
+				<run ground="94" />
+			</speed>
+			<hitTime>600</hitTime>
+			<attribute>
+				<defence fire="20" water="20" wind="20" earth="20" holy="20" dark="20" />
+			</attribute>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="15.6" />
+			<height normal="59.4" />
+		</collision>
+	</npc>
+	<npc id="16102" level="55" type="Monster" name="Red Combat Hawk">
+		<race>ANIMAL</race>
+		<sex>MALE</sex>
+		<stats str="41" int="21" dex="44" wit="20" con="39" men="25">
+			<vitals hp="1673.05473" hpRegen="6.5" mp="889.8" mpRegen="2.4" />
+			<attack physical="388.11142" magical="265.02979" random="5" critical="4" accuracy="4.75" attackSpeed="253" type="FIST" range="40" distance="80" width="120" />
+			<defence physical="223.6362" magical="163.64727" />
+			<speed>
+				<walk ground="50" />
+				<run ground="94" />
+			</speed>
+			<hitTime>600</hitTime>
+			<attribute>
+				<defence fire="20" water="20" wind="20" earth="20" holy="20" dark="20" />
+			</attribute>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="16.38" />
+			<height normal="62.52" />
+		</collision>
+	</npc>
+	<npc id="16103" level="55" type="Monster" name="Blue Combat Hawk">
+		<race>ANIMAL</race>
+		<sex>MALE</sex>
+		<stats str="41" int="21" dex="44" wit="20" con="39" men="25">
+			<vitals hp="1673.05473" hpRegen="6.5" mp="889.8" mpRegen="2.4" />
+			<attack physical="388.11142" magical="265.02979" random="5" critical="4" accuracy="4.75" attackSpeed="253" type="FIST" range="40" distance="80" width="120" />
+			<defence physical="223.6362" magical="163.64727" />
+			<speed>
+				<walk ground="50" />
+				<run ground="94" />
+			</speed>
+			<hitTime>600</hitTime>
+			<attribute>
+				<defence fire="20" water="20" wind="20" earth="20" holy="20" dark="20" />
+			</attribute>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="16.38" />
+			<height normal="62.52" />
+		</collision>
+	</npc>
+	<npc id="16104" level="55" type="Folk" name="Wolf Cub">
+		<race>ANIMAL</race>
+		<sex>MALE</sex>
+		<stats str="41" int="21" dex="40" wit="20" con="43" men="25">
 			<vitals hp="1673" hpRegen="6.5" mp="889" mpRegen="2.4" />
+			<attack physical="388.11142" magical="265.02979" random="5" critical="4" accuracy="4.75" attackSpeed="253" type="FIST" range="40" distance="80" width="120" />
+			<defence physical="223.6362" magical="163.64727" />
+			<speed>
+				<walk ground="25" />
+				<run ground="113" />
+			</speed>
+			<hitTime>600</hitTime>
+			<attribute>
+				<defence fire="20" water="20" wind="20" earth="20" holy="20" dark="20" />
+			</attribute>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="8" />
+			<height normal="9" />
+		</collision>
+	</npc>
+	<npc id="16105" level="55" type="Monster" name="Black Wolf">
+		<race>BEAST</race>
+		<sex>MALE</sex>
+		<stats str="41" int="21" dex="40" wit="20" con="43" men="25">
+			<vitals hp="1673.05473" hpRegen="6.5" mp="889.8" mpRegen="2.4" />
+			<attack physical="388.11142" magical="265.02979" random="5" critical="4" accuracy="4.75" attackSpeed="253" type="FIST" range="40" distance="80" width="120" />
+			<defence physical="223.6362" magical="163.64727" />
 			<speed>
 				<walk ground="45" />
-				<run ground="180" />
+				<run ground="113" />
 			</speed>
-			<attack physical="388.11142" magical="265.02979" critical="4" attackSpeed="253" range="40" type="FIST" distance="80" width="120" random="5" accuracy="5" />
-			<defence physical="223.6362" magical="163.64727" />
+			<hitTime>470</hitTime>
 			<attribute>
 				<defence fire="20" water="20" wind="20" earth="20" holy="20" dark="20" />
 			</attribute>
-			<abnormalResist physical="0" magical="0" />
+			<abnormalResist physical="10" magical="10" />
 		</stats>
-		<status attackable="false" undying="false" />
-		<skillList>
-			<skill id="4416" level="9" /> <!-- Demons -->
-			<skill id="4415" level="1" /> <!-- Bare Hands -->
-		</skillList>
-		<shots soul="2" spirit="2" />
+		<status attackable="true" />
 		<collision>
-			<radius normal="2" />
-			<height normal="1" />
+			<radius normal="18.25" />
+			<height normal="14.52" />
 		</collision>
 	</npc>
-	<npc id="16101" level="55" type="Folk" name="Sin Eater">
-		<!-- AUTO GENERATED NPC TODO: FIX IT -->
-		<race>DEMONIC</race>
+	<npc id="16106" level="55" type="Monster" name="White Wolf">
+		<race>BEAST</race>
 		<sex>MALE</sex>
-		<stats str="88" int="79" dex="55" wit="78" con="82" men="78">
-			<vitals hp="1673" hpRegen="6.5" mp="889" mpRegen="2.4" />
+		<stats str="41" int="21" dex="40" wit="20" con="43" men="25">
+			<vitals hp="1673.05473" hpRegen="6.5" mp="889.8" mpRegen="2.4" />
+			<attack physical="388.11142" magical="265.02979" random="5" critical="4" accuracy="4.75" attackSpeed="253" type="FIST" range="40" distance="80" width="120" />
+			<defence physical="223.6362" magical="163.64727" />
 			<speed>
 				<walk ground="45" />
-				<run ground="180" />
+				<run ground="113" />
 			</speed>
-			<attack physical="388.11142" magical="265.02979" critical="4" attackSpeed="253" range="40" type="FIST" distance="80" width="120" random="5" accuracy="5" />
-			<defence physical="223.6362" magical="163.64727" />
+			<hitTime>470</hitTime>
 			<attribute>
 				<defence fire="20" water="20" wind="20" earth="20" holy="20" dark="20" />
 			</attribute>
-			<abnormalResist physical="0" magical="0" />
+			<abnormalResist physical="10" magical="10" />
 		</stats>
-		<status attackable="false" undying="false" />
-		<skillList>
-			<skill id="4416" level="9" /> <!-- Demons -->
-			<skill id="4415" level="1" /> <!-- Bare Hands -->
-		</skillList>
-		<shots soul="2" spirit="2" />
+		<status attackable="true" />
 		<collision>
-			<radius normal="2" />
-			<height normal="1" />
+			<radius normal="18.25" />
+			<height normal="14.52" />
 		</collision>
 	</npc>
-	<npc id="16102" level="55" type="Folk" name="Sin Eater">
-		<!-- AUTO GENERATED NPC TODO: FIX IT -->
-		<race>DEMONIC</race>
+	<npc id="16107" level="55" type="Monster" name="Black Steel Wolf">
+		<race>BEAST</race>
 		<sex>MALE</sex>
-		<stats str="88" int="79" dex="55" wit="78" con="82" men="78">
-			<vitals hp="1673" hpRegen="6.5" mp="889" mpRegen="2.4" />
+		<stats str="41" int="21" dex="40" wit="20" con="43" men="25">
+			<vitals hp="1673.05473" hpRegen="6.5" mp="889.8" mpRegen="2.4" />
+			<attack physical="388.11142" magical="265.02979" random="5" critical="4" accuracy="4.75" attackSpeed="253" type="FIST" range="40" distance="80" width="120" />
+			<defence physical="223.6362" magical="163.64727" />
 			<speed>
 				<walk ground="45" />
-				<run ground="180" />
+				<run ground="113" />
 			</speed>
-			<attack physical="388.11142" magical="265.02979" critical="4" attackSpeed="253" range="40" type="FIST" distance="80" width="120" random="5" accuracy="5" />
+			<hitTime>420</hitTime>
+			<attribute>
+				<defence fire="20" water="20" wind="20" earth="20" holy="20" dark="20" />
+			</attribute>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="19.5" />
+			<height normal="15.72" />
+		</collision>
+	</npc>
+	<npc id="16108" level="55" type="Monster" name="White Steel Wolf">
+		<race>BEAST</race>
+		<sex>MALE</sex>
+		<stats str="41" int="21" dex="40" wit="20" con="43" men="25">
+			<vitals hp="1673.05473" hpRegen="6.5" mp="889.8" mpRegen="2.4" />
+			<attack physical="388.11142" magical="265.02979" random="5" critical="4" accuracy="4.75" attackSpeed="253" type="FIST" range="40" distance="80" width="120" />
 			<defence physical="223.6362" magical="163.64727" />
-			<attribute>
-				<defence fire="20" water="20" wind="20" earth="20" holy="20" dark="20" />
-			</attribute>
-			<abnormalResist physical="0" magical="0" />
-		</stats>
-		<status attackable="false" undying="false" />
-		<skillList>
-			<skill id="4416" level="9" /> <!-- Demons -->
-			<skill id="4415" level="1" /> <!-- Bare Hands -->
-		</skillList>
-		<shots soul="2" spirit="2" />
-		<collision>
-			<radius normal="2" />
-			<height normal="1" />
-		</collision>
-	</npc>
-	<npc id="16103" level="55" type="Monster" name="Jr. Cocoring">
-		<!-- AUTO GENERATED NPC TODO: FIX IT -->
-		<race>ETC</race>
-		<sex>FEMALE</sex>
-		<stats str="88" int="79" dex="55" wit="78" con="82" men="78">
-			<vitals hp="1673" hpRegen="6.5" mp="889" mpRegen="2.4" />
 			<speed>
-				<walk ground="50" />
-				<run ground="180" />
+				<walk ground="45" />
+				<run ground="113" />
 			</speed>
-			<attack physical="345.42047607281" magical="108.27886895427" critical="4" attackSpeed="253" range="40" />
-			<defence physical="224.30555555556" magical="138.43050971764" />
+			<hitTime>420</hitTime>
 			<attribute>
 				<defence fire="20" water="20" wind="20" earth="20" holy="20" dark="20" />
 			</attribute>
+			<abnormalResist physical="10" magical="10" />
 		</stats>
-		<status attackable="false" />
+		<status attackable="true" />
 		<collision>
-			<radius normal="3" />
-			<height normal="5.15" />
+			<radius normal="19.5" />
+			<height normal="15.72" />
 		</collision>
 	</npc>
-	<npc id="16104" level="55" type="Monster" name="Valakas Agathion">
-		<!-- AUTO GENERATED NPC TODO: FIX IT -->
-		<race>ETC</race>
-		<sex>FEMALE</sex>
-		<stats str="88" int="79" dex="55" wit="78" con="82" men="78">
+	<npc id="16109" level="55" type="Folk" name="Fox Cub">
+		<race>ANIMAL</race>
+		<sex>MALE</sex>
+		<stats str="41" int="21" dex="40" wit="20" con="43" men="25">
 			<vitals hp="1673" hpRegen="6.5" mp="889" mpRegen="2.4" />
+			<attack physical="388.11142" magical="265.02979" random="5" critical="4" accuracy="4.75" attackSpeed="253" type="FIST" range="40" distance="80" width="120" />
+			<defence physical="223.6362" magical="163.64727" />
 			<speed>
-				<walk ground="50" />
-				<run ground="180" />
+				<walk ground="15" />
+				<run ground="113" />
 			</speed>
-			<attack physical="345.42047607281" magical="108.27886895427" critical="4" attackSpeed="253" range="40" />
-			<defence physical="224.30555555556" magical="138.43050971764" />
+			<hitTime>600</hitTime>
 			<attribute>
 				<defence fire="20" water="20" wind="20" earth="20" holy="20" dark="20" />
 			</attribute>
+			<abnormalResist physical="10" magical="10" />
 		</stats>
-		<status attackable="false" />
+		<status attackable="true" />
 		<collision>
-			<radius normal="3" />
-			<height normal="5.15" />
+			<radius normal="6.994" />
+			<height normal="12.99" />
 		</collision>
 	</npc>
-	<npc id="16105" level="55" type="Monster" name="Lindvior Agathion">
-		<!-- AUTO GENERATED NPC TODO: FIX IT -->
-		<race>ETC</race>
-		<sex>FEMALE</sex>
-		<stats str="88" int="79" dex="55" wit="78" con="82" men="78">
+	<npc id="16110" level="55" type="Folk" name="Fox">
+		<race>BEAST</race>
+		<sex>MALE</sex>
+		<stats str="41" int="21" dex="40" wit="20" con="43" men="25">
 			<vitals hp="1673" hpRegen="6.5" mp="889" mpRegen="2.4" />
-			<speed>
-				<walk ground="50" />
-				<run ground="180" />
-			</speed>
-			<attack physical="345.42047607281" magical="108.27886895427" critical="4" attackSpeed="253" range="40" />
-			<defence physical="224.30555555556" magical="138.43050971764" />
-			<attribute>
-				<defence fire="20" water="20" wind="20" earth="20" holy="20" dark="20" />
-			</attribute>
-		</stats>
-		<status attackable="false" />
-		<collision>
-			<radius normal="3" />
-			<height normal="5.15" />
-		</collision>
-	</npc>
-	<npc id="16106" level="55" type="Monster" name="Bae Kisung Agathion">
-		<!-- AUTO GENERATED NPC TODO: FIX IT -->
-		<race>ETC</race>
-		<sex>FEMALE</sex>
-		<stats str="88" int="79" dex="55" wit="78" con="82" men="78">
-			<vitals hp="1673" hpRegen="6.5" mp="889" mpRegen="2.4" />
-			<speed>
-				<walk ground="50" />
-				<run ground="160" />
-			</speed>
-			<attack physical="345.42047607281" magical="108.27886895427" critical="4" attackSpeed="253" range="40" />
-			<defence physical="224.30555555556" magical="138.43050971764" />
-			<attribute>
-				<defence fire="20" water="20" wind="20" earth="20" holy="20" dark="20" />
-			</attribute>
-		</stats>
-		<status attackable="false" />
-		<collision>
-			<radius normal="0.1" />
-			<height normal="3" />
-		</collision>
-	</npc>
-	<npc id="16107" level="55" type="Monster" name="Bae Kisung Holiday Agathion">
-		<!-- AUTO GENERATED NPC TODO: FIX IT -->
-		<race>ETC</race>
-		<sex>FEMALE</sex>
-		<stats str="88" int="79" dex="55" wit="78" con="82" men="78">
-			<vitals hp="1673" hpRegen="6.5" mp="889" mpRegen="2.4" />
-			<speed>
-				<walk ground="50" />
-				<run ground="160" />
-			</speed>
-			<attack physical="345.42047607281" magical="108.27886895427" critical="4" attackSpeed="253" range="40" />
-			<defence physical="224.30555555556" magical="138.43050971764" />
-			<attribute>
-				<defence fire="20" water="20" wind="20" earth="20" holy="20" dark="20" />
-			</attribute>
-		</stats>
-		<status attackable="false" />
-		<collision>
-			<radius normal="0.1" />
-			<height normal="3" />
-		</collision>
-	</npc>
-	<npc id="16108" level="85" type="Folk" name="Pippi">
-		<!-- AUTO GENERATED NPC TODO: FIX IT -->
-		<race>HUMAN</race>
-		<sex>FEMALE</sex>
-		<stats str="88" int="79" dex="55" wit="78" con="82" men="78">
-			<vitals hp="8446" hpRegen="7.5" mp="2355" mpRegen="2.7" />
+			<attack physical="388.11142" magical="265.02979" random="5" critical="4" accuracy="4.75" attackSpeed="253" type="FIST" range="40" distance="80" width="120" />
+			<defence physical="223.6362" magical="163.64727" />
 			<speed>
 				<walk ground="30" />
-				<run ground="120" />
+				<run ground="113" />
 			</speed>
+			<hitTime>470</hitTime>
+			<attribute>
+				<defence fire="20" water="20" wind="20" earth="20" holy="20" dark="20" />
+			</attribute>
+			<abnormalResist physical="10" magical="10" />
 		</stats>
-		<status attackable="false" />
+		<status attackable="true" />
 		<collision>
-			<radius normal="7.5" />
-			<height normal="9.5" />
+			<radius normal="11.25" />
+			<height normal="16.125" />
 		</collision>
 	</npc>
-	<npc id="16109" level="85" type="Folk" name="Kokko">
-		<!-- AUTO GENERATED NPC TODO: FIX IT -->
-		<race>HUMAN</race>
-		<sex>FEMALE</sex>
-		<stats str="88" int="79" dex="55" wit="78" con="82" men="78">
-			<vitals hp="8446" hpRegen="7.5" mp="2355" mpRegen="2.7" />
+	<npc id="16111" level="55" type="Folk" name="Fox">
+		<race>BEAST</race>
+		<sex>MALE</sex>
+		<stats str="41" int="21" dex="40" wit="20" con="43" men="25">
+			<vitals hp="1673" hpRegen="6.5" mp="889" mpRegen="2.4" />
+			<attack physical="388.11142" magical="265.02979" random="5" critical="4" accuracy="4.75" attackSpeed="253" type="FIST" range="40" distance="80" width="120" />
+			<defence physical="223.6362" magical="163.64727" />
+			<speed>
+				<walk ground="30" />
+				<run ground="113" />
+			</speed>
+			<hitTime>470</hitTime>
+			<attribute>
+				<defence fire="20" water="20" wind="20" earth="20" holy="20" dark="20" />
+			</attribute>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="11.25" />
+			<height normal="16.125" />
+		</collision>
+	</npc>
+	<npc id="16112" level="55" type="Folk" name="Mystic Fox">
+		<race>BEAST</race>
+		<sex>MALE</sex>
+		<stats str="41" int="21" dex="40" wit="20" con="43" men="25">
+			<vitals hp="1673" hpRegen="6.5" mp="889" mpRegen="2.4" />
+			<attack physical="388.11142" magical="265.02979" random="5" critical="4" accuracy="4.75" attackSpeed="253" type="FIST" range="40" distance="80" width="120" />
+			<defence physical="223.6362" magical="163.64727" />
+			<speed>
+				<walk ground="27" />
+				<run ground="113" />
+			</speed>
+			<hitTime>420</hitTime>
+			<attribute>
+				<defence fire="20" water="20" wind="20" earth="20" holy="20" dark="20" />
+			</attribute>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="15.5" />
+			<height normal="12.5" />
+		</collision>
+	</npc>
+	<npc id="16113" level="55" type="Folk" name="Mystic Fox">
+		<race>BEAST</race>
+		<sex>MALE</sex>
+		<stats str="41" int="21" dex="40" wit="20" con="43" men="25">
+			<vitals hp="1673" hpRegen="6.5" mp="889" mpRegen="2.4" />
+			<attack physical="388.11142" magical="265.02979" random="5" critical="4" accuracy="4.75" attackSpeed="253" type="FIST" range="40" distance="80" width="120" />
+			<defence physical="223.6362" magical="163.64727" />
+			<speed>
+				<walk ground="27" />
+				<run ground="113" />
+			</speed>
+			<hitTime>420</hitTime>
+			<attribute>
+				<defence fire="20" water="20" wind="20" earth="20" holy="20" dark="20" />
+			</attribute>
+			<abnormalResist physical="10" magical="10" />
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="15.5" />
+			<height normal="12.5" />
+		</collision>
+	</npc>
+	<npc id="16114" level="55" type="Folk" name="Fox Cub">
+		<race>ANIMAL</race>
+		<sex>MALE</sex>
+		<stats str="41" int="21" dex="40" wit="20" con="43" men="25">
+			<vitals hp="1673" hpRegen="6.5" mp="889" mpRegen="2.4" />
+			<attack physical="388.11142" magical="265.02979" random="5" critical="4" accuracy="4.75" attackSpeed="253" type="FIST" range="40" distance="80" width="120" />
+			<defence physical="223.6362" magical="163.64727" />
 			<speed>
 				<walk ground="50" />
-				<run ground="120" />
+				<run ground="113" />
 			</speed>
+			<hitTime>600</hitTime>
+			<attribute>
+				<defence fire="20" water="20" wind="20" earth="20" holy="20" dark="20" />
+			</attribute>
+			<abnormalResist physical="10" magical="10" />
 		</stats>
-		<status attackable="false" />
+		<status attackable="true" />
 		<collision>
-			<radius normal="10" />
-			<height normal="11.8" />
+			<radius normal="6.994" />
+			<height normal="12.99" />
+		</collision>
+	</npc>
+	<npc id="16115" level="75" type="Pet" name="Raven">
+		<race>ETC</race>
+		<sex>MALE</sex>
+		<equipment rhand="102004" /> <!-- Short Spear -->
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="1673.05473" hpRegen="8.5" mp="889.8" mpRegen="3" />
+			<attack physical="794.70901" magical="542.68324" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="319.24623" magical="233.61053" />
+			<speed>
+				<walk ground="70" />
+				<run ground="113" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="7" />
+			<height normal="24" />
+		</collision>
+	</npc>
+	<npc id="16116" level="80" type="Pet" name="Raven" title="Veteran">
+		<race>ETC</race>
+		<sex>MALE</sex>
+		<equipment rhand="102005" /> <!-- Lance -->
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="1673.05473" hpRegen="8.5" mp="889.8" mpRegen="3" />
+			<attack physical="794.70901" magical="542.68324" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="319.24623" magical="233.61053" />
+			<speed>
+				<walk ground="70" />
+				<run ground="113" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="7.35" />
+			<height normal="25.35" />
+		</collision>
+	</npc>
+	<npc id="16117" level="85" type="Pet" name="Raven" title="Veteran">
+		<race>ETC</race>
+		<sex>MALE</sex>
+		<equipment rhand="102006" /> <!-- Spear -->
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="1673.05473" hpRegen="8.5" mp="889.8" mpRegen="3" />
+			<attack physical="794.70901" magical="542.68324" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="319.24623" magical="233.61053" />
+			<speed>
+				<walk ground="70" />
+				<run ground="113" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="7.35" />
+			<height normal="25.35" />
+		</collision>
+	</npc>
+	<npc id="16118" level="90" type="Pet" name="Raven" title="Hero">
+		<race>ETC</race>
+		<sex>MALE</sex>
+		<equipment rhand="102007" /> <!-- Appearance - 2nd Mercenary Weapon - Type A (Raven) - Not available -->
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="1673.05473" hpRegen="8.5" mp="889.8" mpRegen="3" />
+			<attack physical="794.70901" magical="542.68324" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="319.24623" magical="233.61053" />
+			<speed>
+				<walk ground="40" />
+				<run ground="113" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="8.8" />
+			<height normal="27.8" />
+		</collision>
+	</npc>
+	<npc id="16119" level="95" type="Pet" name="Raven" title="Hero">
+		<race>ETC</race>
+		<sex>MALE</sex>
+		<equipment rhand="102008" /> <!-- Appearance - 2nd Mercenary Weapon - Type B (Raven) - Not available -->
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="1673.05473" hpRegen="8.5" mp="889.8" mpRegen="3" />
+			<attack physical="794.70901" magical="542.68324" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="319.24623" magical="233.61053" />
+			<speed>
+				<walk ground="40" />
+				<run ground="113" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="8.8" />
+			<height normal="27.8" />
+		</collision>
+	</npc>
+	<npc id="16120" level="75" type="Pet" name="Vulcan">
+		<race>ETC</race>
+		<sex>MALE</sex>
+		<equipment rhand="102009" /> <!-- Work Hammer -->
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="1673.05473" hpRegen="8.5" mp="889.8" mpRegen="3" />
+			<attack physical="794.70901" magical="542.68324" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="319.24623" magical="233.61053" />
+			<speed>
+				<walk ground="50" />
+				<run ground="113" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="9.6" />
+			<height normal="23.4" />
+		</collision>
+	</npc>
+	<npc id="16121" level="80" type="Pet" name="Vulcan" title="Veteran">
+		<race>ETC</race>
+		<sex>MALE</sex>
+		<equipment rhand="102010" /> <!-- Appearance - 1st Mercenary Weapon - Type A (Vulcan) - Not available -->
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="1673.05473" hpRegen="8.5" mp="889.8" mpRegen="3" />
+			<attack physical="794.70901" magical="542.68324" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="319.24623" magical="233.61053" />
+			<speed>
+				<walk ground="40" />
+				<run ground="113" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="10.8" />
+			<height normal="23.4" />
+		</collision>
+	</npc>
+	<npc id="16122" level="85" type="Pet" name="Vulcan" title="Veteran">
+		<race>ETC</race>
+		<sex>MALE</sex>
+		<equipment rhand="102011" /> <!-- Appearance - 1st Mercenary Weapon - Type B (Vulcan) - Not available -->
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="1673.05473" hpRegen="8.5" mp="889.8" mpRegen="3" />
+			<attack physical="794.70901" magical="542.68324" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="319.24623" magical="233.61053" />
+			<speed>
+				<walk ground="40" />
+				<run ground="113" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="10.8" />
+			<height normal="23.4" />
+		</collision>
+	</npc>
+	<npc id="16123" level="90" type="Pet" name="Vulcan" title="Hero">
+		<race>ETC</race>
+		<sex>MALE</sex>
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="1673.05473" hpRegen="8.5" mp="889.8" mpRegen="3" />
+			<attack physical="794.70901" magical="542.68324" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="319.24623" magical="233.61053" />
+			<speed>
+				<walk ground="27" />
+				<run ground="113" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="11.55" />
+			<height normal="26.4" />
+		</collision>
+	</npc>
+	<npc id="16124" level="95" type="Pet" name="Vulcan" title="Hero">
+		<race>ETC</race>
+		<sex>MALE</sex>
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="1673.05473" hpRegen="8.5" mp="889.8" mpRegen="3" />
+			<attack physical="794.70901" magical="542.68324" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="319.24623" magical="233.61053" />
+			<speed>
+				<walk ground="27" />
+				<run ground="113" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="11.55" />
+			<height normal="26.4" />
+		</collision>
+	</npc>
+	<npc id="16125" level="75" type="Pet" name="Glassia">
+		<race>ETC</race>
+		<sex>MALE</sex>
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="1768.354" hpRegen="6.5" mp="889.8" mpRegen="2.4" />
+			<attack physical="794.70901" magical="542.68324" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="319.24623" magical="233.61053" />
+			<speed>
+				<walk ground="60" />
+				<run ground="180" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="6.65" />
+			<height normal="21.7" />
+		</collision>
+	</npc>
+	<npc id="16126" level="80" type="Pet" name="Glassia" title="Veteran">
+		<race>ETC</race>
+		<sex>MALE</sex>
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="1768.354" hpRegen="6.5" mp="889.8" mpRegen="2.4" />
+			<attack physical="794.70901" magical="542.68324" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="319.24623" magical="233.61053" />
+			<speed>
+				<walk ground="60" />
+				<run ground="180" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="7" />
+			<height normal="23" />
+		</collision>
+	</npc>
+	<npc id="16127" level="85" type="Pet" name="Glassia" title="Veteran">
+		<race>ETC</race>
+		<sex>MALE</sex>
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="1768.354" hpRegen="6.5" mp="889.8" mpRegen="2.4" />
+			<attack physical="794.70901" magical="542.68324" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="319.24623" magical="233.61053" />
+			<speed>
+				<walk ground="60" />
+				<run ground="180" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="7" />
+			<height normal="23" />
+		</collision>
+	</npc>
+	<npc id="16128" level="90" type="Pet" name="Glassia" title="Hero">
+		<race>ETC</race>
+		<sex>MALE</sex>
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="1768.354" hpRegen="6.5" mp="889.8" mpRegen="2.4" />
+			<attack physical="794.70901" magical="542.68324" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="319.24623" magical="233.61053" />
+			<speed>
+				<walk ground="60" />
+				<run ground="180" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="7" />
+			<height normal="23" />
+		</collision>
+	</npc>
+	<npc id="16129" level="95" type="Pet" name="Glassia" title="Hero">
+		<race>ETC</race>
+		<sex>MALE</sex>
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="1768.354" hpRegen="6.5" mp="889.8" mpRegen="2.4" />
+			<attack physical="794.70901" magical="542.68324" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="319.24623" magical="233.61053" />
+			<speed>
+				<walk ground="60" />
+				<run ground="180" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="7" />
+			<height normal="23" />
+		</collision>
+	</npc>
+	<npc id="16130" level="55" type="Monster" name="Orbita">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>ETC</race>
+		<sex>MALE</sex>
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="2308.22785" hpRegen="6.5" mp="889.8" mpRegen="2.4" />
+			<attack physical="388.11142" magical="265.02979" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="223.6362" magical="163.64727" />
+			<speed>
+				<walk ground="40" />
+				<run ground="150" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="6.3" />
+			<height normal="18.6" />
+		</collision>
+	</npc>
+	<npc id="16131" level="55" type="Monster" name="Orbita" title="Veteran">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>ETC</race>
+		<sex>MALE</sex>
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="2308.22785" hpRegen="6.5" mp="889.8" mpRegen="2.4" />
+			<attack physical="388.11142" magical="265.02979" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="223.6362" magical="163.64727" />
+			<speed>
+				<walk ground="40" />
+				<run ground="150" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="7" />
+			<height normal="21" />
+		</collision>
+	</npc>
+	<npc id="16132" level="55" type="Monster" name="Orbita" title="Veteran">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>ETC</race>
+		<sex>MALE</sex>
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="2308.22785" hpRegen="6.5" mp="889.8" mpRegen="2.4" />
+			<attack physical="388.11142" magical="265.02979" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="223.6362" magical="163.64727" />
+			<speed>
+				<walk ground="40" />
+				<run ground="150" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="7" />
+			<height normal="21" />
+		</collision>
+	</npc>
+	<npc id="16133" level="55" type="Monster" name="Orbita" title="Hero">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>ETC</race>
+		<sex>MALE</sex>
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="2308.22785" hpRegen="6.5" mp="889.8" mpRegen="2.4" />
+			<attack physical="388.11142" magical="265.02979" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="223.6362" magical="163.64727" />
+			<speed>
+				<walk ground="40" />
+				<run ground="150" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="7" />
+			<height normal="21" />
+		</collision>
+	</npc>
+	<npc id="16134" level="55" type="Monster" name="Orbita" title="Hero">
+		<!-- AUTO GENERATED NPC TODO: FIX IT -->
+		<race>ETC</race>
+		<sex>MALE</sex>
+		<stats str="40" int="21" dex="30" wit="20" con="43" men="20">
+			<vitals hp="2308.22785" hpRegen="6.5" mp="889.8" mpRegen="2.4" />
+			<attack physical="388.11142" magical="265.02979" random="10" critical="4" accuracy="5" attackSpeed="253" type="SWORD" range="40" distance="80" width="120" />
+			<defence physical="223.6362" magical="163.64727" />
+			<speed>
+				<walk ground="40" />
+				<run ground="150" />
+			</speed>
+			<hitTime>600</hitTime>
+		</stats>
+		<status attackable="true" />
+		<collision>
+			<radius normal="7" />
+			<height normal="21" />
 		</collision>
 	</npc>
 </list>

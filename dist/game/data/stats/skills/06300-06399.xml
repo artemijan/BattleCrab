@@ -22,14 +22,14 @@
 				<power>3194</power>
 			</effect>
 			<effect name="CallSkill">
-				<skillId>6662</skillId> <!-- Freeze -->
+				<skillId>6662</skillId> <!-- Ice Crystal -->
 				<skillLevel>1</skillLevel>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="6301" toLevel="2" name="Cold Mana Fragment">
-		<!-- Level 1: Recovers MP by 60 per second. -->
-		<!-- Level 2: Recovers MP by 30 per second. -->
+		<!-- Level 1: MP +60 per sec. -->
+		<!-- Level 2: MP +30 per sec. -->
 		<icon>icon.skill6301</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -49,8 +49,7 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>66</mpConsume>
-		<mpInitialConsume>17</mpInitialConsume>
+		<mpConsume>83</mpConsume>
 		<specialLevel>-1</specialLevel>
 		<effects>
 			<effect name="ManaHealOverTime">
@@ -63,7 +62,7 @@
 		</effects>
 	</skill>
 	<skill id="6302" toLevel="1" name="Icy Air">
-		<!-- Increase P. Def. and M. Def. by 15%. -->
+		<!-- P./ M. Def. +15%. -->
 		<icon>icon.skill6302</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -113,7 +112,7 @@
 		</effects>
 	</skill>
 	<skill id="6304" toLevel="1" name="Stun">
-		<!-- Stunned for 2 seconds and momentarily immobile. -->
+		<!-- For 2 sec., immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -139,9 +138,7 @@
 		<reuseDelay>4000</reuseDelay>
 		<trait>SHOCK</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="6305" toLevel="1" name="Divine Gnosis">
@@ -166,8 +163,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6306" toLevel="1" name="Solina Strike">
-		<!-- Causes profuse bleeding for 10 seconds, causing 139 HP damage per second. -->
+	<skill id="6306" toLevel="1" name="Strike of Consistency">
+		<!-- Inflicts Bleed, constantly drains HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -193,7 +190,7 @@
 		<nextAction>ATTACK</nextAction>
 		<reuseDelay>4000</reuseDelay>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>139</power>
@@ -302,7 +299,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6311" toLevel="1" name="Solina Thrust">
+	<skill id="6311" toLevel="1" name="Solina's Thrust">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -477,7 +474,7 @@
 		</effects>
 	</skill>
 	<skill id="6318" toLevel="1" name="Holy Shield Defense">
-		<!-- Increases P. Def. by 10% for 3 seconds. -->
+		<!-- For 3 sec., P. Def. +10%. -->
 		<icon>icon.skill1040</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -505,7 +502,7 @@
 		</effects>
 	</skill>
 	<skill id="6319" toLevel="1" name="Divine Magic Protection">
-		<!-- Increases M. Def. by 10% for 3 seconds. -->
+		<!-- M. Def. +10% for 3 sec. -->
 		<icon>icon.skill6319</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -533,7 +530,7 @@
 		</effects>
 	</skill>
 	<skill id="6320" toLevel="1" name="Summon Holy Magic Circle">
-		<!-- Decreases enemy's P. Def. by 23% for 15 seconds. -->
+		<!-- Decreases enemy's P. Def. by 23% for 15 sec. -->
 		<icon>icon.skill6320</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -662,7 +659,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6325" toLevel="1" name="Divine Nova">
+	<skill id="6325" toLevel="1" name="Divine Tempest">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -780,7 +777,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6330" toLevel="1" name="Salmon Porridge Attack">
+	<skill id="6330" toLevel="1" name="Salmon Porridge Effect">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -799,7 +796,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6331" toLevel="1" name="Campfire Tired">
+	<skill id="6331" toLevel="1" name="Dying Campfire">
 		<!-- Atk. Spd. is decreased. -->
 		<icon>icon.skill1206</icon>
 		<operateType>A2</operateType>
@@ -823,8 +820,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6332" toLevel="1" name="Campfire Full">
-		<!-- Speed and Atk. Spd. is decreased. -->
+	<skill id="6332" toLevel="1" name="Glowing Campfire">
+		<!-- Speed and Atk. Spd. are decreased. -->
 		<icon>icon.skill1206</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -852,7 +849,7 @@
 		</effects>
 	</skill>
 	<skill id="6333" toLevel="1" name="Electric Bolt 1">
-		<!-- Causes bleeding for 3 seconds, draining 200 HP per second. -->
+		<!-- Inflicts Bleed, constantly drains HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -876,7 +873,7 @@
 		<nextAction>ATTACK</nextAction>
 		<reuseDelay>1000</reuseDelay>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="PhysicalDamage">
 				<power>4563</power>
@@ -888,7 +885,7 @@
 		</effects>
 	</skill>
 	<skill id="6334" toLevel="1" name="Stun">
-		<!-- Stunned for 4 seconds and momentarily immobile. -->
+		<!-- For 4 sec., immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -915,9 +912,7 @@
 			<effect name="PhysicalDamage">
 				<power>4563</power>
 			</effect>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="6335" toLevel="1" name="Electric Rain 1">
@@ -936,7 +931,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>84</magicLevel>
-		<mpConsume>110</mpConsume>
+		<mpConsume>88</mpConsume>
+		<mpInitialConsume>22</mpInitialConsume>
 		<reuseDelay>2000</reuseDelay>
 		<effects>
 			<effect name="MagicalDamage">
@@ -960,7 +956,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>84</magicLevel>
-		<mpConsume>110</mpConsume>
+		<mpConsume>88</mpConsume>
+		<mpInitialConsume>22</mpInitialConsume>
 		<reuseDelay>2000</reuseDelay>
 		<effects>
 			<effect name="MagicalDamage">
@@ -1009,7 +1006,7 @@
 		</effects>
 	</skill>
 	<skill id="6339" toLevel="1" name="Divine Hammer Attack">
-		<!-- Causes bleeding for 3 seconds, draining 200 HP per second. -->
+		<!-- Inflicts Bleed, constantly drains HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1035,7 +1032,7 @@
 		<nextAction>ATTACK</nextAction>
 		<reuseDelay>1000</reuseDelay>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="PhysicalDamage">
 				<power>4563</power>
@@ -1047,7 +1044,7 @@
 		</effects>
 	</skill>
 	<skill id="6340" toLevel="1" name="Stun">
-		<!-- Stunned for 4 seconds and momentarily immobile. -->
+		<!-- For 4 sec., immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1074,37 +1071,7 @@
 			<effect name="PhysicalDamage">
 				<power>4563</power>
 			</effect>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="6341" toLevel="1" name="Stronghold Water Cannon">
-		<!-- Knock back. -->
-		<icon>icon.skill0000</icon>
-		<operateType>A2</operateType>
-		<targetType>ENEMY</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>2</abnormalTime>
-		<abnormalType>STUN</abnormalType>
-		<activateRate>30</activateRate>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>200</affectRange>
-		<affectScope>RANGE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<castRange>600</castRange>
-		<coolTime>500</coolTime>
-		<effectPoint>-100</effectPoint>
-		<effectRange>900</effectRange>
-		<hitTime>500</hitTime>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>83</magicLevel>
-		<mpConsume>121</mpConsume>
-		<specialLevel>-1</specialLevel>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>4563</power>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="6342" toLevel="1" name="Trap Over Steam">
@@ -1127,9 +1094,9 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6343" toLevel="2" name="Maguen Plasma - Power">
-		<!-- Level 1: The Wild Maguen blesses you with a buff that slightly increases your M. Atk. and P. Atk. for 10 minutes. -->
-		<!-- Level 2: The Wild Maguen blesses you with a buff that increases your M. Atk. and P. Atk. for 10 minutes. -->
+	<skill id="6343" toLevel="2" name="Maguen's Plasma - Power">
+		<!-- Level 1: The Wild Maguen blesses you with a buff that slightly increases your M. Atk. and P. Atk. for 10 min. -->
+		<!-- Level 2: The Wild Maguen blesses you with a buff that increases your M. Atk. and P. Atk. for 10 min. -->
 		<icon>
 			<value level="1">icon.skill6343_1</value>
 			<value level="2">icon.skill6343_2</value>
@@ -1170,9 +1137,9 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6365" toLevel="2" name="Maguen Plasma - Speed">
-		<!-- Level 1: The Wild Maguen blesses you with a buff that slightly increases your Speed, Atk. Spd. and Casting Spd. For 10 minutes. -->
-		<!-- Level 2: The Wild Maguen blesses you with a buff that increases your Speed, Atk. Spd. and Casting Spd. for 10 minutes. -->
+	<skill id="6365" toLevel="2" name="Maguen's Plasma - Speed">
+		<!-- Level 1: The Wild Maguen blesses you with a buff that slightly increases your Speed, Atk. Spd. and Casting Spd. for 10 min. -->
+		<!-- Level 2: The Wild Maguen blesses you with a buff that increases your Speed, Atk. Spd. and Casting Spd. for 10 min. -->
 		<icon>
 			<value level="1">icon.skill6365_1</value>
 			<value level="2">icon.skill6365_2</value>
@@ -1220,9 +1187,9 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6366" toLevel="2" name="Maguen Plasma - Critical">
-		<!-- Level 1: The Wild Maguen blesses you with a buff that slightly increases your Critical Rate and Critical Damage for 10 minutes. -->
-		<!-- Level 2: The Wild Maguen blesses you with a buff that increases your Critical Rate and Critical Damage for 10 minutes. -->
+	<skill id="6366" toLevel="2" name="Maguen's Plasma - Critical">
+		<!-- Level 1: The Wild Maguen blesses you with a buff that slightly increases your P. Critical Rate, P. Critical Damage and M. Skill Critical Damage for 10 min. -->
+		<!-- Level 2: The Wild Maguen blesses you with a buff that increases your P. Critical Rate, P. Critical Damage and M. Skill Critical Damage for 10 min. -->
 		<icon>
 			<value level="1">icon.skill6366_1</value>
 			<value level="2">icon.skill6366_2</value>
@@ -1270,8 +1237,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6367" toLevel="3" name="Maguen Plasma - Bistakon">
-		<!-- Lv. 1: The energy of Bistakon surrounds you. -->
+	<skill id="6367" toLevel="3" name="Maguen's Plasma - Bistakon">
+		<!-- Maguen's Plasma - Bistakon is being absorbed. Can be harmful to your health. -->
 		<icon>
 			<value level="1">icon.skill6367_1</value>
 			<value level="2">icon.skill6367_2</value>
@@ -1300,8 +1267,8 @@
 		<reuseDelay>2000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 	</skill>
-	<skill id="6368" toLevel="3" name="Maguen Plasma - Kokracon">
-		<!-- Lv. 1: The energy of Kokracon surrounds you. -->
+	<skill id="6368" toLevel="3" name="Maguen's Plasma - Kokracon">
+		<!-- Maguen's Plasma - Kokracon is being absorbed. Can be harmful to your health. -->
 		<icon>
 			<value level="1">icon.skill6368_1</value>
 			<value level="2">icon.skill6368_2</value>
@@ -1330,8 +1297,8 @@
 		<reuseDelay>2000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 	</skill>
-	<skill id="6369" toLevel="3" name="Maguen Plasma - Reptilikon">
-		<!-- Lv. 1: The energy of Reptilikon surrounds you. -->
+	<skill id="6369" toLevel="3" name="Maguen's Plasma - Reptilikon">
+		<!-- Maguen's Plasma - Reptilikon is being absorbed. Can be harmful to your health. -->
 		<icon>
 			<value level="1">icon.skill6369_1</value>
 			<value level="2">icon.skill6369_2</value>
@@ -1361,7 +1328,7 @@
 		<specialLevel>-1</specialLevel>
 	</skill>
 	<skill id="6370" toLevel="1" name="Thunderbolt">
-		<!-- Receive damage is amplified. -->
+		<!-- Received damage is increased. -->
 		<icon>icon.skill0122</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1380,11 +1347,12 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>110</mpConsume>
+		<mpConsume>88</mpConsume>
+		<mpInitialConsume>22</mpInitialConsume>
 		<reuseDelay>2000</reuseDelay>
 	</skill>
 	<skill id="6371" toLevel="1" name="Invincibility">
-		<!-- Invincible against standard attacks, skills and buffs/ debuffs. -->
+		<!-- Invincible to basic attacks, skills, and debuffs. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1400,18 +1368,31 @@
 		<magicLevel>85</magicLevel>
 		<reuseDelay>6000</reuseDelay>
 		<specialLevel>-1</specialLevel>
+		<effects>
+			<effect name="DamageBlock">
+				<type>BLOCK_HP</type>
+			</effect>
+			<effect name="DamageBlock">
+				<type>BLOCK_MP</type>
+			</effect>
+			<effect name="DebuffBlock" />
+			<effect name="ResistDispelByCategory">
+				<amount>-100</amount>
+				<slot>ALL</slot>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="6372" toLevel="10" name="Power Up">
-		<!-- Level 1: 2%. of Atk. Spd. And 100% of Physical Skill Damage are increased. -->
-		<!-- Level 2: 4%. of Atk. Spd. And 110% of Physical Skill Damage are increased. -->
-		<!-- Level 3: 6%. of Atk. Spd. And 120% of Physical Skill Damage are increased. -->
-		<!-- Level 4: 8%. of Atk. Spd. And 130% of Physical Skill Damage are increased. -->
-		<!-- Level 5: 10%. of Atk. Spd. And 140% of Physical Skill Damage are increased. -->
-		<!-- Level 6: 12%. of Atk. Spd. And 150% of Physical Skill Damage are increased. -->
-		<!-- Level 7: 14%. of Atk. Spd. And 160% of Physical Skill Damage are increased. -->
-		<!-- Level 8: 16%. of Atk. Spd. And 170% of Physical Skill Damage are increased. -->
-		<!-- Level 9: 18%. of Atk. Spd. And 180% of Physical Skill Damage are increased. -->
-		<!-- Level 10: 20%. of Atk. Spd. And 190% of Physical Skill Damage are increased. -->
+		<!-- Level 1: Atk. Spd. +2%., P. Skill Power +100%. -->
+		<!-- Level 2: Atk. Spd. +4%., P. Skill Power +110%. -->
+		<!-- Level 3: Atk. Spd. +6%., P. Skill Power +120%. -->
+		<!-- Level 4: Atk. Spd. +8%., P. Skill Power +130%. -->
+		<!-- Level 5: Atk. Spd. +10%., P. Skill Power +140%. -->
+		<!-- Level 6: Atk. Spd. +12%., P. Skill Power +150%. -->
+		<!-- Level 7: Atk. Spd. +14%., P. Skill Power +160%. -->
+		<!-- Level 8: Atk. Spd. +16%., P. Skill Power +170%. -->
+		<!-- Level 9: Atk. Spd. +18%., P. Skill Power +180%. -->
+		<!-- Level 10: Atk. Spd. +20%., P. Skill Power +190%. -->
 		<icon>icon.skill0917</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1437,12 +1418,13 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>110</mpConsume>
+		<mpConsume>88</mpConsume>
+		<mpInitialConsume>22</mpInitialConsume>
 		<reuseDelay>2000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 	</skill>
 	<skill id="6373" toLevel="1" name="Thunderbolt">
-		<!-- Receive damage is amplified. -->
+		<!-- Received damage is increased. -->
 		<icon>icon.skill0122</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1461,7 +1443,8 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>110</mpConsume>
+		<mpConsume>88</mpConsume>
+		<mpInitialConsume>22</mpInitialConsume>
 		<reuseDelay>2000</reuseDelay>
 	</skill>
 	<skill id="6374" toLevel="1" name="Notification - Thunderbolts">
@@ -1492,16 +1475,16 @@
 		<magicLevel>85</magicLevel>
 		<reuseDelay>2000</reuseDelay>
 	</skill>
-	<skill id="6376" toLevel="9" name="Sonic Strike">
-		<!-- Level 1: For 5 minutes, 10% of max HP, 10% of Max MP and 10% HP per second decrease from Dopagen's Sonic Strike. -->
-		<!-- Level 2: For 5 minutes, 10% of max HP, 20% of Max MP and 20% HP per second decrease from Dopagen's Sonic Strike. -->
-		<!-- Level 3: For 5 minutes, 10% of max HP, 30% of Max MP and 30% HP per second decrease from Dopagen's Sonic Strike. -->
-		<!-- Level 4: For 5 minutes, 10% of max HP, 40% of Max MP and 40% HP per second decrease from Dopagen's Sonic Strike. -->
-		<!-- Level 5: For 5 minutes, 10% of max HP, 50% of Max MP and 50% HP per second decrease from Dopagen's Sonic Strike. -->
-		<!-- Level 6: For 5 minutes, 10% of max HP, 60% of Max MP and 60% HP per second decrease from Dopagen's Sonic Strike. -->
-		<!-- Level 7: For 5 minutes, 10% of max HP, 70% of Max MP and 70% HP per second decrease from Dopagen's Sonic Strike. -->
-		<!-- Level 8: For 5 minutes, 10% of max HP, 80% of Max MP and 80% HP per second decrease from Dopagen's Sonic Strike. -->
-		<!-- Level 9: For 5 minutes, 10% of max HP, 90% of Max MP and 90% HP per second decrease from Dopagen's Sonic Strike. -->
+	<skill id="6376" toLevel="9" name="Sonic Flash">
+		<!-- Level 1: For 5 min., Max HP -10%, Max MP -10%, HP -20 from Dopagen's Sonic Strike. -->
+		<!-- Level 2: For 5 min., Max HP -20%, Max MP -20%, HP -40 from Dopagen's Sonic Strike. -->
+		<!-- Level 3: For 5 min., Max HP -30%, Max MP -30%, HP -60 from Dopagen's Sonic Strike. -->
+		<!-- Level 4: For 5 min., Max HP -40%, Max MP -40%, HP -80 from Dopagen's Sonic Strike. -->
+		<!-- Level 5: For 5 min., Max HP -50%, Max MP -50%, HP -100 from Dopagen's Sonic Strike. -->
+		<!-- Level 6: For 5 min., Max HP -60%, Max MP -60%, HP -120 from Dopagen's Sonic Strike. -->
+		<!-- Level 7: For 5 min., Max HP -70%, Max MP -70%, HP -140 from Dopagen's Sonic Strike. -->
+		<!-- Level 8: For 5 min., Max HP -80%, Max MP -80%, HP -160 from Dopagen's Sonic Strike. -->
+		<!-- Level 9: For 5 min., Max HP -90%, Max MP -90%, HP -180 from Dopagen's Sonic Strike. -->
 		<icon>icon.skill1417</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1531,16 +1514,16 @@
 		<mpConsume>110</mpConsume>
 	</skill>
 	<skill id="6377" toLevel="10" name="Speed Up">
-		<!-- Level 1: Increases Atk. Spd. by 5%. -->
-		<!-- Level 2: Increases Atk. Spd. by 10%. -->
-		<!-- Level 3: Increases Atk. Spd. by 15%. -->
-		<!-- Level 4: Increases Atk. Spd. by 20%. -->
-		<!-- Level 5: Increases Atk. Spd. by 25%. -->
-		<!-- Level 6: Increases Atk. Spd. by 30%. -->
-		<!-- Level 7: Increases Atk. Spd. by 35%. -->
-		<!-- Level 8: Increases Atk. Spd. by 40%. -->
-		<!-- Level 9: Increases Atk. Spd. by 45%. -->
-		<!-- Level 10: Increases Atk. Spd. by 50%. -->
+		<!-- Level 1: Atk. Spd. +5%. -->
+		<!-- Level 2: Atk. Spd. +10%. -->
+		<!-- Level 3: Atk. Spd. +15%. -->
+		<!-- Level 4: Atk. Spd. +20%. -->
+		<!-- Level 5: Atk. Spd. +25%. -->
+		<!-- Level 6: Atk. Spd. +30%. -->
+		<!-- Level 7: Atk. Spd. +35%. -->
+		<!-- Level 8: Atk. Spd. +40%. -->
+		<!-- Level 9: Atk. Spd. +45%. -->
+		<!-- Level 10: Atk. Spd. +50%. -->
 		<icon>icon.skill1086</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1566,7 +1549,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>110</mpConsume>
+		<mpConsume>88</mpConsume>
+		<mpInitialConsume>22</mpInitialConsume>
 		<reuseDelay>2000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 	</skill>
@@ -1589,10 +1573,11 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>110</mpConsume>
+		<mpConsume>88</mpConsume>
+		<mpInitialConsume>22</mpInitialConsume>
 	</skill>
-	<skill id="6379" toLevel="1" name="Critical Hit">
-		<!-- Profuse bleeding causes you to loss 93 HP per second for 15 seconds. -->
+	<skill id="6379" toLevel="1" name="Critical Strike">
+		<!-- Inflicts Bleed, constantly drains HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1618,10 +1603,10 @@
 		<nextAction>ATTACK</nextAction>
 		<reuseDelay>1000</reuseDelay>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 	</skill>
-	<skill id="6380" toLevel="1" name="Bistakon Roar">
-		<!-- Blocks all the enemy's physical/ magic skills for 20 seconds. -->
+	<skill id="6380" toLevel="1" name="Bistakon's Roar">
+		<!-- Blocks all physical/ magic skills for 20 sec. -->
 		<icon>icon.skill1336</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1642,16 +1627,17 @@
 		<lvlBonusRate>2</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>70</mpConsume>
+		<mpConsume>56</mpConsume>
+		<mpInitialConsume>14</mpInitialConsume>
 		<reuseDelay>1000</reuseDelay>
-		<trait>DERANGEMENT</trait>
+		<trait>SILENCE</trait>
 		<effects>
 			<effect name="Mute" />
 			<effect name="PhysicalMute" />
 		</effects>
 	</skill>
-	<skill id="6381" toLevel="2" name="Bistakon Soul Beam">
-		<!-- Blocks all the enemy's physical and magical skills for 20 seconds. -->
+	<skill id="6381" toLevel="2" name="Bistakon's Soul Beam">
+		<!-- Blocks all the enemy's physical and magical skills for 20 sec. -->
 		<icon>icon.skill1336</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1676,16 +1662,17 @@
 		<lvlBonusRate>2</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>70</mpConsume>
+		<mpConsume>56</mpConsume>
+		<mpInitialConsume>14</mpInitialConsume>
 		<reuseDelay>1000</reuseDelay>
-		<trait>DERANGEMENT</trait>
+		<trait>SILENCE</trait>
 		<effects>
 			<effect name="Mute" />
 			<effect name="PhysicalMute" />
 		</effects>
 	</skill>
-	<skill id="6382" toLevel="1" name="Bistakon Rolling Claw">
-		<!-- Profuse bleeding causes you to loss 93 HP per second for 15 seconds. -->
+	<skill id="6382" toLevel="1" name="Bistakon's Rolling Claw">
+		<!-- Inflicts Bleed, constantly drains HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1710,7 +1697,7 @@
 		<nextAction>ATTACK</nextAction>
 		<reuseDelay>1000</reuseDelay>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>93</power>
@@ -1718,8 +1705,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6383" toLevel="1" name="Bistakon Deadly Roar">
-		<!-- Blocks all the enemy's physical/ magic skills for 20 seconds. -->
+	<skill id="6383" toLevel="1" name="Bistakon's Deadly Roar">
+		<!-- Blocks all physical/ magic skills for 20 sec. -->
 		<icon>icon.skill1336</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1739,15 +1726,16 @@
 		<lvlBonusRate>2</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>70</mpConsume>
+		<mpConsume>56</mpConsume>
+		<mpInitialConsume>14</mpInitialConsume>
 		<reuseDelay>1000</reuseDelay>
-		<trait>DERANGEMENT</trait>
+		<trait>SILENCE</trait>
 		<effects>
 			<effect name="Mute" />
 			<effect name="PhysicalMute" />
 		</effects>
 	</skill>
-	<skill id="6384" toLevel="2" name="Bistakon Deadly Blow">
+	<skill id="6384" toLevel="2" name="Bistakon's Lethal Blow">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1771,8 +1759,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6385" toLevel="1" name="Bistakon Critical Claw">
-		<!-- Profuse bleeding causes you to lose 95 HP per second for 15 seconds. -->
+	<skill id="6385" toLevel="1" name="Bistakon's Critical Claw Strike">
+		<!-- Inflicts Bleed, constantly drains HP. -->
 		<icon>icon.skill0096</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1798,7 +1786,7 @@
 		<nextAction>ATTACK</nextAction>
 		<reuseDelay>1000</reuseDelay>
 		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="DamOverTime">
 				<power>95</power>
@@ -1806,8 +1794,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6386" toLevel="1" name="Bistakon Earth Rise">
-		<!-- Stunned for 3 seconds and momentarily immobile. -->
+	<skill id="6386" toLevel="1" name="Bistakon's Earth Rise">
+		<!-- For 3 sec., immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1839,7 +1827,7 @@
 			<effect name="BlockActions" />
 		</effects>
 	</skill>
-	<skill id="6387" toLevel="1" name="Bistakon Earthquake">
+	<skill id="6387" toLevel="1" name="Bistakon's Ground Shaker">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1861,347 +1849,6 @@
 				<power>13688</power>
 				<ignoreShieldDefence>true</ignoreShieldDefence>
 				<criticalChance>15</criticalChance>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="6388" toLevel="1" name="Bistakon Jump Blow">
-		<!-- Armor is destroyed. P. Def. and M. Def. decreased 10%. Additional 500 decrease. Evasion 4 decrease. Accumulates with every incurred attack. -->
-		<icon>icon.skill1336</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>20</abnormalTime>
-		<abnormalType>ABSORB</abnormalType>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>200</affectRange>
-		<affectScope>POINT_BLANK</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<coolTime>500</coolTime>
-		<effectPoint>-1000</effectPoint>
-		<hitTime>2500</hitTime>
-		<isDebuff>true</isDebuff>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<mpConsume>121</mpConsume>
-		<reuseDelay>1000</reuseDelay>
-		<specialLevel>-1</specialLevel>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>13688</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="6389" toLevel="1" name="Kokracon Sonic Cage">
-		<!-- Speed is decreased by 50%. -->
-		<icon>icon.skill0102</icon>
-		<operateType>A2</operateType>
-		<targetType>ENEMY_ONLY</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>600</abnormalTime>
-		<abnormalType>SPEED_DOWN</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<castRange>1200</castRange>
-		<effectPoint>1</effectPoint>
-		<effectRange>1500</effectRange>
-		<isDebuff>true</isDebuff>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<mpConsume>88</mpConsume>
-		<mpInitialConsume>22</mpInitialConsume>
-		<effects>
-			<effect name="Speed">
-				<amount>-50</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="6390" toLevel="1" name="Kokracon Sonic Explosion">
-		<!-- Casting Spd. is decreased by 50%. -->
-		<icon>icon.skill1386</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>60</abnormalTime>
-		<abnormalType>CASTING_TIME_UP</abnormalType>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>300</affectRange>
-		<affectScope>RING_RANGE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>-1000</effectPoint>
-		<fanRange>0;0;200;0</fanRange>
-		<hitTime>2000</hitTime>
-		<isDebuff>true</isDebuff>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<mpConsume>88</mpConsume>
-		<mpInitialConsume>22</mpInitialConsume>
-		<reuseDelay>2000</reuseDelay>
-		<effects>
-			<effect name="MagicalAttackSpeed">
-				<amount>-50</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="6391" toLevel="1" name="Kokracon Sonic Slash">
-		<!-- Stunned for 5 seconds and momentarily immobile. -->
-		<icon>icon.skill0100</icon>
-		<operateType>A2</operateType>
-		<targetType>ENEMY_ONLY</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>5</abnormalTime>
-		<abnormalType>STUN</abnormalType>
-		<abnormalVisualEffect>STUN</abnormalVisualEffect>
-		<activateRate>80</activateRate>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>PHYSICAL</basicProperty>
-		<castRange>60</castRange>
-		<coolTime>500</coolTime>
-		<effectPoint>-100</effectPoint>
-		<effectRange>400</effectRange>
-		<hitTime>2500</hitTime>
-		<isDebuff>true</isDebuff>
-		<lvlBonusRate>1</lvlBonusRate>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<mpConsume>121</mpConsume>
-		<reuseDelay>1000</reuseDelay>
-		<trait>SHOCK</trait>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>4563</power>
-			</effect>
-			<effect name="BlockActions" />
-		</effects>
-	</skill>
-	<skill id="6392" toLevel="1" name="Kokracon Sonic Shot">
-		<!-- Atk. Spd. is decreased by 50%. -->
-		<icon>icon.skill1104</icon>
-		<operateType>A2</operateType>
-		<targetType>ENEMY_ONLY</targetType>
-		<abnormalLevel>3</abnormalLevel>
-		<abnormalTime>5</abnormalTime>
-		<abnormalType>ATTACK_TIME_UP</abnormalType>
-		<abnormalVisualEffect>STUN</abnormalVisualEffect>
-		<activateRate>80</activateRate>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>300</affectRange>
-		<affectScope>RANGE</affectScope>
-		<basicProperty>MAGIC</basicProperty>
-		<castRange>1200</castRange>
-		<coolTime>500</coolTime>
-		<effectPoint>-100</effectPoint>
-		<effectRange>1500</effectRange>
-		<hitTime>2000</hitTime>
-		<isDebuff>true</isDebuff>
-		<lvlBonusRate>1</lvlBonusRate>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<mpConsume>88</mpConsume>
-		<mpInitialConsume>22</mpInitialConsume>
-		<reuseDelay>1000</reuseDelay>
-		<effects>
-			<effect name="PhysicalAttackSpeed">
-				<amount>-50</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="6393" toLevel="1" name="Kokracon Sonic Beam">
-		<!-- Armor is destroyed. P. Def. and M. Def. decreased 10%. Additional 500 decrease. Evasion 4 decrease. Accumulates with every incurred attack. -->
-		<icon>icon.skill0122</icon>
-		<operateType>A2</operateType>
-		<targetType>ENEMY_ONLY</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>20</abnormalTime>
-		<abnormalType>ABSORB</abnormalType>
-		<abnormalVisualEffect>STUN</abnormalVisualEffect>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<castRange>900</castRange>
-		<coolTime>500</coolTime>
-		<effectPoint>-100</effectPoint>
-		<effectRange>1200</effectRange>
-		<hitTime>1000</hitTime>
-		<isDebuff>true</isDebuff>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<mpConsume>121</mpConsume>
-		<reuseDelay>1000</reuseDelay>
-		<specialLevel>-1</specialLevel>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>13688</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="6394" toLevel="1" name="Kokracon Sonic Bomb">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>300</affectRange>
-		<affectScope>POINT_BLANK</affectScope>
-		<coolTime>500</coolTime>
-		<effectPoint>-100</effectPoint>
-		<hitTime>1500</hitTime>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<mpConsume>121</mpConsume>
-		<reuseDelay>1000</reuseDelay>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>13688</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="6395" toLevel="1" name="Kokracon Dreadful Clow">
-		<!-- Profuse bleeding causes you to loss 93 HP per second for 15 seconds. -->
-		<icon>icon.skill0096</icon>
-		<operateType>A2</operateType>
-		<targetType>ENEMY_ONLY</targetType>
-		<abnormalLevel>3</abnormalLevel>
-		<abnormalTime>15</abnormalTime>
-		<abnormalType>BLEEDING</abnormalType>
-		<abnormalVisualEffect>DOT_BLEEDING</abnormalVisualEffect>
-		<activateRate>100</activateRate>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>PHYSICAL</basicProperty>
-		<castRange>40</castRange>
-		<coolTime>500</coolTime>
-		<effectPoint>-574</effectPoint>
-		<effectRange>400</effectRange>
-		<hitTime>1500</hitTime>
-		<isDebuff>true</isDebuff>
-		<lvlBonusRate>2</lvlBonusRate>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<mpConsume>121</mpConsume>
-		<nextAction>ATTACK</nextAction>
-		<reuseDelay>1000</reuseDelay>
-		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
-		<effects>
-			<effect name="DamOverTime">
-				<power>93</power>
-				<ticks>5</ticks>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="6396" toLevel="1" name="Kokracon Panic">
-		<!-- Frightens the enemy and causes him to flee for 6 seconds. -->
-		<icon>icon.skill1169</icon>
-		<operateType>A2</operateType>
-		<targetType>ENEMY_ONLY</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>6</abnormalTime>
-		<abnormalType>TURN_FLEE</abnormalType>
-		<abnormalVisualEffect>TURN_FLEE</abnormalVisualEffect>
-		<activateRate>80</activateRate>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>MAGIC</basicProperty>
-		<castRange>600</castRange>
-		<effectPoint>-574</effectPoint>
-		<effectRange>1100</effectRange>
-		<hitTime>2000</hitTime>
-		<isDebuff>true</isDebuff>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<lvlBonusRate>1</lvlBonusRate>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<mpConsume>88</mpConsume>
-		<mpInitialConsume>22</mpInitialConsume>
-		<reuseDelay>1000</reuseDelay>
-		<trait>DERANGEMENT</trait>
-		<effects>
-			<effect name="BlockControl" />
-			<effect name="Fear" />
-		</effects>
-	</skill>
-	<skill id="6397" toLevel="1" name="Kokracon Staggering Blow">
-		<!-- Stunned for 3 seconds and momentarily immobile. -->
-		<icon>icon.skill0100</icon>
-		<operateType>A2</operateType>
-		<targetType>ENEMY_ONLY</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>3</abnormalTime>
-		<abnormalType>STUN</abnormalType>
-		<abnormalVisualEffect>STUN</abnormalVisualEffect>
-		<activateRate>80</activateRate>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>200</affectRange>
-		<affectScope>RANGE</affectScope>
-		<basicProperty>PHYSICAL</basicProperty>
-		<castRange>40</castRange>
-		<coolTime>500</coolTime>
-		<effectPoint>-100</effectPoint>
-		<effectRange>400</effectRange>
-		<hitTime>2000</hitTime>
-		<isDebuff>true</isDebuff>
-		<lvlBonusRate>1</lvlBonusRate>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>83</magicLevel>
-		<mpConsume>121</mpConsume>
-		<reuseDelay>1000</reuseDelay>
-		<trait>SHOCK</trait>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>9125</power>
-			</effect>
-			<effect name="BlockActions" />
-		</effects>
-	</skill>
-	<skill id="6398" toLevel="1" name="Kokracon Sonic Shout">
-		<!-- Frightens the enemy and causes him to flee for 3 seconds. -->
-		<icon>icon.skill1169</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>3</abnormalTime>
-		<abnormalType>TURN_FLEE</abnormalType>
-		<abnormalVisualEffect>TURN_FLEE</abnormalVisualEffect>
-		<activateRate>80</activateRate>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>300</affectRange>
-		<affectScope>RING_RANGE</affectScope>
-		<basicProperty>MAGIC</basicProperty>
-		<effectPoint>-100</effectPoint>
-		<fanRange>0;0;200;0</fanRange>
-		<hitTime>2000</hitTime>
-		<isDebuff>true</isDebuff>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<lvlBonusRate>1</lvlBonusRate>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<mpConsume>88</mpConsume>
-		<mpInitialConsume>22</mpInitialConsume>
-		<reuseDelay>1000</reuseDelay>
-		<trait>DERANGEMENT</trait>
-		<effects>
-			<effect name="BlockControl" />
-			<effect name="Fear" />
-		</effects>
-	</skill>
-	<skill id="6399" toLevel="1" name="Kokracon Dreadful Piercing">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>ENEMY_ONLY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<castRange>60</castRange>
-		<coolTime>500</coolTime>
-		<effectPoint>-100</effectPoint>
-		<effectRange>400</effectRange>
-		<hitTime>1500</hitTime>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<mpConsume>121</mpConsume>
-		<reuseDelay>1000</reuseDelay>
-		<effects>
-			<effect name="PhysicalDamage">
-				<power>13688</power>
 			</effect>
 		</effects>
 	</skill>

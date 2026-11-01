@@ -18,9 +18,9 @@
 	<skill id="6103" toLevel="5" name="Showdown with the Turkey - 1st Win">
 		<!-- Level 1: 1st win. -->
 		<!-- Level 2: 2nd win. -->
-		<!-- Level 3: 3rd win. -->
-		<!-- Level 4: 4th win. -->
-		<!-- Level 5: 5th win. -->
+		<!-- Level 3: 3nd win. -->
+		<!-- Level 4: 4nd win. -->
+		<!-- Level 5: 5nd win. -->
 		<icon>
 			<value level="1">icon.xmas_pcwin1_i00</value>
 			<value level="2">icon.xmas_pcwin2_i00</value>
@@ -61,8 +61,8 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 	</skill>
-	<skill id="6105" toLevel="1" name="Turkey's Mistake">
-		<!-- The stupid turkey's mistake. For 1 hour, increases Max HP by 10%, Max MP by 10%, Max CP by 10%, Speed by 15%, P. Atk. by 10%, M. Atk. by 15%, Critical Rate by 5, Critical Damage by 15%, and the chance of prominent damage occurring through magic damage by 2. -->
+	<skill id="6105" toLevel="1" name="NPC - Loss">
+		<!-- The stupid turkey's mistake. For 1 h., Max HP +10%, Max MP +10%, Max CP +10%, Speed +15%, P. Atk. +10%, M. Atk. +15%, P. Critical Rate +5, P. Critical Damage +15%, M. Skill Critical Rate +20. -->
 		<icon>icon.turkey_buff_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -82,8 +82,8 @@
 		<magicLevel>1</magicLevel>
 		<specialLevel>-1</specialLevel>
 	</skill>
-	<skill id="6106" toLevel="1" name="Winter Holiday Festival">
-		<!-- Holiday festival. For 1 hour, increases Max HP by 5%, Max MP by 5%, Max CP by 5%, Speed by 10, P. Atk. by 8%, and M. Atk. by 10%. -->
+	<skill id="6106" toLevel="1" name="Christmas Holiday">
+		<!-- Holiday festival. For 1 h., Max HP +5%, Max MP +5%, Max CP +5%, Speed +10, P. Atk. +8%, and M. Atk. +10%. -->
 		<icon>icon.xmas_miracle_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -228,8 +228,8 @@
 		<magicLevel>1</magicLevel>
 		<specialLevel>-1</specialLevel>
 	</skill>
-	<skill id="6114" toLevel="1" name="Winter Holiday Blessing - Rune">
-		<!-- Holiday Blessing - Registered in Rune territory. If the corresponding territory Santa is rescued, you get the chance to receive a gift from Santa. -->
+	<skill id="6114" toLevel="1" name="Winter Holiday Blessing - Town of Rune">
+		<!-- Holiday Blessing - Registered in Town of Rune territory. If the corresponding territory Santa is rescued, you get the chance to receive a gift from Santa. -->
 		<icon>icon.skill5762</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -265,7 +265,7 @@
 		<specialLevel>-1</specialLevel>
 	</skill>
 	<skill id="6116" toLevel="1" name="Attack Turkey">
-		<!-- Attacks the Turkey -->
+		<!-- Attacks the turkey. -->
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -278,9 +278,9 @@
 		<magicLevel>1</magicLevel>
 	</skill>
 	<skill id="6117" toLevel="3" name="Choice - Scissors">
-		<!-- Level 1: You have selected Scissors. You cannot move for 30 seconds. -->
-		<!-- Level 2: You have selected Rock. You cannot move for 30 seconds. -->
-		<!-- Level 3: You have selected Paper. You cannot move for 30 seconds. -->
+		<!-- Level 1: You have selected Scissors. You cannot move for 30 sec. -->
+		<!-- Level 2: You have selected Rock. You cannot move for 30 sec. -->
+		<!-- Level 3: You have selected Paper. You cannot move for 30 sec. -->
 		<icon>
 			<value level="1">icon.xmas_gawi_i00</value>
 			<value level="2">icon.xmas_bawi_i00</value>
@@ -307,8 +307,24 @@
 		<magicLevel>1</magicLevel>
 		<specialLevel>-1</specialLevel>
 	</skill>
-	<skill id="6120" toLevel="1" name="Santa's Reward">
-		<!-- Santa's reward. For 1 hour, increases Max HP by 10%, Max MP by 10%, Max CP by 10%, Speed by 15%, P. Atk. by 10%, M. Atk. by 15%, Critical Rate by 5, Critical Damage by 15%, and the chance of prominent damage occurring through magic damage by 2. -->
+	<skill id="6118" toLevel="1" name="Holiday Blessing">
+		<!-- Grants for 1 h. the following effects: Might, Shield, Focus, Haste, Acumen, Empower, Wind Walk. -->
+		<icon>icon.etc_x_mas_tree_i00</icon>
+		<operateType>A1</operateType>
+		<effectPoint>1</effectPoint>
+		<hitTime>200</hitTime>
+		<reuseDelay>1000</reuseDelay>
+	</skill>
+	<skill id="6119" toLevel="1" name="Blessing of Abundance">
+		<!-- Grants for 1 h. the following effects: Might, Shield, Focus, Haste, Acumen, Empower, Wind Walk. -->
+		<icon>icon.skill5662</icon>
+		<operateType>A1</operateType>
+		<castRange>400</castRange>
+		<hitTime>200</hitTime>
+		<reuseDelay>1000</reuseDelay>
+	</skill>
+	<skill id="6120" toLevel="1" name="Christmas Gift">
+		<!-- For 1 h., Max HP +10%, Max MP +10%, Max CP +10%, Speed +15%, P. Atk. +10%, M. Atk. +15%, P. Critical Rate +5, P. Critical Damage +15%, M. Skill Critical Rate +2. -->
 		<icon>icon.etc_pi_gift_box_i04</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -364,79 +380,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6121" toLevel="1" name="Agathion's New Year's Gift 1">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<coolTime>1000</coolTime>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2700</hitTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>55</magicLevel>
-		<reuseDelay>86400000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="OpNeedAgathion" />
-		</conditions>
-		<effects>
-			<effect name="Restoration">
-				<itemId>14676</itemId>
-				<itemCount>1</itemCount>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="6122" toLevel="1" name="Agathion's New Year's Gift 2">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<coolTime>1000</coolTime>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2700</hitTime>
-		<isMagic>2</isMagic> <!-- Static Skill -->
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>55</magicLevel>
-		<reuseDelay>86400000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="OpNeedAgathion" />
-		</conditions>
-		<effects>
-			<effect name="Restoration">
-				<itemId>14677</itemId>
-				<itemCount>1</itemCount>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="6123" toLevel="1" name="Agathion's New Year's Wish">
-		<!-- Agathion's New Year's Wish - Vitality is maintained and not consumed. -->
-		<icon>icon.etc_pi_gift_box_i03</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>2</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
-		<abnormalType>VP_KEEP</abnormalType>
-		<abnormalVisualEffect>VP_KEEP</abnormalVisualEffect>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<coolTime>1000</coolTime>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2000</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>4</isMagic> <!-- Item Skill -->
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>-1</magicLevel>
-		<reuseDelay>86400000</reuseDelay>
-		<specialLevel>-1</specialLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="CanUseVitalityIncreaseItem" />
-		</conditions>
-	</skill>
-	<skill id="6124" toLevel="1" name="Agathion Cute Trick - Neolithica">
-		<!-- See the summoned spirit perform cute tricks. -->
+	<skill id="6124" toLevel="1" name="Agathion's Cute Trick - Neolithica">
+		<!-- See the summoned agathion perform cute tricks. -->
 		<icon>icon.skill_agathion_cute</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -450,7 +395,7 @@
 			<condition name="OpNeedAgathion" />
 		</conditions>
 	</skill>
-	<skill id="6125" toLevel="1" name="Paralysis">
+	<skill id="6125" toLevel="1" name="Not used - Cubic Paralysis">
 		<!-- Paralyzed and unable to move momentarily. -->
 		<icon>icon.skill1170</icon>
 		<operateType>A2</operateType>
@@ -469,12 +414,10 @@
 		<magicLevel>40</magicLevel>
 		<trait>PARALYZE</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
-	<skill id="6126" toLevel="1" name="Paralysis">
+	<skill id="6126" toLevel="1" name="Not used - Paralysis">
 		<!-- Paralyzed and unable to move momentarily. -->
 		<icon>icon.skill1170</icon>
 		<operateType>A2</operateType>
@@ -493,9 +436,7 @@
 		<magicLevel>40</magicLevel>
 		<trait>PARALYZE</trait>
 		<effects>
-			<effect name="BlockActions">
-				<allowedSkills>10279;10517;10025;10776;11770;1904;11264;11093;13314;1912</allowedSkills>
-			</effect>
+			<effect name="BlockActions" />
 		</effects>
 	</skill>
 	<skill id="6127" toLevel="1" name="Anti-limit">
@@ -509,7 +450,7 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="6128" toLevel="1" name="Presentation - Cow Rage">
+	<skill id="6128" toLevel="1" name="Cow's Rage">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -519,7 +460,7 @@
 		<magicLevel>76</magicLevel>
 	</skill>
 	<skill id="6129" toLevel="1" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0092</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -544,7 +485,7 @@
 		<trait>SHOCK</trait>
 	</skill>
 	<skill id="6130" toLevel="1" name="Mutant Curse">
-		<!-- Mutant Curse: Momentarily immobile due to the Stun effect. -->
+		<!-- The curse of a gigantic mutated animal: Immobilizes and stuns the target. -->
 		<icon>icon.skill0092</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -572,7 +513,7 @@
 		<trait>SHOCK</trait>
 	</skill>
 	<skill id="6131" toLevel="1" name="Decrease Speed">
-		<!-- Mutant Curse: Speed decreases momentarily. Effect 1. -->
+		<!-- Mutant Curse: Immediately target's Speed -10%. -->
 		<icon>icon.skill1160</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -592,11 +533,13 @@
 		<lvlBonusRate>2</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>95</magicLevel>
-		<mpConsume>12</mpConsume>
+		<mpConsume>10</mpConsume>
+		<mpInitialConsume>2</mpInitialConsume>
 		<reuseDelay>8000</reuseDelay>
+		<trait>SUPPRESSION</trait>
 	</skill>
 	<skill id="6132" toLevel="1" name="Decrease Atk. Spd.">
-		<!-- Mutant Curse: Atk. Spd. decreases momentarily. Effect 1. -->
+		<!-- Mutant Curse: Immediately Atk. Spd. -17%. -->
 		<icon>icon.skill4038</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -615,11 +558,13 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>95</magicLevel>
-		<mpConsume>13</mpConsume>
+		<mpConsume>10</mpConsume>
+		<mpInitialConsume>3</mpInitialConsume>
 		<reuseDelay>8000</reuseDelay>
+		<trait>SUPPRESSION</trait>
 	</skill>
 	<skill id="6133" toLevel="1" name="Mysterious Effect">
-		<!-- Head is enlarged. -->
+		<!-- Increases your head's size. -->
 		<icon>icon.skill2513</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -641,7 +586,7 @@
 		<trait>ETC</trait>
 	</skill>
 	<skill id="6134" toLevel="1" name="Mutant Curse">
-		<!-- Mutant Curse: Atk. Spd. and Speed decrease momentarily. Effect 1. -->
+		<!-- Mutant Curse: Atk. Spd. and Speed -30%. -->
 		<icon>icon.skill4038</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -660,11 +605,12 @@
 		<lvlBonusRate>1</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>95</magicLevel>
-		<mpConsume>15</mpConsume>
+		<mpConsume>12</mpConsume>
+		<mpInitialConsume>3</mpInitialConsume>
 		<reuseDelay>8000</reuseDelay>
 	</skill>
 	<skill id="6135" toLevel="1" name="Mutant Curse">
-		<!-- Mutant Curse: Momentarily immobile due to the Stun effect. -->
+		<!-- The curse of a gigantic mutated animal: Immobilizes and stuns the target. -->
 		<icon>icon.skill0092</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -687,8 +633,8 @@
 		<reuseDelay>6000</reuseDelay>
 		<trait>SHOCK</trait>
 	</skill>
-	<skill id="6136" toLevel="1" name="Agathion Cute Trick - Juju">
-		<!-- See the summoned spirit perform cute tricks. -->
+	<skill id="6136" toLevel="1" name="Agathion's Cute Trick - Chuchu">
+		<!-- See the summoned agathion perform cute tricks. -->
 		<icon>icon.skill_agathion_cute</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -703,8 +649,8 @@
 			<condition name="OpNeedAgathion" />
 		</conditions>
 	</skill>
-	<skill id="6137" toLevel="1" name="Agathion Juju - Mysterious Effect">
-		<!-- Makes the head enlarge. -->
+	<skill id="6137" toLevel="1" name="Agathion Chuchu - Mysterious Effect">
+		<!-- Increases your head's size. -->
 		<icon>icon.skill2513</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -724,8 +670,8 @@
 		<specialLevel>-1</specialLevel>
 		<trait>ETC</trait>
 	</skill>
-	<skill id="6138" toLevel="1" name="Agathion Juju - Large Firecracker">
-		<!-- Can set off large firecrackers. -->
+	<skill id="6138" toLevel="1" name="Agathion Chuchu - Large Firecracker">
+		<!-- Ignites firecrackers. -->
 		<icon>icon.skill_agathion_cute</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -738,7 +684,7 @@
 		<reuseDelay>20000</reuseDelay>
 	</skill>
 	<skill id="6139" toLevel="1" name="Fake Tears">
-		<!-- For 10 minutes, weapon appearances change through the effect of the "Fake Tears" that were scattered by "Pierre Baguette." But, weapons don't change their abilities. -->
+		<!-- A gift from Fier Baguette. Changes your weapon appearance for 10 min. The weapon's stats remain the same. -->
 		<icon>icon.etc_water_of_silen_i00</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -795,9 +741,9 @@
 		<magicLevel>85</magicLevel>
 	</skill>
 	<skill id="6142" toLevel="3" name="Tar Trap">
-		<!-- Level 1: You are covered in hot and sticky tar. Your Speed is decreased by 30% for 5 minutes. P. Def. and evasion are decreased by 10%. -->
-		<!-- Level 2: You are covered in hot and sticky tar. Your Speed is decreased by 60% for 5 minutes. P. Def. and evasion are decreased by 20%. -->
-		<!-- Level 3: You are covered in hot and sticky tar. Your Speed is decreased by 90% for 5 minutes. P. Def. and evasion are decreased by 30%. -->
+		<!-- Level 1: You are covered in hot and sticky tar. Your Speed -30% for 5 min. P. Def. and P. Evasion -10%. -->
+		<!-- Level 2: You are covered in hot and sticky tar. Your Speed -60% for 5 min. P. Def. and P. Evasion -20%. -->
+		<!-- Level 3: You are covered in hot and sticky tar. Your Speed -90% for 5 min. P. Def. and P. Evasion -30%. -->
 		<icon>icon.skill0770</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -821,8 +767,8 @@
 		<lvlBonusRate>2</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>-1</magicLevel>
-		<mpConsume>57</mpConsume>
-		<mpInitialConsume>15</mpInitialConsume>
+		<mpConsume>58</mpConsume>
+		<mpInitialConsume>14</mpInitialConsume>
 		<reuseDelay>30000</reuseDelay>
 		<specialLevel>-1</specialLevel>
 		<effects>
@@ -864,7 +810,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>82</magicLevel>
-		<mpConsume>74</mpConsume>
+		<mpConsume>59</mpConsume>
+		<mpInitialConsume>15</mpInitialConsume>
 		<reuseDelay>4000</reuseDelay>
 	</skill>
 	<skill id="6144" toLevel="1" name="Ancient Beam">
@@ -879,7 +826,8 @@
 		<isMagic>1</isMagic> <!-- Magic Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>82</magicLevel>
-		<mpConsume>74</mpConsume>
+		<mpConsume>59</mpConsume>
+		<mpInitialConsume>15</mpInitialConsume>
 		<reuseDelay>4000</reuseDelay>
 	</skill>
 	<skill id="6145" toLevel="1" name="Earth Wyrm's Evil Aura">
@@ -947,7 +895,7 @@
 		</effects>
 	</skill>
 	<skill id="6148" toLevel="1" name="Altar's Curse">
-		<!-- You have been weakened by the Altar's Curse. You probably can't fight in this condition. -->
+		<!-- You have been weakened by the Altar's Curse. You cannot fight in this condition. -->
 		<icon>icon.skill1064</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -969,7 +917,7 @@
 		<mpInitialConsume>15</mpInitialConsume>
 		<reuseDelay>4000</reuseDelay>
 		<specialLevel>-1</specialLevel>
-		<trait>DERANGEMENT</trait>
+		<trait>SILENCE</trait>
 		<effects>
 			<effect name="Mute">
 			</effect>
@@ -988,7 +936,7 @@
 		</effects>
 	</skill>
 	<skill id="6149" toLevel="1" name="Kasha's Brand">
-		<!-- Kasha's Brand. For 5 minutes, P. Def. -30%. -->
+		<!-- For 5 min., P. Def. -30%. -->
 		<icon>icon.skill0122</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1081,7 +1029,7 @@
 		<specialLevel>-1</specialLevel>
 	</skill>
 	<skill id="6152" toLevel="4" name="Kasha's Yearning">
-		<!-- Kasha's Yearning. P. Atk. increases. -->
+		<!-- Kasha's yearning. Increases P. Atk. -->
 		<icon>
 			<value level="1">icon.skill6152_1</value>
 			<value level="2">icon.skill6152_2</value>
@@ -1139,7 +1087,7 @@
 		<specialLevel>-1</specialLevel>
 	</skill>
 	<skill id="6154" toLevel="4" name="Kasha's Despair">
-		<!-- Kasha's Despair. Critical rate increases. -->
+		<!-- Increases P. Critical Rate. -->
 		<icon>
 			<value level="1">icon.skill6154_1</value>
 			<value level="2">icon.skill6154_2</value>
@@ -1162,7 +1110,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>-1</magicLevel>
 		<specialLevel>-1</specialLevel>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
 		<effects>
 			<effect name="CriticalRate">
 				<amount>
@@ -1176,7 +1124,7 @@
 		</effects>
 	</skill>
 	<skill id="6155" toLevel="4" name="Kasha's Despair">
-		<!-- Kasha's Despair. Critical rate increases and P. Def. decreases. -->
+		<!-- Increases P. Critical Rate, decreases P. Def. -->
 		<icon>
 			<value level="1">icon.skill6154_1</value>
 			<value level="2">icon.skill6154_2</value>
@@ -1198,10 +1146,68 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>-1</magicLevel>
 		<specialLevel>-1</specialLevel>
-		<trait>BLEED</trait>
+		<trait>INFECTION</trait>
+	</skill>
+	<skill id="6156" toLevel="1" name="Mood Melody">
+		<!-- For 1 h., grants the following effects: Might, Shield, Focus, Haste, Acumen, Empower, Wind Walk, Death Whisper, and Vampiric Rage. -->
+		<icon>icon.bm_magmeld</icon>
+		<operateType>A2</operateType>
+		<targetType>SELF</targetType>
+		<abnormalLevel>1</abnormalLevel>
+		<abnormalTime>3600</abnormalTime>
+		<abnormalType>G_EV_BUFF1</abnormalType>
+		<affectScope>SINGLE</affectScope>
+		<basicProperty>NONE</basicProperty>
+		<blockedInOlympiad>true</blockedInOlympiad>
+		<castRange>400</castRange>
+		<effectPoint>0</effectPoint>
+		<hitTime>200</hitTime>
+		<isMagic>1</isMagic>
+		<magicCriticalRate>5</magicCriticalRate>
+		<magicLevel>-2</magicLevel>
+		<reuseDelay>1000</reuseDelay>
+		<specialLevel>-2</specialLevel>
+		<effects>
+			<effect name="PhysicalAttack">
+				<amount>15</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="PhysicalDefence">
+				<amount>15</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="CriticalRate">
+				<amount>30</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="PhysicalAttackSpeed">
+				<amount>33</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="MagicalAttackSpeed">
+				<amount>30</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="MagicalAttack">
+				<amount>75</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="Speed">
+				<amount>33</amount>
+				<mode>DIFF</mode>
+			</effect>
+			<effect name="CriticalDamage">
+				<amount>35</amount>
+				<mode>PER</mode>
+			</effect>
+			<effect name="VampiricAttack">
+				<amount>9</amount>
+				<chance>80</chance>
+			</effect>
+		</effects>
 	</skill>
 	<skill id="6166" toLevel="1" name="Hold">
-		<!-- Inflicted with hold and unable to move momentarily. -->
+		<!-- Holds the target. -->
 		<icon>icon.skill4047</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY_ONLY</targetType>
@@ -1224,12 +1230,13 @@
 		<lvlBonusRate>2</lvlBonusRate>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>81</magicLevel>
-		<mpConsume>73</mpConsume>
+		<mpConsume>58</mpConsume>
+		<mpInitialConsume>15</mpInitialConsume>
 		<reuseDelay>1000</reuseDelay>
 		<trait>HOLD</trait>
 	</skill>
 	<skill id="6167" toLevel="12" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1279,7 +1286,7 @@
 		<trait>SHOCK</trait>
 	</skill>
 	<skill id="6168" toLevel="12" name="Stun">
-		<!-- Momentarily immobile due to the Stun effect. -->
+		<!-- Immobilizes and stuns the target. -->
 		<icon>icon.skill0100</icon>
 		<operateType>A2</operateType>
 		<targetType>ENEMY</targetType>
@@ -1328,7 +1335,7 @@
 		</mpConsume>
 		<trait>SHOCK</trait>
 	</skill>
-	<skill id="6169" toLevel="1" name="Shyeed's Fury">
+	<skill id="6169" toLevel="1" name="Shyeed's Rage">
 		<!-- Shyeed's cries continue to be heard. Nearby monsters seem to get stronger. -->
 		<icon>icon.skill6169</icon>
 		<operateType>A2</operateType>
@@ -1344,7 +1351,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>83</magicLevel>
 	</skill>
-	<skill id="6170" toLevel="1" name="Shyeed's Fury">
+	<skill id="6170" toLevel="1" name="Shyeed's Rage">
 		<icon>icon.skill6169</icon>
 		<operateType>A2</operateType>
 		<targetType>TARGET</targetType>
@@ -1658,9 +1665,9 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>79</magicLevel>
-		<trait>POISON</trait>
+		<trait>INFECTION</trait>
 	</skill>
-	<skill id="6190" toLevel="1" name="Presentation - Lilith' Bodyguards Battle1">
+	<skill id="6190" toLevel="1" name="Presentation - Lilith's Bodyguards' Battle">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -1744,33 +1751,8 @@
 		<magicLevel>79</magicLevel>
 		<reuseDelay>8000</reuseDelay>
 	</skill>
-	<skill id="6196" toLevel="1" name="Agathion Oink Oink's Ability">
-		<!-- Agathion Oink Oink's Ability: Vitality is maintained and not consumed. -->
-		<icon>icon.skill_agathion_cute</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>2</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
-		<abnormalType>VP_KEEP</abnormalType>
-		<abnormalVisualEffect>VP_KEEP</abnormalVisualEffect>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<coolTime>1000</coolTime>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>1500</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>4</isMagic> <!-- Item Skill -->
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>-1</magicLevel>
-		<reuseDelay>72000000</reuseDelay>
-		<specialLevel>-1</specialLevel>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="CanUseVitalityIncreaseItem" />
-		</conditions>
-	</skill>
-	<skill id="6197" toLevel="1" name="Agathion Cute Trick - Oink Oink">
-		<!-- See the summoned spirit perform cute tricks. -->
+	<skill id="6197" toLevel="1" name="Agathion's Cute Trick - Oink Oink">
+		<!-- See the summoned agathion perform cute tricks. -->
 		<icon>icon.skill_agathion_cute</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
@@ -1784,8 +1766,8 @@
 			<condition name="OpNeedAgathion" />
 		</conditions>
 	</skill>
-	<skill id="6198" toLevel="1" name="Agathion Cute Trick - Light of the Dawn">
-		<!-- See the summoned spirit perform cute tricks. -->
+	<skill id="6198" toLevel="1" name="Agathion's Cute Trick - Light of Dawn">
+		<!-- See the summoned agathion perform cute tricks. -->
 		<icon>icon.skill_agathion_cute</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>

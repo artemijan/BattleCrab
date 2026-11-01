@@ -20,16 +20,12 @@
  */
 package events.EveTheFortuneTeller;
 
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.script.LongTimeEvent;
-import org.l2jmobius.gameserver.network.NpcStringId;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.mechanics.script.LongTimeEvent;
 import org.l2jmobius.gameserver.network.SystemMessageId;
-import org.l2jmobius.gameserver.network.enums.ChatType;
 import org.l2jmobius.gameserver.network.enums.LuckyGameType;
-import org.l2jmobius.gameserver.network.serverpackets.NpcSay;
 import org.l2jmobius.gameserver.network.serverpackets.luckygame.ExStartLuckyGame;
-import org.l2jmobius.gameserver.util.Broadcast;
 
 /**
  * Eve the Fortune Teller Returns<br>
@@ -39,27 +35,18 @@ import org.l2jmobius.gameserver.util.Broadcast;
 public class EveTheFortuneTeller extends LongTimeEvent
 {
 	// NPCs
-	private static final int EVE = 8542;
-	private static final int JAYCE = 8540;
+	private static final int EVE = 31855;
 	
 	// Items
 	private static final int FORTUNE_READING_TICKET = 23767;
 	private static final int LUXURY_FORTUNE_READING_TICKET = 23768;
-	
-	// Misc
-	private static final NpcStringId[] JAYCE_TEXT =
-	{
-		NpcStringId.I_LOOK_WEST,
-		NpcStringId.EVE_WILL_BRING_YOU_GREAT_FORTUNE,
-		NpcStringId.YOU_WILL_ONE_DAY_ASK_ME_FOR_GUIDANCE_IN_YOUR_PATH
-	};
 	
 	private EveTheFortuneTeller()
 	{
 		addStartNpc(EVE);
 		addFirstTalkId(EVE);
 		addTalkId(EVE);
-		addSpawnId(JAYCE);
+		addSpawnId(EVE);
 	}
 	
 	@Override
@@ -68,8 +55,8 @@ public class EveTheFortuneTeller extends LongTimeEvent
 		String htmltext = null;
 		switch (event)
 		{
-			case "8542.htm":
-			case "8542-1.htm":
+			case "31855.htm":
+			case "31855-1.htm":
 			{
 				htmltext = event;
 				break;
@@ -96,11 +83,6 @@ public class EveTheFortuneTeller extends LongTimeEvent
 				player.sendPacket(new ExStartLuckyGame(LuckyGameType.LUXURY, player.getInventory().getInventoryItemCount(LUXURY_FORTUNE_READING_TICKET, -1)));
 				break;
 			}
-			case "JAYCE_SHOUT":
-			{
-				Broadcast.toKnownPlayersInRadius(npc, new NpcSay(npc.getObjectId(), ChatType.NPC_GENERAL, npc.getId(), getRandomEntry(JAYCE_TEXT)), 1000);
-				break;
-			}
 		}
 		
 		return htmltext;
@@ -109,13 +91,7 @@ public class EveTheFortuneTeller extends LongTimeEvent
 	@Override
 	public String onFirstTalk(Npc npc, Player player)
 	{
-		return "8542.htm";
-	}
-	
-	@Override
-	public void onSpawn(Npc npc)
-	{
-		startQuestTimer("JAYCE_SHOUT", 45000, npc, null, true);
+		return "31855.htm";
 	}
 	
 	public static void main(String[] args)

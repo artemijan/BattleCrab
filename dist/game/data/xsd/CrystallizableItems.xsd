@@ -2,7 +2,7 @@
 	<xs:element name="list">
 		<xs:complexType>
 			<xs:sequence>
-				<xs:element name="templates">
+				<xs:element name="templates" minOccurs="0">
 					<xs:complexType>
 						<xs:sequence>
 							<xs:element name="crystallizable_template" maxOccurs="unbounded" minOccurs="0">
@@ -23,7 +23,7 @@
 						</xs:sequence>
 					</xs:complexType>
 				</xs:element>
-				<xs:element name="items">
+				<xs:element name="items" minOccurs="0">
 					<xs:complexType>
 						<xs:sequence>
 							<xs:element name="crystallizable_item" maxOccurs="unbounded" minOccurs="0">
@@ -38,6 +38,50 @@
 										</xs:element>
 									</xs:sequence>
 									<xs:attribute type="xs:short" name="id" use="required" />
+								</xs:complexType>
+							</xs:element>
+						</xs:sequence>
+					</xs:complexType>
+				</xs:element>
+				<xs:element name="itemsOnEnchantFailure" maxOccurs="unbounded" minOccurs="0">
+					<xs:complexType>
+						<xs:sequence>
+							<xs:element name="weapon" maxOccurs="1" minOccurs="0">
+								<xs:complexType>
+									<xs:sequence>
+										<xs:element name="item" maxOccurs="unbounded" minOccurs="0">
+											<xs:complexType>
+												<xs:attribute type="xs:int" name="id" use="required" />
+												<xs:attribute type="xs:int" name="enchant" use="required" />
+												<xs:attribute type="xs:float" name="chance" use="required" />
+												<xs:attribute type="xs:int" name="amountD" use="required" />
+												<xs:attribute type="xs:int" name="amountC" use="required" />
+												<xs:attribute type="xs:int" name="amountB" use="required" />
+												<xs:attribute type="xs:int" name="amountA" use="required" />
+												<xs:attribute type="xs:int" name="amountS" use="required" />
+											</xs:complexType>
+										</xs:element>
+									</xs:sequence>
+								</xs:complexType>
+							</xs:element>
+							<xs:element name="armor" maxOccurs="1" minOccurs="0">
+								<xs:complexType>
+									<xs:sequence>
+										<xs:element name="item" maxOccurs="unbounded" minOccurs="0">
+											<xs:complexType>
+												<xs:attribute type="xs:int" name="id" use="required" />
+												<xs:attribute type="xs:int" name="enchant" use="required" />
+												<xs:attribute type="xs:float" name="chance" use="required" />
+												<xs:attribute type="xs:int" name="amountD" use="optional" />
+												<xs:attribute type="xs:int" name="amountC" use="optional" />
+												<xs:attribute type="xs:int" name="amountB" use="optional" />
+												<xs:attribute type="xs:int" name="amountA" use="optional" />
+												<xs:attribute type="xs:int" name="amountS" use="optional" />
+												<xs:attribute type="xs:int" name="amountR" use="optional" />
+												<xs:attribute type="xs:string" name="targetIds" use="optional" />
+											</xs:complexType>
+										</xs:element>
+									</xs:sequence>
 								</xs:complexType>
 							</xs:element>
 						</xs:sequence>

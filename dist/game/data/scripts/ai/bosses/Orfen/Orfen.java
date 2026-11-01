@@ -21,332 +21,121 @@
 package ai.bosses.Orfen;
 
 import java.util.Collection;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.logging.Logger;
 
-import org.l2jmobius.commons.time.TimeUtil;
-import org.l2jmobius.gameserver.ai.Intention;
 import org.l2jmobius.gameserver.config.GrandBossConfig;
+import org.l2jmobius.gameserver.entity.Location;
+import org.l2jmobius.gameserver.entity.WorldObject;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.instance.GrandBoss;
 import org.l2jmobius.gameserver.managers.GrandBossManager;
-import org.l2jmobius.gameserver.managers.ZoneManager;
-import org.l2jmobius.gameserver.model.Location;
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.WorldObject;
-import org.l2jmobius.gameserver.model.actor.Attackable;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.instance.GrandBoss;
-import org.l2jmobius.gameserver.model.script.Script;
-import org.l2jmobius.gameserver.model.skill.Skill;
-import org.l2jmobius.gameserver.model.skill.holders.SkillHolder;
-import org.l2jmobius.gameserver.model.spawns.Spawn;
-import org.l2jmobius.gameserver.model.zone.ZoneType;
+import org.l2jmobius.gameserver.mechanics.script.Script;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.skill.holders.SkillHolder;
 import org.l2jmobius.gameserver.network.NpcStringId;
 import org.l2jmobius.gameserver.network.enums.ChatType;
-import org.l2jmobius.gameserver.network.serverpackets.NpcSay;
 import org.l2jmobius.gameserver.network.serverpackets.PlaySound;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
- * Orfen grand boss AI handler.<br>
- * Controls Orfen spawn cycle, teleport behavior, minion management and voice reactions.
- * <ul>
- * <li>Restores Orfen state from database and schedules respawn.</li>
- * <li>Spawns and tracks Raikel Leos minions with distance checks.</li>
- * <li>Handles skill reactions, faction heal/attack and HP-based teleports.</li>
- * </ul>
- * @author BazookaRpm
+ * Orfen's AI
+ * @author Emperorc, Mobius
  */
 public class Orfen extends Script
 {
-	// Logging.
-	private static final Logger LOGGER = Logger.getLogger(Orfen.class.getName());
+	private static final Location SPAWN_LOCATION = new Location(64418, 29467, -3792);
 	
-	// NPC identifiers.
-	private static final int ORFEN_NPC_ID = 29014;
-	// private static final int RAIKEL_NPC_ID = 29015;
-	private static final int RAIKEL_LEOS_NPC_ID = 29016;
-	// private static final int RIBA_NPC_ID = 29017;
-	private static final int RIBA_IREN_NPC_ID = 29018;
-	
-	// Boss status flags.
-	private static final byte STATUS_ALIVE = 0;
-	private static final byte STATUS_DEAD = 1;
-	
-	// Event identifiers.
-	private static final String EVENT_ORFEN_UNLOCK = "orfen_unlock";
-	private static final String EVENT_CHECK_ORFEN_POSITION = "check_orfen_pos";
-	private static final String EVENT_CHECK_MINION_LOCATION = "check_minion_loc";
-	private static final String EVENT_DESPAWN_MINIONS = "despawn_minions";
-	private static final String EVENT_SPAWN_MINION = "spawn_minion";
-	private static final String EVENT_DISTANCE_CHECK = "DISTANCE_CHECK";
-	
-	// Timing configuration.
-	private static final long MILLIS_PER_HOUR = 3600000L;
-	private static final int CHECK_POSITION_INTERVAL_MS = 10000;
-	private static final int CHECK_MINION_INTERVAL_MS = 10000;
-	private static final int MINION_DESPAWN_DELAY_MS = 20000;
-	private static final int MINION_RESPAWN_DELAY_MS = 360000;
-	
-	// Distance thresholds.
-	private static final int MINION_FOLLOW_RADIUS = 3000;
-	private static final int TELEPORT_SKILL_MAX_RANGE = 1000;
-	private static final int TELEPORT_SKILL_MIN_RANGE = 300;
-	
-	// HP thresholds (fractions).
-	private static final double ORFEN_TELEPORT_HP_FRACTION = 0.5;
-	private static final double ORFEN_RETURN_HP_FRACTION = 0.95;
-	private static final double RIBA_IREN_HEAL_HP_FRACTION = 0.5;
-	
-	// Probabilities (1 / N).
-	private static final int SKILL_SEE_REACTION_CHANCE = 5; // 1 / 5.
-	private static final int ORFEN_ATTACK_TELEPORT_CHANCE = 10; // 1 / 10.
-	private static final int RAIKEL_FACTION_SKILL_CHANCE = 20; // 1 / 20.
-	private static final int RIBA_IREN_BASE_HEAL_CHANCE = 10; // getRandom(10) < chance.
-	private static final int RIBA_IREN_ORFEN_HEAL_CHANCE = 9;
-	
-	// Skill holders.
-	private static final SkillHolder PARALYSIS = new SkillHolder(4064, 1);
-	private static final SkillHolder BLOW = new SkillHolder(4067, 4);
-	private static final SkillHolder ORFEN_HEAL = new SkillHolder(4516, 1);
-	
-	// Spawn locations (nest and roaming positions).
-	private static final Location[] ORFEN_SPAWN_LOCATIONS =
-	{
-		new Location(43728, 17220, -4342),
-		new Location(55024, 17368, -5412),
-		new Location(53504, 21248, -5486),
-		new Location(53248, 24576, -5262)
-	};
-	
-	// Dialog lines.
 	private static final NpcStringId[] ORFEN_MESSAGES =
 	{
 		NpcStringId.S1_STOP_KIDDING_YOURSELF_ABOUT_YOUR_OWN_POWERLESSNESS,
-		NpcStringId.S1_I_LL_MAKE_YOU_FEEL_WHAT_TRUE_FEAR_IS,
-		NpcStringId.YOU_RE_REALLY_STUPID_TO_HAVE_CHALLENGED_ME_S1_GET_READY,
+		NpcStringId.S1_YOU_WILL_LEARN_WHAT_THE_TRUE_FEAR_IS,
+		NpcStringId.YOU_RE_REALLY_STUPID_TO_HAVE_CHALLENGED_ME_GET_READY_S1,
 		NpcStringId.S1_DO_YOU_THINK_THAT_S_GOING_TO_WORK
 	};
 	
-	// Runtime flags and collections.
-	private static final Collection<Attackable> MINIONS = ConcurrentHashMap.newKeySet();
-	private static boolean _hasTeleported;
-	private static ZoneType ZONE;
+	private static final int ORFEN = 29014;
 	
-	/**
-	 * Initializes Orfen AI, restores boss state and schedules respawn if required.
-	 */
+	private static final byte ALIVE = 0;
+	private static final byte DEAD = 1;
+	
+	private static final SkillHolder PARALYSIS = new SkillHolder(4064, 1);
+	
 	private Orfen()
 	{
-		addSkillSeeId(ORFEN_NPC_ID);
-		addFactionCallId(ORFEN_NPC_ID, RAIKEL_LEOS_NPC_ID, RIBA_IREN_NPC_ID);
-		addAttackId(ORFEN_NPC_ID, RAIKEL_LEOS_NPC_ID, RIBA_IREN_NPC_ID);
-		addKillId(ORFEN_NPC_ID);
+		addSkillSeeId(ORFEN);
+		addAttackId(ORFEN);
+		addKillId(ORFEN);
 		
-		_hasTeleported = false;
-		ZONE = ZoneManager.getInstance().getZoneById(12013);
-		
-		final GrandBossManager bossManager = GrandBossManager.getInstance();
-		final StatSet info = bossManager.getStatSet(ORFEN_NPC_ID);
-		if (bossManager.getStatus(ORFEN_NPC_ID) == STATUS_DEAD)
+		final StatSet info = GrandBossManager.getInstance().getStatSet(ORFEN);
+		final int status = GrandBossManager.getInstance().getStatus(ORFEN);
+		if (status == DEAD)
 		{
 			// Load the unlock date and time for Orfen from DB.
-			final long remainingMillis = info.getLong("respawn_time") - System.currentTimeMillis();
+			final long temp = info.getLong("respawn_time") - System.currentTimeMillis();
 			
-			// If Orfen is locked until a certain time, start unlock timer if time has not yet expired.
-			if (remainingMillis > 0)
+			// If Orfen is locked until a certain time, mark it so and start the unlock timer.
+			// The unlock time has not yet expired.
+			if (temp > 0)
 			{
-				startQuestTimer(EVENT_ORFEN_UNLOCK, remainingMillis, null, null);
+				startQuestTimer("orfen_unlock", temp, null, null);
 			}
 			else
 			{
-				// Respawn time has already elapsed while the server was offline. Spawn Orfen immediately.
-				final int randomIndex = getRandom(10);
-				Location spawnLocation;
-				if (randomIndex < 4)
-				{
-					spawnLocation = ORFEN_SPAWN_LOCATIONS[1];
-				}
-				else if (randomIndex < 7)
-				{
-					spawnLocation = ORFEN_SPAWN_LOCATIONS[2];
-				}
-				else
-				{
-					spawnLocation = ORFEN_SPAWN_LOCATIONS[3];
-				}
-				
-				final GrandBoss orfen = (GrandBoss) addSpawn(ORFEN_NPC_ID, spawnLocation, false, 0);
-				bossManager.setStatus(ORFEN_NPC_ID, STATUS_ALIVE);
+				// The time has already expired while the server was offline. Immediately spawn Orfen.
+				final GrandBoss orfen = (GrandBoss) addSpawn(ORFEN, SPAWN_LOCATION, false, 0);
+				GrandBossManager.getInstance().setStatus(ORFEN, ALIVE);
 				spawnBoss(orfen);
-				
-				cancelQuestTimer(EVENT_DISTANCE_CHECK, orfen, null);
-				startQuestTimer(EVENT_DISTANCE_CHECK, 5000, orfen, null, true);
+				cancelQuestTimer("DISTANCE_CHECK", orfen, null);
+				startQuestTimer("DISTANCE_CHECK", 5000, orfen, null, true);
 			}
 		}
 		else
 		{
-			final int locX = info.getInt("loc_x");
-			final int locY = info.getInt("loc_y");
-			final int locZ = info.getInt("loc_z");
+			final int loc_x = info.getInt("loc_x");
+			final int loc_y = info.getInt("loc_y");
+			final int loc_z = info.getInt("loc_z");
 			final int heading = info.getInt("heading");
 			final double hp = info.getDouble("currentHP");
 			final double mp = info.getDouble("currentMP");
-			
-			final GrandBoss orfen = (GrandBoss) addSpawn(ORFEN_NPC_ID, locX, locY, locZ, heading, false, 0);
+			final GrandBoss orfen = (GrandBoss) addSpawn(ORFEN, loc_x, loc_y, loc_z, heading, false, 0);
 			orfen.setCurrentHpMp(hp, mp);
 			spawnBoss(orfen);
-			
-			cancelQuestTimer(EVENT_DISTANCE_CHECK, orfen, null);
-			startQuestTimer(EVENT_DISTANCE_CHECK, 5000, orfen, null, true);
+			cancelQuestTimer("DISTANCE_CHECK", orfen, null);
+			startQuestTimer("DISTANCE_CHECK", 5000, orfen, null, true);
 		}
 	}
 	
-	/**
-	 * Updates Orfen spawn point and teleports it to a predefined location index.
-	 * @param npc Orfen instance.
-	 * @param index Predefined location index.
-	 */
-	public void setSpawnPoint(Npc npc, int index)
-	{
-		cancelQuestTimer(EVENT_DISTANCE_CHECK, npc, null);
-		
-		npc.asAttackable().clearAggroList();
-		npc.getAI().setIntention(Intention.IDLE, null, null);
-		
-		final Spawn spawn = npc.getSpawn();
-		spawn.setLocation(ORFEN_SPAWN_LOCATIONS[index]);
-		npc.teleToLocation(ORFEN_SPAWN_LOCATIONS[index], false);
-		
-		startQuestTimer(EVENT_DISTANCE_CHECK, 5000, npc, null, true);
-	}
-	
-	/**
-	 * Registers Orfen in the boss manager, plays spawn sound and spawns minions.
-	 * @param npc Orfen boss instance.
-	 */
 	public void spawnBoss(GrandBoss npc)
 	{
 		GrandBossManager.getInstance().addBoss(npc);
 		npc.broadcastPacket(new PlaySound(1, "BS01_A", 1, npc.getObjectId(), npc.getX(), npc.getY(), npc.getZ()));
-		
-		startQuestTimer(EVENT_CHECK_ORFEN_POSITION, CHECK_POSITION_INTERVAL_MS, npc, null, true);
-		
-		// Spawn minions.
-		final int bossX = npc.getX();
-		final int bossY = npc.getY();
-		final int bossZ = npc.getZ();
-		
-		Attackable minion;
-		
-		minion = addSpawn(RAIKEL_LEOS_NPC_ID, bossX + 100, bossY + 100, bossZ, 0, false, 0).asAttackable();
-		minion.setIsRaidMinion(true);
-		MINIONS.add(minion);
-		
-		minion = addSpawn(RAIKEL_LEOS_NPC_ID, bossX + 100, bossY - 100, bossZ, 0, false, 0).asAttackable();
-		minion.setIsRaidMinion(true);
-		MINIONS.add(minion);
-		
-		minion = addSpawn(RAIKEL_LEOS_NPC_ID, bossX - 100, bossY + 100, bossZ, 0, false, 0).asAttackable();
-		minion.setIsRaidMinion(true);
-		MINIONS.add(minion);
-		
-		minion = addSpawn(RAIKEL_LEOS_NPC_ID, bossX - 100, bossY - 100, bossZ, 0, false, 0).asAttackable();
-		minion.setIsRaidMinion(true);
-		MINIONS.add(minion);
-		
-		startQuestTimer(EVENT_CHECK_MINION_LOCATION, CHECK_MINION_INTERVAL_MS, npc, null, true);
 	}
 	
-	/**
-	 * Handles timed events such as unlock, position checks and minion management.
-	 */
 	@Override
 	public String onEvent(String event, Npc npc, Player player)
 	{
 		switch (event)
 		{
-			case EVENT_ORFEN_UNLOCK:
+			case "orfen_unlock":
 			{
-				final int randomIndex = getRandom(10);
-				final Location spawnLocation;
-				if (randomIndex < 4)
-				{
-					spawnLocation = ORFEN_SPAWN_LOCATIONS[1];
-				}
-				else if (randomIndex < 7)
-				{
-					spawnLocation = ORFEN_SPAWN_LOCATIONS[2];
-				}
-				else
-				{
-					spawnLocation = ORFEN_SPAWN_LOCATIONS[3];
-				}
-				
-				final GrandBoss orfen = (GrandBoss) addSpawn(ORFEN_NPC_ID, spawnLocation, false, 0);
-				GrandBossManager.getInstance().setStatus(ORFEN_NPC_ID, STATUS_ALIVE);
+				final GrandBoss orfen = (GrandBoss) addSpawn(ORFEN, SPAWN_LOCATION, false, 0);
+				GrandBossManager.getInstance().setStatus(ORFEN, ALIVE);
 				spawnBoss(orfen);
-				
-				cancelQuestTimer(EVENT_DISTANCE_CHECK, orfen, null);
-				startQuestTimer(EVENT_DISTANCE_CHECK, 5000, orfen, null, true);
+				cancelQuestTimer("DISTANCE_CHECK", orfen, null);
+				startQuestTimer("DISTANCE_CHECK", 5000, orfen, null, true);
 				break;
 			}
-			case EVENT_CHECK_ORFEN_POSITION:
-			{
-				if ((_hasTeleported && (npc.getCurrentHp() > (npc.getMaxHp() * ORFEN_RETURN_HP_FRACTION))) || (!ZONE.isInsideZone(npc) && !_hasTeleported))
-				{
-					setSpawnPoint(npc, getRandom(3) + 1);
-					_hasTeleported = false;
-				}
-				else if (_hasTeleported && !ZONE.isInsideZone(npc))
-				{
-					setSpawnPoint(npc, 0);
-				}
-				break;
-			}
-			case EVENT_CHECK_MINION_LOCATION:
-			{
-				for (Attackable minion : MINIONS)
-				{
-					if (!npc.isInsideRadius2D(minion, MINION_FOLLOW_RADIUS))
-					{
-						minion.teleToLocation(npc.getLocation());
-						npc.asAttackable().clearAggroList();
-						npc.getAI().setIntention(Intention.IDLE, null, null);
-					}
-				}
-				break;
-			}
-			case EVENT_DESPAWN_MINIONS:
-			{
-				for (Attackable minion : MINIONS)
-				{
-					if (minion != null)
-					{
-						minion.decayMe();
-					}
-				}
-				
-				MINIONS.clear();
-				break;
-			}
-			case EVENT_SPAWN_MINION:
-			{
-				final Attackable minion = addSpawn(RAIKEL_LEOS_NPC_ID, npc.getX(), npc.getY(), npc.getZ(), 0, false, 0).asAttackable();
-				minion.setIsRaidMinion(true);
-				MINIONS.add(minion);
-				break;
-			}
-			case EVENT_DISTANCE_CHECK:
+			case "DISTANCE_CHECK":
 			{
 				if ((npc == null) || npc.isDead())
 				{
-					cancelQuestTimers(EVENT_DISTANCE_CHECK);
+					cancelQuestTimers("DISTANCE_CHECK");
 				}
 				else if (npc.calculateDistance2D(npc.getSpawn()) > 10000)
 				{
 					npc.asAttackable().clearAggroList();
-					npc.getAI().setIntention(Intention.MOVE_TO, npc.getSpawn().getLocation());
+					npc.getAI().setIntentionMoveTo(SPAWN_LOCATION);
 				}
 				break;
 			}
@@ -355,134 +144,59 @@ public class Orfen extends Script
 		return super.onEvent(event, npc, player);
 	}
 	
-	/**
-	 * Handles skills seen by Orfen and its minions, including teleport reaction.
-	 */
 	@Override
 	public void onSkillSee(Npc npc, Player caster, Skill skill, Collection<WorldObject> targets, boolean isSummon)
 	{
-		final Creature originalCaster = isSummon ? caster.getServitors().values().stream().findFirst().orElse(caster.getPet()) : caster;
-		if ((skill.getEffectPoint() > 0) && (getRandom(SKILL_SEE_REACTION_CHANCE) == 0) && npc.isInsideRadius2D(originalCaster, TELEPORT_SKILL_MAX_RANGE))
+		if (npc.isDead())
 		{
-			final int messageIndex = getRandom(4);
-			final NpcSay packet = new NpcSay(npc.getObjectId(), ChatType.NPC_GENERAL, npc.getId(), ORFEN_MESSAGES[messageIndex]);
-			packet.addStringParameter(caster.getName());
-			npc.broadcastPacket(packet);
-			
+			return;
+		}
+		
+		final Creature originalCaster = isSummon ? caster.getServitors().values().stream().findFirst().orElse(caster.getPet()) : caster;
+		if ((skill.getEffectPoint() > 0) && (getRandom(5) == 0) && npc.isInsideRadius2D(originalCaster, 1000))
+		{
+			npc.broadcastSay(ChatType.NPC_GENERAL, ORFEN_MESSAGES[getRandom(4)], caster.getName());
 			originalCaster.teleToLocation(npc.getLocation());
 			npc.setTarget(originalCaster);
 			npc.doCast(PARALYSIS.getSkill());
 		}
 	}
 	
-	/**
-	 * Handles faction call logic for Raikel Leos and Riba Iren.
-	 */
 	@Override
-	public void onFactionCall(Npc npc, Npc caller, Player attacker, boolean isSummon)
+	public void onAttack(Npc npc, Player attacker, int damage, boolean isSummon)
 	{
-		if ((caller == null) || (npc == null) || npc.isCastingNow())
+		if (npc.isDead())
 		{
 			return;
 		}
 		
-		final int npcId = npc.getId();
-		final int callerId = caller.getId();
-		if ((npcId == RAIKEL_LEOS_NPC_ID) && (getRandom(RAIKEL_FACTION_SKILL_CHANCE) == 0))
+		if (npc.isInsideRadius2D(attacker, 1000) && !npc.isInsideRadius2D(attacker, 300) && (getRandom(10) == 0))
 		{
+			npc.broadcastSay(ChatType.NPC_GENERAL, ORFEN_MESSAGES[getRandom(3)], attacker.getName());
+			attacker.teleToLocation(npc.getLocation());
 			npc.setTarget(attacker);
-			npc.doCast(BLOW.getSkill());
-		}
-		else if (npcId == RIBA_IREN_NPC_ID)
-		{
-			int healChance = 1;
-			if (callerId == ORFEN_NPC_ID)
-			{
-				healChance = RIBA_IREN_ORFEN_HEAL_CHANCE;
-			}
-			
-			if ((callerId != RIBA_IREN_NPC_ID) && (caller.getCurrentHp() < (caller.getMaxHp() / 2.0)) && (getRandom(RIBA_IREN_BASE_HEAL_CHANCE) < healChance))
-			{
-				npc.getAI().setIntention(Intention.IDLE, null, null);
-				npc.setTarget(caller);
-				npc.doCast(ORFEN_HEAL.getSkill());
-			}
+			npc.doCast(PARALYSIS.getSkill());
 		}
 	}
 	
-	/**
-	 * Handles attack events for Orfen and Riba Iren.
-	 */
-	@Override
-	public void onAttack(Npc npc, Player attacker, int damage, boolean isSummon)
-	{
-		final int npcId = npc.getId();
-		if (npcId == ORFEN_NPC_ID)
-		{
-			if (!_hasTeleported && ((npc.getCurrentHp() - damage) < (npc.getMaxHp() * ORFEN_TELEPORT_HP_FRACTION)))
-			{
-				_hasTeleported = true;
-				setSpawnPoint(npc, 0);
-			}
-			else if (npc.isInsideRadius2D(attacker, TELEPORT_SKILL_MAX_RANGE) && !npc.isInsideRadius2D(attacker, TELEPORT_SKILL_MIN_RANGE) && (getRandom(ORFEN_ATTACK_TELEPORT_CHANCE) == 0))
-			{
-				final int messageIndex = getRandom(3);
-				final NpcSay packet = new NpcSay(npc.getObjectId(), ChatType.NPC_GENERAL, npcId, ORFEN_MESSAGES[messageIndex]);
-				packet.addStringParameter(attacker.getName());
-				npc.broadcastPacket(packet);
-				
-				attacker.teleToLocation(npc.getLocation());
-				npc.setTarget(attacker);
-				npc.doCast(PARALYSIS.getSkill());
-			}
-		}
-		else if ((npcId == RIBA_IREN_NPC_ID) && !npc.isCastingNow() && ((npc.getCurrentHp() - damage) < (npc.getMaxHp() * RIBA_IREN_HEAL_HP_FRACTION)))
-		{
-			npc.setTarget(attacker);
-			npc.doCast(ORFEN_HEAL.getSkill());
-		}
-	}
-	
-	/**
-	 * Handles Orfen and Raikel Leos death, including respawn scheduling.
-	 */
 	@Override
 	public void onKill(Npc npc, Player killer, boolean isSummon)
 	{
-		final int npcId = npc.getId();
-		if (npcId == ORFEN_NPC_ID)
-		{
-			npc.broadcastPacket(new PlaySound(1, "BS02_D", 1, npc.getObjectId(), npc.getX(), npc.getY(), npc.getZ()));
-			GrandBossManager.getInstance().setStatus(ORFEN_NPC_ID, STATUS_DEAD);
-			
-			final long baseIntervalMillis = GrandBossConfig.ORFEN_SPAWN_INTERVAL * MILLIS_PER_HOUR;
-			final long randomRangeMillis = GrandBossConfig.ORFEN_SPAWN_RANDOM * MILLIS_PER_HOUR;
-			final long respawnTime = baseIntervalMillis + getRandom(-randomRangeMillis, randomRangeMillis);
-			
-			// Next respawn time.
-			final long nextRespawnTime = System.currentTimeMillis() + respawnTime;
-			LOGGER.info("Orfen will respawn at: " + TimeUtil.getDateTimeString(nextRespawnTime));
-			
-			startQuestTimer(EVENT_ORFEN_UNLOCK, respawnTime, null, null);
-			
-			// Save respawn time so that the info is maintained past reboots.
-			final StatSet info = GrandBossManager.getInstance().getStatSet(ORFEN_NPC_ID);
-			info.set("respawn_time", nextRespawnTime);
-			GrandBossManager.getInstance().setStatSet(ORFEN_NPC_ID, info);
-			
-			cancelQuestTimer(EVENT_CHECK_MINION_LOCATION, npc, null);
-			cancelQuestTimer(EVENT_CHECK_ORFEN_POSITION, npc, null);
-			startQuestTimer(EVENT_DESPAWN_MINIONS, MINION_DESPAWN_DELAY_MS, null, null);
-			cancelQuestTimers(EVENT_SPAWN_MINION);
-			
-			// Stop distance check task.
-			cancelQuestTimers(EVENT_DISTANCE_CHECK);
-		}
-		else if ((GrandBossManager.getInstance().getStatus(ORFEN_NPC_ID) == STATUS_ALIVE) && (npcId == RAIKEL_LEOS_NPC_ID))
-		{
-			MINIONS.remove(npc.asAttackable());
-			startQuestTimer(EVENT_SPAWN_MINION, MINION_RESPAWN_DELAY_MS, npc, null);
-		}
+		npc.broadcastPacket(new PlaySound(1, "BS02_D", 1, npc.getObjectId(), npc.getX(), npc.getY(), npc.getZ()));
+		GrandBossManager.getInstance().setStatus(ORFEN, DEAD);
+		
+		final long baseIntervalMillis = GrandBossConfig.ORFEN_SPAWN_INTERVAL * 3600000;
+		final long randomRangeMillis = GrandBossConfig.ORFEN_SPAWN_RANDOM * 3600000;
+		final long respawnTime = baseIntervalMillis + getRandom(-randomRangeMillis, randomRangeMillis);
+		startQuestTimer("orfen_unlock", respawnTime, null, null);
+		
+		// Also save the respawn time so that the info is maintained past reboots.
+		final StatSet info = GrandBossManager.getInstance().getStatSet(ORFEN);
+		info.set("respawn_time", System.currentTimeMillis() + respawnTime);
+		GrandBossManager.getInstance().setStatSet(ORFEN, info);
+		
+		// Stop distance check task.
+		cancelQuestTimers("DISTANCE_CHECK");
 	}
 	
 	public static void main(String[] args)

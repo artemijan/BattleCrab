@@ -3,7 +3,7 @@
 	<npc id="30483"> <!-- Carsus -->
 		<teleport type="OTHER">
 			<location x="17664" y="108288" z="-9056" /> <!-- 2nd floor -->
-			<location x="17729" y="114808" z="-11696" /> <!-- 3rd floor -->
+			<location x="17726" y="114838" z="-11696" /> <!-- 3rd floor -->
 		</teleport>
 	</npc>
 	<npc id="30484"> <!-- Janssen -->
@@ -27,10 +27,10 @@
 			<location x="17708" y="108308" z="-9056" /> <!-- 2nd floor -->
 		</teleport>
 	</npc>
-	<npc id="31843"> <!-- Teleportation Cube -->
+	<npc id="31843"> <!-- Teleportation Cubic -->
 		<teleport type="OTHER">
-			<location x="17731" y="119465" z="-9067" /> <!-- 2nd floor -->
-			<location x="17691" y="111726" z="-6583" /> <!-- Core room -->
+			<location x="17252" y="114121" z="-3440" /> <!-- 2nd floor -->
+			<location x="17731" y="119465" z="-9067" /> <!-- The Core room -->
 		</teleport>
 	</npc>
 	<npc id="900103"> <!-- Core - Teleportation Cubic -->

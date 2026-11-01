@@ -262,7 +262,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 	</skill>
-	<skill id="16022" toLevel="1" name="Ground Slam">
+	<skill id="16022" toLevel="1" name="Ground Shaker">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -346,7 +346,7 @@
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 	</skill>
-	<skill id="16028" toLevel="1" name="Ball Kicking">
+	<skill id="16028" toLevel="1" name="Fierce Kick">
 		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>TARGET</targetType>
@@ -384,26 +384,6 @@
 		<hitTime>1000</hitTime>
 		<magicCriticalRate>-5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-	</skill>
-	<skill id="16031" toLevel="1" name="Attraction">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>5000</affectRange>
-		<affectScope>POINT_BLANK</affectScope>
-		<effectPoint>-2</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>500</hitTime>
-		<magicCriticalRate>-5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<effects>
-			<effect name="PullBack">
-				<speed>5000</speed>
-				<delay>5000</delay>
-			</effect>
-			<effect name="BlockActions" />
-		</effects>
 	</skill>
 	<skill id="16032" toLevel="1" name="Gi-Sung Bae's Lineage II">
 		<icon>icon.skill0000</icon>
@@ -524,6 +504,7 @@
 		</effects>
 	</skill>
 	<skill id="16038" toLevel="1" name="Idle Effect">
+		<!-- A dangerous situation right before an explosion. -->
 		<icon>icon.skill11062</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>

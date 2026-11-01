@@ -17,10 +17,13 @@
 package handlers.items;
 
 import org.l2jmobius.gameserver.cache.HtmCache;
+import org.l2jmobius.gameserver.entity.actor.Playable;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
 import org.l2jmobius.gameserver.handler.IItemHandler;
-import org.l2jmobius.gameserver.model.actor.Playable;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.item.instance.Item;
+import org.l2jmobius.gameserver.mechanics.events.EventDispatcher;
+import org.l2jmobius.gameserver.mechanics.events.EventType;
+import org.l2jmobius.gameserver.mechanics.events.holders.item.OnItemTalk;
 import org.l2jmobius.gameserver.network.serverpackets.NpcHtmlMessage;
 
 /**
@@ -40,7 +43,7 @@ public class Bypass implements IItemHandler
 		final int itemId = item.getId();
 		final String filename = "data/html/item/" + itemId + ".htm";
 		final String content = HtmCache.getInstance().getHtm(player, filename);
-		final NpcHtmlMessage html = new NpcHtmlMessage(0, item.getId());
+		final NpcHtmlMessage html = new NpcHtmlMessage(item.getId());
 		if (content == null)
 		{
 			html.setHtml("<html><body>My Text is missing:<br>" + filename + "</body></html>");
@@ -51,6 +54,12 @@ public class Bypass implements IItemHandler
 			html.setHtml(content);
 			html.replace("%itemId%", String.valueOf(item.getObjectId()));
 			player.sendPacket(html);
+		}
+		
+		// Notify events.
+		if (EventDispatcher.getInstance().hasListener(EventType.ON_ITEM_TALK, item.getTemplate()))
+		{
+			EventDispatcher.getInstance().notifyEventAsync(new OnItemTalk(item, player), item.getTemplate());
 		}
 		
 		return true;

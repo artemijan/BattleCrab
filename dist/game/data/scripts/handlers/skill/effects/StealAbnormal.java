@@ -18,17 +18,18 @@ package handlers.skill.effects;
 
 import java.util.List;
 
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.effects.AbstractEffect;
-import org.l2jmobius.gameserver.model.effects.EffectType;
-import org.l2jmobius.gameserver.model.item.instance.Item;
-import org.l2jmobius.gameserver.model.skill.BuffInfo;
-import org.l2jmobius.gameserver.model.skill.EffectScope;
-import org.l2jmobius.gameserver.model.skill.Skill;
-import org.l2jmobius.gameserver.model.skill.enums.DispelSlotType;
-import org.l2jmobius.gameserver.model.skill.enums.SkillFinishType;
-import org.l2jmobius.gameserver.model.stats.Formulas;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
+import org.l2jmobius.gameserver.mechanics.effects.AbstractEffect;
+import org.l2jmobius.gameserver.mechanics.effects.EffectType;
+import org.l2jmobius.gameserver.mechanics.skill.AbnormalType;
+import org.l2jmobius.gameserver.mechanics.skill.BuffInfo;
+import org.l2jmobius.gameserver.mechanics.skill.EffectScope;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.skill.enums.DispelSlotType;
+import org.l2jmobius.gameserver.mechanics.skill.enums.SkillFinishType;
+import org.l2jmobius.gameserver.mechanics.stats.Formulas;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * Steal Abnormal effect implementation.
@@ -74,6 +75,24 @@ public class StealAbnormal extends AbstractEffect
 			{
 				// Invert effected and effector.
 				final BuffInfo stolen = new BuffInfo(effected, effector, infoToSteal.getSkill(), false, null, null);
+				if (infoToSteal.isAbnormalType(AbnormalType.STAT_SKILL) //
+					|| infoToSteal.isAbnormalType(AbnormalType.POWER_STAT) //
+					|| infoToSteal.isAbnormalType(AbnormalType.STAT_SKILL_COMBAT) //
+					|| infoToSteal.isAbnormalType(AbnormalType.STAT_SKILL_PDEF) //
+					|| infoToSteal.isAbnormalType(AbnormalType.STAT_SKILL_MDEF) //
+					|| infoToSteal.isAbnormalType(AbnormalType.STAT_SKILL_PATK) //
+					|| infoToSteal.isAbnormalType(AbnormalType.STAT_SKILL_MATK) //
+					|| infoToSteal.isAbnormalType(AbnormalType.STAT_SKILL_STR) //
+					|| infoToSteal.isAbnormalType(AbnormalType.STAT_SKILL_DEX) //
+					|| infoToSteal.isAbnormalType(AbnormalType.STAT_SKILL_INT) //
+					|| infoToSteal.isAbnormalType(AbnormalType.STAT_SKILL_WIT) //
+					|| infoToSteal.isAbnormalType(AbnormalType.STAT_SKILL_CON) //
+					|| infoToSteal.isAbnormalType(AbnormalType.CHANGEBODY) //
+					|| infoToSteal.isAbnormalType(AbnormalType.BUFF_SPECIAL_CLASS))
+				{
+					continue;
+				}
+				
 				stolen.setAbnormalTime(infoToSteal.getTime()); // Copy the remaining time.
 				
 				// To include all the effects, it's required to go through the template rather the buff info.

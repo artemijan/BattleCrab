@@ -23,16 +23,17 @@ package handlers.skill.effects;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.effects.AbstractEffect;
-import org.l2jmobius.gameserver.model.events.EventType;
-import org.l2jmobius.gameserver.model.events.holders.actor.creature.OnCreatureDamageReceived;
-import org.l2jmobius.gameserver.model.events.listeners.FunctionEventListener;
-import org.l2jmobius.gameserver.model.events.returns.DamageReturn;
-import org.l2jmobius.gameserver.model.item.instance.Item;
-import org.l2jmobius.gameserver.model.skill.Skill;
-import org.l2jmobius.gameserver.model.skill.enums.StatModifierType;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
+import org.l2jmobius.gameserver.mechanics.effects.AbstractEffect;
+import org.l2jmobius.gameserver.mechanics.events.EventType;
+import org.l2jmobius.gameserver.mechanics.events.holders.actor.creature.OnCreatureDamageReceived;
+import org.l2jmobius.gameserver.mechanics.events.listeners.FunctionEventListener;
+import org.l2jmobius.gameserver.mechanics.events.returns.DamageReturn;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.skill.enums.SkillFinishType;
+import org.l2jmobius.gameserver.mechanics.skill.enums.StatModifierType;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * @author Sdw, Mobius
@@ -41,14 +42,19 @@ public class AbsorbDamage extends AbstractEffect
 {
 	private static final Map<Integer, Double> DIFF_DAMAGE_HOLDER = new ConcurrentHashMap<>();
 	private static final Map<Integer, Double> PER_DAMAGE_HOLDER = new ConcurrentHashMap<>();
+	private static final Map<Integer, Integer> HITS_HOLDER = new ConcurrentHashMap<>();
 	
 	private final double _damage;
 	private final StatModifierType _mode;
+	private final int _hits;
+	private final double _casterHpMod;
 	
 	public AbsorbDamage(StatSet params)
 	{
 		_damage = params.getDouble("damage", 0);
 		_mode = params.getEnum("mode", StatModifierType.class, StatModifierType.DIFF);
+		_hits = params.getInt("hits", -1);
+		_casterHpMod = params.getDouble("casterHpMod", 0); // % from caster Max HP to _damage
 	}
 	
 	private DamageReturn onDamageReceivedDiffEvent(OnCreatureDamageReceived event, Creature effected, Skill skill)
@@ -64,6 +70,20 @@ public class AbsorbDamage extends AbstractEffect
 		final double damageLeft = DIFF_DAMAGE_HOLDER.getOrDefault(objectId, 0d);
 		final double newDamageLeft = Math.max(damageLeft - event.getDamage(), 0);
 		final double newDamage = Math.max(event.getDamage() - damageLeft, 0);
+		
+		int hitsUsed = HITS_HOLDER.getOrDefault(objectId, 0);
+		if (_hits != -1)
+		{
+			hitsUsed++;
+			if (hitsUsed > _hits)
+			{
+				effected.stopSkillEffects(skill);
+			}
+			else
+			{
+				HITS_HOLDER.put(objectId, hitsUsed);
+			}
+		}
 		
 		if (newDamageLeft > 0)
 		{
@@ -106,6 +126,14 @@ public class AbsorbDamage extends AbstractEffect
 		{
 			PER_DAMAGE_HOLDER.remove(effected.getObjectId());
 		}
+		
+		HITS_HOLDER.remove(effected.getObjectId());
+		
+		// Stop other effects when shield is removed.
+		if (skill != null)
+		{
+			effected.stopSkillEffects(SkillFinishType.SILENT, skill.getId());
+		}
 	}
 	
 	@Override
@@ -113,13 +141,15 @@ public class AbsorbDamage extends AbstractEffect
 	{
 		if (_mode == StatModifierType.DIFF)
 		{
-			DIFF_DAMAGE_HOLDER.put(effected.getObjectId(), _damage);
+			DIFF_DAMAGE_HOLDER.put(effected.getObjectId(), _damage + ((effector.getMaxHp() * _casterHpMod) / 100));
 			effected.addListener(new FunctionEventListener(effected, EventType.ON_CREATURE_DAMAGE_RECEIVED, (OnCreatureDamageReceived event) -> onDamageReceivedDiffEvent(event, effected, skill), this));
 		}
 		else
 		{
-			PER_DAMAGE_HOLDER.put(effected.getObjectId(), _damage);
+			PER_DAMAGE_HOLDER.put(effected.getObjectId(), _damage + ((effector.getMaxHp() * _casterHpMod) / 100));
 			effected.addListener(new FunctionEventListener(effected, EventType.ON_CREATURE_DAMAGE_RECEIVED, (OnCreatureDamageReceived event) -> onDamageReceivedPerEvent(event), this));
 		}
+		
+		HITS_HOLDER.put(effected.getObjectId(), 0);
 	}
 }

@@ -11,12 +11,10 @@
 	<item id="48766" name="Panda Outfit" type="Armor">
 		<set name="icon" val="icon.sayha2017_panda" />
 		<set name="default_action" val="EQUIP" />
+		<set name="armor_type" val="HEAVY" />
 		<set name="bodypart" val="alldress" />
 		<set name="immediate_effect" val="true" />
 		<set name="material" val="BRONZE" />
 		<set name="is_sellable" val="false" />
-		<stats>
-			<stat type="maxMp">120</stat>
-		</stats>
 	</item>
 </list>

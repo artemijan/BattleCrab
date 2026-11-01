@@ -16,9 +16,9 @@
  */
 package ai.others.SymbolMaker;
 
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.script.Script;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.mechanics.script.Script;
 import org.l2jmobius.gameserver.network.serverpackets.HennaEquipList;
 import org.l2jmobius.gameserver.network.serverpackets.HennaRemoveList;
 
@@ -40,8 +40,6 @@ public class SymbolMaker extends Script
 		31052, // Heid
 		31053, // Kidder
 		31264, // Olsun
-		31308, // Achim
-		31953, // Rankar
 	};
 	
 	private SymbolMaker()

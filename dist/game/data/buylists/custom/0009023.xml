@@ -3,17 +3,6 @@
 	<item id="263" price="0" /> <!-- Chakram -->
 	<item id="265" price="0" /> <!-- Fisted Blade -->
 	<item id="266" price="0" /> <!-- Great Pata -->
-	<item id="4233" price="0" /> <!-- Knuckle Duster -->
-	<item id="4789" price="0" /> <!-- Chakram - Critical Drain -->
-	<item id="4790" price="0" /> <!-- Chakram - Critical Poison -->
-	<item id="4791" price="0" /> <!-- Chakram - Rsk. Haste -->
-	<item id="4792" price="0" /> <!-- Fisted Blade - Rsk. Evasion -->
-	<item id="4793" price="0" /> <!-- Fisted Blade - Rsk. Haste -->
-	<item id="4794" price="0" /> <!-- Fisted Blade - Haste -->
-	<item id="4795" price="0" /> <!-- Great Pata - Critical Drain -->
-	<item id="4796" price="0" /> <!-- Great Pata - Critical Poison -->
-	<item id="4797" price="0" /> <!-- Great Pata - Rsk. Haste -->
-	<item id="4798" price="0" /> <!-- Knuckle Duster - Rsk. Evasion -->
-	<item id="4799" price="0" /> <!-- Knuckle Duster - Rsk. Haste -->
-	<item id="4800" price="0" /> <!-- Knuckle Duster - Haste -->
+	<item id="4233" price="0" /> <!-- Fist -->
+	<item id="93056" price="0" /> <!-- Great Pata - Sealed -->
 </list>

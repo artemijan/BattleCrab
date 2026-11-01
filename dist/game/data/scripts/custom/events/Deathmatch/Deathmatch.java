@@ -36,41 +36,40 @@ import org.l2jmobius.commons.time.SchedulingPattern;
 import org.l2jmobius.commons.time.TimeUtil;
 import org.l2jmobius.commons.util.IXmlReader;
 import org.l2jmobius.gameserver.config.custom.DualboxCheckConfig;
-import org.l2jmobius.gameserver.data.enums.CategoryType;
+import org.l2jmobius.gameserver.entity.Location;
+import org.l2jmobius.gameserver.entity.World;
+import org.l2jmobius.gameserver.entity.actor.Creature;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.Summon;
+import org.l2jmobius.gameserver.entity.actor.instance.Door;
+import org.l2jmobius.gameserver.entity.instancezone.Instance;
+import org.l2jmobius.gameserver.entity.instancezone.InstanceTemplate;
+import org.l2jmobius.gameserver.entity.item.enums.ItemProcessType;
+import org.l2jmobius.gameserver.entity.item.holders.ItemHolder;
+import org.l2jmobius.gameserver.entity.zone.ZoneForm;
+import org.l2jmobius.gameserver.entity.zone.ZoneId;
+import org.l2jmobius.gameserver.entity.zone.ZoneType;
 import org.l2jmobius.gameserver.managers.AntiFeedManager;
 import org.l2jmobius.gameserver.managers.InstanceManager;
 import org.l2jmobius.gameserver.managers.ZoneManager;
-import org.l2jmobius.gameserver.model.Location;
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.actor.Creature;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.Summon;
-import org.l2jmobius.gameserver.model.actor.instance.Door;
-import org.l2jmobius.gameserver.model.events.EventType;
-import org.l2jmobius.gameserver.model.events.annotations.RegisterEvent;
-import org.l2jmobius.gameserver.model.events.holders.actor.creature.OnCreatureDeath;
-import org.l2jmobius.gameserver.model.events.holders.actor.player.OnPlayerLogout;
-import org.l2jmobius.gameserver.model.events.listeners.AbstractEventListener;
-import org.l2jmobius.gameserver.model.events.listeners.ConsumerEventListener;
-import org.l2jmobius.gameserver.model.instancezone.Instance;
-import org.l2jmobius.gameserver.model.instancezone.InstanceTemplate;
-import org.l2jmobius.gameserver.model.item.enums.ItemProcessType;
-import org.l2jmobius.gameserver.model.item.holders.ItemHolder;
-import org.l2jmobius.gameserver.model.olympiad.OlympiadManager;
-import org.l2jmobius.gameserver.model.script.Event;
-import org.l2jmobius.gameserver.model.script.QuestTimer;
-import org.l2jmobius.gameserver.model.skill.SkillCaster;
-import org.l2jmobius.gameserver.model.skill.enums.SkillFinishType;
-import org.l2jmobius.gameserver.model.skill.holders.SkillHolder;
-import org.l2jmobius.gameserver.model.zone.ZoneForm;
-import org.l2jmobius.gameserver.model.zone.ZoneId;
-import org.l2jmobius.gameserver.model.zone.ZoneType;
+import org.l2jmobius.gameserver.mechanics.events.EventType;
+import org.l2jmobius.gameserver.mechanics.events.annotations.RegisterEvent;
+import org.l2jmobius.gameserver.mechanics.events.holders.actor.creature.OnCreatureDeath;
+import org.l2jmobius.gameserver.mechanics.events.holders.actor.player.OnPlayerLogout;
+import org.l2jmobius.gameserver.mechanics.events.listeners.AbstractEventListener;
+import org.l2jmobius.gameserver.mechanics.events.listeners.ConsumerEventListener;
+import org.l2jmobius.gameserver.mechanics.olympiad.OlympiadManager;
+import org.l2jmobius.gameserver.mechanics.script.Event;
+import org.l2jmobius.gameserver.mechanics.script.QuestTimer;
+import org.l2jmobius.gameserver.mechanics.skill.SkillCaster;
+import org.l2jmobius.gameserver.mechanics.skill.enums.SkillFinishType;
+import org.l2jmobius.gameserver.mechanics.skill.holders.SkillHolder;
 import org.l2jmobius.gameserver.network.serverpackets.ExPVPMatchCCRecord;
 import org.l2jmobius.gameserver.network.serverpackets.ExShowScreenMessage;
 import org.l2jmobius.gameserver.network.serverpackets.NpcHtmlMessage;
-import org.l2jmobius.gameserver.util.Broadcast;
 import org.l2jmobius.gameserver.util.MapUtil;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * Deathmatch event.
@@ -82,21 +81,27 @@ public class Deathmatch extends Event
 	private static final int MANAGER = 70011;
 	
 	// Skills
-	private static final SkillHolder GHOST_WALKING = new SkillHolder(100000, 1); // Custom Ghost Walking
-	private static final SkillHolder KNIGHT = new SkillHolder(15648, 1); // Knight's Harmony (Adventurer)
-	private static final SkillHolder WARRIOR = new SkillHolder(15649, 1); // Warrior's Harmony (Adventurer)
-	private static final SkillHolder WIZARD = new SkillHolder(15650, 1); // Wizard's Harmony (Adventurer)
-	private static final SkillHolder[] GROUP_BUFFS =
+	private static final SkillHolder[] FIGHTER_BUFFS =
 	{
-		new SkillHolder(15642, 1), // Horn Melody (Adventurer)
-		new SkillHolder(15643, 1), // Drum Melody (Adventurer)
-		new SkillHolder(15644, 1), // Pipe Organ Melody (Adventurer)
-		new SkillHolder(15645, 1), // Guitar Melody (Adventurer)
-		new SkillHolder(15651, 1), // Prevailing Sonata (Adventurer)
-		new SkillHolder(15652, 1), // Daring Sonata (Adventurer)
-		new SkillHolder(15653, 1), // Refreshing Sonata (Adventurer)
+		new SkillHolder(4322, 1), // Wind Walk
+		new SkillHolder(4323, 1), // Shield
+		new SkillHolder(5637, 1), // Magic Barrier
+		new SkillHolder(4324, 1), // Bless the Body
+		new SkillHolder(4325, 1), // Vampiric Rage
+		new SkillHolder(4326, 1), // Regeneration
+		new SkillHolder(5632, 1), // Haste
 	};
-	
+	private static final SkillHolder[] MAGE_BUFFS =
+	{
+		new SkillHolder(4322, 1), // Wind Walk
+		new SkillHolder(4323, 1), // Shield
+		new SkillHolder(5637, 1), // Magic Barrier
+		new SkillHolder(4328, 1), // Bless the Soul
+		new SkillHolder(4329, 1), // Acumen
+		new SkillHolder(4330, 1), // Concentration
+		new SkillHolder(4331, 1), // Empower
+	};
+	private static final SkillHolder GHOST_WALKING = new SkillHolder(100000, 1); // Custom Ghost Walking
 	// Others
 	private static final int INSTANCE_ID = 3049;
 	private static final int BLUE_DOOR_ID = 24190002;
@@ -228,7 +233,7 @@ public class Deathmatch extends Event
 					return null;
 				}
 				
-				// Remove the player from the IP count
+				// Remove the player from the IP count.
 				if (DualboxCheckConfig.DUALBOX_CHECK_MAX_L2EVENT_PARTICIPANTS_PER_IP > 0)
 				{
 					AntiFeedManager.getInstance().removePlayer(AntiFeedManager.L2EVENT_ID, player);
@@ -251,22 +256,19 @@ public class Deathmatch extends Event
 					}
 					else
 					{
-						for (SkillHolder holder : GROUP_BUFFS)
-						{
-							SkillCaster.triggerCast(npc, player, holder.getSkill());
-						}
-						
 						if (player.isMageClass())
 						{
-							SkillCaster.triggerCast(npc, player, WIZARD.getSkill());
-						}
-						else if (player.isInCategory(CategoryType.KNIGHT_GROUP))
-						{
-							SkillCaster.triggerCast(npc, player, KNIGHT.getSkill());
+							for (SkillHolder skill : MAGE_BUFFS)
+							{
+								SkillCaster.triggerCast(npc, player, skill.getSkill());
+							}
 						}
 						else
 						{
-							SkillCaster.triggerCast(npc, player, WARRIOR.getSkill());
+							for (SkillHolder skill : FIGHTER_BUFFS)
+							{
+								SkillCaster.triggerCast(npc, player, skill.getSkill());
+							}
 						}
 						
 						player.fullRestore();
@@ -289,7 +291,7 @@ public class Deathmatch extends Event
 				// Check if there are enough players to start the event.
 				if (PLAYER_LIST.size() < MINIMUM_PARTICIPANT_COUNT)
 				{
-					Broadcast.toAllOnlinePlayers("Deathmatch Event: Event was canceled, not enough participants.");
+					World.broadcastToAllOnlinePlayers("Deathmatch Event: Event was canceled, not enough participants.");
 					for (Player participant : PLAYER_LIST)
 					{
 						removeListeners(participant);
@@ -568,7 +570,7 @@ public class Deathmatch extends Event
 		if (event.startsWith("RegistrationWarn:"))
 		{
 			final int minutesLeft = Integer.parseInt(event.split(":")[1]);
-			Broadcast.toAllOnlinePlayers("Deathmatch Event: Registration opened for " + minutesLeft + " minutes.");
+			World.broadcastToAllOnlinePlayers("Deathmatch Event: Registration opened for " + minutesLeft + " minutes.");
 		}
 		
 		return htmltext;
@@ -641,7 +643,7 @@ public class Deathmatch extends Event
 			return false;
 		}
 		
-		if (player.isRegisteredOnEvent() || (player.getBlockCheckerArena() > -1))
+		if (player.isRegisteredOnEvent())
 		{
 			player.sendMessage("You are already registered on an event.");
 			return false;
@@ -807,7 +809,7 @@ public class Deathmatch extends Event
 		
 		EVENT_ACTIVE = true;
 		
-		// Cancel timers. (In case event started immediately after another event was canceled.)
+		// Cancel timers. (In case event started immediately after another event was canceled.).
 		for (List<QuestTimer> timers : getQuestTimers().values())
 		{
 			for (QuestTimer timer : timers)
@@ -816,7 +818,7 @@ public class Deathmatch extends Event
 			}
 		}
 		
-		// Register the event at AntiFeedManager and clean it for just in case if the event is already registered
+		// Register the event at AntiFeedManager and clean it for just in case if the event is already registered.
 		if (DualboxCheckConfig.DUALBOX_CHECK_MAX_L2EVENT_PARTICIPANTS_PER_IP > 0)
 		{
 			AntiFeedManager.getInstance().registerEvent(AntiFeedManager.L2EVENT_ID);
@@ -834,8 +836,8 @@ public class Deathmatch extends Event
 		startQuestTimer("TeleportToArena", REGISTRATION_TIME * 60000, null, null);
 		
 		// Send message to players.
-		Broadcast.toAllOnlinePlayers("Deathmatch Event: Registration opened for " + REGISTRATION_TIME + " minutes.");
-		Broadcast.toAllOnlinePlayers("Deathmatch Event: You can register at Giran Event Manager.");
+		World.broadcastToAllOnlinePlayers("Deathmatch Event: Registration opened for " + REGISTRATION_TIME + " minutes.");
+		World.broadcastToAllOnlinePlayers("Deathmatch Event: You can register at Giran Event Manager.");
 		
 		// @formatter:off
 		final int[] warnings = {10, 5, 4, 3, 2, 1};
@@ -899,7 +901,7 @@ public class Deathmatch extends Event
 		}
 		
 		// Send message to players.
-		Broadcast.toAllOnlinePlayers("Deathmatch Event: Event was canceled.");
+		World.broadcastToAllOnlinePlayers("Deathmatch Event: Event was canceled.");
 		return true;
 	}
 	

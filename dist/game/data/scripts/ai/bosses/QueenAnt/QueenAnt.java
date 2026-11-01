@@ -28,22 +28,22 @@ import org.l2jmobius.commons.time.TimeUtil;
 import org.l2jmobius.gameserver.ai.Intention;
 import org.l2jmobius.gameserver.config.GrandBossConfig;
 import org.l2jmobius.gameserver.config.NpcConfig;
+import org.l2jmobius.gameserver.entity.Location;
+import org.l2jmobius.gameserver.entity.actor.Npc;
+import org.l2jmobius.gameserver.entity.actor.Playable;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.actor.instance.GrandBoss;
+import org.l2jmobius.gameserver.entity.actor.instance.Monster;
+import org.l2jmobius.gameserver.entity.zone.ZoneType;
 import org.l2jmobius.gameserver.managers.GrandBossManager;
 import org.l2jmobius.gameserver.managers.ZoneManager;
-import org.l2jmobius.gameserver.model.Location;
-import org.l2jmobius.gameserver.model.StatSet;
-import org.l2jmobius.gameserver.model.actor.Npc;
-import org.l2jmobius.gameserver.model.actor.Playable;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.actor.instance.GrandBoss;
-import org.l2jmobius.gameserver.model.actor.instance.Monster;
-import org.l2jmobius.gameserver.model.script.Script;
-import org.l2jmobius.gameserver.model.skill.CommonSkill;
-import org.l2jmobius.gameserver.model.skill.Skill;
-import org.l2jmobius.gameserver.model.skill.holders.SkillHolder;
-import org.l2jmobius.gameserver.model.zone.ZoneType;
+import org.l2jmobius.gameserver.mechanics.script.Script;
+import org.l2jmobius.gameserver.mechanics.skill.CommonSkill;
+import org.l2jmobius.gameserver.mechanics.skill.Skill;
+import org.l2jmobius.gameserver.mechanics.skill.holders.SkillHolder;
 import org.l2jmobius.gameserver.network.serverpackets.MagicSkillUse;
 import org.l2jmobius.gameserver.network.serverpackets.PlaySound;
+import org.l2jmobius.gameserver.util.StatSet;
 
 /**
  * Queen Ant grand boss AI handler.<br>
@@ -72,9 +72,9 @@ public class QueenAnt extends Script
 	};
 	
 	// Nest and spawn coordinates.
-	private static final int QUEEN_NEST_X = -21610;
-	private static final int QUEEN_NEST_Y = 181594;
-	private static final int QUEEN_NEST_Z = -5734;
+	private static final int QUEEN_NEST_X = 93069;
+	private static final int QUEEN_NEST_Y = 8925;
+	private static final int QUEEN_NEST_Z = -3904;
 	
 	private static final int LARVA_SPAWN_X = -21600;
 	private static final int LARVA_SPAWN_Y = 179482;
@@ -315,7 +315,7 @@ public class QueenAnt extends Script
 				else if (_queenInstance.calculateDistance2D(QUEEN_NEST_X, QUEEN_NEST_Y, QUEEN_NEST_Z) > QUEEN_LEASH_MAX_DISTANCE)
 				{
 					_queenInstance.clearAggroList();
-					_queenInstance.getAI().setIntention(Intention.MOVE_TO, new Location(QUEEN_NEST_X, QUEEN_NEST_Y, QUEEN_NEST_Z, 0));
+					_queenInstance.getAI().setIntentionMoveTo(new Location(QUEEN_NEST_X, QUEEN_NEST_Y, QUEEN_NEST_Z, 0));
 				}
 				break;
 			}
@@ -356,11 +356,6 @@ public class QueenAnt extends Script
 			}
 			case QUEEN_ANT_ID:
 			{
-				if (monster.getMinionList().getSpawnedMinions().isEmpty())
-				{
-					monster.getMinionList().spawnMinions(npc.getParameters().getMinionList("Privates"));
-				}
-				
 				cancelQuestTimer(EVENT_DISTANCE_CHECK, npc, null);
 				startQuestTimer(EVENT_DISTANCE_CHECK, DISTANCE_CHECK_INTERVAL_MILLIS, npc, null, true);
 				break;

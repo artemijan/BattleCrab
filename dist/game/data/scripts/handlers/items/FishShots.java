@@ -18,17 +18,18 @@ package handlers.items;
 
 import java.util.List;
 
+import org.l2jmobius.gameserver.entity.WorldObject;
+import org.l2jmobius.gameserver.entity.actor.Playable;
+import org.l2jmobius.gameserver.entity.actor.Player;
+import org.l2jmobius.gameserver.entity.item.Weapon;
+import org.l2jmobius.gameserver.entity.item.enums.ItemProcessType;
+import org.l2jmobius.gameserver.entity.item.enums.ItemSkillType;
+import org.l2jmobius.gameserver.entity.item.enums.ShotType;
+import org.l2jmobius.gameserver.entity.item.holders.ItemSkillHolder;
+import org.l2jmobius.gameserver.entity.item.instance.Item;
+import org.l2jmobius.gameserver.entity.item.type.ActionType;
+import org.l2jmobius.gameserver.entity.item.type.WeaponType;
 import org.l2jmobius.gameserver.handler.IItemHandler;
-import org.l2jmobius.gameserver.model.WorldObject;
-import org.l2jmobius.gameserver.model.actor.Playable;
-import org.l2jmobius.gameserver.model.actor.Player;
-import org.l2jmobius.gameserver.model.item.Weapon;
-import org.l2jmobius.gameserver.model.item.enums.ItemSkillType;
-import org.l2jmobius.gameserver.model.item.enums.ShotType;
-import org.l2jmobius.gameserver.model.item.holders.ItemSkillHolder;
-import org.l2jmobius.gameserver.model.item.instance.Item;
-import org.l2jmobius.gameserver.model.item.type.ActionType;
-import org.l2jmobius.gameserver.model.item.type.WeaponType;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 import org.l2jmobius.gameserver.network.serverpackets.MagicSkillUse;
 
@@ -42,7 +43,7 @@ public class FishShots implements IItemHandler
 	{
 		if (!playable.isPlayer())
 		{
-			playable.sendPacket(SystemMessageId.YOUR_PET_CANNOT_CARRY_THIS_ITEM);
+			playable.sendPacket(SystemMessageId.THIS_ITEM_CANNOT_BE_TRANSFERRED_TO_A_GUARDIAN);
 			return false;
 		}
 		
@@ -54,12 +55,11 @@ public class FishShots implements IItemHandler
 			return false;
 		}
 		
-		if (player.isChargedShot(ShotType.FISH_SOULSHOTS) || player.isChargedShot(ShotType.GOLD_FISH_SOULSHOTS))
+		if (player.isChargedShot(ShotType.FISH_SOULSHOTS))
 		{
 			return false;
 		}
 		
-		final long count = item.getCount();
 		final boolean gradeCheck = item.isEtcItem() && (item.getEtcItem().getDefaultAction() == ActionType.FISHINGSHOT) && (weaponInst.getTemplate().getCrystalTypePlus() == item.getTemplate().getCrystalTypePlus());
 		if (!gradeCheck)
 		{
@@ -67,23 +67,11 @@ public class FishShots implements IItemHandler
 			return false;
 		}
 		
+		final long count = item.getCount();
 		if (count < 1)
 		{
 			return false;
 		}
-		
-		if (item.getId() == 29186) // Gold Fish Shot
-		{
-			player.chargeShot(ShotType.GOLD_FISH_SOULSHOTS);
-		}
-		else
-		{
-			player.chargeShot(ShotType.FISH_SOULSHOTS);
-		}
-		
-		player.destroyItem(null, item.getObjectId(), 1, null, false);
-		final WorldObject oldTarget = player.getTarget();
-		player.setTarget(player);
 		
 		final List<ItemSkillHolder> skills = item.getTemplate().getSkills(ItemSkillType.NORMAL);
 		if (skills == null)
@@ -92,6 +80,10 @@ public class FishShots implements IItemHandler
 			return false;
 		}
 		
+		player.chargeShot(ShotType.FISH_SOULSHOTS);
+		player.destroyItem(ItemProcessType.NONE, item.getObjectId(), 1, null, false);
+		final WorldObject oldTarget = player.getTarget();
+		player.setTarget(player);
 		skills.forEach(holder -> player.broadcastSkillPacket(new MagicSkillUse(player, player, holder.getSkillId(), holder.getSkillLevel(), 0, 0), player));
 		player.setTarget(oldTarget);
 		return true;

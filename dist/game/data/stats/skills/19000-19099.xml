@@ -1,261 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <list xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/skills.xsd">
-	<skill id="19001" toLevel="1" name="Test Bleed">
-		<!-- Race confirm -->
-		<icon>icon.skill0010509</icon>
-		<operateType>A2</operateType>
-		<targetType>ENEMY_ONLY</targetType>
-		<abnormalLevel>3</abnormalLevel>
-		<abnormalTime>40</abnormalTime>
-		<abnormalType>BLEEDING</abnormalType>
-		<abnormalVisualEffect>DOT_BLEEDING</abnormalVisualEffect>
-		<activateRate>100</activateRate>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>PHYSICAL</basicProperty>
-		<castRange>40</castRange>
-		<coolTime>720</coolTime>
-		<effectPoint>-1</effectPoint>
-		<effectRange>400</effectRange>
-		<hitTime>1080</hitTime>
-		<isDebuff>true</isDebuff>
-		<lvlBonusRate>30</lvlBonusRate>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>3000</reuseDelay>
-		<subordinationAbnormalType>BLEEDING</subordinationAbnormalType>
-		<trait>BLEED</trait>
-	</skill>
-	<skill id="19002" toLevel="1" name="Anchor">
-		<!-- Action prevent item skill confirm -->
-		<icon>icon.skill10510</icon>
-		<operateType>A2</operateType>
-		<targetType>ENEMY_ONLY</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>40</abnormalTime>
-		<abnormalType>PARALYZE</abnormalType>
-		<activateRate>40</activateRate>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>MAGIC</basicProperty>
-		<castRange>400</castRange>
-		<effectPoint>-1</effectPoint>
-		<effectRange>900</effectRange>
-		<hitTime>3000</hitTime>
-		<isDebuff>true</isDebuff>
-		<isMagic>1</isMagic>
-		<lvlBonusRate>20</lvlBonusRate>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>3000</reuseDelay>
-		<trait>PARALYZE</trait>
-	</skill>
-	<skill id="19003" toLevel="5" name="Clan Resistance Hall">
-		<!-- Level 1: Increases clan members' Holy/ Dark Attack Resistance by 3. Applies after the elder stage. -->
-		<!-- Level 2: Increases clan members' Holy/ Dark Attack Resistance by 4. Applies after the elder stage. -->
-		<!-- Level 3: Increases clan members' Holy/ Dark Attack Resistance by 5. Applies after the elder stage. -->
-		<!-- Level 4: Increases clan members' Holy/ Dark Attack Resistance by 6. Applies after the elder stage. -->
-		<!-- Level 5: Increases clan members' Holy/ Dark Attack Resistance by 7. Applies after the elder stage. -->
-		<icon>icon.skill19003</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<effects>
-			<effect name="DefenceAttribute">
-				<amount>
-					<value level="1">3</value>
-					<value level="2">4</value>
-					<value level="3">5</value>
-					<value level="4">6</value>
-					<value level="5">7</value>
-				</amount>
-				<attribute>HOLY</attribute>
-			</effect>
-			<effect name="DefenceAttribute">
-				<amount>
-					<value level="1">3</value>
-					<value level="2">4</value>
-					<value level="3">5</value>
-					<value level="4">6</value>
-					<value level="5">7</value>
-				</amount>
-				<attribute>DARK</attribute>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19004" toLevel="5" name="Clan De-Buff Control">
-		<!-- Level 1: Increases clan members' Debuff Resistance by 3%. Applies after the elder stage. -->
-		<!-- Level 2: Increases clan members' Debuff Resistance by 4%. Applies after the elder stage. -->
-		<!-- Level 3: Increases clan members' Debuff Resistance by 5%. Applies after the elder stage. -->
-		<!-- Level 4: Increases clan members' Debuff Resistance by 6%. Applies after the elder stage. -->
-		<!-- Level 5: Increases clan members' Debuff Resistance by 7%. Applies after the elder stage. -->
-		<icon>icon.skill19004</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<effects>
-			<effect name="DefenceTrait">
-				<HOLD>
-					<value level="1">3</value>
-					<value level="2">4</value>
-					<value level="3">5</value>
-					<value level="4">6</value>
-					<value level="5">7</value>
-				</HOLD>
-				<PARALYZE>
-					<value level="1">3</value>
-					<value level="2">4</value>
-					<value level="3">5</value>
-					<value level="4">6</value>
-					<value level="5">7</value>
-				</PARALYZE>
-				<POISON>
-					<value level="1">3</value>
-					<value level="2">4</value>
-					<value level="3">5</value>
-					<value level="4">6</value>
-					<value level="5">7</value>
-				</POISON>
-				<SHOCK>
-					<value level="1">3</value>
-					<value level="2">4</value>
-					<value level="3">5</value>
-					<value level="4">6</value>
-					<value level="5">7</value>
-				</SHOCK>
-				<SLEEP>
-					<value level="1">3</value>
-					<value level="2">4</value>
-					<value level="3">5</value>
-					<value level="4">6</value>
-					<value level="5">7</value>
-				</SLEEP>
-				<BLEED>
-					<value level="1">3</value>
-					<value level="2">4</value>
-					<value level="3">5</value>
-					<value level="4">6</value>
-					<value level="5">7</value>
-				</BLEED>
-				<DERANGEMENT>
-					<value level="1">3</value>
-					<value level="2">4</value>
-					<value level="3">5</value>
-					<value level="4">6</value>
-					<value level="5">7</value>
-				</DERANGEMENT>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19005" toLevel="5" name="Clan Muzzle Control">
-		<!-- Level 1: Increases clan members' Paralysis Resistance by 12. Applies after the elder stage. -->
-		<!-- Level 2: Increases clan members' Paralysis Resistance by 13. Applies after the elder stage. -->
-		<!-- Level 3: Increases clan members' Paralysis Resistance by 14. Applies after the elder stage. -->
-		<!-- Level 4: Increases clan members' Paralysis Resistance by 15. Applies after the elder stage. -->
-		<!-- Level 5: Increases clan members' Paralysis Resistance by 16. Applies after the elder stage. -->
-		<icon>icon.skill19005</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<effects>
-			<effect name="DefenceTrait">
-				<PARALYZE>
-					<value level="1">12</value>
-					<value level="2">13</value>
-					<value level="3">14</value>
-					<value level="4">15</value>
-					<value level="5">16</value>
-				</PARALYZE>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19006" toLevel="5" name="Clan Mental Control">
-		<!-- Level 1: Increases clan members' Mental Attack Resistance by 12. Applies after the elder stage. -->
-		<!-- Level 2: Increases clan members' Mental Attack Resistance by 13. Applies after the elder stage. -->
-		<!-- Level 3: Increases clan members' Mental Attack Resistance by 14. Applies after the elder stage. -->
-		<!-- Level 4: Increases clan members' Mental Attack Resistance by 15. Applies after the elder stage. -->
-		<!-- Level 5: Increases clan members' Mental Attack Resistance by 16. Applies after the elder stage. -->
-		<icon>icon.skill19006</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<effects>
-			<effect name="DefenceTrait">
-				<DERANGEMENT>
-					<value level="1">12</value>
-					<value level="2">13</value>
-					<value level="3">14</value>
-					<value level="4">15</value>
-					<value level="5">16</value>
-				</DERANGEMENT>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19007" toLevel="1" name="Clan Summon">
-		<!-- Summons a clan member. Consumes 100 Spirit Ore. -->
-		<icon>icon.skill19007</icon>
-		<operateType>A1</operateType>
-		<targetType>OTHERS</targetType>
-		<affectObject>FRIEND</affectObject>
-		<affectScope>PARTY</affectScope>
-		<coolTime>500</coolTime>
-		<effectPoint>467</effectPoint>
-		<effectRange>-2</effectRange>
-		<hitTime>10000</hitTime>
-		<isMagic>2</isMagic>
-		<itemConsumeCount>100</itemConsumeCount>
-		<itemConsumeId>3031</itemConsumeId> <!-- Spirit Ore -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>1800000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="OpCallPc" />
-			<condition name="TargetMyPledge">
-				<includeMe>false</includeMe>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="CallPc" />
-		</effects>
-	</skill>
-	<skill id="19008" toLevel="1" name="Clan Rebirth">
-		<!-- Uses the clan guardian's power to restore nearby clan members' HP/ MP/ CP. Consumes 1000 Spirit Ore. Only available for the clan leader. -->
-		<icon>icon.skill19008</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectObject>FRIEND</affectObject>
-		<affectRange>1000</affectRange>
-		<affectScope>PLEDGE</affectScope>
-		<blockedInOlympiad>true</blockedInOlympiad>
-		<coolTime>500</coolTime>
-		<effectPoint>100</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>1000</hitTime>
-		<isMagic>1</isMagic>
-		<itemConsumeCount>1000</itemConsumeCount>
-		<itemConsumeId>3031</itemConsumeId> <!-- Spirit Ore -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<reuseDelay>1800000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<conditions>
-			<condition name="OpSocialClass">
-				<socialClass>-1</socialClass>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="HealPercent">
-				<power>100</power>
-			</effect>
-			<effect name="CpHealPercent">
-				<power>100</power>
-			</effect>
-			<effect name="ManaHealPercent">
-				<power>100</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19009" toLevel="1" name="Clan Advent">
-		<!-- Increases clan members' P. Atk. by 5%, M. Atk. by 6%, P. Def/ M. Def by 5%, and HP/ MP Recovery Bonus by 5. This effect is activated only when the clan leader and/ or an elite clan member is online. -->
-		<icon>icon.skill19009</icon>
+	<skill id="19009" toLevel="10" name="Clan's Advent">
+		<!-- Level 1: When the clan leader is online, the following effects are applied for clan members. P. Atk. +5. M. Atk. +5 -->
+		<!-- Level 2: When the clan leader is online, the following effects are applied for clan members. P. Atk. +10. M. Atk. +10 -->
+		<!-- Level 3: When the clan leader is online, the following effects are applied for clan members. P. Atk. +15. M. Atk. +15 -->
+		<!-- Level 4: When the clan leader is online, the following effects are applied for clan members. P. Atk. +25. M. Atk. +25 -->
+		<!-- Level 5: When the clan leader is online, the following effects are applied for clan members. P. Atk. +50. M. Atk. +50 -->
+		<!-- Level 6: When the clan leader is online, the following effects are applied for clan members. P. Atk. +100. M. Atk. +100 -->
+		<!-- Level 7: When the clan leader is online, the following effects are applied for clan members. P. Atk. +200. M. Atk. +200 -->
+		<!-- Level 8: When the clan leader is online, the following effects are applied for clan members. P. Atk. +200. M. Atk. +200. P. Def. +50. M. Def. +50 -->
+		<!-- Level 9: When the clan leader is online, the following effects are applied for clan members. P. Atk. +200. M. Atk. +200. P. Def. +100. M. Def. +100 -->
+		<!-- Level 10: When the clan leader is online, the following effects are applied for clan members. P. Atk. +200. M. Atk. +200. P. Def. +200. M. Def. +200 -->
+		<icon>
+			<value level="1">icon.skill19009_1</value>
+			<value level="2">icon.skill19009_2</value>
+			<value level="3">icon.skill19009_3</value>
+			<value level="4">icon.skill19009_4</value>
+			<value level="5">icon.skill19009_5</value>
+			<value level="6">icon.skill19009_6</value>
+			<value level="7">icon.skill19009_7</value>
+			<value level="8">icon.skill19009_8</value>
+			<value level="9">icon.skill19009_9</value>
+			<value level="10">icon.skill19009_10</value>
+		</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
 		<abnormalLevel>1</abnormalLevel>
@@ -276,710 +43,99 @@
 		<specialLevel>-2</specialLevel>
 		<effects>
 			<effect name="PhysicalAttack">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PhysicalDefence">
-				<amount>5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="MagicalDefence">
-				<amount>5</amount>
-				<mode>PER</mode>
+				<amount>
+					<value level="1">5</value>
+					<value level="2">10</value>
+					<value level="3">15</value>
+					<value level="4">25</value>
+					<value level="5">50</value>
+					<value level="6">100</value>
+					<value level="7">200</value>
+					<value level="8">200</value>
+					<value level="9">200</value>
+					<value level="10">200</value>
+				</amount>
+				<mode>DIFF</mode>
 			</effect>
 			<effect name="MagicalAttack">
-				<amount>6</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="HpRegen">
-				<amount>5</amount>
-			</effect>
-			<effect name="MpRegen">
-				<amount>5</amount>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19010" toLevel="1" name="Clan Copy">
-		<!-- Summons a copy of yourself to cause confusion among the enemy. Consumes 50 Spirit Ore. Consumes 1500 Individual Fame. Marquis or above only. -->
-		<icon>icon.skill19010</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<famePointConsume>1500</famePointConsume>
-		<hitTime>2000</hitTime>
-		<isMagic>1</isMagic> <!-- Magic Skill -->
-		<itemConsumeCount>50</itemConsumeCount>
-		<itemConsumeId>3031</itemConsumeId> <!-- Spirit Ore -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>74</magicLevel>
-		<reuseDelay>3600000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<effects>
-			<effect name="SummonNpc">
-				<npcId>13076</npcId> <!-- Illusion -->
-				<npcCount>1</npcCount>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19011" toLevel="1" name="Clan Legend">
-		<!-- Increases P. Atk. and P. Def. when HP is below 30%. Applies after the lord stage. -->
-		<icon>icon.skill19011</icon>
-		<operateType>P</operateType>
-		<passiveConditions>
-			<condition name="CanUseInBattlefield" />
-			<condition name="RemainHpPer">
-				<amount>30</amount>
-				<percentType>LESS</percentType>
-				<affectType>CASTER</affectType>
-			</condition>
-		</passiveConditions>
-		<effects>
-			<effect name="PhysicalAttack">
-				<amount>30</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PhysicalDefence">
-				<amount>30</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19012" toLevel="1" name="Clan Hide">
-		<!-- Hides nearby clan members. Decreases Speed by 50% when hidden. Consumes 150 Soulstones. Consumes 1000 Clan Reputation. Applies after the lord stage. -->
-		<icon>icon.skill19012</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>40</abnormalTime>
-		<abnormalType>HIDE</abnormalType>
-		<abnormalVisualEffect>STEALTH</abnormalVisualEffect>
-		<affectLimit>50-50</affectLimit>
-		<affectObject>FRIEND</affectObject>
-		<affectRange>1000</affectRange>
-		<affectScope>PLEDGE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<canBeDispelled>false</canBeDispelled>
-		<clanRepConsume>1000</clanRepConsume>
-		<effectPoint>100</effectPoint>
-		<hitTime>1000</hitTime>
-		<isMagic>2</isMagic>
-		<itemConsumeCount>150</itemConsumeCount>
-		<itemConsumeId>1785</itemConsumeId> <!-- Soulstone -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<removedOnAnyActionExceptMove>true</removedOnAnyActionExceptMove>
-		<removedOnDamage>true</removedOnDamage>
-		<reuseDelay>14400000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<effects>
-			<effect name="Hide" />
-			<effect name="Speed">
-				<amount>0.5</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="SilentMove">
-				<chance>100</chance>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19013" toLevel="1" name="Clan Purge">
-		<!-- Removes all debuffs from nearby clan members. Consumes 300 Spirit Ore. Available only for the clan leader and elite clan members. -->
-		<icon>icon.skill19013</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectLimit>50-50</affectLimit>
-		<affectObject>FRIEND</affectObject>
-		<affectRange>1000</affectRange>
-		<affectScope>PLEDGE</affectScope>
-		<canBeDispelled>false</canBeDispelled>
-		<coolTime>500</coolTime>
-		<effectPoint>100</effectPoint>
-		<famePointConsume>1500</famePointConsume>
-		<hitTime>1000</hitTime>
-		<isMagic>2</isMagic>
-		<itemConsumeCount>30</itemConsumeCount>
-		<itemConsumeId>3031</itemConsumeId> <!-- Spirit Ore -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>1800000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<effects>
-			<effect name="DispelByCategory">
-				<slot>DEBUFF</slot>
-				<rate>100</rate>
-				<max>100</max>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19014" toLevel="1" name="Clan Defense">
-		<!-- Makes nearby clan members invincible. Consumes 30 Spirit Ore. Consumes 1000 Clan Reputation. Applies after the distinguished king stage. -->
-		<icon>icon.skill19014</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>5</abnormalTime>
-		<abnormalType>INVINCIBILITY</abnormalType>
-		<abnormalVisualEffect>INVINCIBILITY</abnormalVisualEffect>
-		<affectObject>FRIEND</affectObject>
-		<affectRange>500</affectRange>
-		<affectScope>PLEDGE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<canBeDispelled>false</canBeDispelled>
-		<clanRepConsume>1000</clanRepConsume>
-		<coolTime>500</coolTime>
-		<hitTime>1500</hitTime>
-		<isMagic>2</isMagic>
-		<itemConsumeCount>30</itemConsumeCount>
-		<itemConsumeId>3031</itemConsumeId> <!-- Spirit Ore -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>3600000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<effects>
-			<effect name="DamageBlock">
-				<type>BLOCK_HP</type>
-			</effect>
-			<effect name="DamageBlock">
-				<type>BLOCK_MP</type>
-			</effect>
-			<effect name="DebuffBlock" />
-			<effect name="ResistDispelByCategory">
-				<amount>-100</amount>
-				<slot>ALL</slot>
-			</effect>
-			<effect name="ResistAbnormalByCategory">
-				<amount>-100</amount>
-				<slot>DEBUFF</slot>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19015" toLevel="1" name="Clan Friendly">
-		<!-- Increases nearby clan members' P. Critical Rate by 3% and M. Critical Rate by 20. Consumes 50 Spirit Ore. Consumes 3500 Individual Fame. Applies after the marquis stage. -->
-		<icon>icon.skill19015</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>600</abnormalTime>
-		<abnormalType>CLAN_FRIEND</abnormalType>
-		<affectLimit>50-50</affectLimit>
-		<affectObject>FRIEND</affectObject>
-		<affectRange>500</affectRange>
-		<affectScope>PLEDGE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<canBeDispelled>false</canBeDispelled>
-		<effectPoint>100</effectPoint>
-		<famePointConsume>3500</famePointConsume>
-		<hitTime>2500</hitTime>
-		<isMagic>2</isMagic>
-		<itemConsumeCount>50</itemConsumeCount>
-		<itemConsumeId>3031</itemConsumeId> <!-- Spirit Ore -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>3600000</reuseDelay>
-		<staticReuse>true</staticReuse>
-		<effects>
-			<effect name="CriticalRate">
-				<amount>3</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="MagicCriticalRate">
-				<amount>20</amount>
+				<amount>
+					<value level="1">5</value>
+					<value level="2">10</value>
+					<value level="3">15</value>
+					<value level="4">25</value>
+					<value level="5">50</value>
+					<value level="6">100</value>
+					<value level="7">200</value>
+					<value level="8">200</value>
+					<value level="9">200</value>
+					<value level="10">200</value>
+				</amount>
 				<mode>DIFF</mode>
 			</effect>
-		</effects>
-	</skill>
-	<skill id="19016" toLevel="1" name="Clan Boundary">
-		<!-- Increases nearby clan members' P. Atk. by 3% and P. Def. by 3%. Consumes 50 Spirit Ore. Consumes 3000 Individual Fame. Applies after the count stage. -->
-		<icon>icon.skill19016</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>600</abnormalTime>
-		<abnormalType>CLAN_BOUNDARY</abnormalType>
-		<affectLimit>50-50</affectLimit>
-		<affectObject>FRIEND</affectObject>
-		<affectRange>500</affectRange>
-		<affectScope>PLEDGE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<canBeDispelled>false</canBeDispelled>
-		<effectPoint>100</effectPoint>
-		<famePointConsume>3000</famePointConsume>
-		<hitTime>2500</hitTime>
-		<isMagic>2</isMagic>
-		<itemConsumeCount>50</itemConsumeCount>
-		<itemConsumeId>3031</itemConsumeId> <!-- Spirit Ore -->
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>3600000</reuseDelay>
-		<effects>
-			<effect name="PhysicalAttack">
-				<amount>3</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PhysicalDefence">
-				<amount>3</amount>
-				<mode>PER</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19017" toLevel="1" name="Clan Prison">
-		<!-- For 60 sec., Speed of nearby enemies -23% and stops them from escaping. Consumes 30 Spirit Ore. Consumes 3000 Individual Fame. Applies after the duke stage. -->
-		<icon>icon.skill19017</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>60</abnormalTime>
-		<abnormalType>CLAN_PRISON</abnormalType>
-		<activateRate>90</activateRate>
-		<affectLimit>10-10</affectLimit>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>600</affectRange>
-		<affectScope>POINT_BLANK</affectScope>
-		<basicProperty>MAGIC</basicProperty>
-		<canBeDispelled>false</canBeDispelled>
-		<effectPoint>-100</effectPoint>
-		<famePointConsume>3000</famePointConsume>
-		<hitTime>1500</hitTime>
-		<isDebuff>true</isDebuff>
-		<isMagic>2</isMagic>
-		<itemConsumeCount>30</itemConsumeCount>
-		<itemConsumeId>3031</itemConsumeId> <!-- Spirit Ore -->
-		<lvlBonusRate>30</lvlBonusRate>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>3600000</reuseDelay>
-		<trait>HOLD</trait>
-		<effects>
-			<effect name="Speed">
-				<amount>-23</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="Root" />
-		</effects>
-	</skill>
-	<skill id="19018" toLevel="1" name="Clan Guardian Recovery">
-		<!-- Restores HP/ MP/ CP. -->
-		<icon>icon.skill19008</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectObject>FRIEND</affectObject>
-		<affectRange>1000</affectRange>
-		<affectScope>POINT_BLANK</affectScope>
-		<canBeDispelled>false</canBeDispelled>
-		<effectPoint>100</effectPoint>
-		<hitTime>1500</hitTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>5000</reuseDelay>
-		<effects>
-			<effect name="HealPercent">
-				<power>100</power>
-			</effect>
-			<effect name="CpHealPercent">
-				<power>100</power>
-			</effect>
-			<effect name="ManaHealPercent">
-				<power>100</power>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19019" toLevel="1" name="Revolution Blade">
-		<!-- Inflicts physical damage on target. Can only be used in a castle siege area by characters between lv 40 - 84. Soulshots and Spiritshots are not consumed. -->
-		<icon>icon.skill10013</icon>
-		<operateType>A1</operateType>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<castRange>40</castRange>
-		<coolTime>200</coolTime>
-		<effectPoint>-687</effectPoint>
-		<effectRange>400</effectRange>
-		<hitTime>1000</hitTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>3000</reuseDelay>
-		<conditions>
-			<condition name="CheckLevel">
-				<minLevel>40</minLevel>
-				<maxLevel>84</maxLevel>
-				<affectType>CASTER</affectType>
-			</condition>
-		</conditions>
-	</skill>
-	<skill id="19020" toLevel="1" name="Revolution Eruption">
-		<!-- Attacks frontal targets to inflict physical damage. Can only be used in a castle siege area by characters between lv 40 - 84. Soulshots and Spiritshots are not consumed. -->
-		<icon>icon.skill10265</icon>
-		<operateType>A1</operateType>
-		<targetType>ENEMY</targetType>
-		<affectLimit>5-12</affectLimit>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectScope>FAN</affectScope>
-		<castRange>40</castRange>
-		<coolTime>200</coolTime>
-		<effectPoint>-687</effectPoint>
-		<effectRange>400</effectRange>
-		<fanRange>0;0;150;120</fanRange>
-		<hitTime>1000</hitTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>6000</reuseDelay>
-		<conditions>
-			<condition name="CheckLevel">
-				<minLevel>40</minLevel>
-				<maxLevel>84</maxLevel>
-				<affectType>CASTER</affectType>
-			</condition>
-		</conditions>
-	</skill>
-	<skill id="19021" toLevel="1" name="Revolution Strike">
-		<!-- Inflicts powerful physical damage on target. Can only be used in a castle siege area by characters between lv 40 - 84. Soulshots and Spiritshots are not consumed. -->
-		<icon>icon.skill10260</icon>
-		<operateType>A1</operateType>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<castRange>40</castRange>
-		<coolTime>200</coolTime>
-		<effectPoint>-687</effectPoint>
-		<effectRange>400</effectRange>
-		<hitTime>1000</hitTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>30000</reuseDelay>
-		<conditions>
-			<condition name="CheckLevel">
-				<minLevel>40</minLevel>
-				<maxLevel>84</maxLevel>
-				<affectType>CASTER</affectType>
-			</condition>
-		</conditions>
-	</skill>
-	<skill id="19022" toLevel="1" name="Revolution Shot">
-		<!-- Attacks distant enemies. Requires a bow or crossbow to be equipped. Over-hit. Critical. Can only be used in a castle siege area by characters between lv 40 - 84. Soulshots and Spiritshots are not consumed. -->
-		<icon>icon.skill10762</icon>
-		<operateType>A1</operateType>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<castRange>900</castRange>
-		<coolTime>200</coolTime>
-		<effectPoint>-687</effectPoint>
-		<effectRange>1200</effectRange>
-		<hitTime>1000</hitTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>3000</reuseDelay>
-		<conditions>
-			<condition name="CheckLevel">
-				<minLevel>40</minLevel>
-				<maxLevel>84</maxLevel>
-				<affectType>CASTER</affectType>
-			</condition>
-		</conditions>
-	</skill>
-	<skill id="19023" toLevel="1" name="Revolution Multi-Shot">
-		<!-- Does ranged attacks centered on frontal target. Requires a bow or crossbow to be equipped. Over-hit. Critical. Can only be used in a castle siege area by characters between lv 40 - 84. Soulshots and Spiritshots are not consumed. -->
-		<icon>icon.skill10771</icon>
-		<operateType>A1</operateType>
-		<targetType>ENEMY</targetType>
-		<affectLimit>5-12</affectLimit>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectScope>FAN</affectScope>
-		<castRange>900</castRange>
-		<coolTime>200</coolTime>
-		<effectPoint>-687</effectPoint>
-		<effectRange>1200</effectRange>
-		<fanRange>0;0;900;90</fanRange>
-		<hitTime>1000</hitTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>6000</reuseDelay>
-		<conditions>
-			<condition name="CheckLevel">
-				<minLevel>40</minLevel>
-				<maxLevel>84</maxLevel>
-				<affectType>CASTER</affectType>
-			</condition>
-		</conditions>
-	</skill>
-	<skill id="19024" toLevel="1" name="Revolution Tornado Shot">
-		<!-- Inflicts a penetrating attack on enemies at the front. Requires a bow or crossbow to be equipped. Over-hit. Critical. Can only be used in a castle siege area by characters between lv 40 - 84. Soulshots and Spiritshots are not consumed. -->
-		<icon>icon.skill10760</icon>
-		<operateType>A1</operateType>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<castRange>900</castRange>
-		<coolTime>200</coolTime>
-		<effectPoint>-687</effectPoint>
-		<effectRange>1200</effectRange>
-		<hitTime>1000</hitTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>30000</reuseDelay>
-		<conditions>
-			<condition name="CheckLevel">
-				<minLevel>40</minLevel>
-				<maxLevel>84</maxLevel>
-				<affectType>CASTER</affectType>
-			</condition>
-		</conditions>
-	</skill>
-	<skill id="19025" toLevel="1" name="Revolution Spike">
-		<!-- Inflicts a magic attack on target. Over-hit. Can only be used in a castle siege area by characters between lv 40 - 84. Soulshots and Spiritshots are not consumed. -->
-		<icon>icon.skill11011</icon>
-		<operateType>A1</operateType>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<castRange>900</castRange>
-		<coolTime>200</coolTime>
-		<effectPoint>-687</effectPoint>
-		<effectRange>1200</effectRange>
-		<hitTime>1000</hitTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>6</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>3000</reuseDelay>
-		<conditions>
-			<condition name="CheckLevel">
-				<minLevel>40</minLevel>
-				<maxLevel>84</maxLevel>
-				<affectType>CASTER</affectType>
-			</condition>
-		</conditions>
-	</skill>
-	<skill id="19026" toLevel="1" name="Revolution Blast">
-		<!-- Inflicts a magic attack on target and enemies near target. Over-hit. Can only be used in a castle siege area by characters between lv 40 - 84. Soulshots and Spiritshots are not consumed. -->
-		<icon>icon.skill11034</icon>
-		<operateType>A1</operateType>
-		<targetType>ENEMY</targetType>
-		<affectLimit>5-12</affectLimit>
-		<affectObject>NOT_FRIEND</affectObject>
-		<affectRange>100</affectRange>
-		<affectScope>RANGE</affectScope>
-		<castRange>900</castRange>
-		<coolTime>200</coolTime>
-		<effectPoint>-687</effectPoint>
-		<effectRange>1200</effectRange>
-		<hitTime>1000</hitTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>6000</reuseDelay>
-		<conditions>
-			<condition name="CheckLevel">
-				<minLevel>40</minLevel>
-				<maxLevel>84</maxLevel>
-				<affectType>CASTER</affectType>
-			</condition>
-		</conditions>
-	</skill>
-	<skill id="19027" toLevel="1" name="Revolution Destruction">
-		<!-- Inflicts a powerful magic attack on target. Over-hit. Can only be used in a castle siege area by characters between lv 40 - 84. Soulshots and Spiritshots are not consumed. -->
-		<icon>icon.skill11023</icon>
-		<operateType>A1</operateType>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<castRange>900</castRange>
-		<coolTime>200</coolTime>
-		<effectPoint>-687</effectPoint>
-		<effectRange>1200</effectRange>
-		<hitTime>1000</hitTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>11</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>30000</reuseDelay>
-		<conditions>
-			<condition name="CheckLevel">
-				<minLevel>40</minLevel>
-				<maxLevel>84</maxLevel>
-				<affectType>CASTER</affectType>
-			</condition>
-		</conditions>
-	</skill>
-	<skill id="19028" toLevel="2" name="Revolution Spirit">
-		<!-- Level 1: Increases Max CP by 10000, P. Def. by 1000, and M. Def. by 1000 for 5 minutes. Can only be used in a castle siege area by characters between Lv. 40 -84. Soulshots and Spiritshots are not consumed. -->
-		<!-- Level 2: Increases Max CP by 15000, P. Def. by 1000, and M. Def. by 1000 for 5 minutes. Can only be used in a castle siege area by characters between Lv. 40 -84. Soulshots and Spiritshots are not consumed. -->
-		<icon>BranchSys2.icon.skill20006</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>
-			<value level="1">1</value>
-			<value level="2">2</value>
-		</abnormalLevel>
-		<abnormalTime>300</abnormalTime>
-		<abnormalType>MAX_HP_UP_K</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<coolTime>200</coolTime>
-		<effectPoint>635</effectPoint>
-		<hitTime>1000</hitTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>
-			<value level="1">85</value>
-			<value level="2">86</value>
-		</magicLevel>
-		<reuseDelay>3000</reuseDelay>
-		<conditions>
-			<condition name="CheckLevel">
-				<minLevel>40</minLevel>
-				<maxLevel>84</maxLevel>
-				<affectType>CASTER</affectType>
-			</condition>
-		</conditions>
-	</skill>
-	<skill id="19029" toLevel="1" name="Revolution Self CP Recovery">
-		<!-- Increases combat spirit to recover your own CP by 2000. Can only be used by characters between lv 40-84 within the castle siege area. Soulshots and Spiritshots are not consumed. -->
-		<icon>icon.skill0440</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<coolTime>200</coolTime>
-		<effectPoint>669</effectPoint>
-		<hitTime>1000</hitTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>3000</reuseDelay>
-		<conditions>
-			<condition name="CheckLevel">
-				<minLevel>40</minLevel>
-				<maxLevel>84</maxLevel>
-				<affectType>CASTER</affectType>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Cp">
-				<amount>2000</amount>
+			<effect name="PhysicalDefence" fromLevel="8" toLevel="10">
+				<amount>
+					<value level="8">50</value>
+					<value level="9">100</value>
+					<value level="10">200</value>
+				</amount>
 				<mode>DIFF</mode>
 			</effect>
-		</effects>
-	</skill>
-	<skill id="19030" toLevel="1" name="Revolution CP Recovery">
-		<!-- Increases combat spirit to recover target's CP by 1000. Can only be used by characters between lv 40-84 within the castle siege area. Soulshots and Spiritshots are not consumed. -->
-		<icon>icon.skill11755</icon>
-		<operateType>A1</operateType>
-		<targetType>TARGET</targetType>
-		<affectScope>SINGLE</affectScope>
-		<castRange>600</castRange>
-		<coolTime>200</coolTime>
-		<effectPoint>669</effectPoint>
-		<effectRange>1100</effectRange>
-		<hitTime>1000</hitTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>6000</reuseDelay>
-		<conditions>
-			<condition name="CheckLevel">
-				<minLevel>40</minLevel>
-				<maxLevel>84</maxLevel>
-				<affectType>CASTER</affectType>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Cp">
-				<amount>1000</amount>
-				<mode>DIFF</mode>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19031" toLevel="1" name="Revolution Party CP Recovery">
-		<!-- Increases combat spirit to recover a party member's CP by 1000. Can only be used by characters between lv 40-84 within the castle siege area. Soulshots and Spiritshots are not consumed. -->
-		<icon>icon.skill11757</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectObject>FRIEND</affectObject>
-		<affectRange>1000</affectRange>
-		<affectScope>PARTY</affectScope>
-		<coolTime>200</coolTime>
-		<effectPoint>669</effectPoint>
-		<hitTime>1000</hitTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-		<reuseDelay>6000</reuseDelay>
-		<conditions>
-			<condition name="CheckLevel">
-				<minLevel>40</minLevel>
-				<maxLevel>84</maxLevel>
-				<affectType>CASTER</affectType>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Cp">
-				<amount>1000</amount>
+			<effect name="MagicalDefence" fromLevel="8" toLevel="10">
+				<amount>
+					<value level="8">50</value>
+					<value level="9">100</value>
+					<value level="10">200</value>
+				</amount>
 				<mode>DIFF</mode>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="19032" toLevel="1" name="Ability of Light">
-		<!-- Imbued with the Ability of Light. Increases Max CP by 3000 and damage inflicted during PvP by 10%. Effects do not apply when in Chaotic state. Can be used by a Marquis or higher. -->
+		<!-- Imbued with the Ability of Light. Max CP +2000. Cannot be used by chaotic characters. -->
 		<icon>icon.skill19008</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
+		<passiveConditions>
+			<condition name="OpAlignment">
+				<alignment>LAWFUL</alignment>
+				<affectType>CASTER</affectType>
+			</condition>
+		</passiveConditions>
 		<effects>
 			<effect name="MaxCp">
-				<amount>3000</amount>
+				<amount>2000</amount>
 				<mode>DIFF</mode>
-			</effect>
-			<effect name="PvpPhysicalAttackDamageBonus">
-				<amount>10</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpMagicalSkillDamageBonus">
-				<amount>10</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpPhysicalSkillDamageBonus">
-				<amount>10</amount>
-				<mode>PER</mode>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="19033" toLevel="1" name="Ability of Darkness">
-		<!-- Imbued with the Ability of Darkness. Increases Max CP by 3000 and damage inflicted during PvP by 10%. Can be used by a Marquis or higher. -->
+		<!-- Imbued with the Ability of Darkness. Max CP +1000. -->
 		<icon>icon.skill19008</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
 		<effects>
 			<effect name="MaxCp">
-				<amount>3000</amount>
+				<amount>1000</amount>
 				<mode>DIFF</mode>
-			</effect>
-			<effect name="PvpPhysicalAttackDamageBonus">
-				<amount>10</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpMagicalSkillDamageBonus">
-				<amount>10</amount>
-				<mode>PER</mode>
-			</effect>
-			<effect name="PvpPhysicalSkillDamageBonus">
-				<amount>10</amount>
-				<mode>PER</mode>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="19034" toLevel="1" name="Imprint of Light">
-		<!-- Engraves the Imprint of Light on the ancient relic that guards the castle. -->
+	<skill id="19034" toLevel="1" name="Seal of Ruler">
+		<!-- Puts a seal imbued with the power of ancient ruler defending the castle. -->
 		<icon>icon.skill0246</icon>
 		<operateType>CA1</operateType>
 		<targetType>HOLYTHING</targetType>
 		<affectScope>SINGLE</affectScope>
 		<castRange>85</castRange>
 		<effectRange>400</effectRange>
-		<hitTime>120000</hitTime>
+		<hitTime>15000</hitTime>
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>50</mpConsume>
+		<mpConsume>40</mpConsume>
+		<mpInitialConsume>10</mpInitialConsume>
 		<reuseDelay>5000</reuseDelay>
 		<conditions>
 			<condition name="PossessHolything" />
@@ -993,8 +149,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="19035" toLevel="1" name="Imprint of Darkness">
-		<!-- Engraves the Imprint of Darkness on the ancient relic that guards the castle. -->
+	<skill id="19035" toLevel="1" name="Seal of Darkness">
+		<!-- Engraves the Seal of Darkness on the ancient relic that guards the castle. -->
 		<icon>icon.skill0246</icon>
 		<operateType>CA1</operateType>
 		<targetType>HOLYTHING</targetType>
@@ -1005,7 +161,8 @@
 		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>85</magicLevel>
-		<mpConsume>50</mpConsume>
+		<mpConsume>40</mpConsume>
+		<mpInitialConsume>10</mpInitialConsume>
 		<reuseDelay>5000</reuseDelay>
 		<conditions>
 			<condition name="PossessHolything" />
@@ -1020,7 +177,7 @@
 		</effects>
 	</skill>
 	<skill id="19036" toLevel="1" name="Blessing of Light">
-		<!-- Acquires 3% additional XP and SP through the blessing of the Guardian of Light. -->
+		<!-- Acquired XP/ SP +3% through the blessing of the Guardian of Light. -->
 		<icon>icon.etc_pi_gift_box_i04</icon>
 		<operateType>A2</operateType>
 		<targetType>SELF</targetType>
@@ -1044,104 +201,8 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="19037" toLevel="1" name="Cloak of Radiant Light">
-		<!-- All stats +4 and damage received -15%. Ineffective in Chaotic state. -->
-		<icon>icon.amor_goodness_cloak</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<passiveConditions>
-			<condition name="OpAlignment">
-				<alignment>LAWFUL</alignment>
-				<affectType>CASTER</affectType>
-			</condition>
-		</passiveConditions>
-		<effects>
-			<effect name="DamageByAttack">
-				<amount>-15</amount>
-				<type>PK</type>
-			</effect>
-			<effect name="StatUp">
-				<amount>4</amount>
-				<stat>STR</stat>
-			</effect>
-			<effect name="StatUp">
-				<amount>4</amount>
-				<stat>INT</stat>
-			</effect>
-			<effect name="StatUp">
-				<amount>4</amount>
-				<stat>CON</stat>
-			</effect>
-			<effect name="StatUp">
-				<amount>4</amount>
-				<stat>DEX</stat>
-			</effect>
-			<effect name="StatUp">
-				<amount>4</amount>
-				<stat>WIT</stat>
-			</effect>
-			<effect name="StatUp">
-				<amount>4</amount>
-				<stat>MEN</stat>
-			</effect>
-			<effect name="StatUp">
-				<amount>4</amount>
-				<stat>LUC</stat>
-			</effect>
-			<effect name="StatUp">
-				<amount>4</amount>
-				<stat>CHA</stat>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19038" toLevel="1" name="Cold Cloak of Darkness">
-		<!-- All stats +4 and damage received -15%. -->
-		<icon>icon.amor_evilness_cloak</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<effects>
-			<effect name="DamageByAttack">
-				<amount>-15</amount>
-				<type>PK</type>
-			</effect>
-			<effect name="StatUp">
-				<amount>4</amount>
-				<stat>STR</stat>
-			</effect>
-			<effect name="StatUp">
-				<amount>4</amount>
-				<stat>INT</stat>
-			</effect>
-			<effect name="StatUp">
-				<amount>4</amount>
-				<stat>CON</stat>
-			</effect>
-			<effect name="StatUp">
-				<amount>4</amount>
-				<stat>DEX</stat>
-			</effect>
-			<effect name="StatUp">
-				<amount>4</amount>
-				<stat>WIT</stat>
-			</effect>
-			<effect name="StatUp">
-				<amount>4</amount>
-				<stat>MEN</stat>
-			</effect>
-			<effect name="StatUp">
-				<amount>4</amount>
-				<stat>LUC</stat>
-			</effect>
-			<effect name="StatUp">
-				<amount>4</amount>
-				<stat>CHA</stat>
-			</effect>
-		</effects>
-	</skill>
 	<skill id="19039" toLevel="1" name="Cloak of Light">
-		<!-- All stats +2 and damage received -5%. Ineffective in Chaotic state. -->
+		<!-- Max HP/ MP/ CP +5%, P. Def. +3%, M. Def. +5%, Resistance to All Weapons +3%, P. Critical Rate/ M. Skill Critical Rate +10, Damage Reflection +3%. Not available in a chaotic state. -->
 		<icon>icon.amor_goodness_cloak</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
@@ -1153,76 +214,102 @@
 			</condition>
 		</passiveConditions>
 		<effects>
-			<effect name="DamageByAttack">
-				<amount>-5</amount>
-				<type>PK</type>
+			<effect name="MaxHp">
+				<amount>5</amount>
+				<mode>PER</mode>
 			</effect>
-			<effect name="StatUp">
-				<amount>2</amount>
-				<stat>STR</stat>
+			<effect name="MaxMp">
+				<amount>5</amount>
+				<mode>PER</mode>
 			</effect>
-			<effect name="StatUp">
-				<amount>2</amount>
-				<stat>INT</stat>
+			<effect name="MaxCp">
+				<amount>5</amount>
+				<mode>PER</mode>
 			</effect>
-			<effect name="StatUp">
-				<amount>2</amount>
-				<stat>CON</stat>
+			<effect name="PhysicalDefence">
+				<amount>3</amount>
+				<mode>PER</mode>
 			</effect>
-			<effect name="StatUp">
-				<amount>2</amount>
-				<stat>DEX</stat>
+			<effect name="MagicalDefence">
+				<amount>5</amount>
+				<mode>PER</mode>
 			</effect>
-			<effect name="StatUp">
-				<amount>2</amount>
-				<stat>WIT</stat>
+			<effect name="DefenceTrait">
+				<BLUNT>3</BLUNT>
+				<SWORD>3</SWORD>
+				<DUAL>3</DUAL>
+				<BOW>3</BOW>
+				<POLE>3</POLE>
+				<DAGGER>3</DAGGER>
+				<DUALFIST>3</DUALFIST>
+				<DUALDAGGER>3</DUALDAGGER>
 			</effect>
-			<effect name="StatUp">
-				<amount>2</amount>
-				<stat>MEN</stat>
+			<effect name="CriticalRate">
+				<amount>10</amount>
+				<mode>DIFF</mode>
+			</effect>
+			<effect name="MagicCriticalRate">
+				<amount>10</amount>
+				<mode>DIFF</mode>
+			</effect>
+			<effect name="DamageShield">
+				<amount>3</amount>
 			</effect>
 		</effects>
 	</skill>
 	<skill id="19040" toLevel="1" name="Cloak of Darkness">
-		<!-- All stats +2 and damage received -5%. -->
+		<!-- Max HP/ MP/ CP +5%, P. Def. +3%, M. Def. +5%, Resistance to All Weapons +3%, P. Critical Rate/ M. Skill Critical Rate +10, Damage Reflection +3%. -->
 		<icon>icon.amor_evilness_cloak</icon>
 		<operateType>P</operateType>
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 		<effects>
-			<effect name="DamageByAttack">
-				<amount>-5</amount>
-				<type>PK</type>
+			<effect name="MaxHp">
+				<amount>5</amount>
+				<mode>PER</mode>
 			</effect>
-			<effect name="StatUp">
-				<amount>2</amount>
-				<stat>STR</stat>
+			<effect name="MaxMp">
+				<amount>5</amount>
+				<mode>PER</mode>
 			</effect>
-			<effect name="StatUp">
-				<amount>2</amount>
-				<stat>INT</stat>
+			<effect name="MaxCp">
+				<amount>5</amount>
+				<mode>PER</mode>
 			</effect>
-			<effect name="StatUp">
-				<amount>2</amount>
-				<stat>CON</stat>
+			<effect name="PhysicalDefence">
+				<amount>3</amount>
+				<mode>PER</mode>
 			</effect>
-			<effect name="StatUp">
-				<amount>2</amount>
-				<stat>DEX</stat>
+			<effect name="MagicalDefence">
+				<amount>5</amount>
+				<mode>PER</mode>
 			</effect>
-			<effect name="StatUp">
-				<amount>2</amount>
-				<stat>WIT</stat>
+			<effect name="DefenceTrait">
+				<BLUNT>3</BLUNT>
+				<SWORD>3</SWORD>
+				<DUAL>3</DUAL>
+				<BOW>3</BOW>
+				<POLE>3</POLE>
+				<DAGGER>3</DAGGER>
+				<DUALFIST>3</DUALFIST>
+				<DUALDAGGER>3</DUALDAGGER>
 			</effect>
-			<effect name="StatUp">
-				<amount>2</amount>
-				<stat>MEN</stat>
+			<effect name="CriticalRate">
+				<amount>10</amount>
+				<mode>DIFF</mode>
+			</effect>
+			<effect name="MagicCriticalRate">
+				<amount>10</amount>
+				<mode>DIFF</mode>
+			</effect>
+			<effect name="DamageShield">
+				<amount>3</amount>
 			</effect>
 		</effects>
 	</skill>
-	<skill id="19041" toLevel="1" name="King's Call">
-		<!-- Teleports to your castle. -->
-		<icon>icon.vesper_cloack_i00</icon>
+	<skill id="19041" toLevel="1" name="Escape: Castle">
+		<!-- Teleports to the castle. -->
+		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
@@ -1240,601 +327,24 @@
 			</effect>
 		</effects>
 	</skill>
-	<skill id="19042" toLevel="1" name="King's Summon">
-		<!-- Teleports to your castle immediately. -->
-		<icon>icon.vesper_cloack_i00</icon>
+	<skill id="19042" toLevel="1" name="Blessed Scroll of Escape: Castle">
+		<!-- Teleports to the castle. -->
+		<icon>icon.skill0000</icon>
 		<operateType>A1</operateType>
 		<targetType>SELF</targetType>
 		<affectScope>SINGLE</affectScope>
-		<hitCancelTime>0</hitCancelTime>
 		<hitTime>200</hitTime>
-		<isMagic>2</isMagic>
+		<isMagic>2</isMagic> <!-- Static Skill -->
 		<magicCriticalRate>5</magicCriticalRate>
 		<magicLevel>1</magicLevel>
 		<reuseDelay>3600000</reuseDelay>
 		<conditions>
 			<condition name="OpCanEscape" />
-			<condition name="OpHome">
-				<type>CASTLE</type>
-			</condition>
 		</conditions>
 		<effects>
 			<effect name="Escape">
 				<escapeType>CASTLE</escapeType>
 			</effect>
 		</effects>
-	</skill>
-	<skill id="19074" toLevel="2" name="Academy Precept">
-		<!-- Level 1: For 60 minutes, increases academy members' P. Atk. by 10%, M. Atk. by 10%, Critical Rate by 10%, and M. Critical Rate by 10%. -->
-		<!-- Level 2: For 60 minutes, increases academy members' P. Atk. by 20%, M. Atk. by 20%, Critical Rate by 10%, and M. Critical Rate by 10%. -->
-		<icon>icon.skill19008</icon>
-		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalLevel>
-			<value level="1">1</value>
-			<value level="2">2</value>
-		</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
-		<abnormalType>ACADEMY_UP</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<castRange>400</castRange>
-		<effectPoint>100</effectPoint>
-		<effectRange>900</effectRange>
-		<hitTime>4000</hitTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>
-			<value level="1">85</value>
-			<value level="2">90</value>
-		</magicLevel>
-		<mpConsume>100</mpConsume>
-		<reuseDelay>
-			<value level="1">43200000</value>
-			<value level="2">21600000</value>
-		</reuseDelay>
-	</skill>
-	<skill id="19075" toLevel="1" name="Clan Relation">
-		<icon>icon.skill19008</icon>
-		<operateType>P</operateType>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>85</magicLevel>
-	</skill>
-	<skill id="19076" toLevel="1" name="Clan Academy Reward">
-		<icon>icon.skill0000</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitCancelTime>0</hitCancelTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>1</magicLevel>
-		<effects>
-			<effect name="RestorationRandom">
-				<items>
-					<item chance="49">
-						<item id="9910" count="1" /> <!-- Blood Oath -->
-					</item>
-					<item chance="49">
-						<item id="9911" count="1" /> <!-- Blood Alliance -->
-					</item>
-				</items>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19080" toLevel="1" name="Sigel Ixion">
-		<!-- Transforms into Ixion. -->
-		<icon>icon.skilltransform3</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>1000</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>508</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>508</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19081" toLevel="1" name="Tyrr Ixion">
-		<!-- Transforms into Ixion. -->
-		<icon>icon.skilltransform3</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>1000</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>510</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>510</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19082" toLevel="1" name="Othell Ixion">
-		<!-- Transforms into Ixion. -->
-		<icon>icon.skilltransform3</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>1000</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>511</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>511</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19083" toLevel="1" name="Yul Ixion">
-		<!-- Transforms into Ixion. -->
-		<icon>icon.skilltransform3</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>1000</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>512</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>512</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19084" toLevel="1" name="Feoh Ixion">
-		<!-- Transforms into Ixion. -->
-		<icon>icon.skilltransform3</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>1000</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>513</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>513</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19085" toLevel="1" name="Iss Ixion">
-		<!-- Transforms into Ixion. -->
-		<icon>icon.skilltransform3</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>1000</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>514</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>514</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19086" toLevel="1" name="Wynn Ixion">
-		<!-- Transforms into Ixion. -->
-		<icon>icon.skilltransform3</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>1000</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>515</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>515</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19087" toLevel="1" name="Aeore Ixion">
-		<!-- Transforms into Ixion. -->
-		<icon>icon.skilltransform3</icon>
-		<operateType>A2</operateType>
-		<targetType>SELF</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
-		<abnormalType>TRANSFORM</abnormalType>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<effectPoint>1</effectPoint>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>1000</hitTime>
-		<irreplaceableBuff>true</irreplaceableBuff>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<specialLevel>-1</specialLevel>
-		<conditions>
-			<condition name="CanTransform">
-				<transformId>516</transformId>
-			</condition>
-		</conditions>
-		<effects>
-			<effect name="Transformation">
-				<transformationId>516</transformationId>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19088" toLevel="4" name="Summon Siege Golem">
-		<!-- Level 1: Summons a siege weapon. Requires 400 R-grade Crystals. Automatically acquired by dwarves at level 85. -->
-		<!-- Level 2: Summons a siege weapon. Requires 400 R-grade Crystals. Automatically acquired by dwarves at level 90. -->
-		<!-- Level 3: Summons a siege weapon. Requires 400 R-grade Crystals. Automatically acquired by dwarves at level 95. -->
-		<!-- Level 4: Summons a siege weapon. Requires 400 R-grade Crystals. Automatically acquired by dwarves at level 99. -->
-		<icon>icon.skill0013</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitTime>180000</hitTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>
-			<value level="1">85</value>
-			<value level="2">90</value>
-			<value level="3">95</value>
-			<value level="4">99</value>
-		</magicLevel>
-		<mpConsume>530</mpConsume>
-		<reuseDelay>7200000</reuseDelay>
-		<conditions>
-			<condition name="CanSummonSiegeGolem" />
-			<condition name="CanSummon" />
-		</conditions>
-		<effects>
-			<effect name="Summon">
-				<npcId>
-					<value level="1">15054</value>
-					<value level="2">15055</value>
-					<value level="3">15056</value>
-					<value level="4">15057</value>
-				</npcId>
-				<npcCount>1</npcCount>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19089" toLevel="4" name="Summon Wild Hog Cannon">
-		<!-- Level 1: Summons a siege weapon. Can only move in normal mode. During siege mode, it cannot move, and it can inflict ranged attacks. Switching modes takes 30 seconds. Requires 100 R-grade Crystals. Automatically acquired by Maestro class at level 85. -->
-		<!-- Level 2: Summons a siege weapon. Can only move in normal mode. During siege mode, it cannot move, and it can inflict ranged attacks. Switching modes takes 30 seconds. Requires 100 R-grade Crystals. Automatically acquired by Maestro class at level 90. -->
-		<!-- Level 3: Summons a siege weapon. Can only move in normal mode. During siege mode, it cannot move, and it can inflict ranged attacks. Switching modes takes 30 seconds. Requires 100 R-grade Crystals. Automatically acquired by Maestro class at level 95. -->
-		<!-- Level 4: Summons a siege weapon. Can only move in normal mode. During siege mode, it cannot move, and it can inflict ranged attacks. Switching modes takes 30 seconds. Requires 100 R-grade Crystals. Automatically acquired by Maestro class at level 99. -->
-		<icon>icon.skill0299</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitTime>30000</hitTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>
-			<value level="1">85</value>
-			<value level="2">90</value>
-			<value level="3">95</value>
-			<value level="4">99</value>
-		</magicLevel>
-		<mpConsume>530</mpConsume>
-		<reuseDelay>1200000</reuseDelay>
-		<conditions>
-			<condition name="CanSummonSiegeGolem" />
-			<condition name="CanSummon" />
-		</conditions>
-		<effects>
-			<effect name="Summon">
-				<npcId>
-					<value level="1">15058</value>
-					<value level="2">15059</value>
-					<value level="3">15060</value>
-					<value level="4">15061</value>
-				</npcId>
-				<npcCount>1</npcCount>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19090" toLevel="4" name="Summon Swoop Cannon">
-		<!-- Level 1: Summons a Swoop Cannon. Requires 500 R-grade Crystals. Automatically acquired by dwarves at level 85. -->
-		<!-- Level 2: Summons a Swoop Cannon. Requires 500 R-grade Crystals. Automatically acquired by dwarves at level 90. -->
-		<!-- Level 3: Summons a Swoop Cannon. Requires 500 R-grade Crystals. Automatically acquired by dwarves at level 95. -->
-		<!-- Level 4: Summons a Swoop Cannon. Requires 500 R-grade Crystals. Automatically acquired by dwarves at level 99. -->
-		<icon>icon.skill0448</icon>
-		<operateType>A1</operateType>
-		<targetType>SELF</targetType>
-		<affectScope>SINGLE</affectScope>
-		<hitCancelTime>7.5</hitCancelTime>
-		<hitTime>10000</hitTime>
-		<isMagic>2</isMagic>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>
-			<value level="1">85</value>
-			<value level="2">90</value>
-			<value level="3">95</value>
-			<value level="4">99</value>
-		</magicLevel>
-		<mpConsume>530</mpConsume>
-		<reuseDelay>7200000</reuseDelay>
-		<conditions>
-			<condition name="CanSummonSiegeGolem" />
-			<condition name="CanSummon" />
-		</conditions>
-		<effects>
-			<effect name="Summon">
-				<npcId>
-					<value level="1">15062</value>
-					<value level="2">15063</value>
-					<value level="3">15064</value>
-					<value level="4">15065</value>
-				</npcId>
-				<npcCount>1</npcCount>
-			</effect>
-		</effects>
-	</skill>
-	<skill id="19091" toLevel="1" name="Increase Item Drop Rate">
-		<!-- Increases Item Drop Rate upon PK. -->
-		<icon>icon.skill1170</icon>
-		<operateType>A2</operateType>
-		<targetType>ENEMY_ONLY</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>PARALYZE</abnormalType>
-		<activateRate>100</activateRate>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<castRange>900</castRange>
-		<coolTime>500</coolTime>
-		<effectPoint>-700</effectPoint>
-		<effectRange>1400</effectRange>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>2000</hitTime>
-		<isDebuff>true</isDebuff>
-		<lvlBonusRate>20</lvlBonusRate>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>99</magicLevel>
-		<mpConsume>1</mpConsume>
-		<trait>PARALYZE</trait>
-	</skill>
-	<skill id="19092" toLevel="2" name="Chat Prohibited">
-		<!-- Level 1: Chatting is restricted. -->
-		<!-- Level 2: Teleports party members to a nearby village to safe area. -->
-		<icon>
-			<value level="1">icon.skill1170</value>
-			<value level="2">icon.skill10313</value>
-		</icon>
-		<operateType>A2</operateType>
-		<targetType>ENEMY_ONLY</targetType>
-		<abnormalLevel>1</abnormalLevel>
-		<abnormalTime>1800</abnormalTime>
-		<abnormalType>PARALYZE</abnormalType>
-		<activateRate>100</activateRate>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<castRange>
-			<value level="1">900</value>
-			<value level="2">-1</value>
-		</castRange>
-		<coolTime>
-			<value level="1">500</value>
-			<value level="2">0</value>
-		</coolTime>
-		<effectPoint>
-			<value level="1">-700</value>
-			<value level="2">0</value>
-		</effectPoint>
-		<effectRange>1400</effectRange>
-		<hitCancelTime>0</hitCancelTime>
-		<hitTime>
-			<value level="1">2000</value>
-			<value level="2">1500</value>
-		</hitTime>
-		<isDebuff>
-			<value level="1">true</value>
-			<value level="2">false</value>
-		</isDebuff>
-		<isMagic>
-			<value level="1">0</value>
-			<value level="2">1</value>
-		</isMagic>
-		<lvlBonusRate>20</lvlBonusRate>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>99</magicLevel>
-		<mpConsume>
-			<value level="1">1</value>
-			<value level="2">2</value>
-		</mpConsume>
-		<reuseDelay>
-			<value level="1">0</value>
-			<value level="2">150000</value>
-		</reuseDelay>
-		<trait>PARALYZE</trait>
-		<conditions>
-			<condition name="OpCanEscape" />
-		</conditions>
-	</skill>
-	<skill id="19093" toLevel="1" name="Added Blow Quiver">
-		<!-- Chance of inflicting damage again upon shooting. -->
-		<icon>icon.skill0256</icon>
-		<operateType>T</operateType>
-		<targetType>NONE</targetType>
-		<hitTime>500</hitTime>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>97</magicLevel>
-		<mpConsume>1</mpConsume>
-		<reuseDelay>30000</reuseDelay>
-	</skill>
-	<skill id="19094" toLevel="1" name="Increased Damage Quiver">
-		<!-- Great damage occurs if critical occurs while shooting. -->
-		<icon>icon.skill0256</icon>
-		<operateType>T</operateType>
-		<targetType>NONE</targetType>
-		<hitTime>500</hitTime>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>97</magicLevel>
-		<mpConsume>1</mpConsume>
-		<reuseDelay>30000</reuseDelay>
-	</skill>
-	<skill id="19095" toLevel="1" name="Added Bleed Quiver">
-		<!-- Chance of inflicting bleed if critical occurs while shooting. -->
-		<icon>icon.skill0256</icon>
-		<operateType>T</operateType>
-		<targetType>NONE</targetType>
-		<hitTime>500</hitTime>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>97</magicLevel>
-		<mpConsume>1</mpConsume>
-		<reuseDelay>30000</reuseDelay>
-	</skill>
-	<skill id="19096" toLevel="1" name="Added Blow">
-		<icon>icon.skill0056</icon>
-		<operateType>A1</operateType>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<castRange>900</castRange>
-		<effectPoint>-2</effectPoint>
-		<effectRange>1500</effectRange>
-		<hitCancelTime>0</hitCancelTime>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>97</magicLevel>
-	</skill>
-	<skill id="19097" toLevel="1" name="Critical Target">
-		<icon>icon.skill0056</icon>
-		<operateType>A1</operateType>
-		<targetType>ENEMY</targetType>
-		<affectScope>SINGLE</affectScope>
-		<castRange>900</castRange>
-		<effectPoint>-2</effectPoint>
-		<effectRange>1500</effectRange>
-		<hitCancelTime>0</hitCancelTime>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>97</magicLevel>
-		<reuseDelay>10000</reuseDelay>
-	</skill>
-	<skill id="19098" toLevel="1" name="Bleed Target">
-		<!-- Consumes 100 HP per second for 15 seconds. -->
-		<icon>icon.skill0096</icon>
-		<operateType>A2</operateType>
-		<targetType>ENEMY</targetType>
-		<abnormalLevel>3</abnormalLevel>
-		<abnormalTime>20</abnormalTime>
-		<abnormalType>BLEEDING</abnormalType>
-		<abnormalVisualEffect>DOT_BLEEDING</abnormalVisualEffect>
-		<activateRate>100</activateRate>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>NONE</basicProperty>
-		<castRange>900</castRange>
-		<effectPoint>-2</effectPoint>
-		<effectRange>1500</effectRange>
-		<hitCancelTime>0</hitCancelTime>
-		<isDebuff>true</isDebuff>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>97</magicLevel>
-		<reuseDelay>10000</reuseDelay>
-		<trait>BLEED</trait>
-	</skill>
-	<skill id="19099" toLevel="1" name="GM's Authority">
-		<!-- Inflicts petrification on target for 60 minutes. -->
-		<icon>icon.skill0367</icon>
-		<operateType>A2</operateType>
-		<targetType>TARGET</targetType>
-		<abnormalLevel>7</abnormalLevel>
-		<abnormalTime>3600</abnormalTime>
-		<abnormalType>TURN_STONE</abnormalType>
-		<abnormalVisualEffect>FLESH_STONE</abnormalVisualEffect>
-		<affectScope>SINGLE</affectScope>
-		<basicProperty>MAGIC</basicProperty>
-		<castRange>900</castRange>
-		<effectRange>1100</effectRange>
-		<hitTime>500</hitTime>
-		<isDebuff>true</isDebuff>
-		<isMagic>2</isMagic>
-		<lvlBonusRate>30</lvlBonusRate>
-		<magicCriticalRate>5</magicCriticalRate>
-		<magicLevel>99</magicLevel>
-		<trait>TURN_STONE</trait>
 	</skill>
 </list>
