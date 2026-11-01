@@ -236,9 +236,12 @@ fn spiritshot_doubles_magic_damage_and_is_consumed() {
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
     let ss = start_hp - nvit(&world, npc_oid).cur_hp;
 
+    // `2 + (SHOTS_BONUS/100 − SPIRITSHOT_RESISTANCE/100)`, the resistance
+    // read with Java's default of 1: a bare weapon's 1/100 is taken straight
+    // back off.
     assert!(
-        (ss - base * 2.01).abs() < 1e-6,
-        "spiritshot is ×(2 + SHOTS_BONUS/100) ({ss} vs {base})"
+        (ss - base * 2.0).abs() < 1e-6,
+        "spiritshot is ×(2 + SHOTS_BONUS/100 − 1/100) ({ss} vs {base})"
     );
     assert!(
         !world

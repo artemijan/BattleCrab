@@ -7,6 +7,7 @@
 //! equivalent because the match was the last statement in the effect loop.
 
 use super::effects;
+use crate::game_loop::helpers::stat_value;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::npc::is_chest;
 use crate::game_loop::space::position;
@@ -15,6 +16,7 @@ use crate::model::components::skills::Buffs;
 use crate::model::components::stats::{CombatStats, Vitals};
 use crate::model::formulas;
 use crate::model::skill::Skill;
+use crate::model::stats::Stat;
 use crate::network::server_packets;
 use crate::world::World;
 
@@ -102,7 +104,13 @@ fn magic_damage_with(
         power + effects::skill_power_add(world, caster_oid),
         mcrit,
         crate::game_loop::combat::crit_damage_skill(world, caster_oid, target_oid, true),
-        formulas::magic::spiritshot_bonus(sps, bss, shots_bonus),
+        formulas::magic::spiritshot_bonus(
+            sps,
+            bss,
+            shots_bonus,
+            // `getValue(SPIRITSHOT_RESISTANCE, 1)` — default 1 here.
+            stat_value(world, target_oid, Stat::SpiritshotResistance, 1.0),
+        ),
         failure,
         // `randomMod` — Java multiplies a nuke by the caster's own random
         // damage spread exactly as it does a swing. Every class template
@@ -118,7 +126,11 @@ fn magic_damage_with(
     } else {
         0.0
     };
-    formulas::magic::finish_magic_dam(damage, crit_add)
+    let damage = damage + crit_add;
+    // Essence's AoE term sits between the crit add and the floor.
+    formulas::magic::finish_magic_dam(effects::aoe_damage(
+        world, caster_oid, target_oid, skill, damage,
+    ))
 }
 
 /// The `apply_skill_damage` tail all four [`magic_damage`] callers share: a
@@ -264,9 +276,7 @@ pub(super) fn magical_attack_range(
             _ => (formulas::physical::SHIELD_NONE, 0.0),
         }
     };
-    if shield != formulas::physical::SHIELD_NONE {
-        helpers::send_sm_bare_to_player(world, target_oid, sm_ids::SHIELD_DEFENSE_SUCCEEDED);
-    }
+    crate::game_loop::combat::send_shield_message(world, target_oid, shield);
     let damage = if shield == formulas::physical::SHIELD_PERFECT {
         1.0
     } else {
@@ -334,6 +344,7 @@ pub(super) fn magical_attack_mp(
         rate_roll,
         perfect_roll,
     );
+    crate::game_loop::combat::send_shield_message(world, target_oid, shield);
 
     // Java: `mcrit = _critical && Formulas.calcCrit(skill.getMagicCriticalRate(), …)`.
     // All four skills are `<isMagic>1</isMagic>`, and `calcCrit`'s
@@ -363,7 +374,12 @@ pub(super) fn magical_attack_mp(
                 },
             target_max_mp,
             power,
-            formulas::magic::mana_spiritshot_bonus(sps, bss, shots_bonus),
+            formulas::magic::mana_spiritshot_bonus(
+                sps,
+                bss,
+                shots_bonus,
+                stat_value(world, target_oid, Stat::SpiritshotResistance, 0.0),
+            ),
             failure,
             drain_crit,
             critical_limit,
@@ -541,6 +557,9 @@ pub(super) fn blow(
                 // `Stat.SHOTS_BONUS` — the enchant-scaled shot multiplier
                 // (`ShotsBonusFinalizer`), read live off the attacker.
                 crate::game_loop::combat::shots_bonus_of(world, caster_oid),
+                // Java's blow formula takes the target's **spiritshot**
+                // resistance off a soulshot.
+                stat_value(world, target_oid, Stat::SpiritshotResistance, 0.0),
                 // `cdMult` and `cdPatk` — the crit-damage block a dagger
                 // scales with. Without them Death Whisper and its family did
                 // nothing to a blow while working on ordinary swings.
@@ -560,7 +579,7 @@ pub(super) fn blow(
     // kept here (it stays in the RNG stream either way) and simply
     // has nothing to double.
     if let Some(cc) = critical_chance
-        && effects::roll_physical_skill_crit(world, caster_oid, cc)
+        && effects::roll_physical_skill_crit(world, caster_oid, target_oid, cc)
         && defence.is_some()
     {
         damage *= 2.0;
@@ -1235,7 +1254,7 @@ pub(super) fn energy_attack(
         base_defence,
         ignore_shield_defence,
     );
-    let crit = effects::roll_physical_skill_crit(world, caster_oid, critical_chance);
+    let crit = effects::roll_physical_skill_crit(world, caster_oid, target_oid, critical_chance);
     // `energyChargesBoost = 1 + (charge * 0.1)` — 10% bonus damage
     // per charge spent, the whole point of building Force first.
     let energy_charges_boost = 1.0 + charge as f64 * 0.1;
@@ -1255,6 +1274,7 @@ pub(super) fn energy_attack(
                 formulas::physical::skill_ss_mod(
                     ss,
                     crate::game_loop::combat::shots_bonus_of(world, caster_oid),
+                    crate::game_loop::combat::soulshot_resistance_of(world, target_oid),
                 ),
                 // Java's EnergyDamage has no ranged branch at all —
                 // its `weaponMod` is a flat 77.

@@ -209,7 +209,18 @@ pub(crate) fn apply_continuous_effects(
     //   the heal is cast on *someone else*. The instant heal is a separate
     //   (non-continuous) effect and always lands; it is the over-time half that
     //   rolls. Surprising, but it is what the formula says.
-    if caster_oid != target_oid && skill.activate_rate != -1 {
+    //
+    // Essence reads `traitMod` first and lets the always-land rates (`-1`,
+    // and anything above 99) through only when it is positive: a target
+    // **invulnerable** to the skill's trait falls through to the roll, where
+    // `finalRate` is 0, and resists even an effect that otherwise always lands.
+    let trait_mod = if caster_oid != target_oid {
+        calc_general_trait_bonus(world, caster_oid, target_oid, skill.trait_type, false)
+    } else {
+        1.0
+    };
+    let always_lands = trait_mod > 0.0 && (skill.activate_rate == -1 || skill.activate_rate > 99);
+    if caster_oid != target_oid && !always_lands {
         let target_level = creature_level(world, target_oid);
         // Java: `skill.isDebuff() ? target.getStat().getValue(RESIST_ABNORMAL_DEBUFF, 1) : 1`.
         let debuff_resist_mod = if skill.is_debuff {
@@ -230,7 +241,7 @@ pub(crate) fn apply_continuous_effects(
             // `calcEffectSuccess`'s `elementMod` — an elemental debuff lands
             // more easily on a target weak to its element.
             attribute_mod(world, caster_oid, target_oid, skill),
-            calc_general_trait_bonus(world, caster_oid, target_oid, skill.trait_type, false),
+            trait_mod,
             // The two `<basicProperty>` terms — a stat subtracted inside
             // `baseMod`, and the mesmerizing-debuff chain multiplied after the
             // clamp (G34 S2, `game_loop::stats::basic_property`).

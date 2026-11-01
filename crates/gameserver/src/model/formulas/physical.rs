@@ -225,6 +225,8 @@ pub fn calc_auto_attack_damage(
     ss: bool,
     // `Stat.SHOTS_BONUS` — `1 + weaponEnchant·0.007` (`ShotsBonusFinalizer`).
     shots_bonus: f64,
+    // The target's `getValue(SOULSHOT_RESISTANCE, 0)`.
+    soulshot_resistance: f64,
     is_ranged: bool,
     trait_bonus: f64,
     attribute_bonus: f64,
@@ -235,11 +237,13 @@ pub fn calc_auto_attack_damage(
         Position::Side => 0.05,
         Position::Back => 0.2,
     } * p_atk;
-    // `ssBonus = ss ? (ssBlessed ? 2.15 : 2) + SHOTS_BONUS / 100 : 1` —
-    // additive, and the stat is divided by 100 first, so a +10 weapon's 1.07
-    // is worth 0.0107 here. `ssBlessed` is always false: no item on this dist
-    // has a handler that charges `BLESSED_SOULSHOTS`.
-    let ss_bonus = if ss { 2.0 + (shots_bonus / 100.0) } else { 1.0 };
+    // `shotsBonus = SHOTS_BONUS / 100 − SOULSHOT_RESISTANCE / 100`;
+    // `ssBonus = ss ? (ssBlessed ? 4 : 2) + shotsBonus : 1` — additive, and
+    // both stats are divided by 100 first, so a +10 weapon's 1.07 is worth
+    // 0.0107 here. `ssBlessed` is always false: no item on this dist has a
+    // handler that charges `BLESSED_SOULSHOTS`.
+    let shots = (shots_bonus / 100.0) - (soulshot_resistance / 100.0);
+    let ss_bonus = if ss { 2.0 + shots } else { 1.0 };
     let weapon_mod = if is_ranged { 154.0 } else { 77.0 };
     let crit_mod = if crit {
         if is_ranged { 0.5 } else { 1.0 }
@@ -258,7 +262,8 @@ pub fn calc_auto_attack_damage(
 ///
 /// ```java
 /// final double physicalSkillRate = creature.getStat().getValue(Stat.CRITICAL_RATE_SKILL);
-/// final double physicalSkillRateFinal = physicalSkillRate * statBonus;
+/// final double defencePhysicalSkillCriticalRate = target.getStat().getValue(Stat.DEFENCE_PHYSICAL_SKILL_CRITICAL_RATE, 1) - 1;
+/// final double physicalSkillRateFinal = ((physicalSkillRate - target.getStat().getValue(Stat.DEFENCE_PHYSICAL_SKILL_CRITICAL_RATE_ADD, 0)) * statBonus) * (1 - Math.min(0.8, defencePhysicalSkillCriticalRate));
 /// return MathUtil.clamp((((baseRate / 100) + 1) * physicalSkillRateFinal) * balanceMod, 30, PlayerConfig.MAX_PSKILLCRIT_RATE) > Rnd.get(1000);
 /// ```
 ///
@@ -267,14 +272,24 @@ pub fn calc_auto_attack_damage(
 /// (`PSkillCritRateFinalizer`, which already carries one STR bonus — this
 /// multiplies a second in through `stat_bonus`). Rolled on the 1000 scale and
 /// clamped to `[30, MaxPSkillCritRate]`.
+///
+/// Essence adds the defender's side, the same shape as the auto-attack one:
+/// `_ADD` comes off the rate before the stat bonus, and the rate stat strips
+/// `min(0.8, value − 1)`.
 pub fn calc_physical_skill_crit(
     base_rate: f64,
     skill_crit_rate: f64,
     stat_bonus: f64,
+    // `target.getValue(DEFENCE_PHYSICAL_SKILL_CRITICAL_RATE, 1)`.
+    defence_rate: f64,
+    // `target.getValue(DEFENCE_PHYSICAL_SKILL_CRITICAL_RATE_ADD, 0)`.
+    defence_add: f64,
     max_rate: f64,
     roll: i32,
 ) -> bool {
-    (((base_rate / 100.0) + 1.0) * skill_crit_rate * stat_bonus).clamp(30.0, max_rate) > roll as f64
+    let rate =
+        ((skill_crit_rate - defence_add) * stat_bonus) * (1.0 - (defence_rate - 1.0).min(0.8));
+    (((base_rate / 100.0) + 1.0) * rate).clamp(30.0, max_rate) > roll as f64
 }
 
 /// The soulshot multiplier of the `PhysicalDamage` family (`PhysicalDamage`,
@@ -282,15 +297,16 @@ pub fn calc_physical_skill_crit(
 /// `PhysicalSoulDamage`):
 ///
 /// ```java
-/// if (effector.isChargedShot(ShotType.SOULSHOTS)) ssmod = Math.max(1, (2 + (SHOTS_BONUS / 100)));
-/// else if (effector.isChargedShot(ShotType.BLESSED_SOULSHOTS)) ssmod = Math.max(1, (4 + (SHOTS_BONUS / 100)));
+/// if (effector.isChargedShot(ShotType.SOULSHOTS)) ssmod = Math.max(1, (2 + (SHOTS_BONUS / 100)) - (effected.SOULSHOT_RESISTANCE(0) / 100));
+/// else if (effector.isChargedShot(ShotType.BLESSED_SOULSHOTS)) ssmod = Math.max(1, (4 + (SHOTS_BONUS / 100)) - (effected.SOULSHOT_RESISTANCE(0) / 100));
 /// ```
 ///
 /// Only the first arm is reachable: no item on this dist has a handler that
-/// charges `BLESSED_SOULSHOTS`.
-pub fn skill_ss_mod(ss: bool, shots_bonus: f64) -> f64 {
+/// charges `BLESSED_SOULSHOTS`. `soulshot_resistance` is the target's
+/// `getValue(SOULSHOT_RESISTANCE, 0)`.
+pub fn skill_ss_mod(ss: bool, shots_bonus: f64, soulshot_resistance: f64) -> f64 {
     if ss {
-        (2.0 + (shots_bonus / 100.0)).max(1.0)
+        ((2.0 + (shots_bonus / 100.0)) - (soulshot_resistance / 100.0)).max(1.0)
     } else {
         1.0
     }
@@ -393,6 +409,10 @@ pub fn calc_blow_damage(
     ss: bool,
     // `Stat.SHOTS_BONUS` (`ShotsBonusFinalizer`).
     shots_bonus: f64,
+    // The target's `getValue(SPIRITSHOT_RESISTANCE, 0)` — Java's blow formula
+    // reads the *spiritshot* resistance for a soulshot, and that is ported as
+    // written.
+    spiritshot_resistance: f64,
     cd: BlowCritDamage,
 ) -> f64 {
     let is_pos = match position {
@@ -401,8 +421,12 @@ pub fn calc_blow_damage(
         Position::Front => 0.0,
     };
     let sum = power + p_atk;
-    // `ssmod = ss ? (2 + (SHOTS_BONUS / 100)) : 1`.
-    let ss_mod = if ss { 2.0 + (shots_bonus / 100.0) } else { 1.0 };
+    // `ssmod = ss ? (2 + (SHOTS_BONUS / 100)) - (SPIRITSHOT_RESISTANCE / 100) : 1`.
+    let ss_mod = if ss {
+        (2.0 + (shots_bonus / 100.0)) - (spiritshot_resistance / 100.0)
+    } else {
+        1.0
+    };
     let base_mod = (77.0 * ((sum * 0.666) + (is_pos * sum * random_mul) + (6.0 * cd.p_atk_add)))
         / p_def.max(1.0);
     (base_mod * ss_mod * cd.mult * random_mul).max(0.0)
@@ -502,6 +526,7 @@ mod tests {
                 CritDamage::default(),
                 false,
                 1.0,
+                0.0,
                 false,
                 1.0,
                 1.0,
@@ -520,6 +545,7 @@ mod tests {
                 CritDamage::default(),
                 false,
                 1.0,
+                0.0,
                 false,
                 1.0,
                 1.0,
@@ -538,6 +564,7 @@ mod tests {
                 CritDamage::default(),
                 false,
                 1.0,
+                0.0,
                 false,
                 1.0,
                 1.0,
@@ -557,6 +584,7 @@ mod tests {
                 CritDamage::default(),
                 true,
                 1.0,
+                0.0,
                 false,
                 1.0,
                 1.0,
@@ -576,6 +604,7 @@ mod tests {
                 CritDamage::default(),
                 true,
                 1.07,
+                0.0,
                 false,
                 1.0,
                 1.0,
@@ -595,6 +624,7 @@ mod tests {
                 CritDamage::default(),
                 false,
                 1.0,
+                0.0,
                 false,
                 1.0,
                 1.0,
@@ -613,6 +643,7 @@ mod tests {
                 CritDamage::default(),
                 false,
                 1.0,
+                0.0,
                 false,
                 1.0,
                 1.0,
@@ -687,7 +718,7 @@ mod tests {
                 1.0,
                 false,
                 2.0,
-                skill_ss_mod(true, 1.0),
+                skill_ss_mod(true, 1.0, 0.0),
                 false,
             ) - base * 2.01)
                 .abs()
@@ -735,24 +766,100 @@ mod tests {
     #[test]
     fn physical_skill_crit_rate_and_clamps() {
         // 1.5 · 200 · 1.5 = 450: roll 449 crits, 450 doesn't.
-        assert!(calc_physical_skill_crit(50.0, 200.0, 1.5, 2000.0, 449));
-        assert!(!calc_physical_skill_crit(50.0, 200.0, 1.5, 2000.0, 450));
+        assert!(calc_physical_skill_crit(
+            50.0, 200.0, 1.5, 1.0, 0.0, 2000.0, 449
+        ));
+        assert!(!calc_physical_skill_crit(
+            50.0, 200.0, 1.5, 1.0, 0.0, 2000.0, 450
+        ));
         // An unbuffed caster — base 5 × STR bonus 1.3 in the stat, × 1.3 again
         // here, × 1.1 for criticalChance 10 — sits at 9.3, under the 30 floor.
-        assert!(calc_physical_skill_crit(10.0, 6.5, 1.3, 2000.0, 29));
-        assert!(!calc_physical_skill_crit(10.0, 6.5, 1.3, 2000.0, 30));
+        assert!(calc_physical_skill_crit(
+            10.0, 6.5, 1.3, 1.0, 0.0, 2000.0, 29
+        ));
+        assert!(!calc_physical_skill_crit(
+            10.0, 6.5, 1.3, 1.0, 0.0, 2000.0, 30
+        ));
         // The cap binds a configured ceiling below the roll's range.
-        assert!(!calc_physical_skill_crit(100.0, 1000.0, 1.0, 400.0, 400));
-        assert!(calc_physical_skill_crit(100.0, 1000.0, 1.0, 400.0, 399));
+        assert!(!calc_physical_skill_crit(
+            100.0, 1000.0, 1.0, 1.0, 0.0, 400.0, 400
+        ));
+        assert!(calc_physical_skill_crit(
+            100.0, 1000.0, 1.0, 1.0, 0.0, 400.0, 399
+        ));
     }
 
     /// `PhysicalDamage`'s `ssmod`: `max(1, 2 + SHOTS_BONUS/100)` with a
     /// soulshot, 1 without.
     #[test]
     fn skill_soulshot_mod_is_additive() {
-        assert_eq!(skill_ss_mod(false, 1.07), 1.0);
-        assert!((skill_ss_mod(true, 1.0) - 2.01).abs() < 1e-12);
-        assert!((skill_ss_mod(true, 1.07) - 2.0107).abs() < 1e-12);
+        assert_eq!(skill_ss_mod(false, 1.07, 0.0), 1.0);
+        assert!((skill_ss_mod(true, 1.0, 0.0) - 2.01).abs() < 1e-12);
+        assert!((skill_ss_mod(true, 1.07, 0.0) - 2.0107).abs() < 1e-12);
+    }
+
+    /// Essence's shot resistances, `/ 100` off the shot like `SHOTS_BONUS`
+    /// goes on: a soulshot swing and skill lose the target's
+    /// `SOULSHOT_RESISTANCE`, a blow its `SPIRITSHOT_RESISTANCE` (Java's own
+    /// pick). The skill `ssmod` keeps its `max(1, …)`.
+    #[test]
+    fn shot_resistances_come_off_the_soulshot() {
+        assert!((skill_ss_mod(true, 1.0, 35.0) - 1.66).abs() < 1e-12);
+        assert!((skill_ss_mod(true, 1.0, -99.9) - 3.009).abs() < 1e-12);
+        assert_eq!(skill_ss_mod(true, 1.0, 500.0), 1.0);
+        assert_eq!(skill_ss_mod(false, 1.0, -99.9), 1.0);
+        let swing = |resist: f64| {
+            calc_auto_attack_damage(
+                100.0,
+                1.0,
+                Position::Front,
+                50.0,
+                false,
+                CritDamage::default(),
+                true,
+                1.0,
+                resist,
+                false,
+                1.0,
+                1.0,
+                1.0,
+            )
+        };
+        assert!((swing(35.0) - 154.0 * 1.66).abs() < 1e-9);
+        let blow = |resist: f64| {
+            calc_blow_damage(
+                100.0,
+                50.0,
+                60.0,
+                Position::Front,
+                1.0,
+                true,
+                1.0,
+                resist,
+                BlowCritDamage::default(),
+            )
+        };
+        assert!((blow(35.0) - blow(0.0) / 2.01 * 1.66).abs() < 1e-9);
+    }
+
+    /// The defender's physical-skill crit defence: `_ADD` comes off the rate
+    /// before the stat bonus, the rate stat strips `min(0.8, value − 1)`.
+    #[test]
+    fn physical_skill_crit_reads_the_defenders_reduction() {
+        // ((200 − 20) · 1.5) · 0.7 = 189.
+        assert!(calc_physical_skill_crit(
+            0.0, 200.0, 1.5, 1.3, 20.0, 2000.0, 188
+        ));
+        assert!(!calc_physical_skill_crit(
+            0.0, 200.0, 1.5, 1.3, 20.0, 2000.0, 189
+        ));
+        // Never more than 80 %: (200 · 1) · 0.2 = 40.
+        assert!(calc_physical_skill_crit(
+            0.0, 200.0, 1.0, 3.0, 0.0, 2000.0, 39
+        ));
+        assert!(!calc_physical_skill_crit(
+            0.0, 200.0, 1.0, 3.0, 0.0, 2000.0, 40
+        ));
     }
 
     /// `calcCritDamage`: `1 + critDmg · max(0.2, 2 − defCritDmg)`; and
@@ -787,6 +894,7 @@ mod tests {
             1.0,
             false,
             1.0,
+            0.0,
             BlowCritDamage::default(),
         );
         assert!((front - (77.0 * (150.0 * 0.666) / 60.0)).abs() < 1e-9);
@@ -799,6 +907,7 @@ mod tests {
             1.0,
             false,
             1.0,
+            0.0,
             BlowCritDamage::default(),
         );
         assert!((back - (77.0 * ((150.0 * 0.666) + (0.2 * 150.0)) / 60.0)).abs() < 1e-9);
@@ -812,6 +921,7 @@ mod tests {
                 1.0,
                 true,
                 1.0,
+                0.0,
                 BlowCritDamage::default(),
             ) - front * 2.01)
                 .abs()
@@ -827,6 +937,7 @@ mod tests {
                 1.0,
                 false,
                 1.0,
+                0.0,
                 BlowCritDamage::default(),
             )
             .is_finite()

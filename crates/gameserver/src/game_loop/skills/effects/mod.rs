@@ -363,6 +363,30 @@ pub(crate) fn clear_charges(world: &mut World, player_oid: i32) {
     }
 }
 
+/// [`formulas::aoe_damage`] at Java's gate, `skill.hasNegativeEffect() &&
+/// skill.getAffectLimit() > 0` — `getAffectLimit()` **rolls** (`min +
+/// Rnd.get(max)`), so a `0-N` limit can come up 0 and skip the term, and the
+/// roll is spent only once the skill is known to be offensive.
+pub(crate) fn aoe_damage(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+    damage: f64,
+) -> f64 {
+    use crate::game_loop::helpers::{stat_mul, stat_value};
+    use crate::model::stats::Stat;
+    if !skill.is_bad() || skill.affect_limit(|n| world.roll(n)) <= 0 {
+        return damage;
+    }
+    formulas::aoe_damage(
+        damage,
+        stat_mul(world, caster_oid, Stat::AreaOfEffectDamageModify),
+        stat_value(world, target_oid, Stat::AreaOfEffectDamageDefence, 0.0),
+        stat_value(world, target_oid, Stat::AreaOfEffectDamageDefenceAdd, 0.0),
+    )
+}
+
 pub(crate) fn apply_skill_effects(
     world: &mut World,
     caster_oid: i32,
@@ -383,6 +407,9 @@ pub(crate) fn apply_skill_effects(
         crate::game_loop::combat::defence_magic_crit_rate(world, target_oid);
     let mcrit = skill.magic_type == 1
         && formulas::magic::calc_magic_crit(
+            // `skill.getMagicCriticalRate()`, which every magic handler
+            // passes as `calcCrit`'s `baseRate`.
+            skill.magic_critical_rate,
             m_crit_rate,
             skill.is_bad(),
             def_m_crit_rate,

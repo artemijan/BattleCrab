@@ -371,9 +371,10 @@ pub mod sm_ids {
     pub const THE_CORPSE_IS_TOO_OLD_THE_SKILL_CANNOT_BE_USED: i16 = 1247;
     /// `Player.onActionRequest` — the spawn-protection window ending.
     pub const YOU_ARE_NO_LONGER_PROTECTED_FROM_AGGRESSIVE_MONSTERS: i16 = 3108;
-    /// "Your shield defense has succeeded." (Interlude has no separate perfect-
-    /// block message; the perfect block reuses this.)
-    pub const SHIELD_DEFENSE_SUCCEEDED: i16 = 111;
+    /// `calcShldUse`'s two messages to a shielding player: a block, and a
+    /// perfect block.
+    pub const YOU_VE_BLOCKED_THE_ATTACK: i16 = 111;
+    pub const YOUR_EXCELLENT_SHIELD_DEFENSE_WAS_A_SUCCESS: i16 = 1281;
     pub const NOTHING_HAPPENED: i16 = 61;
     pub const CANNOT_SEE_TARGET: i16 = 181;
     /// "There are not enough necessary items to use the skill." — the reagent

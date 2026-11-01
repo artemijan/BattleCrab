@@ -58,28 +58,31 @@ pub fn calc_magic_dam(
     damage * if mcrit { crit_mul } else { 1.0 } * random_mul
 }
 
-/// `calcMagicDam`'s tail, after every multiplier: `damage += critMagicAdd;
-/// return Math.max(1, damage);` — `crit_add` is `calcCritDamageAdd`'s magic
-/// branch, already zero when the cast did not crit.
-pub fn finish_magic_dam(damage: f64, crit_add: f64) -> f64 {
-    (damage + crit_add).max(1.0)
+/// `calcMagicDam`'s `return Math.max(1, damage);`, after the crit add and
+/// Essence's AoE term (both the caller's: the AoE gate rolls).
+pub fn finish_magic_dam(damage: f64) -> f64 {
+    damage.max(1.0)
 }
 
 /// The spiritshot multiplier of `calcMagicDam`:
 ///
 /// ```java
-/// if (bss) shotsBonus = 4 + (attacker.getStat().getValue(Stat.SHOTS_BONUS) / 100);
-/// else if (sps) shotsBonus = 2 + (attacker.getStat().getValue(Stat.SHOTS_BONUS) / 100);
+/// if (bss) shotsBonus = 4 + ((SHOTS_BONUS / 100) - (target.getValue(SPIRITSHOT_RESISTANCE, 1) / 100));
+/// else if (sps) shotsBonus = 2 + ((SHOTS_BONUS / 100) - (target.getValue(SPIRITSHOT_RESISTANCE, 1) / 100));
 /// else shotsBonus = 1;
 /// ```
 ///
-/// Additive, and the stat is divided by 100 first — a +10 weapon's 1.07 adds
-/// 0.0107 to the flat 2 or 4.
-pub fn spiritshot_bonus(sps: bool, bss: bool, shots_bonus: f64) -> f64 {
+/// Additive, and the stats are divided by 100 first — a +10 weapon's 1.07 adds
+/// 0.0107 to the flat 2 or 4. `spiritshot_resistance` is the target's
+/// `getValue(SPIRITSHOT_RESISTANCE, 1)`: Java reads it with a default of **1**
+/// here (0 everywhere else), so a target with no resistance at all still takes
+/// 0.01 off the shot.
+pub fn spiritshot_bonus(sps: bool, bss: bool, shots_bonus: f64, spiritshot_resistance: f64) -> f64 {
+    let bonus = (shots_bonus / 100.0) - (spiritshot_resistance / 100.0);
     if bss {
-        4.0 + (shots_bonus / 100.0)
+        4.0 + bonus
     } else if sps {
-        2.0 + (shots_bonus / 100.0)
+        2.0 + bonus
     } else {
         1.0
     }
@@ -89,15 +92,21 @@ pub fn spiritshot_bonus(sps: bool, bss: bool, shots_bonus: f64) -> f64 {
 /// jewel where [`spiritshot_bonus`] does not:
 ///
 /// ```java
-/// final double shotsBonus = attacker.getStat().getValue(Stat.SHOTS_BONUS) / 100;
+/// final double shotsBonus = (SHOTS_BONUS / 100) - (target.getValue(SPIRITSHOT_RESISTANCE, 0) / 100);
 /// double sapphireBonus = attacker.isPlayer() && (activeShappireJewel != null) ? jewel.getBonus() : 0;
 /// mAtk *= bss ? 4 + (shotsBonus + sapphireBonus) : sps ? 2 + (shotsBonus + sapphireBonus) : 1;
 /// ```
 ///
 /// The sapphire term is 0 until brooch jewels can be worn (item skills).
-pub fn mana_spiritshot_bonus(sps: bool, bss: bool, shots_bonus: f64) -> f64 {
+/// `spiritshot_resistance` is the target's `getValue(SPIRITSHOT_RESISTANCE, 0)`.
+pub fn mana_spiritshot_bonus(
+    sps: bool,
+    bss: bool,
+    shots_bonus: f64,
+    spiritshot_resistance: f64,
+) -> f64 {
     let sapphire_bonus = 0.0;
-    let bonus = (shots_bonus / 100.0) + sapphire_bonus;
+    let bonus = ((shots_bonus / 100.0) - (spiritshot_resistance / 100.0)) + sapphire_bonus;
     if bss {
         4.0 + bonus
     } else if sps {
@@ -232,15 +241,21 @@ pub fn calc_magic_affected(m_atk: f64, defence: f64, gaussian: f64) -> bool {
 ///
 /// ```java
 /// final double magicRate = creature.getStat().getValue(Stat.MAGIC_CRITICAL_RATE);
-/// if ((target == null) || !skill.hasNegativeEffect()) return Math.min(magicRate, 320) > Rnd.get(1000);
+/// final double magicSkillBaseRateMod = (baseRate / 100) + 1;
+/// if ((target == null) || !skill.hasNegativeEffect()) return Math.min(magicRate * magicSkillBaseRateMod, 320) > Rnd.get(1000);
 /// final double defenceMagicCriticalRate = target.getStat().getValue(Stat.DEFENCE_MAGIC_CRITICAL_RATE, 1) - 1;
 /// double magicRateFinal = (magicRate - target.getStat().getValue(Stat.DEFENCE_MAGIC_CRITICAL_RATE_ADD, 0)) * (1 - Math.min(0.8, defenceMagicCriticalRate));
 /// if ((creature.getLevel() >= 78) || (target.getLevel() >= 78))
 /// {
 ///     magicRateFinal += Math.sqrt(creature.getLevel()) + ((creature.getLevel() - target.getLevel()) / 25);
 /// }
-/// return MathUtil.clamp(magicRateFinal * balanceMod, 30, PlayerConfig.MAX_MCRIT_RATE) > Rnd.get(1000);
+/// return Math.clamp((magicSkillBaseRateMod * magicRateFinal) * balanceMod, 30, PlayerConfig.MAX_MCRIT_RATE) > Rnd.get(1000);
 /// ```
+///
+/// `base_rate` is the skill's `<magicCriticalRate>` (Java's `baseRate`, the
+/// handlers pass `skill.getMagicCriticalRate()`): Essence turns it into a
+/// percentage on the caster's rate, so the dist's 5 and −5 are ×1.05 and
+/// ×0.95. The level term is added before that multiplier.
 ///
 /// `m_crit_rate` is the per-mille `CombatStats::m_crit_hit`; `roll` is
 /// `Rnd.get(1000)`. A skill with no negative effect still caps at 320‰ with
@@ -256,6 +271,7 @@ pub fn calc_magic_affected(m_atk: f64, defence: f64, gaussian: f64) -> bool {
 /// division; it is written out rather than dropped.
 #[allow(clippy::too_many_arguments)]
 pub fn calc_magic_crit(
+    base_rate: f64,
     m_crit_rate: f64,
     has_negative_effect: bool,
     // `target.getValue(DEFENCE_MAGIC_CRITICAL_RATE, 1)` — `1 · mul + add`.
@@ -268,14 +284,15 @@ pub fn calc_magic_crit(
     max_rate: f64,
     roll: i32,
 ) -> bool {
+    let base_rate_mod = (base_rate / 100.0) + 1.0;
     if !has_negative_effect {
-        return m_crit_rate.min(320.0) > roll as f64;
+        return (m_crit_rate * base_rate_mod).min(320.0) > roll as f64;
     }
     let mut rate = (m_crit_rate - defence_add) * (1.0 - (defence_rate - 1.0).min(0.8));
     if caster_level >= 78 || target_level >= 78 {
         rate += f64::from(caster_level).sqrt() + f64::from((caster_level - target_level) / 25);
     }
-    rate.clamp(30.0, max_rate) > roll as f64
+    (base_rate_mod * rate).clamp(30.0, max_rate) > roll as f64
 }
 
 /// Inputs to [`calc_magic_success_rate`] — one field per term of Java's
@@ -396,8 +413,8 @@ mod tests {
         let crit = calc_magic_dam(100.0, 60.0, 12.0, true, 2.0, 1.0, none, 1.0);
         assert!((crit - 308.0).abs() < 1e-9);
         // Spiritshot: ×(2 + SHOTS_BONUS/100); blessed: ×(4 + SHOTS_BONUS/100).
-        let sps = spiritshot_bonus(true, false, 1.0);
-        let bss = spiritshot_bonus(false, true, 1.0);
+        let sps = spiritshot_bonus(true, false, 1.0, 0.0);
+        let bss = spiritshot_bonus(false, true, 1.0, 0.0);
         assert!((sps - 2.01).abs() < 1e-12 && (bss - 4.01).abs() < 1e-12);
         assert!(
             (calc_magic_dam(100.0, 60.0, 12.0, false, 2.0, sps, none, 1.0) - 154.0 * 2.01).abs()
@@ -407,19 +424,59 @@ mod tests {
             (calc_magic_dam(100.0, 60.0, 12.0, false, 2.0, bss, none, 1.0) - 154.0 * 4.01).abs()
                 < 1e-9
         );
-        assert_eq!(spiritshot_bonus(false, false, 1.07), 1.0);
+        assert_eq!(spiritshot_bonus(false, false, 1.07, 0.0), 1.0);
         // Blessed wins when both flags are up.
-        assert!((spiritshot_bonus(true, true, 1.07) - 4.0107).abs() < 1e-12);
+        assert!((spiritshot_bonus(true, true, 1.07, 0.0) - 4.0107).abs() < 1e-12);
         // `calcManaDam` adds the same `SHOTS_BONUS/100` (the sapphire term is 0).
-        assert!((mana_spiritshot_bonus(true, false, 1.07) - 2.0107).abs() < 1e-12);
+        assert!((mana_spiritshot_bonus(true, false, 1.07, 0.0) - 2.0107).abs() < 1e-12);
     }
 
-    /// `calcMagicDam`'s tail: `damage += critMagicAdd; return Math.max(1,
-    /// damage);`.
+    /// Essence takes the target's `SPIRITSHOT_RESISTANCE / 100` off the shot —
+    /// read with a default of 1 in `calcMagicDam` (so 0.01 comes off even with
+    /// no resistance) and 0 in `calcManaDam`. The dist's resistances are
+    /// negative, which raises the shot.
     #[test]
-    fn magic_dam_adds_the_crit_add_and_floors_at_one() {
-        assert_eq!(finish_magic_dam(100.0, 25.0), 125.0);
-        assert_eq!(finish_magic_dam(0.4, 0.0), 1.0);
+    fn spiritshot_resistance_comes_off_the_shot() {
+        assert!((spiritshot_bonus(true, false, 1.0, 1.0) - 2.0).abs() < 1e-12);
+        assert!((spiritshot_bonus(false, true, 1.0, 40.0) - 3.61).abs() < 1e-12);
+        assert!((spiritshot_bonus(true, false, 1.0, -99.9) - 3.009).abs() < 1e-12);
+        assert_eq!(spiritshot_bonus(false, false, 1.0, 40.0), 1.0);
+        assert!((mana_spiritshot_bonus(true, false, 1.0, 30.0) - 1.71).abs() < 1e-12);
+    }
+
+    /// `<magicCriticalRate>` scales the caster's rate by `rate / 100 + 1` on
+    /// both arms — ahead of the 320 cap on a harmless skill, and ahead of the
+    /// `[30, MaxMCritRate]` clamp on an offensive one.
+    #[test]
+    fn magic_critical_rate_scales_the_casters_rate() {
+        // 100 · 1.05 = 105.
+        assert!(calc_magic_crit(
+            5.0, 100.0, false, 1.0, 0.0, 40, 40, 200.0, 104
+        ));
+        assert!(!calc_magic_crit(
+            5.0, 100.0, false, 1.0, 0.0, 40, 40, 200.0, 105
+        ));
+        // 100 · 0.95 = 95.
+        assert!(calc_magic_crit(
+            -5.0, 100.0, true, 1.0, 0.0, 40, 40, 200.0, 94
+        ));
+        assert!(!calc_magic_crit(
+            -5.0, 100.0, true, 1.0, 0.0, 40, 40, 200.0, 95
+        ));
+        // The level term is inside the multiplier: (100 + √81 + 0) · 1.05 = 114.45.
+        assert!(calc_magic_crit(
+            5.0, 100.0, true, 1.0, 0.0, 81, 81, 200.0, 114
+        ));
+        assert!(!calc_magic_crit(
+            5.0, 100.0, true, 1.0, 0.0, 81, 81, 200.0, 115
+        ));
+    }
+
+    /// `calcMagicDam`'s tail: `return Math.max(1, damage);`.
+    #[test]
+    fn magic_dam_floors_at_one() {
+        assert_eq!(finish_magic_dam(125.0), 125.0);
+        assert_eq!(finish_magic_dam(0.4), 1.0);
     }
 
     /// mDef is floored at 1 so a zero-defence target can't divide by zero.
@@ -581,8 +638,9 @@ mod tests {
     /// (`rate > roll`).
     #[test]
     fn magic_crit_caps_and_thresholds() {
-        let roll =
-            |rate: f64, bad: bool, r: i32| calc_magic_crit(rate, bad, 1.0, 0.0, 40, 40, 200.0, r);
+        let roll = |rate: f64, bad: bool, r: i32| {
+            calc_magic_crit(0.0, rate, bad, 1.0, 0.0, 40, 40, 200.0, r)
+        };
         assert!(roll(1000.0, false, 319));
         assert!(!roll(1000.0, false, 320));
         assert!(!roll(0.0, false, 0));
@@ -598,11 +656,19 @@ mod tests {
     #[test]
     fn magic_crit_reads_the_defenders_reduction() {
         // 100 · (1 − 0.5) = 50.
-        assert!(calc_magic_crit(100.0, true, 1.5, 0.0, 40, 40, 200.0, 49));
-        assert!(!calc_magic_crit(100.0, true, 1.5, 0.0, 40, 40, 200.0, 50));
+        assert!(calc_magic_crit(
+            0.0, 100.0, true, 1.5, 0.0, 40, 40, 200.0, 49
+        ));
+        assert!(!calc_magic_crit(
+            0.0, 100.0, true, 1.5, 0.0, 40, 40, 200.0, 50
+        ));
         // (100 − 20) · 1 = 80.
-        assert!(calc_magic_crit(100.0, true, 1.0, 20.0, 40, 40, 200.0, 79));
-        assert!(!calc_magic_crit(100.0, true, 1.0, 20.0, 40, 40, 200.0, 80));
+        assert!(calc_magic_crit(
+            0.0, 100.0, true, 1.0, 20.0, 40, 40, 200.0, 79
+        ));
+        assert!(!calc_magic_crit(
+            0.0, 100.0, true, 1.0, 20.0, 40, 40, 200.0, 80
+        ));
     }
 
     /// The level term fires when **either** side is 78+: `+ √level + (level −
@@ -611,12 +677,22 @@ mod tests {
     #[test]
     fn magic_crit_level_term() {
         // 100 + √81 + 3/25 = 109.
-        assert!(calc_magic_crit(100.0, true, 1.0, 0.0, 81, 78, 200.0, 108));
-        assert!(!calc_magic_crit(100.0, true, 1.0, 0.0, 81, 78, 200.0, 109));
+        assert!(calc_magic_crit(
+            0.0, 100.0, true, 1.0, 0.0, 81, 78, 200.0, 108
+        ));
+        assert!(!calc_magic_crit(
+            0.0, 100.0, true, 1.0, 0.0, 81, 78, 200.0, 109
+        ));
         // Only the target is 78: 100 + √40 + (−38/25 → −1) = 105.32.
-        assert!(calc_magic_crit(100.0, true, 1.0, 0.0, 40, 78, 200.0, 105));
-        assert!(!calc_magic_crit(100.0, true, 1.0, 0.0, 40, 78, 200.0, 106));
+        assert!(calc_magic_crit(
+            0.0, 100.0, true, 1.0, 0.0, 40, 78, 200.0, 105
+        ));
+        assert!(!calc_magic_crit(
+            0.0, 100.0, true, 1.0, 0.0, 40, 78, 200.0, 106
+        ));
         // The cap still binds: 1000 at level 80 stays 200.
-        assert!(!calc_magic_crit(1000.0, true, 1.0, 0.0, 80, 80, 200.0, 200));
+        assert!(!calc_magic_crit(
+            0.0, 1000.0, true, 1.0, 0.0, 80, 80, 200.0, 200
+        ));
     }
 }

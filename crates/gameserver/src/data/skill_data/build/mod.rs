@@ -283,6 +283,7 @@ pub(crate) fn build_skill(
             magic_type: get_i("isMagic", 0),
             static_reuse: value_at(values, "staticReuse", level) == Some("true"),
             magic_level: get_i("magicLevel", 0),
+            magic_critical_rate: get_f("magicCriticalRate", 0.0),
             activate_rate: get_i("activateRate", -1),
             lvl_bonus_rate: get_i("lvlBonusRate", 0),
             effect_point: get_i("effectPoint", 0),

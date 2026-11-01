@@ -429,6 +429,19 @@ fn move_type_evasion_bonus(world: &World, object_id: i32) -> i32 {
     mods.move_type_value(crate::model::stats::Stat::EvasionRate, move_type) as i32
 }
 
+/// `calcShldUse`'s `sendSysMsg` tail: a shielding **player** hears that the
+/// block landed, with its own line for a perfect block. Java's two-argument
+/// overload sends it from every caller, skills included.
+pub(crate) fn send_shield_message(world: &mut World, target_oid: i32, shield: u8) {
+    use crate::network::server_packets::sm_ids;
+    let id = match shield {
+        formulas::physical::SHIELD_SUCCEED => sm_ids::YOU_VE_BLOCKED_THE_ATTACK,
+        formulas::physical::SHIELD_PERFECT => sm_ids::YOUR_EXCELLENT_SHIELD_DEFENSE_WAS_A_SUCCESS,
+        _ => return,
+    };
+    crate::game_loop::helpers::send_sm_bare_to_player(world, target_oid, id);
+}
+
 /// A creature's shield block stats: `(shieldDef, shieldRate×CON, conBonus)`.
 /// Only players carry an inventory/shield here; NPCs return no shield with a
 /// neutral CON bonus.
@@ -488,6 +501,17 @@ pub(crate) fn shots_bonus_of(world: &World, object_id: i32) -> f64 {
         .objects
         .get_component::<CombatStats>(&object_id)
         .map_or(1.0, |cs| cs.shots_bonus())
+}
+
+/// The target's `getValue(SOULSHOT_RESISTANCE, 0)` — Essence takes it off
+/// every soulshot multiplier, `/ 100` like `SHOTS_BONUS`.
+pub(crate) fn soulshot_resistance_of(world: &World, target_oid: i32) -> f64 {
+    crate::game_loop::helpers::stat_value(
+        world,
+        target_oid,
+        crate::model::stats::Stat::SoulshotResistance,
+        0.0,
+    )
 }
 
 /// 2D center-to-center distance between two combat actors.

@@ -55,12 +55,16 @@ pub(crate) fn caster_str_bonus(world: &World, oid: i32) -> f64 {
 
 /// `Formulas.calcCrit(criticalChance, caster, target, skill)` for a physical
 /// skill, rolled here: the caster's finalized `CRITICAL_RATE_SKILL`, its STR
-/// bonus, and `MaxPSkillCritRate`, against `Rnd.get(1000)`.
+/// bonus, the target's physical-skill crit defence, and `MaxPSkillCritRate`,
+/// against `Rnd.get(1000)`.
 pub(crate) fn roll_physical_skill_crit(
     world: &mut World,
     caster_oid: i32,
+    target_oid: i32,
     critical_chance: f64,
 ) -> bool {
+    use crate::game_loop::helpers::stat_value;
+    use crate::model::stats::Stat;
     let skill_crit_rate = world
         .objects
         .get_component::<crate::model::components::stats::CombatStats>(&caster_oid)
@@ -71,6 +75,20 @@ pub(crate) fn roll_physical_skill_crit(
         critical_chance,
         skill_crit_rate,
         str_bonus,
+        // The target's `DEFENCE_PHYSICAL_SKILL_CRITICAL_RATE` (default 1)
+        // and `_ADD` (default 0).
+        stat_value(
+            world,
+            target_oid,
+            Stat::DefencePhysicalSkillCriticalRate,
+            1.0,
+        ),
+        stat_value(
+            world,
+            target_oid,
+            Stat::DefencePhysicalSkillCriticalRateAdd,
+            0.0,
+        ),
         max_rate,
         world.roll(1000),
     )

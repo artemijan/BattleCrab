@@ -438,6 +438,30 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     enchant table; the pistol attack itself (Java's `doAttack` and ammunition
     branches, `Inventory` ammo slot) is not ported yet and is left with the
     Sylph class work in E7.
+  - Done (`Formulas` deltas): the target's `SOULSHOT_RESISTANCE` comes off
+    every soulshot multiplier (swings and the `PhysicalDamage` family) and
+    `SPIRITSHOT_RESISTANCE` off the spiritshot (default 1 in `calcMagicDam`,
+    0 in `calcManaDam`) and, as Java writes it, off a blow's soulshot. The AoE
+    term (`AREA_OF_EFFECT_DAMAGE_MODIFY` less `_DEFENCE`, floored at 0.01,
+    then `_DEFENCE_ADD` off the top) applies after the crit add in
+    `calcMagicDam` and `PhysicalDamage`, gated on a bad skill whose rolled
+    `getAffectLimit()` is positive. The skill's `<magicCriticalRate>` is
+    parsed and scales the magic crit rate (`× (rate/100 + 1)`); the physical
+    skill crit reads the target's `DEFENCE_PHYSICAL_SKILL_CRITICAL_RATE`/
+    `_ADD`. `calcEffectSuccess` lets `activateRate −1` or above 99 through
+    unrolled only when `traitMod > 0`, so a trait-immune target resists those
+    too. The shield messages are `YOU_VE_BLOCKED_THE_ATTACK` (111) and, for a
+    perfect block, `YOUR_EXCELLENT_SHIELD_DEFENSE_WAS_A_SUCCESS` (1281), sent
+    from every `calcShldUse` site including the magic and physical skill
+    paths that sent none before. The PvP bonus has no dragon defence (R never
+    had it). `formula_parity` is re-transcribed for all of the above. Left
+    for E7, because they live in effect handlers: `DEFENCE_IGNORE_REMOVAL`
+    and `SHIELD_DEFENCE_IGNORE_REMOVAL`, `PhysicalDamage`'s
+    `repeatCount`/`chanceToRepeat`, the light/shadow soul split,
+    `DispelBySkillId` (`calcCancelSuccess(rate, caster, target)`) and
+    `AbnormalTimeChangeBySkillId`, which `calcEffectAbnormalTime` reads (one
+    skill, 47657). The elemental spirit crit and damage wait for the spirit
+    system (E9).
 
 ### E6 — Class transfer (1 week)
 - `ExRequestClassChange` 0x167, `ExRequestClassChangeVerifying` 0x168 and

@@ -19,3 +19,39 @@ pub mod magic;
 pub mod physical;
 pub mod progression;
 pub mod timing;
+
+/// Essence's AoE term, which `calcMagicDam` and the `PhysicalDamage` family
+/// apply last, after the crit add:
+///
+/// ```java
+/// if (skill.hasNegativeEffect() && (skill.getAffectLimit() > 0))
+/// {
+///     damage *= Math.max((attacker.getMul(AREA_OF_EFFECT_DAMAGE_MODIFY, 1) - target.getValue(AREA_OF_EFFECT_DAMAGE_DEFENCE, 0)), 0.01);
+///     damage -= target.getValue(AREA_OF_EFFECT_DAMAGE_DEFENCE_ADD, 0);
+/// }
+/// ```
+///
+/// The gate is the caller's; this is the arithmetic. The defence is
+/// subtracted from the attacker's multiplier rather than dividing it, and the
+/// flat add can take the hit below zero — the callers' `max(1, …)` floors it.
+pub fn aoe_damage(damage: f64, modify: f64, defence: f64, defence_add: f64) -> f64 {
+    damage * (modify - defence).max(0.01) - defence_add
+}
+
+#[cfg(test)]
+mod tests {
+    use super::aoe_damage;
+
+    /// The attacker's multiplier less the target's defence, floored at 0.01,
+    /// then the flat add off the top.
+    #[test]
+    fn aoe_damage_subtracts_defence_from_the_modifier() {
+        assert_eq!(aoe_damage(1000.0, 1.0, 0.0, 0.0), 1000.0);
+        assert!((aoe_damage(1000.0, 1.2, 0.3, 0.0) - 900.0).abs() < 1e-9);
+        assert!((aoe_damage(1000.0, 1.0, 0.3, 50.0) - 650.0).abs() < 1e-9);
+        // The floor: 1000 · 0.01 − 0.
+        assert!((aoe_damage(1000.0, 1.0, 5.0, 0.0) - 10.0).abs() < 1e-9);
+        // The add can take it below zero; the callers floor at 1.
+        assert!(aoe_damage(100.0, 1.0, 0.0, 500.0) < 0.0);
+    }
+}

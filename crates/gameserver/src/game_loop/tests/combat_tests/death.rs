@@ -67,6 +67,7 @@ fn melee_kill_rewards_and_decay() {
         formulas::physical::CritDamage::default(),
         false,
         1.0,
+        0.0,
         false,
         1.0,
         1.0,

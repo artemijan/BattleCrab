@@ -77,8 +77,9 @@ pub fn calc_atk_break(
 ///   so every class multiplier is 1.0 and the slip cannot be observed.
 /// - the raid `*_DEFENCE` terms are read off the **attacker**, not the target.
 ///
-/// The PvP arm's `dragonDefense` factor and both arms' `Math.max(0.05, …)`
-/// floor are applied by the caller, `effects::pvp_pve_bonus`.
+/// Both arms' `Math.max(0.05, …)` floor is applied by the caller,
+/// `effects::pvp_pve_bonus`. (Essence dropped Salvation's PvP `dragonDefense`
+/// factor along with dragon weapons.)
 #[allow(clippy::too_many_arguments)]
 pub fn calculate_pvp_pve_bonus(
     attack_mul: f64,

@@ -47,14 +47,16 @@ pub(crate) fn defence_after_shield(
     // `attacker.getAttackType()` with no skill involved either way.
     let ranged = crate::game_loop::combat::ranged::attacker_is_ranged(world, attacker_oid);
     let (rate_roll, perfect_roll) = (world.roll(100), world.roll(100));
-    match formulas::physical::calc_shield_use(
+    let shield = formulas::physical::calc_shield_use(
         shield_rate,
         con_bonus,
         ranged,
         false,
         rate_roll,
         perfect_roll,
-    ) {
+    );
+    crate::game_loop::combat::send_shield_message(world, target_oid, shield);
+    match shield {
         formulas::physical::SHIELD_PERFECT => None,
         formulas::physical::SHIELD_SUCCEED => Some(base_defence + shield_def),
         _ => Some(base_defence),
@@ -780,7 +782,7 @@ pub(crate) fn physical_attack(
         base_defence,
         ignore_shield_defence,
     );
-    let crit = roll_physical_skill_crit(world, caster_oid, critical_chance);
+    let crit = roll_physical_skill_crit(world, caster_oid, target_oid, critical_chance);
     let rand_roll = if random_dmg > 0 {
         world.roll(2 * random_dmg + 1) - random_dmg
     } else {
@@ -833,6 +835,7 @@ pub(crate) fn physical_attack(
                 formulas::physical::skill_ss_mod(
                     ss,
                     crate::game_loop::combat::shots_bonus_of(world, caster_oid),
+                    crate::game_loop::combat::soulshot_resistance_of(world, target_oid),
                 ),
                 ranged,
             ) * abnormal_damage
@@ -860,7 +863,8 @@ pub(crate) fn physical_attack(
                     } else {
                         0.0
                     };
-                    damage + crit_add
+                    // Essence's AoE term, after the crit add.
+                    super::aoe_damage(world, caster_oid, target_oid, skill, damage + crit_add)
                 }
                 PhysicalSkill::HpLink => {
                     let v = world

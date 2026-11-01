@@ -202,3 +202,15 @@ pub(crate) fn stat_mul(world: &World, object_id: i32, stat: Stat) -> f64 {
         .and_then(|m| m.mul.get(&stat).copied())
         .unwrap_or(1.0)
 }
+
+/// Java `getValue(stat, base)` for a stat no finalizer reshapes —
+/// [`crate::model::stat_finalize::finalize`] over the creature's modifiers,
+/// `base` itself when it carries none.
+pub(crate) fn stat_value(world: &World, object_id: i32, stat: Stat, base: f64) -> f64 {
+    world
+        .objects
+        .get_component::<StatModifiers>(&object_id)
+        .map_or(base, |m| {
+            crate::model::stat_finalize::finalize(m, stat, base)
+        })
+}

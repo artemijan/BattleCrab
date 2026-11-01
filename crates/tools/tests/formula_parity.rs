@@ -102,6 +102,7 @@ mod java {
         c_atk_add: f64,
         ss: bool,
         shots_bonus: f64,
+        soulshot_resistance: f64,
         is_ranged: bool,
         trait_bonus: f64,
         attribute_bonus: f64,
@@ -114,9 +115,12 @@ mod java {
         } else {
             0.0
         };
+        // final double shotsBonus = (SHOTS_BONUS / 100) - (SOULSHOT_RESISTANCE(0) / 100);
+        // final double ssBonus = ss ? (ssBlessed ? 4 : 2) + shotsBonus : 1;
         // No item on this dist charges `BLESSED_SOULSHOTS` (none has a
         // handler for it), so `ssBlessed` is false.
-        let ss_bonus = if ss { 2.0 + shots_bonus / 100.0 } else { 1.0 };
+        let shots = (shots_bonus / 100.0) - (soulshot_resistance / 100.0);
+        let ss_bonus = if ss { 2.0 + shots } else { 1.0 };
         let prox_bonus = prox * p_atk;
         let weapon_mod = if is_ranged { 154.0 } else { 77.0 };
         let attack = (p_atk * random_damage) + prox_bonus;
@@ -142,8 +146,8 @@ mod java {
     /// final double critPSkillAdd = critical ? Formulas.calcCritDamageAdd(effector, effected, skill) : 0;
     /// double ssmod = 1;
     /// if (skill.useSoulShot()) {
-    ///     if (charged) ssmod = Math.max(1, (2 + (SHOTS_BONUS / 100)));
-    ///     else if (blessed) ssmod = Math.max(1, (4 + (SHOTS_BONUS / 100)));
+    ///     if (charged) ssmod = Math.max(1, (2 + (SHOTS_BONUS / 100)) - (effected.SOULSHOT_RESISTANCE(0) / 100));
+    ///     else if (blessed) ssmod = Math.max(1, (4 + (SHOTS_BONUS / 100)) - (effected.SOULSHOT_RESISTANCE(0) / 100));
     /// }
     /// final double baseMod = (weaponMod * ((attack * effector.getLevelMod()) + power + rangedBonus)) / defence;
     /// damage = baseMod * (hasAbnormalType ? _abnormalDamageMod : 1) * ssmod * critMod
@@ -152,7 +156,10 @@ mod java {
     /// damage *= effector.getStat().getValue(Stat.PHYSICAL_SKILL_POWER, 1);
     /// if (_races.contains(effected.getRace())) damage *= _raceModifier;
     /// damage += critPSkillAdd;
-    /// …
+    /// if (skill.hasNegativeEffect() && (skill.getAffectLimit() > 0)) {
+    ///     damage *= Math.max((effector.getMulValue(AREA_OF_EFFECT_DAMAGE_MODIFY, 1) - effected.getValue(AREA_OF_EFFECT_DAMAGE_DEFENCE, 0)), 0.01);
+    ///     damage -= effected.getValue(AREA_OF_EFFECT_DAMAGE_DEFENCE_ADD, 0);
+    /// }
     /// effector.doAttack(Math.max(1, damage), …);
     /// ```
     ///
@@ -176,8 +183,10 @@ mod java {
         crit_add: f64,
         ss: bool,
         shots_bonus: f64,
+        soulshot_resistance: f64,
         is_ranged: bool,
         mods: f64,
+        aoe: Option<(f64, f64, f64)>,
     ) -> f64 {
         let attack = p_atk * p_atk_mod;
         let defence = p_def * p_def_mod;
@@ -186,13 +195,20 @@ mod java {
         let crit_mod = if crit { crit_mul } else { 1.0 };
         let crit_p_skill_add = if crit { crit_add } else { 0.0 };
         let ss_mod = if ss {
-            f64::max(1.0, 2.0 + (shots_bonus / 100.0))
+            f64::max(
+                1.0,
+                (2.0 + (shots_bonus / 100.0)) - (soulshot_resistance / 100.0),
+            )
         } else {
             1.0
         };
         let base_mod = (weapon_mod * ((attack * level_mod) + power + ranged_bonus)) / defence;
         let mut damage = base_mod * ss_mod * crit_mod * random_mod * mods;
         damage += crit_p_skill_add;
+        if let Some((modify, aoe_defence, aoe_defence_add)) = aoe {
+            damage *= f64::max(modify - aoe_defence, 0.01);
+            damage -= aoe_defence_add;
+        }
         damage.max(1.0)
     }
 
@@ -200,8 +216,8 @@ mod java {
     ///
     /// ```java
     /// final double shotsBonus;
-    /// if (bss) shotsBonus = 4 + (attacker.getStat().getValue(Stat.SHOTS_BONUS) / 100);
-    /// else if (sps) shotsBonus = 2 + (attacker.getStat().getValue(Stat.SHOTS_BONUS) / 100);
+    /// if (bss) shotsBonus = 4 + ((SHOTS_BONUS / 100) - (target.getValue(SPIRITSHOT_RESISTANCE, 1) / 100));
+    /// else if (sps) shotsBonus = 2 + ((SHOTS_BONUS / 100) - (target.getValue(SPIRITSHOT_RESISTANCE, 1) / 100));
     /// else shotsBonus = 1;
     /// final double critMod = mcrit ? calcCritDamage(attacker, target, skill) : 1;
     /// final double critMagicAdd = mcrit ? calcCritDamageAdd(attacker, target, skill) : 0;
@@ -211,6 +227,10 @@ mod java {
     ///        * attributeMod * randomMod * pvpPveMod;
     /// damage *= attacker.getStat().getValue(Stat.MAGICAL_SKILL_POWER, 1);
     /// damage += critMagicAdd;
+    /// if (skill.hasNegativeEffect() && (skill.getAffectLimit() > 0)) {
+    ///     damage *= Math.max((attacker.getMul(AREA_OF_EFFECT_DAMAGE_MODIFY, 1) - target.getValue(AREA_OF_EFFECT_DAMAGE_DEFENCE, 0)), 0.01);
+    ///     damage -= target.getValue(AREA_OF_EFFECT_DAMAGE_DEFENCE_ADD, 0);
+    /// }
     /// return Math.max(1, damage);
     /// ```
     ///
@@ -228,14 +248,16 @@ mod java {
         sps: bool,
         bss: bool,
         shots_stat: f64,
+        spiritshot_resistance: f64,
         failure: u8,
         random_mod: f64,
         mods: f64,
+        aoe: Option<(f64, f64, f64)>,
     ) -> f64 {
         let shots_bonus = if bss {
-            4.0 + (shots_stat / 100.0)
+            4.0 + ((shots_stat / 100.0) - (spiritshot_resistance / 100.0))
         } else if sps {
-            2.0 + (shots_stat / 100.0)
+            2.0 + ((shots_stat / 100.0) - (spiritshot_resistance / 100.0))
         } else {
             1.0
         };
@@ -249,6 +271,10 @@ mod java {
         }
         damage = damage * crit_mod * random_mod * mods;
         damage += crit_magic_add;
+        if let Some((modify, aoe_defence, aoe_defence_add)) = aoe {
+            damage *= f64::max(modify - aoe_defence, 0.01);
+            damage -= aoe_defence_add;
+        }
         damage.max(1.0)
     }
 
@@ -258,7 +284,7 @@ mod java {
     /// final double cdMult = criticalMod * (((criticalPositionMod - 1) / 2) + 1) * (((criticalVulnMod - 1) / 2) + 1);
     /// final double cdPatk = (criticalAddMod + criticalAddVuln) * criticalSkillMod;   // criticalSkillMod = calcCritDamage(...)/2
     /// final double isPosition = position == BACK ? 0.2 : position == SIDE ? 0.05 : 0;
-    /// final double ssmod = ss ? (2 + (attacker.getStat().getValue(Stat.SHOTS_BONUS) / 100)) : 1;
+    /// final double ssmod = ss ? (2 + (attacker.getStat().getValue(Stat.SHOTS_BONUS) / 100)) - (target.getStat().getValue(Stat.SPIRITSHOT_RESISTANCE, 0) / 100) : 1;
     /// final double baseMod = (77 * (((skillPower + pAtk) * 0.666)
     ///                        + (isPosition * (skillPower + pAtk) * randomMod)
     ///                        + (6 * cdPatk))) / defence;
@@ -280,11 +306,16 @@ mod java {
         random_mod: f64,
         ss: bool,
         shots_bonus: f64,
+        spiritshot_resistance: f64,
         cd_mult: f64,
         cd_patk: f64,
         mods: f64,
     ) -> f64 {
-        let ssmod = if ss { 2.0 + (shots_bonus / 100.0) } else { 1.0 };
+        let ssmod = if ss {
+            (2.0 + (shots_bonus / 100.0)) - (spiritshot_resistance / 100.0)
+        } else {
+            1.0
+        };
         let sum = power + p_atk;
         let base_mod =
             (77.0 * ((sum * 0.666) + (is_position * sum * random_mod) + (6.0 * cd_patk))) / p_def;
@@ -294,7 +325,7 @@ mod java {
     /// `Formulas.calcManaDam`:
     ///
     /// ```java
-    /// final double shotsBonus = attacker.getStat().getValue(Stat.SHOTS_BONUS) / 100;
+    /// final double shotsBonus = (attacker.getStat().getValue(Stat.SHOTS_BONUS) / 100) - (target.getStat().getValue(Stat.SPIRITSHOT_RESISTANCE, 0) / 100);
     /// mAtk *= bss ? 4 + (shotsBonus + sapphireBonus) : sps ? 2 + (shotsBonus + sapphireBonus) : 1;
     /// double damage = (Math.sqrt(mAtk) * power * (mp / 97)) / mDef;
     /// damage *= calcGeneralTraitBonus(attacker, target, skill.getTraitType(), false);
@@ -317,13 +348,14 @@ mod java {
         sps: bool,
         bss: bool,
         shots_stat: f64,
+        spiritshot_resistance: f64,
         failure: u8,
         mcrit: bool,
         crit_limit: f64,
         trait_bonus: f64,
         pvp_pve_bonus: f64,
     ) -> f64 {
-        let shots_bonus = shots_stat / 100.0;
+        let shots_bonus = (shots_stat / 100.0) - (spiritshot_resistance / 100.0);
         let sapphire_bonus = 0.0;
         let m_atk = m_atk
             * if bss {
@@ -543,17 +575,18 @@ mod java {
     ///
     /// ```java
     /// final int activateRate = skill.getActivateRate();
-    /// if ((activateRate == -1) || (activateRate > 99)) return true;
+    /// final double traitMod = calcGeneralTraitBonus(attacker, target, skill.getTraitType(), false);
+    /// // A target invulnerable to the trait falls through to the resist below, even for effects that always land.
+    /// if ((traitMod > 0) && ((activateRate == -1) || (activateRate > 99))) return true;
     /// int magicLevel = skill.getMagicLevel();
     /// if (magicLevel <= -1) magicLevel = target.getLevel() + 3;
     /// final double targetBasicProperty = getAbnormalResist(skill.getBasicProperty(), target);
     /// final double baseMod = ((((((magicLevel - target.getLevel()) + 3) * skill.getLvlBonusRate()) + activateRate) + 30.0) - targetBasicProperty);
     /// final double elementMod = calcAttributeBonus(attacker, target, skill);
-    /// final double traitMod = calcGeneralTraitBonus(attacker, target, skill.getTraitType(), false);
     /// final double basicPropertyResist = getBasicPropertyResistBonus(skill.getBasicProperty(), target);
     /// final double buffDebuffMod = skill.isDebuff() ? target.getStat().getValue(Stat.RESIST_ABNORMAL_DEBUFF, 1) : 1;
     /// final double rate = baseMod * elementMod * traitMod * buffDebuffMod;
-    /// final double finalRate = traitMod > 0 ? CommonUtil.constrain(rate, skill.getMinChance(), skill.getMaxChance()) * basicPropertyResist : 0;
+    /// final double finalRate = traitMod > 0 ? Math.clamp(rate, skill.getMinChance(), skill.getMaxChance()) * basicPropertyResist : 0;
     /// ```
     ///
     /// The early return is written as 100 rather than a bare `true` so the
@@ -572,7 +605,7 @@ mod java {
         min_chance: f64,
         max_chance: f64,
     ) -> f64 {
-        if activate_rate == -1 || activate_rate > 99 {
+        if trait_mod > 0.0 && (activate_rate == -1 || activate_rate > 99) {
             return 100.0;
         }
         let mut magic_level = magic_level;
@@ -1090,14 +1123,15 @@ mod java {
     ///
     /// ```java
     /// final double magicRate = creature.getStat().getValue(Stat.MAGIC_CRITICAL_RATE);
-    /// if ((target == null) || !skill.hasNegativeEffect()) return Math.min(magicRate, 320) > Rnd.get(1000);
+    /// final double magicSkillBaseRateMod = (baseRate / 100) + 1;
+    /// if ((target == null) || !skill.hasNegativeEffect()) return Math.min(magicRate * magicSkillBaseRateMod, 320) > Rnd.get(1000);
     /// final double defenceMagicCriticalRate = target.getStat().getValue(Stat.DEFENCE_MAGIC_CRITICAL_RATE, 1) - 1;
     /// double magicRateFinal = (magicRate - target.getStat().getValue(Stat.DEFENCE_MAGIC_CRITICAL_RATE_ADD, 0)) * (1 - Math.min(0.8, defenceMagicCriticalRate));
     /// if ((creature.getLevel() >= 78) || (target.getLevel() >= 78))
     /// {
     ///     magicRateFinal += Math.sqrt(creature.getLevel()) + ((creature.getLevel() - target.getLevel()) / 25);
     /// }
-    /// return MathUtil.clamp(magicRateFinal * balanceMod, 30, PlayerConfig.MAX_MCRIT_RATE) > Rnd.get(1000);
+    /// return Math.clamp((magicSkillBaseRateMod * magicRateFinal) * balanceMod, 30, PlayerConfig.MAX_MCRIT_RATE) > Rnd.get(1000);
     /// ```
     ///
     /// `balanceMod` reads the unpopulated
@@ -1105,6 +1139,7 @@ mod java {
     /// `(level - targetLevel) / 25` is integer division, kept as such.
     #[allow(clippy::too_many_arguments)]
     pub fn magic_crit(
+        base_rate: f64,
         magic_rate: f64,
         has_negative_effect: bool,
         defence_rate: f64,
@@ -1114,8 +1149,9 @@ mod java {
         max_rate: f64,
         roll: i32,
     ) -> bool {
+        let magic_skill_base_rate_mod = (base_rate / 100.0) + 1.0;
         if !has_negative_effect {
-            return magic_rate.min(320.0) > f64::from(roll);
+            return (magic_rate * magic_skill_base_rate_mod).min(320.0) > f64::from(roll);
         }
         let defence_magic_critical_rate = defence_rate - 1.0;
         let mut magic_rate_final =
@@ -1124,14 +1160,15 @@ mod java {
             magic_rate_final +=
                 f64::from(caster_level).sqrt() + f64::from((caster_level - target_level) / 25);
         }
-        magic_rate_final.clamp(30.0, max_rate) > f64::from(roll)
+        (magic_skill_base_rate_mod * magic_rate_final).clamp(30.0, max_rate) > f64::from(roll)
     }
 
     /// `Formulas.calcCrit`'s physical-skill arm:
     ///
     /// ```java
     /// final double physicalSkillRate = creature.getStat().getValue(Stat.CRITICAL_RATE_SKILL);
-    /// final double physicalSkillRateFinal = physicalSkillRate * statBonus;
+    /// final double defencePhysicalSkillCriticalRate = target.getStat().getValue(Stat.DEFENCE_PHYSICAL_SKILL_CRITICAL_RATE, 1) - 1;
+    /// final double physicalSkillRateFinal = ((physicalSkillRate - target.getStat().getValue(Stat.DEFENCE_PHYSICAL_SKILL_CRITICAL_RATE_ADD, 0)) * statBonus) * (1 - Math.min(0.8, defencePhysicalSkillCriticalRate));
     /// return MathUtil.clamp((((baseRate / 100) + 1) * physicalSkillRateFinal) * balanceMod, 30, PlayerConfig.MAX_PSKILLCRIT_RATE) > Rnd.get(1000);
     /// ```
     ///
@@ -1142,10 +1179,14 @@ mod java {
         base_rate: f64,
         physical_skill_rate: f64,
         stat_bonus: f64,
+        defence_rate: f64,
+        defence_add: f64,
         max_rate: f64,
         roll: i32,
     ) -> bool {
-        let physical_skill_rate_final = physical_skill_rate * stat_bonus;
+        let defence_physical_skill_critical_rate = defence_rate - 1.0;
+        let physical_skill_rate_final = ((physical_skill_rate - defence_add) * stat_bonus)
+            * (1.0 - f64::min(0.8, defence_physical_skill_critical_rate));
         (((base_rate / 100.0) + 1.0) * physical_skill_rate_final).clamp(30.0, max_rate)
             > f64::from(roll)
     }
@@ -1227,10 +1268,9 @@ mod java {
     /// return Math.max(0.05, (1 + ((pveAttack * pveRaidAttack) - (pveDefense * pveRaidDefense))) * pvePenalty);
     /// ```
     ///
-    /// The PvP arm is the same shape with `dragonDefense * (1 + (pvpAttack -
-    /// pvpDefense))` and no penalty, so the two collapse onto one expression
-    /// with the raid pair and the penalty at identity. `dragonDefense` and the
-    /// `Math.max(0.05, …)` floor live at the port's call site
+    /// The PvP arm is the same shape, `1 + (pvpAttack - pvpDefense)` with no
+    /// penalty, so the two collapse onto one expression with the raid pair and
+    /// the penalty at identity. The `Math.max(0.05, …)` floor lives at the port's call site
     /// (`skills::effects::traits`), not inside the formula, so the sweep
     /// applies the floor on the port side too.
     pub fn pvp_pve_bonus(
@@ -1286,10 +1326,16 @@ const RANDOM_MULS: &[f64] = &[0.9, 1.0, 1.1];
 const CRIT_MULS: &[f64] = &[2.0, 3.5];
 const CRIT_ADDS: &[f64] = &[0.0, 137.0];
 const MODS: &[f64] = &[1.0, 0.75, 1.4];
-/// `(ss/sps charged, SHOTS_BONUS)` pairs. The bonus is `1 + enchant·0.007`, so
-/// the three values are a bare weapon, a +4 and a +16 — and the shotless row
-/// carries a non-1 bonus on purpose, to catch a formula that multiplies it in
-/// where Java's `: 1` arm does not.
+/// Essence's AoE term, `(attacker AREA_OF_EFFECT_DAMAGE_MODIFY mul, target
+/// _DEFENCE, target _DEFENCE_ADD)` — absent (the gate failed), at identity, a
+/// cut, and one that drives the multiplier onto its 0.01 floor with a flat
+/// add big enough to reach the `max(1, …)`.
+const AOES: &[Option<(f64, f64, f64)>] = &[
+    None,
+    Some((1.0, 0.0, 0.0)),
+    Some((1.15, 0.4, 25.0)),
+    Some((0.9, 1.5, 5_000.0)),
+];
 /// `Heal.instant`'s three caster tests, which its arms disagree about in both
 /// the mAtk multiplier and the static bonus.
 const CASTERS: &[HealCaster] = &[
@@ -1298,12 +1344,22 @@ const CASTERS: &[HealCaster] = &[
     HealCaster::Summon,
     HealCaster::Npc,
 ];
-const SHOTS: &[(bool, f64)] = &[
-    (false, 1.0),
-    (false, 1.07),
-    (true, 1.0),
-    (true, 1.028),
-    (true, 1.112),
+/// `(ss/sps charged, SHOTS_BONUS, shot resistance)` rows. The bonus is `1 + enchant·shotsBonus/100`,
+/// so the values are a bare weapon and two enchanted ones — and the shotless row
+/// carries a non-1 bonus on purpose, to catch a formula that multiplies it in
+/// where Java's `: 1` arm does not. The third value is the target's shot
+/// resistance (Essence's `SOULSHOT_`/`SPIRITSHOT_RESISTANCE`). The dist only
+/// ever grants it negative, down to −99.9, which *raises* the shot; nothing
+/// reaches the +100 that would put a skill's `ssmod` on its `max(1, …)`.
+const SHOTS: &[(bool, f64, f64)] = &[
+    (false, 1.0, 0.0),
+    (false, 1.07, 25.0),
+    (true, 1.0, 0.0),
+    (true, 1.028, 0.0),
+    (true, 1.112, 0.0),
+    (true, 1.112, 1.0),
+    (true, 1.028, 35.0),
+    (true, 1.0, -99.9),
 ];
 
 fn positions() -> [(Position, f64); 3] {
@@ -1325,7 +1381,7 @@ fn auto_attack_damage_matches_java_across_the_grid() {
             for &random_mul in RANDOM_MULS {
                 for &(position, prox) in &positions() {
                     for &crit in &[false, true] {
-                        for &(ss, shots_bonus) in SHOTS {
+                        for &(ss, shots_bonus, resist) in SHOTS {
                             for &is_ranged in &[false, true] {
                                 for &c_mul in CRIT_MULS {
                                     for &c_add in CRIT_ADDS {
@@ -1343,6 +1399,7 @@ fn auto_attack_damage_matches_java_across_the_grid() {
                                                 cd,
                                                 ss,
                                                 shots_bonus,
+                                                resist,
                                                 is_ranged,
                                                 m,
                                                 m,
@@ -1358,6 +1415,7 @@ fn auto_attack_damage_matches_java_across_the_grid() {
                                                 c_add,
                                                 ss,
                                                 shots_bonus,
+                                                resist,
                                                 is_ranged,
                                                 m,
                                                 m,
@@ -1368,7 +1426,7 @@ fn auto_attack_damage_matches_java_across_the_grid() {
                                                 "auto-attack damage diverged: ours {ours}, Java \
                                                  {theirs} — pAtk {p_atk}, pDef {p_def}, random \
                                                  {random_mul}, {position:?}, crit {crit}, ss \
-                                                 {ss}/{shots_bonus}, ranged {is_ranged}, cAtk \
+                                                 {ss}/{shots_bonus}/{resist}, ranged {is_ranged}, cAtk \
                                                  {c_mul}, cAtkAdd {c_add}, mods {m}"
                                             );
                                             cases += 1;
@@ -1400,6 +1458,7 @@ fn the_ranged_weapon_mod_doubles_and_its_crit_splits() {
             CritDamage::default(),
             false,
             1.0,
+            0.0,
             is_ranged,
             1.0,
             1.0,
@@ -1424,6 +1483,7 @@ fn the_ranged_weapon_mod_doubles_and_its_crit_splits() {
             CritDamage::default(),
             false,
             1.0,
+            0.0,
             is_ranged,
             1.0,
             1.0,
@@ -1467,7 +1527,7 @@ fn physical_skill_damage_matches_java_across_the_grid() {
                 for &level_mod in &[0.5, 1.0, 1.89] {
                     for &random_mod in RANDOM_MULS {
                         for &crit in &[false, true] {
-                            for &(ss, shots_bonus) in SHOTS {
+                            for &(ss, shots_bonus, resist) in SHOTS {
                                 for &is_ranged in &[false, true] {
                                     for &m in MODS {
                                         for &c_add in CRIT_ADDS {
@@ -1488,6 +1548,7 @@ fn physical_skill_damage_matches_java_across_the_grid() {
                                                     formulas::physical::skill_ss_mod(
                                                         ss,
                                                         shots_bonus,
+                                                        resist,
                                                     ),
                                                     is_ranged,
                                                 ) * m;
@@ -1506,15 +1567,17 @@ fn physical_skill_damage_matches_java_across_the_grid() {
                                                 c_add,
                                                 ss,
                                                 shots_bonus,
+                                                resist,
                                                 is_ranged,
                                                 m,
+                                                None,
                                             );
                                             assert!(
                                                 (ours - theirs).abs() <= theirs.abs() * 1e-12,
                                                 "physical skill damage diverged: ours {ours}, Java \
                                              {theirs} — pAtk {p_atk}, pDef {p_def}, power \
                                              {power}, levelMod {level_mod}, random {random_mod}, \
-                                             crit {crit}, ss {ss}/{shots_bonus}, ranged \
+                                             crit {crit}, ss {ss}/{shots_bonus}/{resist}, ranged \
                                              {is_ranged}, mods {m}, add {c_add}"
                                             );
                                             cases += 1;
@@ -1547,39 +1610,54 @@ fn magic_damage_matches_java_across_the_grid() {
                     (MagicFailure::Resisted, 2),
                 ] {
                     for &(sps, bss) in &[(false, false), (true, false), (false, true)] {
-                        for &shots in &[1.0, 1.112] {
+                        // `SPIRITSHOT_RESISTANCE` read with Java's default of 1,
+                        // a real resistance, and an absent one.
+                        for &(shots, resist) in
+                            &[(1.0, 1.0), (1.112, 1.0), (1.112, 40.0), (1.0, 0.0)]
+                        {
                             for &mcrit in &[false, true] {
                                 for &random_mod in RANDOM_MULS {
                                     for &m in MODS {
                                         for &c_add in CRIT_ADDS {
-                                            // The leaf with `spiritshot_bonus`, then the
-                                            // `finish_magic_dam` tail `magic_damage` ends on.
-                                            let leaf = formulas::magic::calc_magic_dam(
-                                                m_atk,
-                                                m_def,
-                                                power,
-                                                mcrit,
-                                                3.0,
-                                                formulas::magic::spiritshot_bonus(sps, bss, shots),
-                                                failure,
-                                                random_mod,
-                                            ) * m;
-                                            let ours = formulas::magic::finish_magic_dam(
-                                                leaf,
-                                                if mcrit { c_add } else { 0.0 },
-                                            );
-                                            let theirs = java::magic_damage(
-                                                m_atk, m_def, power, mcrit, 3.0, c_add, sps, bss,
-                                                shots, code, random_mod, m,
-                                            );
-                                            assert!(
-                                                (ours - theirs).abs() <= theirs.abs() * 1e-12,
-                                                "magic damage diverged: ours {ours}, Java {theirs} — \
+                                            for &aoe in AOES {
+                                                // The leaf with `spiritshot_bonus`, then the
+                                                // tail `magic_damage` ends on: the crit add,
+                                                // the AoE term, the floor.
+                                                let leaf = formulas::magic::calc_magic_dam(
+                                                    m_atk,
+                                                    m_def,
+                                                    power,
+                                                    mcrit,
+                                                    3.0,
+                                                    formulas::magic::spiritshot_bonus(
+                                                        sps, bss, shots, resist,
+                                                    ),
+                                                    failure,
+                                                    random_mod,
+                                                ) * m;
+                                                let damage = leaf + if mcrit { c_add } else { 0.0 };
+                                                let damage = match aoe {
+                                                    Some((modify, d, add)) => {
+                                                        formulas::aoe_damage(damage, modify, d, add)
+                                                    }
+                                                    None => damage,
+                                                };
+                                                let ours =
+                                                    formulas::magic::finish_magic_dam(damage);
+                                                let theirs = java::magic_damage(
+                                                    m_atk, m_def, power, mcrit, 3.0, c_add, sps,
+                                                    bss, shots, resist, code, random_mod, m, aoe,
+                                                );
+                                                assert!(
+                                                    (ours - theirs).abs() <= theirs.abs() * 1e-12,
+                                                    "magic damage diverged: ours {ours}, Java {theirs} — \
                                          mAtk {m_atk}, mDef {m_def}, power {power}, failure \
-                                         {code}, sps {sps}, bss {bss}, shots {shots}, mcrit \
-                                         {mcrit}, random {random_mod}, mods {m}, add {c_add}"
-                                            );
-                                            cases += 1;
+                                         {code}, sps {sps}, bss {bss}, shots {shots}/{resist}, \
+                                         mcrit {mcrit}, random {random_mod}, mods {m}, add \
+                                         {c_add}, aoe {aoe:?}"
+                                                );
+                                                cases += 1;
+                                            }
                                         }
                                     }
                                 }
@@ -1605,7 +1683,7 @@ fn blow_damage_matches_java_across_the_grid() {
             for &power in &[0.0, 90.0, 2_000.0] {
                 for &(position, is_position) in &positions_blow() {
                     for &random_mod in RANDOM_MULS {
-                        for &(ss, shots_bonus) in SHOTS {
+                        for &(ss, shots_bonus, resist) in SHOTS {
                             for &cd_mult in &[1.0, 1.35, 2.2] {
                                 for &cd_patk in &[0.0, 18.0] {
                                     for &m in MODS {
@@ -1617,6 +1695,7 @@ fn blow_damage_matches_java_across_the_grid() {
                                             random_mod,
                                             ss,
                                             shots_bonus,
+                                            resist,
                                             BlowCritDamage {
                                                 mult: cd_mult,
                                                 p_atk_add: cd_patk,
@@ -1630,6 +1709,7 @@ fn blow_damage_matches_java_across_the_grid() {
                                             random_mod,
                                             ss,
                                             shots_bonus,
+                                            resist,
                                             cd_mult,
                                             cd_patk,
                                             m,
@@ -1638,7 +1718,7 @@ fn blow_damage_matches_java_across_the_grid() {
                                             (ours - theirs).abs() <= theirs.abs() * 1e-12,
                                             "blow damage diverged: ours {ours}, Java {theirs} — \
                                              pAtk {p_atk}, pDef {p_def}, power {power}, \
-                                             {position:?}, random {random_mod}, ss {ss}, cdMult \
+                                             {position:?}, random {random_mod}, ss {ss}/{resist}, cdMult \
                                              {cd_mult}, cdPatk {cd_patk}, mods {m}"
                                         );
                                         cases += 1;
@@ -1683,7 +1763,9 @@ fn mana_damage_matches_java_across_the_grid() {
                                             m_def,
                                             max_mp,
                                             power,
-                                            formulas::magic::mana_spiritshot_bonus(sps, bss, 1.112),
+                                            formulas::magic::mana_spiritshot_bonus(
+                                                sps, bss, 1.112, 30.0,
+                                            ),
                                             failure,
                                             mcrit,
                                             limit,
@@ -1691,8 +1773,8 @@ fn mana_damage_matches_java_across_the_grid() {
                                             m,
                                         );
                                         let theirs = java::mana_damage(
-                                            m_atk, m_def, max_mp, power, sps, bss, 1.112, code,
-                                            mcrit, limit, m, m,
+                                            m_atk, m_def, max_mp, power, sps, bss, 1.112, 30.0,
+                                            code, mcrit, limit, m, m,
                                         );
                                         assert!(
                                             (ours - theirs).abs() <= theirs.abs() * 1e-12,
@@ -2403,39 +2485,44 @@ fn the_critical_height_bonus_is_flat_one_at_every_z() {
 fn skill_crit_rolls_match_java_across_the_grid() {
     let mut cases = 0usize;
     for &rate in &[0.0, 50.0, 100.0, 199.0, 200.0, 320.0, 1_000.0] {
-        for &is_bad in &[false, true] {
-            for &defence_rate in DEFENCE_RATES {
-                for &defence_add in &[0.0, 40.0] {
-                    for &caster_level in LEVELS {
-                        for &target_level in LEVELS {
-                            for &roll in ROLLS_1000 {
-                                let ours = formulas::magic::calc_magic_crit(
-                                    rate,
-                                    is_bad,
-                                    defence_rate,
-                                    defence_add,
-                                    caster_level,
-                                    target_level,
-                                    MAX_M_CRIT_RATE,
-                                    roll,
-                                );
-                                let theirs = java::magic_crit(
-                                    rate,
-                                    is_bad,
-                                    defence_rate,
-                                    defence_add,
-                                    caster_level,
-                                    target_level,
-                                    MAX_M_CRIT_RATE,
-                                    roll,
-                                );
-                                assert_eq!(
-                                    ours, theirs,
-                                    "magic crit diverged — rate {rate}, bad {is_bad}, def \
+        // `<magicCriticalRate>`: absent, and the dist's 5 and −5.
+        for &base_rate in &[0.0, 5.0, -5.0] {
+            for &is_bad in &[false, true] {
+                for &defence_rate in DEFENCE_RATES {
+                    for &defence_add in &[0.0, 40.0] {
+                        for &caster_level in LEVELS {
+                            for &target_level in LEVELS {
+                                for &roll in ROLLS_1000 {
+                                    let ours = formulas::magic::calc_magic_crit(
+                                        base_rate,
+                                        rate,
+                                        is_bad,
+                                        defence_rate,
+                                        defence_add,
+                                        caster_level,
+                                        target_level,
+                                        MAX_M_CRIT_RATE,
+                                        roll,
+                                    );
+                                    let theirs = java::magic_crit(
+                                        base_rate,
+                                        rate,
+                                        is_bad,
+                                        defence_rate,
+                                        defence_add,
+                                        caster_level,
+                                        target_level,
+                                        MAX_M_CRIT_RATE,
+                                        roll,
+                                    );
+                                    assert_eq!(
+                                        ours, theirs,
+                                        "magic crit diverged — rate {rate}/{base_rate}, bad {is_bad}, def \
                                      {defence_rate}/{defence_add}, levels \
                                      {caster_level}v{target_level}, roll {roll}"
-                                );
-                                cases += 1;
+                                    );
+                                    cases += 1;
+                                }
                             }
                         }
                     }
@@ -2449,27 +2536,35 @@ fn skill_crit_rolls_match_java_across_the_grid() {
     for &chance in &[0.0, 5.0, 10.0, 15.0, 40.0, 100.0] {
         for &skill_rate in &[0.0, 5.0, 6.5, 50.0, 900.0] {
             for &stat_bonus in &[0.5, 1.0, 1.2, 3.0] {
-                for &roll in ROLLS_1000 {
-                    let ours = formulas::physical::calc_physical_skill_crit(
-                        chance,
-                        skill_rate,
-                        stat_bonus,
-                        MAX_P_SKILL_CRIT_RATE,
-                        roll,
-                    );
-                    let theirs = java::physical_skill_crit(
-                        chance,
-                        skill_rate,
-                        stat_bonus,
-                        MAX_P_SKILL_CRIT_RATE,
-                        roll,
-                    );
-                    assert_eq!(
-                        ours, theirs,
-                        "physical skill crit diverged — chance {chance}, rate {skill_rate}, \
-                         stat {stat_bonus}, roll {roll}"
-                    );
-                    cases += 1;
+                for &defence_rate in DEFENCE_RATES {
+                    for &defence_add in &[0.0, 3.0] {
+                        for &roll in ROLLS_1000 {
+                            let ours = formulas::physical::calc_physical_skill_crit(
+                                chance,
+                                skill_rate,
+                                stat_bonus,
+                                defence_rate,
+                                defence_add,
+                                MAX_P_SKILL_CRIT_RATE,
+                                roll,
+                            );
+                            let theirs = java::physical_skill_crit(
+                                chance,
+                                skill_rate,
+                                stat_bonus,
+                                defence_rate,
+                                defence_add,
+                                MAX_P_SKILL_CRIT_RATE,
+                                roll,
+                            );
+                            assert_eq!(
+                                ours, theirs,
+                                "physical skill crit diverged — chance {chance}, rate {skill_rate}, \
+                         stat {stat_bonus}, def {defence_rate}/{defence_add}, roll {roll}"
+                            );
+                            cases += 1;
+                        }
+                    }
                 }
             }
         }

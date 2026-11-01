@@ -85,6 +85,7 @@ fn synthetic_buff(
         target_type: TargetType::Self_,
         magic_type,
         magic_level: 0,
+        magic_critical_rate: 0.0,
         activate_rate: -1,
         lvl_bonus_rate: 0,
         effect_point: 100, // >= 0 → not a debuff

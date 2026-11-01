@@ -222,6 +222,7 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
                     crit_damage_auto(world, attacker_oid, target_oid, position),
                     ss,
                     shots_bonus,
+                    super::soulshot_resistance_of(world, target_oid),
                     // A bow/crossbow swings on Java's **154** weapon mod, and
                     // its crits split across both halves of the expression.
                     super::ranged::is_ranged(weapon_type),
@@ -257,12 +258,9 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
             let dmg = if is_dual { dmg / 2.0 } else { dmg };
             (crit, dmg as i32, shield)
         };
-        // Notify a shielding player their block landed (Interlude has only the
-        // "succeeded" message; the perfect block reuses it) — per hit, like
+        // Notify a shielding player their block landed — per hit, like
         // Java's `calcShldUse`.
-        if shield != formulas::physical::SHIELD_NONE {
-            helpers::send_sm_bare_to_player(world, target_oid, sm_ids::SHIELD_DEFENSE_SUCCEEDED);
-        }
+        super::send_shield_message(world, target_oid, shield);
         rolled.push((miss, crit, damage, ss, shield));
     }
     let (miss, crit, damage, ss, _shield) = rolled[0];

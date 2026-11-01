@@ -100,6 +100,10 @@ pub struct Skill {
     /// `Formulas.calcMagicSuccess` when `CalculateMagicSuccessBySkillMagicLevel`
     /// is on (the dist default), used by the Spoil landing roll.
     pub magic_level: i32,
+    /// Java `magicCriticalRate` (default 0) — `calcCrit`'s `baseRate` for a
+    /// magic skill, a percentage on the caster's `MAGIC_CRITICAL_RATE`
+    /// (`× (rate / 100 + 1)`). The dist sets 5 or −5 on most magic skills.
+    pub magic_critical_rate: f64,
     /// Java `activateRate` (default -1) — a debuff's base landing rate before the
     /// level/resist math in `Formulas.calcEffectSuccess`. `-1` means the effect
     /// always lands (no resist roll). Feeds `formulas::land_rate::calc_effect_land_rate`.
@@ -441,6 +445,7 @@ impl Default for Skill {
             fan_range: [0; 4],
             magic_type: 0,
             magic_level: 0,
+            magic_critical_rate: 0.0,
             // Java's "no declared rate", which several gates test for
             // explicitly (a skill with -1 always lands and is never reflected).
             activate_rate: -1,
