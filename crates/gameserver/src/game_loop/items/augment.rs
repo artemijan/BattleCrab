@@ -149,7 +149,7 @@ pub(crate) fn handle_refine(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     };
     // Validate target + fee (the gemstone must match the fee, count included).
-    let (target_item_id, is_magic) = {
+    let target_item_id = {
         let Some(inv) = world.objects.get_component::<Inventory>(&player) else {
             return;
         };
@@ -157,16 +157,7 @@ pub(crate) fn handle_refine(world: &mut World, client_id: u32, body: &[u8]) {
             fail(world);
             return;
         };
-        let id = target.item_id;
-        (
-            id,
-            world
-                .data
-                .item_data
-                .get(id)
-                .map(|t| t.is_magic_weapon)
-                .unwrap_or(false),
-        )
+        target.item_id
     };
     let Some(fee) = resolve_fee(world, player, target_obj, mineral_id).copied() else {
         fail(world);
@@ -188,12 +179,19 @@ pub(crate) fn handle_refine(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     }
 
-    // Roll the two options (the engine reads `data.variations` while drawing
+    // Roll the options (the engine reads `data.variations` while drawing
     // from the RNG — `World::roll_augment` keeps that split borrow disjoint).
-    let Some((option1, option2)) = world.roll_augment(mineral_id, is_magic) else {
+    // An empty roll is option id 0 (`VariationInstance.getOption1Id`).
+    // TODO(essence): Essence's RequestRefine is a different flow — an adena
+    // fee, the cloak/non-cloak overwrite of an existing augment, a third
+    // option and the variation UI packets. It lands with the E4 G4 client
+    // reads; until then the Salvation flow runs over the Essence data and the
+    // third option (always empty on this dist) is dropped.
+    let Some([option1, option2, _option3]) = world.roll_augment(mineral_id, target_item_id) else {
         fail(world);
         return;
     };
+    let (option1, option2) = (option1.unwrap_or(0), option2.unwrap_or(0));
 
     // Consume the life stone + gemstones, then stamp the augment.
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
@@ -201,7 +199,6 @@ pub(crate) fn handle_refine(world: &mut World, client_id: u32, body: &[u8]) {
         inv.remove_by_object_id(fee_obj, fee_count);
         inv.set_augmentation(target_obj, mineral_id, option1, option2);
     }
-    let _ = target_item_id;
 
     send_to_client(
         world,

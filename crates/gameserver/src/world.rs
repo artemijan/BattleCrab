@@ -1182,17 +1182,21 @@ impl World {
         (-2.0 * u1.ln()).sqrt() * (std::f64::consts::TAU * u2).cos()
     }
 
-    /// Roll an augmentation's two option ids (Java `generateRandomVariation`).
+    /// Roll an augmentation's option ids (Java `getVariation` +
+    /// `generateRandomVariation`); `None` when the mineral has no variation.
     ///
     /// This used to take `&mut self` and destructure `World` by hand to keep
     /// the `data.variations` read disjoint from the RNG draw. With
     /// [`roll_f64`](Self::roll_f64) on `&self` that split is gone and the body
     /// is the obvious one.
-    pub fn roll_augment(&self, mineral_id: i32, is_magic_weapon: bool) -> Option<(i32, i32)> {
+    pub fn roll_augment(&self, mineral_id: i32, target_item_id: i32) -> Option<[Option<i32>; 3]> {
+        let variation = self.data.variations.variation(mineral_id, target_item_id)?;
         let mut roll = || self.roll_f64();
-        self.data
-            .variations
-            .generate(mineral_id, is_magic_weapon, &mut roll)
+        Some(crate::data::VariationData::generate(
+            variation,
+            target_item_id,
+            &mut roll,
+        ))
     }
 
     /// Every task the scheduler says is due this tick, drained for the caller

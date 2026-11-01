@@ -477,7 +477,11 @@ fn deferral_markers_match_the_recorded_inventory() {
     // `salvation` marks what the Classic Interlude → Salvation move left inert:
     // a consumer whose Salvation datapack input is gone or reshaped, kept
     // compiling until the milestone that ports or removes it (docs/PLAN_SALVATION.md).
-    let expected: &[(&str, usize)] = &[("antharas-cc", 1), ("salvation", 3)];
+    //
+    // `essence` marks what the Salvation → Essence move left on the Salvation
+    // behaviour over Essence data, until the milestone that ports it
+    // (docs/PLAN_ESSENCE.md).
+    let expected: &[(&str, usize)] = &[("antharas-cc", 1), ("essence", 1), ("salvation", 3)];
     let actual: Vec<(String, usize)> = counts.into_iter().collect();
     let expected: Vec<(String, usize)> = expected
         .iter()
