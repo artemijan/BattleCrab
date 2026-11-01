@@ -177,9 +177,11 @@ pub struct CharacterConfig {
     /// `Stat.RECIPE_DWARVEN/COMMON` modifiers — no source grants those here).
     pub dwarf_recipe_limit: i32,
     pub common_recipe_limit: i32,
-    /// `CraftMasterwork` + `CraftMasterworkChance`: whether a recipe's rare
-    /// (`productionRare`) output can roll, and the fallback rarity when the
-    /// recipe omits its own.
+    /// `CraftingInCombat`: whether `requestMakeItem` lets a player in combat
+    /// stance craft.
+    pub crafting_in_combat: bool,
+    /// `CraftMasterwork`: whether any recipe's rare (`productionRare`) output
+    /// can roll, not only one whose rare product is the normal one.
     pub craft_masterwork: bool,
     /// `AltGameCreation` — the staged multi-pass craft: the create skill
     /// animates per pass, materials are "equipped" in grabs, and the finish
@@ -196,7 +198,8 @@ pub struct CharacterConfig {
     pub alt_game_creation_xp_rate: f64,
     pub alt_game_creation_sp_rate: f64,
     pub alt_game_creation_rare_xpsp_rate: f64,
-    pub craft_masterwork_chance: i32,
+    /// `CraftMasterworkChanceRate`: multiplies each recipe's `rarity`.
+    pub craft_masterwork_chance_rate: f64,
     /// `AutoLearnSkills`: when true, `Player.rewardSkills` grants every class
     /// skill reachable at the player's level (not just autoGet skills), on
     /// enter-world and every level-up (Java `giveAvailableSkills`).
@@ -740,14 +743,15 @@ impl Default for CharacterConfig {
             crafting_enabled: true,
             dwarf_recipe_limit: 100,
             common_recipe_limit: 100,
-            craft_masterwork: false,
+            crafting_in_combat: false,
+            craft_masterwork: true,
             alt_game_creation: false,
             alt_sub_class_without_quests: false,
             alt_game_creation_speed: 1.0,
             alt_game_creation_xp_rate: 1.0,
             alt_game_creation_sp_rate: 1.0,
             alt_game_creation_rare_xpsp_rate: 1.0,
-            craft_masterwork_chance: 10,
+            craft_masterwork_chance_rate: 1.0,
             auto_learn_skills: false,
             auto_learn_skills_without_items: true,
             auto_learn_divine_inspiration: false,
@@ -1047,17 +1051,28 @@ impl CharacterConfig {
             crafting_enabled: p.get_bool("CraftingEnabled", d.crafting_enabled),
             dwarf_recipe_limit: p.get_int("DwarfRecipeLimit", d.dwarf_recipe_limit),
             common_recipe_limit: p.get_int("CommonRecipeLimit", d.common_recipe_limit),
-            // Salvation dropped `CraftMasterwork` / `AltGameCreation*`; the
-            // Interlude crafting paths stay inert until the S10 rewrite.
-            craft_masterwork: false,
-            alt_game_creation: false,
+            crafting_in_combat: p.get_bool("CraftingInCombat", d.crafting_in_combat),
+            craft_masterwork: p.get_bool("CraftMasterwork", d.craft_masterwork),
+            alt_game_creation: p.get_bool("AltGameCreation", d.alt_game_creation),
             alt_sub_class_without_quests: p
                 .get_bool("AltSubClassWithoutQuests", d.alt_sub_class_without_quests),
-            alt_game_creation_speed: d.alt_game_creation_speed,
-            alt_game_creation_xp_rate: d.alt_game_creation_xp_rate,
-            alt_game_creation_sp_rate: d.alt_game_creation_sp_rate,
-            alt_game_creation_rare_xpsp_rate: d.alt_game_creation_rare_xpsp_rate,
-            craft_masterwork_chance: d.craft_masterwork_chance,
+            alt_game_creation_speed: p
+                .get_float("AltGameCreationSpeed", d.alt_game_creation_speed as f32)
+                as f64,
+            alt_game_creation_xp_rate: p
+                .get_float("AltGameCreationXpRate", d.alt_game_creation_xp_rate as f32)
+                as f64,
+            alt_game_creation_sp_rate: p
+                .get_float("AltGameCreationSpRate", d.alt_game_creation_sp_rate as f32)
+                as f64,
+            alt_game_creation_rare_xpsp_rate: p.get_float(
+                "AltGameCreationRareXpSpRate",
+                d.alt_game_creation_rare_xpsp_rate as f32,
+            ) as f64,
+            craft_masterwork_chance_rate: p.get_float(
+                "CraftMasterworkChanceRate",
+                d.craft_masterwork_chance_rate as f32,
+            ) as f64,
             auto_learn_skills: p.get_bool("AutoLearnSkills", d.auto_learn_skills),
             auto_learn_skills_without_items: p.get_bool(
                 "AutoLearnSkillsWithoutItems",
