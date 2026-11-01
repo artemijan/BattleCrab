@@ -32,6 +32,8 @@ pub(crate) struct DamageHit {
     pub skill: bool,
     /// `skill.isMagic()` — picks the crit line `sendDamageMessage` sends.
     pub magic: bool,
+    /// `skill.isPhysical()` — with `magic`, picks the crit popup's type.
+    pub physical: bool,
     pub critical: bool,
     pub reflect: bool,
     /// The skill's `getCastRange()` (0 with no skill): a player hit by a skill
@@ -46,6 +48,7 @@ impl DamageHit {
         dot: false,
         skill: true,
         magic: false,
+        physical: false,
         critical: false,
         reflect: false,
         cast_range: 0,
@@ -152,7 +155,9 @@ pub(crate) fn fire_damage_events(
 ///
 /// `skill_magic` is `None` for an auto-attack and `Some(is_magic)` for a skill
 /// hit; both gates need it (`skill == null` for the absorb,
-/// `skill.isMagic()` for the reflect's defence cap).
+/// `skill.isMagic()` for the reflect's defence cap). `skill_physical` is
+/// `skill.isPhysical()` (false with no skill).
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn apply_attack_damage(
     world: &mut World,
     attacker: i32,
@@ -161,12 +166,14 @@ pub(crate) fn apply_attack_damage(
     is_dot: bool,
     critical: bool,
     skill_magic: Option<bool>,
+    skill_physical: bool,
     cast_range: i32,
 ) {
     let hit = DamageHit {
         dot: is_dot,
         skill: skill_magic.is_some(),
         magic: skill_magic == Some(true),
+        physical: skill_physical,
         critical,
         reflect: false,
         cast_range,

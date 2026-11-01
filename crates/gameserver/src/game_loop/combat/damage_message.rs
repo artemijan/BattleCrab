@@ -66,20 +66,36 @@ fn player_damage_message(world: &World, attacker: i32, target: i32, damage: i32,
             helpers::send_sm_bare_to_client(world, client_id, sm_ids::M_CRITICAL);
         }
         if hit.skill {
+            let kind = if hit.magic {
+                server_packets::magic_attack_info::M_CRITICAL
+            } else if hit.physical {
+                server_packets::magic_attack_info::P_CRITICAL
+            } else {
+                server_packets::magic_attack_info::CRITICAL
+            };
             helpers::send_to_client(
                 world,
                 client_id,
-                server_packets::ex_magic_attack_info(
-                    attacker,
-                    target,
-                    server_packets::magic_attack_info::CRITICAL,
-                ),
+                server_packets::ex_magic_attack_info(attacker, target, kind),
             );
         }
     }
     // `(target.isHpBlocked() && !target.isNpc()) || target.isInvul()`.
     if (is_hp_blocked(world, target) && !helpers::is_npc(world, target)) || is_invul(world, target)
     {
+        // A skill shows RESISTED over the target; the null-skill IMMUNE
+        // `ExDamagePopUp` is not ported yet.
+        if hit.skill {
+            helpers::send_to_client(
+                world,
+                client_id,
+                server_packets::ex_magic_attack_info(
+                    attacker,
+                    target,
+                    server_packets::magic_attack_info::RESISTED,
+                ),
+            );
+        }
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED);
     } else if is_door_or_control_tower(world, target) {
         helpers::send_sm_to_client(

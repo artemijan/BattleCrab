@@ -351,6 +351,8 @@ pub(crate) fn calc_counter_attack(
         attacker_oid,
         counter,
         crate::game_loop::combat::DamageHit {
+            magic: skill.magic_type == 1,
+            physical: skill.magic_type == 0,
             cast_range: skill.cast_range,
             ..crate::game_loop::combat::DamageHit::SKILL
         },
@@ -370,6 +372,8 @@ pub(crate) struct SkillHit {
     /// The hit rolled a critical — `mcrit` for magic, `crit` for physical.
     pub crit: bool,
     pub is_magic: bool,
+    /// `skill.isPhysical()` — the crit popup's type.
+    pub physical: bool,
     /// Java `AttackableStatus.reduceHp` consults the skill's `<overHit>` here.
     /// Passed explicitly rather than re-read, because the damage value this
     /// needs only exists at the call site.
@@ -402,6 +406,7 @@ pub(crate) fn apply_skill_damage(
         damage,
         crit,
         is_magic,
+        physical,
         over_hit,
         is_dot,
         skill_id,
@@ -428,6 +433,7 @@ pub(crate) fn apply_skill_damage(
                 dot: is_dot,
                 skill: true,
                 magic: is_magic,
+                physical,
                 critical: crit,
                 reflect: false,
                 cast_range,
@@ -457,6 +463,7 @@ pub(crate) fn apply_skill_damage(
         is_dot,
         crit,
         Some(is_magic),
+        physical,
         cast_range,
     );
     world.quest_attack_skill = None;
@@ -880,6 +887,7 @@ pub(crate) fn physical_attack(
         target_oid,
         SkillHit {
             damage,
+            physical: skill.magic_type == 0,
             crit,
             over_hit: skill.over_hit,
             skill_id: skill.id,

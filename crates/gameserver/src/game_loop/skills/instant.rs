@@ -131,6 +131,7 @@ fn apply_magic_hit(world: &mut World, ctx: &CastCtx, skill: &Skill, damage: f64)
         ctx.target_oid,
         effects::SkillHit {
             damage,
+            physical: skill.magic_type == 0,
             crit: ctx.mcrit,
             is_magic: true,
             over_hit: skill.over_hit,
@@ -586,6 +587,7 @@ pub(super) fn blow(
         target_oid,
         effects::SkillHit {
             damage,
+            physical: skill.magic_type == 0,
             crit: true,
             over_hit: skill.over_hit,
             skill_id: skill.id,
@@ -1273,6 +1275,7 @@ pub(super) fn energy_attack(
         target_oid,
         effects::SkillHit {
             damage,
+            physical: skill.magic_type == 0,
             crit,
             over_hit: skill.over_hit,
             skill_id: skill.id,
@@ -1341,6 +1344,7 @@ fn hp_effect_damage(
 ) {
     let hit = crate::game_loop::combat::DamageHit {
         magic: skill.magic_type == 1,
+        physical: skill.magic_type == 0,
         cast_range: skill.cast_range,
         ..crate::game_loop::combat::DamageHit::SKILL
     };

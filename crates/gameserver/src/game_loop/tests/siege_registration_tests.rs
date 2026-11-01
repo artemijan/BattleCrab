@@ -701,9 +701,9 @@ fn the_death_window_offers_the_siege_restart_buttons() {
     assert!(!a.to_castle, "and an attacker is not offered the castle");
 }
 
-/// The non-siege flags: `to_village` unless a revive is already proposed (the
-/// player answers the dialog instead), `to_clan_hall` when the clan owns a
-/// hall, `to_castle` when it owns a castle anywhere on the map.
+/// The non-siege flags: `to_clan_hall` when the clan owns a hall, `to_castle`
+/// when it owns a castle anywhere on the map. Essence always offers the
+/// village.
 #[test]
 fn the_death_window_offers_the_ordinary_restart_buttons() {
     use crate::game_loop::combat::death::die_options;
@@ -713,31 +713,7 @@ fn the_death_window_offers_the_ordinary_restart_buttons() {
     let _p = ingame_player(&mut world, 1, OID, 0, 0, 0);
 
     let base = die_options(&world, OID);
-    assert!(base.to_village, "the village button is the default");
     assert!(!base.to_clan_hall && !base.to_castle);
-
-    // A pending resurrection proposal hides "to village".
-    world
-        .objects
-        .get_component_mut::<Player>(&OID)
-        .unwrap()
-        .revive_request = Some(model::ReviveRequest {
-        reviver: 1,
-        restore_percent: 50.0,
-        hp_percent: 70,
-        mp_percent: 70,
-        cp_percent: 0,
-        is_pet: false,
-    });
-    assert!(
-        !die_options(&world, OID).to_village,
-        "canRevive() && !isPendingRevive()"
-    );
-    world
-        .objects
-        .get_component_mut::<Player>(&OID)
-        .unwrap()
-        .revive_request = None;
 
     // Owning a castle lights the castle button anywhere on the map.
     world
@@ -768,12 +744,12 @@ fn a_spoiled_corpse_is_marked_sweepable_in_its_die_packet() {
     const KILLER: i32 = 8804;
     const MOB: i32 = 0x4000_0777;
 
-    // The `sweepable` dword sits after the opcode, object id and the three
-    // village/hall/castle/outpost flags.
+    // The `sweepable` dword sits after the opcode, object id and the `i64`
+    // respawn-flag mask.
     let sweepable_of = |pkts: &[Vec<u8>]| -> Option<i32> {
         pkts.iter()
             .find(|p| p[0] == server_packets::opcodes::DIE)
-            .map(|p| i32::from_le_bytes(p[21..25].try_into().unwrap()))
+            .map(|p| i32::from_le_bytes(p[13..17].try_into().unwrap()))
     };
 
     let die_flag = |spoiled: bool| {

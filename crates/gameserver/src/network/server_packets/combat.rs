@@ -85,8 +85,6 @@ pub fn attack(
 /// had happened to the siege ones.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct DieOptions {
-    /// `canRevive() && !isPendingRevive()`.
-    pub to_village: bool,
     /// `clan != null && clan.getHideoutId() > 0`.
     pub to_clan_hall: bool,
     /// `(clan != null && clan.getCastleId() > 0) || isInCastleDefense`.
@@ -100,26 +98,40 @@ pub struct DieOptions {
 
 /// Port of `serverpackets/Die` — broadcast on any creature's death.
 ///
-/// Fortress destinations stay false (forts are off-chronicle here), as do the
-/// feather/adventurer's-song flags: `haveItemForSelfResurrection` needs the
-/// Feather of Blessing item family, none of which is in this dist's Interlude
-/// range.
+/// Essence folds the buttons into one long: 1 (to village, always), +2 clan
+/// hall, +4 castle, +8 fortress, +16 outpost, +32 feather. The fortress and
+/// feather bits stay clear: forts are not ported, and neither are the
+/// fixed-resurrection access right and the self-resurrection items. Timed
+/// hunting zones, which replace the mask with their restart place, are not
+/// ported either. The feather delay is 0 for the same reason.
+///
+/// The resurrect-by-payment block is what Java writes with the system off:
+/// one free resurrection and no prices. The system is unported (E9).
 pub fn die(object_id: i32, opts: DieOptions) -> Vec<u8> {
+    let mut flags: i64 = 1;
+    if opts.to_clan_hall {
+        flags += 2;
+    }
+    if opts.to_castle {
+        flags += 4;
+    }
+    if opts.to_outpost {
+        flags += 16; // siege HQ / base camp
+    }
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::DIE);
     w.write_i32(object_id);
-    w.write_i32(opts.to_village as i32);
-    w.write_i32(opts.to_clan_hall as i32);
-    w.write_i32(opts.to_castle as i32);
-    w.write_i32(opts.to_outpost as i32); // siege HQ / base camp
+    w.write_i64(flags);
     w.write_i32(opts.sweepable as i32);
-    w.write_i32(0); // use feather
-    w.write_i32(0); // to fortress
-    w.write_i32(0); // disables feather button timer
-    w.write_i32(0); // adventure's song
+    w.write_i32(0); // feather delay
     w.write_u8(0); // hide die animation
-    w.write_i32(0); // items enabled
-    w.write_i32(0); // item count
+    w.write_i32(0);
+    w.write_i32(1); // free resurrections
+    w.write_i32(0); // adena price
+    w.write_i32(-1); // adena restore %
+    w.write_i32(0); // L-Coin price
+    w.write_i32(-1); // L-Coin restore %
+    w.write_i32(0);
     w.into_bytes()
 }
 
@@ -199,7 +211,10 @@ pub fn social_action(object_id: i32, action_id: i32) -> Vec<u8> {
 
 /// `ExMagicAttackInfo` types (Java's `ExMagicAttackInfo` constants).
 pub mod magic_attack_info {
-    pub const CRITICAL: i32 = 1;
+    pub const RESISTED: i32 = 4;
+    pub const CRITICAL: i32 = 7;
+    pub const P_CRITICAL: i32 = 10;
+    pub const M_CRITICAL: i32 = 11;
 }
 
 /// `ExMagicAttackInfo` — the popup `type` over `target`, as `caster` sees it.

@@ -43,6 +43,7 @@ pub fn magic_skill_use(
     w.write_i32(target.3);
     w.write_i32(0); // actionId used
     w.write_i32(0); // actionId
+    w.write_i32(-1); // no ground location (protocol 306)
     w.into_bytes()
 }
 

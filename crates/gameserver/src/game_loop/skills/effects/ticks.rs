@@ -303,6 +303,7 @@ pub(crate) fn handle_dam_over_time_tick(
                 target_oid,
                 SkillHit {
                     damage,
+                    physical: skill.magic_type == 0,
                     is_magic: skill.magic_type == 1,
                     is_dot: true,
                     skill_id: skill.id,

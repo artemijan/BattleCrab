@@ -273,6 +273,18 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     daily missions) are not ported, so they report what Java reports for a
     character with none. The weapon-bonus and artifact-slot stats wait on E5's
     stat keys; the shadow/light soul split waits on E7.
+  - Done (G3, first part): StatusUpdate renumbers PVP_FLAG/CP and sends HP
+    as `i64`; RelationChanged sends an `i64` relation; MyTargetSelected,
+    NpcHtmlMessage and MagicSkillUse carry their Essence tails. `Die` is the
+    Essence layout: an `i64` respawn-flag mask (village, clan hall, castle,
+    outpost; Essence has no fortress or agathion flags), the feather delay
+    and the payment block sent as "disabled". ExMagicAttackInfo uses the
+    Essence ids, picks M_CRITICAL/P_CRITICAL/CRITICAL from the skill's magic
+    type, and a blocked skill hit shows RESISTED.
+  - Deferred to G5: `ExDamagePopUp` (FE:0x394), which Essence's
+    `sendDamageMessage` sends on every hit, miss and immune target, along
+    with that method's elemental-damage line. Resurrection by payment (the
+    `Die` payment block) is an E9 item.
 
 ### E5 — Stats and combat (2 weeks)
 - 58 new Stat keys; finalizer changes (accuracy and evasion lose their DEX and
@@ -333,6 +345,8 @@ These are the systems EnterWorld or the client UI assume, in order:
 11. Henna potential.
 12. Elemental spirits, including their damage terms.
 13. World exchange.
+14. Resurrection by payment (`Die`'s payment block, `RequestRestartPoint`
+    type 9).
 
 Each one replaces its E4 stub.
 

@@ -575,7 +575,17 @@ pub(crate) fn handle_attack_hit(
 
     // The auto-attack path is `doAttack` proper: vampiric absorb + reflect ride
     // along (`skill_magic = None` — there is no skill).
-    apply_attack_damage(world, attacker, target, damage as f64, false, crit, None, 0);
+    apply_attack_damage(
+        world,
+        attacker,
+        target,
+        damage as f64,
+        false,
+        crit,
+        None,
+        false,
+        0,
+    );
 
     // The augment-option procs ride the same event (Java runs both loops in
     // `onHitTarget`): `ATTACK` on a normal hit, `CRITICAL` on a crit.

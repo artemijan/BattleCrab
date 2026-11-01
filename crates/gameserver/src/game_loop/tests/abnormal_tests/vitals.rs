@@ -51,7 +51,9 @@ fn mp_vampiric_drains_on_skills_not_melee() {
     };
 
     // A melee swing (`skill_magic == None`) drains nothing on this dist.
-    combat::apply_attack_damage(&mut world, CASTER, NPC_OID, 500.0, false, false, None, 0);
+    combat::apply_attack_damage(
+        &mut world, CASTER, NPC_OID, 500.0, false, false, None, false, 0,
+    );
     assert_eq!(
         mp(&world),
         0.0,
@@ -68,6 +70,7 @@ fn mp_vampiric_drains_on_skills_not_melee() {
         false,
         false,
         Some(false),
+        false,
         0,
     );
     assert!(

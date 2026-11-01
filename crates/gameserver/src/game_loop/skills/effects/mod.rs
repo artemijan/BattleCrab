@@ -1348,6 +1348,7 @@ fn dam_over_time_crit_burst(
                 target_oid,
                 SkillHit {
                     damage,
+                    physical: skill.magic_type == 0,
                     crit: true,
                     is_magic: true,
                     over_hit: skill.over_hit,

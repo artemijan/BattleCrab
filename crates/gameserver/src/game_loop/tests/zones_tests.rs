@@ -345,7 +345,7 @@ fn siege_zone_broadcasts_attackable_relation_on_enter() {
         pkts.iter().find_map(|p| {
             (p[0] == server_packets::opcodes::RELATION_CHANGED
                 && i32::from_le_bytes(p[2..6].try_into().unwrap()) == about)
-                .then(|| (p[10], i32::from_le_bytes(p[6..10].try_into().unwrap())))
+                .then(|| (p[14], i32::from_le_bytes(p[6..10].try_into().unwrap())))
         })
     };
     let (a_attackable, a_rel) = rc(&drain(&mut a_rx), 3002).expect("A is told about B");

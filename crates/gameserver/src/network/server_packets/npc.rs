@@ -430,6 +430,7 @@ pub fn npc_html_message_item(npc_object_id: i32, item_id: i32, html: &str) -> Ve
     w.write_string(clip_html(html));
     w.write_i32(item_id);
     w.write_i32(0); // show common board
+    w.write_u8(0); // window size: every R caller uses the default
     w.into_bytes()
 }
 

@@ -81,17 +81,10 @@ pub(crate) fn handle_request_restart_point(world: &mut World, client_id: u32, bo
 /// `siege_restart_location` reachable at all — both were fully implemented and
 /// entirely unreachable, because every flag here was a hard-coded 0.
 ///
-/// `to_village` is `canRevive() && !isPendingRevive()`; a revive already
-/// proposed hides the button so the player answers the dialog instead.
+/// Essence always offers the village, so it is not an option here.
 pub(crate) fn die_options(world: &World, player_oid: i32) -> server_packets::DieOptions {
     use crate::model::siege::SiegeClanType;
-    let mut opts = server_packets::DieOptions {
-        to_village: world
-            .objects
-            .get_component::<Player>(&player_oid)
-            .is_some_and(|p| p.revive_request.is_none()),
-        ..Default::default()
-    };
+    let mut opts = server_packets::DieOptions::default();
     let Some(clan_id) = clan_of(world, player_oid) else {
         return opts;
     };

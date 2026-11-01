@@ -465,6 +465,8 @@ struct TargetInfo {
     /// `MyTargetSelected` color: level diff for auto-attackable targets.
     color: i16,
     is_npc: bool,
+    /// `MyTargetSelected`'s trailing `isDead` byte.
+    dead: bool,
     heading: i32,
     x: i32,
     y: i32,
@@ -488,6 +490,7 @@ fn target_info(world: &World, viewer_level: i32, target_id: i32) -> Option<Targe
             cur_hp: vitals.cur_hp as i32,
             color: 0,
             is_npc: false,
+            dead: vitals.dead,
             heading: pos.heading,
             x: pos.x,
             y: pos.y,
@@ -511,6 +514,7 @@ fn target_info(world: &World, viewer_level: i32, target_id: i32) -> Option<Targe
             cur_hp: door.current_hp,
             color: 0,
             is_npc: true,
+            dead: door.current_hp <= 0,
             heading: pos.heading,
             x: pos.x,
             y: pos.y,
@@ -534,6 +538,7 @@ fn target_info(world: &World, viewer_level: i32, target_id: i32) -> Option<Targe
             0
         },
         is_npc: true,
+        dead: vitals.dead,
         heading: pos.heading,
         x: pos.x,
         y: pos.y,
@@ -590,7 +595,7 @@ pub(crate) fn set_target(
         helpers::send_to_client(
             world,
             client_id,
-            server_packets::my_target_selected(t, info.color),
+            server_packets::my_target_selected(t, info.color, info.dead),
         );
         helpers::send_to_client(
             world,

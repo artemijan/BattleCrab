@@ -92,23 +92,35 @@ fn a_melee_crit_sends_the_crit_line_then_the_damage_line() {
     assert!(!out.iter().any(|p| p[0] == server_packets::opcodes::EX));
 }
 
-/// A skill crit adds the `CRITICAL` popup: `M_CRITICAL` for a magic skill,
-/// `C1_LANDED_A_CRITICAL_HIT` for a physical one.
+/// A skill crit adds the popup: `M_CRITICAL` for a magic skill,
+/// `P_CRITICAL` for a physical one, `CRITICAL` for the rest; the line is
+/// `M_CRITICAL` for magic and `C1_LANDED_A_CRITICAL_HIT` otherwise.
 #[test]
 fn a_skill_crit_adds_the_critical_popup() {
     let (mut world, _db, _l) = world();
     let mut rx = ingame_caster(&mut world, CID, ATTACKER, 0, 0);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
-    let popup = server_packets::ex_magic_attack_info(
-        ATTACKER,
-        NPC_OID,
-        server_packets::magic_attack_info::CRITICAL,
-    );
     drain(&mut rx);
 
-    for (magic, crit_line) in [
-        (true, sm_ids::M_CRITICAL),
-        (false, sm_ids::C1_LANDED_A_CRITICAL_HIT),
+    for (magic, physical, crit_line, kind) in [
+        (
+            true,
+            false,
+            sm_ids::M_CRITICAL,
+            server_packets::magic_attack_info::M_CRITICAL,
+        ),
+        (
+            false,
+            true,
+            sm_ids::C1_LANDED_A_CRITICAL_HIT,
+            server_packets::magic_attack_info::P_CRITICAL,
+        ),
+        (
+            false,
+            false,
+            sm_ids::C1_LANDED_A_CRITICAL_HIT,
+            server_packets::magic_attack_info::CRITICAL,
+        ),
     ] {
         hit(
             &mut world,
@@ -117,6 +129,7 @@ fn a_skill_crit_adds_the_critical_popup() {
             combat::DamageHit {
                 critical: true,
                 magic,
+                physical,
                 ..combat::DamageHit::SKILL
             },
         );
@@ -125,7 +138,11 @@ fn a_skill_crit_adds_the_critical_popup() {
             .iter()
             .position(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE && sm_id(p) == crit_line)
             .expect("crit line");
-        assert_eq!(out[crit + 1], popup, "magic {magic}: the popup follows");
+        assert_eq!(
+            out[crit + 1],
+            server_packets::ex_magic_attack_info(ATTACKER, NPC_OID, kind),
+            "magic {magic} physical {physical}: the popup follows"
+        );
         assert_eq!(
             sm_id(&out[crit + 2]),
             sm_ids::C1_HAS_INFLICTED_S3_DAMAGE_ON_C2
@@ -163,6 +180,21 @@ fn the_blocked_line_follows_javas_npc_exemption() {
     assert_eq!(
         sm_ids_of(&drain(&mut rx)),
         [sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED]
+    );
+
+    // A blocked skill also shows RESISTED over the target, before the line.
+    hit(&mut world, ATTACKER, NPC_OID, combat::DamageHit::SKILL);
+    let out = drain(&mut rx);
+    assert_eq!(
+        out,
+        [
+            server_packets::ex_magic_attack_info(
+                ATTACKER,
+                NPC_OID,
+                server_packets::magic_attack_info::RESISTED,
+            ),
+            server_packets::system_message_with(sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED, &[]),
+        ]
     );
 }
 
