@@ -21,7 +21,6 @@ pub const ACTION_FAIL: u8 = 0x1F;
 pub const TARGET_SELECTED: u8 = 0x23;
 pub const TARGET_UNSELECTED: u8 = 0x24;
 pub const MOVE_TO_LOCATION: u8 = 0x2F;
-pub const CHAR_INFO: u8 = 0x31;
 pub const STOP_MOVE: u8 = 0x47;
 pub const VALIDATE_LOCATION: u8 = 0x79;
 /// `ServerPackets.FINISH_ROTATING` — the settle half of the `Bluff` spin.
@@ -203,6 +202,8 @@ pub const EX: u8 = 0xFE;
 /// `ChatWorld` and `DailyTaskManager` both do, and dropping a Java side effect
 /// silently is how parity gaps hide. See [`crate::enums::ChatType::World`].
 pub const EX_WORLD_CHAT_CNT: i16 = 0x178;
+/// `ExCharInfo` — how a player appears to others; Essence has no `CharInfo`.
+pub const EX_CHAR_INFO: i16 = 0x257;
 /// Mail / post (G30). `EX_REPLY_WRITE_POST` is what Java's `ExNoticePostSent`
 /// writes — the id name is Java's, the packet is the sent-confirmation.
 pub const EX_NOTICE_POST_ARRIVED: i16 = 0xAA;

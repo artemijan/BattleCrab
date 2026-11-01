@@ -177,9 +177,7 @@ fn an_arriving_player_sees_the_unattended_shop() {
     drain(&mut buyer_rx);
     visibility::on_enter_world(&world, 2, 5002);
 
-    let saw = drain(&mut buyer_rx)
-        .into_iter()
-        .any(|p| p[0] == server_packets::opcodes::CHAR_INFO);
+    let saw = drain(&mut buyer_rx).into_iter().any(|p| is_char_info(&p));
     assert!(saw, "the shop is drawn for the arriving player");
 }
 

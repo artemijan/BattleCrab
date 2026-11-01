@@ -300,13 +300,44 @@ fn char_info_carries_the_cubic_ids() {
     summon_cubic(&mut world, OWNER, CUBIC_ID, 1);
 
     let v = model::PlayerView::of(&world.objects, OWNER).unwrap();
-    let with = crate::network::server_packets::char_info(&v, &[], &[CUBIC_ID], &Default::default());
-    let without = crate::network::server_packets::char_info(&v, &[], &[], &Default::default());
+    let with =
+        crate::network::server_packets::ex_char_info(&v, &[], &[CUBIC_ID], &Default::default());
+    let without = crate::network::server_packets::ex_char_info(&v, &[], &[], &Default::default());
     assert_eq!(
         with.len(),
         without.len() + 2,
         "one cubic adds exactly one short to the packet"
     );
+}
+
+/// `ExCharInfo`'s two length prefixes (each counting itself) cover the whole
+/// packet, with a title, a cubic, an abnormal and a team effect in play; the
+/// team effect is skipped when the list already shows it.
+#[test]
+fn ex_char_info_blocks_add_up() {
+    let (mut world, _db, _l) = combat_test_world();
+    let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
+    world
+        .objects
+        .get_component_mut::<model::Player>(&OWNER)
+        .unwrap()
+        .title = "Tït".into();
+    world
+        .objects
+        .get_component_mut::<model::Player>(&OWNER)
+        .unwrap()
+        .team = 2;
+    let v = model::PlayerView::of(&world.objects, OWNER).unwrap();
+    let state = crate::network::server_packets::CharInfoState {
+        team_aves: Some([477, 29]),
+        ..Default::default()
+    };
+    let pkt = crate::network::server_packets::ex_char_info(&v, &[7], &[CUBIC_ID], &state);
+    let cached = i16::from_le_bytes([pkt[3], pkt[4]]) as usize;
+    let realtime = i16::from_le_bytes([pkt[3 + cached], pkt[4 + cached]]) as usize;
+    assert_eq!(3 + cached + realtime, pkt.len());
+    let shown = crate::network::server_packets::ex_char_info(&v, &[29], &[CUBIC_ID], &state);
+    assert_eq!(shown.len(), pkt.len() - 2, "VP_KEEP is not sent twice");
 }
 
 /// The converse of the max-count fix above, pinned so it can't regress: a

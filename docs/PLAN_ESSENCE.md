@@ -298,6 +298,13 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     VISUAL_STATE before ABNORMALS, as Java always has. The war relation bits
     take Essence's values (DECLARED 0x2000, MUTUAL 0x6000); the surveillance
     bit waits on the surveillance list (E9).
+  - Done (G3, third part): `CharInfo` (0x31) is gone. Players are shown with
+    `ExCharInfo` (FE:0x257): a cached block and a realtime block, six
+    three-option variation slots, ten visual slots, `int` speeds, `float`
+    multipliers, the AFK animation, the server id and the team effect. Rank
+    is 0 until ranking is ported (E9). The visibility path now builds its
+    view with `PlayerView::of_world`, like the broadcast path, so the water
+    flag and AFK animation reach onlookers too.
 
 ### E5 — Stats and combat (2 weeks)
 - 58 new Stat keys; finalizer changes (accuracy and evasion lose their DEX and

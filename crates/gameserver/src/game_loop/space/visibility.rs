@@ -85,13 +85,13 @@ fn send_char_info(world: &World, observer: &ClientSession, player_id: i32) {
 /// dependent parts (the hidden-GM filter, `RelationChanged`, the in-flight move)
 /// live in [`send_char_info_with`].
 fn char_info_bytes(world: &World, player_id: i32) -> Option<bytes::Bytes> {
-    let v = crate::model::PlayerView::of(&world.objects, player_id)?;
+    let v = crate::model::PlayerView::of_world(world, player_id)?;
     let cubics = world
         .objects
         .get_component::<crate::game_loop::skills::cubic::Cubics>(&player_id)
         .map(|c| c.ids())
         .unwrap_or_default();
-    Some(bytes::Bytes::from(server_packets::char_info(
+    Some(bytes::Bytes::from(server_packets::ex_char_info(
         &v,
         &crate::game_loop::abnormal::visual_effects(world, player_id),
         &cubics,

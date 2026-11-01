@@ -1785,10 +1785,16 @@ fn learn_skill(world: &mut World, oid: i32, skill: &Skill) {
         .insert(skill.id, 1);
 }
 
-/// The object id carried by a `CharInfo` (opcode + GC byte + x/y/z/vehicle).
+/// Whether `pkt` is an `ExCharInfo`, Essence's only way to show a player.
+fn is_char_info(pkt: &[u8]) -> bool {
+    is_ex(pkt, server_packets::opcodes::EX_CHAR_INFO)
+}
+
+/// The object id carried by an `ExCharInfo` (ex opcode + the cached block's
+/// length, then the object id).
 fn char_info_object_id(pkt: &[u8]) -> i32 {
-    assert_eq!(pkt[0], server_packets::opcodes::CHAR_INFO);
-    i32::from_le_bytes(pkt[18..22].try_into().unwrap())
+    assert!(is_char_info(pkt), "not an ExCharInfo");
+    i32::from_le_bytes(pkt[5..9].try_into().unwrap())
 }
 
 /// The object id carried by a `DeleteObject`.

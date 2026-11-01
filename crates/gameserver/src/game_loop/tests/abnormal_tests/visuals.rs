@@ -78,7 +78,7 @@ fn char_info_carries_the_visual_list() {
 
     let visuals_of = |world: &World| {
         let v = model::PlayerView::of(&world.objects, VICTIM).expect("view");
-        server_packets::char_info(
+        server_packets::ex_char_info(
             &v,
             &abnormal::visual_effects(world, VICTIM),
             &[],

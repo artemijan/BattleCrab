@@ -691,10 +691,8 @@ fn a_hidden_gm_is_described_only_to_a_gm() {
 
     // CharInfo: opcode, a byte, x/y/z, vehicle id, then the object id.
     let describes_hidden = |pkts: Vec<Vec<u8>>| {
-        pkts.iter().any(|p| {
-            p[0] == server_packets::opcodes::CHAR_INFO
-                && i32::from_le_bytes(p[18..22].try_into().unwrap()) == 7911
-        })
+        pkts.iter()
+            .any(|p| is_char_info(p) && char_info_object_id(p) == 7911)
     };
     visibility::on_enter_world(&world, 3, 7913);
     assert!(

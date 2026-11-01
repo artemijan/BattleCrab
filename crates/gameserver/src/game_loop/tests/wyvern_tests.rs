@@ -430,7 +430,7 @@ fn glow_offsets(world: &mut World, oid: i32) -> (usize, usize) {
         let relation = crate::game_loop::character::player_info::calculate_relation(world, v.p);
         (
             crate::network::user_info::user_info(&v, &world.data, &world.cfg.character, relation),
-            server_packets::char_info(&v, &[], &[], &Default::default()),
+            server_packets::ex_char_info(&v, &[], &[], &Default::default()),
         )
     };
     let was = world
@@ -507,11 +507,11 @@ fn hero_glow_survives_mount_for_gm_and_hero() {
             drain(own_rx).into_iter().find(|p| p[0] == 0x32).unwrap(),
             drain(&mut ob_rx)
                 .into_iter()
-                .find(|p| p[0] == server_packets::opcodes::CHAR_INFO)
+                .find(|p| is_char_info(p))
                 .unwrap(),
         );
-        // UserInfo writes Essence's 2; CharInfo keeps its bool until G3.
-        assert_eq!((ui[ui_off], ci[ci_off]), (2, 1), "{oid}: glows on foot");
+        // UserInfo and ExCharInfo both write Essence's 2.
+        assert_eq!((ui[ui_off], ci[ci_off]), (2, 2), "{oid}: glows on foot");
 
         // On the wyvern: the mount swaps speeds/collision, the glow stays.
         if is_gm {
@@ -540,7 +540,7 @@ fn hero_glow_survives_mount_for_gm_and_hero() {
                 drain(ob_rx)
                     .into_iter()
                     .rev()
-                    .find(|p| p[0] == server_packets::opcodes::CHAR_INFO)
+                    .find(|p| is_char_info(p))
                     .unwrap(),
             )
         }
@@ -548,7 +548,7 @@ fn hero_glow_survives_mount_for_gm_and_hero() {
         let (ui, ci) = drain_ob_and_own(own_rx, &mut ob_rx);
         assert_eq!(
             (ui[ui_off], ci[ci_off]),
-            (2, 1),
+            (2, 2),
             "{oid}: the glow byte is still set while mounted"
         );
 
@@ -571,7 +571,7 @@ fn hero_glow_survives_mount_for_gm_and_hero() {
         let (ui, ci) = drain_ob_and_own(own_rx, &mut ob_rx);
         assert_eq!(
             (ui[ui_off], ci[ci_off]),
-            (2, 1),
+            (2, 2),
             "{oid}: the glow byte survives the dismount"
         );
     }
@@ -593,12 +593,17 @@ fn settruehero_is_a_separate_flag_from_sethero() {
     // Java's `settruehero` needs a target (INVALID_TARGET otherwise); self.
     world.objects.add_components(&8950, TargetRef(Some(8950)));
 
-    let true_hero_byte = |pk: &[u8]| pk[pk.len() - 3]; // …trueHero, hairAccessory, abilityPoints
+    // trueHero sits 32 bytes before the end of ExCharInfo's cached block
+    // (hair accessory, ability points, then eight fields of 4/2 bytes).
+    let true_hero_byte = |pk: &[u8]| {
+        let cached = i16::from_le_bytes([pk[3], pk[4]]) as usize;
+        pk[3 + cached - 33]
+    };
     crate::game_loop::character::player_info::broadcast_user_info(&mut world, 8950);
     advance_ticks(&mut world, 1);
     let before = drain(&mut ob_rx)
         .into_iter()
-        .find(|p| p[0] == server_packets::opcodes::CHAR_INFO)
+        .find(|p| is_char_info(p))
         .unwrap();
     assert_eq!(true_hero_byte(&before), 0, "off by default, as in Java");
 
@@ -612,7 +617,7 @@ fn settruehero_is_a_separate_flag_from_sethero() {
     let after = drain(&mut ob_rx)
         .into_iter()
         .rev()
-        .find(|p| p[0] == server_packets::opcodes::CHAR_INFO)
+        .find(|p| is_char_info(p))
         .unwrap();
     assert_eq!(true_hero_byte(&after), 100, "Java writes 100, not 1");
 
@@ -653,7 +658,7 @@ fn char_info_reflects_live_player_state() {
         drain(rx)
             .into_iter()
             .rev()
-            .find(|p| p[0] == server_packets::opcodes::CHAR_INFO)
+            .find(|p| is_char_info(p))
             .expect("CharInfo")
     };
     let base = snapshot(&mut world, &mut ob_rx);

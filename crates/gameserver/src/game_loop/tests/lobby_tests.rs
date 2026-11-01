@@ -381,7 +381,7 @@ fn enter_world_exchanges_char_info_with_nearby_players_only() {
     let to_newcomer = drain(&mut new_rx);
     let char_infos: Vec<i32> = to_newcomer
         .iter()
-        .filter(|p| p[0] == server_packets::opcodes::CHAR_INFO)
+        .filter(|p| is_char_info(p))
         .map(|p| char_info_object_id(p))
         .collect();
     assert_eq!(char_infos, vec![6001]);

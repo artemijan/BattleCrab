@@ -20,9 +20,7 @@ fn instance_manager_allocates_unique_ids() {
 }
 
 fn saw_char_info(packets: &[Vec<u8>]) -> bool {
-    packets
-        .iter()
-        .any(|p| p.first() == Some(&opcodes::CHAR_INFO))
+    packets.iter().any(|p| is_char_info(p))
 }
 
 #[test]

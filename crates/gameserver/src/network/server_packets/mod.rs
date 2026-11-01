@@ -50,7 +50,7 @@ mod variation;
 mod vehicle;
 mod warehouse;
 
-pub use char_info::{CharInfoState, char_info, delete_object, ex_vote_system_info};
+pub use char_info::{CharInfoState, delete_object, ex_char_info, ex_vote_system_info};
 pub use chat::{
     PlayerSayTail, creature_say, creature_say_system, ex_world_chat_cnt, petition_vote, snoop,
 };

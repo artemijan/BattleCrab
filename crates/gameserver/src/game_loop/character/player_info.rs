@@ -199,7 +199,7 @@ pub(crate) fn broadcast_char_info_now(world: &mut World, object_id: i32) {
     {
         return;
     }
-    let char_info = server_packets::char_info(
+    let char_info = server_packets::ex_char_info(
         &v,
         &crate::game_loop::abnormal::visual_effects(world, object_id),
         &cubics,
@@ -208,7 +208,7 @@ pub(crate) fn broadcast_char_info_now(world: &mut World, object_id: i32) {
     broadcast::broadcast_to_others(world, object_id, &char_info);
 }
 
-/// Gather the manager-sourced `CharInfo` fields Java reads inside the packet
+/// Gather the manager-sourced `ExCharInfo` fields Java reads inside the packet
 /// ctor (`CursedWeaponsManager`, `AttackStanceTaskManager`, the clan, death,
 /// the fishing session) — see [`server_packets::CharInfoState`].
 pub(crate) fn char_info_state(world: &World, object_id: i32) -> server_packets::CharInfoState {
@@ -237,7 +237,9 @@ pub(crate) fn char_info_state(world: &World, object_id: i32) -> server_packets::
             .get_component::<crate::model::components::player::FishingSession>(&object_id)
             .filter(|f| f.is_fishing)
             .map(|f| (f.bait_x, f.bait_y, f.bait_z)),
-        armor_min_enchant: crate::game_loop::items::armor_sets::max_set_enchant(world, object_id)
+        armor_set_enchant: crate::game_loop::items::armor_sets::max_set_enchant(world, object_id)
             .clamp(0, u8::MAX as i32) as u8,
+        server_id: world.login.server_id.unwrap_or_default(),
+        team_aves: world.cfg.general.team_abnormal_effects(),
     }
 }

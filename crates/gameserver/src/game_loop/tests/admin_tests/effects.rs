@@ -247,9 +247,7 @@ fn admin_hide_toggles_visibility() {
             .hidden
     );
     assert!(
-        drain(&mut obs_rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::CHAR_INFO),
+        drain(&mut obs_rx).iter().any(|p| is_char_info(p)),
         "observer got CharInfo when the GM reappeared"
     );
 }
@@ -829,9 +827,7 @@ fn admin_invis_menu_hides_and_reserves_panel() {
     // While hidden, a UserInfo broadcast must not leak CharInfo to others.
     crate::game_loop::character::player_info::broadcast_user_info(&mut world, 7101);
     assert!(
-        !drain(&mut obs_rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::CHAR_INFO),
+        !drain(&mut obs_rx).iter().any(|p| is_char_info(p)),
         "no CharInfo leak to the observer while hidden"
     );
 
@@ -845,9 +841,7 @@ fn admin_invis_menu_hides_and_reserves_panel() {
         "second press unhides"
     );
     assert!(
-        drain(&mut obs_rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::CHAR_INFO),
+        drain(&mut obs_rx).iter().any(|p| is_char_info(p)),
         "CharInfo re-sent to the observer on unhide"
     );
 }
