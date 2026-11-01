@@ -1346,6 +1346,7 @@ fn hp_effect_damage(
         magic: skill.magic_type == 1,
         physical: skill.magic_type == 0,
         cast_range: skill.cast_range,
+        skill_id: skill.id,
         ..crate::game_loop::combat::DamageHit::SKILL
     };
     world.quest_attack_skill = Some(skill.id);

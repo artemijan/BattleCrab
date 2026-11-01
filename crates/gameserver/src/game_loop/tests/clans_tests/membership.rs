@@ -711,7 +711,7 @@ fn clan_dissolve_and_recover() {
     bypass(&mut world, 1, "dissolve_clan");
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::YOU_HAVE_ALREADY_REQUESTED_THE_DISSOLUTION_OF_YOUR_CLAN
+            &server_packets::sm_ids::YOU_HAVE_ALREADY_REQUESTED_THE_DISSOLUTION_OF_S1_CLAN
         )
     );
 

@@ -262,8 +262,8 @@ pub(crate) fn roll_magic_failure(
                 // Java `Formulas.calcMagicDam`: the caster is told whose
                 // resistance halved it, target first then attacker, both as
                 // plain names.
-                use commons::system_messages::generated::DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC;
-                let message = DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC::new(
+                use commons::system_messages::generated::C1_HAS_RESISTED_C2_S_MAGIC_DAMAGE_IS_DECREASED;
+                let message = C1_HAS_RESISTED_C2_S_MAGIC_DAMAGE_IS_DECREASED::new(
                     creature_name(world, target_oid),
                     creature_name(world, caster_oid),
                 );

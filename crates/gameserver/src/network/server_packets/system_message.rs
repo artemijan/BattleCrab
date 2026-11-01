@@ -267,7 +267,7 @@ pub mod sm_ids {
     pub const YOUR_LEVEL_HAS_INCREASED: i16 = 96;
     /// Java `SystemMessage(String)` / `Player.sendMessage(String)` — a bare
     /// `$s1` text line (`SystemMessageId.S1_2`).
-    pub const S1_TEXT: i16 = 1983;
+    pub const S1_TEXT: i16 = 1987;
     /// "$c1 has resisted your $s2." — a debuff failed its landing roll
     /// (`Formulas.calcEffectSuccess`). Params: `[Text(targetName), SkillName]`.
     pub const C1_HAS_RESISTED_YOUR_S2: i16 = 139;
@@ -594,7 +594,7 @@ pub mod sm_ids {
     pub const AFTER_LEAVING_A_CLAN_YOU_MUST_WAIT_A_DAY_BEFORE_JOINING_ANOTHER: i16 = 232;
     pub const THE_CLAN_IS_FULL: i16 = 233;
     pub const A_CLAN_LEADER_CANNOT_WITHDRAW_FROM_THEIR_OWN_CLAN: i16 = 239;
-    pub const YOU_HAVE_ALREADY_REQUESTED_THE_DISSOLUTION_OF_YOUR_CLAN: i16 = 263;
+    pub const YOU_HAVE_ALREADY_REQUESTED_THE_DISSOLUTION_OF_S1_CLAN: i16 = 263;
     pub const YOU_CANNOT_DISSOLVE_A_CLAN_WHILE_ENGAGED_IN_A_WAR: i16 = 264;
     pub const YOU_CANNOT_DISSOLVE_A_CLAN_DURING_A_SIEGE: i16 = 265;
     pub const YOU_CANNOT_DISSOLVE_A_CLAN_WHILE_OWNING_A_CLAN_HALL_OR_CASTLE: i16 = 266;
@@ -779,7 +779,8 @@ pub mod sm_ids {
     pub const YOU_HAVE_FAILED_TO_PICK_UP_S1: i16 = 56;
     pub const YOU_HAVE_FAILED_TO_PICK_UP_S2_S1_S: i16 = 57;
     pub const C1_IS_INVITING_YOU_TO_A_COMMAND_CHANNEL_DO_YOU_ACCEPT: i16 = 1529;
-    pub const COMMAND_CHANNELS_CAN_ONLY_BE_FORMED_BY_A_PARTY_LEADER_WHO_IS_ALSO_THE_LEADER_OF_A_LEVEL_5_CLAN: i16 = 1574;
+    pub const ONLY_A_PARTY_LEADER_WHO_IS_ALSO_A_LV_5_CLAN_LEADER_CAN_CREATE_A_COMMAND_CHANNEL: i16 =
+        1575;
     pub const THE_COMMAND_CHANNEL_HAS_BEEN_FORMED: i16 = 1580;
     pub const THE_COMMAND_CHANNEL_HAS_BEEN_DISBANDED: i16 = 1581;
     pub const YOU_HAVE_JOINED_THE_COMMAND_CHANNEL: i16 = 1582;
@@ -803,7 +804,7 @@ pub mod sm_ids {
 
     // Party (G10)
     pub const C1_HAS_BEEN_INVITED_TO_THE_PARTY: i16 = 105;
-    pub const YOU_HAVE_JOINED_S1_S_PARTY: i16 = 106;
+    pub const YOU_HAVE_JOINED_A_PARTY: i16 = 106;
     pub const C1_HAS_JOINED_THE_PARTY: i16 = 107;
     pub const C1_HAS_LEFT_THE_PARTY: i16 = 108;
     pub const YOU_HAVE_INVITED_THE_WRONG_TARGET: i16 = 152;
@@ -821,7 +822,7 @@ pub mod sm_ids {
     pub const C1_HAS_OBTAINED_S2: i16 = 300;
     pub const THE_PLAYER_DECLINED_TO_JOIN_YOUR_PARTY: i16 = 305;
     pub const C1_HAS_BECOME_THE_PARTY_LEADER: i16 = 1384;
-    pub const SLOW_DOWN_YOU_ARE_ALREADY_THE_PARTY_LEADER: i16 = 1401;
+    pub const SLOW_DOWN_YOU_ARE_ALREADY_THE_PARTY_LEADER: i16 = 5559;
     pub const YOU_MAY_ONLY_TRANSFER_PARTY_LEADERSHIP: i16 = 1402;
     pub const REQUESTING_APPROVAL_FOR_CHANGING_PARTY_LOOT_TO_S1: i16 = 3135;
     pub const PARTY_LOOT_CHANGE_WAS_CANCELLED: i16 = 3137;
@@ -1085,7 +1086,7 @@ pub mod sm_ids {
     pub const SAYUNE_CANNOT_BE_USED_WHILE_TAKING_OTHER_ACTIONS: i16 = 4205;
     // Instance entry and lifetime (`InstanceScript.enterInstance`, `Instance`).
     pub const C1_S_LEVEL_DOES_NOT_CORRESPOND_TO_THE_REQUIREMENTS_FOR_ENTRY: i16 = 2097;
-    pub const YOU_HAVE_ENTERED_ANOTHER_INSTANT_ZONE_THEREFORE_YOU_CANNOT_ENTER_CORRESPONDING_DUNGEON: i16 = 2105;
+    pub const YOU_CANNOT_ENTER_AS_C1_IS_IN_ANOTHER_INSTANCE_ZONE: i16 = 2105;
     pub const THIS_INSTANT_ZONE_WILL_BE_TERMINATED_IN_S1_MIN_YOU_WILL_BE_FORCED_OUT_OF_THE_DUNGEON_WHEN_THE_TIME_EXPIRES: i16 = 2107;
     pub const THE_NUMBER_OF_INSTANT_ZONES_THAT_CAN_BE_CREATED_HAS_BEEN_EXCEEDED_PLEASE_TRY_AGAIN_LATER: i16 = 3148;
 }
@@ -1187,10 +1188,10 @@ pub fn system_message_with(message_id: i16, params: &[SmParam]) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `SystemMessageId.S1_3` (id 1987, `"$s1"`) — the id the admin `ConfirmDlg`
+/// `SystemMessageId.S1_3` (id 2782, `"$s1"`) — the id the admin `ConfirmDlg`
 /// uses, echoed back by the client in `DlgAnswer` so the reply can be matched
 /// to its request.
-pub const S1_3_MESSAGE_ID: i32 = 1987;
+pub const S1_3_MESSAGE_ID: i32 = 2782;
 
 /// `ConfirmDlg` with a bare system message and no parameters — the shape the
 /// `.offline` command uses (`new ConfirmDlg(SystemMessageId.…)`). The client

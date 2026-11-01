@@ -49,6 +49,10 @@ fn inflicted(attacker: SmParam, target: i32, name: String, popup_attacker: i32) 
     )
 }
 
+fn pop_up(attacker: i32, target: i32, damage: i32, kind: u8, skill: i32) -> Vec<u8> {
+    server_packets::ex_damage_pop_up(attacker, target, damage, kind, skill)
+}
+
 fn hp_block(world: &mut World, oid: i32) {
     if !world.objects.has_component::<Buffs>(&oid) {
         world.objects.add_components(&oid, Buffs::default());
@@ -56,8 +60,9 @@ fn hp_block(world: &mut World, oid: i32) {
     give_flag_buff(world, oid, 9999, model::skill::effect_flag::HP_BLOCK);
 }
 
-/// A melee crit: `C1_LANDED_A_CRITICAL_HIT`, then the damage line naming the
-/// target as a plain string. No `ExMagicAttackInfo` without a skill.
+/// A melee crit: `C1_LANDED_A_CRITICAL_HIT`, the `CRITICAL` popup, then the
+/// damage line naming the target as a plain string. No `ExMagicAttackInfo`
+/// without a skill.
 #[test]
 fn a_melee_crit_sends_the_crit_line_then_the_damage_line() {
     let (mut world, _db, _l) = world();
@@ -89,7 +94,20 @@ fn a_melee_crit_sends_the_crit_line_then_the_damage_line() {
         game_loop::npc::npc_name_or_empty(&world, NPC_OID),
         ATTACKER,
     )));
-    assert!(!out.iter().any(|p| p[0] == server_packets::opcodes::EX));
+    let ex: Vec<&Vec<u8>> = out
+        .iter()
+        .filter(|p| p[0] == server_packets::opcodes::EX)
+        .collect();
+    assert_eq!(
+        ex,
+        [&pop_up(
+            ATTACKER,
+            NPC_OID,
+            10,
+            server_packets::damage_pop_up::CRITICAL,
+            0
+        )]
+    );
 }
 
 /// A skill crit adds the popup: `M_CRITICAL` for a magic skill,
@@ -144,7 +162,18 @@ fn a_skill_crit_adds_the_critical_popup() {
             "magic {magic} physical {physical}: the popup follows"
         );
         assert_eq!(
-            sm_id(&out[crit + 2]),
+            out[crit + 2],
+            pop_up(
+                ATTACKER,
+                NPC_OID,
+                10,
+                server_packets::damage_pop_up::CRITICAL,
+                0
+            ),
+            "then the CRITICAL damage popup"
+        );
+        assert_eq!(
+            sm_id(&out[crit + 3]),
             sm_ids::C1_HAS_INFLICTED_S3_DAMAGE_ON_C2
         );
     }
@@ -164,9 +193,17 @@ fn the_blocked_line_follows_javas_npc_exemption() {
     drain(&mut rx);
 
     hit(&mut world, ATTACKER, VICTIM, combat::DamageHit::default());
-    assert_eq!(
-        sm_ids_of(&drain(&mut rx)),
-        [sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED]
+    let out = drain(&mut rx);
+    assert_eq!(sm_ids_of(&out), [sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED]);
+    assert!(
+        out.contains(&pop_up(
+            ATTACKER,
+            VICTIM,
+            0,
+            server_packets::damage_pop_up::IMMUNE,
+            0
+        )),
+        "a blocked swing floats IMMUNE"
     );
 
     hit(&mut world, ATTACKER, NPC_OID, combat::DamageHit::default());
@@ -198,6 +235,56 @@ fn the_blocked_line_follows_javas_npc_exemption() {
     );
 }
 
+/// A landed hit floats its number to both sides: `NORMAL_ATTACK` for a swing,
+/// `SKILL_HIT` for a skill — under the skill's `displayId` — and a summon
+/// target's copy goes to its owner.
+#[test]
+fn the_damage_popup_reaches_attacker_and_target() {
+    let (mut world, _db, _l) = world();
+    let mut rx = ingame_caster(&mut world, CID, ATTACKER, 0, 0);
+    let mut victim_rx = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
+    own_summon(&mut world, VICTIM, false);
+    world
+        .data
+        .skill_data
+        .insert_display_id_for_test(1047444, 47444);
+    drain(&mut rx);
+    drain(&mut victim_rx);
+
+    hit(&mut world, ATTACKER, VICTIM, combat::DamageHit::default());
+    let normal = pop_up(
+        ATTACKER,
+        VICTIM,
+        10,
+        server_packets::damage_pop_up::NORMAL_ATTACK,
+        0,
+    );
+    assert!(drain(&mut rx).contains(&normal));
+    assert!(drain(&mut victim_rx).contains(&normal));
+
+    hit(
+        &mut world,
+        ATTACKER,
+        SUMMON,
+        combat::DamageHit {
+            skill_id: 1047444,
+            ..combat::DamageHit::SKILL
+        },
+    );
+    let skill_hit = pop_up(
+        ATTACKER,
+        SUMMON,
+        10,
+        server_packets::damage_pop_up::SKILL_HIT,
+        47444,
+    );
+    assert!(drain(&mut rx).contains(&skill_hit));
+    assert!(
+        drain(&mut victim_rx).contains(&skill_hit),
+        "the summon's copy goes to its owner"
+    );
+}
+
 /// A control tower gets the bare `YOU_HIT_FOR_S1_DAMAGE`.
 #[test]
 fn a_control_tower_gets_the_plain_damage_line() {
@@ -212,6 +299,13 @@ fn a_control_tower_gets_the_plain_damage_line() {
     let out = drain(&mut rx);
     assert!(out.contains(&expected));
     assert_eq!(sm_ids_of(&out), [sm_ids::YOU_HIT_FOR_S1_DAMAGE]);
+    assert!(out.contains(&pop_up(
+        ATTACKER,
+        NPC_OID,
+        10,
+        server_packets::damage_pop_up::NORMAL_ATTACK,
+        0
+    )));
 }
 
 /// The line closes `reduceCurrentHp`, so on a kill it comes after `Die`.
@@ -337,7 +431,7 @@ fn a_summons_line_goes_to_its_owner() {
 }
 
 /// `Cubic.sendDamageMessage`: to the owner, named after the owner, with the
-/// owner as the popup's attacker.
+/// owner as the line's popup attacker and the cubic as the damage popup's.
 #[test]
 fn a_cubics_line_goes_to_its_owner_under_the_owners_name() {
     let (mut world, _db, _l) = world();
@@ -363,6 +457,13 @@ fn a_cubics_line_goes_to_its_owner_under_the_owners_name() {
         NPC_OID,
         game_loop::npc::npc_name_or_empty(&world, NPC_OID),
         ATTACKER,
+    )));
+    assert!(out.contains(&pop_up(
+        cubic,
+        NPC_OID,
+        10,
+        server_packets::damage_pop_up::SKILL_HIT,
+        0
     )));
 }
 

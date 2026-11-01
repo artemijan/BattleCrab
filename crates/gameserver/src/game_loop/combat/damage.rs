@@ -39,6 +39,8 @@ pub(crate) struct DamageHit {
     /// The skill's `getCastRange()` (0 with no skill): a player hit by a skill
     /// with a cast range takes nothing from an attacker who cannot see them.
     pub cast_range: i32,
+    /// The skill's id (0 with no skill), for the `ExDamagePopUp` icon.
+    pub skill_id: i32,
 }
 
 impl DamageHit {
@@ -52,6 +54,7 @@ impl DamageHit {
         critical: false,
         reflect: false,
         cast_range: 0,
+        skill_id: 0,
     };
 }
 
@@ -177,6 +180,8 @@ pub(crate) fn apply_attack_damage(
         critical,
         reflect: false,
         cast_range,
+        // `apply_skill_damage` sets the hit's skill around this call.
+        skill_id: world.quest_attack_skill.unwrap_or(0),
     };
     absorb_damage_to_hp(world, attacker, target, damage, is_dot, skill_magic);
     absorb_damage_to_mp(world, attacker, target, damage, is_dot, skill_magic);

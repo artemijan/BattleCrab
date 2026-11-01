@@ -46,7 +46,6 @@ pub(crate) fn add_party_member(world: &mut World, party_id: u32, new_member: i32
 
     let party = &world.parties[&party_id];
     let (leader, rule, members) = (party.leader(), party.distribution, party.members.clone());
-    let leader_name = player_name_or_empty(world, leader);
     let new_name = player_name_or_empty(world, new_member);
 
     // New member: the full window (everyone but themselves) + "you joined".
@@ -60,12 +59,7 @@ pub(crate) fn add_party_member(world: &mut World, party_id: u32, new_member: i32
         new_member,
         server_packets::party_small_window_all(leader, rule.id(), &others),
     );
-    send_sm_to_player(
-        world,
-        new_member,
-        sm_ids::YOU_HAVE_JOINED_S1_S_PARTY,
-        &[SmParam::Text(leader_name)],
-    );
+    send_sm_to_player(world, new_member, sm_ids::YOU_HAVE_JOINED_A_PARTY, &[]);
 
     // Everyone (new member included, per Java's broadcast after add):
     // "C1 has joined the party"; existing members also get the Add window

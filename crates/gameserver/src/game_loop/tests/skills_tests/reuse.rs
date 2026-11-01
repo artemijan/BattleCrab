@@ -124,7 +124,9 @@ fn cast_enemy_nuke_deals_damage_and_enforces_reuse() {
         a_rx.try_recv().unwrap()[0],
         server_packets::opcodes::STATUS_UPDATE
     ); // B's CP/HP
-    // `sendDamageMessage` closes `reduceCurrentHp`, after the HP cut.
+    // `sendDamageMessage` closes `reduceCurrentHp`, after the HP cut: the
+    // SKILL_HIT popup, then the line.
+    assert!(is_ex(&a_rx.try_recv().unwrap(), 0x394), "ExDamagePopUp");
     assert_eq!(
         sm_id(&a_rx.try_recv().unwrap()),
         server_packets::sm_ids::C1_HAS_INFLICTED_S3_DAMAGE_ON_C2
@@ -159,6 +161,8 @@ fn cast_enemy_nuke_deals_damage_and_enforces_reuse() {
         b_rx.try_recv().unwrap()[0],
         server_packets::opcodes::STATUS_UPDATE
     );
+    // The target's copy of the popup.
+    assert!(is_ex(&b_rx.try_recv().unwrap(), 0x394), "ExDamagePopUp");
     // B also sees A's flag: the PVP_FLAG StatusUpdate + a RelationChanged.
     assert_eq!(
         b_rx.try_recv().unwrap()[0],

@@ -1470,6 +1470,7 @@ fn skill_duration_list_overrides_abnormal_time() {
         enchanted: out.enchanted,
         routes: out.routes,
         names: out.names,
+        display_ids: out.display_ids,
         gaps: out.gaps.into_inner(),
     };
 

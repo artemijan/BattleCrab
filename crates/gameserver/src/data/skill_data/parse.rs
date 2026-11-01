@@ -181,6 +181,9 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
                     }
                     skill_id = attr_i32(&e, "id").unwrap_or(-1);
                     skill_name = attr_str(&e, "name").unwrap_or_default();
+                    if let Some(display_id) = attr_i32(&e, "displayId") {
+                        out.display_ids.insert(skill_id, display_id);
+                    }
                     to_level = attr_i32(&e, "toLevel").unwrap_or(1).max(1);
                     values.clear();
                     effects.clear();

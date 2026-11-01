@@ -226,6 +226,29 @@ pub fn ex_magic_attack_info(caster: i32, target: i32, kind: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `ExDamagePopUp` types (Java's `ExDamagePopUp` constants) — the ones
+/// `sendDamageMessage` sends.
+pub mod damage_pop_up {
+    pub const NORMAL_ATTACK: u8 = 1;
+    pub const CRITICAL: u8 = 3;
+    pub const IMMUNE: u8 = 12;
+    pub const SKILL_HIT: u8 = 13;
+}
+
+/// `ExDamagePopUp` — the floating damage number over `target`. `skill_id` is
+/// the skill's display id (0 without a skill); the sub level after it is 0, as
+/// no skill in this datapack has one.
+pub fn ex_damage_pop_up(caster: i32, target: i32, damage: i32, kind: u8, skill_id: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_DAMAGE_POPUP);
+    w.write_i32(caster);
+    w.write_i32(target);
+    w.write_i32(-damage);
+    w.write_u8(kind);
+    w.write_i32(skill_id);
+    w.write_i32(0);
+    w.into_bytes()
+}
+
 // ---------------------------------------------------------------------------
 // Duels (G20)
 // ---------------------------------------------------------------------------

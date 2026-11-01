@@ -807,11 +807,12 @@ pub(crate) fn enter_instance(world: &mut World, player: i32, template_id: i32) -
     use server_packets::sm_ids;
     if let Some(instance_id) = world.instances.allowed_instance_of(player) {
         if world.instances.get(instance_id).map(|i| i.template_id) != Some(template_id) {
+            let name = crate::game_loop::helpers::player_name_or_empty(world, player);
             crate::game_loop::helpers::send_sm_to_player(
                 world,
                 player,
-                sm_ids::YOU_HAVE_ENTERED_ANOTHER_INSTANT_ZONE_THEREFORE_YOU_CANNOT_ENTER_CORRESPONDING_DUNGEON,
-                &[],
+                sm_ids::YOU_CANNOT_ENTER_AS_C1_IS_IN_ANOTHER_INSTANCE_ZONE,
+                &[server_packets::SmParam::Text(name)],
             );
             return None;
         }
@@ -844,16 +845,18 @@ pub(crate) fn enter_instance(world: &mut World, player: i32, template_id: i32) -
         );
         return None;
     }
-    if group
+    // Essence names the first member found inside another instance.
+    if let Some(&busy) = group
         .iter()
-        .any(|&m| world.instances.allowed_instance_of(m).is_some())
+        .find(|&&m| world.instances.allowed_instance_of(m).is_some())
     {
+        let name = crate::game_loop::helpers::player_name_or_empty(world, busy);
         for &m in &group {
             crate::game_loop::helpers::send_sm_to_player(
                 world,
                 m,
-                sm_ids::YOU_HAVE_ENTERED_ANOTHER_INSTANT_ZONE_THEREFORE_YOU_CANNOT_ENTER_CORRESPONDING_DUNGEON,
-                &[],
+                sm_ids::YOU_CANNOT_ENTER_AS_C1_IS_IN_ANOTHER_INSTANCE_ZONE,
+                &[server_packets::SmParam::Text(name.clone())],
             );
         }
         return None;

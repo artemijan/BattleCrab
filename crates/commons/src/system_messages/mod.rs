@@ -295,9 +295,8 @@ mod tests {
     /// `Formulas.calcMagicDam` does. Both slots are plain names.
     #[test]
     fn the_damage_decreased_message_takes_target_then_attacker() {
-        let sm = generated::DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC::new(
-            "Target", "Attacker",
-        );
+        let sm =
+            generated::C1_HAS_RESISTED_C2_S_MAGIC_DAMAGE_IS_DECREASED::new("Target", "Attacker");
         assert_eq!(sm.id, 2280);
         assert_eq!(
             sm.params,

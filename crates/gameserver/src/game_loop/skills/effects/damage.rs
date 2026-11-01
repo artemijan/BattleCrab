@@ -354,6 +354,7 @@ pub(crate) fn calc_counter_attack(
             magic: skill.magic_type == 1,
             physical: skill.magic_type == 0,
             cast_range: skill.cast_range,
+            skill_id: skill.id,
             ..crate::game_loop::combat::DamageHit::SKILL
         },
     );
@@ -437,6 +438,7 @@ pub(crate) fn apply_skill_damage(
                 critical: crit,
                 reflect: false,
                 cast_range,
+                skill_id,
             },
         );
         return;

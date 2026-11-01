@@ -437,6 +437,9 @@ pub struct SkillData {
     /// one entry per id is the same data for a fraction of the strings. Read
     /// by the packets that name a skill back to the player.
     names: HashMap<i32, String>,
+    /// `Skill.getDisplayId()` — `<skill displayId="…">`, keyed by id like
+    /// `names`; only the ids that set one (the rest show as themselves).
+    display_ids: HashMap<i32, i32>,
     /// What the parse dropped — see [`SkillGaps`].
     gaps: SkillGaps,
 }
@@ -449,6 +452,7 @@ pub(crate) struct ParsedSkills {
     pub(crate) enchanted: HashMap<(i32, i32, i32), Skill>,
     pub(crate) routes: HashMap<(i32, i32), Vec<(i32, i32)>>,
     pub(crate) names: HashMap<i32, String>,
+    pub(crate) display_ids: HashMap<i32, i32>,
     /// `RefCell` because the recording sites sit inside `build_skill`'s
     /// `build_scope` closure, which is called once per effect scope and would
     /// otherwise have to become `FnMut` and fight the borrow checker for a
@@ -500,6 +504,7 @@ impl SkillData {
             enchanted: out.enchanted,
             routes: out.routes,
             names: out.names,
+            display_ids: out.display_ids,
             gaps,
         }
     }
@@ -509,6 +514,12 @@ impl SkillData {
     /// for an id that never parsed.
     pub fn name(&self, id: i32) -> Option<&str> {
         self.names.get(&id).map(String::as_str)
+    }
+
+    /// Java `Skill.getDisplayId()` — the id the client shows for a skill:
+    /// its `displayId` attribute, else the id itself.
+    pub fn display_id(&self, id: i32) -> i32 {
+        self.display_ids.get(&id).copied().unwrap_or(id)
     }
 
     /// What the parse dropped — see [`SkillGaps`].
@@ -580,6 +591,7 @@ impl SkillData {
             enchanted: HashMap::new(),
             routes: HashMap::new(),
             names: HashMap::new(),
+            display_ids: HashMap::new(),
             gaps: SkillGaps::default(),
         }
     }
@@ -587,6 +599,11 @@ impl SkillData {
     #[doc(hidden)]
     pub fn insert_for_test(&mut self, skill: Skill) {
         self.skills.insert((skill.id, skill.level), skill);
+    }
+
+    #[doc(hidden)]
+    pub fn insert_display_id_for_test(&mut self, id: i32, display_id: i32) {
+        self.display_ids.insert(id, display_id);
     }
 
     #[doc(hidden)]

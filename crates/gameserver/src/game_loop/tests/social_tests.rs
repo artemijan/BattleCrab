@@ -258,7 +258,7 @@ fn party_invite_accept_builds_party_and_windows() {
         assert_eq!(r.read_i32().unwrap(), 3001, "the leader's entry");
     }
     let b_sms = ids_after_opcode(&b_pkts, server_packets::opcodes::SYSTEM_MESSAGE);
-    assert!(b_sms.contains(&server_packets::sm_ids::YOU_HAVE_JOINED_S1_S_PARTY));
+    assert!(b_sms.contains(&server_packets::sm_ids::YOU_HAVE_JOINED_A_PARTY));
     assert!(b_sms.contains(&server_packets::sm_ids::C1_HAS_JOINED_THE_PARTY));
 
     assert_eq!(world.parties.len(), 1);

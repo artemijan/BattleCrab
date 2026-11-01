@@ -6,9 +6,14 @@
 //! Each attacker kind has its own override — `Player`, `Summon` (to its owner)
 //! and `Cubic` (to its owner); every other creature's is empty.
 //!
-//! Java's `miss` argument is `false` at every Salvation caller, so the miss
-//! branches (`C1_S_ATTACK_WENT_ASTRAY`, `C1_HAS_EVADED_C2_S_ATTACK`, the
-//! `EVADED` popup) never run and are not ported. The `DUELIST_FURY` term of
+//! Each also floats the number over the target with an `ExDamagePopUp`, to the
+//! attacker's side and to the target (a summon's goes to its owner).
+//!
+//! Java's `miss` argument is `false` at every caller, so the miss branches
+//! (`C1_S_ATTACK_WENT_ASTRAY`, `C1_HAS_EVADED_C2_S_ATTACK`, the `DODGE` and
+//! `EVADED` popups) never run and are not ported. Nor is the elemental-spirit
+//! line pair (`S1_ATTACK_CRITICAL_IS_ACTIVATED`, the `…_ATTRIBUTE_DAMAGE`
+//! damage line): no hit carries elemental damage here. The `DUELIST_FURY` term of
 //! the blocked check is always false here: the `DuelistFury` effect is on no
 //! skill in this datapack.
 //!
@@ -44,7 +49,7 @@ pub(crate) fn send_damage_message(
         .get_component::<CubicOf>(&attacker)
         .map(|c| c.owner_object_id)
     {
-        cubic_damage_message(world, owner, target, damage);
+        cubic_damage_message(world, attacker, owner, target, damage, hit);
     }
 }
 
@@ -83,21 +88,23 @@ fn player_damage_message(world: &World, attacker: i32, target: i32, damage: i32,
     // `(target.isHpBlocked() && !target.isNpc()) || target.isInvul()`.
     if (is_hp_blocked(world, target) && !helpers::is_npc(world, target)) || is_invul(world, target)
     {
-        // A skill shows RESISTED over the target; the null-skill IMMUNE
-        // `ExDamagePopUp` is not ported yet.
-        if hit.skill {
-            helpers::send_to_client(
-                world,
-                client_id,
-                server_packets::ex_magic_attack_info(
-                    attacker,
-                    target,
-                    server_packets::magic_attack_info::RESISTED,
-                ),
-            );
-        }
+        helpers::send_to_client(
+            world,
+            client_id,
+            blocked_popup(world, attacker, target, hit),
+        );
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED);
     } else if is_door_or_control_tower(world, target) {
+        let popup = pop_up(
+            world,
+            attacker,
+            target,
+            damage,
+            server_packets::damage_pop_up::NORMAL_ATTACK,
+            hit,
+        );
+        helpers::send_to_client(world, client_id, popup.clone());
+        send_to_creature(world, target, popup);
         helpers::send_sm_to_client(
             world,
             client_id,
@@ -105,6 +112,9 @@ fn player_damage_message(world: &World, attacker: i32, target: i32, damage: i32,
             &[SmParam::Int(damage)],
         );
     } else if attacker != target {
+        let popup = hit_pop_up(world, attacker, target, damage, hit);
+        helpers::send_to_client(world, client_id, popup.clone());
+        send_to_creature(world, target, popup);
         helpers::send_sm_to_client(
             world,
             client_id,
@@ -148,8 +158,12 @@ fn summon_damage_message(
         helpers::send_sm_bare_to_client(world, client_id, message);
     }
     if is_hp_blocked(world, target) && !helpers::is_npc(world, target) {
+        helpers::send_to_client(world, client_id, blocked_popup(world, summon, target, hit));
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED);
     } else {
+        let popup = hit_pop_up(world, summon, target, damage, hit);
+        helpers::send_to_client(world, client_id, popup.clone());
+        send_to_creature(world, target, popup);
         helpers::send_sm_to_client(
             world,
             client_id,
@@ -169,14 +183,25 @@ fn summon_damage_message(
 }
 
 /// `Cubic.sendDamageMessage` — to the owner, under the owner's name
-/// (`Cubic.getName()` returns it).
-fn cubic_damage_message(world: &World, owner: i32, target: i32, damage: i32) {
+/// (`Cubic.getName()` returns it); the popups carry the cubic's own id.
+fn cubic_damage_message(
+    world: &World,
+    cubic: i32,
+    owner: i32,
+    target: i32,
+    damage: i32,
+    hit: DamageHit,
+) {
     let Some(client_id) = helpers::client_for_player(world, owner) else {
         return;
     };
     if is_hp_blocked(world, target) && !helpers::is_npc(world, target) {
+        helpers::send_to_client(world, client_id, blocked_popup(world, cubic, target, hit));
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED);
     } else {
+        let popup = hit_pop_up(world, cubic, target, damage, hit);
+        helpers::send_to_client(world, client_id, popup.clone());
+        send_to_creature(world, target, popup);
         helpers::send_sm_to_client(
             world,
             client_id,
@@ -192,6 +217,69 @@ fn cubic_damage_message(world: &World, owner: i32, target: i32, damage: i32) {
                 },
             ],
         );
+    }
+}
+
+/// The blocked hit's mark, to the attacker's side only: `IMMUNE` with no
+/// skill, `RESISTED` for one.
+fn blocked_popup(world: &World, attacker: i32, target: i32, hit: DamageHit) -> Vec<u8> {
+    if hit.skill {
+        server_packets::ex_magic_attack_info(
+            attacker,
+            target,
+            server_packets::magic_attack_info::RESISTED,
+        )
+    } else {
+        pop_up(
+            world,
+            attacker,
+            target,
+            0,
+            server_packets::damage_pop_up::IMMUNE,
+            hit,
+        )
+    }
+}
+
+/// A landed hit's popup: `CRITICAL`, else `SKILL_HIT` for a skill, else
+/// `NORMAL_ATTACK`.
+fn hit_pop_up(world: &World, attacker: i32, target: i32, damage: i32, hit: DamageHit) -> Vec<u8> {
+    let kind = if hit.critical {
+        server_packets::damage_pop_up::CRITICAL
+    } else if hit.skill {
+        server_packets::damage_pop_up::SKILL_HIT
+    } else {
+        server_packets::damage_pop_up::NORMAL_ATTACK
+    };
+    pop_up(world, attacker, target, damage, kind, hit)
+}
+
+fn pop_up(
+    world: &World,
+    attacker: i32,
+    target: i32,
+    damage: i32,
+    kind: u8,
+    hit: DamageHit,
+) -> Vec<u8> {
+    let skill_id = if hit.skill_id > 0 {
+        world.data.skill_data.display_id(hit.skill_id)
+    } else {
+        0
+    };
+    server_packets::ex_damage_pop_up(attacker, target, damage, kind, skill_id)
+}
+
+/// `target.sendPacket` — a player's client, a summon's owner (`Summon`
+/// forwards), nobody for anything else.
+fn send_to_creature(world: &World, oid: i32, packet: Vec<u8>) {
+    let player = if world.objects.has_component::<crate::model::Player>(&oid) {
+        Some(oid)
+    } else {
+        servitor::owner_of(world, oid)
+    };
+    if let Some(player) = player {
+        helpers::send_to_player(world, player, packet);
     }
 }
 

@@ -392,6 +392,20 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     the unit for an offline member.
   - Unchanged on the wire until `ReplaceSkillBySkill` lands (E7):
     `getReplacementSkill` in AcquireSkillInfo and ExEnchantSkillInfo.
+  - Done (G5, last part): the SystemMessage table is regenerated from
+    Essence's `SystemMessageId.java` (7072 messages; colours from the
+    Classic dat). The port's two custom messages move from 7491/7492, which
+    Essence uses, to 19001/19002, so the client dat needs the same entries.
+    The hand-kept `sm_ids` are checked against Essence: the generic-text,
+    ConfirmDlg, party-leader and command-channel ids moved, "joined a party"
+    sends no name, the dissolution reminder names the clan and the instance
+    refusal names the busy member. The NpcString ids the port uses already
+    match Essence. ExDamagePopUp floats every landed hit to the attacker's
+    side and the target (CRITICAL, SKILL_HIT or NORMAL_ATTACK, under the
+    skill's `displayId`, which is now parsed) and IMMUNE on a blocked swing,
+    for players, summons and cubics. The miss popups and the elemental lines
+    stay unported: no caller passes a miss and no hit carries elemental
+    damage. G5 is done.
 
 ### E5 — Stats and combat (2 weeks)
 - 58 new Stat keys; finalizer changes (accuracy and evasion lose their DEX and

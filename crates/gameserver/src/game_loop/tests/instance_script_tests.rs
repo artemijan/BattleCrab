@@ -88,7 +88,7 @@ fn an_allowed_player_reenters_their_world_and_no_other() {
     );
     assert!(has_sm(
         &drain(&mut rx),
-        sm_ids::YOU_HAVE_ENTERED_ANOTHER_INSTANT_ZONE_THEREFORE_YOU_CANNOT_ENTER_CORRESPONDING_DUNGEON
+        sm_ids::YOU_CANNOT_ENTER_AS_C1_IS_IN_ANOTHER_INSTANCE_ZONE
     ));
 }
 

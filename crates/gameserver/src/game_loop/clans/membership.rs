@@ -753,10 +753,12 @@ pub(crate) fn handle_dissolve_clan(world: &mut World, client_id: u32, player_oid
         return;
     }
     if clan.dissolving_expiry_time > now_millis() {
-        send_sm(
+        // Essence names the clan.
+        send_sm_with(
             world,
-            client_id,
-            sm_ids::YOU_HAVE_ALREADY_REQUESTED_THE_DISSOLUTION_OF_YOUR_CLAN,
+            player_oid,
+            sm_ids::YOU_HAVE_ALREADY_REQUESTED_THE_DISSOLUTION_OF_S1_CLAN,
+            &[SmParam::Text(clan.name.clone())],
         );
         return;
     }
