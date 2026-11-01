@@ -46,6 +46,7 @@ fn equip_click_during_cast_is_deferred_to_cast_end() {
             handler: crate::data::item_data::kinds::ItemHandler::None,
             crystal_type: crate::data::item_data::kinds::CrystalType::None,
             blessed: false,
+            immortality_weapon: false,
             crystal_count: 0,
             attack_radius: 40,
             attack_angle: 0,
@@ -153,6 +154,7 @@ fn equip_swap_resends_ex_user_info_equip_slot_with_correct_slots() {
                 handler: crate::data::item_data::kinds::ItemHandler::None,
                 crystal_type: crate::data::item_data::kinds::CrystalType::None,
                 blessed: false,
+                immortality_weapon: false,
                 crystal_count: 0,
                 attack_radius: 40,
                 attack_angle: 0,
@@ -299,6 +301,7 @@ fn destroying_an_equipped_quest_item_repaints_the_paperdoll() {
         handler: ItemHandler::None,
         crystal_type: CrystalType::None,
         blessed: false,
+        immortality_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -405,6 +408,7 @@ fn equipping_gear_updates_combat_stats() {
         handler: ItemHandler::None,
         crystal_type: CrystalType::None,
         blessed: false,
+        immortality_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -547,9 +551,9 @@ fn evasion_may_go_negative_but_never_past_the_ceiling() {
 ///
 /// ```java
 /// // calcEnchantedPAtkBonus, S-grade, two-handed non-polearm melee
-/// return (6 * enchant) + (12 * Math.max(0, enchant - 3));
-/// // calcEnchantDefBonus, every grade Interlude ships
-/// return enchant + (3 * Math.max(0, enchant - 3));
+/// return (19 * enchant) + (38 * Math.max(0, enchant - 3));
+/// // calcEnchantDefBonus, S-grade
+/// return ((7 * enchant) + (14 * Math.max(0, enchant - 3)));
 /// ```
 ///
 /// Java folds it into the weapon base *before* STR and the level mod, so this
@@ -601,9 +605,10 @@ fn enchanting_gear_raises_attack_and_defence() {
         is_freightable: false,
         price: 0,
         handler: ItemHandler::None,
-        // S-grade: the top arm of both weapon tables that Interlude can reach.
+        // S-grade: the top arm of the Essence tables.
         crystal_type: CrystalType::S,
         blessed: false,
+        immortality_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,
@@ -625,7 +630,7 @@ fn enchanting_gear_raises_attack_and_defence() {
         .item_data
         .insert_for_test(template(SWORD, ItemKind::Weapon, SLOT_LR_HAND));
     // A two-handed **sword**: `SLOT_LR_HAND && itemType != POLE` is the arm that
-    // pays 6/12 rather than the one-handed 5/10.
+    // pays 19/38 rather than the one-handed 15/30.
     world
         .data
         .item_data
@@ -669,37 +674,38 @@ fn enchanting_gear_raises_attack_and_defence() {
         crate::game_loop::helpers::recalculate_player_stats(world, 3001);
     };
 
-    // +3 is still on the cheap half of both curves: 6·3 = 18 P.Atk, 3 P.Def.
+    // +3 is still on the cheap half of both curves: 19·3 = 57 P.Atk, 7·3 = 21
+    // P.Def.
     enchant_to(&mut world, 3);
     let p_atk_3 = pcs(&world, 3001).p_atk;
     assert!(
-        ((p_atk_3 / plain_p_atk) - (WEAPON_P_ATK + 18.0) / WEAPON_P_ATK).abs() < 1e-9,
-        "+3 S-grade two-hander adds 6·3 = 18 P.Atk (ratio {})",
+        ((p_atk_3 / plain_p_atk) - (WEAPON_P_ATK + 57.0) / WEAPON_P_ATK).abs() < 1e-9,
+        "+3 S-grade two-hander adds 19·3 = 57 P.Atk (ratio {})",
         p_atk_3 / plain_p_atk
     );
     assert!(
-        ((pcs(&world, 3001).p_def / plain_p_def) - (ARMOUR_P_DEF + 3.0) / ARMOUR_P_DEF).abs()
+        ((pcs(&world, 3001).p_def / plain_p_def) - (ARMOUR_P_DEF + 21.0) / ARMOUR_P_DEF).abs()
             < 1e-9,
-        "+3 armour adds a flat 3 P.Def"
+        "+3 S-grade armour adds 7·3 = 21 P.Def"
     );
 
-    // +6 crosses the +3 wall: 6·6 + 12·3 = 72 P.Atk, 6 + 3·3 = 15 P.Def.
+    // +6 crosses the +3 wall: 19·6 + 38·3 = 228 P.Atk, 7·6 + 14·3 = 84 P.Def.
     enchant_to(&mut world, 6);
     assert!(
-        ((pcs(&world, 3001).p_atk / plain_p_atk) - (WEAPON_P_ATK + 72.0) / WEAPON_P_ATK).abs()
+        ((pcs(&world, 3001).p_atk / plain_p_atk) - (WEAPON_P_ATK + 228.0) / WEAPON_P_ATK).abs()
             < 1e-9,
-        "past +3 each level pays triple — 6·6 + 12·3 = 72"
+        "past +3 each level pays triple — 19·6 + 38·3 = 228"
     );
     assert!(
-        ((pcs(&world, 3001).p_def / plain_p_def) - (ARMOUR_P_DEF + 15.0) / ARMOUR_P_DEF).abs()
+        ((pcs(&world, 3001).p_def / plain_p_def) - (ARMOUR_P_DEF + 84.0) / ARMOUR_P_DEF).abs()
             < 1e-9,
-        "and the defence curve steps the same way — 6 + 3·3 = 15"
+        "and the defence curve steps the same way — 7·6 + 14·3 = 84"
     );
 
-    // `ShotsBonusFinalizer` rides the same enchant: `1 + level·0.007`.
+    // `ShotsBonusFinalizer` rides the same enchant: S-grade `1 + level·0.016`.
     assert!(
-        (pcs(&world, 3001).shots_bonus() - 1.042).abs() < 1e-12,
-        "a +6 weapon lifts the shots bonus by 4.2 %, got {}",
+        (pcs(&world, 3001).shots_bonus() - 1.096).abs() < 1e-12,
+        "a +6 S-grade weapon lifts the shots bonus by 9.6 %, got {}",
         pcs(&world, 3001).shots_bonus()
     );
 
@@ -756,6 +762,7 @@ fn equipping_gear_updates_max_hp_mp() {
         handler: ItemHandler::None,
         crystal_type: CrystalType::None,
         blessed: false,
+        immortality_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,

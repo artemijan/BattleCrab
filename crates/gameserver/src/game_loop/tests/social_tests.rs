@@ -751,6 +751,7 @@ fn party_loot_split_and_rotation() {
             handler: crate::data::item_data::kinds::ItemHandler::None,
             crystal_type: crate::data::item_data::kinds::CrystalType::None,
             blessed: false,
+            immortality_weapon: false,
             crystal_count: 0,
             attack_radius: 40,
             attack_angle: 0,

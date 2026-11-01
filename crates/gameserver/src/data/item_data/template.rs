@@ -106,6 +106,10 @@ pub struct ItemTemplate {
     /// R-grade piece pays its enchant bonuses at the blessed rates.
     #[serde(default)]
     pub blessed: bool,
+    /// `<set name="is_immortality_weapon"/>` — an Immortality weapon pays a
+    /// flat enchant bonus per level.
+    #[serde(default)]
+    pub immortality_weapon: bool,
     /// `<set name="crystal_count"/>` — crystals yielded on crystallization (0 =
     /// not crystallizable).
     pub crystal_count: i32,

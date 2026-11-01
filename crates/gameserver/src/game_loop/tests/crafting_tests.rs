@@ -48,6 +48,7 @@ fn etc_template(item_id: i32, name: &str, stackable: bool, handler: ItemHandler)
         handler,
         crystal_type: CrystalType::None,
         blessed: false,
+        immortality_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,

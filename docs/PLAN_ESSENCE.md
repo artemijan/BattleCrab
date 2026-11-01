@@ -428,6 +428,16 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     `ExSetStatusBonus` stat points the BaseStat finalizer adds (an E9 item),
     and `IgnoreReduceDamage`, `AccuracyBonus`, `WeaponAttackAngleBonus` and
     `ChargingSkillPower`, which have no consumer or no datapack use yet.
+  - Done (enchant and shot tables): the Essence `IStatFunction` tables: P.Def
+    and M.Def graded S/A/rest, M.Atk and P.Atk with S and A apart and B/C/D
+    shared, flat per-level bonuses for Immortality weapons
+    (`is_immortality_weapon` is parsed), and the Frost Lord term past +7. The
+    shots bonus pays per enchant level by grade (D/C 0.4, B 0.7, A 1.4, S 1.6).
+    `formula_parity`'s enchant and shot sweeps are re-transcribed from Essence.
+    The `PISTOLS` weapon type and trait now parse and count as ranged in the
+    enchant table; the pistol attack itself (Java's `doAttack` and ammunition
+    branches, `Inventory` ammo slot) is not ported yet and is left with the
+    Sylph class work in E7.
 
 ### E6 — Class transfer (1 week)
 - `ExRequestClassChange` 0x167, `ExRequestClassChangeVerifying` 0x168 and

@@ -320,6 +320,9 @@ fn make_template(
         blessed: attrs
             .get("blessed")
             .is_some_and(|v| v.eq_ignore_ascii_case("true")),
+        immortality_weapon: attrs
+            .get("is_immortality_weapon")
+            .is_some_and(|v| v.eq_ignore_ascii_case("true")),
         attack_radius: damage_range_part(attrs.get("damage_range"), 2, 40),
         attack_angle: damage_range_part(attrs.get("damage_range"), 3, 0),
         mp_consume: attrs

@@ -104,6 +104,8 @@ pub enum WeaponTrait {
     DualDagger,
     DualBlunt,
     TwoHandCrossbow,
+    /// Essence's `PISTOLS` (a group-1 weapon trait).
+    Pistols,
 }
 
 impl TraitType {
@@ -155,6 +157,7 @@ impl TraitType {
             W::AncientSword => Self::Weapon(P::AncientSword),
             W::DualDagger => Self::Weapon(P::DualDagger),
             W::TwoHandCrossbow => Self::Weapon(P::TwoHandCrossbow),
+            W::Pistols => Self::Weapon(P::Pistols),
             // Java maps `WeaponType.NONE`/`FISHINGROD` to `TraitType.NONE`,
             // but a *creature* never reaches this with NONE: `getAttackType()`
             // falls back to `_template.getBaseAttackType()`, which is **FIST**
@@ -249,6 +252,7 @@ impl TraitType {
             "DUALDAGGER" => Self::Weapon(P::DualDagger),
             "DUALBLUNT" => Self::Weapon(P::DualBlunt),
             "TWOHANDCROSSBOW" => Self::Weapon(P::TwoHandCrossbow),
+            "PISTOLS" => Self::Weapon(P::Pistols),
             _ => Self::Other,
         }
     }

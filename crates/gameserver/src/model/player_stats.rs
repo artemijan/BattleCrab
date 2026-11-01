@@ -60,7 +60,7 @@ struct EquippedBonuses {
     enchant_m_atk: f64,
     enchant_p_def: f64,
     enchant_m_def: f64,
-    /// `ShotsBonusFinalizer` — `1 + enchantLevel·0.007` off the equipped weapon.
+    /// `ShotsBonusFinalizer` — the weapon's enchant at its grade's rate.
     shots_bonus: f64,
     /// `getActiveWeaponInstance() != null` — gates the weapon-bonus P./M.Atk.
     has_weapon: bool,
@@ -158,7 +158,13 @@ impl EquippedBonuses {
         // weapon instance. Java's `getActiveWeaponInstance()` is the right hand.
         if let Some(weapon) = inventory.paperdoll_item(PaperdollSlot::RHand) {
             eq.has_weapon = true;
-            eq.shots_bonus = crate::model::enchant_bonus::shots_bonus(weapon.enchant_level);
+            let crystal = data
+                .item_data
+                .get(weapon.item_id)
+                .map(|t| t.crystal_type)
+                .unwrap_or_default();
+            eq.shots_bonus =
+                crate::model::enchant_bonus::shots_bonus(crystal, weapon.enchant_level);
         }
 
         // `calcEnchantedItemBonus`, run once over the paperdoll instead of once
@@ -181,32 +187,36 @@ impl EquippedBonuses {
             };
             let body_part = tpl.body_part;
             use crate::model::enchant_bonus::{
-                enchant_bonus_applies, enchant_def_bonus, enchant_m_atk_bonus, enchant_p_atk_bonus,
+                EnchantedPiece, enchant_bonus_applies, enchant_m_atk_bonus, enchant_m_def_bonus,
+                enchant_p_atk_bonus, enchant_p_def_bonus,
+            };
+            let is_weapon = tpl.kind == crate::data::item_data::kinds::ItemKind::Weapon;
+            let piece = EnchantedPiece {
+                item_id: item.item_id,
+                crystal: tpl.crystal_type,
+                body_part,
+                weapon_type: if is_weapon {
+                    data.item_data.weapon_type(item.item_id)
+                } else {
+                    crate::data::item_data::kinds::WeaponType::None
+                },
+                immortality_weapon: is_weapon && tpl.immortality_weapon,
+                enchant: item.enchant_level,
             };
             // `stat == PHYSICAL_ATTACK && equippedItem.isWeapon()` — the extra
             // weapon test Java applies only on this arm.
-            if tpl.kind == crate::data::item_data::kinds::ItemKind::Weapon
-                && enchant_bonus_applies(body_part, declares(Stat::PhysicalAttack), false)
+            if is_weapon && enchant_bonus_applies(body_part, declares(Stat::PhysicalAttack), false)
             {
-                eq.enchant_p_atk += enchant_p_atk_bonus(
-                    tpl.crystal_type,
-                    tpl.blessed,
-                    body_part,
-                    data.item_data.weapon_type(item.item_id),
-                    item.enchant_level,
-                );
+                eq.enchant_p_atk += enchant_p_atk_bonus(&piece);
             }
             if enchant_bonus_applies(body_part, declares(Stat::MagicalAttack), false) {
-                eq.enchant_m_atk +=
-                    enchant_m_atk_bonus(tpl.crystal_type, tpl.blessed, item.enchant_level);
+                eq.enchant_m_atk += enchant_m_atk_bonus(&piece);
             }
             if enchant_bonus_applies(body_part, declares(Stat::PhysicalDefence), true) {
-                eq.enchant_p_def +=
-                    enchant_def_bonus(tpl.crystal_type, tpl.blessed, item.enchant_level);
+                eq.enchant_p_def += enchant_p_def_bonus(tpl.crystal_type, item.enchant_level);
             }
             if enchant_bonus_applies(body_part, declares(Stat::MagicalDefence), true) {
-                eq.enchant_m_def +=
-                    enchant_def_bonus(tpl.crystal_type, tpl.blessed, item.enchant_level);
+                eq.enchant_m_def += enchant_m_def_bonus(tpl.crystal_type, item.enchant_level);
             }
         }
 

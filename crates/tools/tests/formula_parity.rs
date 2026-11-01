@@ -708,138 +708,216 @@ mod java {
         restore.min(90.0)
     }
 
-    /// `IStatFunction.calcEnchantDefBonus`:
+    /// Essence `IStatFunction.calcEnchantDefBonus` (P.Def):
     ///
     /// ```java
     /// switch (item.getTemplate().getCrystalTypePlus())
     /// {
-    ///     case R: return ((2 * blessedBonus * enchant) + (6 * blessedBonus * Math.max(0, enchant - 3)));
+    ///     case S: return ((7 * enchant) + (14 * Math.max(0, enchant - 3)));
+    ///     case A: return ((4 * enchant) + (5 * Math.max(0, enchant - 3)));
     ///     default: return enchant + (3 * Math.max(0, enchant - 3));
     /// }
     /// ```
-    ///
-    /// `blessedBonus` is `item.isBlessed() ? 1.5 : 1`.
-    pub fn enchant_def_bonus(crystal_plus: Grade, blessed_bonus: f64, enchant: i32) -> f64 {
-        match crystal_plus {
-            Grade::R => {
-                (2.0 * blessed_bonus * enchant as f64)
-                    + (6.0 * blessed_bonus * i32::max(0, enchant - 3) as f64)
-            }
-            _ => enchant as f64 + 3.0 * i32::max(0, enchant - 3) as f64,
-        }
-    }
-
-    /// `IStatFunction.calcEnchantMatkBonus`:
-    ///
-    /// ```java
-    /// case R: return ((5 * blessedBonus * enchant) + (10 * blessedBonus * Math.max(0, enchant - 3)));
-    /// case S: return (4 * enchant) + (8 * Math.max(0, enchant - 3));
-    /// case A: case B: case C: return (3 * enchant) + (6 * Math.max(0, enchant - 3));
-    /// default: return (2 * enchant) + (4 * Math.max(0, enchant - 3));
-    /// ```
-    pub fn enchant_m_atk_bonus(crystal_plus: Grade, blessed_bonus: f64, enchant: i32) -> f64 {
+    pub fn enchant_p_def_bonus(crystal_plus: Grade, enchant: i32) -> f64 {
         let e = enchant as f64;
         let o = i32::max(0, enchant - 3) as f64;
         match crystal_plus {
-            Grade::R => (5.0 * blessed_bonus * e) + (10.0 * blessed_bonus * o),
-            Grade::S => 4.0 * e + 8.0 * o,
-            Grade::A | Grade::B | Grade::C => 3.0 * e + 6.0 * o,
-            _ => 2.0 * e + 4.0 * o,
+            Grade::S => (7.0 * e) + (14.0 * o),
+            Grade::A => (4.0 * e) + (5.0 * o),
+            _ => e + (3.0 * o),
         }
     }
 
-    /// `IStatFunction.calcEnchantedPAtkBonus`, all four reachable grade arms and
-    /// the gradeless default. `twoHand` is Java's `(bodyPart == SLOT_LR_HAND)
-    /// && (itemType != WeaponType.POLE)` — a polearm occupies the two-handed
-    /// slot but is paid as a one-hander. Only the R arm reads `blessedBonus`:
+    /// Essence `IStatFunction.calcEnchantmDefBonus` (M.Def):
     ///
     /// ```java
-    /// case R:
-    ///     if ((bodyPart == SLOT_LR_HAND) && (itemType != WeaponType.POLE)) {
-    ///         if (itemType.isRanged()) return (12 * blessedBonus * enchant) + (24 * blessedBonus * Math.max(0, enchant - 3));
-    ///         return (7 * blessedBonus * enchant) + (14 * blessedBonus * Math.max(0, enchant - 3));
-    ///     }
-    ///     return (6 * blessedBonus * enchant) + (12 * blessedBonus * Math.max(0, enchant - 3));
+    /// case S: return ((5 * enchant) + (10 * Math.max(0, enchant - 3)));
+    /// case A: return ((3 * enchant) + (4 * Math.max(0, enchant - 3)));
+    /// default: return enchant + (3 * Math.max(0, enchant - 3));
     /// ```
-    pub fn enchant_p_atk_bonus(
+    pub fn enchant_m_def_bonus(crystal_plus: Grade, enchant: i32) -> f64 {
+        let e = enchant as f64;
+        let o = i32::max(0, enchant - 3) as f64;
+        match crystal_plus {
+            Grade::S => (5.0 * e) + (10.0 * o),
+            Grade::A => (3.0 * e) + (4.0 * o),
+            _ => e + (3.0 * o),
+        }
+    }
+
+    /// `getFrostLordWeaponBonus`:
+    ///
+    /// ```java
+    /// return Boolean.compare((enchant >= 8) && (((95725 <= item.getId()) && (item.getId() <= 95737))
+    ///     || ((96751 <= item.getId()) && (item.getId() <= 96763))), false);
+    /// ```
+    #[allow(
+        clippy::manual_range_contains,
+        reason = "transcribed from Java as written"
+    )]
+    pub fn frost_lord_bonus(item_id: i32, enchant: i32) -> f64 {
+        let frost = (enchant >= 8)
+            && (((95725 <= item_id) && (item_id <= 95737))
+                || ((96751 <= item_id) && (item_id <= 96763)));
+        if frost { 1.0 } else { 0.0 }
+    }
+
+    /// Essence `IStatFunction.calcEnchantMatkBonus`:
+    ///
+    /// ```java
+    /// case S: return (10 * enchant) + (20 * Math.max(0, enchant - 3));
+    /// case A:
+    ///     if (item.getWeaponItem().isImmortalityWeapon())
+    ///     {
+    ///         if (item.getItemType() == WeaponType.BLUNT) return 55 * enchant;
+    ///         return 50 * enchant;
+    ///     }
+    ///     return (6 * enchant) + (12 * Math.max(0, enchant - 3)) + (getFrostLordWeaponBonus(item, enchant) * (18 * Math.max(0, enchant - 7)));
+    /// case B: case C: case D: return (3 * enchant) + (3 * Math.max(0, enchant - 3));
+    /// default: return (2 * enchant) + (2 * Math.max(0, enchant - 3));
+    /// ```
+    pub fn enchant_m_atk_bonus(
         crystal_plus: Grade,
-        blessed_bonus: f64,
-        two_hand: bool,
-        ranged: bool,
+        immortality: bool,
+        blunt: bool,
+        item_id: i32,
         enchant: i32,
     ) -> f64 {
         let e = enchant as f64;
         let o = i32::max(0, enchant - 3) as f64;
         match crystal_plus {
-            Grade::R => {
-                let b = blessed_bonus;
-                if two_hand {
-                    if ranged {
-                        (12.0 * b * e) + (24.0 * b * o)
-                    } else {
-                        (7.0 * b * e) + (14.0 * b * o)
+            Grade::S => (10.0 * e) + (20.0 * o),
+            Grade::A => {
+                if immortality {
+                    if blunt {
+                        return 55.0 * e;
                     }
-                } else {
-                    (6.0 * b * e) + (12.0 * b * o)
+                    return 50.0 * e;
                 }
+                (6.0 * e)
+                    + (12.0 * o)
+                    + (frost_lord_bonus(item_id, enchant)
+                        * (18.0 * i32::max(0, enchant - 7) as f64))
             }
+            Grade::B | Grade::C | Grade::D => (3.0 * e) + (3.0 * o),
+            _ => (2.0 * e) + (2.0 * o),
+        }
+    }
+
+    /// Essence `IStatFunction.calcEnchantedPAtkBonus`. `twoHand` is Java's
+    /// `(getBodyPart() == BodyPart.LR_HAND) && (getItemType() != WeaponType.POLE)`:
+    ///
+    /// ```java
+    /// case S:
+    ///     if (twoHand) {
+    ///         if (ranged) return (31 * enchant) + (62 * Math.max(0, enchant - 3));
+    ///         return (19 * enchant) + (38 * Math.max(0, enchant - 3));
+    ///     }
+    ///     return (15 * enchant) + (30 * Math.max(0, enchant - 3));
+    /// case A:
+    ///     if (twoHand) {
+    ///         if (ranged) {
+    ///             if (weapon.isImmortalityWeapon()) return 128 * enchant;
+    ///             return (16 * enchant) + ((32 * Math.max(0, enchant - 3)) + (frost * (48 * Math.max(0, enchant - 7))));
+    ///         }
+    ///         else if (weapon.isImmortalityWeapon()) return 96 * enchant;
+    ///         return (12 * enchant) + ((24 * Math.max(0, enchant - 3)) + (frost * (36 * Math.max(0, enchant - 7))));
+    ///     }
+    ///     else if (weapon.isImmortalityWeapon()) return 80 * enchant;
+    ///     return (10 * enchant) + ((20 * Math.max(0, enchant - 3)) + (frost * (30 * Math.max(0, enchant - 7))));
+    /// case B: case C: case D:
+    ///     if (twoHand) {
+    ///         if (ranged) return (8 * enchant) + (8 * Math.max(0, enchant - 3));
+    ///         return (5 * enchant) + (5 * Math.max(0, enchant - 3));
+    ///     }
+    ///     return (4 * enchant) + (4 * Math.max(0, enchant - 3));
+    /// default:
+    ///     if (ranged) return (4 * enchant) + (4 * Math.max(0, enchant - 3));
+    ///     return (2 * enchant) + (2 * Math.max(0, enchant - 3));
+    /// ```
+    pub fn enchant_p_atk_bonus(
+        crystal_plus: Grade,
+        two_hand: bool,
+        ranged: bool,
+        immortality: bool,
+        item_id: i32,
+        enchant: i32,
+    ) -> f64 {
+        let e = enchant as f64;
+        let o = i32::max(0, enchant - 3) as f64;
+        let frost = frost_lord_bonus(item_id, enchant);
+        let f = i32::max(0, enchant - 7) as f64;
+        match crystal_plus {
             Grade::S => {
                 if two_hand {
                     if ranged {
-                        10.0 * e + 20.0 * o
-                    } else {
-                        6.0 * e + 12.0 * o
+                        return (31.0 * e) + (62.0 * o);
                     }
-                } else {
-                    5.0 * e + 10.0 * o
+                    return (19.0 * e) + (38.0 * o);
                 }
+                (15.0 * e) + (30.0 * o)
             }
             Grade::A => {
                 if two_hand {
                     if ranged {
-                        8.0 * e + 16.0 * o
-                    } else {
-                        5.0 * e + 10.0 * o
+                        if immortality {
+                            return 128.0 * e;
+                        }
+                        return (16.0 * e) + ((32.0 * o) + (frost * (48.0 * f)));
+                    } else if immortality {
+                        return 96.0 * e;
                     }
-                } else {
-                    4.0 * e + 8.0 * o
+                    return (12.0 * e) + ((24.0 * o) + (frost * (36.0 * f)));
+                } else if immortality {
+                    return 80.0 * e;
                 }
+                (10.0 * e) + ((20.0 * o) + (frost * (30.0 * f)))
             }
-            Grade::B | Grade::C => {
+            Grade::B | Grade::C | Grade::D => {
                 if two_hand {
                     if ranged {
-                        6.0 * e + 12.0 * o
-                    } else {
-                        4.0 * e + 8.0 * o
+                        return (8.0 * e) + (8.0 * o);
                     }
-                } else {
-                    3.0 * e + 6.0 * o
+                    return (5.0 * e) + (5.0 * o);
                 }
+                (4.0 * e) + (4.0 * o)
             }
             _ => {
                 if ranged {
-                    4.0 * e + 8.0 * o
-                } else {
-                    2.0 * e + 4.0 * o
+                    return (4.0 * e) + (4.0 * o);
                 }
+                (2.0 * e) + (2.0 * o)
             }
         }
     }
 
-    /// `ShotsBonusFinalizer`:
+    /// Essence `ShotsBonusFinalizer`:
     ///
     /// ```java
     /// double baseValue = 1;
-    /// if ((weapon != null) && weapon.isEnchanted()) baseValue += (weapon.getEnchantLevel() * 0.7) / 100;
+    /// if ((weapon != null) && weapon.isEnchanted())
+    /// {
+    ///     switch (weapon.getWeaponItem().getItemGrade())
+    ///     {
+    ///         case D: case C: { baseValue += (weapon.getEnchantLevel() * 0.4) / 100; break; }
+    ///         case B: { baseValue += (weapon.getEnchantLevel() * 0.7) / 100; break; }
+    ///         case A: { baseValue += (weapon.getEnchantLevel() * 1.4) / 100; break; }
+    ///         case S: { baseValue += (weapon.getEnchantLevel() * 1.6) / 100; break; }
+    ///     }
+    /// }
     /// ```
     ///
-    /// `isEnchanted()` is `getEnchantLevel() > 0`, so the guard and the term
-    /// agree at 0 — but only because `0 * 0.7 / 100` is 0. It is transcribed
-    /// with the guard in place anyway, since that is what Java runs.
-    pub fn shots_bonus(enchant: i32) -> f64 {
+    /// `getItemGrade()` folds S80/S84 onto S, like `getCrystalTypePlus()`.
+    pub fn shots_bonus(grade: Grade, enchant: i32) -> f64 {
         let mut base = 1.0;
         if enchant > 0 {
-            base += (enchant as f64 * 0.7) / 100.0;
+            match grade {
+                Grade::D | Grade::C => base += (enchant as f64 * 0.4) / 100.0,
+                Grade::B => base += (enchant as f64 * 0.7) / 100.0,
+                Grade::A => base += (enchant as f64 * 1.4) / 100.0,
+                Grade::S => base += (enchant as f64 * 1.6) / 100.0,
+                _ => {}
+            }
         }
         base
     }
@@ -2006,18 +2084,18 @@ fn effect_abnormal_time_matches_java_across_the_grid() {
     }
 }
 
-/// **The enchant-table sweep** (`IStatFunction.calcEnchantedItemBonus`'s three
-/// tables). The port had none of them: an enchanted weapon added no P.Atk and
-/// enchanted armour no P.Def, which is most of what enchanting is *for*.
+/// **The enchant-table sweep** (`IStatFunction.calcEnchantedItemBonus`'s four
+/// tables, Essence revision).
 ///
-/// Swept over every grade, blessed and not (only the R arms read
-/// `blessedBonus`), both weapon-slot classes and both weapon reaches.
+/// Swept over every grade, both weapon-slot classes and reaches (pistols
+/// included), the Immortality flag, a Frost Lord id and an ordinary one.
 #[test]
 fn enchant_bonus_tables_match_java_across_the_grid() {
     use gameserver::data::item_data::kinds::{CrystalType, WeaponType};
     use gameserver::data::item_data::{SLOT_LR_HAND, SLOT_R_HAND};
     use gameserver::model::enchant_bonus::{
-        enchant_def_bonus, enchant_m_atk_bonus, enchant_p_atk_bonus,
+        EnchantedPiece, enchant_m_atk_bonus, enchant_m_def_bonus, enchant_p_atk_bonus,
+        enchant_p_def_bonus,
     };
 
     const GRADES: &[CrystalType] = &[
@@ -2034,87 +2112,110 @@ fn enchant_bonus_tables_match_java_across_the_grid() {
         CrystalType::R,
         CrystalType::R99,
     ];
-    // `(bodyPart, itemType)` triples covering Java's `SLOT_LR_HAND && !POLE`
-    // test from both sides, plus the ranged split.
+    // `(bodyPart, itemType)` pairs covering Java's `LR_HAND && !POLE` test
+    // from both sides, plus the ranged split.
     const SHAPES: &[(i64, WeaponType)] = &[
         (SLOT_R_HAND, WeaponType::Sword),
         (SLOT_LR_HAND, WeaponType::Sword),
         (SLOT_LR_HAND, WeaponType::Pole),
+        (SLOT_LR_HAND, WeaponType::Blunt),
+        (SLOT_R_HAND, WeaponType::Blunt),
         (SLOT_LR_HAND, WeaponType::Bow),
         (SLOT_R_HAND, WeaponType::Bow),
         (SLOT_LR_HAND, WeaponType::TwoHandCrossbow),
+        (SLOT_LR_HAND, WeaponType::Pistols),
     ];
 
     let mut cases = 0usize;
     for &grade in GRADES {
-        for &blessed in &[false, true] {
-            let blessed_bonus = if blessed { 1.5 } else { 1.0 };
-            for enchant in 0..=20 {
-                assert_eq!(
-                    enchant_def_bonus(grade, blessed, enchant).to_bits(),
-                    java::enchant_def_bonus(grade.plus(), blessed_bonus, enchant).to_bits(),
-                    "enchant def bonus diverged — {grade:?} +{enchant}, blessed {blessed}"
-                );
-                assert_eq!(
-                    enchant_m_atk_bonus(grade, blessed, enchant).to_bits(),
-                    java::enchant_m_atk_bonus(grade.plus(), blessed_bonus, enchant).to_bits(),
-                    "enchant mAtk bonus diverged — {grade:?} +{enchant}, blessed {blessed}"
-                );
-                for &(body_part, weapon_type) in SHAPES {
-                    let two_hand = body_part == SLOT_LR_HAND && weapon_type != WeaponType::Pole;
-                    let ranged = matches!(
-                        weapon_type,
-                        WeaponType::Bow | WeaponType::Crossbow | WeaponType::TwoHandCrossbow
-                    );
-                    assert_eq!(
-                        enchant_p_atk_bonus(grade, blessed, body_part, weapon_type, enchant)
+        for enchant in 0..=20 {
+            assert_eq!(
+                enchant_p_def_bonus(grade, enchant).to_bits(),
+                java::enchant_p_def_bonus(grade.plus(), enchant).to_bits(),
+                "enchant P.Def bonus diverged — {grade:?} +{enchant}"
+            );
+            assert_eq!(
+                enchant_m_def_bonus(grade, enchant).to_bits(),
+                java::enchant_m_def_bonus(grade.plus(), enchant).to_bits(),
+                "enchant M.Def bonus diverged — {grade:?} +{enchant}"
+            );
+            for &item_id in &[1, 95725, 96763] {
+                for &immortality in &[false, true] {
+                    for &(body_part, weapon_type) in SHAPES {
+                        let piece = EnchantedPiece {
+                            item_id,
+                            crystal: grade,
+                            body_part,
+                            weapon_type,
+                            immortality_weapon: immortality,
+                            enchant,
+                        };
+                        let two_hand = body_part == SLOT_LR_HAND && weapon_type != WeaponType::Pole;
+                        let ranged = matches!(
+                            weapon_type,
+                            WeaponType::Bow
+                                | WeaponType::Crossbow
+                                | WeaponType::TwoHandCrossbow
+                                | WeaponType::Pistols
+                        );
+                        assert_eq!(
+                            enchant_m_atk_bonus(&piece).to_bits(),
+                            java::enchant_m_atk_bonus(
+                                grade.plus(),
+                                immortality,
+                                weapon_type == WeaponType::Blunt,
+                                item_id,
+                                enchant
+                            )
                             .to_bits(),
-                        java::enchant_p_atk_bonus(
-                            grade.plus(),
-                            blessed_bonus,
-                            two_hand,
-                            ranged,
-                            enchant
-                        )
-                        .to_bits(),
-                        "enchant pAtk bonus diverged — {grade:?} +{enchant}, slot {body_part:#x}, \
-                     {weapon_type:?}, blessed {blessed}"
-                    );
-                    cases += 1;
+                            "enchant M.Atk bonus diverged — {piece:?}"
+                        );
+                        assert_eq!(
+                            enchant_p_atk_bonus(&piece).to_bits(),
+                            java::enchant_p_atk_bonus(
+                                grade.plus(),
+                                two_hand,
+                                ranged,
+                                immortality,
+                                item_id,
+                                enchant
+                            )
+                            .to_bits(),
+                            "enchant P.Atk bonus diverged — {piece:?}"
+                        );
+                        cases += 1;
+                    }
                 }
             }
         }
     }
-    assert!(cases > 1_000, "the grid collapsed to {cases} cases");
-
-    // The shape the whole family shares, asserted once so a table that lost its
-    // `max(0, enchant - 3)` term fails on the mechanism rather than on a
-    // coordinate: past +3 each level is worth three times a level below it.
-    let s_two_hand =
-        |e| enchant_p_atk_bonus(CrystalType::S, false, SLOT_LR_HAND, WeaponType::Sword, e);
-    assert_eq!(s_two_hand(3), 18.0, "6 per level up to +3");
-    assert_eq!(s_two_hand(4) - s_two_hand(3), 18.0, "and 18 for the fourth");
+    assert!(cases > 5_000, "the grid collapsed to {cases} cases");
 }
 
-/// **The shots-bonus sweep** (`ShotsBonusFinalizer`). Tiny, but it was recorded
-/// on the first parity pass as a term with *no carrier on this dist* — which was
-/// wrong, and wrong in a way a sweep of `calcAutoAttackDamage` alone could never
-/// show, because both sides had hard-coded the same 1.0.
+/// **The shots-bonus sweep** (`ShotsBonusFinalizer`, Essence revision): the
+/// per-level rate depends on the weapon's grade.
 #[test]
 fn shots_bonus_matches_java_across_the_band() {
+    use gameserver::data::item_data::kinds::CrystalType;
     use gameserver::model::enchant_bonus::shots_bonus;
-    for enchant in 0..=25 {
-        assert_eq!(
-            shots_bonus(enchant).to_bits(),
-            java::shots_bonus(enchant).to_bits(),
-            "shots bonus diverged at +{enchant}"
-        );
+    for grade in [
+        CrystalType::None,
+        CrystalType::D,
+        CrystalType::C,
+        CrystalType::B,
+        CrystalType::A,
+        CrystalType::S,
+        CrystalType::S84,
+        CrystalType::R,
+    ] {
+        for enchant in 0..=25 {
+            assert_eq!(
+                shots_bonus(grade, enchant).to_bits(),
+                java::shots_bonus(grade.plus(), enchant).to_bits(),
+                "shots bonus diverged at {grade:?} +{enchant}"
+            );
+        }
     }
-    assert_eq!(shots_bonus(0), 1.0, "an unenchanted weapon buys nothing");
-    assert!(
-        (shots_bonus(10) - 1.07).abs() < 1e-12,
-        "a +10 weapon's stat is 1.07 — which adds 0.0107 to a shot's multiplier"
-    );
 }
 
 // ---------------------------------------------------------------------------

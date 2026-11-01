@@ -82,6 +82,8 @@ pub enum WeaponType {
     AncientSword,
     TwoHandCrossbow,
     FishingRod,
+    /// Essence's Sylph pistols.
+    Pistols,
 }
 
 impl WeaponType {
@@ -105,6 +107,7 @@ impl WeaponType {
             WeaponType::AncientSword => 1 << 12,
             WeaponType::TwoHandCrossbow => 1 << 13,
             WeaponType::FishingRod => 1 << 14,
+            WeaponType::Pistols => 1 << 15,
         }
     }
 
@@ -127,6 +130,7 @@ impl WeaponType {
             "ANCIENTSWORD" => WeaponType::AncientSword,
             "TWOHANDCROSSBOW" => WeaponType::TwoHandCrossbow,
             "FISHINGROD" => WeaponType::FishingRod,
+            "PISTOLS" => WeaponType::Pistols,
             _ => WeaponType::None,
         }
     }

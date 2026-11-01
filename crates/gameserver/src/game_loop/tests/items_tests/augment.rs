@@ -209,6 +209,7 @@ fn augment_options_apply_while_the_item_is_equipped() {
         handler: ItemHandler::None,
         crystal_type: CrystalType::None,
         blessed: false,
+        immortality_weapon: false,
         crystal_count: 0,
         attack_radius: 40,
         attack_angle: 0,

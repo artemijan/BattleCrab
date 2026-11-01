@@ -500,7 +500,8 @@ fn retiring_one_shot_kind_leaves_the_other_armed() {
 /// final Player player = creature.asPlayer();
 /// if (player != null) {
 ///     final Item weapon = player.getActiveWeaponInstance();
-///     if ((weapon != null) && weapon.isEnchanted()) baseValue += (weapon.getEnchantLevel() * 0.7) / 100;
+///     if ((weapon != null) && weapon.isEnchanted()) // B grade:
+///         baseValue += (weapon.getEnchantLevel() * 0.7) / 100;
 /// }
 /// ```
 ///
@@ -531,11 +532,10 @@ fn a_servitors_shot_bonus_ignores_its_owners_weapon() {
     world
         .data
         .item_data
-        .insert_for_test(super::skill_shield_tests::gear(
-            SWORD,
-            ItemKind::Weapon,
-            SLOT_R_HAND,
-        ));
+        .insert_for_test(crate::data::item_data::template::ItemTemplate {
+            crystal_type: crate::data::item_data::kinds::CrystalType::B,
+            ..super::skill_shield_tests::gear(SWORD, ItemKind::Weapon, SLOT_R_HAND)
+        });
     world.data.item_data.set_item_stats_for_test(
         SWORD,
         ItemStats {
@@ -558,7 +558,7 @@ fn a_servitors_shot_bonus_ignores_its_owners_weapon() {
 
     assert!(
         (shots_bonus_of(&world, OWNER) - 1.07).abs() < 1e-12,
-        "the master's +10 weapon is worth 7 %"
+        "the master's +10 B-grade weapon is worth 7 %"
     );
     assert_eq!(
         shots_bonus_of(&world, servitor),
