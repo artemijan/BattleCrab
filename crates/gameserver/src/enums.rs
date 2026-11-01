@@ -3,9 +3,10 @@
 use crate::model::inventory::PaperdollSlot;
 use enum_ordinalize::Ordinalize;
 
-/// Port of `enums/Race` (ordinals matter — sent on the wire). The six
-/// playable races (plus Ertheia, unused by this dist's char-creation but
-/// present in the shared Java enum) were the only ones this port needed
+/// Port of `enums/Race` (ordinals matter — sent on the wire). The playable
+/// races are the first six plus Essence's Sylph (30) and High Elf (31);
+/// Ertheia stays in the shared Java enum though no Essence class uses it.
+/// The playable races were the only ones this port needed
 /// until G19's `AttackTrait` — Java's `Race` is one enum shared by players
 /// *and* the creature-category values every NPC's `<race>` also carries
 /// (`Npc.getRace()`/`TraitType`'s `*_WEAKNESS` family checks `target.
@@ -48,6 +49,12 @@ pub enum Race {
     SiegeWeapon = 23,
     Undead = 24,
     Friend = 25,
+    Unk26 = 26,
+    Unk27 = 27,
+    Unk28 = 28,
+    Unk29 = 29,
+    Sylph = 30,
+    HighElf = 31,
 }
 
 impl Race {
@@ -82,6 +89,12 @@ impl Race {
             "SIEGE_WEAPON" => Race::SiegeWeapon,
             "UNDEAD" => Race::Undead,
             "FRIEND" => Race::Friend,
+            "UNK_26" => Race::Unk26,
+            "UNK_27" => Race::Unk27,
+            "UNK_28" => Race::Unk28,
+            "UNK_29" => Race::Unk29,
+            "SYLPH" => Race::Sylph,
+            "HIGH_ELF" => Race::HighElf,
             _ => return None,
         })
     }

@@ -359,5 +359,11 @@ fn race_name(t: &NpcTemplate) -> &'static str {
         Race::SiegeWeapon => "SIEGE_WEAPON",
         Race::Undead => "UNDEAD",
         Race::Friend => "FRIEND",
+        Race::Unk26 => "UNK_26",
+        Race::Unk27 => "UNK_27",
+        Race::Unk28 => "UNK_28",
+        Race::Unk29 => "UNK_29",
+        Race::Sylph => "SYLPH",
+        Race::HighElf => "HIGH_ELF",
     }
 }

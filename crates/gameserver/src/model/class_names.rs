@@ -20,16 +20,14 @@ pub fn class_name(class_id: i32) -> Option<&'static str> {
 }
 
 /// `PlayerClass.isMage()`, the enum's own flag (`Player.isMageClass`). It is
-/// not `MAGE_GROUP`: the category also lists 143, 145 and 146, and lacks
-/// 171, 174, 175 and 191.
+/// not `MAGE_GROUP`: the category also lists the Samurai line, 260–263.
 pub fn is_mage(class_id: i32) -> bool {
     MAGE_CLASS_IDS.contains(&class_id)
 }
 
 const MAGE_CLASS_IDS: &[i32] = &[
     10, 11, 12, 13, 14, 15, 16, 17, 25, 26, 27, 28, 29, 30, 38, 39, 40, 41, 42, 43, 49, 50, 51, 52,
-    94, 95, 96, 97, 98, 103, 104, 105, 110, 111, 112, 115, 116, 166, 167, 168, 169, 170, 171, 174,
-    175, 176, 177, 178, 179, 180, 181, 183, 185, 187, 189, 191,
+    94, 95, 96, 97, 98, 103, 104, 105, 110, 111, 112, 115, 116, 236, 237, 238, 239,
 ];
 
 const CLASS_IDS: &[(&str, i32)] = &[
@@ -122,70 +120,64 @@ const CLASS_IDS: &[(&str, i32)] = &[
     ("DOOMCRYER", 116),
     ("FORTUNE_SEEKER", 117),
     ("MAESTRO", 118),
-    ("MALE_SOLDIER", 123),
-    ("FEMALE_SOLDIER", 124),
+    ("KAMAEL_SOLDIER", 192),
     ("TROOPER", 125),
+    ("SOUL_FINDER", 193),
     ("WARDER", 126),
     ("BERSERKER", 127),
-    ("MALE_SOULBREAKER", 128),
-    ("FEMALE_SOULBREAKER", 129),
-    ("ARBALESTER", 130),
+    ("SOUL_BREAKER", 194),
+    ("SOUL_RANGER", 130),
     ("DOOMBRINGER", 131),
-    ("MALE_SOUL_HOUND", 132),
-    ("FEMALE_SOUL_HOUND", 133),
+    ("SOUL_HOUND", 195),
     ("TRICKSTER", 134),
-    ("INSPECTOR", 135),
-    ("JUDICATOR", 136),
-    ("SIGEL_KNIGHT", 139),
-    ("TYRR_WARRIOR", 140),
-    ("OTHELL_ROGUE", 141),
-    ("YUL_ARCHER", 142),
-    ("FEOH_WIZARD", 143),
-    ("ISS_ENCHANTER", 144),
-    ("WYNN_SUMMONER", 145),
-    ("AEORE_HEALER", 146),
-    ("SIGEL_PHOENIX_KNIGHT", 148),
-    ("SIGEL_HELL_KNIGHT", 149),
-    ("SIGEL_EVA_TEMPLAR", 150),
-    ("SIGEL_SHILLIEN_TEMPLAR", 151),
-    ("TYRR_DUELIST", 152),
-    ("TYRR_DREADNOUGHT", 153),
-    ("TYRR_TITAN", 154),
-    ("TYRR_GRAND_KHAVATARI", 155),
-    ("TYRR_MAESTRO", 156),
-    ("TYRR_DOOMBRINGER", 157),
-    ("OTHELL_ADVENTURER", 158),
-    ("OTHELL_WIND_RIDER", 159),
-    ("OTHELL_GHOST_HUNTER", 160),
-    ("OTHELL_FORTUNE_SEEKER", 161),
-    ("YUL_SAGITTARIUS", 162),
-    ("YUL_MOONLIGHT_SENTINEL", 163),
-    ("YUL_GHOST_SENTINEL", 164),
-    ("YUL_TRICKSTER", 165),
-    ("FEOH_ARCHMAGE", 166),
-    ("FEOH_SOULTAKER", 167),
-    ("FEOH_MYSTIC_MUSE", 168),
-    ("FEOH_STORM_SCREAMER", 169),
-    ("FEOH_SOUL_HOUND", 170),
-    ("ISS_HIEROPHANT", 171),
-    ("ISS_SWORD_MUSE", 172),
-    ("ISS_SPECTRAL_DANCER", 173),
-    ("ISS_DOMINATOR", 174),
-    ("ISS_DOOMCRYER", 175),
-    ("WYNN_ARCANA_LORD", 176),
-    ("WYNN_ELEMENTAL_MASTER", 177),
-    ("WYNN_SPECTRAL_MASTER", 178),
-    ("AEORE_CARDINAL", 179),
-    ("AEORE_EVA_SAINT", 180),
-    ("AEORE_SHILLIEN_SAINT", 181),
-    ("ERTHEIA_FIGHTER", 182),
-    ("ERTHEIA_WIZARD", 183),
-    ("MARAUDER", 184),
-    ("CLOUD_BREAKER", 185),
-    ("RIPPER", 186),
-    ("STRATOMANCER", 187),
-    ("EVISCERATOR", 188),
-    ("SAYHA_SEER", 189),
+    ("DEATH_PILGRIM_HUMAN", 196),
+    ("DEATH_BLADE_HUMAN", 197),
+    ("DEATH_MESSENGER_HUMAN", 198),
+    ("DEATH_KIGHT_HUMAN", 199),
+    ("DEATH_PILGRIM_ELF", 200),
+    ("DEATH_BLADE_ELF", 201),
+    ("DEATH_MESSENGER_ELF", 202),
+    ("DEATH_KIGHT_ELF", 203),
+    ("DEATH_PILGRIM_DARK_ELF", 204),
+    ("DEATH_BLADE_DARK_ELF", 205),
+    ("DEATH_MESSENGER_DARK_ELF", 206),
+    ("DEATH_KIGHT_DARK_ELF", 207),
+    ("SYLPH_GUNNER", 208),
+    ("SHARPSHOOTER", 209),
+    ("WIND_SNIPER", 210),
+    ("STORM_BLASTER", 211),
+    ("ORC_LANCER", 217),
+    ("RIDER", 218),
+    ("DRAGOON", 219),
+    ("VANGUARD_RIDER", 220),
+    ("ASSASSIN_MALE_0", 221),
+    ("ASSASSIN_MALE_1", 222),
+    ("ASSASSIN_MALE_2", 223),
+    ("ASSASSIN_MALE_3", 224),
+    ("ASSASSIN_FEMALE_0", 225),
+    ("ASSASSIN_FEMALE_1", 226),
+    ("ASSASSIN_FEMALE_2", 227),
+    ("ASSASSIN_FEMALE_3", 228),
+    ("ELEMENT_WEAVER_0", 236),
+    ("ELEMENT_WEAVER_1", 237),
+    ("ELEMENT_WEAVER_2", 238),
+    ("ELEMENT_WEAVER_3", 239),
+    ("DIVINE_TEMPLAR_0", 240),
+    ("DIVINE_TEMPLAR_1", 241),
+    ("DIVINE_TEMPLAR_2", 242),
+    ("DIVINE_TEMPLAR_3", 243),
+    ("WARG_0", 247),
+    ("WARG_1", 248),
+    ("WARG_2", 249),
+    ("WARG_3", 250),
+    ("BLOOD_ROSE_0", 251),
+    ("BLOOD_ROSE_1", 252),
+    ("BLOOD_ROSE_2", 253),
+    ("BLOOD_ROSE_3", 254),
+    ("ASHIGARU", 260),
+    ("HATAMOTO", 261),
+    ("RONIN", 262),
+    ("SAMURAI", 263),
 ];
 
 #[cfg(test)]
@@ -196,9 +188,15 @@ mod tests {
     fn names_resolve_to_java_ids() {
         assert_eq!(class_id_by_name("FIGHTER"), Some(0));
         assert_eq!(class_id_by_name("WARCRYER"), Some(52));
-        assert_eq!(class_id_by_name("YUL_SAGITTARIUS"), Some(162));
+        assert_eq!(class_id_by_name("SAMURAI"), Some(263));
+        assert_eq!(
+            class_id_by_name("YUL_SAGITTARIUS"),
+            None,
+            "no Essence class"
+        );
         assert_eq!(class_id_by_name("NOT_A_CLASS"), None);
-        assert_eq!(class_name(130), Some("ARBALESTER"));
-        assert!(is_mage(11) && !is_mage(1) && is_mage(191) && !is_mage(143));
+        assert_eq!(class_name(130), Some("SOUL_RANGER"));
+        assert_eq!(CLASS_IDS.len(), 147);
+        assert!(is_mage(11) && !is_mage(1) && is_mage(236) && !is_mage(260));
     }
 }

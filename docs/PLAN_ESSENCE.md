@@ -181,6 +181,11 @@ zero missing-key warnings** (`config_boot_warnings`).
     `chaBonus` factor in the attack, defence, speed and max-vital finalizers
     are gone. The packets that still carry the two slots (`UserInfo`
     BASE_STATS, `GMViewCharacterInfo` and the four henna packets) write 0.
+  - Done: the 147-class table (`class_names.rs`, with `isMage` from Essence's
+    enum: the Samurai line is in `MAGE_GROUP` but is not a mage), `Race`
+    gains `UNK_26`–`UNK_29`, `SYLPH` and `HIGH_ELF`. `CategoryType` needed no
+    code: categories are keyed by name from `CategoryData.xml`, which E1
+    already swapped for Essence's 44 groups.
   - **Sayune stays.** Essence's Java keeps `SayuneZone`, `SayuneData` and the
     fly-move packets, but comments out the Awakened check, so
     `FreeJumpsForAll` (False) is the only gate. The datapack ships no maps and

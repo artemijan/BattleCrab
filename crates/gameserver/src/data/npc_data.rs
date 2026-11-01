@@ -1350,11 +1350,11 @@ mod race_tests {
             let t = data.get(npc_id).unwrap_or_else(|| panic!("{npc_id} loads"));
             assert_eq!(t.race, Some(race), "npc {npc_id} race");
         }
-        // A monster's `<race>UNDEAD</race>` (Festering Zombie 2530) parses
-        // too (24), and it's still never equal to any playable race's
-        // ordinal (0-6).
+        // A monster's `<race>UNDEAD</race>` (Evil Undead Praetorian 22825)
+        // parses too (24), and it's still never equal to any playable race's
+        // ordinal (0-5, 30, 31).
         assert_eq!(
-            data.get(2530).and_then(|t| t.race),
+            data.get(22825).and_then(|t| t.race),
             Some(crate::enums::Race::Undead.ordinal()),
             "undead parses to its own Race ordinal"
         );

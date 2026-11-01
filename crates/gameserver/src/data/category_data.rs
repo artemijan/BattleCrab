@@ -99,17 +99,15 @@ mod tests {
     #[test]
     fn loads_real_dist_file() {
         let data = CategoryData::load_from(crate::data::DIST_GAME);
-        assert!(
-            data.len() > 50,
-            "expected many categories, got {}",
-            data.len()
-        );
+        assert_eq!(data.len(), 44, "Essence's CategoryType has 44 groups");
         // Orc Fighter (44) is a fighter, not yet second class.
         assert!(data.contains("FIGHTER_GROUP", 44));
         assert!(!data.contains("SECOND_CLASS_GROUP", 44));
         // Orc Raider (45) has done the first transfer.
         assert!(data.contains("SECOND_CLASS_GROUP", 45));
-        // Orc Mystic (49) is a mage.
+        // Orc Mystic (49) is a mage, and so is the Samurai line.
         assert!(data.contains("MAGE_GROUP", 49));
+        assert!(data.contains("MAGE_GROUP", 260));
+        assert_eq!(data.ids("FIRST_CLASS_GROUP").len(), 22);
     }
 }
