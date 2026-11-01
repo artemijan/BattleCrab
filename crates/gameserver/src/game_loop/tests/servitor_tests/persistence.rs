@@ -496,6 +496,7 @@ fn restore_reads_the_level_off_the_collar_enchant() {
             food_item_id: 2515,
             hungry_limit: 55,
             load: 54_510,
+            pet_type: 0,
             levels: [(
                 55,
                 crate::data::pet_data::PetLevel {

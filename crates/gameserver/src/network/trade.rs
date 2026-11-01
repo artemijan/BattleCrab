@@ -52,7 +52,9 @@ pub fn buy_list(
         .collect();
     w.write_i16(products.len() as i16);
     for (p, t, left) in products {
-        w.write_u8(0); // mask
+        // `writeItem(Product)` (Essence): a stock line is an `ItemInfo` with no
+        // object, enchant, mana (-1, written as 0) or time (-9999).
+        w.write_i16(0); // mask
         w.write_i32(0); // object id
         w.write_i32(p.item_id);
         w.write_u8(if t.is_quest_item { 0xFF } else { 0 }); // T1
@@ -61,13 +63,12 @@ pub fn buy_list(
         w.write_u8(0); // custom type 1
         w.write_i16(0); // equipped
         w.write_i64(t.body_part);
-        w.write_u8(0); // enchant
-        w.write_u8(0); // custom type 2
+        w.write_i16(0); // enchant
         w.write_i32(0); // mana
-        w.write_i32(0); // time
+        w.write_u8(0); // protocol 270
+        w.write_i32(-9999); // time
         w.write_u8(1); // available
-        w.write_u8(0); // protocol 140
-        w.write_u8(0); // protocol 140
+        w.write_i16(0); // locked
         w.write_i64(
             (p.price_at(t, siege_guards_price_rate) as f64
                 * (1.0 + castle_tax_rate + f64::from(p.base_tax) / 100.0)) as i64,

@@ -93,6 +93,8 @@ pub struct PetTemplate {
     pub hungry_limit: i32,
     /// Inventory weight limit.
     pub load: i32,
+    /// Essence `type`: the pet type `PetSummonInfo` reports, 0 when absent.
+    pub pet_type: i32,
     /// Per-level rows, indexed by level.
     pub levels: HashMap<i32, PetLevel>,
     /// `<skills>` — what this species can be ordered to cast from the pet
@@ -266,6 +268,7 @@ fn parse_str(
                             match a.key.as_ref() {
                                 "id" => t.npc_id = v,
                                 "itemId" => t.item_id = v,
+                                "type" => t.pet_type = v,
                                 _ => {}
                             }
                         }

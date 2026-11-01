@@ -44,7 +44,19 @@ pub fn recipe_item_make_info(
     w.write_i32(success as i32);
     w.write_u8(0);
     w.write_i64(0);
+    write_craft_rates(&mut w);
+    w.write_u8(0); // find me
     w.into_bytes()
+}
+
+/// Essence's craft-rate block: `min(CRAFT_RATE, 100)`, whether
+/// `CRAFTING_CRITICAL` is above 0, and `min(CRAFTING_CRITICAL, 100)`. Neither
+/// stat exists until E5 adds the Essence stat keys, so both read 0 as they
+/// would for a character with no bonus.
+fn write_craft_rates(w: &mut PacketWriter) {
+    w.write_f64(0.0);
+    w.write_u8(0);
+    w.write_f64(0.0);
 }
 
 /// Port of `serverpackets/RecipeShopManageList` — the manufacture-store setup
@@ -98,6 +110,7 @@ pub fn recipe_shop_sell_list(
         w.write_i32(recipe_id);
         w.write_i32(0);
         w.write_i64(cost);
+        write_craft_rates(&mut w);
     }
     w.into_bytes()
 }
@@ -120,6 +133,8 @@ pub fn recipe_shop_item_info(
     w.write_i64(0);
     w.write_u8(0); // offering window trigger
     w.write_i64(0);
+    write_craft_rates(&mut w);
+    w.write_u8(0); // find me
     w.into_bytes()
 }
 

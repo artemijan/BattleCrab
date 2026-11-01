@@ -14,6 +14,8 @@ pub mod enchant_result {
     pub const BLESSED_FAIL: i32 = 3;
     pub const NO_CRYSTAL: i32 = 4;
     pub const SAFE_FAIL: i32 = 5;
+    /// Essence's safe-scroll failure ("the enchant value is retained").
+    pub const SAFE_FAIL_02: i32 = 10;
 }
 
 /// Port of `serverpackets/ChooseInventoryItem` — tells the client to open the
@@ -65,20 +67,24 @@ pub fn ex_remove_enchant_support_item_result() -> Vec<u8> {
     w.into_bytes()
 }
 
-/// Port of `serverpackets/EnchantResult` — the enchant outcome. `crystal`/
-/// `count` carry the crystals returned on a destroying failure; `enchant_level`
-/// the item's resulting level (success/safe/blessed). The three trailing shorts
-/// are the augment option ids — always 0 for a plain item
-/// (`Item.DEFAULT_ENCHANT_OPTIONS`).
-pub fn enchant_result(result: i32, crystal: i32, count: i64, enchant_level: i32) -> Vec<u8> {
+/// Port of `serverpackets/EnchantResult` — the enchant outcome. `crystal` is
+/// an (item id, count) holder: the crystals returned on a destroying failure,
+/// or the enchanted item itself (count 1) when it survives. `additional` is a
+/// destroy reward, `(0, 0)` for none; `enchant_level` the item's resulting
+/// level.
+pub fn enchant_result(
+    result: i32,
+    crystal: (i32, i64),
+    additional: (i32, i64),
+    enchant_level: i32,
+) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::ENCHANT_RESULT);
     w.write_i32(result);
-    w.write_i32(crystal);
-    w.write_i64(count);
+    w.write_i32(crystal.0);
+    w.write_i64(crystal.1);
+    w.write_i32(additional.0);
+    w.write_i64(additional.1);
     w.write_i32(enchant_level);
-    w.write_i16(0);
-    w.write_i16(0);
-    w.write_i16(0);
     w.into_bytes()
 }

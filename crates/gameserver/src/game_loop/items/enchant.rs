@@ -357,7 +357,7 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
         send(
             world,
             client_id,
-            enchant_result(enchant_result::ERROR, 0, 0, 0),
+            enchant_result(enchant_result::ERROR, (0, 0), (0, 0), 0),
         );
     };
 
@@ -482,7 +482,7 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
         send(
             world,
             client_id,
-            enchant_result(enchant_result::ERROR, 0, 0, 0),
+            enchant_result(enchant_result::ERROR, (0, 0), (0, 0), 0),
         );
         return;
     }
@@ -635,10 +635,12 @@ fn apply_success(
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
         inv.set_item_enchant(item_oid, new_level);
     }
+    let item_id =
+        crate::game_loop::character::inventory::item_id_of(world, player, item_oid).unwrap_or(0);
     send(
         world,
         client_id,
-        enchant_result(enchant_result::SUCCESS, 0, 0, new_level),
+        enchant_result(enchant_result::SUCCESS, (item_id, 1), (0, 0), new_level),
     );
     // If the item is equipped, its enchant glow + stat bonus must refresh.
     if world
@@ -666,7 +668,12 @@ fn apply_failure(
         send(
             world,
             client_id,
-            enchant_result(enchant_result::SAFE_FAIL, 0, 0, current),
+            enchant_result(
+                enchant_result::SAFE_FAIL_02,
+                (target_tpl.item_id, 1),
+                (0, 0),
+                current,
+            ),
         );
         return;
     }
@@ -685,10 +692,16 @@ fn apply_failure(
         if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
             inv.set_item_enchant(item_oid, new_level);
         }
+        // Essence reports a surviving item as FAIL with its new level.
         send(
             world,
             client_id,
-            enchant_result(enchant_result::BLESSED_FAIL, 0, 0, 0),
+            enchant_result(
+                enchant_result::FAIL,
+                (target_tpl.item_id, 1),
+                (0, 0),
+                new_level,
+            ),
         );
         return;
     }
@@ -714,13 +727,13 @@ fn apply_failure(
             send(
                 world,
                 client_id,
-                enchant_result(enchant_result::FAIL, cid, n, 0),
+                enchant_result(enchant_result::FAIL, (cid, n), (0, 0), 0),
             );
         }
         _ => send(
             world,
             client_id,
-            enchant_result(enchant_result::NO_CRYSTAL, 0, 0, 0),
+            enchant_result(enchant_result::NO_CRYSTAL, (0, 0), (0, 0), 0),
         ),
     }
 }

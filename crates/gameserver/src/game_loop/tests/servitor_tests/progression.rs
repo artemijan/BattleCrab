@@ -717,6 +717,7 @@ fn the_evolve_gates_refuse_and_change_nothing() {
             food_item_id: 2515,
             hungry_limit: 55,
             load: 54_510,
+            pet_type: 0,
             levels: [(
                 55,
                 crate::data::pet_data::PetLevel {
@@ -738,6 +739,7 @@ fn the_evolve_gates_refuse_and_change_nothing() {
             food_item_id: 2515,
             hungry_limit: 55,
             load: 54_510,
+            pet_type: 0,
             levels: [(
                 55,
                 crate::data::pet_data::PetLevel {

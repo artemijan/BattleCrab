@@ -324,7 +324,7 @@ fn build_pet_info(
     w.write_i32(vitals.cur_mp as i32);
     w.write_i32(vitals.max_mp);
     w.write_i64(0); // sp
-    w.write_u8(template.level as u8);
+    w.write_i16(template.level as i16);
     w.write_i64(0); // exp
     w.write_i64(0); // exp at this level
     w.write_i64(0); // exp for next level
@@ -347,7 +347,7 @@ fn build_pet_info(
     w.write_u8(0); // team
     w.write_u8(0); // soulshots per hit
     w.write_u8(0); // spiritshots per hit
-    w.write_i32(0);
+    w.write_i32(-1);
     w.write_i32(0); // transformation id
     w.write_u8(0); // used summon points
     w.write_u8(0); // max summon points
@@ -364,6 +364,24 @@ fn build_pet_info(
         status |= 0x10;
     }
     w.write_u8(status);
+    // Essence: the pet type, its evolve level, and the evolved npc id (-1 at
+    // evolve level 0); a servitor sends 0, `EvolveLevel.None`, 0. Pet
+    // evolution is E9.
+    match pet {
+        Some(_) => {
+            let pet_type = npc_template_id(world, servitor_oid)
+                .and_then(|id| world.data.pet_data.get(id))
+                .map_or(0, |p| p.pet_type);
+            w.write_i32(pet_type);
+            w.write_i32(0);
+            w.write_i32(-1);
+        }
+        None => {
+            w.write_i32(0);
+            w.write_i32(0);
+            w.write_i32(0);
+        }
+    }
     Some(w.into_bytes())
 }
 

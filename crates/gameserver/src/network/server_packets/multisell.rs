@@ -52,7 +52,7 @@ pub fn multi_sell_list(
     w.write_u8(opcodes::MULTI_SELL_LIST);
     w.write_u8(0); // Helios
     w.write_i32(list.list_id);
-    w.write_u8(0); // GOD unknown
+    w.write_u8(0); // list type: 0 everywhere but one Essence-only script
     w.write_i32(1 + (index / PAGE_SIZE) as i32); // page, from 1
     w.write_i32(finished as i32);
     w.write_i32(PAGE_SIZE as i32);
@@ -96,8 +96,13 @@ pub fn multi_sell_list(
             let display = info.filter(|_| list.maintain_enchantment && same_kind(product.id));
             w.write_i64(list.product_count(product));
             w.write_i16(display_enchant(product.enchant_level, display.as_ref()));
-            // `(int) Math.ceil(chance)`; NaN/None → 0 (display-only product).
-            w.write_i32(product.chance.map(|c| c.ceil() as i32).unwrap_or(0));
+            // `(int) (chance * 1000000)`; NaN/None → 0 (display-only product).
+            w.write_i32(
+                product
+                    .chance
+                    .map(|c| (c * 1_000_000.0) as i32)
+                    .unwrap_or(0),
+            );
             write_item_info(&mut w, display.as_ref());
         }
 
@@ -131,20 +136,23 @@ fn display_enchant(own: i16, display: Option<&ItemInstance>) -> i16 {
 }
 
 /// `writeItemAugment`, `writeItemElemental` and `writeItemEnsoulOptions` for
-/// one `ItemInfo`, or their null forms.
+/// one `ItemInfo`, or their null forms, then Essence's trailing 0 byte.
 fn write_item_info(w: &mut PacketWriter, info: Option<&ItemInstance>) {
     let Some(item) = info else {
-        w.write_i32(0);
-        w.write_i32(0);
+        for _ in 0..3 {
+            w.write_i32(0);
+        }
         for _ in 0..8 {
             w.write_i16(0);
         }
         w.write_u8(0);
         w.write_u8(0);
+        w.write_u8(0); // 286
         return;
     };
-    w.write_i32(item.augment_option1);
-    w.write_i32(item.augment_option2);
+    for option in item.augment_options() {
+        w.write_i32(option);
+    }
     for value in NO_ATTRIBUTES {
         w.write_i16(value);
     }
@@ -162,6 +170,7 @@ fn write_item_info(w: &mut PacketWriter, info: Option<&ItemInstance>) {
     if special != 0 {
         w.write_i32(special);
     }
+    w.write_u8(0); // 286
 }
 
 /// Port of `serverpackets/ExMultiSellResult`.

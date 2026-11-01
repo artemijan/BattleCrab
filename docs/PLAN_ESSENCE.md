@@ -350,6 +350,20 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     sponsor flag.
   - Deferred: the clan-member online status 2 (online past
     `AltClanMembersTimeForBonus`); member play time is not tracked.
+  - Done (G5, second part): EnchantResult sends the crystal holder, an
+    additional-item holder and the level, with Essence's values: a
+    surviving item reports itself (count 1), a safe scroll SAFE_FAIL_02 and
+    a blessed failure FAIL. MultiSellList writes three augment options, a 0
+    after every item block and the chance ×1,000,000. The merchant buy rows
+    use the Essence `writeItem` (they were still on the Salvation layout).
+    The recipe windows carry the craft-rate block, and PetSummonInfo a short
+    level, -1 before the transformation id, and the pet type (parsed from
+    the pet files) with the evolve fields.
+  - Deferred to E5: Essence `RequestEnchantItem` logic (cursed scrolls, the
+    random-enchant chance, announce ranges from config, `ExItemAnnounce`,
+    the crystallization destroy rewards that fill EnchantResult's
+    additional holder), and the `CRAFT_RATE`/`CRAFTING_CRITICAL` stats the
+    recipe windows report as 0. Enchant challenge points stay E9.
 
 ### E5 — Stats and combat (2 weeks)
 - 58 new Stat keys; finalizer changes (accuracy and evasion lose their DEX and

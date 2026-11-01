@@ -123,6 +123,7 @@ fn give_collar(world: &mut World) -> i32 {
             food_item_id: 2515,
             hungry_limit: 55,
             load: 54_510,
+            pet_type: 0,
             levels: [(
                 1,
                 crate::data::pet_data::PetLevel {
@@ -372,6 +373,7 @@ fn add_great_wolf(world: &mut World) {
             food_item_id: 2515,
             hungry_limit: 55,
             load: 54_510,
+            pet_type: 0,
             levels: [(55, lvl(1_000_000)), (56, lvl(1_200_000))]
                 .into_iter()
                 .collect(),
