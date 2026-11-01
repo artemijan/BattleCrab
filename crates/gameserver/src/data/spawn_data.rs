@@ -4,15 +4,15 @@
 //! uses: fixed-location spawns, `count`, `respawnTime`/`respawnRandom`
 //! (sec/min/hour), `chaseRange`, `<territories>` and `<banned_territory>` on
 //! the spawn or group, and an `<npc>`'s `<locations>` (chance-weighted spawn
-//! points, 2 lines) and `<minions>` (1 line). Unused-by-data features are not
-//! ported: `zone=`/`respawnPattern` (0 occurrences each), `<parameters>`
+//! points, 2 lines), `<minions>` (1 line) and the cron `respawnPattern` (53
+//! raid bosses). Unused-by-data features are not ported: `zone=`, `<parameters>`
 //! (consumed by AI scripts only, G11). `dbSave` raid persistence
 //! (`DBSpawnManager`) is ported — see [`crate::game_loop::boss_respawn`].
 
 use crate::data::xml;
 use crate::data::xml::{attr_i32, attr_str};
 use quick_xml::events::Event;
-use tracing::info;
+use tracing::{info, warn};
 
 pub const SPAWNS_DIR: &str = "data/spawns";
 
@@ -67,6 +67,10 @@ pub struct NpcSpawnDef {
     pub loc: Option<FixedLoc>,
     pub respawn_secs: i32,
     pub respawn_random_secs: i32,
+    /// `respawnPattern="m h dom mon dow"` (Java `NpcSpawnTemplate._respawnPattern`),
+    /// already checked to parse. Only `DatabaseSpawnManager.updateStatus`
+    /// reads it: a `dbSave` boss comes back at the pattern's next match.
+    pub respawn_pattern: Option<String>,
     /// `chaseRange="…"` (Java `Spawn.getChaseRange()`) — a per-spawn-line
     /// override of the `AggroDistanceCheckRange` leash radius, used where the
     /// designers want a mob to follow further than the global default (Silent
@@ -480,6 +484,15 @@ fn parse_file(path: &std::path::Path, rel_path: &str, out: &mut Vec<SpawnTemplat
                         .as_deref()
                         .and_then(parse_duration_secs)
                         .unwrap_or(0),
+                    respawn_pattern: attr_str(&e, "respawnPattern")
+                        .filter(|p| !p.is_empty())
+                        .filter(|p| {
+                            let ok = commons::cron::SchedulingPattern::parse(p).is_some();
+                            if !ok {
+                                warn!("SpawnData: invalid respawnPattern [{p}] for npc {npc_id}.");
+                            }
+                            ok
+                        }),
                     chase_range: attr_i32(&e, "chaseRange").unwrap_or(0),
                     db_save: attr_str(&e, "dbSave").as_deref() == Some("true"),
                     locations: Vec::new(),
@@ -587,28 +600,29 @@ mod tests {
     #[test]
     fn loads_real_dist_files() {
         let data = dist::spawns();
-        // Java startup: "SpawnData: Loaded 27155 spawns" (npc lines).
+        // 40,130 `<npc>` lines across data/spawns.
         let lines = data.npc_line_count();
-        assert!(lines > 25_000, "expected >25k spawn lines, got {lines}");
+        assert!(lines > 40_000, "expected >40k spawn lines, got {lines}");
 
-        // Giran/TownOfGiran.xml is a plain fixed-location file: first line is
-        // <npc id="30080" x="83396" y="147904" z="-3384" heading="16384" respawnTime="60sec"/>.
+        // Giran/Giran.xml is a plain fixed-location file: first line is
+        // <npc id="30878" x="47984" y="186832" z="-3445" heading="42000" respawnTime="60sec"/>.
         let giran = data
             .spawns
             .iter()
-            .find(|s| s.name.as_deref() == Some("TownOfGiran"))
-            .expect("TownOfGiran spawn template");
+            .find(|s| s.name.as_deref() == Some("Giran"))
+            .expect("Giran spawn template");
         // `NpcActionShift`'s %spawnfile%: the path below `data/spawns/`, with
         // the subdirectory kept.
-        assert_eq!(giran.file, "Giran/TownOfGiran.xml");
+        assert_eq!(giran.file, "Giran/Giran.xml");
         let first = &giran.groups[0].npcs[0];
-        assert_eq!(first.npc_id, 30080);
+        assert_eq!(first.npc_id, 30878);
         let loc = first.loc.expect("fixed loc");
         assert_eq!(
             (loc.x, loc.y, loc.z, loc.heading),
-            (83396, 147904, -3384, 16384)
+            (47984, 186832, -3445, 42000)
         );
         assert_eq!(first.respawn_secs, 60);
+        assert_eq!(first.respawn_pattern, None);
 
         let line = |npc_id: i32| {
             data.spawns
@@ -617,28 +631,35 @@ mod tests {
                 .find(|d| d.npc_id == npc_id)
                 .unwrap_or_else(|| panic!("a spawn line for {npc_id}"))
         };
-        // Uruka 25527 (RaidbossSpawns.xml): no fixed point, three
-        // `<locations>` at 30/30/40.
-        let uruka = line(25527);
-        assert!(uruka.loc.is_none());
-        let chances: Vec<f64> = uruka.locations.iter().map(|c| c.chance).collect();
-        assert_eq!(chances, vec![30.0, 30.0, 40.0]);
+        // 21960 (Giran/DragonValey.xml): no fixed point, four `<locations>`
+        // at 25 each.
+        let valley = line(21960);
+        assert!(valley.loc.is_none());
+        let chances: Vec<f64> = valley.locations.iter().map(|c| c.chance).collect();
+        assert_eq!(chances, vec![25.0; 4]);
         assert_eq!(
-            (uruka.locations[0].loc.x, uruka.locations[0].loc.y),
-            (3075, -10966)
+            (valley.locations[0].loc.x, valley.locations[0].loc.y),
+            (89552, 105691)
         );
-        // Andreas Van Halter's line declares four `<minion>` rows.
-        let with_minions: Vec<&NpcSpawnDef> = data
+        // Turek Mercenary Captain 25004 (RaidbossSpawns.xml): a cron respawn.
+        let turek = line(25004);
+        assert!(turek.db_save);
+        assert_eq!(turek.respawn_pattern.as_deref(), Some("0 1-23/2 * * *"));
+        let patterned = data
             .spawns
             .iter()
             .flat_map(|s| s.groups.iter().flat_map(|g| g.npcs.iter()))
-            .filter(|d| !d.minions.is_empty())
-            .collect();
-        assert_eq!(with_minions.len(), 1);
-        let ids: Vec<i32> = with_minions[0].minions.iter().map(|m| m.npc_id).collect();
-        assert_eq!(ids, vec![29063, 29063, 29063, 29064]);
-        assert!(with_minions[0].minions.iter().all(|m| m.count == 1));
-        // Four `<banned_territory>`s, all at template level.
+            .filter(|d| d.respawn_pattern.is_some())
+            .count();
+        assert_eq!(patterned, 53);
+        // No spawn line declares `<minion>` rows on this dist.
+        assert!(
+            data.spawns
+                .iter()
+                .flat_map(|s| s.groups.iter().flat_map(|g| g.npcs.iter()))
+                .all(|d| d.minions.is_empty())
+        );
+        // 137 `<banned_territory>`s, all at template level.
         let banned: usize = data.spawns.iter().map(|s| s.banned_territories.len()).sum();
         let group_banned: usize = data
             .spawns
@@ -646,7 +667,7 @@ mod tests {
             .flat_map(|s| s.groups.iter())
             .map(|g| g.banned_territories.len())
             .sum();
-        assert_eq!((banned, group_banned), (4, 0));
+        assert_eq!((banned, group_banned), (137, 0));
 
         // At least one template carries territories with a polygon.
         assert!(

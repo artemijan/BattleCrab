@@ -1018,6 +1018,24 @@ pub(crate) fn handle_npc_decay(world: &mut World, npc_oid: i32) {
     crate::game_loop::space::instances::schedule_respawn(world, npc_oid);
     despawn_npc(world, npc_oid, region);
 
+    // `DatabaseSpawnManager.updateStatus`: a `dbSave` boss with a
+    // `respawnPattern` returns at the pattern's next match, whatever its
+    // `respawnTime` says, and the multipliers do not apply.
+    if let Some(delay_ms) = boss_respawn::pattern_respawn_delay_ms(world, npc.spawn_ref) {
+        let (spawn_idx, group_idx, npc_idx) = npc.spawn_ref;
+        world.scheduler.schedule(
+            world.tick + crate::scheduler::ms_to_ticks(delay_ms),
+            ScheduledTask::NpcRespawn {
+                spawn_idx,
+                group_idx,
+                npc_idx,
+            },
+        );
+        if let Some(pos) = corpse_pos {
+            boss_respawn::persist_death_at(world, npc.npc_id, pos, delay_ms);
+        }
+        return;
+    }
     // `Spawn.decreaseCount`: respawn only when the spawn line asked for it
     // (`_doRespawn = respawnMinDelay > 0`), with the ± random spread.
     if npc.respawn_secs > 0 {
@@ -1051,7 +1069,7 @@ pub(crate) fn handle_npc_decay(world: &mut World, npc_oid: i32) {
         // so a restart inside the (up to 24 h + 12 h random) window resumes the
         // wait instead of handing the boss back immediately.
         if db_saved && let Some(pos) = corpse_pos {
-            boss_respawn::persist_death_at(world, npc.npc_id, pos, delay_secs);
+            boss_respawn::persist_death_at(world, npc.npc_id, pos, i64::from(delay_secs) * 1000);
         }
     }
 }

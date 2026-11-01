@@ -166,6 +166,7 @@ fn respawnall_shows_the_new_npcs_to_a_player_standing_there() {
                     }),
                     respawn_secs: 60,
                     respawn_random_secs: 0,
+                    respawn_pattern: None,
                     chase_range: 0,
                     db_save: false,
                     locations: Vec::new(),

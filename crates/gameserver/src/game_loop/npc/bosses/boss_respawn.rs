@@ -122,18 +122,30 @@ pub(crate) fn persist_alive(world: &World, npc_id: i32, oid: i32) {
 
 /// `DBSpawnManager.updateStatus` for a killed boss: bank the absolute time it's
 /// due back, so a restart in between doesn't reset the wait.
-pub(crate) fn persist_death_at(world: &World, npc_id: i32, pos: Position, respawn_delay_secs: i32) {
+pub(crate) fn persist_death_at(world: &World, npc_id: i32, pos: Position, respawn_delay_ms: i64) {
     let _ = world.db.send(DbCommand::StoreNpcRespawn {
         npc_id,
         x: pos.x,
         y: pos.y,
         z: pos.z,
         heading: pos.heading,
-        respawn_time: now_millis() + respawn_delay_secs as i64 * 1000,
+        respawn_time: now_millis() + respawn_delay_ms,
         cur_hp: 0.0,
         cur_mp: 0.0,
     });
 }
+/// `DatabaseSpawnManager.updateStatus`'s pattern arm: a `dbSave` boss whose
+/// spawn line has a `respawnPattern` comes back at the pattern's next match,
+/// in milliseconds from now. `None` for any other NPC.
+pub(crate) fn pattern_respawn_delay_ms(
+    world: &World,
+    spawn_ref: (usize, usize, usize),
+) -> Option<i64> {
+    let def = npc_spawn_def(world, spawn_ref).filter(|d| d.db_save)?;
+    commons::cron::SchedulingPattern::parse(def.respawn_pattern.as_deref()?)?
+        .delay_from(now_millis())
+}
+
 /// Is this NPC one the DB owns? (`NpcSpawnDef.db_save` on its spawn line.)
 pub(crate) fn is_db_saved(world: &World, spawn_ref: (usize, usize, usize)) -> bool {
     npc_spawn_def(world, spawn_ref).is_some_and(|d| d.db_save)

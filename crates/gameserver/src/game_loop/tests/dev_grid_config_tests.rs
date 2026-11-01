@@ -148,6 +148,7 @@ fn no_spawns_places_nothing() {
                         }),
                         respawn_secs: 60,
                         respawn_random_secs: 0,
+                        respawn_pattern: None,
                         chase_range: 0,
                         db_save: false,
                         locations: Vec::new(),

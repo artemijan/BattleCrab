@@ -43,6 +43,7 @@ fn boss_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
                     }),
                     respawn_secs: 86_400,
                     respawn_random_secs: 0,
+                    respawn_pattern: None,
                     chase_range: 0,
                     db_save: true,
                     locations: Vec::new(),
@@ -383,9 +384,42 @@ fn real_dist_flags_raid_bosses_as_db_save() {
         .flat_map(|g| g.npcs.iter())
         .filter(|d| d.db_save)
         .count();
-    // 251 `dbSave="true"` lines on this dist, all in RaidbossSpawns.xml.
+    // 107 `dbSave="true"` lines on this dist: 103 in RaidbossSpawns.xml and
+    // 4 in Hellbound/Hellbound.xml.
     assert_eq!(
-        db_save_count, 251,
-        "expected the dist's 251 dbSave raid-boss spawns"
+        db_save_count, 107,
+        "expected the dist's 107 dbSave raid-boss spawns"
+    );
+}
+
+/// `DatabaseSpawnManager.updateStatus`'s pattern arm: a `dbSave` boss with a
+/// `respawnPattern` (Essence raids, `0 1-23/2 * * *`) is due back at the
+/// pattern's next match, not after its `respawnTime`, and the raid
+/// multipliers do not touch it.
+#[test]
+fn a_respawn_pattern_brings_the_boss_back_at_the_next_match() {
+    let (mut world, _db, _l) = boss_world();
+    world.cfg.npc.raid_min_respawn_multiplier = 0.5;
+    world.cfg.npc.raid_max_respawn_multiplier = 0.5;
+    let pattern = "0 1-23/2 * * *";
+    world.data.spawn_data.spawns[0].groups[0].npcs[0].respawn_pattern = Some(pattern.into());
+    game_loop::npc::spawn_all(&mut world);
+    crate::game_loop::boss_respawn::resolve_boot(&mut world, Vec::new());
+    let oid = live_boss(&mut world).expect("boss placed");
+    crate::game_loop::npc::npc_do_die(&mut world, oid, 0);
+    let before = now_ms();
+    crate::game_loop::npc::handle_npc_decay(&mut world, oid);
+    let after = now_ms();
+
+    let p = commons::cron::SchedulingPattern::parse(pattern).unwrap();
+    let (lo, hi) = (p.delay_from(after).unwrap(), p.delay_from(before).unwrap());
+    let delay = npc_respawn_delay(&world);
+    assert!(
+        (crate::scheduler::ms_to_ticks(lo)..=crate::scheduler::ms_to_ticks(hi)).contains(&delay),
+        "{delay} ticks, expected the pattern's delay ({lo}..={hi} ms)"
+    );
+    assert!(
+        delay <= 2 * 3600 * 10,
+        "the next odd hour is at most 2 h away"
     );
 }
