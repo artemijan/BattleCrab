@@ -404,15 +404,14 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
     for it in s
         .items
         .iter()
-        .filter(|it| it.augment_option1 != 0 || it.augment_option2 != 0)
+        .filter(|it| it.augment_option1 != 0 || it.augment_option2 != 0 || it.augment_option3 != 0)
     {
         entity::item_variations::Entity::insert(entity::item_variations::ActiveModel {
             item_id: Set(it.object_id),
             mineral_id: Set(it.augment_mineral),
             option1: Set(it.augment_option1),
             option2: Set(it.augment_option2),
-            // Essence's third option; the item model carries it from E4 on.
-            option3: Set(0),
+            option3: Set(it.augment_option3),
         })
         .exec(&tx)
         .await?;

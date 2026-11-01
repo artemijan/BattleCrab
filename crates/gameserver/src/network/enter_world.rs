@@ -806,8 +806,9 @@ pub fn ex_adena_inven_count(inventory: &crate::model::inventory::Inventory) -> V
     w.into_bytes()
 }
 
-/// `ExUserInfoEquipSlot` (0x159) — masked, all 33 `InventorySlot` components,
-/// values read from the real paperdoll.
+/// `ExUserInfoEquipSlot` (0x159) — masked, all 60 `InventorySlot` components
+/// (an 8-byte mask), values read from the real paperdoll. Each block carries
+/// the three augment options.
 pub fn ex_user_info_equip_slot(
     object_id: i32,
     inventory: &crate::model::inventory::Inventory,
@@ -816,7 +817,7 @@ pub fn ex_user_info_equip_slot(
     w.write_i32(object_id);
     w.write_i16(InventorySlot::VALUES.len() as i16);
     // Java's `addAll=true` constructor: every slot component is in the mask.
-    let masks = masks::build_mask::<5>(InventorySlot::VALUES.iter().map(|s| s.mask()));
+    let masks = masks::build_mask::<8>(InventorySlot::VALUES.iter().map(|s| s.mask()));
     w.write_bytes(&masks);
     for slot in InventorySlot::VALUES {
         // Match Java `writeImpl`: only write a block for slots set in the mask,
@@ -829,11 +830,12 @@ pub fn ex_user_info_equip_slot(
         let object_id_val = inventory.paperdoll_object_id(pd);
         let item_id = inventory.paperdoll_item_id(pd);
         let visual_id = inventory.paperdoll_visual_id(pd);
-        w.write_i16(22); // block length: 10 + 4 * 3
+        w.write_i16(26); // block length, itself included: 2 + 4 * 6
         w.write_i32(object_id_val);
         w.write_i32(item_id);
-        w.write_i32(augment.map_or(0, |(opt1, _)| opt1));
-        w.write_i32(augment.map_or(0, |(_, opt2)| opt2));
+        for option in augment.unwrap_or_default() {
+            w.write_i32(option);
+        }
         w.write_i32(visual_id);
     }
     w.into_bytes()
@@ -899,8 +901,8 @@ mod tests {
         );
 
         let bytes = ex_user_info_equip_slot(3001, &inv);
-        // ex(0x159): 1 (EX) + 2 (sub) = 3; + 4 (object id) + 2 (slot count) + 5 (mask) = 14.
-        let mut offset = 14usize;
+        // ex(0x159): 1 (EX) + 2 (sub) = 3; + 4 (object id) + 2 (slot count) + 8 (mask) = 17.
+        let mut offset = 17usize;
         let mut found_rear = None;
         let mut found_lear = None;
         for slot in InventorySlot::VALUES {
@@ -933,17 +935,17 @@ mod tests {
 
     // ---- Java ground-truth golden (jewelry-in-inventory differential) ----
     //
-    // Transcribed from Salvation's `network/enums/InventorySlot.java` (wire
+    // Transcribed from Essence's `network/enums/InventorySlot.java` (wire
     // order and backing slot) and `Inventory.PAPERDOLL_*` (slot indices), with
     // the mask laid out as `AbstractMaskPacket.addComponentType` sets it. If
     // any assertion here fails, the Rust port diverged from the Java client
     // wire format for equipped items (the reported jewelry display bug).
 
-    /// The ExUserInfoEquipSlot mask when every one of the 38 components is set.
-    const JAVA_MASK_ALL_SLOTS: [u8; 5] = [0xff, 0xff, 0xff, 0xff, 0xfc];
+    /// The ExUserInfoEquipSlot mask when every one of the 60 components is set.
+    const JAVA_MASK_ALL_SLOTS: [u8; 8] = [0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xf0];
 
     /// `(InventorySlot name, mask bit, backing paperdoll index)` in wire order.
-    const JAVA_SLOTS: [(&str, usize, usize); 38] = [
+    const JAVA_SLOTS: [(&str, usize, usize); 60] = [
         ("UNDER", 0, 0),
         ("REAR", 1, 8),
         ("LEAR", 2, 9),
@@ -982,11 +984,33 @@ mod tests {
         ("BROOCH_JEWEL4", 35, 34),
         ("BROOCH_JEWEL5", 36, 35),
         ("BROOCH_JEWEL6", 37, 36),
+        ("ARTIFACT_BOOK", 38, 37),
+        ("ARTIFACT1", 39, 38),
+        ("ARTIFACT2", 40, 39),
+        ("ARTIFACT3", 41, 40),
+        ("ARTIFACT4", 42, 41),
+        ("ARTIFACT5", 43, 42),
+        ("ARTIFACT6", 44, 43),
+        ("ARTIFACT7", 45, 44),
+        ("ARTIFACT8", 46, 45),
+        ("ARTIFACT9", 47, 46),
+        ("ARTIFACT10", 48, 47),
+        ("ARTIFACT11", 49, 48),
+        ("ARTIFACT12", 50, 49),
+        ("ARTIFACT13", 51, 50),
+        ("ARTIFACT14", 52, 51),
+        ("ARTIFACT15", 53, 52),
+        ("ARTIFACT16", 54, 53),
+        ("ARTIFACT17", 55, 54),
+        ("ARTIFACT18", 56, 55),
+        ("ARTIFACT19", 57, 56),
+        ("ARTIFACT20", 58, 57),
+        ("ARTIFACT21", 59, 58),
     ];
 
     /// `(object_id, item_id)` block each component reports when paperdoll slot
     /// `i` holds `(1000 + i, 2000 + i)`. RHAND and LRHAND repeat paperdoll 5.
-    const JAVA_EQUIP_BLOCKS: [(i32, i32); 38] = [
+    const JAVA_EQUIP_BLOCKS: [(i32, i32); 60] = [
         (1000, 2000),
         (1008, 2008),
         (1009, 2009),
@@ -1025,6 +1049,28 @@ mod tests {
         (1034, 2034),
         (1035, 2035),
         (1036, 2036),
+        (1037, 2037),
+        (1038, 2038),
+        (1039, 2039),
+        (1040, 2040),
+        (1041, 2041),
+        (1042, 2042),
+        (1043, 2043),
+        (1044, 2044),
+        (1045, 2045),
+        (1046, 2046),
+        (1047, 2047),
+        (1048, 2048),
+        (1049, 2049),
+        (1050, 2050),
+        (1051, 2051),
+        (1052, 2052),
+        (1053, 2053),
+        (1054, 2054),
+        (1055, 2055),
+        (1056, 2056),
+        (1057, 2057),
+        (1058, 2058),
     ];
 
     fn paperdoll_row(paperdoll_slot: i32, object_id: i32, item_id: i32) -> crate::db::ItemRow {
@@ -1042,6 +1088,7 @@ mod tests {
             augment_mineral: 0,
             augment_option1: 0,
             augment_option2: 0,
+            augment_option3: 0,
             ensoul_options: [0; 2],
             ensoul_special_option: 0,
         }
@@ -1061,7 +1108,7 @@ mod tests {
             );
         }
         assert_eq!(
-            masks::build_mask::<5>(InventorySlot::VALUES.iter().map(|s| s.mask())),
+            masks::build_mask::<8>(InventorySlot::VALUES.iter().map(|s| s.mask())),
             JAVA_MASK_ALL_SLOTS,
             "all-slots mask bytes"
         );
@@ -1081,19 +1128,19 @@ mod tests {
         // Header: 1 (EX) + 2 (sub) + 4 (object id) + 2 (component count).
         assert_eq!(
             i16::from_le_bytes([bytes[7], bytes[8]]),
-            38,
+            60,
             "component count"
         );
         // Mask bytes.
-        assert_eq!(&bytes[9..14], &JAVA_MASK_ALL_SLOTS, "mask bytes");
+        assert_eq!(&bytes[9..17], &JAVA_MASK_ALL_SLOTS, "mask bytes");
 
-        // 38 blocks of 22 bytes: len(2) + obj(4) + item(4) + aug1(4) + aug2(4) + visual(4).
-        let mut offset = 14usize;
+        // 60 blocks of 26 bytes: len(2) + obj(4) + item(4) + aug1..3(12) + visual(4).
+        let mut offset = 17usize;
         for (i, &(exp_obj, exp_item)) in JAVA_EQUIP_BLOCKS.iter().enumerate() {
             let block_len = i16::from_le_bytes([bytes[offset], bytes[offset + 1]]);
             let obj = i32::from_le_bytes(bytes[offset + 2..offset + 6].try_into().unwrap());
             let item = i32::from_le_bytes(bytes[offset + 6..offset + 10].try_into().unwrap());
-            assert_eq!(block_len, 22, "block {i} length");
+            assert_eq!(block_len, 26, "block {i} length");
             assert_eq!(
                 (obj, item),
                 (exp_obj, exp_item),

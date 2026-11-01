@@ -19,11 +19,12 @@ pub struct ItemRow {
     pub custom_type2: i32,
     pub mana_left: i32,
     pub time: i32,
-    /// Augmentation from `item_variations` (life stone id + two option ids);
+    /// Augmentation from `item_variations` (life stone id + three option ids);
     /// all `0` when unaugmented.
     pub augment_mineral: i32,
     pub augment_option1: i32,
     pub augment_option2: i32,
+    pub augment_option3: i32,
     /// Soul crystal options from `item_special_abilities`: the two regular
     /// slots (`type` 1) and the special slot (`type` 2), `0` when empty.
     pub ensoul_options: [i32; 2],

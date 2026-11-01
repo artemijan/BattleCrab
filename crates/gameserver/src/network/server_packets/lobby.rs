@@ -63,10 +63,10 @@ pub fn login_success() -> Vec<u8> {
     login_fail(-1, 0)
 }
 
-/// `CharSelectionInfo.PAPERDOLL_ORDER` — this packet overrides the base order
-/// with its own 33 slots, which leave out the five agathions (the five
-/// "Salvation" ints written after it stand where they would go).
-const CHAR_SELECT_PAPERDOLL_ORDER: [PaperdollSlot; 33] = [
+/// `CharSelectionInfo.PAPERDOLL_ITEM_SLOTS` — this packet's own 60-slot
+/// order: the agathions sit after the bracelets, and the artifact book and
+/// its 21 slots close the list.
+const CHAR_SELECT_PAPERDOLL_ORDER: [PaperdollSlot; 60] = [
     PaperdollSlot::Under,
     PaperdollSlot::REar,
     PaperdollSlot::LEar,
@@ -86,6 +86,11 @@ const CHAR_SELECT_PAPERDOLL_ORDER: [PaperdollSlot; 33] = [
     PaperdollSlot::Hair2,
     PaperdollSlot::RBracelet,
     PaperdollSlot::LBracelet,
+    PaperdollSlot::Agathion1,
+    PaperdollSlot::Agathion2,
+    PaperdollSlot::Agathion3,
+    PaperdollSlot::Agathion4,
+    PaperdollSlot::Agathion5,
     PaperdollSlot::Deco1,
     PaperdollSlot::Deco2,
     PaperdollSlot::Deco3,
@@ -100,6 +105,28 @@ const CHAR_SELECT_PAPERDOLL_ORDER: [PaperdollSlot; 33] = [
     PaperdollSlot::BroochJewel4,
     PaperdollSlot::BroochJewel5,
     PaperdollSlot::BroochJewel6,
+    PaperdollSlot::ArtifactBook,
+    PaperdollSlot::Artifact1,
+    PaperdollSlot::Artifact2,
+    PaperdollSlot::Artifact3,
+    PaperdollSlot::Artifact4,
+    PaperdollSlot::Artifact5,
+    PaperdollSlot::Artifact6,
+    PaperdollSlot::Artifact7,
+    PaperdollSlot::Artifact8,
+    PaperdollSlot::Artifact9,
+    PaperdollSlot::Artifact10,
+    PaperdollSlot::Artifact11,
+    PaperdollSlot::Artifact12,
+    PaperdollSlot::Artifact13,
+    PaperdollSlot::Artifact14,
+    PaperdollSlot::Artifact15,
+    PaperdollSlot::Artifact16,
+    PaperdollSlot::Artifact17,
+    PaperdollSlot::Artifact18,
+    PaperdollSlot::Artifact19,
+    PaperdollSlot::Artifact20,
+    PaperdollSlot::Artifact21,
 ];
 
 /// `CharSelectionInfo.PAPERDOLL_ORDER_VISUAL_ID` — this packet overrides the
@@ -149,6 +176,8 @@ pub struct CharSelectCtx<'a> {
     pub olympiad: &'a crate::model::olympiad::OlympiadState,
     /// `RatesConfig.RATE_VITALITY_EXP_MULTIPLIER`.
     pub rate_vitality_exp_multiplier: f64,
+    /// `ServerConfig.SERVER_ID`, the id the login server registered.
+    pub server_id: i32,
 }
 
 /// `AbstractVariables.getBoolean`: `Boolean.parseBoolean` of the stored value.
@@ -207,7 +236,7 @@ pub fn char_selection_info(
         w.write_i32(c.sex);
         w.write_i32(c.race);
         w.write_i32(c.base_class_id);
-        w.write_i32(1); // game server name
+        w.write_i32(ctx.server_id);
         w.write_i32(c.x);
         w.write_i32(c.y);
         w.write_i32(c.z);
@@ -229,9 +258,6 @@ pub fn char_selection_info(
         for slot in CHAR_SELECT_PAPERDOLL_ORDER {
             let item_id = inv.paperdoll_item_id(slot);
             w.write_i32(item_id);
-        }
-        for _ in 0..5 {
-            w.write_i32(0); // Salvation
         }
         for slot in CHAR_SELECT_PAPERDOLL_VISUAL_ORDER {
             let visual_id = inv.paperdoll_visual_id(slot); // always 0 (appearance: later milestone)
@@ -256,8 +282,14 @@ pub fn char_selection_info(
         w.write_i32(c.class_id);
         w.write_i32((i as i32 == active_id) as i32);
         w.write_u8(inv.paperdoll_enchant_level(PaperdollSlot::RHand).min(127) as u8); // rhand weapon enchant (capped 127)
-        w.write_i32(0); // augmentation option 1
-        w.write_i32(0); // augmentation option 2
+        // The equipped weapon's variation (Java reads `item_variations` for the
+        // right-hand object).
+        for option in inv
+            .paperdoll_augmentation(PaperdollSlot::RHand)
+            .unwrap_or_default()
+        {
+            w.write_i32(option);
+        }
         w.write_i32(0); // transform: retail shows none at character select
         w.write_i32(0); // pet npc id
         w.write_i32(0); // pet level
@@ -276,12 +308,38 @@ pub fn char_selection_info(
         ));
         w.write_i32((c.access_level != -100) as i32); // char active
         w.write_u8(c.noble as u8);
-        w.write_u8(ctx.olympiad.is_hero(c.object_id) as u8); // hero glow
+        w.write_u8(if ctx.olympiad.is_hero(c.object_id) {
+            2
+        } else {
+            0
+        }); // hero glow
         w.write_u8(variable_bool(
             c,
             crate::model::components::player::HAIR_ACCESSORY_ENABLED,
             true,
         ) as u8);
+        w.write_i32(0); // ban time left
+        w.write_i32((c.last_access / 1000) as i32); // last play time
+        w.write_u8(0);
+        // The Warg and Blood Rose lines count hair colours from the other end.
+        w.write_i32(if (247..=254).contains(&c.base_class_id) {
+            c.hair_color - 1
+        } else {
+            c.hair_color + 1
+        });
+        // The Vanguard rider classes 217–220 → 1–4.
+        w.write_u8(match c.class_id {
+            217..=220 => (c.class_id - 216) as u8,
+            _ => 0,
+        });
+        for _ in 0..3 {
+            w.write_u8(0);
+        }
+        for _ in 0..4 {
+            w.write_i64(0);
+        }
+        w.write_i32(0);
+        w.write_i32(0);
     }
     w.into_bytes()
 }
@@ -379,7 +437,14 @@ pub fn ex_is_char_name_creatable(allowed: i32) -> Vec<u8> {
 /// starts the enter-world loading screen. `game_time` is game-minutes of the
 /// in-game day (`game_time::game_time_minutes`, G33; the client self-advances
 /// from it).
-pub fn char_selected(v: &crate::model::PlayerView, session_id: i32, game_time: i32) -> Vec<u8> {
+/// Essence writes the base Samurai class (260) in the first class slot for a
+/// Samurai, whatever the line has grown into.
+pub fn char_selected(
+    v: &crate::model::PlayerView,
+    session_id: i32,
+    game_time: i32,
+    samurai: bool,
+) -> Vec<u8> {
     let crate::model::PlayerView { p, pos, vitals, .. } = v;
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::CHAR_SELECTED);
@@ -391,7 +456,7 @@ pub fn char_selected(v: &crate::model::PlayerView, session_id: i32, game_time: i
     w.write_i32(0);
     w.write_i32(p.is_female as i32);
     w.write_i32(p.race);
-    w.write_i32(p.class_id);
+    w.write_i32(if samurai { 260 } else { p.class_id });
     w.write_i32(1); // active
     w.write_i32(pos.x);
     w.write_i32(pos.y);
@@ -469,7 +534,7 @@ mod tests {
     /// zero ints between the paperdoll and the visual ids, `-1` in the delete
     /// timer of a banned character, and the hero glow as a bool.
     #[test]
-    fn salvation_layout() {
+    fn essence_layout() {
         use commons::network::PacketReader;
 
         let banned_hero = CharData {
@@ -490,6 +555,7 @@ mod tests {
             exp: &exp,
             olympiad: &olympiad,
             rate_vitality_exp_multiplier: 2.5,
+            server_id: 1,
         };
         let pkt = super::char_selection_info("acct", 9, &[banned_hero], -1, &ctx);
 
@@ -507,19 +573,21 @@ mod tests {
         assert_eq!(r.read_string().as_deref(), Some("acct"));
         r.read_bytes(4 * 10 + 8 * 2 + 8 * 3 + 4 * 4 + 4 * 9); // through the reserved ints
         let paperdoll = super::CHAR_SELECT_PAPERDOLL_ORDER.len();
+        assert_eq!(paperdoll, 60, "Essence sends all 60 paperdoll slots");
         r.read_bytes(4 * paperdoll);
-        assert_eq!(
-            r.read_i32_array::<5>(),
-            Some([0; 5]),
-            "the five Salvation ints"
-        );
         r.read_bytes(4 * 9 + 2 * 5 + 4 * 3 + 8 * 2); // visual ids .. max MP
         assert_eq!(
             r.read_i32(),
             Some(-1),
             "a banned character has no delete timer"
         );
-        r.read_bytes(4 * 2 + 1 + 4 * 3 + 4 * 4 + 8 * 2 + 4); // class .. vitality
+        r.read_bytes(4 * 2 + 1); // class, active, weapon enchant
+        assert_eq!(
+            r.read_i32_array::<3>(),
+            Some([0; 3]),
+            "three augment options"
+        );
+        r.read_bytes(4 * 5 + 8 * 2 + 4); // transform, pet .. vitality
         assert_eq!(
             r.read_i32(),
             Some(200),
@@ -528,8 +596,14 @@ mod tests {
         assert_eq!(r.read_i32(), Some(3), "vitality items used");
         r.read_i32(); // active
         r.read_u8(); // noble
-        assert_eq!(r.read_u8(), Some(1), "hero glow is a bool");
+        assert_eq!(r.read_u8(), Some(2), "hero glow");
         assert_eq!(r.read_u8(), Some(1), "hair accessory defaults to shown");
+        assert_eq!(r.read_i32(), Some(0), "ban time left");
+        assert_eq!(r.read_i32(), Some(0), "last play time in seconds");
+        r.read_u8();
+        assert_eq!(r.read_i32(), Some(1), "hair colour counted from one");
+        assert_eq!(r.read_u8(), Some(0), "not a Vanguard rider");
+        r.read_bytes(3 + 8 * 4 + 4 * 2);
         assert_eq!(r.remaining(), 0);
     }
 }

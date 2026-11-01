@@ -463,10 +463,16 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
     // runtime object on `World`, not part of `GameData`; `from_char` sees only
     // the latter. Same split as the skill check's reporting half.
     drop_invalid_quest_states(world, &mut bundle, chr.object_id);
+    // `Player._isSamurai`: the base class is a Samurai one.
+    let samurai = world
+        .data
+        .categories
+        .contains("SAMURAI_ALL_CLASS", chr.base_class_id);
     let selected = server_packets::char_selected(
         &bundle.view(),
         s.play_ok1(),
         crate::game_loop::upkeep::game_time::game_time_minutes(),
+        samurai,
     );
 
     // Transition InLobby → Entering, holding the built Player bundle.

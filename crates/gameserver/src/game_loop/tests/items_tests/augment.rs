@@ -66,7 +66,7 @@ fn augment_make_and_cancel() {
     assert!(inv.is_augmented(weapon), "weapon augmented");
     assert_eq!(inv.count_of(8723), 0, "life stone consumed");
     assert_eq!(inv.count_of(2130), 0, "20 gemstones consumed");
-    let (o1, o2) = inv.augmentation_of(weapon).unwrap();
+    let [o1, o2, o3] = inv.augmentation_of(weapon).unwrap();
     assert!(o1 != 0 && o2 != 0, "two options rolled");
 
     // Persistence round-trip: the augment rides the item rows (→ item_variations)
@@ -81,15 +81,16 @@ fn augment_make_and_cancel() {
         (
             wrow.augment_mineral,
             wrow.augment_option1,
-            wrow.augment_option2
+            wrow.augment_option2,
+            wrow.augment_option3
         ),
-        (8723, o1, o2),
+        (8723, o1, o2, o3),
         "augment persisted on the row"
     );
     let restored = Inventory::from_rows(&save.items);
     assert_eq!(
         restored.augmentation_of(weapon),
-        Some((o1, o2)),
+        Some([o1, o2, o3]),
         "augment restored on reload"
     );
 
@@ -209,7 +210,7 @@ fn augment_options_apply_while_the_item_is_equipped() {
         let World { objects, data, .. } = &mut world;
         let inv = objects.get_component_mut::<Inventory>(&3001).unwrap();
         inv.add_item(&data.item_data, 9500, 600, 1);
-        inv.set_augmentation(9500, 8723, 4001, 4002);
+        inv.set_augmentation(9500, 8723, [4001, 4002, 0]);
     }
     drain(&mut rx);
 
@@ -334,7 +335,7 @@ fn the_augment_window_confirms_each_slot() {
 
     // …and an augmented one echoes with its options.
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&9910) {
-        inv.set_augmentation(weapon, 8723, 4001, 4002);
+        inv.set_augmentation(weapon, 8723, [4001, 4002, 0]);
     }
     let mut w = PacketWriter::new();
     w.write_i32(weapon);

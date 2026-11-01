@@ -562,13 +562,8 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
             for oid in &added {
                 if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
                     inv.set_item_enchant(*oid, src.enchant_level);
-                    if src.augment_option1 != 0 || src.augment_option2 != 0 {
-                        inv.set_augmentation(
-                            *oid,
-                            src.augment_mineral,
-                            src.augment_option1,
-                            src.augment_option2,
-                        );
+                    if src.is_augmented() {
+                        inv.set_augmentation(*oid, src.augment_mineral, src.augment_options());
                     }
                 }
                 // `addSpecialAbility` for each echoed option: the regular ones

@@ -98,16 +98,16 @@ pub(crate) fn remove_option_ids(world: &mut World, player_oid: i32, option_ids: 
     }
 }
 
-/// The two option ids of an inventory instance, empty when it isn't augmented.
+/// The option ids of an inventory instance, empty when it isn't augmented.
 fn option_ids_of(world: &World, player_oid: i32, item_object_id: i32) -> Vec<i32> {
     world
         .objects
         .get_component::<Inventory>(&player_oid)
         .and_then(|inv| {
             inv.by_object_id(item_object_id)
-                .map(|it| (it.augment_option1, it.augment_option2))
+                .map(|it| it.augment_options())
         })
-        .map(|(a, b)| [a, b].into_iter().filter(|&id| id != 0).collect())
+        .map(|ids| ids.into_iter().filter(|&id| id != 0).collect())
         .unwrap_or_default()
 }
 

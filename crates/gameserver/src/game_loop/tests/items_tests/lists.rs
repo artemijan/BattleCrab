@@ -93,7 +93,7 @@ fn inventory_update_header_and_augment_block() {
         .objects
         .get_component_mut::<crate::model::inventory::Inventory>(&9900)
         .unwrap()
-        .set_augmentation(sword, 0, 111, 222);
+        .set_augmentation(sword, 0, [111, 222, 0]);
     let changes = inventory::modified_changes(&world, 9900, &[sword]);
     inventory::send_inventory_update(&world, 9900, changes);
     let out = drain(&mut rx);

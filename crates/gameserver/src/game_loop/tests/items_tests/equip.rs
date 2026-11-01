@@ -184,7 +184,7 @@ fn equip_swap_resends_ex_user_info_equip_slot_with_correct_slots() {
             .rev()
             .find(|p| is_ex(p, 0x159))
             .expect("ExUserInfoEquipSlot not sent");
-        let mut offset = 14usize;
+        let mut offset = 17usize;
         let (mut rear, mut lear) = ((0, 0), (0, 0));
         for slot in InventorySlot::VALUES {
             let block_len = u16::from_le_bytes([pkt[offset], pkt[offset + 1]]) as usize;
@@ -327,7 +327,7 @@ fn destroying_an_equipped_quest_item_repaints_the_paperdoll() {
             .rev()
             .find(|p| is_ex(p, 0x159))
             .expect("ExUserInfoEquipSlot not sent");
-        let mut offset = 14usize;
+        let mut offset = 17usize;
         for slot in InventorySlot::VALUES {
             let block_len = u16::from_le_bytes([pkt[offset], pkt[offset + 1]]) as usize;
             if slot == InventorySlot::RHand {

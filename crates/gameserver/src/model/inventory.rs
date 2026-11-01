@@ -7,7 +7,7 @@ use crate::data::item_data::kinds::ItemKind;
 use crate::data::item_data::{self, ItemData};
 use crate::db::ItemRow;
 
-/// Port of the `Inventory.PAPERDOLL_*` constants — the 37 equipment-slot
+/// Port of the `Inventory.PAPERDOLL_*` constants — the 59 equipment-slot
 /// indices of the paperdoll array. The numeric values are storage/DB indices
 /// (`items.loc_data`), **not** the client wire order; packets order slots via
 /// `InventorySlot` / `PAPERDOLL_ORDER`.
@@ -51,6 +51,28 @@ pub enum PaperdollSlot {
     BroochJewel4 = 34,
     BroochJewel5 = 35,
     BroochJewel6 = 36,
+    ArtifactBook = 37,
+    Artifact1 = 38,
+    Artifact2 = 39,
+    Artifact3 = 40,
+    Artifact4 = 41,
+    Artifact5 = 42,
+    Artifact6 = 43,
+    Artifact7 = 44,
+    Artifact8 = 45,
+    Artifact9 = 46,
+    Artifact10 = 47,
+    Artifact11 = 48,
+    Artifact12 = 49,
+    Artifact13 = 50,
+    Artifact14 = 51,
+    Artifact15 = 52,
+    Artifact16 = 53,
+    Artifact17 = 54,
+    Artifact18 = 55,
+    Artifact19 = 56,
+    Artifact20 = 57,
+    Artifact21 = 58,
 }
 
 impl PaperdollSlot {
@@ -95,6 +117,28 @@ impl PaperdollSlot {
             BroochJewel4,
             BroochJewel5,
             BroochJewel6,
+            ArtifactBook,
+            Artifact1,
+            Artifact2,
+            Artifact3,
+            Artifact4,
+            Artifact5,
+            Artifact6,
+            Artifact7,
+            Artifact8,
+            Artifact9,
+            Artifact10,
+            Artifact11,
+            Artifact12,
+            Artifact13,
+            Artifact14,
+            Artifact15,
+            Artifact16,
+            Artifact17,
+            Artifact18,
+            Artifact19,
+            Artifact20,
+            Artifact21,
         ]
     };
 
@@ -108,7 +152,7 @@ impl PaperdollSlot {
 const WEDDING_BOUQUET_ITEM_ID: i32 = 21163;
 
 /// `Inventory.PAPERDOLL_TOTALSLOTS`.
-pub const PAPERDOLL_TOTAL_SLOTS: usize = 37;
+pub const PAPERDOLL_TOTAL_SLOTS: usize = 59;
 
 /// How many talisman, brooch-jewel and agathion slots are open — Java's
 /// `PlayerStat.getTalismanSlots` / `getBroochJewelSlots` / `getAgathionSlots`,
@@ -174,12 +218,14 @@ pub struct ItemInstance {
     pub mana_left: i32,
     pub time: i32,
     /// Augmentation (Java `VariationInstance` on the item): the life stone
-    /// ("mineral") id and the two rolled option ids. All `0` when unaugmented.
+    /// ("mineral") id and the three rolled option ids (Essence adds the
+    /// third). All `0` when unaugmented.
     /// Stat effects of the options aren't applied yet (a later milestone); the
     /// ids drive `isAugmented`, the display, and cancellation.
     pub augment_mineral: i32,
     pub augment_option1: i32,
     pub augment_option2: i32,
+    pub augment_option3: i32,
     /// Soul crystal options (Java `Item._ensoulOptions[2]` and
     /// `_ensoulSpecialOptions[1]`), by slot: the option id, `0` when the slot
     /// is empty. The skills they grant apply while the item is worn — see
@@ -202,6 +248,7 @@ impl ItemInstance {
             augment_mineral: 0,
             augment_option1: 0,
             augment_option2: 0,
+            augment_option3: 0,
             ensoul_options: [0; 2],
             ensoul_special_option: 0,
         }
@@ -221,7 +268,16 @@ impl ItemInstance {
 
     /// Java `Item.isAugmented` — has a variation attached.
     pub fn is_augmented(&self) -> bool {
-        self.augment_option1 != 0 || self.augment_option2 != 0
+        self.augment_option1 != 0 || self.augment_option2 != 0 || self.augment_option3 != 0
+    }
+
+    /// The three option ids, in order (`getOption1Id` … `getOption3Id`).
+    pub fn augment_options(&self) -> [i32; 3] {
+        [
+            self.augment_option1,
+            self.augment_option2,
+            self.augment_option3,
+        ]
     }
 }
 
@@ -362,6 +418,7 @@ impl Inventory {
                 augment_mineral: r.augment_mineral,
                 augment_option1: r.augment_option1,
                 augment_option2: r.augment_option2,
+                augment_option3: r.augment_option3,
                 ensoul_options: r.ensoul_options,
                 ensoul_special_option: r.ensoul_special_option,
             };
@@ -455,6 +512,7 @@ impl Inventory {
                     augment_mineral: i.augment_mineral,
                     augment_option1: i.augment_option1,
                     augment_option2: i.augment_option2,
+                    augment_option3: i.augment_option3,
                     ensoul_options: i.ensoul_options,
                     ensoul_special_option: i.ensoul_special_option,
                 }
@@ -774,6 +832,8 @@ impl Inventory {
             SLOT_BROOCH => PaperdollSlot::Brooch,
             SLOT_BROOCH_JEWEL => PaperdollSlot::BroochJewel1,
             SLOT_AGATHION => PaperdollSlot::Agathion1,
+            SLOT_ARTIFACT_BOOK => PaperdollSlot::ArtifactBook,
+            SLOT_ARTIFACT => PaperdollSlot::Artifact1,
             _ => return None,
         })
     }
@@ -793,8 +853,8 @@ impl Inventory {
 
     /// `BodyPart.fromPaperdollSlot` — the body part a paperdoll index belongs
     /// to. The multi-slot runs collapse onto their part: every agathion,
-    /// talisman and brooch-jewel slot answers `agathion`, `deco1` and
-    /// `brooch_jewel`, whose own slot is the *first* of the run.
+    /// talisman, brooch-jewel and artifact slot answers `agathion`, `deco1`,
+    /// `brooch_jewel` and `artifact`, whose own slot is the *first* of the run.
     pub(crate) fn body_part_of_slot(slot: PaperdollSlot) -> i64 {
         use PaperdollSlot as P;
         use item_data::*;
@@ -829,6 +889,28 @@ impl Inventory {
             | P::BroochJewel4
             | P::BroochJewel5
             | P::BroochJewel6 => SLOT_BROOCH_JEWEL,
+            P::ArtifactBook => SLOT_ARTIFACT_BOOK,
+            P::Artifact1
+            | P::Artifact2
+            | P::Artifact3
+            | P::Artifact4
+            | P::Artifact5
+            | P::Artifact6
+            | P::Artifact7
+            | P::Artifact8
+            | P::Artifact9
+            | P::Artifact10
+            | P::Artifact11
+            | P::Artifact12
+            | P::Artifact13
+            | P::Artifact14
+            | P::Artifact15
+            | P::Artifact16
+            | P::Artifact17
+            | P::Artifact18
+            | P::Artifact19
+            | P::Artifact20
+            | P::Artifact21 => SLOT_ARTIFACT,
         }
     }
 
@@ -1097,17 +1179,15 @@ impl Inventory {
 
     /// `getPaperdollAugmentation` — the option ids of the item equipped in
     /// `slot`, or `None` when the slot is empty / unaugmented.
-    pub fn paperdoll_augmentation(&self, slot: PaperdollSlot) -> Option<(i32, i32)> {
+    pub fn paperdoll_augmentation(&self, slot: PaperdollSlot) -> Option<[i32; 3]> {
         let item = self.paperdoll_item(slot)?;
-        item.is_augmented()
-            .then_some((item.augment_option1, item.augment_option2))
+        item.is_augmented().then(|| item.augment_options())
     }
 
     /// The augment option ids of an item by object id, if augmented.
-    pub fn augmentation_of(&self, object_id: i32) -> Option<(i32, i32)> {
+    pub fn augmentation_of(&self, object_id: i32) -> Option<[i32; 3]> {
         let item = self.items.iter().find(|i| i.object_id == object_id)?;
-        item.is_augmented()
-            .then_some((item.augment_option1, item.augment_option2))
+        item.is_augmented().then(|| item.augment_options())
     }
 
     /// Whether the item `object_id` is augmented (Java `Item.isAugmented`).
@@ -1118,11 +1198,14 @@ impl Inventory {
     }
 
     /// Attach a variation to an item (Java `Item.setAugmentation`).
-    pub fn set_augmentation(&mut self, object_id: i32, mineral: i32, option1: i32, option2: i32) {
+    pub fn set_augmentation(&mut self, object_id: i32, mineral: i32, options: [i32; 3]) {
         if let Some(item) = self.items.iter_mut().find(|i| i.object_id == object_id) {
             item.augment_mineral = mineral;
-            item.augment_option1 = option1;
-            item.augment_option2 = option2;
+            [
+                item.augment_option1,
+                item.augment_option2,
+                item.augment_option3,
+            ] = options;
         }
     }
 
@@ -1149,6 +1232,7 @@ impl Inventory {
             item.augment_mineral = 0;
             item.augment_option1 = 0;
             item.augment_option2 = 0;
+            item.augment_option3 = 0;
         }
     }
 

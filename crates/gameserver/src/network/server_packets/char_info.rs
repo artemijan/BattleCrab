@@ -144,8 +144,8 @@ pub fn char_info(
     }
     for slot in CHAR_INFO_PAPERDOLL_ORDER_AUGMENT {
         let augment = inventory.paperdoll_augmentation(slot);
-        w.write_i32(augment.map_or(0, |a| a.0));
-        w.write_i32(augment.map_or(0, |a| a.1));
+        w.write_i32(augment.map_or(0, |a| a[0]));
+        w.write_i32(augment.map_or(0, |a| a[1]));
     }
     w.write_u8(state.armor_min_enchant);
     for slot in CHAR_INFO_PAPERDOLL_ORDER_VISUAL_ID {

@@ -187,17 +187,18 @@ pub(crate) fn handle_refine(world: &mut World, client_id: u32, body: &[u8]) {
     // option and the variation UI packets. It lands with the E4 G4 client
     // reads; until then the Salvation flow runs over the Essence data and the
     // third option (always empty on this dist) is dropped.
-    let Some([option1, option2, _option3]) = world.roll_augment(mineral_id, target_item_id) else {
+    let Some(options) = world.roll_augment(mineral_id, target_item_id) else {
         fail(world);
         return;
     };
-    let (option1, option2) = (option1.unwrap_or(0), option2.unwrap_or(0));
+    let options = options.map(|o| o.unwrap_or(0));
+    let [option1, option2, _] = options;
 
     // Consume the life stone + gemstones, then stamp the augment.
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
         inv.remove_by_object_id(mineral_obj, 1);
         inv.remove_by_object_id(fee_obj, fee_count);
-        inv.set_augmentation(target_obj, mineral_id, option1, option2);
+        inv.set_augmentation(target_obj, mineral_id, options);
     }
 
     send_to_client(
@@ -339,7 +340,7 @@ pub(crate) fn handle_confirm_cancel_item(world: &mut World, client_id: u32, body
     let Some(item_id) = inventory::item_id_of(world, player, target_obj) else {
         return;
     };
-    let Some((option1, option2)) = world
+    let Some([option1, option2, _]) = world
         .objects
         .get_component::<Inventory>(&player)
         .and_then(|inv| inv.augmentation_of(target_obj))

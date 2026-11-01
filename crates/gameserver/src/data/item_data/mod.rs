@@ -63,6 +63,8 @@ pub const SLOT_BELT: i64 = 0x1000_0000;
 pub const SLOT_BROOCH: i64 = 0x2000_0000;
 pub const SLOT_BROOCH_JEWEL: i64 = 0x4000_0000;
 pub const SLOT_AGATHION: i64 = 0x30_0000_0000;
+pub const SLOT_ARTIFACT_BOOK: i64 = 0x200_0000_0000;
+pub const SLOT_ARTIFACT: i64 = 0x400_0000_0000;
 pub const SLOT_WOLF: i64 = -100;
 pub const SLOT_HATCHLING: i64 = -101;
 pub const SLOT_STRIDER: i64 = -102;
@@ -120,6 +122,8 @@ pub(crate) fn slot_mask(name: &str) -> i64 {
         "hair2" => SLOT_HAIR2,
         "alldress" => SLOT_ALLDRESS,
         "agathion" => SLOT_AGATHION,
+        "artifactbook" => SLOT_ARTIFACT_BOOK,
+        "artifact" => SLOT_ARTIFACT,
         _ => SLOT_NONE,
     }
 }

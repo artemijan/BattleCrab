@@ -249,6 +249,16 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     rather than by the shift rule. 34 client ex consts and 35 server ex
     consts moved, plus 16 inline server literals (`enter_world.rs`, `trade.rs`,
     `clan.rs`, `olympiad.rs`); every result matches protocol.md §2c/§2d.
+  - Done: G1. The paperdoll grows to 59 slots (the artifact book and 21
+    artifact slots, `artifactbook`/`artifact` body parts) and `InventorySlot`
+    to 60. Variations carry a third option, stored in `item_variations.option3`.
+    `CharSelectionInfo` sends the server id, all 60 paperdoll ids, three
+    weapon options, hero glow as 2 and the Essence tail; `CharSelected` sends
+    260 for the Samurai line. `ExUserInfoEquipSlot` sends an 8-byte mask and
+    26-byte blocks with three options.
+  - Deferred: artifact equip rules. An artifact item goes to `Artifact1`; the
+    book-gated multi-slot placement (Java `Inventory` artifact handling) is a
+    feature for a later milestone. The refine flow that rolls option3 is G4.
 
 ### E5 — Stats and combat (2 weeks)
 - 58 new Stat keys; finalizer changes (accuracy and evasion lose their DEX and

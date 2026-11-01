@@ -609,15 +609,15 @@ pub(super) async fn load_items(db: &DatabaseConnection, owner_id: i32) -> Vec<It
         .all(db)
         .await
         .unwrap_or_default();
-    // Augmentations (Java `Item.restoreAttributes`): object_id → (mineral, o1, o2).
-    let variations: std::collections::HashMap<i32, (i32, i32, i32)> =
+    // Augmentations (Java `Item.restoreAttributes`): object_id → (mineral, o1, o2, o3).
+    let variations: std::collections::HashMap<i32, (i32, i32, i32, i32)> =
         entity::item_variations::Entity::find()
             .filter(entity::item_variations::Column::ItemId.is_in(rows.iter().map(|r| r.object_id)))
             .all(db)
             .await
             .unwrap_or_default()
             .into_iter()
-            .map(|r| (r.item_id, (r.mineral_id, r.option1, r.option2)))
+            .map(|r| (r.item_id, (r.mineral_id, r.option1, r.option2, r.option3)))
             .collect();
     // Soul crystal options (Java `Item.restoreSpecialAbilities`), filed by
     // `addSpecialAbility`'s slot bounds in `ORDER BY position`. The bounds that
@@ -645,8 +645,10 @@ pub(super) async fn load_items(db: &DatabaseConnection, owner_id: i32) -> Vec<It
     }
     rows.into_iter()
         .map(|r| {
-            let (augment_mineral, augment_option1, augment_option2) =
-                variations.get(&r.object_id).copied().unwrap_or((0, 0, 0));
+            let (augment_mineral, augment_option1, augment_option2, augment_option3) = variations
+                .get(&r.object_id)
+                .copied()
+                .unwrap_or((0, 0, 0, 0));
             let (ensoul_options, ensoul_special_option) =
                 ensouls.get(&r.object_id).copied().unwrap_or_default();
             ItemRow {
@@ -663,6 +665,7 @@ pub(super) async fn load_items(db: &DatabaseConnection, owner_id: i32) -> Vec<It
                 augment_mineral,
                 augment_option1,
                 augment_option2,
+                augment_option3,
                 ensoul_options,
                 ensoul_special_option,
             }

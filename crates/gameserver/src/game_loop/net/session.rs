@@ -462,6 +462,7 @@ pub(crate) fn on_characters_loaded(
                 exp: &world.data.experience,
                 olympiad: &world.olympiad,
                 rate_vitality_exp_multiplier: world.cfg.rates.rate_vitality_exp_multiplier,
+                server_id: world.login.server_id.unwrap_or_default(),
             },
         );
         s.send(body);

@@ -131,7 +131,7 @@ fn equip_augmented(
         let World { objects, data, .. } = world;
         let inv = objects.get_component_mut::<Inventory>(&PLAYER).unwrap();
         inv.add_item(&data.item_data, ITEM_OID, ITEM_ID, 1);
-        inv.set_augmentation(ITEM_OID, 8723, options[0], options[1]);
+        inv.set_augmentation(ITEM_OID, 8723, [options[0], options[1], 0]);
     }
     drain(rx);
     items::handle_use_item(world, CID, &use_item_body(ITEM_OID));
@@ -249,7 +249,7 @@ fn equipped_augments_are_reapplied_at_enter_world() {
         let World { objects, data, .. } = &mut world;
         let inv = objects.get_component_mut::<Inventory>(&PLAYER).unwrap();
         inv.add_item(&data.item_data, 9501, 601, 1);
-        inv.set_augmentation(9501, 8723, 4001, 0);
+        inv.set_augmentation(9501, 8723, [4001, 0, 0]);
         inv.equip_item(
             &data.item_data,
             9501,

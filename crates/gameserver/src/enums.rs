@@ -100,7 +100,7 @@ impl Race {
     }
 }
 
-/// Port of `enums/InventorySlot` — the client's 38 equip-slot components, in
+/// Port of `enums/InventorySlot` — the client's 60 equip-slot components, in
 /// wire order (`LRHand` is a display slot backed by the `RHand` paperdoll
 /// entry). The declaration order **is** the mask: `getMask()` = ordinal.
 ///
@@ -150,6 +150,28 @@ pub enum InventorySlot {
     BroochJewel4,
     BroochJewel5,
     BroochJewel6,
+    ArtifactBook,
+    Artifact1,
+    Artifact2,
+    Artifact3,
+    Artifact4,
+    Artifact5,
+    Artifact6,
+    Artifact7,
+    Artifact8,
+    Artifact9,
+    Artifact10,
+    Artifact11,
+    Artifact12,
+    Artifact13,
+    Artifact14,
+    Artifact15,
+    Artifact16,
+    Artifact17,
+    Artifact18,
+    Artifact19,
+    Artifact20,
+    Artifact21,
 }
 
 impl InventorySlot {
@@ -193,6 +215,28 @@ impl InventorySlot {
             Self::BroochJewel4 => PaperdollSlot::BroochJewel4,
             Self::BroochJewel5 => PaperdollSlot::BroochJewel5,
             Self::BroochJewel6 => PaperdollSlot::BroochJewel6,
+            Self::ArtifactBook => PaperdollSlot::ArtifactBook,
+            Self::Artifact1 => PaperdollSlot::Artifact1,
+            Self::Artifact2 => PaperdollSlot::Artifact2,
+            Self::Artifact3 => PaperdollSlot::Artifact3,
+            Self::Artifact4 => PaperdollSlot::Artifact4,
+            Self::Artifact5 => PaperdollSlot::Artifact5,
+            Self::Artifact6 => PaperdollSlot::Artifact6,
+            Self::Artifact7 => PaperdollSlot::Artifact7,
+            Self::Artifact8 => PaperdollSlot::Artifact8,
+            Self::Artifact9 => PaperdollSlot::Artifact9,
+            Self::Artifact10 => PaperdollSlot::Artifact10,
+            Self::Artifact11 => PaperdollSlot::Artifact11,
+            Self::Artifact12 => PaperdollSlot::Artifact12,
+            Self::Artifact13 => PaperdollSlot::Artifact13,
+            Self::Artifact14 => PaperdollSlot::Artifact14,
+            Self::Artifact15 => PaperdollSlot::Artifact15,
+            Self::Artifact16 => PaperdollSlot::Artifact16,
+            Self::Artifact17 => PaperdollSlot::Artifact17,
+            Self::Artifact18 => PaperdollSlot::Artifact18,
+            Self::Artifact19 => PaperdollSlot::Artifact19,
+            Self::Artifact20 => PaperdollSlot::Artifact20,
+            Self::Artifact21 => PaperdollSlot::Artifact21,
         }
     }
 }
@@ -512,7 +556,7 @@ mod tests {
     /// a reordered or inserted variant shifts every later block's bit.
     #[test]
     fn mask_enums_are_index_aligned() {
-        assert_eq!(InventorySlot::VALUES.len(), 38);
+        assert_eq!(InventorySlot::VALUES.len(), 60);
         for (i, slot) in InventorySlot::VALUES.iter().enumerate() {
             assert_eq!(slot.mask(), i, "{slot:?}");
         }
@@ -521,6 +565,7 @@ mod tests {
         assert_eq!(InventorySlot::Agathion1.mask(), 19);
         assert_eq!(InventorySlot::Deco1.mask(), 24);
         assert_eq!(InventorySlot::BroochJewel6.mask(), 37);
+        assert_eq!(InventorySlot::Artifact21.mask(), 59);
 
         assert_eq!(UserInfoType::VALUES.len(), 23);
         for (i, block) in UserInfoType::VALUES.iter().enumerate() {

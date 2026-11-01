@@ -81,7 +81,7 @@ pub fn gm_view_character_info(
     }
     for slot in PAPERDOLL_ORDER {
         // `getPaperdollAugmentation` — both option ids, 0 when unaugmented.
-        let (o1, o2) = inventory.paperdoll_augmentation(slot).unwrap_or((0, 0));
+        let [o1, o2, _] = inventory.paperdoll_augmentation(slot).unwrap_or_default();
         w.write_i32(o1);
         w.write_i32(o2);
     }
