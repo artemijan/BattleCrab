@@ -39,7 +39,6 @@ mod evil_incubator;
 pub mod feedable_beasts;
 mod forge_of_the_gods;
 mod fortress_of_the_dead;
-pub mod four_sepulchers;
 mod frozen_labyrinth;
 mod harnak_underground_ruins;
 mod hot_springs;
@@ -215,9 +214,6 @@ pub fn build_registry() -> QuestRegistry {
         // ai/areas — slice 7: Primeval Isle (MonasteryOfSilence.java is dead
         // content on this dist — none of its Gracia-era NPCs spawn).
         Arc::new(primeval_isle::PrimevalIsle),
-        // ai/areas — slice 8: the Four Sepulchers party dungeon.
-        Arc::new(four_sepulchers::FourSepulchers),
-        Arc::new(four_sepulchers::FourSepulchersBosses),
         // ai/others — slice 1: the three wandering Mammon merchants (their
         // 30-minute relocation beat lives in `game_loop::area_npcs`).
         Arc::new(mammons::MerchantOfMammon),

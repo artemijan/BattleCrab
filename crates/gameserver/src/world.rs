@@ -256,9 +256,6 @@ pub struct World {
     /// Priest of Mammon (33511) also has seven *static* spawns in the dist —
     /// searching by id would relocate one of those instead.
     pub mammon_spawns: HashMap<i32, i32>,
-    /// Four Sepulchers per-hall run state (progress, entry clock, tracked
-    /// wave spawns).
-    pub four_sepulchers: crate::game_loop::activities::four_sepulchers::FsState,
     pub pending_boss_spawns: Vec<(usize, usize, usize)>,
     /// npc id → its `dbSave` spawn definition, for the death/respawn writes
     /// (Java's `DBSpawnManager._spawns`).
@@ -568,7 +565,7 @@ pub struct World {
     /// Java `GlobalVariablesManager` — the `global_variables` table, in memory.
     ///
     /// A flat string map on purpose: Java's is the same, and its keys are
-    /// composed at the call site (`"FourSepulchers" + npcId`). Read through
+    /// composed at the call site. Read through
     /// [`crate::game_loop::upkeep::global_vars`], which owns the typed accessors and
     /// the write-through to the DB.
     pub global_vars: HashMap<String, String>,
@@ -670,7 +667,6 @@ impl World {
             minions_placed: 0,
             fog_kill_count: 0,
             mammon_spawns: HashMap::new(),
-            four_sepulchers: Default::default(),
             pending_boss_spawns: Vec::new(),
             boss_spawn_refs: HashMap::new(),
             door_regions: HashMap::new(),

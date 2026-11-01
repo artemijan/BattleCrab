@@ -16,12 +16,6 @@ use crate::world::World;
 /// Java `GlobalVariablesManager.DAILY_TASK_RESET`.
 pub(crate) const DAILY_TASK_RESET: &str = "DAILY_TASK_RESET";
 
-/// The per-hall Four Sepulchers entry stamp, keyed as Java composes it:
-/// `"FourSepulchers" + npcId`.
-pub(crate) fn four_sepulchers_key(manager_npc_id: i32) -> String {
-    format!("FourSepulchers{manager_npc_id}")
-}
-
 /// `getLong(name, default)`.
 pub(crate) fn get_i64(world: &World, name: &str, default: i64) -> i64 {
     world
