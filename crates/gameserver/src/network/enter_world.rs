@@ -840,6 +840,102 @@ pub fn ex_user_info_equip_slot(
     w.into_bytes()
 }
 
+/// `ExEnterWorld` (0x1CA): the server clock, so the client can show server
+/// time. Java writes the system zone's standard offset (negated) and its DST
+/// amount; this port keeps every clock in UTC, so both are 0.
+pub fn ex_enter_world(epoch_seconds: i32, max_free_teleport_level: i32) -> Vec<u8> {
+    let mut w = ex(0x1CA);
+    w.write_i32(epoch_seconds);
+    w.write_i32(0); // -standard offset
+    w.write_i32(0); // daylight saving
+    w.write_i32(max_free_teleport_level);
+    w.into_bytes()
+}
+
+/// `Inventory.LCOIN_ID`, the L-Coin item.
+pub const LCOIN_ID: i32 = 91663;
+
+/// `ExBloodyCoinCount` (0x20A): the L-Coins in the bag.
+pub fn ex_bloody_coin_count(count: i64) -> Vec<u8> {
+    let mut w = ex(0x20A);
+    w.write_i64(count);
+    w.into_bytes()
+}
+
+/// `ExPledgeCoinInfo` (0x2B8): the honor coins (`HONOR_COINS` variable).
+pub fn ex_pledge_coin_info(count: i64) -> Vec<u8> {
+    let mut w = ex(0x2B8);
+    w.write_i64(count);
+    w.into_bytes()
+}
+
+/// `ExBrPremiumState` (0xDD): Java's `hasPremiumStatus() || getVipTier() > 0`;
+/// VIP tiers are not ported, so it is the premium flag alone.
+pub fn ex_br_premium_state(object_id: i32, premium: bool) -> Vec<u8> {
+    let mut w = ex(0xDD);
+    w.write_i32(object_id);
+    w.write_u8(premium as u8);
+    w.into_bytes()
+}
+
+/// `ExEnchantChallengePointInfo` (0x2E7): one row per point group the player
+/// holds. Challenge points are not ported, so the list is empty, as Java's is
+/// for a player with none.
+pub fn ex_enchant_challenge_point_info() -> Vec<u8> {
+    let mut w = ex(0x2E7);
+    w.write_i32(0);
+    w.into_bytes()
+}
+
+/// `ExItemAnnounceSetting` (0x24D): the client-settings announce flag.
+pub fn ex_item_announce_setting(announce_disabled: bool) -> Vec<u8> {
+    let mut w = ex(0x24D);
+    w.write_u8(announce_disabled as u8);
+    w.into_bytes()
+}
+
+/// `ExCollectionInfo` (0x291) for one category. Collections are not ported,
+/// so the player has none and no favourites: empty lists, then the category.
+pub fn ex_collection_info(category: u8) -> Vec<u8> {
+    let mut w = ex(0x291);
+    w.write_i32(0); // collections
+    w.write_i32(0); // favourites
+    w.write_i32(0); // rewards
+    w.write_u8(category);
+    w.write_i16(0);
+    w.into_bytes()
+}
+
+/// `ExCollectionActiveEvent` (0x29C): the ids of the event collections, tab 7.
+pub fn ex_collection_active_event(ids: &[i32]) -> Vec<u8> {
+    let mut w = ex(0x29C);
+    w.write_i32(ids.len() as i32);
+    for &id in ids {
+        w.write_i16(id as i16);
+    }
+    w.into_bytes()
+}
+
+/// `ExSubjugationSidebar` (0x2AB): the last purge category with its points
+/// and keys. Purge is not ported, so the points and keys are 0.
+pub fn ex_subjugation_sidebar(last_category: i32) -> Vec<u8> {
+    let mut w = ex(0x2AB);
+    w.write_i32(last_category);
+    w.write_i32(0); // points
+    w.write_i32(0); // keys
+    w.write_i32(0);
+    w.into_bytes()
+}
+
+/// `ItemDeletionInfo` (0x27D): scheduled item deletions, then skills.
+/// `ItemDeletionInfoManager` is not ported, so both lists are empty.
+pub fn item_deletion_info() -> Vec<u8> {
+    let mut w = ex(0x27D);
+    w.write_i32(0); // items
+    w.write_i32(0); // skills
+    w.into_bytes()
+}
+
 /// `ExPledgeWaitingListAlarm` (0x14A) — no body.
 pub fn ex_pledge_waiting_list_alarm() -> Vec<u8> {
     ex(0x14A).into_bytes()

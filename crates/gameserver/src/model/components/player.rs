@@ -55,6 +55,12 @@ pub const UI_KEY_MAPPING: &str = "UI_KEY_MAPPING";
 /// config (`WorldChatPointsPerDay`) and can change under a stored value.
 pub const WORLD_CHAT_USED: &str = "WORLD_CHAT_USED";
 
+/// `Player.getHonorCoins()`'s variable: the clan honor coins.
+pub const HONOR_COINS: &str = "HONOR_COINS";
+/// `PlayerVariables.PURGE_LAST_CATEGORY`: the purge category last hunted in
+/// (1 when unset).
+pub const PURGE_LAST_CATEGORY: &str = "PURGE_LAST_CATEGORY";
+
 /// `PlayerVariables.ELIXIRS_AVAILABLE`: elixirs drunk, each one a stat point
 /// on top of the level ones (UserInfo STAT_POINTS and ELIXIR_USED).
 pub const ELIXIRS_AVAILABLE: &str = "ELIXIRS_AVAILABLE";

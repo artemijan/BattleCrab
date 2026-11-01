@@ -138,7 +138,8 @@ pub use npc::{
     set_summon_remain_time, shop_preview_info, special_camera, summon_info,
 };
 pub use olympiad::{
-    HeroListRow, OlympiadMatchRow, ex_hero_list, ex_olympiad_match_list, ex_olympiad_mode,
+    HeroListRow, OlympiadMatchRow, ex_hero_list, ex_olympiad_info, ex_olympiad_match_list,
+    ex_olympiad_mode,
 };
 pub use party::{
     PartyMemberView, PartySummonView, ask_join_party, ex_ask_modify_party_looting,

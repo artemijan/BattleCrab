@@ -22,6 +22,7 @@ use crate::config::olympiad::OlympiadPeriod;
 use crate::db::{DbCommand, OlympiadEomRow, OlympiadNobleRow};
 use crate::game_loop::time::MILLIS_PER_DAY;
 use crate::model::olympiad::NobleStats;
+use crate::network::server_packets;
 use crate::scheduler::{ScheduledTask, ms_to_ticks};
 use crate::world::World;
 
@@ -181,12 +182,32 @@ fn open_comp_window(world: &mut World, now: i64) {
     world
         .scheduler
         .schedule(world.olympiad.comp_end_tick, ScheduledTask::OlympiadCompEnd);
+    world.broadcast_to_all_online(&server_packets::ex_olympiad_info(
+        true,
+        remaining_seconds(world),
+    ));
     tracing::info!("Olympiad: competition window open.");
     // `OlympiadGameManager` starts sweeping for matches (Java scheduleAtFixedRate).
     world.scheduler.schedule(
         fire_at(world, GAME_MANAGER_PERIOD_MS),
         ScheduledTask::OlympiadGameManager,
     );
+}
+
+/// `Olympiad.getRemainingTime()`: whole seconds until the window closes.
+fn remaining_seconds(world: &World) -> i32 {
+    let ticks = world.olympiad.comp_end_tick as i64 - world.tick as i64;
+    (ticks * crate::game_loop::TICK.as_millis() as i64 / 1000) as i32
+}
+
+/// `EnterWorld`'s `ExOlympiadInfo`: open with the time left while the
+/// competition window is, else closed with 0.
+pub(crate) fn info_packet(world: &World) -> Vec<u8> {
+    if world.cfg.olympiad.enabled && world.olympiad.in_comp_period {
+        server_packets::ex_olympiad_info(true, remaining_seconds(world))
+    } else {
+        server_packets::ex_olympiad_info(false, 0)
+    }
 }
 
 /// `OlympiadCompStart`: begin the day's competition window.
@@ -200,6 +221,10 @@ pub(crate) fn handle_comp_start(world: &mut World) {
 /// `OlympiadCompEnd`: close the window and schedule the next one.
 pub(crate) fn handle_comp_end(world: &mut World) {
     world.olympiad.in_comp_period = false;
+    world.broadcast_to_all_online(&server_packets::ex_olympiad_info(
+        false,
+        remaining_seconds(world),
+    ));
     // Java also clears the waiting lists (and any lingering games) at comp end.
     world.olympiad.non_class_registers.clear();
     world.olympiad.class_registers.clear();

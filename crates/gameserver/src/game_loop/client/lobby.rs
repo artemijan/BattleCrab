@@ -666,6 +666,10 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         &world.cfg.character,
         crate::game_loop::character::player_info::calculate_relation(world, view.p),
     ));
+    session.send(ew::ex_enter_world(
+        (commons::util::now_millis() / 1000) as i32,
+        world.cfg.character.max_free_teleport_level,
+    ));
     // `EnterWorld`: the vitality block only goes out when the system is on.
     // The player isn't in the world store yet (the bundle still owns them), so
     // the bonus is computed here rather than through `vitality::`.
@@ -748,6 +752,22 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         max_load,
     ));
     session.send(ew::ex_adena_inven_count(&bundle.inventory));
+    use crate::model::components::player::{HONOR_COINS, PURGE_LAST_CATEGORY};
+    session.send(ew::ex_bloody_coin_count(
+        bundle.inventory.count_of(ew::LCOIN_ID),
+    ));
+    let honor_coins = bundle
+        .variables
+        .0
+        .get(HONOR_COINS)
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
+    session.send(ew::ex_pledge_coin_info(honor_coins));
+    session.send(ew::ex_br_premium_state(
+        player.object_id,
+        crate::game_loop::admin::premium::account_has_premium(world, &player.account),
+    ));
+    session.send(ew::ex_enchant_challenge_point_info());
     session.send(ew::ex_storage_max_count(
         player.race,
         player.is_gm(&world.data),
@@ -758,7 +778,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         player.object_id,
         &bundle.inventory,
     ));
-    session.send(ew::quest_list(&bundle.quests, &world.quests));
+    // Essence `EnterWorld` sends no `QuestList`: its `sendQuestList` is the
+    // new-quest notification, which comes with the quest milestone.
     session.send(ew::ex_rotation(player.object_id, bundle.position.heading));
     // `L2FriendList` — the real roster (Java sends it at this spot).
     session.send(crate::game_loop::social::friends::l2_friend_list_packet(
@@ -771,6 +792,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         player.rec_left,
         player.rec_have,
     ));
+
+    session.send(crate::game_loop::olympiad::info_packet(world));
 
     // Register the player in the world and re-send UserInfo (Java does both).
     session.send(user_info(
@@ -787,6 +810,18 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     for kind in 0..4 {
         session.send(ew::ex_auto_soul_shot(0, true, kind));
     }
+    // The client settings that would disable it are not ported.
+    session.send(ew::ex_item_announce_setting(false));
+    for category in 1..=7 {
+        session.send(ew::ex_collection_info(category));
+    }
+    session.send(ew::ex_collection_active_event(
+        data.collections.ids_in_tab(7),
+    ));
+    session.send(ew::ex_subjugation_sidebar(
+        bundle.variables.get_int(PURGE_LAST_CATEGORY, 1),
+    ));
+    session.send(ew::item_deletion_info());
     session.send(ew::abnormal_status_update(
         &crate::model::components::skills::Buffs::default(),
         world.tick,

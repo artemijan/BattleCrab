@@ -26,16 +26,17 @@ pub(crate) fn premium_system_enabled(world: &World) -> bool {
 /// `//premium_add`/`//premium_remove` while the player is online takes effect
 /// immediately rather than at next login.
 pub(crate) fn has_premium_status(world: &World, object_id: i32) -> bool {
-    if !premium_system_enabled(world) {
-        return false;
-    }
-    let Some(p) = world
+    world
         .objects
         .get_component::<crate::model::Player>(&object_id)
-    else {
-        return false;
-    };
-    get_premium_expiration(world, &p.account) > commons::util::now_millis()
+        .is_some_and(|p| account_has_premium(world, &p.account))
+}
+
+/// [`has_premium_status`] by account, for a character not yet in the world
+/// (the enter-world burst runs before the spawn).
+pub(crate) fn account_has_premium(world: &World, account: &str) -> bool {
+    premium_system_enabled(world)
+        && get_premium_expiration(world, account) > commons::util::now_millis()
 }
 
 /// One day of premium in milliseconds — the unit `_bbspremium` grants (Java

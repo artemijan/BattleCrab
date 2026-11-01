@@ -478,10 +478,11 @@ Unknown, null or wrong-state packets are **dropped silently** by E `GamePacketHa
 | `ExCollectionActiveEvent` | FE:0x29C | `d n, h[n]` | 835 |
 | `ExSubjugationSidebar` | FE:0x2AB | `d category, d points, d keys, d 0` | 837 |
 | `ItemDeletionInfo` | FE:0x27D | `d n, n×{d item, d date}, d 0` | 846 |
-| `ExCollectionInfo` ×categories | FE:0x291 | only if level ≥ 40 and 2nd class | 825-833 |
+| `ExCollectionInfo` ×7 | FE:0x291 | `d n, …, d nFav, h[nFav], d 0, c category, h 0`, once per category 1–7, unconditional (the level ≥ 40 gate above it is `initElementalSpirits`) | 830-833 |
 
 Also note:
-- `QuestList` is **not** sent by E EnterWorld (R sends it: `game_loop/client/lobby.rs:718`).
+- `QuestList` is **not** sent by E EnterWorld. Its `sendQuestList()` (gated on `!DISABLE_TUTORIAL`) sends `ExQuestNotificationAll` and the new-quest list, which belong to the quest milestone.
+- The two daily-mission packets write nothing when `DailyMissionData` is unavailable; R does not port daily missions, so it sends neither.
 - Packets kept from S: UserInfo, ExGetBookMarkInfo, ItemList×2, ExQuestItemList×2, ShortcutInit, ExBasicActionList, SkillList, HennaInfo, EtcStatusUpdate, ExSubjobInfo, InvenWeight, AdenaInvenCount, ExRotation, StorageMaxCount, EquipSlot, L2FriendList, welcome SM 34 (same id), SkillCoolTime, ExVoteSystemInfo, ExAutoSoulShot×4, ExVitalityEffectInfo, ExWorldChatCnt. Their opcodes and layouts are as in §2/§3.
 
 ### 4c. Optional systems on the same path: gated by config (E default)

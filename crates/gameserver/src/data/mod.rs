@@ -10,6 +10,7 @@ pub mod castle_siege_guards;
 pub mod castle_zone_data;
 pub mod category_data;
 pub mod clan_hall_data;
+pub mod collection_data;
 pub mod cubic_data;
 pub mod cursed_weapon_data;
 /// The real datapack, loaded once per test process — the fixture every test
@@ -275,6 +276,8 @@ pub struct GameData {
     /// `SayuneData.xml` — the Sayune jump maps, see [`sayune_data::SayuneData`].
     pub sayune: sayune_data::SayuneData,
     pub categories: CategoryData,
+    /// `CollectionData.xml`, the collection ids per tab.
+    pub collections: collection_data::CollectionData,
     pub cursed_weapons: CursedWeaponData,
     /// Control/flame tower spawns per castle, from `Siege.ini`.
     pub siege_towers: std::collections::HashMap<i32, Vec<crate::model::siege::SiegeSpawn>>,
@@ -442,6 +445,7 @@ impl GameData {
             routes: RouteData::load_from(file_path),
             sayune: sayune_data::SayuneData::load_from(file_path),
             categories: CategoryData::load_from(file_path),
+            collections: collection_data::CollectionData::load_from(file_path),
             cursed_weapons: CursedWeaponData::load_from(file_path),
             siege_towers: siege_data::load_siege_towers(file_path),
             siege_schedule: siege_data::load_siege_schedule(file_path),
@@ -524,6 +528,7 @@ impl GameData {
             routes: RouteData::default(),
             sayune: sayune_data::SayuneData::default(),
             categories: CategoryData::empty(),
+            collections: Default::default(),
             cursed_weapons: CursedWeaponData::empty(),
             siege_towers: std::collections::HashMap::new(),
             siege_schedule: std::collections::HashMap::new(),

@@ -15,6 +15,18 @@ pub fn ex_olympiad_mode(mode: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `ExOlympiadInfo` (`EX_OLYMPIAD_INFO`, 0xFE:0x1FD): whether the competition
+/// window is open and the seconds until it closes, then the game-rule type.
+pub fn ex_olympiad_info(open: bool, remaining_seconds: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(EX);
+    w.write_i16(0x1FD);
+    w.write_u8(open as u8);
+    w.write_i32(remaining_seconds);
+    w.write_u8(1); // GameRuleType
+    w.into_bytes()
+}
+
 /// One hero row for [`ex_hero_list`].
 pub struct HeroListRow {
     pub name: String,

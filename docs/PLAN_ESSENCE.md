@@ -259,6 +259,20 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
   - Deferred: artifact equip rules. An artifact item goes to `Artifact1`; the
     book-gated multi-slot placement (Java `Inventory` artifact handling) is a
     feature for a later milestone. The refine flow that rolls option3 is G4.
+  - Done: G2. `writeItem` is the Essence layout (short mask and enchant, the
+    protocol-270 byte, short "locked", three options; SOUL_CRYSTAL is 0x08).
+    UserInfo sends 30 blocks behind a 4-byte mask. EtcStatusUpdate,
+    ShortcutInit/Register, ExStorageMaxCount and the PEACE compass code
+    follow Essence. EnterWorld sends §4b's unconditional packets (ExEnterWorld,
+    the coin counts, ExBrPremiumState, ExEnchantChallengePointInfo,
+    ExOlympiadInfo, ExItemAnnounceSetting, ExCollectionInfo ×7,
+    ExCollectionActiveEvent from `CollectionData.xml`, ExSubjugationSidebar,
+    ItemDeletionInfo) and no QuestList; the olympiad window broadcasts
+    ExOlympiadInfo when it opens and closes. The systems behind most of them
+    (collections, purge, challenge points, ranking, elemental spirits, VIP,
+    daily missions) are not ported, so they report what Java reports for a
+    character with none. The weapon-bonus and artifact-slot stats wait on E5's
+    stat keys; the shadow/light soul split waits on E7.
 
 ### E5 — Stats and combat (2 weeks)
 - 58 new Stat keys; finalizer changes (accuracy and evasion lose their DEX and

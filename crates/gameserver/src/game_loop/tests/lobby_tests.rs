@@ -189,6 +189,55 @@ fn restart_then_reenter_world() {
     ));
 }
 
+/// Essence `EnterWorld` sends its own packets (the server clock, the coin
+/// counts, the premium state, the olympiad window, the collections, the purge
+/// sidebar and the item deletions) and no `QuestList`.
+#[test]
+fn enter_world_sends_the_essence_packets_and_no_quest_list() {
+    let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
+    let mut out_rx = ingame_player(&mut world, 1, 5001, 100, 200, 0);
+    handle_request_restart(&mut world, 1);
+    on_characters_loaded(
+        &mut world,
+        1,
+        "bob".into(),
+        vec![dummy_char(5001, "P5001")],
+        true,
+    );
+    let mut w = PacketWriter::new();
+    w.write_i32(0); // slot
+    handle_character_select(&mut world, 1, &w.into_bytes());
+    while out_rx.try_recv().is_ok() {}
+
+    handle_enter_world(&mut world, 1);
+    let burst = drain(&mut out_rx);
+    for (sub, name) in [
+        (0x1CA, "ExEnterWorld"),
+        (0x20A, "ExBloodyCoinCount"),
+        (0x2B8, "ExPledgeCoinInfo"),
+        (0xDD, "ExBrPremiumState"),
+        (0x2E7, "ExEnchantChallengePointInfo"),
+        (0x1FD, "ExOlympiadInfo"),
+        (0x24D, "ExItemAnnounceSetting"),
+        (0x29C, "ExCollectionActiveEvent"),
+        (0x2AB, "ExSubjugationSidebar"),
+        (0x27D, "ItemDeletionInfo"),
+    ] {
+        assert!(burst.iter().any(|p| is_ex(p, sub)), "{name} is sent");
+    }
+    assert_eq!(
+        burst.iter().filter(|p| is_ex(p, 0x291)).count(),
+        7,
+        "one ExCollectionInfo per category"
+    );
+    assert!(
+        !burst
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::QUEST_LIST),
+        "no QuestList"
+    );
+}
+
 /// `Player.canLogout` refuses a restart while the player is in combat stance:
 /// the client gets `RestartResponse.FALSE` + `ActionFailed`, the player stays
 /// in the world, the session stays `InGame`, and nothing is persisted.
