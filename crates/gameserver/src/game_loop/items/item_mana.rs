@@ -6,9 +6,8 @@
 //! "mana" (`Item._mana`, our [`ItemInstance::mana_left`]), and Java's
 //! `isShadowItem()` is nothing more than `mana >= 0`. Mana is spent one point
 //! per minute **while the item is worn**, and at zero the item unequips itself
-//! and is destroyed. That is what keeps the free weapon a class-transfer coupon
-//! buys (see [`crate::scripts::shadow_weapons`]) from being a permanent one:
-//! 90 minutes of wear for the D-grade set, 300 for the C-grade.
+//! and is destroyed. Essence's datapack declares no `duration`, so no item
+//! uses this yet; Essence's Java keeps the clock.
 //!
 //! ## The beat
 //!

@@ -21,33 +21,26 @@ pub(crate) const VILLAGE_MASTERS: [i32; 60] = [
 ];
 pub mod alliance_master;
 pub mod antharas_heart;
-pub mod awakening_master;
 pub mod baby_pets;
 pub mod baium;
 pub mod castle_chamberlain;
 mod castle_services;
 mod cave_maiden;
-mod chamber_of_prophecies;
 pub mod clan_hall_auctioneer;
 pub mod clan_hall_door_manager;
 pub mod clan_hall_manager;
 pub mod clan_master;
 mod den_of_evil;
 mod elroki_teleporters;
-mod evil_incubator;
 pub mod feedable_beasts;
 mod forge_of_the_gods;
-mod fortress_of_the_dead;
 mod frozen_labyrinth;
-mod harnak_underground_ruins;
 mod hot_springs;
-pub mod labyrinth_of_belis;
 pub mod last_imperial_tomb;
 mod mammons;
 mod misc_npcs;
 mod mob_behaviours;
 pub mod monument_of_heroes;
-mod mysterious_wizard;
 pub mod newbie_guide;
 pub mod nobless_master;
 pub mod npc_location_info;
@@ -58,18 +51,10 @@ mod pagan_teleporters;
 mod plains_of_dion;
 pub mod primeval_isle;
 mod pytan;
-pub mod q10331_start_of_fate;
-pub mod q10338_seize_your_destiny;
-pub mod q10360_certification_of_fate;
-pub mod q10751_winds_of_fate_encounters;
-pub mod q10752_winds_of_fate_a_promise;
-pub mod q10753_winds_of_fate_choices;
 pub mod quest_common;
-pub mod shadow_weapons;
 pub(crate) mod sin_eater;
 mod teleport_to_race_track;
 pub mod teleport_with_charm;
-pub mod third_class_transfer_quest;
 mod toma;
 mod tunatun;
 pub mod tutorial;
@@ -88,32 +73,12 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(clan_master::ClanMaster),
         Arc::new(newbie_guide::NewbieGuide),
         Arc::new(tutorial::Tutorial),
-        Arc::new(q10331_start_of_fate::Q10331StartOfFate),
-        Arc::new(labyrinth_of_belis::LabyrinthOfBelis),
-        Arc::new(q10360_certification_of_fate::Q10360CertificationOfFate),
-        Arc::new(third_class_transfer_quest::HUMANS_FATE),
-        Arc::new(third_class_transfer_quest::ELVEN_FATE),
-        Arc::new(third_class_transfer_quest::DARK_ELFS_FATE),
-        Arc::new(third_class_transfer_quest::ORCS_FATE),
-        Arc::new(third_class_transfer_quest::DWARFS_FATE),
-        Arc::new(third_class_transfer_quest::KAMAELS_FATE),
-        Arc::new(evil_incubator::EvilIncubator),
-        Arc::new(q10338_seize_your_destiny::Q10338SeizeYourDestiny),
-        Arc::new(harnak_underground_ruins::HarnakUndergroundRuins),
-        Arc::new(awakening_master::AwakeningMaster),
         // Salvation S8 — the Ertheia class transfers and their instances.
-        Arc::new(q10751_winds_of_fate_encounters::Q10751WindsOfFateEncounters),
-        Arc::new(mysterious_wizard::MysteriousWizard),
-        Arc::new(q10752_winds_of_fate_a_promise::Q10752WindsOfFateAPromise),
-        Arc::new(fortress_of_the_dead::FortressOfTheDead),
-        Arc::new(q10753_winds_of_fate_choices::Q10753WindsOfFateChoices),
-        Arc::new(chamber_of_prophecies::ChamberOfProphecies),
         Arc::new(wyvern_manager::WyvernManager),
         Arc::new(oly_buffer::OlyBuffer),
         Arc::new(oly_manager::OlyManager),
         Arc::new(monument_of_heroes::MonumentOfHeroes),
         Arc::new(nobless_master::NoblessMaster),
-        Arc::new(shadow_weapons::ShadowWeapons),
         Arc::new(npc_location_info::NpcLocationInfo),
         Arc::new(teleport_to_race_track::TeleportToRaceTrack),
         Arc::new(antharas_heart::AntharasHeart),

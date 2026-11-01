@@ -45,8 +45,7 @@ impl QuestRegistry {
         let mut exit_zone: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut creature_death: HashMap<i32, Vec<usize>> = HashMap::new();
         // Java notifies every `ON_NPC_FIRST_TALK` listener; each shows its own
-        // page. Only the Mysterious Wizard (33980) has two (its AI and
-        // `ChamberOfProphecies`), whose pages never apply at the same time.
+        // page.
         let mut first_talk: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut global_events: Vec<usize> = Vec::new();
         for (idx, s) in scripts.iter().enumerate() {

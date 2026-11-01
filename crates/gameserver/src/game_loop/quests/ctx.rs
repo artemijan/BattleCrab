@@ -176,8 +176,7 @@ impl<'w> QuestCtx<'w> {
     }
 
     /// The `cond` of a *different* quest for this player (0 if that quest is
-    /// not started or absent). The Chamber of Prophecies gates on Q10753
-    /// having reached cond 16.
+    /// not started or absent).
     pub fn other_quest_cond(&self, quest_name: &str) -> i32 {
         self.world
             .objects
@@ -187,8 +186,7 @@ impl<'w> QuestCtx<'w> {
             .unwrap_or(0)
     }
 
-    /// Whether a *different* quest is COMPLETED for this player. Q10360 only
-    /// opens once Q10331 is finished.
+    /// Whether a *different* quest is COMPLETED for this player.
     pub fn other_quest_completed(&self, quest_name: &str) -> bool {
         self.world
             .objects

@@ -78,7 +78,7 @@ pub struct GeneralConfig {
     /// byte = `isHero() || (isGM() && GMHeroAura)`).
     pub gm_hero_aura: bool,
     /// `StoryQuestRewardBuff` (dist **True**): `Quest.giveStoryQuestReward`
-    /// casts the story-quest buff (27580) on the player. Q10753 calls it.
+    /// casts the story-quest buff (27580) on the player.
     pub story_quest_reward_buff: bool,
     /// `GMStartupBuilderHide`: hide the GM on login (retail builder default).
     /// When set, Java **skips** the invul/invis/silence/diet block below.

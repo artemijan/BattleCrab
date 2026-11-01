@@ -63,7 +63,6 @@ mod augment_skill_tests;
 mod auth_guard_tests;
 mod auto_play_tests;
 mod auto_potions_tests;
-mod awakening_tests;
 mod baby_pets_tests;
 mod baium_tests;
 mod basic_property_tests;
@@ -104,11 +103,9 @@ mod effect_level_tests;
 mod effect_scope_tests;
 mod effect_zone_tests;
 mod ensoul_tests;
-mod ertheia_tests;
 mod falling_tests;
 mod fear_tests;
 mod feature_gate_tests;
-mod first_class_transfer_tests;
 mod flood_tests;
 mod friendly_npc_tests;
 mod frintezza_tests;
@@ -130,6 +127,7 @@ mod instance_zone_config_tests;
 mod item_auction_tests;
 mod item_condition_tests;
 mod item_link_tests;
+mod item_mana_tests;
 mod items_tests;
 mod live_gap_tests;
 mod lobby_tests;
@@ -183,10 +181,8 @@ mod resist_tests;
 mod resurrection_tests;
 mod sayune_tests;
 mod script_hook_tests;
-mod second_class_transfer_tests;
 mod sell_buffs_tests;
 mod servitor_tests;
-mod shadow_weapons_tests;
 mod shop_stock_tests;
 mod shortcuts_tests;
 mod siege_registration_tests;
@@ -206,7 +202,6 @@ mod subclass_tests;
 mod symbol_tests;
 mod target_reconsider_tests;
 mod teleport_cmds_tests;
-mod third_class_transfer_tests;
 mod trait_damage_tests;
 mod trigger_skill_tests;
 mod tvt_tests;
@@ -2540,49 +2535,6 @@ fn ships(path: &str) -> bool {
     std::path::Path::new(path).exists()
 }
 
-/// The html of an `ExNpcQuestHtmlMessage` — the quest window a `.htm` quest
-/// page ships as, where a `.html` one rides a plain `NpcHtmlMessage` (see
-/// [`decode_npc_html`]). `None` for any other packet.
-fn decode_quest_html(pkt: &[u8]) -> Option<String> {
-    if !is_ex(pkt, server_packets::opcodes::EX_NPC_QUEST_HTML_MESSAGE) {
-        return None;
-    }
-    let mut r = commons::network::PacketReader::new(&pkt[3..]);
-    r.read_i32()?;
-    r.read_string()
-}
-
-/// The html of whichever packet carried it — a `.html` page rides
-/// `NpcHtmlMessage`, a `.htm` one the quest window — so a test that only cares
-/// *what* was said can ask once instead of branching on the wrapper.
-///
-/// The `EX` branch reads the body of **any** extended packet as
-/// `(sub-opcode, npc oid, string)`, which is what the call sites this replaced
-/// did; [`decode_quest_html`] is the strict form that checks the sub-opcode.
-fn decode_any_html(pkt: &[u8]) -> Option<String> {
-    if pkt[0] == server_packets::opcodes::NPC_HTML_MESSAGE {
-        return decode_npc_html(pkt);
-    }
-    if pkt[0] != server_packets::opcodes::EX {
-        return None;
-    }
-    let mut r = commons::network::PacketReader::new(&pkt[1..]);
-    r.read_i16()?; // ex sub-opcode
-    r.read_i32()?; // npc oid
-    r.read_string()
-}
-
-/// The first html of either kind waiting on `rx` — [`served_html`] that also
-/// takes the quest window.
-fn served_any_html(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Option<String> {
-    drain(rx).iter().find_map(|p| decode_any_html(p))
-}
-
-/// [`served_any_html`], empty when none was sent.
-fn any_html(rx: &mut UnboundedReceiver<bytes::Bytes>) -> String {
-    served_any_html(rx).unwrap_or_default()
-}
-
 /// The first `NpcHtmlMessage` on `rx` read as text the crude way: the whole
 /// packet taken as UTF-8 with the zero bytes dropped, which leaves the UTF-16LE
 /// body readable behind a few junk characters from the header. Only good for
@@ -2592,15 +2544,6 @@ fn raw_html(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Option<String> {
         .into_iter()
         .find(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)
         .map(|p| String::from_utf8_lossy(&p).replace('\0', ""))
-}
-
-/// The first quest-window html waiting on `rx`, empty when none was sent —
-/// [`served_html`]'s counterpart for the quest window. Drains the queue.
-fn quest_html(rx: &mut UnboundedReceiver<bytes::Bytes>) -> String {
-    drain(rx)
-        .iter()
-        .find_map(|p| decode_quest_html(p))
-        .unwrap_or_default()
 }
 
 fn decode_npc_html(pkt: &[u8]) -> Option<String> {
@@ -2696,17 +2639,6 @@ fn dist_page(relative: &str, object_id: i32) -> String {
     crate::data::htm_cache::strip_htm(&raw).replace("%objectId%", &object_id.to_string())
 }
 
-/// Retune a spawned player's level and race in place, leaving the class as
-/// spawned — the setup every race-gated dialogue test needs.
-fn set_level_race(world: &mut World, object_id: i32, level: i32, race: i32) {
-    let p = world
-        .objects
-        .get_component_mut::<Player>(&object_id)
-        .unwrap();
-    p.level = level;
-    p.race = race;
-}
-
 /// Level and class, with `base_class_id` following `class_id` — every caller
 /// that sets one sets the other. Race is left as spawned.
 fn set_level_class(world: &mut World, object_id: i32, level: i32, class_id: i32) {
@@ -2717,12 +2649,6 @@ fn set_level_class(world: &mut World, object_id: i32, level: i32, class_id: i32)
     p.level = level;
     p.class_id = class_id;
     p.base_class_id = class_id;
-}
-
-/// Level, race and class together — the class-quest / class-transfer setup.
-fn set_level_race_class(world: &mut World, object_id: i32, level: i32, race: i32, class_id: i32) {
-    set_level_race(world, object_id, level, race);
-    set_level_class(world, object_id, level, class_id);
 }
 
 /// A `clan_members` roster row: level 1, no title, main pledge, power grade 5
@@ -3112,36 +3038,6 @@ fn add_shot_item(
             handler,
             ..crate::data::item_data::template::ItemTemplate::for_test()
         });
-}
-
-/// `player`'s entry for `quest`, if they have one — the lookup the questions
-/// below all start from. `None` when they never started it: no `Quests`
-/// component, or no entry for the id.
-fn quest_of<'a>(
-    world: &'a World,
-    player: i32,
-    quest: &str,
-) -> Option<&'a model::quest::QuestState> {
-    world
-        .objects
-        .get_component::<model::components::social::Quests>(&player)
-        .and_then(|q| q.0.get(quest))
-}
-
-/// Whether `player` has `quest` marked completed.
-fn quest_completed(world: &World, player: i32, quest: &str) -> bool {
-    quest_of(world, player, quest).is_some_and(|qs| qs.is_completed())
-}
-
-/// Whether `player` has `quest` STARTED — Java `QuestState.isStarted`.
-fn quest_started(world: &World, player: i32, quest: &str) -> bool {
-    quest_of(world, player, quest).is_some_and(|qs| qs.is_started())
-}
-
-/// A quest variable read as an int — `QuestState::get_int`, so a missing quest,
-/// a missing var and an unparseable one all read 0.
-fn quest_var_int(world: &World, player: i32, quest: &str, var: &str) -> i32 {
-    quest_of(world, player, quest).map_or(0, |qs| qs.get_int(var))
 }
 
 fn quest_cond(world: &World, player: i32, quest: &str) -> Option<i32> {

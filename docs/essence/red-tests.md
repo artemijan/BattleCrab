@@ -13,8 +13,13 @@ Recorded at the end of E1 (`cargo nextest run --workspace`): 3800 run,
 3515 passed, 285 failed (284 distinct names), 9 skipped.
 
 E2 deleted 6 of them with the Salvation quests they covered (D9): 279 left.
+E3 removed 38 more. 29 were deleted with the S8 class chain: the awakening,
+Ertheia and first-, second- and third-class-transfer tests (E6 brings
+Essence's own class-transfer tests). The 9 Shadow Weapons rows cleared too:
+the desk tests went with the script, and the mana-clock tests now pass on a
+stamped Essence weapon. 241 left.
 
-## E3 (39)
+## E3 (15)
 
 | Module | Tests | Why |
 |---|---|---|
@@ -25,11 +30,8 @@ E2 deleted 6 of them with the Salvation quests they covered (D9): 279 left.
 | `data::player_template::tests` | 2 | the new templates and spawn points |
 | `e2e_create` | 1 | creation, then the E4/E5 UserInfo stats block |
 | `e2e_create` | 1 | the 22 creatable bases |
-| `game_loop::tests::awakening_tests` | 6 | the S8 awakening chain is removed |
 | `game_loop::tests::character_config_tests` | 2 | cap 99 and the new experience table |
-| `game_loop::tests::ertheia_tests` | 9 | Ertheia is not an Essence race |
 | `game_loop::tests::sayune_tests` | 4 | Sayune is removed |
-| `game_loop::tests::shadow_weapons_tests` | 9 | Salvation class-chain rewards |
 
 ## E4 (9)
 
@@ -58,14 +60,6 @@ E2 deleted 6 of them with the Salvation quests they covered (D9): 279 left.
 | `game_loop::tests::premium_rates_tests` | 3 | rates |
 | `game_loop::tests::reduce_current_hp_tests` | 1 | stats and formulas |
 | `game_loop::tests::two_handed_tests` | 3 | stats and formulas |
-
-## E6 (14)
-
-| Module | Tests | Why |
-|---|---|---|
-| `game_loop::tests::first_class_transfer_tests` | 8 | class transfer through the UI packets |
-| `game_loop::tests::second_class_transfer_tests` | 3 | class transfer through the UI packets |
-| `game_loop::tests::third_class_transfer_tests` | 3 | class transfer through the UI packets |
 
 ## E7 (76)
 
