@@ -259,8 +259,8 @@ fn diary_date(millis: i64) -> String {
 }
 
 /// Java `ExHeroList` (`Hero.getHeroes`): send the current heroes' roll — name,
-/// class, and (resolved from the live clan registry) clan/ally names + crests +
-/// the times-been-a-hero count.
+/// class, (resolved from the live clan registry) clan/ally names, and the
+/// times-been-a-hero count.
 pub(crate) fn send_hero_list(world: &World, client_id: u32) {
     let rows: Vec<sp::HeroListRow> = world
         .olympiad
@@ -270,20 +270,16 @@ pub(crate) fn send_hero_list(world: &World, client_id: u32) {
             let info = world.olympiad.hero_info.get(&char_id);
             let name = info.map(|i| i.name.clone()).unwrap_or_default();
             let clan = info.and_then(|i| world.clans.get(&i.clan_id));
-            let (clan_name, clan_crest) = clan
-                .map(|c| (c.name.clone(), c.crest_id))
-                .unwrap_or_default();
-            let (ally_name, ally_crest) = clan
+            let clan_name = clan.map(|c| c.name.clone()).unwrap_or_default();
+            let ally_name = clan
                 .filter(|c| c.ally_id != 0)
-                .map(|c| (c.ally_name.clone(), c.ally_crest_id))
+                .map(|c| c.ally_name.clone())
                 .unwrap_or_default();
             sp::HeroListRow {
                 name,
                 class_id,
                 clan_name,
-                clan_crest,
                 ally_name,
-                ally_crest,
                 count: world
                     .olympiad
                     .hero_counts
@@ -293,7 +289,8 @@ pub(crate) fn send_hero_list(world: &World, client_id: u32) {
             }
         })
         .collect();
-    send_to_client(world, client_id, sp::ex_hero_list(&rows));
+    let server_id = world.login.server_id.unwrap_or_default();
+    send_to_client(world, client_id, sp::ex_hero_list(&rows, server_id));
 }
 
 #[cfg(test)]

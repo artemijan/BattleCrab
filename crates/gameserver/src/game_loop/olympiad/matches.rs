@@ -8,6 +8,7 @@ use super::save_all;
 use super::send_sm_int;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::helpers::send_sm_bare_to_player as send_sm;
+use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::space::position::pos_of;
 use crate::model::Player;
 use crate::model::components::player::OlympiadObserver;
@@ -199,12 +200,22 @@ pub(crate) fn handle_countdown(world: &mut World, arena: usize, step: usize) {
             }
         }
         Enter => {
-            for (oid, spawn) in [(m.player_a, ARENA_SPAWN_A), (m.player_b, ARENA_SPAWN_B)] {
+            // `portPlayerToArena`: player one fights as BLUE (1), player two as
+            // RED (2).
+            for (oid, spawn, mode) in [
+                (m.player_a, ARENA_SPAWN_A, 1),
+                (m.player_b, ARENA_SPAWN_B, 2),
+            ] {
                 world.objects.add_components(
                     &oid,
                     crate::model::components::space::InstanceId(m.instance_id),
                 );
                 crate::game_loop::death::teleport_player(world, oid, spawn.0, spawn.1, spawn.2);
+                send_to_player(
+                    world,
+                    oid,
+                    crate::network::server_packets::ex_olympiad_mode(mode),
+                );
                 strip_buffs(world, oid);
             }
         }
@@ -354,6 +365,12 @@ fn resolve_match(world: &mut World, m: &OlympiadMatch, result: &MatchResult) {
             // port back): `clearSouls()` then `clearCharges()`.
             crate::game_loop::skills::effects::souls::clear_souls(world, oid);
             crate::game_loop::skills::effects::clear_charges(world, oid);
+            // `playerStatusBack`: the HUD leaves olympiad mode.
+            send_to_player(
+                world,
+                oid,
+                crate::network::server_packets::ex_olympiad_mode(0),
+            );
             crate::game_loop::death::teleport_player(world, oid, ret.0, ret.1, ret.2);
         }
     }

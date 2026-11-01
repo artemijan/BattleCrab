@@ -194,12 +194,12 @@ fn clan_master_dialog_gates_on_leadership() {
     assert_eq!(html, page("9000-03.htm"));
 }
 
-/// **The Salvation roster is one packet for the whole clan.** Every member is
-/// listed in `PledgeShowMemberListAll` with the unit, sex, race and sponsor
-/// fields zeroed; each member outside the main pledge then follows as a
-/// `PledgeShowMemberListUpdate` carrying their unit (Java `sendAllTo`).
+/// **The Essence roster is one packet per unit.** Each founded sub-unit gets
+/// its own `PledgeShowMemberListAll` listing only its members, then the main
+/// clan follows with the sub-pledge flag set (Java `sendAllTo`). An online
+/// member carries their sex and race; an offline one reads 1/1.
 #[test]
-fn the_roster_lists_everyone_then_updates_the_unit_members() {
+fn the_roster_is_one_packet_per_unit() {
     use commons::network::PacketReader;
 
     let (mut world, _db_rx, _link_rx) = quest_test_world();
@@ -207,57 +207,70 @@ fn the_roster_lists_everyone_then_updates_the_unit_members() {
     let clan_id = 5001;
     let mut guard = clan_member_p(3002);
     guard.pledge_type = 100;
-    guard.sex = 1;
     let mut clan = test_clan(clan_id, 3001);
     clan.members = vec![clan_member_p(3001), guard];
+    clan.sub_pledges.insert(
+        100,
+        crate::model::clan::SubPledge {
+            id: 100,
+            name: "Guard".into(),
+            leader_id: 3002,
+        },
+    );
     world.clans.insert(clan_id, clan);
 
-    let packets = server_packets::pledge_show_member_list_send_all(
-        world.clans.get(&clan_id).unwrap(),
-        crate::game_loop::clans::pledge_standing(&world, clan_id),
-        &world.objects,
-    );
-    assert_eq!(
-        packets.len(),
-        2,
-        "the roster, then the royal guard's update"
-    );
+    let packets =
+        crate::game_loop::clans::member_list_packets(&world, world.clans.get(&clan_id).unwrap());
+    assert_eq!(packets.len(), 2, "the royal guard, then the main clan");
+
+    // Reads one roster through its header; returns the member count.
+    let header = |r: &mut PacketReader, sub_flag: i32, unit: i32, name: &str, leader: &str| {
+        assert_eq!(r.read_i32().unwrap(), sub_flag, "!isSubPledge");
+        assert_eq!(r.read_i32().unwrap(), clan_id);
+        r.read_i32().unwrap(); // server id
+        assert_eq!(r.read_i32().unwrap(), unit);
+        assert_eq!(r.read_string().unwrap(), name);
+        assert_eq!(r.read_string().unwrap(), leader);
+        for _ in 0..11 {
+            r.read_i32().unwrap(); // crest … ally id
+        }
+        r.read_string().unwrap(); // ally name
+        r.read_i32().unwrap(); // ally crest
+        for _ in 0..3 {
+            assert_eq!(r.read_string().unwrap(), "", "no alliance");
+        }
+        r.read_i32().unwrap(); // at war
+        r.read_i32().unwrap(); // territory castle
+        r.read_i32().unwrap()
+    };
 
     let mut r = PacketReader::new(&packets[0][1..]);
-    assert_eq!(r.read_i32().unwrap(), 0, "isSubPledge is always 0");
-    assert_eq!(r.read_i32().unwrap(), clan_id);
-    r.read_i32().unwrap(); // server id
-    assert_eq!(r.read_i32().unwrap(), 0, "no unit id");
-    assert_eq!(r.read_string().unwrap(), "Clan5001");
-    r.read_string().unwrap(); // leader
-    for _ in 0..11 {
-        r.read_i32().unwrap(); // crest … ally id
-    }
-    r.read_string().unwrap(); // ally name
-    for _ in 0..3 {
-        r.read_i32().unwrap();
-    }
-    assert_eq!(r.read_i32().unwrap(), 2, "both units in one list");
-    for (name, online) in [("P3001", 3001), ("P3002", 0)] {
-        assert_eq!(r.read_string().unwrap(), name);
-        r.read_i32().unwrap(); // level
-        r.read_i32().unwrap(); // class
-        assert_eq!(r.read_i32().unwrap(), 0, "sex");
-        assert_eq!(r.read_i32().unwrap(), 0, "race");
-        assert_eq!(r.read_i32().unwrap(), online);
-        assert_eq!(r.read_i32().unwrap(), 0);
-        assert_eq!(r.read_u8().unwrap(), 0);
-    }
+    assert_eq!(header(&mut r, 1, 100, "Guard", "P3002"), 1);
+    assert_eq!(r.read_string().unwrap(), "P3002");
+    r.read_i32().unwrap(); // level
+    r.read_i32().unwrap(); // class
+    assert_eq!(r.read_i32().unwrap(), 1, "offline sex");
+    assert_eq!(r.read_i32().unwrap(), 1, "offline race");
+    assert_eq!(r.read_i32().unwrap(), 0, "offline");
+    assert_eq!(r.read_i32().unwrap(), 0, "no sponsor");
+    assert_eq!(r.read_u8().unwrap(), 0);
     assert_eq!(r.remaining(), 0);
 
+    let (female, race) = {
+        let p = world.objects.get_component::<Player>(&3001).unwrap();
+        (i32::from(p.is_female), p.race)
+    };
     let mut r = PacketReader::new(&packets[1][1..]);
-    assert_eq!(r.read_string().unwrap(), "P3002");
+    assert_eq!(header(&mut r, 0, 0, "Clan5001", "P3001"), 1);
+    assert_eq!(r.read_string().unwrap(), "P3001");
     r.read_i32().unwrap();
     r.read_i32().unwrap();
+    assert_eq!(r.read_i32().unwrap(), female);
+    assert_eq!(r.read_i32().unwrap(), race);
+    assert_eq!(r.read_i32().unwrap(), 3001, "online");
     assert_eq!(r.read_i32().unwrap(), 0);
-    assert_eq!(r.read_i32().unwrap(), 0);
-    assert_eq!(r.read_i32().unwrap(), 0, "offline");
-    assert_eq!(r.read_i32().unwrap(), 100, "the unit");
+    assert_eq!(r.read_u8().unwrap(), 1, "online status");
+    assert_eq!(r.remaining(), 0);
     drain(&mut a_rx);
 }
 

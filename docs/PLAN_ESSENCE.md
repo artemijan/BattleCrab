@@ -338,6 +338,18 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     `ExPutIntensiveResultForVariationMake` and
     `ExPutItemResultForVariationCancel` use the Essence layouts. The gemstone
     confirm checks only the count.
+  - Done (G5, first part): DeleteObject ends in 1. SendTradeRequest carries
+    the sender's level. ExHeroList sends 0 crests, the server id and a 0
+    byte. ExOlympiadMode is a byte (it was an int since the Salvation port)
+    and the fighters now get BLUE/RED on entering the arena and NONE on
+    leaving. ExEnchantSkillResult is inverted. ExRpItemLink starts with the
+    owner's online flag and id. The party windows gain an int after the race.
+    AskJoinPledge ends in `d 0, S ""`. `PledgeShowMemberListAll` follows
+    Essence `sendAllTo`: one roster per sub-unit, then the main clan, with
+    the alliance leader's names, live sex and race (1/1 offline) and the
+    sponsor flag.
+  - Deferred: the clan-member online status 2 (online past
+    `AltClanMembersTimeForBonus`); member play time is not tracked.
 
 ### E5 — Stats and combat (2 weeks)
 - 58 new Stat keys; finalizer changes (accuracy and evasion lose their DEX and

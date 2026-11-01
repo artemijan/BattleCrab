@@ -89,7 +89,8 @@ pub(crate) fn handle_request(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     }
     world.objects.add_components(&target, PendingTrade { from });
-    send(world, target, sp::send_trade_request(from));
+    let level = crate::game_loop::helpers::level_of(world, from).unwrap_or(0);
+    send(world, target, sp::send_trade_request(from, level));
 }
 
 /// `AnswerTradeRequest` (0x55): accept (1) or decline the pending request.

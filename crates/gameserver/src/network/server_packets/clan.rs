@@ -57,26 +57,41 @@ pub fn pledge_info(clan: &crate::model::clan::Clan) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// Port of `serverpackets/PledgeShowMemberListAll` — the whole clan roster,
-/// with per-member online status resolved live against the world registry.
-///
-/// Salvation sends one packet for every member whatever their unit: the
-/// sub-pledge flag, unit id, sex, race and sponsor fields are all hard 0, and
-/// the unit a member sits in follows as a [`pledge_show_member_list_update`]
-/// (see [`pledge_show_member_list_send_all`]).
+/// The roster header fields that come from outside the clan itself: the
+/// server id and the alliance leader's names (Java's `_allyMasterLeaderName`,
+/// `_allyMasterName`, `_allyClansNames`; empty outside an alliance).
+#[derive(Debug, Default, Clone)]
+pub struct PledgeRosterContext {
+    pub server_id: i32,
+    pub ally_master_leader: String,
+    pub ally_master: String,
+    pub ally_clans: String,
+}
+
+/// Port of `serverpackets/PledgeShowMemberListAll` — one unit's roster, with
+/// per-member online status resolved live against the world registry.
+/// `pledge` is the sub-unit and its leader's name, `None` for the main clan.
 pub fn pledge_show_member_list_all(
     clan: &crate::model::clan::Clan,
+    pledge: Option<(&crate::model::clan::SubPledge, &str)>,
+    is_sub_pledge: bool,
     standing: PledgeStanding,
+    ctx: &PledgeRosterContext,
     objects: &crate::store::EntityStore,
 ) -> Vec<u8> {
+    let pledge_id = pledge.map_or(0, |(p, _)| p.id);
+    let (name, leader_name) = match pledge {
+        Some((p, leader)) => (p.name.as_str(), leader),
+        None => (clan.name.as_str(), clan.leader_name()),
+    };
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::PLEDGE_SHOW_MEMBER_LIST_ALL);
-    w.write_i32(0); // isSubPledge
+    w.write_i32(i32::from(!is_sub_pledge));
     w.write_i32(clan.id);
-    w.write_i32(1); // Config.SERVER_ID
-    w.write_i32(0);
-    w.write_string(&clan.name);
-    w.write_string(clan.leader_name());
+    w.write_i32(ctx.server_id);
+    w.write_i32(pledge_id);
+    w.write_string(name);
+    w.write_string(leader_name);
     w.write_i32(clan.crest_id);
     w.write_i32(clan.level);
     w.write_i32(standing.castle_id);
@@ -90,36 +105,58 @@ pub fn pledge_show_member_list_all(
     w.write_i32(clan.ally_id);
     w.write_string(&clan.ally_name);
     w.write_i32(clan.ally_crest_id);
+    w.write_string(&ctx.ally_master_leader);
+    w.write_string(&ctx.ally_master);
+    w.write_string(&ctx.ally_clans);
     w.write_i32(i32::from(standing.at_war));
     w.write_i32(0); // territory castle id
-    w.write_i32(clan.members.len() as i32);
-    for m in &clan.members {
-        let online = objects.has_component::<crate::model::Player>(&m.char_id);
+    let members: Vec<_> = clan
+        .members
+        .iter()
+        .filter(|m| m.pledge_type == pledge_id)
+        .collect();
+    w.write_i32(members.len() as i32);
+    for m in members {
+        let player = objects.get_component::<crate::model::Player>(&m.char_id);
         w.write_string(&m.name);
         w.write_i32(m.level);
         w.write_i32(m.class_id);
-        w.write_i32(0); // sex
-        w.write_i32(0); // race
-        w.write_i32(if online { m.char_id } else { 0 });
-        w.write_i32(0);
-        w.write_u8(0);
+        // An offline member reads as 1/1, as in Java.
+        w.write_i32(player.map_or(1, |p| i32::from(p.is_female)));
+        w.write_i32(player.map_or(1, |p| p.race));
+        w.write_i32(if player.is_some() { m.char_id } else { 0 });
+        w.write_i32(i32::from(m.sponsor != 0));
+        // `getOnlineStatus`: 2 is an online member past the clan-bonus play
+        // time, which is not tracked here yet.
+        w.write_u8(u8::from(player.is_some()));
     }
     w.into_bytes()
 }
 
-/// Java `PledgeShowMemberListAll.sendAllTo(player)`: the roster, then an
-/// update for every member outside the main pledge so the client files them
-/// under their unit.
+/// Java `PledgeShowMemberListAll.sendAllTo(player)`: one roster per founded
+/// sub-unit, then the main clan's (sent with `isSubPledge` set, so its first
+/// field is 0).
 pub fn pledge_show_member_list_send_all(
     clan: &crate::model::clan::Clan,
     standing: PledgeStanding,
+    ctx: &PledgeRosterContext,
     objects: &crate::store::EntityStore,
 ) -> Vec<Vec<u8>> {
-    let mut out = vec![pledge_show_member_list_all(clan, standing, objects)];
-    out.extend(clan.members.iter().filter(|m| m.pledge_type != 0).map(|m| {
-        let online = objects.has_component::<crate::model::Player>(&m.char_id);
-        pledge_show_member_list_update(m, online)
-    }));
+    let mut units: Vec<_> = clan.sub_pledges.values().collect();
+    units.sort_by_key(|p| p.id);
+    let mut out: Vec<Vec<u8>> = units
+        .into_iter()
+        .map(|p| {
+            let leader = clan
+                .member(p.leader_id)
+                .map(|m| m.name.as_str())
+                .unwrap_or("");
+            pledge_show_member_list_all(clan, Some((p, leader)), false, standing, ctx, objects)
+        })
+        .collect();
+    out.push(pledge_show_member_list_all(
+        clan, None, true, standing, ctx, objects,
+    ));
     out
 }
 
@@ -141,22 +178,16 @@ pub fn pledge_show_member_list_update(m: &crate::model::clan::ClanMember, online
 }
 
 /// Port of `serverpackets/AskJoinPledge` — the clan-invite confirm dialog on
-/// the invited player's screen. Java appends the pledge-type int only when
-/// non-zero (the academy/sub-unit variant of the dialog).
-pub fn ask_join_pledge(
-    requestor_oid: i32,
-    requestor_name: &str,
-    pledge_type: i32,
-    pledge_name: &str,
-) -> Vec<u8> {
+/// the invited player's screen. Essence always ends it with a 0 and an empty
+/// string, whatever unit the invite is for.
+pub fn ask_join_pledge(requestor_oid: i32, requestor_name: &str, pledge_name: &str) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::ASK_JOIN_PLEDGE);
     w.write_i32(requestor_oid);
     w.write_string(requestor_name);
     w.write_string(pledge_name);
-    if pledge_type != 0 {
-        w.write_i32(pledge_type);
-    }
+    w.write_i32(0);
+    w.write_string("");
     w.into_bytes()
 }
 

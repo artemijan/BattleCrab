@@ -321,15 +321,9 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
         leader_client,
         server_packets::pledge_show_info_update(&clan, pledge_standing(world, clan_id)),
     );
-    send_to_client(
-        world,
-        leader_client,
-        server_packets::pledge_show_member_list_all(
-            &clan,
-            pledge_standing(world, clan_id),
-            &world.objects,
-        ),
-    );
+    for pkt in member_list_packets(world, &clan) {
+        send_to_client(world, leader_client, pkt);
+    }
     if let Some(m) = clan.member(leader_oid) {
         send_to_client(
             world,
@@ -599,11 +593,7 @@ pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) 
         m.level = level;
     }
     let clan = world.clans.get(&clan_id).expect("checked above");
-    for pkt in server_packets::pledge_show_member_list_send_all(
-        clan,
-        pledge_standing(world, clan_id),
-        &world.objects,
-    ) {
+    for pkt in member_list_packets(world, clan) {
         send_to_client(world, client_id, pkt);
     }
     notify_members(world, clan_id, object_id, true);
@@ -845,6 +835,39 @@ pub(crate) fn hideout_of(world: &World, clan_id: i32) -> i32 {
 }
 
 /// The residence and war fields every pledge window carries.
+/// Java `PledgeShowMemberListAll.sendAllTo`: every unit's roster for `clan`,
+/// with the alliance leader's names when it is in an alliance.
+pub(crate) fn member_list_packets(world: &World, clan: &Clan) -> Vec<Vec<u8>> {
+    let mut ctx = server_packets::PledgeRosterContext {
+        server_id: world.login.server_id.unwrap_or_default(),
+        ..Default::default()
+    };
+    // The ally id is the leader clan's id.
+    if let Some(leader_clan) = world.clans.get(&clan.ally_id)
+        && leader_clan.member(leader_clan.leader_id).is_some()
+    {
+        ctx.ally_master = leader_clan.name.clone();
+        ctx.ally_master_leader = leader_clan.leader_name().to_string();
+        let mut allies: Vec<&Clan> = alliance::ally_clan_ids(world, clan.ally_id)
+            .iter()
+            .filter_map(|id| world.clans.get(id))
+            .collect();
+        allies.sort_by_key(|c| c.id);
+        ctx.ally_clans = allies
+            .iter()
+            .map(|c| c.name.as_str())
+            .filter(|n| !n.eq_ignore_ascii_case(&ctx.ally_master))
+            .collect::<Vec<_>>()
+            .join(", ");
+    }
+    server_packets::pledge_show_member_list_send_all(
+        clan,
+        pledge_standing(world, clan.id),
+        &ctx,
+        &world.objects,
+    )
+}
+
 pub(crate) fn pledge_standing(world: &World, clan_id: i32) -> server_packets::PledgeStanding {
     server_packets::PledgeStanding {
         castle_id: world.clans.get(&clan_id).map_or(0, |c| c.castle_id),

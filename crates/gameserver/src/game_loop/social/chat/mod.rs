@@ -1057,7 +1057,7 @@ pub(crate) fn handle_request_item_link(world: &World, client_id: u32, body: &[u8
     if !world.published_items.contains_key(&object_id) {
         return;
     }
-    let Some((item, equipped)) = find_published_item(world, object_id) else {
+    let Some((owner, item, equipped)) = find_published_item(world, object_id) else {
         return;
     };
     let Some(template) = world.data.item_data.get(item.item_id) else {
@@ -1066,7 +1066,7 @@ pub(crate) fn handle_request_item_link(world: &World, client_id: u32, body: &[u8
     helpers::send_to_client(
         world,
         client_id,
-        crate::network::enter_world::ex_rp_item_link(&item, template, equipped),
+        crate::network::enter_world::ex_rp_item_link(Some(owner), &item, template, equipped),
     );
 }
 
@@ -1074,8 +1074,9 @@ pub(crate) fn handle_request_item_link(world: &World, client_id: u32, body: &[u8
 /// looked up live, so the reader sees its *current* state (enchant, count) and
 /// the link keeps working after a trade. Only inventories of loaded players
 /// are searched — an item whose owner logged off is gone from the world in
-/// Java too, and its `_published` flag died with the `Item` instance.
-fn find_published_item(world: &World, object_id: i32) -> Option<(ItemInstance, bool)> {
+/// Java too, and its `_published` flag died with the `Item` instance. Returns
+/// the owner too; an offline trader still counts as online in Java.
+fn find_published_item(world: &World, object_id: i32) -> Option<(i32, ItemInstance, bool)> {
     let owners = world
         .in_game_player_oids()
         .chain(world.offline_traders.keys().copied());
@@ -1085,7 +1086,7 @@ fn find_published_item(world: &World, object_id: i32) -> Option<(ItemInstance, b
         };
         if let Some(item) = inv.by_object_id(object_id) {
             let equipped = inv.paperdoll_slot_of(object_id).is_some();
-            return Some((*item, equipped));
+            return Some((owner, *item, equipped));
         }
     }
     None

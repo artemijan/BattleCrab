@@ -208,12 +208,7 @@ pub(crate) fn handle_request_join_pledge(world: &mut World, client_id: u32, body
     send_to_member(
         world,
         target_oid,
-        server_packets::ask_join_pledge(
-            player,
-            &player_name_or_empty(world, player),
-            pledge_type,
-            &clan_name,
-        ),
+        server_packets::ask_join_pledge(player, &player_name_or_empty(world, player), &clan_name),
     );
 }
 
@@ -397,11 +392,8 @@ pub(crate) fn add_clan_member(world: &mut World, clan_id: i32, player_oid: i32, 
         send_to_member(world, oid, count.clone());
     }
     // "this activates the clan tab on the new member".
-    for pkt in server_packets::pledge_show_member_list_send_all(
-        world.clans.get(&clan_id).expect("inserted above"),
-        super::pledge_standing(world, clan_id),
-        &world.objects,
-    ) {
+    for pkt in super::member_list_packets(world, world.clans.get(&clan_id).expect("inserted above"))
+    {
         send_to_member(world, player_oid, pkt);
     }
     crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);

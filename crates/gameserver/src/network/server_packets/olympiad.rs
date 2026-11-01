@@ -5,13 +5,14 @@ use commons::network::PacketWriter;
 
 use super::opcodes::EX;
 
-/// `ExOlympiadMode` (`EX_OLYMPIAD_MODE`, 0xFE:0x7D): `3` enters observer mode,
-/// `0` leaves it (the client swaps its HUD/camera).
-pub fn ex_olympiad_mode(mode: i32) -> Vec<u8> {
+/// `ExOlympiadMode` (`EX_OLYMPIAD_MODE`, 0xFE:0x7D): the `OlympiadMode`
+/// ordinal — 0 none, 1 blue side, 2 red side, 3 observer (the client swaps
+/// its HUD/camera).
+pub fn ex_olympiad_mode(mode: u8) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(EX);
     w.write_i16(0x7D);
-    w.write_i32(mode);
+    w.write_u8(mode);
     w.into_bytes()
 }
 
@@ -32,15 +33,14 @@ pub struct HeroListRow {
     pub name: String,
     pub class_id: i32,
     pub clan_name: String,
-    pub clan_crest: i32,
     pub ally_name: String,
-    pub ally_crest: i32,
     pub count: i32,
 }
 
 /// `ExHeroList` (`EX_HERO_LIST`, 0xFE:0x7A): the roll of currently-crowned
-/// heroes shown by the Monument of Heroes / Olympiad Manager.
-pub fn ex_hero_list(heroes: &[HeroListRow]) -> Vec<u8> {
+/// heroes shown by the Monument of Heroes / Olympiad Manager. Essence sends
+/// both crests as 0 and the server id after the count.
+pub fn ex_hero_list(heroes: &[HeroListRow], server_id: i32) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(EX);
     w.write_i16(0x7A);
@@ -49,11 +49,12 @@ pub fn ex_hero_list(heroes: &[HeroListRow]) -> Vec<u8> {
         w.write_string(&h.name);
         w.write_i32(h.class_id);
         w.write_string(&h.clan_name);
-        w.write_i32(h.clan_crest);
-        w.write_string(&h.ally_name);
-        w.write_i32(h.ally_crest);
-        w.write_i32(h.count);
         w.write_i32(0);
+        w.write_string(&h.ally_name);
+        w.write_i32(0);
+        w.write_i32(h.count);
+        w.write_i32(server_id);
+        w.write_u8(0);
     }
     w.into_bytes()
 }

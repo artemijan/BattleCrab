@@ -110,6 +110,7 @@ pub fn party_small_window_all(
         write_party_member(&mut w, m);
         w.write_u8(1); // unk
         w.write_i16(m.race as i16);
+        w.write_i32(0); // 228
         write_summons(&mut w, &m.summons);
     }
     w.into_bytes()
@@ -129,6 +130,7 @@ pub fn party_small_window_add(
     write_party_member(&mut w, member);
     w.write_u8(0);
     w.write_i16(member.race as i16);
+    w.write_i32(0); // 228
     w.into_bytes()
 }
 

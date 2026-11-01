@@ -26,7 +26,7 @@ pub fn delete_object(object_id: i32) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::DELETE_OBJECT);
     w.write_i32(object_id);
-    w.write_u8(0); // c2
+    w.write_u8(1); // c2: 1 makes a mounted object disappear rather than dismount
     w.into_bytes()
 }
 

@@ -10,11 +10,13 @@ use crate::data::item_data::template::ItemTemplate;
 use crate::model::inventory::ItemInstance;
 use crate::network::enter_world::write_item_entry;
 
-/// `SendTradeRequest` (0x70): a trade ask shown to the target, naming the sender.
-pub fn send_trade_request(sender_object_id: i32) -> Vec<u8> {
+/// `SendTradeRequest` (0x70): a trade ask shown to the target, naming the sender
+/// and their level.
+pub fn send_trade_request(sender_object_id: i32, sender_level: i32) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::SEND_TRADE_REQUEST);
     w.write_i32(sender_object_id);
+    w.write_i32(sender_level);
     w.into_bytes()
 }
 

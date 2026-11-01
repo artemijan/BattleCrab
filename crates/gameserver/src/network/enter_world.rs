@@ -358,10 +358,11 @@ pub fn ex_enchant_skill_info_detail(
     w.into_bytes()
 }
 
-/// `ExEnchantSkillResult` (0xFE 0xA8).
+/// `ExEnchantSkillResult` (0xFE 0xA8). Essence inverts the flag: its
+/// `STATIC_PACKET_TRUE` writes 0.
 pub fn ex_enchant_skill_result(success: bool) -> Vec<u8> {
     let mut w = ex(0xA8);
-    w.write_i32(success as i32);
+    w.write_i32(i32::from(!success));
     w.into_bytes()
 }
 
@@ -673,10 +674,18 @@ pub fn item_lists(inventory: &crate::model::inventory::Inventory, data: &GameDat
 
 /// `ExRpItemLink` (0x6D) — the answer to `RequestExRqItemLink`: the item row
 /// behind a shift-clicked chat link, so the client can pop its description
-/// window. Java's `ExRpItemLink` is an `AbstractItemPacket` whose entire body
-/// is one `writeItem`.
-pub fn ex_rp_item_link(item: &ItemInstance, template: &ItemTemplate, equipped: bool) -> Vec<u8> {
+/// window. Essence prefixes the `writeItem` with whether the owner is online,
+/// their object id (both 0 when not), and a 0 Java guesses is a chat color.
+pub fn ex_rp_item_link(
+    owner: Option<i32>,
+    item: &ItemInstance,
+    template: &ItemTemplate,
+    equipped: bool,
+) -> Vec<u8> {
     let mut w = ex(0x6D);
+    w.write_u8(u8::from(owner.is_some()));
+    w.write_i32(owner.unwrap_or(0));
+    w.write_i32(0);
     write_item_entry(&mut w, item, template, equipped);
     w.into_bytes()
 }
