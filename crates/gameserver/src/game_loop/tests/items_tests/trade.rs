@@ -363,7 +363,7 @@ fn trade_offers_follow_java_add_rules() {
     assert_eq!(r.read_i32(), Some(1));
     assert_eq!(r.read_i32(), Some(1));
     assert_eq!(r.read_i16(), Some(3), "a stack with some left is modified");
-    r.read_bytes(1 + 4 + 4 + 1);
+    r.read_bytes(2 + 4 + 4 + 1);
     assert_eq!(r.read_i64(), Some(6), "what is left in the bag");
     assert_eq!(
         out.iter()
@@ -868,7 +868,7 @@ fn buy_manage_window_lists_unique_available_items() {
     assert_eq!(r.read_u8().unwrap(), 2);
     assert_eq!(r.read_i32().unwrap(), 2, "spare sword + crystals");
     assert_eq!(r.read_i32().unwrap(), 2);
-    r.read_u8().unwrap(); // mask
+    r.read_i16().unwrap(); // mask
     let first_oid = r.read_i32().unwrap();
     assert!(
         first_oid == 9802 || first_oid == 9803,

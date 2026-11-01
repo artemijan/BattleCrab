@@ -26,18 +26,18 @@ fn ex(sub: i16) -> PacketWriter {
     w
 }
 
-/// `ItemListType.AUGMENT_BONUS` — the item carries two augmentation options.
-const ITEM_MASK_AUGMENT_BONUS: u8 = 0x01;
+/// `ItemListType.AUGMENT_BONUS` — the item carries three augmentation options.
+const ITEM_MASK_AUGMENT_BONUS: u16 = 0x01;
 /// `ItemListType.SOUL_CRYSTAL` — the item carries soul crystal options.
-const ITEM_MASK_SOUL_CRYSTAL: u8 = 0x10;
+const ITEM_MASK_SOUL_CRYSTAL: u16 = 0x08;
 
-/// `AbstractItemPacket.writeItem` (protocol 140), shared by `ItemList`,
-/// `InventoryUpdate` and every store/trade/warehouse list: mask, object id,
-/// item id, T1, count, type2, customType1, equipped, body part, enchant level,
-/// customType2, mana, time, available, two protocol-140 zero bytes, then the
-/// masked blocks. The augment and soul crystal blocks can be set today:
-/// elemental attributes, enchant options (`EnchantItemOptions.xml`, S10) and
-/// visual ids are not ported, so their bits stay clear.
+/// `AbstractItemPacket.writeItem` (Essence), shared by `ItemList`,
+/// `InventoryUpdate` and every store/trade/warehouse list: a short mask,
+/// object id, item id, T1, count, type2, customType1, equipped, body part, a
+/// short enchant level, mana, the protocol-270 zero byte, time, available, the
+/// short "locked", then the masked blocks. The augment and soul crystal blocks
+/// can be set today: elemental attributes, visual ids, pet evolve data and
+/// blessed items are not ported, so their bits stay clear.
 pub(crate) fn write_item_entry(
     w: &mut PacketWriter,
     item: &ItemInstance,
@@ -53,7 +53,7 @@ pub(crate) fn write_item_entry(
     if ensouled {
         mask |= ITEM_MASK_SOUL_CRYSTAL;
     }
-    w.write_u8(mask);
+    w.write_i16(mask as i16);
     w.write_i32(item.object_id);
     w.write_i32(item.item_id);
     w.write_u8(if equipped { 0xFF } else { 0 }); // T1
@@ -62,16 +62,16 @@ pub(crate) fn write_item_entry(
     w.write_u8(item.custom_type1 as u8);
     w.write_i16(equipped as i16);
     w.write_i64(template.body_part);
-    w.write_u8(item.enchant_level as u8);
-    w.write_u8(item.custom_type2 as u8);
-    w.write_i32(item.mana_left);
+    w.write_i16(item.enchant_level as i16);
+    w.write_i32(item.mana_left.max(0));
+    w.write_u8(0); // protocol 270
     w.write_i32(item.time);
     w.write_u8(1); // available
-    w.write_u8(0); // protocol 140
-    w.write_u8(0); // protocol 140
+    w.write_i16(0); // locked
     if augmented {
-        w.write_i32(item.augment_option1);
-        w.write_i32(item.augment_option2);
+        for option in item.augment_options() {
+            w.write_i32(option);
+        }
     }
     if ensouled {
         // `writeItemEnsoulOptions`: each list is Java's non-null entries in
@@ -1171,10 +1171,10 @@ mod tests {
             let mut w = PacketWriter::new();
             write_item_entry(&mut w, &item, &t, true);
             let bytes = w.into_bytes();
-            // Layout (byte offsets): mask@0(1) obj@1(4) item@5(4) T1@9(1)
-            // count@10(8) type2@18(1) ct1@19(1) equipped@20(2) bodypart@22(8) ...
-            let type2 = bytes[18];
-            let slot = i64::from_le_bytes(bytes[22..30].try_into().unwrap());
+            // Layout (byte offsets): mask@0(2) obj@2(4) item@6(4) T1@10(1)
+            // count@11(8) type2@19(1) ct1@20(1) equipped@21(2) bodypart@23(8) ...
+            let type2 = bytes[19];
+            let slot = i64::from_le_bytes(bytes[23..31].try_into().unwrap());
             assert_eq!(type2 as i32, exp_type2, "{label} type2");
             assert_eq!(slot as i32, exp_slot, "{label} body-part slot field");
         }

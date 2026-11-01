@@ -793,6 +793,13 @@ pub struct PlayerView<'a> {
     /// `false` from the entity-store-only [`Self::of`], which is why every
     /// packet builder must go through [`Self::of_world`].
     pub in_water: bool,
+    /// `character_variables` (Java `PlayerVariables`), for the stat-point
+    /// and elixir blocks; `None` on an entity that never loaded them.
+    pub variables: Option<&'a components::player::PlayerVariables>,
+    /// UserInfo's `_afkAnimation`: 100 for the leader of a castle-owning clan,
+    /// 101 for its members, else 0. Resolved by [`Self::of_world`], since
+    /// clans live on `World`.
+    pub afk_animation: i32,
 }
 
 impl<'a> PlayerView<'a> {
@@ -817,6 +824,8 @@ impl<'a> PlayerView<'a> {
             mods: objects.get_component::<StatModifiers>(&object_id)?,
             skills: objects.get_component::<SkillBook>(&object_id)?,
             cursed_weapon_level: 0,
+            variables: objects.get_component::<components::player::PlayerVariables>(&object_id),
+            afk_animation: 0,
         })
     }
 
@@ -838,6 +847,13 @@ impl<'a> PlayerView<'a> {
                 .unwrap_or(0);
         }
         v.in_water = crate::game_loop::space::position::is_in_water(world, object_id);
+        if world
+            .clans
+            .get(&v.p.clan_id)
+            .is_some_and(|c| c.castle_id > 0)
+        {
+            v.afk_animation = if v.p.clan_leader { 100 } else { 101 };
+        }
         Some(v)
     }
 }
@@ -862,6 +878,8 @@ impl PlayerData {
             mods: &self.stat_modifiers,
             skills: &self.skills,
             cursed_weapon_level: 0,
+            variables: Some(&self.variables),
+            afk_animation: 0,
         }
     }
 }

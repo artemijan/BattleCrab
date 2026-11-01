@@ -232,12 +232,12 @@ fn user_info_isgm_byte_reflects_access_level() {
     let (mut world, ..) = admin_world();
 
     // Offset to the isGM byte: opcode(1) + object_id(4) + init_size(4) +
-    // mask-count(2) + mask(3) + relation(4) + basic_info-len(2) +
+    // mask-count(2) + mask(4) + relation(4) + basic_info-len(2) +
     // name-len(2) + name(2·units) — the next byte is isGM.
     let isgm_byte = |world: &World, oid: i32, name: &str| -> u8 {
         let view = model::PlayerView::of(&world.objects, oid).unwrap();
         let pkt = crate::network::user_info::user_info(&view, &world.data, &world.cfg.character, 0);
-        let off = 1 + 4 + 4 + 2 + 3 + 4 + 2 + 2 + name.encode_utf16().count() * 2;
+        let off = 1 + 4 + 4 + 2 + 4 + 4 + 2 + 2 + name.encode_utf16().count() * 2;
         pkt[off]
     };
 

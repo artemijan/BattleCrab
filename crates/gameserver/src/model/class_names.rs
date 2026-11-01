@@ -31,6 +31,23 @@ pub fn is_root(class_id: i32) -> bool {
     row(class_id).is_some_and(|c| c.4.is_none())
 }
 
+/// `PlayerClass.level()`: how many parents sit above the class, 0 for a
+/// root. An unknown id counts as a root.
+pub fn level(class_id: i32) -> i32 {
+    match row(class_id).and_then(|c| c.4) {
+        Some(parent) => 1 + level(parent),
+        None => 0,
+    }
+}
+
+/// `PlayerClass.getRootClass().getId()`. An unknown id is its own root.
+pub fn root(class_id: i32) -> i32 {
+    match row(class_id).and_then(|c| c.4) {
+        Some(parent) => root(parent),
+        None => class_id,
+    }
+}
+
 /// Every root class id, in enum order.
 pub fn root_classes() -> impl Iterator<Item = i32> {
     CLASSES.iter().filter(|c| c.4.is_none()).map(|c| c.1)
@@ -220,5 +237,9 @@ mod tests {
         assert_eq!(race(208), Some(Race::Sylph));
         assert!(is_root(192) && !is_root(193));
         assert_eq!(root_classes().count(), 22);
+        // DUELIST ← GLADIATOR ← WARRIOR ← FIGHTER.
+        assert_eq!((level(88), root(88)), (3, 0));
+        assert_eq!((level(0), root(0)), (0, 0));
+        assert_eq!((level(193), root(193)), (1, 192));
     }
 }

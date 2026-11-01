@@ -510,7 +510,8 @@ fn hero_glow_survives_mount_for_gm_and_hero() {
                 .find(|p| p[0] == server_packets::opcodes::CHAR_INFO)
                 .unwrap(),
         );
-        assert_eq!((ui[ui_off], ci[ci_off]), (1, 1), "{oid}: glows on foot");
+        // UserInfo writes Essence's 2; CharInfo keeps its bool until G3.
+        assert_eq!((ui[ui_off], ci[ci_off]), (2, 1), "{oid}: glows on foot");
 
         // On the wyvern: the mount swaps speeds/collision, the glow stays.
         if is_gm {
@@ -547,7 +548,7 @@ fn hero_glow_survives_mount_for_gm_and_hero() {
         let (ui, ci) = drain_ob_and_own(own_rx, &mut ob_rx);
         assert_eq!(
             (ui[ui_off], ci[ci_off]),
-            (1, 1),
+            (2, 1),
             "{oid}: the glow byte is still set while mounted"
         );
 
@@ -570,7 +571,7 @@ fn hero_glow_survives_mount_for_gm_and_hero() {
         let (ui, ci) = drain_ob_and_own(own_rx, &mut ob_rx);
         assert_eq!(
             (ui[ui_off], ci[ci_off]),
-            (1, 1),
+            (2, 1),
             "{oid}: the glow byte survives the dismount"
         );
     }

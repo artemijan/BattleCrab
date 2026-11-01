@@ -1,18 +1,20 @@
-//! Port of `serverpackets/UserInfo` (protocol 140) — the masked, multi-block
-//! packet that tells the client everything about its own character. We send
-//! **all 23 `UserInfoType` blocks** (Java `new UserInfo(player)`), so the mask
-//! is `[0xFF, 0xFF, 0xFE]` (reversed bit order, see `masks`). LUC and CHA are
-//! written as 0: Essence has neither. The values Rust cannot fill yet are the
-//! ones whose systems are unported: item attributes, which leave the element
-//! blocks to the stat modifiers alone.
+//! Port of `serverpackets/UserInfo` (Essence, protocol 542) — the masked,
+//! multi-block packet that tells the client everything about its own
+//! character. We send **all 30 `UserInfoType` blocks** (Java `new
+//! UserInfo(player)`), so the mask is `[0xFF, 0xFF, 0xFF, 0xFC]` (reversed bit
+//! order, see `masks`). Essence writes the element blocks, fame and raid
+//! points as 0. The values Rust cannot fill yet are the ones whose systems are
+//! unported: the weapon-bonus and artifact-slot stats (E5's stat keys),
+//! elemental spirits and the ranking.
 
 use commons::network::PacketWriter;
 
 use crate::data::GameData;
 use crate::enums::UserInfoType;
+use crate::model::components::player::{ELIXIRS_AVAILABLE, STAT_POINT_KEYS};
 use crate::model::inventory::PaperdollSlot;
 use crate::model::stat_finalize::finalize;
-use crate::model::stats::Element;
+use crate::model::stats::Stat;
 use crate::network::masks::build_mask;
 use crate::network::server_packets::opcodes;
 
@@ -51,6 +53,8 @@ pub fn ex_user_info_abnormal_visual_effect(
 
 /// `CommonSkill.CRYSTALLIZE`.
 const CRYSTALLIZE_SKILL_ID: i32 = 248;
+/// `CommonSkill.CREATE_DWARVEN`, the skill behind `hasDwarvenCraft()`.
+const CREATE_DWARVEN_SKILL_ID: i32 = 172;
 
 pub fn user_info(
     v: &crate::model::PlayerView,
@@ -94,10 +98,8 @@ pub fn user_info(
     w.write_u8(OPCODE_USER_INFO);
     w.write_i32(p.object_id);
     w.write_i32(init_size);
-    // The mask-bit count: Salvation hardcodes 24 though `UserInfoType` still
-    // has 23 entries in three mask bytes.
-    w.write_i16(24);
-    w.write_bytes(&build_mask::<3>(
+    w.write_i16(30); // mask-bit count
+    w.write_bytes(&build_mask::<4>(
         UserInfoType::VALUES.iter().map(|t| t.mask()),
     ));
 
@@ -112,9 +114,10 @@ pub fn user_info(
     w.write_u8(p.is_gm(data) as u8); // isGM — enables the client's `//command` bar
     w.write_u8(p.race as u8);
     w.write_u8(p.is_female as u8);
-    w.write_i32(p.base_class_id); // root class id
+    w.write_i32(crate::model::class_names::root(p.base_class_id));
     w.write_i32(p.class_id);
-    w.write_u8(p.level as u8);
+    w.write_i32(p.level);
+    w.write_i32(p.class_id);
 
     // BASE_STATS
     w.write_i16(UserInfoType::BaseStats.block_length() as i16);
@@ -141,6 +144,7 @@ pub fn user_info(
     w.write_i64(p.sp);
     w.write_i64(p.exp);
     w.write_f64(p.exp_percent(data));
+    w.write_u8(0);
 
     // ENCHANTLEVEL — weapon enchant (R-hand) then Java's `getArmorMinEnchant()`:
     // the best enchant *floor* across the worn armor sets. The name reads
@@ -152,6 +156,9 @@ pub fn user_info(
         crate::game_loop::items::armor_sets::max_set_enchant_for(&data.armor_sets, inventory)
             .clamp(0, u8::MAX as i32) as u8,
     );
+    w.write_u8(0);
+    w.write_u8(0);
+    w.write_u8(0);
 
     // APPAREANCE (sic)
     w.write_i16(UserInfoType::Appearance.block_length() as i16);
@@ -159,22 +166,22 @@ pub fn user_info(
     w.write_i32(p.hair_color);
     w.write_i32(p.face);
     w.write_u8(1); // hair accessory enabled
+    // The Warg and Blood Rose lines count hair colours from the other end, as
+    // in `CharSelectionInfo`.
+    w.write_i32(if (247..=254).contains(&p.base_class_id) {
+        p.hair_color - 1
+    } else {
+        p.hair_color + 1
+    });
 
     // STATUS
     w.write_i16(UserInfoType::Status.block_length() as i16);
     w.write_u8(p.mount_type); // mount type (0 none, 1 strider, 2 wyvern, 3 wolf)
     w.write_u8(p.store_type); // private store type
-    // Java: `getCrystallizeGrade() != ItemGrade.NONE`. The grade is set by the
-    // `Crystallize` effect of the passive skill 248, every level of which
-    // grants one, so it is "knows Crystallize".
-    let can_crystallize = skills
-        .0
-        .get(&CRYSTALLIZE_SKILL_ID)
-        .is_some_and(|&lvl| lvl > 0);
-    w.write_u8(can_crystallize as u8);
-    // `getAbilityPoints() - getAbilityPointsUsed()`: one point per level past
-    // 84. Nothing spends them yet, so the used count is Java's default 0.
-    w.write_u8((p.level - 84).max(0) as u8);
+    // Java: `hasDwarvenCraft() || getSkillLevel(248) > 0`.
+    let knows = |id| skills.0.get(&id).is_some_and(|&lvl| lvl > 0);
+    w.write_u8((knows(CREATE_DWARVEN_SKILL_ID) || knows(CRYSTALLIZE_SKILL_ID)) as u8);
+    w.write_u8(0);
 
     // STATS — the finalized combat stats.
     //
@@ -185,26 +192,29 @@ pub fn user_info(
     w.write_i16(UserInfoType::Stats.block_length() as i16);
     let armed = inventory.paperdoll_item_id(PaperdollSlot::RHand) != 0;
     w.write_i16(if armed { 40 } else { 20 });
-    w.write_i32(combat.p_atk as i32);
+    w.write_i64(combat.p_atk as i64);
     w.write_i32(combat.p_atk_spd);
     w.write_i32(combat.p_def as i32);
     w.write_i32(combat.evasion);
     w.write_i32(combat.accuracy);
     w.write_i32(combat.crit_hit as i32);
-    w.write_i32(combat.m_atk as i32);
+    w.write_i64(combat.m_atk as i64);
     w.write_i32(combat.m_atk_spd);
     w.write_i32(combat.p_atk_spd); // atk speed - 1 (client quirk)
     w.write_i32(combat.magic_evasion);
     w.write_i32(combat.m_def as i32);
     w.write_i32(combat.magic_accuracy);
     w.write_i32(combat.m_crit_hit as i32);
+    // `getWeaponBonusPAtk()`/`getWeaponBonusMAtk()`: their stat keys arrive
+    // with E5, so nothing raises them yet.
+    w.write_i32(0);
+    w.write_i32(0);
+    w.write_i32(combat.p_skill_crit_rate as i32); // getPSkillCriticalRate
 
-    // ELEMENTALS — `getDefenseElementValue` for the six attributes in client
-    // order. Players have no template base, and no item attributes are ported,
-    // so the value is the stat modifiers alone.
+    // ELEMENTALS — Essence writes six zeros.
     w.write_i16(UserInfoType::Elementals.block_length() as i16);
-    for element in Element::ALL {
-        w.write_i16(finalize(v.mods, element.attribute_stat(true), 0.0) as i32 as i16);
+    for _ in 0..6 {
+        w.write_i16(0);
     }
 
     // POSITION
@@ -243,22 +253,10 @@ pub fn user_info(
     w.write_f64(collision.radius);
     w.write_f64(collision.height);
 
-    // ATK_ELEMENTAL — `CreatureStat.getAttackElement`: the weapon's own
-    // attribute (none are ported), else the first attribute whose power is the
-    // strictly highest above 0; NONE (client id -2) when there is none.
+    // ATK_ELEMENTAL — Essence writes zeros.
     w.write_i16(UserInfoType::AtkElemental.block_length() as i16);
-    let (attack_element, attack_value) = Element::ALL
-        .iter()
-        .map(|&el| (el, finalize(v.mods, el.attribute_stat(false), 0.0) as i32))
-        .fold((None, 0), |(best, top), (el, value)| {
-            if value > top {
-                (Some(el), value)
-            } else {
-                (best, top)
-            }
-        });
-    w.write_u8(attack_element.map_or(-2i8, |el| el.index() as i8) as u8);
-    w.write_i16(attack_value as i16);
+    w.write_u8(0);
+    w.write_i16(0);
 
     // CLAN (+ title*2). The large crest is mirrored onto the player at
     // enter-world (and on every crest change), because this builder has no
@@ -280,25 +278,30 @@ pub fn user_info(
     w.write_u8(v.pvp_flag); // pvp flag
     w.write_i32(p.reputation);
     w.write_u8(p.is_noble as u8); // noble (Java isNoble) — the nobless sparkle
-    w.write_u8(p.hero_aura as u8); // hero (isHero || (isGM && GMHeroAura))
+    // hero (isHero || (isGM && GMHeroAura)): 2 lights the glow.
+    w.write_u8(if p.hero_aura { 2 } else { 0 });
     w.write_u8(p.pledge_class); // clan rank → on-head crown (calculatePledgeClass)
     w.write_i32(p.pk_kills);
     w.write_i32(p.pvp_kills);
     w.write_i16(p.rec_left as i16); // recom left
     w.write_i16(p.rec_have as i16); // recom have
+    w.write_i32(v.afk_animation);
+    w.write_i32(0);
+    w.write_i32(0);
 
     // VITA_FAME
     w.write_i16(UserInfoType::VitaFame.block_length() as i16);
     w.write_i32(p.vitality_points);
     w.write_u8(0); // vita bonus
-    w.write_i32(p.fame);
-    w.write_i32(p.raidboss_points);
+    w.write_i32(0); // fame: Essence writes 0
+    w.write_i32(0); // raid points: Essence writes 0
+    w.write_u8(0);
+    w.write_i16(0); // henna seal engraving gauge
+    w.write_u8(0);
 
-    // SLOTS, 11 bytes in protocol 140 (the init size above still counts
-    // `UserInfoType`'s 9, as Java's does). Byte 3 is the team aura
-    // (`//setteam`).
+    // SLOTS. Byte 3 is the team aura (`//setteam`).
     let open = crate::model::inventory::OpenSlots::of_player(p.entered_world, v.mods);
-    w.write_i16(11);
+    w.write_i16(UserInfoType::Slots.block_length() as i16);
     w.write_u8(open.talisman as u8);
     w.write_u8(open.brooch_jewel as u8);
     w.write_u8(p.team);
@@ -307,6 +310,10 @@ pub fn user_info(
     // gets a flag for it and a count of the rest.
     w.write_u8(u8::from(open.agathion > 0));
     w.write_u8(open.agathion.saturating_sub(1) as u8);
+    // `getArtifactSlots()`: 21 before EnterWorld, then `Stat.ARTIFACT_SLOTS`,
+    // whose key arrives with E5.
+    w.write_u8(if p.entered_world { 0 } else { 21 });
+    w.write_i32(0);
 
     // MOVEMENTS
     w.write_i16(UserInfoType::Movements.block_length() as i16);
@@ -327,15 +334,16 @@ pub fn user_info(
     // INVENTORY_LIMIT
     w.write_i16(UserInfoType::InventoryLimit.block_length() as i16);
     w.write_i16(0);
-    w.write_i16(0);
-    w.write_i16(crate::model::stat_finalize::finalize(
+    w.write_i32(finalize(
         v.mods,
-        crate::model::stats::Stat::InventoryNormal,
+        Stat::InventoryNormal,
         cfg.inventory_limit_for(p.race, p.is_gm(data)) as f64,
-    ) as i16);
+    ) as i32);
     // Java: `isCursedWeaponEquipped() ? getLevel(cursedWeaponEquippedId) : 0` —
     // the wielder's stage, which is what colours the name in the client.
     w.write_u8(v.cursed_weapon_level);
+    w.write_i32(0);
+    w.write_i32(0);
 
     // TRUE_HERO — Java `isTrueHero() ? 100 : 0`, a hero flag of its own
     // (`//settruehero`), independent of the SOCIAL glow byte above.
@@ -343,6 +351,60 @@ pub fn user_info(
     w.write_i32(0);
     w.write_i16(0);
     w.write_u8(if p.true_hero { 100 } else { 0 });
+
+    // ATT_SPIRITS — fire, water, wind, earth attack then defence. Elemental
+    // spirits are not ported, so all eight are 0.
+    w.write_i16(UserInfoType::AttSpirits.block_length() as i16);
+    for _ in 0..8 {
+        w.write_i32(0);
+    }
+
+    // RANKING — 1 for the global #1, 2 for a race #1. `RankManager` is not
+    // ported.
+    w.write_i16(UserInfoType::Ranking.block_length() as i16);
+    w.write_i32(0);
+
+    // STAT_POINTS — the usable points (one per level past 75, plus the
+    // elixirs), then the points spent per stat, twice.
+    let var = |key| v.variables.map_or(0, |vars| vars.get_int(key, 0));
+    let spent = STAT_POINT_KEYS.map(var);
+    let elixirs = var(ELIXIRS_AVAILABLE);
+    w.write_i16(UserInfoType::StatPoints.block_length() as i16);
+    w.write_i16(if p.level < 76 {
+        0
+    } else {
+        p.level - 75 + elixirs
+    } as i16);
+    for _ in 0..2 {
+        for points in spent {
+            w.write_i16(points as i16);
+        }
+    }
+
+    // STAT_ABILITIES — each stat less the class template's base and the spent
+    // points, then two zeros.
+    let template = data.player_templates.get(p.class_id);
+    let template_base = template.map_or([0; 6], |t| {
+        [
+            t.base_str, t.base_dex, t.base_con, t.base_int, t.base_wit, t.base_men,
+        ]
+    });
+    let current = [base.str_, base.dex, base.con, base.int_, base.wit, base.men];
+    w.write_i16(UserInfoType::StatAbilities.block_length() as i16);
+    for i in 0..6 {
+        w.write_i16((current[i] - template_base[i] - spent[i]) as i16);
+    }
+    w.write_i16(0);
+    w.write_i16(0);
+
+    // ELIXIR_USED — no length prefix.
+    w.write_i16(elixirs as i16);
+    w.write_i16(0);
+
+    // VANGUARD_MOUNT — no length prefix: the class tier + 1.
+    w.write_u8((crate::model::class_names::level(p.class_id) + 1) as u8);
+
+    // UNK_414 is in the mask and the size, but Java writes nothing for it.
 
     w.into_bytes()
 }

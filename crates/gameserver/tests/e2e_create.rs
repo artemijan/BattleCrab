@@ -535,17 +535,19 @@ async fn every_starting_class_creates_and_enters_the_world() {
         let ui = g.recv().await;
         assert_eq!(ui[0], 0x32, "class {class_id}: UserInfo");
 
-        // RELATION (4) then BASIC_INFO: len, name, gm, race, sex, base class,
-        // class, level; then BASE_STATS: len and eight shorts, LUC/CHA last (0).
+        // The 4-byte mask, RELATION (4), then BASIC_INFO: len, name, gm, race,
+        // sex, root class, class, level, class again; then BASE_STATS: len and
+        // eight shorts, LUC/CHA last (0).
         let short = |p: usize| i16::from_le_bytes([ui[p], ui[p + 1]]);
-        let basic = 18;
+        let basic = 19;
         let name_units = short(basic + 2) as usize;
         let p = basic + 4 + name_units * 2;
         assert_eq!(i32::from(ui[p + 1]), race, "class {class_id}: race");
         assert_eq!(ui[p + 2] != 0, female, "class {class_id}: sex");
         let class = |o: usize| i32::from_le_bytes(ui[p + o..p + o + 4].try_into().unwrap());
         assert_eq!((class(3), class(7)), (class_id, class_id));
-        assert_eq!(ui[p + 11], 1, "class {class_id}: level 1");
+        assert_eq!(class(11), 1, "class {class_id}: level 1");
+        assert_eq!(class(15), class_id, "class {class_id}: the class again");
         let stats = basic + short(basic) as usize;
         assert_eq!(
             (short(stats + 14), short(stats + 16)),

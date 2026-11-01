@@ -59,7 +59,7 @@ fn request_item_list_sends_both_phases_of_both_lists() {
     assert_eq!(r.read_u8(), Some(2));
     assert_eq!(r.read_i32(), Some(2));
     assert_eq!(r.read_i32(), Some(2));
-    r.read_bytes(2 * 43);
+    r.read_bytes(2 * 45);
     assert_eq!(r.read_i16(), Some(0));
     assert_eq!(r.remaining(), 0);
 
@@ -73,7 +73,7 @@ fn request_item_list_sends_both_phases_of_both_lists() {
             assert_eq!(r.read_i16(), Some(0));
         }
         assert_eq!(r.read_i32(), Some(1));
-        r.read_bytes(5);
+        r.read_bytes(6); // mask, object id
         assert_eq!(r.read_i32(), Some(quest_item));
     }
 
@@ -84,7 +84,7 @@ fn request_item_list_sends_both_phases_of_both_lists() {
 }
 
 /// `InventoryUpdate` is `byte 0, int 0, int n`, and an augmented item sets the
-/// augment mask bit and writes both options.
+/// augment mask bit and writes all three options.
 #[test]
 fn inventory_update_header_and_augment_block() {
     let (mut world, mut rx, _) = bag();
@@ -93,7 +93,7 @@ fn inventory_update_header_and_augment_block() {
         .objects
         .get_component_mut::<crate::model::inventory::Inventory>(&9900)
         .unwrap()
-        .set_augmentation(sword, 0, [111, 222, 0]);
+        .set_augmentation(sword, 0, [111, 222, 333]);
     let changes = inventory::modified_changes(&world, 9900, &[sword]);
     inventory::send_inventory_update(&world, 9900, changes);
     let out = drain(&mut rx);
@@ -107,9 +107,10 @@ fn inventory_update_header_and_augment_block() {
     assert_eq!(r.read_i32(), Some(0));
     assert_eq!(r.read_i32(), Some(1));
     assert_eq!(r.read_i16(), Some(2), "modified");
-    assert_eq!(r.read_u8(), Some(1), "AUGMENT_BONUS");
-    r.read_bytes(42); // the fixed fields and the two protocol-140 bytes
+    assert_eq!(r.read_i16(), Some(1), "AUGMENT_BONUS");
+    r.read_bytes(43); // the fixed fields through the short "locked"
     assert_eq!(r.read_i32(), Some(111));
     assert_eq!(r.read_i32(), Some(222));
+    assert_eq!(r.read_i32(), Some(333));
     assert_eq!(r.remaining(), 0);
 }

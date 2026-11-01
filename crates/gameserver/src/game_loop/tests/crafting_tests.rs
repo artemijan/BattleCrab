@@ -464,9 +464,9 @@ fn enlarge_slot_expand_dwarven_craft_raises_recipe_limit() {
     );
 }
 
-/// The `UserInfo` STATUS block's third byte is Salvation's
-/// `getCrystallizeGrade() != ItemGrade.NONE`: Crystallize (248) sets it, and
-/// Create Item (172), which Interlude also counted, no longer does.
+/// The `UserInfo` STATUS block's third byte is Essence's
+/// `hasDwarvenCraft() || getSkillLevel(248) > 0`: Create Item (172) and
+/// Crystallize (248) each set it.
 ///
 /// Rather than hard-code a byte offset into a block-structured packet, this
 /// builds the same `UserInfo` twice and compares.
@@ -479,7 +479,7 @@ fn user_info_advertises_crystallize() {
         crate::network::user_info::user_info(&v, &world.data, &world.cfg.character, 0)
     };
 
-    for (skill_id, flips) in [(248, true), (172, false)] {
+    for skill_id in [248, 172] {
         let (mut world, ..) = cast_test_world();
         let _rx = ingame_caster(&mut world, 1, OID, 0, 0);
         let before = build(&world);
@@ -496,26 +496,19 @@ fn user_info_advertises_crystallize() {
         let diffs: Vec<usize> = (0..before.len())
             .filter(|&i| before[i] != after[i])
             .collect();
-        if flips {
-            assert_eq!(
-                diffs.len(),
-                1,
-                "skill {skill_id} flips one byte, got {diffs:?}"
-            );
-            assert_eq!((before[diffs[0]], after[diffs[0]]), (0, 1));
-        } else {
-            assert!(
-                diffs.is_empty(),
-                "skill {skill_id} changes nothing, got {diffs:?}"
-            );
-        }
+        assert_eq!(
+            diffs.len(),
+            1,
+            "skill {skill_id} flips one byte, got {diffs:?}"
+        );
+        assert_eq!((before[diffs[0]], after[diffs[0]]), (0, 1));
     }
 }
 
-/// Three more `UserInfo` fields that were hard-coded 0 while the state backing
-/// them existed: the **large clan crest** (mirrored onto the player like the
-/// small one, because the builder cannot reach `World.clans`), the **raid-boss
-/// points**, and the **cursed-weapon stage** that colours a wielder's name.
+/// Three `UserInfo` fields backed by player state: the **large clan crest**
+/// (mirrored onto the player like the small one, because the builder cannot
+/// reach `World.clans`), the **raid-boss points**, which Essence writes as 0,
+/// and the **cursed-weapon stage** that colours a wielder's name.
 ///
 /// Same diff technique as the craft byte — build the packet twice and compare —
 /// so no byte offsets are baked in.
@@ -558,7 +551,10 @@ fn user_info_carries_the_crest_raid_points_and_cursed_stage() {
         .get_component_mut::<Player>(&OID)
         .unwrap()
         .raidboss_points = 0x1112_1314;
-    assert_eq!(one_byte_diff(&before, &build(&world)).len(), 4);
+    assert!(
+        one_byte_diff(&before, &build(&world)).is_empty(),
+        "Essence writes the raid points as 0"
+    );
 
     // --- the cursed-weapon stage ---
     let (mut world, ..) = cast_test_world();

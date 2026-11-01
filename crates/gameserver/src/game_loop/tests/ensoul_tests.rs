@@ -127,7 +127,7 @@ fn the_load_drops_what_java_would_not_restore() {
     );
 }
 
-/// The item block sets `SOUL_CRYSTAL` (0x10) and appends the two lists, each
+/// The item block sets `SOUL_CRYSTAL` (0x08) and appends the two lists, each
 /// a count byte then the ids — empty slots skipped, not written as 0.
 #[test]
 fn the_item_block_carries_the_soul_crystal_lists() {
@@ -140,7 +140,7 @@ fn the_item_block_carries_the_soul_crystal_lists() {
     let mut w = PacketWriter::new();
     crate::network::enter_world::write_item_entry(&mut w, item, template, false);
     let bytes = w.into_bytes();
-    assert_eq!(bytes[0], 0x10, "mask");
+    assert_eq!(&bytes[..2], &[0x08, 0], "mask");
     let mut tail = vec![1u8];
     tail.extend_from_slice(&MIGHT.to_le_bytes());
     tail.push(1);
@@ -153,10 +153,10 @@ fn the_item_block_carries_the_soul_crystal_lists() {
     let mut w = PacketWriter::new();
     crate::network::enter_world::write_item_entry(&mut w, &plain, template, false);
     let bytes = w.into_bytes();
-    assert_eq!(bytes[0], 0, "no mask bit and no trailing lists");
+    assert_eq!(&bytes[..2], &[0, 0], "no mask bit and no trailing lists");
     assert_eq!(
         bytes.len(),
-        1 + 4 + 4 + 1 + 8 + 1 + 1 + 2 + 8 + 1 + 1 + 4 + 4 + 1 + 1 + 1
+        2 + 4 + 4 + 1 + 8 + 1 + 1 + 2 + 8 + 2 + 4 + 1 + 4 + 1 + 2
     );
 }
 

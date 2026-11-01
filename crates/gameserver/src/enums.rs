@@ -241,7 +241,7 @@ impl InventorySlot {
     }
 }
 
-/// Port of `enums/UserInfoType` — the 23 `UserInfo` blocks: component bit
+/// Port of `enums/UserInfoType` — the 30 `UserInfo` blocks: component bit
 /// (declaration order = `getMask()`) and fixed block length. `BasicInfo` and
 /// `Clan` additionally carry `name.len()*2` / `title.len()*2` bytes.
 ///
@@ -275,6 +275,13 @@ pub enum UserInfoType {
     Color,
     InventoryLimit,
     TrueHero,
+    AttSpirits,
+    Ranking,
+    StatPoints,
+    StatAbilities,
+    ElixirUsed,
+    VanguardMount,
+    Unk414,
 }
 
 impl UserInfoType {
@@ -283,14 +290,14 @@ impl UserInfoType {
     pub fn block_length(self) -> i32 {
         match self {
             Self::Relation => 4,
-            Self::BasicInfo => 16,
+            Self::BasicInfo => 23,
             Self::BaseStats => 18,
             Self::MaxHpCpMp => 14,
-            Self::CurrentHpMpCpExpSp => 38,
-            Self::EnchantLevel => 4,
-            Self::Appearance => 15,
+            Self::CurrentHpMpCpExpSp => 39,
+            Self::EnchantLevel => 7,
+            Self::Appearance => 19,
             Self::Status => 6,
-            Self::Stats => 56,
+            Self::Stats => 76,
             Self::Elementals => 14,
             Self::Position => 18,
             Self::Speed => 18,
@@ -298,13 +305,19 @@ impl UserInfoType {
             Self::ColRadiusHeight => 18,
             Self::AtkElemental => 5,
             Self::Clan => 32,
-            Self::Social => 22,
-            Self::VitaFame => 15,
-            Self::Slots => 9,
+            Self::Social => 34,
+            Self::VitaFame => 19,
+            Self::Slots => 16,
             Self::Movements => 4,
             Self::Color => 10,
-            Self::InventoryLimit => 9,
+            Self::InventoryLimit => 17,
             Self::TrueHero => 9,
+            Self::AttSpirits => 34,
+            Self::Ranking => 6,
+            Self::StatPoints => 28,
+            Self::StatAbilities => 18,
+            // The last three write no length prefix; Java counts each as 1.
+            Self::ElixirUsed | Self::VanguardMount | Self::Unk414 => 1,
         }
     }
 }
@@ -567,12 +580,13 @@ mod tests {
         assert_eq!(InventorySlot::BroochJewel6.mask(), 37);
         assert_eq!(InventorySlot::Artifact21.mask(), 59);
 
-        assert_eq!(UserInfoType::VALUES.len(), 23);
+        assert_eq!(UserInfoType::VALUES.len(), 30);
         for (i, block) in UserInfoType::VALUES.iter().enumerate() {
             assert_eq!(block.mask(), i, "{block:?}");
         }
         assert_eq!(UserInfoType::Relation.mask(), 0);
         assert_eq!(UserInfoType::TrueHero.mask(), 22);
+        assert_eq!(UserInfoType::Unk414.mask(), 0x1D);
     }
 
     /// `Race`'s ordinal is the wire value and the stored `Player.race` byte;
