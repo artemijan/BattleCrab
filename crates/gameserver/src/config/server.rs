@@ -235,8 +235,24 @@ fn parse_server_type(types: &str) -> i32 {
             "world" => 0x100,
             "new" => 0x200,
             "classic" => 0x400,
+            "essence" => 0x1000,
+            "eva" => 0x2000,
             _ => 0,
         };
     }
     server_type
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The dist advertises itself as an Essence server speaking protocol 542.
+    #[test]
+    fn the_dist_is_an_essence_542_server() {
+        let c = ServerConfig::load_from(crate::data::DIST_GAME);
+        assert_eq!(c.server_list_type, 0x1000, "ServerListType = Essence");
+        assert_eq!(c.protocol_list, vec![542], "AllowedProtocolRevisions");
+        assert_eq!(parse_server_type("Classic, Eva"), 0x2400);
+    }
 }
