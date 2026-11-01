@@ -448,8 +448,8 @@ fn chest_drop_template(world: &World, npc_oid: i32, t: &NpcTemplate) -> Option<N
 struct DropCtx {
     killer_level: i32,
     victim_level: i32,
-    adena_gap_chance: f64,
-    item_gap_chance: f64,
+    adena_max_level_difference: i32,
+    item_max_level_difference: i32,
     /// `victim.isRaid() ? DROP_MAX_OCCURRENCES_RAIDBOSS : DROP_MAX_OCCURRENCES_NORMAL`
     /// — **per list**: Java gives the grouped and ungrouped passes a counter
     /// each, so a template carrying both can pay out two random drops.
@@ -469,12 +469,15 @@ struct DropCtx {
 }
 
 impl DropCtx {
-    fn gap_chance(&self, item_id: i32) -> f64 {
-        if item_id == ADENA_ID {
-            self.adena_gap_chance
+    /// "prevent to drop item if level of monster lower then level of player
+    /// by [Config]" — a hard cutoff on `killerLevel - victimLevel`, no roll.
+    fn level_gap_blocks(&self, item_id: i32) -> bool {
+        let max = if item_id == ADENA_ID {
+            self.adena_max_level_difference
         } else {
-            self.item_gap_chance
-        }
+            self.item_max_level_difference
+        };
+        self.killer_level - self.victim_level > max
     }
 }
 
@@ -664,7 +667,7 @@ fn calculate_group_drops(world: &mut World, t: &NpcTemplate, ctx: &DropCtx) -> V
                 }
                 let group_item_chance = total_chance * (group.chance / 100.0) * rate_chance;
                 budget.make_room(group_item_chance, rate_chance == 1.0);
-                if world.roll_f64() * 100.0 > ctx.gap_chance(drop.item_id) {
+                if ctx.level_gap_blocks(drop.item_id) {
                     continue;
                 }
                 if world.roll_f64() * 100.0 >= group_item_chance {
@@ -721,7 +724,7 @@ fn calculate_ungrouped_drops(
     if ctx.occurrences > 0 {
         for drop in list {
             budget.make_room(drop.chance, true);
-            if world.roll_f64() * 100.0 > ctx.gap_chance(drop.item_id) {
+            if ctx.level_gap_blocks(drop.item_id) {
                 continue;
             }
             let rate_chance = if spoil {
@@ -819,28 +822,13 @@ fn drop_ctx(
         .objects
         .get_component::<Player>(&killer_oid)
         .map(|p| p.level)?;
-    let level_diff = (t.level - killer_level) as f64;
     let r = &world.cfg.rates;
-    let adena_gap_chance = formulas::progression::map_range(
-        level_diff,
-        -(r.drop_adena_max_level_difference as f64),
-        -(r.drop_adena_min_level_difference as f64),
-        r.drop_adena_min_level_gap_chance,
-        100.0,
-    );
-    let item_gap_chance = formulas::progression::map_range(
-        level_diff,
-        -(r.drop_item_max_level_difference as f64),
-        -(r.drop_item_min_level_difference as f64),
-        r.drop_item_min_level_gap_chance,
-        100.0,
-    );
     let is_raid = t.is_raid();
     let ctx = DropCtx {
         killer_level,
         victim_level: t.level,
-        adena_gap_chance,
-        item_gap_chance,
+        adena_max_level_difference: r.drop_adena_max_level_lowest_difference,
+        item_max_level_difference: r.drop_item_max_level_lowest_difference,
         occurrences: if is_raid {
             r.drop_max_occurrences_raidboss
         } else {

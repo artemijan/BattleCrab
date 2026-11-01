@@ -18,13 +18,6 @@ pub fn exp_sp_level_gap_multiplier(attacker_level: i32, npc_level: i32) -> f64 {
     }
 }
 
-/// `Util.map(value, min, max, targetMin, targetMax)` with the clamping Java's
-/// `constrain` performs first — used by the drop level-gap chances.
-pub fn map_range(value: f64, from_min: f64, from_max: f64, to_min: f64, to_max: f64) -> f64 {
-    let value = value.clamp(from_min.min(from_max), from_min.max(from_max));
-    (value - from_min) * (to_max - to_min) / (from_max - from_min) + to_min
-}
-
 /// `Formulas.calcAtkBreak`. `men_bonus` is the target's `BaseStat.MEN` bonus;
 /// `roll` is `Rnd.get(100)`. `cancel_add`/`cancel_mul` are the target's
 /// `Stat.ATTACK_CANCEL` modifiers (Java `getStat().getValue(ATTACK_CANCEL,
@@ -136,22 +129,6 @@ mod tests {
         assert_eq!(exp_sp_level_gap_multiplier(13, 10), 0.97);
         assert_eq!(exp_sp_level_gap_multiplier(19, 10), 0.08);
         assert_eq!(exp_sp_level_gap_multiplier(40, 10), 0.05);
-    }
-
-    /// `Util.map` with constrain: the drop level-gap scaling from 100% at
-    /// −min to the floor at −max, clamped outside.
-    #[test]
-    fn map_range_matches_util_map() {
-        assert!((map_range(-8.0, -15.0, -8.0, 10.0, 100.0) - 100.0).abs() < 1e-9);
-        assert!((map_range(-15.0, -15.0, -8.0, 10.0, 100.0) - 10.0).abs() < 1e-9);
-        assert!(
-            (map_range(-20.0, -15.0, -8.0, 10.0, 100.0) - 10.0).abs() < 1e-9,
-            "clamped below"
-        );
-        assert!(
-            (map_range(3.0, -15.0, -8.0, 10.0, 100.0) - 100.0).abs() < 1e-9,
-            "clamped above"
-        );
     }
 
     /// Neutral MEN (bonus 1.0): rate = 15 + √(13·dmg), clamped to [1, 99].

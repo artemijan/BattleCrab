@@ -60,10 +60,10 @@ pub struct RatesConfig {
     /// `DropMaxOccurrencesRaidboss` — how many times one raid-boss drop group
     /// may roll. 1 here.
     pub drop_max_occurrences_raidboss: i32,
-    /// `EventItemMaxLevelDifference` — the level gap past which an event drop
-    /// is withheld. **9**, the one non-neutral value in this block, and inert
-    /// only because no event drop is configured.
-    pub event_item_max_level_difference: i32,
+    /// `EventItemMaxLevelLowestDifference` — how many levels a killer may be
+    /// above the monster and still get an event drop. **14**, inert only
+    /// because no event drop is configured.
+    pub event_item_max_level_lowest_difference: i32,
     /// `BossDropEnable` — **False**; with it off the three keys below never
     /// apply. They describe an extra drop injected into every boss in a level
     /// band at `NpcData` load.
@@ -126,14 +126,11 @@ pub struct RatesConfig {
     pub rate_quest_reward_xp: f64,
     pub rate_quest_reward_sp: f64,
 
-    /// The level-gap gates: full drop chance while `mobLevel - playerLevel >=
-    /// -minDiff`, scaling linearly down to `minGapChance`% at `-maxDiff`.
-    pub drop_adena_min_level_difference: i32,
-    pub drop_adena_max_level_difference: i32,
-    pub drop_adena_min_level_gap_chance: f64,
-    pub drop_item_min_level_difference: i32,
-    pub drop_item_max_level_difference: i32,
-    pub drop_item_min_level_gap_chance: f64,
+    /// `DropAdenaMaxLevelLowestDifference` / `DropItemMaxLevelLowestDifference`
+    /// — the level-gap cutoffs: a line drops nothing once
+    /// `killerLevel - mobLevel` exceeds them. Both **14**.
+    pub drop_adena_max_level_lowest_difference: i32,
+    pub drop_item_max_level_lowest_difference: i32,
 
     /// `RateVitalityExpMultiplier` — the exp/sp multiplier a player with any
     /// vitality points left earns (**2** on this dist).
@@ -199,11 +196,11 @@ impl Default for RatesConfig {
             herb_drop_amount_multiplier: 1.0,
             herb_drop_chance_multiplier: 1.0,
             drop_max_occurrences_raidboss: 1,
-            event_item_max_level_difference: 9,
+            event_item_max_level_lowest_difference: 14,
             boss_drop_enable: false,
             boss_drop_min_level: 40,
             boss_drop_max_level: 999,
-            boss_drop_list: vec![(4356, 1, 2, 100.0)],
+            boss_drop_list: vec![(71856, 1, 2, 100.0)],
             pet_food_rate: 1,
             rate_drop_manor: 1,
             rate_party_xp: 1.0,
@@ -222,12 +219,8 @@ impl Default for RatesConfig {
             rate_quest_reward_adena: 1.0,
             rate_quest_reward_xp: 1.0,
             rate_quest_reward_sp: 1.0,
-            drop_adena_min_level_difference: 8,
-            drop_adena_max_level_difference: 15,
-            drop_adena_min_level_gap_chance: 10.0,
-            drop_item_min_level_difference: 5,
-            drop_item_max_level_difference: 10,
-            drop_item_min_level_gap_chance: 10.0,
+            drop_adena_max_level_lowest_difference: 14,
+            drop_item_max_level_lowest_difference: 14,
             rate_vitality_exp_multiplier: 2.0,
             rate_vitality_gain: 1.0,
             rate_vitality_lost: 1.0,
@@ -297,7 +290,10 @@ impl RatesConfig {
             herb_drop_amount_multiplier: f64::from(p.get_float("HerbDropAmountMultiplier", 1.0)),
             herb_drop_chance_multiplier: f64::from(p.get_float("HerbDropChanceMultiplier", 1.0)),
             drop_max_occurrences_raidboss: p.get_int("DropMaxOccurrencesRaidboss", 1),
-            event_item_max_level_difference: p.get_int("EventItemMaxLevelDifference", 9),
+            event_item_max_level_lowest_difference: p.get_int(
+                "EventItemMaxLevelLowestDifference",
+                14,
+            ),
             boss_drop_enable: p.get_bool("BossDropEnable", false),
             boss_drop_min_level: p.get_int("BossDropMinLevel", 40),
             boss_drop_max_level: p.get_int("BossDropMaxLevel", 999),
@@ -341,12 +337,10 @@ impl RatesConfig {
             rate_quest_reward_adena: p.get_float("RateQuestRewardAdena", 1.0) as f64,
             rate_quest_reward_xp: p.get_float("RateQuestRewardXP", 1.0) as f64,
             rate_quest_reward_sp: p.get_float("RateQuestRewardSP", 1.0) as f64,
-            drop_adena_min_level_difference: p.get_int("DropAdenaMinLevelDifference", 8),
-            drop_adena_max_level_difference: p.get_int("DropAdenaMaxLevelDifference", 15),
-            drop_adena_min_level_gap_chance: p.get_float("DropAdenaMinLevelGapChance", 10.0) as f64,
-            drop_item_min_level_difference: p.get_int("DropItemMinLevelDifference", 5),
-            drop_item_max_level_difference: p.get_int("DropItemMaxLevelDifference", 10),
-            drop_item_min_level_gap_chance: p.get_float("DropItemMinLevelGapChance", 10.0) as f64,
+            drop_adena_max_level_lowest_difference: p
+                .get_int("DropAdenaMaxLevelLowestDifference", 14),
+            drop_item_max_level_lowest_difference: p
+                .get_int("DropItemMaxLevelLowestDifference", 14),
             rate_vitality_exp_multiplier: p.get_float(
                 "RateVitalityExpMultiplier",
                 d.rate_vitality_exp_multiplier as f32,
@@ -439,10 +433,12 @@ mod row14_tests {
         assert!(!r.boss_drop_enable, "the boss-drop injection is off");
         assert_eq!(
             r.boss_drop_list,
-            vec![(4356, 1, 2, 100.0)],
+            vec![(71856, 1, 2, 100.0)],
             "parsed even though disabled"
         );
-        assert_eq!(r.event_item_max_level_difference, 9);
+        assert_eq!(r.event_item_max_level_lowest_difference, 14);
+        assert_eq!(r.drop_adena_max_level_lowest_difference, 14);
+        assert_eq!(r.drop_item_max_level_lowest_difference, 14);
     }
 
     /// The two `PVP.ini` drop lists that live here with `karma_pk_limit`:
