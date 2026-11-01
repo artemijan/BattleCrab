@@ -834,7 +834,6 @@ fn a_thirty_minute_idle_reverts_baium_to_stone() {
         &BAIUM_OID,
         BossCombat {
             last_attack_tick: 0,
-            ..Default::default()
         },
     );
     world.tick = 18_001; // > 30 min since last_attack 0
@@ -870,7 +869,6 @@ fn a_recently_hit_baium_keeps_fighting() {
         &BAIUM_OID,
         BossCombat {
             last_attack_tick: world.tick,
-            ..Default::default()
         },
     );
     let before = world.scheduler.len();
@@ -922,7 +920,6 @@ fn a_wounded_idle_baium_heals_itself() {
         &BAIUM_OID,
         BossCombat {
             last_attack_tick: 2_000, // 3_000 ticks (5 min) idle — heal, not reset
-            ..Default::default()
         },
     );
 

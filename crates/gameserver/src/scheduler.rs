@@ -119,11 +119,6 @@ pub enum ScheduledTask {
     /// Baium's archangels re-pick a target every 5 s (engage a nearby player, or
     /// regroup on Baium); they despawn once he falls.
     BaiumSelectTarget,
-    /// Valakas's `skill_task` beat: pick a target and a breath/AoE/utility
-    /// skill by his HP band and how surrounded he is, then cast or give chase.
-    ValakasSkillTask {
-        valakas_oid: i32,
-    },
     /// One beat of Baium's wakeUp cinematic (stone → live boss): earthquake,
     /// the social-action poses, porting the waker in and the gift-skill kill.
     BaiumCinematic {
@@ -143,27 +138,6 @@ pub enum ScheduledTask {
     SailrenAttackEnable {
         sailren_oid: i32,
     },
-    /// One beat of Valakas's entry cinematic.
-    ValakasCinematic {
-        valakas_oid: i32,
-        step: u8,
-    },
-    /// `"beginning"` — Valakas's wait window elapsed after the first entry;
-    /// the boss takes the lair and the entry cinematic runs (G23 slice 21).
-    ValakasBeginning,
-    /// One beat of Valakas's death cinematic (`die_1`..`die_8`); the last beat
-    /// spawns the exit cubes and arms `ValakasRemovePlayers`.
-    ValakasDeathCinematic {
-        valakas_oid: i32,
-        step: u8,
-    },
-    /// Valakas's 60 s regen tick: escalating self-heal, and a 15-min-idle reset
-    /// that sends him home and empties the lair.
-    ValakasRegen {
-        valakas_oid: i32,
-    },
-    /// `remove_players` — 15 min after the death cubes appear, the lair empties.
-    ValakasRemovePlayers,
     /// Dr. Chaos's paranoia tick (1 s while NORMAL) — drains the timer by the
     /// nearby-player count and transforms at ≤0 (G23 slice 22).
     DrChaosParanoia {

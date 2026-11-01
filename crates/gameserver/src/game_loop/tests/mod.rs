@@ -214,7 +214,6 @@ mod trigger_skill_tests;
 mod tvt_tests;
 mod two_handed_tests;
 mod user_command_tests;
-mod valakas_tests;
 mod visibility_tests;
 mod vitality_tests;
 mod walker_tests;

@@ -452,8 +452,9 @@ fn every_configured_boss_id_is_one_the_boss_table_tracks() {
         // config *does* name must be tracked.
         let _ = cfg.window_for(id);
     }
-    // Zaken (29022) has no window: Salvation dropped it from GrandBoss.ini.
-    for id in [29001, 29006, 29014, 29020, 29028, 29068] {
+    // Zaken (29022) has no window yet: Essence brings its keys back, and they
+    // land with the E2 grand-boss set. Valakas (29028) is gone from Essence.
+    for id in [29001, 29006, 29014, 29020, 29068] {
         assert!(
             cfg.window_for(id).is_some(),
             "boss {id} is tracked but has no configured window"

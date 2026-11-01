@@ -292,7 +292,6 @@ fn start_move(world: &mut World, antharas_oid: i32) {
         &antharas_oid,
         super::combat::BossCombat {
             last_attack_tick: world.tick,
-            ..Default::default()
         },
     );
     world.scheduler.schedule(

@@ -104,7 +104,6 @@ mod toma;
 mod tunatun;
 pub mod tutorial;
 pub mod tvt;
-mod valakas_teleporters;
 pub mod wyvern_manager;
 
 use std::sync::Arc;
@@ -185,7 +184,6 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(clan_hall_auctioneer::ClanHallAuctioneer),
         Arc::new(clan_hall_door_manager::ClanHallDoorManager),
         Arc::new(clan_hall_manager::ClanHallManager),
-        Arc::new(valakas_teleporters::ValakasTeleporters),
         Arc::new(dr_chaos_talk::DrChaosTalk),
         Arc::new(teleport_with_charm::TeleportWithCharm),
         Arc::new(tvt::Tvt),

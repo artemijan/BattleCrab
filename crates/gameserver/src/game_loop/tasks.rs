@@ -49,7 +49,6 @@ use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::bosses::orfen;
 use crate::game_loop::npc::bosses::queen_ant;
 use crate::game_loop::npc::bosses::sailren;
-use crate::game_loop::npc::bosses::valakas;
 use crate::game_loop::npc::doors;
 use crate::game_loop::npc::minions;
 use crate::scheduler::ScheduledTask;
@@ -243,24 +242,6 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::SailrenSpawn => sailren::handle_spawn_sailren(world),
             ScheduledTask::SailrenAttackEnable { sailren_oid } => {
                 sailren::handle_attack_enable(world, sailren_oid)
-            }
-            ScheduledTask::ValakasCinematic { valakas_oid, step } => {
-                valakas::handle_cinematic_step(world, valakas_oid, step);
-            }
-            ScheduledTask::ValakasBeginning => {
-                valakas::handle_beginning_timer(world);
-            }
-            ScheduledTask::ValakasDeathCinematic { valakas_oid, step } => {
-                valakas::handle_death_cinematic_step(world, valakas_oid, step);
-            }
-            ScheduledTask::ValakasRemovePlayers => {
-                valakas::handle_remove_players(world);
-            }
-            ScheduledTask::ValakasRegen { valakas_oid } => {
-                valakas::handle_regen(world, valakas_oid);
-            }
-            ScheduledTask::ValakasSkillTask { valakas_oid } => {
-                valakas::handle_skill_task(world, valakas_oid);
             }
             ScheduledTask::DrChaosParanoia { dr_chaos_oid } => {
                 dr_chaos::handle_paranoia(world, dr_chaos_oid);

@@ -21,4 +21,3 @@ pub(crate) mod orfen;
 pub(crate) mod queen_ant;
 pub(crate) mod raid_curse;
 pub(crate) mod sailren;
-pub(crate) mod valakas;

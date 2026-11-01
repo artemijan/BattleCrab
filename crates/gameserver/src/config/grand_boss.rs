@@ -29,10 +29,6 @@ pub struct GrandBossConfig {
     /// `AntharasWaitTime` — minutes between the first group entering the lair
     /// (WAITING) and Antharas teleporting in (`SPAWN_ANTHARAS`).
     pub antharas_wait_minutes: i32,
-    pub valakas: RespawnWindow,
-    /// `ValakasWaitTime` — minutes between the first player entering the lair
-    /// (WAITING) and the `"beginning"` cinematic/spawn.
-    pub valakas_wait_minutes: i32,
     pub baium: RespawnWindow,
     pub core: RespawnWindow,
     pub orfen: RespawnWindow,
@@ -53,11 +49,6 @@ impl Default for GrandBossConfig {
                 random_hours: 72,
             },
             antharas_wait_minutes: 20,
-            valakas: RespawnWindow {
-                interval_hours: 264,
-                random_hours: 72,
-            },
-            valakas_wait_minutes: 30,
             baium: RespawnWindow {
                 interval_hours: 168,
                 random_hours: 48,
@@ -95,8 +86,6 @@ impl GrandBossConfig {
         Self {
             antharas: w("Antharas", d.antharas),
             antharas_wait_minutes: p.get_int("AntharasWaitTime", d.antharas_wait_minutes),
-            valakas: w("Valakas", d.valakas),
-            valakas_wait_minutes: p.get_int("ValakasWaitTime", d.valakas_wait_minutes),
             baium: w("Baium", d.baium),
             core: w("Core", d.core),
             orfen: w("Orfen", d.orfen),
@@ -116,7 +105,6 @@ impl GrandBossConfig {
     pub fn window_for(&self, boss_npc_id: i32) -> Option<RespawnWindow> {
         Some(match boss_npc_id {
             29068 => self.antharas,
-            29028 => self.valakas,
             29020 => self.baium,
             29006 => self.core,
             29014 => self.orfen,

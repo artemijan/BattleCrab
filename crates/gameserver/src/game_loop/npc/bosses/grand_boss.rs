@@ -45,15 +45,13 @@ fn roar(world: &World, boss_oid: i32, sound: &str) {
 }
 
 /// The stored "dead" status differs by boss family: the simple bosses use the
-/// two-state 0/1 pair, but the four-state bosses (Antharas, Valakas —
+/// two-state 0/1 pair, but the four-state bosses (Antharas, Baium —
 /// DORMANT 0, WAITING 1, IN_FIGHT 2, DEAD 3) read **1 as WAITING**, so
 /// writing the generic `DEAD` there would let `try_enter` admit raids into a
 /// dead boss's lair. Latent until the entry flows landed, because nothing
 /// ever set WAITING before.
 pub(crate) fn dead_status(boss_id: i32) -> i32 {
-    if boss_id == crate::game_loop::antharas::ANTHARAS
-        || boss_id == crate::game_loop::valakas::VALAKAS
-        || boss_id == crate::game_loop::baium::BAIUM
+    if boss_id == crate::game_loop::antharas::ANTHARAS || boss_id == crate::game_loop::baium::BAIUM
     {
         3
     } else {
@@ -274,9 +272,7 @@ fn spawn_from_record(world: &mut World, boss_id: i32) {
     // Antharas spawns DORMANT and stays wherever `grandboss_data` puts it —
     // the cinematic (and the minion waves its tail starts) fire from
     // `SPAWN_ANTHARAS`, twenty minutes after the first group enters through
-    // the Heart of Warding (`scripts::antharas_heart`). Valakas works the
-    // same way: his entry cinematic fires from `valakas::"beginning"`, armed
-    // by his own entry flow, not from this spawn hook.
+    // the Heart of Warding (`scripts::antharas_heart`).
     let _ = crate::game_loop::antharas::ANTHARAS;
 
     // A stored HP of 0 means "was never wounded" (a fresh respawn), so only a

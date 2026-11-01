@@ -20,7 +20,7 @@ pub mod bench_api;
 // (scripts, death, net, scheduler dispatch) address them through this re-export.
 pub(crate) use npc::bosses::{
     antharas, baium, boss_respawn, common, core_boss, dr_chaos, frintezza, grand_boss, orfen,
-    queen_ant, raid_curse, sailren, valakas,
+    queen_ant, raid_curse, sailren,
 };
 mod boot;
 pub(crate) mod character;

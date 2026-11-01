@@ -1161,7 +1161,6 @@ fn antharas_heals_for_his_current_hp_band() {
         &ANTHARAS_OID,
         BossCombat {
             last_attack_tick: world.tick,
-            ..Default::default()
         },
     );
     world.data.skill_data.insert_for_test(Skill {
@@ -1216,7 +1215,6 @@ fn a_fifteen_minute_idle_resets_antharas() {
         &ANTHARAS_OID,
         BossCombat {
             last_attack_tick: 0,
-            ..Default::default()
         },
     );
     world.tick = 9_001; // > 15 min since last_attack 0
@@ -1250,7 +1248,6 @@ fn a_recently_hit_antharas_keeps_fighting() {
         &ANTHARAS_OID,
         BossCombat {
             last_attack_tick: world.tick,
-            ..Default::default()
         },
     );
     let before = world.scheduler.len();
@@ -1277,7 +1274,6 @@ fn a_strider_rider_is_hindered_by_antharas() {
         &ANTHARAS_OID,
         BossCombat {
             last_attack_tick: 0,
-            ..Default::default()
         },
     );
     let _rx = ingame_player(&mut world, 3, AP_PLAYER, 20, 0, 0);

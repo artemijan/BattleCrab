@@ -1,5 +1,5 @@
-//! Shared grand-boss combat bookkeeping — the pieces Antharas, Baium and
-//! Valakas each carried a private copy of: the last-hit inactivity clock and
+//! Shared grand-boss combat bookkeeping — the pieces Antharas and Baium each
+//! carried a private copy of: the last-hit inactivity clock and
 //! the anti-strider debuff.
 
 use crate::world::World;
@@ -10,14 +10,12 @@ pub(crate) const ANTI_STRIDER: i32 = 4258;
 /// Java `MountType.STRIDER`.
 const MOUNT_STRIDER: u8 = 1;
 
-/// Java's static `_lastAttack`/`_timeTracker` (plus Valakas' `_actualVictim`):
-/// the last tick a valid attacker struck the boss, kept on the boss so the
-/// CHECK_ATTACK/regen beats can measure inactivity, and the skill AI's sticky
-/// victim (`0` = none; only Valakas reads it).
+/// Java's static `_lastAttack`/`_timeTracker`: the last tick a valid attacker
+/// struck the boss, kept on the boss so the CHECK_ATTACK/regen beats can
+/// measure inactivity.
 #[derive(bevy_ecs::component::Component, Debug, Clone, Copy, Default)]
 pub struct BossCombat {
     pub last_attack_tick: u64,
-    pub actual_victim: i32,
 }
 
 /// `_lastAttack = now` — a valid hit resets the inactivity clock.
@@ -62,9 +60,7 @@ pub(crate) fn strider_needs_debuff(world: &World, attacker_oid: i32) -> bool {
     on_strider && !crate::game_loop::abnormal::has_buff(world, attacker_oid, ANTI_STRIDER)
 }
 
-/// Hinder a strider rider through the ordinary NPC cast path, once. (Valakas
-/// applies the effect directly instead of casting — its script keeps that
-/// variant on top of [`strider_needs_debuff`].)
+/// Hinder a strider rider through the ordinary NPC cast path, once.
 pub(crate) fn anti_strider(world: &mut World, boss_oid: i32, attacker_oid: i32) {
     if strider_needs_debuff(world, attacker_oid) {
         crate::game_loop::npc::cast::cast_skill(world, boss_oid, attacker_oid, ANTI_STRIDER, 1);

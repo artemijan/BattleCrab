@@ -10,10 +10,9 @@ use crate::game_loop::items::cursed_weapon;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::{maybe_position, region_cell_of, set_position_heading};
 use crate::game_loop::space::visibility;
-use crate::game_loop::valakas::VALAKAS;
 use crate::game_loop::{
     abnormal, antharas, boss_respawn, core_boss, dr_chaos, grand_boss, quests, sailren, servitor,
-    siege, valakas,
+    siege,
 };
 use crate::model::Player;
 use crate::model::components::space::{Movement, RegionCell};
@@ -864,11 +863,6 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
         // above). Without it players are stranded in the lair after the kill.
         if npc_id == ANTHARAS {
             antharas::on_antharas_killed(world);
-        }
-        // Valakas's `onKill` tail: the death cinematic, the exit cubes, and the
-        // 15-minute lair clear — the symmetric counterpart to Antharas's.
-        if npc_id == VALAKAS {
-            valakas::on_valakas_killed(world, npc_oid);
         }
     }
 

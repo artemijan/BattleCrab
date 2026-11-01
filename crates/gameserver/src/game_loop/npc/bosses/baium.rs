@@ -222,7 +222,6 @@ fn arm_combat_watch(world: &mut World, baium_oid: i32) {
         &baium_oid,
         super::combat::BossCombat {
             last_attack_tick: now,
-            ..Default::default()
         },
     );
     world.scheduler.schedule(
