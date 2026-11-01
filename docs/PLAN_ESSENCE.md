@@ -68,9 +68,9 @@ Salvation pin.
 | D3 | Salvation merges | **Periodic** (user, 2026-11-01). Files that Essence deletes stay deleted here; on a merge conflict over a removed system, keep the deletion. |
 | D4 | Business-logic deviations | **None**: the Salvation D8 rule carries over. Essence ini defaults ship untouched; only the infrastructure keys stay Rust-side (SQLite URL, `Dashboard`/`Logging`/`Monitor`/`Security.ini`, `ipconfig.xml`, `hexid.txt`, internal status, `LoginHostname = *`). |
 | D5 | Geodata | **Removed** (E0). The user supplies Essence geodata separately. The geodata-dependent tests stay red until then. |
-| D6 | Client | A real p542 client is needed for gates G0–G3. Until one is available, gates are byte-level tests against the Java writers. The `_Classic` dat names in the tools already suit Essence. |
+| D6 | Client | The user has a p542 client that runs against the Java server (2026-11-01). Byte-level tests against the Java writers come first; the user confirms G0–G3 with the live client. The `_Classic` dat names in the tools already suit Essence. |
 | D7 | Optional systems | Out of scope until the core is playable. "Optional" means config-gated in Java. The ones that ship **on** (relics, Aden lab, random craft, achievement box, prison, orc fortress) come before the ones that ship off. |
-| D8 | Quests | **Open.** Essence's 1st class change requires one of the 11 race tutorial quests, so the `NewQuestData` engine plus those 11 quests are in core scope (E9). Everything else is deferred, as on Salvation. |
+| D8 | Quests | **In scope, last milestone** (user, 2026-11-01). The `NewQuestData` engine and the 11 race tutorial quests land in E9, because the 1st class change requires one of them. All other quests are E12. |
 | D9 | Ported content Essence lacks | Delete it in the milestone that replaces it: the S8 class chain in E3, the Salvation quests and instances in E2. Don't keep dead modules compiling. |
 
 ---
@@ -253,8 +253,9 @@ fortress.
 Ranking, damage meter, hunt pass, VIP, magic lamp, training camp, attendance,
 captcha, store/revenge history, and the mable/gacha/Balok events.
 
-### E12 — Content (open-ended)
-The remaining ~300 quests, the AI scripts and instances, and HTML parity.
+### E12 — Quests and content (open-ended)
+- **Quests:** the remaining ~300 quests on the E9 `NewQuestData` engine.
+- **Other content:** the AI scripts, instances and HTML parity.
 
 ### Cross-cutting
 - **Salvation merges (D3).** After each merge, re-check that removed systems
