@@ -1,20 +1,20 @@
 //! Formulas that scale a result by the level gap or the config multipliers
 //! rather than by combat stats, plus `calcAtkBreak`.
 
-/// `Attackable.calculateExpAndSp`'s level-gap multiplier (the
-/// "4gameforum" table): full reward through +2 levels above the mob,
-/// tapering to 5% at +10 and beyond.
+/// `Attackable.calculateExpAndSp`'s level gap, Essence's whole rule:
+///
+/// ```java
+/// // According to https://l2central.info/essence/articles/409.html?lang=ru
+/// if ((charLevel - getLevel()) > 14) return new double[] { 0, 0 };
+/// ```
+///
+/// Full reward up to 14 levels above the mob, nothing past it; no penalty for
+/// hunting above your level.
 pub fn exp_sp_level_gap_multiplier(attacker_level: i32, npc_level: i32) -> f64 {
-    match attacker_level - npc_level {
-        i32::MIN..=2 => 1.0,
-        3 => 0.97,
-        4 => 0.80,
-        5 => 0.61,
-        6 => 0.37,
-        7 => 0.22,
-        8 => 0.13,
-        9 => 0.08,
-        _ => 0.05,
+    if attacker_level - npc_level > 14 {
+        0.0
+    } else {
+        1.0
     }
 }
 
@@ -122,14 +122,14 @@ pub fn npc_level_damage_penalty(
 mod tests {
     use super::*;
 
-    /// The level-gap XP table: full through +2, tapering to 5%.
+    /// Essence's level gap: full reward through +14, nothing past it.
     #[test]
     fn exp_gap_table() {
-        assert_eq!(exp_sp_level_gap_multiplier(10, 20), 1.0);
-        assert_eq!(exp_sp_level_gap_multiplier(12, 10), 1.0);
-        assert_eq!(exp_sp_level_gap_multiplier(13, 10), 0.97);
-        assert_eq!(exp_sp_level_gap_multiplier(19, 10), 0.08);
-        assert_eq!(exp_sp_level_gap_multiplier(40, 10), 0.05);
+        assert_eq!(exp_sp_level_gap_multiplier(10, 40), 1.0);
+        assert_eq!(exp_sp_level_gap_multiplier(13, 10), 1.0);
+        assert_eq!(exp_sp_level_gap_multiplier(24, 10), 1.0);
+        assert_eq!(exp_sp_level_gap_multiplier(25, 10), 0.0);
+        assert_eq!(exp_sp_level_gap_multiplier(80, 10), 0.0);
     }
 
     /// Neutral MEN (bonus 1.0): rate = 15 + √(13·dmg), clamped to [1, 99].

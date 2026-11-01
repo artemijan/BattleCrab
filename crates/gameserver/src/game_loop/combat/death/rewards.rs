@@ -288,7 +288,22 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             // `addExpAndSp`. A champion kill skips the whole block unless
             // `ChampionEnableVitality` (Java `useVitalityRate()`).
             if exp > 0.0 && use_vitality_rate {
-                consume_kill_vitality(world, player_oid, player_level, &t, exp);
+                // Essence: a running Sayha's Grace Support makes the solo
+                // kill free (`getSayhaGraceSupportEndTime() <
+                // currentTimeMillis()` gates the charge). The party share has
+                // no such check.
+                let support_until = world
+                    .objects
+                    .get_component::<crate::model::components::player::PlayerVariables>(&player_oid)
+                    .map_or(0, |v| {
+                        v.get_long(
+                            crate::model::components::player::SAYHA_GRACE_SUPPORT_ENDTIME,
+                            0,
+                        )
+                    });
+                if support_until < commons::util::now_millis() {
+                    consume_kill_vitality(world, player_oid, player_level, &t, exp);
+                }
                 // Java pairs the PA-point award with `updateVitalityPoints`
                 // inside `if (useVitalityRate())` — but it is *not* behind
                 // `Config.ENABLE_VITALITY`, which `consume_kill_vitality`

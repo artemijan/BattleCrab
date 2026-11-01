@@ -305,6 +305,10 @@ pub enum Stat {
     /// Schuttgart on this dist, so it is reachable content, not Gracia-only
     /// data.
     VitalityConsumeRate,
+    /// Java `Stat.VITALITY_EXP_RATE` — `PlayerStat.getVitalityExpBonus` reads
+    /// it as `getValue(VITALITY_EXP_RATE, RateVitalityExpMultiplier)` while the
+    /// pool has points. Two Essence skills grant it (`VitalityExpRate`).
+    VitalityExpRate,
     /// Java `Stat.WEIGHT_LIMIT` / `WEIGHT_PENALTY` — `Creature.getMaxLoad()`
     /// (`getValue(WEIGHT_LIMIT, CON bonus × 69000 × config)`) and
     /// `getBonusWeightPenalty()` (`getValue(WEIGHT_PENALTY, 1)`), the extra

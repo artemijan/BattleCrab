@@ -207,6 +207,9 @@ pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
     ("PhysicalSkillCriticalRate", Stat::CriticalRateSkill),
     ("Breath", Stat::Breath),
     ("VitalityPointsRate", Stat::VitalityConsumeRate),
+    // `VitalityExpRate` also counts the skill into `VITALITY_SKILLS` and sends
+    // `ExUserBoostStat`; neither is ported, only the multiplier.
+    ("VitalityExpRate", Stat::VitalityExpRate),
     // Acrobatics (173), the one learnable source: `SafeFallHeight` →
     // `Stat.FALL`, a plain single-stat `AbstractStatEffect` consumed by
     // `game_loop::space::falling`'s `calc_fall_dam`. It reduces fall *damage*, not

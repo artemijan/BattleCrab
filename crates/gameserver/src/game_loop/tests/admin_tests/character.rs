@@ -687,7 +687,7 @@ fn admin_set_vitality_sets_points() {
             .get_component::<Player>(&8908)
             .unwrap()
             .vitality_points,
-        140_000,
+        crate::model::MAX_VITALITY_POINTS,
         "clamped to max"
     );
 }
@@ -888,12 +888,12 @@ fn vitality_commands_report_the_outcome() {
             .collect::<Vec<_>>()
     };
 
-    // A number outside 0..=140000 still succeeds — say so, rather than leave
+    // A number outside 0..=3500000 still succeeds — say so, rather than leave
     // the GM reading the difference as a failure.
-    let texts = run(&mut world, "set_vitality 999999", &mut gm_rx);
+    let texts = run(&mut world, "set_vitality 9999999", &mut gm_rx);
     assert!(
         texts.iter().any(|t| t.contains("Vitality is enabled")
-            && t.contains("set to 140000")
+            && t.contains("set to 3500000")
             && t.contains("clamped")),
         "the clamp is reported as a success: {texts:?}"
     );
@@ -912,7 +912,7 @@ fn vitality_commands_report_the_outcome() {
     assert!(
         texts.iter().any(|t| t.contains("Vitality is enabled")
             && t.contains("set to 0")
-            && t.contains("was 140000")),
+            && t.contains("was 3500000")),
         "the before/after pair is reported: {texts:?}"
     );
 

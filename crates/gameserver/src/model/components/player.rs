@@ -31,7 +31,26 @@ impl PlayerVariables {
     pub fn set_int(&mut self, key: &str, value: i32) {
         self.0.insert(key.to_string(), value.to_string());
     }
+
+    /// Java `AbstractVariables.getLong(key, default)`.
+    pub fn get_long(&self, key: &str, default: i64) -> i64 {
+        self.0
+            .get(key)
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(default)
+    }
 }
+
+/// `PlayerVariables.SAYHA_GRACE_SUPPORT_ENDTIME` — until when (epoch ms) a
+/// kill costs no vitality (`Attackable.onKill`'s solo branch). Set by the
+/// `SayhaGraceSupport` effect, which is not ported yet.
+pub const SAYHA_GRACE_SUPPORT_ENDTIME: &str = "SAYHA_GRACE_SUPPORT_ENDTIME";
+
+/// `PlayerVariables.LIMITED_SAYHA_GRACE_ENDTIME` — until when (epoch ms) a
+/// character with an empty vitality pool still earns
+/// `RateLimitedSayhaGraceExpMultiplier`. Set by the `LimitedSayha` item
+/// handler (71899–71901), which is not ported yet.
+pub const LIMITED_SAYHA_GRACE_ENDTIME: &str = "LIMITED_SAYHA_GRACE_ENDTIME";
 
 /// `PlayerVariables.VITALITY_ITEMS_USED_VARIABLE_NAME` — how many
 /// vitality-restoring items the character has consumed this week, capped by

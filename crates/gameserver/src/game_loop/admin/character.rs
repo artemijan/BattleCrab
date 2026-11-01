@@ -316,7 +316,7 @@ pub(super) fn admin_vitality(
     };
     let name = helpers::player_name_or_empty(world, target);
     let before = crate::game_loop::character::vitality::vitality_points(world, target);
-    // What each mode asks for, before the pool's own 0..=140000 clamp.
+    // What each mode asks for, before the pool's own 0..=MAX_VITALITY_POINTS clamp.
     let requested = match mode {
         "get" => {
             helpers::send_message(
@@ -344,7 +344,7 @@ pub(super) fn admin_vitality(
     let changed =
         crate::game_loop::character::vitality::set_vitality_points(world, target, requested, true);
     let after = crate::game_loop::character::vitality::vitality_points(world, target);
-    // A `set` outside 0..=140000 still succeeds — the pool clamps it — so say
+    // A `set` outside 0..=MAX_VITALITY_POINTS still succeeds — the pool clamps it — so say
     // so rather than let the GM read the difference as a failure.
     let clamped = if requested == after {
         String::new()

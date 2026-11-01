@@ -1025,12 +1025,12 @@ pub mod sm_ids {
     pub const YOU_HAVE_RUN_OUT_OF_ARROWS: i16 = 112;
     pub const YOUR_CROSSBOW_IS_PREPARING_TO_FIRE: i16 = 2224;
     // Vitality (G16): the four `PlayerStat.setVitalityPoints` notices.
-    pub const YOUR_VITALITY_IS_AT_MAXIMUM: i16 = 2314;
-    pub const YOUR_VITALITY_HAS_INCREASED: i16 = 2315;
-    /// Kept for the record only — deliberately **never sent** (it would fire on
-    /// nearly every monster kill); see `game_loop::character::vitality::set_vitality_points`.
-    pub const YOUR_VITALITY_HAS_DECREASED: i16 = 2316;
-    pub const YOUR_VITALITY_IS_FULLY_EXHAUSTED: i16 = 2317;
+    pub const YOUR_SAYHA_S_GRACE_IS_AT_MAXIMUM: i16 = 2314;
+    pub const YOUR_SAYHA_S_GRACE_HAS_INCREASED: i16 = 2315;
+    /// Kept for the record only — deliberately **never sent**; see
+    /// `game_loop::character::vitality::set_vitality_points`.
+    pub const YOUR_SAYHA_S_GRACE_HAS_DECREASED: i16 = 2316;
+    pub const YOUR_SAYHA_S_GRACE_IS_FULLY_EXHAUSTED: i16 = 2317;
     // Transformation (G19): `ConditionPlayerCanTransform`'s cast refusals.
     pub const YOU_ALREADY_POLYMORPHED_AND_CANNOT_POLYMORPH_AGAIN: i16 = 2058;
     pub const YOU_CANNOT_POLYMORPH_INTO_THE_DESIRED_FORM_IN_WATER: i16 = 2060;

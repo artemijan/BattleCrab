@@ -69,9 +69,7 @@ pub(crate) fn consume_kill_vitality(
         exp,
         is_boss,
     );
-    crate::game_loop::character::vitality::update_vitality_points(
-        world, player_oid, delta, true, false,
-    );
+    crate::game_loop::character::vitality::update_vitality_points(world, player_oid, delta, true);
     // (Java's `givePcCafePoint` sits beside this call in `Attackable.onKill`,
     // but outside the vitality-enabled guard above — see the two call sites.)
 }

@@ -133,8 +133,11 @@ pub struct RatesConfig {
     pub drop_item_max_level_lowest_difference: i32,
 
     /// `RateVitalityExpMultiplier` — the exp/sp multiplier a player with any
-    /// vitality points left earns (**2** on this dist).
+    /// vitality points left earns (**3** on this dist).
     pub rate_vitality_exp_multiplier: f64,
+    /// `RateLimitedSayhaGraceExpMultiplier` — the multiplier a player with an
+    /// empty pool earns while a Limited Sayha's Grace is running (**2**).
+    pub rate_limited_sayha_grace_exp_multiplier: f64,
     /// `RateVitalityGain` / `RateVitalityLost` — scale applied to a positive /
     /// negative vitality delta in `updateVitalityPoints` (both **1**).
     pub rate_vitality_gain: f64,
@@ -222,6 +225,7 @@ impl Default for RatesConfig {
             drop_adena_max_level_lowest_difference: 14,
             drop_item_max_level_lowest_difference: 14,
             rate_vitality_exp_multiplier: 2.0,
+            rate_limited_sayha_grace_exp_multiplier: 2.0,
             rate_vitality_gain: 1.0,
             rate_vitality_lost: 1.0,
             vitality_max_items_allowed: 999,
@@ -344,6 +348,10 @@ impl RatesConfig {
             rate_vitality_exp_multiplier: p.get_float(
                 "RateVitalityExpMultiplier",
                 d.rate_vitality_exp_multiplier as f32,
+            ) as f64,
+            rate_limited_sayha_grace_exp_multiplier: p.get_float(
+                "RateLimitedSayhaGraceExpMultiplier",
+                d.rate_limited_sayha_grace_exp_multiplier as f32,
             ) as f64,
             rate_vitality_gain: p.get_float("RateVitalityGain", d.rate_vitality_gain as f32) as f64,
             rate_vitality_lost: p.get_float("RateVitalityLost", d.rate_vitality_lost as f32) as f64,

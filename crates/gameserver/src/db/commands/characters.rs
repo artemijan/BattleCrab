@@ -377,7 +377,7 @@ pub(super) async fn reset_vitality(db: &DatabaseConnection, weekly: bool) {
     // Java `resetVitalityDaily`/`resetVitalityWeekly` — both the
     // `characters` and `character_subclasses` rows. `MAX/4` is added
     // uncapped (as Java does); the read-side clamp hides any overflow.
-    const MAX: i32 = 140_000;
+    const MAX: i32 = crate::model::MAX_VITALITY_POINTS;
     // `ExprTrait` is imported here rather than at module scope: it
     // adds `min`/`max`/`add` to *every* type, which shadows the
     // `Ord` ones everywhere else in this file.

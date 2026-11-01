@@ -49,7 +49,7 @@ pub const DEFAULT_TITLE_COLOR: i32 = 0x00FF_FF77;
 /// vitality read and write clamps to. Lives here (rather than in
 /// `game_loop::character::vitality`) because both the config loader and the stat code need
 /// them.
-pub const MAX_VITALITY_POINTS: i32 = 140_000;
+pub const MAX_VITALITY_POINTS: i32 = 3_500_000;
 pub const MIN_VITALITY_POINTS: i32 = 0;
 use components::player::{Macros, Shortcuts};
 use components::skills::{Buffs, Reuses, SkillBook};

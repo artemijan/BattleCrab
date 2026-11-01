@@ -462,6 +462,28 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     `AbnormalTimeChangeBySkillId`, which `calcEffectAbnormalTime` reads (one
     skill, 47657). The elemental spirit crit and damage wait for the spirit
     system (E9).
+  - Done (exp, SP and vitality): `calculateExpAndSp` pays the full reward up
+    to 14 levels above the mob and nothing past it (no taper). The pool caps
+    at 3 500 000. A kill costs `exp / VitalityConsumeByMob · gap` at every
+    level (2250, no Salvation 1000-below-85 branch), at least 5 points below
+    level 40 and 100 from 40 up, and a solo kill is free while
+    `SAYHA_GRACE_SUPPORT_ENDTIME` runs. The exp bonus reads
+    `getValue(VITALITY_EXP_RATE, RateVitalityExpMultiplier)` (the stat and its
+    `VitalityExpRate` effect are parsed), and an empty pool earns
+    `RateLimitedSayhaGraceExpMultiplier` while `LIMITED_SAYHA_GRACE_ENDTIME`
+    runs. Kills drain through Java's one-argument setter (the gauge packet,
+    plus the exhausted line at 0) instead of the announcing one, and the four
+    notices are the Sayha's Grace messages. Not ported: the setters of the two
+    end times (the `LimitedSayha` item handler and the `SayhaGraceSupport`
+    effect, E7), `VITALITY_SKILLS`/`ExUserBoostStat`, the `InventoryUpdate` of
+    `VITALITY_POINT_UP` items, and the reward hooks of systems that do not
+    exist yet (clan hunting points, magic lamp, hunt pass, achievement box,
+    attribute exp; E9).
+- **Status:** done. Every Essence `Formulas` and finalizer change the
+  datapack reaches is ported, and `formula_parity` sweeps the Essence
+  transcriptions. What is left is in handlers and systems that later
+  milestones own: pistols and ammunition (E7, with the Sylph), the skill
+  handler drift (E7) and the `ExSetStatusBonus` stat points (E9).
 
 ### E6 — Class transfer (1 week)
 - `ExRequestClassChange` 0x167, `ExRequestClassChangeVerifying` 0x168 and
