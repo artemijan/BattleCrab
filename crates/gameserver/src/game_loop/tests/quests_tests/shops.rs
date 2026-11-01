@@ -17,7 +17,7 @@ fn request_buy_item_purchases_and_guards() {
     let pkts = drain(&mut rx);
     assert!(pkts.iter().any(|p| p[0] == 0x21), "InventoryUpdate");
     assert!(
-        pkts.iter().any(|p| is_ex(p, 0x166)),
+        pkts.iter().any(|p| is_ex(p, 0x169)),
         "ExUserInfoInvenWeight"
     );
     let sell_done = pkts

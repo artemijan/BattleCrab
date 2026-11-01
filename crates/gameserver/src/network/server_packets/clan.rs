@@ -301,7 +301,7 @@ pub fn gm_view_pledge_info(
 /// 1 WAITING (clanless, application pending), 2 ORDERED (leader of a
 /// recruiting clan).
 pub fn ex_pledge_recruit_apply_info(status: i32) -> Vec<u8> {
-    let mut w = ex(0x140);
+    let mut w = ex(0x143);
     w.write_i32(status);
     w.into_bytes()
 }
@@ -330,7 +330,7 @@ pub fn ex_pledge_recruit_board_search(
     )],
 ) -> Vec<u8> {
     const CLAN_PER_PAGE: usize = 12;
-    let mut w = ex(0x141);
+    let mut w = ex(0x144);
     w.write_i32(current_page);
     w.write_i32(total_matching.div_ceil(CLAN_PER_PAGE) as i32);
     w.write_i32(entries.len() as i32);
@@ -356,7 +356,7 @@ pub fn ex_pledge_recruit_board_search(
 /// Port of `serverpackets/ExPledgeRecruitInfo` (0xFE:0x13F) — a clan's
 /// summary for the recruitment UI, with its founded sub-units.
 pub fn ex_pledge_recruit_info(clan: &crate::model::clan::Clan) -> Vec<u8> {
-    let mut w = ex(0x13F);
+    let mut w = ex(0x142);
     w.write_string(&clan.name);
     w.write_string(clan.leader_name());
     w.write_i32(clan.level);

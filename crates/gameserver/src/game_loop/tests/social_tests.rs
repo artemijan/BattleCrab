@@ -485,10 +485,10 @@ fn party_leadership_oust_and_change() {
     // Change leader to C; a repeat naming the (new) leader → SM 1401 quirk
     // (sent to the requestor, who is no longer leader → silently ignored, so
     // name the current leader from the current leader instead).
-    on_packet(&mut world, 1, ex_packet(0x0C, &name_body("P3003")));
+    on_packet(&mut world, 1, ex_packet(0xC, &name_body("P3003")));
     assert_eq!(world.parties[&party_id].members, vec![3003, 3004]);
     drain(&mut c_rx);
-    on_packet(&mut world, 3, ex_packet(0x0C, &name_body("P3003")));
+    on_packet(&mut world, 3, ex_packet(0xC, &name_body("P3003")));
     let c_sms = ids_after_opcode(&drain(&mut c_rx), server_packets::opcodes::SYSTEM_MESSAGE);
     assert!(
         c_sms.contains(&server_packets::sm_ids::SLOW_DOWN_YOU_ARE_ALREADY_THE_PARTY_LEADER),
@@ -509,20 +509,20 @@ fn party_loot_change_vote_and_timeout() {
     drain(&mut b_rx);
     drain(&mut c_rx);
 
-    // Leader proposes Random (1): members get the FE:C0 ask, leader SM 3135.
-    on_packet(&mut world, 1, ex_packet(0x75, &int_body(1)));
-    assert!(ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::EX).contains(&0xC0));
+    // Leader proposes Random (1): members get the FE:C3 ask, leader SM 3135.
+    on_packet(&mut world, 1, ex_packet(0x78, &int_body(1)));
+    assert!(ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::EX).contains(&0xC3));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE)
             .contains(&server_packets::sm_ids::REQUESTING_APPROVAL_FOR_CHANGING_PARTY_LOOT_TO_S1)
     );
 
     // Both members agree → applied everywhere.
-    on_packet(&mut world, 2, ex_packet(0x76, &int_body(1)));
-    on_packet(&mut world, 3, ex_packet(0x76, &int_body(1)));
+    on_packet(&mut world, 2, ex_packet(0x79, &int_body(1)));
+    on_packet(&mut world, 3, ex_packet(0x79, &int_body(1)));
     let a_pkts = drain(&mut a_rx);
     assert!(
-        ids_after_opcode(&a_pkts, server_packets::opcodes::EX).contains(&0xC1),
+        ids_after_opcode(&a_pkts, server_packets::opcodes::EX).contains(&0xC4),
         "ExSetPartyLooting"
     );
     assert!(
@@ -532,7 +532,7 @@ fn party_loot_change_vote_and_timeout() {
     assert_eq!(world.parties[&party_id].distribution, LootRule::Random);
 
     // Second proposal times out → cancelled, rule unchanged.
-    on_packet(&mut world, 1, ex_packet(0x75, &int_body(3)));
+    on_packet(&mut world, 1, ex_packet(0x78, &int_body(3)));
     drain(&mut a_rx);
     advance_ticks(&mut world, 151);
     let a_pkts = drain(&mut a_rx);

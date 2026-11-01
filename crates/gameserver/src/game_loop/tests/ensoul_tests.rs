@@ -222,7 +222,7 @@ fn count(world: &World, item_id: i32) -> i64 {
 fn ensoul_result(packets: &[Vec<u8>]) -> Option<Vec<u8>> {
     packets
         .iter()
-        .find(|p| p.len() >= 3 && p[0] == 0xFE && i16::from_le_bytes([p[1], p[2]]) == 0x181)
+        .find(|p| p.len() >= 3 && p[0] == 0xFE && i16::from_le_bytes([p[1], p[2]]) == 0x184)
         .map(|p| p[3..].to_vec())
 }
 
@@ -430,8 +430,8 @@ const FOCUS: i32 = 31;
 #[test]
 fn the_ensoul_bypasses_open_their_windows() {
     for (command, sub_opcode) in [
-        ("show_ensoul_window", 0x180i16),
-        ("SHOW_EXTRACT_ENSOUL_WINDOW", 0x1B4),
+        ("show_ensoul_window", 0x183i16),
+        ("SHOW_EXTRACT_ENSOUL_WINDOW", 0x1B7),
     ] {
         let (mut world, ..) = test_world();
         add_test_npc(&mut world, NPC_OID, 30678, "Folk", 40, 100, 0, 0);

@@ -337,7 +337,7 @@ async fn start_game(
         packet_encryption: true,
         protocol_list: vec![110],
         server_id: 1,
-        is_classic: true,
+        server_type: 4,
         // The shipped `Security.ini` defaults, so the transport limits are
         // exercised by the end-to-end tests rather than bypassed by them.
         security: gameserver::config::SecurityConfig::default(),
@@ -643,18 +643,18 @@ async fn full_login_to_character_create() {
         "creatable templates offered"
     );
 
-    // The client checks name availability first (extended 0xD0/0xA9 packet).
+    // The client checks name availability first (extended 0xD0/0xAC packet).
     let name = format!("Hero{}", std::process::id() % 10000);
     let mut w = PacketWriter::new();
     w.write_u8(0xD0);
-    w.write_i16(0xA9); // REQUEST_CHARACTER_NAME_CREATABLE
+    w.write_i16(0xAC); // REQUEST_CHARACTER_NAME_CREATABLE
     w.write_bytes(&u16str(&name));
     g.send(&w.into_bytes()).await;
     let creatable = g.recv().await;
     assert_eq!(creatable[0], 0xFE, "ExIsCharNameCreatable (EX opcode)");
     assert_eq!(
         i16::from_le_bytes([creatable[1], creatable[2]]),
-        0x10B,
+        0x10E,
         "EX_IS_CHAR_NAME_CREATABLE"
     );
     assert_eq!(
@@ -832,7 +832,7 @@ async fn full_login_to_character_create() {
         if pkt[0] == 0x45 {
             shortcut_init_pkt = Some(pkt.clone());
         }
-        if pkt[0] == 0xFE && pkt.len() >= 3 && i16::from_le_bytes([pkt[1], pkt[2]]) == 0x156 {
+        if pkt[0] == 0xFE && pkt.len() >= 3 && i16::from_le_bytes([pkt[1], pkt[2]]) == 0x159 {
             equip_slot_pkt = Some(pkt.clone());
         }
         if pkt[0] == 0x62 {

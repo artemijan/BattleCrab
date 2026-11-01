@@ -62,7 +62,7 @@ pub struct OlympiadMatchRow {
 pub fn ex_olympiad_match_list(games: &[OlympiadMatchRow]) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(EX);
-    w.write_i16(0xD5);
+    w.write_i16(0xD8);
     w.write_i32(0); // 0 = match list (1 = match result)
     w.write_i32(games.len() as i32);
     w.write_i32(0);

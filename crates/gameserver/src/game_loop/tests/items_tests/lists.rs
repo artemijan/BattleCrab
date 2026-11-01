@@ -7,7 +7,7 @@ use commons::network::PacketReader;
 
 const ITEM_LIST: u8 = 0x11;
 const INVENTORY_UPDATE: u8 = 0x21;
-const EX_QUEST_ITEM_LIST: i16 = 0xC7;
+const EX_QUEST_ITEM_LIST: i16 = 0xCA;
 
 /// A world whose player holds adena, a sword and one quest item.
 fn bag() -> (
@@ -78,7 +78,7 @@ fn request_item_list_sends_both_phases_of_both_lists() {
     }
 
     assert!(
-        out.iter().any(|p| is_ex(p, 0x13E)),
+        out.iter().any(|p| is_ex(p, 0x141)),
         "the adena counter (ExAdenaInvenCount) follows"
     );
 }

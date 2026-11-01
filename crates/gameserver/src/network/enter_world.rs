@@ -270,10 +270,10 @@ pub fn event_trigger(emitter_id: i32, enabled: bool) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `ExChangeNpcState` (0xFE 0xBF) — an NPC's display-effect state
+/// `ExChangeNpcState` (0xFE 0xC2) — an NPC's display-effect state
 /// (`//set_displayeffect`).
 pub fn ex_change_npc_state(object_id: i32, state: i32) -> Vec<u8> {
-    let mut w = ex(0xBF);
+    let mut w = ex(0xC2);
     w.write_i32(object_id);
     w.write_i32(state);
     w.into_bytes()
@@ -288,10 +288,10 @@ pub fn ex_start_scene_player(movie_id: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `ExStopScenePlayer` (0xFE 0xE7) — end the cinematic `movie_id` early
+/// `ExStopScenePlayer` (0xFE 0xEA) — end the cinematic `movie_id` early
 /// (Java `Player.stopMovie`, reached from the escape vote).
 pub fn ex_stop_scene_player(movie_id: i32) -> Vec<u8> {
-    let mut w = ex(0xE7);
+    let mut w = ex(0xEA);
     w.write_i32(movie_id);
     w.into_bytes()
 }
@@ -533,7 +533,7 @@ pub fn ex_abnormal_status_update_from_target(
     buffs: &crate::model::components::skills::Buffs,
     now_tick: u64,
 ) -> Vec<u8> {
-    let mut w = ex(0xE6);
+    let mut w = ex(0xE9);
     w.write_i32(object_id);
     let shown: Vec<_> = buffs
         .0
@@ -596,7 +596,7 @@ pub const SM_WELCOME: i16 = 34;
 
 // ---- extended packets ----
 
-/// `ExVitalityEffectInfo` (0x118) — the vitality gauge's tooltip block, sent
+/// `ExVitalityEffectInfo` (0x11B) — the vitality gauge's tooltip block, sent
 /// on enter-world when `EnableVitality`.
 ///
 /// `bonus` is Java's `(int) player.getStat().getVitalityExpBonus() * 100` —
@@ -604,7 +604,7 @@ pub const SM_WELCOME: i16 = 34;
 /// what gets scaled (×2.0 → 200; a hypothetical ×2.5 would also send 200, not
 /// 250). Faithful to Java, quirk included.
 pub fn ex_vitality_effect_info(p: &Player, bonus: f64, items_used: i32, max_items: i32) -> Vec<u8> {
-    let mut w = ex(0x118);
+    let mut w = ex(0x11B);
     w.write_i32(p.vitality_points);
     w.write_i32((bonus as i32) * 100);
     w.write_i16(0); // vitality additional bonus in % (Java hard-codes 0)
@@ -630,7 +630,7 @@ pub fn ex_get_bookmark_info() -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `ExQuestItemList` (0xC7) — the quest-inventory tab, the `is_quest_item`
+/// `ExQuestItemList` (0xCA) — the quest-inventory tab, the `is_quest_item`
 /// complement of `item_list`. Sent as `send_type` 1 then 2 like `ItemList`,
 /// but both carry the items.
 pub fn ex_quest_item_list(
@@ -641,7 +641,7 @@ pub fn ex_quest_item_list(
     let entries: Vec<_> = templated_items(inventory, data)
         .filter(|(_, t)| t.is_quest_item)
         .collect();
-    let mut w = ex(0xC7);
+    let mut w = ex(0xCA);
     w.write_u8(send_type);
     if send_type == 2 {
         w.write_i32(entries.len() as i32);
@@ -696,9 +696,9 @@ pub fn ex_basic_action_list_ids(ids: &[i32]) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `ExSubjobInfo` (0xEA) — no subclasses (`NO_CHANGES`).
+/// `ExSubjobInfo` (0xED) — no subclasses (`NO_CHANGES`).
 pub fn ex_subjob_info(p: &Player) -> Vec<u8> {
-    let mut w = ex(0xEA);
+    let mut w = ex(0xED);
     w.write_u8(0); // type = NO_CHANGES
     w.write_i32(p.class_id);
     w.write_i32(p.race);
@@ -726,7 +726,7 @@ pub fn ex_subjob_info(p: &Player) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `ExUserInfoInvenWeight` (0x166) — the client's weight bar: carried over
+/// `ExUserInfoInvenWeight` (0x169) — the client's weight bar: carried over
 /// limit. `max_load` comes from `weight::max_load`; it used to be a hard-coded
 /// 80000, so the bar was drawn against the wrong denominator for every
 /// character regardless of CON.
@@ -737,7 +737,7 @@ pub fn ex_user_info_inven_weight(
     max_load: i32,
 ) -> Vec<u8> {
     let load: i64 = total_load(inventory, data);
-    let mut w = ex(0x166);
+    let mut w = ex(0x169);
     w.write_i32(object_id);
     w.write_i32(load as i32);
     w.write_i32(max_load);
@@ -798,21 +798,21 @@ pub fn ex_storage_max_count(
     w.into_bytes()
 }
 
-/// `ExAdenaInvenCount` (0x13E).
+/// `ExAdenaInvenCount` (0x141).
 pub fn ex_adena_inven_count(inventory: &crate::model::inventory::Inventory) -> Vec<u8> {
-    let mut w = ex(0x13E);
+    let mut w = ex(0x141);
     w.write_i64(inventory.adena());
     w.write_i16(inventory.items().len() as i16);
     w.into_bytes()
 }
 
-/// `ExUserInfoEquipSlot` (0x156) — masked, all 33 `InventorySlot` components,
+/// `ExUserInfoEquipSlot` (0x159) — masked, all 33 `InventorySlot` components,
 /// values read from the real paperdoll.
 pub fn ex_user_info_equip_slot(
     object_id: i32,
     inventory: &crate::model::inventory::Inventory,
 ) -> Vec<u8> {
-    let mut w = ex(0x156);
+    let mut w = ex(0x159);
     w.write_i32(object_id);
     w.write_i16(InventorySlot::VALUES.len() as i16);
     // Java's `addAll=true` constructor: every slot component is in the mask.
@@ -839,14 +839,14 @@ pub fn ex_user_info_equip_slot(
     w.into_bytes()
 }
 
-/// `ExPledgeWaitingListAlarm` (0x147) — no body.
+/// `ExPledgeWaitingListAlarm` (0x14A) — no body.
 pub fn ex_pledge_waiting_list_alarm() -> Vec<u8> {
-    ex(0x147).into_bytes()
+    ex(0x14A).into_bytes()
 }
 
-/// `ExRotation` (0xC2).
+/// `ExRotation` (0xC5).
 pub fn ex_rotation(object_id: i32, heading: i32) -> Vec<u8> {
-    let mut w = ex(0xC2);
+    let mut w = ex(0xC5);
     w.write_i32(object_id);
     w.write_i32(heading);
     w.into_bytes()
@@ -899,7 +899,7 @@ mod tests {
         );
 
         let bytes = ex_user_info_equip_slot(3001, &inv);
-        // ex(0x156): 1 (EX) + 2 (sub) = 3; + 4 (object id) + 2 (slot count) + 5 (mask) = 14.
+        // ex(0x159): 1 (EX) + 2 (sub) = 3; + 4 (object id) + 2 (slot count) + 5 (mask) = 14.
         let mut offset = 14usize;
         let mut found_rear = None;
         let mut found_lear = None;

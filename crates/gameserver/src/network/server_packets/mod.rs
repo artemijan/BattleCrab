@@ -109,8 +109,9 @@ pub use henna::{
 };
 pub use lobby::{
     CharSelectCtx, char_create_fail, char_create_ok, char_delete_fail, char_delete_success,
-    char_selected, char_selection_info, ex_is_char_name_creatable, key_packet, leave_world,
-    login_fail, login_success, new_character_success, restart_response,
+    char_selected, char_selection_info, ex_is_char_name_creatable, key_packet,
+    key_packet_server_type, leave_world, login_fail, login_success, new_character_success,
+    restart_response,
 };
 pub use mail::{
     MESSAGE_FEE, MESSAGE_FEE_PER_SLOT, MailListView, ex_change_post_state, ex_notice_post_arrived,

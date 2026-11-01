@@ -148,11 +148,11 @@ fn melee_kill_rewards_and_decay() {
         "auto-loot InventoryUpdate"
     );
     assert!(
-        packets.iter().any(|p| is_ex(p, 0x13E)),
+        packets.iter().any(|p| is_ex(p, 0x141)),
         "auto-loot refreshes the status-bar adena counter (ExAdenaInvenCount)"
     );
     assert!(
-        packets.iter().any(|p| is_ex(p, 0x166)),
+        packets.iter().any(|p| is_ex(p, 0x169)),
         "auto-loot refreshes the weight bar (ExUserInfoInvenWeight)"
     );
     // Memory-first: loot lands in the Inventory component (adena count asserted

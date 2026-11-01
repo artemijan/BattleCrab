@@ -9,6 +9,7 @@ use crate::model::inventory::PaperdollSlot;
 
 /// Port of `serverpackets/KeyPacket` — the reply to `ProtocolVersion`. Hands the
 /// client the first 8 bytes of the cipher key and the crypt/server flags.
+/// Essence adds two zero bytes after the server type.
 ///
 /// * `key8` — first 8 bytes of the 16-byte cipher key (the static tail is
 ///   hard-coded in the client).
@@ -18,7 +19,7 @@ pub fn key_packet(
     result: u8,
     packet_encryption: bool,
     server_id: i32,
-    is_classic: bool,
+    server_type: u8,
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::VERSION_CHECK);
@@ -30,8 +31,22 @@ pub fn key_packet(
     w.write_i32(server_id);
     w.write_u8(1);
     w.write_i32(0); // obfuscation key
-    w.write_u8(is_classic as u8);
+    w.write_u8(server_type);
+    w.write_u8(0);
+    w.write_u8(0);
     w.into_bytes()
+}
+
+/// `KeyPacket`'s server-type byte from `ServerListType`: 4 for Essence or Eva
+/// (0x1000 / 0x2000), 1 for Classic (0x400), else 0 (Live).
+pub fn key_packet_server_type(server_list_type: i32) -> u8 {
+    if server_list_type & (0x1000 | 0x2000) != 0 {
+        4
+    } else if server_list_type & 0x400 != 0 {
+        1
+    } else {
+        0
+    }
 }
 
 /// Port of `serverpackets/LoginFail`. `LoginFail.LOGIN_SUCCESS` = `(-1, 0)`.

@@ -39,10 +39,10 @@ fn ground_item_count(world: &World) -> usize {
 }
 
 /// `(object_id, item_id)` reported for one paperdoll slot by the most recent
-/// `ExUserInfoEquipSlot` (Ex 0x156) in `packets` — the packet that actually
+/// `ExUserInfoEquipSlot` (Ex 0x159) in `packets` — the packet that actually
 /// paints the client's own paperdoll. `None` when no such packet was sent.
 fn equip_slot(packets: &[Vec<u8>], want: crate::enums::InventorySlot) -> Option<(i32, i32)> {
-    let pkt = packets.iter().rev().find(|p| is_ex(p, 0x156))?;
+    let pkt = packets.iter().rev().find(|p| is_ex(p, 0x159))?;
     // 1 (Ex) + 2 (sub) + 4 (object id) + 2 (slot count) + 5 (mask) = 14.
     let mut offset = 14usize;
     let mut found = None;

@@ -286,7 +286,7 @@ fn insert_tactical_rows(world: &mut World) {
         .insert_row_for_test(ACTION_TARGET_SIGN_1, "TacticalSignTarget", 1);
 }
 
-/// The `(target, token)` pair of an `ExTacticalSign` (0xFE:0x100), if that is
+/// The `(target, token)` pair of an `ExTacticalSign` (0xFE:0x103), if that is
 /// what this packet is.
 fn tactical_sign_of(pkt: &[u8]) -> Option<(i32, i32)> {
     (pkt[0] == opcodes::EX

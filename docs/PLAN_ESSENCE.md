@@ -240,6 +240,15 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
    - The SM and NpcString tables from Essence's `SystemMessageId.java`
      (7,070 ids), with the hand-kept `sm_ids` re-checked.
 - **Gate:** enter world with a real p542 client (D6).
+- **Progress:**
+  - Done: G0. `KeyPacket` writes the server type (4 for Essence/Eva, 1 for
+    Classic, else 0) and two zero bytes. `RequestBRVersion` (D0:0x24D),
+    `EX_CLIENT_INI` (D0:0x106) and Essence's six null-handler IN_GAME reports
+    are consumed silently.
+  - Done: both ex opcode tables, mapped S id → Java packet class → E id
+    rather than by the shift rule. 34 client ex consts and 35 server ex
+    consts moved, plus 16 inline server literals (`enter_world.rs`, `trade.rs`,
+    `clan.rs`, `olympiad.rs`); every result matches protocol.md §2c/§2d.
 
 ### E5 — Stats and combat (2 weeks)
 - 58 new Stat keys; finalizer changes (accuracy and evasion lose their DEX and

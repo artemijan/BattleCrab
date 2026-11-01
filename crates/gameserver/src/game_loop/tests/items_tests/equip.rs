@@ -109,7 +109,7 @@ fn equip_click_during_cast_is_deferred_to_cast_end() {
 
 /// End-to-end guard for the ring/earring paperdoll bug: equipping, then
 /// swapping, a dual-slot item (earring) must resend `ExUserInfoEquipSlot`
-/// (Ex 0x156) — the packet that actually paints the client's own paperdoll —
+/// (Ex 0x159) — the packet that actually paints the client's own paperdoll —
 /// with the correct REar/LEar object ids on *every* click, not just at
 /// enter-world.
 #[test]
@@ -182,7 +182,7 @@ fn equip_swap_resends_ex_user_info_equip_slot_with_correct_slots() {
         let pkt = packets
             .iter()
             .rev()
-            .find(|p| is_ex(p, 0x156))
+            .find(|p| is_ex(p, 0x159))
             .expect("ExUserInfoEquipSlot not sent");
         let mut offset = 14usize;
         let (mut rear, mut lear) = ((0, 0), (0, 0));
@@ -325,7 +325,7 @@ fn destroying_an_equipped_quest_item_repaints_the_paperdoll() {
         let pkt = packets
             .iter()
             .rev()
-            .find(|p| is_ex(p, 0x156))
+            .find(|p| is_ex(p, 0x159))
             .expect("ExUserInfoEquipSlot not sent");
         let mut offset = 14usize;
         for slot in InventorySlot::VALUES {

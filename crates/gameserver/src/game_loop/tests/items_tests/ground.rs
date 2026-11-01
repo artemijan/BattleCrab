@@ -63,11 +63,11 @@ fn giving_adena_refreshes_the_adena_counter() {
 
     let pkts = drain(&mut rx);
     assert!(
-        pkts.iter().any(|p| is_ex(p, 0x13E)),
+        pkts.iter().any(|p| is_ex(p, 0x141)),
         "ExAdenaInvenCount (status-bar adena) sent"
     );
     assert!(
-        pkts.iter().any(|p| is_ex(p, 0x166)),
+        pkts.iter().any(|p| is_ex(p, 0x169)),
         "ExUserInfoInvenWeight sent"
     );
     assert_eq!(

@@ -354,7 +354,7 @@ fn transform_skills_never_persist() {
 fn basic_action_lists(pkts: &[Vec<u8>]) -> Vec<Vec<i32>> {
     let mut out = Vec::new();
     for p in pkts {
-        if p.len() < 7 || !is_ex(p, 0x0060) {
+        if p.len() < 7 || !is_ex(p, 0x60) {
             continue;
         }
         let rd = |o: usize| i32::from_le_bytes([p[o], p[o + 1], p[o + 2], p[o + 3]]);

@@ -405,7 +405,7 @@ fn buff_on_monster_shows_in_target_window() {
 
     let pkt = drain(&mut a_rx)
         .into_iter()
-        .find(|p| p.len() >= 13 && is_ex(p, 0x00E6))
+        .find(|p| p.len() >= 13 && is_ex(p, 0xE9))
         .expect("ExAbnormalStatusUpdateFromTarget sent to the observer");
     assert_eq!(
         i32::from_le_bytes(pkt[3..7].try_into().unwrap()),

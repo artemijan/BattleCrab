@@ -691,7 +691,7 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         }
         // RequestUserBanInfo (IN_GAME): consumed silently, which is exactly
         // what Java does — `ExClientPackets` registers it as
-        // `REQUEST_USER_BAN_INFO(0x138, null, IN_GAME)`, a **null** handler
+        // `EX_USER_BAN_INFO(0x160, null, IN_GAME)`, a **null** handler
         // factory. Its answer `ExUserBanInfo` (0xFE 0x1D1) exists only as a
         // `ServerPackets` enum entry: no such class is in the tree, so nothing
         // upstream ever builds or sends one. There is nothing here to port
@@ -713,6 +713,16 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         // ExSendClientIni (AUTHENTICATED): the client reports its client.ini
         // after auth; Mobius registers a null handler, so consume it silently.
         exop::EX_SEND_CLIENT_INI => {}
+        // RequestBRVersion (CONNECTED, AUTHENTICATED): no answer without the
+        // world exchange.
+        exop::EX_BR_VERSION => {}
+        // Essence's null-handler IN_GAME reports: consumed silently.
+        exop::EX_BLOCK_PACKET_FOR_AD
+        | exop::EX_NET_LATENCY
+        | exop::EX_TIMER_CHECK
+        | exop::EX_PACKETREADCOUNTPERSECOND
+        | exop::EX_PREPARE_LOGIN
+        | exop::EX_CHECK_CLIENT_INFO => {}
         // RequestHardWareInfo (G31): store the client's hardware fingerprint,
         // then apply any HWID punishment now known to match (the packet can
         // arrive after enter-world, so re-check here rather than only on login).

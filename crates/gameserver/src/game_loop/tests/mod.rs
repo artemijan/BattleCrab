@@ -3197,7 +3197,7 @@ fn has_system_message(pkts: &[Vec<u8>], id: i16) -> bool {
     })
 }
 
-/// The effect count in an `ExUserInfoAbnormalVisualEffect` packet (0xFE:0x158),
+/// The effect count in an `ExUserInfoAbnormalVisualEffect` packet (0xFE:0x15B),
 /// or `None` if not present. Layout: opcode(1)+sub(2)+objId(4)+transform(4)+count(4).
 fn ave_effect_count(pkts: &[Vec<u8>]) -> Option<i32> {
     pkts.iter()

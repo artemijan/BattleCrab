@@ -795,7 +795,7 @@ fn pledge_skill_learning_spends_reputation() {
     let pkts = drain(&mut a_rx);
     let list = pkts
         .iter()
-        .find(|p| is_ex(p, 0xFA))
+        .find(|p| is_ex(p, 0xFD))
         .expect("ExAcquirableSkillListByClass sent");
     assert_eq!(i16::from_le_bytes([list[3], list[4]]), 2, "PLEDGE type");
 

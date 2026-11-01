@@ -12,22 +12,23 @@ pub const REQUEST_KEY_MAPPING: u16 = 0x21;
 /// chat line; the body is that item's object id. Answered with
 /// `ExRpItemLink`, without which the link stays a bare "?".
 pub const REQUEST_EX_RQ_ITEM_LINK: u16 = 0x1E;
-pub const REQUEST_CHARACTER_NAME_CREATABLE: u16 = 0xA9;
+pub const REQUEST_CHARACTER_NAME_CREATABLE: u16 = 0xAC;
 /// `RequestChangeToAwakenedClass` — the answer to `ExChangeToAwakenedClass`:
 /// 1 accepts the awakening.
-pub const REQUEST_CHANGE_TO_AWAKENED_CLASS: u16 = 0xA2;
-pub const REQUEST_USER_BAN_INFO: u16 = 0x15E;
-/// `ExSendClientIni` — the client reports its `client.ini` after auth.
+pub const REQUEST_CHANGE_TO_AWAKENED_CLASS: u16 = 0xA5;
+pub const REQUEST_USER_BAN_INFO: u16 = 0x160;
+/// `ExSendClientIni` (Essence `EX_CLIENT_INI`) — the client reports its
+/// `client.ini` after auth.
 /// Mobius registers a `null` handler (no packet class), so it is consumed
 /// and ignored.
-pub const EX_SEND_CLIENT_INI: u16 = 0x104;
+pub const EX_SEND_CLIENT_INI: u16 = 0x106;
 /// `RequestHardWareInfo` (G31) — the client's hardware fingerprint (MAC,
 /// CPU, VGA, Windows build). Sendable at any connection state.
-pub const REQUEST_HARDWARE_INFO: u16 = 0xAE;
+pub const REQUEST_HARDWARE_INFO: u16 = 0xB1;
 /// `RequestFlyMove` — the next Sayune hop (the chosen location id).
-pub const REQUEST_FLY_MOVE: u16 = 0x91;
+pub const REQUEST_FLY_MOVE: u16 = 0x94;
 /// `RequestFlyMoveStart` — the Sayune jump button was pressed.
-pub const REQUEST_FLY_MOVE_START: u16 = 0xAD;
+pub const REQUEST_FLY_MOVE_START: u16 = 0xB0;
 /// `RequestExMagicSkillUseGround` — a GROUND-target cast aimed at a world
 /// position (G19, PLAN_G19_GROUND_CHANNELING.md).
 pub const REQUEST_EX_MAGIC_SKILL_USE_GROUND: u16 = 0x41;
@@ -36,7 +37,7 @@ pub const REQUEST_EX_MAGIC_SKILL_USE_GROUND: u16 = 0x41;
 pub const END_SCENE_PLAYER: u16 = 0x58;
 /// `RequestExEscapeScene` — the player pressed Esc during an escapable
 /// cinematic (empty body).
-pub const REQUEST_EX_ESCAPE_SCENE: u16 = 0x90;
+pub const REQUEST_EX_ESCAPE_SCENE: u16 = 0x93;
 /// `RequestConfirmTargetItem` — the augment window's first slot.
 pub const REQUEST_CONFIRM_TARGET_ITEM: u16 = 0x26;
 /// `RequestConfirmGemStone` — the augment window's fee slot.
@@ -62,7 +63,7 @@ pub const REQUEST_DUEL_SURRENDER: u16 = 0x42;
 /// Olympiad observer mode: end / open list / refresh list.
 pub const REQUEST_OLYMPIAD_OBSERVER_END: u16 = 0x29;
 pub const REQUEST_OLYMPIAD_MATCH_LIST: u16 = 0x2E;
-pub const REQUEST_EX_OLYMPIAD_MATCH_LIST_REFRESH: u16 = 0x85;
+pub const REQUEST_EX_OLYMPIAD_MATCH_LIST_REFRESH: u16 = 0x88;
 pub const REQUEST_GOTO_LOBBY: u16 = 0x33;
 pub const REQUEST_CHANGE_PARTY_LEADER: u16 = 0x0C;
 /// Mail / post (G30) — `RequestPostItemList` through
@@ -79,10 +80,10 @@ pub const REQUEST_DELETE_SENT_POST: u16 = 0x6A;
 pub const REQUEST_SENT_POST: u16 = 0x6B;
 pub const REQUEST_CANCEL_POST_ATTACHMENT: u16 = 0x6C;
 /// `RequestRefundItem` — buy back items from the sell window's refund tab.
-pub const REQUEST_REFUND_ITEM: u16 = 0x72;
+pub const REQUEST_REFUND_ITEM: u16 = 0x75;
 /// `RequestBuySellUIClose` — the client closed a buy/sell window; the
 /// server answers with a full inventory refresh (same as `RequestItemList`).
-pub const REQUEST_BUY_SELL_UI_CLOSE: u16 = 0x73;
+pub const REQUEST_BUY_SELL_UI_CLOSE: u16 = 0x76;
 /// Command channels (MPCC): invite / answer / oust a party, and the CC
 /// window's party-roster query.
 pub const REQUEST_EX_ASK_JOIN_MPCC: u16 = 0x06;
@@ -113,18 +114,18 @@ pub const ANSWER_JOIN_PARTY_ROOM: u16 = 0x30;
 /// `RequestListPartyMatchingWaitingRoom` (G30) — browse the players who are
 /// advertising themselves as looking-for-party.
 pub const REQUEST_LIST_PARTY_MATCHING_WAITING_ROOM: u16 = 0x31;
-pub const REQUEST_PARTY_LOOT_MODIFICATION: u16 = 0x75;
-pub const ANSWER_PARTY_LOOT_MODIFICATION: u16 = 0x76;
+pub const REQUEST_PARTY_LOOT_MODIFICATION: u16 = 0x78;
+pub const ANSWER_PARTY_LOOT_MODIFICATION: u16 = 0x79;
 pub const REQUEST_SAVE_INVENTORY_ORDER: u16 = 0x24;
-pub const REQUEST_STOP_MOVE: u16 = 0xED;
-pub const EX_SEND_SELECTED_QUEST_ZONE_ID: u16 = 0xFF;
+pub const REQUEST_STOP_MOVE: u16 = 0xF0;
+pub const EX_SEND_SELECTED_QUEST_ZONE_ID: u16 = 0x101;
 pub const REQUEST_AUTO_SOULSHOT: u16 = 0x0D;
 /// `ExRequestAutoFish` — toggle the auto-fishing loop (G32).
-pub const REQUEST_EX_AUTO_FISH: u16 = 0x105;
+pub const REQUEST_EX_AUTO_FISH: u16 = 0x107;
 /// `RequestItemEnsoul` — insert soul crystals into a weapon.
-pub const REQUEST_ITEM_ENSOUL: u16 = 0x108;
+pub const REQUEST_ITEM_ENSOUL: u16 = 0x10A;
 /// `RequestTryEnSoulExtraction` — take one soul crystal option back out.
-pub const REQUEST_TRY_EN_SOUL_EXTRACTION: u16 = 0x128;
+pub const REQUEST_TRY_EN_SOUL_EXTRACTION: u16 = 0x12A;
 /// Item auction (G30.5): bid on / request info about an auctioneer's auction.
 pub const REQUEST_BID_ITEM_AUCTION: u16 = 0x36;
 pub const REQUEST_INFO_ITEM_AUCTION: u16 = 0x37;
@@ -140,10 +141,10 @@ pub const REQUEST_EX_CANCEL_ENCHANT_ITEM: u16 = 0x4B;
 /// (`supportObjId`, `enchantObjId`).
 pub const REQUEST_EX_TRY_TO_PUT_ENCHANT_SUPPORT_ITEM: u16 = 0x4A;
 /// `RequestExRemoveEnchantSupportItem` — clear the support (empty body).
-pub const REQUEST_EX_REMOVE_ENCHANT_SUPPORT_ITEM: u16 = 0xE4;
+pub const REQUEST_EX_REMOVE_ENCHANT_SUPPORT_ITEM: u16 = 0xE7;
 /// `RequestExAddEnchantScrollItem` — scroll + target selection
 /// (`scrollObjectId`, `enchantObjectId`).
-pub const REQUEST_EX_ADD_ENCHANT_SCROLL_ITEM: u16 = 0xE3;
+pub const REQUEST_EX_ADD_ENCHANT_SCROLL_ITEM: u16 = 0xE6;
 /// `RequestConfirmRefinerItem` — augment: pick the life stone (`targetObjId`,
 /// `refinerObjId`).
 pub const REQUEST_CONFIRM_REFINER_ITEM: u16 = 0x27;
@@ -153,7 +154,7 @@ pub const REQUEST_REFINE: u16 = 0x3E;
 /// `RequestRefineCancel` — remove an augment (`targetObjId`).
 pub const REQUEST_REFINE_CANCEL: u16 = 0x40;
 /// `RequestVoteNew` — recommend the currently-targeted player (`targetId`).
-pub const REQUEST_VOTE_NEW: u16 = 0x7B;
+pub const REQUEST_VOTE_NEW: u16 = 0x7E;
 /// `RequestDispel` — alt+click a buff icon to cancel it (`objectId`,
 /// `skillId`, `skillLevel:short`, `skillSubLevel:short`).
 pub const REQUEST_DISPEL: u16 = 0x48;
@@ -176,16 +177,28 @@ pub const REQUEST_PLEDGE_REORGANIZE_MEMBER: u16 = 0x2C;
 pub const REQUEST_PLEDGE_WAR_LIST: u16 = 0x17;
 pub const REQUEST_EX_PLEDGE_CREST_LARGE: u16 = 0x10;
 pub const REQUEST_EX_SET_PLEDGE_CREST_LARGE: u16 = 0x11;
-pub const REQUEST_PLEDGE_RECRUIT_INFO: u16 = 0xD3;
-pub const REQUEST_PLEDGE_RECRUIT_BOARD_SEARCH: u16 = 0xD4;
-pub const REQUEST_PLEDGE_WAITING_APPLIED: u16 = 0xD8;
-pub const REQUEST_PLEDGE_RECRUIT_APPLY_INFO: u16 = 0xDE;
-pub const REQUEST_PLEDGE_RECRUIT_BOARD_ACCESS: u16 = 0xD5;
-pub const REQUEST_PLEDGE_RECRUIT_BOARD_DETAIL: u16 = 0xD6;
-pub const REQUEST_PLEDGE_WAITING_APPLY: u16 = 0xD7;
-pub const REQUEST_PLEDGE_WAITING_LIST: u16 = 0xD9;
-pub const REQUEST_PLEDGE_WAITING_USER: u16 = 0xDA;
-pub const REQUEST_PLEDGE_WAITING_USER_ACCEPT: u16 = 0xDB;
-pub const REQUEST_PLEDGE_DRAFT_LIST_SEARCH: u16 = 0xDC;
-pub const REQUEST_PLEDGE_DRAFT_LIST_APPLY: u16 = 0xDD;
-pub const REQUEST_PLEDGE_SIGN_IN_FOR_OPEN_JOINING_METHOD: u16 = 0x111;
+pub const REQUEST_PLEDGE_RECRUIT_INFO: u16 = 0xD6;
+pub const REQUEST_PLEDGE_RECRUIT_BOARD_SEARCH: u16 = 0xD7;
+pub const REQUEST_PLEDGE_WAITING_APPLIED: u16 = 0xDB;
+pub const REQUEST_PLEDGE_RECRUIT_APPLY_INFO: u16 = 0xE1;
+pub const REQUEST_PLEDGE_RECRUIT_BOARD_ACCESS: u16 = 0xD8;
+pub const REQUEST_PLEDGE_RECRUIT_BOARD_DETAIL: u16 = 0xD9;
+pub const REQUEST_PLEDGE_WAITING_APPLY: u16 = 0xDA;
+pub const REQUEST_PLEDGE_WAITING_LIST: u16 = 0xDC;
+pub const REQUEST_PLEDGE_WAITING_USER: u16 = 0xDD;
+pub const REQUEST_PLEDGE_WAITING_USER_ACCEPT: u16 = 0xDE;
+pub const REQUEST_PLEDGE_DRAFT_LIST_SEARCH: u16 = 0xDF;
+pub const REQUEST_PLEDGE_DRAFT_LIST_APPLY: u16 = 0xE0;
+pub const REQUEST_PLEDGE_SIGN_IN_FOR_OPEN_JOINING_METHOD: u16 = 0x113;
+
+/// `RequestBRVersion` (CONNECTED, AUTHENTICATED), empty. Java answers
+/// `ExBRVersion` only with the world exchange on, which this port lacks.
+pub const EX_BR_VERSION: u16 = 0x24D;
+/// IN_GAME telemetry and anti-bot reports Essence registers with a `null`
+/// handler: consumed and ignored.
+pub const EX_BLOCK_PACKET_FOR_AD: u16 = 0x15F;
+pub const EX_NET_LATENCY: u16 = 0x1BB;
+pub const EX_TIMER_CHECK: u16 = 0x1D6;
+pub const EX_PACKETREADCOUNTPERSECOND: u16 = 0x223;
+pub const EX_PREPARE_LOGIN: u16 = 0x287;
+pub const EX_CHECK_CLIENT_INFO: u16 = 0x2C3;

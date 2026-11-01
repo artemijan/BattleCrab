@@ -202,7 +202,7 @@ pub const EX: u8 = 0xFE;
 /// Interlude client is not expected to decode it. Sent anyway because Java's
 /// `ChatWorld` and `DailyTaskManager` both do, and dropping a Java side effect
 /// silently is how parity gaps hide. See [`crate::enums::ChatType::World`].
-pub const EX_WORLD_CHAT_CNT: i16 = 0x175;
+pub const EX_WORLD_CHAT_CNT: i16 = 0x178;
 /// Mail / post (G30). `EX_REPLY_WRITE_POST` is what Java's `ExNoticePostSent`
 /// writes — the id name is Java's, the packet is the sent-confirmation.
 pub const EX_NOTICE_POST_ARRIVED: i16 = 0xAA;
@@ -213,7 +213,7 @@ pub const EX_SHOW_SENT_POST: i16 = 0xAE;
 pub const EX_REPLY_POST_ITEM_LIST: i16 = 0xB3;
 pub const EX_CHANGE_POST_STATE: i16 = 0xB4;
 pub const EX_REPLY_WRITE_POST: i16 = 0xB5;
-pub const EX_UN_READ_MAIL_COUNT: i16 = 0x13C;
+pub const EX_UN_READ_MAIL_COUNT: i16 = 0x13F;
 /// `ExPartyRoomMember` — the matching room's member list (G30).
 pub const EX_PARTY_ROOM_MEMBER: i16 = 0x08;
 /// `ExClosePartyRoom` — close the matching-room window (G30).
@@ -232,7 +232,7 @@ pub const EX_MPCC_SHOW_PARTY_MEMBER_INFO: i16 = 0x4C;
 pub const EX_MPCC_PARTY_INFO_UPDATE: i16 = 0x5C;
 pub const EX_MULTI_PARTY_COMMAND_CHANNEL_INFO: i16 = 0x31;
 /// `ExInzoneWaiting` — the instance re-enter window (`/instancezone`).
-pub const EX_INZONE_WAITING_INFO: i16 = 0x11E;
+pub const EX_INZONE_WAITING_INFO: i16 = 0x121;
 /// `ExPrivateStoreSetWholeMsg` — the package-sell store title.
 pub const EX_PRIVATE_STORE_WHOLE_MSG: i16 = 0x81;
 /// `ExCursedWeaponList` — the ids of every cursed weapon this server knows.
@@ -244,7 +244,7 @@ pub const EX_LIST_MPCC_WAITING: i16 = 0x9D;
 pub const EX_DISSMISS_MPCC_ROOM: i16 = 0x9E;
 pub const EX_MPCC_ROOM_MEMBER: i16 = 0xA0;
 pub const EX_MPCC_PARTYMASTER_LIST: i16 = 0xA3;
-pub const EX_IS_CHAR_NAME_CREATABLE: i16 = 0x10B;
+pub const EX_IS_CHAR_NAME_CREATABLE: i16 = 0x10E;
 pub const EX_SEND_MANOR_LIST: i16 = 0x22;
 pub const EX_SHOW_CASTLE_INFO: i16 = 0x14;
 pub const EX_SHOW_FORTRESS_INFO: i16 = 0x15;
@@ -255,9 +255,9 @@ pub const EX_SHOW_SEED_SETTING: i16 = 0x26;
 pub const EX_SHOW_CROP_SETTING: i16 = 0x2B;
 pub const EX_UI_SETTING: i16 = 0x71;
 /// `ExTacticalSign` — the numbered token a party sticks over a creature's head.
-pub const EX_TACTICAL_SIGN: i16 = 0x100;
-pub const EX_ASK_MODIFY_PARTY_LOOTING: i16 = 0xC0;
-pub const EX_SET_PARTY_LOOTING: i16 = 0xC1;
+pub const EX_TACTICAL_SIGN: i16 = 0x103;
+pub const EX_ASK_MODIFY_PARTY_LOOTING: i16 = 0xC3;
+pub const EX_SET_PARTY_LOOTING: i16 = 0xC4;
 pub const EX_SHOW_QUEST_MARK: i16 = 0x21;
 pub const EX_SHOW_SCREEN_MESSAGE: i16 = 0x39;
 /// `ExPVPMatchCCRecord` — the TvT/CC scoreboard (G28).
@@ -265,69 +265,69 @@ pub const EX_PVP_MATCH_CCRECORD: i16 = 0x8A;
 /// `ExItemAuctionInfoPacket` — the auctioneer's current/next auction window (G30.5).
 pub const EX_ITEM_AUCTION_INFO: i16 = 0x69;
 pub const EX_NPC_QUEST_HTML_MESSAGE: i16 = 0x8E;
-pub const EX_QUEST_ITEM_LIST: i16 = 0xC7;
+pub const EX_QUEST_ITEM_LIST: i16 = 0xCA;
 pub const EX_SERVER_PRIMITIVE: i16 = 0x11;
 pub const EX_SET_COMPASS_ZONE_CODE: i16 = 0x33;
 pub const EX_PCCAFE_POINT_INFO: i16 = 0x32;
-pub const EX_VOTE_SYSTEM_INFO: i16 = 0xCA;
+pub const EX_VOTE_SYSTEM_INFO: i16 = 0xCD;
 /// `ExSpawnEmitter` — the soul-absorb trail from a dying NPC to the player.
 pub const EX_SPAWN_EMITTER: i16 = 0x5E;
 pub const EX_FISHING_START: i16 = 0x1E;
 pub const EX_FISHING_END: i16 = 0x1F;
-pub const EX_USER_INFO_FISHING: i16 = 0x159;
-pub const EX_AUTO_FISH_AVAILABLE: i16 = 0x17B;
+pub const EX_USER_INFO_FISHING: i16 = 0x15C;
+pub const EX_AUTO_FISH_AVAILABLE: i16 = 0x17E;
 /// `PledgeSkillList` — the clan window's skill tab (`(id, level)` list).
-pub const EX_PLEDGE_COUNT: i16 = 0x13D;
+pub const EX_PLEDGE_COUNT: i16 = 0x140;
 pub const EX_PLEDGE_POWER_GRADE_LIST: i16 = 0x3D;
 pub const EX_PLEDGE_RECEIVE_POWER_INFO: i16 = 0x3E;
 pub const EX_PLEDGE_RECEIVE_MEMBER_INFO: i16 = 0x3F;
 pub const EX_PLEDGE_RECEIVE_WAR_LIST: i16 = 0x40;
 pub const EX_PLEDGE_RECEIVE_SUB_PLEDGE_CREATED: i16 = 0x41;
 pub const EX_PLEDGE_EMBLEM: i16 = 0x1B;
-pub const EX_PLEDGE_RECRUIT_BOARD_DETAIL: i16 = 0x142;
-pub const EX_PLEDGE_WAITING_LIST_APPLIED: i16 = 0x143;
-pub const EX_PLEDGE_WAITING_LIST: i16 = 0x144;
-pub const EX_PLEDGE_WAITING_USER: i16 = 0x145;
-pub const EX_PLEDGE_DRAFT_LIST_SEARCH: i16 = 0x146;
-pub const EX_PLEDGE_WAITING_LIST_ALARM: i16 = 0x147;
-pub const EX_ACQUIRABLE_SKILL_LIST_BY_CLASS: i16 = 0xFA;
+pub const EX_PLEDGE_RECRUIT_BOARD_DETAIL: i16 = 0x145;
+pub const EX_PLEDGE_WAITING_LIST_APPLIED: i16 = 0x146;
+pub const EX_PLEDGE_WAITING_LIST: i16 = 0x147;
+pub const EX_PLEDGE_WAITING_USER: i16 = 0x148;
+pub const EX_PLEDGE_DRAFT_LIST_SEARCH: i16 = 0x149;
+pub const EX_PLEDGE_WAITING_LIST_ALARM: i16 = 0x14A;
+pub const EX_ACQUIRABLE_SKILL_LIST_BY_CLASS: i16 = 0xFD;
 pub const EX_PLEDGE_SKILL_LIST: i16 = 0x3A;
 /// `PledgeSkillListAdd` — one newly-learned clan skill `(id, level)`.
 pub const EX_PLEDGE_SKILL_LIST_ADD: i16 = 0x3B;
 /// `ExTeleportToLocationActivate` — the "teleport finished" packet; the
 /// client stays on the loading screen until it arrives.
-pub const EX_TELEPORT_TO_LOCATION_ACTIVATE: i16 = 0x14A;
+pub const EX_TELEPORT_TO_LOCATION_ACTIVATE: i16 = 0x14D;
 /// `ExFlyMove` — the Sayune jump, sent to the jumper.
-pub const EX_FLY_MOVE: i16 = 0xE8;
+pub const EX_FLY_MOVE: i16 = 0xEB;
 /// `ExFlyMoveBroadcast` — the Sayune jump as the onlookers see it.
-pub const EX_FLY_MOVE_BROADCAST: i16 = 0x108;
+pub const EX_FLY_MOVE_BROADCAST: i16 = 0x10B;
 /// `ExShowUsm` — plays a client USM video.
-pub const EX_SHOW_USM: i16 = 0x109;
+pub const EX_SHOW_USM: i16 = 0x10C;
 /// `ExChangeToAwakenedClass` — the awakening confirmation dialog for one
 /// class id; the client answers with `RequestChangeToAwakenedClass`.
-pub const EX_CHANGE_TO_AWAKENED_CLASS: i16 = 0xFF;
+pub const EX_CHANGE_TO_AWAKENED_CLASS: i16 = 0x102;
 /// `ExSendUIEvent` — the on-screen countdown / counter widget.
 pub const EX_SEND_UI_EVENT: i16 = 0x8F;
 /// `ExQuestNpcLogList` — a quest's kill counters in the quest window.
-pub const EX_QUEST_NPC_LOG_LIST: i16 = 0xC6;
+pub const EX_QUEST_NPC_LOG_LIST: i16 = 0xC9;
 /// `ExNotifyFlyMoveStart` — lights the client's Sayune jump button.
-pub const EX_NOTIFY_FLY_MOVE_START: i16 = 0x110;
+pub const EX_NOTIFY_FLY_MOVE_START: i16 = 0x113;
 /// `ExUserInfoAbnormalVisualEffect` — the abnormal-visual list (incl. GM
 /// invisibility's STEALTH glow).
-pub const EX_USER_INFO_ABNORMAL_VISUAL_EFFECT: i16 = 0x158;
+pub const EX_USER_INFO_ABNORMAL_VISUAL_EFFECT: i16 = 0x15B;
 pub const EX_AUTO_SOUL_SHOT: i16 = 0x0C;
 pub const EX_RED_SKY: i16 = 0x42;
 pub const EX_PUT_ENCHANT_TARGET_ITEM_RESULT: i16 = 0x82;
 /// `ExMultiSellResult` — the post-exchange "you got N of X" acknowledgement.
-pub const EX_MULTISELL_RESULT: i16 = 0x182;
-pub const EX_PUT_ENCHANT_SCROLL_ITEM_RESULT: i16 = 0x152;
+pub const EX_MULTISELL_RESULT: i16 = 0x185;
+pub const EX_PUT_ENCHANT_SCROLL_ITEM_RESULT: i16 = 0x155;
 pub const EX_PUT_ENCHANT_SUPPORT_ITEM_RESULT: i16 = 0x83;
-pub const EX_REMOVE_ENCHANT_SUPPORT_ITEM_RESULT: i16 = 0x153;
+pub const EX_REMOVE_ENCHANT_SUPPORT_ITEM_RESULT: i16 = 0x156;
 pub const EX_SHOW_VARIATION_MAKE_WINDOW: i16 = 0x52;
-pub const EX_SHOW_ENSOUL_WINDOW: i16 = 0x180;
-pub const EX_ENSOUL_RESULT: i16 = 0x181;
-pub const EX_ENSOUL_EXTRACTION_SHOW: i16 = 0x1B4;
-pub const EX_ENSOUL_EXTRACTION_RESULT: i16 = 0x1B5;
+pub const EX_SHOW_ENSOUL_WINDOW: i16 = 0x183;
+pub const EX_ENSOUL_RESULT: i16 = 0x184;
+pub const EX_ENSOUL_EXTRACTION_SHOW: i16 = 0x1B7;
+pub const EX_ENSOUL_EXTRACTION_RESULT: i16 = 0x1B8;
 pub const EX_SHOW_VARIATION_CANCEL_WINDOW: i16 = 0x53;
 /// `ExPutItemResultForVariationMake` — the augment window's target-item echo.
 pub const EX_PUT_ITEM_RESULT_FOR_VARIATION_MAKE: i16 = 0x54;
@@ -348,7 +348,7 @@ pub const EX_DUEL_UPDATE_USER_INFO: i16 = 0x51;
 
 /// `ExMagicAttackInfo` — the critical/evaded/blocked/resisted popup over a
 /// target (`ServerPackets.EX_MAGIC_ATTACK_INFO(0xFE, 0xFB)`).
-pub const EX_MAGIC_ATTACK_INFO: i16 = 0xFB;
+pub const EX_MAGIC_ATTACK_INFO: i16 = 0xFE;
 
 /// Siege registration (`CASTLE_SIEGE_INFO`) — the register/roster window.
 pub const CASTLE_SIEGE_INFO: u8 = 0xC9;

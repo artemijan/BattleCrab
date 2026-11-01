@@ -1059,7 +1059,7 @@ fn a_manager_serves_its_item_buylist() {
     // The ExBuySellList packet (0xFE 0xB8) reaches the client.
     let sent = drain(&mut rx);
     assert!(
-        sent.iter().any(|p| is_ex(p, 0xB8)),
+        sent.iter().any(|p| is_ex(p, 0xBB)),
         "the buy window was sent"
     );
 }

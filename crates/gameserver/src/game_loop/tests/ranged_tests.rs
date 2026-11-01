@@ -391,11 +391,11 @@ fn the_last_arrow_unequips_the_empty_quiver() {
     // Freeing the slot is not enough, and asserting only that proves nothing:
     // a bare `remove_item` clears the paperdoll too. What separates Java's
     // destroy branch is that the client is *told* — `ExUserInfoEquipSlot`
-    // (0xFE:0x156) is the only packet carrying paperdoll ids, so without it the
+    // (0xFE:0x159) is the only packet carrying paperdoll ids, so without it the
     // archer keeps rendering a quiver they no longer own.
     let pkts = drain(&mut out);
     assert!(
-        pkts.iter().any(|p| is_ex(p, 0x156)),
+        pkts.iter().any(|p| is_ex(p, 0x159)),
         "the emptied left hand is pushed to the client"
     );
 }

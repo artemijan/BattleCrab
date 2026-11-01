@@ -770,7 +770,7 @@ fn playmovie_movie_holder_bookkeeping() {
     let stop_sent = |pkts: &[Vec<u8>], id: i32| {
         pkts.iter().any(|p| {
             p.first() == Some(&0xFE)
-                && p[1..3] == 0xE7u16.to_le_bytes()
+                && p[1..3] == 0xEAu16.to_le_bytes()
                 && p[3..7] == id.to_le_bytes()
         })
     };
@@ -797,7 +797,7 @@ fn playmovie_movie_holder_bookkeeping() {
     // Esc ends an escapable movie (single viewer: the vote passes at once)…
     play(&mut world, "101");
     drain(&mut rx);
-    on_packet(&mut world, 1, ex_packet(0x90, &[]));
+    on_packet(&mut world, 1, ex_packet(0x93, &[]));
     assert_eq!(in_movie(&world), None, "Esc ended the escapable movie");
     assert!(
         stop_sent(&drain(&mut rx), 101),
@@ -807,7 +807,7 @@ fn playmovie_movie_holder_bookkeeping() {
     // …but a non-escapable one ignores it (15 = SC_BOSS_FREYA_OPENING).
     play(&mut world, "15");
     assert_eq!(in_movie(&world), Some((15, false)));
-    on_packet(&mut world, 1, ex_packet(0x90, &[]));
+    on_packet(&mut world, 1, ex_packet(0x93, &[]));
     assert_eq!(
         in_movie(&world),
         Some((15, false)),

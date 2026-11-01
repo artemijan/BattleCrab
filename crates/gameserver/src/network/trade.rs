@@ -9,7 +9,7 @@ use crate::data::buy_list_data::{BuyList, Product};
 use crate::model::inventory::{Inventory, ItemInstance};
 
 const EX: u8 = 0xFE;
-pub const EX_BUY_SELL_LIST: i16 = 0xB8;
+pub const EX_BUY_SELL_LIST: i16 = 0xBB;
 
 /// Port of `serverpackets/BuyList` — the buy tab. Product entries reuse the
 /// `AbstractItemPacket.writeItem` layout with `ItemInfo(Product)`'s fixed
