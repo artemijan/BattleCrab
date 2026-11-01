@@ -194,10 +194,23 @@ impl RequestDispel {
     }
 }
 
-/// The single-int henna packets (`RequestHennaEquip`/`Remove`/`ItemInfo`/
-/// `ItemRemoveInfo`): one int `symbolId`.
+/// The single-int henna packets (`RequestHennaItemInfo`/`ItemRemoveInfo`,
+/// `RequestNewHennaUnequipInfo`): one int `symbolId`.
 pub fn read_symbol_id(body: &[u8]) -> Option<i32> {
     PacketReader::new(body).read_i32()
+}
+
+/// `RequestNewHennaEquip`: `(slot, dye item object id, cost item id)`. The slot
+/// is Java's signed `readByte`.
+pub fn read_new_henna_equip(body: &[u8]) -> Option<(i32, i32, i32)> {
+    let mut r = PacketReader::new(body);
+    Some((r.read_u8()? as i8 as i32, r.read_i32()?, r.read_i32()?))
+}
+
+/// `RequestNewHennaUnequip`: `(slot, cost item id)`.
+pub fn read_new_henna_unequip(body: &[u8]) -> Option<(i32, i32)> {
+    let mut r = PacketReader::new(body);
+    Some((r.read_u8()? as i8 as i32, r.read_i32()?))
 }
 
 /// `RequestDuelStart` — the challenged player's name and the party-duel flag.

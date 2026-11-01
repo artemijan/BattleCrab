@@ -364,6 +364,21 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     the crystallization destroy rewards that fill EnchantResult's
     additional holder), and the `CRAFT_RATE`/`CRAFTING_CRITICAL` stats the
     recipe windows report as 0. Enchant challenge points stay E9.
+  - Done (G5, henna): four dye slots (2 at class level 1, 4 past it). Drawing
+    and removing go through `RequestNewHennaEquip`/`Unequip`, which name a
+    slot and pay in adena or L-Coin; 0x6F/0x72 are null handlers.
+    `RequestNewHennaList` answers `NewHennaList` with the potential fields at
+    their untouched values, and `RequestNewHennaUnequipInfo` previews a worn
+    dye. A dye's `<skill>` grants (336 dyes) ride along while it is worn and
+    are never stored. `removeHenna` refunds the cancel count and says "Pattern
+    was deleted". The class-change drop goes through it too. HennaInfo writes
+    `3 - empty slots`, HennaEquipList loses the class flag and duration,
+    HennaRemoveList is empty, the previews use the previewed dye's own bonus,
+    and GMHennaInfo writes one potential row per slot.
+  - Ported as is: the draw gate accepts either currency and then charges the
+    one the client named, ignoring a failed charge.
+  - Deferred to E9: the dye potentials (enchant, compose, slot unlock, the
+    daily counters and reset items).
 
 ### E5 — Stats and combat (2 weeks)
 - 58 new Stat keys; finalizer changes (accuracy and evasion lose their DEX and

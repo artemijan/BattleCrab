@@ -143,6 +143,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
                 .filter(|(id, _)| {
                     !world.data.transforms.is_transform_skill(**id)
                         && !world.data.armor_sets.is_armor_set_skill(**id)
+                        && !world.data.hennas.is_henna_skill(**id)
                 })
                 // The GM convenience kits are the same shape: granted at
                 // enter-world with Java's `addSkill(skill, false)`, so they
@@ -256,6 +257,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         book.retain(|&(id, _, _)| {
             !world.data.transforms.is_transform_skill(id)
                 && !world.data.armor_sets.is_armor_set_skill(id)
+                && !world.data.hennas.is_henna_skill(id)
         });
     }
     // The banked maps are a **login-time** snapshot, refreshed only when a
@@ -306,7 +308,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
     })
 }
 
-/// Worn henna dyes → `character_hennas` rows as `(slot 1-3, dye_id)`.
+/// Worn henna dyes → `character_hennas` rows as `(slot 1-4, dye_id)`.
 pub(super) fn henna_rows(henna: &crate::model::components::skills::HennaSlots) -> Vec<(i32, i32)> {
     henna
         .0

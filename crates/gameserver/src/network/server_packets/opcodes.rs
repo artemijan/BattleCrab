@@ -359,3 +359,10 @@ pub const CASTLE_SIEGE_ATTACKER_LIST: u8 = 0xCA;
 
 /// Siege defender roster (`CASTLE_SIEGE_DEFENDER_LIST`).
 pub const CASTLE_SIEGE_DEFENDER_LIST: u8 = 0xCB;
+
+/// `ExNewHennaList` — the four-slot dye panel.
+pub const EX_NEW_HENNA_LIST: i16 = 0x2D9;
+/// `NewHennaEquip` — the draw result for one slot.
+pub const EX_NEW_HENNA_EQUIP: i16 = 0x2DA;
+/// `NewHennaUnequip` — the remove result for one slot.
+pub const EX_NEW_HENNA_UNEQUIP: i16 = 0x2DB;

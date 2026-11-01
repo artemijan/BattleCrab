@@ -437,11 +437,11 @@ pub mod sm_ids {
     pub const BIDDER_EXISTS_AUCTION_TIME_HAS_BEEN_EXTENDED_BY_3_MINUTES: i16 = 2160;
     // Instances (G27 / Frintezza).
     pub const YOU_DO_NOT_HAVE_ENOUGH_REQUIRED_ITEMS: i16 = 701;
-    // Henna / dye symbols (G16).
-    pub const THE_SYMBOL_HAS_BEEN_ADDED: i16 = 877;
-    pub const THE_SYMBOL_HAS_BEEN_DELETED: i16 = 878;
-    pub const THE_SYMBOL_CANNOT_BE_DRAWN: i16 = 899;
-    pub const NO_SLOT_EXISTS_TO_DRAW_THE_SYMBOL: i16 = 900;
+    // Henna / dye patterns (G16, Essence names).
+    pub const PATTERN_WAS_DELETED: i16 = 878;
+    pub const YOU_CANNOT_MAKE_A_PATTERN: i16 = 899;
+    pub const YOU_DO_NOT_HAVE_ENOUGH_ADENA_TO_REGISTER_THE_ITEM: i16 = 3364;
+    pub const YOU_DO_NOT_HAVE_ENOUGH_L2_COINS_ADD_MORE_L2_COINS_AND_TRY_AGAIN: i16 = 6800;
     // User commands (G15.5)
     /// "Current Location: $s1" — the `/loc` fallback when the map region has
     /// no `locId` message.

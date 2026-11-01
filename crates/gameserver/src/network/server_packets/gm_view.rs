@@ -166,10 +166,12 @@ pub fn gm_view_character_info(
 }
 
 /// Port of `serverpackets/GMHennaInfo` (0xF0) — the target's dye totals and
-/// the three slots.
+/// one row per dye slot.
 ///
-/// `values` is in [`super::HENNA_STAT_ORDER`].
-pub fn gm_henna_info(values: super::HennaStatWire, dye_ids: &[i32]) -> Vec<u8> {
+/// `values` is in [`super::HENNA_STAT_ORDER`]. Essence writes every slot,
+/// worn or not, and the row is the slot's potential id (0 until E9) rather
+/// than the dye.
+pub fn gm_henna_info(values: super::HennaStatWire, slot_count: usize) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::GM_HENNA_INFO);
     for v in values {
@@ -178,9 +180,9 @@ pub fn gm_henna_info(values: super::HennaStatWire, dye_ids: &[i32]) -> Vec<u8> {
     w.write_i16(0); // LUC
     w.write_i16(0); // CHA
     w.write_i32(3); // slots
-    w.write_i32(dye_ids.len() as i32);
-    for &id in dye_ids {
-        w.write_i32(id);
+    w.write_i32(slot_count as i32);
+    for _ in 0..slot_count {
+        w.write_i32(0); // poten id
         w.write_i32(1);
     }
     w.write_i32(0);

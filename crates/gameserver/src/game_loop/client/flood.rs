@@ -188,8 +188,6 @@ pub fn action_for_opcode(opcode: u8) -> Option<FloodAction> {
         | cop::REQUEST_DESTROY_ITEM
         | cop::REQUEST_GET_ITEM_FROM_PET
         | cop::REQUEST_GIVE_ITEM_TO_PET
-        | cop::REQUEST_HENNA_EQUIP
-        | cop::REQUEST_HENNA_REMOVE
         | cop::REQUEST_PACKAGE_SEND
         | cop::REQUEST_PRIVATE_STORE_BUY
         | cop::REQUEST_PRIVATE_STORE_SELL
@@ -229,6 +227,8 @@ pub fn action_for_ex_opcode(sub: u16) -> Option<FloodAction> {
     Some(match sub {
         exop::REQUEST_BID_ITEM_AUCTION
         | exop::REQUEST_CANCEL_POST_ATTACHMENT
+        | exop::REQUEST_NEW_HENNA_EQUIP
+        | exop::REQUEST_NEW_HENNA_UNEQUIP
         | exop::REQUEST_POST_ATTACHMENT
         | exop::REQUEST_REFUND_ITEM
         | exop::REQUEST_REJECT_POST_ATTACHMENT => FloodAction::Transaction,

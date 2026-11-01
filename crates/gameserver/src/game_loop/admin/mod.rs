@@ -1282,10 +1282,9 @@ fn send_henna_info(world: &mut World, client_id: u32, target: i32) {
         return;
     };
     let sums = world.data.hennas.stat_sums(&slots.0);
-    let dyes: Vec<i32> = slots.dye_ids().collect();
     let pkt = server_packets::gm_henna_info(
         server_packets::HENNA_STAT_ORDER.map(|s| sums.get(s) as i16),
-        &dyes,
+        slots.0.len(),
     );
     send_to_client(world, client_id, pkt);
 }

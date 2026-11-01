@@ -597,16 +597,8 @@ pub(crate) fn on_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
                 crate::game_loop::character::henna::handle_item_remove_info(world, client_id, id);
             }
         }
-        cop::REQUEST_HENNA_EQUIP => {
-            if let Some(id) = cp::combat::read_symbol_id(body) {
-                crate::game_loop::character::henna::handle_equip(world, client_id, id);
-            }
-        }
-        cop::REQUEST_HENNA_REMOVE => {
-            if let Some(id) = cp::combat::read_symbol_id(body) {
-                crate::game_loop::character::henna::handle_remove(world, client_id, id);
-            }
-        }
+        // Essence's null handlers.
+        cop::HENNA_EQUIP | cop::HENNA_UNEQUIP => {}
         cop::LOGOUT => handle_logout(world, client_id),
         cop::REQUEST_RESTART => handle_request_restart(world, client_id),
         cop::EX_PACKET => on_ex_packet(world, client_id, body),
@@ -932,6 +924,31 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
             augment::handle_confirm_refiner(world, client_id, ex_body)
         }
         exop::REQUEST_REFINE => augment::handle_refine(world, client_id, ex_body),
+        // The four-slot dye panel.
+        exop::REQUEST_NEW_HENNA_LIST => {
+            crate::game_loop::character::henna::handle_new_henna_list(world, client_id)
+        }
+        exop::REQUEST_NEW_HENNA_EQUIP => {
+            if let Some((slot, item, cost)) = cp::combat::read_new_henna_equip(ex_body) {
+                crate::game_loop::character::henna::handle_new_henna_equip(
+                    world, client_id, slot, item, cost,
+                );
+            }
+        }
+        exop::REQUEST_NEW_HENNA_UNEQUIP => {
+            if let Some((slot, cost)) = cp::combat::read_new_henna_unequip(ex_body) {
+                crate::game_loop::character::henna::handle_new_henna_unequip(
+                    world, client_id, slot, cost,
+                );
+            }
+        }
+        exop::REQUEST_NEW_HENNA_UNEQUIP_INFO => {
+            if let Some(id) = cp::combat::read_symbol_id(ex_body) {
+                crate::game_loop::character::henna::handle_new_henna_unequip_info(
+                    world, client_id, id,
+                );
+            }
+        }
         exop::REQUEST_REFINE_CANCEL => augment::handle_refine_cancel(world, client_id, ex_body),
         exop::REQUEST_CHANGE_PARTY_LEADER => {
             party::handle_request_change_party_leader(world, client_id, ex_body)

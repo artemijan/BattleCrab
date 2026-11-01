@@ -776,7 +776,7 @@ fn setclass_drops_a_dye_the_new_class_cannot_wear() {
 
     world
         .objects
-        .add_components(&7140, HennaSlots([Some(dye_id), None, None]));
+        .add_components(&7140, HennaSlots([Some(dye_id), None, None, None]));
     on_packet(
         &mut world,
         1,

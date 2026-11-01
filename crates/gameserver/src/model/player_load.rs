@@ -218,9 +218,9 @@ impl Player {
         // folded straight into `BaseStats` — henna is a permanent base modifier,
         // exactly like the template, so every downstream reader (finalizers,
         // UserInfo STR/…) picks it up with no special-casing.
-        let mut henna_slots = [None; 3];
+        let mut henna_slots = [None; components::skills::HENNA_SLOT_COUNT];
         for &(slot, dye_id) in &c.hennas {
-            if (1..=3).contains(&slot) {
+            if (1..=henna_slots.len() as i32).contains(&slot) {
                 henna_slots[(slot - 1) as usize] = Some(dye_id);
             }
         }
@@ -430,6 +430,7 @@ impl Player {
                 .filter(|&&(id, _, _)| {
                     !data.transforms.is_transform_skill(id)
                         && !data.armor_sets.is_armor_set_skill(id)
+                        && !data.hennas.is_henna_skill(id)
                 })
                 .map(|&(id, lvl, _)| (id, lvl))
                 .collect(),
@@ -452,6 +453,10 @@ impl Player {
         for (id, level) in
             game_loop::items::armor_sets::granted_skills_for(&data.armor_sets, &inventory)
         {
+            skills.0.insert(id, level);
+        }
+        // Java `restoreHenna`: every worn dye's skills, granted, never stored.
+        for (id, level) in data.hennas.granted_skills(&henna_slots) {
             skills.0.insert(id, level);
         }
         // Java `Player.restore`: `player.setNoble(rset.getInt("nobless") == 1)`,

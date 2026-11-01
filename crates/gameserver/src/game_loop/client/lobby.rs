@@ -754,7 +754,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     session.send(ew::ex_adena_inven_count(&bundle.inventory));
     use crate::model::components::player::{HONOR_COINS, PURGE_LAST_CATEGORY};
     session.send(ew::ex_bloody_coin_count(
-        bundle.inventory.count_of(ew::LCOIN_ID),
+        bundle.inventory.count_of(crate::data::item_data::LCOIN_ID),
     ));
     let honor_coins = bundle
         .variables

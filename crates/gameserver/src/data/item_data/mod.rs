@@ -26,6 +26,8 @@ pub const ITEMS_DIR: &str = "data/stats/items";
 
 /// `Inventory.ADENA_ID` / `ANCIENT_ADENA_ID`.
 pub const ADENA_ID: i32 = 57;
+/// `Inventory.LCOIN_ID`, the L-Coin item.
+pub const LCOIN_ID: i32 = 91663;
 pub(super) const ANCIENT_ADENA_ID: i32 = 5575;
 
 // `BodyPart.getMask()` (the bodypart bitmask). Salvation widened it to a

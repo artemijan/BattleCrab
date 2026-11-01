@@ -53,12 +53,18 @@ pub struct OptionSkills(pub HashMap<i32, i32>);
 #[derive(Component, Debug, Clone, Default)]
 pub struct OptionTriggers(pub HashMap<i32, crate::data::option_data::OptionTrigger>);
 
-/// The player's three worn henna dyes (Java `Player._henna[3]`), by slot →
-/// dye id. Loaded from `character_hennas`, persisted in the store transaction.
-/// The dyes' base-stat bonuses are folded into [`super::stats::BaseStats`] (recomputed on
-/// add/remove); this component holds only the slot assignments. Player-only.
+/// Essence's henna slot count (Java `Player._hennaPoten = new HennaPoten[4]`,
+/// and `getAvailableHennaSlots`' default of 4).
+pub const HENNA_SLOT_COUNT: usize = 4;
+
+/// The player's worn henna dyes (Java `Player._hennaPoten[4]`), slot 1 at
+/// index 0 → dye id. Loaded from `character_hennas`, persisted in the store
+/// transaction. The dyes' base-stat bonuses are folded into
+/// [`super::stats::BaseStats`] (recomputed on add/remove); this component
+/// holds only the slot assignments. Player-only. The potential half of a
+/// `HennaPoten` (E9) is not ported.
 #[derive(Component, Debug, Clone, Default)]
-pub struct HennaSlots(pub [Option<i32>; 3]);
+pub struct HennaSlots(pub [Option<i32>; HENNA_SLOT_COUNT]);
 
 impl HennaSlots {
     /// Number of filled slots (Java `3 - getHennaEmptySlots()` counts these).

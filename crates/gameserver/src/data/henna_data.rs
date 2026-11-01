@@ -2,19 +2,18 @@
 //! `dist/game/data/stats/hennaList.xml`. The runtime flow (draw/remove windows,
 //! stat application) lives in `game_loop/character/henna.rs`.
 //!
-//! The six base-stat bonuses are read (STR/CON/DEX/INT/MEN/WIT), and
-//! the `<duration time>` the draw windows show. Salvation's `Henna` also reads
-//! `isPremium` (21 dyes) and `<skill>` (141); neither has a consumer here yet
-//! (the premium slot, timed-henna expiry and henna skills are later gameplay
-//! work), so they are not parsed.
+//! The six base-stat bonuses are read (STR/CON/DEX/INT/MEN/WIT), the
+//! adena and L-Coin fees, the `<duration time>` the draw windows show, and the
+//! `<skill>` grants (336 dyes, six skill ids, none of them in a skill tree, so
+//! a dye skill is never also a learned one and stays out of persistence like
+//! an armor-set skill).
 //!
 //! Essence's `hennaList.xml` ships no `<classId>` at all, and its
 //! `Henna.isAllowedClass` treats an empty list as "every class" and matches the
 //! class **level** (`getPlayerClass().level()`), not the class id. Its
-//! `patternLevel` and the `l2coinfee`/`l2coinfee_cancel` fees belong to the
-//! new-henna (potential) windows, which are not ported yet.
+//! `patternLevel` belongs to the potential windows (E9).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use quick_xml::events::Event;
 use tracing::{info, warn};
@@ -40,9 +39,15 @@ pub struct Henna {
     /// Dyes + adena consumed to draw the symbol.
     pub wear_count: i64,
     pub wear_fee: i64,
+    /// `l2coinfee`: the L-Coin alternative to `wear_fee`.
+    pub l2coin_fee: i64,
     /// Dyes returned + adena consumed to remove the symbol.
     pub cancel_count: i64,
     pub cancel_fee: i64,
+    /// `l2coinfee_cancel`: the L-Coin alternative to `cancel_fee`.
+    pub cancel_l2coin_fee: i64,
+    /// `<skill id level>` granted while the dye is worn.
+    pub skills: Vec<(i32, i32)>,
     /// Class levels (0 = base class … 3 = 3rd transfer) allowed to wear this
     /// dye (`<classId>` entries); empty means every class.
     pub wear_classes: Vec<i32>,
@@ -98,6 +103,10 @@ impl HennaStatSums {
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct HennaData {
     hennas: HashMap<i32, Henna>,
+    /// `dyeItemId` → dye id (Java `_hennaItemIdList`).
+    by_item: HashMap<i32, i32>,
+    /// Every skill id some dye grants.
+    skill_ids: HashSet<i32>,
 }
 
 impl HennaData {
@@ -119,7 +128,39 @@ impl HennaData {
 
     #[doc(hidden)]
     pub fn insert_for_test(&mut self, henna: Henna) {
+        self.insert(henna);
+    }
+
+    fn insert(&mut self, henna: Henna) {
+        self.by_item.insert(henna.dye_item_id, henna.dye_id);
+        self.skill_ids
+            .extend(henna.skills.iter().map(|&(id, _)| id));
         self.hennas.insert(henna.dye_id, henna);
+    }
+
+    /// `HennaData.getHennaByItemId(itemId)`.
+    pub fn by_item_id(&self, item_id: i32) -> Option<&Henna> {
+        self.get(*self.by_item.get(&item_id)?)
+    }
+
+    /// Whether a dye grants skill `id` — such a skill is session-only.
+    pub fn is_henna_skill(&self, id: i32) -> bool {
+        self.skill_ids.contains(&id)
+    }
+
+    /// The skills the worn dyes grant, the highest level per id (Java's
+    /// `addHenna` grants a dye skill only above the level already held).
+    pub fn granted_skills(&self, slots: &[Option<i32>]) -> Vec<(i32, i32)> {
+        let mut best: HashMap<i32, i32> = HashMap::new();
+        for h in slots.iter().filter_map(|d| self.get((*d)?)) {
+            for &(id, level) in &h.skills {
+                let e = best.entry(id).or_insert(level);
+                *e = (*e).max(level);
+            }
+        }
+        let mut out: Vec<(i32, i32)> = best.into_iter().collect();
+        out.sort_unstable();
+        out
     }
 
     /// `HennaData.getHenna(id)`.
@@ -141,7 +182,7 @@ impl HennaData {
 
     /// Sum the eight base-stat bonuses of the worn dyes (Java `_hennaBaseStats`,
     /// rebuilt by `recalcHennaStats`). Unknown dye ids contribute nothing.
-    pub fn stat_sums(&self, slots: &[Option<i32>; 3]) -> HennaStatSums {
+    pub fn stat_sums(&self, slots: &[Option<i32>]) -> HennaStatSums {
         let mut s = HennaStatSums::default();
         for dye_id in slots.iter().filter_map(|d| *d) {
             if let Some(h) = self.get(dye_id) {
@@ -190,8 +231,11 @@ impl HennaData {
                                 wit: 0,
                                 wear_count: 0,
                                 wear_fee: 0,
+                                l2coin_fee: 0,
                                 cancel_count: 0,
                                 cancel_fee: 0,
+                                cancel_l2coin_fee: 0,
+                                skills: Vec::new(),
                                 wear_classes: Vec::new(),
                                 duration: -1,
                             });
@@ -210,12 +254,14 @@ impl HennaData {
                             if let Some(h) = cur.as_mut() {
                                 h.wear_count = num("count").unwrap_or(0);
                                 h.wear_fee = num("fee").unwrap_or(0);
+                                h.l2coin_fee = num("l2coinfee").unwrap_or(0);
                             }
                         }
                         "cancel" => {
                             if let Some(h) = cur.as_mut() {
                                 h.cancel_count = num("count").unwrap_or(0);
                                 h.cancel_fee = num("fee").unwrap_or(0);
+                                h.cancel_l2coin_fee = num("l2coinfee_cancel").unwrap_or(0);
                             }
                         }
                         "duration" => {
@@ -223,7 +269,13 @@ impl HennaData {
                                 h.duration = num("time").unwrap_or(-1) as i32;
                             }
                         }
-                        // <skill> has no consumer yet (see the header).
+                        "skill" => {
+                            if let (Some(h), Some(id), Some(level)) =
+                                (cur.as_mut(), num("id"), num("level"))
+                            {
+                                h.skills.push((id as i32, level as i32));
+                            }
+                        }
                         _ => {}
                     }
                 }
@@ -238,7 +290,7 @@ impl HennaData {
                 }
                 Event::End(e) if e.name().as_ref() == "henna" => {
                     if let Some(h) = cur.take() {
-                        self.hennas.insert(h.dye_id, h);
+                        self.insert(h);
                     }
                 }
                 _ => {}
@@ -271,6 +323,15 @@ mod tests {
         assert_eq!(h.wear_fee, 87000);
         assert_eq!(h.cancel_count, 5);
         assert_eq!(h.cancel_fee, 17400);
+        assert_eq!(data.by_item_id(49863).map(|h| h.dye_id), Some(181));
+        assert!(h.skills.is_empty());
+        let with_skills = data
+            .list_for_class(0)
+            .iter()
+            .filter(|h| !h.skills.is_empty())
+            .count();
+        assert_eq!(with_skills, 336);
+        assert!(data.is_henna_skill(83017));
 
         // No `<classId>` on this dist: every class level may wear every dye.
         assert!(h.wear_classes.is_empty());

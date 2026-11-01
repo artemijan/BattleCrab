@@ -263,9 +263,9 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
                 .unwrap_or_default(),
         )
     };
-    let mut slots = [None; 3];
+    let mut slots = [None; crate::model::components::skills::HENNA_SLOT_COUNT];
     for (slot, dye) in incoming_henna {
-        if (1..=3).contains(&slot) {
+        if (1..=slots.len() as i32).contains(&slot) {
             slots[(slot - 1) as usize] = Some(dye);
         }
     }
@@ -284,11 +284,11 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
             sc.0.insert(s.slot + s.page * 12, s);
         }
     }
-    // Henna dyes fold into `BaseStats`, so the swap has to re-fold them.
-    // `apply_henna_change` also pushes `HennaInfo`, which is exactly what
-    // Java's `setActiveClass` does (`restoreHenna(); sendPacket(HennaInfo)`).
+    // Henna dyes fold into `BaseStats` and grant session-only skills, so the
+    // swap has to re-fold and re-grant them, then push `HennaInfo` — Java's
+    // `setActiveClass` (`restoreHenna(); sendPacket(HennaInfo)`).
     if let Some(cid) = crate::game_loop::helpers::client_for_player(world, player_oid) {
-        super::henna::apply_henna_change(world, cid, player_oid);
+        super::henna::restore_henna(world, cid, player_oid);
     }
 
     // 3c. `resetTimeStamps()` — Java *clears* skill cooldowns on a class

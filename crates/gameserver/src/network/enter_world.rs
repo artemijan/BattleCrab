@@ -861,9 +861,6 @@ pub fn ex_enter_world(epoch_seconds: i32, max_free_teleport_level: i32) -> Vec<u
     w.into_bytes()
 }
 
-/// `Inventory.LCOIN_ID`, the L-Coin item.
-pub const LCOIN_ID: i32 = 91663;
-
 /// `ExBloodyCoinCount` (0x20A): the L-Coins in the bag.
 pub fn ex_bloody_coin_count(count: i64) -> Vec<u8> {
     let mut w = ex(0x20A);

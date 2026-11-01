@@ -200,10 +200,12 @@ pub const REQUEST_SHOW_MINI_MAP: u8 = 0x6C;
 /// `RequestRecipeBookOpen` — the "Common Craft" / "Dwarven Craft" action;
 /// body is one int (`0` = dwarven craft, else common).
 pub const REQUEST_RECIPE_BOOK_OPEN: u8 = 0xB5;
-pub const REQUEST_HENNA_EQUIP: u8 = 0x6F;
+/// `HENNA_EQUIP` / `HENNA_UNEQUIP` — null handlers in Essence, which draws and
+/// removes through the `RequestNewHenna*` ex packets.
+pub const HENNA_EQUIP: u8 = 0x6F;
 pub const REQUEST_HENNA_REMOVE_LIST: u8 = 0x70;
 pub const REQUEST_HENNA_ITEM_REMOVE_INFO: u8 = 0x71;
-pub const REQUEST_HENNA_REMOVE: u8 = 0x72;
+pub const HENNA_UNEQUIP: u8 = 0x72;
 pub const REQUEST_HENNA_ITEM_LIST: u8 = 0xC3;
 pub const REQUEST_HENNA_ITEM_INFO: u8 = 0xC4;
 pub const REQUEST_RECIPE_BOOK_DESTROY: u8 = 0xB6;

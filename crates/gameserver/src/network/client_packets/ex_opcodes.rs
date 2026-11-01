@@ -191,6 +191,15 @@ pub const REQUEST_PLEDGE_DRAFT_LIST_SEARCH: u16 = 0xDF;
 pub const REQUEST_PLEDGE_DRAFT_LIST_APPLY: u16 = 0xE0;
 pub const REQUEST_PLEDGE_SIGN_IN_FOR_OPEN_JOINING_METHOD: u16 = 0x113;
 
+/// The four-slot dye panel: `RequestNewHennaList` (empty),
+/// `RequestNewHennaEquip` (`c slot, d itemObjectId, d costItemId`),
+/// `RequestNewHennaUnequip` (`c slot, d costItemId`) and
+/// `RequestNewHennaUnequipInfo` (`d dyeId`).
+pub const REQUEST_NEW_HENNA_LIST: u16 = 0x21B;
+pub const REQUEST_NEW_HENNA_EQUIP: u16 = 0x21C;
+pub const REQUEST_NEW_HENNA_UNEQUIP: u16 = 0x21D;
+pub const REQUEST_NEW_HENNA_UNEQUIP_INFO: u16 = 0x255;
+
 /// `RequestBRVersion` (CONNECTED, AUTHENTICATED), empty. Java answers
 /// `ExBRVersion` only with the world exchange on, which this port lacks.
 pub const EX_BR_VERSION: u16 = 0x24D;
