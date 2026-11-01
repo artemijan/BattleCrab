@@ -411,6 +411,8 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
             mineral_id: Set(it.augment_mineral),
             option1: Set(it.augment_option1),
             option2: Set(it.augment_option2),
+            // Essence's third option; the item model carries it from E4 on.
+            option3: Set(0),
         })
         .exec(&tx)
         .await?;

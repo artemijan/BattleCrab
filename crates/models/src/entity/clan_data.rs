@@ -26,6 +26,7 @@ pub struct Model {
     pub char_penalty_expiry_time: i64,
     pub dissolving_expiry_time: i64,
     pub new_leader_id: i32,
+    pub exp: Option<i32>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

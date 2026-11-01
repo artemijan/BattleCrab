@@ -37,10 +37,11 @@ Recorded at the end of E1 (`cargo nextest run --workspace`): 3800 run,
 | `game_loop::tests::henna_tests` | 6 | henna through the new-henna ex ops (G5) |
 | `game_loop::tests::items_tests::augment` | 2 | the Essence RequestRefine flow (G4) |
 
-## E5 (32)
+## E5 (33)
 
 | Module | Tests | Why |
 |---|---|---|
+| `dashboard_api::items::tests` | 1 | item templates (the item catalog) |
 | `data::enchant_data::tests` | 4 | the rewritten enchant tables |
 | `data::item_cond::tests` | 2 | item conditions |
 | `data::item_data::tests` | 3 | item templates |

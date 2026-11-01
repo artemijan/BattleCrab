@@ -11,6 +11,7 @@ pub struct Model {
     pub mineral_id: i32,
     pub option1: i32,
     pub option2: i32,
+    pub option3: i32,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

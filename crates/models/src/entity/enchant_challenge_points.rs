@@ -3,12 +3,13 @@
 use sea_orm::entity::prelude::*;
 
 #[derive(Clone, Debug, PartialEq, Eq, DeriveEntityModel)]
-#[sea_orm(table_name = "underground_coliseum")]
+#[sea_orm(table_name = "enchant_challenge_points")]
 pub struct Model {
-    #[sea_orm(column_name = "arenaId", primary_key, auto_increment = false)]
-    pub arena_id: i32,
-    pub leader: String,
-    pub wins: i32,
+    #[sea_orm(column_name = "charId", primary_key, auto_increment = false)]
+    pub char_id: i32,
+    #[sea_orm(column_name = "groupId", primary_key, auto_increment = false)]
+    pub group_id: i32,
+    pub points: i32,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

@@ -51,7 +51,7 @@ async fn an_interlude_database_keeps_its_rows() {
         sqlx::query(sql).execute(&pool).await.unwrap();
     }
 
-    migration::Migrator::up(&db, None).await.unwrap();
+    migration::Migrator::up(&db, Some(1)).await.unwrap();
 
     assert_eq!(
         column(&pool, "character_shortcuts", "level").await,

@@ -239,7 +239,7 @@ Every table that E's Java queries is defined in E's SQL.
 - `fort`: only 122 Orc Fortress. Its `owner` value overflows INT, which is an upstream bug.
 - `fort_siege_guards` and `fort_spawnlist`: 0 rows, against Salvation's 3,497 and 350.
 
-**One migration, `m2026xxxx_000001_essence.rs`, modelled on the Salvation one:**
+**One migration, `m20261101_000001_essence.rs` (done), modelled on the Salvation one:**
 - `CREATE TABLE IF NOT EXISTS` for the 29 tables. Decide a PK for `character_revenge_history` and `item_restore`, because SeaORM needs one.
 - `ADD COLUMN` for the 6 new columns. SQLite supports this without a rebuild.
 - Widen 3 columns, which on SQLite means a table rebuild (`grandboss_real_hp` pattern): macroses.commands, pets.name, and, for Postgres, the class-id columns to smallint.

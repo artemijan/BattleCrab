@@ -134,6 +134,14 @@ zero missing-key warnings** (`config_boot_warnings`).
   PostgreSQL.
 - Delete the Salvation quest and instance modules that have no Essence
   counterpart (D9).
+- **Status:** the schema is done in `m20261101_000001_essence`, verified
+  up, re-up, down and up again on SQLite and PostgreSQL 16. The two
+  `VARCHAR` widenings are applied on PostgreSQL only, because SQLite does not
+  enforce the length. The class-id and HP columns needed no change: they are
+  `INTEGER` on PostgreSQL and SQLite stores any integer in them.
+  `underground_coliseum` is dropped. The Orc Fortress seed writes `owner` 0,
+  because Java's row puts a timestamp there. The paperdoll needs no
+  migration: slots 37–58 are new values in `items.loc_data`, not a remap.
 
 ### E3 — Classes, races, levels; Salvation removals (1–1½ weeks)
 - **Roster and races:**

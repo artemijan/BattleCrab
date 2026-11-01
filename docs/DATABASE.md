@@ -69,12 +69,18 @@ touching anything. So `up` on a provisioned database creates the
 changes nothing else. `crates/migration/tests/idempotent.rs` checks that a
 second `up` is a no-op.
 
-`m20261028_000001_salvation` is the one migration that changes existing tables
-on an adopted database. It rebuilds `buffer_schemes` (`skills` becomes
+Two migrations change existing tables on an adopted database.
+`m20261028_000001_salvation` rebuilds `buffer_schemes` (`skills` becomes
 `VARCHAR(512)`) and `character_shortcuts` (`level` becomes `NOT NULL DEFAULT
 0`, and a stored `NULL` becomes 0). It also inserts Salvation's grand-boss rows
 without overwriting a row already there. `crates/migration/tests/salvation.rs`
 covers both on a database that already holds rows.
+
+`m20261101_000001_essence` (branch `essense-samurai-crow`) adds six columns
+with their defaults and moves Queen Ant and Orfen out of Salvation's lairs if
+their rows were never moved. It also **deletes every `castle` and `fort` row
+except Giran, Goddard and the Orc Fortress**, because Essence has no other
+residences. `crates/migration/tests/essence.rs` covers it.
 
 A database still on the pre-dashboard `accounts` shape (login as a NOT NULL
 primary key) is the one case where `up` does rewrite a table: migration

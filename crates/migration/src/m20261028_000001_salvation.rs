@@ -61,7 +61,7 @@ const GRAND_BOSSES: &[(i32, i32, i32, i32, i32, f64, f64)] = &[
     (29305, 0, 0, 0, 0, 589355368.0, 51696.0),             // Helios
 ];
 
-fn col(name: &str) -> Alias {
+pub(crate) fn col(name: &str) -> Alias {
     Alias::new(name)
 }
 
@@ -227,6 +227,11 @@ async fn create_new_tables(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
             .await?;
     }
 
+    create_underground_coliseum(manager).await
+}
+
+/// Also what the Essence migration's `down` puts back.
+pub(crate) async fn create_underground_coliseum(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
             Table::create()
@@ -242,17 +247,21 @@ async fn create_new_tables(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
                         .custom(ty(manager, "VARCHAR(16)"))
                         .not_null(),
                 )
-                .col(int_zero("wins", "INT"))
+                .col(
+                    ColumnDef::new(col("wins"))
+                        .custom(ty(manager, "INT"))
+                        .not_null()
+                        .default(dflt(manager, "0")),
+                )
                 .primary_key(Index::create().col(col("arenaId")))
                 .to_owned(),
         )
-        .await?;
-    Ok(())
+        .await
 }
 
 /// `(declared type, NOT NULL)` of `table.column` on SQLite, or `None` if
 /// the table or the column is not there.
-async fn sqlite_column(
+pub(crate) async fn sqlite_column(
     manager: &SchemaManager<'_>,
     table: &str,
     column: &str,
