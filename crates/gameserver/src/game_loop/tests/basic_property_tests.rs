@@ -1,10 +1,9 @@
 //! Mesmerizing-debuff resistance — G34 S2 (`game_loop::stats::basic_property`).
 //!
 //! Chain-stunning a mob gets harder and then stops working; chain-stunning a
-//! *player* does not, because `Player.hasBasicPropertyResist()` is
-//! `isInCategory(SIXTH_CLASS_GROUP)` and that category holds only awakened
-//! classes this chronicle doesn't have. Getting that asymmetry backwards
-//! silently rewrites PvP, so it is asserted directly.
+//! *player* does not, because Essence's `Player.hasBasicPropertyResist()`
+//! returns false. Getting that asymmetry backwards silently rewrites PvP, so
+//! it is asserted directly.
 
 use super::*;
 use crate::game_loop;
@@ -78,8 +77,7 @@ fn the_chain_decays_fifteen_seconds_after_the_last_landed_debuff() {
 }
 
 /// **The asymmetry.** `Creature.hasBasicPropertyResist()` is unconditionally
-/// true; `Player` overrides it to `isInCategory(SIXTH_CLASS_GROUP)`, which this
-/// dist populates with awakened classes (148+) only. So mobs accrue and players
+/// true; Essence's `Player` overrides it to false. So mobs accrue and players
 /// never do — PvE stun-lock resistance without touching PvP chain-CC.
 #[test]
 fn mobs_accrue_resistance_and_players_do_not() {
@@ -89,7 +87,7 @@ fn mobs_accrue_resistance_and_players_do_not() {
     assert!(has_resist(&world, MOB), "every Creature has it by default");
     assert!(
         !has_resist(&world, PLAYER),
-        "no Interlude class is in SIXTH_CLASS_GROUP, so no player accrues"
+        "Player.hasBasicPropertyResist() is false, so no player accrues"
     );
 
     for _ in 0..4 {

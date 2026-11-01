@@ -296,33 +296,13 @@ pub(crate) fn pvp_pve_bonus(
         };
         // Java also folds in the class-balance config multipliers, which are
         // blank on this dist (every class 1.0).
-        //
-        // `dragonDefense`: the target's `DRAGON_WEAPON_DEFENCE` when the
-        // attacker's active weapon `isDragonWeapon()`, else 1.
-        let rhand = world
-            .objects
-            .get_component::<crate::model::inventory::Inventory>(&attacker_oid)
-            .map_or(0, |inv| {
-                inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand)
-            });
-        let dragon_defense = if world
-            .data
-            .item_data
-            .get(rhand)
-            .is_some_and(|t| t.is_dragon_weapon)
-        {
-            mul(target_oid, Stat::DragonWeaponDefence)
-        } else {
-            1.0
-        };
-        return (dragon_defense
-            * formulas::progression::calculate_pvp_pve_bonus(
-                mul(attacker_oid, atk_stat),
-                mul(target_oid, def_stat),
-                1.0,
-                1.0,
-                1.0,
-            ))
+        return (formulas::progression::calculate_pvp_pve_bonus(
+            mul(attacker_oid, atk_stat),
+            mul(target_oid, def_stat),
+            1.0,
+            1.0,
+            1.0,
+        ))
         .max(0.05);
     }
 

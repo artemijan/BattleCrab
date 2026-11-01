@@ -17,9 +17,11 @@ E3 removed 38 more. 29 were deleted with the S8 class chain: the awakening,
 Ertheia and first-, second- and third-class-transfer tests (E6 brings
 Essence's own class-transfer tests). The 9 Shadow Weapons rows cleared too:
 the desk tests went with the script, and the mana-clock tests now pass on a
-stamped Essence weapon. 241 left.
+stamped Essence weapon. Then 5 more: the Sayune tests run on Salvation's
+maps as a fixture (Essence keeps the code but ships no maps), and the dragon
+weapon test went with `DragonWeaponDefence`. 236 left.
 
-## E3 (15)
+## E3 (11)
 
 | Module | Tests | Why |
 |---|---|---|
@@ -31,7 +33,6 @@ stamped Essence weapon. 241 left.
 | `e2e_create` | 1 | creation, then the E4/E5 UserInfo stats block |
 | `e2e_create` | 1 | the 22 creatable bases |
 | `game_loop::tests::character_config_tests` | 2 | cap 99 and the new experience table |
-| `game_loop::tests::sayune_tests` | 4 | Sayune is removed |
 
 ## E4 (9)
 
@@ -61,7 +62,7 @@ stamped Essence weapon. 241 left.
 | `game_loop::tests::reduce_current_hp_tests` | 1 | stats and formulas |
 | `game_loop::tests::two_handed_tests` | 3 | stats and formulas |
 
-## E7 (76)
+## E7 (75)
 
 | Module | Tests | Why |
 |---|---|---|
@@ -72,7 +73,6 @@ stamped Essence weapon. 241 left.
 | `game_loop::tests::abnormal_tests::gates` | 1 | skills |
 | `game_loop::tests::abnormal_tests::lifecycle` | 1 | skills |
 | `game_loop::tests::abnormal_tests::mastery` | 1 | skills |
-| `game_loop::tests::abnormal_tests::pvp` | 1 | skills |
 | `game_loop::tests::abnormal_tests::travel` | 1 | skills |
 | `game_loop::tests::admin_tests::skills` | 4 | skills |
 | `game_loop::tests::admin_tests::transforms` | 4 | transformations |

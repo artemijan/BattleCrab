@@ -173,6 +173,14 @@ zero missing-key warnings** (`config_boot_warnings`).
   - The plans for clan mastery and the clan shop.
 - **Gate:** `e2e_create` creates every Essence starting class and enters the
   world (byte-level, pre-client).
+- **Progress:**
+  - Done: the S8 class chain, its five instances and Shadow Weapons. The
+    shadow-item mana clock stays, because Essence's Java keeps it.
+  - Done: the `SIXTH_CLASS_GROUP` checks and `DragonWeaponDefence`.
+  - **Sayune stays.** Essence's Java keeps `SayuneZone`, `SayuneData` and the
+    fly-move packets, but comments out the Awakened check, so
+    `FreeJumpsForAll` (False) is the only gate. The datapack ships no maps and
+    no zones, so it is inert.
 
 ### E4 — Protocol 542 (2–3 weeks)
 Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-rust-file-map):

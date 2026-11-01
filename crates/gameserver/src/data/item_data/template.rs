@@ -106,10 +106,6 @@ pub struct ItemTemplate {
     /// R-grade piece pays its enchant bonuses at the blessed rates.
     #[serde(default)]
     pub blessed: bool,
-    /// `<set name="is_dragon_weapon"/>` — Java `Weapon.isDragonWeapon()`. A
-    /// PvP hit from one is scaled by the target's `DRAGON_WEAPON_DEFENCE`.
-    #[serde(default)]
-    pub is_dragon_weapon: bool,
     /// `<set name="crystal_count"/>` — crystals yielded on crystallization (0 =
     /// not crystallizable).
     pub crystal_count: i32,

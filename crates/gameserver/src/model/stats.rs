@@ -274,10 +274,6 @@ pub enum Stat {
     PveRaidPhysicalAttackDefence,
     PveRaidPhysicalSkillDefence,
     PveRaidMagicalSkillDefence,
-    /// Java `Stat.DRAGON_WEAPON_DEFENCE` — the target's multiplier on the PvP
-    /// bonus when the attacker's weapon `isDragonWeapon()`. `DragonWeaponDefence`
-    /// declares it; no skill on this dist carries that effect, so it is 1.
-    DragonWeaponDefence,
     /// Java `Stat.PHYSICAL_POLEARM_TARGET_SINGLE` — read in exactly one place,
     /// `Creature.generateAttackTargetData`, which skips the whole polearm
     /// sweep while `getValue(stat, 0) > 0`. Focus Attack (317) is the only

@@ -45,7 +45,7 @@ impl SayuneData {
         data
     }
 
-    fn parse(content: &str) -> Self {
+    pub(crate) fn parse(content: &str) -> Self {
         let mut maps = HashMap::new();
         // The open `<map>` and, above it, every open point: a finished
         // element is added to the entry below it on the stack.

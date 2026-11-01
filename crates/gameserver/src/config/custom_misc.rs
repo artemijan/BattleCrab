@@ -245,8 +245,9 @@ pub struct CustomMiscConfig {
     /// dialog is not ported.
     pub buffer_item_id: i32,
     pub buffer_static_cost_per_buff: i32,
-    /// `SayuneForAll.ini`'s `FreeJumpsForAll` — Sayune for every class, not
-    /// only the Awakened (`SIXTH_CLASS_GROUP`). False on this dist.
+    /// `SayuneForAll.ini`'s `FreeJumpsForAll`. Essence's Java comments out the
+    /// Awakened alternative, so this is the only way into a Sayune jump. False
+    /// on this dist.
     pub free_jumps_for_all: bool,
 }
 

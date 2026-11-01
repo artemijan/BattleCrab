@@ -385,8 +385,6 @@ pub fn acquire_skill_list(
         class_id: p.class_id,
         level: p.level,
         known: &skills.0,
-        awakened: data.categories.contains("SIXTH_CLASS_GROUP", p.class_id)
-            && p.race != crate::enums::Race::Ertheia as i32,
     };
     let mut learnable = Vec::new();
     if p.transform_id == 0 {

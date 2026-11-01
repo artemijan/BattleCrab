@@ -54,9 +54,6 @@ pub struct Learner<'a> {
     pub level: i32,
     /// `player.getSkills()`: id → level.
     pub known: &'a HashMap<i32, i32>,
-    /// `isInCategory(SIXTH_CLASS_GROUP) && (race != ERTHEIA ||
-    /// isDualClassActive())`.
-    pub awakened: bool,
 }
 
 impl Learner<'_> {
@@ -575,9 +572,7 @@ impl SkillTreeData {
     /// complete-tree entry the learner's level reaches whose `skillLevel` is
     /// one past what they know (1 for an unknown skill), skipping autoGet and
     /// forgotten-scroll entries, the class's `<removeSkill>` ids, levels past
-    /// the skill's highest loaded one, and — for an awakened learner — any
-    /// entry neither in the class's own tree nor in its awakening-save list.
-    /// Ends with [`Self::drop_removed_by_known`].
+    /// and the skill's highest loaded one. Ends with [`Self::drop_removed_by_known`].
     ///
     /// `max_skill_level` is `SkillData.getMaxLevel`. `hasReplacedSkill` has no
     /// counterpart: only `ReplaceSkillBySkill` feeds it, and that effect is
@@ -589,21 +584,11 @@ impl SkillTreeData {
     ) -> Vec<&SkillLearn> {
         let class_id = learner.class_id;
         let removed = self.remove_skill_cache.get(&class_id);
-        let own = self.trees.get(&class_id);
-        let saved = self.awakening_save.get(&class_id);
         let mut out: Vec<&SkillLearn> = self
             .complete_entries(class_id)
             .into_iter()
             .filter(|s| !s.auto_get && !s.learned_by_fs)
             .filter(|s| !removed.is_some_and(|r| r.contains(&s.skill_id)))
-            .filter(|s| {
-                !learner.awakened
-                    || own.is_some_and(|t| {
-                        t.iter()
-                            .any(|o| o.skill_id == s.skill_id && o.skill_level == s.skill_level)
-                    })
-                    || saved.is_some_and(|k| k.contains(&s.skill_id))
-            })
             .filter(|s| learner.level >= s.get_level)
             .filter(|s| s.skill_level <= max_skill_level(s.skill_id))
             .filter(|s| learner.is_next_level(s))
@@ -1165,7 +1150,6 @@ mod tests {
             class_id: 0,
             level,
             known,
-            awakened: false,
         };
         let mut v: Vec<(i32, i32)> = data
             .available_skills(&learner, |_| 99)
@@ -1229,7 +1213,6 @@ mod tests {
             class_id: 0,
             level: 10,
             known: &HashMap::new(),
-            awakened: false,
         };
         let ids: Vec<i32> = data
             .available_skills(&learner, |id| if id == 5 { 0 } else { 99 })
@@ -1237,36 +1220,6 @@ mod tests {
             .map(|s| s.skill_id)
             .collect();
         assert_eq!(ids, [1]);
-    }
-
-    /// An awakened learner is offered only the class's own entries and its
-    /// awakening-save skills — not the parent or common trees'.
-    #[test]
-    fn awakened_learners_see_only_their_own_tree_and_saved_skills() {
-        let mut data = SkillTreeData::empty();
-        data.insert_for_test(10, learn(100, 1, 1, 0));
-        data.insert_for_test(1, learn(200, 1, 1, 0));
-        data.insert_for_test(1, learn(300, 1, 1, 0));
-        data.set_parent_for_test(10, 1);
-        data.awakening_save.insert(10, HashSet::from([300]));
-        let known = HashMap::new();
-        let ids = |awakened| {
-            let learner = Learner {
-                class_id: 10,
-                level: 10,
-                known: &known,
-                awakened,
-            };
-            let mut v: Vec<i32> = data
-                .available_skills(&learner, |_| 99)
-                .iter()
-                .map(|s| s.skill_id)
-                .collect();
-            v.sort();
-            v
-        };
-        assert_eq!(ids(false), [100, 200, 300]);
-        assert_eq!(ids(true), [100, 300]);
     }
 
     /// `getNextAvailableSkills`: from the lowest `getLevel` above the
@@ -1284,7 +1237,6 @@ mod tests {
                 class_id: 0,
                 level,
                 known,
-                awakened: false,
             };
             let mut v: Vec<(i32, i32)> = data
                 .next_available_skills(&learner, 86)

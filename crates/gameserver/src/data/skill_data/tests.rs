@@ -1001,7 +1001,7 @@ fn percent_effects_are_per_without_a_declared_mode() {
                 <effect name="PvpMagicalSkillDamageBonus">
                     <amount>10</amount>
                 </effect>
-                <effect name="DragonWeaponDefence" />
+                <effect name="HateAttack" />
             </effects>
         </skill>
     </list>"#;
@@ -1015,7 +1015,7 @@ fn percent_effects_are_per_without_a_declared_mode() {
     ));
     assert!(matches!(
         s.effects[1],
-        skill::effects::SkillEffect::StatModifier(skill::effects::StatModifierEffect { stat: Stat::DragonWeaponDefence, mode: StatModifierType::Per, amount, .. }) if amount == 1.0
+        skill::effects::SkillEffect::StatModifier(skill::effects::StatModifierEffect { stat: Stat::HateAttack, mode: StatModifierType::Per, amount, .. }) if amount == 1.0
     ));
 }
 

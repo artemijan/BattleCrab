@@ -218,7 +218,6 @@ pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
     ("WeightPenalty", Stat::WeightPenalty),
     ("PhysicalAbnormalResist", Stat::AbnormalResistPhysical),
     ("MagicalAbnormalResist", Stat::AbnormalResistMagical),
-    ("DragonWeaponDefence", Stat::DragonWeaponDefence),
     // `GetDamageLimit` — an `AbstractStatAddEffect` over `DAMAGE_LIMIT`, read
     // by `combat::damage::damage_taken`.
     ("GetDamageLimit", Stat::DamageLimit),
@@ -239,7 +238,6 @@ pub(crate) const PERCENT_EFFECTS: &[&str] = &[
     "BonusRaidPoints",
     "BonusDropRate",
     "BonusSpoilRate",
-    "DragonWeaponDefence",
     "FishingExpSpBonus",
     "HateAttack",
     "ImmobileDamageResist",

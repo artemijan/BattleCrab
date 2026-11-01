@@ -45,18 +45,13 @@ pub(crate) fn on_zone_change(
     let Some(zone) = new else {
         return;
     };
-    // `onEnter`: an Awakened (or, with `FreeJumpsForAll`, anyone) who is
-    // neither transformed nor mounted.
+    // `onEnter`: with `FreeJumpsForAll`, anyone neither transformed nor
+    // mounted. (Essence comments out the `SIXTH_CLASS_GROUP` alternative.)
     let Some(p) = world.objects.get_component::<Player>(&object_id) else {
         return;
     };
-    let qualifies = (world
-        .data
-        .categories
-        .contains("SIXTH_CLASS_GROUP", p.class_id)
-        || world.cfg.custom_misc.free_jumps_for_all)
-        && p.transform_id == 0
-        && !p.is_mounted();
+    let qualifies =
+        world.cfg.custom_misc.free_jumps_for_all && p.transform_id == 0 && !p.is_mounted();
     if !qualifies {
         return;
     }
@@ -122,11 +117,7 @@ pub(crate) fn handle_request_fly_move_start(world: &mut World, client_id: u32) {
     };
     if !in_sayune_zone(world, object_id)
         || world.objects.has_component::<SayuneRequest>(&object_id)
-        || (!world
-            .data
-            .categories
-            .contains("SIXTH_CLASS_GROUP", p.class_id)
-            && !world.cfg.custom_misc.free_jumps_for_all)
+        || !world.cfg.custom_misc.free_jumps_for_all
     {
         return;
     }
