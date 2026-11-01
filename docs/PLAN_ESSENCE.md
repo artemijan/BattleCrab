@@ -415,6 +415,19 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
 - The level-gap exp/SP rules, vitality at 3.5M (Sayha's Grace) and the
   limited-Sayha multiplier.
 - Re-baseline `formula_parity` and the combat goldens from Essence Java.
+  - Done (stats and finalizers): the Essence stat effects the datapack uses
+    are parsed (shot resistances, area-of-effect damage and defence, physical
+    skill crit defence, armor and weapon bonuses, static speeds, M.Atk from
+    P.Atk, M.Crit from crit rate, the raised physical skill crit cap). The
+    finalizers follow Essence: weapon bonus P./M.Atk with a weapon in hand, a
+    fifth of the armor bonus per occupied slot, static speeds returned
+    uncapped, the physical skill crit rate ×10, and accuracy and evasion
+    without the DEX, WIT and level terms, for players and NPCs alike (an NPC
+    template loads no base, so both start at 0). `NpcSpeedsWithoutStatBonus`
+    drops the WIT bonus from an NPC's M.Atk speed. Not ported: the
+    `ExSetStatusBonus` stat points the BaseStat finalizer adds (an E9 item),
+    and `IgnoreReduceDamage`, `AccuracyBonus`, `WeaponAttackAngleBonus` and
+    `ChargingSkillPower`, which have no consumer or no datapack use yet.
 
 ### E6 — Class transfer (1 week)
 - `ExRequestClassChange` 0x167, `ExRequestClassChangeVerifying` 0x168 and

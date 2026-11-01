@@ -150,6 +150,9 @@ pub struct NpcConfig {
     pub raid_m_atk_multiplier: f64,
     pub raid_p_def_multiplier: f64,
     pub raid_m_def_multiplier: f64,
+    /// `NpcSpeedsWithoutStatBonus` — an NPC's M.Atk speed skips the WIT
+    /// bonus (`MAttackSpeedFinalizer`).
+    pub npc_speeds_without_stat_bonus: bool,
     /// `RaidMinRespawnMultiplier` / `RaidMaxRespawnMultiplier` — scale a raid
     /// boss's respawn window. Both 1.0 here.
     pub raid_min_respawn_multiplier: f64,
@@ -248,6 +251,7 @@ impl Default for NpcConfig {
             raid_m_atk_multiplier: 1.0,
             raid_p_def_multiplier: 1.0,
             raid_m_def_multiplier: 1.0,
+            npc_speeds_without_stat_bonus: true,
             raid_min_respawn_multiplier: 1.0,
             raid_max_respawn_multiplier: 1.0,
             spoiled_corpse_extend_time: 10,
@@ -345,6 +349,8 @@ impl NpcConfig {
             raid_m_atk_multiplier: f64::from(p.get_float("RaidMAttackMultiplier", 100.0)) / 100.0,
             raid_p_def_multiplier: f64::from(p.get_float("RaidPDefenceMultiplier", 100.0)) / 100.0,
             raid_m_def_multiplier: f64::from(p.get_float("RaidMDefenceMultiplier", 100.0)) / 100.0,
+            npc_speeds_without_stat_bonus: p
+                .get_bool("NpcSpeedsWithoutStatBonus", d.npc_speeds_without_stat_bonus),
             raid_min_respawn_multiplier: f64::from(p.get_float(
                 "RaidMinRespawnMultiplier",
                 d.raid_min_respawn_multiplier as f32,

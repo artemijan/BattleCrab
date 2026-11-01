@@ -1924,3 +1924,36 @@ fn skill_power_add_and_the_diff_skill_powers_feed_skill_power_add() {
         ]
     );
 }
+
+/// Essence's new stat effects reach a `StatModifier` instead of the gap
+/// report, and the displayId attribute is kept.
+#[test]
+fn essence_stat_effects_parse() {
+    let sd = dist::skills();
+    for name in [
+        "SoulshotResistance",
+        "SpiritshotResistance",
+        "AreaOfEffectDamageModify",
+        "AreaOfEffectDamageDefence",
+        "DefencePhysicalSkillCriticalRate",
+        "ArmorBonusPhysicalDefence",
+        "ArmorBonusMagicalDefence",
+        "WeaponBonusPhysicalAttack",
+        "WeaponBonusPhysicalAttackMultiplier",
+        "WeaponBonusMagicalAttack",
+        "WeaponBonusMagicalAttackMultiplier",
+        "StaticSpeed",
+        "StaticPhysicalAttackSpeed",
+        "StaticMagicalAttackSpeed",
+        "MagicalAttackByPhysicalAttack",
+        "MagicCriticalRateByCriticalRate",
+        "AddMaxPhysicalSkillCriticalRate",
+    ] {
+        assert!(
+            !sd.gaps().effects.contains_key(name),
+            "{name} is still a gap"
+        );
+    }
+    assert_eq!(sd.display_id(1047444), 47444, "Fire Spiral");
+    assert_eq!(sd.display_id(1177), 1177, "no displayId: the id itself");
+}

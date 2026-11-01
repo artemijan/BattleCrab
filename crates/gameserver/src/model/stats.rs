@@ -473,6 +473,36 @@ pub enum Stat {
     EarthRes,
     HolyRes,
     DarkRes,
+    /// Essence `SOULSHOT_RESISTANCE` / `SPIRITSHOT_RESISTANCE` — taken off
+    /// the attacker's shot multiplier.
+    SoulshotResistance,
+    SpiritshotResistance,
+    /// Essence area-of-effect damage: the attacker's modifier and the
+    /// target's defence pair.
+    AreaOfEffectDamageModify,
+    AreaOfEffectDamageDefence,
+    AreaOfEffectDamageDefenceAdd,
+    DefencePhysicalSkillCriticalRate,
+    DefencePhysicalSkillCriticalRateAdd,
+    /// A fifth of each per occupied armor (P.Def) or jewel (M.Def) slot.
+    ArmorBonusPhysicalDefence,
+    ArmorBonusMagicalDefence,
+    /// Added to (and then multiplying) the weapon's base P./M.Atk while a
+    /// weapon is equipped. Java spells the multipliers `_MULTIPIER`.
+    WeaponBonusPhysicalAttack,
+    WeaponBonusPhysicalAttackMultiplier,
+    WeaponBonusMagicAttack,
+    WeaponBonusMagicAttackMultiplier,
+    /// A positive value replaces the finalized stat outright.
+    StaticSpeed,
+    StaticPhysicalAttackSpeed,
+    StaticMagicalAttackSpeed,
+    /// `(mul − 1) × P.Atk` added to M.Atk; `(mul − 1) × crit rate` added to
+    /// the magic crit rate.
+    MagicAttackByPhysicalAttack,
+    MagicCriticalRateByCriticalRate,
+    /// Raises the playable `MaxPSkillCritRate` cap.
+    AddMaxPhysicalSkillCriticalRate,
 }
 
 /// Java `AttributeType` minus `NONE` (represented as `Option<Element>`): the

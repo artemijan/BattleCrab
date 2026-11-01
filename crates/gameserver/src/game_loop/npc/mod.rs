@@ -91,48 +91,16 @@ pub(crate) fn recompute_npc_stats(
 ///   × MEN bonus).
 /// - `p_atk_spd`/`m_atk_spd`: `P/MAttackSpeedFinalizer` — base × DEX/WIT bonus.
 /// - `crit_hit`: `PCriticalRateFinalizer` — base × DEX bonus × 10.
-/// - accuracy: `PAccuracyFinalizer` — `sqrt(DEX)·5 + level` + the full tier
-///   ladder. evasion: `PEvasionRateFinalizer`'s NPC branch — same base but a
-///   single `>69` tier of `(level-69)+2` (the NPC XML `accuracy`/`evasion`
-///   attributes themselves are unimplemented in Java too).
+/// - accuracy/evasion: `PAccuracyFinalizer` / `PEvasionRateFinalizer` read
+///   `calcWeaponPlusBaseValue`, and no NPC template loads a base for either
+///   (the XML `accuracy`/`evasion` attributes are a Java TODO), so both start
+///   at 0 — Essence dropped the DEX and level terms.
 pub fn npc_combat_stats(
     t: &NpcTemplate,
     sb: &crate::data::stat_bonus::StatBonus,
 ) -> crate::model::components::stats::CombatStats {
     use crate::model::stats::BaseStat;
     let level_mod = (t.level as f64 + 89.0) / 100.0;
-    let level = t.level as f64;
-    // `PAccuracyFinalizer`: `sqrt(DEX)·5 + level`, plus the full high-level tier
-    // ladder (same for players and NPCs).
-    let mut accuracy = (t.base_dex as f64).sqrt() * 5.0 + level;
-    if t.level > 69 {
-        accuracy += (t.level - 69) as f64;
-    }
-    if t.level > 77 {
-        accuracy += 1.0;
-    }
-    if t.level > 80 {
-        accuracy += 2.0;
-    }
-    if t.level > 87 {
-        accuracy += 2.0;
-    }
-    if t.level > 92 {
-        accuracy += 1.0;
-    }
-    if t.level > 97 {
-        accuracy += 1.0;
-    }
-    let accuracy = accuracy.round() as i32;
-    // `PEvasionRateFinalizer` NPC (`else`) branch: `sqrt(DEX)·5 + level` with a
-    // *single* `>69` tier of `(level-69)+2` — NOT the accuracy ladder. The
-    // EvasionRate skill effects (e.g. 4414 Heavy Armor Type -10, 4789 +3) then
-    // fold in via `npc_finalized_stats`.
-    let mut evasion = (t.base_dex as f64).sqrt() * 5.0 + level;
-    if t.level > 69 {
-        evasion += (t.level - 69) as f64 + 2.0;
-    }
-    let evasion = evasion.round() as i32;
     // `P/MAttackSpeedFinalizer`: base × {DEX,WIT} bonus (`getX() > 0 ? bonus : 1`).
     let dex_bonus = if t.base_dex > 0 {
         sb.bonus(BaseStat::Dex, t.base_dex)
@@ -158,15 +126,15 @@ pub fn npc_combat_stats(
         m_crit_hit: 0.0,
         // `PSkillCritRateFinalizer`: `CreatureTemplate` defaults
         // `basePSkillCritRate` to 5 and `NpcData` never sets it, so every NPC
-        // starts at 5 × STR bonus (`getSTR() > 0 ? bonus : 1`).
-        p_skill_crit_rate: 5.0
+        // starts at 5 × STR bonus (`getSTR() > 0 ? bonus : 1`) × 10.
+        p_skill_crit_rate: 50.0
             * if t.base_str > 0 {
                 sb.bonus(BaseStat::Str, t.base_str)
             } else {
                 1.0
             },
-        evasion,
-        accuracy,
+        evasion: 0,
+        accuracy: 0,
         magic_evasion: 0,
         magic_accuracy: 0,
         // `ShotsBonusFinalizer` bails on a null `getActingPlayer()`, which is

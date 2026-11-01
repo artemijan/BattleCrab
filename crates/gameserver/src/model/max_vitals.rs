@@ -72,8 +72,8 @@ pub fn calc_max_hp(
     // `MaxHpFinalizer`'s HP_LIMIT arm: `min(maxHp, MAX_HP * mul + add)`. No
     // skill on this dist grants `hpLimit`, so the mul/add stay at 1/0 and the
     // ceiling is the flat config figure. Java lifts it outright for a
-    // cursed-weapon wielder — Zariche and Akamanah, both Interlude weapons —
-    // and for a dragon weapon, which is post-Interlude and unequippable here.
+    // cursed-weapon wielder (Zariche and Akamanah); Essence has no dragon
+    // weapon lift.
     let cursed = inventory.is_some_and(|inv| {
         inv.equipped_items().iter().any(|it| {
             data.cursed_weapons

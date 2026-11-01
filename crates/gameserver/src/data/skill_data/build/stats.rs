@@ -359,6 +359,41 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             Stat::DefencePhysicalSkillCriticalDamage,
             Stat::DefencePhysicalSkillCriticalDamageAdd,
         ),
+        "DefencePhysicalSkillCriticalRate" => cx.stat_mod_by_mode(
+            Stat::DefencePhysicalSkillCriticalRate,
+            Stat::DefencePhysicalSkillCriticalRateAdd,
+        ),
+        // Built with `negativePercent`: a `PER` amount is negated, so the
+        // datapack's positive percent is a defence that lowers the multiplier.
+        "AreaOfEffectDamageDefence" => param("amount")
+            .map(|amount| {
+                if modifier_mode == StatModifierType::Per {
+                    stat_mod(Stat::AreaOfEffectDamageDefence, -amount)
+                } else {
+                    stat_mod(Stat::AreaOfEffectDamageDefenceAdd, amount)
+                }
+            })
+            .into_iter()
+            .collect(),
+        // Essence's `AbstractStatAddEffect`s: always a flat add, whatever the
+        // `<mode>`.
+        "WeaponBonusPhysicalAttack"
+        | "WeaponBonusMagicalAttack"
+        | "StaticSpeed"
+        | "StaticPhysicalAttackSpeed"
+        | "StaticMagicalAttackSpeed" => {
+            let stat = match xml_name.as_str() {
+                "WeaponBonusPhysicalAttack" => Stat::WeaponBonusPhysicalAttack,
+                "WeaponBonusMagicalAttack" => Stat::WeaponBonusMagicAttack,
+                "StaticSpeed" => Stat::StaticSpeed,
+                "StaticPhysicalAttackSpeed" => Stat::StaticPhysicalAttackSpeed,
+                _ => Stat::StaticMagicalAttackSpeed,
+            };
+            param("amount")
+                .map(|n| flat_add(stat, n))
+                .into_iter()
+                .collect()
+        }
         "DefenceMagicCriticalRate" => cx.stat_mod_by_mode(
             Stat::DefenceMagicCriticalRate,
             Stat::DefenceMagicCriticalRateAdd,

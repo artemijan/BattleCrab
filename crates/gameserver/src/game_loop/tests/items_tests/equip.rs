@@ -504,7 +504,9 @@ fn evasion_may_go_negative_but_never_past_the_ceiling() {
 
     let base_evasion = pcs(&world, 3001).evasion;
     let base_magic_evasion = pcs(&world, 3001).magic_evasion;
-    assert!(base_evasion > 0, "the fixture starts with some evasion");
+    // Essence's finalizers have no DEX or level term: a naked character
+    // starts from nothing.
+    assert_eq!(base_evasion, 0, "no gear, no evasion");
 
     let set_mods = |world: &mut World, evasion: f64, magic: f64| {
         let mut mods = world
@@ -518,15 +520,12 @@ fn evasion_may_go_negative_but_never_past_the_ceiling() {
         crate::game_loop::helpers::recalculate_player_stats(world, 3001);
     };
 
-    // A debuff bigger than the whole base drives it under zero rather than to it.
-    // The exact landing point is ±1 because the *stored* base is truncated
-    // toward zero (`as i32`) while the finalizer works in f64, so this asserts
-    // the band rather than a single number — the point is the sign.
-    set_mods(&mut world, -(base_evasion as f64) - 40.0, 0.0);
-    let sunk = pcs(&world, 3001).evasion;
-    assert!(
-        (-41..=-39).contains(&sunk),
-        "no floor — Java's minValue is NEGATIVE_INFINITY, got {sunk}"
+    // A debuff drives it under zero rather than to it.
+    set_mods(&mut world, -40.0, 0.0);
+    assert_eq!(
+        pcs(&world, 3001).evasion,
+        -40,
+        "no floor — Java's minValue is NEGATIVE_INFINITY"
     );
 
     // And both stats stop at `MaxEvasion` (250 on this dist).
@@ -1039,4 +1038,57 @@ fn unequip_by_index_spares_arrows_and_ignores_a_bad_index() {
             .paperdoll_object_id(PaperdollSlot::LHand),
         arrows
     );
+}
+
+/// Essence's finalizer terms that ride on stats alone: the static speeds win
+/// outright (uncapped), M.Atk gains `(mul − 1) × P.Atk`, the magic crit rate
+/// `(mul − 1) × crit rate`, and the physical skill crit rate is ×10 with its
+/// cap raised by `ADD_MAX_PHYSICAL_SKILL_CRITICAL_RATE`.
+#[test]
+fn essence_stat_terms_reach_the_finalizers() {
+    use crate::model::components::stats::StatModifiers;
+    use crate::model::stats::Stat;
+
+    let (mut world, ..) = cast_test_world();
+    let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let set_mods = |world: &mut World, edit: &dyn Fn(&mut StatModifiers)| {
+        let mut mods = StatModifiers::default();
+        edit(&mut mods);
+        world.objects.add_components(&3001, mods);
+        crate::game_loop::helpers::recalculate_player_stats(world, 3001);
+    };
+    set_mods(&mut world, &|_| {});
+    let base = pcs(&world, 3001);
+
+    set_mods(&mut world, &|m| {
+        m.add.insert(Stat::StaticSpeed, 500.0);
+        m.add.insert(Stat::StaticPhysicalAttackSpeed, 5000.0);
+        m.add.insert(Stat::StaticMagicalAttackSpeed, 777.0);
+    });
+    let speeds = world
+        .objects
+        .get_component::<crate::model::components::stats::Speeds>(&3001)
+        .cloned()
+        .unwrap();
+    assert_eq!((speeds.run_spd, speeds.walk_spd), (500.0, 500.0));
+    assert_eq!(pcs(&world, 3001).p_atk_spd, 5000, "past MaxPAtkSpeed");
+    assert_eq!(pcs(&world, 3001).m_atk_spd, 777);
+
+    set_mods(&mut world, &|m| {
+        m.mul.insert(Stat::MagicAttackByPhysicalAttack, 1.5);
+        m.mul.insert(Stat::MagicCriticalRateByCriticalRate, 2.0);
+    });
+    let c = pcs(&world, 3001);
+    assert!((c.m_atk - (base.m_atk + 0.5 * base.p_atk.trunc())).abs() < 1e-9);
+    assert!((c.m_crit_hit - (base.m_crit_hit + base.crit_hit.trunc())).abs() < 1e-9);
+
+    set_mods(&mut world, &|m| {
+        m.add.insert(Stat::CriticalRateSkill, 10_000.0);
+    });
+    let capped = pcs(&world, 3001).p_skill_crit_rate;
+    set_mods(&mut world, &|m| {
+        m.add.insert(Stat::CriticalRateSkill, 10_000.0);
+        m.add.insert(Stat::AddMaxPhysicalSkillCriticalRate, 100.0);
+    });
+    assert_eq!(pcs(&world, 3001).p_skill_crit_rate, capped + 100.0);
 }

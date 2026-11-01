@@ -223,6 +223,33 @@ pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
     ("GetDamageLimit", Stat::DamageLimit),
     // `FocusEnergy` — an `AbstractStatAddEffect` over `MAX_MOMENTUM`.
     ("FocusEnergy", Stat::MaxMomentum),
+    // Essence's single-stat `AbstractStatPercentEffect`s (listed in
+    // [`PERCENT_EFFECTS`]) and `AbstractStatEffect`s.
+    ("SoulshotResistance", Stat::SoulshotResistance),
+    ("SpiritshotResistance", Stat::SpiritshotResistance),
+    ("AreaOfEffectDamageModify", Stat::AreaOfEffectDamageModify),
+    (
+        "WeaponBonusPhysicalAttackMultiplier",
+        Stat::WeaponBonusPhysicalAttackMultiplier,
+    ),
+    (
+        "WeaponBonusMagicalAttackMultiplier",
+        Stat::WeaponBonusMagicAttackMultiplier,
+    ),
+    (
+        "MagicalAttackByPhysicalAttack",
+        Stat::MagicAttackByPhysicalAttack,
+    ),
+    (
+        "MagicCriticalRateByCriticalRate",
+        Stat::MagicCriticalRateByCriticalRate,
+    ),
+    ("ArmorBonusPhysicalDefence", Stat::ArmorBonusPhysicalDefence),
+    ("ArmorBonusMagicalDefence", Stat::ArmorBonusMagicalDefence),
+    (
+        "AddMaxPhysicalSkillCriticalRate",
+        Stat::AddMaxPhysicalSkillCriticalRate,
+    ),
 ];
 
 /// Java's `AbstractStatPercentEffect` subclasses. Their constructor rejects
@@ -267,6 +294,13 @@ pub(crate) const PERCENT_EFFECTS: &[&str] = &[
     "VitalityPointsRate",
     "VampiricDefence",
     "VitalityExpRate",
+    "SoulshotResistance",
+    "SpiritshotResistance",
+    "AreaOfEffectDamageModify",
+    "WeaponBonusPhysicalAttackMultiplier",
+    "WeaponBonusMagicalAttackMultiplier",
+    "MagicalAttackByPhysicalAttack",
+    "MagicCriticalRateByCriticalRate",
 ];
 
 /// One category of "the datapack said something this parser doesn't act on",

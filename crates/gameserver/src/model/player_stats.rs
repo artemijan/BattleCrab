@@ -62,6 +62,12 @@ struct EquippedBonuses {
     enchant_m_def: f64,
     /// `ShotsBonusFinalizer` — `1 + enchantLevel·0.007` off the equipped weapon.
     shots_bonus: f64,
+    /// `getActiveWeaponInstance() != null` — gates the weapon-bonus P./M.Atk.
+    has_weapon: bool,
+    /// How many slots each defence finalizer's loop counts (the ones whose
+    /// naked defence it subtracts): each adds a fifth of the armor bonus.
+    p_def_slots: f64,
+    m_def_slots: f64,
 }
 
 /// Hand-written rather than derived: `shots_bonus`'s identity is **1**, and a
@@ -95,6 +101,9 @@ impl Default for EquippedBonuses {
             enchant_p_def: 0.0,
             enchant_m_def: 0.0,
             shots_bonus: 1.0,
+            has_weapon: false,
+            p_def_slots: 0.0,
+            m_def_slots: 0.0,
         }
     }
 }
@@ -125,10 +134,12 @@ impl EquippedBonuses {
         ] {
             if occupied(slot) {
                 eq.p_def_slot_sub += t.base_def_by_slot(slot as usize) as f64;
+                eq.p_def_slots += 1.0;
             }
         }
         if occupied(PaperdollSlot::Legs) || chest_is_full_armor {
             eq.p_def_slot_sub += t.base_def_by_slot(PaperdollSlot::Legs as usize) as f64;
+            eq.p_def_slots += 1.0;
         }
         for slot in [
             PaperdollSlot::LFinger,
@@ -139,12 +150,14 @@ impl EquippedBonuses {
         ] {
             if occupied(slot) {
                 eq.m_def_slot_sub += t.base_def_by_slot(slot as usize) as f64;
+                eq.m_def_slots += 1.0;
             }
         }
 
         // `ShotsBonusFinalizer`: `1 + enchantLevel·0.007`, read off the active
         // weapon instance. Java's `getActiveWeaponInstance()` is the right hand.
         if let Some(weapon) = inventory.paperdoll_item(PaperdollSlot::RHand) {
+            eq.has_weapon = true;
             eq.shots_bonus = crate::model::enchant_bonus::shots_bonus(weapon.enchant_level);
         }
 
@@ -352,6 +365,28 @@ impl Player {
         // a GM to it like anyone else (the `!creature.isGM()` exemption is
         // commented out); only the run-speed cap is raised for a GM.
         let cap = |max: f64| max;
+        // `getValue(stat, 0)` for a stat with no finalizer: its flat add.
+        let value = |stat: Stat| finalize(mods, stat, 0.0);
+        let mul = |stat: Stat| mods.mul.get(&stat).copied().unwrap_or(1.0);
+        // With a weapon in hand, the `WEAPON_BONUS_*` add (`(int) getValue`)
+        // and then its multiplier land on the weapon base.
+        let weapon_bonus = |base: f64, add: Stat, multiplier: Stat| {
+            if eq.has_weapon {
+                (base + value(add).trunc()) * mul(multiplier)
+            } else {
+                base
+            }
+        };
+        let p_atk_base = weapon_bonus(
+            p_atk_base,
+            Stat::WeaponBonusPhysicalAttack,
+            Stat::WeaponBonusPhysicalAttackMultiplier,
+        );
+        let m_atk_base = weapon_bonus(
+            m_atk_base,
+            Stat::WeaponBonusMagicAttack,
+            Stat::WeaponBonusMagicAttackMultiplier,
+        );
         // Java adds `calcEnchantedItemBonus` to the weapon base *before* the
         // stat bonus and level mod, so an enchant on a level-80 character is
         // worth far more than the flat table suggests.
@@ -361,19 +396,32 @@ impl Player {
             (p_atk_base + eq.enchant_p_atk + eq.body_p_atk) * str_bonus * level_mod,
         )
         .clamp(0.0, cap(caps.max_p_atk));
+        // `(mul(MAGIC_ATTACK_BY_PHYSICAL_ATTACK) − 1) × getPAtk()` joins the
+        // base before the M.Atk mul/add.
+        let physical_bonus = (mul(Stat::MagicAttackByPhysicalAttack) - 1.0) * combat.p_atk.trunc();
         combat.m_atk = finalize(
             mods,
             Stat::MagicalAttack,
-            (m_atk_base + eq.enchant_m_atk + eq.body_m_atk) * (int_bonus * level_mod).powf(2.2072),
+            (m_atk_base + eq.enchant_m_atk + eq.body_m_atk) * (int_bonus * level_mod).powf(2.2072)
+                + physical_bonus,
         )
         .clamp(0.0, cap(caps.max_m_atk));
 
         // P/MDefenseFinalizer: (naked base + summed gear def − the naked defense
-        // of every occupied slot) × levelMod (mDef also × MEN
-        // bonus), then the `defaultValue` mul(≥0.5)/add and the `base × 0.2`
-        // floor.
-        let p_def_pre =
-            (t.base_p_def as f64 + eq.enchant_p_def + eq.p_def - eq.p_def_slot_sub) * level_mod;
+        // of every occupied slot, plus a fifth of a positive armor bonus per
+        // such slot) × levelMod (mDef also × MEN bonus), then the
+        // `defaultValue` mul(≥0.5)/add and the `base × 0.2` floor.
+        let armor_bonus = |stat: Stat, slots: f64| {
+            let per_slot = value(stat) / 5.0;
+            if per_slot > 0.0 {
+                per_slot * slots
+            } else {
+                0.0
+            }
+        };
+        let p_def_pre = (t.base_p_def as f64 + eq.enchant_p_def + eq.p_def - eq.p_def_slot_sub
+            + armor_bonus(Stat::ArmorBonusPhysicalDefence, eq.p_def_slots))
+            * level_mod;
         combat.p_def = finalize_def(
             mods,
             Stat::PhysicalDefence,
@@ -385,7 +433,8 @@ impl Player {
         } else {
             1.0
         };
-        let m_def_pre = (t.base_m_def as f64 + eq.enchant_m_def + eq.m_def - eq.m_def_slot_sub)
+        let m_def_pre = (t.base_m_def as f64 + eq.enchant_m_def + eq.m_def - eq.m_def_slot_sub
+            + armor_bonus(Stat::ArmorBonusMagicalDefence, eq.m_def_slots))
             * men_bonus
             * level_mod;
         combat.m_def = finalize_def(
@@ -404,15 +453,25 @@ impl Player {
             eq.weapon_p_atk_spd,
             t.base_p_atk_spd as f64,
         );
-        combat.p_atk_spd =
+        // A positive `STATIC_*_ATTACK_SPEED` is returned as is, uncapped.
+        let static_or = |stat: Stat, finalized: f64| {
+            let fixed = value(stat);
+            if fixed > 0.0 { fixed } else { finalized }
+        };
+        combat.p_atk_spd = static_or(
+            Stat::StaticPhysicalAttackSpeed,
             finalize_speed(mods, Stat::PhysicalAttackSpeed, p_atk_spd_base * dex_bonus)
-                .clamp(1.0, cap(caps.max_p_atk_speed)) as i32;
-        combat.m_atk_spd = finalize_speed(
-            mods,
-            Stat::MagicAttackSpeed,
-            t.base_m_atk_spd as f64 * wit_bonus,
-        )
-        .clamp(1.0, cap(caps.max_m_atk_speed)) as i32;
+                .clamp(1.0, cap(caps.max_p_atk_speed)),
+        ) as i32;
+        combat.m_atk_spd = static_or(
+            Stat::StaticMagicalAttackSpeed,
+            finalize_speed(
+                mods,
+                Stat::MagicAttackSpeed,
+                t.base_m_atk_spd as f64 * wit_bonus,
+            )
+            .clamp(1.0, cap(caps.max_m_atk_speed)),
+        ) as i32;
 
         // P/MCritRateFinalizer (in per-mille, ×10). Only the *physical* rate
         // goes through `calcWeaponBaseValue` (the weapon replaces the base, and
@@ -428,83 +487,54 @@ impl Player {
         let m_crit_base = t.base_m_crit_rate as f64 + eq.m_crit + eq.body_crit;
         combat.crit_hit = finalize(mods, Stat::CriticalRate, crit_base * dex_bonus * 10.0)
             .clamp(0.0, cap(caps.max_p_crit_rate));
+        // `(mul(MAGIC_CRITICAL_RATE_BY_CRITICAL_RATE) − 1) × getCriticalHit()`
+        // joins the base before the mul/add.
+        let crit_bonus =
+            (mul(Stat::MagicCriticalRateByCriticalRate) - 1.0) * combat.crit_hit.trunc();
         combat.m_crit_hit = finalize(
             mods,
             Stat::MagicCriticalRate,
-            m_crit_base * wit_bonus * 10.0,
+            m_crit_base * wit_bonus * 10.0 + crit_bonus,
         )
         .clamp(0.0, cap(caps.max_m_crit_rate));
         // `PSkillCritRateFinalizer`: `calcWeaponPlusBaseValue` (no item on this
         // dist declares `physicalSkillCriticalRate`, so the template's
-        // `basePSkillCritRate` alone) plus the leggings bonus, × STR bonus, then
-        // the buff mul/add, clamped to `[0, MaxPSkillCritRate]`.
+        // `basePSkillCritRate` alone) plus the leggings bonus, × STR bonus × 10,
+        // then the buff mul/add, clamped to `[0, MaxPSkillCritRate +
+        // ADD_MAX_PHYSICAL_SKILL_CRITICAL_RATE]`.
         let skill_crit_str_bonus = if base.str_ > 0 { str_bonus } else { 1.0 };
         combat.p_skill_crit_rate = finalize(
             mods,
             Stat::CriticalRateSkill,
-            (f64::from(t.base_p_skill_crit_rate) + eq.body_crit) * skill_crit_str_bonus,
+            (f64::from(t.base_p_skill_crit_rate) + eq.body_crit) * skill_crit_str_bonus * 10.0,
         )
-        .clamp(0.0, cap(caps.max_p_skill_crit_rate));
+        .clamp(
+            0.0,
+            cap(caps.max_p_skill_crit_rate) + value(Stat::AddMaxPhysicalSkillCriticalRate),
+        );
 
-        // P/MAccuracyFinalizer, P/MEvasionRateFinalizer. Gear accuracy/evasion
-        // sums add on top (`calcWeaponPlusBaseValue`). `as i32` truncates toward
-        // zero, matching Java's `(int)` display getter. The high-level +N steps
-        // above level 69 apply only to the *physical* P{Accuracy,EvasionRate}
-        // finalizers for players (the M-variants for players have no steps).
-        let level = self.level as f64;
-        // High-level bonus steps from P{Accuracy,EvasionRate}Finalizer: at lv 80
-        // this sums to +12 (11 for >69, +1 for >77).
-        let hi_level_step = |lvl: i32| -> f64 {
-            let mut b = 0.0;
-            if lvl > 69 {
-                b += (lvl - 69) as f64;
-            }
-            if lvl > 77 {
-                b += 1.0;
-            }
-            if lvl > 80 {
-                b += 2.0;
-            }
-            if lvl > 87 {
-                b += 2.0;
-            }
-            if lvl > 92 {
-                b += 1.0;
-            }
-            if lvl > 97 {
-                b += 1.0;
-            }
-            b
-        };
-        let acc_ev_step = hi_level_step(self.level);
-        combat.accuracy = finalize(
-            mods,
-            Stat::AccuracyCombat,
-            (base.dex as f64).sqrt() * 5.0 + level + acc_ev_step + eq.accuracy + eq.body_accuracy,
-        ) as i32;
+        // P/MAccuracyFinalizer, P/MEvasionRateFinalizer: `calcWeaponPlusBaseValue`
+        // (no player template declares a base, so the summed gear) plus the
+        // gloves (accuracy) or helm (evasion) enchant bonus. Essence drops the
+        // DEX/WIT and level terms; accuracy comes from skills. `as i32`
+        // truncates toward zero, matching Java's `(int)` display getter.
+        combat.accuracy =
+            finalize(mods, Stat::AccuracyCombat, eq.accuracy + eq.body_accuracy) as i32;
         combat.magic_accuracy = finalize(
             mods,
             Stat::AccuracyMagic,
-            (base.wit as f64).sqrt() * 3.0 + level * 2.0 + eq.magic_accuracy + eq.body_accuracy,
+            eq.magic_accuracy + eq.body_accuracy,
         ) as i32;
         // `PEvasionRateFinalizer` ends on `validateValue(…, Double.NEGATIVE_INFINITY,
-        // MAX_EVASION)` — a **ceiling only**. Evasion is allowed to go negative,
-        // and 309 skills on this dist carry a `PhysicalEvasion` effect reaching
-        // −60, which is more than a low-level character's whole base; flooring
-        // it at 0 would hand them evasion they should not have.
-        combat.evasion = finalize(
-            mods,
-            Stat::EvasionRate,
-            (base.dex as f64).sqrt() * 5.0 + level + acc_ev_step + eq.evasion + eq.body_evasion,
-        )
-        .min(cap(caps.max_evasion)) as i32;
+        // MAX_EVASION)` — a **ceiling only**: evasion is allowed to go negative.
+        combat.evasion = finalize(mods, Stat::EvasionRate, eq.evasion + eq.body_evasion)
+            .min(cap(caps.max_evasion)) as i32;
         // `MEvasionRateFinalizer` runs the **same** `validateValue` ceiling as its
-        // physical twin — `MAX_EVASION` (250 here), which a level-80 caster's
-        // `sqrt(WIT)·3 + level·2` base can pass once buffs pile on.
+        // physical twin.
         combat.magic_evasion = finalize(
             mods,
             Stat::MagicEvasionRate,
-            (base.wit as f64).sqrt() * 3.0 + level * 2.0 + eq.magic_evasion + eq.body_evasion,
+            eq.magic_evasion + eq.body_evasion,
         )
         .min(cap(caps.max_evasion)) as i32;
 
@@ -632,13 +662,19 @@ impl Player {
         } else {
             caps.max_run_speed
         };
+        // A positive `STATIC_SPEED` is every speed, returned before the cap.
+        let static_speed = value(Stat::StaticSpeed);
         for spd in [
             &mut speeds.run_spd,
             &mut speeds.walk_spd,
             &mut speeds.swim_run_spd,
             &mut speeds.swim_walk_spd,
         ] {
-            *spd = spd.clamp(1.0, speed_cap);
+            *spd = if static_speed > 0.0 {
+                static_speed
+            } else {
+                spd.clamp(1.0, speed_cap)
+            };
         }
     }
 }
