@@ -283,7 +283,8 @@ pub struct CharacterConfig {
     /// `getMaxBuffCount`; 24 on this dist). When exceeded the oldest buff is
     /// dropped (`EffectList.addActive`).
     pub max_buff_count: i32,
-    /// `MaxSubclass` (5) — how many subclass slots a character may hold.
+    /// `MaxSubclass` — how many subclass slots a character may hold; Java
+    /// caps it at 3, and this dist sets 0.
     pub max_subclass: i32,
     /// `MaxDanceAmount`: the dance/song slot cap (Java `DANCES_MAX_AMOUNT`; 12
     /// on this dist). Dances/songs are counted separately from buffs.
@@ -842,8 +843,8 @@ impl Default for CharacterConfig {
             auto_loot_herbs: false,
             auto_loot_item_ids: std::collections::HashSet::new(),
             auto_loot_slot_limit: true,
-            // The dist's 80, incremented as Java does.
-            maximum_player_level: 81,
+            // The dist's 99, incremented as Java does.
+            maximum_player_level: 100,
             base_subclass_level: 40,
             max_subclass_level: 80,
             base_dualclass_level: 80,
@@ -1112,7 +1113,7 @@ impl CharacterConfig {
             max_num_of_clans_in_ally: p.get_int("AltMaxNumOfClansInAlly", 3).max(0) as usize,
             clan_members_for_war: p.get_int("AltClanMembersForWar", 15).max(0) as usize,
             max_buff_count: p.get_int("MaxBuffAmount", 24),
-            max_subclass: p.get_int("MaxSubclass", 5),
+            max_subclass: p.get_int("MaxSubclass", 3).min(3),
             max_dance_count: p.get_int("MaxDanceAmount", 12),
             vampiric_attack_works_with_skills: p.get_bool(
                 "VampiricAttackWorkWithSkills",
@@ -1261,9 +1262,9 @@ impl CharacterConfig {
                 .filter_map(|id| id.trim().parse().ok())
                 .collect(),
             auto_loot_slot_limit: p.get_bool("AutoLootSlotLimit", d.auto_loot_slot_limit),
-            // `PLAYER_MAXIMUM_LEVEL = getByte("MaximumPlayerLevel", 90);
+            // `PLAYER_MAXIMUM_LEVEL = getInt("MaximumPlayerLevel", 99);
             // PLAYER_MAXIMUM_LEVEL++;` — the increment is part of the read.
-            maximum_player_level: p.get_int("MaximumPlayerLevel", 90) + 1,
+            maximum_player_level: p.get_int("MaximumPlayerLevel", 99) + 1,
             base_subclass_level: p.get_int("BaseSubclassLevel", d.base_subclass_level),
             max_subclass_level: p.get_int("MaxSubclassLevel", d.max_subclass_level),
             base_dualclass_level: p.get_int("BaseDualclassLevel", d.base_dualclass_level),

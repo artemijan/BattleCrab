@@ -78,17 +78,17 @@ mod tests {
     use super::*;
 
     /// `experienceLoss.xml`: level 1 is `10.0`, level 40 is `5.125`
-    /// (10 − 39·0.125), and levels 100–111 are `0.5`. Under the shipped
-    /// `MaximumPlayerLevel = 110` the table holds 111 slots (0..=110), so the
-    /// level-111 row is never read.
+    /// (10 − 39·0.125), and the levels from 79 up are `1.0`. Under the shipped
+    /// `MaximumPlayerLevel = 99` the table holds 100 slots (0..=99), so the
+    /// rows from 100 up are never read.
     #[test]
     fn loads_real_dist_table() {
         let data = ExperienceLossData::load_from(crate::data::DIST_GAME);
         assert_eq!(data.percent_lost(1), 10.0);
         assert_eq!(data.percent_lost(40), 5.125);
-        assert_eq!(data.percent.len(), 111);
+        assert_eq!(data.percent.len(), 100);
         // Past the bound: Java warns and answers with the last slot.
-        assert_eq!(data.percent_lost(110), 0.5);
-        assert_eq!(data.percent_lost(500), 0.5);
+        assert_eq!(data.percent_lost(99), 1.0);
+        assert_eq!(data.percent_lost(500), 1.0);
     }
 }

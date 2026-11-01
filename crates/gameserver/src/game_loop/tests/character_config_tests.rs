@@ -1043,11 +1043,10 @@ fn maximum_player_level_is_stored_incremented_as_java_stores_it() {
     );
 }
 
-/// The cap itself: all the exp in the world stops a character at **80**, one
-/// point short of level 81's threshold. The port used to run the same flood up
-/// to 84, because it read `maxLevel="85"` raw and clamped to nothing.
+/// The cap itself: all the exp in the world stops a character at **99**, one
+/// point short of level 100's threshold.
 #[test]
-fn a_character_stops_at_the_interlude_cap_of_80() {
+fn a_character_stops_at_the_essence_cap_of_99() {
     let (mut world, _db, _l) = capped_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
 
@@ -1057,10 +1056,10 @@ fn a_character_stops_at_the_interlude_cap_of_80() {
         .objects
         .get_component::<Player>(&3001)
         .expect("player");
-    assert_eq!(p.level, 80, "the chronicle's cap, not the table's 85");
+    assert_eq!(p.level, 99, "the chronicle's cap");
     assert_eq!(
         p.exp,
-        world.data.experience.exp_for_level(81) - 1,
+        world.data.experience.exp_for_level(100) - 1,
         "`getExpForLevel(MAX_LEVEL) - 1` — one point short of the row above"
     );
 }
@@ -1073,14 +1072,14 @@ fn setting_a_level_outright_is_clamped_to_the_cap() {
     let (mut world, _db, _l) = capped_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
 
-    crate::game_loop::death::set_level(&mut world, 3001, 99);
+    crate::game_loop::death::set_level(&mut world, 3001, 120);
     assert_eq!(
         world
             .objects
             .get_component::<Player>(&3001)
             .expect("player")
             .level,
-        80
+        99
     );
 
     // The lower bound is Java's too — `setLevel` never goes below 1.

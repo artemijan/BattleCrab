@@ -21,17 +21,11 @@ stamped Essence weapon. Then 5 more: the Sayune tests run on Salvation's
 maps as a fixture (Essence keeps the code but ships no maps), and the dragon
 weapon test went with `DragonWeaponDefence`. 236 left. The Essence class
 table, races and category groups re-baselined 2 more, and Essence character
-creation turned the `e2e_create` gate green: 233 left.
-
-## E3 (8)
-
-| Module | Tests | Why |
-|---|---|---|
-| `data::experience::tests` | 2 | the new experience table |
-| `data::experience_loss_data::tests` | 1 | the new experience table |
-| `data::player_template::tests` | 2 | the new templates and spawn points |
-| `e2e_create` | 1 | creation, then the E4/E5 UserInfo stats block |
-| `game_loop::tests::character_config_tests` | 2 | cap 99 and the new experience table |
+creation turned the `e2e_create` gate green: 233 left. The cap of 99, the
+new experience table and the Essence templates re-baselined the last 7: 226
+left. `e2e_create`'s `full_login_to_character_create` moved to E5: its
+creation half passes, and what still fails is the hand-worked UserInfo
+stats block, which waits on Essence's stat finalizers and gear.
 
 ## E4 (9)
 
@@ -41,11 +35,12 @@ creation turned the `e2e_create` gate green: 233 left.
 | `game_loop::tests::henna_tests` | 6 | henna through the new-henna ex ops (G5) |
 | `game_loop::tests::items_tests::augment` | 2 | the Essence RequestRefine flow (G4) |
 
-## E5 (33)
+## E5 (34)
 
 | Module | Tests | Why |
 |---|---|---|
 | `dashboard_api::items::tests` | 1 | item templates (the item catalog) |
+| `e2e_create` | 1 | the enter-world UserInfo stats block (Essence finalizers and starting gear) |
 | `data::enchant_data::tests` | 4 | the rewritten enchant tables |
 | `data::item_cond::tests` | 2 | item conditions |
 | `data::item_data::tests` | 3 | item templates |

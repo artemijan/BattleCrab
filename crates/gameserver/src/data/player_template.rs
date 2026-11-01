@@ -51,8 +51,7 @@ pub struct PlayerTemplate {
     pub base_m_atk_spd: i32,
     pub base_crit_rate: i32,
     pub base_m_crit_rate: i32,
-    /// `basePSkillCritRate`; no template sets it, so every class has Java's
-    /// default of 5.
+    /// `basePSkillCritRate`; every Essence template sets Java's default of 5.
     pub base_p_skill_crit_rate: i32,
     pub base_atk_range: i32,
     /// Sum of the base armor-slot defenses / jewel defenses.
@@ -442,26 +441,29 @@ mod tests {
     use super::*;
     use crate::data::dist;
 
-    /// All 155 Salvation templates load from the tiered directories, and the
-    /// tables reach the level-110 cap: Human Fighter (0, `StartingClass/`) at
-    /// level 110 is `hp 2134.65 / mp 978.3 / cp 853.6`, and Tyrr Duelist (152,
-    /// `4rthClass/`) and the Balthus Sigel Knight (139, `BalthusKnights/`) are
-    /// present.
+    /// All 147 Essence templates load from the tiered and per-family
+    /// directories, and the tables reach the level-99 cap: Human Fighter (0,
+    /// `StartingClass/`) at level 99 is `hp 1857.23 / mp 850.26 / cp 742.892`.
+    /// Every class has a template, and every root class has the spawn points
+    /// it is created at.
     #[test]
-    fn loads_every_salvation_template_up_to_the_cap() {
+    fn loads_every_essence_template_up_to_the_cap() {
         let data = dist::player_templates();
-        assert_eq!(data.class_ids().len(), 155);
+        assert_eq!(data.class_ids().len(), 147);
         let hf = data.get(0).expect("Human Fighter");
-        assert_eq!(hf.base_hp_max(110), 2134.65);
-        assert_eq!(hf.base_mp_max(110), 978.3);
-        assert_eq!(hf.base_cp_max(110), 853.6);
-        assert!(data.get(152).is_some(), "Tyrr Duelist");
-        assert!(data.get(139).is_some(), "Balthus Sigel Knight");
-        // The two Balthus-only classes, from `BalthusKnights/`.
-        for id in [190, 191] {
-            assert!(data.get(id).is_some(), "Balthus class {id}");
+        assert_eq!(hf.base_hp_max(99), 1857.23);
+        assert_eq!(hf.base_mp_max(99), 850.26);
+        assert_eq!(hf.base_cp_max(99), 742.892);
+        assert_eq!(
+            hf.creation_points.first(),
+            Some(&(-71315, 257165, -3112)),
+            "Talking Island"
+        );
+        assert!(data.get(263).is_some(), "Samurai, from `Samurai/`");
+        for id in crate::model::class_names::root_classes() {
+            let t = data.get(id).unwrap_or_else(|| panic!("class {id}"));
+            assert!(!t.creation_points.is_empty(), "class {id} spawn points");
         }
-        // `basePSkillCritRate` comes from no template.
         assert!(
             data.class_ids()
                 .iter()
@@ -506,15 +508,8 @@ mod tests {
                 differing += 1;
             }
         }
-        // Male Soul Hound (132) is the one Salvation template whose two boxes
-        // are the same (8.0 / 25.2); every other class differs, so a test that
-        // passed while returning the male box for both would still fail here.
-        assert_eq!(
-            differing,
-            all.len() - 1,
-            "the two boxes differ for every class but Male Soul Hound"
-        );
-        let soul_hound = data.get(132).expect("Male Soul Hound");
-        assert_eq!(soul_hound.collision(true), (8.0, 25.2));
+        // The two boxes differ for every Essence class, so a test that passed
+        // while returning the male box for both would still fail here.
+        assert_eq!(differing, all.len(), "the two boxes differ for every class");
     }
 }

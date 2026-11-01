@@ -193,6 +193,18 @@ zero missing-key warnings** (`config_boot_warnings`).
     (female), and the per-family sex rules and `Allow<Family>` flags
     (`lobby::creation_allowed`). The gate, `e2e_create`'s
     `every_starting_class_creates_and_enters_the_world`, is green on all 22.
+  - Done: levels. The cap is 99 (`MaximumPlayerLevel` defaults to 99, as in
+    Java), the experience table carries each level's `trainingRate`
+    (`ExperienceData::training_rate`, for the training camp in E11), and
+    `MaxSp` 1e8 is the dist's `Player.ini`. `MaxSubclass` is capped at 3 as
+    Java caps it. The templates and their spawn points needed no code.
+  - **Dual class and ability points stay.** Essence's Java keeps the engine
+    code and only the datapack lacks their skill trees, so the port keeps it
+    too; the `UserInfo` ability byte is E4's. Clan mastery and the clan shop
+    had nothing to remove.
+- **Status:** done. The `e2e_create` gate is green. The one E3 red test left,
+  `full_login_to_character_create`, passes creation and fails on the
+  hand-worked UserInfo stats block, so it moved to E5.
   - **Sayune stays.** Essence's Java keeps `SayuneZone`, `SayuneData` and the
     fly-move packets, but comments out the Awakened check, so
     `FreeJumpsForAll` (False) is the only gate. The datapack ships no maps and
