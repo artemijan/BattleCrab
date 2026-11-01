@@ -588,6 +588,8 @@ pub(crate) fn handle_attack_hit(
     // The augment-option procs ride the same event (Java runs both loops in
     // `onHitTarget`): `ATTACK` on a normal hit, `CRITICAL` on a crit.
     crate::game_loop::skills::effects::fire_option_attack_triggers(world, attacker, target, crit);
+    // The class point gains at the end of `onHitTarget`.
+    crate::game_loop::character::class_points::on_hit_target(world, attacker, target);
 }
 
 /// How an attacker shows up in the *victim's* damage messages ($c2).

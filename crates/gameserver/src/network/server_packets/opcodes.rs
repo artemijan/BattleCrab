@@ -373,3 +373,5 @@ pub const EX_NEW_HENNA_UNEQUIP: i16 = 0x2DB;
 
 /// `ExClassChangeSetAlarm` — lights the HUD's class-change button.
 pub const EX_CLASS_CHANGE_SET_ALARM: i16 = 0x20B;
+/// `ExMax` — rides along with the assassination-point maximum.
+pub const EX_MAX: i16 = 0x3C8;

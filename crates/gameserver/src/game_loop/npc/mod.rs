@@ -818,6 +818,8 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
             world, npc_oid, npc_id, killer_oid,
         );
     }
+    // `Creature.doDie`'s player-killer block (Brutality).
+    crate::game_loop::character::class_points::on_kill(world, killer_oid);
     let Some(region) = region_cell_of(world, npc_oid) else {
         return;
     };

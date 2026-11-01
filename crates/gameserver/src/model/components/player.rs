@@ -273,3 +273,53 @@ pub struct OlympiadObserver {
 /// all say it should do.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AdvancedHeadquarter;
+
+/// `PlayerVariables.DEATH_POINT_COUNT` and its four siblings: each class
+/// line's point pool, written by `Player.deleteMe` for the line's own pool
+/// and read back by `EnterWorld`.
+pub const DEATH_POINT_COUNT: &str = "DEATH_POINT_COUNT";
+pub const BEAST_POINT_COUNT: &str = "BEAST_POINT_COUNT";
+pub const ASSASSINATION_POINT_COUNT: &str = "ASSASSINATION_POINT_COUNT";
+pub const LIGHT_POINT_COUNT: &str = "LIGHT_POINT_COUNT";
+pub const WOLF_POINT_COUNT: &str = "WOLF_POINT_COUNT";
+
+/// The Essence class point pools on Java's `Player`: Death Knight death
+/// points, Vanguard beast points, Assassin assassination points, Divine
+/// Templar light points and Warg wolf points, each with its maximum.
+///
+/// `sent` is the pool half of `Creature._statusUpdates`, the last value
+/// `computeStatusUpdate` wrote per `StatusUpdateType`: a gauge entry goes
+/// into the packet only when it differs from that.
+#[derive(Component, Debug, Clone)]
+pub struct ClassPoints {
+    pub death: i32,
+    pub max_death: i32,
+    pub beast: i32,
+    pub max_beast: i32,
+    pub assassination: i32,
+    pub max_assassination: i32,
+    pub light: i32,
+    pub max_light: i32,
+    pub wolf: i32,
+    pub max_wolf: i32,
+    pub sent: HashMap<u8, i32>,
+}
+
+impl Default for ClassPoints {
+    /// Java's field initialisers.
+    fn default() -> Self {
+        Self {
+            death: 0,
+            max_death: 0,
+            beast: 0,
+            max_beast: 1000,
+            assassination: 0,
+            max_assassination: 100_000,
+            light: 0,
+            max_light: 100_000,
+            wolf: 0,
+            max_wolf: 1000,
+            sent: HashMap::new(),
+        }
+    }
+}

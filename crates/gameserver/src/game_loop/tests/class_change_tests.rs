@@ -272,3 +272,140 @@ fn use_item_refuses_an_unusable_weapon() {
     let inv = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
     assert!(inv.paperdoll_slot_of(777_001).is_none());
 }
+
+// ---------------------------------------------------------------------------
+// Class point pools
+
+use crate::game_loop::character::class_points;
+use crate::network::server_packets::status_update_type as sut;
+
+const DEATH_KNIGHT_HUMAN: i32 = 199;
+const ASSASSIN_MALE_2: i32 = 223;
+const ASSASSIN_MALE_3: i32 = 224;
+const WARG_0: i32 = 247;
+
+/// The pool entries of every `StatusUpdate` in `out`: `(visible, [(type,
+/// value)])` per packet. Pool gauges are all ints.
+fn gauges(out: &[Vec<u8>]) -> Vec<(bool, Vec<(u8, i32)>)> {
+    out.iter()
+        .filter(|p| p[0] == server_packets::opcodes::STATUS_UPDATE)
+        .map(|p| {
+            let visible = p[9] != 0;
+            let n = p[10] as usize;
+            let entries = (0..n)
+                .map(|i| {
+                    let at = 11 + i * 5;
+                    (
+                        p[at],
+                        i32::from_le_bytes(p[at + 1..at + 5].try_into().unwrap()),
+                    )
+                })
+                .collect();
+            (visible, entries)
+        })
+        .collect()
+}
+
+#[test]
+fn a_male_assassin_reaching_the_third_transfer_gets_one_point() {
+    let (mut world, mut rx) = transfer_world(ASSASSIN_MALE_2, 76);
+
+    class_change(&mut world, ASSASSIN_MALE_3);
+
+    assert_eq!(class_of(&world).0, ASSASSIN_MALE_3);
+    assert_eq!(class_points::points(&world, PLAYER).assassination, 1);
+    let out = drain(&mut rx);
+    assert!(
+        out.iter()
+            .any(|p| is_ex(p, server_packets::opcodes::EX_MAX)),
+        "ExMax rides with the first AP maximum"
+    );
+    assert!(gauges(&out).contains(&(false, vec![(sut::MAX_AP, 100_000), (sut::CUR_AP, 1)])));
+}
+
+/// `computeStatusUpdate` only writes a gauge that moved, so a repeat set
+/// sends an empty packet.
+#[test]
+fn a_gauge_goes_out_only_when_it_moved() {
+    let (mut world, mut rx) = transfer_world(WARG_0, 20);
+
+    class_points::set_wolf_points(&mut world, PLAYER, 300);
+    class_points::set_wolf_points(&mut world, PLAYER, 300);
+    class_points::set_wolf_points(&mut world, PLAYER, 5000);
+
+    let g = gauges(&drain(&mut rx));
+    assert_eq!(g[0].1, vec![(sut::MAX_WP, 1000), (sut::CUR_WP, 300)]);
+    assert!(g[1].1.is_empty());
+    assert_eq!(g[2].1, vec![(sut::CUR_WP, 1000)], "clamped to the cap");
+}
+
+#[test]
+fn the_pool_survives_a_logout_through_the_variables() {
+    let (mut world, mut rx) = transfer_world(WARG_0, 20);
+    class_points::set_wolf_points(&mut world, PLAYER, 321);
+
+    class_points::on_leave_world(&mut world, PLAYER);
+    world
+        .objects
+        .remove_component::<crate::model::components::player::ClassPoints>(&PLAYER);
+    drain(&mut rx);
+    class_points::on_enter_world(&mut world, PLAYER);
+
+    assert_eq!(class_points::points(&world, PLAYER).wolf, 321);
+    let g = gauges(&drain(&mut rx));
+    assert_eq!(g.len(), 2, "seeded, then restored");
+    assert_eq!(g[1].1, vec![(sut::CUR_WP, 321)]);
+}
+
+/// Death Points (45352) sets the cap, and Devastating Mind (45300) tracks
+/// every 100 points. The DP gauge is a visible update.
+#[test]
+fn death_points_follow_the_passive_and_drive_devastating_mind() {
+    let (mut world, mut rx) = transfer_world(DEATH_KNIGHT_HUMAN, 80);
+    world.data.skill_data = dist::skills_owned();
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&PLAYER)
+        .unwrap()
+        .0
+        .insert(45352, 2);
+
+    class_points::set_death_points(&mut world, PLAYER, 850);
+
+    assert_eq!(
+        class_points::points(&world, PLAYER).death,
+        700,
+        "level 2 caps at 700"
+    );
+    assert_eq!(
+        crate::game_loop::skills::effects::maybe_buff_level(&world, PLAYER, 45300),
+        Some(7)
+    );
+    assert!(
+        gauges(&drain(&mut rx)).contains(&(true, vec![(sut::MAX_DP, 700), (sut::CUR_DP, 700)]))
+    );
+
+    class_points::set_death_points(&mut world, PLAYER, 40);
+    assert_eq!(
+        crate::game_loop::skills::effects::maybe_buff_level(&world, PLAYER, 45300),
+        None,
+        "below 100 the buff comes off"
+    );
+}
+
+#[test]
+fn a_death_knight_hit_on_a_monster_gains_two_points() {
+    let (mut world, mut rx) = transfer_world(DEATH_KNIGHT_HUMAN, 80);
+    spawn_targeted_monster(&mut world, &mut rx, 9101, 30);
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&PLAYER)
+        .unwrap()
+        .0
+        .insert(45352, 1);
+    class_points::set_death_points(&mut world, PLAYER, 10);
+
+    class_points::on_hit_target(&mut world, PLAYER, 9101);
+
+    assert_eq!(class_points::points(&world, PLAYER).death, 12);
+}

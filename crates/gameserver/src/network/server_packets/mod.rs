@@ -67,7 +67,7 @@ pub use clan::{
     pledge_show_member_list_delete_all, pledge_show_member_list_send_all,
     pledge_show_member_list_update, pledge_skill_list, pledge_skill_list_add, surrender_pledge_war,
 };
-pub use class_change::ex_class_change_set_alarm;
+pub use class_change::{ex_class_change_set_alarm, ex_max};
 pub use combat::{
     AttackHit, DieOptions, SOCIAL_ACTION_LEVEL_UP, attack, auto_attack_start, auto_attack_stop,
     change_wait_type, damage_pop_up, dice, die, ex_damage_pop_up, ex_duel_ask_start, ex_duel_end,
@@ -185,7 +185,7 @@ pub use skill::{
     magic_skill_canceld, magic_skill_launched, magic_skill_use, setup_gauge, setup_gauge_range,
     skill_cool_time,
 };
-pub use status::{relation_changed, status_update, status_update_type};
+pub use status::{relation_changed, status_update, status_update_type, status_update_visible};
 pub use system_message::{
     S1_3_MESSAGE_ID, SmParam, confirm_dlg, confirm_dlg_text, confirm_dlg_with, obtained_item_sm,
     sm_ids, system_message, system_message_with,

@@ -914,6 +914,11 @@ pub(crate) fn player_receive_damage_ex(
     if crate::game_loop::commerce::offline_trade::is_damage_immune(world, player_oid) {
         return;
     }
+    // `PlayerStatus.reduceHp`: a Blazing Beast with no beast points left
+    // loses it and Paagrio's Grace.
+    if crate::game_loop::character::class_points::points(world, player_oid).beast == 0 {
+        crate::game_loop::character::class_points::stop_blazing_beast(world, player_oid);
+    }
     // `PlayerStatus.reduceHp`: `if (!isHPConsumption) { if (awake)
     // stopEffectsOnDamage(); … }` — being hit strips every `<removedOnDamage>`
     // buff, which is what wakes a slept player and un-hides a hidden one.

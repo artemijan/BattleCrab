@@ -513,9 +513,24 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     Warg fist, Weaver two-handed blunt and Templar/Samurai one-handed sword;
     ancient swords Kamael-only). The class lines (`isDeathKnight` and the
     rest) are read from the base class's `*_ALL_CLASS` category in Java's
-    `else if` order. Not yet: the Assassin's `setAssassinationPoints(1)`
-    (with the point pools), and the elemental spirit upgrade on a
+    `else if` order. Not ported: the elemental spirit upgrade on a
     second-group transfer (E9).
+  - Done (class point pools): death, beast, assassination, light and wolf
+    points with Java's caps (DP 500/700/1000 by Death Points 45352, BP from
+    CON and the class tier, AP and LP 100 000, WP 1000). Each setter clamps
+    and sends its `(max, cur)` gauge through `computeStatusUpdate`'s
+    last-sent cache, so an unchanged gauge stays out of the packet; a moved
+    maximum drags its current value in, the AP one sends `ExMax` first, and
+    DP/BP updates are visible. Death points re-cast Devastating Mind (45300)
+    at one level per 100. `EnterWorld` restores each line's pool from its
+    variable (seed first, so the gauge always goes out; Assassins only from
+    the third transfer), and logout writes it back. A hit on a monster or
+    playable pays DP +2, BP +5 or WP +2 (not transformed); a third-transfer
+    Assassin's killing blow pays AP +1000 (playable) or +5 (monster), and a
+    kill under Brutality (87366) +10 000. A Blazing Beast with no BP left
+    loses it and Paagrio's Grace on the next hit taken. The ASSASSIN_*_3
+    transfer sets AP to 1. Left for E7: the `Modify*Points` effects and the
+    `*PointsSkillCondition`s that spend the pools.
 
 ### E7 — Skills (5–6 weeks)
 - **Effects:** +91 and −12 handlers, plus param drift on the existing ones.

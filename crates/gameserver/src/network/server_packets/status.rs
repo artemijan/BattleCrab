@@ -16,6 +16,17 @@ pub mod status_update_type {
     pub const MAX_MP: u8 = 0x0C;
     pub const CUR_CP: u8 = 0x20;
     pub const MAX_CP: u8 = 0x21;
+    /// The Essence class point gauges.
+    pub const CUR_DP: u8 = 0x27;
+    pub const MAX_DP: u8 = 0x28;
+    pub const CUR_BP: u8 = 0x2A;
+    pub const MAX_BP: u8 = 0x2B;
+    pub const CUR_AP: u8 = 0x2C;
+    pub const MAX_AP: u8 = 0x2D;
+    pub const CUR_LP: u8 = 0x2E;
+    pub const MAX_LP: u8 = 0x2F;
+    pub const CUR_WP: u8 = 0x32;
+    pub const MAX_WP: u8 = 0x33;
 }
 
 /// Port of `serverpackets/StatusUpdate`. `updates` is a list of
@@ -25,11 +36,18 @@ pub mod status_update_type {
 /// to "not visible" — self-only updates, no known-list broadcast yet (G7).
 /// Essence writes the two HP values as longs, the rest as ints.
 pub fn status_update(object_id: i32, updates: &[(u8, i32)]) -> Vec<u8> {
+    status_update_visible(object_id, false, updates)
+}
+
+/// [`status_update`] with Java's `_isVisible` byte, which `addUpdate` raises
+/// for a playable's current HP, MP, CP, DP or BP. The caster id stays 0: no
+/// caller here adds one.
+pub fn status_update_visible(object_id: i32, visible: bool, updates: &[(u8, i32)]) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::STATUS_UPDATE);
     w.write_i32(object_id);
     w.write_i32(0); // caster id
-    w.write_u8(0); // isVisible
+    w.write_u8(visible as u8);
     w.write_u8(updates.len() as u8);
     for &(kind, value) in updates {
         w.write_u8(kind);

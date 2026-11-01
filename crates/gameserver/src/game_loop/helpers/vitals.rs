@@ -139,6 +139,13 @@ pub(crate) fn recalculate_player_stats(world: &mut World, object_id: i32) {
     {
         p.recalculate_stats(&world.data, base, mods, inventory, &mut speeds, &mut combat);
     }
+    // `broadcastModifiedStats` re-derives a Vanguard's beast-point cap when a
+    // base stat moved; deriving it on every recompute gives the same value.
+    if crate::game_loop::character::class_change::class_kind(world, object_id)
+        == Some(crate::game_loop::character::class_change::ClassKind::Vanguard)
+    {
+        crate::game_loop::character::class_points::calculate_max_beast_points(world, object_id);
+    }
 }
 
 /// [`recalculate_player_stats`] plus the max HP/MP/CP pass, which Java runs

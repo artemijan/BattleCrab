@@ -7,6 +7,7 @@
 //! packets that let a player change it.
 
 pub(crate) mod class_change;
+pub(crate) mod class_points;
 pub(in crate::game_loop) mod henna;
 pub mod inventory;
 pub(crate) mod pc_cafe;

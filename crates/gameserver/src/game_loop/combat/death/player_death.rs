@@ -28,6 +28,7 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
     // shadowed part-way down, which happened to cover everything below it —
     // but any code added *above* that point would silently have used the raw
     // id, and there is no signal when that goes wrong.
+    let raw_killer_oid = killer_oid;
     let killer_oid = crate::game_loop::combat::pvp::acting_player(world, killer_oid);
     {
         // The `Player` half is the "is this actually a player?" test —
@@ -51,6 +52,9 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
             .remove_component::<crate::model::components::combat::QueuedAction>(&player_oid);
         crate::game_loop::combat::target::set_ref(world, player_oid, None);
     }
+    // `Creature.doDie`'s `killer.isPlayer()` block (Brutality): the killer
+    // itself, so a summon's kill does not count.
+    crate::game_loop::character::class_points::on_kill(world, raw_killer_oid);
     // Any cast dies with the caster (`abortCast`; also stops pre-launch
     // packets via the seq mismatch).
     crate::game_loop::skills::cast::abort_cast(world, player_oid);

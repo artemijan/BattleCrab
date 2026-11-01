@@ -211,8 +211,11 @@ pub(crate) fn handle_ex_request_class_change(world: &mut World, client_id: u32, 
         for &(item_id, count) in transfer_rewards(class_id) {
             give_reward(world, client_id, oid, item_id, count);
         }
-        // `ASSASSIN_FEMALE_3` / `ASSASSIN_MALE_3`: `setAssassinationPoints(1)`
-        // instead of items. The point pools are not ported yet.
+        // `ASSASSIN_FEMALE_3` / `ASSASSIN_MALE_3` get one assassination
+        // point instead of items.
+        if matches!(class_id, 224 | 228) {
+            crate::game_loop::character::class_points::set_assassination_points(world, oid, 1);
+        }
     }
     // Java's `THIRD_CLASS_GROUP` elemental-spirit upgrade is E9. Its
     // `AUTO_LEARN_SKILLS` pass repeats the one `set_class_id`'s

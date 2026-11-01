@@ -968,6 +968,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // Java `Player.onPlayerEnter` → `ON_PLAYER_LOGIN` listeners — the Q255
     // newbie tutorial's entry point (it queues its own 5 s timer).
     crate::game_loop::quests::notify_login(world, client_id, object_id);
+    // `EnterWorld`'s class point pool restore.
+    crate::game_loop::character::class_points::on_enter_world(world, object_id);
     // The `SecondClassChange` / `ThirdClassChange` login listeners.
     crate::game_loop::character::class_change::notify_transfer_alarm(world, object_id);
     // Java `EnterWorld`'s `onTransaction(player, true, false)`: this character
