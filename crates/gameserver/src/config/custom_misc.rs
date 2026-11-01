@@ -48,20 +48,40 @@ impl CustomMailConfig {
     }
 }
 
-/// `Custom/AllowedPlayerRaces.ini` — which races may be created. All seven are
-/// `True` on this dist, so the gate is a no-op today; it is ported because an
-/// operator flipping one off is exactly the "explicitly enables" case, and a
-/// missing gate would silently ignore them.
+/// `Custom/AllowedPlayerRaces.ini` — which races and class families may be
+/// created. Everything is `True` on this dist, so the gate is a no-op today;
+/// it is ported because an operator flipping one off is exactly the
+/// "explicitly enables" case, and a missing gate would silently ignore them.
 #[derive(Debug, Clone)]
 pub struct AllowedRacesConfig {
-    /// Indexed by Java's `Race` ordinal: 0 human, 1 elf, 2 dark elf, 3 orc,
-    /// 4 dwarf, 5 kamael, 6 ertheia. Java's own defaults are all `true`.
-    allowed: [bool; 7],
+    /// Indexed like [`RACE_IDS`]. Java's own defaults are all `true`.
+    races: [bool; 8],
+    /// `AllowDeathKnight` … `AllowSamurai`: the class-family flags Java checks
+    /// by category after the race `switch`. Their gate lands with the Essence
+    /// character creation (E3).
+    pub death_knight: bool,
+    pub vanguard: bool,
+    pub assassin: bool,
+    pub warg: bool,
+    pub blood_rose: bool,
+    pub samurai: bool,
 }
+
+/// The `Race` ids [`AllowedRacesConfig`] has a flag for: human, elf, dark
+/// elf, orc, dwarf, kamael, sylph and high elf.
+const RACE_IDS: [i32; 8] = [0, 1, 2, 3, 4, 5, 30, 31];
 
 impl Default for AllowedRacesConfig {
     fn default() -> Self {
-        Self { allowed: [true; 7] }
+        Self {
+            races: [true; 8],
+            death_knight: true,
+            vanguard: true,
+            assassin: true,
+            warg: true,
+            blood_rose: true,
+            samurai: true,
+        }
     }
 }
 
@@ -75,31 +95,42 @@ impl AllowedRacesConfig {
 
     pub fn from_parser(p: &PropertiesParser) -> Self {
         Self {
-            allowed: [
+            races: [
                 p.get_bool("AllowHuman", true),
                 p.get_bool("AllowElf", true),
                 p.get_bool("AllowDarkElf", true),
                 p.get_bool("AllowOrc", true),
                 p.get_bool("AllowDwarf", true),
                 p.get_bool("AllowKamael", true),
-                p.get_bool("AllowErtheia", true),
+                p.get_bool("AllowSylph", true),
+                p.get_bool("AllowHighElf", true),
             ],
+            death_knight: p.get_bool("AllowDeathKnight", true),
+            vanguard: p.get_bool("AllowVanguard", true),
+            assassin: p.get_bool("AllowAssassin", true),
+            warg: p.get_bool("AllowWarg", true),
+            blood_rose: p.get_bool("AllowBloodRose", true),
+            samurai: p.get_bool("AllowSamurai", true),
         }
     }
 
-    /// Test seam: build a config with an explicit allow-list.
-    pub fn with_allowed_for_test(allowed: [bool; 7]) -> Self {
-        Self { allowed }
+    /// Test seam: build a config with an explicit race allow-list, indexed
+    /// like [`RACE_IDS`].
+    pub fn with_allowed_for_test(races: [bool; 8]) -> Self {
+        Self {
+            races,
+            ..Self::default()
+        }
     }
 
-    /// Whether `race` (a Java `Race` ordinal) may be created. An unknown
-    /// ordinal is allowed — Java's `switch` has no `default` arm that refuses,
-    /// so a race it does not name falls through to creation.
+    /// Whether `race` (a Java `Race` id) may be created. A race without a flag
+    /// is allowed — Java's `switch` has no `default` arm that refuses, so a
+    /// race it does not name falls through to creation.
     pub fn allows(&self, race: i32) -> bool {
-        usize::try_from(race)
-            .ok()
-            .and_then(|i| self.allowed.get(i).copied())
-            .unwrap_or(true)
+        RACE_IDS
+            .iter()
+            .position(|&r| r == race)
+            .is_none_or(|i| self.races[i])
     }
 }
 
@@ -302,19 +333,28 @@ mod tests {
 
         let races = AllowedRacesConfig::load_from(DIST);
         assert!(
-            (0..5).all(|r| races.allows(r)),
+            RACE_IDS.iter().all(|&r| races.allows(r)),
             "every race is allowed on this dist"
+        );
+        assert!(
+            races.death_knight
+                && races.vanguard
+                && races.assassin
+                && races.warg
+                && races.blood_rose
+                && races.samurai,
+            "every class family is allowed on this dist"
         );
     }
 
-    /// An unknown race ordinal falls through to allowed — Java's `switch` has
-    /// no refusing `default` arm.
+    /// A race without a flag falls through to allowed — Java's `switch` has
+    /// no refusing `default` arm. Ertheia (6) is one now.
     #[test]
     fn an_unknown_race_is_allowed() {
-        let races = AllowedRacesConfig {
-            allowed: [false; 7],
-        };
+        let races = AllowedRacesConfig::with_allowed_for_test([false; 8]);
         assert!(!races.allows(0));
+        assert!(!races.allows(31));
+        assert!(races.allows(6), "Essence has no Ertheia arm");
         assert!(races.allows(9), "no arm for it in Java either");
         assert!(races.allows(-1));
     }

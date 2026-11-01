@@ -120,7 +120,7 @@ pub struct CombatConfig {
     pub auto_potions: AutoPotionsConfig,
     /// `Custom/CustomMailManager.ini` — the inbound mail table poll.
     pub custom_mail: CustomMailConfig,
-    /// `Custom/AutoPlay.ini` — the `.play` auto-hunt panel and loops.
+    /// `General.ini`'s auto-play block — the auto-hunt loops.
     pub auto_play: AutoPlayConfig,
     /// `FloodProtector.ini` — the per-client packet rate limits, read by the
     /// dispatch gate.

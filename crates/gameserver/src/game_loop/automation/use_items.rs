@@ -225,9 +225,6 @@ fn toggle(world: &mut World, player_oid: i32, command: &str, id: i32) {
     let mut s = settings(world, player_oid);
     match command {
         "playskills" => {
-            if world.cfg.auto_play.disabled_skills.contains(&id) {
-                return;
-            }
             // Java files a skill under buffs or attack skills by whether it
             // targets the caster — a self-target skill is a buff.
             let is_buff = world
@@ -243,9 +240,6 @@ fn toggle(world: &mut World, player_oid: i32, command: &str, id: i32) {
             }
         }
         "playitems" => {
-            if world.cfg.auto_play.disabled_items.contains(&id) {
-                return;
-            }
             if let Some(pos) = s.supply_items.iter().position(|&x| x == id) {
                 s.supply_items.remove(pos);
             } else {
@@ -290,9 +284,6 @@ fn skill_rows(world: &World, player_oid: i32) -> String {
     ids.sort_unstable();
     let mut out = String::new();
     for (id, level) in ids {
-        if world.cfg.auto_play.disabled_skills.contains(&id) {
-            continue;
-        }
         let on = s.buffs.contains(&id) || s.skills.contains(&id);
         let name = world
             .data
@@ -318,9 +309,6 @@ fn item_rows(world: &World, player_oid: i32) -> String {
     ids.dedup();
     let mut out = String::new();
     for id in ids {
-        if world.cfg.auto_play.disabled_items.contains(&id) {
-            continue;
-        }
         // Only an item that *does* something on use can be auto-used.
         if item_skills(world, id).is_empty() {
             continue;

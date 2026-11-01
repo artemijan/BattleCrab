@@ -56,10 +56,6 @@ pub struct CommunityBoardConfig {
     /// `CommunityBoardPeaceOnly`: refuse the board outside a peace zone.
     /// False here.
     pub peace_only: bool,
-    /// `DelevelRemoveAbilities`: whether the `_bbsdelevel` action also resets
-    /// ability points. False here, and inert: the ability system is not
-    /// ported yet (S8).
-    pub delevel_remove_abilities: bool,
     /// `CommunityCastAnimations`: play the buff cast animation to the caster.
     pub cast_animations: bool,
 
@@ -101,7 +97,6 @@ impl Default for CommunityBoardConfig {
             combat_disabled: true,
             karma_disabled: true,
             peace_only: false,
-            delevel_remove_abilities: false,
             cast_animations: false,
             community_premium_system: true,
             premium_coin_id: 57,
@@ -146,8 +141,6 @@ impl CommunityBoardConfig {
             combat_disabled: cb.get_bool("CommunityCombatDisabled", d.combat_disabled),
             karma_disabled: cb.get_bool("CommunityKarmaDisabled", d.karma_disabled),
             peace_only: cb.get_bool("CommunityBoardPeaceOnly", d.peace_only),
-            delevel_remove_abilities: cb
-                .get_bool("DelevelRemoveAbilities", d.delevel_remove_abilities),
             cast_animations: cb.get_bool("CommunityCastAnimations", d.cast_animations),
             community_premium_system: cb
                 .get_bool("CommunityPremiumSystem", d.community_premium_system),
@@ -209,7 +202,6 @@ mod tests {
         assert!(c.combat_disabled, "CommunityCombatDisabled=True");
         assert!(c.karma_disabled, "CommunityKarmaDisabled=True");
         assert!(!c.peace_only, "CommunityBoardPeaceOnly=False");
-        assert!(!c.delevel_remove_abilities, "DelevelRemoveAbilities=False");
         // A couple of the whitelisted buff ids from the dist list.
         assert_eq!(
             c.available_buffs.len(),

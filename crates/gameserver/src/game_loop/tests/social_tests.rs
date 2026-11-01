@@ -1399,13 +1399,13 @@ fn a_private_store_needs_room_around_it() {
 #[test]
 fn a_disallowed_race_cannot_be_created() {
     let (mut world, ..) = test_world();
-    // Dark elf (race 2) and Ertheia (6) barred; humans (0) still fine.
+    // Dark elf (race 2) and high elf (31) barred; humans (0) still fine.
     world.cfg.allowed_races = crate::config::AllowedRacesConfig::with_allowed_for_test([
-        true, true, false, true, true, true, false,
+        true, true, false, true, true, true, true, false,
     ]);
     assert!(world.cfg.allowed_races.allows(0));
     assert!(!world.cfg.allowed_races.allows(2));
-    assert!(!world.cfg.allowed_races.allows(6));
+    assert!(!world.cfg.allowed_races.allows(31));
 }
 
 /// `Custom/PvpRewardItem.ini` — the killer is paid on a PvP kill (the victim

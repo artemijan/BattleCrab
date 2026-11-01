@@ -48,12 +48,6 @@ pub(crate) fn handle_voiced(
     if !world.cfg.auto_play.enabled {
         return;
     }
-    // `AutoPlayPremium`: the whole panel is premium-only here.
-    if world.cfg.auto_play.premium_only
-        && !crate::game_loop::admin::premium::has_premium_status(world, player_oid)
-    {
-        return;
-    }
     if command != "play" {
         // The three sub-panels are auto-use's.
         super::use_items::handle_voiced(world, client_id, player_oid, command, args);

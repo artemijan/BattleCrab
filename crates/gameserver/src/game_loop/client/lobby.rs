@@ -127,10 +127,9 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     };
     // `Custom/AllowedPlayerRaces.ini` — Java's per-race `switch` in
     // `CharacterCreate`, each arm sending `REASON_CREATION_FAILED`. It
-    // switches on the race the client sent, and its Ertheia arm also refuses
-    // a male character. Every race is allowed on this dist, so only the
-    // Ertheia rule bites unless an operator turns one off.
-    if !world.cfg.allowed_races.allows(pkt.race) || (pkt.race == 6 && !pkt.is_female) {
+    // switches on the race the client sent. Every race is allowed on this
+    // dist, so nothing bites unless an operator turns one off.
+    if !world.cfg.allowed_races.allows(pkt.race) {
         return send(world, fail(0));
     }
     let Some(template) = world.data.player_templates.get(pkt.class_id) else {
