@@ -71,14 +71,13 @@ fn human_mystic_lvl1_full_loadout_matches_java_client() {
         "cast speed (333 × Spellcraft 1.5 in a robe)"
     );
 
-    // --- Now drive the real enter-world refresh tail (expertise + conditioned
+    // --- Now drive the real enter-world refresh tail (conditioned
     // passives, in the order `handle_enter_world` runs them) and confirm the
     // in-world stats still match — this is where the reported 349 shows up. ---
     let (link_tx, _link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, _db_rx) = tokio::sync::mpsc::unbounded_channel();
     let mut world = World::new(link_tx, 7, 3, 0, data, db_tx);
     b.spawn_into(&mut world);
-    expertise::refresh_expertise_penalty(&mut world, 4212);
     passive_skills::refresh_conditioned_passives(&mut world, 4212);
     assert_eq!(
         pcs(&world, 4212).m_atk_spd,
@@ -245,12 +244,6 @@ fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
     b.spawn_into(&mut world);
 
     // 3. Enter-world refresh tail, in `handle_enter_world` order.
-    expertise::refresh_expertise_penalty(&mut world, 4213);
-    assert_eq!(
-        pcs(&world, 4213).m_atk_spd,
-        499,
-        "cast speed after expertise refresh"
-    );
     passive_skills::refresh_conditioned_passives(&mut world, 4213);
     assert_eq!(
         pcs(&world, 4213).m_atk_spd,

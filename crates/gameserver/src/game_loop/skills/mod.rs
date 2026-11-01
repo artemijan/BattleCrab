@@ -9,7 +9,6 @@ pub(in crate::game_loop) mod cubic;
 pub(in crate::game_loop) mod effect_point;
 pub(crate) mod effects;
 pub(crate) mod enchant;
-pub mod expertise;
 pub(crate) mod instant;
 
 use crate::game_loop::admin::refresh_skill_list;

@@ -465,7 +465,6 @@ impl Inventory {
     /// The item instances currently occupying a paperdoll slot (Java: the
     /// `isEquipped()` subset of `getItems()`). Each instance is returned once
     /// even if it spans two slots (e.g. full armor covering chest + legs).
-    /// Used by `refresh_expertise_penalty` to scan equipped gear grades.
     pub fn equipped_items(&self) -> Vec<&ItemInstance> {
         let mut seen: Vec<i32> = Vec::new();
         let mut out = Vec::new();

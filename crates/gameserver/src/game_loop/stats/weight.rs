@@ -8,9 +8,8 @@
 //!
 //! The penalty itself is not bespoke arithmetic: Java applies **skill 4270
 //! "Weight Penalty"** at level 1-4, a passive carrying the actual speed and
-//! HP/MP-regen maluses. That makes this a sibling of
-//! [`expertise::refresh_expertise_penalty`], and it is built the same
-//! way — swap a passive buff, then resend `EtcStatusUpdate` + `UserInfo`.
+//! HP/MP-regen maluses: swap a passive buff, then resend `EtcStatusUpdate` +
+//! `UserInfo`.
 
 use crate::game_loop::helpers::send_to_client;
 use crate::model::Player;
@@ -215,23 +214,11 @@ pub(crate) fn refresh_weight_penalty(world: &mut World, object_id: i32) {
             .get_component::<crate::model::components::player::AdminFlags>(&object_id)
             .copied()
             .unwrap_or_default();
-        let ep = world
-            .objects
-            .get_component::<crate::model::components::stats::ExpertisePenalty>(&object_id)
-            .copied()
-            .unwrap_or_default();
         let (charges, souls) = (view.p.charges, view.p.souls);
         send_to_client(
             world,
             client_id,
-            crate::network::enter_world::etc_status_update(
-                charges,
-                souls,
-                level,
-                ep.weapon,
-                ep.armor,
-                flags.silence,
-            ),
+            crate::network::enter_world::etc_status_update(charges, souls, level, flags.silence),
         );
         crate::game_loop::character::player_info::send_user_info(world, object_id);
     }

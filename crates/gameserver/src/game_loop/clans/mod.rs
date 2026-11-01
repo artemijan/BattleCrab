@@ -145,9 +145,15 @@ pub(crate) fn clan_create_cooldown_ms(world: &World) -> i64 {
     i64::from(world.cfg.character.alt_clan_create_days) * super::time::MILLIS_PER_DAY
 }
 
-/// `DaysBeforeJoinAClan` → the rejoin penalty in millis.
+/// `MinutesBeforeJoinAClan` → the member's rejoin penalty in millis.
 pub(crate) fn clan_join_penalty_ms(world: &World) -> i64 {
-    i64::from(world.cfg.character.alt_clan_join_days) * super::time::MILLIS_PER_DAY
+    i64::from(world.cfg.character.alt_clan_join_mins) * 60_000
+}
+
+/// `MinutesBeforeJoinAClan` → the ousting clan's invite penalty in millis.
+/// Java `RequestOustPledgeMember` scales the same key by a day, not a minute.
+pub(crate) fn clan_oust_penalty_ms(world: &World) -> i64 {
+    i64::from(world.cfg.character.alt_clan_join_mins) * super::time::MILLIS_PER_DAY
 }
 
 /// `DaysToPassToDissolveAClan` → the dissolution delay in millis.

@@ -19,8 +19,6 @@ const MIGHT: i32 = 1;
 const MIGHT_SKILL: i32 = 13856;
 const TYRR: i32 = 526;
 const TYRR_SKILL: i32 = 13898;
-/// Java `CommonSkill.EXPERTISE`; level 5 is S grade.
-const EXPERTISE: i32 = 239;
 
 fn ensoul_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
@@ -30,15 +28,6 @@ fn ensoul_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     world.id_pool = 0x4300_0000..0x4300_0100;
     let rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     (world, rx)
-}
-
-fn set_expertise(world: &mut World, level: i32) {
-    world
-        .objects
-        .get_component_mut::<SkillBook>(&PLAYER)
-        .unwrap()
-        .0
-        .insert(EXPERTISE, level);
 }
 
 /// The ensouled mace, in the bag and not yet worn.
@@ -69,7 +58,6 @@ fn pumped(world: &World, skill_id: i32) -> bool {
 #[test]
 fn equipping_grants_the_soul_crystal_skills_and_unequipping_takes_them() {
     let (mut world, mut rx) = ensoul_world();
-    set_expertise(&mut world, 5);
     give_ensouled_mace(&mut world);
     drain(&mut rx);
 
@@ -93,40 +81,11 @@ fn equipping_grants_the_soul_crystal_skills_and_unequipping_takes_them() {
     assert!(!pumped(&world, MIGHT_SKILL), "the pump buff goes with it");
 }
 
-/// Java's equip listener returns before any grant when the weapon's grade is
-/// above the wearer's expertise; the enter-world `applyItemSkills` makes no
-/// such check, so the same weapon worn through a relog does get them.
-#[test]
-fn an_over_grade_weapon_grants_nothing_on_equip_but_does_at_login() {
-    let (mut world, mut rx) = ensoul_world();
-    set_expertise(&mut world, 4);
-    give_ensouled_mace(&mut world);
-    drain(&mut rx);
-
-    items::handle_use_item(&mut world, CID, &use_item_body(MACE_OID));
-    assert!(
-        world
-            .objects
-            .get_component::<Inventory>(&PLAYER)
-            .unwrap()
-            .paperdoll_slot_of(MACE_OID)
-            .is_some(),
-        "worn all the same"
-    );
-    assert_eq!(option_skill(&world, MIGHT_SKILL), None, "A grade wears S");
-
-    ensoul::apply_equipped(&mut world, PLAYER);
-    crate::game_loop::stats::passive_skills::refresh_conditioned_passives(&mut world, PLAYER);
-    assert_eq!(option_skill(&world, MIGHT_SKILL), Some(1));
-    assert!(pumped(&world, MIGHT_SKILL));
-}
-
 /// A worn ensouled weapon destroyed out from under its wearer takes its
 /// skills along — the ids come off the snapshot, not the (gone) instance.
 #[test]
 fn destroying_the_worn_weapon_clears_its_skills() {
     let (mut world, mut rx) = ensoul_world();
-    set_expertise(&mut world, 5);
     give_ensouled_mace(&mut world);
     drain(&mut rx);
     items::handle_use_item(&mut world, CID, &use_item_body(MACE_OID));
@@ -300,16 +259,13 @@ fn ensouling_fills_both_slots_and_takes_the_fees() {
     assert_eq!(option_skill(&world, MIGHT_SKILL), None);
 }
 
-/// On a worn weapon the new option's skill is granted at once, with no
-/// expertise check, and re-ensouling a filled slot charges the re-ensoul fee
+/// On a worn weapon the new option's skill is granted at once, and re-ensouling a filled slot charges the re-ensoul fee
 /// (10 for S) and swaps the skill.
 #[test]
 fn ensouling_a_worn_weapon_grants_and_replaces_the_skill() {
     let (mut world, mut rx) = ensoul_world();
-    set_expertise(&mut world, 5);
     give(&mut world, MACE_OID, ARCANA_MACE, 1);
     items::handle_use_item(&mut world, CID, &use_item_body(MACE_OID));
-    set_expertise(&mut world, 0);
     give(&mut world, STONE_OID, MIGHT_STONE, 2);
     give(&mut world, GEMS_OID, S_GEMSTONE, 29);
     drain(&mut rx);
@@ -437,7 +393,6 @@ fn extracting_slot_zero_returns_the_stone_and_moves_slot_one_down() {
         .data
         .ensoul
         .insert_removal_fee_for_test(might_stone, vec![(57, 100)]);
-    set_expertise(&mut world, 10);
     give(&mut world, MACE_OID, HELIOS_SHAPER, 1);
     give(&mut world, GEMS_OID, 57, 100);
     world

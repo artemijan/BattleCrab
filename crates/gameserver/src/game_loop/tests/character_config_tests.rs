@@ -334,7 +334,7 @@ fn the_accessory_ceiling_is_absent_on_this_dist_and_is_not_read_as_zero() {
 #[test]
 fn the_clan_and_ally_keys_parse_to_the_shipped_values() {
     let c = CharacterConfig::load_from(crate::data::DIST_GAME);
-    assert_eq!(c.alt_clan_join_days, 1, "DaysBeforeJoinAClan");
+    assert_eq!(c.alt_clan_join_mins, 1, "MinutesBeforeJoinAClan");
     assert_eq!(c.alt_clan_create_days, 10, "DaysBeforeCreateAClan");
     assert_eq!(c.alt_clan_dissolve_days, 7, "DaysToPassToDissolveAClan");
     assert_eq!(c.alt_ally_join_days_when_leaved, 1);
@@ -373,21 +373,30 @@ fn the_clan_dissolve_delay_follows_the_config() {
     );
 }
 
-/// The other two clan day-keys, which were also constants.
+/// The clan join and create keys, which were also constants. Essence's join
+/// key counts minutes for the member and days for the ousting clan.
 #[test]
 fn the_clan_join_and_create_penalties_follow_their_keys() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let day = crate::game_loop::time::MILLIS_PER_DAY;
-    assert_eq!(crate::game_loop::clans::clan_join_penalty_ms(&world), day);
+    assert_eq!(
+        crate::game_loop::clans::clan_join_penalty_ms(&world),
+        60_000
+    );
+    assert_eq!(crate::game_loop::clans::clan_oust_penalty_ms(&world), day);
     assert_eq!(
         crate::game_loop::clans::clan_create_cooldown_ms(&world),
         10 * day,
         "DaysBeforeCreateAClan is the one that is not 1"
     );
-    world.cfg.character.alt_clan_join_days = 4;
+    world.cfg.character.alt_clan_join_mins = 4;
     world.cfg.character.alt_clan_create_days = 2;
     assert_eq!(
         crate::game_loop::clans::clan_join_penalty_ms(&world),
+        4 * 60_000
+    );
+    assert_eq!(
+        crate::game_loop::clans::clan_oust_penalty_ms(&world),
         4 * day
     );
     assert_eq!(

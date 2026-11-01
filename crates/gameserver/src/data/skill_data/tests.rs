@@ -715,26 +715,6 @@ fn loads_real_dist_files() {
         other => panic!("expected one GiveItemRandom effect, got {other:?}"),
     }
 
-    // Grade-penalty skills (6209 weapon / 6213 armor) back the expertise
-    // penalty — each level must carry the registry-known stat maluses so
-    // `refresh_expertise_penalty` actually debuffs the over-grade wearer.
-    let weapon_pen = sd.get(6209, 1).expect("Weapon Grade Penalty lvl 1");
-    assert!(
-        !weapon_pen.stat_modifier_effects().is_empty(),
-        "6209 must have stat effects"
-    );
-    assert!(
-        weapon_pen
-            .stat_modifier_effects()
-            .iter()
-            .any(|e| e.stat == Stat::PhysicalAttack)
-    );
-    let armor_pen = sd.get(6213, 4).expect("Armor Grade Penalty lvl 4");
-    assert!(
-        !armor_pen.stat_modifier_effects().is_empty(),
-        "6213 must have stat effects"
-    );
-
     // Clan Advent (19009) — the clan-leader-online aura applied via the clan
     // login/logout hooks. Permanent (`abnormalTime=-1`) with all six stat
     // effects: PAtk/PDef/MDef/MAtk percent buffs + flat HP/MP regen.

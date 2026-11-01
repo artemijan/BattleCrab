@@ -790,8 +790,11 @@ pub(crate) fn handle_request_pledge_sign_in_for_open_joining_method(
         send_sm_with(
             world,
             player,
-            sm_ids::C1_CANNOT_JOIN_THE_CLAN_ONE_DAY_HAS_NOT_PASSED_SINCE_LEAVING,
-            &[SmParam::Text(p.name.clone())],
+            sm_ids::C1_WILL_BE_ABLE_TO_JOIN_YOUR_CLAN_IN_S2_MIN_AFTER_LEAVING_THE_PREVIOUS_ONE,
+            &[
+                SmParam::Text(p.name.clone()),
+                SmParam::Int(world.cfg.character.alt_clan_join_mins),
+            ],
         );
         return;
     }

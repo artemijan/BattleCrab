@@ -105,8 +105,11 @@ fn check_clan_join_condition(
         send_sm_with(
             world,
             requestor_oid,
-            sm_ids::C1_CANNOT_JOIN_THE_CLAN_ONE_DAY_HAS_NOT_PASSED_SINCE_LEAVING,
-            &[SmParam::Text(target.name.clone())],
+            sm_ids::C1_WILL_BE_ABLE_TO_JOIN_YOUR_CLAN_IN_S2_MIN_AFTER_LEAVING_THE_PREVIOUS_ONE,
+            &[
+                SmParam::Text(target.name.clone()),
+                SmParam::Int(world.cfg.character.alt_clan_join_mins),
+            ],
         );
         return false;
     }
@@ -643,8 +646,14 @@ pub(crate) fn handle_request_oust_pledge_member(world: &mut World, client_id: u3
         return;
     }
 
-    let penalty_until = now_millis() + clan_join_penalty_ms(world);
-    remove_clan_member(world, clan_id, member.char_id, penalty_until);
+    let now = now_millis();
+    remove_clan_member(
+        world,
+        clan_id,
+        member.char_id,
+        now + clan_join_penalty_ms(world),
+    );
+    let penalty_until = now + super::clan_oust_penalty_ms(world);
     let dissolving = world
         .clans
         .get(&clan_id)

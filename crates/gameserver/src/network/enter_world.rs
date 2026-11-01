@@ -432,24 +432,22 @@ pub fn acquire_skill_list(
     w.into_bytes()
 }
 
-/// `EtcStatusUpdate` (0xF9). Death-penalty is still 0 (not modeled);
-/// `charges` (G19, `Player.charges` — the Force resource), `souls`
-/// (`Player.souls`), the weight penalty (`refresh_weight_penalty`) and the weapon/armor grade-penalty
-/// bytes (`refresh_expertise_penalty`) all carry real state.
+/// `EtcStatusUpdate` (0xF9). The grade-penalty bytes are always 0 (Essence has
+/// no expertise) and death-penalty is not modeled; `charges` (G19,
+/// `Player.charges` — the Force resource), `souls` (`Player.souls`) and the
+/// weight penalty (`refresh_weight_penalty`) carry real state.
 pub fn etc_status_update(
     charges: i32,
     souls: i32,
     weight_penalty: i32,
-    weapon_grade_penalty: i32,
-    armor_grade_penalty: i32,
     message_refusal: bool,
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(0xF9);
     w.write_u8(charges as u8);
     w.write_i32(weight_penalty); // 0-4, drives the overweight icon
-    w.write_u8(weapon_grade_penalty as u8); // weapon grade penalty [1-4]
-    w.write_u8(armor_grade_penalty as u8); // armor grade penalty [1-4]
+    w.write_u8(0); // weapon grade penalty
+    w.write_u8(0); // armor grade penalty
     w.write_u8(0); // death penalty
     w.write_u8(souls as u8);
     // Mask (Java `EtcStatusUpdate._mask`): bit 0x01 = message-refusal / silence

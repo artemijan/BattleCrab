@@ -131,9 +131,7 @@ pub(crate) fn apply_item(world: &mut World, player_oid: i32, item_oid: i32) {
 }
 
 /// Java `PlayerInventory.applyItemSkills`' ensoul half at enter-world: every
-/// equipped item's abilities, **without** the expertise check the equip
-/// listener makes — an over-grade ensouled weapon worn through a relog gets its
-/// skills back, which re-equipping it would not.
+/// equipped item's abilities.
 pub(crate) fn apply_equipped(world: &mut World, player_oid: i32) {
     let equipped = world
         .objects
@@ -434,7 +432,6 @@ fn send_disappeared(world: &World, client_id: u32, item_id: i32, count: i64) {
 ///   `addSpecialAbility`'s range check, still counting as a success.
 /// * The gemstones are the first stack of the fee's id
 ///   (`getItemByItemId`), not the sum.
-/// * The re-grant on a worn weapon has no expertise check.
 pub(crate) fn handle_request_item_ensoul(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((item_oid, last_type, entries)) = read_item_ensoul(body) else {
         return;

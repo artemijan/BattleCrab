@@ -21,7 +21,6 @@ use super::*;
 use crate::game_loop;
 use crate::game_loop::abnormal::has_buff;
 use crate::game_loop::combat::death;
-use crate::game_loop::skills::expertise;
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::stats::passive_skills;
 use commons::system_messages::generated::{

@@ -421,7 +421,7 @@ fn clan_invite_guards_decline_and_accept() {
     clans::handle_request_join_pledge(&mut world, 1, &invite_body(3002, 0));
     assert!(
         ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
-            &server_packets::sm_ids::C1_CANNOT_JOIN_THE_CLAN_ONE_DAY_HAS_NOT_PASSED_SINCE_LEAVING
+            &server_packets::sm_ids::C1_WILL_BE_ABLE_TO_JOIN_YOUR_CLAN_IN_S2_MIN_AFTER_LEAVING_THE_PREVIOUS_ONE
         )
     );
     world

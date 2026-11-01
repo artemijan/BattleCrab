@@ -144,7 +144,6 @@ impl PlayerData {
                     self.stat_modifiers,
                     self.reuses,
                     components::space::ZoneFlags::default(),
-                    components::stats::ExpertisePenalty::default(),
                     components::combat::PvpState::default(),
                 ),
                 (

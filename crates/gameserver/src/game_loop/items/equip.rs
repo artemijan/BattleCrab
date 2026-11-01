@@ -220,14 +220,10 @@ fn apply_paperdoll_change(world: &mut World, client_id: u32, object_id: i32, cha
             .get_component::<Inventory>(&object_id)
             .is_some_and(|inv| inv.paperdoll_slot_of(item_oid).is_some());
         if equipped {
-            // Java `ItemSkillsListener.notifyEquiped` returns before any of its
-            // grants when the item's grade is above the wearer's expertise —
-            // the augment bonus and the soul crystal skills alike. Unequip has
-            // no such check.
-            if grade_permits_item_skills(world, object_id, item_oid) {
-                crate::game_loop::stats::options::apply_item_options(world, object_id, item_oid);
-                super::ensoul::apply_item(world, object_id, item_oid);
-            }
+            // Java `ItemSkillsListener.notifyEquiped`: Essence has no
+            // expertise, so every grade's grants apply.
+            crate::game_loop::stats::options::apply_item_options(world, object_id, item_oid);
+            super::ensoul::apply_item(world, object_id, item_oid);
         } else {
             crate::game_loop::stats::options::remove_item_options(world, object_id, item_oid);
             super::ensoul::clear_item(world, object_id, item_oid);
@@ -238,17 +234,6 @@ fn apply_paperdoll_change(world: &mut World, client_id: u32, object_id: i32, cha
     // next flush (`Inventory::to_rows`), so equip/unequip spam can't drive DB
     // writes.
     refresh_equip_state(world, client_id, object_id);
-}
-
-/// `!item.getCrystalType().isGreater(player.getExpertiseLevel())`.
-fn grade_permits_item_skills(world: &World, object_id: i32, item_oid: i32) -> bool {
-    let grade = world
-        .objects
-        .get_component::<Inventory>(&object_id)
-        .and_then(|inv| inv.by_object_id(item_oid))
-        .and_then(|it| world.data.item_data.get(it.item_id))
-        .map_or(0, |t| t.crystal_type.level());
-    grade <= crate::game_loop::skills::expertise::expertise_level(world, object_id)
 }
 
 /// Destroy `count` of `item_id` from `owner_oid`'s bag, running everything the
@@ -326,11 +311,6 @@ pub(crate) fn destroy_item_by_object_id(
 /// a paperdoll change can flip. Each sends its own packets, and only when the
 /// value it owns actually moved.
 pub(crate) fn refresh_after_paperdoll_change(world: &mut World, object_id: i32) {
-    // Java `Inventory.equipItem`/`unEquipItemInBodySlot` fire
-    // `refreshExpertisePenalty` on the owner: a newly equipped over-grade item
-    // (or one just removed) changes the grade penalty. It sends its own
-    // EtcStatusUpdate + UserInfo when the penalty actually changed.
-    crate::game_loop::skills::expertise::refresh_expertise_penalty(world, object_id);
     crate::game_loop::stats::weight::refresh_weight_penalty(world, object_id);
     // Java re-pumps passive skill effects on the same equip listeners: an
     // armor-conditioned passive (Spellcraft/Magician's Movement) flips as a

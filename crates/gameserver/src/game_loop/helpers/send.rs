@@ -126,17 +126,11 @@ pub(crate) fn skill_list_packet(world: &World, object_id: i32) -> Option<Vec<u8>
 }
 
 /// Send a fresh `EtcStatusUpdate` to one player, built from their current state
-/// (expertise grade penalties + silence/message-refusal), mirroring Java's
+/// (weight penalty + silence/message-refusal), mirroring Java's
 /// `sendPacket(new EtcStatusUpdate(this))` which reads it all off the player.
-/// This is what redraws the grade-penalty and chat-block icons.
+/// This is what redraws the chat-block icon.
 pub(crate) fn send_etc_status_update(world: &World, client_id: u32, object_id: i32) {
     use crate::model::components::player::AdminFlags;
-    use crate::model::components::stats::ExpertisePenalty;
-    let ep = world
-        .objects
-        .get_component::<ExpertisePenalty>(&object_id)
-        .copied()
-        .unwrap_or_default();
     // Java `EtcStatusUpdate._mask` bit 0x01 = message-refusal OR chat-ban OR
     // silence; the chat-block icon is the union.
     let silence = world
@@ -154,7 +148,7 @@ pub(crate) fn send_etc_status_update(world: &World, client_id: u32, object_id: i
         .map_or(0, |w| w.level);
     if let Some(cs) = world.clients.get(&client_id) {
         cs.send(crate::network::enter_world::etc_status_update(
-            charges, souls, wp, ep.weapon, ep.armor, silence,
+            charges, souls, wp, silence,
         ));
     }
 }

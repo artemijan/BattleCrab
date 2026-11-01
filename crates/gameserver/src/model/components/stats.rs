@@ -417,9 +417,7 @@ pub struct SkillRateStats {
     pub passive_reuse: HashMap<i32, f64>,
 }
 
-/// The currently-applied grade-penalty levels (Java `Player._expertiseWeaponPenalty`
-/// / `_expertiseArmorPenalty`, each 0-4). Cached so `refresh_expertise_penalty`
-/// can no-op when nothing changed, and read by `EtcStatusUpdate`. Player-only.
+/// The currently-applied weight penalty (`refresh_weight_penalty`). Player-only.
 #[derive(Component, Debug, Clone, Copy, Default)]
 pub struct WeightPenalty {
     /// 0-4, the level of Java's `CommonSkill.WEIGHT_PENALTY` (4270) currently
@@ -429,10 +427,4 @@ pub struct WeightPenalty {
     /// from `level > 0`: the penalty ladder starts at 50% of the limit, so a
     /// character can be penalised without being overloaded.
     pub overloaded: bool,
-}
-
-#[derive(Component, Debug, Clone, Copy, Default)]
-pub struct ExpertisePenalty {
-    pub weapon: i32,
-    pub armor: i32,
 }

@@ -368,8 +368,8 @@ pub struct Player {
     pub pledge_class: u8,
     /// `characters.clan_create_expiry_time` — the 10-day recreate cooldown.
     pub clan_create_expiry_time: i64,
-    /// `characters.clan_join_expiry_time` — the 1-day rejoin penalty after
-    /// leaving/being ousted from a clan (`Player.getClanJoinExpiryTime`).
+    /// `characters.clan_join_expiry_time` — the `MinutesBeforeJoinAClan`
+    /// rejoin penalty after leaving/being ousted from a clan (`Player.getClanJoinExpiryTime`).
     pub clan_join_expiry_time: i64,
     /// `characters.create_date` (`YYYY-MM-DD`) — Java `Player.getCreateDate()`,
     /// shown by `/mybirthday`.

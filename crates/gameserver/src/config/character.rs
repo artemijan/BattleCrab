@@ -220,10 +220,6 @@ pub struct CharacterConfig {
     /// return sits above the SP deduction, makes the skill free of SP too (the
     /// earlier "enough SP?" gate still applies). Java quirk, kept verbatim.
     pub divine_inspiration_sp_book_needed: bool,
-    /// `ExpertisePenalty`: when true, equipping a weapon/armor whose grade
-    /// exceeds the character's expertise level applies the grade-penalty debuff
-    /// skills (Java `Player.refreshExpertisePenalty`, gated on this flag).
-    pub expertise_penalty: bool,
     /// `DecreaseSkillOnDelevel`: when true, a skill whose learn level the
     /// character has dropped below (on delevel, or found out of range at login)
     /// is downgraded to the highest still-reachable level, or removed if none
@@ -433,9 +429,10 @@ pub struct CharacterConfig {
     pub alt_allow_augment_destroy: bool,
 
     // --- Clan and alliance timers -----------------------------------------
-    /// `DaysBeforeJoinAClan` — the rejoin penalty stamped on a member who
-    /// leaves or is ousted, and on the ousting clan.
-    pub alt_clan_join_days: i32,
+    /// `MinutesBeforeJoinAClan` — the rejoin penalty stamped on a member who
+    /// leaves or is ousted, in minutes. Java multiplies the ousting clan's
+    /// penalty by a *day* per unit instead (`RequestOustPledgeMember`).
+    pub alt_clan_join_mins: i32,
     /// `DaysBeforeCreateAClan` — how long a dissolved clan's leader waits
     /// before founding another. **10** here, the one day-key that is not 1.
     pub alt_clan_create_days: i32,
@@ -756,7 +753,6 @@ impl Default for CharacterConfig {
             auto_learn_skills_without_items: true,
             auto_learn_divine_inspiration: false,
             divine_inspiration_sp_book_needed: true,
-            expertise_penalty: true,
             decrease_skill_level: true,
             // The retail branch — see the field doc. Flipping this default is a
             // behaviour change for every test world, not just a fallback tweak.
@@ -812,7 +808,7 @@ impl Default for CharacterConfig {
             alt_allow_augment_pvp_items: false,
             alt_allow_augment_trade: true,
             alt_allow_augment_destroy: true,
-            alt_clan_join_days: 1,
+            alt_clan_join_mins: 1,
             alt_clan_create_days: 10,
             alt_clan_dissolve_days: 7,
             alt_ally_join_days_when_leaved: 1,
@@ -1086,7 +1082,6 @@ impl CharacterConfig {
                 "DivineInspirationSpBookNeeded",
                 d.divine_inspiration_sp_book_needed,
             ),
-            expertise_penalty: p.get_bool("ExpertisePenalty", d.expertise_penalty),
             decrease_skill_level: p.get_bool("DecreaseSkillOnDelevel", d.decrease_skill_level),
             character_data_store_interval_ticks: general
                 .get_int("CharacterDataStoreInterval", 15)
@@ -1182,7 +1177,7 @@ impl CharacterConfig {
             alt_allow_augment_trade: p.get_bool("AltAllowAugmentTrade", d.alt_allow_augment_trade),
             alt_allow_augment_destroy: p
                 .get_bool("AltAllowAugmentDestroy", d.alt_allow_augment_destroy),
-            alt_clan_join_days: p.get_int("DaysBeforeJoinAClan", d.alt_clan_join_days),
+            alt_clan_join_mins: p.get_int("MinutesBeforeJoinAClan", d.alt_clan_join_mins),
             alt_clan_create_days: p.get_int("DaysBeforeCreateAClan", d.alt_clan_create_days),
             alt_clan_dissolve_days: p
                 .get_int("DaysToPassToDissolveAClan", d.alt_clan_dissolve_days),

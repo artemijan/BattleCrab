@@ -364,9 +364,9 @@ pub(super) fn reuses_to_save(
 /// * one row per skill id, first occurrence wins (Java dedupes on
 ///   `getReuseHashCode()`).
 ///
-/// Passive stand-in entries (the grade-penalty pumps) are skipped too: they
-/// carry no real buff, and enter-world re-derives them via
-/// `refresh_expertise_penalty` — persisting them would double-apply the pump.
+/// Passive stand-in entries (the penalty and option pumps) are skipped too:
+/// they carry no real buff, and enter-world re-derives them — persisting them
+/// would double-apply the pump.
 ///
 /// Java also skips `isDeleteAbnormalOnLeave()` skills. Not ported, and not a
 /// gap: the whole datapack declares `<deleteAbnormalOnLeave>` on eight skills —

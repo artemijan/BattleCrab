@@ -611,7 +611,6 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     let data = &world.data;
     use crate::game_loop::combat::pvp;
     use crate::game_loop::items::{enchant, item_mana};
-    use crate::game_loop::skills::expertise;
     use crate::network::enter_world as ew;
     use crate::network::user_info::user_info;
 
@@ -691,10 +690,9 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         data,
         world.cfg.character.maximum_player_level,
     ));
-    // Initial burst carries 0 charges/souls/0/0; a fresh login never has Force
-    // or souls built up. `refresh_expertise_penalty` (after the player is registered below)
-    // recomputes and resends if any gear is over-grade.
-    session.send(ew::etc_status_update(0, 0, 0, 0, 0, false));
+    // Initial burst carries 0 charges/souls; a fresh login never has Force
+    // or souls built up.
+    session.send(ew::etc_status_update(0, 0, 0, false));
     session.send(ew::ex_pledge_waiting_list_alarm());
     session.send(ew::ex_subjob_info(player));
     let max_load = crate::game_loop::stats::weight::max_load(world, player.object_id);
@@ -811,14 +809,9 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // — the grace period against aggressive monsters, ended by the first
     // deliberate action (`game_loop::spawn_protection`).
     crate::game_loop::combat::spawn_protection::arm(world, object_id);
-    // Java `EnterWorld` calls `refreshExpertisePenalty` (via `restoreCharData`
-    // → equip listeners): a character wearing over-grade gear logs in already
-    // penalized. Runs now that the player is registered; resends
-    // EtcStatusUpdate + UserInfo only when there's an actual penalty.
-    expertise::refresh_expertise_penalty(world, object_id);
     crate::game_loop::stats::weight::refresh_weight_penalty(world, object_id);
-    // Java gets its augment bonuses back the same way it gets the expertise
-    // penalty: `restoreCharData` re-runs the equip listeners, and
+    // Java gets its augment bonuses back through the equip listeners:
+    // `restoreCharData` re-runs the equip listeners, and
     // `VariationInstance.applyBonus` fires for every item already in a paperdoll
     // slot. This port only ran `apply_item_options` off an actual equip packet,
     // so an augmented weapon worn *through* a relog contributed nothing until
