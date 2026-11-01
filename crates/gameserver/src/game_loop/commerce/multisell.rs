@@ -139,7 +139,7 @@ fn inventory_rows(world: &World, player: i32, list: &MultisellList) -> Vec<Prepa
                     entry_index,
                     item_object_id: item.object_id,
                     enchant_level: item.enchant_level,
-                    augment_options: [item.augment_option1, item.augment_option2],
+                    augment_options: item.augment_options(),
                     ensoul_options: item.ensoul_options,
                     ensoul_special_option: item.ensoul_special_option,
                 });

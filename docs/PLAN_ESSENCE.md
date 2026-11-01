@@ -315,6 +315,19 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     read the movement mode, Salvation's included, so the keyboard path rides
     the ordinary position reconciliation until the live client (D6) shows
     whether it is needed.
+  - Done (G4, reads): `RequestShortCutReg` reads the active byte and takes
+    pages 0–25 with Essence's auto-play page gates (22/24 non-potion items,
+    23 macros in slots 0 and 3 and potions elsewhere); delete takes 0–24.
+    `Say2` reads the share-location byte, `RequestAcquireSkill` a short level
+    and sub-level, `MultiSellChoose` three options. The private-store lists
+    read option3, and the buy list its 5-byte and string tail; the sell list
+    reads a string per line. Crests cap at 384 bytes; `RequestPledgeCrest`
+    reads the clan id and crest id, `RequestAllyCrest` the server, crest,
+    ally and clan ids, and both answers send the length twice. `RequestJoinAlly`
+    names the clan, not an object. `RequestExAddEnchantScrollItem` reads only
+    the scroll and opens the enchant request itself.
+  - Deferred: the auto-use flag on a shortcut and `ExActivateAutoShortcut`
+    (E9 auto-play); location sharing in chat (E9 shared teleport).
 
 ### E5 — Stats and combat (2 weeks)
 - 58 new Stat keys; finalizer changes (accuracy and evasion lose their DEX and

@@ -76,7 +76,10 @@ impl RequestAcquireSkill {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
         let skill_id = r.read_i32()?;
-        let skill_level = r.read_i32()?;
+        // Essence splits the level int into level and sub-level shorts; the
+        // sub-level is unused, as in Java.
+        let skill_level = r.read_i16()? as i32;
+        r.read_i16()?;
         let acquire_type = r.read_i32()?;
         if acquire_type == Self::SUBPLEDGE {
             r.read_i32()?; // sub_type — unused (see doc comment)

@@ -71,10 +71,13 @@ impl DeletePostList {
 }
 
 /// Port of `clientpackets/Say2`: chat text, channel (`ChatType` client id),
-/// and — for WHISPER (2) only — the target player name.
+/// Essence's share-location flag (never set on a whisper), and — for
+/// WHISPER (2) only — the target player name.
 pub struct Say2 {
     pub text: String,
     pub chat_type: i32,
+    /// Location sharing waits on the shared teleport (E9).
+    pub share_location: bool,
     pub target: Option<String>,
 }
 
@@ -83,7 +86,9 @@ impl Say2 {
         let mut r = PacketReader::new(body_after_opcode);
         let text = r.read_string()?;
         let chat_type = r.read_i32()?;
+        let mut share_location = r.read_u8()? == 1;
         let target = if chat_type == crate::enums::ChatType::Whisper.client_id() {
+            share_location = false;
             Some(r.read_string()?)
         } else {
             None
@@ -91,6 +96,7 @@ impl Say2 {
         Some(Self {
             text,
             chat_type,
+            share_location,
             target,
         })
     }

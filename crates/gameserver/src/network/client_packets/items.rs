@@ -140,7 +140,7 @@ pub struct MultiSellChoose {
     /// window paired with that row.
     pub enchant_level: i32,
     /// The row item's augment option ids, echoed back like the enchant.
-    pub augment_options: [i32; 2],
+    pub augment_options: [i32; 3],
     /// Attack attribute type and power, then the six defence values (fire,
     /// water, wind, earth, holy, dark) — the echoed elemental block.
     pub attributes: [i16; 8],
@@ -156,7 +156,7 @@ impl MultiSellChoose {
         let entry_id = r.read_i32()?;
         let amount = r.read_i64()?;
         let enchant_level = i32::from(r.read_i16()?);
-        let augment_options = [r.read_i32()?, r.read_i32()?];
+        let augment_options = [r.read_i32()?, r.read_i32()?, r.read_i32()?];
         let mut attributes = [0i16; 8];
         for value in &mut attributes {
             *value = r.read_i16()?;

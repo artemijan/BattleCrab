@@ -513,38 +513,40 @@ pub fn pledge_receive_sub_pledge_created(pledge_id: i32, name: &str, leader_name
     w.into_bytes()
 }
 
-/// Port of `serverpackets/PledgeCrest` — the small clan-crest bitmap answer
-/// to `RequestPledgeCrest`. `data` is `None` for a missing/unset crest.
-pub fn pledge_crest(crest_id: i32, data: Option<&[u8]>) -> Vec<u8> {
+/// Port of `serverpackets/PledgeCrest` — the small-crest bitmap answer to
+/// `RequestPledgeCrest`. Essence leads with the clan id and writes the length
+/// twice.
+pub fn pledge_crest(clan_id: i32, crest_id: i32, data: Option<&[u8]>) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::PLEDGE_CREST);
-    w.write_i32(1); // Config.SERVER_ID
+    w.write_i32(clan_id);
     w.write_i32(crest_id);
-    match data {
-        Some(d) => {
-            w.write_i32(d.len() as i32);
-            w.write_bytes(d);
-        }
-        None => w.write_i32(0),
-    }
+    write_crest_data(&mut w, data);
     w.into_bytes()
 }
 
 /// Port of `serverpackets/AllyCrest` — the ally-crest bitmap answer to
-/// `RequestAllyCrest`.
-pub fn ally_crest(crest_id: i32, data: Option<&[u8]>) -> Vec<u8> {
+/// `RequestAllyCrest`: crest id, then the clan id, then the data.
+pub fn ally_crest(crest_id: i32, clan_id: i32, data: Option<&[u8]>) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::ALLIANCE_CREST);
-    w.write_i32(1); // Config.SERVER_ID
     w.write_i32(crest_id);
+    w.write_i32(clan_id);
+    write_crest_data(&mut w, data);
+    w.into_bytes()
+}
+
+/// The crest tail both packets share: the length twice and the bytes, or a
+/// lone 0 without a crest.
+fn write_crest_data(w: &mut PacketWriter, data: Option<&[u8]>) {
     match data {
         Some(d) => {
+            w.write_i32(d.len() as i32);
             w.write_i32(d.len() as i32);
             w.write_bytes(d);
         }
         None => w.write_i32(0),
     }
-    w.into_bytes()
 }
 
 /// Port of `serverpackets/ExPledgeEmblem` — one 14336-byte chunk of the large

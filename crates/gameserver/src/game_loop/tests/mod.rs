@@ -614,6 +614,7 @@ fn multisell_choose_body(list_id: i32, entry_id: i32, amount: i64) -> Vec<u8> {
     w.write_i16(0);
     w.write_i32(0);
     w.write_i32(0);
+    w.write_i32(0);
     // What the window shows for an item with no attack attribute: Java's
     // `AttributeType.NONE` client id, -2. An unpaired row is never checked.
     w.write_i16(-2);
@@ -1972,6 +1973,7 @@ fn shortcut_reg_body(kind: i32, combined_slot: i32, id: i32, level: i32) -> Vec<
     let mut w = PacketWriter::new();
     w.write_i32(kind);
     w.write_i32(combined_slot);
+    w.write_u8(0); // active: no auto-use
     w.write_i32(id);
     w.write_i16(level as i16);
     w.write_i16(0); // sub-level
@@ -2015,6 +2017,7 @@ fn say2_body(text: &str, chat_type: i32, target: Option<&str>) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_string(text);
     w.write_i32(chat_type);
+    w.write_u8(0); // share location
     if let Some(t) = target {
         w.write_string(t);
     }
@@ -2240,7 +2243,8 @@ fn start_olympiad_match(world: &mut World, oid: i32, opponent: i32) {
 fn acquire_skill_body(skill_id: i32, skill_level: i32, acquire_type: i32) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_i32(skill_id);
-    w.write_i32(skill_level);
+    w.write_i16(skill_level as i16);
+    w.write_i16(0); // sub-level
     w.write_i32(acquire_type);
     w.into_bytes()
 }

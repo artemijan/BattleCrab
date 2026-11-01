@@ -90,6 +90,9 @@ pub mod sm_ids {
     pub const THIS_IS_NOT_A_SUITABLE_ITEM: i16 = 1960;
     /// `Augmentation removal can only be done on an augmented item.`
     pub const AUGMENTATION_REMOVAL_ONLY_ON_AN_AUGMENTED_ITEM: i16 = 1964;
+    /// `Augmentation requirements are not fulfilled.` (Essence
+    /// `RequestExAddEnchantScrollItem` refusals.)
+    pub const AUGMENTATION_REQUIREMENTS_ARE_NOT_FULFILLED: i16 = 355;
     // Datapack transfer restrictions (`is_dropable` / `is_tradable` /
     // `is_destroyable`), the refusals Java's item handlers send.
     /// `That item cannot be discarded.` (Java `RequestDropItem`.)

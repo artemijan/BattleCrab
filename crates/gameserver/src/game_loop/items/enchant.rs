@@ -77,43 +77,57 @@ pub(crate) fn open(world: &mut World, client_id: u32, player: i32, scroll_object
     send(world, client_id, sp::choose_inventory_item(scroll_item_id));
 }
 
-/// `RequestExAddEnchantScrollItem` (Ex 0xE3): the client reports the scroll +
-/// target it wants to enchant. Validates the scroll is a real enchant scroll
-/// and acks with `ExPutEnchantScrollItemResult`.
+/// `RequestExAddEnchantScrollItem`: the client reports the scroll it wants
+/// to enchant with. Essence ignores the second int and opens a request when
+/// none is up; the scroll must be in the inventory and a real enchant scroll,
+/// acked with `ExPutEnchantScrollItemResult`.
 pub(crate) fn handle_add_scroll(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player) = player_of(world, client_id) else {
         return;
     };
-    let mut r = PacketReader::new(body);
-    let (Some(scroll_oid), Some(item_oid)) = (r.read_i32(), r.read_i32()) else {
+    let Some(scroll_oid) = PacketReader::new(body).read_i32() else {
         return;
     };
-
-    let processing = world
-        .objects
-        .get_component::<EnchantRequest>(&player)
-        .map(|q| q.processing);
-    match processing {
-        Some(false) => {}
-        _ => return, // no request, or one already mid-roll
+    if !world.objects.has_component::<EnchantRequest>(&player) {
+        world.objects.add_components(
+            &player,
+            EnchantRequest {
+                scroll_oid,
+                item_oid: 0,
+                support_oid: 0,
+                processing: false,
+                stamped_tick: None,
+            },
+        );
     }
-
-    let scroll_ok = item_facts(world, player, scroll_oid)
-        .is_some_and(|(id, _)| world.data.enchant.scroll(id).is_some());
-    let item_ok = item_facts(world, player, item_oid).is_some();
-    if !scroll_ok || !item_ok {
+    let refuse = |world: &mut World, clear_item: bool| {
         if let Some(q) = world.objects.get_component_mut::<EnchantRequest>(&player) {
-            q.item_oid = 0;
+            if clear_item {
+                q.item_oid = 0;
+            }
             q.scroll_oid = 0;
         }
+        // "Message may be custom."
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sp::sm_ids::AUGMENTATION_REQUIREMENTS_ARE_NOT_FULFILLED,
+        );
         send(world, client_id, sp::ex_put_enchant_scroll_item_result(0));
-        return;
-    }
-
-    let tick = world.tick;
+    };
     if let Some(q) = world.objects.get_component_mut::<EnchantRequest>(&player) {
         q.scroll_oid = scroll_oid;
-        q.item_oid = item_oid;
+    }
+    let Some((scroll_id, _)) = item_facts(world, player, scroll_oid) else {
+        refuse(world, true);
+        return;
+    };
+    if world.data.enchant.scroll(scroll_id).is_none() {
+        refuse(world, false);
+        return;
+    }
+    let tick = world.tick;
+    if let Some(q) = world.objects.get_component_mut::<EnchantRequest>(&player) {
         q.stamped_tick = Some(tick);
     }
     send(

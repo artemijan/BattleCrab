@@ -79,7 +79,7 @@ impl MacroType {
 pub struct Shortcut {
     /// Slot 0-11 within the page.
     pub slot: i32,
-    /// Page 0-9 in the UI (handlers accept 0-19, like Java).
+    /// Page 0-9 in the UI; handlers accept 0-25 (22-24 are the auto-play pages).
     pub page: i32,
     pub kind: ShortcutType,
     /// Item *object id* / skill id / action id / macro id.

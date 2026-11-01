@@ -267,6 +267,7 @@ fn say(world: &mut World, text: &str) {
     let mut w = PacketWriter::new();
     w.write_string(text);
     w.write_i32(0); // ChatType::General
+    w.write_u8(0); // share location
     crate::game_loop::social::chat::handle_say2(world, CID, &w.into_bytes());
 }
 

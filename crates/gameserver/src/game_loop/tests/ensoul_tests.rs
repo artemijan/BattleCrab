@@ -498,6 +498,7 @@ fn choose_with_options(regular: &[i32], special: &[i32]) -> Vec<u8> {
     w.write_i16(0);
     w.write_i32(0);
     w.write_i32(0);
+    w.write_i32(0);
     for value in server_packets::NO_ATTRIBUTES {
         w.write_i16(value);
     }

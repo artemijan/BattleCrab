@@ -104,14 +104,14 @@ fn may_edit_crest(world: &mut World, player: i32, clan_id: i32, privs: i32) -> b
     true
 }
 
-/// `RequestSetPledgeCrest` (0x09): the small (≤256-byte) clan crest.
+/// `RequestSetPledgeCrest` (0x09): the small (≤384-byte) clan crest.
 pub(crate) fn handle_request_set_pledge_crest(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player) = world.player_oid(client_id) else {
         return;
     };
     let mut r = PacketReader::new(body);
     let Some(length) = r.read_i32() else { return };
-    if length > 256 {
+    if length > 384 {
         return; // Java's own readImpl bails before the length even reaches runImpl
     }
     let Some(data) = read_crest_data(&mut r, length) else {
@@ -168,15 +168,18 @@ pub(crate) fn handle_request_set_pledge_crest(world: &mut World, client_id: u32,
     );
 }
 
-/// `RequestPledgeCrest` (0x67): answer with the small crest's bitmap.
+/// `RequestPledgeCrest` (0x67): answer with the small crest's bitmap. Essence
+/// reads the clan id first and echoes it back.
 pub(crate) fn handle_request_pledge_crest(world: &World, client_id: u32, body: &[u8]) {
     let mut r = PacketReader::new(body);
-    let Some(crest_id) = r.read_i32() else { return };
+    let (Some(clan_id), Some(crest_id)) = (r.read_i32(), r.read_i32()) else {
+        return;
+    };
     let data = world.crests.get(&crest_id).map(|c| c.data.as_slice());
     send_to_client(
         world,
         client_id,
-        server_packets::pledge_crest(crest_id, data),
+        server_packets::pledge_crest(clan_id, crest_id, data),
     );
 }
 
@@ -385,12 +388,21 @@ fn set_alliance_crest(world: &mut World, ally_id: i32, crest_id: i32) {
     }
 }
 
-/// `RequestAllyCrest` (0x92): answer with the alliance crest's bitmap.
+/// `RequestAllyCrest` (0x92): answer with the alliance crest's bitmap. Essence
+/// reads server id, crest id, ally id and clan id, and echoes the clan id.
 pub(crate) fn handle_request_ally_crest(world: &World, client_id: u32, body: &[u8]) {
     let mut r = PacketReader::new(body);
-    let Some(crest_id) = r.read_i32() else { return };
+    let (Some(_server_id), Some(crest_id), Some(_ally_id), Some(clan_id)) =
+        (r.read_i32(), r.read_i32(), r.read_i32(), r.read_i32())
+    else {
+        return;
+    };
     let data = world.crests.get(&crest_id).map(|c| c.data.as_slice());
-    send_to_client(world, client_id, server_packets::ally_crest(crest_id, data));
+    send_to_client(
+        world,
+        client_id,
+        server_packets::ally_crest(crest_id, clan_id, data),
+    );
 }
 
 // --- G18 slice 8: recruitment registry (ClanEntryManager) ------------------

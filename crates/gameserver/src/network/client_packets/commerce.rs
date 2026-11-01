@@ -109,25 +109,27 @@ pub struct PrivateStoreItemList {
 }
 
 impl PrivateStoreItemList {
-    /// `SetPrivateStoreListSell`: `packageSale(int)` then the item lines.
-    /// Returns the leading **package-sale** flag alongside the lines: `1` opens
-    /// a `PACKAGE_SELL` store (Java `SetPrivateStoreListSell._packageSale`).
+    /// `SetPrivateStoreListSell`: `packageSale(int)` then the item lines,
+    /// each closed by an unknown string in Essence. Returns the leading
+    /// **package-sale** flag alongside the lines: `1` opens a `PACKAGE_SELL`
+    /// store (Java `SetPrivateStoreListSell._packageSale`).
     pub fn read_set_list(body_after_opcode: &[u8]) -> Option<(bool, Self)> {
         let mut r = PacketReader::new(body_after_opcode);
         let packaged = r.read_i32()? == 1;
-        Self::read_lines(&mut r, 0).map(|lines| (packaged, lines))
+        Self::read_lines(&mut r, 0, true).map(|lines| (packaged, lines))
     }
 
     /// `RequestPrivateStoreBuy`: `storePlayerId(int)` then the item lines.
     pub fn read_buy(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
         let seller = r.read_i32()?;
-        Self::read_lines(&mut r, seller)
+        Self::read_lines(&mut r, seller, false)
     }
 
     /// `SetPrivateStoreListBuy`: the wanted lines, keyed by **item id** (the
     /// owner doesn't own them yet) with the client's enchant/augment/element/
-    /// ensoul tail that this port ignores. The two ensoul arrays are p140's:
+    /// ensoul tail that this port ignores. The two ensoul arrays are p140's,
+    /// the third option and the five bytes and string after them Essence's:
     /// without them every line after the first is misread.
     pub fn read_set_list_buy(body_after_opcode: &[u8]) -> Option<Vec<WantedLine>> {
         let mut r = PacketReader::new(body_after_opcode);
@@ -144,6 +146,7 @@ impl PrivateStoreItemList {
             let price = r.read_i64()?;
             let _option1 = r.read_i32()?;
             let _option2 = r.read_i32()?;
+            let _option3 = r.read_i32()?;
             // attack element (id + power) then the six defence elements.
             for _ in 0..8 {
                 r.read_i16()?;
@@ -156,6 +159,11 @@ impl PrivateStoreItemList {
                     r.read_i32()?;
                 }
             }
+            // Unknown.
+            for _ in 0..5 {
+                r.read_u8()?;
+            }
+            r.read_string()?;
             if item_id < 1 || cnt < 1 || price < 0 {
                 return None;
             }
@@ -214,7 +222,7 @@ impl PrivateStoreItemList {
         })
     }
 
-    fn read_lines(r: &mut PacketReader, target: i32) -> Option<Self> {
+    fn read_lines(r: &mut PacketReader, target: i32, with_text: bool) -> Option<Self> {
         let count = r.read_i32()?;
         if !(1..=500).contains(&count) {
             return None;
@@ -226,6 +234,9 @@ impl PrivateStoreItemList {
             let price = r.read_i64()?;
             if object_id < 1 || cnt < 1 || price < 0 {
                 return None;
+            }
+            if with_text {
+                r.read_string()?; // unknown
             }
             items.push((object_id, cnt, price));
         }
@@ -364,6 +375,7 @@ mod tests {
             w.write_i64(100);
             w.write_i32(0);
             w.write_i32(0);
+            w.write_i32(0);
             for _ in 0..8 {
                 w.write_i16(0);
             }
@@ -376,6 +388,10 @@ mod tests {
             for _ in 0..special {
                 w.write_i32(8);
             }
+            for _ in 0..5 {
+                w.write_u8(0);
+            }
+            w.write_string("");
         }
         let lines = PrivateStoreItemList::read_set_list_buy(&w.into_bytes()).unwrap();
         assert_eq!(

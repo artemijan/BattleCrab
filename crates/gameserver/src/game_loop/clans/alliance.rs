@@ -290,10 +290,11 @@ fn check_ally_join_condition(world: &World, requestor_oid: i32, target_oid: i32)
         return false;
     };
     let leader_clan_id = rp.clan_id;
-    let Some(leader_clan) = world.clans.get(&leader_clan_id) else {
-        return false;
-    };
-    if leader_clan.ally_id == 0 || !rp.clan_leader || leader_clan_id != leader_clan.ally_id {
+    let leader_clan = world.clans.get(&leader_clan_id);
+    // A clanless requester has ally id 0, so it takes this message too.
+    let Some(leader_clan) =
+        leader_clan.filter(|c| c.ally_id != 0 && rp.clan_leader && leader_clan_id == c.ally_id)
+    else {
         send_sm_with(
             world,
             requestor_oid,
@@ -301,7 +302,7 @@ fn check_ally_join_condition(world: &World, requestor_oid: i32, target_oid: i32)
             &[],
         );
         return false;
-    }
+    };
     let now = now_millis();
     if leader_clan.ally_penalty_expiry_time > now
         && leader_clan.ally_penalty_type == ALLY_PENALTY_TYPE_DISMISS_CLAN
@@ -433,15 +434,21 @@ fn check_ally_join_condition(world: &World, requestor_oid: i32, target_oid: i32)
     true
 }
 
-/// `RequestJoinAlly` (0x8C): the alliance leader invites another clan's leader.
+/// `RequestJoinAlly` (0x8C): the alliance leader invites another clan's
+/// leader. Essence names the clan; its leader must be online.
 pub(crate) fn handle_request_join_ally(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player) = world.player_oid(client_id) else {
         return;
     };
-    let Some(target_oid) = PacketReader::new(body).read_i32() else {
+    let Some(clan_name) = PacketReader::new(body).read_string() else {
+        return;
+    };
+    let Some(target_oid) = super::by_name(world, &clan_name).map(|c| c.leader_id) else {
+        send_sm_with(world, player, sm_ids::CLAN_NAME_IS_INVALID, &[]);
         return;
     };
     if helpers::client_for_player(world, target_oid).is_none() {
+        // Essence's THE_TARGET_CANNOT_BE_INVITED, the same id 152.
         send_sm_with(
             world,
             player,
@@ -451,9 +458,6 @@ pub(crate) fn handle_request_join_ally(world: &mut World, client_id: u32, body: 
         return;
     }
     let clan_id = clan_of_or_zero(world, player);
-    if refuse_if_clanless(world, player, clan_id) {
-        return;
-    }
     if !check_ally_join_condition(world, player, target_oid) {
         return;
     }

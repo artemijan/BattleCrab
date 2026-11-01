@@ -212,7 +212,7 @@ pub struct PreparedRow {
     /// The rest of Java's `ItemInfo` snapshot that `MultiSellChoose` checks
     /// the echo against: the augment options and the soul crystal options,
     /// taken when the window opened (zeros when unpaired).
-    pub augment_options: [i32; 2],
+    pub augment_options: [i32; 3],
     pub ensoul_options: [i32; 2],
     pub ensoul_special_option: i32,
 }

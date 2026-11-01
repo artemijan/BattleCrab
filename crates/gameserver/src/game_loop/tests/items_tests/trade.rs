@@ -119,6 +119,7 @@ fn private_store_sell_and_buy() {
     w.write_i32(crystal_oid);
     w.write_i64(4);
     w.write_i64(100);
+    w.write_string(""); // unknown
     on_packet(&mut world, 1, w.into_bytes());
     assert_eq!(
         world
@@ -401,12 +402,17 @@ fn set_buy_list(lines: &[(i32, i64, i64)]) -> Vec<u8> {
         w.write_i64(price);
         w.write_i32(0); // augment option 1
         w.write_i32(0); // augment option 2
+        w.write_i32(0); // augment option 3
         for _ in 0..8 {
             w.write_i16(0); // attack element + six defences
         }
         w.write_i32(0); // visual id
         w.write_u8(0); // soul-crystal options
         w.write_u8(0); // special soul-crystal options
+        for _ in 0..5 {
+            w.write_u8(0); // unknown
+        }
+        w.write_string(""); // unknown
     }
     w.into_bytes()
 }
@@ -664,9 +670,11 @@ fn package_store_is_all_or_nothing() {
     w.write_i32(a);
     w.write_i64(5);
     w.write_i64(100);
+    w.write_string("");
     w.write_i32(b);
     w.write_i64(5);
     w.write_i64(200);
+    w.write_string("");
     on_packet(&mut world, 1, w.into_bytes());
     assert_eq!(
         world

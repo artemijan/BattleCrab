@@ -368,6 +368,9 @@ pub enum EtcItemType {
     /// crystal grade (`findArrowForBow`) and auto-equipped into the left hand.
     Arrow,
     Bolt,
+    /// `POTION` — `ItemTemplate.isPotion()`, which the auto-play shortcut
+    /// pages check.
+    Potion,
     /// `CASTLE_GUARD` — the mercenary posting tickets. The only thing that
     /// reads it is `Product.getPrice`'s `RateSiegeGuardsPrice` multiply.
     CastleGuard,
@@ -400,6 +403,7 @@ impl EtcItemType {
             Some("ARROW") => EtcItemType::Arrow,
             Some("BOLT") => EtcItemType::Bolt,
             Some("CASTLE_GUARD") => EtcItemType::CastleGuard,
+            Some("POTION") => EtcItemType::Potion,
             Some("ENCHT_WP") => EtcItemType::EnchtWp,
             Some("ENCHT_AM") => EtcItemType::EnchtAm,
             Some("BLESS_ENCHT_WP") => EtcItemType::BlessEnchtWp,

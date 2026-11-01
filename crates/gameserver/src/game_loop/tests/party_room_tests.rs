@@ -1049,6 +1049,7 @@ fn room_chat_reaches_every_member_and_nobody_else() {
     let mut w = PacketWriter::new();
     w.write_string("hello room");
     w.write_i32(crate::enums::ChatType::PartyMatchRoom.client_id());
+    w.write_u8(0); // share location
     on_packet(&mut world, 1, [vec![cop::SAY2], w.into_bytes()].concat());
 
     // Both members hear it (the speaker included), the outsider does not.

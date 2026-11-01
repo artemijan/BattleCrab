@@ -33,12 +33,31 @@ pub(crate) fn handle_request_short_cut_reg(world: &mut World, client_id: u32, bo
     let Some(pkt) = cp::shortcuts::RequestShortCutReg::read(body) else {
         return;
     };
-    if !(0..=19).contains(&pkt.page) {
+    if !(0..=25).contains(&pkt.page) {
         return;
     }
     let Some(object_id) = ingame_object_id(world, client_id) else {
         return;
     };
+    // The auto-play pages: 22 and 24 hold consumables that are not potions;
+    // page 23 holds macros in slots 0 and 3 and potions elsewhere.
+    let is_potion = |world: &World, item_object_id: i32| {
+        world
+            .objects
+            .get_component::<Inventory>(&object_id)
+            .and_then(|inv| inv.items().iter().find(|i| i.object_id == item_object_id))
+            .and_then(|i| world.data.item_data.get(i.item_id))
+            .map(|t| t.etc_item_type == crate::data::item_data::kinds::EtcItemType::Potion)
+    };
+    let refused = match pkt.page {
+        22 | 24 => pkt.kind != ShortcutType::Item || is_potion(world, pkt.id) != Some(false),
+        23 if pkt.slot == 0 || pkt.slot == 3 => pkt.kind != ShortcutType::Macro,
+        23 => is_potion(world, pkt.id) != Some(true),
+        _ => false,
+    };
+    if refused {
+        return;
+    }
 
     let mut sc = Shortcut {
         slot: pkt.slot,
@@ -76,7 +95,7 @@ pub(crate) fn handle_request_short_cut_del(world: &mut World, client_id: u32, bo
     let Some(pkt) = cp::shortcuts::RequestShortCutDel::read(body) else {
         return;
     };
-    if !(0..=19).contains(&pkt.page) {
+    if !(0..=24).contains(&pkt.page) {
         return;
     }
     let Some(object_id) = ingame_object_id(world, client_id) else {
