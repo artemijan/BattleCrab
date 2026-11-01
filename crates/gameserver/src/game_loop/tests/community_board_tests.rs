@@ -13,12 +13,14 @@ use crate::model::components::stats::Vitals;
 const DIST: &str = crate::data::DIST_GAME;
 
 /// Point the world at the real dist htmls and load the real community-board
-/// config (custom board, buff/teleport whitelists).
+/// config (buff/teleport whitelists), with the custom board switched on: the
+/// dist ships `CustomCommunityBoard = False`.
 fn enable_board(world: &mut World) {
     let general = commons::config::PropertiesParser::load(format!("{DIST}config/General.ini"));
     let cb =
         commons::config::PropertiesParser::load(format!("{DIST}config/Custom/CommunityBoard.ini"));
     world.cfg.community_board = CommunityBoardConfig::from_parsers(&general, &cb);
+    world.cfg.community_board.custom_enabled = true;
     world.data.root = DIST.to_string();
 }
 
