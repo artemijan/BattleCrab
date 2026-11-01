@@ -704,7 +704,8 @@ fn canonical_handler_verb(verb: &str) -> Option<&'static str> {
 }
 
 fn is_village_master(world: &World, npc_object_id: i32) -> bool {
-    npc_template(world, npc_object_id).is_some_and(|t| t.type_name == "VillageMaster")
+    npc_template(world, npc_object_id)
+        .is_some_and(|t| crate::game_loop::npc::is_village_master_type(&t.type_name))
 }
 
 /// `RequestLinkHtml` (0x22) — an html `<a action="link ...">`, which serves a

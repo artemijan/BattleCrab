@@ -179,6 +179,21 @@ pub fn npc_combat_stats(
     }
 }
 
+/// Java `VillageMaster` and its six race subclasses, which only narrow the
+/// subclass race and teach-type checks.
+pub(crate) fn is_village_master_type(type_name: &str) -> bool {
+    matches!(
+        type_name,
+        "VillageMaster"
+            | "VillageMasterDElf"
+            | "VillageMasterDwarf"
+            | "VillageMasterFighter"
+            | "VillageMasterMystic"
+            | "VillageMasterOrc"
+            | "VillageMasterPriest"
+    )
+}
+
 /// Instance-class (`type` attribute) names that exist under Java's
 /// `model/actor/instance` as `Npc` subclasses — `Spawn`'s reflective
 /// `Class.forName` fails for anything else (e.g. `FestivalMonster`,
@@ -216,6 +231,12 @@ const SPAWNABLE_TYPES: &[&str] = &[
     "Teleporter",
     "TerrainObject",
     "VillageMaster",
+    "VillageMasterDElf",
+    "VillageMasterDwarf",
+    "VillageMasterFighter",
+    "VillageMasterMystic",
+    "VillageMasterOrc",
+    "VillageMasterPriest",
     "Warehouse",
 ];
 

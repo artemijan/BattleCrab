@@ -865,7 +865,7 @@ fn load_chat_window_html(
         "Warehouse" => Some("warehouse"),
         "Guard" => Some("guard"),
         "PetManager" => Some("petmanager"),
-        "VillageMaster" => Some("villagemaster"),
+        t if crate::game_loop::npc::is_village_master_type(t) => Some("villagemaster"),
         _ => None,
     };
     let read = |p: String| crate::data::htm_cache::read_htm_for_client(world, client_id, p);
