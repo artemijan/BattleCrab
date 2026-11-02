@@ -61,7 +61,7 @@ fn affected(map: &GapMap, scope: &BTreeSet<i32>) -> BTreeSet<i32> {
 }
 
 /// `<effect>` names with at least one **learnable** skill behind them —
-/// the work list, worst first. Category totals: 61 name(s), 2 learnable
+/// the work list, worst first. Category totals: 60 name(s), 2 learnable
 /// skill(s) affected, 267 reachable — the live figures the tuple below
 /// asserts.
 ///
@@ -76,7 +76,8 @@ fn affected(map: &GapMap, scope: &BTreeSet<i32>) -> BTreeSet<i32> {
 /// stat points and `MagicLampExpRate` on the E11 magic lamp. 64 with
 /// `CheapShot` (the ammunition batch), whose carriers are neither learnable
 /// nor reachable; 61 once Combat Power took `TriggerSkillByCombatPower` and
-/// `CombatPower` off.
+/// `CombatPower` off; 60 with the teleport window's
+/// `TeleportToTeleportLocation` (E9).
 ///
 /// The Interlude history below is kept as it was written.
 ///
@@ -285,7 +286,7 @@ fn datapack_skill_coverage_census() {
         // (Porta 20213 / skill 4161) and the player prompt (Summon Friend
         // 1403 and its siblings) — so counting it as handled no longer
         // overstates anything. It did until 2026-08-06.
-        ("effect", &gaps.effects, EFFECTS, 61, 2, 267),
+        ("effect", &gaps.effects, EFFECTS, 60, 2, 267),
         ("effect-scope", &gaps.effect_scopes, EFFECT_SCOPES, 4, 0, 3),
         ("condition", &gaps.conditions, CONDITIONS, 3, 1, 3),
         ("targetType", &gaps.target_types, TARGET_TYPES, 0, 0, 0),

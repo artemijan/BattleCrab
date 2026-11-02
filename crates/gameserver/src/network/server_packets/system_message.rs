@@ -136,6 +136,11 @@ pub mod sm_ids {
     // Gatekeeper teleports (G15.5 tail).
     pub const YOU_CANNOT_TELEPORT_TO_A_VILLAGE_THAT_IS_IN_A_SIEGE: i16 = 707;
     pub const YOU_CANNOT_TELEPORT_WHILE_IN_POSSESSION_OF_A_WARD: i16 = 2778;
+    // The client teleport window (E9).
+    pub const YOU_CANNOT_TELEPORT_WHILE_IN_COMBAT: i16 = 5242;
+    pub const DEAD_CHARACTERS_CANNOT_USE_TELEPORTATION: i16 = 5243;
+    pub const YOU_CANNOT_TELEPORT_RIGHT_NOW: i16 = 7175;
+    pub const THERE_ARE_NOT_ENOUGH_L_COINS: i16 = 13090;
     // Manor (G26). The ids come from `SystemMessageId.java`'s `@ClientString`
     // annotations — earlier manor slices assumed they weren't available here.
     /// `The manor information has been updated.`

@@ -204,6 +204,7 @@ mod subclass_tests;
 mod symbol_tests;
 mod target_reconsider_tests;
 mod teleport_cmds_tests;
+mod teleport_list_tests;
 mod trait_damage_tests;
 mod trigger_skill_tests;
 mod tvt_tests;
@@ -936,6 +937,12 @@ async fn character_create_inserts_into_real_schema() {
         class_change: crate::data::class_change_data::ClassChangeData::default(),
         clan_levels: crate::data::clan_level_data::ClanLevelData::load_from(crate::data::DIST_GAME),
         clan_rewards: Default::default(),
+        teleport_list: crate::data::teleport_list_data::TeleportListData::load_from(
+            crate::data::DIST_GAME,
+        ),
+        raid_teleport_list: crate::data::teleport_list_data::TeleportListData::load_raid_from(
+            crate::data::DIST_GAME,
+        ),
         collections: Default::default(),
         cursed_weapons: crate::data::CursedWeaponData::empty(),
         siege_towers: std::collections::HashMap::new(),

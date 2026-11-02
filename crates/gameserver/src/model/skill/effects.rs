@@ -1479,6 +1479,11 @@ pub enum SkillEffect {
     /// Carrier on this dist: skill 4671, the "Teleport" the Splendor mobs
     /// (21524/21531/21539) use to close on a fleeing player.
     TeleportToTarget,
+    /// `handlers/effecthandlers/TeleportToTeleportLocation.java` — the
+    /// **effector** goes to the location the teleport window stored
+    /// (`Player.setTeleportLocation`), which is then cleared. Carriers: the
+    /// window's Teleport (60018) and Glorious Teleport (60020).
+    TeleportToTeleportLocation,
     /// `handlers/effecthandlers/SetSkill.java` — grant a skill outright
     /// (`addSkill(skill, true)`, so it persists). The Ancient Book: Divine
     /// Inspiration family (skills 9214-9217 → Divine Inspiration 1405 levels

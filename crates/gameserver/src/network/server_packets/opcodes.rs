@@ -398,4 +398,9 @@ pub const EX_ALLIANCE_CREATE: i16 = 0x3C6;
 pub const EX_ACTIVATE_AUTO_SHORTCUT: i16 = 0x21B;
 pub const EX_AUTOPLAY_SETTING: i16 = 0x222;
 pub const EX_AUTOPLAY_DO_MACRO: i16 = 0x223;
+/// The client teleport window: `ExShowTeleportUi`, `ExTeleportFavoritesList`
+/// and `ExRaidTeleportInfo`.
+pub const EX_SHOW_TELEPORT_UI: i16 = 0x21A;
+pub const EX_TELEPORT_FAVORITES_LIST: i16 = 0x268;
+pub const EX_RAID_TELEPORT_INFO: i16 = 0x246;
 pub const EX_MAGIC_SKILL_USE_GROUND: i16 = 0x2AA;

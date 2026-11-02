@@ -913,6 +913,11 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::TeleportToTarget => {
                 teleport_to_target(world, caster_oid, target_oid);
             }
+            SkillEffect::TeleportToTeleportLocation => {
+                crate::game_loop::space::teleport_list::teleport_to_teleport_location(
+                    world, caster_oid,
+                );
+            }
             // `Escape.instant()` → `teleToLocation(TeleportWhereType)`. Players
             // only — nothing else carries the effect.
             SkillEffect::Escape { dest } => {

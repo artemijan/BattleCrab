@@ -105,6 +105,12 @@ impl<'w> QuestCtx<'w> {
         self.send(server_packets::ex_show_usm(video_id));
     }
 
+    /// `player.sendPacket(ExShowTeleportUi.STATIC_PACKET)`: open the client's
+    /// teleport window.
+    pub fn show_teleport_ui(&mut self) {
+        self.send(server_packets::ex_show_teleport_ui());
+    }
+
     /// `player.sendPacket(new ExChangeToAwakenedClass(classId))`.
     pub fn send_change_to_awakened_class(&mut self, class_id: i32) {
         self.send(server_packets::ex_change_to_awakened_class(class_id));

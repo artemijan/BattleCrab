@@ -59,6 +59,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             z: param("z").unwrap_or(0.0) as i32,
         }],
         "TeleportToTarget" => vec![skill::effects::SkillEffect::TeleportToTarget],
+        "TeleportToTeleportLocation" => {
+            vec![skill::effects::SkillEffect::TeleportToTeleportLocation]
+        }
         "GiveSp" => vec![skill::effects::SkillEffect::GiveSp {
             sp: param("sp").unwrap_or(0.0) as i64,
         }],

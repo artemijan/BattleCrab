@@ -161,6 +161,17 @@ pub const REQUEST_EX_PLEDGE_CONTRIBUTION_LIST: u16 = 0x1F7;
 /// `ExAutoPlaySetting` (the auto-play window): Essence's auto play.
 pub const EX_REQUEST_ACTIVATE_AUTO_SHORTCUT: u16 = 0x173;
 pub const EX_AUTO_PLAY_SETTING: u16 = 0x179;
+/// The client teleport window: `ExRequestTeleport` (`d teleportId`),
+/// `ExRequestTeleportFavoriteList` (empty), `ExRequestTeleportFavoritesUIToggle`
+/// (`c enable`), `ExRequestTeleportFavoritesAddDel` (`c enable, d teleportId`),
+/// `RequestRaidTeleportInfo` (empty) and `ExTeleportToRaidPosition`
+/// (`d raidId`).
+pub const EX_REQUEST_TELEPORT: u16 = 0x169;
+pub const EX_TELEPORT_FAVORITES_LIST: u16 = 0x1B5;
+pub const EX_TELEPORT_FAVORITES_UI_TOGGLE: u16 = 0x1B6;
+pub const EX_TELEPORT_FAVORITES_ADD_DEL: u16 = 0x1B7;
+pub const EX_RAID_TELEPORT_INFO: u16 = 0x19A;
+pub const EX_TELEPORT_TO_RAID_POSITION: u16 = 0x19B;
 /// `AllyCreate` (`d objectId`, sized name): Essence's alliance window.
 pub const EX_ALLIANCE_CREATE: u16 = 0x2D7;
 /// `RequestTryEnSoulExtraction` — take one soul crystal option back out.

@@ -56,6 +56,7 @@ pub(crate) mod sin_eater;
 mod teleport_to_race_track;
 pub mod teleport_with_charm;
 mod toma;
+pub mod town_gatekeepers;
 mod tunatun;
 pub mod tutorial;
 pub mod tvt;
@@ -95,6 +96,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(elroki_teleporters::ElrokiTeleporters),
         Arc::new(pagan_teleporters::PaganTeleporters),
         Arc::new(tunatun::Tunatun),
+        Arc::new(town_gatekeepers::TownGatekeepers),
         // ai/areas — slice 2: the small combat scripts.
         Arc::new(cave_maiden::CaveMaiden),
         Arc::new(pytan::Pytan),

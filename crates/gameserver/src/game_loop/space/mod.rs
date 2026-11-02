@@ -14,6 +14,7 @@ pub(crate) mod instances;
 pub(crate) mod observation;
 pub(crate) mod position;
 pub(crate) mod sayune;
+pub(crate) mod teleport_list;
 pub(in crate::game_loop) mod visibility;
 pub(crate) mod water;
 pub(crate) mod zones;

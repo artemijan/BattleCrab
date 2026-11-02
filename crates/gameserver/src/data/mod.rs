@@ -65,6 +65,7 @@ pub(crate) mod snapshot;
 pub mod spawn_data;
 pub mod stat_bonus;
 pub mod static_object_data;
+pub mod teleport_list_data;
 pub mod teleporter_data;
 pub mod transform_data;
 pub mod variation_data;
@@ -286,6 +287,10 @@ pub struct GameData {
     pub clan_levels: clan_level_data::ClanLevelData,
     /// `config/ClanReward.xml` — the clan bonus levels.
     pub clan_rewards: clan_reward_data::ClanRewardData,
+    /// `data/TeleportListData.xml` — the client teleport window's places.
+    pub teleport_list: teleport_list_data::TeleportListData,
+    /// `data/RaidTeleportListData.xml` — the raid window's places, by boss id.
+    pub raid_teleport_list: teleport_list_data::TeleportListData,
     /// `CollectionData.xml`, the collection ids per tab.
     pub collections: collection_data::CollectionData,
     pub cursed_weapons: CursedWeaponData,
@@ -467,6 +472,8 @@ impl GameData {
             class_change: class_change_data::ClassChangeData::load_from(file_path),
             clan_levels: clan_level_data::ClanLevelData::load_from(file_path),
             clan_rewards: clan_reward_data::ClanRewardData::load_from(file_path),
+            teleport_list: teleport_list_data::TeleportListData::load_from(file_path),
+            raid_teleport_list: teleport_list_data::TeleportListData::load_raid_from(file_path),
             collections: collection_data::CollectionData::load_from(file_path),
             cursed_weapons: CursedWeaponData::load_from(file_path),
             siege_towers: siege_data::load_siege_towers(file_path),
@@ -555,6 +562,9 @@ impl GameData {
             // Twelve lines of XML; clan exp means nothing without them.
             clan_levels: clan_level_data::ClanLevelData::load_from(DIST_GAME),
             clan_rewards: Default::default(),
+            // Two short files the teleport windows read.
+            teleport_list: teleport_list_data::TeleportListData::load_from(DIST_GAME),
+            raid_teleport_list: teleport_list_data::TeleportListData::load_raid_from(DIST_GAME),
             collections: Default::default(),
             cursed_weapons: CursedWeaponData::empty(),
             siege_towers: std::collections::HashMap::new(),

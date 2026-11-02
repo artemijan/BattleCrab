@@ -162,6 +162,24 @@ pub const AUTO_USE_SETTINGS: &str = "AUTO_USE_SETTINGS";
 /// switched on for auto use.
 pub const AUTO_USE_SHORTCUTS: &str = "AUTO_USE_SHORTCUTS";
 
+/// `PlayerVariables.FAVORITE_TELEPORTS`: the teleport window's starred ids.
+pub const FAVORITE_TELEPORTS: &str = "FAVORITE_TELEPORTS";
+/// The variable `ExTeleportToRaidPosition` stamps with the day's free trip.
+pub const LAST_FREE_RAID_TELEPORT_TIME: &str = "LastFreeRaidTeleportTime";
+/// `PlayerVariables.LAST_HUNTING_ZONE_ID`: the timed hunting zone the player
+/// is in, 0 outside (`isInTimedHuntingZone`).
+pub const LAST_HUNTING_ZONE_ID: &str = "LAST_HUNTING_ZONE_ID";
+
+/// `Player._teleportLocation` and `_castingTeleportSkill`: where the
+/// teleport skill's `TeleportToTeleportLocation` lands, and until when
+/// `isCastingTeleportSkill` holds. Java sets the flag and sleeps the packet
+/// thread for the hit time plus a second; the deadline stands in for it.
+#[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TeleportState {
+    pub location: Option<(i32, i32, i32)>,
+    pub casting_skill_until_ms: i64,
+}
+
 /// Java `AutoPlaySettingsHolder`, plus `Player._autoPlaying` and
 /// `_resumedAutoPlay`. The client's auto-play window writes it through
 /// `ExAutoPlaySetting`; `AUTO_USE_SETTINGS` keeps it across a relog.

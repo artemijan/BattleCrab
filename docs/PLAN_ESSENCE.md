@@ -1407,6 +1407,42 @@ These are the systems EnterWorld or the client UI assume, in order:
        effect's and `//editchar`'s auto-use removals, and the
        `sendSkillList` hook of `restoreAutoShortcutVisual`.
 2. Teleport list / shared teleport.
+   - Done (teleport list):
+     - `TeleportListData.xml` (209 places; one is commented out) and
+       `RaidTeleportListData.xml` are loaded. A place with `<location>`
+       children picks one of them at random.
+     - `ExRequestTeleport` (0xD0:0x169) runs Java's checks in order:
+       - dead;
+       - movie, fishing, instance, event, olympiad match, observer, timed
+         hunting zone (`LAST_HUNTING_ZONE_ID`), store mode;
+       - combat or casting under `TeleportWhilePlayerInCombat` (new config,
+         true on this dist);
+       - negative reputation under the karma configs, `cannotEscape`;
+       - a running siege over the destination under
+         `TeleportWhileSiegeInProgress`.
+       Past `MaxFreeTeleportLevel` a special place costs L-Coins, and any
+       other costs its price × 0.99 in adena (Java's "tempfix").
+     - `ExTeleportToRaidPosition` (0xD0:0x19B) needs the boss up: a grand
+       boss at status 0, or a live raid boss on a `dbSave` spawn. The day's
+       first trip is free and stamps `LastFreeRaidTeleportTime` before the
+       L-Coin check; the rest cost L-Coins. `RequestRaidTeleportInfo`
+       (0xD0:0x19A) and the trip answer `ExRaidTeleportInfo` (0xFE:0x246).
+     - Both end in `castTeleportSkill`: auto play and auto use stop and the
+       window goes out switched off, then Teleport (60018) is cast, or
+       Glorious Teleport (60020) under Glorious Quick Escape (45429). The
+       new `TeleportToTeleportLocation` effect lands the **effector** on the
+       stored location and clears it. `TeleportState` keeps the location and
+       the `isCastingTeleportSkill` deadline (hit time + 1 s, where Java
+       sleeps the packet thread); the quest packets in item 3 read it.
+     - The favorites (0xD0:0x1B5/0x1B6/0x1B7) keep `FAVORITE_TELEPORTS` and
+       answer `ExTeleportFavoritesList` (0xFE:0x268). As in Java, the add/del
+       sweep re-checks the requested id rather than each stored one.
+     - `ExShowTeleportUi` (0xFE:0x21A) opens the window. It is sent from the
+       `Teleporter` bypass `showTeleportList` and from the new
+       `TownGatekeepers` script, which takes over the first talk of the 18
+       town gatekeepers.
+     - Not ported: `isPrisoner` (the prison is E10), the training camp (it
+       ships off), and `isImmobilized`, which nothing sets on a player.
 3. The `NewQuestData` engine and the 11 race tutorial quests (D8).
 4. Essence pets: acquire, evolve, extract, types.
 5. Daily missions and mission level.

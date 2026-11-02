@@ -992,6 +992,32 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_AUTO_PLAY_SETTING => {
             crate::game_loop::automation::play::handle_auto_play_setting(world, client_id, ex_body)
         }
+        exop::EX_REQUEST_TELEPORT => {
+            crate::game_loop::space::teleport_list::handle_request_teleport(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_TELEPORT_FAVORITES_LIST => {
+            crate::game_loop::space::teleport_list::handle_favorite_list(world, client_id)
+        }
+        exop::EX_TELEPORT_FAVORITES_UI_TOGGLE => {
+            crate::game_loop::space::teleport_list::handle_favorites_ui_toggle(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_TELEPORT_FAVORITES_ADD_DEL => {
+            crate::game_loop::space::teleport_list::handle_favorites_add_del(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_RAID_TELEPORT_INFO => {
+            crate::game_loop::space::teleport_list::handle_raid_teleport_info(world, client_id)
+        }
+        exop::EX_TELEPORT_TO_RAID_POSITION => {
+            crate::game_loop::space::teleport_list::handle_teleport_to_raid_position(
+                world, client_id, ex_body,
+            )
+        }
         exop::EX_ALLIANCE_CREATE => {
             crate::game_loop::clans::alliance::handle_alliance_create(world, client_id, ex_body)
         }

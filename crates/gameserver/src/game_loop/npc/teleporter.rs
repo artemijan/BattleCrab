@@ -69,6 +69,10 @@ pub(crate) fn handle_bypass(
             );
             true
         }
+        "showTeleportList" => {
+            send_to_client(world, client_id, server_packets::ex_show_teleport_ui());
+            true
+        }
         "showTeleportsHunting" => {
             let list_name = tokens.next().unwrap_or("HUNTING");
             let bypass = format!("npc_{npc_object_id}_teleport");

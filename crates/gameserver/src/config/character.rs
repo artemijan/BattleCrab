@@ -643,6 +643,9 @@ pub struct CharacterConfig {
     /// a castle town whose siege is running? **False** on this dist (Java's
     /// default is true), so both gates in `TeleportHolder.doTeleport` are live.
     pub teleport_while_siege_in_progress: bool,
+    /// `TeleportWhilePlayerInCombat`: may the client teleport window be used
+    /// in combat or mid-cast? True on this dist; Java's default is false.
+    pub teleport_while_player_in_combat: bool,
     /// `UnstuckInterval` (seconds): the `/unstuck` escape cast time (30 on
     /// this dist, Java default 300 = the stock 5-minute escape skill).
     pub unstuck_interval: i32,
@@ -857,6 +860,7 @@ impl Default for CharacterConfig {
             player_movement_block_time_ms: 0,
             silence_mode_exclude: false,
             teleport_while_siege_in_progress: true,
+            teleport_while_player_in_combat: false,
             unstuck_interval: 300,
             teleport_watchdog_timeout_ticks: 0,
             calculate_magic_success_by_skill_magic_level: true,
@@ -1291,6 +1295,10 @@ impl CharacterConfig {
             teleport_while_siege_in_progress: p.get_bool(
                 "TeleportWhileSiegeInProgress",
                 d.teleport_while_siege_in_progress,
+            ),
+            teleport_while_player_in_combat: p.get_bool(
+                "TeleportWhilePlayerInCombat",
+                d.teleport_while_player_in_combat,
             ),
             unstuck_interval: p.get_int("UnstuckInterval", d.unstuck_interval),
             // Java: `characterConfig.getInt("TeleportWatchdogTimeout", 0)`,
