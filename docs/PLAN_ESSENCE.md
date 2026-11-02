@@ -670,6 +670,12 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
   - Left: the acquire/enchant packets' id mapping and the skill tree's
     replaced-skill lookups, the >2000 s continuous-effect carry-over in
     `add/removeReplacedSkill`, `Skill.applyEffects`' buff-id swap, pets.
+- Done (`TriggerSkillBySkill`, `TriggerSkillBySkillDamage`): both ride
+  the existing listener passes. `BySkill` hears the finished cast with the
+  magic-type triggers (its `castSkillId`/`castSkillLevel` match, no
+  `CommonSkill` filter, `replace` unconditional); `BySkillDamage` hears the
+  damage dealt with the damage triggers (the hit's skill must be its
+  `attackSkillId`; `targetType` defaults to `TARGET`, no ladder).
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

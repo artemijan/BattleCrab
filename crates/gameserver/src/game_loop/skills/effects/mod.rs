@@ -996,6 +996,8 @@ pub(crate) fn apply_skill_effects(
             | SkillEffect::TriggerSkillByDamageDealt { .. }
             | SkillEffect::TriggerSkillByDamageReceived { .. }
             | SkillEffect::TriggerSkillByMagicType { .. }
+            | SkillEffect::TriggerSkillBySkill { .. }
+            | SkillEffect::TriggerSkillBySkillDamage { .. }
             // Noblesse Blessing: nothing at application time either — the death
             // path reads its `NOBLESS_BLESSING` flag off the landed buff.
             | SkillEffect::NoblesseBless

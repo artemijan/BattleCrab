@@ -402,6 +402,27 @@ pub enum SkillEffect {
         /// gate). Java compares `currentHpPercent > hpPercent` and bails.
         hp_percent: i32,
     },
+    /// `TriggerSkillBySkill` — fires when the bearer finishes casting
+    /// `cast_skill_id` (at `cast_skill_level` when that is positive).
+    /// Defaults as on [`SkillEffect::TriggerSkillByMagicType`]: `TARGET`,
+    /// `skillLevel` 0 disabling, `replace` true.
+    TriggerSkillBySkill {
+        cast_skill_id: i32,
+        cast_skill_level: i32,
+        chance: i32,
+        skill_id: i32,
+        skill_level: i32,
+        skill_level_scale_to: i32,
+        target_type: super::target::TargetType,
+        replace: bool,
+    },
+    /// `TriggerSkillBySkillDamage` — fires when the bearer's `attack_skill_id`
+    /// deals damage (`OnCreatureDamageDealt`). The shared [`DamageTrigger`]
+    /// knobs, with `targetType` defaulting to `TARGET` and no ladder.
+    TriggerSkillBySkillDamage {
+        attack_skill_id: i32,
+        trigger: DamageTrigger,
+    },
     /// `handlers/skill/effects/TriggerSkillByMagicType.java` — fires when the
     /// bearer **finishes casting** a skill whose `magicType` is in the list
     /// (`OnCreatureSkillFinishCast`). 16 carriers on the dist: dances, dual

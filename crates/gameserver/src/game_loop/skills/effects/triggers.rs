@@ -39,9 +39,19 @@ pub(crate) fn fire_magic_type_triggers(
     let listeners: Vec<SkillEffect> = started_skills(world, caster)
         .into_iter()
         .flat_map(|s| s.effects)
-        .filter(|e| matches!(e, SkillEffect::TriggerSkillByMagicType { .. }))
+        .filter(|e| {
+            matches!(
+                e,
+                SkillEffect::TriggerSkillByMagicType { .. }
+                    | SkillEffect::TriggerSkillBySkill { .. }
+            )
+        })
         .collect();
     for effect in listeners {
+        if let SkillEffect::TriggerSkillBySkill { .. } = effect {
+            fire_by_skill(world, caster, target, cast_skill, &effect);
+            continue;
+        }
         let SkillEffect::TriggerSkillByMagicType {
             magic_types,
             chance,
@@ -117,6 +127,85 @@ pub(crate) fn fire_magic_type_triggers(
         }
         crate::game_loop::skills::cast::trigger_cast(world, caster, resolved, fired);
     }
+}
+
+/// `TriggerSkillBySkill.onSkillUseEvent`.
+fn fire_by_skill(
+    world: &mut World,
+    caster: i32,
+    target: i32,
+    cast_skill: &Skill,
+    effect: &SkillEffect,
+) {
+    let &SkillEffect::TriggerSkillBySkill {
+        cast_skill_id,
+        cast_skill_level,
+        chance,
+        skill_id,
+        skill_level,
+        skill_level_scale_to,
+        target_type,
+        replace,
+    } = effect
+    else {
+        return;
+    };
+    // `onStart` never subscribes such an effect.
+    if chance == 0 || skill_id == 0 || skill_level == 0 || cast_skill_id == 0 {
+        return;
+    }
+    if cast_skill_id != cast_skill.id
+        || (cast_skill_level > 0 && cast_skill_level != cast_skill.level)
+    {
+        return;
+    }
+    if crate::game_loop::skills::cast::target_state(world, target).is_none() {
+        return;
+    }
+    if chance < 100 && world.roll(100) > chance {
+        return;
+    }
+    let Some(base) = skill_by_id(world, skill_id, skill_level) else {
+        return;
+    };
+    let Some(resolved) = crate::game_loop::skills::cast::resolve_handler_target(
+        world,
+        caster,
+        target,
+        target_type,
+        &base,
+        false,
+    ) else {
+        return;
+    };
+    let held = (skill_level_scale_to > 0)
+        .then(|| crate::game_loop::skills::cast::buff_level(world, resolved, skill_id))
+        .flatten();
+    let fired = match held {
+        None => base,
+        Some(have) => {
+            let Some(stepped) = skill_by_id(world, skill_id, skill_level_scale_to.min(have + 1))
+            else {
+                return;
+            };
+            let held_disabled = skill_by_id(world, skill_id, have).is_some_and(|h| {
+                crate::game_loop::skills::cast::is_skill_disabled(world, caster, &h)
+            });
+            if held_disabled {
+                if replace && have == skill_level_scale_to {
+                    super::expire_buffs_where(world, resolved, |_, b| b.skill_id == skill_id);
+                }
+                return;
+            }
+            stepped
+        }
+    };
+    // "Remove existing effect, otherwise time will not be renewed at max
+    // level." Unlike `TriggerSkillByMagicType`, unconditionally.
+    if replace {
+        super::expire_buffs_where(world, resolved, |_, b| b.skill_id == skill_id);
+    }
+    crate::game_loop::skills::cast::trigger_cast(world, caster, resolved, fired);
 }
 
 /// The skills whose effects are *started* on `oid`, in a stable order. Java
@@ -291,9 +380,31 @@ pub(crate) fn fire_damage_dealt_triggers(
     let listeners: Vec<SkillEffect> = started_skills(world, attacker)
         .into_iter()
         .flat_map(|s| s.effects)
-        .filter(|e| matches!(e, SkillEffect::TriggerSkillByDamageDealt { .. }))
+        .filter(|e| {
+            matches!(
+                e,
+                SkillEffect::TriggerSkillByDamageDealt { .. }
+                    | SkillEffect::TriggerSkillBySkillDamage { .. }
+            )
+        })
         .collect();
     for effect in listeners {
+        if let SkillEffect::TriggerSkillBySkillDamage {
+            attack_skill_id,
+            trigger,
+        } = &effect
+        {
+            fire_by_skill_damage(
+                world,
+                attacker,
+                target,
+                damage,
+                hit,
+                *attack_skill_id,
+                trigger,
+            );
+            continue;
+        }
         let SkillEffect::TriggerSkillByDamageDealt {
             trigger,
             is_critical,
@@ -356,6 +467,69 @@ pub(crate) fn fire_damage_dealt_triggers(
         };
         fire_trigger(world, &trigger, resolved, Some(attacker), |_| attacker);
     }
+}
+
+/// `TriggerSkillBySkillDamage.onAttackEvent`. `hit.skill_id` is the event's
+/// skill (0 for a plain swing).
+fn fire_by_skill_damage(
+    world: &mut World,
+    attacker: i32,
+    target: i32,
+    damage: f64,
+    hit: DamageHit,
+    attack_skill_id: i32,
+    trigger: &DamageTrigger,
+) {
+    if hit.dot
+        || trigger.chance == 0
+        || trigger.skill_id == 0
+        || trigger.skill_level == 0
+        || attack_skill_id == 0
+    {
+        return;
+    }
+    if !hit.skill || hit.skill_id != attack_skill_id {
+        return;
+    }
+    if attacker == target || !attacker_level_fits(world, attacker, trigger) {
+        return;
+    }
+    if damage < f64::from(trigger.min_damage)
+        || (trigger.chance < 100 && world.roll(100) > trigger.chance)
+        || !attacker_type_matches(world, attacker, trigger.attacker_type)
+    {
+        return;
+    }
+    let Some(base) = skill_by_id(world, trigger.skill_id, trigger.skill_level) else {
+        return;
+    };
+    let Some(resolved) = crate::game_loop::skills::cast::resolve_handler_target(
+        world,
+        attacker,
+        target,
+        trigger.target_type,
+        &base,
+        false,
+    ) else {
+        return;
+    };
+    // A scale past the last level leaves no skill to trigger.
+    let fired = if trigger.skill_level_scale_to > 0
+        && let Some(have) =
+            crate::game_loop::skills::cast::buff_level(world, resolved, trigger.skill_id)
+    {
+        match skill_by_id(
+            world,
+            trigger.skill_id,
+            trigger.skill_level_scale_to.min(have + 1),
+        ) {
+            Some(s) => s,
+            None => return,
+        }
+    } else {
+        base
+    };
+    crate::game_loop::skills::cast::trigger_cast(world, attacker, resolved, fired);
 }
 
 /// `OnCreatureDamageReceived` — every `TriggerSkillByDamageReceived` started

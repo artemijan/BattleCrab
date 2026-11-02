@@ -678,3 +678,111 @@ fn a_delayed_call_skill_is_refused_while_disabled() {
     advance_ticks(&mut world, crate::scheduler::ms_to_ticks(500));
     assert_eq!(level_of(&world, victim, 9418), None);
 }
+
+// ---------------------------------------------------------------------------
+// `TriggerSkillBySkill` / `TriggerSkillBySkillDamage`
+// ---------------------------------------------------------------------------
+
+/// `TriggerSkillBySkill` fires on its `castSkillId` only, and at
+/// `castSkillLevel` when that is set.
+#[test]
+fn by_skill_fires_on_its_cast_skill_only() {
+    let by_skill = |cast_skill_level| SkillEffect::TriggerSkillBySkill {
+        cast_skill_id: 555,
+        cast_skill_level,
+        chance: 100,
+        skill_id: 9418,
+        skill_level: 1,
+        skill_level_scale_to: 0,
+        target_type: TargetType::Self_,
+        replace: true,
+    };
+    let (mut world, _db, _l) = magic_type_world(by_skill(0));
+    effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_of(1, 556));
+    assert!(
+        !has_buff(&world, CASTER, 9418),
+        "another skill fires nothing"
+    );
+    effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_of(7, 555));
+    assert!(
+        has_buff(&world, CASTER, 9418),
+        "its cast skill fires it, any magicType"
+    );
+
+    let (mut world, _db, _l) = magic_type_world(by_skill(2));
+    effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_of(1, 555));
+    assert!(
+        !has_buff(&world, CASTER, 9418),
+        "level 1 is not castSkillLevel 2"
+    );
+}
+
+/// `TriggerSkillBySkillDamage` fires on damage its `attackSkillId` deals,
+/// not on a swing or another skill.
+#[test]
+fn by_skill_damage_fires_on_its_attack_skill_only() {
+    let trigger = model::skill::effects::DamageTrigger {
+        min_attacker_level: 1,
+        max_attacker_level: i32::MAX,
+        min_damage: 1,
+        chance: 100,
+        skill_id: 9418,
+        skill_level: 1,
+        target_type: TargetType::Self_,
+        attacker_type: model::skill::effects::AttackerType::Creature,
+        skill_level_scale_to: 0,
+        trigger_skills: Vec::new(),
+    };
+    let (mut world, _db, _l) = magic_type_world(SkillEffect::TriggerSkillBySkillDamage {
+        attack_skill_id: 555,
+        trigger,
+    });
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
+    let hit = |skill_id| combat::DamageHit {
+        skill_id,
+        ..combat::DamageHit::SKILL
+    };
+    effects::fire_damage_dealt_triggers(
+        &mut world,
+        CASTER,
+        NPC_OID,
+        50.0,
+        combat::DamageHit::default(),
+    );
+    effects::fire_damage_dealt_triggers(&mut world, CASTER, NPC_OID, 50.0, hit(556));
+    assert!(!has_buff(&world, CASTER, 9418));
+    effects::fire_damage_dealt_triggers(&mut world, CASTER, NPC_OID, 50.0, hit(555));
+    assert!(has_buff(&world, CASTER, 9418));
+}
+
+/// Both parse off the dist: Collector's Experience 952 (`castSkillId` 997,
+/// 30 %, `SELF`) and Real Target 522 (`attackSkillId` 19 Double Shot,
+/// `minDamage` 100, `ENEMY`).
+#[test]
+fn by_skill_triggers_parse_from_the_dist() {
+    let skills = dist::skills();
+    let effects_of = |id: i32| {
+        skills
+            .get(id, 1)
+            .map(|s| s.effects.clone())
+            .unwrap_or_default()
+    };
+    assert!(effects_of(952).iter().any(|e| matches!(
+        e,
+        SkillEffect::TriggerSkillBySkill {
+            cast_skill_id: 997,
+            cast_skill_level: 0,
+            chance: 30,
+            skill_id: 6920,
+            skill_level: 1,
+            target_type: TargetType::Self_,
+            replace: true,
+            ..
+        }
+    )));
+    assert!(effects_of(522).iter().any(|e| matches!(
+        e,
+        SkillEffect::TriggerSkillBySkillDamage { attack_skill_id: 19, trigger }
+            if trigger.min_damage == 100 && trigger.target_type == TargetType::Enemy
+    )));
+}
