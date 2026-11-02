@@ -340,3 +340,39 @@ fn salvation_damage_names_parse_from_the_dist() {
         sonic.effects
     );
 }
+
+/// Essence `DEFENCE_IGNORE_REMOVAL`: `min(1, removal − 1 + pDefMod)` of the
+/// target's P.Def counts, less the `_ADD` flat taken off what is ignored.
+/// An `ignoreShieldDefence` hit only rolls the shield when the target has
+/// shield removal, so with none of it the defence is the plain scaled P.Def.
+#[test]
+fn defence_ignore_removal_reshapes_the_ignored_p_def() {
+    use crate::model::components::stats::StatModifiers;
+    use crate::model::stats::Stat;
+    let mut world = world_with_target();
+    let npc = npc_oid();
+    let p_def = effects::target_p_def(&world, npc);
+    assert!(p_def > 0.0);
+
+    let plain = effects::defence_with_removal(&mut world, CASTER, npc, 0.5, true);
+    assert_eq!(plain, Some(p_def * 0.5));
+
+    // `DefenceIgnoreRemoval 45 PER` arrives negated (×0.55), so the bearer
+    // ignores more: pDefMod 0.5 − 0.45 = 0.05.
+    let mut mods = StatModifiers::default();
+    mods.mul.insert(Stat::DefenceIgnoreRemoval, 0.55);
+    world.objects.add_components(&npc, mods);
+    let removed = effects::defence_with_removal(&mut world, CASTER, npc, 0.5, true).unwrap();
+    assert!((removed - p_def * 0.05).abs() < 1e-9, "{removed}");
+
+    // A flat `_ADD` gives back that much of the ignored part.
+    let mut mods = StatModifiers::default();
+    mods.add.insert(Stat::DefenceIgnoreRemovalAdd, 10.0);
+    world.objects.add_components(&npc, mods);
+    let flat = effects::defence_with_removal(&mut world, CASTER, npc, 0.5, true).unwrap();
+    assert!((flat - (p_def * 0.5 + 10.0)).abs() < 1e-9, "{flat}");
+
+    // The cap: a pDefMod above 1 counts as 1.
+    let full = effects::defence_with_removal(&mut world, CASTER, npc, 1.5, true).unwrap();
+    assert!((full - p_def).abs() < 1e-9);
+}

@@ -1267,12 +1267,11 @@ pub(super) fn energy_attack(
         .map(|c| c.p_atk)
         .unwrap_or(0.0);
     let level = effects::player_or_npc_level(world, caster_oid);
-    let base_defence = effects::target_p_def(world, target_oid) * p_def_mod;
-    let defence = effects::defence_after_shield(
+    let defence = effects::defence_with_removal(
         world,
         caster_oid,
         target_oid,
-        base_defence,
+        p_def_mod,
         ignore_shield_defence,
     );
     let crit = effects::roll_physical_skill_crit(world, caster_oid, target_oid, critical_chance);

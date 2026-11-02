@@ -207,6 +207,7 @@ pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
         "PveRaidMagicalSkillDamageBonus",
         Stat::PveRaidMagicalSkillDamage,
     ),
+    ("ShotsBonus", Stat::ShotsBonus),
     ("LimitCp", Stat::MaxRecoverableCp),
     ("AreaDamage", Stat::DamageZoneVuln),
     ("TransferDamageToSummon", Stat::TransferDamageSummonPercent),

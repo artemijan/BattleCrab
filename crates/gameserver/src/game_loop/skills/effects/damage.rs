@@ -40,6 +40,16 @@ pub(crate) fn defence_after_shield(
     if ignore_shield_defence {
         return Some(base_defence);
     }
+    match roll_shield(world, attacker_oid, target_oid) {
+        (formulas::physical::SHIELD_PERFECT, _) => None,
+        (formulas::physical::SHIELD_SUCCEED, shield_def) => Some(base_defence + shield_def),
+        _ => Some(base_defence),
+    }
+}
+
+/// `Formulas.calcShldUse` plus its message: the shield outcome and the
+/// target's shield defence.
+fn roll_shield(world: &mut World, attacker_oid: i32, target_oid: i32) -> (u8, f64) {
     let (shield_def, shield_rate, con_bonus) =
         crate::game_loop::combat::shield_stats(world, target_oid);
     // `calcShldUse` reads the *attacker's* weapon: a bow raises the block rate
@@ -56,10 +66,53 @@ pub(crate) fn defence_after_shield(
         perfect_roll,
     );
     crate::game_loop::combat::send_shield_message(world, target_oid, shield);
-    match shield {
-        formulas::physical::SHIELD_PERFECT => None,
-        formulas::physical::SHIELD_SUCCEED => Some(base_defence + shield_def),
-        _ => Some(base_defence),
+    (shield, shield_def)
+}
+
+/// Essence's defence block in the `PhysicalDamage` family (`PhysicalDamage`,
+/// `PhysicalSoulDamage`, `EnergyDamage`): the target's `DEFENCE_IGNORE_REMOVAL`
+/// claws back part of the `pDefMod` the skill ignores, capped at the full
+/// P.Def (`min(1, removal − 1 + pDefMod)`), less `…_ADD` flat. An
+/// `ignoreShieldDefence` skill still rolls the shield when the target has
+/// `SHIELD_DEFENCE_IGNORE_REMOVAL` above 1 or an `…_ADD`, and then keeps that
+/// share of the shield defence. `None` on a perfect block.
+pub(crate) fn defence_with_removal(
+    world: &mut World,
+    attacker_oid: i32,
+    target_oid: i32,
+    p_def_mod: f64,
+    ignore_shield_defence: bool,
+) -> Option<f64> {
+    use crate::game_loop::helpers::stat_value;
+    use crate::model::stats::Stat;
+    let removal = stat_value(world, target_oid, Stat::DefenceIgnoreRemoval, 1.0);
+    let removal_add = stat_value(world, target_oid, Stat::DefenceIgnoreRemovalAdd, 0.0);
+    let p_def_mod = (removal - 1.0 + p_def_mod).min(1.0);
+    let p_def = target_p_def(world, target_oid);
+    let mut ignored = p_def - p_def * p_def_mod;
+    if ignored > 0.0 {
+        ignored = (ignored - removal_add).max(0.0);
+    }
+    let defence = p_def - ignored;
+
+    let shield_removal = stat_value(world, target_oid, Stat::ShieldDefenceIgnoreRemoval, 1.0);
+    let shield_removal_add =
+        stat_value(world, target_oid, Stat::ShieldDefenceIgnoreRemovalAdd, 0.0);
+    if ignore_shield_defence && shield_removal <= 1.0 && shield_removal_add <= 0.0 {
+        return Some(defence);
+    }
+    match roll_shield(world, attacker_oid, target_oid) {
+        (formulas::physical::SHIELD_PERFECT, _) => None,
+        (formulas::physical::SHIELD_SUCCEED, shield_def) if ignore_shield_defence => {
+            let shield_def_mod = (shield_removal - 1.0).max(0.0);
+            let mut ignored_shield = shield_def - shield_def * shield_def_mod;
+            if ignored_shield > 0.0 {
+                ignored_shield = (ignored_shield - shield_removal_add).max(0.0);
+            }
+            Some(defence + shield_def - ignored_shield)
+        }
+        (formulas::physical::SHIELD_SUCCEED, shield_def) => Some(defence + shield_def),
+        _ => Some(defence),
     }
 }
 
@@ -773,15 +826,27 @@ pub(crate) fn physical_attack(
         (p_atk, player_or_npc_level(world, caster_oid), random_dmg)
     };
     // Java folds `pDefMod` in *before* the shield add, so the shield's own
-    // sDef is never scaled by it.
-    let base_defence = target_p_def(world, target_oid) * p_def_mod;
-    let defence = defence_after_shield(
-        world,
-        caster_oid,
-        target_oid,
-        base_defence,
-        ignore_shield_defence,
-    );
+    // sDef is never scaled by it. `PhysicalDamageHpLink` keeps the plain
+    // `pDef × pDefMod`; the other two read the removal stats.
+    let defence = match kind {
+        PhysicalSkill::HpLink => {
+            let base_defence = target_p_def(world, target_oid) * p_def_mod;
+            defence_after_shield(
+                world,
+                caster_oid,
+                target_oid,
+                base_defence,
+                ignore_shield_defence,
+            )
+        }
+        _ => defence_with_removal(
+            world,
+            caster_oid,
+            target_oid,
+            p_def_mod,
+            ignore_shield_defence,
+        ),
+    };
     let crit = roll_physical_skill_crit(world, caster_oid, target_oid, critical_chance);
     let rand_roll = if random_dmg > 0 {
         world.roll(2 * random_dmg + 1) - random_dmg

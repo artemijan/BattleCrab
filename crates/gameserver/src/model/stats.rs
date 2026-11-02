@@ -513,6 +513,17 @@ pub enum Stat {
     AddMaxPhysicalSkillCriticalRate,
     /// Essence `BEAST_POINTS_ADD`, added to a Vanguard's beast-point cap.
     BeastPointsAdd,
+    /// Java `SHOTS_BONUS` (`ShotsBonusFinalizer`): the weapon-enchant base
+    /// plus the `ShotsBonus` effects, read `/ 100` into every shot
+    /// multiplier.
+    ShotsBonus,
+    /// Essence `DEFENCE_IGNORE_REMOVAL[_ADD]` / `SHIELD_DEFENCE_IGNORE_REMOVAL
+    /// [_ADD]`: the target's resistance to a skill's `pDefMod` and
+    /// `ignoreShieldDefence`, read in the `PhysicalDamage` family.
+    DefenceIgnoreRemoval,
+    DefenceIgnoreRemovalAdd,
+    ShieldDefenceIgnoreRemoval,
+    ShieldDefenceIgnoreRemovalAdd,
 }
 
 /// Java `AttributeType` minus `NONE` (represented as `Option<Element>`): the

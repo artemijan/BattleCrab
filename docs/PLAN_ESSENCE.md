@@ -611,6 +611,18 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
   `calculatePvpPveBonus`. Java reads the raid pair only off a raid
   attacker, so on the ~60 learnable class passives that carry them they
   never move a player's damage, in Java as here.
+- Done (shots and defence removal):
+  - `ShotsBonus` pumps `SHOTS_BONUS` over the weapon-enchant base. Parity
+    note: Java's `Heal`/`HpCpHeal` multiply by the raw value while the
+    damage formulas read it `/ 100`, so a DIFF `ShotsBonus` of 20 makes a
+    blessed-spiritshot heal ×4·21; ported as written. The ruby/sapphire
+    jewel term waits on the jewels.
+  - `DefenceIgnoreRemoval[_ADD]` / `ShieldDefenceIgnoreRemoval[_ADD]` in
+    `PhysicalDamage`, `PhysicalSoulDamage` and `EnergyDamage` (not
+    `PhysicalDamageHpLink`, as in Java). `pDefMod` is capped at 1 as Java's
+    `min(1, …)` does. Parity note: `DefenceIgnoreRemoval` passes
+    `negativePercent`, so its `45 PER` lands as ×0.55 and *deepens* what the
+    bearer's defence ignores.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

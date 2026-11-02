@@ -67,9 +67,10 @@ pub(crate) use creature::{creature_level, creature_name};
 pub(crate) use damage::{
     PhysicalSkill, SkillHit, apply_buff_to_npc, apply_skill_damage, attribute_mod,
     attribute_mod_no_skill, broadcast_target_buffs, broadcast_vitals, caster_m_atk,
-    defence_after_shield, dot_interval_ticks, dot_tick_damage, has_any_abnormal, physical_attack,
-    recompute_max_vitals, recompute_npc_buffed_stats, refresh_summon_info, schedule_dam_over_time,
-    skill_trait_mod, skill_trait_mod_raw, target_m_def, target_p_def,
+    defence_after_shield, defence_with_removal, dot_interval_ticks, dot_tick_damage,
+    has_any_abnormal, physical_attack, recompute_max_vitals, recompute_npc_buffed_stats,
+    refresh_summon_info, schedule_dam_over_time, skill_trait_mod, skill_trait_mod_raw,
+    target_m_def, target_p_def,
 };
 pub(crate) use dispel::{dispel_all, dispel_by_category, dispel_by_slot_myself};
 pub(crate) use gathering::{

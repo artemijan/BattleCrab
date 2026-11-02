@@ -598,6 +598,28 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 max,
             }]
         }
+        // Two-stat `AbstractStatEffect`s. `DefenceIgnoreRemoval` passes
+        // `negativePercent`, so a `PER` amount lands negated.
+        "DefenceIgnoreRemoval" => {
+            let sign = if cx.modifier_mode == StatModifierType::Per {
+                -1.0
+            } else {
+                1.0
+            };
+            let stat = if cx.modifier_mode == StatModifierType::Per {
+                Stat::DefenceIgnoreRemoval
+            } else {
+                Stat::DefenceIgnoreRemovalAdd
+            };
+            param("amount")
+                .map(|amount| cx.stat_mod(stat, amount * sign))
+                .into_iter()
+                .collect()
+        }
+        "ShieldDefenceIgnoreRemoval" => cx.stat_mod_by_mode(
+            Stat::ShieldDefenceIgnoreRemoval,
+            Stat::ShieldDefenceIgnoreRemovalAdd,
+        ),
         // `AbstractStatAddEffect`: always additive, whatever `<mode>` says.
         "ModifyBeastPointsMax" => vec![cx.fixed_stat_mod(
             Stat::BeastPointsAdd,

@@ -295,3 +295,19 @@ fn pve_raid_damage_bonuses_do_not_count_for_a_player() {
     let bonus = crate::game_loop::skills::effects::pvp_pve_bonus(&world, PLAYER, 7003, None);
     assert!((bonus - plain).abs() < 1e-9, "{bonus} vs {plain}");
 }
+
+/// Soulshot/ Spiritshot Damage Up (80200): `ShotsBonus 1 PER` scales
+/// `SHOTS_BONUS` after the weapon-enchant base, ×1.01 bare-handed.
+#[test]
+fn shots_bonus_pumps_the_shot_multiplier() {
+    let (mut world, _rx) = world();
+    assert_eq!(
+        crate::game_loop::combat::shots_bonus_of(&world, PLAYER),
+        1.0
+    );
+    learn_skill(&mut world, PLAYER, &skill(80200, 1));
+    crate::game_loop::stats::passive_skills::recompute_conditioned_passives(&mut world, PLAYER);
+    crate::game_loop::helpers::recalculate_player_stats(&mut world, PLAYER);
+    let bonus = crate::game_loop::combat::shots_bonus_of(&world, PLAYER);
+    assert!((bonus - 1.01).abs() < 1e-12, "{bonus}");
+}
