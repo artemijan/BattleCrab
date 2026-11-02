@@ -635,7 +635,8 @@ impl Stat {
     ///
     /// Java's enum covers all ~200 stats; only the names the dist's
     /// `<stat>`/`<addStat>` elements use are mapped (`StatByMoveType`,
-    /// `TriggerSkillByStat` and the `StatAddFor*` family). An unmapped name
+    /// `TriggerSkillByStat`, the `StatAddFor*` family and `ServitorShare`'s
+    /// param names). An unmapped name
     /// yields `None` and the effect is dropped, matching Java's own behaviour
     /// on an unknown enum constant (`getEnum` throws and the handler is
     /// skipped with a log).
@@ -661,6 +662,16 @@ impl Stat {
             "ACCURACY_MAGIC" => Stat::AccuracyMagic,
             "WEAPON_BONUS_PHYSICAL_ATTACK" => Stat::WeaponBonusPhysicalAttack,
             "WEAPON_BONUS_MAGIC_ATTACK" => Stat::WeaponBonusMagicAttack,
+            "MAX_MP" => Stat::MaxMp,
+            "PHYSICAL_ATTACK_SPEED" => Stat::PhysicalAttackSpeed,
+            "MAGIC_ATTACK_SPEED" => Stat::MagicAttackSpeed,
+            "ACCURACY_COMBAT" => Stat::AccuracyCombat,
+            "CRITICAL_RATE" => Stat::CriticalRate,
+            "CRITICAL_RATE_SKILL" => Stat::CriticalRateSkill,
+            "CRITICAL_DAMAGE" => Stat::CriticalDamage,
+            "PHYSICAL_SKILL_CRITICAL_DAMAGE" => Stat::PhysicalSkillCriticalDamage,
+            "MAGIC_CRITICAL_DAMAGE" => Stat::MagicCriticalDamage,
+            "PHYSICAL_SKILL_POWER" => Stat::PhysicalSkillPower,
             _ => return None,
         })
     }

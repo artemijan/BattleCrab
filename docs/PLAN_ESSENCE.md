@@ -870,6 +870,20 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     skips the victim, and the victim's intention is left alone. Raids, town
     NPCs and debuff-blocked creatures stay put; `KnockBack` now shares that
     raid and town NPC check.
+- Done (`ServitorShare`):
+  - Servitor Share (1557, 45054) lands on the owner as an `ABILITY_CHANGE`
+    buff that leaves the owner's own stats alone. Each summon recompute folds
+    that buff's effects in, with every `ServitorShare` stat as a flat add of
+    `owner.getValue(stat) × percent / 100`.
+  - The servitors recompute whenever the owner's stat pump runs while the
+    buff is up (`PlayerStat.onRecalculateStats`), and once more when it
+    ends (`onExit`). A pet takes the share only on its own recomputes, as in
+    Java.
+  - `getValue(stat)` is one helper now (`helpers::get_value`): the cached
+    final value of a finalized stat, otherwise the base-less `mul × add`.
+    `TriggerSkillByStat` reads it too.
+  - Unicorn's Training and Potential (88245, 88246) are player passives. Their
+    `ServitorShare` never pumps, since `canPump` wants a summon.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

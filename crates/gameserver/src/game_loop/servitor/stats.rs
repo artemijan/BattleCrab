@@ -37,6 +37,71 @@ fn pet_template_at_level(
     t
 }
 
+/// The summon pass of `CreatureStat.recalculateStats`: while the owner holds
+/// an `ABILITY_CHANGE` buff (Servitor Share), every effect of it pumps onto
+/// the summon — its stat modifiers as they stand, and each `ServitorShare`
+/// as `mergeAdd(stat, owner.getValue(stat) × fraction)`. Folded as one
+/// synthetic pump; `None` when the owner holds no such buff.
+pub(crate) fn ability_change_pump(
+    world: &World,
+    summon_oid: i32,
+) -> Option<crate::model::skill::active_buff::ActiveBuff> {
+    use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
+    let owner = super::owner_of(world, summon_oid)?;
+    let buffs = world
+        .objects
+        .get_component::<crate::model::components::skills::Buffs>(&owner)?;
+    let mut effects = Vec::new();
+    let mut first = None;
+    for buff in buffs
+        .0
+        .iter()
+        .filter(|b| b.abnormal_type == "ABILITY_CHANGE")
+    {
+        first.get_or_insert((buff.skill_id, buff.skill_level));
+        effects.extend(buff.effects.iter().cloned());
+        let Some(skill) = world.data.skill_data.get(buff.skill_id, buff.skill_level) else {
+            continue;
+        };
+        for effect in &skill.effects {
+            let SkillEffect::ServitorShare { shares } = effect else {
+                continue;
+            };
+            for &(stat, fraction) in shares {
+                let owner_value =
+                    crate::game_loop::helpers::get_value(world, owner, stat).unwrap_or(0.0);
+                effects.push(StatModifierEffect {
+                    stat,
+                    mode: crate::model::stats::StatModifierType::Diff,
+                    amount: owner_value * fraction,
+                    armor_condition: 0,
+                    weapon_condition: 0,
+                    qualifier: None,
+                    two_handed: false,
+                    hp_percent: 0,
+                    gate: None,
+                });
+            }
+        }
+    }
+    let (skill_id, skill_level) = first?;
+    Some(crate::model::skill::active_buff::ActiveBuff::passive_pump(
+        skill_id,
+        skill_level,
+        effects,
+    ))
+}
+
+/// `PlayerStat.onRecalculateStats`: an owner holding an `ABILITY_CHANGE`
+/// buff recomputes its servitors (not its pet) along with itself. Also
+/// `ServitorShare.onExit`, which recomputes them once the buff is gone.
+pub(crate) fn recompute_servitors(world: &mut World, owner_oid: i32) {
+    for servitor in super::all_servitors(world, owner_oid) {
+        crate::game_loop::skills::effects::recompute_npc_buffed_stats(world, servitor);
+        crate::game_loop::skills::effects::refresh_summon_info(world, servitor);
+    }
+}
+
 /// Recompute a live pet's stats for its current level, preserving the HP/MP
 /// *fraction* across a max-HP change so levelling neither heals nor wounds it.
 pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
@@ -63,11 +128,14 @@ pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
     };
     let petted = pet_template_at_level(&template, &row, level);
 
-    let buffs = world
+    let mut buffs = world
         .objects
         .get_component::<crate::model::components::skills::Buffs>(&pet_oid)
         .cloned()
         .unwrap_or_default();
+    // A pet is a `Summon` too, so it takes the owner's Servitor Share on its
+    // own recomputes (only servitors follow the owner's).
+    buffs.0.extend(ability_change_pump(world, pet_oid));
     let (mut combat, mut speeds, max_hp, max_mp) =
         // A pet is a `Summon`, not an `Attackable`, so it can never be a
         // champion — neutral mods.

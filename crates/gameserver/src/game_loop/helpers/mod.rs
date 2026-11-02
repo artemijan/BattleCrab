@@ -25,7 +25,7 @@ pub(crate) use send::{
     skill_list_packet,
 };
 pub(crate) use vitals::{
-    absorb_into_hp, hp_fraction, hp_pair, in_zone, is_alike_dead, is_dead, is_fake_death,
-    is_friend, recalculate_player_stats, recalculate_player_stats_and_vitals, restore_hp_mp,
-    spend_mp, stat_add, stat_mul, stat_value, vitals_pair,
+    absorb_into_hp, get_value, hp_fraction, hp_pair, in_zone, is_alike_dead, is_dead,
+    is_fake_death, is_friend, recalculate_player_stats, recalculate_player_stats_and_vitals,
+    restore_hp_mp, spend_mp, stat_add, stat_mul, stat_value, vitals_pair,
 };

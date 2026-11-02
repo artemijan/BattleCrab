@@ -60,6 +60,9 @@ pub(crate) fn recompute_npc_stats(
     npc_oid: i32,
     template: &crate::data::npc_data::NpcTemplate,
     mods: crate::model::npc_stats::NpcStatMods,
+    // A summon's share of its owner's `ABILITY_CHANGE` buff, folded with
+    // its own buffs.
+    shared: Option<crate::model::skill::active_buff::ActiveBuff>,
 ) {
     if let Some((buffs, mut combat, mut speeds, mut vitals)) = objects.get_many_mut::<(
         &crate::model::components::skills::Buffs,
@@ -68,6 +71,16 @@ pub(crate) fn recompute_npc_stats(
         &mut crate::model::components::stats::Vitals,
     )>(&npc_oid)
     {
+        let with_shared;
+        let buffs = match shared {
+            Some(pump) => {
+                with_shared = crate::model::components::skills::Buffs(
+                    buffs.0.iter().cloned().chain([pump]).collect(),
+                );
+                &with_shared
+            }
+            None => buffs,
+        };
         crate::model::npc_stats::recompute_npc_stats_from_buffs(
             data,
             template,

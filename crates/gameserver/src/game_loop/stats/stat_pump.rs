@@ -33,6 +33,14 @@ pub(crate) fn run(world: &mut World, object_id: i32) {
         .objects
         .remove_component::<StatPumpPending>(&object_id);
     crate::game_loop::skills::effects::pump_stat_triggers(world, object_id);
+    // `PlayerStat.onRecalculateStats`' tail.
+    if crate::game_loop::skills::effects::has_any_abnormal(
+        world,
+        object_id,
+        &["ABILITY_CHANGE".to_string()],
+    ) {
+        crate::game_loop::servitor::recompute_servitors(world, object_id);
+    }
 }
 
 /// Java re-runs every pump on each recompute; the port refolds only on a

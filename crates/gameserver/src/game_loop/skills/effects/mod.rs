@@ -965,6 +965,9 @@ pub(crate) fn apply_skill_effects(
             }
             // Unwrapped to its `PhysicalDamage` above the match.
             SkillEffect::AdditionalPhysicalDamage { .. } => {}
+            // Pumped from the owner's buff by each summon's recompute
+            // (`servitor::ability_change_pump`).
+            SkillEffect::ServitorShare { .. } => {}
             // `Grow` is a continuous-only pair of hooks (onStart/onExit);
             // both live on the buff apply/expire path, so the instant
             // dispatch has nothing to do for it.

@@ -1334,6 +1334,13 @@ pub enum SkillEffect {
         skill_id: i32,
         rate: i32,
     },
+    /// `ServitorShare` — while its `ABILITY_CHANGE` buff is up on the owner,
+    /// each summon's stat recompute adds `owner.getValue(stat) × fraction`
+    /// for every `(stat, fraction)` here. The owner's own stats are untouched
+    /// (`canPump` wants a summon).
+    ServitorShare {
+        shares: Vec<(crate::model::stats::Stat, f64)>,
+    },
     /// `CallRandomSkill` — trigger-cast one of `skills` (`(id, level)`),
     /// picked uniformly, at the effected.
     CallRandomSkill {

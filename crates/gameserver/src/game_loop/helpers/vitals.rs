@@ -211,6 +211,39 @@ pub(crate) fn stat_mul(world: &World, object_id: i32, stat: Stat) -> f64 {
         .unwrap_or(1.0)
 }
 
+/// Java `getStat().getValue(stat)`, with no base: the finished value of a
+/// finalized stat, read where the port caches it, and otherwise
+/// `Stat.defaultValue`'s base-less `mul × add`. `None` for a finalized stat
+/// the creature doesn't carry.
+pub(crate) fn get_value(world: &World, object_id: i32, stat: Stat) -> Option<f64> {
+    use crate::model::components::stats::{BaseStats, CombatStats};
+    let base = || world.objects.get_component::<BaseStats>(&object_id);
+    let combat = || world.objects.get_component::<CombatStats>(&object_id);
+    let vitals = || world.objects.get_component::<Vitals>(&object_id);
+    Some(match stat {
+        Stat::StatStr => base()?.str_ as f64,
+        Stat::StatDex => base()?.dex as f64,
+        Stat::StatCon => base()?.con as f64,
+        Stat::StatInt => base()?.int_ as f64,
+        Stat::StatWit => base()?.wit as f64,
+        Stat::StatMen => base()?.men as f64,
+        Stat::MaxHp => vitals()?.max_hp as f64,
+        Stat::MaxMp => vitals()?.max_mp as f64,
+        Stat::PhysicalAttack => combat()?.p_atk,
+        Stat::MagicalAttack => combat()?.m_atk,
+        Stat::PhysicalDefence => combat()?.p_def,
+        Stat::MagicalDefence => combat()?.m_def,
+        Stat::PhysicalAttackSpeed => combat()?.p_atk_spd as f64,
+        Stat::MagicAttackSpeed => combat()?.m_atk_spd as f64,
+        Stat::AccuracyCombat => combat()?.accuracy as f64,
+        Stat::AccuracyMagic => combat()?.magic_accuracy as f64,
+        Stat::CriticalRate => combat()?.crit_hit,
+        Stat::CriticalRateSkill => combat()?.p_skill_crit_rate,
+        Stat::MagicCriticalRate => combat()?.m_crit_hit,
+        _ => stat_mul(world, object_id, stat) * stat_add(world, object_id, stat),
+    })
+}
+
 /// Java `getValue(stat, base)` for a stat no finalizer reshapes —
 /// [`crate::model::stat_finalize::finalize`] over the creature's modifiers,
 /// `base` itself when it carries none.

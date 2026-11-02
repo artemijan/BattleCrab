@@ -653,6 +653,19 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // effect's own test, carried as a `PumpGate`. `ForLevel` and
         // `ForStat` refuse any `<mode>` but DIFF, and `getEnum` throws on an
         // unknown stat; either way the effect doesn't load.
+        // Every param is `Stat.valueOf(name)` → percent; an unknown stat
+        // throws and the effect doesn't load.
+        "ServitorShare" => {
+            let mut shares = Vec::new();
+            for key in params.keys() {
+                let (Some(stat), Some(percent)) = (Stat::from_xml(key), param(key)) else {
+                    return Some(Vec::new());
+                };
+                shares.push((stat, percent / 100.0));
+            }
+            shares.sort_by_key(|&(stat, _)| stat as u32);
+            vec![skill::effects::SkillEffect::ServitorShare { shares }]
+        }
         "StatAddForLevel" | "StatAddForMp" | "StatAddForStat" => {
             let diff = xml_name == "StatAddForMp"
                 || value_at(params, "mode", level).is_none_or(|m| m == "DIFF");

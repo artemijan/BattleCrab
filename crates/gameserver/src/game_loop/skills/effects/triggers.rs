@@ -375,22 +375,7 @@ pub(crate) fn pump_stat_triggers(world: &mut World, oid: i32) {
 /// `(int) effected.getStat().getValue(stat)` for the stats
 /// `TriggerSkillByStat` names; `None` for a creature without them.
 fn pumped_stat_value(world: &World, oid: i32, stat: crate::model::stats::Stat) -> Option<i32> {
-    use crate::model::components::stats::{BaseStats, CombatStats};
-    use crate::model::stats::Stat;
-    let base = || world.objects.get_component::<BaseStats>(&oid);
-    let combat = || world.objects.get_component::<CombatStats>(&oid);
-    Some(match stat {
-        Stat::StatStr => base()?.str_,
-        Stat::StatDex => base()?.dex,
-        Stat::StatCon => base()?.con,
-        Stat::StatInt => base()?.int_,
-        Stat::StatWit => base()?.wit,
-        Stat::StatMen => base()?.men,
-        Stat::MaxHp => world.objects.get_component::<Vitals>(&oid)?.max_hp,
-        Stat::PhysicalDefence => combat()?.p_def as i32,
-        Stat::MagicalDefence => combat()?.m_def as i32,
-        _ => return None,
-    })
+    crate::game_loop::helpers::get_value(world, oid, stat).map(|v| v as i32)
 }
 
 /// `TriggerSkillByStat.onExit` — `stopSkillEffects(REMOVED, skillId)`, for a

@@ -233,7 +233,7 @@ fn clear_champion_for_raid_minion(world: &mut World, master_oid: i32, minion_oid
     // `isRaid()` reads — so the escort keeps the raid stat multipliers even
     // though the spawn (which only saw the template) gave it none.
     let mods = crate::model::npc_stats::NpcStatMods::of(&world.cfg, false, true);
-    super::recompute_npc_stats(&mut world.objects, &world.data, minion_oid, &t, mods);
+    super::recompute_npc_stats(&mut world.objects, &world.data, minion_oid, &t, mods, None);
 }
 
 /// `Attackable.doDie` → `MinionList.onMinionDie`. The delay is Java's ladder:

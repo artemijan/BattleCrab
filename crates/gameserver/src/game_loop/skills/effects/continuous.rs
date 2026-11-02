@@ -177,6 +177,8 @@ pub(crate) fn apply_continuous_effects(
             | SkillEffect::TriggerSkillByHpPercent { .. }
             | SkillEffect::TriggerSkillByStat { .. }
             | SkillEffect::TriggerSkillByMaxHp { .. }
+            // Pumped onto the summons by scanning the owner's buff list.
+            | SkillEffect::ServitorShare { .. }
         )
     });
     if buff_effects.is_empty() && !has_periodic && !has_iconless_buff && !has_state_flag {
