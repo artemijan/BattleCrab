@@ -239,6 +239,50 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 not_affected_by,
             }]
         }
+        "TriggerSkillByStat" => {
+            use crate::model::stats::Stat;
+            // `getEnum("stat", Stat.class)` has no default; the reader below
+            // knows the dist's names only.
+            let stat = match value_at(params, "stat", level) {
+                Some("STAT_STR") => Stat::StatStr,
+                Some("STAT_DEX") => Stat::StatDex,
+                Some("STAT_CON") => Stat::StatCon,
+                Some("STAT_INT") => Stat::StatInt,
+                Some("STAT_WIT") => Stat::StatWit,
+                Some("STAT_MEN") => Stat::StatMen,
+                Some("MAX_HP") => Stat::MaxHp,
+                Some("PHYSICAL_DEFENCE") => Stat::PhysicalDefence,
+                Some("MAGICAL_DEFENCE") => Stat::MagicalDefence,
+                _ => return Some(Vec::new()),
+            };
+            // "minimum should be a positive number" — the constructor throws.
+            let min = cx.int_param("min", 1);
+            if min < 1 {
+                return Some(Vec::new());
+            }
+            vec![skill::effects::SkillEffect::TriggerSkillByStat {
+                stat,
+                skill: (
+                    cx.int_param("skillId", 0),
+                    cx.int_param("skillLevel", 1),
+                    cx.int_param("skillSubLevel", 0),
+                ),
+                min,
+                max: cx.int_param("max", 9_999_999),
+            }]
+        }
+        "TriggerSkillByMaxHp" => {
+            let long = |key: &str, default: i64| {
+                value_at(params, key, level)
+                    .and_then(|v| v.trim().parse::<i64>().ok())
+                    .unwrap_or(default)
+            };
+            vec![skill::effects::SkillEffect::TriggerSkillByMaxHp {
+                skill: (cx.int_param("skillId", 0), cx.int_param("skillLevel", 1)),
+                from: long("from", 0),
+                to: long("to", i64::MAX),
+            }]
+        }
         "TriggerSkillByAvoid" => {
             vec![skill::effects::SkillEffect::TriggerSkillByAvoid {
                 chance: cx.int_param("chance", 100),

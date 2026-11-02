@@ -910,6 +910,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // (Spellcraft/Magician's Movement) at enter-world: a robe-wearing mystic
     // logs in with the casting/attack-speed bonus already folded in.
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, object_id);
+    // `restore`'s first `recalculateStats` runs the delayed pumps too.
+    crate::game_loop::stats::stat_pump::request(world, object_id);
     // Java `EnterWorld` → `restoreEffects` (buff half): the buffs the character
     // logged out with come back, each resuming the remaining time it had at
     // logout — offline time doesn't burn buff duration. Runs after the passive

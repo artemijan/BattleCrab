@@ -94,6 +94,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::FlyMoveStart { object_id, zone } => {
                 crate::game_loop::space::sayune::fly_move_start_task(world, object_id, zone);
             }
+            ScheduledTask::StatPump { object_id } => {
+                crate::game_loop::stats::stat_pump::run(world, object_id);
+            }
             ScheduledTask::CallSkillCast {
                 caster,
                 target,

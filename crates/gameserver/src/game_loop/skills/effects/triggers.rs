@@ -305,6 +305,112 @@ pub(crate) fn fire_kill_triggers(world: &mut World, killer: i32, victim: i32) {
     }
 }
 
+/// The delayed pumps `CreatureStat.recalculateStats` runs after the others:
+/// every `TriggerSkillByStat` started on the creature, and — checked here on
+/// every recompute rather than once, 100 ms after its `onStart` —
+/// `TriggerSkillByMaxHp`. Reached through [`ScheduledTask::StatPump`].
+///
+/// [`ScheduledTask::StatPump`]: crate::scheduler::ScheduledTask::StatPump
+pub(crate) fn pump_stat_triggers(world: &mut World, oid: i32) {
+    use crate::game_loop::abnormal::has_buff;
+    let pumps: Vec<SkillEffect> = started_skills(world, oid)
+        .into_iter()
+        .flat_map(|s| s.effects)
+        .filter(|e| {
+            matches!(
+                e,
+                SkillEffect::TriggerSkillByStat { .. } | SkillEffect::TriggerSkillByMaxHp { .. }
+            )
+        })
+        .collect();
+    for effect in pumps {
+        match effect {
+            SkillEffect::TriggerSkillByStat {
+                stat,
+                skill: (id, level, sub_level),
+                min,
+                max,
+            } => {
+                let Some(value) = pumped_stat_value(world, oid, stat) else {
+                    continue;
+                };
+                if value < min || value > max {
+                    continue;
+                }
+                let held = crate::game_loop::skills::cast::buff_level(world, oid, id).unwrap_or(0);
+                if held == level {
+                    continue;
+                }
+                if let Some(fired) = skill_variant(world, id, level, sub_level) {
+                    crate::game_loop::skills::cast::trigger_cast(world, oid, oid, fired);
+                }
+            }
+            SkillEffect::TriggerSkillByMaxHp {
+                skill: (id, level),
+                from,
+                to,
+            } => {
+                let Some(max_hp) = world
+                    .objects
+                    .get_component::<Vitals>(&oid)
+                    .map(|v| i64::from(v.max_hp))
+                else {
+                    continue;
+                };
+                if max_hp >= from && max_hp <= to {
+                    if !has_buff(world, oid, id)
+                        && let Some(fired) = skill_variant(world, id, level, 0)
+                    {
+                        crate::game_loop::skills::cast::trigger_cast(world, oid, oid, fired);
+                    }
+                } else {
+                    super::expire_buffs_where(world, oid, |_, b| b.skill_id == id);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// `(int) effected.getStat().getValue(stat)` for the stats
+/// `TriggerSkillByStat` names; `None` for a creature without them.
+fn pumped_stat_value(world: &World, oid: i32, stat: crate::model::stats::Stat) -> Option<i32> {
+    use crate::model::components::stats::{BaseStats, CombatStats};
+    use crate::model::stats::Stat;
+    let base = || world.objects.get_component::<BaseStats>(&oid);
+    let combat = || world.objects.get_component::<CombatStats>(&oid);
+    Some(match stat {
+        Stat::StatStr => base()?.str_,
+        Stat::StatDex => base()?.dex,
+        Stat::StatCon => base()?.con,
+        Stat::StatInt => base()?.int_,
+        Stat::StatWit => base()?.wit,
+        Stat::StatMen => base()?.men,
+        Stat::MaxHp => world.objects.get_component::<Vitals>(&oid)?.max_hp,
+        Stat::PhysicalDefence => combat()?.p_def as i32,
+        Stat::MagicalDefence => combat()?.m_def as i32,
+        _ => return None,
+    })
+}
+
+/// `TriggerSkillByStat.onExit` — `stopSkillEffects(REMOVED, skillId)`, for a
+/// carrier skill leaving the bearer (a passive unlearned, a buff ending).
+pub(crate) fn stop_stat_trigger(world: &mut World, oid: i32, carrier: &Skill) {
+    let ids: Vec<i32> = carrier
+        .effects
+        .iter()
+        .filter_map(|e| match e {
+            SkillEffect::TriggerSkillByStat {
+                skill: (id, ..), ..
+            } => Some(*id),
+            _ => None,
+        })
+        .collect();
+    for id in ids {
+        super::expire_buffs_where(world, oid, |_, b| b.skill_id == id);
+    }
+}
+
 /// `OnCreatureHpChange` — every `TriggerSkillByHpPercent` started on the
 /// creature hears it (`TriggerSkillByHpPercent.onHpChange`).
 ///

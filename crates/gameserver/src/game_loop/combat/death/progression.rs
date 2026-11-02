@@ -393,6 +393,7 @@ pub(crate) fn set_level(world: &mut World, player_oid: i32, new_level: i32) {
         }
         p.recalculate_stats(data, base, mods, inventory, &mut speeds, &mut combat);
     }
+    crate::game_loop::stats::stat_pump::request(world, player_oid);
 
     // `rewardSkills`: grant the skills now reachable (autoGet only, or — with
     // `AutoLearnSkills` — every reachable class skill).

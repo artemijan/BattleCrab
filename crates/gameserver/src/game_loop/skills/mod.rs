@@ -69,6 +69,10 @@ pub(crate) fn remove_player_skill(world: &mut World, object_id: i32, skill_id: i
         for effect in replace::effects_of(world, skill_id, level) {
             replace::exit(world, object_id, &effect);
         }
+        // `TriggerSkillByStat.onExit`: what the passive fired goes with it.
+        if let Some(carrier) = skill_by_id(world, skill_id, level) {
+            effects::stop_stat_trigger(world, object_id, &carrier);
+        }
     }
 }
 

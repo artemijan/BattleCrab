@@ -455,6 +455,7 @@ pub(crate) fn refresh_equip_state(world: &mut World, client_id: u32, object_id: 
         vitals.cur_hp = vitals.cur_hp.min(vitals.max_hp as f64);
         vitals.cur_mp = vitals.cur_mp.min(vitals.max_mp as f64);
     }
+    crate::game_loop::stats::stat_pump::request(world, object_id);
 
     let Some(inventory) = world.objects.get_component::<Inventory>(&object_id) else {
         return;

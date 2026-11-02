@@ -1303,3 +1303,130 @@ fn by_hp_percent_parses_from_the_dist() {
         } if affected_by == &vec![45101] && not_affected_by.is_empty()
     )));
 }
+
+// ---------------------------------------------------------------------------
+// `TriggerSkillByStat` / `TriggerSkillByMaxHp`
+// ---------------------------------------------------------------------------
+
+/// The caster's carrier 9417 (a passive) holding two DEX bands: up to the
+/// current DEX fires 9418 level 1, anything above it level 2. 9450 is a
+/// DEX +10 buff.
+fn by_stat_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
+    use model::stats::Stat;
+    let (mut world, db, l) = magic_type_world(SkillEffect::Root);
+    let dex = world
+        .objects
+        .get_component::<model::components::stats::BaseStats>(&CASTER)
+        .unwrap()
+        .dex;
+    let band = |level: i32, min: i32, max: i32| SkillEffect::TriggerSkillByStat {
+        stat: Stat::StatDex,
+        skill: (9418, level, 0),
+        min,
+        max,
+    };
+    let mut carrier = skill_by_id(&world, 9417, 1).unwrap();
+    carrier.effects = vec![band(1, 1, dex), band(2, dex + 1, 999)];
+    world.data.skill_data.insert_for_test(carrier);
+    let mut dex_up = cc_skill(
+        9450,
+        SkillEffect::StatModifier(model::skill::effects::StatModifierEffect {
+            stat: Stat::StatDex,
+            mode: model::stats::StatModifierType::Diff,
+            amount: 10.0,
+            armor_condition: 0,
+            weapon_condition: 0,
+            qualifier: None,
+            two_handed: false,
+            hp_percent: 0,
+        }),
+        "DEX_UP",
+    );
+    dex_up.target_type = TargetType::Self_;
+    dex_up.effect_point = 100;
+    world.data.skill_data.insert_for_test(dex_up);
+    (world, db, l)
+}
+
+/// The band the stat sits in decides the level; a stat change re-pumps once
+/// the 50 ms recompute task runs.
+#[test]
+fn by_stat_follows_the_stat_band() {
+    let (mut world, _db, _l) = by_stat_world();
+    crate::game_loop::stats::stat_pump::request(&mut world, CASTER);
+    advance_ticks(&mut world, crate::scheduler::ms_to_ticks(50));
+    assert_eq!(level_of(&world, CASTER, 9418), Some(1));
+
+    land(&mut world, 9450, CASTER);
+    assert_eq!(
+        level_of(&world, CASTER, 9418),
+        Some(1),
+        "not before the pump"
+    );
+    advance_ticks(&mut world, crate::scheduler::ms_to_ticks(50));
+    assert_eq!(
+        level_of(&world, CASTER, 9418),
+        Some(2),
+        "DEX +10 moves the band"
+    );
+}
+
+/// The carrier leaving the bearer takes what it fired with it.
+#[test]
+fn by_stat_exit_removes_the_fired_skill() {
+    let (mut world, _db, _l) = by_stat_world();
+    crate::game_loop::stats::stat_pump::request(&mut world, CASTER);
+    advance_ticks(&mut world, crate::scheduler::ms_to_ticks(50));
+    assert!(has_buff(&world, CASTER, 9418));
+    crate::game_loop::skills::remove_player_skill(&mut world, CASTER, 9417);
+    assert!(!has_buff(&world, CASTER, 9418));
+}
+
+/// Max HP inside the range casts the skill; outside it, removes it.
+#[test]
+fn by_max_hp_follows_the_max_hp_range() {
+    let (mut world, _db, _l) = magic_type_world(SkillEffect::TriggerSkillByMaxHp {
+        skill: (9418, 1),
+        from: 0,
+        to: 1000,
+    });
+    crate::game_loop::stats::stat_pump::run(&mut world, CASTER);
+    assert!(has_buff(&world, CASTER, 9418));
+    world
+        .objects
+        .get_component_mut::<Vitals>(&CASTER)
+        .unwrap()
+        .max_hp = 5000;
+    crate::game_loop::stats::stat_pump::run(&mut world, CASTER);
+    assert!(!has_buff(&world, CASTER, 9418));
+}
+
+/// Parses off the dist: Rogue Agility 47367's DEX 75-84 band and Grand
+/// Khavatari 45409's 40 000-79 999 max HP range.
+#[test]
+fn by_stat_and_by_max_hp_parse_from_the_dist() {
+    let skills = dist::skills();
+    let effects_of = |id: i32| {
+        skills
+            .get(id, 1)
+            .map(|s| s.effects.clone())
+            .unwrap_or_default()
+    };
+    assert!(effects_of(47367).iter().any(|e| matches!(
+        e,
+        SkillEffect::TriggerSkillByStat {
+            stat: model::stats::Stat::StatDex,
+            skill: (47368, 2, 0),
+            min: 75,
+            max: 84,
+        }
+    )));
+    assert!(effects_of(45409).iter().any(|e| matches!(
+        e,
+        SkillEffect::TriggerSkillByMaxHp {
+            skill: (88642, 1),
+            from: 40_000,
+            to: 79_999,
+        }
+    )));
+}

@@ -139,6 +139,7 @@ pub(crate) fn recalculate_player_stats(world: &mut World, object_id: i32) {
     {
         p.recalculate_stats(&world.data, base, mods, inventory, &mut speeds, &mut combat);
     }
+    crate::game_loop::stats::stat_pump::request(world, object_id);
     // `broadcastModifiedStats` re-derives a Vanguard's beast-point cap when a
     // base stat moved; deriving it on every recompute gives the same value.
     if crate::game_loop::character::class_change::class_kind(world, object_id)

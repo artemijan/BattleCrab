@@ -393,6 +393,14 @@ pub enum ScheduledTask {
         object_id: i32,
         zone: usize,
     },
+    /// `CreatureStat.recalculateStats`' 50 ms task, for its delayed pumps
+    /// (`TriggerSkillByStat`, `TriggerSkillByMaxHp`). One at a time per
+    /// creature: [`StatPumpPending`] marks one in flight.
+    ///
+    /// [`StatPumpPending`]: crate::model::components::stats::StatPumpPending
+    StatPump {
+        object_id: i32,
+    },
     /// A `CallSkill` whose called skill has a `hitTime`: the trigger cast that
     /// lands once it has played out (`ThreadPool.schedule(() ->
     /// SkillCaster.triggerCast(...), hitTime)`).

@@ -469,3 +469,11 @@ pub struct WeightPenalty {
     /// character can be penalised without being overloaded.
     pub overloaded: bool,
 }
+
+/// A [`ScheduledTask::StatPump`] is on its way for this creature — Java's
+/// `_recalculateStatsTask != null`, which folds every recompute requested
+/// meanwhile into the one already scheduled.
+///
+/// [`ScheduledTask::StatPump`]: crate::scheduler::ScheduledTask::StatPump
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct StatPumpPending;

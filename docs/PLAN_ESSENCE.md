@@ -713,8 +713,6 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
   Parity gap: Java checks `isAffectedBySkillId` / `isNotAffectedBySkillId`
   once, at `onStart`, but passives here have no start event, so the gates are
   checked on every change (keeping Java's typo that loops the affected list).
-  `TriggerSkillByMaxHp` (one carrier, Grand Khavatari 45409) is still open for
-  the same reason: Java checks it once, 100 ms after the passive starts.
 - Done (`StatUp`): 908 skill and 50 augment-option effects add flat
   `STAT_STR` … `STAT_MEN` (one stat or a `,` list, `<mode>` ignored as in Java).
   `BaseStats` now keeps the composed values (template, hennas, armor sets),
@@ -726,6 +724,17 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
   stand unclamped. The Territory Benefaction skills leave the out-of-scope
   list. Still not ported: `ExSetStatusBonus` stat points (E9), and a class
   change does not recompose the template part (pre-existing).
+- Done (`TriggerSkillByStat`, `TriggerSkillByMaxHp`): a new delayed pass,
+  `stats::stat_pump`, stands in for `recalculateStats`' 50 ms task. Every
+  recompute path requests it (`with_stat_ctx`, `recalculate_player_stats`,
+  equip, henna, level change, enter-world), a pending mark folds repeat
+  requests into one, and the run pumps the started carriers. `ByStat` casts
+  its band's level unless that level is already up; the carrier's exit
+  (passive removed or buff ended) removes the skill. It reads the dist's
+  stats: the six base stats, max HP, P.Def and M.Def. Parity gap:
+  `ByMaxHp` is checked on every recompute, where Java checks it once, 100 ms
+  after the passive starts, because passives here have no start event.
+  `TriggerSkillByCombatPower` waits on Combat Power (its own milestone).
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

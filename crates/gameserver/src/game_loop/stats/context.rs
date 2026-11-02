@@ -90,26 +90,31 @@ pub(crate) fn with_stat_ctx<R>(
     object_id: i32,
     f: impl FnOnce(&mut StatCtx<'_>) -> R,
 ) -> Option<R> {
-    let World { objects, data, .. } = world;
-    let (player, mut base, mut mods, inventory, mut buffs, mut speeds, mut combat) = objects
-        .get_many_mut::<(
-            &Player,
-            &mut components::stats::BaseStats,
-            &mut components::stats::StatModifiers,
-            &Inventory,
-            &mut components::skills::Buffs,
-            &mut components::stats::Speeds,
-            &mut components::stats::CombatStats,
-        )>(&object_id)?;
-    let mut ctx = StatCtx {
-        data,
-        player,
-        base: &mut base,
-        mods: &mut mods,
-        inventory,
-        buffs: &mut buffs,
-        speeds: &mut speeds,
-        combat: &mut combat,
+    let out = {
+        let World { objects, data, .. } = world;
+        let (player, mut base, mut mods, inventory, mut buffs, mut speeds, mut combat) = objects
+            .get_many_mut::<(
+                &Player,
+                &mut components::stats::BaseStats,
+                &mut components::stats::StatModifiers,
+                &Inventory,
+                &mut components::skills::Buffs,
+                &mut components::stats::Speeds,
+                &mut components::stats::CombatStats,
+            )>(&object_id)?;
+        let mut ctx = StatCtx {
+            data,
+            player,
+            base: &mut base,
+            mods: &mut mods,
+            inventory,
+            buffs: &mut buffs,
+            speeds: &mut speeds,
+            combat: &mut combat,
+        };
+        f(&mut ctx)
     };
-    Some(f(&mut ctx))
+    // Every buff change ends a recompute: queue the delayed pumps.
+    super::stat_pump::request(world, object_id);
+    Some(out)
 }

@@ -488,6 +488,25 @@ pub enum SkillEffect {
         affected_by: Vec<i32>,
         not_affected_by: Vec<i32>,
     },
+    /// `TriggerSkillByStat` — a delayed pump: once the bearer's `(int)
+    /// stat` sits in `min..=max`, it casts `skill` (id, level, sub-level) on
+    /// itself unless that level is already up. Leaving the band removes
+    /// nothing; the carrier's exit removes `skill`. `stat` is one of the
+    /// `STAT_*` base stats, `MAX_HP`, `PHYSICAL_DEFENCE` or
+    /// `MAGICAL_DEFENCE` — all the dist names.
+    TriggerSkillByStat {
+        stat: crate::model::stats::Stat,
+        skill: (i32, i32, i32),
+        min: i32,
+        max: i32,
+    },
+    /// `TriggerSkillByMaxHp` — max HP in `from..=to` casts `skill` on the
+    /// bearer unless it is up; outside it, removes it.
+    TriggerSkillByMaxHp {
+        skill: (i32, i32),
+        from: i64,
+        to: i64,
+    },
     /// `TriggerSkillByAvoid` — fires when the bearer dodges an auto-attack
     /// (`OnCreatureAttackAvoid`). The target handler runs from the bearer's
     /// side with the attacker as the selection, and the *attacker* casts.
