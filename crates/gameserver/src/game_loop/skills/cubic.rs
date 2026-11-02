@@ -210,6 +210,31 @@ pub(crate) fn remove_cubic(world: &mut World, owner_oid: i32, cubic_id: i32) {
     broadcast_cubic_change(world, owner_oid);
 }
 
+/// `UnsummonCubic.instant` — a player's cubic `cubic_id`, or all of them at
+/// -1 (each `deactivate` re-sends the owner's info, and the -1 form once
+/// more after).
+pub(crate) fn unsummon_cubic(world: &mut World, owner_oid: i32, cubic_id: i32) {
+    if !world
+        .objects
+        .has_component::<crate::model::Player>(&owner_oid)
+    {
+        return;
+    }
+    let ids: Vec<i32> = world
+        .objects
+        .get_component::<Cubics>(&owner_oid)
+        .map(|c| c.0.iter().map(|c| c.id).collect())
+        .unwrap_or_default();
+    if cubic_id < 0 {
+        for id in ids {
+            remove_cubic(world, owner_oid, id);
+        }
+        broadcast_cubic_change(world, owner_oid);
+    } else if ids.contains(&cubic_id) {
+        remove_cubic(world, owner_oid, cubic_id);
+    }
+}
+
 /// Cubics do not survive their owner leaving the world (Java drops them in
 /// `deleteMe`); nothing persists them.
 pub(crate) fn on_owner_leave_world(world: &mut World, owner_oid: i32) {

@@ -97,6 +97,9 @@ pub struct Npc {
     /// count), waiting for a `Sweeper` cast. `None` until death rolls it (and
     /// again after `takeSweep` hands it out); `isSweepActive()` == `Some`.
     pub sweep_items: Option<Vec<(i32, i64)>>,
+    /// `Attackable._plundered` — `Plunder` rolled the sweep loot on the live
+    /// mob, so its death doesn't roll it again.
+    pub plundered: bool,
     /// Manor seed state (Java `Attackable._seed`/`_seederObjId`/`_seeded`/
     /// `_harvestItem`). `setSeeded(seed, player)` (the Seed item handler) sets
     /// `seed_id`/`seeder_object_id`; a successful `Sow` effect sets
@@ -360,6 +363,7 @@ impl Npc {
             decay_at_tick: 0,
             crest_clan_id: 0,
             sweep_items: None,
+            plundered: false,
             seed_id: 0,
             seeder_object_id: 0,
             seeded: false,

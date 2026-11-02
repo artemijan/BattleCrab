@@ -141,11 +141,12 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
         // the sweep loot (`DropType.SPOIL`), stashed on the corpse until a
         // `Sweeper` cast claims it. The level-gap gate uses the same main
         // damage dealer as the death drops (Java passes the same `player`).
+        // `isSpoiled() && !_plundered`: a plundered mob rolled its spoil
+        // while alive and keeps whatever Plunder left.
         let spoiled = world
             .objects
             .get_component::<crate::model::npc::Npc>(&npc_oid)
-            .map(|n| n.spoiler_object_id != 0)
-            .unwrap_or(false);
+            .is_some_and(|n| n.spoiler_object_id != 0 && !n.plundered);
         if spoiled {
             let sweep = roll_spoil_drops(world, &t, looter);
             if let Some(npc) = world
@@ -974,7 +975,11 @@ fn auto_loots(world: &World, item_id: i32, is_raid: bool) -> bool {
 /// the shared ungrouped pass, which is exactly what Java does: same loop, same
 /// occurrence budget and level-gap gate, with the `SPOIL` arm of
 /// `calculateUngroupedDrop` supplying the rates.
-fn roll_spoil_drops(world: &mut World, t: &NpcTemplate, killer_oid: i32) -> Vec<(i32, i64)> {
+pub(crate) fn roll_spoil_drops(
+    world: &mut World,
+    t: &NpcTemplate,
+    killer_oid: i32,
+) -> Vec<(i32, i64)> {
     if t.drop_list_spoil.is_empty() {
         return Vec::new();
     }

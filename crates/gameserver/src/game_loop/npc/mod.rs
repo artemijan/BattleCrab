@@ -523,6 +523,7 @@ fn spawn_npc_entity(
         decay_at_tick: 0,
         crest_clan_id,
         sweep_items: None,
+        plundered: false,
         seed_id: 0,
         seeder_object_id: 0,
         seeded: false,

@@ -448,6 +448,50 @@ mod dispel_by_category {
             "the debuff is stripped, the buff stays"
         );
     }
+
+    /// `StealAbnormal`: from another player only, the picked buff moves to
+    /// the caster with its remaining time, and an unstealable abnormal type
+    /// is picked but stays put.
+    #[test]
+    fn steal_abnormal_moves_the_buff_to_the_caster() {
+        let (mut world, _db_rx, _link_rx) = combat_test_world();
+        let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+        let _b_rx = ingame_caster(&mut world, 2, 3002, 50, 0);
+
+        let mut buff = base_skill(9001, "Regular Buff");
+        buff.abnormal_time = 600;
+        buff.effects = vec![stat_buff(Stat::MaxHp, 100.0)];
+        let mut stat_skill = base_skill(9002, "Stat Skill");
+        stat_skill.abnormal_type = "STAT_SKILL".into();
+        stat_skill.effects = vec![stat_buff(Stat::MaxMp, 100.0)];
+        let mut steal = base_skill(1440, "Soul Steal");
+        steal.target_type = TargetType::Target;
+        steal.magic_level = 40;
+        steal.effects = vec![SkillEffect::StealAbnormal {
+            slot: DispelSlot::Buff,
+            rate: 100,
+            max: 5,
+        }];
+        for s in [&buff, &stat_skill] {
+            world.data.skill_data.insert_for_test(s.clone());
+            effects::apply_continuous_effects(&mut world, 3002, 3002, s, None);
+        }
+        advance_ticks(&mut world, 100);
+
+        effects::apply_skill_effects(&mut world, 3001, 3002, &steal);
+        assert_eq!(live_buffs(&world, 3002), vec![9002]);
+        assert_eq!(live_buffs(&world, 3001), vec![9001]);
+        let expires = world.objects.get_component::<Buffs>(&3001).unwrap().0[0].expires_at_tick;
+        // 600 s less the 10 s that had run.
+        assert_eq!(
+            expires,
+            world.tick + 590 * crate::game_loop::time::TICKS_PER_SECOND
+        );
+
+        // Not from oneself.
+        effects::apply_skill_effects(&mut world, 3001, 3001, &steal);
+        assert_eq!(live_buffs(&world, 3001), vec![9001]);
+    }
 }
 
 /// The `RequestDispel` ex body after the sub-opcode: objectId, skillId,

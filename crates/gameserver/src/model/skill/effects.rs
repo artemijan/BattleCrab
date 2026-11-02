@@ -1476,6 +1476,14 @@ pub enum SkillEffect {
     /// caster owns (or is in the spoiler's looter party), hands out the loot
     /// rolled at death (`takeSweep`), solo or party-distributed. Instant.
     Sweeper,
+    /// `handlers/skill/effects/Plunder.java` — Spoil and Sweeper at once on
+    /// a live monster, behind `calcMagicSuccess`. Instant.
+    Plunder,
+    /// `handlers/skill/effects/UnsummonCubic.java` — deactivate the caster's
+    /// cubic `cubic_id`, or every cubic at -1.
+    UnsummonCubic {
+        cubic_id: i32,
+    },
     /// `handlers/effecthandlers/ConsumeBody.java` — decays the targeted corpse
     /// immediately (`Npc.endDecayTask`). Paired with `Sweeper` on skill 42 so
     /// the swept body vanishes at once. Instant.
@@ -1525,6 +1533,14 @@ pub enum SkillEffect {
     /// here too. `isIrreplacableBuff()`/hero/GM/static-skill exclusions
     /// aren't modeled, matching `DispelBySlotProbability`'s own precedent.
     DispelByCategory {
+        slot: DispelSlot,
+        rate: i32,
+        max: i32,
+    },
+    /// `handlers/skill/effects/StealAbnormal.java` — the
+    /// [`SkillEffect::DispelByCategory`] selection, moved onto the caster
+    /// rather than removed (Soul Steal, Buff Thief, Soul Snatch).
+    StealAbnormal {
         slot: DispelSlot,
         rate: i32,
         max: i32,

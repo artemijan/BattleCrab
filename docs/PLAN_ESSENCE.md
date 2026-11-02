@@ -884,6 +884,24 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     `TriggerSkillByStat` reads it too.
   - Unicorn's Training and Potential (88245, 88246) are player passives. Their
     `ServitorShare` never pumps, since `canPump` wants a summon.
+- Done (`Plunder`, `StealAbnormal`, `UnsummonCubic`):
+  - `Plunder` (Spoil Crush, Trophy Thief) is Spoil and Sweeper at once on a
+    live monster, behind Spoil's `calcMagicSuccess`. `setPlundered` rolls the
+    spoil table now and marks the mob, so its death rolls no second sweep.
+    Short of the slots or the weight, the loot stays on the mob with no
+    message. A spoiled mob answers "already robbed" (sm 3712). It shares
+    Spoil's success roll and Sweeper's capacity check and hand-out.
+  - `StealAbnormal` (Soul Steal, Buff Thief, Soul Snatch) works only on
+    another player. It takes `calcCancelStealEffects`' picks, now one helper
+    shared with `DispelByCategory`, and re-lands them on the caster with their
+    remaining time, without a landing roll. The `STAT_SKILL` family,
+    `CHANGEBODY` and `BUFF_SPECIAL_CLASS` are picked but stay put.
+  - The shared pick follows Java on `max`. It checks the count after adding,
+    so `max` 0 still takes one. A negative `max` throws in `new ArrayList`,
+    so the two `-1` talismans (3282, 3288) take nothing; the port's cast
+    turned `-1` into "no limit".
+  - `UnsummonCubic` drops one cubic, or every cubic at -1. The two cubic
+    buffs fire it from `<endEffects>` when they end.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

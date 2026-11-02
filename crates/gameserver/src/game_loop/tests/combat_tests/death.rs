@@ -466,23 +466,9 @@ fn dead_monster_decays_and_respawns() {
     );
 }
 
-/// Spoil → death → Sweeper end to end: casting Spoil marks the mob
-/// (`spoiler_object_id`), killing it rolls the `<spoil>` list into the corpse's
-/// sweep loot, and the Sweeper cast hands that loot to the caster and consumes
-/// the body (`ConsumeBody`). Drives the effect handlers directly (the cast
-/// pipeline's targeting gate is unit-tested separately in `resolve_cast_target`).
-#[test]
-fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
-    use crate::game_loop::npc;
-    use model::skill::Skill;
-    use model::skill::effects::SkillEffect;
-    use model::skill::target::TargetType;
-
-    let (mut world, _db_rx, _link_rx) = combat_test_world();
-    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-
-    // A spoil-only monster next to the caster: no death drops, one guaranteed
-    // spoil item (Charcoal 1871, chance 100%). Register the item + template.
+/// A spoil-only monster next to the caster: no death drops, one guaranteed
+/// spoil item (Charcoal 1871 ×3, chance 100%).
+fn charcoal_spoil_mob(world: &mut World) -> i32 {
     world
         .data
         .item_data
@@ -546,7 +532,26 @@ fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
     });
     world.data.npc_data.insert_for_test(t);
     let npc_oid = NPC_OID + 77;
-    add_test_npc(&mut world, npc_oid, 40777, "Monster", 5, 10, 0, 0);
+    add_test_npc(world, npc_oid, 40777, "Monster", 5, 10, 0, 0);
+    npc_oid
+}
+
+/// Spoil → death → Sweeper end to end: casting Spoil marks the mob
+/// (`spoiler_object_id`), killing it rolls the `<spoil>` list into the corpse's
+/// sweep loot, and the Sweeper cast hands that loot to the caster and consumes
+/// the body (`ConsumeBody`). Drives the effect handlers directly (the cast
+/// pipeline's targeting gate is unit-tested separately in `resolve_cast_target`).
+#[test]
+fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
+    use crate::game_loop::npc;
+    use model::skill::Skill;
+    use model::skill::effects::SkillEffect;
+    use model::skill::target::TargetType;
+
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+
+    let npc_oid = charcoal_spoil_mob(&mut world);
 
     // A skill carrying just the Spoil effect (magic level 10 ⇒ near-certain
     // land on a level-5 mob), and the Sweeper skill (Sweeper then ConsumeBody).
@@ -607,6 +612,66 @@ fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
     assert!(
         !world.objects.has_component::<model::npc::Npc>(&npc_oid),
         "ConsumeBody decayed the corpse immediately"
+    );
+}
+
+/// Plunder on a live mob: the spoil list rolls now and goes straight to the
+/// caster; the mob is marked spoiled, a second Plunder is refused, and its
+/// death rolls no second sweep.
+#[test]
+fn plunder_sweeps_a_live_mob_once() {
+    use crate::game_loop::npc;
+    use model::skill::Skill;
+    use model::skill::effects::SkillEffect;
+    use model::skill::target::TargetType;
+
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let npc_oid = charcoal_spoil_mob(&mut world);
+    let plunder = Skill {
+        id: 45281,
+        target_type: TargetType::EnemyOnly,
+        magic_level: 10,
+        effect_point: -1,
+        cast_range: 400,
+        effect_range: 400,
+        effects: vec![SkillEffect::Plunder],
+        ..Default::default()
+    };
+    let charcoal = |world: &World| {
+        world
+            .objects
+            .get_component::<Inventory>(&3001)
+            .unwrap()
+            .count_of(1871)
+    };
+
+    effects::apply_skill_effects(&mut world, 3001, npc_oid, &plunder);
+    assert_eq!(charcoal(&world), 3);
+    let mob = world
+        .objects
+        .get_component::<model::npc::Npc>(&npc_oid)
+        .unwrap();
+    assert_eq!((mob.spoiler_object_id, mob.plundered), (3001, true));
+    assert!(mob.sweep_items.is_none());
+
+    drain(&mut rx);
+    effects::apply_skill_effects(&mut world, 3001, npc_oid, &plunder);
+    assert_eq!(charcoal(&world), 3);
+    assert!(drain(&mut rx).iter().any(|p| {
+        p.first() == Some(&server_packets::opcodes::SYSTEM_MESSAGE)
+            && sm_id(p) == server_packets::sm_ids::THE_TARGET_HAS_BEEN_ALREADY_ROBBED
+    }));
+
+    npc::npc_do_die(&mut world, npc_oid, 3001);
+    assert!(
+        world
+            .objects
+            .get_component::<model::npc::Npc>(&npc_oid)
+            .unwrap()
+            .sweep_items
+            .is_none(),
+        "a plundered mob's death rolls no sweep"
     );
 }
 

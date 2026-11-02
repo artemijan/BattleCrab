@@ -939,6 +939,12 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::Sweeper => {
                 apply_sweeper(world, caster_oid, target_oid);
             }
+            SkillEffect::Plunder => {
+                gathering::apply_plunder(world, caster_oid, target_oid, skill);
+            }
+            SkillEffect::UnsummonCubic { cubic_id } => {
+                crate::game_loop::skills::cubic::unsummon_cubic(world, caster_oid, *cubic_id);
+            }
             SkillEffect::Sow => {
                 apply_sow(world, caster_oid, target_oid);
             }
@@ -976,6 +982,9 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::DispelBySlotProbability { dispel, rate } => instant::dispel_by_slot_probability(world, &ctx, skill, dispel, *rate),
             SkillEffect::DispelByCategory { slot, rate, max } => {
                 dispel_by_category(world, target_oid, skill, slot, *rate, *max);
+            }
+            SkillEffect::StealAbnormal { slot, rate, max } => {
+                dispel::steal_abnormal(world, caster_oid, target_oid, skill, slot, *rate, *max);
             }
             // The bot-report punishments (`BotReportTable.handleReport` casts
             // these on the reported character). Each is a Java `onStart` that

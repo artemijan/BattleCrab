@@ -91,6 +91,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             }
         }
         "SummonPet" => vec![skill::effects::SkillEffect::SummonPet],
+        "UnsummonCubic" => vec![skill::effects::SkillEffect::UnsummonCubic {
+            cubic_id: cx.int_param("cubicId", -1),
+        }],
         "SummonCubic" => vec![skill::effects::SkillEffect::SummonCubic {
             cubic_id: param("cubicId").unwrap_or(-1.0) as i32,
             cubic_level: param("cubicLvl").unwrap_or(0.0) as i32,
