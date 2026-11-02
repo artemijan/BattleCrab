@@ -449,6 +449,15 @@ pub enum Stat {
     /// (1368) and Expand Common Craft (1369) raise them.
     RecipeDwarven,
     RecipeCommon,
+    /// Java `Stat.CRAFT_RATE` / `CRAFTING_CRITICAL` — Master of Creation
+    /// (53002) and Critical Creation (53001). `RecipeItemMaker` adds the first
+    /// to the success roll and rolls the second for a doubled single
+    /// equipable; the recipe windows report both, capped at 100.
+    CraftRate,
+    CraftingCritical,
+    /// Java `Stat.HENNA_SLOTS_AVAILABLE` — `getAvailableHennaSlots()` reads it
+    /// over a base of 4. Expanded Potential of Dyes (45269) adds 1.
+    HennaSlotsAvailable,
     /// Java `Stat.PHYSICAL_ATTACK_RANGE` ("pAtkRange") — the melee/bow reach
     /// added on top of the equipped weapon's own range (`PRangeFinalizer`).
     /// Archery 431/Snipe 972 (`DIFF`, bow-conditioned) raise it; Long Shot 113

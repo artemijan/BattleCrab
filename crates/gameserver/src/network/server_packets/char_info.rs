@@ -286,7 +286,7 @@ pub fn ex_char_info(
         w.write_i16(id);
     }
     w.write_u8(if p.true_hero { 100 } else { 0 }); // Java isTrueHero (//settruehero)
-    w.write_u8(1); // hair accessory enabled
+    w.write_u8(crate::network::user_info::hair_accessory_enabled(v) as u8);
     w.write_u8(0); // used ability points
     w.write_i32(0); // nCursedWeaponClassId
     w.write_i32(v.afk_animation);

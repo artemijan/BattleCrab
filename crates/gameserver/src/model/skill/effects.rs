@@ -1539,6 +1539,9 @@ pub enum SkillEffect {
     /// `handlers/skill/effects/Plunder.java` — Spoil and Sweeper at once on
     /// a live monster, behind `calcMagicSuccess`. Instant.
     Plunder,
+    /// `handlers/skill/effects/HairAccessorySet.java` — Head Accessory Display
+    /// (17192): a live player shows or hides their head accessories. Instant.
+    HairAccessorySet,
     /// `handlers/skill/effects/Disarm.java` — a player's right-hand weapon
     /// comes off for the buff's length and goes back on after; `DISARMED`
     /// keeps them from equipping another.

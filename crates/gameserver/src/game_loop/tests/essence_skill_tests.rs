@@ -2589,3 +2589,64 @@ fn shadow_blast_sets_the_shadow_off() {
     );
     assert!(mob_hp(&world) < before);
 }
+
+/// The closing census pass: Expanded Potential of Dyes, Critical Creation
+/// and Master of Creation pump their stats, and My Teleport Extension (an
+/// instant on a passive) parses empty.
+#[test]
+fn the_craft_and_dye_passives_pump_their_stats() {
+    use crate::model::stats::Stat;
+    let stat_of = |id: i32, level: i32| -> Vec<(Stat, f64)> {
+        skill(id, level)
+            .effects
+            .iter()
+            .filter_map(|e| match e {
+                SkillEffect::StatModifier(m) => Some((m.stat, m.amount)),
+                _ => None,
+            })
+            .collect()
+    };
+    assert_eq!(stat_of(45269, 1), [(Stat::HennaSlotsAvailable, 1.0)]);
+    assert_eq!(stat_of(53001, 3), [(Stat::CraftingCritical, 10.0)]);
+    assert_eq!(stat_of(53002, 2), [(Stat::CraftRate, 10.0)]);
+    assert!(skill(45473, 1).effects.is_empty());
+}
+
+/// Head Accessory Display (17192) flips the accessory between shown and
+/// hidden, says which, and the UserInfo byte follows.
+#[test]
+fn head_accessory_display_toggles_the_accessory() {
+    use crate::model::components::player::{HAIR_ACCESSORY_ENABLED, PlayerVariables};
+    let (mut world, mut rx) = world();
+    let display = skill(17192, 1);
+    assert!(
+        display
+            .effects
+            .iter()
+            .any(|e| matches!(e, SkillEffect::HairAccessorySet))
+    );
+    let shown = |world: &World| {
+        world
+            .objects
+            .get_component::<PlayerVariables>(&PLAYER)
+            .is_none_or(|v| v.get_bool(HAIR_ACCESSORY_ENABLED, true))
+    };
+    assert!(shown(&world));
+
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &display);
+    assert!(!shown(&world));
+    let out = drain(&mut rx);
+    assert!(has_sm(
+        &out,
+        server_packets::sm_ids::HEAD_ACCESSORIES_ARE_NO_LONGER_SHOWN
+    ));
+    let view = crate::model::PlayerView::of_world(&world, PLAYER).expect("view");
+    assert!(!crate::network::user_info::hair_accessory_enabled(&view));
+
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &display);
+    assert!(shown(&world));
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::HEAD_ACCESSORIES_ARE_VISIBLE_FROM_NOW_ON
+    ));
+}

@@ -719,6 +719,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     session.send(crate::game_loop::character::henna::henna_info_packet(
         &world.data,
         crate::game_loop::helpers::class_level(world, player.class_id),
+        crate::game_loop::character::henna::available_slots_for(Some(view.mods)),
         &bundle.henna,
     ));
     // Clan skills aren't applied yet (the clan login hook runs after the player

@@ -152,6 +152,11 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "Faceoff" => vec![skill::effects::SkillEffect::Faceoff],
         "ServitorShareSkills" => vec![skill::effects::SkillEffect::ServitorShareSkills],
         "Disarm" => vec![skill::effects::SkillEffect::Disarm],
+        "HairAccessorySet" => vec![skill::effects::SkillEffect::HairAccessorySet],
+        // `AddTeleportBookmarkSlot` is instant, and its one carrier, My
+        // Teleport Extension (45473), is a passive: Java never runs a
+        // passive's instant effects, so it never fires.
+        "AddTeleportBookmarkSlot" => Vec::new(),
         "DisarmShield" => vec![skill::effects::SkillEffect::DisarmShield {
             chance: cx.int_param("chance", 100),
         }],

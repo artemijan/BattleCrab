@@ -9,10 +9,10 @@
 //! success, reward or send the failure message. `StoreRecipeShopList = False`,
 //! so manufacture stores are transient (no persistence).
 //!
-//! Deferred (identity in the ported set): `Stat.CRAFT_RATE` (success bonus),
-//! `Stat.CRAFTING_CRITICAL` (double-output crit) — no item/skill grants either,
-//! so they stay `+0`. `Stat.RECIPE_DWARVEN/COMMON` (Expand Dwarven/Common
-//! Craft, G19 `EnlargeSlot`) *is* wired — see `learn_recipe`'s limit lookup.
+//! `Stat.CRAFT_RATE` adds to the success roll and `Stat.CRAFTING_CRITICAL`
+//! doubles a single equipable, both the crafter's (see [`craft_rates`]).
+//! `Stat.RECIPE_DWARVEN/COMMON` (Expand Dwarven/Common Craft, G19
+//! `EnlargeSlot`) — see `learn_recipe`'s limit lookup.
 
 use crate::data::item_data::ADENA_ID;
 use crate::data::recipe_data::RecipeList;
@@ -282,7 +282,14 @@ pub(crate) fn handle_make_info(world: &mut World, client_id: u32, id: i32) {
     send_to_client(
         world,
         client_id,
-        sp::recipe_item_make_info(id, is_dwarven, cur_mp, max_mp, true),
+        sp::recipe_item_make_info(
+            id,
+            is_dwarven,
+            cur_mp,
+            max_mp,
+            true,
+            craft_rates(world, oid),
+        ),
     );
 }
 
@@ -484,8 +491,18 @@ pub(crate) fn open_sell_list(world: &mut World, client_id: u32, buyer: i32, manu
             max_mp,
             inventory::adena(world, buyer),
             &store,
+            craft_rates(world, manufacturer),
         ),
     );
+}
+
+/// The crafter's `(CRAFT_RATE, CRAFTING_CRITICAL)`, both over a base of 0, for
+/// the rolls and the recipe windows.
+fn craft_rates(world: &World, oid: i32) -> (f64, f64) {
+    (
+        crate::game_loop::helpers::stat_value(world, oid, Stat::CraftRate, 0.0),
+        crate::game_loop::helpers::stat_value(world, oid, Stat::CraftingCritical, 0.0),
+    )
 }
 
 /// `(curMp as int, maxMp)` — the crafter's MP gauge, as every recipe packet in
@@ -519,7 +536,13 @@ pub(crate) fn handle_shop_make_info(
     send_to_client(
         world,
         client_id,
-        sp::recipe_shop_item_info(shop_oid, recipe_id, cur_mp, max_mp),
+        sp::recipe_shop_item_info(
+            shop_oid,
+            recipe_id,
+            cur_mp,
+            max_mp,
+            craft_rates(world, shop_oid),
+        ),
     );
 }
 
@@ -982,8 +1005,9 @@ fn settle_and_reward(
         }
     }
 
-    // Roll success (`Rnd.get(100) < successRate`, `CRAFT_RATE` = 0 here).
-    let success = world.roll(100) < recipe.success_rate;
+    // `Rnd.get(100) < successRate + CRAFT_RATE`, the crafter's.
+    let success =
+        f64::from(world.roll(100)) < f64::from(recipe.success_rate) + craft_rates(world, crafter).0;
     if success {
         reward(world, crafter, customer, customer_client, recipe, price);
     } else if crafter != customer {
@@ -1054,6 +1078,18 @@ fn reward(
     }
 
     inventory::add_inventory_item(world, customer, item_id, count as i64);
+    // A single equipable comes out twice on a `CRAFTING_CRITICAL` roll, with
+    // no message of its own.
+    if count == 1
+        && world
+            .data
+            .item_data
+            .get(item_id)
+            .is_some_and(|t| t.is_equipable())
+        && f64::from(world.roll(100)) < craft_rates(world, crafter).1
+    {
+        inventory::add_inventory_item(world, customer, item_id, count as i64);
+    }
     // `rewardPlayer`'s ALT_GAME_CREATION tail: the crafter earns XP/SP scaled
     // by the recipe level, the rare production, and the creation-speed knobs.
     if world.cfg.character.alt_game_creation {
@@ -1085,10 +1121,6 @@ fn reward(
             crate::game_loop::death::add_exp_and_sp(world, crafter, exp, sp, false);
         }
     }
-    // `Stat.CRAFTING_CRITICAL` (double output) is not modelled. Not a
-    // deferral: nothing in `dist/game/data/stats` grants the stat, so the roll
-    // would always be against zero.
-
     // Cross-player profit/receipt messages (manufacture only).
     if crafter != customer {
         let crafter_name = player_name_or_empty(world, crafter);
@@ -1185,14 +1217,27 @@ fn update_make_info(
         send_to_client(
             world,
             customer_client,
-            sp::recipe_item_make_info(recipe_id, is_dwarven, cur_mp, max_mp, success),
+            sp::recipe_item_make_info(
+                recipe_id,
+                is_dwarven,
+                cur_mp,
+                max_mp,
+                success,
+                craft_rates(world, customer),
+            ),
         );
     } else {
         let (cur_mp, max_mp) = mp_gauge(world, crafter);
         send_to_client(
             world,
             customer_client,
-            sp::recipe_shop_item_info(crafter, recipe_id, cur_mp, max_mp),
+            sp::recipe_shop_item_info(
+                crafter,
+                recipe_id,
+                cur_mp,
+                max_mp,
+                craft_rates(world, crafter),
+            ),
         );
     }
 }

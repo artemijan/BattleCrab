@@ -1071,6 +1071,28 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
   - Not modelled: the summon animation, the owner's PvP flag and team on
     the shadow, and the "has received damage" line, which nothing can
     trigger while it can't be targeted.
+- Done (census re-denominated; crafting, dye-slot and accessory effects):
+  - `coverage_census` runs again, on the Essence dataset: 1369 learnable
+    and 4360 reachable skill ids. `only_the_recorded_gap_is_reachable_from_a_skill_tree`
+    is back on as well. Two `TODO(salvation)` markers are gone.
+  - What is left on learnable skills is recorded in
+    `RECORDED_OUT_OF_SCOPE`: `OpSweeper` (42, as before),
+    `TriggerSkillByCombatPower` (11 skills, waits on Combat Power),
+    `ElixirUsageLimit` (45471, the E9 stat points) and `MagicLampExpRate`
+    (45408, the E11 magic lamp).
+  - `CraftRate`/`CraftingCritical` (Master of Creation 53002, Critical
+    Creation 53001) are stats now. The crafter's `CRAFT_RATE` adds to the
+    success roll, a `CRAFTING_CRITICAL` roll gives a single equipable
+    twice, and the three recipe windows report both (capped at 100).
+  - `NewHennaSlot` (Expanded Potential of Dyes 45269) is
+    `HENNA_SLOTS_AVAILABLE` over a base of 4, read by the empty-slot count,
+    `HennaInfo`, `NewHennaList` and the draw. Java's slot array holds
+    four, so a fifth slot it allows throws; here that draw is refused.
+  - `HairAccessorySet` (Head Accessory Display 17192) flips
+    `HAIR_ACCESSORY_ENABLED`, broadcasts and says which way it went.
+    `UserInfo` and `ExCharInfo` read the variable instead of writing 1.
+  - `AddTeleportBookmarkSlot` parses empty: its one carrier (45473) is a
+    passive, and Java never runs a passive's instant effects.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

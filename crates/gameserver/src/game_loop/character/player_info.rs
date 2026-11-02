@@ -143,6 +143,49 @@ pub(crate) fn send_user_info(world: &World, object_id: i32) {
     }
 }
 
+/// `HairAccessorySet.instant`: between live players, flip the effected's
+/// `HAIR_ACCESSORY_ENABLED` (absent = shown), broadcast the new look and say
+/// which way it went.
+pub(crate) fn toggle_hair_accessory(world: &mut World, effector: i32, effected: i32) {
+    use crate::model::components::player::{HAIR_ACCESSORY_ENABLED, PlayerVariables};
+    if !world
+        .objects
+        .has_component::<crate::model::Player>(&effector)
+        || !world
+            .objects
+            .has_component::<crate::model::Player>(&effected)
+        || crate::game_loop::helpers::is_alike_dead(world, effected)
+    {
+        return;
+    }
+    if !world.objects.has_component::<PlayerVariables>(&effected) {
+        world
+            .objects
+            .add_components(&effected, PlayerVariables::default());
+    }
+    let Some(enabled) = world
+        .objects
+        .get_component_mut::<PlayerVariables>(&effected)
+        .map(|vars| {
+            let enabled = !vars.get_bool(HAIR_ACCESSORY_ENABLED, true);
+            vars.set(HAIR_ACCESSORY_ENABLED, enabled);
+            enabled
+        })
+    else {
+        return;
+    };
+    broadcast_user_info(world, effected);
+    crate::game_loop::helpers::send_sm_bare_to_player(
+        world,
+        effected,
+        if enabled {
+            server_packets::sm_ids::HEAD_ACCESSORIES_ARE_VISIBLE_FROM_NOW_ON
+        } else {
+            server_packets::sm_ids::HEAD_ACCESSORIES_ARE_NO_LONGER_SHOWN
+        },
+    );
+}
+
 /// `Player.broadcastUserInfo()` — fresh `UserInfo` to self, and Java's
 /// **coalesced** `CharInfo` to everyone who can see them:
 /// `broadcastCharInfo` never sends inline, it schedules

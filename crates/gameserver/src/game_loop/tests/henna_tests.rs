@@ -487,3 +487,66 @@ fn dye_previews_use_the_previewed_dye() {
         server_packets::opcodes::HENNA_UNEQUIP_INFO
     ));
 }
+
+/// `HENNA_SLOTS_AVAILABLE` +1 (Expanded Potential of Dyes, 45269) past the
+/// first class: four worn dyes still leave one empty slot, HennaInfo writes
+/// `3 - 1`, NewHennaList unlocks the fourth row, and the fifth slot, which
+/// Java's four-slot array throws on, is refused.
+#[test]
+fn an_extra_henna_slot_opens_a_fifth_that_cannot_be_drawn() {
+    use crate::model::components::stats::StatModifiers;
+    use crate::model::stats::Stat;
+    use commons::network::PacketReader;
+
+    let (mut world, ..) = cast_test_world();
+    install(&mut world);
+    world
+        .data
+        .categories
+        .insert_for_test("THIRD_CLASS_GROUP", &[0]);
+    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    give_dyes_and_adena(&mut world);
+    world
+        .objects
+        .add_components(&3001, HennaSlots([Some(DYE_ID); 4]));
+    world
+        .objects
+        .get_component_mut::<StatModifiers>(&3001)
+        .unwrap()
+        .add
+        .insert(Stat::HennaSlotsAvailable, 1.0);
+    drain(&mut rx);
+
+    henna::send_henna_info(&world, 1, 3001);
+    henna::handle_new_henna_list(&mut world, 1);
+    let out = drain(&mut rx);
+    let info = out
+        .iter()
+        .find(|p| p[0] == server_packets::opcodes::HENNA_INFO)
+        .expect("HennaInfo");
+    let mut r = PacketReader::new(&info[1..]);
+    r.read_bytes(8 * 2);
+    assert_eq!(r.read_i32(), Some(2), "3 - 1 empty slot");
+    let list = out
+        .iter()
+        .find(|p| is_ex(p, server_packets::opcodes::EX_NEW_HENNA_LIST))
+        .expect("NewHennaList");
+    let mut r = PacketReader::new(&list[3..]);
+    r.read_bytes(1 + 2 * 4 + 4);
+    assert_eq!(r.read_i32(), Some(4));
+    let mut locks = Vec::new();
+    for _ in 0..4 {
+        r.read_bytes(8);
+        locks.push(r.read_u8().unwrap());
+        r.read_bytes(2 + 4 + 2 * 4);
+    }
+    assert_eq!(locks, vec![1, 1, 1, 1], "no row is the fifth");
+
+    equip(&mut world, 5, ADENA_ID);
+    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    assert_eq!(inv.count_of(DYE_ITEM), 5, "nothing spent");
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::YOU_CANNOT_MAKE_A_PATTERN
+    ));
+}

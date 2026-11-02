@@ -231,6 +231,11 @@ pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
     // `WeightLimit` (Weight Limit 150, Quiver of Holding 418, Super Haste 7029)
     // and `WeightPenalty` (Decrease Weight 1257, Master's Blessing 7049).
     ("WeightLimit", Stat::WeightLimit),
+    // `AbstractStatAddEffect`s: crafting (`game_loop::commerce::crafting`) and
+    // the dye slots (`game_loop::character::henna`).
+    ("CraftRate", Stat::CraftRate),
+    ("CraftingCritical", Stat::CraftingCritical),
+    ("NewHennaSlot", Stat::HennaSlotsAvailable),
     ("WeightPenalty", Stat::WeightPenalty),
     ("PhysicalAbnormalResist", Stat::AbnormalResistPhysical),
     ("MagicalAbnormalResist", Stat::AbnormalResistMagical),
@@ -408,6 +413,63 @@ pub const RECORDED_OUT_OF_SCOPE: &[(i32, &str)] = &[
     // time, with the right per-corpse messages. Gating the cast on it too
     // would double every one of them.
     (42, "OpSweeper: Sweeper — enforced at apply time instead"),
+    // `TriggerSkillByCombatPower` reads the Combat Power score, a milestone of
+    // its own (PLAN_ESSENCE E7).
+    (
+        45432,
+        "TriggerSkillByCombatPower: Saint's Burst: Shining Wave — waits on Combat Power",
+    ),
+    (
+        87119,
+        "TriggerSkillByCombatPower: Music Mastery — waits on Combat Power",
+    ),
+    (
+        87124,
+        "TriggerSkillByCombatPower: Dance Mastery — waits on Combat Power",
+    ),
+    (
+        87883,
+        "TriggerSkillByCombatPower: Destiny — waits on Combat Power",
+    ),
+    (
+        88040,
+        "TriggerSkillByCombatPower: Templar's Power — waits on Combat Power",
+    ),
+    (
+        88044,
+        "TriggerSkillByCombatPower: Templar's Power — waits on Combat Power",
+    ),
+    (
+        88247,
+        "TriggerSkillByCombatPower: Unicorn's Friendship — waits on Combat Power",
+    ),
+    (
+        88574,
+        "TriggerSkillByCombatPower: Strong Vine Robes — waits on Combat Power",
+    ),
+    (
+        88598,
+        "TriggerSkillByCombatPower: Eternal Bloom — waits on Combat Power",
+    ),
+    (
+        88605,
+        "TriggerSkillByCombatPower: Dagger and Rose — waits on Combat Power",
+    ),
+    (
+        89180,
+        "TriggerSkillByCombatPower: Fundamental Teaching — waits on Combat Power",
+    ),
+    // `ElixirUsageLimit` — its only reader is `ExSetStatusBonus`, the stat
+    // points (E9).
+    (
+        45471,
+        "ElixirUsageLimit: Glorious Warrior: Elixir Upgrade — stat points are E9",
+    ),
+    // `MagicLampExpRate` — the magic lamp (E11).
+    (
+        45408,
+        "MagicLampExpRate: Blessed by Sayha — the magic lamp is E11",
+    ),
 ];
 
 /// `StatUp`'s `<stat>`: one name or a `,` list, each Java's
@@ -430,7 +492,7 @@ pub(crate) fn stat_up_stats(names: &str) -> Option<Vec<crate::model::stats::Stat
 }
 
 /// The recorded reason skill `id` is out of scope, if it is on
-/// [`RECORDED_OUT_OF_SCOPE`]. A linear scan over ten entries, called once per
+/// [`RECORDED_OUT_OF_SCOPE`]. A linear scan over fourteen entries, called once per
 /// learnable carrier of a reachable gap at boot.
 pub fn recorded_reason(id: i32) -> Option<&'static str> {
     RECORDED_OUT_OF_SCOPE

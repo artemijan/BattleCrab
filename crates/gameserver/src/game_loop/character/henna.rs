@@ -21,20 +21,32 @@ use crate::game_loop::helpers::{
 use crate::model::Player;
 use crate::model::components;
 use crate::model::components::skills::{HENNA_SLOT_COUNT, HennaSlots, SkillBook};
+use crate::model::components::stats::StatModifiers;
 use crate::model::inventory::Inventory;
+use crate::model::stats::Stat;
 use crate::network::server_packets::{self as sp, HENNA_STAT_ORDER, SmParam, StatPreview, sm_ids};
 use crate::world::World;
 
 /// `Player.getAvailableHennaSlots`: the `HENNA_SLOTS_AVAILABLE` stat over a
-/// base of 4. Nothing on this dist modifies that stat.
-const AVAILABLE_HENNA_SLOTS: i32 = HENNA_SLOT_COUNT as i32;
+/// base of 4. Expanded Potential of Dyes (45269) makes it 5, one more than
+/// Java's slot array holds.
+pub(crate) fn available_slots_for(mods: Option<&StatModifiers>) -> i32 {
+    let base = HENNA_SLOT_COUNT as f64;
+    mods.map_or(base, |m| {
+        crate::model::stat_finalize::finalize(m, Stat::HennaSlotsAvailable, base)
+    }) as i32
+}
+
+fn available_slots(world: &World, oid: i32) -> i32 {
+    available_slots_for(world.objects.get_component::<StatModifiers>(&oid))
+}
 
 /// `Player.getHennaEmptySlots`: 2 slots at class level 1, every available slot
 /// past it, 0 at base class — minus the worn dyes.
-fn empty_slots_for(class_level: i32, slots: &HennaSlots) -> i32 {
+fn empty_slots_for(class_level: i32, available: i32, slots: &HennaSlots) -> i32 {
     let total = match class_level {
         1 => 2,
-        n if n > 1 => AVAILABLE_HENNA_SLOTS,
+        n if n > 1 => available,
         _ => 0,
     };
     (total - slots.worn() as i32).max(0)
@@ -91,7 +103,7 @@ pub(crate) fn handle_new_henna_list(world: &mut World, client_id: u32) {
     send(
         world,
         client_id,
-        sp::new_henna_list(0, &slots.0, AVAILABLE_HENNA_SLOTS),
+        sp::new_henna_list(0, &slots.0, available_slots(world, oid)),
     );
 }
 
@@ -193,7 +205,12 @@ pub(crate) fn handle_new_henna_equip(
         return;
     };
     let wire_slot = slot as u8;
-    if empty_slots_for(class_level_of(world, oid), &slots_of(world, oid)) == 0 {
+    if empty_slots_for(
+        class_level_of(world, oid),
+        available_slots(world, oid),
+        &slots_of(world, oid),
+    ) == 0
+    {
         send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_MAKE_A_PATTERN);
         send_action_failed(world, client_id);
         return;
@@ -312,22 +329,23 @@ pub(crate) fn handle_new_henna_unequip(
 
 /// `Player.addHenna(slotId, henna)`: fill an empty slot, recompute, grant the
 /// dye's skills above the level already held. Java indexes the slot array
-/// unchecked; a slot below 1 is refused here.
+/// unchecked; a slot below 1 is refused here, and so is a fifth slot that
+/// `getAvailableHennaSlots` allows but the four-slot array throws on.
 fn add_henna(
     world: &mut World,
     oid: i32,
     slot: i32,
     henna: &crate::data::henna_data::Henna,
 ) -> bool {
-    if !(1..=AVAILABLE_HENNA_SLOTS).contains(&slot) {
+    if !(1..=available_slots(world, oid)).contains(&slot) {
         return false;
     }
     let filled = world
         .objects
         .get_component_mut::<HennaSlots>(&oid)
         .is_some_and(|h| {
-            let cell = &mut h.0[(slot - 1) as usize];
-            cell.is_none() && cell.replace(henna.dye_id).is_none()
+            h.0.get_mut((slot - 1) as usize)
+                .is_some_and(|cell| cell.is_none() && cell.replace(henna.dye_id).is_none())
         });
     if !filled {
         return false;
@@ -386,6 +404,7 @@ fn remove_henna(world: &mut World, oid: i32, slot: i32, restore_dye: bool) -> bo
 pub(crate) fn henna_info_packet(
     data: &crate::data::GameData,
     class_level: i32,
+    available: i32,
     slots: &HennaSlots,
 ) -> Vec<u8> {
     let sums = data.hennas.stat_sums(&slots.0);
@@ -403,7 +422,11 @@ pub(crate) fn henna_info_packet(
         .collect();
     // Java writes `3 - getHennaEmptySlots()`, which goes negative once the
     // fourth slot is open and empty.
-    sp::henna_info(wire, 3 - empty_slots_for(class_level, slots), &dyes)
+    sp::henna_info(
+        wire,
+        3 - empty_slots_for(class_level, available, slots),
+        &dyes,
+    )
 }
 
 /// `HennaInfo` — the worn-dye panel (the enter-world copy goes out through
@@ -412,6 +435,7 @@ pub(crate) fn send_henna_info(world: &World, client_id: u32, oid: i32) {
     let pkt = henna_info_packet(
         &world.data,
         class_level_of(world, oid),
+        available_slots(world, oid),
         &slots_of(world, oid),
     );
     send(world, client_id, pkt);

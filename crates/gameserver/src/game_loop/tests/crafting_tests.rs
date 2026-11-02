@@ -709,3 +709,74 @@ fn the_manufacture_back_button_needs_a_targeted_player() {
         "the click is answered"
     );
 }
+
+fn add_stat(world: &mut World, oid: i32, stat: crate::model::stats::Stat, v: f64) {
+    world
+        .objects
+        .get_component_mut::<crate::model::components::stats::StatModifiers>(&oid)
+        .unwrap()
+        .add
+        .insert(stat, v);
+}
+
+/// `CRAFT_RATE` (Master of Creation, 53002) adds to the success roll, and the
+/// make window reports it.
+#[test]
+fn craft_rate_lifts_the_success_roll() {
+    use crate::model::stats::Stat;
+    let (mut world, ..) = cast_test_world();
+    install_fixtures(&mut world);
+    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    learn_skill(&mut world, 3001, 172);
+    world
+        .objects
+        .get_component_mut::<RecipeBook>(&3001)
+        .unwrap()
+        .dwarven
+        .push(RECIPE_LIST_FAIL);
+    give_item(&mut world, 3001, 9001, MATERIAL, 10);
+    add_stat(&mut world, 3001, Stat::CraftRate, 20.0);
+    // Success at 19 < 0 + 20, then the critical roll (no stat) misses.
+    world.force_rolls([19, 0]);
+    drain(&mut rx);
+
+    crafting::handle_make_self(&mut world, 1, RECIPE_LIST_FAIL);
+
+    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    assert_eq!(inv.count_of(PRODUCT), 1, "the 0 % recipe came out");
+    let out = drain(&mut rx);
+    let info = out
+        .iter()
+        .find(|p| p[0] == server_packets::opcodes::RECIPE_ITEM_MAKE_INFO)
+        .expect("RecipeItemMakeInfo");
+    // id, book, MP, max MP, success, offering byte, offering adena.
+    let rates = &info[1 + 4 * 5 + 1 + 8..];
+    assert_eq!(f64::from_le_bytes(rates[..8].try_into().unwrap()), 20.0);
+    assert_eq!(rates[8], 0, "no critical");
+}
+
+/// `CRAFTING_CRITICAL` (Critical Creation, 53001) doubles a single
+/// equipable on its roll.
+#[test]
+fn crafting_critical_doubles_a_single_equipable() {
+    use crate::model::stats::Stat;
+    let (mut world, ..) = cast_test_world();
+    install_fixtures(&mut world);
+    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    learn_skill(&mut world, 3001, 172);
+    world
+        .objects
+        .get_component_mut::<RecipeBook>(&3001)
+        .unwrap()
+        .dwarven
+        .push(RECIPE_LIST);
+    give_item(&mut world, 3001, 9001, MATERIAL, 10);
+    add_stat(&mut world, 3001, Stat::CraftingCritical, 10.0);
+    world.force_rolls([0, 9]);
+    drain(&mut rx);
+
+    crafting::handle_make_self(&mut world, 1, RECIPE_LIST);
+
+    let inv = world.objects.get_component::<Inventory>(&3001).unwrap();
+    assert_eq!(inv.count_of(PRODUCT), 2, "the critical doubled it");
+}

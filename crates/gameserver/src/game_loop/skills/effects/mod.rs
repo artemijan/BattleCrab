@@ -1008,6 +1008,11 @@ pub(crate) fn apply_skill_effects(
                     crate::game_loop::items::disarm_shield(world, target_oid);
                 }
             }
+            SkillEffect::HairAccessorySet => {
+                crate::game_loop::character::player_info::toggle_hair_accessory(
+                    world, caster_oid, target_oid,
+                );
+            }
             // Continuous (`continuous`, `ticks`).
             SkillEffect::Disarm | SkillEffect::CpHealOverTime { .. } => {}
             // Listeners: found on the bearer when the event comes

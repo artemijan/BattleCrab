@@ -61,11 +61,22 @@ fn affected(map: &GapMap, scope: &BTreeSet<i32>) -> BTreeSet<i32> {
 }
 
 /// `<effect>` names with at least one **learnable** skill behind them —
-/// the work list, worst first. Category totals: 121 name(s), 9 learnable
-/// skill(s) affected, 876 reachable — the live figures the tuple below
-/// asserts. (This header had drifted to 143/10/1167, the totals from before
-/// the S6 and S9 passes; it is a comment, so nothing failed when it went
-/// stale.)
+/// the work list, worst first. Category totals: 65 name(s), 13 learnable
+/// skill(s) affected, 289 reachable — the live figures the tuple below
+/// asserts.
+///
+/// **Re-denominated on the Essence datapack (E7).** 1369 learnable ids and
+/// 4360 reachable, against Interlude's 758 and 10704. E7 opened at 148 names
+/// over 322 learnable skills; the effect batches took it to 70 names over 18,
+/// and the closing pass to 65: `CraftRate`, `CraftingCritical` and
+/// `NewHennaSlot` gained their stats and readers, `HairAccessorySet` its
+/// toggle, and `AddTeleportBookmarkSlot` parses empty (an instant on a
+/// passive, which Java never runs). What is left is recorded in
+/// `skill_data::RECORDED_OUT_OF_SCOPE`: `TriggerSkillByCombatPower` (11)
+/// waits on Combat Power, `ElixirUsageLimit` on the E9 stat points and
+/// `MagicLampExpRate` on the E11 magic lamp.
+///
+/// The Interlude history below is kept as it was written.
 ///
 /// 216 → 214 at G34 S2: `PhysicalAbnormalResist`/`MagicalAbnormalResist`
 /// joined `EFFECT_REGISTRY` once `Formulas.getAbnormalResist` had a
@@ -182,16 +193,21 @@ fn affected(map: &GapMap, scope: &BTreeSet<i32>) -> BTreeSet<i32> {
 /// of Escape: Clan Hall/Castle and their blessed twins — but `FORTRESS` still
 /// drops on purpose. There is no fortress system to teleport to, and letting
 /// it fall back to town would hide that behind a plausible-looking result.
-const EFFECTS: &[(&str, usize)] = &[("StatUp", 9)];
+const EFFECTS: &[(&str, usize)] = &[
+    ("TriggerSkillByCombatPower", 11),
+    ("ElixirUsageLimit", 1),
+    ("MagicLampExpRate", 1),
+];
 
 /// `<effect-scope>` names with at least one **learnable** skill behind them —
-/// the work list, worst first. Category totals: 5 name(s), 1 learnable
-/// skill(s) affected, 10 reachable.
+/// the work list, worst first. Category totals: 4 name(s), 0 learnable
+/// skill(s) affected, 3 reachable.
 const EFFECT_SCOPES: &[(&str, usize)] = &[];
 
 /// `<condition>` names with at least one **learnable** skill behind them —
-/// the work list, worst first. Category totals: 1 name(s), 1 learnable
-/// skill(s) affected, 1 reachable.
+/// the work list, worst first. Category totals: 3 name(s), 1 learnable
+/// skill(s) affected, 3 reachable (Essence: `OpSweeper`, and `CanTakeFort`
+/// for the E10 orc fortress).
 ///
 /// **G34 S1 took this from 111 names / 215 learnable skills down to this.**
 /// The single learnable hold-out is `OpSweeper`, left out on purpose: Java's
@@ -247,7 +263,6 @@ const OPERATE_TYPES: &[(&str, usize)] = &[];
 /// write*: read which names appeared or vanished before touching a
 /// constant. Adding a datapack file can enable unrelated content in it.
 #[test]
-#[ignore = "TODO(salvation): S7 — every count here is the Interlude datapack's; Salvation's trees learn 1889 skill ids against ~95 unhandled effect names, rebaselined when S7 ports the effect layer"]
 fn datapack_skill_coverage_census() {
     let sd = SkillData::load_from(DIST);
     let gaps = sd.gaps();
@@ -258,12 +273,12 @@ fn datapack_skill_coverage_census() {
     // so a change here explains changes everywhere else.
     assert_eq!(
         learn.len(),
-        758,
+        1369,
         "learnable skill ids in data/stats/players/skillTrees/** — the ranking denominator"
     );
     assert_eq!(
         reach.len(),
-        10704,
+        4360,
         "skill ids the datapack references at all (learnable + npc + item + pet)"
     );
 
@@ -272,9 +287,9 @@ fn datapack_skill_coverage_census() {
         // (Porta 20213 / skill 4161) and the player prompt (Summon Friend
         // 1403 and its siblings) — so counting it as handled no longer
         // overstates anything. It did until 2026-08-06.
-        ("effect", &gaps.effects, EFFECTS, 121, 9, 876),
-        ("effect-scope", &gaps.effect_scopes, EFFECT_SCOPES, 2, 0, 1),
-        ("condition", &gaps.conditions, CONDITIONS, 1, 1, 1),
+        ("effect", &gaps.effects, EFFECTS, 65, 13, 289),
+        ("effect-scope", &gaps.effect_scopes, EFFECT_SCOPES, 4, 0, 3),
+        ("condition", &gaps.conditions, CONDITIONS, 3, 1, 3),
         ("targetType", &gaps.target_types, TARGET_TYPES, 0, 0, 0),
         ("affectScope", &gaps.affect_scopes, AFFECT_SCOPES, 0, 0, 0),
         (
@@ -481,7 +496,7 @@ fn deferral_markers_match_the_recorded_inventory() {
     // `essence` marks what the Salvation → Essence move left on the Salvation
     // behaviour over Essence data, until the milestone that ports it
     // (docs/PLAN_ESSENCE.md).
-    let expected: &[(&str, usize)] = &[("antharas-cc", 1), ("salvation", 3)];
+    let expected: &[(&str, usize)] = &[("antharas-cc", 1), ("salvation", 1)];
     let actual: Vec<(String, usize)> = counts.into_iter().collect();
     let expected: Vec<(String, usize)> = expected
         .iter()

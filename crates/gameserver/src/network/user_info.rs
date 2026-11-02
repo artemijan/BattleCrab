@@ -56,6 +56,17 @@ const CRYSTALLIZE_SKILL_ID: i32 = 248;
 /// `CommonSkill.CREATE_DWARVEN`, the skill behind `hasDwarvenCraft()`.
 const CREATE_DWARVEN_SKILL_ID: i32 = 172;
 
+/// `Player.isHairAccessoryEnabled()`: the `HAIR_ACCESSORY_ENABLED`
+/// variable, shown when absent.
+pub(crate) fn hair_accessory_enabled(v: &crate::model::PlayerView) -> bool {
+    v.variables.is_none_or(|vars| {
+        vars.get_bool(
+            crate::model::components::player::HAIR_ACCESSORY_ENABLED,
+            true,
+        )
+    })
+}
+
 pub fn user_info(
     v: &crate::model::PlayerView,
     data: &GameData,
@@ -165,7 +176,7 @@ pub fn user_info(
     w.write_i32(p.hair_style);
     w.write_i32(p.hair_color);
     w.write_i32(p.face);
-    w.write_u8(1); // hair accessory enabled
+    w.write_u8(hair_accessory_enabled(v) as u8);
     // The Warg and Blood Rose lines count hair colours from the other end, as
     // in `CharSelectionInfo`.
     w.write_i32(if (247..=254).contains(&p.base_class_id) {

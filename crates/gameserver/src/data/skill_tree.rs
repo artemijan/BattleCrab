@@ -991,7 +991,7 @@ mod tests {
     /// of the report, so it is asserted against the real dist rather than left
     /// to the log to state.
     ///
-    /// The one survivor is a recorded G34 out-of-scope decision: **42 Sweeper**
+    /// On Interlude the one survivor was a recorded G34 out-of-scope decision: **42 Sweeper**
     /// (`OpSweeper` — enforced at *apply* time by `effects::sweep` with the
     /// right per-corpse messages; gating the cast too would double them).
     ///
@@ -1005,8 +1005,10 @@ mod tests {
     /// A new name appearing here means a parser gap became reachable, which is
     /// exactly the moment someone should look — the count alone would not say
     /// which skill or why.
+    ///
+    /// On the Essence trees: Sweeper's condition, plus the three effect names
+    /// `skill_data::RECORDED_OUT_OF_SCOPE` defers to later milestones.
     #[test]
-    #[ignore = "TODO(salvation): S7 — Salvation's trees reach ~95 effect names and OpNotAffectedBySkill that the effect layer has no handler for yet (the `*Attack` → `*Damage` renames and the new effects); re-enable once S7 lands"]
     fn only_the_recorded_gap_is_reachable_from_a_skill_tree() {
         let trees = dist::skill_trees();
         let skills = dist::skills();
@@ -1034,7 +1036,13 @@ mod tests {
         reachable.sort();
         assert_eq!(
             reachable,
-            vec!["condition/conditions/OpSweeper [42]".to_string()],
+            vec![
+                "condition/conditions/OpSweeper [42]",
+                "effect/ElixirUsageLimit [45471]",
+                "effect/MagicLampExpRate [45408]",
+                "effect/TriggerSkillByCombatPower [45432, 87119, 87124, 87883, 88040, 88044, \
+                 88247, 88574, 88598, 88605, 89180]",
+            ],
             "the set of parser gaps reachable from a skill tree changed"
         );
     }

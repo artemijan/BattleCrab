@@ -34,6 +34,7 @@ pub fn recipe_item_make_info(
     cur_mp: i32,
     max_mp: i32,
     success: bool,
+    craft_rates: (f64, f64),
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::RECIPE_ITEM_MAKE_INFO);
@@ -44,19 +45,18 @@ pub fn recipe_item_make_info(
     w.write_i32(success as i32);
     w.write_u8(0);
     w.write_i64(0);
-    write_craft_rates(&mut w);
+    write_craft_rates(&mut w, craft_rates);
     w.write_u8(0); // find me
     w.into_bytes()
 }
 
 /// Essence's craft-rate block: `min(CRAFT_RATE, 100)`, whether
-/// `CRAFTING_CRITICAL` is above 0, and `min(CRAFTING_CRITICAL, 100)`. Neither
-/// stat exists until E5 adds the Essence stat keys, so both read 0 as they
-/// would for a character with no bonus.
-fn write_craft_rates(w: &mut PacketWriter) {
-    w.write_f64(0.0);
-    w.write_u8(0);
-    w.write_f64(0.0);
+/// `CRAFTING_CRITICAL` is above 0, and `min(CRAFTING_CRITICAL, 100)`, from the
+/// crafter's `(CRAFT_RATE, CRAFTING_CRITICAL)`.
+fn write_craft_rates(w: &mut PacketWriter, (rate, critical): (f64, f64)) {
+    w.write_f64(rate.min(100.0));
+    w.write_u8((critical > 0.0) as u8);
+    w.write_f64(critical.min(100.0));
 }
 
 /// Port of `serverpackets/RecipeShopManageList` — the manufacture-store setup
@@ -98,6 +98,7 @@ pub fn recipe_shop_sell_list(
     max_mp: i32,
     buyer_adena: i64,
     store: &[(i32, i64)],
+    craft_rates: (f64, f64),
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::RECIPE_SHOP_SELL_LIST);
@@ -110,7 +111,7 @@ pub fn recipe_shop_sell_list(
         w.write_i32(recipe_id);
         w.write_i32(0);
         w.write_i64(cost);
-        write_craft_rates(&mut w);
+        write_craft_rates(&mut w, craft_rates);
     }
     w.into_bytes()
 }
@@ -122,6 +123,7 @@ pub fn recipe_shop_item_info(
     recipe_id: i32,
     cur_mp: i32,
     max_mp: i32,
+    craft_rates: (f64, f64),
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::RECIPE_SHOP_ITEM_INFO);
@@ -133,7 +135,7 @@ pub fn recipe_shop_item_info(
     w.write_i64(0);
     w.write_u8(0); // offering window trigger
     w.write_i64(0);
-    write_craft_rates(&mut w);
+    write_craft_rates(&mut w, craft_rates);
     w.write_u8(0); // find me
     w.into_bytes()
 }

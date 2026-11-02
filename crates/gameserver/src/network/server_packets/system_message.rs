@@ -451,6 +451,9 @@ pub mod sm_ids {
     pub const BIDDER_EXISTS_AUCTION_TIME_HAS_BEEN_EXTENDED_BY_3_MINUTES: i16 = 2160;
     // Instances (G27 / Frintezza).
     pub const YOU_DO_NOT_HAVE_ENOUGH_REQUIRED_ITEMS: i16 = 701;
+    // Head Accessory Display (17192).
+    pub const HEAD_ACCESSORIES_ARE_NO_LONGER_SHOWN: i16 = 4167;
+    pub const HEAD_ACCESSORIES_ARE_VISIBLE_FROM_NOW_ON: i16 = 4168;
     // Henna / dye patterns (G16, Essence names).
     pub const PATTERN_WAS_DELETED: i16 = 878;
     pub const YOU_CANNOT_MAKE_A_PATTERN: i16 = 899;
