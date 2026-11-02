@@ -126,20 +126,22 @@ pub(crate) fn gm_cannot_give_damage(world: &World, attacker: i32) -> bool {
 /// The two events at the top of Java `Creature.reduceCurrentHp`, ahead of the
 /// damage cap, the PvP/PvE damage-taken modifiers and the HP-block check in
 /// `reduceHp`: `OnCreatureDamageDealt` on the attacker, then
-/// `OnCreatureDamageReceived` on the victim.
+/// `OnCreatureDamageReceived` on the victim. Returns the damage a
+/// `DamageReturn` overrode it with (`AbsorbDamage`), if any.
 pub(crate) fn fire_damage_events(
     world: &mut World,
     attacker: i32,
     target: i32,
     damage: f64,
     hit: DamageHit,
-) {
+) -> Option<f64> {
     crate::game_loop::skills::effects::fire_damage_dealt_triggers(
         world, attacker, target, damage, hit,
     );
     crate::game_loop::skills::effects::fire_damage_received_triggers(
         world, target, attacker, damage, hit,
     );
+    crate::game_loop::skills::effects::absorb_damage(world, target, damage, hit)
 }
 
 /// Damage application shared by auto-attacks (and reusable by future physical
@@ -462,7 +464,7 @@ pub(crate) fn apply_physical_damage(
         if damage > 0.0 && world.cfg.character.fake_death_damage_stand {
             crate::game_loop::skills::effects::break_fake_death_on_damage(world, target);
         }
-        fire_damage_events(world, attacker, target, damage, hit);
+        let damage = fire_damage_events(world, attacker, target, damage, hit).unwrap_or(damage);
         let damage = damage_taken(world, attacker, target, damage, hit);
         // `CreatureStatus.reduceHp`'s invul gate — after the events, which
         // see a blocked hit too, and ahead of the message, which reports it.
@@ -655,7 +657,10 @@ pub(crate) fn npc_receive_damage(
     // `super.reduceCurrentHp`: the damage events fire after `addDamage`, so a
     // trigger already sees the hate this hit generated. What lands is what is
     // left after the cap and the damage-taken stats.
-    fire_damage_events(world, attacker_oid, npc_oid, event_damage, hit);
+    // An override replaces the amount ahead of the siege-flag halving,
+    // which no shield bearer ever reaches.
+    let damage =
+        fire_damage_events(world, attacker_oid, npc_oid, event_damage, hit).unwrap_or(damage);
     let hp_damage = damage_taken(world, attacker_oid, npc_oid, damage, hit);
     // `SummonStatus.reduceHp` runs between the damage-taken stats and
     // `CreatureStatus.reduceHp`'s dead and HP-block checks.
@@ -1137,7 +1142,21 @@ pub(crate) fn player_receive_damage_ex(
     // A duel is consequence-free: the losing blow stops at 1 HP and ends the
     // duel instead of killing (Java caps it in the duel damage path, which is
     // why a duel loser stands back up rather than dying).
-    if crate::game_loop::combat::duel::duel_lethal_guard(world, attacker_oid, player_oid, damage) {
+    //
+    // Java asks `CheatDeath` first, so a duellist who can cheat death does.
+    let can_cheat_death = !world
+        .objects
+        .get_component::<crate::model::components::player::AdminFlags>(&player_oid)
+        .is_some_and(|f| f.undying)
+        && crate::game_loop::skills::effects::can_cheat_death(world, player_oid);
+    if !can_cheat_death
+        && crate::game_loop::combat::duel::duel_lethal_guard(
+            world,
+            attacker_oid,
+            player_oid,
+            damage,
+        )
+    {
         return;
     }
     // `PlayerStatus.reduceHp`'s `OFFLINE_MODE_NO_DAMAGE` gate: an unattended
@@ -1225,6 +1244,7 @@ pub(crate) fn player_receive_damage_ex(
         damage = after;
     }
     let mut died = false;
+    let mut cheated_death = false;
     let (cp_after, hp_after) = {
         let Some((mut vitals, mut pvitals)) = world
             .objects
@@ -1243,16 +1263,38 @@ pub(crate) fn player_receive_damage_ex(
             pvitals.cur_cp -= cp_absorb;
             remaining -= cp_absorb;
         }
-        vitals.cur_hp -= remaining;
-        if vitals.cur_hp <= 0.0 {
-            if flags.undying {
-                vitals.cur_hp = 1.0;
-            } else {
-                vitals.cur_hp = 0.0;
-                died = true;
+        if remaining > 0.0 && vitals.cur_hp - remaining <= 0.0 && !flags.undying && can_cheat_death
+        {
+            // `ON_PLAYER_CHEAT_DEATH`: `reduceHp` returns with HP as it was.
+            cheated_death = true;
+        } else {
+            vitals.cur_hp -= remaining;
+            if vitals.cur_hp <= 0.0 {
+                if flags.undying {
+                    vitals.cur_hp = 1.0;
+                } else {
+                    vitals.cur_hp = 0.0;
+                    died = true;
+                }
             }
         }
         (pvitals.cur_cp as i32, vitals.cur_hp as i32)
+    };
+    // Java notifies the listener async; it runs here, before the pools go
+    // out below.
+    let (cp_after, hp_after) = if cheated_death {
+        crate::game_loop::skills::effects::cheat_death(world, player_oid);
+        let cp = world
+            .objects
+            .get_component::<PlayerVitals>(&player_oid)
+            .map_or(cp_after, |p| p.cur_cp as i32);
+        let hp = world
+            .objects
+            .get_component::<Vitals>(&player_oid)
+            .map_or(hp_after, |v| v.cur_hp as i32);
+        (cp, hp)
+    } else {
+        (cp_after, hp_after)
     };
 
     // Dropping into an HP-conditioned passive's band turns it on — Java's

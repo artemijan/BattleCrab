@@ -102,11 +102,11 @@ pub(crate) use traits::{
     reuse_time_for, roll_physical_skill_crit,
 };
 pub(crate) use triggers::{
-    dual_range, dual_range_effect, fire_assist_owner_attack, fire_assist_owner_cast,
-    fire_avoid_triggers, fire_damage_dealt_triggers, fire_damage_received_triggers,
-    fire_hp_change_triggers, fire_kill_triggers, fire_magic_type_triggers,
-    fire_option_attack_triggers, fire_option_cast_triggers, handle_call_skill_cast,
-    pump_stat_triggers, stop_stat_trigger,
+    absorb_damage, can_cheat_death, cheat_death, dual_range, dual_range_effect,
+    fire_assist_owner_attack, fire_assist_owner_cast, fire_avoid_triggers,
+    fire_damage_dealt_triggers, fire_damage_received_triggers, fire_hp_change_triggers,
+    fire_kill_triggers, fire_magic_type_triggers, fire_option_attack_triggers,
+    fire_option_cast_triggers, handle_call_skill_cast, pump_stat_triggers, stop_stat_trigger,
 };
 #[cfg(test)]
 pub(crate) use vitals::recharge_level_penalty;
@@ -776,6 +776,8 @@ pub(crate) fn apply_skill_effects(
                 triggers::trigger_with_delay(world, caster_oid, target_oid, effect)
             }
             SkillEffect::CallSkill { .. } => triggers::call_skill(world, caster_oid, target_oid, skill, effect),
+            // Listeners, found on the bearer when the damage comes.
+            SkillEffect::AbsorbDamage { .. } | SkillEffect::CheatDeath { .. } => {}
             SkillEffect::CallSkillByEnemyRace { skills, skill_level } => {
                 triggers::call_skill_by_enemy_race(world, caster_oid, target_oid, skills, *skill_level);
             }

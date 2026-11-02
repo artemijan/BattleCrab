@@ -1003,6 +1003,33 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
   - `CallSkillByKill` parses to nothing. Its listener starts in `onStart`,
     and its one carrier, Assassination 87307, is `A1`, whose `<effects>`
     never start.
+- Done (`AbsorbDamage`, `CheatDeath`, `Distrust`):
+  - `AbsorbDamage` (Pa'agrio's Barrier, Phoenix Shield, Protection: Barrier
+    and 15 more, all `DIFF`) is the damage shield. Its pool is `damage` plus
+    the caster's max HP × `casterHpMod` %. The pool and the hit count live
+    per creature and every shield on the bearer shares them, as Java's static
+    maps do.
+    - Each listener sees the event's damage and the last one's override
+      wins. The shield ends when the pool runs dry, or on the hit past
+      `hits`, which it still soaks (Java's order). DoT ticks pass through.
+      `PER` is ported too.
+    - `fire_damage_events` now returns the override. The player and NPC
+      damage paths take it ahead of the damage-taken stats.
+  - `CheatDeath` (Born to Die 45349, a passive) is asked before a lethal
+    blow to a player, unless they are under `BLOCK_RESURRECTION` or
+    `RESIST_CHEAT_DEATH`. HP is left as it was, the pools are set (1/1/1)
+    and Reviving After Death and Forbidden to Die are trigger-cast.
+    - Java's listener is async; here it runs at once, before the status
+      update goes out.
+    - It is asked before the duel's lethal cap, as in Java.
+    - The percent legs keep Java's integer division. The MP one reads the
+      plain max, since the port has no `MaxRecoverableMp`.
+  - A skill with no `<effect>` but an abnormal type now lands as a bare
+    abnormal, as Java's `applyEffects` adds its `BuffInfo` regardless (387 on
+    this dist; Forbidden to Die's 300 s `BLOCK_RESURRECTION` is the cheat
+    cooldown).
+  - `Distrust` parses to nothing. Its work is in `onStart`, and its one
+    carrier, Madness 1105, is `A1`, whose `<effects>` never start.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

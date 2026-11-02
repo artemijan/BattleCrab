@@ -17,6 +17,16 @@ pub struct SkillBook(pub HashMap<i32, i32>);
 #[derive(Component, Debug, Clone, Default)]
 pub struct SkillEnchants(pub HashMap<i32, i32>);
 
+/// `AbsorbDamage`'s static holders for this creature: the `DIFF` damage left,
+/// the `PER` cut and the hits taken. Every `AbsorbDamage` buff on the bearer
+/// shares them, as in Java.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct AbsorbDamagePools {
+    pub diff: f64,
+    pub per: f64,
+    pub hits: i32,
+}
+
 /// Clan skills currently granted to this member (skill_id → level), Java's
 /// `Player.addSkill(clanSkill, false)` set. **Transient** — re-derived from the
 /// clan on every login (see `game_loop::clans::apply_clan_skills`) and never

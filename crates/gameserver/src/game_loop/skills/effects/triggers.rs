@@ -1125,6 +1125,213 @@ pub(crate) fn fire_option_cast_triggers(
     });
 }
 
+/// `AbsorbDamage.onStart` — fill the bearer's holder for the mode and zero
+/// the hits.
+///
+/// Java's `onExit` drops the holders again; here the listener goes with the
+/// buff and the next `onStart` rewrites them, so nothing reads a stale one.
+pub(super) fn absorb_damage_start(
+    world: &mut World,
+    effector: i32,
+    effected: i32,
+    damage: f64,
+    per: bool,
+    caster_hp_mod: f64,
+) {
+    use crate::model::components::skills::AbsorbDamagePools;
+    let max_hp = world
+        .objects
+        .get_component::<crate::model::components::stats::Vitals>(&effector)
+        .map_or(0.0, |v| f64::from(v.max_hp));
+    let amount = damage + (max_hp * caster_hp_mod) / 100.0;
+    if !world.objects.has_component::<AbsorbDamagePools>(&effected) {
+        world
+            .objects
+            .add_components(&effected, AbsorbDamagePools::default());
+    }
+    if let Some(pools) = world
+        .objects
+        .get_component_mut::<AbsorbDamagePools>(&effected)
+    {
+        if per {
+            pools.per = amount;
+        } else {
+            pools.diff = amount;
+        }
+        pools.hits = 0;
+    }
+}
+
+/// The `AbsorbDamage` listeners of `OnCreatureDamageReceived`: each sees the
+/// event's own damage, and the last one's `DamageReturn` (they all override)
+/// is the damage that goes on. `None` with no shield or on a DoT tick.
+pub(crate) fn absorb_damage(
+    world: &mut World,
+    victim: i32,
+    damage: f64,
+    hit: DamageHit,
+) -> Option<f64> {
+    use crate::model::components::skills::AbsorbDamagePools;
+    if hit.dot {
+        return None;
+    }
+    let shields: Vec<(i32, bool, i32)> = started_skills(world, victim)
+        .into_iter()
+        .flat_map(|s| {
+            let id = s.id;
+            s.effects.into_iter().filter_map(move |e| match e {
+                SkillEffect::AbsorbDamage { per, hits, .. } => Some((id, per, hits)),
+                _ => None,
+            })
+        })
+        .collect();
+    let mut out = None;
+    for (skill_id, per, hits) in shields {
+        let pools = world
+            .objects
+            .get_component::<AbsorbDamagePools>(&victim)
+            .copied()
+            .unwrap_or_default();
+        if per {
+            out = Some(damage - (damage / 100.0) * pools.per);
+            continue;
+        }
+        let new_left = (pools.diff - damage).max(0.0);
+        out = Some((damage - pools.diff).max(0.0));
+        let mut stop = false;
+        let mut hits_used = pools.hits;
+        if hits != -1 {
+            hits_used += 1;
+            stop = hits_used > hits;
+        }
+        if let Some(p) = world
+            .objects
+            .get_component_mut::<AbsorbDamagePools>(&victim)
+        {
+            if !stop {
+                p.hits = hits_used;
+            }
+            if new_left > 0.0 {
+                p.diff = new_left;
+            }
+        }
+        if (stop || new_left <= 0.0)
+            && crate::game_loop::abnormal::has_buff(world, victim, skill_id)
+        {
+            super::handle_buff_expire(world, victim, skill_id);
+        }
+    }
+    out
+}
+
+/// The `CheatDeath` listener `PlayerStatus.reduceHp` asks for before a lethal
+/// blow lands: present, and the bearer is under neither `BLOCK_RESURRECTION`
+/// nor `RESIST_CHEAT_DEATH`.
+pub(crate) fn can_cheat_death(world: &World, player: i32) -> bool {
+    started_skills(world, player).iter().any(|s| {
+        s.effects
+            .iter()
+            .any(|e| matches!(e, SkillEffect::CheatDeath { .. }))
+    }) && !super::damage::has_any_abnormal(
+        world,
+        player,
+        &[
+            "BLOCK_RESURRECTION".to_string(),
+            "RESIST_CHEAT_DEATH".to_string(),
+        ],
+    )
+}
+
+/// `CheatDeath.onPlayerCheatDeath` for every listener on the player. Java's
+/// percent legs divide two ints (`_hpPercent / 100`), so anything under 100
+/// sets the pool to 0.
+pub(crate) fn cheat_death(world: &mut World, player: i32) {
+    use crate::model::components::stats::Vitals;
+    let listeners: Vec<(Skill, SkillEffect)> = started_skills(world, player)
+        .into_iter()
+        .flat_map(|s| {
+            s.effects
+                .clone()
+                .into_iter()
+                .filter(|e| matches!(e, SkillEffect::CheatDeath { .. }))
+                .map(move |e| (s.clone(), e))
+        })
+        .collect();
+    for (skill, effect) in listeners {
+        let SkillEffect::CheatDeath {
+            hp,
+            mp,
+            cp,
+            hp_percent,
+            mp_percent,
+            cp_percent,
+            removed,
+            trigger_skills,
+        } = effect
+        else {
+            continue;
+        };
+        let set = |world: &mut World, hp: Option<f64>, mp: Option<f64>, cp: Option<f64>| {
+            if let Some(v) = world.objects.get_component_mut::<Vitals>(&player) {
+                if let Some(hp) = hp {
+                    v.cur_hp = hp.min(f64::from(v.max_hp));
+                }
+                if let Some(mp) = mp {
+                    v.cur_mp = mp.min(f64::from(v.max_mp));
+                }
+            }
+            if let Some(cp) = cp
+                && let Some(p) = world
+                    .objects
+                    .get_component_mut::<crate::model::components::stats::PlayerVitals>(&player)
+            {
+                p.cur_cp = cp.min(f64::from(p.max_cp));
+            }
+        };
+        let fixed = |v: i32, floor: i32| (v > floor).then_some(f64::from(v));
+        set(world, fixed(hp, 0), fixed(mp, -1), fixed(cp, -1));
+        // `getMaxRecoverable*`; the port has no `MaxRecoverableMp` stat, so
+        // the MP leg reads the plain max.
+        let (max_hp, max_mp) = world
+            .objects
+            .get_component::<Vitals>(&player)
+            .map_or((0.0, 0.0), |v| (f64::from(v.max_hp), f64::from(v.max_mp)));
+        let max_cp = world
+            .objects
+            .get_component::<crate::model::components::stats::PlayerVitals>(&player)
+            .map_or(0.0, |p| f64::from(p.max_cp));
+        let max_hp = super::max_recoverable(
+            world,
+            player,
+            crate::model::stats::Stat::MaxRecoverableHp,
+            max_hp,
+        );
+        let max_cp = super::max_recoverable(
+            world,
+            player,
+            crate::model::stats::Stat::MaxRecoverableCp,
+            max_cp,
+        );
+        let share =
+            |max: f64, pct: i32, floor: i32| (pct > floor).then(|| max * f64::from(pct / 100));
+        set(
+            world,
+            share(max_hp, hp_percent, 0),
+            share(max_mp, mp_percent, -1),
+            share(max_cp, cp_percent, -1),
+        );
+        for (id, level) in trigger_skills {
+            if let Some(called) = world.data.skill_data.get(id, level).cloned() {
+                crate::game_loop::skills::cast::trigger_cast(world, player, player, called);
+            }
+        }
+        if removed && skill.operate_type != crate::model::skill::target::OperateType::Passive {
+            super::handle_buff_expire(world, player, skill.id);
+        }
+    }
+    // The damage path that asked broadcasts the pools once this returns.
+}
+
 /// `CallSkillByEnemyRace.instant` — `SkillCaster.callSkill` the skill listed
 /// for the effected's race, over that skill's own affected targets.
 ///

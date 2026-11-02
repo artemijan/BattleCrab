@@ -975,6 +975,29 @@ pub enum SkillEffect {
         chance: i32,
         checks: CallSkillChecks,
     },
+    /// `handlers/skill/effects/AbsorbDamage.java` — a damage shield. `DIFF`
+    /// soaks up to `damage + effector max HP × casterHpMod %` in all, `PER`
+    /// cuts each hit by that many percent; DoT ticks pass through. `hits`
+    /// (-1 = no limit) ends a `DIFF` shield after that many hits.
+    AbsorbDamage {
+        damage: f64,
+        per: bool,
+        hits: i32,
+        caster_hp_mod: f64,
+    },
+    /// `handlers/skill/effects/CheatDeath.java` — Born to Die: a blow that
+    /// would kill the bearer leaves their HP as it was, then sets the listed
+    /// pools (-1 = untouched) and trigger-casts `trigger_skills` at them.
+    CheatDeath {
+        hp: i32,
+        mp: i32,
+        cp: i32,
+        hp_percent: i32,
+        mp_percent: i32,
+        cp_percent: i32,
+        removed: bool,
+        trigger_skills: Vec<(i32, i32)>,
+    },
     /// `handlers/effecthandlers/CallSkillByEnemyRace.java` — Constraint's
     /// race leg: `callSkill` the skill listed for the effected's race.
     CallSkillByEnemyRace {

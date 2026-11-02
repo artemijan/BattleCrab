@@ -186,9 +186,22 @@ pub(crate) fn apply_continuous_effects(
             // Listeners, found on the bearer when the event comes.
             | SkillEffect::AssistOwnerCast { .. }
             | SkillEffect::AssistOwnerAttack { .. }
+            | SkillEffect::AbsorbDamage { .. }
+            | SkillEffect::CheatDeath { .. }
         )
     });
-    if buff_effects.is_empty() && !has_periodic && !has_iconless_buff && !has_state_flag {
+    // A skill with no `<effect>` but an abnormal type is a bare abnormal
+    // (Forbidden to Die's `BLOCK_RESURRECTION`, 387 such on this dist):
+    // Java's `applyEffects` adds its `BuffInfo` all the same.
+    let bare_abnormal = skill.effects.is_empty()
+        && !skill.abnormal_type.is_empty()
+        && skill.abnormal_type != "NONE";
+    if buff_effects.is_empty()
+        && !has_periodic
+        && !has_iconless_buff
+        && !has_state_flag
+        && !bare_abnormal
+    {
         return false;
     }
 
@@ -500,6 +513,19 @@ pub(crate) fn apply_continuous_effects(
             // .getCollision*Grown())`, NPCs only.
             SkillEffect::Grow => set_collision_grown(world, target_oid, true),
             SkillEffect::Disarm => crate::game_loop::items::disarm_start(world, target_oid),
+            SkillEffect::AbsorbDamage {
+                damage,
+                per,
+                caster_hp_mod,
+                ..
+            } => super::triggers::absorb_damage_start(
+                world,
+                caster_oid,
+                target_oid,
+                *damage,
+                *per,
+                *caster_hp_mod,
+            ),
             SkillEffect::Hide => super::control::hide_start(world, target_oid),
             // `KnockBack.continuousInstant` — the knock-down push. The
             // `startParalyze()` beside it is the `BLOCK_ACTIONS` interrupt the

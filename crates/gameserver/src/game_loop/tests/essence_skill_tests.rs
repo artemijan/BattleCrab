@@ -2173,3 +2173,134 @@ fn call_skill_by_enemy_race_lands_the_targets_race_leg() {
             .all(|&(_, id)| id == leg || !landed.contains(&id))
     );
 }
+
+/// Pa'agrio's Barrier (45447): `DIFF`, 10000 plus 30 % of the caster's max
+/// HP, for three hits.
+#[test]
+fn absorb_damage_parses() {
+    let barrier = skill(45447, 1);
+    assert!(barrier.effects.iter().any(|e| matches!(
+        e,
+        SkillEffect::AbsorbDamage {
+            damage: 10000.0,
+            per: false,
+            hits: 3,
+            caster_hp_mod: 30.0,
+        }
+    )));
+}
+
+fn shield(world: &mut World, damage: f64, hits: i32) -> Skill {
+    let mut s = skill(45447, 1);
+    s.effects = vec![SkillEffect::AbsorbDamage {
+        damage,
+        per: false,
+        hits,
+        caster_hp_mod: 0.0,
+    }];
+    world.data.skill_data.insert_for_test(s.clone());
+    s
+}
+
+fn hit(world: &mut World, damage: f64) {
+    crate::game_loop::combat::apply_physical_damage(
+        world,
+        MOB,
+        PLAYER,
+        damage,
+        crate::game_loop::combat::DamageHit::default(),
+    );
+}
+
+/// A `DIFF` shield soaks hits until its pool is spent; the hit that empties
+/// it lands the rest and the buff ends.
+#[test]
+fn absorb_damage_soaks_until_the_pool_runs_out() {
+    let (mut world, mut rx) = world();
+    spawn_targeted_monster(&mut world, &mut rx, MOB, 50);
+    let barrier = shield(&mut world, 50.0, -1);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &barrier);
+    set_pools(&mut world, PLAYER, 3000.0, 100.0);
+
+    hit(&mut world, 30.0);
+    assert_eq!(pools(&world, PLAYER).0, 3000.0);
+    assert!(buffed(&world, PLAYER, 45447));
+
+    // The buff's exit recomputes the max pools ahead of the 10 that lands.
+    hit(&mut world, 30.0);
+    assert!(!buffed(&world, PLAYER, 45447));
+    let max_hp = f64::from(
+        world
+            .objects
+            .get_component::<Vitals>(&PLAYER)
+            .unwrap()
+            .max_hp,
+    );
+    assert_eq!(pools(&world, PLAYER).0, max_hp.min(3000.0) - 10.0);
+}
+
+/// `hits` ends the shield on the hit past the limit, which Java still
+/// soaks; a DoT tick goes straight through.
+#[test]
+fn absorb_damage_counts_its_hits() {
+    let (mut world, mut rx) = world();
+    spawn_targeted_monster(&mut world, &mut rx, MOB, 50);
+    let barrier = shield(&mut world, 100_000.0, 1);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &barrier);
+    set_pools(&mut world, PLAYER, 3000.0, 100.0);
+
+    crate::game_loop::combat::apply_physical_damage(
+        &mut world,
+        MOB,
+        PLAYER,
+        50.0,
+        crate::game_loop::combat::DamageHit {
+            dot: true,
+            ..Default::default()
+        },
+    );
+    assert_eq!(pools(&world, PLAYER).0, 2950.0);
+
+    hit(&mut world, 100.0);
+    assert!(buffed(&world, PLAYER, 45447));
+    hit(&mut world, 100.0);
+    assert!(!buffed(&world, PLAYER, 45447));
+    let max_hp = f64::from(
+        world
+            .objects
+            .get_component::<Vitals>(&PLAYER)
+            .unwrap()
+            .max_hp,
+    );
+    assert_eq!(pools(&world, PLAYER).0, max_hp.min(2950.0));
+}
+
+/// Born to Die (45349): a lethal blow leaves HP/MP/CP at 1 and casts
+/// Reviving After Death and Forbidden to Die; the next one, under Forbidden
+/// to Die's `BLOCK_RESURRECTION`, kills.
+#[test]
+fn born_to_die_cheats_one_death() {
+    let (mut world, mut rx) = world();
+    spawn_targeted_monster(&mut world, &mut rx, MOB, 50);
+    for id in [45346, 45347] {
+        world.data.skill_data.insert_for_test(skill(id, 1));
+    }
+    learn_skill(&mut world, PLAYER, &skill(45349, 1));
+    set_pools(&mut world, PLAYER, 3000.0, 100.0);
+
+    hit(&mut world, 100_000.0);
+    advance_ticks(&mut world, 5);
+    assert!(!crate::game_loop::helpers::is_dead(&world, PLAYER));
+    assert_eq!(pools(&world, PLAYER), (1.0, 1.0));
+    assert!(
+        buffed(&world, PLAYER, 45346),
+        "{:?}",
+        live_buffs(&world, PLAYER)
+    );
+    assert!(buffed(&world, PLAYER, 45347));
+
+    // Reviving After Death blocks HP for 3 s; past it, the next blow kills.
+    crate::game_loop::skills::effects::handle_buff_expire(&mut world, PLAYER, 45346);
+    hit(&mut world, 100_000.0);
+    assert!(crate::game_loop::helpers::is_dead(&world, PLAYER));
+}
