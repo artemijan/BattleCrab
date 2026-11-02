@@ -190,7 +190,9 @@ fn is_attack(e: &SkillEffect) -> bool {
     matches!(
         e,
         SkillEffect::PhysicalDamage { .. }
+            | SkillEffect::AdditionalPhysicalDamage { .. }
             | SkillEffect::MagicalDamage { .. }
+            | SkillEffect::MagicalDamageByAbnormalSlot { .. }
             | SkillEffect::HpDrain { .. }
             | SkillEffect::Blow { .. }
             | SkillEffect::VampiricAttack { .. }

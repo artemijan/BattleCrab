@@ -814,6 +814,22 @@ pub enum SkillEffect {
         repeat_count: i32,
         chance_to_repeat: i32,
     },
+    /// `handlers/skill/effects/AdditionalPhysicalDamage.java` — a
+    /// [`SkillEffect::PhysicalDamage`] (`damage`, always that variant) that
+    /// only lands on a `chance`% roll, and never from a player under
+    /// `SEAL_OF_DAMAGE`. Its skill evasion still runs first, as Java's
+    /// inherited `calcSuccess` does.
+    AdditionalPhysicalDamage {
+        chance: i32,
+        damage: Box<SkillEffect>,
+    },
+    /// `handlers/skill/effects/MagicalDamageByAbnormalSlot.java` — the plain
+    /// `calcMagicDam(mAtk, power, mDef)` nuke, landing only on a target that
+    /// carries one of `abnormals`.
+    MagicalDamageByAbnormalSlot {
+        power: f64,
+        abnormals: Vec<String>,
+    },
     /// `handlers/skill/effects/PhysicalSoulDamage.java` — the
     /// [`SkillEffect::PhysicalDamage`] core without its pAtk/pDef mods,
     /// abnormal, race and crit-add terms, times `1 + souls·0.048`, where
@@ -1179,6 +1195,13 @@ pub enum SkillEffect {
         range: i32,
         fly_type: crate::enums::FlyType,
     },
+    /// `handlers/skill/effects/PullBack.java` — drag the effected creature to
+    /// the effector (20 above it), gated on `Formulas.calcProbability(100, …)`.
+    /// Raids, non-attackable NPCs and debuff-blocked creatures stay put.
+    PullBack {
+        fly_type: crate::enums::FlyType,
+        timing: FlyTiming,
+    },
     /// `handlers/effecthandlers/CallSkillOnActionTime.java` — the pulse of an
     /// aura toggle (`operateType AU`). Every `ticks` it trigger-casts
     /// `skill_id` at each creature within that skill's `affectRange` of the
@@ -1310,6 +1333,11 @@ pub enum SkillEffect {
     DispelBySkillId {
         skill_id: i32,
         rate: i32,
+    },
+    /// `CallRandomSkill` — trigger-cast one of `skills` (`(id, level)`),
+    /// picked uniformly, at the effected.
+    CallRandomSkill {
+        skills: Vec<(i32, i32)>,
     },
     /// `ReuseSkillById` — an instant on the caster's own cooldowns: cut
     /// `skill_id`'s running reuse by `amount` ms, or clear it when `amount`

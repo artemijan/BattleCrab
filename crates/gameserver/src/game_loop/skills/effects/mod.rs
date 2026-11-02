@@ -58,7 +58,7 @@ pub(crate) use continuous::{
 pub(crate) use control::{
     apply_block_actions_interrupt, apply_mute_interrupt, blink, bluff, break_fake_death_on_damage,
     casting_resists_abnormal, confuse_chance_passes, fake_death, fear_action, fear_can_start,
-    knock_back, random_bystander, retarget_onto, skill_turning, stop_effects_on_damage,
+    knock_back, pull_back, random_bystander, retarget_onto, skill_turning, stop_effects_on_damage,
     try_break_real_target, try_break_stun,
 };
 #[cfg(test)]
@@ -173,6 +173,8 @@ fn is_damage_effect(effect: &SkillEffect) -> bool {
         effect,
         SkillEffect::MagicalDamage { .. }
             | SkillEffect::PhysicalDamage { .. }
+            | SkillEffect::AdditionalPhysicalDamage { .. }
+            | SkillEffect::MagicalDamageByAbnormalSlot { .. }
             | SkillEffect::MagicalDamageRange { .. }
             | SkillEffect::MagicalSoulDamage { .. }
             | SkillEffect::PhysicalDamageHpLink { .. }
@@ -514,6 +516,21 @@ pub(crate) fn apply_skill_effects(
         if is_damage_effect(effect) && skill_evasion_dodges(world, caster_oid, target_oid, skill) {
             continue;
         }
+        // `AdditionalPhysicalDamage.instant`: nothing from a sealed player,
+        // then the `chance` roll, then its `PhysicalDamage` core.
+        let effect = match effect {
+            SkillEffect::AdditionalPhysicalDamage { chance, damage } => {
+                let sealed = world
+                    .objects
+                    .has_component::<crate::model::Player>(&caster_oid)
+                    && has_any_abnormal(world, caster_oid, &["SEAL_OF_DAMAGE".to_string()]);
+                if sealed || world.roll(100) >= *chance {
+                    continue;
+                }
+                damage.as_ref()
+            }
+            _ => effect,
+        };
         match effect {
             // Pet food. Java branches on the *effected*: a pet's own bar is
             // filled through `servitor::apply_food_skill` (which targets the
@@ -553,6 +570,11 @@ pub(crate) fn apply_skill_effects(
                 instant::magical_attack(world, &ctx, skill, *power, *debuff_modifier, races, *race_modifier)
             }
             SkillEffect::MagicalSoulDamage { power } => instant::magical_soul_attack(world, &ctx, skill, *power),
+            SkillEffect::MagicalDamageByAbnormalSlot { power, abnormals } => {
+                if has_any_abnormal(world, target_oid, abnormals) {
+                    instant::magical_attack_by_abnormal_slot(world, &ctx, skill, *power);
+                }
+            }
             SkillEffect::MagicalDamageRange { power, shield_def_percent } => {
                 instant::magical_attack_range(world, &ctx, skill, *power, *shield_def_percent)
             }
@@ -636,6 +658,18 @@ pub(crate) fn apply_skill_effects(
             }
             SkillEffect::Blink { angle, range, fly_type } => {
                 blink(world, target_oid, *angle, *range, *fly_type);
+            }
+            SkillEffect::PullBack { fly_type, timing } => {
+                if confuse_chance_passes(world, caster_oid, target_oid, skill, 100) {
+                    pull_back(world, caster_oid, target_oid, *fly_type, *timing);
+                }
+            }
+            // `SkillCaster.triggerCast(effector, effected, random pick)`.
+            SkillEffect::CallRandomSkill { skills } => {
+                let (id, level) = skills[world.roll(skills.len() as i32) as usize];
+                if let Some(called) = world.data.skill_data.get(id, level).cloned() {
+                    crate::game_loop::skills::cast::trigger_cast(world, caster_oid, target_oid, called);
+                }
             }
             // `MagicalAttackMp.instant()` — drain the target's **MP**, not HP.
             // Distinct from `MagicalAttack` in three ways: its own
@@ -929,6 +963,8 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::ReuseSkillById { skill_id, amount } => {
                 crate::game_loop::skills::cast::reuse_skill_by_id(world, caster_oid, *skill_id, *amount);
             }
+            // Unwrapped to its `PhysicalDamage` above the match.
+            SkillEffect::AdditionalPhysicalDamage { .. } => {}
             // `Grow` is a continuous-only pair of hooks (onStart/onExit);
             // both live on the buff apply/expire path, so the instant
             // dispatch has nothing to do for it.

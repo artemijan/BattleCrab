@@ -134,6 +134,21 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             .map(|side| vec![skill::effects::SkillEffect::TakeCastle { side }])
             .unwrap_or_default(),
         "Flag" => vec![skill::effects::SkillEffect::PvpFlag],
+        // `CallRandomSkill.java` — `id,level;id,level`. A bad number
+        // throws in Java, and an empty list throws at cast time
+        // (`Rnd.get(0)` then `get(0)`): both drop the effect here.
+        "CallRandomSkill" => value_at(params, "skills", level)
+            .unwrap_or("")
+            .split(';')
+            .filter(|s| !s.is_empty())
+            .map(|pair| {
+                let (id, lvl) = pair.split_once(',')?;
+                Some((id.trim().parse().ok()?, lvl.trim().parse().ok()?))
+            })
+            .collect::<Option<Vec<(i32, i32)>>>()
+            .filter(|skills| !skills.is_empty())
+            .map(|skills| vec![skill::effects::SkillEffect::CallRandomSkill { skills }])
+            .unwrap_or_default(),
         // `CallSkill.java` — `skillLevel` defaults to 1 and a declared 0
         // means "the effector's own learned level"; `skillLevelScaleTo`
         // defaults to 0 (off).

@@ -139,6 +139,21 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 .and_then(crate::enums::FlyType::from_name)
                 .unwrap_or(crate::enums::FlyType::Dummy),
         }],
+        // `PullBack.java` — `delay` defaults to `speed`, `type` to
+        // `WARP_FORWARD`.
+        "PullBack" => {
+            let speed = cx.int_param("speed", 0);
+            vec![skill::effects::SkillEffect::PullBack {
+                fly_type: value_at(params, "type", level)
+                    .and_then(crate::enums::FlyType::from_name)
+                    .unwrap_or(crate::enums::FlyType::WarpForward),
+                timing: skill::effects::FlyTiming {
+                    speed,
+                    delay: cx.int_param("delay", speed),
+                    animation_speed: cx.int_param("animationSpeed", 0),
+                },
+            }]
+        }
         "Bluff" => vec![skill::effects::SkillEffect::Bluff {
             chance: param("chance").unwrap_or(100.0) as i32,
         }],

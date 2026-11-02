@@ -68,6 +68,18 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             races: races(),
             race_modifier: param("raceModifier").unwrap_or(1.0),
         }],
+        // Java's constructor throws on an `amount` param ("should use power
+        // instead of amount"), dropping the effect.
+        "MagicalDamageByAbnormalSlot" => {
+            if value_at(params, "amount", level).is_some() {
+                Vec::new()
+            } else {
+                vec![skill::effects::SkillEffect::MagicalDamageByAbnormalSlot {
+                    power: param("power").unwrap_or(0.0),
+                    abnormals: list("abnormalType"),
+                }]
+            }
+        }
         // Ranged magical nuke (e.g. Prominence 1230). Java's
         // `MagicalDamageRange` computes the same
         // `calcMagicDam(mAtk, power, mDef, sps, bss, mcrit)` core as
@@ -160,20 +172,33 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 ignore_shield_defence: false,
             }]
         }
-        "PhysicalDamage" => vec![skill::effects::SkillEffect::PhysicalDamage {
-            power: param("power").unwrap_or(0.0),
-            p_atk_mod: param("pAtkMod").unwrap_or(1.0),
-            p_def_mod: param("pDefMod").unwrap_or(1.0),
-            critical_chance: param("criticalChance").unwrap_or(10.0),
-            ignore_shield_defence: value_at(params, "ignoreShieldDefence", level) == Some("true"),
-            abnormals: list("abnormalType"),
-            abnormal_damage_mod: param("damageModifier").unwrap_or(1.0),
-            abnormal_power_mod: param("powerModifier").unwrap_or(1.0),
-            races: races(),
-            race_modifier: param("raceModifier").unwrap_or(1.0),
-            repeat_count: cx.int_param("repeatCount", 1),
-            chance_to_repeat: cx.int_param("chanceToRepeat", 0),
-        }],
+        // `AdditionalPhysicalDamage` extends `PhysicalDamage` with its
+        // `chance` (default 100).
+        "PhysicalDamage" | "AdditionalPhysicalDamage" => {
+            let damage = skill::effects::SkillEffect::PhysicalDamage {
+                power: param("power").unwrap_or(0.0),
+                p_atk_mod: param("pAtkMod").unwrap_or(1.0),
+                p_def_mod: param("pDefMod").unwrap_or(1.0),
+                critical_chance: param("criticalChance").unwrap_or(10.0),
+                ignore_shield_defence: value_at(params, "ignoreShieldDefence", level)
+                    == Some("true"),
+                abnormals: list("abnormalType"),
+                abnormal_damage_mod: param("damageModifier").unwrap_or(1.0),
+                abnormal_power_mod: param("powerModifier").unwrap_or(1.0),
+                races: races(),
+                race_modifier: param("raceModifier").unwrap_or(1.0),
+                repeat_count: cx.int_param("repeatCount", 1),
+                chance_to_repeat: cx.int_param("chanceToRepeat", 0),
+            };
+            if xml_name == "AdditionalPhysicalDamage" {
+                vec![skill::effects::SkillEffect::AdditionalPhysicalDamage {
+                    chance: cx.int_param("chance", 100),
+                    damage: Box::new(damage),
+                }]
+            } else {
+                vec![damage]
+            }
+        }
         // Its `criticalChance` default is 0, and it has no pAtk/pDef mods.
         "PhysicalSoulDamage" => vec![skill::effects::SkillEffect::PhysicalSoulDamage {
             power: param("power").unwrap_or(0.0),

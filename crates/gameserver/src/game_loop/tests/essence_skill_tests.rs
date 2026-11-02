@@ -1127,13 +1127,7 @@ fn physical_damage_repeats() {
             world.force_rolls([roll; 64]);
         }
         apply_skill_effects(&mut world, PLAYER, MOB, &s);
-        drain(&mut rx)
-            .iter()
-            .filter(|p| {
-                p.first() == Some(&server_packets::opcodes::SYSTEM_MESSAGE)
-                    && sm_id(p) == sm_ids::C1_HAS_INFLICTED_S3_DAMAGE_ON_C2
-            })
-            .count()
+        hits_in(&drain(&mut rx))
     };
     assert_eq!(hits(1, 0, None), 1);
     assert_eq!(hits(3, 0, None), 3);
@@ -1441,5 +1435,150 @@ fn reuse_skill_by_id_cuts_or_clears_the_cooldown() {
             .effects
             .iter()
             .any(|e| matches!(e, SkillEffect::ReuseSkillById { .. }))
+    );
+}
+
+/// The `C1 has inflicted S3 damage on C2` messages among `pkts`: one per hit.
+fn hits_in(pkts: &[Vec<u8>]) -> usize {
+    pkts.iter()
+        .filter(|p| {
+            p.first() == Some(&server_packets::opcodes::SYSTEM_MESSAGE)
+                && sm_id(p) == sm_ids::C1_HAS_INFLICTED_S3_DAMAGE_ON_C2
+        })
+        .count()
+}
+
+/// Lands `abnormal_type` on `oid` as a self-applied 30 s root.
+fn plant_abnormal(world: &mut World, oid: i32, abnormal_type: &str) {
+    let marker = Skill {
+        id: 99_100,
+        level: 1,
+        is_continuous: true,
+        abnormal_time: 30,
+        abnormal_level: 1,
+        abnormal_type: abnormal_type.into(),
+        effects: vec![SkillEffect::Root],
+        ..Default::default()
+    };
+    apply_skill_effects(world, oid, oid, &marker);
+    assert!(crate::game_loop::skills::effects::has_any_abnormal(
+        world,
+        oid,
+        &[abnormal_type.to_string()]
+    ));
+}
+
+/// Fatal Slasher (45186): a `PhysicalDamage` behind its `chance` roll,
+/// and nothing from a player under `SEAL_OF_DAMAGE`.
+#[test]
+fn additional_physical_damage_rolls_its_chance() {
+    let slasher = skill(45186, 1);
+    let [SkillEffect::AdditionalPhysicalDamage { chance, damage }] = slasher.effects.as_slice()
+    else {
+        panic!("{:?}", slasher.effects);
+    };
+    assert_eq!(*chance, 100);
+    assert!(matches!(
+        **damage,
+        SkillEffect::PhysicalDamage { power, critical_chance, .. }
+            if power == 7500.0 && critical_chance == 15.0
+    ));
+
+    let hits = |chance: i32, roll: Option<i32>, sealed: bool| {
+        let (mut world, mut rx) = world();
+        spawn_targeted_monster(&mut world, &mut rx, MOB, 50);
+        set_pools(&mut world, MOB, 1_000_000.0, 0.0);
+        if sealed {
+            plant_abnormal(&mut world, PLAYER, "SEAL_OF_DAMAGE");
+        }
+        drain(&mut rx);
+        let mut s = slasher.clone();
+        if let Some(SkillEffect::AdditionalPhysicalDamage { chance: c, .. }) = s.effects.first_mut()
+        {
+            *c = chance;
+        }
+        if let Some(roll) = roll {
+            world.force_rolls([roll; 64]);
+        }
+        apply_skill_effects(&mut world, PLAYER, MOB, &s);
+        hits_in(&drain(&mut rx))
+    };
+    assert_eq!(hits(100, None, false), 1);
+    // `Rnd.get(100) < chance`.
+    assert_eq!(hits(50, Some(49), false), 1);
+    assert_eq!(hits(50, Some(50), false), 0);
+    assert_eq!(hits(100, None, true), 0);
+}
+
+/// Sword Wave (15226)'s second effect: `calcMagicDam` only on a target
+/// carrying `PD_DOWN`.
+#[test]
+fn magical_damage_by_abnormal_slot_needs_the_abnormal() {
+    let mut wave = skill(15226, 1);
+    wave.effects
+        .retain(|e| matches!(e, SkillEffect::MagicalDamageByAbnormalSlot { .. }));
+    let [SkillEffect::MagicalDamageByAbnormalSlot { power, abnormals }] = wave.effects.as_slice()
+    else {
+        panic!("{:?}", wave.effects);
+    };
+    assert_eq!(
+        (*power, abnormals.as_slice()),
+        (500.0, &["PD_DOWN".to_string()][..])
+    );
+
+    let (mut world, mut rx) = world();
+    spawn_targeted_monster(&mut world, &mut rx, MOB, 50);
+    set_pools(&mut world, MOB, 1_000_000.0, 0.0);
+    apply_skill_effects(&mut world, PLAYER, MOB, &wave);
+    assert_eq!(pools(&world, MOB).0, 1_000_000.0);
+
+    plant_abnormal(&mut world, MOB, "PD_DOWN");
+    apply_skill_effects(&mut world, PLAYER, MOB, &wave);
+    assert!(pools(&world, MOB).0 < 1_000_000.0);
+}
+
+/// Sayha's Blessing Scroll (40242): trigger-casts one of its five stat
+/// blessings, picked by `Rnd.get(5)`.
+#[test]
+fn call_random_skill_casts_the_rolled_one() {
+    let scroll = skill(40242, 1);
+    let picks = [40243, 40244, 40245, 40246, 40247];
+    assert!(matches!(
+        scroll.effects.as_slice(),
+        [SkillEffect::CallRandomSkill { skills }]
+            if *skills == picks.map(|id| (id, 1)).to_vec()
+    ));
+
+    let (mut world, _rx) = world();
+    for id in picks {
+        world.data.skill_data.insert_for_test(skill(id, 1));
+    }
+    // The cast's own crit roll comes first: force every roll.
+    world.force_rolls([2; 16]);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &scroll);
+    world.clear_forced_rolls();
+    advance_ticks(&mut world, 50);
+    let has = |id| crate::game_loop::abnormal::has_buff(&world, PLAYER, id);
+    assert!(has(40245));
+    assert!(picks.iter().filter(|&&id| id != 40245).all(|&id| !has(id)));
+}
+
+/// Chain Strike (10015): `delay` defaults to `speed`, `type` to
+/// `WARP_FORWARD`.
+#[test]
+fn pull_back_parses() {
+    let chain = skill(10015, 1);
+    let pull = chain
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            SkillEffect::PullBack { fly_type, timing } => Some((*fly_type, *timing)),
+            _ => None,
+        })
+        .expect("PullBack");
+    assert_eq!(pull.0, crate::enums::FlyType::WarpForward);
+    assert_eq!(
+        (pull.1.speed, pull.1.delay, pull.1.animation_speed),
+        (600, 600, 0)
     );
 }

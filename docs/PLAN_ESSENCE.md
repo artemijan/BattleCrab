@@ -852,6 +852,24 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     Impending Death Whisper, Embodiment) cuts the caster's running cooldown
     on a known skill by `amount` ms. At 0 it clears that cooldown and any
     `disableSkill` lock. Either way it sends `SkillCoolTime`.
+- Done (`AdditionalPhysicalDamage`, `MagicalDamageByAbnormalSlot`,
+  `CallRandomSkill`, `PullBack`):
+  - `AdditionalPhysicalDamage` wraps a `PhysicalDamage`. After its skill
+    evasion it does nothing from a player under `SEAL_OF_DAMAGE`, then lands
+    on a `chance`% roll. NPC AI files it as an attack skill.
+  - `MagicalDamageByAbnormalSlot` is the bare `calcMagicDam` hit, without
+    `MagicalDamage`'s debuff and race terms. It lands only on a target
+    carrying one of its abnormal types. An `amount` param drops the effect,
+    as Java's constructor throws on it.
+  - `CallRandomSkill` trigger-casts one `(id, level)` from its list, picked
+    by `Rnd.get(size)`. A list that fails to parse, or is empty, drops the
+    effect.
+  - `PullBack` lands the victim on the effector, 20 above it, behind
+    `calcProbability(100)`. It sends a timed `FlyToLocation` (`delay`
+    defaults to `speed`, `type` to `WARP_FORWARD`). The `ValidateLocation`
+    skips the victim, and the victim's intention is left alone. Raids, town
+    NPCs and debuff-blocked creatures stay put; `KnockBack` now shares that
+    raid and town NPC check.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

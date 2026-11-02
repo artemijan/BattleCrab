@@ -518,3 +518,64 @@ fn knock_back_spares_the_invulnerable() {
     apply_skill_effects(&mut world, 3001, 3002, &shove(50));
     assert_eq!(xy(&world, 3002), (100, 0));
 }
+
+/// An instant pull, `magicLevel 10` like [`shove`].
+fn pull() -> Skill {
+    Skill {
+        id: SHOVE,
+        magic_level: 10,
+        effect_point: -100,
+        target_type: TargetType::EnemyOnly,
+        effects: vec![SkillEffect::PullBack {
+            fly_type: FlyType::WarpForward,
+            timing: crate::model::skill::effects::FlyTiming {
+                speed: 600,
+                delay: 600,
+                animation_speed: 0,
+            },
+        }],
+        ..Default::default()
+    }
+}
+
+/// `PullBack` lands the victim on the effector, 20 above it, with a timed
+/// `FlyToLocation` everyone sees and a `ValidateLocation` only the others
+/// get.
+#[test]
+fn pull_back_drags_the_victim_to_the_effector() {
+    let (mut world, ..) = cast_test_world();
+    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let mut b_rx = ingame_caster(&mut world, 2, 3002, 300, 0);
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+
+    apply_skill_effects(&mut world, 3001, 3002, &pull());
+    assert_eq!(xy(&world, 3002), (0, 0));
+    let z = |w: &World, oid| w.objects.get_component::<Position>(&oid).unwrap().z;
+    assert_eq!(z(&world, 3002), z(&world, 3001) + 20);
+
+    let b_pkts = drain(&mut b_rx);
+    let fly = &b_pkts[opcode_index(&b_pkts, server_packets::opcodes::FLY_TO_LOCATION).unwrap()];
+    let int = |at: usize| i32::from_le_bytes(fly[at..at + 4].try_into().unwrap());
+    assert_eq!(
+        (int(29), int(33), int(37)),
+        (FlyType::WarpForward as i32, 600, 600)
+    );
+    assert!(opcode_index(&b_pkts, server_packets::opcodes::VALIDATE_LOCATION).is_none());
+    let a_pkts = drain(&mut a_rx);
+    assert!(opcode_index(&a_pkts, server_packets::opcodes::VALIDATE_LOCATION).is_some());
+}
+
+/// Like `KnockBack`, a town NPC is never pulled.
+#[test]
+fn pull_back_does_not_move_town_npcs() {
+    let (mut world, ..) = cast_test_world();
+    let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 300, 0, 0);
+    add_test_npc(&mut world, NPC_OID + 1, 30001, "Merchant", 5, 0, 300, 0);
+
+    apply_skill_effects(&mut world, 3001, NPC_OID, &pull());
+    apply_skill_effects(&mut world, 3001, NPC_OID + 1, &pull());
+    assert_eq!(xy(&world, NPC_OID), (0, 0));
+    assert_eq!(xy(&world, NPC_OID + 1), (0, 300));
+}

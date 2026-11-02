@@ -602,18 +602,7 @@ pub(crate) fn knock_back(
     {
         return;
     }
-    // `effected.isRaid() || (effected.isNpc() && !effected.isAttackable())`.
-    // A servitor or pet is a `Playable` in Java, not an `Npc`.
-    let is_summon = world
-        .objects
-        .has_component::<crate::model::components::summons::ServitorOf>(&effected_oid)
-        || world
-            .objects
-            .has_component::<crate::model::components::summons::PetOf>(&effected_oid);
-    if npc::is_raid_npc(world, effected_oid)
-        || (!is_summon
-            && npc::npc_template(world, effected_oid).is_some_and(|t| !t.is_attackable_class()))
-    {
+    if raid_or_town_npc(world, effected_oid) {
         return;
     }
     let (Some(from), Some(at)) = (
@@ -646,6 +635,61 @@ pub(crate) fn knock_back(
             },
         );
     }
+}
+
+/// `effected.isRaid() || (effected.isNpc() && !effected.isAttackable())` —
+/// the creatures `KnockBack` and `PullBack` never move. A servitor or pet is
+/// a `Playable` in Java, not an `Npc`.
+fn raid_or_town_npc(world: &World, oid: i32) -> bool {
+    let is_summon = world
+        .objects
+        .has_component::<crate::model::components::summons::ServitorOf>(&oid)
+        || world
+            .objects
+            .has_component::<crate::model::components::summons::PetOf>(&oid);
+    npc::is_raid_npc(world, oid)
+        || (!is_summon && npc::npc_template(world, oid).is_some_and(|t| !t.is_attackable_class()))
+}
+
+/// `PullBack.instant` — drag `effected` to `effector`, 20 above it, when
+/// geo lets it walk there. Unlike `KnockBack` it leaves the victim's
+/// intention alone, and its `ValidateLocation` skips the victim itself.
+pub(crate) fn pull_back(
+    world: &mut World,
+    effector_oid: i32,
+    effected_oid: i32,
+    fly_type: crate::enums::FlyType,
+    timing: crate::model::skill::effects::FlyTiming,
+) {
+    if raid_or_town_npc(world, effected_oid)
+        || crate::game_loop::abnormal::is_debuff_blocked(world, effected_oid)
+    {
+        return;
+    }
+    let (Some(to), Some(at)) = (
+        maybe_position(world, effector_oid),
+        maybe_position(world, effected_oid),
+    ) else {
+        return;
+    };
+    if !world
+        .geo
+        .can_move_to_target(at.x, at.y, at.z, to.x, to.y, to.z)
+    {
+        return;
+    }
+    let dest = world
+        .geo
+        .get_valid_location(at.x, at.y, at.z, to.x, to.y, to.z + 20);
+    position::slide_to_timed(world, effected_oid, dest, fly_type, timing);
+    if let Some(at) = maybe_position(world, effected_oid) {
+        broadcast::broadcast_to_others(
+            world,
+            effected_oid,
+            &server_packets::validate_location(effected_oid, at.x, at.y, at.z, at.heading),
+        );
+    }
+    crate::game_loop::space::zones::revalidate_zone(world, effected_oid, true);
 }
 
 /// Whether a landed knock-down debuff holds the creature (Java's

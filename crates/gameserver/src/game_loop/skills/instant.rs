@@ -133,7 +133,7 @@ fn magic_damage_with(
     ))
 }
 
-/// The `apply_skill_damage` tail all four [`magic_damage`] callers share: a
+/// The `apply_skill_damage` tail every [`magic_damage`] caller shares: a
 /// magic hit crediting the cast's single magic-crit roll and carrying the
 /// skill's over-hit flag and id.
 fn apply_magic_hit(world: &mut World, ctx: &CastCtx, skill: &Skill, damage: f64) {
@@ -190,6 +190,19 @@ pub(super) fn magical_attack(
     {
         damage *= race_modifier;
     }
+    apply_magic_hit(world, ctx, skill, damage);
+}
+
+/// `MagicalDamageByAbnormalSlot.instant` past its abnormal gate: the bare
+/// `calcMagicDam`, without `MagicalDamage`'s debuff and race terms.
+pub(super) fn magical_attack_by_abnormal_slot(
+    world: &mut World,
+    ctx: &CastCtx,
+    skill: &Skill,
+    power: f64,
+) {
+    let m_def = effects::target_m_def(world, ctx.target_oid);
+    let damage = magic_damage(world, ctx, skill, power, m_def, false);
     apply_magic_hit(world, ctx, skill, damage);
 }
 
