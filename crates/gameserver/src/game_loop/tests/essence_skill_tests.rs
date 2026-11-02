@@ -2490,12 +2490,14 @@ fn abnormal_time_change_debuff_restarts_the_debuffs() {
 fn faceoff_refuses_someone_elses_heal() {
     let (mut world, _rx) = world();
     let _other_rx = ingame_caster(&mut world, 2, OTHER, 50, 0);
-    let grip = skill(48824, 1);
+    let mut grip = skill(48824, 1);
     assert!(
         grip.effects
             .iter()
             .any(|e| matches!(e, SkillEffect::Faceoff))
     );
+    // Flame Grip lands at `activateRate` 60; the test wants it landed.
+    grip.activate_rate = -1;
     apply_skill_effects(&mut world, OTHER, PLAYER, &grip);
     set_pools(&mut world, PLAYER, 100.0, 100.0);
     let mut heal = skill(87751, 1);
