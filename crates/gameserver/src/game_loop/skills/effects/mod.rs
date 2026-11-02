@@ -100,8 +100,9 @@ pub(crate) use traits::{
     reuse_time_for, roll_physical_skill_crit,
 };
 pub(crate) use triggers::{
-    fire_damage_dealt_triggers, fire_damage_received_triggers, fire_magic_type_triggers,
-    fire_option_attack_triggers, fire_option_cast_triggers, handle_call_skill_cast,
+    fire_avoid_triggers, fire_damage_dealt_triggers, fire_damage_received_triggers,
+    fire_kill_triggers, fire_magic_type_triggers, fire_option_attack_triggers,
+    fire_option_cast_triggers, handle_call_skill_cast,
 };
 #[cfg(test)]
 pub(crate) use vitals::recharge_level_penalty;
@@ -998,6 +999,8 @@ pub(crate) fn apply_skill_effects(
             | SkillEffect::TriggerSkillByMagicType { .. }
             | SkillEffect::TriggerSkillBySkill { .. }
             | SkillEffect::TriggerSkillBySkillDamage { .. }
+            | SkillEffect::TriggerSkillByKill { .. }
+            | SkillEffect::TriggerSkillByAvoid { .. }
             // Noblesse Blessing: nothing at application time either — the death
             // path reads its `NOBLESS_BLESSING` flag off the landed buff.
             | SkillEffect::NoblesseBless

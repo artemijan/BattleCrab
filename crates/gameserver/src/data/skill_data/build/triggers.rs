@@ -97,6 +97,34 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 trigger,
             }]
         }
+        "TriggerSkillByKill" => {
+            let Some(victim_type) = instance_type(value_at(params, "victimType", level)) else {
+                return Some(Vec::new());
+            };
+            vec![skill::effects::SkillEffect::TriggerSkillByKill {
+                chance: cx.int_param("chance", 100),
+                skill_id: cx.int_param("skillId", 0),
+                skill_level: cx.int_param("skillLevel", 0),
+                victim_type,
+                to_target: value_at(params, "isToTarget", level)
+                    .is_some_and(|v| v.eq_ignore_ascii_case("true")),
+            }]
+        }
+        "TriggerSkillByAvoid" => {
+            vec![skill::effects::SkillEffect::TriggerSkillByAvoid {
+                chance: cx.int_param("chance", 100),
+                skill_id: cx.int_param("skillId", 0),
+                skill_level: cx.int_param("skillLevel", 0),
+                target_type: match value_at(params, "targetType", level) {
+                    None => skill::target::TargetType::Target,
+                    Some(raw) => match super::target_type_from_name(raw) {
+                        Some(t) => t,
+                        None => return Some(Vec::new()),
+                    },
+                },
+                skill_level_scale_to: cx.int_param("skillLevelScaleTo", 0),
+            }]
+        }
         "TriggerSkillByDamageDealt" => {
             let Some(trigger) = damage_trigger(cx) else {
                 return Some(Vec::new());
@@ -130,18 +158,25 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     })
 }
 
+/// `params.getEnum(key, InstanceType.class, InstanceType.Creature)`; `None`
+/// for a name Java's `valueOf` would throw on.
+fn instance_type(raw: Option<&str>) -> Option<skill::effects::AttackerType> {
+    use skill::effects::AttackerType;
+    Some(match raw {
+        None | Some("Creature") => AttackerType::Creature,
+        Some("Playable") => AttackerType::Playable,
+        Some("Player") => AttackerType::Player,
+        Some("Attackable") => AttackerType::Attackable,
+        Some(_) => return None,
+    })
+}
+
 /// The constructor half both damage triggers share. `None` is Java's
 /// `getEnum` throwing on an `attackerType` it does not know, which fails the
 /// effect's construction; the dist names none.
 fn damage_trigger(cx: &Cx<'_>) -> Option<skill::effects::DamageTrigger> {
-    use skill::effects::AttackerType;
     let text = |key: &str| value_at(cx.params, key, cx.level);
-    let attacker_type = match text("attackerType") {
-        None | Some("Creature") => AttackerType::Creature,
-        Some("Playable") => AttackerType::Playable,
-        Some("Attackable") => AttackerType::Attackable,
-        Some(_) => return None,
-    };
+    let attacker_type = instance_type(text("attackerType"))?;
     let target_type = match text("targetType") {
         None => skill::target::TargetType::Self_,
         Some(raw) => super::target_type_from_name(raw)?,

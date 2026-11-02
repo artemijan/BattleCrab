@@ -267,11 +267,108 @@ fn started_skills(world: &World, oid: i32) -> Vec<Skill> {
     out
 }
 
+/// `OnCreatureKilled` — every `TriggerSkillByKill` started on the killer hears
+/// the kill (`TriggerSkillByKill.onCreatureKilled`). Java notifies it from
+/// `Creature.doDie` right after the victim's `OnCreatureDeath` listeners.
+pub(crate) fn fire_kill_triggers(world: &mut World, killer: i32, victim: i32) {
+    let listeners: Vec<SkillEffect> = started_skills(world, killer)
+        .into_iter()
+        .flat_map(|s| s.effects)
+        .filter(|e| matches!(e, SkillEffect::TriggerSkillByKill { .. }))
+        .collect();
+    for effect in listeners {
+        let SkillEffect::TriggerSkillByKill {
+            chance,
+            skill_id,
+            skill_level,
+            victim_type,
+            to_target,
+        } = effect
+        else {
+            continue;
+        };
+        if chance == 0 || skill_id == 0 || skill_level == 0 {
+            continue;
+        }
+        // Rolled even at 100.
+        if world.roll(100) > chance {
+            continue;
+        }
+        if !attacker_type_matches(world, victim, victim_type) {
+            continue;
+        }
+        let Some(skill) = skill_by_id(world, skill_id, skill_level) else {
+            continue;
+        };
+        let target = if to_target { victim } else { killer };
+        crate::game_loop::skills::cast::trigger_cast(world, killer, target, skill);
+    }
+}
+
+/// `OnCreatureAttackAvoid` — every `TriggerSkillByAvoid` started on the
+/// dodger hears the miss (`TriggerSkillByAvoid.onAvoidEvent`). Java's only
+/// callers are the auto-attack hit timers, none of them a DOT.
+pub(crate) fn fire_avoid_triggers(world: &mut World, attacker: i32, dodger: i32) {
+    let listeners: Vec<SkillEffect> = started_skills(world, dodger)
+        .into_iter()
+        .flat_map(|s| s.effects)
+        .filter(|e| matches!(e, SkillEffect::TriggerSkillByAvoid { .. }))
+        .collect();
+    for effect in listeners {
+        let SkillEffect::TriggerSkillByAvoid {
+            chance,
+            skill_id,
+            skill_level,
+            target_type,
+            skill_level_scale_to,
+        } = effect
+        else {
+            continue;
+        };
+        if chance == 0 || skill_id == 0 || skill_level == 0 {
+            continue;
+        }
+        if chance < 100 && world.roll(100) > chance {
+            continue;
+        }
+        let Some(base) = skill_by_id(world, skill_id, skill_level) else {
+            continue;
+        };
+        let Some(resolved) = crate::game_loop::skills::cast::resolve_handler_target(
+            world,
+            dodger,
+            attacker,
+            target_type,
+            &base,
+            false,
+        ) else {
+            continue;
+        };
+        // No disabled check and no replace: the held copy only steps the
+        // level up.
+        let held = (skill_level_scale_to > 0)
+            .then(|| crate::game_loop::skills::cast::buff_level(world, resolved, skill_id))
+            .flatten();
+        let fired = match held {
+            None => base,
+            Some(have) => match skill_by_id(world, skill_id, skill_level_scale_to.min(have + 1)) {
+                Some(stepped) => stepped,
+                None => continue,
+            },
+        };
+        crate::game_loop::skills::cast::trigger_cast(world, attacker, resolved, fired);
+    }
+}
+
 /// `event.getAttacker().getInstanceType().isType(_attackerType)`.
 fn attacker_type_matches(world: &World, oid: i32, wanted: AttackerType) -> bool {
     match wanted {
         AttackerType::Creature => true,
         AttackerType::Playable => crate::game_loop::helpers::is_playable(world, oid),
+        AttackerType::Player => world
+            .objects
+            .get_component::<crate::model::Player>(&oid)
+            .is_some(),
         AttackerType::Attackable => {
             crate::game_loop::npc::npc_template(world, oid)
             .is_some_and(|t| t.is_attackable_class())

@@ -52,6 +52,8 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
             .remove_component::<crate::model::components::combat::QueuedAction>(&player_oid);
         crate::game_loop::combat::target::set_ref(world, player_oid, None);
     }
+    // `Creature.doDie`'s `ON_CREATURE_KILLED`, notified on the killer itself.
+    crate::game_loop::skills::effects::fire_kill_triggers(world, raw_killer_oid, player_oid);
     // `Creature.doDie`'s `killer.isPlayer()` block (Brutality): the killer
     // itself, so a summon's kill does not count.
     crate::game_loop::character::class_points::on_kill(world, raw_killer_oid);

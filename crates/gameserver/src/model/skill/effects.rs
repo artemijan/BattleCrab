@@ -423,6 +423,27 @@ pub enum SkillEffect {
         attack_skill_id: i32,
         trigger: DamageTrigger,
     },
+    /// `TriggerSkillByKill` — fires when the bearer kills a `victim_type`
+    /// (`OnCreatureKilled`), cast by the bearer on itself or, with
+    /// `isToTarget`, on the victim. `skillLevel` 0 disables it.
+    TriggerSkillByKill {
+        chance: i32,
+        skill_id: i32,
+        skill_level: i32,
+        victim_type: AttackerType,
+        to_target: bool,
+    },
+    /// `TriggerSkillByAvoid` — fires when the bearer dodges an auto-attack
+    /// (`OnCreatureAttackAvoid`). The target handler runs from the bearer's
+    /// side with the attacker as the selection, and the *attacker* casts.
+    /// `targetType` defaults to `TARGET`; `skillLevel` 0 disables it.
+    TriggerSkillByAvoid {
+        chance: i32,
+        skill_id: i32,
+        skill_level: i32,
+        target_type: super::target::TargetType,
+        skill_level_scale_to: i32,
+    },
     /// `handlers/skill/effects/TriggerSkillByMagicType.java` — fires when the
     /// bearer **finishes casting** a skill whose `magicType` is in the list
     /// (`OnCreatureSkillFinishCast`). 16 carriers on the dist: dances, dual
@@ -1443,13 +1464,14 @@ pub struct DamageTrigger {
     pub trigger_skills: Vec<(i32, i32)>,
 }
 
-/// Java `InstanceType`, as `attackerType` uses it — `isType` walks the class
-/// hierarchy, so each name stands for its whole subtree. The dist names only
-/// these three.
+/// Java `InstanceType`, as `attackerType` and `victimType` use it — `isType`
+/// walks the class hierarchy, so each name stands for its whole subtree. The
+/// dist names only these four.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum AttackerType {
     Creature,
     Playable,
+    Player,
     Attackable,
 }
 

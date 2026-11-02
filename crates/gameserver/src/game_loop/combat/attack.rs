@@ -568,6 +568,7 @@ pub(crate) fn handle_attack_hit(
         if helpers::client_for_player(world, target).is_some() {
             refresh_attack_stance(world, target);
         }
+        crate::game_loop::skills::effects::fire_avoid_triggers(world, attacker, target);
         return;
     }
 

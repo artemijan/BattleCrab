@@ -676,6 +676,14 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
   `CommonSkill` filter, `replace` unconditional); `BySkillDamage` hears the
   damage dealt with the damage triggers (the hit's skill must be its
   `attackSkillId`; `targetType` defaults to `TARGET`, no ladder).
+- Done (`TriggerSkillByKill`, `TriggerSkillByAvoid`): `ByKill` hears
+  `OnCreatureKilled` on the raw killer in `npc_do_die` / `player_do_die`,
+  right after the death listeners (always rolls; `victimType` adds `Player`
+  to the instance types; casts on the killer or, with `isToTarget`, the
+  victim). `ByAvoid` hears an auto-attack miss in `handle_attack_hit`: the
+  target handler runs from the dodger with the attacker selected, the
+  *attacker* casts, and `skillLevelScaleTo` steps the held copy with no
+  disabled check or replace.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,
