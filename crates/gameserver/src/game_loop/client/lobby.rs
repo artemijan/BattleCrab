@@ -741,7 +741,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     ));
     // Initial burst carries 0 charges/souls; a fresh login never has Force
     // or souls built up.
-    session.send(ew::etc_status_update(0, 0, 0, false));
+    session.send(ew::etc_status_update(0, (0, 0), 0, false));
     session.send(ew::ex_pledge_waiting_list_alarm());
     session.send(ew::ex_subjob_info(player));
     let max_load = crate::game_loop::stats::weight::max_load(world, player.object_id);

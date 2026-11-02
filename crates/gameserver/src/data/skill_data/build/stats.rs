@@ -607,6 +607,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         )],
         "FocusSouls" => vec![skill::effects::SkillEffect::FocusSouls {
             charge: cx.int_param("charge", 0),
+            kind: skill::SoulType::from_xml(value_at(cx.params, "type", cx.level)),
         }],
         // `pump` merges `maxSouls` into `MAX_SOULS`; the marker keeps the
         // `ON_PLAYABLE_EXP_CHANGED` listener's threshold.
@@ -616,6 +617,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 .into_iter()
                 .collect();
             effects.push(skill::effects::SkillEffect::SoulEating {
+                kind: skill::SoulType::from_xml(value_at(cx.params, "type", cx.level)),
                 exp_needed: param("expNeeded").unwrap_or(0.0) as i64,
             });
             effects

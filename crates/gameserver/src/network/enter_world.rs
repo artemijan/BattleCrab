@@ -433,13 +433,12 @@ pub fn acquire_skill_list(
 
 /// `EtcStatusUpdate` (0xF9). The grade-penalty bytes are always 0 (Essence has
 /// no expertise) and death-penalty is not modeled; `charges` (G19,
-/// `Player.charges` — the Force resource), `souls` (`Player.souls`) and the
-/// weight penalty (`refresh_weight_penalty`) carry real state. Essence keeps
-/// shadow and light souls apart and writes them after the mask; R's single
-/// count is the light one, the type every soul effect defaults to.
+/// `Player.charges` — the Force resource), the two soul pools and the
+/// weight penalty (`refresh_weight_penalty`) carry real state. The shadow
+/// and light souls follow the mask, shadow first.
 pub fn etc_status_update(
     charges: i32,
-    souls: i32,
+    (light_souls, shadow_souls): (i32, i32),
     weight_penalty: i32,
     message_refusal: bool,
 ) -> Vec<u8> {
@@ -455,8 +454,8 @@ pub fn etc_status_update(
     // / chat-ban, 0x02 = danger area, 0x04 = charm of courage. Only silence is
     // modeled; this is what draws the chat-block icon.
     w.write_u8(if message_refusal { 1 } else { 0 });
-    w.write_u8(0); // shadow souls
-    w.write_u8(souls as u8); // light souls
+    w.write_u8(shadow_souls as u8);
+    w.write_u8(light_souls as u8);
     w.into_bytes()
 }
 

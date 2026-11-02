@@ -192,12 +192,19 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
     // `finishSkill`'s soul and charge spend, after the MP/HP one. Souls never
     // refuse (`decreaseSouls` floors at 0); a short charge pool aborts the cast
     // with nothing landed.
-    if skill.soul_max_consume_count > 0 {
-        crate::game_loop::skills::effects::souls::decrease_souls(
-            world,
-            player_object_id,
-            skill.soul_max_consume_count,
-        );
+    use crate::model::skill::SoulType;
+    for (kind, count) in [
+        (SoulType::Light, skill.light_soul_max_consume),
+        (SoulType::Shadow, skill.shadow_soul_max_consume),
+    ] {
+        if count > 0 {
+            crate::game_loop::skills::effects::souls::decrease_souls(
+                world,
+                player_object_id,
+                count,
+                kind,
+            );
+        }
     }
     if skill.charge_consume_count > 0
         && !crate::game_loop::skills::effects::decrease_charges(

@@ -556,7 +556,7 @@ pub enum SkillEffect {
     },
     /// `handlers/skill/effects/MagicalSoulDamage.java` — [`SkillEffect::MagicalDamage`]'s
     /// `calcMagicDam` core with mAtk scaled by `1 + souls·0.022`, where
-    /// `souls = min(skill.soul_max_consume_count, player.charges)` is spent
+    /// the light then the shadow `min(maxConsume, player.charges)` are spent
     /// from the caster's **charges** (Mobius reads `getCharges`, not the soul
     /// counter, here). No debuff or race terms, and no `overHit`.
     MagicalSoulDamage {
@@ -602,7 +602,7 @@ pub enum SkillEffect {
     /// `handlers/skill/effects/PhysicalSoulDamage.java` — the
     /// [`SkillEffect::PhysicalDamage`] core without its pAtk/pDef mods,
     /// abnormal, race and crit-add terms, times `1 + souls·0.048`, where
-    /// `souls = min(skill.soul_max_consume_count, player.charges)` is spent
+    /// the light then the shadow `min(maxConsume, player.charges)` are spent
     /// from the caster's **charges**. Player casters only.
     PhysicalSoulDamage {
         power: f64,
@@ -802,12 +802,14 @@ pub enum SkillEffect {
     /// `MAX_SOULS`; already full → SM 2163.
     FocusSouls {
         charge: i32,
+        kind: super::SoulType,
     },
     /// `handlers/skill/effects/SoulEating.java` — Soul Mastery (467). The
     /// `maxSouls` pump is built as a sibling `MAX_SOULS` stat modifier; this
     /// marker carries the exp-gain listener's threshold: an exp gain of at
     /// least `exp_needed` absorbs a soul (`souls::on_exp_gained`).
     SoulEating {
+        kind: super::SoulType,
         exp_needed: i64,
     },
     /// `handlers/skill/effects/EnergyDamage.java` — the "Force" *spend* half:

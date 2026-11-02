@@ -193,18 +193,16 @@ pub(super) fn magical_attack(
     apply_magic_hit(world, ctx, skill, damage);
 }
 
-/// The souls `PhysicalSoulDamage`/`MagicalSoulDamage` spend:
-/// `min(getMaxSoulConsumeCount(), getCharges())` out of the caster's
-/// **charges** pool. `None` — the effect lands nothing — for a non-player
-/// caster (Java returns, or for the magic one dereferences a null player)
-/// and when `decreaseCharges` refuses, which reports the skill unusable.
+/// The souls `PhysicalSoulDamage`/`MagicalSoulDamage` spend. Essence takes
+/// `min(maxLightSoulConsume, getCharges())` and then
+/// `min(maxShadowSoulConsume, getCharges())` out of the caster's
+/// **charges** pool, and refuses unless the two sum to at least 1. Since no
+/// Essence skill sets either cap, every carrier refuses, here as in Java.
+/// `None`, the effect landing nothing, also for a non-player caster (Java
+/// returns, or for the magic one dereferences a null player) and when
+/// `decreaseCharges` refuses.
 pub(super) fn spend_soul_charges(world: &mut World, caster_oid: i32, skill: &Skill) -> Option<i32> {
-    let charges = world
-        .objects
-        .get_component::<crate::model::Player>(&caster_oid)?
-        .charges;
-    let souls = skill.soul_max_consume_count.min(charges);
-    if !effects::decrease_charges(world, caster_oid, souls) {
+    let refuse = |world: &World| {
         helpers::send_sm_to_player(
             world,
             caster_oid,
@@ -214,9 +212,25 @@ pub(super) fn spend_soul_charges(world: &mut World, caster_oid: i32, skill: &Ski
                 level: skill.level,
             }],
         );
+    };
+    let mut spent = 0;
+    for cap in [skill.light_soul_max_consume, skill.shadow_soul_max_consume] {
+        let charges = world
+            .objects
+            .get_component::<crate::model::Player>(&caster_oid)?
+            .charges;
+        let souls = cap.min(charges);
+        if souls > 0 && !effects::decrease_charges(world, caster_oid, souls) {
+            refuse(world);
+            return None;
+        }
+        spent += souls.max(0);
+    }
+    if spent < 1 {
+        refuse(world);
         return None;
     }
-    Some(souls)
+    Some(spent)
 }
 
 /// `MagicalSoulDamage.instant` — `calcMagicDam` with mAtk scaled by
@@ -584,19 +598,26 @@ pub(super) fn blow(
     {
         damage *= 2.0;
     }
-    // `SoulBlow`'s boost: `1 + min(souls, soulMaxConsumeCount)·0.048` for a
-    // player caster. The cast already spent its souls at `finishSkill`, so
-    // this reads what is left — Java's order. Applied to the perfect-block 1
-    // too, as Java multiplies whatever `calcBlowDamage` returned.
+    // `SoulBlow`'s boost: `1 + min(souls, maxConsume)·0.048` for a player
+    // caster, once per soul type whose cap is set. The cast already spent its
+    // souls at `finishSkill`, so this reads what is left — Java's order.
+    // Applied to the perfect-block 1 too, as Java multiplies whatever
+    // `calcBlowDamage` returned.
     if critical_chance.is_none()
-        && skill.soul_max_consume_count > 0
         && world
             .objects
             .has_component::<crate::model::Player>(&caster_oid)
     {
-        let souls =
-            effects::souls::charged_souls(world, caster_oid).min(skill.soul_max_consume_count);
-        damage *= 1.0 + f64::from(souls) * 0.048;
+        use crate::model::skill::SoulType;
+        for (kind, cap) in [
+            (SoulType::Light, skill.light_soul_max_consume),
+            (SoulType::Shadow, skill.shadow_soul_max_consume),
+        ] {
+            if cap > 0 {
+                let souls = effects::souls::charged_souls(world, caster_oid, kind).min(cap);
+                damage *= 1.0 + f64::from(souls) * 0.048;
+            }
+        }
     }
     // Java passes `critical = true` to `doAttack` for every blow, so
     // it always shows as a critical hit.

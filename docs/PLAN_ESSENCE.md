@@ -587,6 +587,21 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
   - Found for the soul batch: Essence `Physical/MagicalSoulDamage` spend
     momentum *charges* capped by `light/shadowSoulMaxConsume`, which no E
     skill sets, so in Java all 34 of those effects refuse.
+- Done (light/shadow souls):
+  - `SoulType`; Player keeps a light and a shadow pool, and EtcStatusUpdate
+    writes both (shadow first). The ten-minute reset clears both.
+  - Skills read `light/shadowSoulMaxConsume`; `soulMaxConsumeCount` is gone
+    as in Java, so the 35 skills still declaring it spend nothing.
+    `finishSkill` spends light then shadow.
+  - Typed `SoulSaved`, `OpSoulMax`, `FocusSouls` and `SoulEating` (default
+    LIGHT); each `SoulEating` passive is its own exp listener.
+  - `increaseSouls`: nothing while transformed or under `KAMAEL_TRANSFORM`.
+    A Kamael at 100 souls of a type with Light/Shadow Master (45178/45179)
+    aborts the cast, pays 100 and casts 397/398 at the passive's level.
+  - `Physical/MagicalSoulDamage`: light then shadow out of charges, refused
+    when the two sum below 1. `SoulBlow` boosts once per type with a cap.
+  - The soul tests patch Shining Edge to a light cap of 5 and arm an Essence
+    rapier (97958); item 9209 is not in the Essence item data.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

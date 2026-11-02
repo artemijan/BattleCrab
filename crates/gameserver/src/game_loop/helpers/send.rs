@@ -147,7 +147,9 @@ pub(crate) fn send_etc_status_update(world: &World, client_id: u32, object_id: i
     let (charges, souls) = world
         .objects
         .get_component::<Player>(&object_id)
-        .map_or((0, 0), |p| (p.charges, p.souls));
+        .map_or((0, (0, 0)), |p| {
+            (p.charges, (p.light_souls, p.shadow_souls))
+        });
     let wp = world
         .objects
         .get_component::<model::components::stats::WeightPenalty>(&object_id)

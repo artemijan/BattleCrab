@@ -214,7 +214,7 @@ pub(crate) fn refresh_weight_penalty(world: &mut World, object_id: i32) {
             .get_component::<crate::model::components::player::AdminFlags>(&object_id)
             .copied()
             .unwrap_or_default();
-        let (charges, souls) = (view.p.charges, view.p.souls);
+        let (charges, souls) = (view.p.charges, (view.p.light_souls, view.p.shadow_souls));
         send_to_client(
             world,
             client_id,

@@ -681,8 +681,8 @@ pub(crate) fn apply_skill_effects(
                 )
             }
             // `PhysicalSoulDamage.instant` — player casters only; the souls
-            // come out of the **charges** pool (`min(soulMaxConsumeCount,
-            // getCharges())`), and a refused `decreaseCharges` reports the
+            // come out of the **charges** pool (light then shadow
+            // `min(maxConsume, getCharges())`), and a refused `decreaseCharges` reports the
             // skill unusable and lands nothing.
             SkillEffect::PhysicalSoulDamage { power, critical_chance, ignore_shield_defence } => {
                 if let Some(souls) = instant::spend_soul_charges(world, caster_oid, skill) {
@@ -797,7 +797,7 @@ pub(crate) fn apply_skill_effects(
                 focus_momentum(world, target_oid, skill, *amount, *max_charges);
             }
             SkillEffect::FocusMaxMomentum => focus_max_momentum(world, target_oid),
-            SkillEffect::FocusSouls { charge } => souls::focus_souls(world, target_oid, *charge),
+            SkillEffect::FocusSouls { charge, kind } => souls::focus_souls(world, target_oid, *charge, *kind),
             SkillEffect::ModifyClassPoints { pool, amount, max } => {
                 crate::game_loop::character::class_points::modify(world, target_oid, *pool, *amount, *max);
             }

@@ -174,8 +174,9 @@ fn charges(world: &World) -> i32 {
         .charges
 }
 
-/// `PhysicalSoulDamage` spends `min(soulMaxConsumeCount, charges)` from the
-/// **charges** pool and scales by `1 + souls·0.048`.
+/// `PhysicalSoulDamage` spends `min(lightSoulMaxConsume, charges)` from the
+/// **charges** pool and scales by `1 + souls·0.048`; with no charges it
+/// refuses outright, Essence's `chargedSouls < 1` gate.
 #[test]
 fn physical_soul_damage_spends_charges_as_souls() {
     let mut world = world_with_target();
@@ -184,18 +185,23 @@ fn physical_soul_damage_spends_charges_as_souls() {
         critical_chance: 0.0,
         ignore_shield_defence: true,
     };
-    let souls_3 = |s: &mut Skill| s.soul_max_consume_count = 3;
+    let souls_3 = |s: &mut Skill| s.light_soul_max_consume = 3;
+
+    let souls_1 = |s: &mut Skill| s.light_soul_max_consume = 1;
 
     set_charges(&mut world, 0);
     let none = hit(&mut world, POWER_STRIKE, effect.clone(), souls_3);
+    set_charges(&mut world, 1);
+    let one = hit(&mut world, POWER_STRIKE, effect.clone(), souls_1);
     set_charges(&mut world, 5);
     let three = hit(&mut world, POWER_STRIKE, effect, souls_3);
 
-    assert!(none > 1.0, "no souls still hits: {none}");
+    assert_eq!(none, 0.0, "no charges: refused");
+    assert!(one > 1.0, "one soul hits: {one}");
     assert_eq!(charges(&world), 2, "5 - min(3, 5)");
     assert!(
-        (three - none * 1.144).abs() < 1.0,
-        "three souls: ×1.144 ({none} → {three})"
+        (three - one / 1.048 * 1.144).abs() < 1.0,
+        "three souls: ×1.144 ({one} → {three})"
     );
 }
 
@@ -205,16 +211,18 @@ fn physical_soul_damage_spends_charges_as_souls() {
 fn magical_soul_damage_scales_matk_by_the_souls() {
     let mut world = world_with_target();
     let effect = SkillEffect::MagicalSoulDamage { power: 1000.0 };
-    let souls_3 = |s: &mut Skill| s.soul_max_consume_count = 3;
+    let souls_3 = |s: &mut Skill| s.light_soul_max_consume = 3;
 
-    set_charges(&mut world, 0);
-    let none = hit(&mut world, WIND_STRIKE, effect.clone(), souls_3);
+    let souls_1 = |s: &mut Skill| s.light_soul_max_consume = 1;
+
+    set_charges(&mut world, 1);
+    let one = hit(&mut world, WIND_STRIKE, effect.clone(), souls_1);
     set_charges(&mut world, 4);
     let three = hit(&mut world, WIND_STRIKE, effect, souls_3);
 
     assert_eq!(charges(&world), 1, "4 - min(3, 4)");
-    let want = none * (1.0f64 + 3.0 * 0.022).sqrt();
-    assert!((three - want).abs() < 1.0, "{none} → {three}, want {want}");
+    let want = one / (1.0f64 + 0.022).sqrt() * (1.0f64 + 3.0 * 0.022).sqrt();
+    assert!((three - want).abs() < 1.0, "{one} → {three}, want {want}");
 }
 
 /// `PhysicalDamage` treats a trait-invulnerable target's `generalTraitMod`
@@ -234,6 +242,7 @@ fn the_soul_handler_multiplies_a_raw_general_trait() {
         physical(&[], 1.0, 1.0, Vec::new(), 1.0),
         shock,
     );
+    set_charges(&mut world, 1);
     let raw = hit(
         &mut world,
         POWER_STRIKE,
@@ -242,8 +251,12 @@ fn the_soul_handler_multiplies_a_raw_general_trait() {
             critical_chance: 0.0,
             ignore_shield_defence: true,
         },
-        shock,
+        |s: &mut Skill| {
+            s.trait_type = TraitType::Shock;
+            s.light_soul_max_consume = 1;
+        },
     );
+    assert_eq!(charges(&world), 0, "the soul was spent, so the hit ran");
 
     assert!(guarded > 1.0, "the guarded handler still hits: {guarded}");
     assert_eq!(raw, 0.0, "the raw one is zeroed");

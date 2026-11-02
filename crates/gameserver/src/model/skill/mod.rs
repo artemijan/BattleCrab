@@ -55,10 +55,14 @@ pub struct Skill {
     /// proportional to the *excess* damage (`Attackable.calculateOverhitExp`).
     /// 59 learnable skills carry it (Triple Slash, Power Strike, Sonic Storm…).
     pub over_hit: bool,
-    /// Java `<soulMaxConsumeCount>` (`getMaxSoulConsumeCount`): the souls a
-    /// cast spends, and the cap `PhysicalSoulDamage`/`MagicalSoulDamage`/
-    /// `SoulBlow` put on their soul boost.
-    pub soul_max_consume_count: i32,
+    /// Essence `<lightSoulMaxConsume>` / `<shadowSoulMaxConsume>`
+    /// (`getMaxLight/ShadowSoulConsumeCount`): the souls of each type a cast
+    /// spends, and the caps `PhysicalSoulDamage`/`MagicalSoulDamage`/
+    /// `SoulBlow` put on their soul boost. Essence dropped
+    /// `soulMaxConsumeCount`; no E skill sets either new key, though 35
+    /// still carry the dead old one.
+    pub light_soul_max_consume: i32,
+    pub shadow_soul_max_consume: i32,
     /// Java `<chargeConsume>` at skill level (`getChargeConsumeCount`): the
     /// charges a cast spends. `EnergyDamage` reads its own effect-level
     /// `<chargeConsume>` instead.
@@ -318,6 +322,25 @@ pub struct Skill {
     pub passive_conditions: Vec<SkillCondition>,
 }
 
+/// Essence `SoulType`: a player's two soul pools. Every soul param
+/// defaults to `LIGHT`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub enum SoulType {
+    #[default]
+    Light,
+    Shadow,
+}
+
+impl SoulType {
+    /// `params.getEnum("type", SoulType.class, SoulType.LIGHT)`.
+    pub fn from_xml(raw: Option<&str>) -> Self {
+        match raw {
+            Some("SHADOW") => Self::Shadow,
+            _ => Self::Light,
+        }
+    }
+}
+
 /// Java `BasicProperty` — the "mesmerizing debuff" family a skill belongs to.
 ///
 /// Quoting Java's own enum docs (from Juji): **PHYSICAL** is Stun, Paralyze,
@@ -433,7 +456,8 @@ impl Default for Skill {
             is_continuous: false,
             target_type: TargetType::Self_,
             over_hit: false,
-            soul_max_consume_count: 0,
+            light_soul_max_consume: 0,
+            shadow_soul_max_consume: 0,
             is_triggered_skill: false,
             charge_consume_count: 0,
             abnormal_visuals: Vec::new(),

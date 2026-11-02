@@ -3,9 +3,30 @@
 
 use super::*;
 use crate::game_loop::skills::effects;
+use crate::model::skill::SoulType;
 
 fn souls(world: &World, oid: i32) -> i32 {
-    world.objects.get_component::<Player>(&oid).unwrap().souls
+    world
+        .objects
+        .get_component::<Player>(&oid)
+        .unwrap()
+        .light_souls
+}
+
+fn shadow_souls(world: &World, oid: i32) -> i32 {
+    world
+        .objects
+        .get_component::<Player>(&oid)
+        .unwrap()
+        .shadow_souls
+}
+
+/// Shining Edge (505) with a light-soul cap of 5: Essence reads
+/// `lightSoulMaxConsume`, which the dist never sets.
+fn shining_edge_spending_five(world: &mut World) {
+    let mut skill = world.data.skill_data.get(505, 1).cloned().unwrap();
+    skill.light_soul_max_consume = 5;
+    world.data.skill_data.insert_for_test(skill);
 }
 
 fn charges(world: &World, oid: i32) -> i32 {
@@ -17,7 +38,7 @@ fn set_souls(world: &mut World, oid: i32, n: i32) {
         .objects
         .get_component_mut::<Player>(&oid)
         .unwrap()
-        .souls = n;
+        .light_souls = n;
 }
 
 /// Learn `(id, level)` pairs and fold the passives in.
@@ -137,9 +158,9 @@ fn focus_souls_caps_at_max_souls() {
     set_souls(&mut world, 5604, 3);
     drain(&mut rx);
 
-    effects::souls::focus_souls(&mut world, 5604, 50);
+    effects::souls::focus_souls(&mut world, 5604, 50, SoulType::Light);
     assert_eq!(souls(&world, 5604), 5, "3 + 50 clamps to 5");
-    effects::souls::focus_souls(&mut world, 5604, 1);
+    effects::souls::focus_souls(&mut world, 5604, 1, SoulType::Light);
     assert_eq!(souls(&world, 5604), 5);
     assert!(has_system_message(
         &drain(&mut rx),
@@ -147,15 +168,16 @@ fn focus_souls_caps_at_max_souls() {
     ));
 }
 
-/// Shining Edge (505, `soulMaxConsumeCount` 5): `finishSkill` spends up to 5
+/// Shining Edge (505, light cap 5): `finishSkill` spends up to 5 light
 /// souls whether or not the blow lands.
 #[test]
 fn a_soul_skill_spends_its_souls_at_cast_finish() {
     let (mut world, ..) = test_world();
     world.data = dist::game_data_owned();
     let _rx = ingame_player_access(&mut world, 1, 5605, 0);
+    shining_edge_spending_five(&mut world);
     learn(&mut world, 5605, &[(505, 1)]);
-    arm(&mut world, 5605, 9209); // Rapier — `EquipWeapon` RAPIER
+    arm(&mut world, 5605, 97958); // Phiriel's Rapier — `EquipWeapon` RAPIER
     set_souls(&mut world, 5605, 7);
     fill_vitals(&mut world, 5605);
 
@@ -188,18 +210,18 @@ fn souls_decay_after_ten_minutes_and_a_gain_restarts_the_clock() {
     world.data = dist::game_data_owned();
     let _rx = ingame_player_access(&mut world, 1, 5606, 0);
 
-    effects::souls::increase_souls(&mut world, 5606, 2);
+    effects::souls::increase_souls(&mut world, 5606, 2, SoulType::Light);
     advance_world(&mut world, DECAY / 2);
-    effects::souls::increase_souls(&mut world, 5606, 1);
+    effects::souls::increase_souls(&mut world, 5606, 1, SoulType::Light);
     advance_world(&mut world, DECAY / 2 + 100);
     assert_eq!(souls(&world, 5606), 3, "the first deadline was superseded");
     advance_world(&mut world, DECAY / 2);
     assert_eq!(souls(&world, 5606), 0, "the second one clears them");
 
     // A spend that leaves some restarts it; one that empties the pool stops it.
-    effects::souls::increase_souls(&mut world, 5606, 3);
+    effects::souls::increase_souls(&mut world, 5606, 3, SoulType::Light);
     advance_world(&mut world, DECAY / 2);
-    effects::souls::decrease_souls(&mut world, 5606, 1);
+    effects::souls::decrease_souls(&mut world, 5606, 1, SoulType::Light);
     advance_world(&mut world, DECAY / 2 + 100);
     assert_eq!(souls(&world, 5606), 2, "restarted by the partial spend");
     advance_world(&mut world, DECAY / 2);
@@ -261,8 +283,9 @@ fn soul_blow_is_boosted_by_the_souls_left_after_the_spend() {
         let (mut world, ..) = test_world();
         world.data = dist::game_data_owned();
         let _rx = ingame_player_access(&mut world, 1, 5609, 0);
+        shining_edge_spending_five(&mut world);
         learn(&mut world, 5609, &[(505, 1)]);
-        arm(&mut world, 5609, 9209);
+        arm(&mut world, 5609, 97958);
         set_souls(&mut world, 5609, start_souls);
         fill_vitals(&mut world, 5609);
         let npc_oid = NPC_OID + 4;
@@ -300,5 +323,69 @@ fn soul_blow_is_boosted_by_the_souls_left_after_the_spend() {
     assert!(
         (boosted / plain - 1.24).abs() < 1e-9,
         "×1.24 with 5 souls left: {plain} -> {boosted}"
+    );
+}
+
+/// The pools are apart: a shadow gain leaves the light count alone, and the
+/// ten-minute reset clears both.
+#[test]
+fn light_and_shadow_souls_are_separate_pools() {
+    let (mut world, ..) = test_world();
+    world.data = dist::game_data_owned();
+    let _rx = ingame_player_access(&mut world, 1, 5610, 0);
+
+    effects::souls::increase_souls(&mut world, 5610, 2, SoulType::Light);
+    effects::souls::increase_souls(&mut world, 5610, 3, SoulType::Shadow);
+    assert_eq!((souls(&world, 5610), shadow_souls(&world, 5610)), (2, 3));
+    effects::souls::decrease_souls(&mut world, 5610, 5, SoulType::Shadow);
+    assert_eq!((souls(&world, 5610), shadow_souls(&world, 5610)), (2, 0));
+    effects::souls::clear_souls(&mut world, 5610);
+    assert_eq!(souls(&world, 5610), 0);
+}
+
+/// `increaseSouls` adds nothing while transformed.
+#[test]
+fn a_transformed_player_gains_no_souls() {
+    let (mut world, ..) = test_world();
+    world.data = dist::game_data_owned();
+    let _rx = ingame_player_access(&mut world, 1, 5611, 0);
+    world
+        .objects
+        .get_component_mut::<Player>(&5611)
+        .unwrap()
+        .transform_id = 1;
+    effects::souls::increase_souls(&mut world, 5611, 2, SoulType::Light);
+    assert_eq!(souls(&world, 5611), 0);
+}
+
+/// A Kamael reaching 100 shadow souls with Shadow Master (45179) pays 100 and
+/// casts the shadow transformation (398) at the passive's level.
+#[test]
+fn a_kamael_at_a_hundred_souls_transforms() {
+    let (mut world, ..) = test_world();
+    world.data = dist::game_data_owned();
+    let _rx = ingame_player_access(&mut world, 1, 5612, 0);
+    world
+        .objects
+        .get_component_mut::<Player>(&5612)
+        .unwrap()
+        .race = crate::enums::Race::Kamael as i32;
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&5612)
+        .unwrap()
+        .0
+        .insert(45179, 1);
+
+    effects::souls::increase_souls(&mut world, 5612, 99, SoulType::Shadow);
+    assert_eq!(shadow_souls(&world, 5612), 99);
+    effects::souls::increase_souls(&mut world, 5612, 3, SoulType::Shadow);
+    assert_eq!(shadow_souls(&world, 5612), 2, "102 - 100");
+    assert!(
+        world
+            .objects
+            .get_component::<Buffs>(&5612)
+            .is_some_and(|b| b.0.iter().any(|e| e.skill_id == 398)),
+        "the shadow transformation landed"
     );
 }
