@@ -38,6 +38,8 @@ fn baby_pet_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
             hungry_limit: 55,
             load: 54_510,
             pet_type: 0,
+            index: 0,
+            evolve_level: 0,
             levels: [(
                 55,
                 crate::data::pet_data::PetLevel {

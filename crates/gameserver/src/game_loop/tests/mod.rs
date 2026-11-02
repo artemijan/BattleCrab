@@ -912,6 +912,8 @@ async fn character_create_inserts_into_real_schema() {
         cubic_data: crate::data::CubicData::empty(),
         fishing_data: crate::data::FishingData::empty(),
         pet_data: Default::default(),
+        pet_types: Default::default(),
+        pet_acquire_list: Default::default(),
         npc_ai_skills: Default::default(),
         spawn_data: crate::data::SpawnData::empty(),
         hit_condition_bonus: crate::data::HitConditionBonusData::default(),

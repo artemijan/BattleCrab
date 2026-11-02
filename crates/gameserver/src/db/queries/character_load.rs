@@ -359,13 +359,15 @@ async fn load_summon_buffs(
         .collect()
 }
 async fn load_pets(db: &DatabaseConnection, owner_id: i32) -> Vec<PetRow> {
-    entity::pets::Entity::find()
+    let mut pets = entity::pets::Entity::find()
         .filter(entity::pets::Column::OwnerId.eq(owner_id))
         .all(db)
         .await
         .unwrap_or_default()
         .into_iter()
         .map(|row| PetRow {
+            evolve: None,
+            skills: Vec::new(),
             collar_object_id: row.item_obj_id,
             name: row.name.unwrap_or_default(),
             level: row.level,
@@ -376,7 +378,46 @@ async fn load_pets(db: &DatabaseConnection, owner_id: i32) -> Vec<PetRow> {
             fed: row.fed.unwrap_or(0),
             restore: row.restore == "true",
         })
-        .collect()
+        .collect::<Vec<_>>();
+    if pets.is_empty() {
+        return pets;
+    }
+    let ids: Vec<i32> = pets.iter().map(|p| p.collar_object_id).collect();
+    // `Player.restorePetEvolvesByItem`: one row per collar, joined to `pets`.
+    for row in entity::pet_evolves::Entity::find()
+        .filter(entity::pet_evolves::Column::ItemObjId.is_in(ids.iter().map(|&i| i64::from(i))))
+        .all(db)
+        .await
+        .unwrap_or_default()
+    {
+        if let Some(pet) = pets
+            .iter_mut()
+            .find(|p| i64::from(p.collar_object_id) == row.item_obj_id)
+        {
+            pet.evolve = Some((row.index, row.level));
+        }
+    }
+    // `Pet.restoreSkills`: every row, in key order, so a later level of the
+    // same skill replaces an earlier one as `addSkill` does.
+    for row in entity::pet_skills::Entity::find()
+        .filter(entity::pet_skills::Column::PetObjItemId.is_in(ids))
+        .order_by_asc(entity::pet_skills::Column::SkillId)
+        .order_by_asc(entity::pet_skills::Column::SkillLevel)
+        .all(db)
+        .await
+        .unwrap_or_default()
+    {
+        if let Some(pet) = pets
+            .iter_mut()
+            .find(|p| p.collar_object_id == row.pet_obj_item_id)
+        {
+            match pet.skills.iter_mut().find(|(id, _)| *id == row.skill_id) {
+                Some(s) => s.1 = row.skill_level,
+                None => pet.skills.push((row.skill_id, row.skill_level)),
+            }
+        }
+    }
+    pets
 }
 /// A character's `character_skills_save` reuse rows for the **active** class
 /// index (Java `restoreEffects`, `restore_type = 1` half). Already-expired rows (`systime <= now`) are

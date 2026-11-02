@@ -281,6 +281,9 @@ pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
     // A pet is a `Summon` too, so it takes the owner's Servitor Share on its
     // own recomputes (only servitors follow the owner's).
     buffs.0.extend(ability_change_pump(world, pet_oid));
+    buffs
+        .0
+        .extend(super::essence::learned_passive_pumps(world, pet_oid));
     let (mut combat, mut speeds, max_hp, max_mp) =
         // A pet is a `Summon`, not an `Attackable`, so it can never be a
         // champion — neutral mods.

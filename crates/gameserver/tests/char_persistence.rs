@@ -1245,6 +1245,9 @@ async fn pets_persist() {
         // Java stores this as the literal string "true"/"false"; the reconnect
         // resummon reads it back to decide whether the pet was out at logout.
         restore: true,
+        // Essence `pet_evolves` and `pet_skills` ride with the row.
+        evolve: Some((35, 1)),
+        skills: vec![(49022, 4), (49201, 2)],
     }];
     // A servitor row rides along: unlike a pet it has no collar, so it is
     // rebuilt from the summoning skill id on the next login.
@@ -1284,6 +1287,8 @@ async fn pets_persist() {
             assert_eq!(p.exp, 12_345);
             assert_eq!(p.sp, 67);
             assert_eq!(p.fed, 140);
+            assert_eq!(p.evolve, Some((35, 1)));
+            assert_eq!(p.skills, vec![(49022, 4), (49201, 2)]);
             assert_eq!(p.cur_hp, 91.5, "fractional HP survives the column type");
             assert!(
                 p.restore,

@@ -271,6 +271,10 @@ pub const REQUEST_NEW_HENNA_UNEQUIP_INFO: u16 = 0x255;
 /// `RequestBRVersion` (CONNECTED, AUTHENTICATED), empty. Java answers
 /// `ExBRVersion` only with the world exchange on, which this port lacks.
 pub const EX_BR_VERSION: u16 = 0x24D;
+
+/// The Essence pet window (`clientpackets/pet`).
+pub const EX_EVOLVE_PET: u16 = 0x1B2;
+pub const EX_ACQUIRE_PET_SKILL: u16 = 0x1C9;
 /// IN_GAME telemetry and anti-bot reports Essence registers with a `null`
 /// handler: consumed and ignored.
 pub const EX_BLOCK_PACKET_FOR_AD: u16 = 0x15F;

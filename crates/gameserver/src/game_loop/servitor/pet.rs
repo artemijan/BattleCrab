@@ -69,7 +69,21 @@ pub(crate) fn sync_pet_row(world: &mut World, owner_oid: i32) {
         .unwrap_or((0.0, 0.0));
     // Java stores `getName()`, which for an unnamed pet is the template name.
     let name = npc::npc_name_or_empty(world, pet_oid);
+    // `Summon.unSummon` stores the skill map to `pet_skills`; the evolve row
+    // is the collar's and outlives the pet.
+    let skills = world
+        .objects
+        .get_component::<crate::model::components::summons::PetSkills>(&pet_oid)
+        .map(|s| s.0.clone())
+        .unwrap_or_default();
+    let evolve = world
+        .objects
+        .get_component::<crate::model::components::summons::PlayerPets>(&owner_oid)
+        .and_then(|p| p.0.get(&pet.collar_object_id))
+        .and_then(|r| r.evolve);
     let row = crate::db::PetRow {
+        evolve,
+        skills,
         collar_object_id: pet.collar_object_id,
         name,
         level: pet.level,
@@ -130,14 +144,29 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
     // The collar must still be in the owner's inventory (Java re-checks).
     let collar_item_id = inventory::item_id_of(world, owner_oid, collar_object_id)?;
 
-    let npc_id = world.data.pet_data.by_item_id(collar_item_id)?.npc_id;
-
     // Java `Pet.restore`: the saved row keyed by this collar, or a fresh pet.
     // Here the row is already in memory (`PlayerPets`, loaded at login).
-    let saved = world
+    let mut saved = world
         .objects
         .get_component::<crate::model::components::summons::PlayerPets>(&owner_oid)
         .and_then(|p| p.0.get(&collar_object_id).cloned());
+
+    // `player.getPetEvolve(collar)` picks the species: the collar's first at
+    // `EvolveLevel.None` until it has evolved, then the stored index at the
+    // stored level. `npcId == -1` is refused.
+    let npc_id = match saved.as_ref().and_then(|r| r.evolve) {
+        Some((index, level)) if level != 0 => {
+            world
+                .data
+                .pet_data
+                .by_evolve_index(collar_item_id, level, index)
+        }
+        _ => world.data.pet_data.by_evolve(collar_item_id, 0),
+    }?
+    .npc_id;
+    if npc_id == -1 {
+        return None;
+    }
 
     let owner_level = world
         .objects
@@ -160,7 +189,7 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
         None => template_level,
     };
     let (level, max_fed, exp_floor) = {
-        let t = world.data.pet_data.by_item_id(collar_item_id)?;
+        let t = world.data.pet_data.get(npc_id)?;
         // `Math.max(level, getPetMinLevel(id))` — see `PetTemplate::min_level`.
         let level = level.max(t.min_level());
         (level, t.max_meal(level), t.exp_for_level(level))
@@ -219,6 +248,24 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
     // Stats first: they set max HP/MP, which the vitals below are measured
     // against. A pet's stats come from its per-level pet row, not the NPC
     // template, so this must run before either branch.
+    //
+    // `Pet.restoreSkills` first: the stored skill map comes back onto the pet
+    // and the rows are deleted, so the saved row holds none while it is out.
+    let skills = saved
+        .as_mut()
+        .map(|r| std::mem::take(&mut r.skills))
+        .unwrap_or_default();
+    if let Some(pets) = world
+        .objects
+        .get_component_mut::<crate::model::components::summons::PlayerPets>(&owner_oid)
+        && let Some(row) = pets.0.get_mut(&collar_object_id)
+    {
+        row.skills.clear();
+    }
+    world.objects.add_components(
+        &pet_oid,
+        crate::model::components::summons::PetSkills(skills),
+    );
     recalculate_pet_stats(world, pet_oid);
 
     // A fresh pet spawns full; a restored one keeps the vitals it was stored
@@ -256,6 +303,8 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
     // Java `Pet.spawnMe` → `startFeed()`: the food clock runs from summon.
     start_feed(world, pet_oid);
     send_pet_info(world, owner_oid, pet_oid, PetInfoKind::Summoned);
+    // `Summon.onSpawn`: `ExPetSkillList(true)` between the two.
+    super::essence::send_pet_skill_list(world, owner_oid, pet_oid, true);
     broadcast_summon_info(world, pet_oid, true);
     send_pet_item_list(world, owner_oid);
     // `ai/others/Servitors/SinEater.onSummonSpawn` — the one pet with a voice.
@@ -264,6 +313,23 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
     // their owner on a 5 s timer. A no-op for every other species.
     crate::scripts::baby_pets::on_summon_spawn(world, pet_oid);
     Some(pet_oid)
+}
+
+/// `spawnMe(oldX, oldY, oldZ)` after a summon: move the pet where the old one
+/// stood. The region index has to follow the move or the pet would stay
+/// listed in the cell `spawn_npc_at` chose.
+pub(crate) fn place_pet(
+    world: &mut World,
+    pet_oid: i32,
+    pos: crate::model::components::space::Position,
+) {
+    if let Some(p) = world
+        .objects
+        .get_component_mut::<crate::model::components::space::Position>(&pet_oid)
+    {
+        *p = pos;
+    }
+    crate::game_loop::space::visibility::update_npc_region(world, pet_oid);
 }
 
 /// Equip or unequip an item in the pet's own paperdoll.

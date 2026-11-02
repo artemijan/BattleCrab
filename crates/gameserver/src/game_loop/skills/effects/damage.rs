@@ -663,6 +663,9 @@ pub(crate) fn recompute_npc_buffed_stats(world: &mut World, target_oid: i32) {
         .chain(crate::game_loop::servitor::shared_passive_pumps(
             world, target_oid,
         ))
+        .chain(crate::game_loop::servitor::essence::learned_passive_pumps(
+            world, target_oid,
+        ))
         .collect();
     crate::game_loop::npc::recompute_npc_stats(
         &mut world.objects,

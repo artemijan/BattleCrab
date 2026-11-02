@@ -94,7 +94,14 @@ pub struct PetTemplate {
     /// Inventory weight limit.
     pub load: i32,
     /// Essence `type`: the pet type `PetSummonInfo` reports, 0 when absent.
+    /// It also keys `PetAcquireList` and `PetExtractData`.
     pub pet_type: i32,
+    /// Essence `index`: which species of the collar's line this is, stored
+    /// in `pet_evolves` so an evolved collar summons the same one again.
+    pub index: i32,
+    /// Essence `evolveLevel`: 0 `None`, 1 `First`, 2 `Second`; -1 when the
+    /// file has none (Java's `null`, which matches no evolve lookup).
+    pub evolve_level: i32,
     /// Per-level rows, indexed by level.
     pub levels: HashMap<i32, PetLevel>,
     /// `<skills>` — what this species can be ordered to cast from the pet
@@ -193,8 +200,24 @@ impl PetTemplate {
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct PetData {
     by_npc: HashMap<i32, PetTemplate>,
-    /// `getPetDataByItemId` — the lookup `SummonPet` uses.
+    /// `getPetDataByItemId`: the first species of each collar in `order`.
     by_item: HashMap<i32, i32>,
+    /// The npc ids in Java's `HashMap<Integer, PetData>` iteration order,
+    /// which every "first match" lookup walks.
+    order: Vec<i32>,
+}
+
+/// `HashMap<Integer, V>` iteration order for `ids`: by bucket (`id & (n - 1)`,
+/// `n` the table size `n` entries grow it to), ties by id. Within a bucket
+/// Java keeps insertion (file) order; ascending id stands in for it.
+pub(crate) fn java_hash_order(mut ids: Vec<i32>) -> Vec<i32> {
+    let mut cap = 16usize;
+    while ids.len() * 4 > cap * 3 {
+        cap *= 2;
+    }
+    let mask = cap as i32 - 1;
+    ids.sort_by_key(|&id| (id & mask, id));
+    ids
 }
 
 impl PetData {
@@ -204,16 +227,58 @@ impl PetData {
 
     pub fn load_from(file_path: &str) -> Self {
         let mut by_npc: HashMap<i32, PetTemplate> = HashMap::new();
-        let mut by_item: HashMap<i32, i32> = HashMap::new();
-        {
-            for path in crate::data::xml::xml_files_in(format!("{file_path}{PETS_DIR}")) {
-                if let Ok(content) = std::fs::read_to_string(&path) {
-                    parse_str(&content, &mut by_npc, &mut by_item);
-                }
+        for path in crate::data::xml::xml_files_in(format!("{file_path}{PETS_DIR}")) {
+            if let Ok(content) = std::fs::read_to_string(&path) {
+                parse_str(&content, &mut by_npc);
             }
         }
         info!("PetData: Loaded {} pet templates.", by_npc.len());
-        Self { by_npc, by_item }
+        let mut data = Self {
+            by_npc,
+            ..Self::default()
+        };
+        data.reindex();
+        data
+    }
+
+    fn reindex(&mut self) {
+        self.order = java_hash_order(self.by_npc.keys().copied().collect());
+        self.by_item.clear();
+        for npc_id in &self.order {
+            let item_id = self.by_npc[npc_id].item_id;
+            if item_id > 0 {
+                self.by_item.entry(item_id).or_insert(*npc_id);
+            }
+        }
+    }
+
+    fn in_order(&self) -> impl Iterator<Item = &PetTemplate> {
+        self.order.iter().filter_map(|id| self.by_npc.get(id))
+    }
+
+    /// `getPetDataByEvolve(itemId, evolveLevel)`: the first species of the
+    /// collar at that evolve level.
+    pub fn by_evolve(&self, item_id: i32, evolve_level: i32) -> Option<&PetTemplate> {
+        self.in_order()
+            .find(|t| t.item_id == item_id && t.evolve_level == evolve_level)
+    }
+
+    /// `getPetDataByEvolve(itemId, evolveLevel, index)`.
+    pub fn by_evolve_index(
+        &self,
+        item_id: i32,
+        evolve_level: i32,
+        index: i32,
+    ) -> Option<&PetTemplate> {
+        self.in_order()
+            .find(|t| t.item_id == item_id && t.evolve_level == evolve_level && t.index == index)
+    }
+
+    /// `getPetDatasByEvolve`: every species of the collar at that level.
+    pub fn all_by_evolve(&self, item_id: i32, evolve_level: i32) -> Vec<&PetTemplate> {
+        self.in_order()
+            .filter(|t| t.item_id == item_id && t.evolve_level == evolve_level)
+            .collect()
     }
 
     pub fn get(&self, npc_id: i32) -> Option<&PetTemplate> {
@@ -234,8 +299,8 @@ impl PetData {
 
     #[cfg(test)]
     pub fn insert_for_test(&mut self, t: PetTemplate) {
-        self.by_item.insert(t.item_id, t.npc_id);
         self.by_npc.insert(t.npc_id, t);
+        self.reindex();
     }
 
     pub fn len(&self) -> usize {
@@ -247,11 +312,7 @@ impl PetData {
     }
 }
 
-fn parse_str(
-    content: &str,
-    by_npc: &mut HashMap<i32, PetTemplate>,
-    by_item: &mut HashMap<i32, i32>,
-) {
+fn parse_str(content: &str, by_npc: &mut HashMap<i32, PetTemplate>) {
     let mut cur: Option<PetTemplate> = None;
     let mut cur_level: i32 = 0;
     let mut in_stats = false;
@@ -262,13 +323,25 @@ fn parse_str(
                 let name = e.name().as_ref().to_owned();
                 match name.as_str() {
                     "pet" => {
-                        let mut t = PetTemplate::default();
+                        let mut t = PetTemplate {
+                            evolve_level: -1,
+                            ..PetTemplate::default()
+                        };
                         for a in e.attributes().flatten() {
                             let v = a.value.parse::<i32>().unwrap_or(0);
                             match a.key.as_ref() {
                                 "id" => t.npc_id = v,
                                 "itemId" => t.item_id = v,
                                 "type" => t.pet_type = v,
+                                "index" => t.index = v,
+                                "evolveLevel" => {
+                                    t.evolve_level = match a.value.as_ref() {
+                                        "None" => 0,
+                                        "First" => 1,
+                                        "Second" => 2,
+                                        _ => -1,
+                                    }
+                                }
                                 _ => {}
                             }
                         }
@@ -385,9 +458,6 @@ fn parse_str(
                     if let Some(t) = cur.take()
                         && t.npc_id > 0
                     {
-                        if t.item_id > 0 {
-                            by_item.insert(t.item_id, t.npc_id);
-                        }
                         by_npc.insert(t.npc_id, t);
                     }
                 }
@@ -401,6 +471,24 @@ fn parse_str(
 #[cfg(test)]
 mod tests {
     use crate::data::dist;
+
+    /// The Essence lookups walk Java's `HashMap` order: 54 templates make a
+    /// 128-bucket table, so 16128 (bucket 0) comes before 16125 (bucket 125)
+    /// and is `getPetDataByItemId(103576)`.
+    #[test]
+    fn essence_lookups_follow_java_hash_order() {
+        let d = super::PetData::load_from(crate::data::DIST_GAME);
+        assert_eq!(d.by_item_id(103576).map(|t| t.npc_id), Some(16128));
+        assert_eq!(d.by_evolve(98829, 0).map(|t| t.npc_id), Some(16109));
+        assert_eq!(
+            d.by_evolve_index(93962, 1, 15).map(|t| t.npc_id),
+            Some(16085)
+        );
+        let first: Vec<i32> = d.all_by_evolve(93960, 1).iter().map(|t| t.npc_id).collect();
+        assert_eq!(first, vec![16105, 16106]);
+        let wyvern = d.get(15955).unwrap();
+        assert_eq!((wyvern.index, wyvern.evolve_level), (99, -1));
+    }
 
     /// The whole dist loads, and the Wolf (the starter pet) reads back the
     /// values its XML declares.

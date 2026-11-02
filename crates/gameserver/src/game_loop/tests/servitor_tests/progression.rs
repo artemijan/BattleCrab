@@ -579,6 +579,8 @@ fn a_qualifying_pet_evolves_and_keeps_its_experience() {
                 sp: 0,
                 fed: 10,
                 restore: true,
+                evolve: None,
+                skills: Vec::new(),
             },
         );
     }
@@ -718,6 +720,8 @@ fn the_evolve_gates_refuse_and_change_nothing() {
             hungry_limit: 55,
             load: 54_510,
             pet_type: 0,
+            index: 0,
+            evolve_level: 0,
             levels: [(
                 55,
                 crate::data::pet_data::PetLevel {
@@ -740,6 +744,8 @@ fn the_evolve_gates_refuse_and_change_nothing() {
             hungry_limit: 55,
             load: 54_510,
             pet_type: 0,
+            index: 0,
+            evolve_level: 0,
             levels: [(
                 55,
                 crate::data::pet_data::PetLevel {

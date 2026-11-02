@@ -1580,6 +1580,36 @@ These are the systems EnterWorld or the client UI assume, in order:
      - Not ported: Q10164's Cognition cast, which only runs when its quest
        and end locations match, and they never do.
 4. Essence pets: acquire, evolve, extract, types.
+   - Done (E9.4a, 2026-11-03): types, skills and evolve.
+     - Data: `PetTypes.xml` (`PetTypeData`) and `PetAcquireList.xml`
+       (`PetAcquireList`); the pet files' `index` and `evolveLevel`.
+       `PetDataTable`'s "first match" lookups walk Java's `HashMap` order,
+       bucket by bucket, so `getPetDataByItemId(103576)` is 16128, not
+       16125.
+     - Evolve state: `pet_evolves` and `pet_skills` load and store with the
+       character's `pets` rows (`PetRow.evolve`, `PetRow.skills`). Java
+       writes both at once; here they go out with the next character save,
+       and a summoned pet's skills are written back on every save, not only
+       at unsummon. `Pet.restoreSkills` deletes the rows after reading them,
+       and the row's list is cleared the same way.
+     - `SummonPet` picks the species by the evolve row: the collar's first
+       `None` species, else the stored index at the stored level.
+       `PetSummonInfo` sends the species' evolve level and npc id.
+     - `ExPetSkillList` at summon (`Summon.onSpawn`) and after a skill is
+       learned. A learned passive pumps the pet's stats like a shared
+       passive. `PetSkillUse` still casts only `PetData`'s level-gated
+       skills, as in Java.
+     - `RequestExAcquirePetSkill`, as written: no pet level or evolve check,
+       and the first listed item it can destroy pays.
+     - `ExEvolvePet`: the ten gates, then stage one (level 40, 94096 or
+       103391) or stage two (level 76, 94117 or 103392). Stage one draws a
+       `First` species of the collar and adds a random `PetTypes` stat
+       skill. Stage two takes the old npc id + 2. The generated name only
+       sets the collar's `customType2`, because `Npc.getName()` stays the
+       template's.
+     - Java quirk kept: `ItemInfo` reads its owner through
+       `item.asPlayer()`, which is always null, so the item packets never
+       carry the `PET_EVOLVE` block.
 5. Daily missions and mission level.
 6. Timed hunting zones.
 7. Limit shop: L-Coin shop and craft.

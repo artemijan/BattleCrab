@@ -7,6 +7,7 @@
 
 mod death;
 mod equipment;
+mod essence;
 mod feeding;
 mod persistence;
 mod pet_summon;
@@ -124,6 +125,8 @@ fn give_collar(world: &mut World) -> i32 {
             hungry_limit: 55,
             load: 54_510,
             pet_type: 0,
+            index: 0,
+            evolve_level: 0,
             levels: [(
                 1,
                 crate::data::pet_data::PetLevel {
@@ -188,6 +191,8 @@ fn saved_row(collar_oid: i32, level: i32, exp: i64, fed: i32, cur_hp: f64) -> db
         sp: 7,
         fed,
         restore: false,
+        evolve: None,
+        skills: Vec::new(),
     }
 }
 
@@ -374,6 +379,8 @@ fn add_great_wolf(world: &mut World) {
             hungry_limit: 55,
             load: 54_510,
             pet_type: 0,
+            index: 0,
+            evolve_level: 0,
             levels: [(55, lvl(1_000_000)), (56, lvl(1_200_000))]
                 .into_iter()
                 .collect(),

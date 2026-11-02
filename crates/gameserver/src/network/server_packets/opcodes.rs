@@ -415,3 +415,6 @@ pub const EX_QUEST_NOTIFICATION_ALL: i16 = 0x33B;
 pub const EX_QUEST_UI: i16 = 0x33C;
 pub const EX_QUEST_ACCEPTABLE_LIST: i16 = 0x33E;
 pub const EX_MAGIC_SKILL_USE_GROUND: i16 = 0x2AA;
+/// The Essence pet window.
+pub const EX_PET_SKILL_LIST: i16 = 0x274;
+pub const EX_ACQUIRE_PET_SKILL_RESULT: i16 = 0x39F;

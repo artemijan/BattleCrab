@@ -562,6 +562,33 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         )
         .exec(&tx)
         .await?;
+        // `Pet.storeEvolvedPets`: delete, then the one row.
+        entity::pet_evolves::Entity::delete_many()
+            .filter(entity::pet_evolves::Column::ItemObjId.eq(i64::from(pet.collar_object_id)))
+            .exec(&tx)
+            .await?;
+        if let Some((index, level)) = pet.evolve {
+            entity::pet_evolves::Entity::insert(entity::pet_evolves::ActiveModel {
+                item_obj_id: Set(i64::from(pet.collar_object_id)),
+                index: Set(index),
+                level: Set(level),
+            })
+            .exec(&tx)
+            .await?;
+        }
+        entity::pet_skills::Entity::delete_many()
+            .filter(entity::pet_skills::Column::PetObjItemId.eq(pet.collar_object_id))
+            .exec(&tx)
+            .await?;
+        for &(skill_id, skill_level) in &pet.skills {
+            entity::pet_skills::Entity::insert(entity::pet_skills::ActiveModel {
+                pet_obj_item_id: Set(pet.collar_object_id),
+                skill_id: Set(skill_id),
+                skill_level: Set(skill_level),
+            })
+            .exec(&tx)
+            .await?;
+        }
     }
 
     // Summons are best-effort, as they were before: a servitor that fails to

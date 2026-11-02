@@ -94,6 +94,22 @@ pub struct PetOf {
     pub exp_before_death: i64,
 }
 
+/// An Essence pet's skill map (`Creature._skills`; pet NPC templates carry
+/// none): restored from `pet_skills` at summon, grown by the skill window and
+/// the first evolve, stored back at unsummon. `(id, level)` in learn order; a
+/// new level of a known skill replaces it in place, as `addSkill` does.
+#[derive(Component, Debug, Clone, Default)]
+pub struct PetSkills(pub Vec<(i32, i32)>);
+
+impl PetSkills {
+    pub fn add(&mut self, id: i32, level: i32) {
+        match self.0.iter_mut().find(|(i, _)| *i == id) {
+            Some(s) => s.1 = level,
+            None => self.0.push((id, level)),
+        }
+    }
+}
+
 /// Marks a cubic's stats-only caster entity and links it back to its owner.
 ///
 /// Java's `Cubic.getLevel()` is `return _owner.getLevel()` — a cubic borrows

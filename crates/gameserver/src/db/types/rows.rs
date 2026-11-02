@@ -61,6 +61,14 @@ pub struct PetRow {
     /// pet was **out** at logout, so the next login brings it back
     /// (`CharSummonTable.INIT_PET` reads exactly `restore = 'true'`).
     pub restore: bool,
+    /// Essence `pet_evolves` (`Player._petEvolves`): `(index, evolve level)`
+    /// once the pet has evolved. `SummonPet` picks the species by it; `None`
+    /// is `EvolveLevel.None`, the collar's base species.
+    pub evolve: Option<(i32, i32)>,
+    /// Essence `pet_skills`: the pet's skill map as `Summon.unSummon` stores
+    /// it, `(id, level)`. `Pet.restoreSkills` reads the rows and deletes them,
+    /// so a summoned pet's row holds none until it is stored again.
+    pub skills: Vec<(i32, i32)>,
 }
 
 /// One `character_skills_save` reuse row (Java `Player.storeEffect`'s

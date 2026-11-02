@@ -612,6 +612,14 @@ impl Inventory {
         }
     }
 
+    /// Set an instance's `custom_type2` and hand back its new state for the
+    /// `InventoryUpdate`; `None` if the object id is gone.
+    pub fn set_custom_type2(&mut self, object_id: i32, value: i32) -> Option<ItemInstance> {
+        let it = self.items.iter_mut().find(|i| i.object_id == object_id)?;
+        it.custom_type2 = value;
+        Some(*it)
+    }
+
     /// Stamp an enchant level onto an instance already in the bag. No-op if the
     /// object id is gone.
     ///

@@ -45,7 +45,9 @@ pub mod new_quest_data;
 pub mod npc_ai_skills;
 pub mod npc_data;
 pub mod option_data;
+pub mod pet_acquire_list;
 pub mod pet_data;
+pub mod pet_type_data;
 pub mod player_template;
 pub mod pledge_skill_tree;
 pub mod recipe_data;
@@ -245,6 +247,10 @@ pub struct GameData {
     pub fishing_data: FishingData,
     /// Pet templates (collar → npc, food, hunger) — see [`pet_data::PetData`].
     pub pet_data: pet_data::PetData,
+    /// Essence pet names and evolve stat skills — see [`pet_type_data`].
+    pub pet_types: pet_type_data::PetTypeData,
+    /// Essence pet skill window — see [`pet_acquire_list`].
+    pub pet_acquire_list: pet_acquire_list::PetAcquireList,
     /// Per-template AI skill buckets — see [`NpcAiSkillIndex`].
     pub npc_ai_skills: NpcAiSkillIndex,
     pub spawn_data: SpawnData,
@@ -451,6 +457,8 @@ impl GameData {
             cubic_data,
             fishing_data,
             pet_data: pet_data::PetData::load_from(file_path),
+            pet_types: pet_type_data::PetTypeData::load_from(file_path),
+            pet_acquire_list: pet_acquire_list::PetAcquireList::load_from(file_path),
             npc_ai_skills,
             spawn_data: SpawnData::load_from(file_path),
             hit_condition_bonus: HitConditionBonusData::load_from(file_path),
@@ -541,6 +549,8 @@ impl GameData {
             cubic_data: CubicData::empty(),
             fishing_data: FishingData::empty(),
             pet_data: Default::default(),
+            pet_types: Default::default(),
+            pet_acquire_list: Default::default(),
             npc_ai_skills: NpcAiSkillIndex::default(),
             spawn_data: SpawnData::empty(),
             hit_condition_bonus: HitConditionBonusData::default(),

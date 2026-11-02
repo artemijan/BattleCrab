@@ -997,6 +997,12 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
                 world, client_id, ex_body,
             )
         }
+        exop::EX_EVOLVE_PET => {
+            crate::game_loop::servitor::essence::handle_evolve_pet(world, client_id)
+        }
+        exop::EX_ACQUIRE_PET_SKILL => {
+            crate::game_loop::servitor::essence::handle_acquire_pet_skill(world, client_id, ex_body)
+        }
         exop::EX_TELEPORT_UI => {
             crate::game_loop::quests::new_quest::handle_teleport_ui(world, client_id)
         }

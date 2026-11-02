@@ -13,6 +13,7 @@
 
 mod ai;
 mod death;
+pub(crate) mod essence;
 pub(crate) mod evolve;
 mod exp;
 mod feeding;
@@ -453,17 +454,23 @@ fn build_pet_info(
         status |= 0x10;
     }
     w.write_u8(status);
-    // Essence: the pet type, its evolve level, and the evolved npc id (-1 at
-    // evolve level 0); a servitor sends 0, `EvolveLevel.None`, 0. Pet
-    // evolution is E9.
+    // Essence: the pet type, its evolve level, and the npc id (-1 at evolve
+    // level 0); a servitor sends 0, `EvolveLevel.None`, 0. A pet's evolve
+    // level is its species' (`Pet.restore` takes `getPetData()`'s, and the
+    // `pet_evolves` row that overrides it chose that species).
     match pet {
         Some(_) => {
-            let pet_type = npc_template_id(world, servitor_oid)
+            let npc_id = npc_template_id(world, servitor_oid);
+            let (pet_type, evolve) = npc_id
                 .and_then(|id| world.data.pet_data.get(id))
-                .map_or(0, |p| p.pet_type);
+                .map_or((0, 0), |p| (p.pet_type, p.evolve_level.max(0)));
             w.write_i32(pet_type);
-            w.write_i32(0);
-            w.write_i32(-1);
+            w.write_i32(evolve);
+            w.write_i32(if evolve == 0 {
+                -1
+            } else {
+                npc_id.unwrap_or(-1)
+            });
         }
         None => {
             w.write_i32(0);

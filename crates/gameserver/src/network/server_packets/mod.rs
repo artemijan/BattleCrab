@@ -36,6 +36,7 @@ mod npc;
 mod olympiad;
 mod party;
 mod party_room;
+mod pet_window;
 mod player_trade;
 mod private_store;
 mod quest;
@@ -169,6 +170,7 @@ pub use party_room::{
     ex_close_party_room, ex_list_party_matching_waiting_room, ex_party_room_member,
     list_party_waiting, party_room_info,
 };
+pub use pet_window::{ex_acquire_pet_skill_result, ex_pet_skill_list};
 pub use player_trade::{
     TRADE_MASK_GM, send_trade_request, trade_add, trade_done, trade_press_ok, trade_start,
     trade_update,
