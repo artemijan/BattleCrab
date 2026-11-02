@@ -1338,12 +1338,11 @@ pub const STEALTH_CLIENT_ID: i16 = 21;
 /// `AbnormalType.getClientId()` — the id the client groups a buff icon by, as
 /// written into `AbnormalStatusUpdate` and `ExAbnormalStatusUpdateFromTarget`.
 ///
-/// Generated from Java's `AbnormalType` enum: it declares 535 constants,
-/// of which **309** carry a real id and the rest are `-1` (`NONE`). Only the
-/// 309 are listed; everything else — unknown names included — falls through
+/// Generated from Essence's `AbnormalType` enum: it declares 707 constants,
+/// of which **302** carry a real id and the rest are `-1` (`NONE`). Only
+/// those are listed; everything else, unknown names included, falls through
 /// to `-1`, which is exactly Java's default for an unmapped type.
 ///
-/// This used to map **two** names, so all but two buffs told the client `NONE`.
 /// Kept in sync by `abnormal_type_client_ids_match_java`.
 pub fn abnormal_type_client_id(name: &str) -> i32 {
     match name {
@@ -1394,6 +1393,7 @@ pub fn abnormal_type_client_id(name: &str) -> i32 {
         "DANCE_OF_VAMPIRE" => 44,
         "DANCE_OF_WARRIOR" => 45,
         "DEBUFF_NIGHTSHADE" => 46,
+        "DEBUFF_NIGHTSHADE2" => 10678,
         "DEBUFF_SHIELD" => 47,
         "DECREASE_WEIGHT_PENALTY" => 48,
         "DERANGEMENT" => 49,
@@ -1635,27 +1635,19 @@ pub fn abnormal_type_client_id(name: &str) -> i32 {
         "AIRBIND" => 365,
         "KNOCKDOWN" => 367,
         "EARTHWORM_DEBUFF" => 424,
-        "SYNERGY_SIGEL" => 433,
-        "SYNERGY_TIR" => 434,
-        "SYNERGY_OTHEL" => 435,
-        "SYNERGY_YR" => 436,
-        "SYNERGY_FEOH" => 437,
-        "SYNERGY_IS" => 438,
-        "SYNERGY_WYNN" => 439,
-        "SYNERGY_EOLH" => 440,
         "AGATHION_SONG_DANCE" => 444,
-        "SYNERGY_PARTY_BUF" => 465,
-        "POTION_OF_PROTECTION" => 552,
-        "SYNERGY_LENKER" => 589,
-        "SYNERGY_SEER" => 590,
         "INSIDE_POSITION" => 593,
         "STEEL_MIND" => 596,
-        "SIGEL_SHIELD" => 597,
-        "HELLBOUND_BUFF" => 598,
-        "MAPHR_AURA" => 599,
-        "SAYHA_AURA" => 600,
-        "EVAS_DEBUFF" => 601,
-        "RIGHT_SIDESTEP" => 602,
+        "BUFF_QUEEN_OF_CAT2" => 600,
+        "BUFF_UNICORN_SERAPHIM2" => 601,
+        "PA_UP2" => 602,
+        "PD_UP2" => 603,
+        "DISROBE" => 604,
+        "DRAGON_EVASION" => 605,
+        "TRANSFORM_DRAGONSKILL" => 606,
+        "BR_CLAN_XP" => 998,
+        "BR_CLAN_ATTACK" => 999,
+        "DK_DEATH_WHISPER" => 1000,
         _ => -1,
     }
 }
@@ -1670,29 +1662,33 @@ pub fn abnormal_type_client_id(name: &str) -> i32 {
 mod abnormal_type_tests {
     use super::abnormal_type_client_id;
 
-    /// The table is generated from Java's `AbnormalType` enum, so it is checked
-    /// against that enum rather than against a copy of itself.
+    /// The table is generated from Essence's `AbnormalType` enum, so it is
+    /// checked against that enum rather than against a copy of itself.
     ///
     /// Parsing the reference at test time is the point: a hand-maintained list
     /// drifts silently, and this one had drifted all the way down to **two**
     /// entries while every other buff told the client `NONE`.
     ///
-    /// Skipped (not failed) when the Java tree is not beside this repo, so the
-    /// suite still runs standalone.
+    /// Skipped (not failed) when the Essence Java tree is not found beside
+    /// this repo, so the suite still runs standalone.
     #[test]
     fn abnormal_type_client_ids_match_java() {
-        // Walk up from this crate looking for a sibling `interlude_classic`.
-        // A fixed `../../../` breaks inside a git worktree (this repo's own
+        // Walk up from this crate looking for the Essence tree. A fixed
+        // `../../../` breaks inside a git worktree (this repo's own
         // workflow), where it resolves under `.claude/worktrees/` — and the
-        // skip-if-absent branch then hides the breakage: the test passed even
-        // with a deliberately wrong entry until this was fixed.
-        const REL: &str = "java/org/l2jmobius/gameserver/model/skill/AbnormalType.java";
+        // skip-if-absent branch then hides the breakage.
+        const TREES: &[&str] = &[
+            "gitlab/L2J_Mobius/L2J_Mobius_Essence_10.1_SamuraiCrow",
+            "L2J_Mobius/L2J_Mobius_Essence_10.1_SamuraiCrow",
+            "L2J_Mobius_Essence_10.1_SamuraiCrow",
+        ];
+        const REL: &str = "java/org/l2jmobius/gameserver/mechanics/skill/AbnormalType.java";
         let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .ancestors()
-            .map(|dir| dir.join("interlude_classic").join(REL))
+            .flat_map(|dir| TREES.iter().map(move |t| dir.join(t).join(REL)))
             .find_map(|p| std::fs::read_to_string(p).ok());
         let Some(src) = src else {
-            eprintln!("skipping: no sibling interlude_classic checkout found");
+            eprintln!("skipping: no Essence Java tree found");
             return;
         };
         let body = &src[src.find("NONE(-1)").expect("the enum starts at NONE")
@@ -1730,7 +1726,7 @@ mod abnormal_type_tests {
             }
         }
         assert!(
-            checked > 500 && with_id > 300,
+            checked > 700 && with_id > 300,
             "sanity: parsed {checked} constants, {with_id} with a real id — \
              a parse that silently matched nothing would pass every assertion above"
         );

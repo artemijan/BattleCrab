@@ -602,6 +602,10 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     when the two sum below 1. `SoulBlow` boosts once per type with a cap.
   - The soul tests patch Shining Edge to a light cap of 5 and arm an Essence
     rapier (97958); item 9209 is not in the Essence item data.
+- Done (AbnormalType): the client-id table is regenerated from Essence's
+  enum (707 constants, 302 real ids; the `SYNERGY_*` ids are now `-1`), and
+  `abnormal_type_client_ids_match_java` reads the Essence Java tree instead
+  of interlude_classic. It still skips when the tree is absent.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,
