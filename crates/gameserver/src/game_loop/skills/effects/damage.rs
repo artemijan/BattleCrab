@@ -658,14 +658,19 @@ pub(crate) fn recompute_npc_buffed_stats(world: &mut World, target_oid: i32) {
             .is_some_and(|n| n.champion),
         t.is_raid() || crate::game_loop::npc::minions::is_raid_minion(world, target_oid),
     );
-    let shared = crate::game_loop::servitor::ability_change_pump(world, target_oid);
+    let extra = crate::game_loop::servitor::ability_change_pump(world, target_oid)
+        .into_iter()
+        .chain(crate::game_loop::servitor::shared_passive_pumps(
+            world, target_oid,
+        ))
+        .collect();
     crate::game_loop::npc::recompute_npc_stats(
         &mut world.objects,
         &world.data,
         target_oid,
         t,
         champion_mods,
-        shared,
+        extra,
     );
 }
 

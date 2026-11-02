@@ -766,6 +766,13 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
             .get(skill_id, lvl)
             .is_some_and(|s| s.effects.iter().any(|e| matches!(e, SkillEffect::Disarm)))
     });
+    let shares_passives = skill_level.is_some_and(|lvl| {
+        world.data.skill_data.get(skill_id, lvl).is_some_and(|s| {
+            s.effects
+                .iter()
+                .any(|e| matches!(e, SkillEffect::ServitorShareSkills))
+        })
+    });
     let shares_with_servitors = skill_level.is_some_and(|lvl| {
         world.data.skill_data.get(skill_id, lvl).is_some_and(|s| {
             s.effects
@@ -801,6 +808,9 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     }
     if disarms {
         crate::game_loop::items::disarm_exit(world, player_object_id);
+    }
+    if shares_passives {
+        crate::game_loop::servitor::unshare_passives(world, player_object_id);
     }
     if unsummons_guardians {
         crate::game_loop::skills::guardian::unsummon_guardians(world, player_object_id);

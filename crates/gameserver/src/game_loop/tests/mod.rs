@@ -1484,6 +1484,7 @@ fn test_buff() -> model::skill::active_buff::ActiveBuff {
         abnormal_level: 0,
         slot: model::skill::BuffSlot::Buff,
         expires_at_tick: u64::MAX,
+        abnormal_time: 0,
         passive: false,
         effect_flags: 0,
         abnormal_visuals: Vec::new(),

@@ -1030,6 +1030,26 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     cooldown).
   - `Distrust` parses to nothing. Its work is in `onStart`, and its one
     carrier, Madness 1105, is `A1`, whose `<effects>` never start.
+- Done (`AbnormalTimeChange`, `Faceoff`, `ServitorShareSkills`):
+  - `AbnormalTimeChange` (Nature Spirit 87751) resets the duration of the
+    effected's dispellable effects, limited to the listed slots when there
+    are any. `DIFF` adds `time` to the whole seconds left; `DEBUFF`
+    restarts each debuff at its full duration. Permanent effects are left
+    alone, and the icons are refreshed.
+    - `ActiveBuff` now keeps the duration it landed with (Java's
+      `_abnormalTime`), which `DEBUFF` needs.
+    - Rainbow Dispersion's and Dreams Come True's `mode PER` throws in
+      Java's constructor, so their effect is dropped.
+  - `Faceoff` (Flame/Frost/Lightning Grip) sets the new `FACEOFF` flag. A
+    gripped player takes no one else's `Heal` or `ManaHealByLevel`.
+    `HpCpHeal` isn't ported, and the `DUELIST_FURY` legs wait on Duelist
+    Fury.
+  - `ServitorShareSkills` (Powerful Servitor Share 45054) lends the
+    servitors whichever of the 12 jewel passives the in-game owner has
+    running, and takes them back when the buff ends.
+    - A servitor's `SharedPassives` are folded into its recompute as stat
+      pumps, and their defence traits are merged.
+    - As in Java, a servitor summoned later gets nothing.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

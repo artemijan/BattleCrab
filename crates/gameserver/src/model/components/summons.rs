@@ -161,6 +161,11 @@ pub struct SummonedNpcs(pub Vec<i32>);
 /// [`SummonerRef`] and sits in the owner's [`SummonedNpcs`]; this marks it as
 /// the `Guardian` kind those lists are filtered by, and holds the attack
 /// task's state.
+/// Passive skills a servitor took from its owner (`ServitorShareSkills`,
+/// Java's `summon.addSkill`), as `(id, level)`.
+#[derive(Component, Debug, Clone, Default)]
+pub struct SharedPassives(pub Vec<(i32, i32)>);
+
 #[derive(Component, Debug, Clone, Copy, Default)]
 pub struct Guardian {
     /// `Guardian._attackTarget`: the owner's target as `thinkCombat` first

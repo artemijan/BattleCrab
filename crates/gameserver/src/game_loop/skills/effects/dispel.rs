@@ -274,3 +274,64 @@ pub(crate) fn steal_abnormal(
         super::apply_continuous_effects(world, caster_oid, caster_oid, &stolen, Some(remaining));
     }
 }
+
+/// `AbnormalTimeChange.instant` — over the effected's dispellable effects
+/// (debuffs only in `DEBUFF` mode), of `slots` when listed: `resetAbnormalTime`
+/// to what is left plus `time` (`DIFF`) or to the full duration (`DEBUFF`).
+/// A permanent one is left alone. The icons are refreshed either way.
+pub(super) fn abnormal_time_change(
+    world: &mut World,
+    target_oid: i32,
+    slots: &[String],
+    time: i32,
+    debuff: bool,
+) {
+    use crate::model::components::skills::Buffs;
+    let now = world.tick;
+    let picked: Vec<i32> = world
+        .objects
+        .get_component::<Buffs>(&target_oid)
+        .map(|b| {
+            b.0.iter()
+                .filter(|b| !b.passive && b.abnormal_time > 0)
+                .filter(|b| slots.is_empty() || slots.contains(&b.abnormal_type))
+                .filter(|b| {
+                    world
+                        .data
+                        .skill_data
+                        .get(b.skill_id, b.skill_level)
+                        .is_some_and(|s| s.can_be_dispelled && (!debuff || s.is_debuff))
+                })
+                .map(|b| b.skill_id)
+                .collect()
+        })
+        .unwrap_or_default();
+    for skill_id in picked {
+        let Some(expires_at_tick) = world
+            .objects
+            .get_component_mut::<Buffs>(&target_oid)
+            .and_then(|b| b.0.iter_mut().find(|b| b.skill_id == skill_id))
+            .map(|b| {
+                // `getTime()`: whole seconds left.
+                let left = (b.expires_at_tick.saturating_sub(now) / 10) as i32;
+                b.abnormal_time = if debuff { b.abnormal_time } else { left + time };
+                b.expires_at_tick = now + b.abnormal_time.max(0) as u64 * 10;
+                b.expires_at_tick
+            })
+        else {
+            continue;
+        };
+        world.scheduler.schedule(
+            expires_at_tick,
+            crate::scheduler::ScheduledTask::BuffExpire {
+                player_object_id: target_oid,
+                skill_id,
+            },
+        );
+    }
+    if let Some(buffs) = world.objects.get_component::<Buffs>(&target_oid) {
+        let pkt = crate::network::enter_world::abnormal_status_update(buffs, now);
+        crate::game_loop::helpers::send_to_player(world, target_oid, pkt);
+    }
+    super::broadcast_target_buffs(world, target_oid);
+}

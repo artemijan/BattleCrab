@@ -93,6 +93,136 @@ pub(crate) fn ability_change_pump(
     ))
 }
 
+/// `ServitorShareSkills.SERVITOR_SHARE_PASSIVE_SKILLS` — the jewel passives
+/// Powerful Servitor Share (45054) hands to the servitors.
+const SHARE_PASSIVE_SKILLS: [i32; 12] = [
+    50189, 50468, 50190, 50353, 50446, 50444, 50555, 50445, 50449, 50448, 50447, 50450,
+];
+
+/// The stat pumps of the passives a servitor took from its owner, one per
+/// skill, like the passive it is on Java's summon.
+pub(crate) fn shared_passive_pumps(
+    world: &World,
+    summon_oid: i32,
+) -> Vec<crate::model::skill::active_buff::ActiveBuff> {
+    world
+        .objects
+        .get_component::<crate::model::components::summons::SharedPassives>(&summon_oid)
+        .map(|s| s.0.clone())
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|(id, level)| {
+            let skill = world.data.skill_data.get(id, level)?;
+            Some(crate::model::skill::active_buff::ActiveBuff::passive_pump(
+                id,
+                level,
+                skill.stat_modifier_effects(),
+            ))
+        })
+        .collect()
+}
+
+fn defence_traits_of(
+    world: &World,
+    id: i32,
+    level: i32,
+) -> Vec<(crate::model::skill::traits::TraitType, f64)> {
+    world
+        .data
+        .skill_data
+        .get(id, level)
+        .map(|s| {
+            s.effects
+                .iter()
+                .filter_map(|e| match e {
+                    crate::model::skill::effects::SkillEffect::DefenceTrait { traits } => {
+                        Some(traits.clone())
+                    }
+                    _ => None,
+                })
+                .flatten()
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// `ServitorShareSkills.onStart` — an in-game player's servitors take each
+/// listed passive the player has running (`summon.addSkill`), then
+/// `broadcastInfo`.
+///
+/// Only the passive's stat modifiers and defence traits reach the servitor.
+pub(crate) fn share_passives(world: &mut World, owner_oid: i32) {
+    use crate::model::components::summons::SharedPassives;
+    if crate::game_loop::helpers::client_for_player(world, owner_oid).is_none() {
+        return;
+    }
+    let servitors = super::all_servitors(world, owner_oid);
+    if servitors.is_empty() {
+        return;
+    }
+    let running = crate::game_loop::skills::effects::started_skills(world, owner_oid);
+    for id in SHARE_PASSIVE_SKILLS {
+        let Some(level) = running
+            .iter()
+            .find(|s| {
+                s.id == id && s.operate_type == crate::model::skill::target::OperateType::Passive
+            })
+            .map(|s| s.level)
+        else {
+            continue;
+        };
+        for &servitor in &servitors {
+            if !world.objects.has_component::<SharedPassives>(&servitor) {
+                world
+                    .objects
+                    .add_components(&servitor, SharedPassives::default());
+            }
+            let Some(shared) = world.objects.get_component_mut::<SharedPassives>(&servitor) else {
+                continue;
+            };
+            // `addSkill` replaces the summon's copy of the same id.
+            let old = shared
+                .0
+                .iter()
+                .position(|&(i, _)| i == id)
+                .map(|at| shared.0.remove(at));
+            shared.0.push((id, level));
+            if let Some((_, old_level)) = old {
+                let traits = defence_traits_of(world, id, old_level);
+                crate::game_loop::skills::effects::remove_defence_traits(world, servitor, &traits);
+            }
+            let traits = defence_traits_of(world, id, level);
+            crate::game_loop::skills::effects::merge_defence_traits(world, servitor, &traits);
+            crate::game_loop::skills::effects::recompute_npc_buffed_stats(world, servitor);
+            crate::game_loop::skills::effects::refresh_summon_info(world, servitor);
+        }
+    }
+}
+
+/// `ServitorShareSkills.onExit` — each servitor gives back every listed
+/// passive it holds (`removeSkill`), then `broadcastInfo`.
+pub(crate) fn unshare_passives(world: &mut World, owner_oid: i32) {
+    use crate::model::components::summons::SharedPassives;
+    for servitor in super::all_servitors(world, owner_oid) {
+        for id in SHARE_PASSIVE_SKILLS {
+            let Some((_, level)) = world
+                .objects
+                .get_component_mut::<SharedPassives>(&servitor)
+                .and_then(|s| {
+                    let at = s.0.iter().position(|&(i, _)| i == id)?;
+                    Some(s.0.remove(at))
+                })
+            else {
+                continue;
+            };
+            let traits = defence_traits_of(world, id, level);
+            crate::game_loop::skills::effects::remove_defence_traits(world, servitor, &traits);
+            crate::game_loop::skills::effects::recompute_npc_buffed_stats(world, servitor);
+            crate::game_loop::skills::effects::refresh_summon_info(world, servitor);
+        }
+    }
+}
+
 /// `PlayerStat.onRecalculateStats`: an owner holding an `ABILITY_CHANGE`
 /// buff recomputes its servitors (not its pet) along with itself. Also
 /// `ServitorShare.onExit`, which recomputes them once the buff is gone.

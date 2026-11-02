@@ -128,6 +128,25 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // `calcEffectAbnormalTime` always reads zero. Handled as the no-op
         // it is.
         "AbnormalTimeChangeBySkillId" => Vec::new(),
+        // Any `mode` but `DIFF`/`DEBUFF` throws in the constructor, which
+        // drops the effect (Rainbow Dispersion's and Dreams Come True's `PER`).
+        "AbnormalTimeChange" => {
+            let debuff = match super::super::value_at(params, "mode", level).unwrap_or("DEBUFF") {
+                "DIFF" => false,
+                "DEBUFF" => true,
+                _ => return Some(Vec::new()),
+            };
+            vec![skill::effects::SkillEffect::AbnormalTimeChange {
+                slots: super::super::value_at(params, "slot", level)
+                    .unwrap_or("")
+                    .split(';')
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                    .collect(),
+                time: cx.int_param("time", -1),
+                debuff,
+            }]
+        }
         // `DuelistFury` starts only as a continuous effect, and its carriers
         // (47493 Flame Grip, 47497 Frost Grip) are A1 skills that list it in
         // `<selfEffects>`: Java makes self effects continuous only for A3 or

@@ -106,7 +106,8 @@ pub(crate) use triggers::{
     fire_assist_owner_attack, fire_assist_owner_cast, fire_avoid_triggers,
     fire_damage_dealt_triggers, fire_damage_received_triggers, fire_hp_change_triggers,
     fire_kill_triggers, fire_magic_type_triggers, fire_option_attack_triggers,
-    fire_option_cast_triggers, handle_call_skill_cast, pump_stat_triggers, stop_stat_trigger,
+    fire_option_cast_triggers, handle_call_skill_cast, pump_stat_triggers, started_skills,
+    stop_stat_trigger,
 };
 #[cfg(test)]
 pub(crate) use vitals::recharge_level_penalty;
@@ -395,6 +396,18 @@ pub(crate) fn aoe_damage(
     )
 }
 
+/// `(effected != effector) && effected.isAffected(EffectFlag.FACEOFF)`: the
+/// heals that refuse a gripped player someone else's healing.
+fn faced_off(world: &World, caster_oid: i32, target_oid: i32) -> bool {
+    caster_oid != target_oid
+        && world
+            .objects
+            .has_component::<crate::model::Player>(&target_oid)
+        && crate::game_loop::abnormal::flags_of(world, target_oid)
+            & crate::model::skill::effect_flag::FACEOFF
+            != 0
+}
+
 pub(crate) fn apply_skill_effects(
     world: &mut World,
     caster_oid: i32,
@@ -584,6 +597,7 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::ManaHeal { power } => {
                 mana_heal(world, caster_oid, target_oid, skill, *power, ManaHealKind::Flat);
             }
+            SkillEffect::ManaHealByLevel { .. } if faced_off(world, caster_oid, target_oid) => {}
             SkillEffect::ManaHealByLevel { power } => {
                 mana_heal(world, caster_oid, target_oid, skill, *power, ManaHealKind::ByLevel);
             }
@@ -778,6 +792,10 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::CallSkill { .. } => triggers::call_skill(world, caster_oid, target_oid, skill, effect),
             // Listeners, found on the bearer when the damage comes.
             SkillEffect::AbsorbDamage { .. } | SkillEffect::CheatDeath { .. } => {}
+            SkillEffect::ServitorShareSkills | SkillEffect::Faceoff => {}
+            SkillEffect::AbnormalTimeChange { slots, time, debuff } => {
+                dispel::abnormal_time_change(world, target_oid, slots, *time, *debuff);
+            }
             SkillEffect::CallSkillByEnemyRace { skills, skill_level } => {
                 triggers::call_skill_by_enemy_race(world, caster_oid, target_oid, skills, *skill_level);
             }
@@ -851,6 +869,7 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::DeathLink { power } => instant::death_link(world, &ctx, skill, *power),
             SkillEffect::CpHealPercent { power } => instant::cp_heal_percent(world, &ctx, *power),
             SkillEffect::HpByLevel { power } => hp_by_level(world, caster_oid, *power),
+            SkillEffect::Heal { .. } if faced_off(world, caster_oid, target_oid) => {}
             SkillEffect::Heal { power } => instant::heal(world, &ctx, skill, *power),
             SkillEffect::HealPercent { power } => instant::heal_percent(world, &ctx, skill, *power),
             SkillEffect::FocusMomentum { amount, max_charges } => {

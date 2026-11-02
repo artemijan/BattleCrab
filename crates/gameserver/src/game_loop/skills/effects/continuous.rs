@@ -188,6 +188,7 @@ pub(crate) fn apply_continuous_effects(
             | SkillEffect::AssistOwnerAttack { .. }
             | SkillEffect::AbsorbDamage { .. }
             | SkillEffect::CheatDeath { .. }
+            | SkillEffect::ServitorShareSkills
         )
     });
     // A skill with no `<effect>` but an abnormal type is a bare abnormal
@@ -433,6 +434,7 @@ pub(crate) fn apply_continuous_effects(
         abnormal_level: skill.abnormal_level,
         slot: skill.buff_slot(),
         expires_at_tick,
+        abnormal_time: if permanent { 0 } else { abnormal_time },
         // `BuffInfo.isDisplayedForEffected()`. A self-continuous skill that
         // also has `<selfEffects>` shows no icon to anyone but the caster.
         displayed: !skill.self_continuous
@@ -513,6 +515,9 @@ pub(crate) fn apply_continuous_effects(
             // .getCollision*Grown())`, NPCs only.
             SkillEffect::Grow => set_collision_grown(world, target_oid, true),
             SkillEffect::Disarm => crate::game_loop::items::disarm_start(world, target_oid),
+            SkillEffect::ServitorShareSkills => {
+                crate::game_loop::servitor::share_passives(world, target_oid);
+            }
             SkillEffect::AbsorbDamage {
                 damage,
                 per,

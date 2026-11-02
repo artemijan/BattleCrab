@@ -2304,3 +2304,171 @@ fn born_to_die_cheats_one_death() {
     hit(&mut world, 100_000.0);
     assert!(crate::game_loop::helpers::is_dead(&world, PLAYER));
 }
+
+/// Nature Spirit (87751): `DEBUFF` over eight crowd-control slots. Rainbow
+/// Dispersion's `PER` throws in Java, so its effect is dropped.
+#[test]
+fn abnormal_time_change_parses() {
+    let spirit = skill(87751, 1);
+    let Some((slots, debuff)) = spirit.effects.iter().find_map(|e| match e {
+        SkillEffect::AbnormalTimeChange { slots, debuff, .. } => Some((slots.clone(), *debuff)),
+        _ => None,
+    }) else {
+        panic!("AbnormalTimeChange");
+    };
+    assert!(debuff);
+    assert_eq!(slots.len(), 8);
+    assert!(slots.contains(&"STUN".to_string()));
+    assert!(
+        !skill(88286, 1)
+            .effects
+            .iter()
+            .any(|e| matches!(e, SkillEffect::AbnormalTimeChange { .. }))
+    );
+}
+
+/// A dispellable timed effect: a 30 s copy of Valakas' Necklace's pump.
+fn timed(world: &mut World, id: i32, abnormal_type: &str, debuff: bool) -> Skill {
+    let mut s = skill(87751, 1);
+    s.id = id;
+    s.abnormal_time = 30;
+    s.abnormal_type = abnormal_type.into();
+    s.can_be_dispelled = true;
+    s.is_debuff = debuff;
+    s.effects = skill(50353, 1)
+        .effects
+        .into_iter()
+        .filter(|e| matches!(e, SkillEffect::StatModifier(_)))
+        .take(1)
+        .collect();
+    world.data.skill_data.insert_for_test(s.clone());
+    s
+}
+
+fn expiry(world: &World, oid: i32, id: i32) -> Option<u64> {
+    world
+        .objects
+        .get_component::<Buffs>(&oid)?
+        .0
+        .iter()
+        .find(|b| b.skill_id == id)
+        .map(|b| b.expires_at_tick)
+}
+
+fn time_change(slots: &[&str], time: i32, debuff: bool) -> Skill {
+    let mut s = skill(87751, 1);
+    s.effects = vec![SkillEffect::AbnormalTimeChange {
+        slots: slots.iter().map(|s| s.to_string()).collect(),
+        time,
+        debuff,
+    }];
+    s
+}
+
+/// `DIFF` adds its seconds to what is left of the listed slots' effects;
+/// the buff outlives its first expiry.
+#[test]
+fn abnormal_time_change_diff_extends_the_listed_slots() {
+    let (mut world, _rx) = world();
+    let up = timed(&mut world, 900_001, "PA_UP", false);
+    let other = timed(&mut world, 900_002, "MA_UP", false);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &up);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &other);
+    let start = world.tick;
+    advance_ticks(&mut world, 100);
+
+    apply_skill_effects(
+        &mut world,
+        PLAYER,
+        PLAYER,
+        &time_change(&["PA_UP"], 10, false),
+    );
+    assert_eq!(expiry(&world, PLAYER, 900_001), Some(world.tick + 300));
+    assert_eq!(expiry(&world, PLAYER, 900_002), Some(start + 300));
+
+    advance_ticks(&mut world, 250);
+    assert!(buffed(&world, PLAYER, 900_001));
+    assert!(!buffed(&world, PLAYER, 900_002));
+    advance_ticks(&mut world, 60);
+    assert!(!buffed(&world, PLAYER, 900_001));
+}
+
+/// `DEBUFF` restarts each debuff at its full duration and leaves buffs be.
+#[test]
+fn abnormal_time_change_debuff_restarts_the_debuffs() {
+    let (mut world, _rx) = world();
+    let down = timed(&mut world, 900_003, "STUN", true);
+    let up = timed(&mut world, 900_004, "PA_UP", false);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &down);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &up);
+    let start = world.tick;
+    advance_ticks(&mut world, 200);
+
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &time_change(&[], -1, true));
+    assert_eq!(expiry(&world, PLAYER, 900_003), Some(world.tick + 300));
+    assert_eq!(expiry(&world, PLAYER, 900_004), Some(start + 300));
+}
+
+/// Flame Grip (48824): a gripped player takes no one else's `Heal`, but
+/// their own still lands.
+#[test]
+fn faceoff_refuses_someone_elses_heal() {
+    let (mut world, _rx) = world();
+    let _other_rx = ingame_caster(&mut world, 2, OTHER, 50, 0);
+    let grip = skill(48824, 1);
+    assert!(
+        grip.effects
+            .iter()
+            .any(|e| matches!(e, SkillEffect::Faceoff))
+    );
+    apply_skill_effects(&mut world, OTHER, PLAYER, &grip);
+    set_pools(&mut world, PLAYER, 100.0, 100.0);
+    let mut heal = skill(87751, 1);
+    heal.effects = vec![SkillEffect::Heal { power: 500.0 }];
+
+    apply_skill_effects(&mut world, OTHER, PLAYER, &heal);
+    assert_eq!(pools(&world, PLAYER).0, 100.0);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &heal);
+    assert!(pools(&world, PLAYER).0 > 100.0);
+}
+
+/// Powerful Servitor Share (45054): the servitor takes the owner's Valakas'
+/// Necklace (P. Atk. +5 %) while it is up and gives it back after.
+#[test]
+fn servitor_share_skills_lends_the_jewel_passives() {
+    const SERVITOR_NPC: i32 = 14001;
+    let (mut world, _rx) = world();
+    let mut t = crate::data::npc_data::default_template(SERVITOR_NPC);
+    t.type_name = "Servitor".into();
+    t.base_p_atk = 1000.0;
+    world.data.npc_data.insert_for_test(t);
+    let servitor =
+        crate::game_loop::servitor::summon_servitor(&mut world, PLAYER, SERVITOR_NPC, 0, 0, 0, 0)
+            .expect("servitor");
+    learn_skill(&mut world, PLAYER, &skill(50353, 1));
+    let share = skill(45054, 1);
+    assert!(
+        share
+            .effects
+            .iter()
+            .any(|e| matches!(e, SkillEffect::ServitorShareSkills))
+    );
+    world.data.skill_data.insert_for_test(share.clone());
+    let p_atk = |w: &World| {
+        w.objects
+            .get_component::<model::components::stats::CombatStats>(&servitor)
+            .unwrap()
+            .p_atk
+    };
+    let before = p_atk(&world);
+
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &share);
+    assert!(
+        (p_atk(&world) / before - 1.05).abs() < 1e-6,
+        "{} {before}",
+        p_atk(&world)
+    );
+
+    crate::game_loop::skills::effects::handle_buff_expire(&mut world, PLAYER, 45054);
+    assert_eq!(p_atk(&world), before);
+}

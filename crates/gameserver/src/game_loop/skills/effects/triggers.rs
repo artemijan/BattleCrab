@@ -292,7 +292,7 @@ fn fire_by_skill(
 /// A player's passives come from the book plus the transient clan and augment
 /// grants; an NPC's (servitors and pets included) from its template's skill
 /// list, with no inventory to satisfy an equipment condition.
-fn started_skills(world: &World, oid: i32) -> Vec<Skill> {
+pub(crate) fn started_skills(world: &World, oid: i32) -> Vec<Skill> {
     use crate::model::components::skills::{ClanSkills, OptionSkills, SkillBook};
     use crate::model::skill::target::OperateType;
 
