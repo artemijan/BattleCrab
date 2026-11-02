@@ -971,6 +971,23 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
   - `Guardian` joins `is_attackable_class` (Java's `Guardian extends
     Attackable`). It keeps the one exemption Java gives it: it casts while
     moving.
+- Done (`Disarm`, `DisarmShield`, `CpHealOverTime`):
+  - `Disarm` (Disarm 51247, Artful Disarm, Weapon Break and 9 more files)
+    takes a player's right-hand weapon off with no message. It remembers the
+    weapon, and a later disarm overwrites it, like Java's static map. When the
+    buff ends the weapon goes back on if it is still in the bag.
+  - Its new `DISARMED` flag feeds `UseItem`'s hand-slot guard, which is now
+    ported whole (`isMounted() || isDisarmed()`). The guard refuses any
+    weapon or shield, on or off, with "you do not meet the required
+    condition".
+  - `DisarmShield` (Mortal Piercing 47357, chance 30) works on a player
+    behind `calcProbability`. It is Java's `disarmShield`: the shield comes
+    off with the unequip message and the swing aborts. It shares the slot
+    unequip with the mount's `disarm_hands`.
+  - `CpHealOverTime` (Pa'agrio's Touch 45446) is the HP regeneration on CP,
+    up to `MaxRecoverableCp`. A drain floors at 1, and an `amount` param
+    drops the effect, as Java's throw does. The potion bonus has no item
+    carrier on this dist.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

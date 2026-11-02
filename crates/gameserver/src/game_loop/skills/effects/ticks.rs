@@ -203,6 +203,51 @@ pub(crate) fn handle_dam_over_time_tick(
                 }
                 broadcast_vitals(world, target_oid);
             }
+            // `CpHealOverTime.onActionTime`: the HP arm's bails and clamps on
+            // CP, up to `getMaxRecoverableCp()`.
+            SkillEffect::CpHealOverTime { power, ticks } if *ticks > 0 => {
+                interval = dot_interval_ticks(*ticks, ratio_ms);
+                if helpers::is_dead(world, target_oid) {
+                    continue;
+                }
+                let Some(pv) = world
+                    .objects
+                    .get_component::<crate::model::components::stats::PlayerVitals>(&target_oid)
+                    .copied()
+                else {
+                    continue;
+                };
+                let ceiling = crate::game_loop::skills::effects::max_recoverable(
+                    world,
+                    target_oid,
+                    crate::model::stats::Stat::MaxRecoverableCp,
+                    pv.max_cp as f64,
+                );
+                if *power > 0.0 {
+                    if pv.cur_cp >= ceiling {
+                        continue;
+                    }
+                } else if pv.cur_cp - *power <= 0.0 {
+                    continue;
+                }
+                let cp = pv.cur_cp + dot_tick_damage(*power, *ticks, ratio_ms);
+                let cp = if *power > 0.0 { cp.min(ceiling) } else { cp.max(1.0) };
+                if let Some(v) = world
+                    .objects
+                    .get_component_mut::<crate::model::components::stats::PlayerVitals>(&target_oid)
+                {
+                    v.cur_cp = cp;
+                }
+                helpers::send_to_player(
+                    world,
+                    target_oid,
+                    server_packets::status_update(
+                        target_oid,
+                        &[(server_packets::status_update_type::CUR_CP, cp as i32)],
+                    ),
+                );
+                crate::game_loop::party::notify_party_vitals(world, target_oid);
+            }
             // `Relax.onActionTime` — the MP upkeep above, plus the two extra
             // stop conditions the plain upkeep effects do not have.
             SkillEffect::Relax { power, ticks } if *ticks > 0 => {
@@ -714,6 +759,13 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
                 .any(|e| matches!(e, SkillEffect::UnsummonGuardiansOnExit))
         })
     });
+    let disarms = skill_level.is_some_and(|lvl| {
+        world
+            .data
+            .skill_data
+            .get(skill_id, lvl)
+            .is_some_and(|s| s.effects.iter().any(|e| matches!(e, SkillEffect::Disarm)))
+    });
     let shares_with_servitors = skill_level.is_some_and(|lvl| {
         world.data.skill_data.get(skill_id, lvl).is_some_and(|s| {
             s.effects
@@ -746,6 +798,9 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     // `ServitorShare.onExit`: the servitors give the share back.
     if shares_with_servitors {
         crate::game_loop::servitor::recompute_servitors(world, player_object_id);
+    }
+    if disarms {
+        crate::game_loop::items::disarm_exit(world, player_object_id);
     }
     if unsummons_guardians {
         crate::game_loop::skills::guardian::unsummon_guardians(world, player_object_id);

@@ -764,6 +764,7 @@ pub(crate) fn schedule_dam_over_time(
             | SkillEffect::Relax { ticks, .. }
             | SkillEffect::ChameleonRest { ticks, .. }
             | SkillEffect::ManaHealOverTime { ticks, .. }
+            | SkillEffect::CpHealOverTime { ticks, .. }
             | SkillEffect::Fear { ticks }
             | SkillEffect::FakeDeath { ticks, .. }
             | SkillEffect::CallSkillOnActionTime { ticks, .. }

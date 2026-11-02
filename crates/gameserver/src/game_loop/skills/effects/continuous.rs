@@ -97,6 +97,7 @@ pub(crate) fn apply_continuous_effects(
                 | SkillEffect::HealOverTime { .. }
                 | SkillEffect::ManaDamOverTime { .. }
                 | SkillEffect::ManaHealOverTime { .. }
+                | SkillEffect::CpHealOverTime { .. }
                 | SkillEffect::MpConsumePerLevel { .. }
                 | SkillEffect::Relax { .. }
                 | SkillEffect::ChameleonRest { .. }
@@ -498,6 +499,7 @@ pub(crate) fn apply_continuous_effects(
             // `Grow.onStart` — `setCollisionHeight/Radius(getTemplate()
             // .getCollision*Grown())`, NPCs only.
             SkillEffect::Grow => set_collision_grown(world, target_oid, true),
+            SkillEffect::Disarm => crate::game_loop::items::disarm_start(world, target_oid),
             SkillEffect::Hide => super::control::hide_start(world, target_oid),
             // `KnockBack.continuousInstant` — the knock-down push. The
             // `startParalyze()` beside it is the `BLOCK_ACTIONS` interrupt the

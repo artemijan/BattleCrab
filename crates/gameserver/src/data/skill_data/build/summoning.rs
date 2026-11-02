@@ -141,6 +141,10 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             }
         }
         "UnsummonGuardiansOnExit" => vec![skill::effects::SkillEffect::UnsummonGuardiansOnExit],
+        "Disarm" => vec![skill::effects::SkillEffect::Disarm],
+        "DisarmShield" => vec![skill::effects::SkillEffect::DisarmShield {
+            chance: cx.int_param("chance", 100),
+        }],
         "UnsummonCubic" => vec![skill::effects::SkillEffect::UnsummonCubic {
             cubic_id: cx.int_param("cubicId", -1),
         }],

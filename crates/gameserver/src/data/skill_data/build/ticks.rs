@@ -75,6 +75,18 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 _ => Vec::new(),
             }
         }
+        // `ticks` is required, and an `amount` param throws.
+        "CpHealOverTime" => {
+            match value_at(params, "ticks", level).and_then(|v| v.parse::<i32>().ok()) {
+                Some(ticks) if value_at(params, "amount", level).is_none() => {
+                    vec![skill::effects::SkillEffect::CpHealOverTime {
+                        power: param("power").unwrap_or(0.0),
+                        ticks,
+                    }]
+                }
+                _ => Vec::new(),
+            }
+        }
         "ManaHealOverTime" => {
             match (
                 param("power"),

@@ -1955,3 +1955,129 @@ fn assist_owner_attack_has_the_unicorn_swing_too() {
     );
     assert!(swinging(&world));
 }
+
+/// A one-handed weapon and a shield on the player; returns their object ids.
+fn arm_player(world: &mut World) -> (i32, i32) {
+    use crate::data::item_data::kinds::ItemKind;
+    use crate::data::item_data::{SLOT_L_HAND, SLOT_R_HAND};
+    use crate::game_loop::tests::skill_shield_tests::gear;
+    world
+        .data
+        .item_data
+        .insert_for_test(gear(7701, ItemKind::Weapon, SLOT_R_HAND));
+    world
+        .data
+        .item_data
+        .insert_for_test(gear(7700, ItemKind::Armor, SLOT_L_HAND));
+    (
+        grant_and_equip(world, PLAYER, CID, 7701),
+        grant_and_equip(world, PLAYER, CID, 7700),
+    )
+}
+
+fn worn(world: &World, slot: crate::model::inventory::PaperdollSlot) -> i32 {
+    world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&PLAYER)
+        .unwrap()
+        .paperdoll_object_id(slot)
+}
+
+/// Disarm (51247): the weapon comes off and can't be put back on while it
+/// lasts; at the end it goes back on.
+#[test]
+fn disarm_takes_the_weapon_for_the_buff() {
+    use crate::model::inventory::PaperdollSlot;
+    let (mut world, _rx) = world();
+    let (weapon, shield) = arm_player(&mut world);
+    assert_eq!(worn(&world, PaperdollSlot::RHand), weapon);
+    let disarm = skill(51247, 1);
+    world.data.skill_data.insert_for_test(disarm.clone());
+    assert!(
+        disarm
+            .effects
+            .iter()
+            .any(|e| matches!(e, SkillEffect::Disarm))
+    );
+    crate::game_loop::skills::effects::apply_continuous_effects(
+        &mut world, OTHER, PLAYER, &disarm, None,
+    );
+    assert_eq!(worn(&world, PaperdollSlot::RHand), 0);
+    assert_eq!(worn(&world, PaperdollSlot::LHand), shield);
+
+    let mut w = PacketWriter::new();
+    w.write_i32(weapon);
+    w.write_i32(0);
+    crate::game_loop::items::handle_use_item(&mut world, CID, &w.into_bytes());
+    assert_eq!(worn(&world, PaperdollSlot::RHand), 0);
+
+    crate::game_loop::skills::effects::handle_buff_expire(&mut world, PLAYER, 51247);
+    assert_eq!(worn(&world, PaperdollSlot::RHand), weapon);
+}
+
+/// Mortal Piercing's `DisarmShield chance=30`: the shield comes off on a
+/// passing probability roll only.
+#[test]
+fn disarm_shield_rolls_its_chance() {
+    use crate::model::inventory::PaperdollSlot;
+    let (mut world, _rx) = world();
+    let _other_rx = ingame_caster(&mut world, 2, OTHER, 50, 0);
+    let (_, shield) = arm_player(&mut world);
+    let effect = SkillEffect::DisarmShield { chance: 30 };
+    let s = Skill {
+        id: 47357,
+        level: 1,
+        // Level with the target, so the threshold is the chance itself.
+        magic_level: crate::game_loop::helpers::player(&world, PLAYER)
+            .unwrap()
+            .level,
+        effects: vec![effect],
+        ..Default::default()
+    };
+    world.force_rolls([30; 16]);
+    apply_skill_effects(&mut world, OTHER, PLAYER, &s);
+    assert_eq!(worn(&world, PaperdollSlot::LHand), shield);
+    world.clear_forced_rolls();
+    world.force_rolls([29; 16]);
+    apply_skill_effects(&mut world, OTHER, PLAYER, &s);
+    assert_eq!(worn(&world, PaperdollSlot::LHand), 0);
+    assert!(
+        skill(47357, 1)
+            .effects
+            .iter()
+            .any(|e| matches!(e, SkillEffect::DisarmShield { chance: 30 }))
+    );
+}
+
+/// Pa'agrio's Touch (45446): 5 CP a tick, up to the max.
+#[test]
+fn cp_heal_over_time_restores_cp() {
+    use crate::model::components::stats::PlayerVitals;
+    let (mut world, _rx) = world();
+    let touch = skill(45446, 1);
+    assert!(
+        touch
+            .effects
+            .iter()
+            .any(|e| matches!(e, SkillEffect::CpHealOverTime { ticks: 3, .. }))
+    );
+    world.data.skill_data.insert_for_test(touch.clone());
+    let max = {
+        let pv = world
+            .objects
+            .get_component_mut::<PlayerVitals>(&PLAYER)
+            .unwrap();
+        pv.cur_cp = 0.0;
+        pv.max_cp
+    };
+    crate::game_loop::skills::effects::apply_continuous_effects(
+        &mut world, PLAYER, PLAYER, &touch, None,
+    );
+    advance_ticks(&mut world, 200);
+    let cp = world
+        .objects
+        .get_component::<PlayerVitals>(&PLAYER)
+        .unwrap()
+        .cur_cp;
+    assert!(cp > 0.0 && cp <= f64::from(max), "cp {cp} of {max}");
+}

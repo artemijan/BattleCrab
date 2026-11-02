@@ -1485,6 +1485,21 @@ pub enum SkillEffect {
     /// `handlers/skill/effects/Plunder.java` — Spoil and Sweeper at once on
     /// a live monster, behind `calcMagicSuccess`. Instant.
     Plunder,
+    /// `handlers/skill/effects/Disarm.java` — a player's right-hand weapon
+    /// comes off for the buff's length and goes back on after; `DISARMED`
+    /// keeps them from equipping another.
+    Disarm,
+    /// `handlers/skill/effects/DisarmShield.java` — a player's shield comes
+    /// off, behind `calcProbability(chance)`. Instant.
+    DisarmShield {
+        chance: i32,
+    },
+    /// `handlers/skill/effects/CpHealOverTime.java` — `power` CP per tick,
+    /// a drain when negative.
+    CpHealOverTime {
+        power: f64,
+        ticks: i32,
+    },
     /// `handlers/skill/effects/SummonGuardian.java` — spawn `npc_count`
     /// guardians beside the effected (`skills::guardian`). Instant.
     SummonGuardian {

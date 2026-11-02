@@ -959,6 +959,16 @@ pub(crate) fn apply_skill_effects(
             ),
             // Ended with its buff (`ticks`).
             SkillEffect::UnsummonGuardiansOnExit => {}
+            // `canStart`: a player; then `calcProbability(chance)`.
+            SkillEffect::DisarmShield { chance } => {
+                if world.objects.has_component::<crate::model::Player>(&target_oid)
+                    && control::confuse_chance_passes(world, caster_oid, target_oid, skill, *chance)
+                {
+                    crate::game_loop::items::disarm_shield(world, target_oid);
+                }
+            }
+            // Continuous (`continuous`, `ticks`).
+            SkillEffect::Disarm | SkillEffect::CpHealOverTime { .. } => {}
             // Listeners: found on the bearer when the event comes
             // (`fire_assist_owner_cast`, `fire_assist_owner_attack`).
             SkillEffect::AssistOwnerCast { .. } | SkillEffect::AssistOwnerAttack { .. } => {}

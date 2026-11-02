@@ -40,6 +40,23 @@ pub(super) fn cursed_weapon_blocks_equip(
     item_id == FORMAL_WEAR_ITEM_ID || matches!(body_part, SLOT_LR_HAND | SLOT_L_HAND | SLOT_R_HAND)
 }
 
+/// `UseItem`'s weapon/shield guard: `isMounted() || isDisarmed()` refuses
+/// any hand-slot item, on or off.
+pub(super) fn hand_slot_blocked(world: &World, object_id: i32, item_object_id: i32) -> bool {
+    use crate::data::item_data::{SLOT_L_HAND, SLOT_LR_HAND, SLOT_R_HAND};
+
+    let hand = inventory::item_id_of(world, object_id, item_object_id)
+        .and_then(|id| world.data.item_data.get(id))
+        .is_some_and(|t| matches!(t.body_part, SLOT_LR_HAND | SLOT_L_HAND | SLOT_R_HAND));
+    hand && (world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+        .is_some_and(|p| p.is_mounted())
+        || crate::game_loop::abnormal::flags_of(world, object_id)
+            & crate::model::skill::effect_flag::DISARMED
+            != 0)
+}
+
 /// Formal Wear — Java `UseItem` names the id inline in the cursed-weapon guard.
 const FORMAL_WEAR_ITEM_ID: i32 = 6408;
 
@@ -484,40 +501,105 @@ pub(crate) fn disarm_hands(world: &mut World, target: i32) -> bool {
     {
         return false;
     }
-    let client_id = crate::game_loop::helpers::client_for_player(world, target).unwrap_or(0);
     for slot in [PaperdollSlot::RHand, PaperdollSlot::LHand] {
-        let Some((item_object_id, item_id, enchant)) = world
-            .objects
-            .get_component::<Inventory>(&target)
-            .and_then(|inv| {
-                let oid = inv.paperdoll_object_id(slot);
-                (oid != 0).then(|| {
-                    (
-                        oid,
-                        inv.paperdoll_item_id(slot),
-                        inv.paperdoll_enchant_level(slot),
-                    )
-                })
-            })
-        else {
-            continue;
-        };
-        unequip_if_worn(world, client_id, target, item_object_id);
-        if enchant > 0 {
-            crate::game_loop::helpers::send_sm_to_client(
-                world,
-                client_id,
-                sm_ids::THE_EQUIPMENT_S1_S2_HAS_BEEN_REMOVED,
-                &[SmParam::Int(enchant), SmParam::ItemName(item_id)],
-            );
-        } else {
-            crate::game_loop::helpers::send_sm_to_client(
-                world,
-                client_id,
-                sm_ids::S1_HAS_BEEN_UNEQUIPPED,
-                &[SmParam::ItemName(item_id)],
-            );
-        }
+        unequip_slot_with_message(world, target, slot);
     }
     true
+}
+
+/// Take off what `slot` holds, with the "unequipped" line Java's
+/// `disarmWeapons`/`disarmShield` send. Returns whether anything came off.
+fn unequip_slot_with_message(world: &mut World, target: i32, slot: PaperdollSlot) -> bool {
+    let client_id = crate::game_loop::helpers::client_for_player(world, target).unwrap_or(0);
+    let Some((item_object_id, item_id, enchant)) = world
+        .objects
+        .get_component::<Inventory>(&target)
+        .and_then(|inv| {
+            let oid = inv.paperdoll_object_id(slot);
+            (oid != 0).then(|| {
+                (
+                    oid,
+                    inv.paperdoll_item_id(slot),
+                    inv.paperdoll_enchant_level(slot),
+                )
+            })
+        })
+    else {
+        return false;
+    };
+    unequip_if_worn(world, client_id, target, item_object_id);
+    if enchant > 0 {
+        crate::game_loop::helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::THE_EQUIPMENT_S1_S2_HAS_BEEN_REMOVED,
+            &[SmParam::Int(enchant), SmParam::ItemName(item_id)],
+        );
+    } else {
+        crate::game_loop::helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::S1_HAS_BEEN_UNEQUIPPED,
+            &[SmParam::ItemName(item_id)],
+        );
+    }
+    true
+}
+
+/// Java `Player.disarmShield()` (`DisarmShield`): the left hand comes off,
+/// and the swing in progress is aborted.
+pub(crate) fn disarm_shield(world: &mut World, target: i32) {
+    if unequip_slot_with_message(world, target, PaperdollSlot::LHand) {
+        crate::game_loop::combat::abort_attack(world, target);
+    }
+}
+
+/// The weapon `Disarm` took off (Java's static `_disarmedPlayers` map); a
+/// second disarm overwrites it.
+#[derive(bevy_ecs::component::Component, Debug, Clone, Copy)]
+pub struct DisarmedWeapon(pub i32);
+
+/// `Disarm.onStart`: the right-hand weapon comes off, with no message, and
+/// is remembered for the exit.
+pub(crate) fn disarm_start(world: &mut World, target: i32) {
+    let Some(weapon) = world
+        .objects
+        .get_component::<Inventory>(&target)
+        .map(|inv| inv.paperdoll_object_id(PaperdollSlot::RHand))
+        .filter(|&oid| oid != 0)
+    else {
+        return;
+    };
+    if !world.objects.has_component::<crate::model::Player>(&target) {
+        return;
+    }
+    let client_id = crate::game_loop::helpers::client_for_player(world, target).unwrap_or(0);
+    unequip_if_worn(world, client_id, target, weapon);
+    world
+        .objects
+        .add_components(&target, DisarmedWeapon(weapon));
+}
+
+/// `Disarm.onExit`: the remembered weapon goes back on if it is still in the
+/// bag.
+pub(crate) fn disarm_exit(world: &mut World, target: i32) {
+    let Some(DisarmedWeapon(weapon)) = world
+        .objects
+        .get_component::<DisarmedWeapon>(&target)
+        .copied()
+    else {
+        return;
+    };
+    world.objects.remove_component::<DisarmedWeapon>(&target);
+    let open = open_slots(world, target);
+    let catalog = &world.data.item_data;
+    let Some(inventory) = world.objects.get_component_mut::<Inventory>(&target) else {
+        return;
+    };
+    if inventory.by_object_id(weapon).is_none() {
+        return;
+    }
+    let changed = inventory.equip_item(catalog, weapon, open);
+    let client_id = crate::game_loop::helpers::client_for_player(world, target).unwrap_or(0);
+    finish_equip_change(world, client_id, target, &changed);
 }

@@ -697,6 +697,7 @@ impl Skill {
             SkillEffect::BlockMove | SkillEffect::ImmobilePetBuff => effect_flag::IMMOBILIZED,
             SkillEffect::Betray => effect_flag::BETRAYED,
             SkillEffect::BlockChat => effect_flag::CHAT_BLOCK,
+            SkillEffect::Disarm => effect_flag::DISARMED,
             SkillEffect::ResurrectionSpecial { .. } => effect_flag::RESURRECTION_SPECIAL,
             SkillEffect::SilentMove => effect_flag::SILENT_MOVE,
             // `ChameleonRest.getEffectFlags()` returns SILENT_MOVE **and**
