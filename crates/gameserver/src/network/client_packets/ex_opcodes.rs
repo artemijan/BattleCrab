@@ -172,6 +172,12 @@ pub const EX_TELEPORT_FAVORITES_UI_TOGGLE: u16 = 0x1B6;
 pub const EX_TELEPORT_FAVORITES_ADD_DEL: u16 = 0x1B7;
 pub const EX_RAID_TELEPORT_INFO: u16 = 0x19A;
 pub const EX_TELEPORT_TO_RAID_POSITION: u16 = 0x19B;
+/// Shared locations: `ExRequestSharingLocationUi` (empty),
+/// `ExRequestSharedLocationTeleportUi` and `ExRequestSharedLocationTeleport`
+/// (`d id * 256 + 1`).
+pub const EX_SHARED_POSITION_SHARING_UI: u16 = 0x1A4;
+pub const EX_SHARED_POSITION_TELEPORT_UI: u16 = 0x1A5;
+pub const EX_SHARED_POSITION_TELEPORT: u16 = 0x1A6;
 /// `AllyCreate` (`d objectId`, sized name): Essence's alliance window.
 pub const EX_ALLIANCE_CREATE: u16 = 0x2D7;
 /// `RequestTryEnSoulExtraction` — take one soul crystal option back out.

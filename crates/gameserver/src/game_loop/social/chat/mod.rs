@@ -333,8 +333,13 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
         pkt.text = filtered;
     }
 
+    // `Say2` reads the share flag and clears it for a whisper.
+    let share = pkt.share_location;
     match chat_type {
         ChatType::General => {
+            if share && !charge_share_location(world, client_id, sender_oid) {
+                return;
+            }
             // ChatGeneral: everyone within 1250 units + the speaker.
             let say = server_packets::creature_say(
                 sender_oid,
@@ -342,7 +347,7 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                 &sender_name,
                 &pkt.text,
                 None,
-                player_say_tail(world, sender_oid, chat_type),
+                say_tail(world, sender_oid, chat_type, share),
             );
             let Some(&from_pos) = world.objects.get_component::<Position>(&sender_oid) else {
                 return;
@@ -352,13 +357,14 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
             else {
                 return;
             };
+            let mut listeners = Vec::new();
             for cs in world.clients.values() {
                 let ClientSession::InGame(s) = cs else {
                     continue;
                 };
                 let other_oid = s.player_object_id();
                 if other_oid == sender_oid {
-                    cs.send(say.clone());
+                    listeners.push(other_oid);
                     continue;
                 }
                 // `ChatGeneral`: `!BlockList.isBlocked(player, activeChar)` —
@@ -378,9 +384,10 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                     continue;
                 };
                 if from_pos.distance_2d(other_pos) <= GENERAL_CHAT_RANGE {
-                    cs.send(say.clone());
+                    listeners.push(other_oid);
                 }
             }
+            send_line(world, sender_oid, &say, share, &listeners);
         }
         ChatType::Shout | ChatType::Trade => {
             // `ChatTrade` alone has a **hard-coded** level gate before its
@@ -399,6 +406,9 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                     sm_ids::TRADE_CHAT_CANNOT_BE_USED_BELOW_LEVEL_S1,
                     &[server_packets::SmParam::Int(TRADE_CHAT_MIN_LEVEL)],
                 );
+                return;
+            }
+            if share && !charge_share_location(world, client_id, sender_oid) {
                 return;
             }
             // `GlobalChat` (Shout) / `TradeChat` (Trade) choose the audience.
@@ -433,11 +443,12 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                 &sender_name,
                 &pkt.text,
                 None,
-                player_say_tail(world, sender_oid, chat_type),
+                say_tail(world, sender_oid, chat_type, share),
             );
             let Some(from_pos) = world.objects.get_component::<Position>(&sender_oid) else {
                 return;
             };
+            let mut listeners = Vec::new();
             let from_region = world
                 .data
                 .map_region
@@ -469,9 +480,10 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                     .region_at(other_pos.x, other_pos.y)
                     .map(|r| r.name.clone());
                 if server_wide || from_region == other_region {
-                    cs.send(say.clone());
+                    listeners.push(other_oid);
                 }
             }
+            send_line(world, sender_oid, &say, share, &listeners);
         }
         ChatType::Whisper => {
             let target_name = pkt.target.as_deref().unwrap_or_default();
@@ -537,17 +549,22 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
         }
         ChatType::Party => {
             // ChatParty — `party.broadcastCreatureSay` (speaker included).
+            let Some(members) = super::super::party::party_members(world, sender_oid) else {
+                helpers::send_sm_bare_to_client(world, client_id, sm_ids::YOU_ARE_NOT_IN_A_PARTY);
+                return;
+            };
+            if share && !charge_share_location(world, client_id, sender_oid) {
+                return;
+            }
             let say = server_packets::creature_say(
                 sender_oid,
                 chat_type,
                 &sender_name,
                 &pkt.text,
                 None,
-                player_say_tail(world, sender_oid, chat_type),
+                say_tail(world, sender_oid, chat_type, share),
             );
-            if !super::super::party::party_say(world, sender_oid, &say) {
-                helpers::send_sm_bare_to_client(world, client_id, sm_ids::YOU_ARE_NOT_IN_A_PARTY);
-            }
+            send_line(world, sender_oid, &say, share, &members);
         }
         ChatType::PartyroomCommander | ChatType::PartyroomAll => {
             // ChatPartyRoomCommander / ChatPartyRoomAll: command channel chat.
@@ -578,26 +595,30 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
             if !may_speak {
                 return;
             }
+            // The location is shared for free here: Java passes the flag on
+            // without the fee or the place check.
             let say = server_packets::creature_say(
                 sender_oid,
                 chat_type,
                 &sender_name,
                 &pkt.text,
                 None,
-                player_say_tail(world, sender_oid, chat_type),
+                say_tail(world, sender_oid, chat_type, share),
             );
-            super::super::party::command_channel::broadcast_to_cc(world, cc_id, &say);
+            let members = super::super::party::command_channel::cc_members(world, cc_id);
+            send_line(world, sender_oid, &say, share, &members);
         }
         ChatType::PartyMatchRoom => {
             // ChatPartyMatchRoom — `CreatureSay` to every member of the room the
-            // speaker is in (speaker included), G30.
+            // speaker is in (speaker included), G30. The location is shared
+            // for free, as in Java.
             let say = server_packets::creature_say(
                 sender_oid,
                 chat_type,
                 &sender_name,
                 &pkt.text,
                 None,
-                player_say_tail(world, sender_oid, chat_type),
+                say_tail(world, sender_oid, chat_type, share),
             );
             if let Some(room_id) = world.matching_rooms.room_id_of(sender_oid) {
                 let members = world
@@ -605,33 +626,37 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                     .get(room_id)
                     .map(|r| r.all_members())
                     .unwrap_or_default();
-                for oid in members {
-                    helpers::send_to_player(world, oid, say.clone());
-                }
+                send_line(world, sender_oid, &say, share, &members);
             }
         }
         ChatType::Clan => {
             // ChatClan — `clan.broadcastToOnlineMembers` (speaker included).
             let clan_id = clan_of_or_zero(world, sender_oid);
             if clan_id != 0 && world.clans.contains_key(&clan_id) {
+                if share && !charge_share_location(world, client_id, sender_oid) {
+                    return;
+                }
                 let say = server_packets::creature_say(
                     sender_oid,
                     chat_type,
                     &sender_name,
                     &pkt.text,
                     None,
-                    player_say_tail(world, sender_oid, chat_type),
+                    say_tail(world, sender_oid, chat_type, share),
                 );
-                super::super::clans::broadcast_to_clan(world, clan_id, &say);
+                let members = clan_member_ids(world, &[clan_id]);
+                send_line(world, sender_oid, &say, share, &members);
             } else {
                 helpers::send_sm_bare_to_client(world, client_id, sm_ids::YOU_ARE_NOT_IN_A_CLAN);
             }
         }
         ChatType::Alliance => {
-            helpers::send_sm_bare_to_client(world, client_id, sm_ids::YOU_ARE_NOT_IN_AN_ALLIANCE)
+            alliance_chat(world, client_id, sender_oid, &sender_name, &pkt.text, share)
         }
-        ChatType::World => world_chat(world, client_id, sender_oid, &sender_name, &pkt.text),
-        ChatType::HeroVoice => hero_voice(world, client_id, sender_oid, &sender_name, &pkt.text),
+        ChatType::World => world_chat(world, client_id, sender_oid, &sender_name, &pkt.text, share),
+        ChatType::HeroVoice => {
+            hero_voice(world, client_id, sender_oid, &sender_name, &pkt.text, share)
+        }
         // Server-sent only (ferry announcements / event announcements) or handled
         // before the match (petition consultation chat); a client never
         // legitimately originates these here, so drop them.
@@ -684,7 +709,14 @@ pub(crate) fn world_chat_points_left(world: &World, player_oid: i32) -> i32 {
 ///   good or evil players only) is unreachable on this dist:
 ///   `Custom/FactionSystem.ini` ships `EnableFactionSystem = False`, so Java
 ///   takes the `else` — every online player — which is what runs here.
-fn world_chat(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &str, text: &str) {
+fn world_chat(
+    world: &mut World,
+    client_id: u32,
+    sender_oid: i32,
+    sender_name: &str,
+    text: &str,
+    share: bool,
+) {
     // Java returns *silently* when the system is off — no notice to the
     // speaker, so the line simply vanishes.
     if !world.cfg.general.world_chat_enabled {
@@ -733,6 +765,10 @@ fn world_chat(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
         );
         return;
     }
+    // The share checks come before the reuse window, the fee after it.
+    if share && !share_location_allowed(world, client_id, sender_oid) {
+        return;
+    }
 
     // The reuse window. Java guards *both* the check and the later stamp with
     // `getSeconds() > 0`, so an interval of 0 disables the window rather than
@@ -755,6 +791,9 @@ fn world_chat(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
         );
         return;
     }
+    if share {
+        pay_share_location(world, client_id, sender_oid);
+    }
 
     // Java `activeChar.isNotBlocked(player)` — despite reading as "the speaker
     // is not blocked", `isNotBlocked` resolves against **`player`'s** list
@@ -767,23 +806,18 @@ fn world_chat(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
         sender_name,
         text,
         None,
-        player_say_tail(world, sender_oid, ChatType::World),
+        say_tail(world, sender_oid, ChatType::World, share),
     );
-    let listeners: Vec<u32> = world
+    let listeners: Vec<i32> = world
         .clients
-        .iter()
-        .filter(|(_, cs)| matches!(cs, ClientSession::InGame(_)))
-        .filter(|(_, cs)| {
-            let ClientSession::InGame(s) = cs else {
-                return false;
-            };
-            block_list::is_not_blocked(world, s.player_object_id(), sender_oid)
+        .values()
+        .filter_map(|cs| match cs {
+            ClientSession::InGame(s) => Some(s.player_object_id()),
+            _ => None,
         })
-        .map(|(&cid, _)| cid)
+        .filter(|&oid| block_list::is_not_blocked(world, oid, sender_oid))
         .collect();
-    for cid in listeners {
-        helpers::send_to_client(world, cid, say.clone());
-    }
+    send_line(world, sender_oid, &say, share, &listeners);
 
     // Spend the point, then tell the speaker what is left. Java writes the
     // variable through `setWorldChatUsed`, which the memory-first autosave
@@ -812,7 +846,14 @@ fn world_chat(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
 /// and its `JailDisableChat` gate already covers `HeroVoice` (see the note in
 /// `handle_say2`). The faction split is unreachable on this dist
 /// (`EnableFactionSystem = False`), so the broadcast is unconditional.
-fn hero_voice(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &str, text: &str) {
+fn hero_voice(
+    world: &mut World,
+    client_id: u32,
+    sender_oid: i32,
+    sender_name: &str,
+    text: &str,
+    share: bool,
+) {
     // `!activeChar.isHero() && !activeChar.isGM()`.
     let may_speak = world
         .objects
@@ -843,29 +884,165 @@ fn hero_voice(world: &mut World, client_id: u32, sender_oid: i32, sender_name: &
         return;
     }
     // `!BlockList.isBlocked(player, activeChar)` — the *listener's* list, one
-    // way only, speaker included (`World.getPlayers` is everyone).
+    // way only, speaker included (`World.getPlayers` is everyone). The
+    // location is shared for free, as in Java.
     let say = server_packets::creature_say(
         sender_oid,
         ChatType::HeroVoice,
         sender_name,
         text,
         None,
-        player_say_tail(world, sender_oid, ChatType::HeroVoice),
+        say_tail(world, sender_oid, ChatType::HeroVoice, share),
     );
-    let listeners: Vec<u32> = world
+    let listeners: Vec<i32> = world
         .clients
-        .iter()
-        .filter(|(_, cs)| {
-            let ClientSession::InGame(s) = cs else {
-                return false;
-            };
-            !block_list::is_blocked(world, s.player_object_id(), sender_oid)
+        .values()
+        .filter_map(|cs| match cs {
+            ClientSession::InGame(s) => Some(s.player_object_id()),
+            _ => None,
         })
-        .map(|(&cid, _)| cid)
+        .filter(|&oid| !block_list::is_blocked(world, oid, sender_oid))
         .collect();
-    for cid in listeners {
-        helpers::send_to_client(world, cid, say.clone());
+    send_line(world, sender_oid, &say, share, &listeners);
+}
+
+/// Port of `handlers/chat/channels/ChatAlliance` — every online member of
+/// every clan in the speaker's alliance. The chat-ban branch is `Say2`'s,
+/// above; the jail one is the handler's own, with a GM escape.
+fn alliance_chat(
+    world: &mut World,
+    client_id: u32,
+    sender_oid: i32,
+    sender_name: &str,
+    text: &str,
+    share: bool,
+) {
+    let clan_id = clan_of_or_zero(world, sender_oid);
+    let ally_id = world.clans.get(&clan_id).map_or(0, |c| c.ally_id);
+    if ally_id == 0 {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::YOU_ARE_NOT_IN_AN_ALLIANCE);
+        return;
     }
+    let (jailed, is_gm) = world
+        .objects
+        .get_component::<Player>(&sender_oid)
+        .map_or((false, false), |p| (p.jailed, p.is_gm(&world.data)));
+    if world.cfg.general.jail_disable_chat && jailed && !is_gm {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::CHATTING_IS_CURRENTLY_PROHIBITED);
+        return;
+    }
+    if share && !charge_share_location(world, client_id, sender_oid) {
+        return;
+    }
+    let say = server_packets::creature_say(
+        sender_oid,
+        ChatType::Alliance,
+        sender_name,
+        text,
+        None,
+        say_tail(world, sender_oid, ChatType::Alliance, share),
+    );
+    let clans = super::super::clans::alliance::ally_clan_ids(world, ally_id);
+    let members = clan_member_ids(world, &clans);
+    send_line(world, sender_oid, &say, share, &members);
+}
+
+/// The members of these clans, online or not ([`send_line`] skips the
+/// offline ones).
+fn clan_member_ids(world: &World, clan_ids: &[i32]) -> Vec<i32> {
+    clan_ids
+        .iter()
+        .filter_map(|id| world.clans.get(id))
+        .flat_map(|c| c.members.iter().map(|m| m.char_id))
+        .collect()
+}
+
+/// [`player_say_tail`] with the share flag.
+fn say_tail(
+    world: &World,
+    sender: i32,
+    chat_type: ChatType,
+    share: bool,
+) -> Option<server_packets::PlayerSayTail> {
+    player_say_tail(world, sender, chat_type).map(|t| server_packets::PlayerSayTail {
+        shared_location: share,
+        ..t
+    })
+}
+
+/// Send one chat line to each online recipient. A shared location gets a new
+/// `SharedTeleportManager` id per recipient, at the speaker's position, as
+/// Java's `CreatureSay.writeImpl` takes one each time it is written.
+fn send_line(world: &mut World, sender_oid: i32, say: &[u8], share: bool, recipients: &[i32]) {
+    if !share {
+        for &oid in recipients {
+            helpers::send_to_player(world, oid, say.to_vec());
+        }
+        return;
+    }
+    let name = world
+        .objects
+        .get_component::<Player>(&sender_oid)
+        .map(|p| p.name.clone())
+        .unwrap_or_default();
+    let Some(pos) = world
+        .objects
+        .get_component::<Position>(&sender_oid)
+        .copied()
+    else {
+        return;
+    };
+    for &oid in recipients {
+        if helpers::client_for_player(world, oid).is_none() {
+            continue;
+        }
+        let id = world.shared_teleports.next_id(&name, (pos.x, pos.y, pos.z));
+        let mut line = say.to_vec();
+        server_packets::stamp_shared_location(&mut line, id);
+        helpers::send_to_player(world, oid, line);
+    }
+}
+
+/// The share-location gates of the paying channels: enough L-Coins, then a
+/// place a location may be shared from. Sends the refusal.
+fn share_location_allowed(world: &World, client_id: u32, sender_oid: i32) -> bool {
+    if inventory::count_of(world, sender_oid, crate::data::item_data::LCOIN_ID)
+        < world.cfg.general.share_location_lcoin_cost
+    {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::THERE_ARE_NOT_ENOUGH_L_COINS);
+        return false;
+    }
+    if super::super::space::teleport_list::cannot_share_location(world, sender_oid) {
+        helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::LOCATION_CANNOT_BE_SHARED_SINCE_THE_CONDITIONS_ARE_NOT_MET,
+        );
+        return false;
+    }
+    true
+}
+
+/// `destroyItemByItemId(FEE, LCOIN_ID, SHARING_LOCATION_COST, …, true)`.
+fn pay_share_location(world: &mut World, client_id: u32, sender_oid: i32) {
+    let cost = world.cfg.general.share_location_lcoin_cost;
+    inventory::destroy_item_by_item_id(
+        world,
+        client_id,
+        sender_oid,
+        crate::data::item_data::LCOIN_ID,
+        cost,
+        true,
+    );
+}
+
+/// The checks and the fee in one, for the channels that do both together.
+fn charge_share_location(world: &mut World, client_id: u32, sender_oid: i32) -> bool {
+    if !share_location_allowed(world, client_id, sender_oid) {
+        return false;
+    }
+    pay_share_location(world, client_id, sender_oid);
+    true
 }
 
 /// The `CreatureSay` whisper-tail relation mask (receiver's view of the

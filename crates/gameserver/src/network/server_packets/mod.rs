@@ -55,6 +55,7 @@ mod warehouse;
 pub use char_info::{CharInfoState, delete_object, ex_char_info, ex_vote_system_info};
 pub use chat::{
     PlayerSayTail, creature_say, creature_say_system, ex_world_chat_cnt, petition_vote, snoop,
+    stamp_shared_location,
 };
 pub use clan::{
     EnemyKillLogLine, PledgeBonusLine, PledgeContributionRow, PledgeEnemyRow, PledgeRosterContext,
@@ -206,7 +207,10 @@ pub use system_message::{
     sm_ids, system_message, system_message_with,
 };
 pub use target::{my_target_selected, target_selected, target_unselected};
-pub use teleport::{ex_raid_teleport_info, ex_show_teleport_ui, ex_teleport_favorites_list};
+pub use teleport::{
+    ex_raid_teleport_info, ex_show_shared_location_teleport_ui, ex_show_sharing_location_ui,
+    ex_show_teleport_ui, ex_teleport_favorites_list,
+};
 pub use variation::{
     ex_put_commission_result_for_variation_make, ex_put_intensive_result_for_variation_make,
     ex_put_item_result_for_variation_cancel, ex_put_item_result_for_variation_make,

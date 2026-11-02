@@ -1443,6 +1443,38 @@ These are the systems EnterWorld or the client UI assume, in order:
        town gatekeepers.
      - Not ported: `isPrisoner` (the prison is E10), the training camp (it
        ships off), and `isImmobilized`, which nothing sets on a player.
+   - Done (shared teleport):
+     - `Say2`'s share flag reaches the channels.
+       - General, shout, trade, party, clan, alliance and world check the
+         `ShareLocationLcoinCost` L-Coins (50) and the place, then charge
+         the fee. The place rules out a movie, fishing, the special places
+         and a siege zone. World chat checks before its reuse window and
+         charges after it.
+       - Hero voice and the three party-room channels share for free, as
+         Java passes the flag on unchecked.
+     - `CreatureSay` writes `c 1, h id` for a shared line. Java takes a new
+       `SharedTeleportManager.nextId` in `writeImpl`, so each listener gets
+       a location of their own (five trips each, at the speaker's spot). The
+       port stamps the id per recipient; the clan, party, alliance and
+       command-channel deliveries now go member by member.
+     - `ExRequestSharingLocationUi` (0xD0:0x1A4) answers
+       `ExShowSharingLocationUi` (0xFE:0x255) with the fee, and
+       `ExRequestSharedLocationTeleportUi` (0xD0:0x1A5) answers
+       `ExShowSharedLocationTeleportUi` (0xFE:0x256). Both packets carry
+       `id * 256 + 1`.
+     - `ExRequestSharedLocationTeleport` (0xD0:0x1A6) refuses:
+       - a spent or unknown location;
+       - the sharer themselves (by name);
+       - fewer than `TeleportShareLocationLcoinCost` L-Coins (400);
+       - the share place list.
+       Otherwise it charges, takes a trip, and teleports straight there,
+       with no skill.
+     - Alliance chat was a stub that always refused. `ChatAlliance` is now
+       ported: every online member of the alliance's clans hears it, and its
+       jail gate has a GM escape. `YOU_ARE_NOT_IN_AN_ALLIANCE` was 4203
+       (Java's `_2`); every Java call site sends 465.
+     - Not ported: `ChatUniversal` (type 29, the premium channel); the
+       client's type 29 is still dropped as unknown.
 3. The `NewQuestData` engine and the 11 race tutorial quests (D8).
 4. Essence pets: acquire, evolve, extract, types.
 5. Daily missions and mission level.

@@ -296,3 +296,196 @@ fn gatekeepers_open_the_window() {
             .any(|p| is_ex(p, opcodes::EX_SHOW_TELEPORT_UI))
     );
 }
+
+// ---------------------------------------------------------------------------
+// Shared locations
+// ---------------------------------------------------------------------------
+
+const OTHER: i32 = 3102;
+
+fn share_body(text: &str, chat_type: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_string(text);
+    w.write_i32(chat_type);
+    w.write_u8(1); // share location
+    w.into_bytes()
+}
+
+/// The `c 1, h id` slot of a sharing `CreatureSay`, `None` for `d 0`.
+fn shared_id(pkt: &[u8]) -> Option<i16> {
+    let n = pkt.len();
+    (pkt[n - 8] == 1).then(|| i16::from_le_bytes([pkt[n - 7], pkt[n - 6]]))
+}
+
+fn say_of(out: &[Vec<u8>]) -> Option<&Vec<u8>> {
+    out.iter()
+        .find(|p| p[0] == crate::network::server_packets::opcodes::SAY2)
+}
+
+fn share_world() -> (
+    World,
+    UnboundedReceiver<bytes::Bytes>,
+    UnboundedReceiver<bytes::Bytes>,
+) {
+    let (mut world, rx) = tp_world();
+    world.cfg.general.share_location_lcoin_cost = 50;
+    world.cfg.general.teleport_share_location_lcoin_cost = 400;
+    let rx2 = ingame_player(&mut world, 2, OTHER, 100, 0, 0);
+    (world, rx, rx2)
+}
+
+/// A sharing general line costs the fee once, and each listener gets a shared
+/// location of its own (Java takes a new id each time the packet is written),
+/// at the speaker's spot.
+#[test]
+fn a_shared_line_gives_each_listener_an_id() {
+    let (mut world, mut rx, mut rx2) = share_world();
+    give_item(&mut world, PLAYER, 0x4E00_1000, LCOIN_ID, 60);
+    drain(&mut rx);
+    crate::game_loop::social::chat::handle_say2(&mut world, 1, &share_body("here", 0));
+    assert_eq!(count(&world, LCOIN_ID), 10);
+    let a = shared_id(say_of(&drain(&mut rx)).unwrap()).unwrap();
+    let b = shared_id(say_of(&drain(&mut rx2)).unwrap()).unwrap();
+    assert_ne!(a, b);
+    for id in [a, b] {
+        let t = world.shared_teleports.get(i32::from(id)).unwrap();
+        assert_eq!(
+            (t.name.as_str(), t.location, t.count()),
+            ("P3101", (0, 0, 0), 5)
+        );
+    }
+
+    // A plain line keeps `d 0`.
+    crate::game_loop::social::chat::handle_say2(&mut world, 1, &say2_body("plain", 0, None));
+    assert_eq!(shared_id(say_of(&drain(&mut rx2)).unwrap()), None);
+}
+
+/// Without the fee, or from a place it cannot be shared from, the line is
+/// not said at all.
+#[test]
+fn a_shared_line_refusals() {
+    let (mut world, mut rx, mut rx2) = share_world();
+    give_item(&mut world, PLAYER, 0x4E00_1000, LCOIN_ID, 49);
+    drain(&mut rx);
+    crate::game_loop::social::chat::handle_say2(&mut world, 1, &share_body("here", 0));
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::THERE_ARE_NOT_ENOUGH_L_COINS
+    ));
+    assert!(say_of(&drain(&mut rx2)).is_none());
+
+    give_item(&mut world, PLAYER, 0x4E00_1001, LCOIN_ID, 1);
+    world.objects.add_components(
+        &PLAYER,
+        crate::model::components::space::InMovie {
+            movie_id: 1,
+            escapable: true,
+        },
+    );
+    crate::game_loop::social::chat::handle_say2(&mut world, 1, &share_body("here", 0));
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::LOCATION_CANNOT_BE_SHARED_SINCE_THE_CONDITIONS_ARE_NOT_MET
+    ));
+    assert_eq!(count(&world, LCOIN_ID), 50);
+}
+
+fn shared_body(id: i32) -> Vec<u8> {
+    (id * 256 + 1).to_le_bytes().to_vec()
+}
+
+/// The shared teleport: the window, a 400 L-Coin jump that uses one of the
+/// five trips, no jump to oneself, and the limit.
+#[test]
+fn a_shared_teleport() {
+    let (mut world, mut rx, mut rx2) = share_world();
+    world
+        .objects
+        .get_component_mut::<Vitals>(&OTHER)
+        .unwrap()
+        .cur_hp = 100.0;
+    let id = world.shared_teleports.next_id("P3101", (500, 600, 700));
+
+    teleport_list::handle_shared_location_teleport_ui(&mut world, 2, &shared_body(id));
+    let out = drain(&mut rx2);
+    assert!(
+        out.iter()
+            .any(|p| is_ex(p, opcodes::EX_SHARED_POSITION_TELEPORT_UI))
+    );
+
+    teleport_list::handle_shared_location_teleport(&mut world, 2, &shared_body(id));
+    assert!(has_sm(
+        &drain(&mut rx2),
+        sm_ids::THERE_ARE_NOT_ENOUGH_L_COINS
+    ));
+
+    give_item(&mut world, OTHER, 0x4E00_1000, LCOIN_ID, 400);
+    teleport_list::handle_shared_location_teleport(&mut world, 2, &shared_body(id));
+    assert_eq!(
+        crate::game_loop::character::inventory::count_of(&world, OTHER, LCOIN_ID),
+        0
+    );
+    let p = world.objects.get_component::<Position>(&OTHER).unwrap();
+    assert_eq!((p.x, p.y, p.z), (500, 600, 705));
+    assert_eq!(world.shared_teleports.get(id).unwrap().count(), 4);
+
+    drain(&mut rx);
+    teleport_list::handle_shared_location_teleport(&mut world, 1, &shared_body(id));
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::YOU_CANNOT_TELEPORT_TO_YOURSELF
+    ));
+
+    for _ in 0..4 {
+        world
+            .shared_teleports
+            .get_mut(id)
+            .unwrap()
+            .decrement_count();
+    }
+    teleport_list::handle_shared_location_teleport(&mut world, 2, &shared_body(id));
+    assert!(has_sm(
+        &drain(&mut rx2),
+        sm_ids::TELEPORTATION_LIMIT_FOR_THE_COORDINATES_RECEIVED_IS_REACHED
+    ));
+}
+
+/// The share window carries the fee.
+#[test]
+fn the_sharing_window() {
+    let (mut world, mut rx, _rx2) = share_world();
+    drain(&mut rx);
+    teleport_list::handle_sharing_location_ui(&mut world, 1);
+    let out = drain(&mut rx);
+    let p = out
+        .iter()
+        .find(|p| is_ex(p, opcodes::EX_SHARED_POSITION_SHARING_UI))
+        .unwrap();
+    assert_eq!(&p[3..], &50i64.to_le_bytes());
+}
+
+/// Alliance chat: refused outside an alliance (465), heard by every clan of
+/// the alliance otherwise.
+#[test]
+fn alliance_chat_reaches_the_allied_clans() {
+    let (mut world, mut rx, mut rx2) = share_world();
+    drain(&mut rx);
+    crate::game_loop::social::chat::handle_say2(&mut world, 1, &say2_body("hi", 9, None));
+    assert!(has_sm(&drain(&mut rx), sm_ids::YOU_ARE_NOT_IN_AN_ALLIANCE));
+
+    for (clan_id, oid) in [(501, PLAYER), (502, OTHER)] {
+        let mut clan = test_clan(clan_id, oid);
+        clan.ally_id = 501;
+        clan.members.push(clan_leader(oid));
+        world.clans.insert(clan_id, clan);
+        world
+            .objects
+            .get_component_mut::<Player>(&oid)
+            .unwrap()
+            .clan_id = clan_id;
+    }
+    crate::game_loop::social::chat::handle_say2(&mut world, 1, &say2_body("hi", 9, None));
+    assert!(say_of(&drain(&mut rx)).is_some());
+    let (_, chat_type, _, text, _) = parse_creature_say(say_of(&drain(&mut rx2)).unwrap());
+    assert_eq!((chat_type, text.as_str()), (9, "hi"));
+}

@@ -239,6 +239,8 @@ pub struct World {
     /// still refused. Clearing it in `on_player_leave_world` would turn a
     /// logout into a way to skip the cooldown.
     pub world_chat_reuse: HashMap<i32, i64>,
+    /// `SharedTeleportManager`: the locations shared through chat.
+    pub shared_teleports: crate::model::shared_teleport::SharedTeleports,
     /// `WorldObject._triggerCastQueue`, per object being drained: the
     /// `(caster, skill, ignoreTargetType)` trigger casts aimed at it that
     /// arrived while an earlier one was still running
@@ -659,6 +661,7 @@ impl World {
             item_mana_consuming: HashMap::new(),
             published_items: HashMap::new(),
             world_chat_reuse: HashMap::new(),
+            shared_teleports: Default::default(),
             trigger_casts: HashMap::new(),
             minions_placed: 0,
             fog_kill_count: 0,

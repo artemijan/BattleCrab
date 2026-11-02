@@ -31,6 +31,7 @@ pub mod party;
 pub mod petition;
 pub mod punishment;
 pub mod quest;
+pub mod shared_teleport;
 pub mod shortcut;
 pub mod siege;
 pub mod skill;

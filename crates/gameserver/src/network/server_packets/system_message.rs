@@ -141,6 +141,9 @@ pub mod sm_ids {
     pub const DEAD_CHARACTERS_CANNOT_USE_TELEPORTATION: i16 = 5243;
     pub const YOU_CANNOT_TELEPORT_RIGHT_NOW: i16 = 7175;
     pub const THERE_ARE_NOT_ENOUGH_L_COINS: i16 = 13090;
+    pub const TELEPORTATION_LIMIT_FOR_THE_COORDINATES_RECEIVED_IS_REACHED: i16 = 13182;
+    pub const LOCATION_CANNOT_BE_SHARED_SINCE_THE_CONDITIONS_ARE_NOT_MET: i16 = 13188;
+    pub const YOU_CANNOT_TELEPORT_TO_YOURSELF: i16 = 13353;
     // Manor (G26). The ids come from `SystemMessageId.java`'s `@ClientString`
     // annotations — earlier manor slices assumed they weren't available here.
     /// `The manor information has been updated.`
@@ -716,7 +719,7 @@ pub mod sm_ids {
     pub const CANNOT_DISSOLVE_ALLIANCE_WHILE_AFFILIATED_CLAN_IN_SIEGE: i16 = 722;
     pub const THE_OPPOSING_CLAN_IS_PARTICIPATING_IN_A_SIEGE_BATTLE: i16 = 723;
     pub const S1_CLAN_CANNOT_JOIN_ALLIANCE_ONE_DAY_NOT_PASSED: i16 = 761;
-    pub const YOU_ARE_NOT_IN_AN_ALLIANCE: i16 = 4203;
+    pub const YOU_ARE_NOT_IN_AN_ALLIANCE: i16 = 465;
     // Clan wars (G18 slice 4)
     pub const CLAN_WAR_STARTED_WITH_CLAN_S1: i16 = 215; // "the clan that cancels the war first will lose 500 reputation…"
     pub const YOUR_CLAN_LOST_500_REPUTATION_FOR_WITHDRAWING_FROM_THE_WAR: i16 = 260;

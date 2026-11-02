@@ -18,6 +18,34 @@ pub fn ex_teleport_favorites_list(enable: bool, teleports: &[i32]) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// Port of `ExShowSharingLocationUi`: the share window and its L-Coin fee.
+pub fn ex_show_sharing_location_ui(cost: i64) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_SHARED_POSITION_SHARING_UI);
+    w.write_i64(cost);
+    w.into_bytes()
+}
+
+/// Port of `ExShowSharedLocationTeleportUi`: one shared location — who shared
+/// it, its id, the teleports left, a fixed 150, the spot, and the fee.
+pub fn ex_show_shared_location_teleport_ui(
+    name: &str,
+    id: i32,
+    count: i32,
+    (x, y, z): (i32, i32, i32),
+    cost: i64,
+) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_SHARED_POSITION_TELEPORT_UI);
+    w.write_sized_string(name);
+    w.write_i32(id);
+    w.write_i32(count);
+    w.write_i16(150);
+    w.write_i32(x);
+    w.write_i32(y);
+    w.write_i32(z);
+    w.write_i64(cost);
+    w.into_bytes()
+}
+
 /// Port of `ExRaidTeleportInfo`: whether the day's free raid trip is spent
 /// (Java names it `_available`, but it is true within a day of the last one).
 pub fn ex_raid_teleport_info(available: bool) -> Vec<u8> {

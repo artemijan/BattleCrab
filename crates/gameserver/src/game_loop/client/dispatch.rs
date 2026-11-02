@@ -1013,6 +1013,19 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_RAID_TELEPORT_INFO => {
             crate::game_loop::space::teleport_list::handle_raid_teleport_info(world, client_id)
         }
+        exop::EX_SHARED_POSITION_SHARING_UI => {
+            crate::game_loop::space::teleport_list::handle_sharing_location_ui(world, client_id)
+        }
+        exop::EX_SHARED_POSITION_TELEPORT_UI => {
+            crate::game_loop::space::teleport_list::handle_shared_location_teleport_ui(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_SHARED_POSITION_TELEPORT => {
+            crate::game_loop::space::teleport_list::handle_shared_location_teleport(
+                world, client_id, ex_body,
+            )
+        }
         exop::EX_TELEPORT_TO_RAID_POSITION => {
             crate::game_loop::space::teleport_list::handle_teleport_to_raid_position(
                 world, client_id, ex_body,

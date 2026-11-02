@@ -49,6 +49,26 @@ fn in_combat(world: &World, oid: i32) -> bool {
     crate::game_loop::combat::has_attack_stance(world, oid)
 }
 
+/// `getMovieHolder() != null || isFishing()`.
+fn in_movie_or_fishing(world: &World, oid: i32) -> bool {
+    world
+        .objects
+        .has_component::<crate::model::components::space::InMovie>(&oid)
+        || world
+            .objects
+            .get_component::<crate::model::components::player::FishingSession>(&oid)
+            .is_some_and(|f| f.is_fishing)
+}
+
+/// The places a location can neither be shared from nor teleported to from:
+/// movie, fishing, the special places, and `isInsideZone(SIEGE)`. The chat
+/// channels and `ExRequestSharedLocationTeleport` share the list.
+pub(crate) fn cannot_share_location(world: &World, oid: i32) -> bool {
+    in_movie_or_fishing(world, oid)
+        || in_special_place(world, oid)
+        || super::zones::has_zone_flag(world, oid, crate::data::zone_data::ZoneKind::Siege)
+}
+
 /// The places shared by both requests: `isInInstance() || isOnEvent() ||
 /// isInOlympiadMode() || inObserverMode() || isInTraingCamp() ||
 /// isInTimedHuntingZone()`. The training camp ships off.
@@ -101,18 +121,11 @@ pub(crate) fn handle_request_teleport(world: &mut World, client_id: u32, body: &
     }
     // `isPrisoner()` waits for the prison (E10).
     // `getMovieHolder() != null || isFishing() || … || isInStoreMode()`.
-    let in_movie = world
-        .objects
-        .has_component::<crate::model::components::space::InMovie>(&oid);
-    let fishing = world
-        .objects
-        .get_component::<crate::model::components::player::FishingSession>(&oid)
-        .is_some_and(|f| f.is_fishing);
     let in_store = world
         .objects
         .get_component::<Player>(&oid)
         .is_some_and(|p| p.store_type != 0);
-    if in_movie || fishing || in_special_place(world, oid) || in_store {
+    if in_movie_or_fishing(world, oid) || in_special_place(world, oid) || in_store {
         send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_TELEPORT_RIGHT_NOW);
         return;
     }
@@ -411,4 +424,98 @@ pub(crate) fn handle_teleport_to_raid_position(world: &mut World, client_id: u32
     }
     go(world, client_id, oid, location);
     send_raid_info(world, client_id, oid);
+}
+
+// ---------------------------------------------------------------------------
+// Shared locations
+// ---------------------------------------------------------------------------
+
+/// The shared-location packets carry `id * 256 + 1`.
+fn read_shared_id(body: &[u8]) -> Option<i32> {
+    PacketReader::new(body).read_i32().map(|v| (v - 1) / 256)
+}
+
+/// `ExRequestSharingLocationUi` (0xD0:0x1A4): the share window, with its fee.
+pub(crate) fn handle_sharing_location_ui(world: &mut World, client_id: u32) {
+    if world.player_oid(client_id).is_none() {
+        return;
+    }
+    let cost = world.cfg.general.share_location_lcoin_cost;
+    send_to_client(
+        world,
+        client_id,
+        server_packets::ex_show_sharing_location_ui(cost),
+    );
+}
+
+/// `ExRequestSharedLocationTeleportUi` (0xD0:0x1A5): the window for one shared
+/// location.
+pub(crate) fn handle_shared_location_teleport_ui(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(id) = read_shared_id(body) else {
+        return;
+    };
+    if world.player_oid(client_id).is_none() {
+        return;
+    }
+    let Some(teleport) = world.shared_teleports.get(id) else {
+        return;
+    };
+    let pkt = server_packets::ex_show_shared_location_teleport_ui(
+        &teleport.name,
+        teleport.id,
+        teleport.count(),
+        teleport.location,
+        world.cfg.general.teleport_share_location_lcoin_cost,
+    );
+    send_to_client(world, client_id, pkt);
+}
+
+/// `ExRequestSharedLocationTeleport` (0xD0:0x1A6): a straight teleport, no
+/// skill, for an L-Coin fee; each shared location takes five.
+pub(crate) fn handle_shared_location_teleport(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(id) = read_shared_id(body) else {
+        return;
+    };
+    let Some(oid) = world.player_oid(client_id) else {
+        return;
+    };
+    let Some(teleport) = world
+        .shared_teleports
+        .get(id)
+        .filter(|t| t.count() > 0)
+        .cloned()
+    else {
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::TELEPORTATION_LIMIT_FOR_THE_COORDINATES_RECEIVED_IS_REACHED,
+        );
+        return;
+    };
+    let is_self = world
+        .objects
+        .get_component::<Player>(&oid)
+        .is_some_and(|p| p.name == teleport.name);
+    if is_self {
+        send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_TELEPORT_TO_YOURSELF);
+        return;
+    }
+    let cost = world.cfg.general.teleport_share_location_lcoin_cost;
+    if inventory::count_of(world, oid, LCOIN_ID) < cost {
+        send_sm_bare_to_client(world, client_id, sm_ids::THERE_ARE_NOT_ENOUGH_L_COINS);
+        return;
+    }
+    if cannot_share_location(world, oid) {
+        send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_TELEPORT_RIGHT_NOW);
+        return;
+    }
+    if inventory::destroy_item_by_item_id(world, client_id, oid, LCOIN_ID, cost, true) {
+        if let Some(t) = world.shared_teleports.get_mut(id) {
+            t.decrement_count();
+        }
+        crate::game_loop::skills::cast::abort_cast(world, oid);
+        super::position::stop_movement(world, oid);
+        let (x, y, z) = teleport.location;
+        crate::game_loop::death::teleport_player(world, oid, x, y, z);
+    }
 }

@@ -207,21 +207,6 @@ fn notify_party_window(world: &World, object_id: i32, flags: u16) {
     broadcast_to_party(world, party_id, &pkt, Some(object_id));
 }
 
-// ---------------------------------------------------------------------------
-// Party chat (`ChatParty`)
-// ---------------------------------------------------------------------------
-
-/// Broadcast a party line to every member (speaker included). Returns false
-/// when the speaker has no party (caller answers SM 4201).
-pub(crate) fn party_say(world: &World, speaker: i32, packet: &[u8]) -> bool {
-    let Some(PartyRef(party_id)) = world.objects.get_component::<PartyRef>(&speaker).copied()
-    else {
-        return false;
-    };
-    broadcast_to_party(world, party_id, packet, None);
-    true
-}
-
 /// The members of `object_id`'s party, or `None` when they are not in one.
 ///
 /// The honest lookup. What "solo" *means* differs by caller and the three

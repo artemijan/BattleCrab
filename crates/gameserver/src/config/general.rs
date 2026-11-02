@@ -610,6 +610,12 @@ pub struct GeneralConfig {
     /// reuse window. `0` disables the window entirely — Java guards both the
     /// check and the stamp with `getSeconds() > 0`.
     pub world_chat_interval_secs: i64,
+    /// `ShareLocationLcoinCost`: the L-Coins a chat line that shares the
+    /// speaker's location costs.
+    pub share_location_lcoin_cost: i64,
+    /// `TeleportShareLocationLcoinCost`: the L-Coins a teleport to a shared
+    /// location costs.
+    pub teleport_share_location_lcoin_cost: i64,
 
     // --- Audit-record gates ------------------------------------------------
     // Which categories the never-dropped audit sink (`commons::audit`) records.
@@ -849,6 +855,10 @@ impl GeneralConfig {
             world_chat_min_level: p.get_int("WorldChatMinLevel", 95),
             world_chat_points_per_day: p.get_int("WorldChatPointsPerDay", 10),
             world_chat_interval_secs: p.get_duration_secs("WorldChatInterval", 20),
+            share_location_lcoin_cost: i64::from(p.get_int("ShareLocationLcoinCost", 50)),
+            teleport_share_location_lcoin_cost: i64::from(
+                p.get_int("TeleportShareLocationLcoinCost", 400),
+            ),
             log_chat: p.get_bool("LogChat", d.log_chat),
             log_items: p.get_bool("LogItems", d.log_items),
             log_items_small_log: p.get_bool("LogItemsSmallLog", d.log_items_small_log),

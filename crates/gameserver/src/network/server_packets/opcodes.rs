@@ -403,4 +403,8 @@ pub const EX_AUTOPLAY_DO_MACRO: i16 = 0x223;
 pub const EX_SHOW_TELEPORT_UI: i16 = 0x21A;
 pub const EX_TELEPORT_FAVORITES_LIST: i16 = 0x268;
 pub const EX_RAID_TELEPORT_INFO: i16 = 0x246;
+/// Shared locations: `ExShowSharingLocationUi` and
+/// `ExShowSharedLocationTeleportUi`.
+pub const EX_SHARED_POSITION_SHARING_UI: i16 = 0x255;
+pub const EX_SHARED_POSITION_TELEPORT_UI: i16 = 0x256;
 pub const EX_MAGIC_SKILL_USE_GROUND: i16 = 0x2AA;
