@@ -39,6 +39,7 @@ mod party_room;
 mod player_trade;
 mod private_store;
 mod quest;
+mod quest_ui;
 mod recipe;
 mod residence;
 mod shortcut;
@@ -181,6 +182,10 @@ pub use quest::{
     ex_send_ui_event, ex_show_quest_mark, ex_show_usm, play_music, play_sound, play_sound_at,
     play_tutorial_voice, play_voice, quest_sounds, tutorial_close_html, tutorial_show_html,
     tutorial_show_question_mark,
+};
+pub use quest_ui::{
+    ex_quest_acceptable_list, ex_quest_dialog, ex_quest_notification, ex_quest_notification_all,
+    ex_quest_ui, ex_teleport_ui,
 };
 pub use recipe::{
     recipe_book_item_list, recipe_item_make_info, recipe_shop_item_info, recipe_shop_manage_list,

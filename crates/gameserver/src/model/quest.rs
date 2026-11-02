@@ -40,8 +40,30 @@ pub const STATE_VAR: &str = "<state>";
 pub const COND_VAR: &str = "cond";
 /// The skipped-step bitset var maintained by [`updated_cond_flags`].
 pub const FLAGS_VAR: &str = "__compltdStateFlags";
-/// `QuestState.MEMO_VAR` — the Mobius scripts' step variable (Q255 Tutorial).
+/// `QuestState.MEMO_VAR` — the Mobius scripts' step variable.
 pub const MEMO_VAR: &str = "memoState";
+/// `QuestState.COUNT_VAR` — the Essence quest window's goal progress.
+pub const COUNT_VAR: &str = "count";
+/// `QuestState.RESTART_VAR` — when a daily quest may be taken again (ms).
+pub const RESTART_VAR: &str = "restartTime";
+
+/// `QuestCondType`: the Essence quests' three-step cond.
+pub mod cond_type {
+    pub const NONE: i32 = 0;
+    pub const STARTED: i32 = 1;
+    pub const ACT: i32 = 2;
+    pub const DONE: i32 = 3;
+}
+
+/// `QuestDialogType`: what `ExQuestDialog` pops up.
+pub mod dialog_type {
+    pub const NONE: i32 = 0;
+    pub const START: i32 = 1;
+    pub const ACCEPT: i32 = 2;
+    pub const COMPLETE: i32 = 3;
+    pub const END: i32 = 4;
+    pub const AGAIN: i32 = 5;
+}
 
 /// One quest's progress on one player (`QuestState`): the state byte plus
 /// the string-keyed variable map (`cond`, `memoState`, script-specific keys).
@@ -76,6 +98,23 @@ impl QuestState {
         } else {
             0
         }
+    }
+
+    /// `QuestState.getCount`: the goal progress, 0 unless STARTED.
+    pub fn count(&self) -> i32 {
+        if self.is_started() {
+            self.get_int(COUNT_VAR)
+        } else {
+            0
+        }
+    }
+
+    /// `QuestState.isNowAvailable`: a restart time is set and has passed.
+    pub fn is_now_available(&self, now_ms: i64) -> bool {
+        self.vars
+            .get(RESTART_VAR)
+            .and_then(|v| v.parse::<i64>().ok())
+            .is_some_and(|t| t <= now_ms)
     }
 
     /// `QuestState.isCond`.

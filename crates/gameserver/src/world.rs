@@ -644,6 +644,8 @@ impl World {
         data: GameData,
         db: db::CmdTx,
     ) -> Self {
+        let mut quests = crate::scripts::build_registry();
+        quests.add_new_quest_hooks(&data.new_quests);
         Self {
             tick: 0,
             scheduler: Scheduler::new(),
@@ -689,7 +691,7 @@ impl World {
             shutdown_signal: None,
             pending_shutdown: None,
             cfg: crate::config::CombatConfig::default(),
-            quests: std::sync::Arc::new(crate::scripts::build_registry()),
+            quests: std::sync::Arc::new(quests),
             script_timers: Default::default(),
             region_activation: std::collections::HashMap::new(),
             clans: HashMap::new(),

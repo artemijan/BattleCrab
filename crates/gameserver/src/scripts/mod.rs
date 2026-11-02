@@ -58,7 +58,6 @@ pub mod teleport_with_charm;
 mod toma;
 pub mod town_gatekeepers;
 mod tunatun;
-pub mod tutorial;
 pub mod tvt;
 pub mod wyvern_manager;
 
@@ -73,7 +72,6 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(alliance_master::AllianceMaster),
         Arc::new(clan_master::ClanMaster),
         Arc::new(newbie_guide::NewbieGuide),
-        Arc::new(tutorial::Tutorial),
         // Salvation S8 — the Ertheia class transfers and their instances.
         Arc::new(wyvern_manager::WyvernManager),
         Arc::new(oly_buffer::OlyBuffer),

@@ -943,6 +943,7 @@ async fn character_create_inserts_into_real_schema() {
         raid_teleport_list: crate::data::teleport_list_data::TeleportListData::load_raid_from(
             crate::data::DIST_GAME,
         ),
+        new_quests: Default::default(),
         collections: Default::default(),
         cursed_weapons: crate::data::CursedWeaponData::empty(),
         siege_towers: std::collections::HashMap::new(),

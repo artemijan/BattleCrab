@@ -196,6 +196,54 @@ fn teleport_state(world: &World, oid: i32) -> TeleportState {
         .unwrap_or_default()
 }
 
+/// `isCastingTeleportSkill()`: within the hit time plus a second of the
+/// last [`cast_teleport_skill`].
+pub(crate) fn is_casting_teleport_skill(world: &World, oid: i32) -> bool {
+    teleport_state(world, oid).casting_skill_until_ms > now_millis()
+}
+
+/// `Quest.teleportToQuestLocation`: no location, death, the special places,
+/// combat or a cast, karma and cannot-escape refuse; otherwise the Teleport
+/// skill takes the player there. No siege check and no fee.
+pub(crate) fn teleport_to_quest_location(
+    world: &mut World,
+    client_id: u32,
+    oid: i32,
+    location: Option<(i32, i32, i32)>,
+) -> bool {
+    let Some(location) = location else {
+        return false;
+    };
+    if helpers::is_dead(world, oid) {
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::DEAD_CHARACTERS_CANNOT_USE_TELEPORTATION,
+        );
+        return false;
+    }
+    if in_movie_or_fishing(world, oid) || in_special_place(world, oid) {
+        send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_TELEPORT_RIGHT_NOW);
+        return false;
+    }
+    if !world.cfg.character.teleport_while_player_in_combat
+        && (in_combat(world, oid) || world.objects.has_component::<Casting>(&oid))
+    {
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_CANNOT_TELEPORT_WHILE_IN_COMBAT,
+        );
+        return false;
+    }
+    if karma_refused(world, oid) || crate::game_loop::skills::abnormal::cannot_escape(world, oid) {
+        send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_TELEPORT_RIGHT_NOW);
+        return false;
+    }
+    go(world, client_id, oid, location);
+    true
+}
+
 /// `Player.castTeleportSkill`: stop auto play and auto use (the window goes
 /// out switched off), then cast Teleport — Glorious Teleport under Glorious
 /// Quick Escape. `isCastingTeleportSkill` holds for the hit time plus a

@@ -544,6 +544,13 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             } => {
                 quests::handle_quest_timer(world, quest, &name, player, npc, seq);
             }
+            ScheduledTask::QuestDialog {
+                player,
+                quest_id,
+                dialog_type,
+            } => {
+                quests::new_quest::send_quest_dialog(world, player, quest_id, dialog_type);
+            }
             ScheduledTask::NpcFollow { npc_oid, seq } => {
                 crate::game_loop::npc::ai::follow::handle_npc_follow(world, npc_oid, seq);
             }

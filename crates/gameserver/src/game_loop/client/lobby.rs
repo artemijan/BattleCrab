@@ -898,6 +898,11 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // `EnterWorld`'s over-enchant sweep, before the protection window so a
     // punished login is still punished.
     enchant::over_enchant_sweep(world, object_id);
+    // `EnterWorld`: with the tutorial on, `sendQuestList()` — the quest
+    // window's counts and the first quest to offer.
+    if !world.cfg.character.disable_tutorial {
+        crate::game_loop::quests::new_quest::send_quest_list(world, object_id);
+    }
     // `EnterWorld`: `if (PLAYER_SPAWN_PROTECTION > 0) setSpawnProtection(true)`
     // — the grace period against aggressive monsters, ended by the first
     // deliberate action (`game_loop::spawn_protection`).
@@ -991,8 +996,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     crate::game_loop::moderation::punishment::on_enter_world(world, client_id, object_id);
     // Unread-mail badge + the "you have mail" notice (G30).
     crate::game_loop::mail::on_enter_world(world, object_id);
-    // Java `Player.onPlayerEnter` → `ON_PLAYER_LOGIN` listeners — the Q255
-    // newbie tutorial's entry point (it queues its own 5 s timer).
+    // Java `Player.onPlayerEnter` → `ON_PLAYER_LOGIN` listeners.
     crate::game_loop::quests::notify_login(world, client_id, object_id);
     // `EnterWorld`'s class point pool restore.
     crate::game_loop::character::class_points::on_enter_world(world, object_id);

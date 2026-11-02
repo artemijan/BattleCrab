@@ -640,6 +640,13 @@ pub enum ScheduledTask {
         npc: i32,
         seq: u64,
     },
+    /// `Quest.sendAcceptDialog` / `sendEndDialog`: the `ExQuestDialog` sent
+    /// 2 s later.
+    QuestDialog {
+        player: i32,
+        quest_id: i32,
+        dialog_type: i32,
+    },
     /// One 1 s pass of `CreatureFollowTaskManager`'s normal follow for an
     /// NPC (`npc::ai::follow`); stale once `NpcFollow.seq` moved on.
     NpcFollow {

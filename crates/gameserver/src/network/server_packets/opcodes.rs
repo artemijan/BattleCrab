@@ -407,4 +407,11 @@ pub const EX_RAID_TELEPORT_INFO: i16 = 0x246;
 /// `ExShowSharedLocationTeleportUi`.
 pub const EX_SHARED_POSITION_SHARING_UI: i16 = 0x255;
 pub const EX_SHARED_POSITION_TELEPORT_UI: i16 = 0x256;
+/// The Essence quest window.
+pub const EX_TELEPORT_UI: i16 = 0x31F;
+pub const EX_QUEST_DIALOG: i16 = 0x339;
+pub const EX_QUEST_NOTIFICATION: i16 = 0x33A;
+pub const EX_QUEST_NOTIFICATION_ALL: i16 = 0x33B;
+pub const EX_QUEST_UI: i16 = 0x33C;
+pub const EX_QUEST_ACCEPTABLE_LIST: i16 = 0x33E;
 pub const EX_MAGIC_SKILL_USE_GROUND: i16 = 0x2AA;

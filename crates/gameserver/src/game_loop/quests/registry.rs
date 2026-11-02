@@ -117,6 +117,30 @@ impl QuestRegistry {
         }
     }
 
+    /// The listeners the `Quest` constructor adds from a quest's
+    /// `NewQuestData` entry: for type 1, first talk on the start NPC and on a
+    /// different end NPC. (Type 4's item talk has no data on this dist.)
+    pub fn add_new_quest_hooks(&mut self, data: &crate::data::new_quest_data::NewQuestData) {
+        for (idx, s) in self.scripts.iter().enumerate() {
+            let Some(quest) = data.get(s.id()) else {
+                continue;
+            };
+            if quest.quest_type != 1 {
+                continue;
+            }
+            let mut npcs = vec![quest.start_npc_id];
+            if quest.end_npc_id != quest.start_npc_id {
+                npcs.push(quest.end_npc_id);
+            }
+            for npc in npcs.into_iter().filter(|&id| id > 0) {
+                let v = self.first_talk.entry(npc).or_default();
+                if !v.contains(&idx) {
+                    v.push(idx);
+                }
+            }
+        }
+    }
+
     /// Scripts subscribed to the GLOBAL_PLAYERS event stream.
     pub fn global_event_quests(&self) -> Vec<Arc<dyn QuestScript>> {
         self.global_events
@@ -144,17 +168,19 @@ impl QuestRegistry {
     /// their owning quests into a `TreeSet` (alphabetical, one entry per
     /// quest however many hooks it registers).
     pub fn scripts_for_npc(&self, npc_id: i32) -> Vec<&'static str> {
+        let first_talk = self.first_talk.get(&npc_id);
         let mut v: Vec<&'static str> = self
             .scripts
             .iter()
-            .filter(|s| {
+            .enumerate()
+            .filter(|&(idx, s)| {
                 s.start_npcs().contains(&npc_id)
                     || s.talk_npcs().contains(&npc_id)
-                    || s.first_talk_npcs().contains(&npc_id)
+                    || first_talk.is_some_and(|v| v.contains(&idx))
                     || s.kill_npcs().contains(&npc_id)
                     || s.attack_npcs().contains(&npc_id)
             })
-            .map(|s| s.name())
+            .map(|(_, s)| s.name())
             .collect();
         v.sort_unstable();
         v.dedup();

@@ -26,6 +26,9 @@ const MAX_NEWBIE_BUFF_LEVEL: i32 = 40;
 /// rather than a crash. Checked at compile time — it is a constant, so a
 /// runtime `debug_assert!` could only ever fire in a debug build.
 const _: () = assert!(MAX_NEWBIE_BUFF_LEVEL > 0);
+/// Java's `TUTORIAL_QUEST`. Essence ships no such quest, so its state is
+/// never there and the shot reward below never fires.
+const TUTORIAL_QUEST: &str = "Q00255_Tutorial";
 
 pub struct NewbieGuide;
 
@@ -66,13 +69,9 @@ impl QuestScript for NewbieGuide {
         // → memoState 6 + 200 Soulshots (or 100 Spiritshots for a non-Orc
         // mage) with the matching voice line.
         if !ctx.world.cfg.character.disable_tutorial
-            && ctx.other_quest_memo_state(crate::scripts::tutorial::QUEST_NAME) == 5
+            && ctx.other_quest_memo_state(TUTORIAL_QUEST) == 5
         {
-            ctx.set_other_quest_var(
-                crate::scripts::tutorial::QUEST_NAME,
-                crate::model::quest::MEMO_VAR,
-                "6",
-            );
+            ctx.set_other_quest_var(TUTORIAL_QUEST, crate::model::quest::MEMO_VAR, "6");
             if ctx.is_in_category("MAGE_GROUP") && ctx.player_race() != 3 {
                 ctx.give_items(5790, 100);
                 ctx.play_tutorial_voice("tutorial_voice_027");

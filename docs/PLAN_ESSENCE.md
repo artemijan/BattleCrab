@@ -70,7 +70,7 @@ Salvation pin.
 | D5 | Geodata | **Removed** (E0). The user supplies Essence geodata separately. The geodata-dependent tests stay red until then. |
 | D6 | Client | The user has a p542 client that runs against the Java server (2026-11-01). Byte-level tests against the Java writers come first; the user confirms G0–G3 with the live client. The `_Classic` dat names in the tools already suit Essence. |
 | D7 | Optional systems | Out of scope until the core is playable. "Optional" means config-gated in Java. The ones that ship **on** (relics, Aden lab, random craft, achievement box, prison, orc fortress) come before the ones that ship off. |
-| D8 | Quests | **In scope, last milestone** (user, 2026-11-01). The `NewQuestData` engine and the 11 race tutorial quests land in E9, because the 1st class change requires one of them. All other quests are E12. |
+| D8 | Quests | **In scope, last milestone** (user, 2026-11-01). The `NewQuestData` engine and the 11 race tutorial quests land in E9, because the 1st class change requires one of them. Each of those needs its race's whole chain, so E9 takes the full race lines, Q10001–Q10164 (user, 2026-11-02). All other quests are E12. |
 | D9 | Ported content Essence lacks | Delete it in the milestone that replaces it: the S8 class chain in E3, the Salvation quests and instances in E2. Don't keep dead modules compiling. |
 
 ---
@@ -1475,7 +1475,68 @@ These are the systems EnterWorld or the client UI assume, in order:
        (Java's `_2`); every Java call site sends 465.
      - Not ported: `ChatUniversal` (type 29, the premium channel); the
        client's type 29 is still dropped as unknown.
-3. The `NewQuestData` engine and the 11 race tutorial quests (D8).
+3. The `NewQuestData` engine and the race lines Q10001–Q10164 (D8).
+   - Done (engine):
+     - `NewQuestData.xml` is loaded in file order (383 quests): locations,
+       conditions, goal and rewards, with `maxLevel` defaulting to the
+       experience table's maximum.
+     - `canStartQuest` follows `addNewQuestConditions`:
+       - the class list;
+       - each registered pre-quest completed, or any of them with
+         `oneOfPreQuests`;
+       - the level range, only when the quest has pre-quests (Java's
+         placement).
+       Java checks registration while the quest itself is constructed, so a
+       pre-quest loaded later is skipped. The port checks the whole registry.
+       That changes five E12 quests whose pre-quest list names a higher id
+       (10304, 10321, 10340, 10411 and 10426).
+     - As the `Quest` constructor does, a registered quest's type 1 entry
+       gives it first talk on its start NPC and a different end NPC (added
+       to the registry at boot), and its goal item is taken at exit unless
+       the script names its own quest items. No quest on this dist is type
+       4 (item talk).
+     - `QuestState` sends the Essence packets:
+       - a cond change sends `ExQuestUI` + `ExQuestNotification` instead of
+         `QuestList` + `ExShowQuestMark`;
+       - `setState` sends nothing;
+       - `startQuest` also sets count 0 and sends `ExQuestAcceptableList`;
+       - an exit sends the notification (a forgotten quest still reads
+         STARTED with its count) and `ExQuestUI`.
+       New on the ctx: `set_cond_step` (`setCond(int)`, the middle sound at
+       DONE), `count`, `set_count`, `quest_data`, `can_start_quest`,
+       `reward_player`, `teleport_to_quest_location`, `send_accept_dialog`
+       and `send_end_dialog` (2 s later, as a scheduled task).
+     - `rewardPlayer`:
+       - the reward items;
+       - below `rewardLevel`: the exp up to it, a full heal and CP;
+       - `rewardExp` and `rewardSp` through the raw stat adds, with no
+         acquisition message and no pet share (`death::add_exp` /
+         `add_sp`).
+     - `teleportToQuestLocation` reuses the teleport window's checks without
+       the store, siege and fee parts, then casts Teleport.
+     - Server packets: `ExQuestDialog` (0xFE:0x339), `ExQuestNotification`
+       (0x33A), `ExQuestNotificationAll` (0x33B), `ExQuestUI` (0x33C),
+       `ExQuestAcceptableList` (0x33E) and `ExTeleportUI` (0x31F).
+     - Client packets:
+       - `RequestExTeleportUI` (0xD0:0x259);
+       - `RequestExQuestTeleport` (0x26C) and `RequestExQuestComplete`
+         (0x26F), both ignored while teleporting or casting Teleport;
+       - `RequestExQuestAccept` (0x26D), which drops a declined dialog;
+       - `RequestExQuestCancel` (0x26E): an unfinished quest is forgotten,
+         then `ExQuestUI` + `ExQuestNotificationAll` and the new
+         `on_quest_aborted` hook;
+       - the three list requests (0x270–0x272).
+     - `sendQuestList` (`ExQuestNotificationAll`, then the accept dialog for
+       the first startable quest) runs at enter world and on each level
+       gained, unless `DisableTutorial` is set.
+     - `RequestQuestAbort` now sends `QuestList` for any existing state, as
+       Java does, and runs `onQuestAborted`.
+     - The Salvation `Q00255_Tutorial` script is removed: Essence has none.
+       NewbieGuide's shot reward still looks for its state, as in Java, and
+       never finds it.
+     - Not ported: the `isPrisoner` refusal on the teleport button (the
+       prison is E10), and the `ON_PLAYER_QUEST_ACCEPT` / `ABORT` /
+       `COMPLETE` events (no listeners).
 4. Essence pets: acquire, evolve, extract, types.
 5. Daily missions and mission level.
 6. Timed hunting zones.

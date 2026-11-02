@@ -134,30 +134,7 @@ pub(crate) fn add_exp_and_sp(
     crate::game_loop::skills::effects::souls::on_exp_gained(world, player_oid, exp);
 
     let max_level = world.data.experience.max_level as i32;
-    // `SubClassHolder.MAX_LEVEL` — a subclass has its own ceiling,
-    // `min(MaxSubclassLevel, experienceTable.maxLevel - 1)`, below the base
-    // class's. The port had none, so a subclass levelled all the way to the
-    // table maximum. Applied as an exp cap, the same way the table cap is:
-    // stop the bar one point short of the next level and the level never
-    // follows.
-    //
-    // The bound below is the level the character may *reach*; the cap is the
-    // exp one point short of the level above it, because `exp_for_level(N) - 1`
-    // stops you at `N - 1`.
-    let reachable = if world
-        .objects
-        .get_component::<Player>(&player_oid)
-        .is_some_and(|p| p.class_index != 0)
-    {
-        world
-            .cfg
-            .character
-            .max_subclass_level
-            .clamp(1, max_level - 1)
-    } else {
-        max_level - 1
-    };
-    let cap = world.data.experience.exp_for_level(reachable + 1) - 1;
+    let cap = exp_cap(world, player_oid);
     let sp_ceiling = world.cfg.character.sp_ceiling();
     let (old_level, new_exp) = {
         let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
@@ -191,10 +168,78 @@ pub(crate) fn add_exp_and_sp(
 
     let new_level = level_for_exp(world, new_exp, max_level);
     apply_level_change(world, player_oid, old_level, new_level);
-    let level = helpers::level_of(world, player_oid).unwrap_or(new_level);
-    if level > old_level {
-        crate::game_loop::clans::level_up_reputation(world, player_oid, level);
+    on_levels_gained(world, player_oid, old_level, new_level);
+}
+
+/// `PlayerStat.addExp` alone, as `getStat().addExp(value)` calls it: the
+/// exp-changed hook, the cap, the karma block and the level change, with no
+/// acquisition message, no bonuses and no pet share.
+pub(crate) fn add_exp(world: &mut World, player_oid: i32, exp: i64) {
+    crate::game_loop::skills::effects::souls::on_exp_gained(world, player_oid, exp);
+    let max_level = world.data.experience.max_level as i32;
+    let cap = exp_cap(world, player_oid);
+    let (old_level, new_exp) = {
+        let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
+            return;
+        };
+        p.exp = (p.exp + exp.max(0)).min(cap);
+        (p.level, p.exp)
+    };
+    reduce_karma_for_exp(world, player_oid, exp);
+    let new_level = level_for_exp(world, new_exp, max_level);
+    apply_level_change(world, player_oid, old_level, new_level);
+    on_levels_gained(world, player_oid, old_level, new_level);
+}
+
+/// `PlayableStat.addSp` alone: up to `MAX_SP`.
+pub(crate) fn add_sp(world: &mut World, player_oid: i32, sp: i64) {
+    let sp_ceiling = world.cfg.character.sp_ceiling();
+    if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
+        p.sp = p.sp.saturating_add(sp.max(0)).min(sp_ceiling);
     }
+}
+
+/// `PlayableStat.addExp`'s level-gain block: the clan's level-up reputation
+/// and, with the tutorial on, `sendQuestList`.
+fn on_levels_gained(world: &mut World, player_oid: i32, old_level: i32, new_level: i32) {
+    let level = helpers::level_of(world, player_oid).unwrap_or(new_level);
+    if level <= old_level {
+        return;
+    }
+    crate::game_loop::clans::level_up_reputation(world, player_oid, level);
+    if !world.cfg.character.disable_tutorial {
+        crate::game_loop::quests::new_quest::send_quest_list(world, player_oid);
+    }
+}
+
+/// The exp a player may not reach: one point short of the level above the
+/// highest they may hold.
+fn exp_cap(world: &World, player_oid: i32) -> i64 {
+    let max_level = world.data.experience.max_level as i32;
+    // `SubClassHolder.MAX_LEVEL` — a subclass has its own ceiling,
+    // `min(MaxSubclassLevel, experienceTable.maxLevel - 1)`, below the base
+    // class's. The port had none, so a subclass levelled all the way to the
+    // table maximum. Applied as an exp cap, the same way the table cap is:
+    // stop the bar one point short of the next level and the level never
+    // follows.
+    //
+    // The bound below is the level the character may *reach*; the cap is the
+    // exp one point short of the level above it, because `exp_for_level(N) - 1`
+    // stops you at `N - 1`.
+    let reachable = if world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .is_some_and(|p| p.class_index != 0)
+    {
+        world
+            .cfg
+            .character
+            .max_subclass_level
+            .clamp(1, max_level - 1)
+    } else {
+        max_level - 1
+    };
+    world.data.experience.exp_for_level(reachable + 1) - 1
 }
 
 /// Java `PlayerStat.addExp`'s karma block: earning experience works a PK's

@@ -225,6 +225,11 @@ pub trait QuestScript: Send + Sync {
     fn on_player_bypass(&self, ctx: &mut QuestCtx, command: &str) {
         let _ = (ctx, command);
     }
+    /// `onQuestAborted(player)`: the quest window's cancel button dropped
+    /// this quest (`RequestExQuestCancel`). `ctx.npc` is 0.
+    fn on_quest_aborted(&self, ctx: &mut QuestCtx) {
+        let _ = ctx;
+    }
     /// `getNpcLogList(player)`: the quest window's kill counters, as
     /// `(id, is_npc_string, count)`. Sent after every kill of a registered
     /// monster while non-empty.
@@ -238,10 +243,12 @@ mod ctx;
 mod ctx_ai;
 mod ctx_instance;
 mod ctx_items;
+mod ctx_new_quest;
 mod ctx_npc;
 mod ctx_player;
 mod ctx_ui;
 pub(crate) mod dispatch;
+pub(crate) mod new_quest;
 mod registry;
 mod render;
 pub(crate) mod timers;

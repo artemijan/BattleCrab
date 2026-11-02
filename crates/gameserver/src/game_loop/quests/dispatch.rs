@@ -304,7 +304,7 @@ pub(crate) fn process_script_event(
 }
 
 /// `Quest.notifyEvent` → `onEvent`.
-fn process_quest_event(
+pub(crate) fn process_quest_event(
     world: &mut World,
     client_id: u32,
     player: i32,
@@ -806,8 +806,6 @@ pub(crate) fn handle_quest_timer(
     script.on_timer(&mut ctx, name);
 }
 
-/// `RequestQuestAbort` (0x63): the quest UI's Abandon button —
-/// `qs.exitQuest(true)` + `QuestList`, no sound.
 /// `RequestQuestList` (0x62, G33): the client opened its quest journal — resend
 /// the `QuestList` (Java `player.sendPacket(new QuestList(player))`). Empty body.
 pub(crate) fn handle_request_quest_list(world: &World, client_id: u32) {
@@ -821,6 +819,9 @@ pub(crate) fn handle_request_quest_list(world: &World, client_id: u32) {
     helpers::send_to_client(world, client_id, pkt);
 }
 
+/// `RequestQuestAbort` (0x63): the quest UI's Abandon button —
+/// `qs.exitQuest(true)` + `QuestList`, no sound, then `onQuestAborted`. The
+/// list goes out for any existing state, started or not.
 pub(crate) fn handle_request_quest_abort(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = crate::network::client_packets::quests::RequestQuestAbort::read(body) else {
         return;
@@ -832,8 +833,11 @@ pub(crate) fn handle_request_quest_abort(world: &mut World, client_id: u32, body
     let Some(script) = registry.by_id(pkt.quest_id) else {
         return;
     };
-    let mut ctx = QuestCtx::new(world, client_id, player, 0, script);
-    if ctx.is_started() {
-        ctx.exit_quest(true, false);
+    let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
+    if !ctx.has_qs() {
+        return;
     }
+    ctx.exit_quest(true, false);
+    ctx.send_quest_list();
+    script.on_quest_aborted(&mut ctx);
 }

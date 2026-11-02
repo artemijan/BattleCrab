@@ -997,6 +997,40 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
                 world, client_id, ex_body,
             )
         }
+        exop::EX_TELEPORT_UI => {
+            crate::game_loop::quests::new_quest::handle_teleport_ui(world, client_id)
+        }
+        exop::EX_QUEST_TELEPORT => {
+            crate::game_loop::quests::new_quest::handle_quest_teleport(world, client_id, ex_body)
+        }
+        exop::EX_QUEST_ACCEPT => {
+            crate::game_loop::quests::new_quest::handle_quest_accept(world, client_id, ex_body)
+        }
+        exop::EX_QUEST_CANCEL => {
+            crate::game_loop::quests::new_quest::handle_quest_cancel(world, client_id, ex_body)
+        }
+        exop::EX_QUEST_COMPLETE => {
+            crate::game_loop::quests::new_quest::handle_quest_complete(world, client_id, ex_body)
+        }
+        exop::EX_QUEST_NOTIFICATION_ALL => {
+            crate::game_loop::quests::new_quest::handle_quest_list_request(
+                world,
+                client_id,
+                crate::game_loop::quests::new_quest::quest_notification_all,
+            )
+        }
+        exop::EX_QUEST_UI => crate::game_loop::quests::new_quest::handle_quest_list_request(
+            world,
+            client_id,
+            crate::game_loop::quests::new_quest::quest_ui,
+        ),
+        exop::EX_QUEST_ACCEPTABLE_LIST => {
+            crate::game_loop::quests::new_quest::handle_quest_list_request(
+                world,
+                client_id,
+                crate::game_loop::quests::new_quest::quest_acceptable_list,
+            )
+        }
         exop::EX_TELEPORT_FAVORITES_LIST => {
             crate::game_loop::space::teleport_list::handle_favorite_list(world, client_id)
         }

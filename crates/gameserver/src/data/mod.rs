@@ -41,6 +41,7 @@ pub mod karma_loss_data;
 pub mod manor_data;
 pub mod map_region;
 pub mod multisell_data;
+pub mod new_quest_data;
 pub mod npc_ai_skills;
 pub mod npc_data;
 pub mod option_data;
@@ -291,6 +292,8 @@ pub struct GameData {
     pub teleport_list: teleport_list_data::TeleportListData,
     /// `data/RaidTeleportListData.xml` — the raid window's places, by boss id.
     pub raid_teleport_list: teleport_list_data::TeleportListData,
+    /// `data/NewQuestData.xml` — the Essence quest window's table.
+    pub new_quests: new_quest_data::NewQuestData,
     /// `CollectionData.xml`, the collection ids per tab.
     pub collections: collection_data::CollectionData,
     pub cursed_weapons: CursedWeaponData,
@@ -424,6 +427,7 @@ impl GameData {
         // Player templates size their level tables by `ExperienceData.getMaxLevel()`.
         let experience = ExperienceData::load_from_with(file_path, maximum_player_level);
         let player_templates = PlayerTemplateData::load_from_with(file_path, experience.max_level);
+        let max_level = i32::from(experience.max_level);
         // Java's `ReplaceSkillBySkill` constructor registers its pair while
         // `SkillData` builds the skills, so every pair is in by boot's end.
         let mut skill_enchant = skill_enchant_data::SkillEnchantData::load_from(file_path);
@@ -474,6 +478,7 @@ impl GameData {
             clan_rewards: clan_reward_data::ClanRewardData::load_from(file_path),
             teleport_list: teleport_list_data::TeleportListData::load_from(file_path),
             raid_teleport_list: teleport_list_data::TeleportListData::load_raid_from(file_path),
+            new_quests: new_quest_data::NewQuestData::load_from(file_path, max_level),
             collections: collection_data::CollectionData::load_from(file_path),
             cursed_weapons: CursedWeaponData::load_from(file_path),
             siege_towers: siege_data::load_siege_towers(file_path),
@@ -565,6 +570,7 @@ impl GameData {
             // Two short files the teleport windows read.
             teleport_list: teleport_list_data::TeleportListData::load_from(DIST_GAME),
             raid_teleport_list: teleport_list_data::TeleportListData::load_raid_from(DIST_GAME),
+            new_quests: Default::default(),
             collections: Default::default(),
             cursed_weapons: CursedWeaponData::empty(),
             siege_towers: std::collections::HashMap::new(),

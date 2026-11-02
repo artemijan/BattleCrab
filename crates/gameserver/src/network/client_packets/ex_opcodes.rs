@@ -170,6 +170,18 @@ pub const EX_REQUEST_TELEPORT: u16 = 0x169;
 pub const EX_TELEPORT_FAVORITES_LIST: u16 = 0x1B5;
 pub const EX_TELEPORT_FAVORITES_UI_TOGGLE: u16 = 0x1B6;
 pub const EX_TELEPORT_FAVORITES_ADD_DEL: u16 = 0x1B7;
+/// The Essence quest window: `RequestExTeleportUI` (empty),
+/// `RequestExQuestTeleport` / `Cancel` / `Complete` (`d questId`),
+/// `RequestExQuestAccept` (`d questId, c accepted`) and the three empty
+/// list requests.
+pub const EX_TELEPORT_UI: u16 = 0x259;
+pub const EX_QUEST_TELEPORT: u16 = 0x26C;
+pub const EX_QUEST_ACCEPT: u16 = 0x26D;
+pub const EX_QUEST_CANCEL: u16 = 0x26E;
+pub const EX_QUEST_COMPLETE: u16 = 0x26F;
+pub const EX_QUEST_NOTIFICATION_ALL: u16 = 0x270;
+pub const EX_QUEST_UI: u16 = 0x271;
+pub const EX_QUEST_ACCEPTABLE_LIST: u16 = 0x272;
 pub const EX_RAID_TELEPORT_INFO: u16 = 0x19A;
 pub const EX_TELEPORT_TO_RAID_POSITION: u16 = 0x19B;
 /// Shared locations: `ExRequestSharingLocationUi` (empty),
