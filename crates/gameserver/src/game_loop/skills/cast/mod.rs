@@ -33,7 +33,8 @@ pub(crate) use request::{
 pub(crate) use reuse::{check_skill_reuse, is_reuse_locked, is_skill_disabled, set_skill_reuse};
 pub(crate) use start::{begin_cast, start_casting, stop_casting};
 pub(crate) use target::{
-    in_cast_range, is_artefact, resolve_cast_target, resolve_handler_target, target_state,
+    in_cast_range, is_artefact, magical_attack_range, resolve_cast_target, resolve_handler_target,
+    target_state,
 };
 pub(crate) use trigger::{trigger_cast, trigger_cast_at_own_target};
 // A deliberate one-function test seam, not path plumbing: `consequences` is the

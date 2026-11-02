@@ -393,9 +393,11 @@ fn reflect_damage(
         return;
     };
     let percent = crate::model::stat_finalize::finalize(mods, Stat::ReflectDamagePercent, 0.0);
-    // Java subtracts the *attacker's* `REFLECT_DAMAGE_PERCENT_DEFENSE` before
-    // the clamp; no skill on this dist grants it, so it is the 0 default.
-    let percent = percent.min(limit);
+    // Java subtracts the *attacker's* `REFLECT_DAMAGE_PERCENT_DEFENSE`
+    // (`DamageShieldResist`) before the clamp.
+    let percent = (percent
+        - helpers::stat_value(world, attacker, Stat::ReflectDamagePercentDefense, 0.0))
+    .min(limit);
     if percent <= 0.0 {
         return;
     }
@@ -882,6 +884,140 @@ fn transfer_damage_to_servitor(
     damage - transferred
 }
 
+/// Arcane Shield 1556's skill id, the buff `PlayerStatus.reduceHp` stops
+/// when the shield drains the last MP.
+const ARCANE_SHIELD: i32 = 1556;
+
+/// `PlayerStatus.reduceHp`'s `MANA_SHIELD_PERCENT` block. `None` means MP
+/// paid for the whole hit and `reduceHp` returns; otherwise the damage
+/// left for the CP/HP pools.
+///
+/// Parity note: Java computes the shield's share and then charges MP
+/// `amount - share`, the *rest* of the hit, so a 60 % shield spends MP on
+/// 40 % of the damage and the player's HP takes none of it.
+fn mana_shield(world: &mut World, player_oid: i32, damage: f64) -> Option<f64> {
+    let percent = helpers::stat_value(
+        world,
+        player_oid,
+        crate::model::stats::Stat::ManaShieldPercent,
+        0.0,
+    );
+    let share = (damage as i32).wrapping_mul(percent as i32) / 100;
+    if share <= 0 {
+        return Some(damage);
+    }
+    let mp_damage = (damage - f64::from(share)).trunc();
+    let cur_mp = world
+        .objects
+        .get_component::<Vitals>(&player_oid)
+        .map_or(0.0, |v| v.cur_mp);
+    if mp_damage > cur_mp {
+        helpers::send_sm_bare_to_player(
+            world,
+            player_oid,
+            sm_ids::MP_BECAME_0_AND_THE_ARCANE_SHIELD_IS_DISAPPEARING,
+        );
+        crate::game_loop::skills::effects::handle_buff_expire(world, player_oid, ARCANE_SHIELD);
+        if let Some(v) = world.objects.get_component_mut::<Vitals>(&player_oid) {
+            v.cur_mp = 0.0;
+        }
+        crate::game_loop::skills::effects::broadcast_vitals(world, player_oid);
+        return Some(mp_damage - cur_mp);
+    }
+    if let Some(v) = world.objects.get_component_mut::<Vitals>(&player_oid) {
+        v.cur_mp -= mp_damage;
+    }
+    crate::game_loop::skills::effects::broadcast_vitals(world, player_oid);
+    helpers::send_sm_to_player(
+        world,
+        player_oid,
+        sm_ids::ARCANE_SHIELD_S1_DECREASED_YOUR_MP_INSTEAD_OF_HP,
+        &[SmParam::Int(mp_damage as i32)],
+    );
+    None
+}
+
+/// `PlayerStatus.reduceHp`'s `getTransferingDamageTo()` block (Shelter
+/// 47310): returns the damage left for the player after the share sent to
+/// the buff's caster.
+///
+/// The caster must be a living party mate within 1000 (3D). The share is
+/// capped at its `currentHp - 1`, CP pays first against a playable
+/// attacker, and the HP rest is split by the caster's party mates within
+/// 1000 (2D), dealt through `reduceHp` with `ignoreCP`. The player's damage
+/// drops only when someone is in range.
+fn transfer_damage_to_player(
+    world: &mut World,
+    player_oid: i32,
+    attacker_oid: i32,
+    damage: f64,
+) -> f64 {
+    use crate::geo::distance::{distance_2d, within_3d_collision};
+    let Some(caster) = world
+        .objects
+        .get_component::<crate::model::components::combat::TransferDamageTo>(&player_oid)
+        .map(|t| t.0)
+    else {
+        return damage;
+    };
+    if caster == player_oid
+        || helpers::is_dead(world, caster)
+        || !crate::game_loop::party::same_party(world, player_oid, caster)
+        || !within_3d_collision(world, player_oid, caster, 1000.0)
+    {
+        return damage;
+    }
+    let percent = helpers::stat_value(
+        world,
+        player_oid,
+        crate::model::stats::Stat::TransferDamageToPlayer,
+        0.0,
+    );
+    let caster_hp = world
+        .objects
+        .get_component::<Vitals>(&caster)
+        .map_or(0.0, |v| v.cur_hp);
+    let transfer = ((damage as i32).wrapping_mul(percent as i32) / 100).min(caster_hp as i32 - 1);
+    if transfer <= 0 {
+        return damage;
+    }
+    let radius = |oid: i32| {
+        world
+            .objects
+            .get_component::<crate::model::components::space::Collision>(&oid)
+            .map_or(0.0, |c| c.radius)
+    };
+    let members_in_range = crate::game_loop::party::party_members(world, caster)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|&m| m != caster)
+        .filter(|&m| {
+            distance_2d(world, m, caster).is_some_and(|d| d <= 1000.0 + radius(m) + radius(caster))
+        })
+        .count() as i32;
+    let mut hp_damage = transfer;
+    if !is_npc_oid(attacker_oid)
+        && let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&caster)
+        && pv.cur_cp > 0.0
+    {
+        let cp = pv.cur_cp.min(f64::from(transfer));
+        pv.cur_cp -= cp;
+        hp_damage -= cp as i32;
+        crate::game_loop::skills::effects::broadcast_vitals(world, caster);
+    }
+    if members_in_range == 0 {
+        return damage;
+    }
+    player_receive_damage_ex(
+        world,
+        caster,
+        attacker_oid,
+        f64::from(hp_damage / members_in_range),
+        true,
+    );
+    damage - f64::from(transfer)
+}
+
 pub(crate) fn player_receive_damage(
     world: &mut World,
     player_oid: i32,
@@ -973,7 +1109,22 @@ pub(crate) fn player_receive_damage_ex(
     // redirected to the first servitor **within 1000 units**, capped so it can
     // never kill it (`min(summon.getCurrentHp() - 1, tDmg)`), and the
     // player's damage is reduced by whatever actually landed there.
-    let damage = transfer_damage_to_servitor(world, player_oid, attacker_oid, damage);
+    let mut damage = transfer_damage_to_servitor(world, player_oid, attacker_oid, damage);
+    // Java's `fullValue`, the figure the damage message reports: the
+    // transfers lower it, the mana shield does not.
+    let mut full_value = damage;
+    // The mana shield and the player transfer sit inside the same
+    // `attacker != null && attacker != player` block as the CP absorb.
+    if attacker_is_other {
+        let Some(left) = mana_shield(world, player_oid, damage) else {
+            return;
+        };
+        let after = transfer_damage_to_player(world, player_oid, attacker_oid, left);
+        if after != left {
+            full_value = after;
+        }
+        damage = after;
+    }
     let mut died = false;
     let (cp_after, hp_after) = {
         let Some((mut vitals, mut pvitals)) = world
@@ -1030,7 +1181,7 @@ pub(crate) fn player_receive_damage_ex(
                 &[
                     SmParam::PlayerName(victim_name),
                     attacker_name,
-                    SmParam::Int(damage as i32),
+                    SmParam::Int(full_value as i32),
                 ],
             ),
         );

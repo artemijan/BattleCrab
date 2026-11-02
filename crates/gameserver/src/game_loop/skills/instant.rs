@@ -485,8 +485,16 @@ pub(super) fn blow(
         let random_dmg = cs.map(|c| c.random_dmg).unwrap_or(0);
         // `Stat.BLOW_RATE` (`FatalBlowRate` — Focus Death, Critical
         // Blow, Mortal Strike, Assassination), default 1.0.
+        // Essence's `Stat.BLOW_RATE_DEFENCE` (`FatalBlowRateDefence`) is read
+        // off the target with the same default and joins the same product.
         let blow_rate_mod =
-            helpers::stat_mul(world, caster_oid, crate::model::stats::Stat::BlowRate);
+            helpers::stat_mul(world, caster_oid, crate::model::stats::Stat::BlowRate)
+                * helpers::stat_value(
+                    world,
+                    target_oid,
+                    crate::model::stats::Stat::BlowRateDefence,
+                    1.0,
+                );
         (p_atk, random_dmg, blow_rate_mod)
     };
     // Java `calcBlowSuccess` reads `weaponCritical` — the equipped weapon's

@@ -125,11 +125,18 @@ pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
     }
     world.objects.add_components(&pet_oid, combat);
     // `SummonStat.getRunSpeed`/`getWalkSpeed`: a summon clamps to
-    // `MaxRunSpeedSummon` (350), not the player's `MaxRunSpeed` (300) — Java's
+    // `MaxRunSpeedSummon` (350) plus `SPEED_LIMIT`, not the player's
+    // `MaxRunSpeed` (300) — Java's
     // comment at the site is *"In retail maximum run speed is 350 for summons
     // and 300 for players"*. The shared NPC finalizer applies no cap at all,
     // because a plain NPC has none.
-    let summon_cap = world.data.combat_caps.max_run_speed_summon;
+    let summon_cap = world.data.combat_caps.max_run_speed_summon
+        + crate::game_loop::helpers::stat_value(
+            world,
+            pet_oid,
+            crate::model::stats::Stat::SpeedLimit,
+            0.0,
+        );
     speeds.run_spd = speeds.run_spd.min(summon_cap);
     speeds.walk_spd = speeds.walk_spd.min(summon_cap);
     world.objects.add_components(&pet_oid, speeds);

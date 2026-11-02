@@ -506,7 +506,10 @@ impl Player {
             Stat::MagicCriticalRate,
             m_crit_base * wit_bonus * 10.0 + crit_bonus,
         )
-        .clamp(0.0, cap(caps.max_m_crit_rate));
+        .clamp(
+            0.0,
+            cap(caps.max_m_crit_rate) + value(Stat::AddMaxMagicCriticalRate),
+        );
         // `PSkillCritRateFinalizer`: `calcWeaponPlusBaseValue` (no item on this
         // dist declares `physicalSkillCriticalRate`, so the template's
         // `basePSkillCritRate` alone) plus the leggings bonus, × STR bonus × 10,
@@ -665,12 +668,12 @@ impl Player {
             ),
         );
 
-        // SpeedFinalizer's `validateValue`: players clamp to [1, MaxRunSpeed]
-        // (300 on this dist), a GM to [1, 10000].
+        // SpeedFinalizer's `validateValue`: players clamp to [1, MaxRunSpeed
+        // + SPEED_LIMIT] (300 on this dist), a GM to [1, 10000].
         let speed_cap = if self.is_gm(data) {
             10_000.0
         } else {
-            caps.max_run_speed
+            caps.max_run_speed + value(Stat::SpeedLimit)
         };
         // A positive `STATIC_SPEED` is every speed, returned before the cap.
         let static_speed = value(Stat::StaticSpeed);

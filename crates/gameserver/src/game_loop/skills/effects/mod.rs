@@ -1041,6 +1041,20 @@ pub(crate) fn apply_skill_effects(
                 skill_turning(world, caster_oid, target_oid, skill, *chance, *static_chance);
             }
             SkillEffect::TargetMe => target_me(world, caster_oid, target_oid, skill, None),
+            // `TransferDamageToPlayer.onStart`: a playable under a player's
+            // buff starts sending its share to that player.
+            SkillEffect::TransferDamageToPlayer => {
+                if crate::game_loop::helpers::is_playable(world, target_oid)
+                    && world
+                        .objects
+                        .has_component::<crate::model::Player>(&caster_oid)
+                {
+                    world.objects.add_components(
+                        &target_oid,
+                        crate::model::components::combat::TransferDamageTo(caster_oid),
+                    );
+                }
+            }
             SkillEffect::TargetMeProbability { chance } => {
                 target_me(world, caster_oid, target_oid, skill, Some(*chance));
             }

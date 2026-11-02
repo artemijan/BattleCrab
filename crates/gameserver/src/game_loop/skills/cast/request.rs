@@ -505,7 +505,8 @@ pub(crate) fn use_magic_on(
 
     // Cast-range gate (`SkillCaster.castSkill` returning null → the AI walks
     // into range via `thinkCast`/`maybeMoveToPawn`). This one *does* carry the
-    // collision radii — `Util.checkIfInRange` adds both.
+    // collision radii — `Util.checkIfInRange` adds both — and the caster's
+    // `MAGIC_ATTACK_RANGE` on top of the skill's own range.
     let out_of_range = skill.cast_range > 0
         && target_oid != object_id
         && !in_cast_range(
@@ -513,7 +514,7 @@ pub(crate) fn use_magic_on(
             object_id,
             &caster_pos,
             target_oid,
-            skill.cast_range,
+            super::magical_attack_range(world, object_id, &skill),
             false,
         );
 

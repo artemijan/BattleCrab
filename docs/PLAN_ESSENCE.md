@@ -623,6 +623,28 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     `min(1, …)` does. Parity note: `DefenceIgnoreRemoval` passes
     `negativePercent`, so its `45 PER` lands as ×0.55 and *deepens* what the
     bearer's defence ignores.
+- Done (combat caps, range and reflects):
+  - `SpeedLimit` adds to `MaxRunSpeed` (players) and `MaxRunSpeedSummon`;
+    `AddMaxMagicCriticalRate` adds to the player `MaxMCritRate`.
+  - `FatalBlowRateDefence` (`BLOW_RATE_DEFENCE`, read off the target)
+    joins the `calcBlowSuccess` product.
+  - `SkillBonusRange` (`MAGIC_ATTACK_RANGE`) extends a positive cast range
+    in the `castSkill` gate and the walk-to-cast. The shift-click refusal
+    and the NPC checks read the raw range, as in Java.
+  - `DamageShieldResist` comes off the target's reflect percent, read off
+    the attacker. `ReflectMagic` (Shield Deflect Magic) sends a magic
+    skill's damage back at its caster through `reduceCurrentHp` with the
+    reflect flag; the target takes nothing.
+  - `MpShield` (Arcane Shield 1556 and the class shields) in
+    `PlayerStatus.reduceHp`. Parity note: Java charges MP the hit *minus*
+    the shield's share, so a 60 % shield spends MP on 40 % of the damage
+    and HP takes none; MP running out stops 1556 and HP takes the shortfall.
+  - `TransferDamageToPlayer` (Shelter 47310) links the effected playable
+    to the player who cast it; `reduceHp` sends the share to that party
+    mate, CP first against a playable attacker, the rest split by the
+    caster's mates in range. The servitor side (`SummonStatus`) waits on
+    the summons batch. Shield of Faith 528 links its caster to itself,
+    which `reduceHp` ignores, as in Java.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

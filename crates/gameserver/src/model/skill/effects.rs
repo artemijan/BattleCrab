@@ -797,6 +797,11 @@ pub enum SkillEffect {
         amount: i32,
         max: bool,
     },
+    /// The `onStart`/`onExit` half of `TransferDamageToPlayer` (Shelter
+    /// 47310): a playable effected by a player's buff sends its damage share
+    /// to that player. The `TRANSFER_DAMAGE_TO_PLAYER` pump is a sibling
+    /// `StatModifier`.
+    TransferDamageToPlayer,
     /// `handlers/skill/effects/FocusSouls.java` — Soul Cry and friends (502,
     /// 625, 939): `charge` more souls for a living player target, capped at
     /// `MAX_SOULS`; already full → SM 2163.

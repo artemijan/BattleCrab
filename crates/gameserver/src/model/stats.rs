@@ -458,11 +458,11 @@ pub enum Stat {
     /// Java `Stat.BLOW_RATE` ("blowRate", multiplicative) — a factor on the
     /// `Blow`/`FatalBlow` landing roll (`Formulas.calcBlowSuccess`). Focus
     /// Death 355, Critical Blow 409, Mortal Strike 410 and Assassination 432
-    /// (`FatalBlowRate`, all `PER`) raise it. `Stat.BLOW_RATE_DEFENCE`
-    /// (`FatalBlowRateDefence`) is *not* ported — grepped the whole datapack,
-    /// nothing grants it, matching `INSTANT_KILL_RESIST`/`MAX_MOMENTUM`'s
-    /// established "dead in Java too" pattern.
+    /// (`FatalBlowRate`, all `PER`) raise it.
     BlowRate,
+    /// Essence `Stat.BLOW_RATE_DEFENCE` (`FatalBlowRateDefence`, `PER`) —
+    /// the target-side factor on the same `calcBlowSuccess` product.
+    BlowRateDefence,
     /// The elemental attack values — Java `Stat.FIRE_POWER`… (`AttributeFinalizer`,
     /// PLAN_G19_ATTRIBUTES.md). Fed by `AttackAttribute` effects (Holy Weapon
     /// 1043's `HOLY +20`); read by `Formulas.calcAttributeBonus`'s attack side.
@@ -511,6 +511,25 @@ pub enum Stat {
     MagicCriticalRateByCriticalRate,
     /// Raises the playable `MaxPSkillCritRate` cap.
     AddMaxPhysicalSkillCriticalRate,
+    /// Essence `ADD_MAX_MAGIC_CRITICAL_RATE`, raising the playable
+    /// `MaxMCritRate` cap.
+    AddMaxMagicCriticalRate,
+    /// Essence `SPEED_LIMIT`, added to `MaxRunSpeed` / `MaxRunSpeedSummon`.
+    SpeedLimit,
+    /// Essence `MAGIC_ATTACK_RANGE` (`SkillBonusRange`), added to a positive
+    /// cast range in `getMagicalAttackRange` and the `castSkill` range gate.
+    MagicAttackRange,
+    /// Essence `VENGEANCE_SKILL_MAGIC_DAMAGE` (`ReflectMagic`) — the chance a
+    /// magic skill hitting its bearer lands on the caster instead.
+    VengeanceSkillMagicDamage,
+    /// Java `MANA_SHIELD_PERCENT` (`MpShield`, Arcane Shield 1556).
+    ManaShieldPercent,
+    /// Java `TRANSFER_DAMAGE_TO_PLAYER` — the share of the bearer's damage
+    /// sent to the player whose buff set it.
+    TransferDamageToPlayer,
+    /// Essence `REFLECT_DAMAGE_PERCENT_DEFENSE` (`DamageShieldResist`), read
+    /// off the attacker and subtracted from the target's reflect percent.
+    ReflectDamagePercentDefense,
     /// Essence `BEAST_POINTS_ADD`, added to a Vanguard's beast-point cap.
     BeastPointsAdd,
     /// Java `SHOTS_BONUS` (`ShotsBonusFinalizer`): the weapon-enchant base

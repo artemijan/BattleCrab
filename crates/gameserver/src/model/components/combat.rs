@@ -53,6 +53,12 @@ pub struct PvpState {
 #[derive(Component, Debug, Clone, Copy)]
 pub struct LockedTarget(pub i32);
 
+/// Java `Playable._transferDmgTo`: the player a `TransferDamageToPlayer`
+/// buff sends this playable's damage share to. Set by the effect's
+/// `onStart`, cleared by its `onExit`.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct TransferDamageTo(pub i32);
+
 /// Currently targeted object id (Java `Creature._target`), player-only —
 /// NPC targeting goes through the aggro list.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]

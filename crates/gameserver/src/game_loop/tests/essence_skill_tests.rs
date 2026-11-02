@@ -311,3 +311,216 @@ fn shots_bonus_pumps_the_shot_multiplier() {
     let bonus = crate::game_loop::combat::shots_bonus_of(&world, PLAYER);
     assert!((bonus - 1.01).abs() < 1e-12, "{bonus}");
 }
+
+/// The single-stat combat pumps parse onto their Essence stats with the
+/// datapack's amount and mode.
+#[test]
+fn combat_stat_effects_parse_onto_their_stats() {
+    use crate::model::stats::{Stat, StatModifierType};
+    for (id, level, stat, amount, mode) in [
+        (88475, 1, Stat::SpeedLimit, 20.0, StatModifierType::Diff),
+        (
+            88247,
+            1,
+            Stat::AddMaxMagicCriticalRate,
+            50.0,
+            StatModifierType::Diff,
+        ),
+        (531, 1, Stat::BlowRateDefence, -10.0, StatModifierType::Per),
+        (
+            47681,
+            1,
+            Stat::MagicAttackRange,
+            300.0,
+            StatModifierType::Diff,
+        ),
+        (
+            916,
+            1,
+            Stat::VengeanceSkillMagicDamage,
+            20.0,
+            StatModifierType::Diff,
+        ),
+        (
+            50353,
+            1,
+            Stat::ReflectDamagePercentDefense,
+            5.0,
+            StatModifierType::Diff,
+        ),
+    ] {
+        assert!(
+            skill(id, level).effects.iter().any(|e| matches!(
+                e,
+                SkillEffect::StatModifier(m)
+                    if m.stat == stat && m.amount == amount && m.mode == mode
+            )),
+            "{id}/{level} carries {stat:?} {amount} {mode:?}"
+        );
+    }
+}
+
+/// `SPEED_LIMIT` raises `MaxRunSpeed`, and `ADD_MAX_MAGIC_CRITICAL_RATE`
+/// raises `MaxMCritRate`.
+#[test]
+fn speed_limit_and_max_magic_crit_raise_their_caps() {
+    use crate::model::components::stats::{CombatStats, Speeds};
+    use crate::model::stats::Stat;
+    let (mut world, _rx) = world();
+    set_add_modifier(&mut world, PLAYER, Stat::RunSpeed, 1000.0);
+    set_add_modifier(&mut world, PLAYER, Stat::MagicCriticalRate, 10_000.0);
+    crate::game_loop::helpers::recalculate_player_stats(&mut world, PLAYER);
+    let run = |w: &World| w.objects.get_component::<Speeds>(&PLAYER).unwrap().run_spd;
+    let mcrit = |w: &World| {
+        w.objects
+            .get_component::<CombatStats>(&PLAYER)
+            .unwrap()
+            .m_crit_hit
+    };
+    let (run_cap, mcrit_cap) = (
+        world.data.combat_caps.max_run_speed,
+        world.data.combat_caps.max_m_crit_rate,
+    );
+    assert_eq!(run(&world), run_cap);
+    assert_eq!(mcrit(&world), mcrit_cap);
+
+    set_add_modifier(&mut world, PLAYER, Stat::SpeedLimit, 20.0);
+    set_add_modifier(&mut world, PLAYER, Stat::AddMaxMagicCriticalRate, 50.0);
+    crate::game_loop::helpers::recalculate_player_stats(&mut world, PLAYER);
+    assert_eq!(run(&world), run_cap + 20.0);
+    assert_eq!(mcrit(&world), mcrit_cap + 50.0);
+}
+
+/// `getMagicalAttackRange`: `MAGIC_ATTACK_RANGE` joins a positive cast range
+/// only.
+#[test]
+fn skill_bonus_range_extends_a_positive_cast_range() {
+    use crate::game_loop::skills::cast::magical_attack_range;
+    let (mut world, _rx) = world();
+    let wind_strike = skill(1177, 1);
+    let self_buff = skill(88475, 1);
+    assert_eq!(wind_strike.cast_range, 600);
+    assert!(self_buff.cast_range <= 0);
+    set_add_modifier(
+        &mut world,
+        PLAYER,
+        crate::model::stats::Stat::MagicAttackRange,
+        300.0,
+    );
+    assert_eq!(magical_attack_range(&world, PLAYER, &wind_strike), 900);
+    assert_eq!(
+        magical_attack_range(&world, PLAYER, &self_buff),
+        self_buff.cast_range
+    );
+}
+
+const MOB: i32 = 0x4000_0300;
+
+fn set_pools(world: &mut World, oid: i32, hp: f64, mp: f64) {
+    let v = world.objects.get_component_mut::<Vitals>(&oid).unwrap();
+    v.max_hp = 5000;
+    v.cur_hp = hp;
+    v.max_mp = 5000;
+    v.cur_mp = mp;
+}
+
+fn pools(world: &World, oid: i32) -> (f64, f64) {
+    let v = world.objects.get_component::<Vitals>(&oid).unwrap();
+    (v.cur_hp, v.cur_mp)
+}
+
+/// Arcane Shield 1556/5 (`MpShield 60`): MP pays `amount − 60 %` of the
+/// hit, Java's own arithmetic, and HP takes nothing.
+#[test]
+fn arcane_shield_pays_the_hit_from_mp() {
+    let (mut world, mut rx) = world();
+    spawn_targeted_monster(&mut world, &mut rx, MOB, 50);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &skill(1556, 5));
+    assert_eq!(
+        crate::game_loop::helpers::stat_value(
+            &world,
+            PLAYER,
+            crate::model::stats::Stat::ManaShieldPercent,
+            0.0
+        ),
+        60.0
+    );
+    set_pools(&mut world, PLAYER, 5000.0, 1000.0);
+    drain(&mut rx);
+    crate::game_loop::combat::player_receive_damage(&mut world, PLAYER, MOB, 100.0);
+    assert_eq!(pools(&world, PLAYER), (5000.0, 960.0));
+    assert!(has_system_message(
+        &drain(&mut rx),
+        sm_ids::ARCANE_SHIELD_S1_DECREASED_YOUR_MP_INSTEAD_OF_HP
+    ));
+}
+
+/// When MP cannot cover its part, MP empties, the shield drops, and HP takes
+/// what MP lacked.
+#[test]
+fn arcane_shield_breaks_when_mp_runs_out() {
+    let (mut world, mut rx) = world();
+    spawn_targeted_monster(&mut world, &mut rx, MOB, 50);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &skill(1556, 5));
+    set_pools(&mut world, PLAYER, 5000.0, 10.0);
+    drain(&mut rx);
+    crate::game_loop::combat::player_receive_damage(&mut world, PLAYER, MOB, 100.0);
+    // Dropping the shield recomputes the max pools, so read HP off the
+    // recomputed max rather than the hand-set one.
+    let max_hp = f64::from(
+        world
+            .objects
+            .get_component::<Vitals>(&PLAYER)
+            .unwrap()
+            .max_hp,
+    );
+    assert_eq!(pools(&world, PLAYER), (max_hp.min(5000.0) - 30.0, 0.0));
+    assert!(has_system_message(
+        &drain(&mut rx),
+        sm_ids::MP_BECAME_0_AND_THE_ARCANE_SHIELD_IS_DISAPPEARING
+    ));
+    assert!(
+        !world
+            .objects
+            .get_component::<Buffs>(&PLAYER)
+            .unwrap()
+            .0
+            .iter()
+            .any(|b| b.skill_id == 1556)
+    );
+}
+
+/// Shelter 47310 (`TransferDamageToPlayer 50`), cast by a party mate: half
+/// the hit goes to the caster, split by the caster's mates in range, and the
+/// link ends with the buff.
+#[test]
+fn shelter_sends_half_the_damage_to_its_caster() {
+    use crate::model::components::combat::TransferDamageTo;
+    let (mut world, mut rx) = world();
+    let _other_rx = ingame_caster(&mut world, 2, OTHER, 50, 0);
+    spawn_targeted_monster(&mut world, &mut rx, MOB, 50);
+    put_in_party(&mut world, OTHER, PLAYER);
+    let shelter = skill(47310, 1);
+    // The buff-exit hook resolves the skill through the world's data.
+    learn_skill(&mut world, OTHER, &shelter);
+    apply_skill_effects(&mut world, OTHER, PLAYER, &shelter);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<TransferDamageTo>(&PLAYER)
+            .map(|t| t.0),
+        Some(OTHER)
+    );
+    set_pools(&mut world, PLAYER, 5000.0, 0.0);
+    set_pools(&mut world, OTHER, 5000.0, 0.0);
+    crate::game_loop::combat::player_receive_damage(&mut world, PLAYER, MOB, 100.0);
+    assert_eq!(pools(&world, PLAYER).0, 4950.0);
+    assert_eq!(pools(&world, OTHER).0, 4950.0);
+
+    crate::game_loop::skills::effects::handle_buff_expire(&mut world, PLAYER, 47310);
+    assert!(!world.objects.has_component::<TransferDamageTo>(&PLAYER));
+    let (hp, other_hp) = (pools(&world, PLAYER).0, pools(&world, OTHER).0);
+    crate::game_loop::combat::player_receive_damage(&mut world, PLAYER, MOB, 40.0);
+    assert_eq!(hp - pools(&world, PLAYER).0, 40.0);
+    assert_eq!(pools(&world, OTHER).0, other_hp);
+}

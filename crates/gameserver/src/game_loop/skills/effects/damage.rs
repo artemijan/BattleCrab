@@ -473,6 +473,39 @@ pub(crate) fn apply_skill_damage(
     // *before* the damage lands ("Counterattacks happen before damage
     // received") whenever a skill is involved (G34 S4).
     calc_counter_attack(world, caster_oid, target_oid, skill_id, is_dot);
+    // "Shield Deflect Magic: Reflect all damage on caster." — a magic skill
+    // the target rolls under its `VENGEANCE_SKILL_MAGIC_DAMAGE` (`ReflectMagic`)
+    // for lands on the caster instead, through `reduceCurrentHp` with the
+    // reflect flag, and the target takes nothing. `skill.isMagic()` is the
+    // skill's own `magicType == 1`, not this hit's `is_magic`.
+    let skill_is_magic = skills::skill_by_id(world, skill_id, 1).is_some_and(|s| s.magic_type == 1);
+    if !is_dot && skill_is_magic && !helpers::is_dead(world, target_oid) {
+        let chance = helpers::stat_value(
+            world,
+            target_oid,
+            crate::model::stats::Stat::VengeanceSkillMagicDamage,
+            0.0,
+        );
+        if chance > 0.0 && chance > f64::from(world.roll(100)) {
+            crate::game_loop::combat::apply_physical_damage(
+                world,
+                target_oid,
+                caster_oid,
+                damage,
+                crate::game_loop::combat::DamageHit {
+                    dot: false,
+                    skill: true,
+                    magic: true,
+                    physical,
+                    critical: crit,
+                    reflect: true,
+                    cast_range,
+                    skill_id,
+                },
+            );
+            return;
+        }
+    }
 
     // A siege door: route the hit straight to the gate's HP (no CP/hate/AI
     // receivers) and refresh its HP bar.

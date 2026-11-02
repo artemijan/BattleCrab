@@ -266,6 +266,14 @@ pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
         "AddMaxPhysicalSkillCriticalRate",
         Stat::AddMaxPhysicalSkillCriticalRate,
     ),
+    ("AddMaxMagicCriticalRate", Stat::AddMaxMagicCriticalRate),
+    ("SpeedLimit", Stat::SpeedLimit),
+    ("FatalBlowRateDefence", Stat::BlowRateDefence),
+    // The next three are `AbstractStatAddEffect`s; none declares a `<mode>`
+    // but `DIFF` on this dist.
+    ("SkillBonusRange", Stat::MagicAttackRange),
+    ("ReflectMagic", Stat::VengeanceSkillMagicDamage),
+    ("DamageShieldResist", Stat::ReflectDamagePercentDefense),
 ];
 
 /// Java's `AbstractStatPercentEffect` subclasses. Their constructor rejects

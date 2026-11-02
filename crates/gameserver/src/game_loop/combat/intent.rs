@@ -964,7 +964,7 @@ pub(crate) fn player_cast_think(world: &mut World, object_id: i32) {
         .get_component::<crate::model::components::skills::SkillBook>(&object_id)
         .and_then(|book| book.0.get(&skill_id))
         .and_then(|&level| world.data.skill_data.get(skill_id, level))
-        .map(|s| s.cast_range);
+        .map(|s| crate::game_loop::skills::cast::magical_attack_range(world, object_id, s));
     let Some(cast_range) = cast_range else {
         world
             .objects

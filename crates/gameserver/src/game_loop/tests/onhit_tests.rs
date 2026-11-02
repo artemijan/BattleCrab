@@ -507,3 +507,81 @@ fn the_absorb_rolls_its_chance() {
     );
     assert_eq!(hp(&world, ATTACKER), 30.0, "and won on the next swing");
 }
+
+/// `DamageShieldResist`: the **attacker's** `REFLECT_DAMAGE_PERCENT_DEFENSE`
+/// comes off the target's reflect percent before the clamp.
+#[test]
+fn damage_shield_resist_cuts_the_reflected_share() {
+    let (mut world, mob) = onhit_world();
+    add_stat(&mut world, mob, Stat::ReflectDamagePercent, 25.0);
+    add_stat(
+        &mut world,
+        ATTACKER,
+        Stat::ReflectDamagePercentDefense,
+        15.0,
+    );
+    let before = hp(&world, ATTACKER);
+    combat::apply_attack_damage(
+        &mut world, ATTACKER, mob, 40.0, false, false, None, false, 0,
+    );
+    assert_eq!(
+        before - hp(&world, ATTACKER),
+        4.0,
+        "10% of the 40 came back"
+    );
+
+    add_stat(
+        &mut world,
+        ATTACKER,
+        Stat::ReflectDamagePercentDefense,
+        10.0,
+    );
+    let before = hp(&world, ATTACKER);
+    combat::apply_attack_damage(
+        &mut world, ATTACKER, mob, 40.0, false, false, None, false, 0,
+    );
+    assert_eq!(hp(&world, ATTACKER), before, "nothing left to reflect");
+}
+
+/// Shield Deflect Magic (`ReflectMagic`): a magic skill the target rolls
+/// under its `VENGEANCE_SKILL_MAGIC_DAMAGE` for hits the caster instead, and
+/// the target takes nothing. A physical skill is never deflected.
+#[test]
+fn reflect_magic_turns_a_magic_skill_back_on_its_caster() {
+    use crate::game_loop::skills::effects::{SkillHit, apply_skill_damage};
+    let (mut world, mob) = onhit_world();
+    add_stat(&mut world, mob, Stat::VengeanceSkillMagicDamage, 50.0);
+    let hit = |skill_id: i32| SkillHit {
+        damage: 40.0,
+        crit: false,
+        is_magic: true,
+        physical: false,
+        over_hit: false,
+        is_dot: false,
+        skill_id,
+        cast_range: 600,
+    };
+    let wind_strike = dist::skills().get(1177, 1).unwrap().magic_type;
+    assert_eq!(wind_strike, 1);
+
+    // A 60 roll loses the 50% chance: the mob takes the hit.
+    let (mob_hp, caster_hp) = (hp(&world, mob), hp(&world, ATTACKER));
+    world.force_rolls([60]);
+    apply_skill_damage(&mut world, ATTACKER, mob, hit(1177));
+    assert!(hp(&world, mob) < mob_hp);
+    assert_eq!(hp(&world, ATTACKER), caster_hp);
+
+    // A 10 roll wins it: the caster takes the 40 instead.
+    let (mob_hp, caster_hp) = (hp(&world, mob), hp(&world, ATTACKER));
+    world.force_rolls([10]);
+    apply_skill_damage(&mut world, ATTACKER, mob, hit(1177));
+    assert_eq!(hp(&world, mob), mob_hp);
+    assert_eq!(caster_hp - hp(&world, ATTACKER), 40.0);
+
+    // Power Strike (3) is `magicType 0`: no roll, the mob is hit.
+    assert_eq!(dist::skills().get(3, 1).unwrap().magic_type, 0);
+    let mob_hp = hp(&world, mob);
+    world.force_rolls([0]);
+    apply_skill_damage(&mut world, ATTACKER, mob, hit(3));
+    assert!(hp(&world, mob) < mob_hp);
+}

@@ -627,6 +627,22 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             param("amount").unwrap_or(0.0),
             None,
         )],
+        // `AbstractStatAddEffect`s.
+        "MpShield" => vec![cx.fixed_stat_mod(
+            Stat::ManaShieldPercent,
+            crate::model::stats::StatModifierType::Diff,
+            param("amount").unwrap_or(0.0),
+            None,
+        )],
+        "TransferDamageToPlayer" => vec![
+            cx.fixed_stat_mod(
+                Stat::TransferDamageToPlayer,
+                crate::model::stats::StatModifierType::Diff,
+                param("amount").unwrap_or(0.0),
+                None,
+            ),
+            skill::effects::SkillEffect::TransferDamageToPlayer,
+        ],
         "FocusSouls" => vec![skill::effects::SkillEffect::FocusSouls {
             charge: cx.int_param("charge", 0),
             kind: skill::SoulType::from_xml(value_at(cx.params, "type", cx.level)),

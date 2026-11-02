@@ -766,6 +766,23 @@ pub(crate) fn target_state(world: &World, object_id: i32) -> Option<(i32, i32, i
     Some((pos.x, pos.y, pos.z, vitals.dead))
 }
 
+/// `CreatureStat.getMagicalAttackRange(skill)` — a positive cast range plus
+/// the caster's `MAGIC_ATTACK_RANGE` (`SkillBonusRange`); zero or negative
+/// as the skill has it.
+pub(crate) fn magical_attack_range(world: &World, caster_oid: i32, skill: &Skill) -> i32 {
+    if skill.cast_range > 0 {
+        skill.cast_range
+            + crate::game_loop::helpers::stat_value(
+                world,
+                caster_oid,
+                crate::model::stats::Stat::MagicAttackRange,
+                0.0,
+            ) as i32
+    } else {
+        skill.cast_range
+    }
+}
+
 /// `Util.checkIfInRange` over any two castable actors.
 pub(crate) fn in_cast_range(
     world: &World,
