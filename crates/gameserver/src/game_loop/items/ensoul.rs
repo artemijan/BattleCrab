@@ -19,19 +19,17 @@ use tracing::warn;
 use crate::data::GameData;
 use crate::db::ItemRow;
 use crate::game_loop::admin::refresh_skill_list;
-use crate::game_loop::character::inventory::{self, item_id_of};
+use crate::game_loop::character::inventory;
 use crate::game_loop::character::sit_stand::is_sitting;
 use crate::game_loop::combat::has_attack_stance;
-use crate::game_loop::helpers::{
-    is_dead, player_of, send_sm_bare_to_client, send_sm_to_client, send_to_client,
-};
-use crate::game_loop::items::{self, item_mana};
+use crate::game_loop::helpers::{is_dead, player_of, send_sm_bare_to_client, send_to_client};
+use crate::game_loop::items::item_mana;
 use crate::game_loop::stats::passive_skills::refresh_conditioned_passives;
 use crate::model::components::commerce::{EnchantRequest, Trade};
 use crate::model::components::player::FishingSession;
 use crate::model::components::skills::{Buffs, OptionSkills, SkillBook};
 use crate::model::inventory::{Inventory, ItemChange, ItemInstance};
-use crate::network::server_packets::{self as sp, SmParam, sm_ids};
+use crate::network::server_packets::{self as sp, sm_ids};
 use crate::world::World;
 
 /// Java `Item.restoreSpecialAbilities` — the data half of the load.
@@ -377,44 +375,6 @@ fn has_abnormal_type(world: &World, object_id: i32, abnormal_type: &str) -> bool
         .is_some_and(|b| b.0.iter().any(|x| x.abnormal_type == abnormal_type))
 }
 
-/// Java `Player.destroyItem(…, item, count, …, sendMessage = true)`: its own
-/// `InventoryUpdate`, then the disappear message. Returns the change, or
-/// `None` when nothing was taken (Java's `INCORRECT_ITEM_COUNT_2` branch).
-fn destroy_with_message(
-    world: &mut World,
-    client_id: u32,
-    player_oid: i32,
-    item_oid: i32,
-    count: i64,
-) -> Option<crate::model::inventory::ItemChange> {
-    let item_id = item_id_of(world, player_oid, item_oid)?;
-    let Some(change) = items::destroy_item_by_object_id(world, player_oid, item_oid, count) else {
-        send_sm_bare_to_client(world, client_id, sm_ids::INCORRECT_ITEM_COUNT_2);
-        return None;
-    };
-    inventory::send_inventory_update(world, player_oid, vec![change]);
-    send_disappeared(world, client_id, item_id, count);
-    Some(change)
-}
-
-fn send_disappeared(world: &World, client_id: u32, item_id: i32, count: i64) {
-    if count > 1 {
-        send_sm_to_client(
-            world,
-            client_id,
-            sm_ids::S2_S1_S_DISAPPEARED,
-            &[SmParam::ItemName(item_id), SmParam::Long(count)],
-        );
-    } else {
-        send_sm_to_client(
-            world,
-            client_id,
-            sm_ids::S1_DISAPPEARED,
-            &[SmParam::ItemName(item_id)],
-        );
-    }
-}
-
 /// `RequestItemEnsoul` (0xD0 0x108) — put soul crystals into an item.
 ///
 /// Java's own quirks, kept:
@@ -611,10 +571,21 @@ pub(crate) fn handle_request_item_ensoul(world: &mut World, client_id: u32, body
             continue;
         }
 
-        let crystal_change =
-            destroy_with_message(world, client_id, player_oid, crystal.object_id, 1);
+        let crystal_change = inventory::destroy_item_with_message(
+            world,
+            client_id,
+            player_oid,
+            crystal.object_id,
+            1,
+        );
         let gemstone_change = crystal_change.and_then(|_| {
-            destroy_with_message(world, client_id, player_oid, gemstones.object_id, fee_count)
+            inventory::destroy_item_with_message(
+                world,
+                client_id,
+                player_oid,
+                gemstones.object_id,
+                fee_count,
+            )
         });
         if gemstone_change.is_some() {
             add_special_ability(
@@ -713,7 +684,7 @@ pub(crate) fn handle_request_try_ensoul_extraction(world: &mut World, client_id:
     // `destroyItemByItemId(…, sendMessage = true)`, one fee line at a time.
     for &(fee_id, fee_count) in &removal_fee {
         if inventory::take_items(world, client_id, player_oid, fee_id, fee_count) {
-            send_disappeared(world, client_id, fee_id, fee_count);
+            inventory::send_disappeared(world, client_id, fee_id, fee_count);
         }
     }
 

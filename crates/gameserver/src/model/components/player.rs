@@ -113,6 +113,13 @@ pub const STAT_POINT_KEYS: [&str; 6] = [
     "STAT_STR", "STAT_DEX", "STAT_CON", "STAT_INT", "STAT_WIT", "STAT_MEN",
 ];
 
+/// `PlayerVariables.SKILL_ENCHANT_STAR` + star level: the exp charged into
+/// that star's pool (`Player.getSkillEnchantExp`).
+pub const SKILL_ENCHANT_STAR: &str = "SKILL_ENCHANT_STAR_";
+/// `PlayerVariables.SKILL_TRY_ENCHANT` + star level: the failed-try counter
+/// the next failure's exp grows by (1 when unset).
+pub const SKILL_TRY_ENCHANT: &str = "SKILL_TRY_ENCHANT_";
+
 /// Java `AutoPlaySettings` + the auto-attack half of `AutoUseSettings` — the
 /// `.play` panel's state. Persisted through `PlayerVariables` at logout
 /// (`AUTO_USE_SETTINGS`), so the panel survives a relog; whether the *loop*

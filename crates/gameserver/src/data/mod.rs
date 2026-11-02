@@ -53,6 +53,7 @@ pub mod scheme_buffer;
 pub mod sell_buff_data;
 pub mod siege_data;
 pub mod skill_data;
+pub mod skill_enchant_data;
 pub mod skill_expr;
 pub mod skill_tree;
 /// The test fixtures' binary cache of the parsed catalogues. Test-only: the
@@ -306,6 +307,9 @@ pub struct GameData {
     pub enchant: EnchantData,
     /// Skill-enchant cost table — see [`EnchantSkillGroups`].
     pub enchant_skill_groups: EnchantSkillGroups,
+    /// Essence's star skill enchant — see
+    /// [`skill_enchant_data::SkillEnchantData`].
+    pub skill_enchant: skill_enchant_data::SkillEnchantData,
     /// Augmentation roll engine (life stone → option pair + fees), see
     /// [`VariationData`].
     pub variations: VariationData,
@@ -409,6 +413,12 @@ impl GameData {
         // Player templates size their level tables by `ExperienceData.getMaxLevel()`.
         let experience = ExperienceData::load_from_with(file_path, maximum_player_level);
         let player_templates = PlayerTemplateData::load_from_with(file_path, experience.max_level);
+        // Java's `ReplaceSkillBySkill` constructor registers its pair while
+        // `SkillData` builds the skills, so every pair is in by boot's end.
+        let mut skill_enchant = skill_enchant_data::SkillEnchantData::load_from(file_path);
+        for (old_id, new_id) in skill_data.replace_skill_pairs() {
+            skill_enchant.add_replaced(old_id, new_id);
+        }
         let data = Self {
             root: file_path.to_string(),
             experience,
@@ -464,6 +474,7 @@ impl GameData {
             armor_sets: armor_set_data::ArmorSetData::load_from(file_path),
             enchant: EnchantData::load_from(file_path),
             enchant_skill_groups: EnchantSkillGroups::load_from(file_path),
+            skill_enchant,
             variations: VariationData::load_from(file_path),
             options: OptionData::load_from(file_path),
             admin: AdminData::load_from(file_path),
@@ -546,6 +557,7 @@ impl GameData {
             armor_sets: armor_set_data::ArmorSetData::empty(),
             enchant: EnchantData::empty(),
             enchant_skill_groups: EnchantSkillGroups::empty(),
+            skill_enchant: skill_enchant_data::SkillEnchantData::empty(),
             variations: VariationData::empty(),
             options: OptionData::empty(),
             admin: AdminData::empty(),

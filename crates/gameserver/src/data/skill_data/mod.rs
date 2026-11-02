@@ -31,7 +31,7 @@ use tracing::info;
 
 use crate::model::skill::Skill;
 use crate::model::skill::condition::{CompanionKind, ResidenceType, SkillCondition};
-use crate::model::skill::effects::RestorationGroup;
+use crate::model::skill::effects::{RestorationGroup, SkillEffect};
 use crate::model::skill::target::OperateType;
 use crate::model::stats::Stat;
 
@@ -608,6 +608,39 @@ impl SkillData {
             .get(&(id, level))
             .map(Vec::as_slice)
             .unwrap_or(&[])
+    }
+
+    /// Every `ReplaceSkillBySkill` pair as `(existing, replacement)`, in skill
+    /// order (id, level, then sub-level), each scope's list scanned.
+    pub fn replace_skill_pairs(&self) -> Vec<(i32, i32)> {
+        let mut skills: Vec<&Skill> = self
+            .skills
+            .values()
+            .chain(self.enchanted.values())
+            .collect();
+        skills.sort_by_key(|s| (s.id, s.level, s.sub_level));
+        let mut out = Vec::new();
+        for s in skills {
+            let lists = [
+                &s.effects,
+                &s.self_effects,
+                &s.pve_effects,
+                &s.pvp_effects,
+                &s.channeling_effects,
+                &s.end_effects,
+            ];
+            for e in lists.into_iter().flatten() {
+                if let SkillEffect::ReplaceSkillBySkill {
+                    existing_id,
+                    replacement_id,
+                    ..
+                } = e
+                {
+                    out.push((*existing_id, *replacement_id));
+                }
+            }
+        }
+        out
     }
 
     /// Java `SkillData.getMaxLevel(id)` — the highest loaded level for a skill

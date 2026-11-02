@@ -668,7 +668,8 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     `removeSkill` of the original runs that passive's own `onExit`, which
     restores 430 at 88638's level (1) and drops 88638, so an Orc ends up
     with Master of Combat 1. Ported as written.
-  - Left: the acquire/enchant packets' id mapping and the skill tree's
+  - Left: the acquire packets' id mapping (the enchant ones came with the
+    star enchant) and the skill tree's
     replaced-skill lookups, the >2000 s continuous-effect carry-over in
     `add/removeReplacedSkill`, `Skill.applyEffects`' buff-id swap, pets.
 - Done (`TriggerSkillBySkill`, `TriggerSkillBySkillDamage`): both ride
@@ -794,6 +795,25 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     200)` ms, which fixes Salvation's never-cleared set, and a knock-down
     still holds it until the debuff ends. `canStart` keeps a knock-down's
     `BLOCK_ACTIONS` off a raid.
+- Done (star skill enchant, first part):
+  - `SkillEnchantData` loads (117 skills, 5 stars, the odds, the charge
+    items per star). Every `ReplaceSkillBySkill` pair registers its
+    replacement at boot, as Java's effect constructor does. `SkillList`
+    writes `CanEnchant` from it.
+  - `RequestExEnchantSkill` (0x0F) is Essence's: a flat 1000000 adena, the
+    star table's odds (`Rnd.get(100) <= chance`), and the star's exp pool.
+    A success empties the pool. A failure sets it to `90000 × tries`, or
+    empties it past 900000. The exp never feeds the roll. The step check
+    only runs from +1 on, the class gate is gone, and the skill is read
+    through its replacement. Success keeps the running cooldown, since
+    Java carries the timestamp over to the new sub-level.
+  - `RequestExSkillEnchantInfo` (0x273) and `RequestExSkillEnchantCharge`
+    (0x274) with `ExSkillEnchantInfo`/`Charge`. The charge fee is the last
+    accepted item's count × the star fee, and the exp is credited even if
+    the destroy fails; both are ported as written. `RequestExEnchantSkillInfo`
+    reads through the replacement and drops its class gate.
+  - Shortcuts carry no sub-level yet, so `updateShortcuts` only rewrites
+    the level.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

@@ -612,23 +612,49 @@ pub(crate) fn destroy_item_by_item_id(
         return false;
     }
     if send_message {
-        if take > 1 {
-            send_sm_to_client(
-                world,
-                client_id,
-                sm_ids::S2_S1_S_DISAPPEARED,
-                &[SmParam::ItemName(item_id), SmParam::Long(take)],
-            );
-        } else {
-            send_sm_to_client(
-                world,
-                client_id,
-                sm_ids::S1_DISAPPEARED,
-                &[SmParam::ItemName(item_id)],
-            );
-        }
+        send_disappeared(world, client_id, item_id, take);
     }
     true
+}
+
+/// Java `Player.destroyItem(…, item, count, …, sendMessage = true)`: its own
+/// `InventoryUpdate`, then the disappear message. Returns the change, or
+/// `None` when nothing was taken (Java's `INCORRECT_ITEM_COUNT_2` branch).
+pub(crate) fn destroy_item_with_message(
+    world: &mut World,
+    client_id: u32,
+    player_oid: i32,
+    item_oid: i32,
+    count: i64,
+) -> Option<crate::model::inventory::ItemChange> {
+    let item_id = item_id_of(world, player_oid, item_oid)?;
+    let Some(change) = items::destroy_item_by_object_id(world, player_oid, item_oid, count) else {
+        send_sm_bare_to_client(world, client_id, sm_ids::INCORRECT_ITEM_COUNT_2);
+        return None;
+    };
+    send_inventory_update(world, player_oid, vec![change]);
+    send_disappeared(world, client_id, item_id, count);
+    Some(change)
+}
+
+/// The destroy lines: `S2_S1_S_DISAPPEARED` for more than one,
+/// `S1_DISAPPEARED` otherwise.
+pub(crate) fn send_disappeared(world: &World, client_id: u32, item_id: i32, count: i64) {
+    if count > 1 {
+        send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::S2_S1_S_DISAPPEARED,
+            &[SmParam::ItemName(item_id), SmParam::Long(count)],
+        );
+    } else {
+        send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::S1_DISAPPEARED,
+            &[SmParam::ItemName(item_id)],
+        );
+    }
 }
 
 // ---------------------------------------------------------------------------

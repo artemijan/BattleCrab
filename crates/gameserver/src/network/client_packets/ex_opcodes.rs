@@ -62,6 +62,10 @@ pub const SET_PRIVATE_STORE_WHOLE_MSG: u16 = 0x47;
 pub const REQUEST_EX_ENCHANT_SKILL_INFO: u16 = 0x0E;
 pub const REQUEST_EX_ENCHANT_SKILL: u16 = 0x0F;
 pub const REQUEST_EX_ENCHANT_SKILL_INFO_DETAIL: u16 = 0x43;
+/// Essence's star enchant window: `RequestExSkillEnchantInfo` and
+/// `RequestExSkillEnchantCharge`.
+pub const EX_SKILL_ENCHANT_INFO: u16 = 0x273;
+pub const EX_SKILL_ENCHANT_CHARGE: u16 = 0x274;
 /// Duels (G20) — `RequestDuelStart` / `AnswerStart` / `Surrender`.
 pub const REQUEST_DUEL_START: u16 = 0x1B;
 pub const REQUEST_DUEL_ANSWER_START: u16 = 0x1C;

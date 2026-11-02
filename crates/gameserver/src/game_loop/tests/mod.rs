@@ -941,6 +941,7 @@ async fn character_create_inserts_into_real_schema() {
         armor_sets: crate::data::armor_set_data::ArmorSetData::empty(),
         enchant: crate::data::EnchantData::empty(),
         enchant_skill_groups: crate::data::EnchantSkillGroups::empty(),
+        skill_enchant: crate::data::skill_enchant_data::SkillEnchantData::empty(),
         variations: crate::data::VariationData::empty(),
         options: crate::data::OptionData::empty(),
         admin: crate::data::AdminData::empty(),

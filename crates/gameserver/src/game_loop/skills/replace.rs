@@ -4,7 +4,7 @@
 //! original's id (`sendSkillList` writes it back) and every cast of that id is
 //! redirected to the replacement (`RequestMagicSkillUse`).
 //!
-//! Not ported yet: the acquire/enchant packets' id mapping, the skill tree's
+//! Not ported yet: the acquire packets' id mapping, the skill tree's
 //! replaced-skill lookups, the continuous-effect carry-over in
 //! `add/removeReplacedSkill`, `Skill.applyEffects`' buff-id swap, and pets.
 

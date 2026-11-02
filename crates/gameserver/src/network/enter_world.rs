@@ -221,7 +221,8 @@ pub fn inventory_update_changes(
 /// `SkillList` (0x5F), one entry per known skill (Java `Player.sendSkillList`
 /// via `SkillList.addSkill`): passive flag, level, sub-level, id, reuse-delay
 /// group (`Skill.reuseDelayGroup`, -1 when ungrouped), disabled (clan
-/// reputation gate — always false, no clans yet), enchanted (always false).
+/// reputation gate — always false, no clans yet), and whether the skill is
+/// enchantable (`SkillEnchantData` lists it).
 pub fn skill_list(
     skills: &crate::model::components::skills::SkillBook,
     enchants: &crate::model::components::skills::SkillEnchants,
@@ -259,7 +260,7 @@ pub fn skill_list(
         w.write_i32(skill_id);
         w.write_i32(skill.map_or(-1, |s| s.reuse_delay_group));
         w.write_u8(0); // disabled
-        w.write_u8(0); // enchanted
+        w.write_u8(data.skill_enchant.is_enchantable(skill_id) as u8);
     }
     w.write_i32(-1); // last learned skill id (none new this burst)
     w.into_bytes()
@@ -368,6 +369,39 @@ pub fn ex_enchant_skill_info_detail(
 pub fn ex_enchant_skill_result(success: bool) -> Vec<u8> {
     let mut w = ex(0xA8);
     w.write_i32(i32::from(!success));
+    w.into_bytes()
+}
+
+/// `ExSkillEnchantInfo` (0xFE 0x33F) — the star enchant window for one
+/// skill: its sub-level, the star's charged exp and cap, the next step's
+/// odds ×100, and the adena fee (Java writes 1000000 whatever the star's
+/// `feeAdena`).
+pub fn ex_skill_enchant_info(
+    skill_id: i32,
+    sub: i32,
+    exp: i32,
+    exp_max: i32,
+    chance: i32,
+) -> Vec<u8> {
+    let mut w = ex(0x33F);
+    w.write_i32(skill_id);
+    w.write_i32(sub);
+    w.write_i32(exp);
+    w.write_i32(exp_max);
+    w.write_i32(chance * 100);
+    // `calculatePacketSize` of a plain adena `ItemInfo`: the 45-byte fixed
+    // part, no mask bits.
+    w.write_i16(45);
+    w.write_i32(crate::data::item_data::ADENA_ID);
+    w.write_i64(1_000_000);
+    w.into_bytes()
+}
+
+/// `ExSkillEnchantCharge` (0xFE 0x340).
+pub fn ex_skill_enchant_charge(skill_id: i32, result: i32) -> Vec<u8> {
+    let mut w = ex(0x340);
+    w.write_i32(skill_id);
+    w.write_i32(result);
     w.into_bytes()
 }
 
