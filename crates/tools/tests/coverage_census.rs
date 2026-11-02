@@ -61,8 +61,8 @@ fn affected(map: &GapMap, scope: &BTreeSet<i32>) -> BTreeSet<i32> {
 }
 
 /// `<effect>` names with at least one **learnable** skill behind them —
-/// the work list, worst first. Category totals: 64 name(s), 13 learnable
-/// skill(s) affected, 289 reachable — the live figures the tuple below
+/// the work list, worst first. Category totals: 61 name(s), 2 learnable
+/// skill(s) affected, 267 reachable — the live figures the tuple below
 /// asserts.
 ///
 /// **Re-denominated on the Essence datapack (E7).** 1369 learnable ids and
@@ -72,10 +72,11 @@ fn affected(map: &GapMap, scope: &BTreeSet<i32>) -> BTreeSet<i32> {
 /// `NewHennaSlot` gained their stats and readers, `HairAccessorySet` its
 /// toggle, and `AddTeleportBookmarkSlot` parses empty (an instant on a
 /// passive, which Java never runs). What is left is recorded in
-/// `skill_data::RECORDED_OUT_OF_SCOPE`: `TriggerSkillByCombatPower` (11)
-/// waits on Combat Power, `ElixirUsageLimit` on the E9 stat points and
-/// `MagicLampExpRate` on the E11 magic lamp. 64 with `CheapShot` (the
-/// ammunition batch), whose carriers are neither learnable nor reachable.
+/// `skill_data::RECORDED_OUT_OF_SCOPE`: `ElixirUsageLimit` waits on the E9
+/// stat points and `MagicLampExpRate` on the E11 magic lamp. 64 with
+/// `CheapShot` (the ammunition batch), whose carriers are neither learnable
+/// nor reachable; 61 once Combat Power took `TriggerSkillByCombatPower` and
+/// `CombatPower` off.
 ///
 /// The Interlude history below is kept as it was written.
 ///
@@ -194,11 +195,7 @@ fn affected(map: &GapMap, scope: &BTreeSet<i32>) -> BTreeSet<i32> {
 /// of Escape: Clan Hall/Castle and their blessed twins — but `FORTRESS` still
 /// drops on purpose. There is no fortress system to teleport to, and letting
 /// it fall back to town would hide that behind a plausible-looking result.
-const EFFECTS: &[(&str, usize)] = &[
-    ("TriggerSkillByCombatPower", 11),
-    ("ElixirUsageLimit", 1),
-    ("MagicLampExpRate", 1),
-];
+const EFFECTS: &[(&str, usize)] = &[("ElixirUsageLimit", 1), ("MagicLampExpRate", 1)];
 
 /// `<effect-scope>` names with at least one **learnable** skill behind them —
 /// the work list, worst first. Category totals: 4 name(s), 0 learnable
@@ -288,7 +285,7 @@ fn datapack_skill_coverage_census() {
         // (Porta 20213 / skill 4161) and the player prompt (Summon Friend
         // 1403 and its siblings) — so counting it as handled no longer
         // overstates anything. It did until 2026-08-06.
-        ("effect", &gaps.effects, EFFECTS, 63, 13, 289),
+        ("effect", &gaps.effects, EFFECTS, 61, 2, 267),
         ("effect-scope", &gaps.effect_scopes, EFFECT_SCOPES, 4, 0, 3),
         ("condition", &gaps.conditions, CONDITIONS, 3, 1, 3),
         ("targetType", &gaps.target_types, TARGET_TYPES, 0, 0, 0),

@@ -1152,7 +1152,11 @@ pub(crate) fn apply_skill_effects(
             | SkillEffect::TriggerSkillByAvoid { .. }
             | SkillEffect::TriggerSkillByHpPercent { .. }
             | SkillEffect::TriggerSkillByStat { .. }
+            | SkillEffect::TriggerSkillByCombatPower { .. }
             | SkillEffect::TriggerSkillByMaxHp { .. }
+            // Summed by `game_loop::character::combat_power` off the started
+            // skills.
+            | SkillEffect::CombatPower { .. }
             // Noblesse Blessing: nothing at application time either — the death
             // path reads its `NOBLESS_BLESSING` flag off the landed buff.
             | SkillEffect::NoblesseBless

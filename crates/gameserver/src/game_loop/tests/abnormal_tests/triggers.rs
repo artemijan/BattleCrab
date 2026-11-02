@@ -1406,6 +1406,72 @@ fn by_max_hp_follows_the_max_hp_range() {
     assert!(!has_buff(&world, CASTER, 9418));
 }
 
+/// `TriggerSkillByCombatPower`: the carrier's own `CombatPower` +5 sits in
+/// the 1-9 band (9418 level 1); a +5 buff moves the total to 10, the next
+/// band (level 2). Leaving a band removes nothing.
+#[test]
+fn by_combat_power_follows_the_combat_power_band() {
+    let (mut world, _db, _l) = magic_type_world(SkillEffect::Root);
+    let band = |level: i32, min: i32, max: i32| SkillEffect::TriggerSkillByCombatPower {
+        skill: (9418, level, 0),
+        min,
+        max,
+    };
+    let mut carrier = skill_by_id(&world, 9417, 1).unwrap();
+    carrier.effects = vec![
+        SkillEffect::CombatPower { amount: 5 },
+        band(1, 1, 9),
+        band(2, 10, 99),
+    ];
+    world.data.skill_data.insert_for_test(carrier);
+    let mut cp_up = cc_skill(9450, SkillEffect::CombatPower { amount: 5 }, "CP_UP");
+    cp_up.target_type = TargetType::Self_;
+    cp_up.effect_point = 100;
+    world.data.skill_data.insert_for_test(cp_up);
+
+    crate::game_loop::stats::stat_pump::request(&mut world, CASTER);
+    advance_ticks(&mut world, crate::scheduler::ms_to_ticks(50));
+    assert_eq!(
+        crate::game_loop::character::combat_power::total(&world, CASTER),
+        5
+    );
+    assert_eq!(level_of(&world, CASTER, 9418), Some(1));
+
+    land(&mut world, 9450, CASTER);
+    advance_ticks(&mut world, crate::scheduler::ms_to_ticks(50));
+    assert_eq!(
+        crate::game_loop::character::combat_power::total(&world, CASTER),
+        10
+    );
+    assert_eq!(level_of(&world, CASTER, 9418), Some(2));
+
+    crate::game_loop::skills::remove_player_skill(&mut world, CASTER, 9417);
+    assert!(!has_buff(&world, CASTER, 9418), "the carrier's exit");
+}
+
+/// Parses off the dist: Music Mastery 87119's band, and Blessing Effect:
+/// Weapon 50392's `CombatPower`.
+#[test]
+fn by_combat_power_and_combat_power_parse_from_the_dist() {
+    let skills = dist::skills();
+    let effects_of = |id: i32| {
+        skills
+            .get(id, 1)
+            .map(|s| s.effects.clone())
+            .unwrap_or_default()
+    };
+    assert!(
+        effects_of(87119)
+            .iter()
+            .any(|e| matches!(e, SkillEffect::TriggerSkillByCombatPower { .. }))
+    );
+    assert!(
+        effects_of(50392)
+            .iter()
+            .any(|e| matches!(e, SkillEffect::CombatPower { amount } if *amount > 0))
+    );
+}
+
 /// Parses off the dist: Rogue Agility 47367's DEX 75-84 band and Grand
 /// Khavatari 45409's 40 000-79 999 max HP range.
 #[test]

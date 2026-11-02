@@ -477,3 +477,38 @@ pub struct WeightPenalty {
 /// [`ScheduledTask::StatPump`]: crate::scheduler::ScheduledTask::StatPump
 #[derive(Component, Debug, Clone, Copy, Default)]
 pub struct StatPumpPending;
+
+/// Which `CombatPowerHolder` counter an equipped item was added to. Java
+/// picks it on each add and each remove from the item as it stands then, so
+/// an item ensouled while worn leaves from a different counter than it came
+/// into; the ledger keeps that drift. Blessing is not ported, so no item
+/// lands in `_blessCP`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CombatPowerBucket {
+    Item,
+    Ensoul,
+}
+
+/// Java `Player._combatPowerHolder`: the Combat Power counters `ExItemScore`
+/// shows. Relics and the Aden Lab are not ported, so their counters stay 0.
+#[derive(Component, Debug, Clone, Default)]
+pub struct CombatPower {
+    /// `_itemCP`.
+    pub item: i32,
+    /// `_ensoulCP`.
+    pub ensoul: i32,
+    /// `_skillCP` — the `CombatPower` effects started on the player.
+    pub skill: i32,
+    /// The equipped items counted in, by object id: the counter each went
+    /// into and the amount it added.
+    pub worn: HashMap<i32, (CombatPowerBucket, i32)>,
+    /// `_sendItemScoreTask != null` — an `ExItemScore` is already scheduled.
+    pub send_pending: bool,
+}
+
+impl CombatPower {
+    /// `getTotalCombatPower`.
+    pub fn total(&self) -> i32 {
+        self.item + self.ensoul + self.skill
+    }
+}

@@ -393,7 +393,9 @@ pub(crate) fn pump_stat_triggers(world: &mut World, oid: i32) {
         .filter(|e| {
             matches!(
                 e,
-                SkillEffect::TriggerSkillByStat { .. } | SkillEffect::TriggerSkillByMaxHp { .. }
+                SkillEffect::TriggerSkillByStat { .. }
+                    | SkillEffect::TriggerSkillByCombatPower { .. }
+                    | SkillEffect::TriggerSkillByMaxHp { .. }
             )
         })
         .collect();
@@ -408,6 +410,26 @@ pub(crate) fn pump_stat_triggers(world: &mut World, oid: i32) {
                 let Some(value) = pumped_stat_value(world, oid, stat) else {
                     continue;
                 };
+                if value < min || value > max {
+                    continue;
+                }
+                let held = crate::game_loop::skills::cast::buff_level(world, oid, id).unwrap_or(0);
+                if held == level {
+                    continue;
+                }
+                if let Some(fired) = skill_variant(world, id, level, sub_level) {
+                    crate::game_loop::skills::cast::trigger_cast(world, oid, oid, fired);
+                }
+            }
+            SkillEffect::TriggerSkillByCombatPower {
+                skill: (id, level, sub_level),
+                min,
+                max,
+            } => {
+                if !world.objects.has_component::<crate::model::Player>(&oid) {
+                    continue;
+                }
+                let value = crate::game_loop::character::combat_power::total(world, oid);
                 if value < min || value > max {
                     continue;
                 }
@@ -460,6 +482,9 @@ pub(crate) fn stop_stat_trigger(world: &mut World, oid: i32, carrier: &Skill) {
         .iter()
         .filter_map(|e| match e {
             SkillEffect::TriggerSkillByStat {
+                skill: (id, ..), ..
+            }
+            | SkillEffect::TriggerSkillByCombatPower {
                 skill: (id, ..), ..
             } => Some(*id),
             _ => None,

@@ -57,6 +57,7 @@ fn etc_template(item_id: i32, name: &str) -> ItemTemplate {
         etc_item_type: EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
     }
 }

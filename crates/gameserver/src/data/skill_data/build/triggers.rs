@@ -260,6 +260,32 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 max: cx.int_param("max", 9_999_999),
             }]
         }
+        "TriggerSkillByCombatPower" => {
+            // "minimum should be a positive number" — the constructor throws.
+            let min = cx.int_param("min", 1);
+            if min < 1 {
+                return Some(Vec::new());
+            }
+            vec![skill::effects::SkillEffect::TriggerSkillByCombatPower {
+                skill: (
+                    cx.int_param("skillId", 0),
+                    cx.int_param("skillLevel", 1),
+                    cx.int_param("skillSubLevel", 0),
+                ),
+                min,
+                max: cx.int_param("max", 9_999_999),
+            }]
+        }
+        "CombatPower" => {
+            // `mode="PER"` takes a share of the total at start; no dist
+            // carrier uses it.
+            if value_at(params, "mode", level).is_some_and(|m| m.trim() == "PER") {
+                return Some(Vec::new());
+            }
+            vec![skill::effects::SkillEffect::CombatPower {
+                amount: cx.int_param("amount", 0),
+            }]
+        }
         "TriggerSkillByMaxHp" => {
             let long = |key: &str, default: i64| {
                 value_at(params, key, level)

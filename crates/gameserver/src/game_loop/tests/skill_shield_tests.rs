@@ -65,6 +65,7 @@ pub(super) fn gear(item_id: i32, kind: ItemKind, body_part: i64) -> ItemTemplate
         etc_item_type: EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
     }
 }

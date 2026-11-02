@@ -1175,6 +1175,30 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     buff-id swap (casts are redirected first, and no trigger, item or
     other path applies one of the 235 originals), and pets and servitors
     (no summon template holds an original).
+- Done (Combat Power):
+  - `CombatPowerHolder` is the player's `CombatPower` component. Each worn
+    item adds `gearScore + (int) 1.2^enchant`, using `MathUtil.pow`'s
+    squaring. No dist item sets `gearScore`, so a +0 piece is worth 1. The
+    counter is ensoul for an item with any soul crystal option, item
+    otherwise.
+  - Java moves the counters on each equip, unequip and worn enchant change.
+    The port compares against a ledger of worn items on every delayed stat
+    pump, just before the stat triggers run. It keeps Java's drift: an
+    item ensouled while worn came into the item counter and leaves from the
+    ensoul one.
+  - The skill counter sums the `CombatPower` effects (`mode="DIFF"`) over
+    buffs and started passives: the weapon blessing passives 50392–50405
+    and 50497. The A1 test skills 62129–62137 do nothing, as in Java.
+  - `ExItemScore` (0xFE:0x390) goes out one second after the first change,
+    like `sendCombatPower`'s task.
+  - `TriggerSkillByCombatPower` (11 carriers) is `TriggerSkillByStat` over
+    the total, for players. They are off `RECORDED_OUT_OF_SCOPE`, and the
+    effect census is at 61 names, 2 learnable and 267 reachable.
+  - Admin `//set<slot>` requests the delayed pump, since Java re-equips
+    around the change.
+  - Left: the bless counter (`RequestBlessOptionEnchant` is not ported, so
+    no item is blessed), relic and Aden Lab counters (E10), and
+    `mode="PER"` (no dist carrier; it builds to nothing).
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

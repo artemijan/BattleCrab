@@ -1064,8 +1064,6 @@ mod tests {
                 "condition/conditions/OpSweeper [42]",
                 "effect/ElixirUsageLimit [45471]",
                 "effect/MagicLampExpRate [45408]",
-                "effect/TriggerSkillByCombatPower [45432, 87119, 87124, 87883, 88040, 88044, \
-                 88247, 88574, 88598, 88605, 89180]",
             ],
             "the set of parser gaps reachable from a skill tree changed"
         );

@@ -9,6 +9,7 @@
 pub(crate) mod class_change;
 pub(crate) mod class_coupon;
 pub(crate) mod class_points;
+pub(crate) mod combat_power;
 pub(in crate::game_loop) mod henna;
 pub mod inventory;
 pub(crate) mod pc_cafe;

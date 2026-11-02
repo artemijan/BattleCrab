@@ -177,7 +177,11 @@ pub(crate) fn apply_continuous_effects(
             | SkillEffect::TriggerSkillByAvoid { .. }
             | SkillEffect::TriggerSkillByHpPercent { .. }
             | SkillEffect::TriggerSkillByStat { .. }
+            | SkillEffect::TriggerSkillByCombatPower { .. }
             | SkillEffect::TriggerSkillByMaxHp { .. }
+            // Summed by `game_loop::character::combat_power` off the started
+            // skills.
+            | SkillEffect::CombatPower { .. }
             // Pumped onto the summons by scanning the owner's buff list.
             | SkillEffect::ServitorShare { .. }
             // Its invisibility is undone by the buff's exit.

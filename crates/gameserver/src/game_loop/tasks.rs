@@ -97,6 +97,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::StatPump { object_id } => {
                 crate::game_loop::stats::stat_pump::run(world, object_id);
             }
+            ScheduledTask::SendItemScore { object_id } => {
+                crate::game_loop::character::combat_power::send_now(world, object_id);
+            }
             ScheduledTask::CallSkillCast {
                 caster,
                 target,

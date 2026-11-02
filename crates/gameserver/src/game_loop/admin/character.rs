@@ -474,6 +474,9 @@ pub(super) fn admin_set_enchant(
     };
     let changes = inventory::modified_changes(world, target, &[item_oid]);
     inventory::send_inventory_update(world, target, changes);
+    // Java unequips and re-equips the piece around the change, which moves
+    // its Combat Power; the delayed pump picks the new enchant up.
+    crate::game_loop::stats::stat_pump::request(world, target);
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
     helpers::send_message(world, client_id, &format!("Enchant set to +{value}."));
 }

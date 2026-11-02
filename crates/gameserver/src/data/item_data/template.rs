@@ -214,6 +214,9 @@ pub struct ItemTemplate {
     /// `<set name="enchant_limit">` (Java `_enchantLimit`, 0 = no limit) — the
     /// cap an enchant scroll may not push past.
     pub enchant_limit: i32,
+    /// `<set name="gearScore">` (Java `_gearScore`, default 0) — the Combat
+    /// Power the item adds when worn, on top of its enchant's.
+    pub gear_score: i32,
     /// `<set name="is_magic_weapon">` (Java `Weapon._isMagicWeapon`; false for
     /// non-weapons) — splits the fighter/mage enchant rate groups.
     pub is_magic_weapon: bool,

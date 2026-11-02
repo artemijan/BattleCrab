@@ -124,6 +124,7 @@ fn items_tests_template() -> crate::data::item_data::template::ItemTemplate {
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
     }
 }

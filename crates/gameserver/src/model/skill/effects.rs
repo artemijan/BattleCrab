@@ -583,6 +583,20 @@ pub enum SkillEffect {
         min: i32,
         max: i32,
     },
+    /// `TriggerSkillByCombatPower` — `TriggerSkillByStat` over the player's
+    /// Combat Power total: in `min..=max` it casts `skill` (id, level,
+    /// sub-level) on the player unless that level is already up; the
+    /// carrier's exit removes `skill`.
+    TriggerSkillByCombatPower {
+        skill: (i32, i32, i32),
+        min: i32,
+        max: i32,
+    },
+    /// `CombatPower` (`mode="DIFF"`) — adds `amount` to the player's skill
+    /// Combat Power while started.
+    CombatPower {
+        amount: i32,
+    },
     /// `TriggerSkillByMaxHp` — max HP in `from..=to` casts `skill` on the
     /// bearer unless it is up; outside it, removes it.
     TriggerSkillByMaxHp {

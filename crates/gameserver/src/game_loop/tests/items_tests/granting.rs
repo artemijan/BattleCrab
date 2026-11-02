@@ -76,6 +76,7 @@ fn extractable_pack_item_unpacks_into_its_contents() {
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
     });
     for item_id in [15230, 15270] {
@@ -123,6 +124,7 @@ fn extractable_pack_item_unpacks_into_its_contents() {
             etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
             enchant_enabled: false,
             enchant_limit: 0,
+            gear_score: 0,
             is_magic_weapon: false,
         });
     }
@@ -229,6 +231,7 @@ fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
         etc_item_type: item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
     });
     world.data.item_data.insert_for_test(ItemTemplate {
@@ -275,6 +278,7 @@ fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
         etc_item_type: item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
     });
     {
@@ -404,6 +408,7 @@ fn extractable_pack_item_blocked_when_inventory_is_over_80_percent() {
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
     });
 
@@ -509,6 +514,7 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
     });
     world.data.item_data.insert_for_test(ItemTemplate {
@@ -555,6 +561,7 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
     });
     {
@@ -690,6 +697,7 @@ fn item_skill_give_item_random_grants_one_weighted_group() {
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
     });
     world.data.item_data.insert_for_test(ItemTemplate {
@@ -736,6 +744,7 @@ fn item_skill_give_item_random_grants_one_weighted_group() {
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
     });
     {
@@ -841,6 +850,7 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
     });
     world.data.item_data.insert_for_test(ItemTemplate {
@@ -887,6 +897,7 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
     });
     {

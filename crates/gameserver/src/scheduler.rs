@@ -434,6 +434,10 @@ pub enum ScheduledTask {
     StatPump {
         object_id: i32,
     },
+    /// `Player._sendItemScoreTask` firing: the coalesced `ExItemScore`.
+    SendItemScore {
+        object_id: i32,
+    },
     /// A `CallSkill` whose called skill has a `hitTime`: the trigger cast that
     /// lands once it has played out (`ThreadPool.schedule(() ->
     /// SkillCaster.triggerCast(...), hitTime)`).

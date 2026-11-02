@@ -413,52 +413,6 @@ pub const RECORDED_OUT_OF_SCOPE: &[(i32, &str)] = &[
     // time, with the right per-corpse messages. Gating the cast on it too
     // would double every one of them.
     (42, "OpSweeper: Sweeper — enforced at apply time instead"),
-    // `TriggerSkillByCombatPower` reads the Combat Power score, a milestone of
-    // its own (PLAN_ESSENCE E7).
-    (
-        45432,
-        "TriggerSkillByCombatPower: Saint's Burst: Shining Wave — waits on Combat Power",
-    ),
-    (
-        87119,
-        "TriggerSkillByCombatPower: Music Mastery — waits on Combat Power",
-    ),
-    (
-        87124,
-        "TriggerSkillByCombatPower: Dance Mastery — waits on Combat Power",
-    ),
-    (
-        87883,
-        "TriggerSkillByCombatPower: Destiny — waits on Combat Power",
-    ),
-    (
-        88040,
-        "TriggerSkillByCombatPower: Templar's Power — waits on Combat Power",
-    ),
-    (
-        88044,
-        "TriggerSkillByCombatPower: Templar's Power — waits on Combat Power",
-    ),
-    (
-        88247,
-        "TriggerSkillByCombatPower: Unicorn's Friendship — waits on Combat Power",
-    ),
-    (
-        88574,
-        "TriggerSkillByCombatPower: Strong Vine Robes — waits on Combat Power",
-    ),
-    (
-        88598,
-        "TriggerSkillByCombatPower: Eternal Bloom — waits on Combat Power",
-    ),
-    (
-        88605,
-        "TriggerSkillByCombatPower: Dagger and Rose — waits on Combat Power",
-    ),
-    (
-        89180,
-        "TriggerSkillByCombatPower: Fundamental Teaching — waits on Combat Power",
-    ),
     // `ElixirUsageLimit` — its only reader is `ExSetStatusBonus`, the stat
     // points (E9).
     (

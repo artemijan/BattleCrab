@@ -401,6 +401,10 @@ fn make_template(
             .get("enchant_limit")
             .and_then(|v| v.parse().ok())
             .unwrap_or(0),
+        gear_score: attrs
+            .get("gearScore")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0),
         is_magic_weapon: kind == ItemKind::Weapon
             && attrs
                 .get("is_magic_weapon")

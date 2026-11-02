@@ -83,3 +83,18 @@ pub fn relation_changed(
     w.write_u8(pvp_flag);
     w.into_bytes()
 }
+
+/// Port of `serverpackets/ExItemScore` — the Combat Power total, then its
+/// item, relic, relic collection, Aden Lab, ensoul and bless parts. Relics,
+/// the Aden Lab and blessing are not ported, so those parts are 0.
+pub fn ex_item_score(total: i32, item: i32, ensoul: i32) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_ITEM_SCORE);
+    w.write_i32(total);
+    w.write_i32(item);
+    w.write_i32(0);
+    w.write_i32(0);
+    w.write_i32(0);
+    w.write_i32(ensoul);
+    w.write_i32(0);
+    w.into_bytes()
+}

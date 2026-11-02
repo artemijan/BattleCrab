@@ -60,6 +60,7 @@ fn equip_click_during_cast_is_deferred_to_cast_end() {
             etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
             enchant_enabled: false,
             enchant_limit: 0,
+            gear_score: 0,
             is_magic_weapon: false,
         });
     {
@@ -168,6 +169,7 @@ fn equip_swap_resends_ex_user_info_equip_slot_with_correct_slots() {
                 etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
                 enchant_enabled: false,
                 enchant_limit: 0,
+                gear_score: 0,
                 is_magic_weapon: false,
             });
     }
@@ -315,6 +317,7 @@ fn destroying_an_equipped_quest_item_repaints_the_paperdoll() {
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
     });
     {
@@ -422,6 +425,7 @@ fn equipping_gear_updates_combat_stats() {
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
     };
     // Weapon P.Atk 500 (well above the class base of 100, so equip must raise
@@ -622,6 +626,7 @@ fn enchanting_gear_raises_attack_and_defence() {
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: true,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
     };
 
@@ -776,6 +781,7 @@ fn equipping_gear_updates_max_hp_mp() {
         etc_item_type: crate::data::item_data::kinds::EtcItemType::Other,
         enchant_enabled: false,
         enchant_limit: 0,
+        gear_score: 0,
         is_magic_weapon: false,
     });
     world.data.item_data.set_item_stats_for_test(
