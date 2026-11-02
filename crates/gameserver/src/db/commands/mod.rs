@@ -761,6 +761,9 @@ pub(crate) async fn run(
             }
             DbCommand::ResetRecommends => characters::reset_recommends(&db).await,
             DbCommand::ResetWorldChatPoints => characters::reset_world_chat_points(&db).await,
+            DbCommand::DeleteCharVarForAll { var } => {
+                characters::delete_char_var_for_all(&db, var).await
+            }
             DbCommand::ResetVitality { weekly } => characters::reset_vitality(&db, weekly).await,
             DbCommand::RepairCharacter { char_name } => {
                 characters::repair_character(&db, char_name).await

@@ -373,6 +373,15 @@ pub(super) async fn reset_world_chat_points(db: &DatabaseConnection) {
     );
 }
 
+pub(super) async fn delete_char_var_for_all(db: &DatabaseConnection, var: String) {
+    warn_err(
+        entity::character_variables::Entity::delete_many()
+            .filter(entity::character_variables::Column::Var.eq(var))
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn reset_vitality(db: &DatabaseConnection, weekly: bool) {
     // Java `resetVitalityDaily`/`resetVitalityWeekly` — both the
     // `characters` and `character_subclasses` rows. `MAX/4` is added

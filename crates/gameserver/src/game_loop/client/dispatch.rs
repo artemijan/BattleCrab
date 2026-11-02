@@ -973,6 +973,17 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::REQUEST_EX_PLEDGE_V3_SET_ANNOUNCE => {
             crate::game_loop::clans::pledge_v3::handle_set_announce(world, client_id, ex_body)
         }
+        exop::REQUEST_EX_PLEDGE_DONATION_INFO => {
+            crate::game_loop::clans::pledge_donation::handle_donation_info(world, client_id)
+        }
+        exop::REQUEST_EX_PLEDGE_DONATION_REQUEST => {
+            crate::game_loop::clans::pledge_donation::handle_donation_request(
+                world, client_id, ex_body,
+            )
+        }
+        exop::REQUEST_EX_PLEDGE_CONTRIBUTION_LIST => {
+            crate::game_loop::clans::pledge_donation::handle_contribution_list(world, client_id)
+        }
         exop::EX_ALLIANCE_CREATE => {
             crate::game_loop::clans::alliance::handle_alliance_create(world, client_id, ex_body)
         }

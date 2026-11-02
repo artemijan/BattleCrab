@@ -28,6 +28,13 @@ pub enum MailType {
     NewsInformer = 1,
     Npc = 2,
     Birthday = 3,
+    CommissionItemReturned = 4,
+    CommissionItemSold = 5,
+    MentorNpc = 6,
+    PrimeShopGift = 7,
+    PurgeReward = 8,
+    BalokRankingReward = 9,
+    PledgeDonationCriticalSuccess = 10,
 }
 
 impl MailType {

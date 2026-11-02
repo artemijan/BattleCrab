@@ -31,6 +31,53 @@ pub(crate) use store::{
     char_id_by_name, char_name_by_id, delete_message, on_character_created, on_character_deleted,
     on_loaded, persist_attachments, persist_flags, persist_message,
 };
+/// `MailManager.sendMessage` of a system mail with one item attached (`new
+/// Message(receiver, subject, text, type)`, then `createAttachments()` and
+/// `addItem`): stored and persisted at once. An online receiver gets the
+/// chime and the badge; an offline one finds the mail waiting at login,
+/// which [`on_enter_world`] sends then. `false` when object ids run out.
+pub(crate) fn send_system_mail_with_item(
+    world: &mut World,
+    receiver: i32,
+    subject: String,
+    text: String,
+    mail_type: crate::model::mail::MailType,
+    (item_id, count): (i32, i64),
+) -> bool {
+    let Some(message_id) = world.alloc_object_id() else {
+        return false;
+    };
+    let mut msg = crate::model::mail::Message::new_system_mail(
+        message_id,
+        receiver,
+        subject,
+        text,
+        mail_type,
+        commons::util::now_millis(),
+    );
+    msg.has_attachments = true;
+    world.mail.insert(msg);
+    let Some(object_id) = world.alloc_object_id() else {
+        return false;
+    };
+    let catalog = &world.data.item_data;
+    world
+        .mail
+        .attachments
+        .entry(message_id)
+        .or_default()
+        .insert_instance(catalog, object_id, item_id, count, 0, -1);
+    persist_message(world, message_id);
+    persist_attachments(world, message_id);
+    send_to_player(
+        world,
+        receiver,
+        server_packets::ex_notice_post_arrived(true),
+    );
+    send_unread_count(world, receiver);
+    true
+}
+
 // ---------------------------------------------------------------------------
 // Small helpers
 // ---------------------------------------------------------------------------

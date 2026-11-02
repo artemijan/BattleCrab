@@ -103,6 +103,9 @@ pub const WORLD_CHAT_USED: &str = "WORLD_CHAT_USED";
 pub const CLAIMED_CLAN_REWARDS: &str = "CLAIMED_CLAN_REWARDS";
 /// `Player.getClanDonationPoints()`'s variable (3 when unset).
 pub const CLAN_DONATION_POINTS: &str = "CLAN_DONATION_POINTS";
+/// `Player.getClanJoinTime()`'s variable: when the character last joined a
+/// clan through the recruitment board (epoch ms).
+pub const CLAN_JOIN_TIME: &str = "CLAN_JOIN_TIME";
 
 /// `PlayerVariables.LAST_PLEDGE_REPUTATION_LEVEL`: the highest level that
 /// already paid its clan reputation.

@@ -863,6 +863,13 @@ pub enum DbCommand {
     /// Harmless there and here: the online half runs straight after and writes
     /// the same 0 into memory.
     ResetWorldChatPoints,
+    /// Every character's `var` row (Java `resetClanDonationPoints`'s
+    /// offline DELETE). Java filters on `characters.online = 0`, a column the
+    /// port does not keep; an online character's variables live in memory
+    /// and the autosave writes them back, so dropping their row too is safe.
+    DeleteCharVarForAll {
+        var: String,
+    },
     /// The offline-population vitality refill (Java `DailyTaskManager
     /// .resetVitalityDaily`/`resetVitalityWeekly`, G33): `weekly` sets the pool
     /// to max, otherwise adds `MAX/4`. Online players are refilled in memory on

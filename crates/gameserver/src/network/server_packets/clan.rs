@@ -761,6 +761,40 @@ pub fn ex_pledge_donation_info(points: i32, accepted: bool) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// Port of `serverpackets/pledgedonation/ExPledgeDonationRequest`: the type,
+/// the outcome, fixed filler, and the points left.
+pub fn ex_pledge_donation_request(success: bool, kind: i32, points: i32) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_PLEDGE_DONATION_REQUEST);
+    w.write_u8(kind as u8);
+    w.write_i32(i32::from(success));
+    w.write_i16(0);
+    w.write_i32(3);
+    w.write_i32(14);
+    w.write_i64(0);
+    w.write_i16(0);
+    w.write_i32(points);
+    w.into_bytes()
+}
+
+/// One member of `ExPledgeContributionList`.
+pub struct PledgeContributionRow {
+    pub name: String,
+    pub weekly: i32,
+    pub total: i32,
+}
+
+/// Port of `serverpackets/pledgedonation/ExPledgeContributionList`.
+pub fn ex_pledge_contribution_list(rows: &[PledgeContributionRow]) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_PLEDGE_CONTRIBUTION_LIST);
+    w.write_i32(rows.len() as i32);
+    for row in rows {
+        w.write_sized_string(&row.name);
+        w.write_i32(row.weekly);
+        w.write_i32(row.total);
+    }
+    w.into_bytes()
+}
+
 /// Port of `serverpackets/pledgeV3/ExPledgeV3Info`: the clan exp, its rank,
 /// the announcement and whether it shows at login.
 pub fn ex_pledge_v3_info(points: i32, rank: i32, announce: &str, show_on_enter: bool) -> Vec<u8> {

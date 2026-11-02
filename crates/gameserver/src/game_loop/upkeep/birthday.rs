@@ -25,7 +25,7 @@
 //! given its gift on the 28th in non-leap years.
 
 use crate::db::{BirthdayDay, BirthdayMatch, DbCommand};
-use crate::model::mail::{MailType, Message};
+use crate::model::mail::MailType;
 use crate::world::World;
 
 /// `CharacterBirthday.onDailyReset` — ask the DB for the birthdays of
@@ -107,41 +107,14 @@ fn send_gift(world: &mut World, char_id: i32, name: &str, age: i32) -> bool {
         .alt_birthday_mail_text
         .replace("$c1", name)
         .replace("$s1", &age.to_string());
-    let Some(message_id) = world.alloc_object_id() else {
-        return false;
-    };
-    let mut msg = Message::new_system_mail(
-        message_id,
+    crate::game_loop::mail::send_system_mail_with_item(
+        world,
         char_id,
         subject,
         text,
         MailType::Birthday,
-        commons::util::now_millis(),
-    );
-    // Java always attaches: `createAttachments()` then `addItem`.
-    msg.has_attachments = true;
-    world.mail.insert(msg);
-    let Some(object_id) = world.alloc_object_id() else {
-        return false;
-    };
-    let catalog = &world.data.item_data;
-    world
-        .mail
-        .attachments
-        .entry(message_id)
-        .or_default()
-        .insert_instance(catalog, object_id, gift_id, 1, 0, -1);
-    crate::game_loop::mail::persist_message(world, message_id);
-    crate::game_loop::mail::persist_attachments(world, message_id);
-    // An online recipient gets the chime and the badge; an offline one finds
-    // the mail waiting at login, which `mail::on_enter_world` sends then.
-    crate::game_loop::helpers::send_to_player(
-        world,
-        char_id,
-        crate::network::server_packets::ex_notice_post_arrived(true),
-    );
-    crate::game_loop::mail::send_unread_count(world, char_id);
-    true
+        (gift_id, 1),
+    )
 }
 
 #[cfg(test)]

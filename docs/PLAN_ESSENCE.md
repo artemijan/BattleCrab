@@ -1310,6 +1310,32 @@ Port from Essence Java; the `interlude` branch is only a hint.
     `ExAllianceCreateResult(0)` (0xFE:0x3C6). `createAlly` answers 1, also
     for the village master's bypass.
   - New `PacketReader::read_sized_string`.
+- Done (clan donations):
+  - `RequestExPledgeDonationInfo` (0xD0:0x1F5) answers
+    `ExPledgeDonationInfo` with the points left (`CLAN_DONATION_POINTS`, 3
+    when unset) and whether a day has passed since `CLAN_JOIN_TIME`. The
+    recruitment board's two join paths stamp that time. Accepting an
+    applicant stamps the accepting player, as Java does.
+  - `RequestExPledgeDonationRequest` (0x1F6): 100 000 adena for 50 clan exp,
+    or 100/500 L-Coins for as much exp and as many honor coins
+    (`setHonorCoins` sends `ExPledgeCoinInfo`). A failed payment answers
+    `ExPledgeDonationRequest` (0xFE:0x2B2) with failure, and then Java's tail
+    still runs: a point spent, the critical roll, the item list, success
+    and the info. Nothing checks that a point is left.
+  - The critical roll (5 in 100, L-Coin donations): 200/1000 more honor
+    coins, and every member, offline ones too, gets a
+    `PLEDGE_DONATION_CRITICAL_SUCCESS` mail with 1/5 Honor Coin Pouches
+    (95672). `MailType` now lists Essence's types through that one. The
+    birthday gift and this mail share `mail::send_system_mail_with_item`.
+  - `RequestExPledgeContributionList` (0x1F7) answers
+    `ExPledgeContributionList` (0xFE:0x2B3) with the members who have
+    contributed, weekly then all-time. Login sends it with every member, as
+    `EnterWorld.notifyClanMembers` does.
+  - The daily reset, after the clan bonus, drops every clan's
+    `CONTRIBUTION_WEEKLY_*` (daily, despite the name) and everyone's
+    `CLAN_DONATION_POINTS`. Java's DELETE skips online characters through
+    `characters.online`, which the port does not keep. The port deletes
+    every row, which is safe because online variables live in memory.
 
 ### E9 — Core Essence systems (10–12 weeks)
 These are the systems EnterWorld or the client UI assume, in order:

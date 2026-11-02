@@ -151,6 +151,12 @@ pub const REQUEST_EX_PLEDGE_ENEMY_INFO_LIST: u16 = 0x1CB;
 pub const REQUEST_EX_PLEDGE_ENEMY_REGISTER: u16 = 0x1CC;
 pub const REQUEST_EX_PLEDGE_ENEMY_DELETE: u16 = 0x1CD;
 pub const REQUEST_EX_PLEDGE_V3_SET_ANNOUNCE: u16 = 0x1CF;
+/// The donation window: `RequestExPledgeDonationInfo` (empty),
+/// `RequestExPledgeDonationRequest` (`c type`) and
+/// `RequestExPledgeContributionList` (empty).
+pub const REQUEST_EX_PLEDGE_DONATION_INFO: u16 = 0x1F5;
+pub const REQUEST_EX_PLEDGE_DONATION_REQUEST: u16 = 0x1F6;
+pub const REQUEST_EX_PLEDGE_CONTRIBUTION_LIST: u16 = 0x1F7;
 /// `AllyCreate` (`d objectId`, sized name): Essence's alliance window.
 pub const EX_ALLIANCE_CREATE: u16 = 0x2D7;
 /// `RequestTryEnSoulExtraction` — take one soul crystal option back out.

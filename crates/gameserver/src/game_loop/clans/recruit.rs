@@ -620,6 +620,8 @@ pub(crate) fn handle_request_pledge_waiting_user_accept(
         return;
     }
     add_clan_member(world, clan_id, player_id, 0);
+    // Java stamps the join time on the accepting player, not the new member.
+    super::pledge_donation::set_clan_join_time(world, player, now_millis());
     remove_player_application(world, clan_id, player_id);
 }
 
@@ -808,5 +810,6 @@ pub(crate) fn handle_request_pledge_sign_in_for_open_joining_method(
         return;
     }
     add_clan_member(world, clan_id, player, 0);
+    super::pledge_donation::set_clan_join_time(world, player, now_millis());
     remove_player_application(world, clan_id, player);
 }

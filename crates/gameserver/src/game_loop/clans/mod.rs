@@ -44,6 +44,7 @@ mod crests;
 pub(crate) mod hall_auction;
 pub(crate) mod hall_function;
 mod membership;
+pub(crate) mod pledge_donation;
 pub(crate) mod pledge_v3;
 mod ranks;
 mod recruit;
@@ -651,6 +652,12 @@ pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) 
         send_to_client(world, client_id, pkt);
     }
     notify_members(world, clan_id, object_id, true);
+    // `EnterWorld.notifyClanMembers`: every member's contributions.
+    send_to_client(
+        world,
+        client_id,
+        pledge_donation::contribution_list(world, clan_id, false),
+    );
     // Clan Advent (skill 19009) — Java `ClanMaster.onPlayerLogin`.
     apply_clan_advent_on_login(world, clan_id, object_id);
     // Clan skills — Java `EnterWorld` → `clan.addSkillEffects(player)`.
