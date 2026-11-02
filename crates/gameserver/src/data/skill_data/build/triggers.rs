@@ -216,6 +216,29 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             }
             vec![skill::effects::SkillEffect::TriggerSkillWithDelay { skills, delays }]
         }
+        "TriggerSkillByHpPercent" => {
+            // `"id,id"`, each `Integer.parseInt`ed, empty pieces skipped.
+            let ids = |key: &str| -> Option<Vec<i32>> {
+                value_at(params, key, level)
+                    .unwrap_or("")
+                    .split(',')
+                    .filter(|p| !p.is_empty())
+                    .map(|p| p.parse().ok())
+                    .collect()
+            };
+            let (Some(affected_by), Some(not_affected_by)) =
+                (ids("isAffectedBySkillId"), ids("isNotAffectedBySkillId"))
+            else {
+                return Some(Vec::new());
+            };
+            vec![skill::effects::SkillEffect::TriggerSkillByHpPercent {
+                skill: (cx.int_param("skillId", 0), cx.int_param("skillLevel", 1)),
+                percent_from: cx.int_param("percentFrom", 0),
+                percent_to: cx.int_param("percentTo", 100),
+                affected_by,
+                not_affected_by,
+            }]
+        }
         "TriggerSkillByAvoid" => {
             vec![skill::effects::SkillEffect::TriggerSkillByAvoid {
                 chance: cx.int_param("chance", 100),

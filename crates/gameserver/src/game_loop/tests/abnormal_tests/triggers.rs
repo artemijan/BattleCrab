@@ -1237,3 +1237,69 @@ fn by_target_type_and_with_delay_parse_from_the_dist() {
             if skills == &vec![(87054, 1)] && delays == &vec![3000]
     )));
 }
+
+// ---------------------------------------------------------------------------
+// `TriggerSkillByHpPercent`
+// ---------------------------------------------------------------------------
+
+fn by_hp_percent(affected_by: Vec<i32>) -> SkillEffect {
+    SkillEffect::TriggerSkillByHpPercent {
+        skill: (9418, 1),
+        percent_from: 0,
+        percent_to: 60,
+        affected_by,
+        not_affected_by: Vec::new(),
+    }
+}
+
+/// Moves the caster's HP to `percent` of its max and fires the HP-change
+/// listeners, as a hit, heal or regen tick does.
+fn set_hp_percent(world: &mut World, percent: f64) {
+    let v = world.objects.get_component_mut::<Vitals>(&CASTER).unwrap();
+    v.cur_hp = v.max_hp as f64 * percent / 100.0;
+    crate::game_loop::stats::passive_skills::refresh_on_hp_change(world, CASTER);
+}
+
+/// Inside the band the skill goes up (once); leaving it takes it off.
+#[test]
+fn by_hp_percent_follows_the_band() {
+    let (mut world, _db, _l) = magic_type_world(by_hp_percent(Vec::new()));
+    set_hp_percent(&mut world, 80.0);
+    assert!(!has_buff(&world, CASTER, 9418));
+    set_hp_percent(&mut world, 50.0);
+    assert!(has_buff(&world, CASTER, 9418), "inside 0-60");
+    set_hp_percent(&mut world, 90.0);
+    assert!(!has_buff(&world, CASTER, 9418), "and off again past it");
+}
+
+/// `isAffectedBySkillId`: nothing fires until the bearer is under it.
+#[test]
+fn by_hp_percent_waits_for_its_affected_by_skill() {
+    let (mut world, _db, _l) = magic_type_world(by_hp_percent(vec![ROOT_ID]));
+    set_hp_percent(&mut world, 50.0);
+    assert!(!has_buff(&world, CASTER, 9418));
+    land(&mut world, ROOT_ID, CASTER);
+    set_hp_percent(&mut world, 40.0);
+    assert!(has_buff(&world, CASTER, 9418));
+}
+
+/// Parses off the dist: Final Fortress 291's 61-100 % entry gated on Final
+/// Frenzy's 45101.
+#[test]
+fn by_hp_percent_parses_from_the_dist() {
+    let skills = dist::skills();
+    let effects = skills
+        .get(291, 1)
+        .map(|s| s.effects.clone())
+        .unwrap_or_default();
+    assert!(effects.iter().any(|e| matches!(
+        e,
+        SkillEffect::TriggerSkillByHpPercent {
+            skill: (45102, 1),
+            percent_from: 61,
+            percent_to: 100,
+            affected_by,
+            not_affected_by,
+        } if affected_by == &vec![45101] && not_affected_by.is_empty()
+    )));
+}

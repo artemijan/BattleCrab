@@ -41,6 +41,8 @@ pub(crate) fn refresh_conditioned_passives(world: &mut World, object_id: i32) {
 /// single pass over the skill book with no allocation and no recompute.
 pub(crate) fn refresh_on_hp_change(world: &mut World, object_id: i32) {
     use crate::model::skill::effects::SkillEffect;
+    // The same paths are Java's `ON_CREATURE_HP_CHANGE` notifications.
+    crate::game_loop::skills::effects::fire_hp_change_triggers(world, object_id);
     let carries = world
         .objects
         .get_component::<SkillBook>(&object_id)

@@ -476,6 +476,18 @@ pub enum SkillEffect {
         skills: Vec<(i32, i32)>,
         delays: Vec<i32>,
     },
+    /// `TriggerSkillByHpPercent` — on every HP change of the bearer
+    /// (`OnCreatureHpChange`): inside `percent_from..=percent_to` it casts
+    /// `skill` on itself unless that is already up, outside it removes it.
+    /// `affected_by` / `not_affected_by` are the `isAffectedBySkillId` /
+    /// `isNotAffectedBySkillId` gates.
+    TriggerSkillByHpPercent {
+        skill: (i32, i32),
+        percent_from: i32,
+        percent_to: i32,
+        affected_by: Vec<i32>,
+        not_affected_by: Vec<i32>,
+    },
     /// `TriggerSkillByAvoid` — fires when the bearer dodges an auto-attack
     /// (`OnCreatureAttackAvoid`). The target handler runs from the bearer's
     /// side with the attacker as the selection, and the *attacker* casts.

@@ -174,6 +174,7 @@ pub(crate) fn apply_continuous_effects(
             | SkillEffect::TriggerSkillBySkillDamage { .. }
             | SkillEffect::TriggerSkillByKill { .. }
             | SkillEffect::TriggerSkillByAvoid { .. }
+            | SkillEffect::TriggerSkillByHpPercent { .. }
         )
     });
     if buff_effects.is_empty() && !has_periodic && !has_iconless_buff && !has_state_flag {

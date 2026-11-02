@@ -706,6 +706,15 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
   `CallSkill` timer at the running total of its delays. As in Java, one delay
   applies to every skill, a malformed list fails the effect, and a delay list
   shorter than the skill list stops early.
+- Done (`TriggerSkillByHpPercent`): hears the player HP changes through
+  `refresh_on_hp_change` (hits, heals, HP restores, regen), after a cheap
+  check that skips anyone not carrying the effect. Inside the band it casts
+  the skill on the bearer unless it is already up; outside, it removes it.
+  Parity gap: Java checks `isAffectedBySkillId` / `isNotAffectedBySkillId`
+  once, at `onStart`, but passives here have no start event, so the gates are
+  checked on every change (keeping Java's typo that loops the affected list).
+  `TriggerSkillByMaxHp` (one carrier, Grand Khavatari 45409) is still open for
+  the same reason: Java checks it once, 100 ms after the passive starts.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,
