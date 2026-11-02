@@ -225,6 +225,26 @@ pub trait QuestScript: Send + Sync {
     fn on_player_bypass(&self, ctx: &mut QuestCtx, command: &str) {
         let _ = (ctx, command);
     }
+    /// `ON_PLAYER_QUEST_ACCEPT` (global): the player just started `quest_id`
+    /// (`QuestState.startQuest`), any quest. `ctx.npc` is 0.
+    fn on_quest_accept(&self, ctx: &mut QuestCtx, quest_id: i32) {
+        let _ = (ctx, quest_id);
+    }
+    /// `ON_PLAYER_PROFESSION_CHANGE` (global): the player's class changed.
+    /// `ctx.npc` is 0.
+    fn on_profession_change(&self, ctx: &mut QuestCtx) {
+        let _ = ctx;
+    }
+    /// Items whose arrival in the inventory fires [`Self::on_item_add`]
+    /// (`ON_PLAYER_ITEM_ADD` registered on the item template).
+    fn item_add_ids(&self) -> &[i32] {
+        &[]
+    }
+    /// `ON_PLAYER_ITEM_ADD`: one of [`Self::item_add_ids`] was added to the
+    /// player's inventory. `ctx.npc` is 0.
+    fn on_item_add(&self, ctx: &mut QuestCtx, item_id: i32) {
+        let _ = (ctx, item_id);
+    }
     /// `onQuestAborted(player)`: the quest window's cancel button dropped
     /// this quest (`RequestExQuestCancel`). `ctx.npc` is 0.
     fn on_quest_aborted(&self, ctx: &mut QuestCtx) {

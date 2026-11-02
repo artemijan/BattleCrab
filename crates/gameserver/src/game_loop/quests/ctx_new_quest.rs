@@ -24,6 +24,11 @@ impl QuestCtx<'_> {
         self.send(server_packets::ex_quest_dialog(quest_id, dialog_type));
     }
 
+    /// `player.sendPacket(ExClassChangeSetAlarm.STATIC_PACKET)`.
+    pub fn send_class_change_alarm(&self) {
+        self.send(server_packets::ex_class_change_set_alarm());
+    }
+
     /// `sendAcceptDialog`: the accept dialog, 2 s later.
     pub fn send_accept_dialog(&mut self) {
         if !self.simulated {

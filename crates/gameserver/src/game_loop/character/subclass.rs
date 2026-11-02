@@ -477,6 +477,8 @@ pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) ->
     // back rather than silently vanishing for every clan member who changes
     // profession.
     clan_skills::reapply_clan_advent_on_profession_change(world, player_oid);
+    // The rest of `ON_PLAYER_PROFESSION_CHANGE`: the quest listeners.
+    crate::game_loop::quests::dispatch::notify_profession_change(world, player_oid);
 
     // The class-change flash, to everyone nearby including the player.
     if let Some(pos) = maybe_position(world, player_oid)

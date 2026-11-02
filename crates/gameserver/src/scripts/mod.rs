@@ -52,6 +52,7 @@ mod plains_of_dion;
 pub mod primeval_isle;
 mod pytan;
 pub mod quest_common;
+pub(crate) mod race_quests;
 pub(crate) mod sin_eater;
 mod teleport_to_race_track;
 pub mod teleport_with_charm;
@@ -68,7 +69,7 @@ use crate::game_loop::quests::{QuestRegistry, QuestScript};
 /// Java's `ScriptEngineManager.executeScriptList()` + the `Quest`
 /// constructor self-registration, collapsed into one boot-time list.
 pub fn build_registry() -> QuestRegistry {
-    let scripts: Vec<Arc<dyn QuestScript>> = vec![
+    let mut scripts: Vec<Arc<dyn QuestScript>> = vec![
         Arc::new(alliance_master::AllianceMaster),
         Arc::new(clan_master::ClanMaster),
         Arc::new(newbie_guide::NewbieGuide),
@@ -141,5 +142,11 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(misc_npcs::SymbolMaker),
         Arc::new(misc_npcs::RandomWalkingGuards),
     ];
+    // The Essence race lines, Q10001–Q10164.
+    scripts.extend(
+        race_quests::all()
+            .into_iter()
+            .map(|q| Arc::new(q) as Arc<dyn QuestScript>),
+    );
     QuestRegistry::new(scripts)
 }

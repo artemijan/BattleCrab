@@ -740,6 +740,41 @@ pub(crate) fn notify_creature_death(world: &mut World, npc_oid: i32, npc_id: i32
     }
 }
 
+/// `ON_PLAYER_QUEST_ACCEPT`, from `QuestState.startQuest`. Java notifies
+/// asynchronously; here it runs right after the start's own packets.
+pub(crate) fn notify_quest_accept(world: &mut World, player: i32, quest_id: i32) {
+    let client_id = helpers::client_for_player(world, player).unwrap_or(0);
+    let registry = world.quests.clone();
+    for script in registry.global_event_quests() {
+        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
+        script.on_quest_accept(&mut ctx, quest_id);
+    }
+}
+
+/// `ON_PLAYER_PROFESSION_CHANGE` (`Player.setClassTemplate`).
+pub(crate) fn notify_profession_change(world: &mut World, player: i32) {
+    let client_id = helpers::client_for_player(world, player).unwrap_or(0);
+    let registry = world.quests.clone();
+    for script in registry.global_event_quests() {
+        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
+        script.on_profession_change(&mut ctx);
+    }
+}
+
+/// `ON_PLAYER_ITEM_ADD` on the item's template (`PlayerInventory.addItem`).
+pub(crate) fn notify_item_add(world: &mut World, player: i32, item_id: i32) {
+    let registry = world.quests.clone();
+    let scripts = registry.item_add_quests(item_id);
+    if scripts.is_empty() {
+        return;
+    }
+    let client_id = helpers::client_for_player(world, player).unwrap_or(0);
+    for script in scripts {
+        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
+        script.on_item_add(&mut ctx, item_id);
+    }
+}
+
 /// `ON_PLAYER_LEVEL_CHANGED` (`PlayerStat.addLevel`, either direction).
 pub(crate) fn notify_level_changed(world: &mut World, player: i32, old_level: i32, new_level: i32) {
     let client_id = helpers::client_for_player(world, player).unwrap_or(0);

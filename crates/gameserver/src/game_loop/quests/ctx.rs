@@ -343,6 +343,9 @@ impl<'w> QuestCtx<'w> {
         self.play_sound(quest_sounds::ACCEPT);
         let list = super::new_quest::quest_acceptable_list(self.world, self.player);
         self.send(list);
+        if !self.simulated {
+            super::dispatch::notify_quest_accept(self.world, self.player, self.quest_id());
+        }
     }
 
     /// `QuestState.exitQuest(repeatable, playExitQuest)`: destroy the

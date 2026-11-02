@@ -5,6 +5,7 @@ mod alliance_master;
 mod engine;
 mod fishing;
 mod new_quest;
+mod race_quests;
 mod shops;
 mod tutorial;
 

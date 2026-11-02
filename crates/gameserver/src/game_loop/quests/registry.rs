@@ -23,6 +23,7 @@ pub struct QuestRegistry {
     exit_zone: HashMap<i32, Vec<usize>>,
     creature_death: HashMap<i32, Vec<usize>>,
     first_talk: HashMap<i32, Vec<usize>>,
+    item_add: HashMap<i32, Vec<usize>>,
     /// Scripts with `handles_global_events()` (login / tutorial-mark /
     /// item-pickup listeners).
     global_events: Vec<usize>,
@@ -47,6 +48,7 @@ impl QuestRegistry {
         // Java notifies every `ON_NPC_FIRST_TALK` listener; each shows its own
         // page.
         let mut first_talk: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut item_add: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut global_events: Vec<usize> = Vec::new();
         for (idx, s) in scripts.iter().enumerate() {
             by_name.insert(s.name(), idx);
@@ -95,6 +97,9 @@ impl QuestRegistry {
             for &id in s.first_talk_npcs() {
                 first_talk.entry(id).or_default().push(idx);
             }
+            for &id in s.item_add_ids() {
+                item_add.entry(id).or_default().push(idx);
+            }
         }
         Self {
             scripts,
@@ -113,6 +118,7 @@ impl QuestRegistry {
             creature_death,
             spell_finished,
             first_talk,
+            item_add,
             global_events,
         }
     }
@@ -154,6 +160,14 @@ impl QuestRegistry {
     pub fn first_talk_quests(&self, npc_id: i32) -> Vec<Arc<dyn QuestScript>> {
         self.first_talk
             .get(&npc_id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Scripts listening for `item_id` arriving in an inventory.
+    pub fn item_add_quests(&self, item_id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.item_add
+            .get(&item_id)
             .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
             .unwrap_or_default()
     }

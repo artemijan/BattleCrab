@@ -1535,8 +1535,50 @@ These are the systems EnterWorld or the client UI assume, in order:
        NewbieGuide's shot reward still looks for its state, as in Java, and
        never finds it.
      - Not ported: the `isPrisoner` refusal on the teleport button (the
-       prison is E10), and the `ON_PLAYER_QUEST_ACCEPT` / `ABORT` /
-       `COMPLETE` events (no listeners).
+       prison is E10), and the `ON_PLAYER_QUEST_ABORT` / `COMPLETE` events
+       (no listeners).
+   - Done (race lines):
+     - Q10001–Q10164 are registered. The 164 Java scripts are copies of a few
+       shapes, so they are one `RaceQuest` type (`scripts/race_quests`) and a
+       table with one entry per script. The table was extracted from the Java
+       sources, and every group of identical sources gets identical settings.
+     - The settings, each copying a Java variation:
+       - `ACCEPT`: plain, teleporting straight away, paying the reward
+         (Q10139), or giving shots (Q10128, Q10129, Q10159).
+       - `TELEPORT`: the standard three trips; without the arrival DONE
+         (Q10148, Q10149); or starting the quest with no check and only
+         teleporting (Q10115).
+       - `COMPLETE`: exit, then the reward. Then the class change alarm for
+         a first-class-group class (with a voice in Q10162). Then the next
+         quest's dialog: inside the DONE branch; on every `COMPLETE` with a
+         state; the first startable of two (Q10023, Q10036, Q10037,
+         Q10038); or by sex (Q10127). Q10130 offers its next quest with the
+         START dialog.
+       - First talk: the talk goal (the opening quests), the START/END
+         dialogs (with or without the count 0 test), or Q10164's offer or
+         finish.
+       - Kill: the goal at once (Q10148/Q10149 also from ACT), one toward
+         it, or Q10048's collect without the shortfall test. Q10162 adds
+         the item-get sound.
+       - Login: the opening quests' voice (by class for Q10023, Q10036,
+         Q10049) or START dialog, gated on the tutorial.
+       - The 15 class transfer quests: any quest accepted finishes a started
+         one (Java's listener ignores which quest); a level change offers it;
+         at login (`SECOND_CLASS_GROUP`) and on a profession change (each
+         script's own class test, including the `(... && classId > fighter)
+         || classId > mage` precedence of Q10034, Q10047, Q10058) the goal
+         fills.
+       - Q10162 starts itself when its item 105436 arrives.
+     - New engine hooks: `on_quest_accept` (`ON_PLAYER_QUEST_ACCEPT`, fired
+       by `start_quest` after its packets), `on_profession_change` (from
+       `set_class_id`; Java also fires it as a character loads, before any
+       listener could see a quest state change), and `item_add_ids` /
+       `on_item_add` (`ON_PLAYER_ITEM_ADD`, from the inventory add choke
+       point).
+     - Next-quest dialogs name quests outside the range (Q10301, Q10510) as
+       Java does; those land in E12.
+     - Not ported: Q10164's Cognition cast, which only runs when its quest
+       and end locations match, and they never do.
 4. Essence pets: acquire, evolve, extract, types.
 5. Daily missions and mission level.
 6. Timed hunting zones.
