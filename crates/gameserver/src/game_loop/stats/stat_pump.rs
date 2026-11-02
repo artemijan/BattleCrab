@@ -24,11 +24,45 @@ pub(crate) fn request(world: &mut World, object_id: i32) {
     );
 }
 
-/// The scheduled run: clear the pending mark first, so a cast the pumps fire
-/// (which recomputes again) can request the next one.
+/// The scheduled run: refold the gated pumps while the pending mark still
+/// swallows the refold's own request, then clear it, so a cast the triggers
+/// fire (which recomputes again) can request the next one.
 pub(crate) fn run(world: &mut World, object_id: i32) {
+    refold_gated(world, object_id);
     world
         .objects
         .remove_component::<StatPumpPending>(&object_id);
     crate::game_loop::skills::effects::pump_stat_triggers(world, object_id);
+}
+
+/// Java re-runs every pump on each recompute; the port refolds only on a
+/// buff change. So a `StatAddFor*` contribution whose test moved without one
+/// (a level gained, max MP crossing its line) is refolded here, and the
+/// client hears about it only if the maps moved.
+fn refold_gated(world: &mut World, object_id: i32) {
+    use crate::model::components::skills::Buffs;
+    use crate::model::components::stats::StatModifiers;
+    let gated = world
+        .objects
+        .get_component::<Buffs>(&object_id)
+        .is_some_and(|b| {
+            b.0.iter()
+                .flat_map(|b| &b.effects)
+                .any(|e| e.gate.is_some())
+        });
+    if !gated {
+        return;
+    }
+    let maps = |world: &World| {
+        world
+            .objects
+            .get_component::<StatModifiers>(&object_id)
+            .map(|m| (m.add.clone(), m.mul.clone()))
+    };
+    let before = maps(world);
+    crate::game_loop::stats::context::with_stat_ctx(world, object_id, |ctx| ctx.rebuild());
+    if maps(world) != before {
+        crate::game_loop::skills::effects::recompute_max_vitals(world, object_id);
+        crate::game_loop::character::player_info::send_user_info(world, object_id);
+    }
 }

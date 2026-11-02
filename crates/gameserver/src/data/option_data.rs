@@ -221,6 +221,7 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, OptionEntry>) {
                                 qualifier: None,
                                 two_handed: false,
                                 hp_percent: 0,
+                                gate: None,
                             });
                         }
                     }
@@ -242,6 +243,7 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, OptionEntry>) {
                             // `PhysicalEvasion`, `CriticalRate`, `HpRegen`)
                             // appear here as plain stat rows.
                             hp_percent: 0,
+                            gate: None,
                         });
                     }
                 }

@@ -612,6 +612,7 @@ fn sharing_skill(id: i32, shared: bool, is_debuff: bool) -> Skill {
                 qualifier: None,
                 two_handed: false,
                 hp_percent: 0,
+                gate: None,
             },
         )],
         ..Default::default()

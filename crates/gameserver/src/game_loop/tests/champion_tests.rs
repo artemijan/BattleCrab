@@ -795,6 +795,7 @@ fn npc_weapon_mastery_needs_the_template_weapon() {
         qualifier: None,
         two_handed: false,
         hp_percent: 0,
+        gate: None,
     })];
     world.data.skill_data.insert_for_test(mastery);
 

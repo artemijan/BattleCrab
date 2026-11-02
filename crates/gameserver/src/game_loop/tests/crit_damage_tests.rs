@@ -259,6 +259,7 @@ fn position_qualified_stats_multiply_from_one() {
             qualifier: Some(StatQualifier::Position(Position::Back)),
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         },
     );
     assert!(

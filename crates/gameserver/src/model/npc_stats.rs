@@ -23,6 +23,10 @@ use super::stats::Stat;
 /// the player's paperdoll check. Armor-conditioned ones stay skipped: an NPC
 /// wears no armor pieces, and Java's `<using kind="Heavy">` evaluates false
 /// there too.
+///
+/// A `StatAddForLevel` gate reads the template level. The delayed
+/// `StatAddFor*` gates read stats NPCs keep no map of, so those
+/// contributions are left out.
 fn npc_passive_mods(data: &GameData, t: &crate::data::npc_data::NpcTemplate) -> StatModifiers {
     use crate::model::skill::effects::SkillEffect;
     use crate::model::skill::target::OperateType;
@@ -36,6 +40,7 @@ fn npc_passive_mods(data: &GameData, t: &crate::data::npc_data::NpcTemplate) -> 
         }
         for effect in &skill.effects {
             if let SkillEffect::StatModifier(m) = effect
+                && npc_gate_passes(t, m)
                 && m.armor_condition == 0
                 && (m.weapon_condition == 0
                     || (t.rhand != 0
@@ -139,7 +144,7 @@ pub(crate) fn npc_stat_value(
 ) -> f64 {
     let mut mods = npc_passive_mods(data, t);
     for buff in buffs.map_or(&[][..], |b| &b.0[..]) {
-        for effect in &buff.effects {
+        for effect in buff.effects.iter().filter(|e| npc_gate_passes(t, e)) {
             apply_modifier(&mut mods, effect);
         }
     }
@@ -176,7 +181,7 @@ pub(crate) fn npc_finalized_stats(
     // (buffs.0) stack on top through the same maps.
     let mut mods = npc_passive_mods(data, t);
     for buff in &buffs.0 {
-        for effect in &buff.effects {
+        for effect in buff.effects.iter().filter(|e| npc_gate_passes(t, e)) {
             apply_modifier(&mut mods, effect);
         }
     }
@@ -305,4 +310,13 @@ pub(crate) fn recompute_npc_stats_from_buffs(
     vitals.max_mp = max_mp as i32;
     vitals.cur_hp = vitals.cur_hp.min(max_hp);
     vitals.cur_mp = vitals.cur_mp.min(max_mp);
+}
+
+/// Whether an NPC folds `m`: ungated, or level-gated on its own level.
+fn npc_gate_passes(
+    t: &crate::data::npc_data::NpcTemplate,
+    m: &crate::model::skill::effects::StatModifierEffect,
+) -> bool {
+    m.gate
+        .is_none_or(|g| g == crate::model::skill::effects::PumpGate::Level(t.level))
 }

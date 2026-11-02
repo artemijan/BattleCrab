@@ -207,6 +207,7 @@ fn enlarge_abnormal_slot_raises_the_buff_cap_and_gives_it_back() {
             qualifier: None,
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         },
     )];
     boost.effect_point = 100;

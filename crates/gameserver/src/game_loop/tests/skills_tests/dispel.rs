@@ -335,6 +335,7 @@ mod dispel_by_category {
             qualifier: None,
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         })
     }
 

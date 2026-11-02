@@ -67,6 +67,7 @@ fn aoe_skill(id: i32, scope: AffectScope, object: AffectObject, range: i32) -> S
             qualifier: None,
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         })],
         ..Default::default()
     }

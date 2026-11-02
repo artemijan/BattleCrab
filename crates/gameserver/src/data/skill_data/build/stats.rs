@@ -124,6 +124,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                         qualifier: None,
                         two_handed: false,
                         hp_percent: 0,
+                        gate: None,
                     },
                 )]
             })
@@ -172,6 +173,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 qualifier: None,
                 two_handed: false,
                 hp_percent: 0,
+                gate: None,
             },
         )],
         // `MpVampiricAttack` pumps **two** values from one
@@ -647,6 +649,64 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             param("amount").unwrap_or(0.0),
             None,
         )],
+        // The `StatAddFor*` family: `mergeAdd(stat, amount)` behind the
+        // effect's own test, carried as a `PumpGate`. `ForLevel` and
+        // `ForStat` refuse any `<mode>` but DIFF, and `getEnum` throws on an
+        // unknown stat; either way the effect doesn't load.
+        "StatAddForLevel" | "StatAddForMp" | "StatAddForStat" => {
+            let diff = xml_name == "StatAddForMp"
+                || value_at(params, "mode", level).is_none_or(|m| m == "DIFF");
+            let stat_named = |key: &str| value_at(params, key, level).and_then(Stat::from_xml);
+            let gated = |stat: Stat, amount: f64, gate| {
+                skill::effects::SkillEffect::StatModifier(skill::effects::StatModifierEffect {
+                    gate: Some(gate),
+                    ..match cx.fixed_stat_mod(stat, StatModifierType::Diff, amount, None) {
+                        skill::effects::SkillEffect::StatModifier(m) => m,
+                        _ => unreachable!("fixed_stat_mod builds a StatModifier"),
+                    }
+                })
+            };
+            let list = |key: &str| -> Vec<i32> {
+                value_at(params, key, level)
+                    .map(|v| v.split(',').filter_map(|x| x.trim().parse().ok()).collect())
+                    .unwrap_or_default()
+            };
+            match xml_name.as_str() {
+                _ if !diff => Vec::new(),
+                // `<level>` and `<amount>` are parallel lists: one gated
+                // contribution per level.
+                "StatAddForLevel" => match stat_named("stat") {
+                    Some(stat) => list("level")
+                        .into_iter()
+                        .zip(list("amount"))
+                        .map(|(l, amount)| {
+                            gated(stat, f64::from(amount), skill::effects::PumpGate::Level(l))
+                        })
+                        .collect(),
+                    None => Vec::new(),
+                },
+                "StatAddForMp" => match stat_named("stat") {
+                    Some(stat) => vec![gated(
+                        stat,
+                        param("amount").unwrap_or(0.0),
+                        skill::effects::PumpGate::MaxMp(cx.int_param("mp", 0)),
+                    )],
+                    None => Vec::new(),
+                },
+                _ => match (stat_named("stat"), stat_named("addStat")) {
+                    (Some(stat), Some(add_stat)) => vec![gated(
+                        add_stat,
+                        param("amount").unwrap_or(0.0),
+                        skill::effects::PumpGate::StatRange {
+                            stat,
+                            min: cx.int_param("min", 0),
+                            max: cx.int_param("max", i32::MAX),
+                        },
+                    )],
+                    _ => Vec::new(),
+                },
+            }
+        }
         // `StatUp.pump`: `mergeAdd(STAT_<stat>, amount)` for each listed
         // stat, whatever the `<mode>`; an unknown name fails `Stat.valueOf`.
         "StatUp" => {

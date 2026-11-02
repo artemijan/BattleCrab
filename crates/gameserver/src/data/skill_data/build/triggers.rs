@@ -240,20 +240,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             }]
         }
         "TriggerSkillByStat" => {
-            use crate::model::stats::Stat;
-            // `getEnum("stat", Stat.class)` has no default; the reader below
-            // knows the dist's names only.
-            let stat = match value_at(params, "stat", level) {
-                Some("STAT_STR") => Stat::StatStr,
-                Some("STAT_DEX") => Stat::StatDex,
-                Some("STAT_CON") => Stat::StatCon,
-                Some("STAT_INT") => Stat::StatInt,
-                Some("STAT_WIT") => Stat::StatWit,
-                Some("STAT_MEN") => Stat::StatMen,
-                Some("MAX_HP") => Stat::MaxHp,
-                Some("PHYSICAL_DEFENCE") => Stat::PhysicalDefence,
-                Some("MAGICAL_DEFENCE") => Stat::MagicalDefence,
-                _ => return Some(Vec::new()),
+            // `getEnum("stat", Stat.class)` has no default.
+            let Some(stat) = value_at(params, "stat", level).and_then(Stat::from_xml) else {
+                return Some(Vec::new());
             };
             // "minimum should be a positive number" — the constructor throws.
             let min = cx.int_param("min", 1);

@@ -1174,3 +1174,272 @@ fn call_skill_needs_its_affected_by_skill() {
     advance_ticks(&mut world, 50);
     assert!(blessed(&world));
 }
+
+fn gated(s: &Skill) -> Vec<(model::stats::Stat, f64, model::skill::effects::PumpGate)> {
+    s.effects
+        .iter()
+        .filter_map(|e| match e {
+            SkillEffect::StatModifier(m) => m.gate.map(|g| (m.stat, m.amount, g)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn stat_add(world: &World, stat: model::stats::Stat) -> f64 {
+    world
+        .objects
+        .get_component::<model::components::stats::StatModifiers>(&PLAYER)
+        .unwrap()
+        .add
+        .get(&stat)
+        .copied()
+        .unwrap_or(0.0)
+}
+
+/// A passive carrying only `effect`.
+fn gated_passive(id: i32, effect: model::skill::effects::StatModifierEffect) -> Skill {
+    Skill {
+        id,
+        level: 1,
+        operate_type: model::skill::target::OperateType::Passive,
+        effects: vec![SkillEffect::StatModifier(effect)],
+        ..Default::default()
+    }
+}
+
+/// The `StatAddFor*` family parses into gated flat adds: Extended Life
+/// (45271) one per level 85–99, Mana Gain (1460) five lines from 2500 to
+/// 15000 max MP, Power of Intelligence (87016) three INT bands.
+#[test]
+fn stat_add_for_effects_parse_into_gates() {
+    use model::skill::effects::PumpGate;
+    use model::stats::Stat;
+    let life = gated(&skill(45271, 1));
+    assert_eq!(life.len(), 15);
+    assert_eq!(life[0], (Stat::MaxHp, 500.0, PumpGate::Level(85)));
+    assert_eq!(life[14], (Stat::MaxHp, 780.0, PumpGate::Level(99)));
+    let mana = gated(&skill(1460, 1));
+    assert_eq!(mana.len(), 5);
+    assert_eq!(mana[0], (Stat::AccuracyMagic, 1.0, PumpGate::MaxMp(2500)));
+    assert_eq!(mana[4], (Stat::AccuracyMagic, 5.0, PumpGate::MaxMp(15000)));
+    let int_band = |min, max| PumpGate::StatRange {
+        stat: Stat::StatInt,
+        min,
+        max,
+    };
+    assert_eq!(
+        gated(&skill(87016, 1)),
+        vec![
+            (Stat::PhysicalAttack, 200.0, int_band(65, 77)),
+            (Stat::PhysicalAttack, 1000.0, int_band(78, 90)),
+            (Stat::PhysicalAttack, 3000.0, int_band(91, i32::MAX)),
+        ]
+    );
+}
+
+/// Extended Life counts only at its listed levels, and a level change
+/// refolds it on the next stat pump with no buff change in between.
+#[test]
+fn stat_add_for_level_follows_the_level() {
+    use model::stats::Stat;
+    let (mut world, _rx) = world();
+    let life = skill(45271, 1);
+    world.data.skill_data.insert_for_test(life.clone());
+    let set_level = |world: &mut World, level| {
+        world
+            .objects
+            .get_component_mut::<Player>(&PLAYER)
+            .unwrap()
+            .level = level;
+    };
+    set_level(&mut world, 84);
+    learn_skill(&mut world, PLAYER, &life);
+    crate::game_loop::stats::passive_skills::recompute_conditioned_passives(&mut world, PLAYER);
+    assert_eq!(stat_add(&world, Stat::MaxHp), 0.0, "level 84 isn't listed");
+
+    set_level(&mut world, 86);
+    crate::game_loop::stats::stat_pump::run(&mut world, PLAYER);
+    assert_eq!(stat_add(&world, Stat::MaxHp), 520.0);
+    let max_hp = world
+        .objects
+        .get_component::<model::components::stats::Vitals>(&PLAYER)
+        .unwrap()
+        .max_hp;
+    set_level(&mut world, 87);
+    crate::game_loop::stats::stat_pump::run(&mut world, PLAYER);
+    assert_eq!(stat_add(&world, Stat::MaxHp), 540.0);
+    assert!(
+        world
+            .objects
+            .get_component::<model::components::stats::Vitals>(&PLAYER)
+            .unwrap()
+            .max_hp
+            > max_hp,
+        "the bar follows"
+    );
+}
+
+/// A `StatAddForStat` band reads the finished INT, so an INT buff that
+/// lifts it into the band turns the bonus on, and ending it turns it off.
+#[test]
+fn stat_add_for_stat_reads_the_buffed_stat() {
+    use model::skill::effects::{PumpGate, StatModifierEffect};
+    use model::stats::Stat;
+    let (mut world, _rx) = world();
+    let int_now = base_of(&world, PLAYER).int_;
+    let band = gated_passive(
+        990_001,
+        StatModifierEffect {
+            stat: Stat::PhysicalAttack,
+            amount: 200.0,
+            gate: Some(PumpGate::StatRange {
+                stat: Stat::StatInt,
+                min: int_now + 1,
+                max: i32::MAX,
+            }),
+            ..Default::default()
+        },
+    );
+    world.data.skill_data.insert_for_test(band.clone());
+    learn_skill(&mut world, PLAYER, &band);
+    crate::game_loop::stats::passive_skills::recompute_conditioned_passives(&mut world, PLAYER);
+    assert_eq!(stat_add(&world, Stat::PhysicalAttack), 0.0);
+
+    // Blessing of Light: all six base stats +1, besides its own P. Atk.
+    let blessing = skill(48933, 1);
+    let own_p_atk: f64 = blessing
+        .effects
+        .iter()
+        .filter_map(|e| match e {
+            SkillEffect::StatModifier(m)
+                if m.stat == Stat::PhysicalAttack
+                    && m.mode == model::stats::StatModifierType::Diff =>
+            {
+                Some(m.amount)
+            }
+            _ => None,
+        })
+        .sum();
+    world.data.skill_data.insert_for_test(blessing.clone());
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &blessing);
+    assert_eq!(
+        stat_add(&world, Stat::PhysicalAttack),
+        own_p_atk + 200.0,
+        "INT +1 is in the band"
+    );
+
+    crate::game_loop::skills::effects::expire_buffs_where(&mut world, PLAYER, |_, b| {
+        b.skill_id == 48933
+    });
+    assert_eq!(stat_add(&world, Stat::PhysicalAttack), 0.0);
+}
+
+/// `StatAddForMp` counts at or above its max-MP line, and the line reads the
+/// max MP the same passives raise.
+#[test]
+fn stat_add_for_mp_needs_the_max_mp() {
+    use model::skill::effects::{PumpGate, StatModifierEffect};
+    use model::stats::Stat;
+    let (mut world, _rx) = world();
+    // The fixture's bar isn't the finalizer's; settle it first.
+    crate::game_loop::skills::effects::recompute_max_vitals(&mut world, PLAYER);
+    let max_mp = world
+        .objects
+        .get_component::<model::components::stats::Vitals>(&PLAYER)
+        .unwrap()
+        .max_mp;
+    let line = |id, mp| {
+        gated_passive(
+            id,
+            StatModifierEffect {
+                stat: Stat::AccuracyMagic,
+                amount: 1.0,
+                gate: Some(PumpGate::MaxMp(mp)),
+                ..Default::default()
+            },
+        )
+    };
+    let reached = line(990_002, max_mp);
+    let missed = line(990_003, max_mp + 1);
+    for s in [&reached, &missed] {
+        world.data.skill_data.insert_for_test(s.clone());
+        learn_skill(&mut world, PLAYER, s);
+    }
+    crate::game_loop::stats::passive_skills::recompute_conditioned_passives(&mut world, PLAYER);
+    assert_eq!(
+        stat_add(&world, Stat::AccuracyMagic),
+        1.0,
+        "only the line reached"
+    );
+
+    // +1 max MP reaches the second line.
+    let mana = gated_passive(
+        990_004,
+        StatModifierEffect {
+            stat: Stat::MaxMp,
+            amount: 1.0,
+            ..Default::default()
+        },
+    );
+    world.data.skill_data.insert_for_test(mana.clone());
+    learn_skill(&mut world, PLAYER, &mana);
+    crate::game_loop::stats::passive_skills::recompute_conditioned_passives(&mut world, PLAYER);
+    assert_eq!(stat_add(&world, Stat::AccuracyMagic), 2.0);
+}
+
+/// `ReuseSkillById` cuts a running cooldown by its amount, or clears it at 0.
+#[test]
+fn reuse_skill_by_id_cuts_or_clears_the_cooldown() {
+    use model::components::skills::Reuses;
+    let (mut world, _rx) = world();
+    let target = Skill {
+        id: 990_005,
+        level: 1,
+        ..Default::default()
+    };
+    world.data.skill_data.insert_for_test(target.clone());
+    learn_skill(&mut world, PLAYER, &target);
+    let now = world.tick;
+    let mut map = std::collections::HashMap::new();
+    map.insert(
+        target.reuse_key(),
+        model::SkillReuse {
+            skill_level: 1,
+            until_tick: now + 100,
+            total_ms: 10_000,
+        },
+    );
+    world.objects.add_components(&PLAYER, Reuses(map));
+    let until = |world: &World| {
+        world
+            .objects
+            .get_component::<Reuses>(&PLAYER)
+            .unwrap()
+            .0
+            .get(&target.reuse_key())
+            .map(|r| r.until_tick)
+    };
+
+    let cut = |amount| SkillEffect::ReuseSkillById {
+        skill_id: 990_005,
+        amount,
+    };
+    let carrier = |effect| Skill {
+        id: 990_006,
+        level: 1,
+        effects: vec![effect],
+        ..Default::default()
+    };
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &carrier(cut(3_000)));
+    assert_eq!(until(&world), Some(now + 70), "10 s less 3 s");
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &carrier(cut(0)));
+    assert_eq!(until(&world), None, "cleared");
+
+    // Shadow Step: Assault (47340) carries one.
+    assert!(
+        skill(47340, 1)
+            .effects
+            .iter()
+            .any(|e| matches!(e, SkillEffect::ReuseSkillById { .. }))
+    );
+}

@@ -130,6 +130,7 @@ fn learn_and_cast_buff_skill_applies_and_expires() {
             qualifier: None,
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         })],
     });
 

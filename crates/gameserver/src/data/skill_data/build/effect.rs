@@ -51,6 +51,7 @@ impl Cx<'_> {
             qualifier: None,
             two_handed: false,
             hp_percent: self.hp_percent,
+            gate: None,
         })
     }
 

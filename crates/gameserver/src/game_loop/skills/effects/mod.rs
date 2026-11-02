@@ -926,6 +926,9 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::DispelBySkillId { skill_id, rate } => {
                 dispel_by_skill_id(world, caster_oid, target_oid, *skill_id, *rate);
             }
+            SkillEffect::ReuseSkillById { skill_id, amount } => {
+                crate::game_loop::skills::cast::reuse_skill_by_id(world, caster_oid, *skill_id, *amount);
+            }
             // `Grow` is a continuous-only pair of hooks (onStart/onExit);
             // both live on the buff apply/expire path, so the instant
             // dispatch has nothing to do for it.

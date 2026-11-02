@@ -63,6 +63,7 @@ fn install(world: &mut World, effect: SkillEffect) {
             qualifier: None,
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         })],
         60,
         OperateType::Active,
@@ -349,6 +350,7 @@ fn pump(
             qualifier: None,
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         })],
         ..Default::default()
     };

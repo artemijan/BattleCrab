@@ -69,6 +69,29 @@ pub struct StatModifierEffect {
     /// flips. Two learnable skills carry it here — **Final Frenzy (290)**
     /// (+P.Atk below 30 % HP) and **Final Fortress (291)** (+P.Def below 30 %).
     pub hp_percent: i32,
+    /// The `StatAddFor*` effects' own test, run when the contribution is
+    /// folded. `None` always counts.
+    pub gate: Option<PumpGate>,
+}
+
+/// When a `StatAddFor*` contribution counts. Java tests it in the effect's
+/// `pump`; `MaxMp` and `StatRange` are `delayPump` effects, which run after
+/// every other pump and so read the finished stats.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum PumpGate {
+    /// `StatAddForLevel`: the effected's level is exactly this one.
+    Level(i32),
+    /// `StatAddForMp`: the effected's max MP is at least this.
+    MaxMp(i32),
+    /// `StatAddForStat`: `(int) getValue(stat)` is within `min..=max`.
+    StatRange { stat: Stat, min: i32, max: i32 },
+}
+
+impl PumpGate {
+    /// A `delayPump` gate, read against the finished stats.
+    pub fn is_delayed(self) -> bool {
+        !matches!(self, Self::Level(_))
+    }
 }
 
 impl Default for StatModifierEffect {
@@ -85,6 +108,7 @@ impl Default for StatModifierEffect {
             qualifier: None,
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         }
     }
 }
@@ -1286,6 +1310,13 @@ pub enum SkillEffect {
     DispelBySkillId {
         skill_id: i32,
         rate: i32,
+    },
+    /// `ReuseSkillById` — an instant on the caster's own cooldowns: cut
+    /// `skill_id`'s running reuse by `amount` ms, or clear it when `amount`
+    /// is 0 (Shadow Step: Assault, Blade Assault, Clear Movements).
+    ReuseSkillById {
+        skill_id: i32,
+        amount: i32,
     },
     /// `handlers/effecthandlers/Grow.java` — an NPC-only pair of hooks:
     /// `onStart` swaps the collision cylinder for the template's `grown` one

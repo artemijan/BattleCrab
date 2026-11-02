@@ -828,6 +828,30 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     skill. It is the highest-level known skill whose tree entry needs a
     4-star book (a star-4 enchant item worth at least 300000 exp), and the
     new class's `learnSkills` strips those. This closes the E5 gap.
+- Done (`StatAddForLevel`, `StatAddForMp`, `StatAddForStat`,
+  `ReuseSkillById`):
+  - The three stat effects parse into flat adds with a `PumpGate`.
+    `ForLevel` makes one per listed level (Extended Life, the Aden and
+    boss weapon passives). `ForMp` is a max-MP line (Mana Gain and Higher
+    Mana Gain, Mystic Power Mastery). `ForStat` is a band on another stat
+    (Power of Intelligence, passive and A5). `ForLevel` and `ForStat`
+    refuse a non-DIFF `<mode>`, as Java's constructors do.
+  - `rebuild_modifiers` folds the ungated and level-gated adds, finalizes,
+    then folds the `delayPump` ones (`ForMp`, `ForStat`) against those
+    finished stats. That is Java's order. A passive landing beside a gated
+    one now takes the full rebuild too, since a delayed gate reads what it
+    moves.
+  - The 50 ms stat pump refolds gated carriers before clearing its mark.
+    That covers a gate flipping without a buff change, such as a level-up.
+    It sends `UserInfo` only when the maps moved.
+  - NPCs honour a level gate against the template level and leave the
+    delayed ones out, since they keep no modifier map to read.
+  - `Stat::from_xml` now maps every `<stat>` name these effects and
+    `TriggerSkillByStat` use; the trigger's private table is gone.
+  - `ReuseSkillById` (Shadow Step: Assault, Blade Assault, Clear Movements,
+    Impending Death Whisper, Embodiment) cuts the caster's running cooldown
+    on a known skill by `amount` ms. At 0 it clears that cooldown and any
+    `disableSkill` lock. Either way it sends `SkillCoolTime`.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

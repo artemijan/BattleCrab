@@ -211,3 +211,58 @@ pub(crate) fn disable_skill(world: &mut World, object_id: i32, skill: &Skill, de
         d.0.insert(skill.reuse_key(), until);
     }
 }
+
+/// `ReuseSkillById.instant`: the effector player's known `skill_id` has its
+/// running cooldown cut by `amount` ms (a cooldown already over is left
+/// alone), or with `amount <= 0` cleared together with any `disableSkill`
+/// lock. Either way that sends `SkillCoolTime`.
+pub(crate) fn reuse_skill_by_id(world: &mut World, effector: i32, skill_id: i32, amount: i32) {
+    use crate::model::components::skills::{DisabledSkills, Reuses, SkillBook};
+    if !world
+        .objects
+        .has_component::<crate::model::Player>(&effector)
+    {
+        return;
+    }
+    let Some(level) = world
+        .objects
+        .get_component::<SkillBook>(&effector)
+        .and_then(|b| b.0.get(&skill_id).copied())
+    else {
+        return;
+    };
+    let Some(key) = world
+        .data
+        .skill_data
+        .get(skill_id, level)
+        .map(|s| s.reuse_key())
+    else {
+        return;
+    };
+    let now = world.tick;
+    if amount > 0 {
+        let Some(reuse) = world
+            .objects
+            .get_component_mut::<Reuses>(&effector)
+            .and_then(|r| r.0.get_mut(&key))
+            .filter(|r| r.until_tick > now)
+        else {
+            return;
+        };
+        let remaining = ((reuse.until_tick - now) * 100) as i32;
+        let cut = (remaining - amount).max(0);
+        reuse.until_tick = now + ms_to_ticks(cut);
+        reuse.total_ms = cut;
+    } else {
+        if let Some(r) = world.objects.get_component_mut::<Reuses>(&effector) {
+            r.0.remove(&key);
+        }
+        if let Some(d) = world.objects.get_component_mut::<DisabledSkills>(&effector) {
+            d.0.remove(&key);
+        }
+    }
+    if let Some(reuses) = world.objects.get_component::<Reuses>(&effector) {
+        let packet = server_packets::skill_cool_time(reuses, now);
+        crate::game_loop::helpers::send_to_player(world, effector, packet);
+    }
+}

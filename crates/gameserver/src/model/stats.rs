@@ -633,17 +633,34 @@ impl Element {
 impl Stat {
     /// Java `Stat.valueOf(name)` — the datapack's `<stat>` element name.
     ///
-    /// Java's enum covers all ~200 stats; only the names actually used by a
-    /// `<stat>` element in this dist are mapped, since that is the sole caller
-    /// (`StatByMoveType`). An unmapped name yields `None` and the effect is
-    /// dropped, matching Java's own behaviour on an unknown enum constant
-    /// (`getEnum` throws and the handler is skipped with a log).
+    /// Java's enum covers all ~200 stats; only the names the dist's
+    /// `<stat>`/`<addStat>` elements use are mapped (`StatByMoveType`,
+    /// `TriggerSkillByStat` and the `StatAddFor*` family). An unmapped name
+    /// yields `None` and the effect is dropped, matching Java's own behaviour
+    /// on an unknown enum constant (`getEnum` throws and the handler is
+    /// skipped with a log).
     pub fn from_xml(name: &str) -> Option<Self> {
         Some(match name {
             "REGENERATE_HP_RATE" => Stat::RegenerateHpRate,
             "REGENERATE_MP_RATE" => Stat::RegenerateMpRate,
             "REGENERATE_CP_RATE" => Stat::RegenerateCpRate,
             "EVASION_RATE" => Stat::EvasionRate,
+            "STAT_STR" => Stat::StatStr,
+            "STAT_DEX" => Stat::StatDex,
+            "STAT_CON" => Stat::StatCon,
+            "STAT_INT" => Stat::StatInt,
+            "STAT_WIT" => Stat::StatWit,
+            "STAT_MEN" => Stat::StatMen,
+            "MAX_HP" => Stat::MaxHp,
+            "PHYSICAL_ATTACK" => Stat::PhysicalAttack,
+            "PHYSICAL_DEFENCE" => Stat::PhysicalDefence,
+            "MAGIC_ATTACK" => Stat::MagicalAttack,
+            "MAGICAL_DEFENCE" => Stat::MagicalDefence,
+            "MAGIC_CRITICAL_RATE" => Stat::MagicCriticalRate,
+            "MAGICAL_SKILL_POWER" => Stat::MagicalSkillPower,
+            "ACCURACY_MAGIC" => Stat::AccuracyMagic,
+            "WEAPON_BONUS_PHYSICAL_ATTACK" => Stat::WeaponBonusPhysicalAttack,
+            "WEAPON_BONUS_MAGIC_ATTACK" => Stat::WeaponBonusMagicAttack,
             _ => return None,
         })
     }

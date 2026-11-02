@@ -113,6 +113,10 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 None => Vec::new(),
             }
         }
+        "ReuseSkillById" => vec![skill::effects::SkillEffect::ReuseSkillById {
+            skill_id: cx.int_param("skillId", 0),
+            amount: cx.int_param("amount", 0),
+        }],
         // Java's handler only has `onStart`/`onExit`, and `applyEffects`
         // starts continuous effects only for a continuous or toggle
         // `operateType`. Its one carrier, 47657 Blade Assault, is A1 with no

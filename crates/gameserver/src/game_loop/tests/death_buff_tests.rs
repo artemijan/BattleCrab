@@ -83,6 +83,7 @@ fn death_buff_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>)
         qualifier: None,
         two_handed: false,
         hp_percent: 0,
+        gate: None,
     });
     world
         .data

@@ -87,6 +87,7 @@ fn resist_buff_pumps_a_multiplier() {
             qualifier: None,
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         })],
     );
     world.data.skill_data.insert_for_test(resist);
@@ -169,6 +170,7 @@ fn blocked_abnormal_types_cannot_land() {
                 qualifier: None,
                 two_handed: false,
                 hp_percent: 0,
+                gate: None,
             })],
         );
         s.abnormal_type = abnormal.into();
@@ -242,6 +244,7 @@ fn seed_dispel_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>
                 qualifier: None,
                 two_handed: false,
                 hp_percent: 0,
+                gate: None,
             })],
         );
         s.abnormal_type = abnormal.into();

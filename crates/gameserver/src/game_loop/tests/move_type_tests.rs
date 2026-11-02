@@ -258,6 +258,7 @@ fn move_type_effects_route_to_their_own_map() {
             qualifier: Some(model::stats::StatQualifier::MoveType(MoveType::Running)),
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         },
     );
     assert!(

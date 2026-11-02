@@ -1193,6 +1193,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
             qualifier: None,
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         })],
         ..base.clone()
     });
@@ -1254,6 +1255,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
                 qualifier: None,
                 two_handed: false,
                 hp_percent: 0,
+                gate: None,
             })
         })
         .collect(),
@@ -1329,6 +1331,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
             qualifier: None,
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         })],
         ..base.clone()
     });
@@ -1550,6 +1553,7 @@ fn test_stat_modifier_effect() -> model::skill::effects::StatModifierEffect {
         qualifier: None,
         two_handed: false,
         hp_percent: 0,
+        gate: None,
     }
 }
 fn ai_intention_test(world: &mut World, oid: i32, intention: NpcIntention) {
@@ -2454,6 +2458,7 @@ fn passive_clan_test_skill(id: i32) -> Skill {
             qualifier: None,
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         })],
     }
 }
@@ -2550,6 +2555,7 @@ fn clan_advent_test_skill() -> Skill {
             qualifier: None,
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         })],
     }
 }

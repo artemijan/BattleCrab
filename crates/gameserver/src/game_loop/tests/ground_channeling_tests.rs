@@ -477,6 +477,7 @@ fn channeled_skill(level: i32) -> Skill {
                 qualifier: None,
                 two_handed: false,
                 hp_percent: 0,
+                gate: None,
             },
         )],
         ..Default::default()

@@ -9,6 +9,7 @@ use super::components::stats::{BaseStats, CombatStats, Speeds, StatModifiers};
 use super::inventory::Inventory;
 use super::skill::BuffSlot;
 use super::skill::active_buff::ActiveBuff;
+use super::skill::effects::PumpGate;
 use super::stat_finalize::apply_modifier;
 use super::stats::Stat;
 
@@ -32,6 +33,19 @@ impl Player {
         // Passive stat-pump markers aren't real buffs — they never stack-conflict
         // or count against the caps; fold and push as before.
         if buff.passive {
+            // A gated pump needs the two-pass fold, and so does anything
+            // landing beside one: a delayed gate reads the stats it moves.
+            if buffs
+                .0
+                .iter()
+                .chain(std::iter::once(&buff))
+                .flat_map(|b| &b.effects)
+                .any(|e| e.gate.is_some())
+            {
+                buffs.0.push(buff);
+                self.rebuild_modifiers(data, base, mods, inventory, buffs, speeds, combat);
+                return true;
+            }
             for effect in &buff.effects {
                 apply_modifier(mods, effect);
             }
@@ -125,12 +139,76 @@ impl Player {
         mods.mul.clear();
         mods.by_move_type.clear();
         mods.by_position.clear();
-        for buff in &buffs.0 {
-            for effect in &buff.effects {
+        let effects = || buffs.0.iter().flat_map(|b| &b.effects);
+        for effect in effects().filter(|e| e.gate.is_none_or(|g| !g.is_delayed())) {
+            if effect
+                .gate
+                .is_none_or(|g| self.gate_passes(data, base, mods, inventory, g))
+            {
                 apply_modifier(mods, effect);
             }
         }
         base.refinalize(mods);
+        // Java's `delayPump` effects run after every other pump, so their
+        // tests read the stats the first pass finished.
+        let delayed: Vec<_> = effects()
+            .filter(|e| {
+                e.gate.is_some_and(|g| {
+                    g.is_delayed() && self.gate_passes(data, base, mods, inventory, g)
+                })
+            })
+            .copied()
+            .collect();
+        if !delayed.is_empty() {
+            for effect in &delayed {
+                apply_modifier(mods, effect);
+            }
+            base.refinalize(mods);
+        }
         self.recalculate_stats(data, base, mods, inventory, speeds, combat);
+    }
+
+    /// A `StatAddFor*` effect's own test against the stats folded so far.
+    fn gate_passes(
+        &self,
+        data: &GameData,
+        base: &BaseStats,
+        mods: &StatModifiers,
+        inventory: &Inventory,
+        gate: PumpGate,
+    ) -> bool {
+        match gate {
+            PumpGate::Level(level) => self.level == level,
+            PumpGate::MaxMp(mp) => {
+                let t = data
+                    .player_templates
+                    .get_or_base(self.class_id, self.base_class_id)
+                    .cloned()
+                    .unwrap_or_default();
+                let max_mp = super::max_vitals::calc_max_mp(
+                    data,
+                    &t,
+                    base,
+                    self.level,
+                    Some(inventory),
+                    mods,
+                );
+                max_mp as i32 >= mp
+            }
+            PumpGate::StatRange { stat, min, max } => {
+                // The base stats are finalized into `BaseStats`; any other
+                // stat reads its folded value over a zero base.
+                let value = match stat {
+                    Stat::StatStr => base.str_,
+                    Stat::StatDex => base.dex,
+                    Stat::StatCon => base.con,
+                    Stat::StatInt => base.int_,
+                    Stat::StatWit => base.wit,
+                    Stat::StatMen => base.men,
+                    _ => super::stat_finalize::finalize(mods, stat, 0.0) as i32,
+                };
+                (min..=max).contains(&value)
+            }
+        }
     }
 }

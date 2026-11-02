@@ -269,6 +269,7 @@ fn heal_effect_scales_received_healing() {
             qualifier: None,
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         })],
         false,
     ));

@@ -751,6 +751,7 @@ impl Skill {
             qualifier: None,
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         };
         self.effects
             .iter()

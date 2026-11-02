@@ -1343,6 +1343,7 @@ fn by_stat_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
             qualifier: None,
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         }),
         "DEX_UP",
     );

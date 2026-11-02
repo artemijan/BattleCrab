@@ -245,6 +245,7 @@ fn augment_options_apply_while_the_item_is_equipped() {
             qualifier: None,
             two_handed: false,
             hp_percent: 0,
+            gate: None,
         }],
         ..Default::default()
     };
