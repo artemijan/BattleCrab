@@ -64,6 +64,8 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
     // dropped by hand or the weapon's 60 s beat never re-arms again. Runs
     // before the despawn below — it reads the inventory.
     crate::game_loop::items::item_mana::on_player_leave_world(world, player_object_id);
+    // `CharSummonTable.storeGuardians`, before the variables are stored.
+    crate::game_loop::skills::guardian::store_guardians(world, player_object_id);
     // Gather everything persistence needs before despawn — components drop
     // with the entity (PLAN_ECS_STAGE2 §7 risk 3).
     if let Some(save) = build_save_data(world, player_object_id) {
@@ -431,6 +433,8 @@ pub(crate) fn store_player_now(world: &mut World, player_object_id: i32) {
     // autosave persists the row as it was at summon time and discards
     // everything the pet did this session.
     crate::game_loop::servitor::sync_pet_row(world, player_object_id);
+    // `CharSummonTable.storeGuardians`, before the variables are stored.
+    crate::game_loop::skills::guardian::store_guardians(world, player_object_id);
     if let Some(save) = build_save_data(world, player_object_id) {
         let _ = world.db.send(db::DbCommand::StorePlayer {
             save: Box::new(save),

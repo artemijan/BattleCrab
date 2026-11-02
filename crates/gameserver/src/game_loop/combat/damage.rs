@@ -1180,6 +1180,9 @@ pub(crate) fn player_receive_damage_ex(
         return;
     }
     let attacker_is_playable = !is_npc_oid(attacker_oid);
+    let attacker_is_guardian = world
+        .objects
+        .has_component::<crate::model::components::summons::Guardian>(&attacker_oid);
     // `PlayerStatus.reduceHp` wraps its whole attacker-aware block — the CP
     // absorb *and* the `C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2` line — in
     // `if ((attacker != null) && (attacker != getActiveChar()))`. Damage you
@@ -1233,7 +1236,9 @@ pub(crate) fn player_receive_damage_ex(
             return;
         }
         let mut remaining = damage;
-        if attacker_is_other && attacker_is_playable && !directly_to_hp {
+        // A guardian's blow goes to CP even when the hit would skip it.
+        if attacker_is_other && ((attacker_is_playable && !directly_to_hp) || attacker_is_guardian)
+        {
             let cp_absorb = remaining.min(pvitals.cur_cp);
             pvitals.cur_cp -= cp_absorb;
             remaining -= cp_absorb;

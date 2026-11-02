@@ -1485,6 +1485,17 @@ pub enum SkillEffect {
     /// `handlers/skill/effects/Plunder.java` — Spoil and Sweeper at once on
     /// a live monster, behind `calcMagicSuccess`. Instant.
     Plunder,
+    /// `handlers/skill/effects/SummonGuardian.java` — spawn `npc_count`
+    /// guardians beside the effected (`skills::guardian`). Instant.
+    SummonGuardian {
+        npc_id: i32,
+        npc_count: i32,
+        despawn_delay: i32,
+        single_instance: bool,
+    },
+    /// `handlers/skill/effects/UnsummonGuardiansOnExit.java` — the bearer's
+    /// guardians go when the buff ends. Continuous, exit only.
+    UnsummonGuardiansOnExit,
     /// `handlers/skill/effects/UnsummonCubic.java` — deactivate the caster's
     /// cubic `cubic_id`, or every cubic at -1.
     UnsummonCubic {

@@ -156,6 +156,20 @@ pub struct PlayerSummons(pub Vec<crate::db::SummonRow>);
 #[derive(Component, Debug, Clone, Default)]
 pub struct SummonedNpcs(pub Vec<i32>);
 
+/// Java `Guardian` — an NPC a `SummonGuardian` effect spawned (the Elemental
+/// Unicorn, the Lord Knight's Guardian). It carries its owner as
+/// [`SummonerRef`] and sits in the owner's [`SummonedNpcs`]; this marks it as
+/// the `Guardian` kind those lists are filtered by, and holds the attack
+/// task's state.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct Guardian {
+    /// `Guardian._attackTarget`: the owner's target as `thinkCombat` first
+    /// saw it. Java sets it and never reads or clears it again; while it is
+    /// set the task stops re-issuing the follow (see
+    /// `skills::guardian::handle_guardian_think`).
+    pub attack_target: Option<i32>,
+}
+
 /// Java `Creature._recallCreature` on a player: the last NPC a `SummonNpc`
 /// effect set (a servitor, an `EffectPoint` or a plain spawn), which the
 /// `RECALL_CREATURE` target type, `OpHasRecallCreature` and

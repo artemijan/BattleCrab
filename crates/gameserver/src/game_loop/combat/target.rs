@@ -42,12 +42,24 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     {
         return crate::game_loop::siege::attackable_door(world, target_oid);
     }
+    // `Guardian.isAutoAttackable`: as its owner is.
+    if let Some(owner) = crate::game_loop::skills::guardian::guardian_owner(world, target_oid) {
+        return is_auto_attackable(world, attacker_oid, owner);
+    }
     // `FriendlyNpc.isAutoAttackable`: open to anything but a playable or
     // another friendly.
     let friendly =
         |oid: i32| npc_template(world, oid).is_some_and(|t| t.type_name == "FriendlyNpc");
     if friendly(target_oid) {
         return !helpers::is_playable(world, attacker_oid) && !friendly(attacker_oid);
+    }
+    // `Npc.isAutoAttackable`: a guardian may attack any NPC.
+    if world
+        .objects
+        .has_component::<components::summons::Guardian>(&attacker_oid)
+        && npc_template(world, target_oid).is_some()
+    {
+        return true;
     }
     // `Monster.isAutoAttackable`: `if (attacker.isMonster()) return
     // attacker.isFakePlayer();` — for a plain monster attacker that is `false`.

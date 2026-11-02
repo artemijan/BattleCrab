@@ -91,6 +91,15 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             }
         }
         "SummonPet" => vec![skill::effects::SkillEffect::SummonPet],
+        // `isClone` is not read: no skill on this dist sets it.
+        "SummonGuardian" => vec![skill::effects::SkillEffect::SummonGuardian {
+            npc_id: cx.int_param("npcId", 0),
+            npc_count: cx.int_param("npcCount", 1),
+            despawn_delay: cx.int_param("despawnDelay", 20000),
+            single_instance: value_at(params, "singleInstance", level)
+                .is_some_and(|v| v.eq_ignore_ascii_case("true")),
+        }],
+        "UnsummonGuardiansOnExit" => vec![skill::effects::SkillEffect::UnsummonGuardiansOnExit],
         "UnsummonCubic" => vec![skill::effects::SkillEffect::UnsummonCubic {
             cubic_id: cx.int_param("cubicId", -1),
         }],

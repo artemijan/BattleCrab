@@ -707,6 +707,13 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
             .get(skill_id, lvl)
             .is_some_and(|s| s.effects.iter().any(|e| matches!(e, SkillEffect::Hide)))
     });
+    let unsummons_guardians = skill_level.is_some_and(|lvl| {
+        world.data.skill_data.get(skill_id, lvl).is_some_and(|s| {
+            s.effects
+                .iter()
+                .any(|e| matches!(e, SkillEffect::UnsummonGuardiansOnExit))
+        })
+    });
     let shares_with_servitors = skill_level.is_some_and(|lvl| {
         world.data.skill_data.get(skill_id, lvl).is_some_and(|s| {
             s.effects
@@ -739,6 +746,9 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     // `ServitorShare.onExit`: the servitors give the share back.
     if shares_with_servitors {
         crate::game_loop::servitor::recompute_servitors(world, player_object_id);
+    }
+    if unsummons_guardians {
+        crate::game_loop::skills::guardian::unsummon_guardians(world, player_object_id);
     }
     let now = world.tick;
     // Removing the buff reverted its stat contribution — rebroadcast so the

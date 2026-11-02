@@ -7,7 +7,6 @@ use super::QuestCtx;
 use crate::game_loop::combat::{DamageHit, npc_receive_damage};
 use crate::game_loop::helpers;
 use crate::game_loop::npc::ai;
-use crate::game_loop::space::position::region_cell_of;
 use crate::model::components::space::Position;
 use crate::model::npc::{AggroList, Npc};
 
@@ -88,16 +87,7 @@ impl QuestCtx<'_> {
         if self.simulated {
             return;
         }
-        let (Some(region), Some(pkt)) = (
-            region_cell_of(self.world, npc),
-            crate::game_loop::space::visibility::npc_info_bytes(self.world, npc),
-        ) else {
-            return;
-        };
-        let instance = helpers::instance_of(self.world, npc);
-        crate::game_loop::net::broadcast::broadcast_near_region_in(
-            self.world, region, instance, &pkt,
-        );
+        crate::game_loop::npc::broadcast_npc_info(self.world, npc);
     }
 
     /// `npc.abortAttack()`.

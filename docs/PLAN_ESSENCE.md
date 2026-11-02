@@ -918,6 +918,40 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
   - The party arm of `Player.isVisibleFor` is still not modelled: a hidden
     player's own party doesn't see them, which matters now that players can
     hide.
+- Done (`SummonGuardian`, `UnsummonGuardiansOnExit`, `DuelistFury`):
+  - Guardians are the Elemental Unicorn (17000–17002) and the Lord Knight's
+    Guardian (34205–34207), in `skills::guardian`. Each one sits in the
+    owner's `SummonedNpcs` with `SummonerRef` and a `Guardian` marker.
+  - On spawn it gets full HP/MP, joins the owner's instance, copies the
+    owner's harmless buffs and follows the owner. Java gives the copies the
+    buff's full time, which the port doesn't keep, so they take the skill's
+    own. `singleInstance` deletes every summoned NPC, whatever its id.
+  - The 1 s attack task (`thinkCombat`) deletes the guardian once its owner
+    is gone. Past 400 it drops its fight and follows again. Java remembers the
+    owner's target and never uses it, and while that is set only the leash
+    makes it follow, so the port does the same.
+  - The AI (`think_guardian`): the follow is Java's FOLLOW intention, which
+    `AttackableAI` doesn't think about. A hit puts it in the attack loop. Out
+    of a fight only hate acts: it isn't aggressive and has no spawn.
+  - It is auto-attackable as its owner is, and may attack any NPC. Its blows
+    hit CP even where a hit would skip it. It takes the owner's
+    `ABILITY_CHANGE` share (88291's 5% `ServitorShare`). It follows the owner
+    through a teleport. `CanSummon` refuses while one is out.
+  - `storeGuardians` runs before every save and writes only a non-empty
+    list, so an older list survives. `restoreGuardians` brings them back at
+    enter-world for 20 minutes, then resends the skill list 3 s later.
+  - `UnsummonGuardiansOnExit` deletes the bearer's guardians when the summon
+    buff ends.
+  - Not modelled:
+    - `onSpawn`'s `addSkill` of the owner's passives (an NPC has no passive
+      list to take them).
+    - The summon animation.
+    - `isClone` (unused on this dist).
+    - The guardian-attacker duel leg of `Player.isAutoAttackable`.
+  - `DuelistFury` never starts: its carriers (Flame/Frost Grip) list it in
+    `<selfEffects>` of an A1 skill, so it parses to nothing.
+  - Next: `AssistOwnerCast` and `AssistOwnerAttack`, the owner's casts and
+    swings that command the guardian.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

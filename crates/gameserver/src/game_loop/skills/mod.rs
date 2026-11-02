@@ -9,6 +9,7 @@ pub(in crate::game_loop) mod cubic;
 pub(in crate::game_loop) mod effect_point;
 pub(crate) mod effects;
 pub(crate) mod enchant;
+pub(crate) mod guardian;
 pub(crate) mod instant;
 pub(crate) mod replace;
 

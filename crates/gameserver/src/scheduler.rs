@@ -386,6 +386,14 @@ pub enum ScheduledTask {
     EffectPointDespawn {
         npc_oid: i32,
     },
+    /// `Guardian`'s 1 s attack task (`thinkCombat`); ends with the guardian.
+    GuardianThink {
+        npc_oid: i32,
+    },
+    /// `ThreadPool.schedule(() -> player.sendSkillList(), …)`.
+    RefreshSkillList {
+        object_id: i32,
+    },
     /// `SummonNpc`'s `skillTask`: the spawned NPC's buff pulse. Ends once
     /// the NPC or its `SummonSkillPulse` is gone.
     SummonSkillPulse {

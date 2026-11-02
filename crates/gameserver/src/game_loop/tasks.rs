@@ -131,6 +131,12 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::EffectPointDespawn { npc_oid } => {
                 effect_point::handle_effect_point_despawn(world, npc_oid);
             }
+            ScheduledTask::GuardianThink { npc_oid } => {
+                skills::guardian::handle_guardian_think(world, npc_oid);
+            }
+            ScheduledTask::RefreshSkillList { object_id } => {
+                crate::game_loop::admin::refresh_skill_list(world, object_id);
+            }
             ScheduledTask::SummonSkillPulse { npc_oid } => {
                 effect_point::handle_summon_skill_pulse(world, npc_oid);
             }

@@ -128,6 +128,11 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // `calcEffectAbnormalTime` always reads zero. Handled as the no-op
         // it is.
         "AbnormalTimeChangeBySkillId" => Vec::new(),
+        // `DuelistFury` starts only as a continuous effect, and its carriers
+        // (47493 Flame Grip, 47497 Frost Grip) are A1 skills that list it in
+        // `<selfEffects>`: Java makes self effects continuous only for A3 or
+        // a toggle, so it never starts.
+        "DuelistFury" => Vec::new(),
         _ => return None,
     })
 }

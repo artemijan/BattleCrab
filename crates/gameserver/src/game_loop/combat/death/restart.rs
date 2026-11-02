@@ -475,6 +475,8 @@ fn on_teleported(world: &mut World, client_id: Option<u32>, object_id: i32) {
     // it with: this is how the zone- and instance-gated items come off when a
     // teleport takes the wearer out of the place that allowed them.
     crate::game_loop::items::check_item_restriction(world, object_id);
+    // `Player.onTeleported`: the guardians are brought along.
+    crate::game_loop::skills::guardian::teleport_guardians(world, object_id);
     if let (Some(pkt), Some(cid)) = (
         crate::game_loop::character::player_info::user_info_packet(world, object_id),
         client_id,

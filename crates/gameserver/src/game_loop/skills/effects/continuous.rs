@@ -181,6 +181,7 @@ pub(crate) fn apply_continuous_effects(
             | SkillEffect::ServitorShare { .. }
             // Its invisibility is undone by the buff's exit.
             | SkillEffect::Hide
+            | SkillEffect::UnsummonGuardiansOnExit
         )
     });
     if buff_effects.is_empty() && !has_periodic && !has_iconless_buff && !has_state_flag {

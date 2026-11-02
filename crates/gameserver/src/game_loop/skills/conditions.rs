@@ -1025,6 +1025,8 @@ fn can_summon(world: &World, caster: i32) -> bool {
                 .objects
                 .has_component::<components::player::OlympiadObserver>(&caster)
     })
+        // Essence: no summoning while a guardian is out.
+        && crate::game_loop::skills::guardian::guardians_of(world, caster).is_empty()
 }
 
 /// `CanSummonSiegeGolemSkillCondition` / `BuildCampSkillCondition` — the same

@@ -1673,3 +1673,192 @@ fn detection_reveals_a_hidden_stranger_only() {
     assert!(!hidden(&world, OTHER));
     assert!(!crate::game_loop::abnormal::has_buff(&world, OTHER, 922));
 }
+
+const SUMMON_UNICORN: i32 = 88291;
+const UNICORN: i32 = 17000;
+
+/// The dist's Summon Elemental Unicorn (88291) with the unicorn's template
+/// and the skills its buff names.
+fn unicorn_world() -> (World, UnboundedReceiver<bytes::Bytes>, Skill) {
+    let (mut world, rx) = world();
+    register_npc_hp(&mut world, UNICORN, "Guardian", 85, 4300.0);
+    for id in [SUMMON_UNICORN, 88294] {
+        world.data.skill_data.insert_for_test(skill(id, 1));
+    }
+    let summon = skill(SUMMON_UNICORN, 1);
+    assert!(summon.effects.iter().any(|e| matches!(
+        e,
+        SkillEffect::SummonGuardian {
+            npc_id: UNICORN,
+            single_instance: true,
+            ..
+        }
+    )));
+    (world, rx, summon)
+}
+
+fn guardians(world: &World) -> Vec<i32> {
+    crate::game_loop::skills::guardian::guardians_of(world, PLAYER)
+}
+
+/// 88291 spawns one unicorn that follows its owner and wears the owner's
+/// buffs; a recast replaces it, and the buff's end takes it away.
+#[test]
+fn summon_guardian_spawns_a_follower_that_leaves_with_the_buff() {
+    use crate::model::components::space::NpcFollow;
+    use crate::model::components::summons::SummonerRef;
+    let (mut world, _rx, summon) = unicorn_world();
+    let wind_walk = skill(1204, 1);
+    world.data.skill_data.insert_for_test(wind_walk.clone());
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &wind_walk);
+
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &summon);
+    let [first] = guardians(&world)[..] else {
+        panic!("one guardian");
+    };
+    assert_eq!(
+        world
+            .objects
+            .get_component::<SummonerRef>(&first)
+            .map(|s| s.0),
+        Some(PLAYER)
+    );
+    assert_eq!(
+        world
+            .objects
+            .get_component::<NpcFollow>(&first)
+            .map(|f| f.target_object_id),
+        Some(PLAYER)
+    );
+    assert!(live_buffs(&world, first).contains(&1204));
+    assert!(live_buffs(&world, PLAYER).contains(&SUMMON_UNICORN));
+
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &summon);
+    let [second] = guardians(&world)[..] else {
+        panic!("one guardian");
+    };
+    assert_ne!(second, first);
+    assert!(
+        !world
+            .objects
+            .has_component::<crate::model::npc::Npc>(&first)
+    );
+
+    crate::game_loop::skills::effects::handle_buff_expire(&mut world, PLAYER, SUMMON_UNICORN);
+    assert!(guardians(&world).is_empty());
+    assert!(
+        !world
+            .objects
+            .has_component::<crate::model::npc::Npc>(&second)
+    );
+}
+
+/// `thinkCombat`: past 400 the guardian drops its fight and follows again,
+/// and it goes once its owner has left the world.
+#[test]
+fn a_guardian_leashes_to_its_owner_and_goes_with_them() {
+    use crate::model::components::space::NpcFollow;
+    let (mut world, _rx, summon) = unicorn_world();
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &summon);
+    let [g] = guardians(&world)[..] else {
+        panic!("one guardian");
+    };
+    world.objects.remove_component::<NpcFollow>(&g);
+    world
+        .objects
+        .get_component_mut::<NpcAi>(&g)
+        .unwrap()
+        .intention = NpcIntention::Attack;
+    crate::game_loop::space::position::set_position(&mut world, PLAYER, (1000, 0, 0));
+    crate::game_loop::skills::guardian::handle_guardian_think(&mut world, g);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<NpcFollow>(&g)
+            .map(|f| f.target_object_id),
+        Some(PLAYER)
+    );
+    assert_eq!(
+        world.objects.get_component::<NpcAi>(&g).unwrap().intention,
+        NpcIntention::Active
+    );
+
+    world.objects.remove_component::<Player>(&PLAYER);
+    crate::game_loop::skills::guardian::handle_guardian_think(&mut world, g);
+    assert!(!world.objects.has_component::<crate::model::npc::Npc>(&g));
+}
+
+/// Essence `CanSummon`: no summoning while a guardian is out.
+#[test]
+fn can_summon_refuses_while_a_guardian_is_out() {
+    let (mut world, _rx, summon) = unicorn_world();
+    assert!(check_for_test(
+        &world,
+        PLAYER,
+        PLAYER,
+        &[SkillCondition::CanSummon]
+    ));
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &summon);
+    assert!(!check_for_test(
+        &world,
+        PLAYER,
+        PLAYER,
+        &[SkillCondition::CanSummon]
+    ));
+}
+
+/// A guardian can be attacked by whoever may attack its owner, and may
+/// attack any NPC itself.
+#[test]
+fn a_guardian_is_as_attackable_as_its_owner() {
+    use crate::game_loop::combat::target::is_auto_attackable;
+    let (mut world, mut rx, summon) = unicorn_world();
+    let _other_rx = ingame_caster(&mut world, 2, OTHER, 50, 0);
+    spawn_targeted_monster(&mut world, &mut rx, 9001, 50);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &summon);
+    let [g] = guardians(&world)[..] else {
+        panic!("one guardian");
+    };
+    assert_eq!(
+        is_auto_attackable(&world, OTHER, g),
+        is_auto_attackable(&world, OTHER, PLAYER)
+    );
+    assert!(!is_auto_attackable(&world, OTHER, g));
+    assert_eq!(
+        is_auto_attackable(&world, 9001, g),
+        is_auto_attackable(&world, 9001, PLAYER)
+    );
+    assert!(is_auto_attackable(&world, g, 9001));
+}
+
+/// `storeGuardians` / `restoreGuardians`: the ids survive a relog, once.
+#[test]
+fn guardians_are_stored_and_restored() {
+    use crate::game_loop::skills::guardian::{restore_guardians, store_guardians};
+    use crate::model::components::player::PlayerVariables;
+    let (mut world, _rx, summon) = unicorn_world();
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &summon);
+    let [g] = guardians(&world)[..] else {
+        panic!("one guardian");
+    };
+    store_guardians(&mut world, PLAYER);
+    let var = |world: &World| {
+        world
+            .objects
+            .get_component::<PlayerVariables>(&PLAYER)
+            .and_then(|v| v.get_str("SUMMONED_GUARDIAN_NPC_IDS").map(str::to_string))
+    };
+    assert_eq!(var(&world).as_deref(), Some("17000"));
+    crate::game_loop::npc::despawn_npc_by_oid(&mut world, g);
+    assert!(guardians(&world).is_empty());
+
+    restore_guardians(&mut world, PLAYER);
+    let [restored] = guardians(&world)[..] else {
+        panic!("one guardian");
+    };
+    assert_eq!(
+        crate::game_loop::npc::npc_id_of(&world, restored),
+        Some(UNICORN)
+    );
+    assert_eq!(var(&world), None);
+}

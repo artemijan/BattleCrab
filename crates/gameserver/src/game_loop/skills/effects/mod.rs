@@ -942,6 +942,22 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::Plunder => {
                 gathering::apply_plunder(world, caster_oid, target_oid, skill);
             }
+            SkillEffect::SummonGuardian {
+                npc_id,
+                npc_count,
+                despawn_delay,
+                single_instance,
+            } => crate::game_loop::skills::guardian::summon_guardian(
+                world,
+                caster_oid,
+                target_oid,
+                *npc_id,
+                *npc_count,
+                *despawn_delay,
+                *single_instance,
+            ),
+            // Ended with its buff (`ticks`).
+            SkillEffect::UnsummonGuardiansOnExit => {}
             SkillEffect::UnsummonCubic { cubic_id } => {
                 crate::game_loop::skills::cubic::unsummon_cubic(world, caster_oid, *cubic_id);
             }

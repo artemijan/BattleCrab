@@ -51,6 +51,13 @@ pub(super) fn think(world: &mut World, npc_oid: i32) {
     if game_loop::abnormal::is_blocked_from_actions(world, npc_oid) {
         return;
     }
+    if world
+        .objects
+        .has_component::<components::summons::Guardian>(&npc_oid)
+    {
+        think_guardian(world, npc_oid);
+        return;
+    }
     // `FriendlyNpc` runs `FriendlyNpcAI`, not this one.
     if npc.friendly_ai(world) {
         super::friendly::think(world, npc_oid);
@@ -101,6 +108,76 @@ pub(super) fn think(world: &mut World, npc_oid: i32) {
         // case: a mob committed to a destination walk (today, a feared one)
         // thinks about nothing until it arrives. Without this arm the very
         // next think tick would re-issue a chase and cancel the flight.
+        NpcIntention::MoveTo => {}
+    }
+}
+
+/// `AttackableAI` on a `Guardian` (`skills::guardian`). Its follow on the
+/// owner is Java's FOLLOW intention, which `onEvtThink` has no case for; a
+/// fight (it was hit, or its owner sent it in) replaces the follow with the
+/// attack's own chase. Out of a fight `thinkActive` comes down to the hate
+/// list: a guardian is not aggressive, and with no spawn it neither walks
+/// home nor wanders.
+fn think_guardian(world: &mut World, npc_oid: i32) {
+    let Some(intention) = world
+        .objects
+        .get_component::<NpcAi>(&npc_oid)
+        .map(|ai| ai.intention)
+    else {
+        return;
+    };
+    match intention {
+        NpcIntention::Attack => {
+            super::follow::stop_follow(world, npc_oid);
+            think_attack(world, npc_oid);
+        }
+        NpcIntention::Active => {
+            if world
+                .objects
+                .has_component::<components::space::NpcFollow>(&npc_oid)
+            {
+                return;
+            }
+            let global_aggro = {
+                let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) else {
+                    return;
+                };
+                if ai.global_aggro != 0 {
+                    ai.global_aggro += if ai.global_aggro < 0 { 1 } else { -1 };
+                }
+                ai.global_aggro
+            };
+            if global_aggro >= 0
+                && let Some(hate) =
+                    world
+                        .objects
+                        .get_component::<AggroList>(&npc_oid)
+                        .and_then(|a| {
+                            let hated = a.most_hated()?;
+                            Some(a.0.get(&hated).map_or(0.0, |i| i.hate))
+                        })
+            {
+                if hate + f64::from(global_aggro) > 0.0 {
+                    super::set_running(world, npc_oid);
+                    super::set_attack_intention(world, npc_oid);
+                }
+                return;
+            }
+            // "Chance to forget attackers after some time".
+            let full = world
+                .objects
+                .get_component::<components::stats::Vitals>(&npc_oid)
+                .is_some_and(|v| {
+                    v.cur_hp >= f64::from(v.max_hp) && v.cur_mp >= f64::from(v.max_mp)
+                });
+            let attacked = world
+                .objects
+                .get_component::<AggroList>(&npc_oid)
+                .is_some_and(|a| !a.0.is_empty());
+            if full && attacked && world.roll(500) == 0 {
+                super::clear_aggro(world, npc_oid);
+            }
+        }
         NpcIntention::MoveTo => {}
     }
 }

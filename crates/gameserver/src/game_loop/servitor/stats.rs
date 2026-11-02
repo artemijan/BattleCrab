@@ -47,7 +47,8 @@ pub(crate) fn ability_change_pump(
     summon_oid: i32,
 ) -> Option<crate::model::skill::active_buff::ActiveBuff> {
     use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
-    let owner = super::owner_of(world, summon_oid)?;
+    let owner = super::owner_of(world, summon_oid)
+        .or_else(|| crate::game_loop::skills::guardian::guardian_owner(world, summon_oid))?;
     let buffs = world
         .objects
         .get_component::<crate::model::components::skills::Buffs>(&owner)?;
@@ -99,6 +100,10 @@ pub(crate) fn recompute_servitors(world: &mut World, owner_oid: i32) {
     for servitor in super::all_servitors(world, owner_oid) {
         crate::game_loop::skills::effects::recompute_npc_buffed_stats(world, servitor);
         crate::game_loop::skills::effects::refresh_summon_info(world, servitor);
+    }
+    // `CreatureStat`'s pump covers a `Guardian` the same way.
+    for guardian in crate::game_loop::skills::guardian::guardians_of(world, owner_oid) {
+        crate::game_loop::skills::effects::recompute_npc_buffed_stats(world, guardian);
     }
 }
 

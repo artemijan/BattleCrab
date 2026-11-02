@@ -1242,6 +1242,18 @@ pub(crate) fn is_creature(world: &World, object_id: i32) -> bool {
         || world.objects.has_component::<Npc>(&object_id)
 }
 
+/// `npc.broadcastInfo()` — a fresh `NpcInfo` to everyone who sees it.
+pub(crate) fn broadcast_npc_info(world: &World, npc_oid: i32) {
+    let (Some(region), Some(pkt)) = (
+        region_cell_of(world, npc_oid),
+        visibility::npc_info_bytes(world, npc_oid),
+    ) else {
+        return;
+    };
+    let instance = instance_of(world, npc_oid);
+    broadcast::broadcast_near_region_in(world, region, instance, &pkt);
+}
+
 /// An NPC's template name, empty when the object is gone or has no template.
 ///
 /// The NPC counterpart of [`clans::player_name_or_empty`] — the pet/servitor persist
