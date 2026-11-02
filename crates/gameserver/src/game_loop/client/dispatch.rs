@@ -984,6 +984,14 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::REQUEST_EX_PLEDGE_CONTRIBUTION_LIST => {
             crate::game_loop::clans::pledge_donation::handle_contribution_list(world, client_id)
         }
+        exop::EX_REQUEST_ACTIVATE_AUTO_SHORTCUT => {
+            crate::game_loop::automation::auto_shortcuts::handle_activate_auto_shortcut(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_AUTO_PLAY_SETTING => {
+            crate::game_loop::automation::play::handle_auto_play_setting(world, client_id, ex_body)
+        }
         exop::EX_ALLIANCE_CREATE => {
             crate::game_loop::clans::alliance::handle_alliance_create(world, client_id, ex_body)
         }

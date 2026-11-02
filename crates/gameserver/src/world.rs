@@ -594,6 +594,9 @@ pub struct World {
     /// Java `AutoPotionTaskManager.PLAYERS` — who has `.apon` switched on.
     /// Transient: a relog needs the command again, as it does in Java.
     pub auto_potion_players: std::collections::HashSet<i32>,
+    /// Java `AutoUseTaskManager.POOLS` — who has something switched on for
+    /// auto use. Auto play's pool is `AutoPlaySettings.active`.
+    pub auto_use_players: std::collections::HashSet<i32>,
     /// Java `AutoPlayTaskManager.IDLE_COUNT` — passes an auto-player has spent
     /// doing nothing, which drives the unstick nudge.
     pub auto_play_idle: HashMap<i32, u32>,
@@ -743,6 +746,7 @@ impl World {
             player_autosave_due: HashMap::new(),
             teleport_watchdog_due: HashMap::new(),
             auto_potion_players: std::collections::HashSet::new(),
+            auto_use_players: std::collections::HashSet::new(),
             auto_play_idle: HashMap::new(),
             rng: std::cell::RefCell::new(rand::make_rng()),
             quest_attack_skill: None,

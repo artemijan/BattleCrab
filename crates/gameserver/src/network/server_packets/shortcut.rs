@@ -42,7 +42,7 @@ pub fn shortcut_init(
     for sc in shortcuts.0.values() {
         w.write_i32(sc.kind.ordinal());
         w.write_i32(sc.client_slot());
-        w.write_u8(0); // autoUse: the auto-use system is not ported
+        w.write_u8(u8::from(sc.auto_use));
         match sc.kind {
             ShortcutType::Item => {
                 w.write_i32(sc.id);
@@ -85,7 +85,7 @@ pub fn shortcut_register(
     w.write_u8(opcodes::SHORT_CUT_REGISTER);
     w.write_i32(sc.kind.ordinal());
     w.write_i32(sc.client_slot());
-    w.write_u8(0); // autoUse: the auto-use system is not ported
+    w.write_u8(u8::from(sc.auto_use));
     match sc.kind {
         ShortcutType::Item => {
             w.write_i32(sc.id);
@@ -114,6 +114,41 @@ pub fn shortcut_register(
         }
         ShortcutType::None => {}
     }
+    w.into_bytes()
+}
+
+/// Port of `serverpackets/autoplay/ExActivateAutoShortcut`: the slot's
+/// `slot + page * 12` position and whether auto use is now on.
+pub fn ex_activate_auto_shortcut(position: i32, active: bool) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_ACTIVATE_AUTO_SHORTCUT);
+    w.write_i16(position as i16);
+    w.write_u8(u8::from(active));
+    w.into_bytes()
+}
+
+/// Port of `serverpackets/autoplay/ExAutoPlaySettingSend`. The macro index
+/// is always 0.
+pub fn ex_auto_play_setting_send(
+    s: &crate::model::components::player::AutoPlaySettings,
+) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_AUTOPLAY_SETTING);
+    w.write_i16(s.options as i16);
+    w.write_u8(u8::from(s.active));
+    w.write_u8(u8::from(s.pickup));
+    w.write_i16(s.next_target_mode as i16);
+    w.write_u8(u8::from(s.short_range));
+    w.write_i32(s.potion_percent);
+    w.write_i32(s.pet_potion_percent);
+    w.write_u8(u8::from(s.respectful_hunting));
+    w.write_u8(0);
+    w.into_bytes()
+}
+
+/// Port of `serverpackets/autoplay/ExAutoPlayDoMacro`: the client runs its
+/// auto-attack macro on the target just chosen.
+pub fn ex_auto_play_do_macro() -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_AUTOPLAY_DO_MACRO);
+    w.write_i32(276);
     w.into_bytes()
 }
 
@@ -199,6 +234,7 @@ mod tests {
             level: 2,
             character_type: 1,
             shared_reuse_group: -1,
+            auto_use: false,
         }
     }
 
@@ -214,6 +250,7 @@ mod tests {
                     level: 0,
                     character_type: 1,
                     shared_reuse_group: -1,
+                    auto_use: false,
                 },
                 skill_shortcut(),
                 Shortcut {
@@ -224,6 +261,7 @@ mod tests {
                     level: 0,
                     character_type: 1,
                     shared_reuse_group: 0,
+                    auto_use: false,
                 },
             ]
             .into_iter()
@@ -276,6 +314,7 @@ mod tests {
             level: 0,
             character_type: 1,
             shared_reuse_group: 0,
+            auto_use: false,
         };
         let mut inventory = Inventory::default();
         inventory.insert_instance(&ItemData::empty(), 0x1000_0007, 2551, 1, 0, -1);

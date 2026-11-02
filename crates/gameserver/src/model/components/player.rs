@@ -10,10 +10,8 @@ use std::collections::HashMap;
 /// the memory-first autosave flushes it wholesale with the rest of the
 /// character, so no dirty tracking is needed.
 ///
-/// Only the keys a ported subsystem reads live here today —
-/// [`VITALITY_ITEMS_USED`] and [`HAIR_ACCESSORY_ENABLED`]. The rest of Java's key set (instance origin/restore,
-/// UI key mapping, ability points, auto-use settings, …) belongs to subsystems
-/// that are not ported; they will land as their milestones do. Player-only.
+/// The keys are the constants below, each beside the subsystem that reads
+/// it; Java's others land with their subsystems. Player-only.
 #[derive(Component, Debug, Clone, Default)]
 pub struct PlayerVariables(pub HashMap<String, String>);
 
@@ -54,6 +52,25 @@ impl PlayerVariables {
     /// Java `AbstractVariables.remove(key)`.
     pub fn remove(&mut self, key: &str) {
         self.0.remove(key);
+    }
+
+    /// Java `StatSet.getIntegerList(key)`: the comma-separated value, empty
+    /// when absent. Java throws on a non-numeric element; one is skipped here.
+    pub fn get_int_list(&self, key: &str) -> Vec<i32> {
+        self.0
+            .get(key)
+            .map(|v| v.split(',').filter_map(|s| s.parse().ok()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Java `StatSet.setIntegerList(key, list)`: an empty list removes the key.
+    pub fn set_int_list(&mut self, key: &str, list: &[i32]) {
+        if list.is_empty() {
+            self.0.remove(key);
+            return;
+        }
+        let joined: Vec<String> = list.iter().map(i32::to_string).collect();
+        self.0.insert(key.to_string(), joined.join(","));
     }
 
     /// Java `AbstractVariables.getLong(key, default)`.
@@ -137,57 +154,88 @@ pub const SKILL_ENCHANT_STAR: &str = "SKILL_ENCHANT_STAR_";
 /// the next failure's exp grows by (1 when unset).
 pub const SKILL_TRY_ENCHANT: &str = "SKILL_TRY_ENCHANT_";
 
-/// Java `AutoPlaySettings` + the auto-attack half of `AutoUseSettings` — the
-/// `.play` panel's state. Persisted through `PlayerVariables` at logout
-/// (`AUTO_USE_SETTINGS`), so the panel survives a relog; whether the *loop*
-/// restarts is `ResumeAutoPlay`'s call.
-#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+/// `PlayerVariables.AUTO_USE_SETTINGS`: the auto-play window as the client
+/// last sent it — options, active, pickup, target mode, short range, potion
+/// percent, respectful, pet potion percent, macro index.
+pub const AUTO_USE_SETTINGS: &str = "AUTO_USE_SETTINGS";
+/// `PlayerVariables.AUTO_USE_SHORTCUTS`: the `slot + page * 12` positions
+/// switched on for auto use.
+pub const AUTO_USE_SHORTCUTS: &str = "AUTO_USE_SHORTCUTS";
+
+/// Java `AutoPlaySettingsHolder`, plus `Player._autoPlaying` and
+/// `_resumedAutoPlay`. The client's auto-play window writes it through
+/// `ExAutoPlaySetting`; `AUTO_USE_SETTINGS` keeps it across a relog.
+#[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct AutoPlaySettings {
-    /// The loop is running.
+    /// `isAutoPlaying()` — the player is in the auto-play pool.
     pub active: bool,
-    /// `AutoUseSettings.getAutoActions().contains(2)` — the auto-attack box.
-    /// Java calls the inverse `isMageCaster`: with it off the loop acquires a
-    /// target but never swings.
-    pub auto_attack: bool,
+    /// `hasResumedAutoPlay()` — the login restore sent the settings, so the
+    /// client's first (disabled) `ExAutoPlaySetting` is ignored.
+    pub resumed: bool,
+    /// `getOptions()` — the window's option bits, echoed back as sent.
+    pub options: i32,
     /// `doPickup()` — walk to and take nearby loot.
     pub pickup: bool,
     /// `isRespectfulHunting()` — skip a mob already fighting somebody else.
     pub respectful_hunting: bool,
     /// `isShortRange()` — 600 units instead of 1400.
     pub short_range: bool,
-    /// 0 any / 1 monster / 2 characters / 3 npc.
+    /// 0 any / 1 monster / 2 characters / 3 npc / 4 counterattack.
     pub next_target_mode: i32,
-    /// The HP percentage the auto-potion half drinks at (slice 2).
+    /// `getAutoPotionPercent()` — the HP percentage the potion is drunk under.
     pub potion_percent: i32,
+    /// `getAutoPetPotionPercent()`.
+    pub pet_potion_percent: i32,
 }
 
-impl Default for AutoPlaySettings {
-    fn default() -> Self {
-        Self {
-            active: false,
-            auto_attack: true,
-            pickup: false,
-            respectful_hunting: false,
-            short_range: false,
-            next_target_mode: 0,
-            potion_percent: 0,
-        }
-    }
-}
-
-/// Java `AutoUseSettings` — what the three sub-pages choose: buffs to keep up,
-/// attack skills to fire, supply items to use, and the one healing potion.
-/// Persisted alongside [`AutoPlaySettings`] so the panel survives a relog.
+/// Java `AutoUseSettingsHolder` — what the auto-use shortcuts switched on:
+/// supply items, the two potions, buffs, attack skills and actions.
 #[derive(Component, Debug, Clone, Default, PartialEq, Eq)]
 pub struct AutoUseSettings {
-    /// Self-target skills, cast **even in town**.
-    pub buffs: Vec<i32>,
-    /// Offensive skills, cast at the current target outside a peace zone.
-    pub skills: Vec<i32>,
-    /// Shots, scrolls and the like, used outside a peace zone.
+    /// Item ids (a set in Java).
     pub supply_items: Vec<i32>,
-    /// The single healing potion slot (`0` = none).
+    /// Action ids (a set in Java).
+    pub actions: Vec<i32>,
+    /// Skills without a negative effect (a set in Java).
+    pub buffs: Vec<i32>,
+    /// Skills with a negative effect, cast in turn at the target. A list in
+    /// Java, so the same id can be in it twice.
+    pub skills: Vec<i32>,
+    /// The healing potion's item id (`0` = none).
     pub potion_item: i32,
+    /// The pet healing potion's item id (`0` = none).
+    pub pet_potion_item: i32,
+    /// `_skillIndex` — the next of `skills` to try.
+    pub skill_index: usize,
+}
+
+impl AutoUseSettings {
+    /// `isEmpty()`.
+    pub fn is_empty(&self) -> bool {
+        self.supply_items.is_empty()
+            && self.potion_item == 0
+            && self.pet_potion_item == 0
+            && self.skills.is_empty()
+            && self.buffs.is_empty()
+            && self.actions.is_empty()
+    }
+
+    /// `isAutoSkill(skillId)`.
+    pub fn is_auto_skill(&self, skill_id: i32) -> bool {
+        self.skills.contains(&skill_id) || self.buffs.contains(&skill_id)
+    }
+
+    /// `getNextSkillId()`: the skill at the index, wrapping to the first.
+    /// Java answers `Integer.MIN_VALUE` for an empty list.
+    pub fn next_skill_id(&mut self) -> i32 {
+        if self.skill_index >= self.skills.len() {
+            self.skill_index = 0;
+        }
+        self.skills
+            .get(self.skill_index)
+            .copied()
+            .unwrap_or(i32::MIN)
+    }
 }
 
 /// Panel shortcuts (Java `Player._shortCuts`), keyed by

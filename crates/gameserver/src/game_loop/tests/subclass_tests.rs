@@ -310,6 +310,7 @@ fn add_shortcut(world: &mut World, slot: i32, id: i32) {
         level: 1,
         character_type: 1,
         shared_reuse_group: -1,
+        auto_use: false,
     };
     world
         .objects

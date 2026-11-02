@@ -110,6 +110,43 @@ pub(crate) fn handle_request_action_use(world: &mut World, client_id: u32, body:
     dispatch(world, client_id, object_id, &row, &pkt);
 }
 
+/// `IPlayerActionHandler.isPetAction()`: the pet and servitor orders.
+pub(crate) fn is_pet_action(handler: &str) -> bool {
+    matches!(
+        handler,
+        "PetHold"
+            | "PetAttack"
+            | "PetStop"
+            | "PetMove"
+            | "PetSkillUse"
+            | "UnsummonPet"
+            | "ServitorHold"
+            | "ServitorAttack"
+            | "ServitorStop"
+            | "ServitorSkillUse"
+            | "ServitorMove"
+            | "ServitorMode"
+            | "UnsummonServitor"
+    )
+}
+
+/// `actionHandler.onAction(player, holder, false, false)` — an action run
+/// without the packet's guards, as auto use runs them.
+pub(crate) fn use_action(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    row: &crate::data::action_data::ActionRow,
+    action_id: i32,
+) {
+    let pkt = RequestActionUse {
+        action_id,
+        ctrl_pressed: false,
+        shift_pressed: false,
+    };
+    dispatch(world, client_id, object_id, row, &pkt);
+}
+
 /// Handler name → behaviour. Java's `PlayerActionHandler.getHandler(name)`.
 fn dispatch(
     world: &mut World,
@@ -170,7 +207,7 @@ fn dispatch(
 
 /// Java's transform gate: `template.getBasicActionList()`, searched for this
 /// id. Untransformed players are unrestricted.
-fn transform_allows(world: &World, object_id: i32, action_id: i32) -> bool {
+pub(crate) fn transform_allows(world: &World, object_id: i32, action_id: i32) -> bool {
     let Some(player) = world.objects.get_component::<Player>(&object_id) else {
         return true;
     };

@@ -73,6 +73,17 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
         f.last_compass = compass;
     }
 
+    // `Player.revalidateZone`: outside a peace zone, whatever is switched on
+    // for auto use resumes (a teleport stopped it).
+    if new_mask & crate::data::zone_data::ZoneKind::Peace.bit() == 0
+        && world
+            .objects
+            .get_component::<crate::model::components::player::AutoUseSettings>(&object_id)
+            .is_some_and(|s| !s.is_empty())
+    {
+        crate::game_loop::automation::use_items::start_auto_use_task(world, object_id);
+    }
+
     if compass_changed {
         send_to_player(
             world,

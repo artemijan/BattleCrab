@@ -1,289 +1,535 @@
-//! Auto play — port of `taskmanager/AutoPlayTaskManager` and the `.play`
-//! voiced command, gated on `Custom/AutoPlay.ini` (`EnableAutoPlay = True`).
+//! Auto play — port of `taskmanagers/AutoPlayTaskManager` and the client's
+//! auto-play window (`ExAutoPlaySetting`), gated on `General.ini`'s
+//! `EnableAutoPlay`.
 //!
-//! **No packets are involved.** This build registers no Classic auto-hunt
-//! opcode; the feature is a voiced command that opens an html panel, and the
-//! loop below drives the ordinary target/attack/pickup paths on the player's
-//! behalf. See `PLAN_G33_AUTO_PLAY.md`.
-
-use crate::game_loop::helpers::is_dead;
-use crate::game_loop::helpers::nth_arg;
-use crate::game_loop::helpers::send_to_client;
-use crate::game_loop::space::position::maybe_position;
-use crate::model::Player;
-use crate::model::components::commerce::GroundItem;
-use crate::model::components::player::AutoPlaySettings;
-use crate::model::components::space::Position;
-use crate::world::World;
+//! The window sends its settings and the start/stop switch; the pool then
+//! runs every 700 ms for each auto-player: keep at a live target, pick up
+//! loot, or find the nearest target for the mode. A new target is handed to
+//! the client with `ExAutoPlayDoMacro`, which runs the client's own attack
+//! macro.
 
 use crate::game_loop::combat::target;
-use crate::game_loop::helpers::client_for_player;
+use crate::game_loop::helpers::{client_for_player, is_alike_dead, is_dead, send_to_player};
 use crate::game_loop::items::ground_items;
-use crate::game_loop::space::position::region_cell_of;
+use crate::game_loop::space::position::{maybe_position, region_cell_of};
+use crate::model::Player;
+use crate::model::components::combat::{AttackState, Casting, Intent};
+use crate::model::components::commerce::GroundItem;
+use crate::model::components::player::{AUTO_USE_SETTINGS, AutoPlaySettings, AutoUseSettings};
+use crate::model::components::space::{Collision, Movement, Position};
+use crate::model::npc::{Npc, NpcAi, NpcIntention};
+use crate::network::server_packets;
+use crate::world::World;
+use commons::network::PacketReader;
 
-/// Java's pool runs every 300 ms; the loop ticks at 100 ms, so every 3 ticks.
-pub(crate) const TICK_PERIOD: u64 = 3;
+/// Java's pool runs every 700 ms; the loop ticks at 100 ms.
+pub(crate) const TICK_PERIOD: u64 = 7;
 /// `AutoPlayTaskManager.IDLE_COUNT`'s threshold — passes doing nothing before
 /// the player is nudged to a fresh spot.
 const IDLE_LIMIT: u32 = 10;
-/// Loot within this radius is picked up.
+/// Loot within this radius is picked up…
 const PICKUP_RANGE: f64 = 200.0;
 /// …and walked to from this far.
 const PICKUP_REACH: f64 = 70.0;
 /// The two target-scan radii (`isShortRange()`).
 const SHORT_RANGE: f64 = 600.0;
 const LONG_RANGE: f64 = 1400.0;
-/// Java skips a creature more than this far above or below.
-const MAX_Z_DIFF: i32 = 180;
+/// A creature this far above or below is skipped.
+const MAX_Z_DIFF: i32 = 800;
+/// A caster farther than this from its target walks toward it.
+const CASTER_RANGE: f64 = 900.0;
+/// The actions that switch the attacks on: auto attack, pet attack and
+/// servitor attack.
+const AUTO_ATTACK_ACTION: i32 = 2;
+const PET_ATTACK_ACTION: i32 = 16;
+const SUMMON_ATTACK_ACTION: i32 = 22;
+/// Spoil and Sweeper.
+const SPOIL: i32 = 254;
+const SWEEPER: i32 = 42;
 
-/// `.play` / `.playskills` / `.playitems` / `.playpotion` — slice 1 answers the
-/// main panel and its toggles; the three sub-pages land with auto-use.
-pub(crate) fn handle_voiced(
-    world: &mut World,
-    client_id: u32,
-    player_oid: i32,
-    command: &str,
-    args: &[&str],
-) {
+/// `ExAutoPlaySetting`: the window's settings and the start/stop switch.
+/// The first one after a login restore is the client's disabled default
+/// and is ignored.
+pub(crate) fn handle_auto_play_setting(world: &mut World, client_id: u32, ex_body: &[u8]) {
+    let mut r = PacketReader::new(ex_body);
+    let mut read = || -> Option<_> {
+        Some((
+            r.read_i16()?,
+            r.read_u8()? == 1,
+            r.read_u8()? == 1,
+            r.read_i16()?,
+            r.read_u8()? == 1,
+            r.read_i32()?,
+            r.read_i32()?,
+            r.read_u8()? == 1,
+            r.read_u8()?,
+        ))
+    };
+    let Some((
+        options,
+        active,
+        pickup,
+        mode,
+        short_range,
+        potion,
+        pet_potion,
+        respectful,
+        macro_index,
+    )) = read()
+    else {
+        return;
+    };
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    let mut s = settings(world, player);
+    if s.resumed {
+        s.resumed = false;
+        store(world, player, s);
+        return;
+    }
+    let echo = AutoPlaySettings {
+        active,
+        resumed: false,
+        options: i32::from(options),
+        pickup,
+        respectful_hunting: respectful,
+        short_range,
+        next_target_mode: i32::from(mode),
+        potion_percent: potion,
+        pet_potion_percent: pet_potion,
+    };
+    send_to_player(
+        world,
+        player,
+        server_packets::ex_auto_play_setting_send(&echo),
+    );
+    s.potion_percent = potion;
+    store(world, player, s);
     if !world.cfg.auto_play.enabled {
         return;
     }
-    if command != "play" {
-        // The three sub-panels are auto-use's.
-        super::use_items::handle_voiced(world, client_id, player_oid, command, args);
-        return;
+    if let Some(v) = world
+        .objects
+        .get_component_mut::<crate::model::components::player::PlayerVariables>(&player)
+    {
+        v.set_int_list(
+            AUTO_USE_SETTINGS,
+            &[
+                echo.options,
+                i32::from(active),
+                i32::from(pickup),
+                echo.next_target_mode,
+                i32::from(short_range),
+                potion,
+                i32::from(respectful),
+                pet_potion,
+                i32::from(macro_index),
+            ],
+        );
     }
-    apply_toggle(world, player_oid, args);
-    send_panel(world, client_id, player_oid);
+    let s = AutoPlaySettings {
+        active: s.active,
+        resumed: s.resumed,
+        ..echo
+    };
+    store(world, player, s);
+    if active {
+        start_auto_play(world, player);
+    } else {
+        stop_auto_play(world, player);
+    }
 }
 
-/// One `.play <toggle>` press. Java's switch, verbatim.
-fn apply_toggle(world: &mut World, player_oid: i32, args: &[&str]) {
-    let Some(&verb) = args.first() else {
+/// `Player.restoreAutoSettings()` at enter world: the stored window, sent
+/// back to the client, with auto play restarted only under `ResumeAutoPlay`.
+pub(crate) fn restore_auto_settings(world: &mut World, player_oid: i32) {
+    if !world.cfg.auto_play.enabled {
         return;
-    };
-    let Some(mut s) = settings(world, player_oid) else {
-        return;
-    };
-    match verb {
-        "attack" => s.auto_attack = !s.auto_attack,
-        "loot" => s.pickup = !s.pickup,
-        "respect" => s.respectful_hunting = !s.respectful_hunting,
-        "range" => s.short_range = !s.short_range,
-        "mode0" => s.next_target_mode = 0,
-        "mode1" => s.next_target_mode = 1,
-        "mode2" => s.next_target_mode = 2,
-        "mode3" => s.next_target_mode = 3,
-        "percent" => {
-            if let Some(v) = nth_arg::<i32>(args, 1) {
-                s.potion_percent = v.clamp(0, 100);
-            }
-        }
-        "start" => s.active = true,
-        "stop" => s.active = false,
-        _ => return,
     }
+    let list = world
+        .objects
+        .get_component::<crate::model::components::player::PlayerVariables>(&player_oid)
+        .map(|v| v.get_int_list(AUTO_USE_SETTINGS))
+        .unwrap_or_default();
+    if list.len() < 7 {
+        return;
+    }
+    let active = world.cfg.auto_play.resume && list[1] == 1;
+    let restored = AutoPlaySettings {
+        active,
+        resumed: false,
+        options: list[0],
+        pickup: list[2] == 1,
+        next_target_mode: list[3],
+        short_range: list[4] == 1,
+        potion_percent: list[5],
+        respectful_hunting: list[6] == 1,
+        pet_potion_percent: list.get(7).copied().unwrap_or(0),
+    };
+    store(
+        world,
+        player_oid,
+        AutoPlaySettings {
+            active: false,
+            ..restored
+        },
+    );
+    send_to_player(
+        world,
+        player_oid,
+        server_packets::ex_auto_play_setting_send(&restored),
+    );
+    if active {
+        start_auto_play(world, player_oid);
+    }
+    let mut s = settings(world, player_oid);
+    s.resumed = true;
     store(world, player_oid, s);
 }
 
-/// `data/html/mods/AutoPlay/Main.htm` with its checkbox / radio tokens filled.
-fn send_panel(world: &World, client_id: u32, player_oid: i32) {
-    let Some(s) = settings(world, player_oid) else {
+/// `startAutoPlay`: join the pool, which ends spawn protection.
+pub(crate) fn start_auto_play(world: &mut World, player_oid: i32) {
+    let mut s = settings(world, player_oid);
+    if s.active {
         return;
-    };
-    let checkbox = |on: bool| {
-        if on {
-            "L2UI.CheckBox_checked"
-        } else {
-            "L2UI.CheckBox"
-        }
-    };
-    let radio = |on: bool| {
-        if on {
-            "L2UI_CH3.radiobutton2"
-        } else {
-            "L2UI_CH3.radiobutton1"
-        }
-    };
-    let mut html = crate::data::htm_cache::read_htm_for(
-        world,
-        player_oid,
-        format!("{}data/html/mods/AutoPlay/Main.htm", world.data.root),
-    )
-    .unwrap_or_else(|| "<html><body>Auto Play</body></html>".to_string());
-    html = html
-        .replace("%attack%", checkbox(s.auto_attack))
-        .replace("%loot%", checkbox(s.pickup))
-        .replace("%respect%", checkbox(s.respectful_hunting))
-        // Java inverts this one: the box is "long range".
-        .replace("%range%", checkbox(!s.short_range))
-        .replace("%mode0%", radio(s.next_target_mode == 0))
-        .replace("%mode1%", radio(s.next_target_mode == 1))
-        .replace("%mode2%", radio(s.next_target_mode == 2))
-        .replace("%mode3%", radio(s.next_target_mode == 3))
-        .replace("%percent%", &s.potion_percent.to_string());
-    // Each sub-panel button exists only when its own config flag is on, which
-    // is how Java hides a disabled half of the feature.
-    for (token, on, cmd, label) in [
-        (
-            "%skill_button%",
-            world.cfg.auto_play.skill,
-            "playskills",
-            "Select Skills",
-        ),
-        (
-            "%item_button%",
-            world.cfg.auto_play.item,
-            "playitems",
-            "Select Supply Items",
-        ),
-        (
-            "%potion_button%",
-            world.cfg.auto_play.potion,
-            "playpotion",
-            "Select Healing Potion",
-        ),
-    ] {
-        let button = if on {
-            format!(
-                "<button action=\"bypass voice .{cmd}\" value=\"{label}\" \
-                 width=240 height=31>"
-            )
-        } else {
-            String::new()
-        };
-        html = html.replace(token, &button);
     }
-    let status = if s.active {
-        "<button action=\"bypass voice .play stop\" value=\"Stop\" width=240 height=31>"
-    } else {
-        "<button action=\"bypass voice .play start\" value=\"Start\" width=240 height=31>"
-    };
-    html = html.replace("%status_button%", status);
-    send_to_client(
-        world,
-        client_id,
-        crate::network::server_packets::npc_html_message(0, &html),
-    );
+    s.active = true;
+    store(world, player_oid, s);
+    if let Some(cid) = client_for_player(world, player_oid) {
+        crate::game_loop::combat::spawn_protection::on_action_request(world, cid, player_oid);
+    }
 }
 
-/// `AutoPlayTaskManager.AutoPlay.run` — one pass over every active player.
-pub(crate) fn tick(world: &mut World) {
-    if !world.cfg.auto_play.enabled {
+/// `stopAutoPlay`: leave the pool; the summons go back to their owner.
+pub(crate) fn stop_auto_play(world: &mut World, player_oid: i32) {
+    let mut s = settings(world, player_oid);
+    if !s.active {
         return;
     }
+    s.active = false;
+    store(world, player_oid, s);
+    if let Some(refs) = world
+        .objects
+        .get_component::<crate::model::components::summons::SummonRef>(&player_oid)
+        .copied()
+    {
+        for summon in [refs.servitor, refs.pet].into_iter().flatten() {
+            crate::game_loop::servitor::summon_stop(world, summon);
+        }
+    }
+    world.auto_play_idle.remove(&player_oid);
+}
+
+/// The `Player` block that ends both pools after a teleport: auto play and
+/// auto use stop, the client's window is switched off, and the auto-use
+/// shortcuts are flagged again.
+pub(crate) fn stop_and_send(world: &mut World, player_oid: i32) {
+    stop_auto_play(world, player_oid);
+    super::use_items::stop_auto_use_task(world, player_oid);
+    let s = settings(world, player_oid);
+    send_to_player(
+        world,
+        player_oid,
+        server_packets::ex_auto_play_setting_send(&AutoPlaySettings { active: false, ..s }),
+    );
+    super::auto_shortcuts::restore_auto_shortcut_visual(world, player_oid);
+}
+
+/// `AutoPlayTaskManager.AutoPlay.run` — one pass over the pool.
+pub(crate) fn tick(world: &mut World) {
     let active: Vec<i32> = world
         .in_game_player_oids()
-        .filter(|oid| settings(world, *oid).is_some_and(|s| s.active))
+        .filter(|oid| settings(world, *oid).active)
         .collect();
     for player_oid in active {
+        if client_for_player(world, player_oid).is_none() || !world.cfg.auto_play.enabled {
+            stop_auto_play(world, player_oid);
+            continue;
+        }
         run_for_player(world, player_oid);
     }
 }
 
 fn run_for_player(world: &mut World, player_oid: i32) {
-    // `isSitting() || isCastingNow() || getQueuedSkill() != null` — skip the
-    // pass rather than stopping, so a cast finishes uninterrupted.
     let busy = world
         .objects
         .get_component::<Player>(&player_oid)
         .is_some_and(|p| p.sitting)
-        || world
-            .objects
-            .has_component::<crate::model::components::combat::Casting>(&player_oid);
+        || world.objects.has_component::<Casting>(&player_oid);
     if busy {
         return;
     }
-    let Some(s) = settings(world, player_oid) else {
+    let s = settings(world, player_oid);
+    let mode = s.next_target_mode;
+
+    if let Some(creature) =
+        target::current(world, player_oid).filter(|&t| crate::game_loop::npc::is_creature(world, t))
+    {
+        if is_alike_dead(world, creature)
+            || !is_target_mode_valid(world, mode, player_oid, creature)
+        {
+            if try_sweep(world, player_oid, creature) {
+                return;
+            }
+            clear_target(world, player_oid);
+        } else {
+            let creature_target = target::current(world, creature);
+            if creature_target.is_none_or(|t| t == player_oid) {
+                keep_at_target(world, player_oid, creature);
+                return;
+            }
+        }
+    }
+
+    world.auto_play_idle.remove(&player_oid);
+
+    if s.pickup
+        && crate::game_loop::stats::weight::is_inventory_under_90(world, player_oid)
+        && try_pickup(world, player_oid)
+    {
+        return;
+    }
+
+    let Some(found) = find_target(world, player_oid, &s) else {
         return;
     };
-
-    // A live, still-valid target means "keep going" — the pass ends here.
-    if let Some(target) = target::current(world, player_oid) {
-        if target_still_valid(world, player_oid, target, s.next_target_mode) {
-            keep_attacking(world, player_oid, target, &s);
-            return;
-        }
-        clear_target(world, player_oid);
+    set_target(world, player_oid, found);
+    if is_mage_caster(world, player_oid) {
+        approach_as_caster(world, player_oid, found);
+        return;
     }
-    reset_idle(world, player_oid);
-
-    if s.pickup && try_pickup(world, player_oid) {
-        return; // Java `continue PLAY` — one action per pass.
-    }
-    if let Some(found) = find_target(world, player_oid, &s) {
-        set_target(world, player_oid, found);
-        // `isMageCaster` is a misnomer: it means auto-attack is **off**, so an
-        // unticked box acquires a target and leaves the swinging to the skills.
-        if s.auto_attack {
-            attack(world, player_oid, found);
-        }
-    }
+    send_to_player(world, player_oid, server_packets::ex_auto_play_do_macro());
 }
 
-/// The already-attacking branch: keep the intention, or nudge a stuck player.
-fn keep_attacking(world: &mut World, player_oid: i32, target: i32, s: &AutoPlaySettings) {
-    if !s.auto_attack {
+/// The Spoil branch of a dead target: with Spoil on auto use and Sweeper
+/// known, walk to a corpse the player may sweep, then sweep it. Whether the
+/// pass was spent.
+fn try_sweep(world: &mut World, player_oid: i32, creature: i32) -> bool {
+    let spoiler = world
+        .objects
+        .get_component::<Npc>(&creature)
+        .filter(|_| is_monster(world, creature) && is_dead(world, creature))
+        .map(|n| n.spoiler_object_id);
+    let Some(spoiler) = spoiler else {
+        return false;
+    };
+    let spoil_on = world
+        .objects
+        .get_component::<AutoUseSettings>(&player_oid)
+        .is_some_and(|u| u.skills.contains(&SPOIL));
+    let knows_sweeper = world
+        .objects
+        .get_component::<crate::model::components::skills::SkillBook>(&player_oid)
+        .is_some_and(|b| b.0.contains_key(&SWEEPER));
+    // `checkSpoilOwner(player, false)`.
+    let owner = spoiler == player_oid
+        || (spoiler != 0 && crate::game_loop::party::same_party(world, player_oid, spoiler));
+    if !spoil_on || !knows_sweeper || !owner {
+        return false;
+    }
+    let (Some(p), Some(t)) = (
+        maybe_position(world, player_oid),
+        maybe_position(world, creature),
+    ) else {
+        return false;
+    };
+    if distance_2d(&p, &t) > 40.0 {
+        if !is_moving(world, player_oid) {
+            move_to(world, player_oid, p, (t.x, t.y, t.z));
+        }
+        return true;
+    }
+    if let Some(cid) = client_for_player(world, player_oid) {
+        crate::game_loop::skills::cast::use_magic(world, cid, player_oid, SWEEPER, false, false);
+    }
+    true
+}
+
+/// A live target that is ours (targeting us, or nobody): set the summons on
+/// it, and keep attacking — or, for a caster, close the distance.
+fn keep_at_target(world: &mut World, player_oid: i32, creature: i32) {
+    let (Some(p), Some(t)) = (
+        maybe_position(world, player_oid),
+        maybe_position(world, creature),
+    ) else {
+        return;
+    };
+    if !world.geo.can_see_target(p.x, p.y, p.z, t.x, t.y, t.z) {
+        clear_target(world, player_oid);
+        return;
+    }
+    let actions = world
+        .objects
+        .get_component::<AutoUseSettings>(&player_oid)
+        .map(|u| u.actions.clone())
+        .unwrap_or_default();
+    let attackable = target::is_auto_attackable(world, player_oid, creature);
+    let refs = world
+        .objects
+        .get_component::<crate::model::components::summons::SummonRef>(&player_oid)
+        .copied()
+        .unwrap_or_default();
+    // Pet attack, then servitor attack, each on its action.
+    for (summon, action) in [
+        (refs.pet, PET_ATTACK_ACTION),
+        (refs.servitor, SUMMON_ATTACK_ACTION),
+    ] {
+        let Some(summon) = summon else {
+            continue;
+        };
+        if actions.contains(&action) && attackable && summon_is_free(world, summon) {
+            crate::game_loop::servitor::summon_set_attack(world, summon, creature);
+        }
+    }
+
+    if is_mage_caster(world, player_oid) {
+        approach_as_caster(world, player_oid, creature);
         return;
     }
     let attacking = world
         .objects
-        .get_component::<crate::model::components::combat::AttackState>(&player_oid)
+        .get_component::<AttackState>(&player_oid)
         .is_some_and(|a| a.attack_end_tick > world.tick);
-    let moving = world
+    if attacking
+        || world.objects.has_component::<Casting>(&player_oid)
+        || is_moving(world, player_oid)
+        || crate::game_loop::skills::abnormal::is_disabled(world, player_oid)
+    {
+        return;
+    }
+    let intends_attack = matches!(
+        world.objects.get_component::<Intent>(&player_oid),
+        Some(Intent(crate::model::PlayerIntent::Attack { .. }))
+    );
+    if !intends_attack {
+        if attackable {
+            attack(world, player_oid, creature);
+        }
+        return;
+    }
+    // Re-submitting the same attack revalidates a stalled move to target.
+    attack(world, player_oid, creature);
+    let attacking = world
         .objects
-        .has_component::<crate::model::components::space::Movement>(&player_oid);
-    if attacking || moving {
-        reset_idle(world, player_oid);
-        return;
-    }
-    // Idle: after `IDLE_LIMIT` passes doing nothing, step to a fresh spot so a
-    // melee wedged on geometry unsticks itself (Java's `IDLE_COUNT` nudge).
-    let idle = world
-        .auto_play_idle
-        .entry(player_oid)
-        .and_modify(|c| *c += 1)
-        .or_insert(1);
-    if *idle > IDLE_LIMIT {
+        .get_component::<AttackState>(&player_oid)
+        .is_some_and(|a| a.attack_end_tick > world.tick);
+    if attacking
+        || world.objects.has_component::<Casting>(&player_oid)
+        || is_moving(world, player_oid)
+    {
         world.auto_play_idle.remove(&player_oid);
-        nudge(world, player_oid, target);
         return;
     }
-    attack(world, player_oid, target);
+    if crate::game_loop::combat::ranged::equipped_weapon_type(world, player_oid).is_none() {
+        return;
+    }
+    let idle = world.auto_play_idle.get(&player_oid).copied().unwrap_or(0);
+    if idle > IDLE_LIMIT {
+        nudge(world, player_oid, creature);
+        world.auto_play_idle.remove(&player_oid);
+    } else {
+        world.auto_play_idle.insert(player_oid, idle + 1);
+    }
 }
 
-/// Java's reposition: a point one collision-diameter beyond the target, so the
-/// player walks *through* whatever it is stuck on.
-fn nudge(world: &mut World, player_oid: i32, target: i32) {
+/// A pet or servitor that may be sent at the target: not moving, not
+/// disabled, and not already attacking or casting.
+fn summon_is_free(world: &World, summon: i32) -> bool {
+    !is_moving(world, summon)
+        && !crate::game_loop::skills::abnormal::is_disabled(world, summon)
+        && !world.objects.has_component::<Casting>(&summon)
+        && world
+            .objects
+            .get_component::<NpcAi>(&summon)
+            .is_some_and(|ai| ai.intention != NpcIntention::Attack)
+}
+
+/// `isMageCaster`: with `AutoPlayAttackAction` the Auto Attack action is the
+/// switch; otherwise any mage class but an Orc's.
+fn is_mage_caster(world: &World, player_oid: i32) -> bool {
+    if world.cfg.auto_play.attack_action {
+        return !world
+            .objects
+            .get_component::<AutoUseSettings>(&player_oid)
+            .is_some_and(|u| u.actions.contains(&AUTO_ATTACK_ACTION));
+    }
+    world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .is_some_and(|p| {
+            crate::model::class_names::is_mage(p.class_id)
+                && p.race != crate::enums::Race::Orc as i32
+        })
+}
+
+/// A caster out of range walks to the target rather than casting at it from
+/// where it stands.
+fn approach_as_caster(world: &mut World, player_oid: i32, creature: i32) {
     let (Some(p), Some(t)) = (
         maybe_position(world, player_oid),
-        maybe_position(world, target),
+        maybe_position(world, creature),
     ) else {
         return;
     };
-    let radius = world
-        .objects
-        .get_component::<crate::model::components::space::Collision>(&player_oid)
-        .map_or(10.0, |c| c.radius);
-    let angle = (t.y as f64 - p.y as f64).atan2(t.x as f64 - p.x as f64);
-    let distance = radius * 4.0;
-    let (x, y) = (
-        t.x + (angle.cos() * distance) as i32,
-        t.y + (angle.sin() * distance) as i32,
-    );
-    move_to(world, player_oid, p, (x, y, p.z));
-}
-
-/// Walk to a point through the ordinary move path (Java
-/// `AI_INTENTION_MOVE_TO`), pathfinding left to the mover as for a click.
-fn move_to(world: &mut World, player_oid: i32, from: Position, dest: (i32, i32, i32)) {
-    if let Some(cid) = client_for_player(world, player_oid) {
-        crate::game_loop::space::position::start_move(world, cid, player_oid, from, dest, None);
+    if distance_2d(&p, &t) > CASTER_RANGE
+        && !is_moving(world, player_oid)
+        && !crate::game_loop::skills::abnormal::is_disabled(world, player_oid)
+    {
+        move_to(world, player_oid, p, (t.x, t.y, t.z));
     }
 }
 
-/// Loot within `PICKUP_RANGE`: walk to it, then take it. Returns whether the
-/// pass was spent.
+/// Java's reposition after `IDLE_LIMIT` idle passes. `calculateHeadingFrom`
+/// gives a heading in client units (0–65535), which Java then hands to
+/// `Math.toRadians` as if it were degrees; the point is reproduced as Java
+/// computes it. A ranged weapon steps from the player, a melee one from the
+/// target.
+fn nudge(world: &mut World, player_oid: i32, creature: i32) {
+    let (Some(p), Some(t)) = (
+        maybe_position(world, player_oid),
+        maybe_position(world, creature),
+    ) else {
+        return;
+    };
+    let ranged = crate::game_loop::combat::ranged::equipped_weapon_type(world, player_oid)
+        .is_some_and(crate::game_loop::combat::ranged::is_ranged);
+    let radius = |oid: i32| {
+        world
+            .objects
+            .get_component::<Collision>(&oid)
+            .map_or(0.0, |c| c.radius)
+    };
+    let mut degrees = f64::from(t.y - p.y)
+        .atan2(f64::from(t.x - p.x))
+        .to_degrees();
+    if degrees < 0.0 {
+        degrees += 360.0;
+    }
+    let heading = (degrees * 182.044444444) as i32;
+    let radian = f64::from(heading).to_radians();
+    let course = 180f64.to_radians();
+    let distance = if ranged {
+        radius(player_oid)
+    } else {
+        radius(player_oid) + radius(creature)
+    } * 2.0;
+    let angle = std::f64::consts::PI + radian + course;
+    let (x1, y1) = (
+        (angle.cos() * distance) as i32,
+        (angle.sin() * distance) as i32,
+    );
+    let dest = if ranged {
+        (p.x + x1, p.y + y1, p.z)
+    } else {
+        (t.x + x1, t.y + y1, p.z)
+    };
+    move_to(world, player_oid, p, dest);
+}
+
+/// The first ground item in `PICKUP_RANGE` the player can act on: a far one
+/// to walk to (whoever owns it), or a close one that is theirs to take.
+/// Whether the pass was spent.
 fn try_pickup(world: &mut World, player_oid: i32) -> bool {
     let (Some(pos), Some(region)) = (
         maybe_position(world, player_oid),
@@ -292,79 +538,101 @@ fn try_pickup(world: &mut World, player_oid: i32) -> bool {
         return false;
     };
     let ignored = &world.cfg.auto_play.ignored_pickup_items;
-    let candidates: Vec<(i32, Position, i32)> = world
+    let found = world
         .ground_items_visible_from(region)
         .into_iter()
-        .filter_map(|oid| {
+        .find_map(|oid| {
             let g = world.objects.get_component::<GroundItem>(&oid)?;
-            // `IGNORED_AUTO_PICK_ITEMS.contains(droppedItem.getId())`.
-            if ignored.contains(&g.item_id) {
+            let ipos = *world.objects.get_component::<Position>(&oid)?;
+            let d = distance_2d(&pos, &ipos);
+            if d > PICKUP_RANGE
+                || ignored.contains(&g.item_id)
+                || !world
+                    .geo
+                    .can_move_to_target(pos.x, pos.y, pos.z, ipos.x, ipos.y, ipos.z)
+            {
                 return None;
             }
-            let p = world.objects.get_component::<Position>(&oid)?;
-            Some((oid, *p, g.owner_id))
-        })
-        .collect();
-    for (item_oid, ipos, owner_id) in candidates {
-        let d = distance_2d(&pos, &ipos);
-        if d > PICKUP_RANGE {
-            continue;
-        }
-        // `isProtected() || ownerId == player` — someone else's drop is left.
-        if owner_id != 0 && owner_id != player_oid {
-            continue;
-        }
-        if d > PICKUP_REACH {
+            let eligible = d > PICKUP_REACH || g.owner_id == 0 || g.owner_id == player_oid;
+            eligible.then_some((oid, ipos, d))
+        });
+    let Some((item_oid, ipos, d)) = found else {
+        return false;
+    };
+    if d > PICKUP_REACH {
+        if !is_moving(world, player_oid) {
             move_to(world, player_oid, pos, (ipos.x, ipos.y, ipos.z));
-            return true;
-        }
-        if let Some(cid) = client_for_player(world, player_oid) {
-            ground_items::pickup_ground_item(world, cid, player_oid, item_oid);
         }
         return true;
     }
-    false
+    if let Some(cid) = client_for_player(world, player_oid) {
+        ground_items::pickup_ground_item(world, cid, player_oid, item_oid);
+    }
+    true
 }
 
-/// The nearest reachable creature matching the mode, or the party leader's
-/// target under `AssistLeader`.
-fn find_target(world: &World, player_oid: i32, s: &AutoPlaySettings) -> Option<i32> {
+/// The next target: under `AssistLeader` a party member takes the leader's
+/// (or follows the leader while there is none); otherwise the nearest
+/// creature the mode allows, within 600 or 1400.
+fn find_target(world: &mut World, player_oid: i32, s: &AutoPlaySettings) -> Option<i32> {
+    let leader = world
+        .objects
+        .get_component::<crate::model::components::social::PartyRef>(&player_oid)
+        .and_then(|r| world.parties.get(&r.0))
+        .map(|party| party.leader());
     if world.cfg.auto_play.assist_leader
-        && let Some(leader_target) = leader_target(world, player_oid)
+        && let Some(leader) = leader
+        && leader != player_oid
+        && !is_dead(world, leader)
     {
-        return Some(leader_target);
+        return leader_target(world, player_oid, leader);
     }
     let pos = maybe_position(world, player_oid)?;
     let region = region_cell_of(world, player_oid)?;
-    // Characters mode ignores the short-range setting, as Java does.
-    let range = if s.short_range && s.next_target_mode != 2 {
+    let mode = s.next_target_mode;
+    let range = if s.short_range && mode != 2 && mode != 4 {
         SHORT_RANGE
     } else {
         LONG_RANGE
     };
+    let servitor = world
+        .objects
+        .get_component::<crate::model::components::summons::SummonRef>(&player_oid)
+        .and_then(|r| r.servitor);
+    let candidates: Vec<i32> = world
+        .npcs_visible_from(region)
+        .into_iter()
+        .chain(world.players_visible_from(region))
+        .filter(|&oid| oid != player_oid)
+        .collect();
     let mut best: Option<(i32, f64)> = None;
-    let npcs = world.npcs_visible_from(region);
-    for other in npcs {
-        if !mode_allows(world, player_oid, other, s.next_target_mode) {
+    for other in candidates {
+        if is_alike_dead(world, other) {
             continue;
         }
         let Some(opos) = maybe_position(world, other) else {
             continue;
         };
-        if (pos.z - opos.z).abs() >= MAX_Z_DIFF {
-            continue;
-        }
-        // `isRespectfulHunting`: leave a mob that is already fighting someone.
-        if s.respectful_hunting && is_busy_with_someone_else(world, other, player_oid) {
-            continue;
-        }
         let d = distance_2d(&pos, &opos);
         if d > range {
             continue;
         }
-        if !world
-            .geo
-            .can_see_target(pos.x, pos.y, pos.z, opos.x, opos.y, opos.z)
+        if s.respectful_hunting
+            && !crate::game_loop::helpers::is_playable(world, other)
+            && target::current(world, other).is_some_and(|t| t != player_oid && Some(t) != servitor)
+        {
+            continue;
+        }
+        if !is_target_mode_valid(world, mode, player_oid, other) {
+            continue;
+        }
+        if (pos.z - opos.z).abs() >= MAX_Z_DIFF
+            || !world
+                .geo
+                .can_see_target(pos.x, pos.y, pos.z, opos.x, opos.y, opos.z)
+            || !world
+                .geo
+                .can_move_to_target(pos.x, pos.y, pos.z, opos.x, opos.y, opos.z)
         {
             continue;
         }
@@ -375,61 +643,90 @@ fn find_target(world: &World, player_oid: i32, s: &AutoPlaySettings) -> Option<i
     best.map(|(oid, _)| oid)
 }
 
-/// `AssistLeader`: the leader's target if they have a valid one.
-fn leader_target(world: &World, player_oid: i32) -> Option<i32> {
-    let party_id = world
-        .objects
-        .get_component::<crate::model::components::social::PartyRef>(&player_oid)?
-        .0;
-    let leader = world.parties.get(&party_id)?.leader();
-    if leader == player_oid {
+/// `AssistLeader` with a leader in range: an attackable target of theirs, or
+/// one outside the party; without one, follow the leader. The port has no
+/// player follow intention, so following is a walk to where they stand.
+fn leader_target(world: &mut World, player_oid: i32, leader: i32) -> Option<i32> {
+    let (p, l) = (
+        maybe_position(world, player_oid)?,
+        maybe_position(world, leader)?,
+    );
+    let range = f64::from(world.cfg.character.alt_party_range * 2);
+    if crate::geo::distance::dist3d_xyz(p.x, p.y, p.z, l.x, l.y, l.z) >= range {
         return None;
     }
-    let target = target::current(world, leader)?;
-    world
-        .objects
-        .has_component::<crate::model::npc::Npc>(&target)
-        .then_some(target)
+    if let Some(t) = target::current(world, leader) {
+        let attackable_npc = world.objects.has_component::<Npc>(&t) && is_attackable(world, t);
+        let outsider = world.objects.has_component::<Player>(&t)
+            && !crate::game_loop::party::same_party(world, leader, t);
+        if attackable_npc || outsider {
+            return Some(t);
+        }
+    }
+    if !is_moving(world, player_oid)
+        && !crate::game_loop::skills::abnormal::is_disabled(world, player_oid)
+    {
+        move_to(world, player_oid, p, (l.x, l.y, l.z));
+    }
+    None
 }
 
-/// `isTargetModeValid`: 0 = anything attackable, 1 = monsters, 2 = playables,
-/// 3 = NPCs. Slice 1 scans NPCs only, so mode 2 finds nothing yet.
-fn mode_allows(world: &World, player_oid: i32, other: i32, mode: i32) -> bool {
-    let Some(npc) = world
-        .objects
-        .get_component::<crate::model::npc::Npc>(&other)
-    else {
-        return false;
-    };
-    if is_dead(world, other) {
+/// `isTargetModeValid`: 0 any, 1 monster, 2 characters, 3 NPC, 4
+/// counterattack. An untargetable creature, or an NPC that is invulnerable or
+/// shows no name, is never valid.
+fn is_target_mode_valid(world: &World, mode: i32, player_oid: i32, creature: i32) -> bool {
+    let template = crate::game_loop::npc::npc_template(world, creature);
+    if let Some(t) = template
+        && (!t.targetable
+            || !t.show_name
+            || crate::game_loop::combat::damage_message::is_invul(world, creature))
+    {
         return false;
     }
-    let Some(t) = world.data.npc_data.get(npc.npc_id) else {
-        return false;
+    let is_npc = template.is_some();
+    let monster = is_monster(world, creature);
+    let playable = crate::game_loop::helpers::is_playable(world, creature);
+    let in_peace = || {
+        crate::game_loop::space::zones::has_zone_flag(
+            world,
+            creature,
+            crate::data::zone_data::ZoneKind::Peace,
+        )
     };
-    let attackable = t.is_monster() && t.attackable;
-    let _ = player_oid;
+    let attackable = || target::is_auto_attackable(world, player_oid, creature);
     match mode {
-        1 => attackable,
-        2 => false, // playables — slice 1 does not scan players
-        3 => !t.is_monster(),
-        _ => attackable,
+        1 => monster && !crate::game_loop::npc::is_raid_npc(world, creature) && attackable(),
+        2 => playable && attackable(),
+        3 => is_npc && !monster && !in_peace(),
+        // Counterattack: any monster, or a player targeting us under
+        // Einhasad's overseeing. That level comes from an effect the port
+        // does not have, so it is always 0 and no player qualifies.
+        4 => monster,
+        _ => (is_npc && !in_peace()) || (playable && attackable()),
     }
 }
 
-/// Whether `other` is already engaged with somebody who is not this player.
-fn is_busy_with_someone_else(world: &World, other: i32, player_oid: i32) -> bool {
-    target::current(world, other).is_some_and(|t| t != player_oid)
+/// `isMonster()`: a `Monster`-family NPC.
+fn is_monster(world: &World, oid: i32) -> bool {
+    crate::game_loop::npc::npc_template(world, oid).is_some_and(|t| t.is_monster())
 }
 
-fn target_still_valid(world: &World, player_oid: i32, target: i32, mode: i32) -> bool {
-    if is_dead(world, target) {
-        return false;
+/// `isAttackable()`: an NPC of an `Attackable` type.
+fn is_attackable(world: &World, oid: i32) -> bool {
+    crate::game_loop::npc::npc_template(world, oid).is_some_and(|t| t.is_attackable_class())
+}
+
+fn is_moving(world: &World, oid: i32) -> bool {
+    world.objects.has_component::<Movement>(&oid)
+}
+
+/// Walk to a point through the ordinary move path (Java
+/// `setIntentionMoveTo`), pathfinding left to the mover as for a click.
+fn move_to(world: &mut World, player_oid: i32, from: Position, dest: (i32, i32, i32)) {
+    if let Some(cid) = client_for_player(world, player_oid) {
+        crate::game_loop::space::position::start_move(world, cid, player_oid, from, dest, None);
     }
-    mode_allows(world, player_oid, target, mode)
 }
-
-// --- small helpers ---------------------------------------------------------
 
 fn distance_2d(a: &Position, b: &Position) -> f64 {
     let (dx, dy) = ((a.x - b.x) as f64, (a.y - b.y) as f64);
@@ -438,13 +735,13 @@ fn distance_2d(a: &Position, b: &Position) -> f64 {
 
 fn set_target(world: &mut World, player_oid: i32, target: i32) {
     if let Some(cid) = client_for_player(world, player_oid) {
-        crate::game_loop::combat::target::set_target(world, cid, player_oid, Some(target));
+        target::set_target(world, cid, player_oid, Some(target));
     }
 }
 
 fn clear_target(world: &mut World, player_oid: i32) {
     if let Some(cid) = client_for_player(world, player_oid) {
-        crate::game_loop::combat::target::set_target(world, cid, player_oid, None);
+        target::set_target(world, cid, player_oid, None);
     }
 }
 
@@ -454,23 +751,20 @@ fn attack(world: &mut World, player_oid: i32, target: i32) {
     }
 }
 
-fn reset_idle(world: &mut World, player_oid: i32) {
-    world.auto_play_idle.remove(&player_oid);
-}
-
-pub(crate) fn settings(world: &World, player_oid: i32) -> Option<AutoPlaySettings> {
+pub(crate) fn settings(world: &World, player_oid: i32) -> AutoPlaySettings {
     world
         .objects
         .get_component::<AutoPlaySettings>(&player_oid)
         .copied()
-        .or(Some(AutoPlaySettings::default()))
+        .unwrap_or_default()
 }
 
 fn store(world: &mut World, player_oid: i32, s: AutoPlaySettings) {
     world.objects.add_components(&player_oid, s);
 }
 
-/// Drop a player from the loop's bookkeeping on logout.
+/// Drop a player from the loops' bookkeeping on logout.
 pub(crate) fn remove(world: &mut World, player_oid: i32) {
     world.auto_play_idle.remove(&player_oid);
+    world.auto_use_players.remove(&player_oid);
 }

@@ -322,10 +322,13 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
             timed!("weight", stats::weight::sweep(&mut world));
         }
         if world.tick.is_multiple_of(automation::play::TICK_PERIOD) {
-            timed!("auto_play", {
-                automation::play::tick(&mut world);
-                automation::use_items::tick(&mut world);
-            });
+            timed!("auto_play", automation::play::tick(&mut world));
+        }
+        if world
+            .tick
+            .is_multiple_of(automation::use_items::TICK_PERIOD)
+        {
+            timed!("auto_use", automation::use_items::tick(&mut world));
         }
         if world.tick.is_multiple_of(automation::potions::TICK_PERIOD) {
             timed!("auto_potions", automation::potions::tick(&mut world));

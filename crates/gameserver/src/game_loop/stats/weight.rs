@@ -318,6 +318,15 @@ pub(crate) fn is_inventory_under_80(world: &World, object_id: i32) -> bool {
     used <= inventory_limit(world, object_id) as f64 * 0.8
 }
 
+/// `Player.isInventoryUnder90(false)` — as [`is_inventory_under_80`], at 90%.
+pub(crate) fn is_inventory_under_90(world: &World, object_id: i32) -> bool {
+    let Some(inventory) = world.objects.get_component::<Inventory>(&object_id) else {
+        return true;
+    };
+    let used = inventory.non_quest_size(&world.data.item_data) as f64;
+    used <= inventory_limit(world, object_id) as f64 * 0.9
+}
+
 fn penalty_effects(world: &World, level: i32) -> Option<(i32, Vec<StatModifierEffect>)> {
     if level <= 0 {
         return None;

@@ -34,7 +34,7 @@ use crate::network::server_packets;
 use crate::world::World;
 pub(crate) use ai::{
     handle_pet_action, handle_servitor_action, servitor_attack, servitor_follow_tick,
-    summon_set_attack,
+    summon_set_attack, summon_stop,
 };
 #[cfg(test)]
 pub(crate) use ai::{servitor_stop, servitor_toggle_follow, use_servitor_skill};

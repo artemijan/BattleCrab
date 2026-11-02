@@ -185,7 +185,10 @@ pub use recipe::{
     recipe_shop_msg, recipe_shop_sell_list,
 };
 pub use residence::{ex_show_castle_info, ex_show_fortress_info};
-pub use shortcut::{send_all_macros, send_macro_list, shortcut_init, shortcut_register};
+pub use shortcut::{
+    ex_activate_auto_shortcut, ex_auto_play_do_macro, ex_auto_play_setting_send, send_all_macros,
+    send_macro_list, shortcut_init, shortcut_register,
+};
 pub use siege::{
     AttackerEntry, DefenderEntry, siege_attacker_list, siege_defender_list, siege_info,
 };

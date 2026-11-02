@@ -91,6 +91,9 @@ pub struct Shortcut {
     /// -1 ungrouped; runtime ITEM registration copies the item template's
     /// `shared_reuse_group` (never set in this dist's XMLs, so 0).
     pub shared_reuse_group: i32,
+    /// `isAutoUse()` — the slot is switched on for auto use. Never stored in
+    /// the shortcut row; `AUTO_USE_SHORTCUTS` remembers the positions.
+    pub auto_use: bool,
 }
 
 impl Shortcut {
@@ -411,6 +414,7 @@ mod tests {
             level: 0,
             character_type: 1,
             shared_reuse_group: -1,
+            auto_use: false,
         };
         shortcuts.put(sc);
         assert_eq!(sc.client_slot(), 27);

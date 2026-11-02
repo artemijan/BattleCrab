@@ -434,6 +434,8 @@ pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, bo
     // `player.updateShortCuts(_id, _level, 0)` — refresh SKILL slots holding
     // the upgraded skill.
     super::client::shortcuts::update_skill_shortcuts(world, object_id, skill_id, skill_level);
+    // `giveSkill`'s last line: `restoreAutoShortcutVisual()`.
+    crate::game_loop::automation::auto_shortcuts::restore_auto_shortcut_visual(world, object_id);
 }
 
 /// Java `SkillData.getSkill(id, level)` — a datapack skill, **cloned**.

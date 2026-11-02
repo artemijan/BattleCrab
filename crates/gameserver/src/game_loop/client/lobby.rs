@@ -648,6 +648,14 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // (`filter_skills_on_select`), so `bundle` carries the filtered skills and
     // already-correct passive stats — nothing to redo here.
 
+    // `new ShortcutInit(player)` → `restoreAutoShortcutVisual()`, for the
+    // panel sent below.
+    crate::game_loop::automation::auto_shortcuts::apply_auto_shortcut_visual(
+        &mut bundle.shortcuts,
+        &bundle.variables,
+        &bundle.skills,
+        &bundle.inventory,
+    );
     let view = bundle.view();
     let player = &bundle.player;
     let name = player.name.clone();
@@ -940,6 +948,11 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // the pet's spawn packets go out.
     crate::game_loop::servitor::restore_pet_on_login(world, object_id);
     crate::game_loop::servitor::restore_servitor_on_login(world, object_id);
+    // `EnterWorld`'s auto use restore. Java runs it in the packet burst,
+    // after `ExAutoSoulShot`; it needs the spawned player here, so the
+    // `ExAutoPlaySettingSend` it sends trails the burst.
+    crate::game_loop::automation::auto_shortcuts::restore_auto_shortcuts(world, object_id);
+    crate::game_loop::automation::play::restore_auto_settings(world, object_id);
     // `CharSummonTable.restoreGuardians`, always.
     crate::game_loop::skills::guardian::restore_guardians(world, object_id);
     // Java `EnterWorld`'s "old ammunition check".

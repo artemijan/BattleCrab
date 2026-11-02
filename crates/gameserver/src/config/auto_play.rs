@@ -1,9 +1,8 @@
 //! The auto-play block of `General.ini` (Java `GeneralConfig`), which Essence
 //! moved out of Salvation's `Custom/AutoPlay.ini`.
 //!
-//! The loops are shared with the native auto-play panel Essence drives by
-//! packets; until that front end lands (E9) they still hang off Salvation's
-//! `.play` voiced command and html panel. See `PLAN_G33_AUTO_PLAY.md`.
+//! The client's auto-play window and auto-use shortcuts drive the loops
+//! (`game_loop::automation`).
 
 use std::collections::HashSet;
 

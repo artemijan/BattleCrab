@@ -157,6 +157,10 @@ pub const REQUEST_EX_PLEDGE_V3_SET_ANNOUNCE: u16 = 0x1CF;
 pub const REQUEST_EX_PLEDGE_DONATION_INFO: u16 = 0x1F5;
 pub const REQUEST_EX_PLEDGE_DONATION_REQUEST: u16 = 0x1F6;
 pub const REQUEST_EX_PLEDGE_CONTRIBUTION_LIST: u16 = 0x1F7;
+/// `ExRequestActivateAutoShortcut` (`h position`, `c active`) and
+/// `ExAutoPlaySetting` (the auto-play window): Essence's auto play.
+pub const EX_REQUEST_ACTIVATE_AUTO_SHORTCUT: u16 = 0x173;
+pub const EX_AUTO_PLAY_SETTING: u16 = 0x179;
 /// `AllyCreate` (`d objectId`, sized name): Essence's alliance window.
 pub const EX_ALLIANCE_CREATE: u16 = 0x2D7;
 /// `RequestTryEnSoulExtraction` — take one soul crystal option back out.

@@ -477,6 +477,9 @@ fn on_teleported(world: &mut World, client_id: Option<u32>, object_id: i32) {
     crate::game_loop::items::check_item_restriction(world, object_id);
     // `Player.onTeleported`: the guardians are brought along.
     crate::game_loop::skills::guardian::teleport_guardians(world, object_id);
+    // `Player.onTeleported`'s tail: auto play and auto use stop, and the
+    // client's auto-play window is switched off, before `broadcastInfo`.
+    crate::game_loop::automation::play::stop_and_send(world, object_id);
     if let (Some(pkt), Some(cid)) = (
         crate::game_loop::character::player_info::user_info_packet(world, object_id),
         client_id,

@@ -1340,6 +1340,72 @@ Port from Essence Java; the `interlude` branch is only a hint.
 ### E9 — Core Essence systems (10–12 weeks)
 These are the systems EnterWorld or the client UI assume, in order:
 1. Auto-play / auto-use: native packets on top of the existing loops.
+   - Done (auto play):
+     - The `.play`/`.playskills`/`.playitems`/`.playpotion` voiced commands
+       and their HTML panels are gone. Essence has neither; the client's
+       auto-play window and the auto-use shortcuts are the front end.
+       `.apon`/`.apoff` (`AutoPotions.ini`) stay.
+     - `ExAutoPlaySetting` (0xD0:0x179) is echoed with
+       `ExAutoPlaySettingSend` (0xFE:0x222). With `EnableAutoPlay` it is
+       stored in `AUTO_USE_SETTINGS`, and its switch starts or stops auto
+       play. `restoreAutoSettings` at enter world sends the stored window and
+       marks the client's first (disabled) setting to be ignored. The loop
+       restarts only under `ResumeAutoPlay`.
+     - `ExRequestActivateAutoShortcut` (0xD0:0x173) flags every slot holding
+       the same thing (`ExActivateAutoShortcut`, 0xFE:0x21B) and remembers
+       the positions in `AUTO_USE_SHORTCUTS`. The sorting:
+       - a non-potion item → the supply items;
+       - a potion on page 23 → slot 1 is the potion, slot 2 the pet potion;
+       - a skill → the attack skills if it has a negative effect, the buffs
+         otherwise;
+       - anything else → an action.
+       Position -1 is the supply pages' switch for every item on 22 and 24.
+     - `ShortcutInit`/`ShortcutRegister` carry the auto-use byte.
+       `restoreAutoShortcutVisual` reflags the slots at login, after a
+       shortcut change, after learning a skill, and after a teleport.
+       `restoreAutoShortcuts` switches the contents back on at login.
+     - `RequestShortcutReg` echoes `ExActivateAutoShortcut` too. Replacing or
+       deleting a switched-on slot hands its auto use to the other slots
+       holding the same thing; with none left, it takes the thing off auto
+       use. Java passes an item's object id to `removeAutoSupplyItem`, so an
+       item stays on.
+     - Essence's `deleteShortcut` sends nothing, so deletion, the macro
+       cascade and `removeSkill` no longer send `ShortcutInit`.
+     - The AutoPlay loop now runs every 700 ms, as in Essence:
+       - pet and servitor attacks on actions 16 and 22;
+       - a caster (no Auto Attack action 2 under `AutoPlayAttackAction`)
+         walks to a target more than 900 away;
+       - the attack is re-submitted, and the idle nudge reproduces Java's
+         heading-as-degrees point;
+       - the Spoil/Sweeper corpse branch;
+       - pickup takes the first eligible item;
+       - the target is the nearest creature (players too) within 600 or
+         1400, with `|dz| < 800` and a reachable path;
+       - mode 4 (counterattack) takes any monster. Its player half needs the
+         Einhasad overseeing level, which no ported effect sets.
+       - A new target gets `ExAutoPlayDoMacro` (0xFE:0x223), and the client
+         attacks with its macro.
+       - `AssistLeader` follows by walking to the leader: the port has no
+         player FOLLOW intention.
+     - The AutoUse loop (300 ms) runs a pool fed by the add/remove calls:
+       - The supply items check the olympiad ban, the item's conditions, and
+         that the pet is not under the skill either.
+       - The pet potion is new.
+       - Buffs stop in a peace zone, while casting or attacking, and
+         mid-teleport. `canCastBuff`'s abnormal comparison and cast range
+         are ported, and the cast goes on a friendly playable target or on
+         the caster.
+       - Attack skills fire only during auto play, one per pass, in turn
+         (`_skillIndex`). A guard is skipped outside modes 0 and 3.
+       - Actions run through the action-bar dispatch, behind the bot-report
+         penalty and the transform list. A summon skill action needs
+         `canSummonCastSkill`.
+       - A revalidation outside a peace zone puts a non-empty auto use back
+         in the pool. A teleport stops both loops and sends the window
+         switched off.
+     - Not ported: the queued-skill clear, the attach skills, the `ClassChange`
+       effect's and `//editchar`'s auto-use removals, and the
+       `sendSkillList` hook of `restoreAutoShortcutVisual`.
 2. Teleport list / shared teleport.
 3. The `NewQuestData` engine and the 11 race tutorial quests (D8).
 4. Essence pets: acquire, evolve, extract, types.

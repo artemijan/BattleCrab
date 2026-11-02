@@ -479,6 +479,7 @@ async fn load_shortcuts(
                 level: row.level,
                 character_type: 1,
                 shared_reuse_group: -1,
+                auto_use: false,
             });
     }
     out
