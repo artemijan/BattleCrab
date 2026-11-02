@@ -15,6 +15,8 @@ fn cmd(world: &mut World, client_id: u32, id: i32) {
 
 fn mk_clan(id: i32, name: &str, ally_id: i32, ally_name: &str) -> Clan {
     Clan {
+        exp: 0,
+        rank: 0,
         vars: Default::default(),
         id,
         name: name.into(),

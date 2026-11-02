@@ -555,6 +555,8 @@ fn op_pledge_wants_a_clan_of_that_level() {
     );
 
     let mut clan = crate::model::clan::Clan {
+        exp: 0,
+        rank: 0,
         vars: Default::default(),
         id: 77,
         name: "C".into(),
@@ -719,6 +721,8 @@ fn can_summon_pet_refuses_each_blocked_state_with_its_own_line() {
 /// A clan the residence condition can read: id and level only.
 fn clan_owning_for_cond(id: i32) -> crate::model::clan::Clan {
     crate::model::clan::Clan {
+        exp: 0,
+        rank: 0,
         vars: Default::default(),
         id,
         name: format!("C{id}"),

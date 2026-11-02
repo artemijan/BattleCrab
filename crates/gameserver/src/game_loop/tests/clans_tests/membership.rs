@@ -289,6 +289,8 @@ fn clan_roster_notifications_and_chat() {
     world.clans.insert(
         clan_id,
         Clan {
+            exp: 0,
+            rank: 0,
             vars: Default::default(),
             id: clan_id,
             name: "Testers".into(),
@@ -951,6 +953,8 @@ fn a_castleless_clan_takes_nothing() {
 /// A minimal clan for the circlet tests.
 fn castle_owning_clan(id: i32) -> Clan {
     Clan {
+        exp: 0,
+        rank: 0,
         vars: Default::default(),
         id,
         name: format!("Clan{id}"),

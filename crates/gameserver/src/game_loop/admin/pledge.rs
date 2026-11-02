@@ -140,9 +140,12 @@ fn pledge_action(world: &mut World, client_id: u32, gm_object_id: i32, args: &[&
                 "Exception during execution of 'admin_pledge {}': invalid number.",
                 args.join(" ")
             ))?;
-            // Java: valid range is [0, 12).
-            if (0..12).contains(&level) {
+            // Java: `0..=ClanLevelData.getMaxLevel()`, and the clan exp set to
+            // the level's, credited to the GM.
+            if (0..=world.data.clan_levels.max_level()).contains(&level) {
                 clans::set_clan_level(world, cid, level);
+                let exp = world.data.clan_levels.level_exp(level);
+                clans::pledge_v3::set_exp(world, cid, gm_object_id, exp);
                 let name = clan_name_or_empty(world, cid);
                 send_message(
                     world,

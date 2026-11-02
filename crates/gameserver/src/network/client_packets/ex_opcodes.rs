@@ -142,6 +142,17 @@ pub const REQUEST_ITEM_ENSOUL: u16 = 0x10A;
 pub const REQUEST_PLEDGE_BONUS_OPEN: u16 = 0x124;
 pub const REQUEST_PLEDGE_BONUS_REWARD_LIST: u16 = 0x125;
 pub const REQUEST_PLEDGE_BONUS_REWARD: u16 = 0x126;
+/// The Pledge V3 window: `RequestExPledgeV3Info` (`c page`),
+/// `RequestExPledgeEnemyInfoList` (`d clanId`), `RequestExPledgeEnemyRegister`
+/// (sized name), `RequestExPledgeEnemyDelete` (`d clanId`) and
+/// `RequestExPledgeV3SetAnnounce` (sized text, `c showOnEnter`).
+pub const REQUEST_EX_PLEDGE_V3_INFO: u16 = 0x1CA;
+pub const REQUEST_EX_PLEDGE_ENEMY_INFO_LIST: u16 = 0x1CB;
+pub const REQUEST_EX_PLEDGE_ENEMY_REGISTER: u16 = 0x1CC;
+pub const REQUEST_EX_PLEDGE_ENEMY_DELETE: u16 = 0x1CD;
+pub const REQUEST_EX_PLEDGE_V3_SET_ANNOUNCE: u16 = 0x1CF;
+/// `AllyCreate` (`d objectId`, sized name): Essence's alliance window.
+pub const EX_ALLIANCE_CREATE: u16 = 0x2D7;
 /// `RequestTryEnSoulExtraction` — take one soul crystal option back out.
 pub const REQUEST_TRY_EN_SOUL_EXTRACTION: u16 = 0x12A;
 /// Item auction (G30.5): bid on / request info about an auctioneer's auction.

@@ -189,6 +189,10 @@ pub(super) async fn update_clan_level(db: &DatabaseConnection, clan_id: i32, lev
     .await;
 }
 
+pub(super) async fn update_clan_exp(db: &DatabaseConnection, clan_id: i32, exp: i32) {
+    set_clan_col(db, clan_id, entity::clan_data::Column::Exp, exp.into()).await;
+}
+
 pub(super) async fn update_clan_reputation(db: &DatabaseConnection, clan_id: i32, reputation: i32) {
     set_clan_col(
         db,

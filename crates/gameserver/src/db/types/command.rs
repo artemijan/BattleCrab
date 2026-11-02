@@ -422,6 +422,12 @@ pub enum DbCommand {
         clan_id: i32,
         level: i32,
     },
+    /// `clan_data.exp` — Essence's clan exp (`Clan._exp`). Java leaves it to
+    /// the next `updateClanInDB`; here every change writes through.
+    UpdateClanExp {
+        clan_id: i32,
+        exp: i32,
+    },
     /// `Clan.addNewSkill` — upsert a learned clan skill (`sub_pledge_id = -2`,
     /// the main pledge). Keyed on `(clan_id, skill_id)`, so a re-grant at a
     /// higher level replaces the row.

@@ -1041,6 +1041,8 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
             world.clans.insert(
                 CLAN,
                 Clan {
+                    exp: 0,
+                    rank: 0,
                     vars: Default::default(),
                     id: CLAN,
                     name: "Test".into(),
@@ -1159,6 +1161,8 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
 
 fn cb_test_clan(id: i32, name: &str, leader: i32, level: i32, castle_id: i32) -> Clan {
     Clan {
+        exp: 0,
+        rank: 0,
         vars: Default::default(),
         id,
         name: name.into(),

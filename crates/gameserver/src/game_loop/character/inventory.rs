@@ -306,6 +306,9 @@ pub(crate) fn add_inventory_item_tracked(
     // source from silently escaping the audit.
     if added.is_some() {
         record_item_change(world, player_oid, item_id, count, "add");
+        if item_id == crate::data::item_data::CLAN_EXP_ID {
+            crate::game_loop::clans::pledge_v3::clan_exp_item_added(world, player_oid);
+        }
     }
     added
 }

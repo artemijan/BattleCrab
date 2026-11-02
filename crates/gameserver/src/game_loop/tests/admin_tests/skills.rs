@@ -439,6 +439,8 @@ fn admin_give_clan_skills_command_grants_targeted_clan() {
     world.clans.insert(
         clan_id,
         Clan {
+            exp: 0,
+            rank: 0,
             vars: Default::default(),
             id: clan_id,
             name: "GmClan".into(),

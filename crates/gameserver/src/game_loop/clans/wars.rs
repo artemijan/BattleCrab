@@ -124,7 +124,7 @@ fn war_list_rows(world: &World, clan_id: i32) -> Vec<(String, i32, i32, i32, i32
         .collect()
 }
 
-fn send_war_list(world: &World, client_id: u32, clan_id: i32, tab: i32) {
+pub(crate) fn send_war_list(world: &World, client_id: u32, clan_id: i32, tab: i32) {
     send_to_client(
         world,
         client_id,
@@ -243,57 +243,51 @@ pub(crate) fn handle_request_start_pledge_war(world: &mut World, client_id: u32,
     let target_name = target.name.clone();
 
     if let Some(war) = war_between(world, clan_id, target_id) {
-        match war.state_for(clan_id) {
-            ClanWarState::Win => {
-                send_sm_with(
-                    world,
-                    player,
-                    sm_ids::CANNOT_DECLARE_WAR_21_DAYS_AFTER_DEFEAT_WITH_S1,
-                    &[SmParam::Text(target_name)],
-                );
-                return;
-            }
-            ClanWarState::Mutual => {
-                send_sm_with(
-                    world,
-                    player,
-                    sm_ids::S1_TEXT,
-                    &[SmParam::Text(format!(
-                        "You have already been at war with {target_name}."
-                    ))],
-                );
-                return;
-            }
-            ClanWarState::BloodDeclaration | ClanWarState::Declaration => {
-                // Java `mutualClanWarAccepted`: the declaration answered in kind
-                // goes MUTUAL (the pending timeout no-ops on the state change).
-                if let Some(w) = war_between_mut(world, clan_id, target_id) {
-                    w.state = ClanWarState::Mutual;
-                }
-                let war = war_between(world, clan_id, target_id)
-                    .expect("just updated")
-                    .clone();
-                store_war(world, &war);
-                let started_a = server_packets::system_message_with(
-                    sm_ids::CLAN_WAR_STARTED_WITH_CLAN_S1,
-                    &[SmParam::Text(target_name.clone())],
-                );
-                let clan_name = clan_name_or_empty(world, clan_id);
-                let started_b = server_packets::system_message_with(
-                    sm_ids::CLAN_WAR_STARTED_WITH_CLAN_S1,
-                    &[SmParam::Text(clan_name)],
-                );
-                broadcast_to_clan(world, clan_id, &started_a);
-                broadcast_to_clan(world, target_id, &started_b);
-                broadcast_war_status(world, clan_id, target_id);
-                send_war_list(world, client_id, clan_id, 0);
-                return;
-            }
-            _ => {}
+        if war.state_for(clan_id) == ClanWarState::Win {
+            send_sm_with(
+                world,
+                player,
+                sm_ids::CANNOT_DECLARE_WAR_21_DAYS_AFTER_DEFEAT_WITH_S1,
+                &[SmParam::Text(target_name)],
+            );
+            return;
+        }
+        if war.state == ClanWarState::Mutual {
+            send_sm_with(
+                world,
+                player,
+                sm_ids::S1_TEXT,
+                &[SmParam::Text(format!(
+                    "You have already been at war with {target_name}."
+                ))],
+            );
+            return;
+        }
+        if war.state == ClanWarState::BloodDeclaration {
+            // Java passes the declared-on clan as `attacker`.
+            mutual_clan_war_accepted(world, target_id, clan_id);
+            let war = war_between(world, clan_id, target_id)
+                .expect("checked above")
+                .clone();
+            store_war(world, &war);
+            broadcast_war_status(world, clan_id, target_id);
+            send_war_list(world, client_id, clan_id, 0);
+            return;
         }
     }
 
-    // A fresh declaration.
+    declare_war(world, clan_id, target_id);
+    broadcast_war_status(world, clan_id, target_id);
+    send_war_list(world, client_id, clan_id, 0);
+}
+
+/// `new ClanWar(attacker, attacked)` + `ClanTable.storeClanWars`: a fresh
+/// BLOOD_DECLARATION with the 7-day answer window, announced to both clans.
+/// It replaces any war the pair still has (`addWar` is a map put).
+pub(crate) fn declare_war(world: &mut World, clan_id: i32, target_id: i32) {
+    world
+        .clan_wars
+        .retain(|w| !(w.involves(clan_id) && w.involves(target_id)));
     let war = ClanWar::new(
         clan_id,
         target_id,
@@ -311,9 +305,10 @@ pub(crate) fn handle_request_start_pledge_war(world: &mut World, client_id: u32,
     );
     world.clan_wars.push(war);
     let clan_name = clan_name_or_empty(world, clan_id);
+    let target_name = clan_name_or_empty(world, target_id);
     let declared = server_packets::system_message_with(
         sm_ids::YOU_HAVE_DECLARED_A_CLAN_WAR_WITH_S1,
-        &[SmParam::Text(target_name.clone())],
+        &[SmParam::Text(target_name)],
     );
     broadcast_to_clan(world, clan_id, &declared);
     let warned = server_packets::system_message_with(
@@ -321,8 +316,35 @@ pub(crate) fn handle_request_start_pledge_war(world: &mut World, client_id: u32,
         &[SmParam::Text(clan_name)],
     );
     broadcast_to_clan(world, target_id, &warned);
-    broadcast_war_status(world, clan_id, target_id);
-    send_war_list(world, client_id, clan_id, 0);
+}
+
+/// `ClanWar.mutualClanWarAccepted(attacker, attacked)`: the side named
+/// `attacker` counts as having declared; once both sides have, the war goes
+/// MUTUAL and each clan hears the other's name (the pending timeout no-ops on
+/// the state change).
+pub(crate) fn mutual_clan_war_accepted(world: &mut World, attacker: i32, attacked: i32) {
+    let Some(w) = war_between_mut(world, attacker, attacked) else {
+        return;
+    };
+    if attacker == w.attacker_id {
+        w.attacker_declared = true;
+    } else if attacker == w.attacked_id {
+        w.attacked_declared = true;
+    }
+    if !(w.attacker_declared && w.attacked_declared) {
+        return;
+    }
+    w.state = ClanWarState::Mutual;
+    let attacker_name = clan_name_or_empty(world, attacker);
+    let attacked_name = clan_name_or_empty(world, attacked);
+    let started = |name| {
+        server_packets::system_message_with(
+            sm_ids::CLAN_WAR_STARTED_WITH_CLAN_S1,
+            &[SmParam::Text(name)],
+        )
+    };
+    broadcast_to_clan(world, attacked, &started(attacker_name));
+    broadcast_to_clan(world, attacker, &started(attacked_name));
 }
 
 /// `RequestStopPledgeWar` (0x05): a mutual cease-fire — costs 500 reputation,

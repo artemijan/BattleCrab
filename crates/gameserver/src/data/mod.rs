@@ -10,6 +10,7 @@ pub mod castle_siege_guards;
 pub mod castle_zone_data;
 pub mod category_data;
 pub mod clan_hall_data;
+pub mod clan_level_data;
 pub mod clan_reward_data;
 pub mod class_change_data;
 pub mod collection_data;
@@ -281,6 +282,8 @@ pub struct GameData {
     pub categories: CategoryData,
     /// `ai/others/ClassChange/config.xml` — the class-change coupon ids.
     pub class_change: class_change_data::ClassChangeData,
+    /// `data/ClanLevelData.xml` — the clan exp each level starts at.
+    pub clan_levels: clan_level_data::ClanLevelData,
     /// `config/ClanReward.xml` — the clan bonus levels.
     pub clan_rewards: clan_reward_data::ClanRewardData,
     /// `CollectionData.xml`, the collection ids per tab.
@@ -462,6 +465,7 @@ impl GameData {
             sayune: sayune_data::SayuneData::load_from(file_path),
             categories: CategoryData::load_from(file_path),
             class_change: class_change_data::ClassChangeData::load_from(file_path),
+            clan_levels: clan_level_data::ClanLevelData::load_from(file_path),
             clan_rewards: clan_reward_data::ClanRewardData::load_from(file_path),
             collections: collection_data::CollectionData::load_from(file_path),
             cursed_weapons: CursedWeaponData::load_from(file_path),
@@ -548,6 +552,8 @@ impl GameData {
             sayune: sayune_data::SayuneData::default(),
             categories: CategoryData::empty(),
             class_change: class_change_data::ClassChangeData::default(),
+            // Twelve lines of XML; clan exp means nothing without them.
+            clan_levels: clan_level_data::ClanLevelData::load_from(DIST_GAME),
             clan_rewards: Default::default(),
             collections: Default::default(),
             cursed_weapons: CursedWeaponData::empty(),

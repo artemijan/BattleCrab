@@ -103,6 +103,12 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::StoreClanVariables => {
                 crate::game_loop::clans::reward::handle_variable_store(world);
             }
+            ScheduledTask::UpdateClanRanks => {
+                crate::game_loop::clans::pledge_v3::update_clan_ranks(world);
+            }
+            ScheduledTask::DestroyClanExpItem { object_id, count } => {
+                crate::game_loop::clans::pledge_v3::destroy_clan_exp_item(world, object_id, count);
+            }
             ScheduledTask::SendItemScore { object_id } => {
                 crate::game_loop::character::combat_power::send_now(world, object_id);
             }

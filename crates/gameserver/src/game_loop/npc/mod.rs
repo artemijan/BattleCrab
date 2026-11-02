@@ -892,6 +892,20 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
     minions::on_minion_die(world, npc_oid);
     minions::on_master_die(world, npc_oid);
 
+    // `Attackable.doDie`: a player's kill gives their clan 1 exp, 2 times in
+    // 100. A servitor's kill does not (`asPlayer`).
+    if world
+        .objects
+        .has_component::<crate::model::Player>(&killer_oid)
+        && npc_id_of(world, npc_oid)
+            .and_then(|id| world.data.npc_data.get(id))
+            .is_some_and(|t| t.is_attackable_class())
+        && let Some(clan_id) = crate::game_loop::clans::clan_of(world, killer_oid)
+        && commons::util::rnd::get(100) < 2
+    {
+        crate::game_loop::clans::pledge_v3::add_exp(world, clan_id, killer_oid, 1);
+    }
+
     // `OnAttackableKill` listeners (Java fires them async off the death
     // path; here it's an ordinary call after rewards — same tick, no
     // component borrow held). Killer-only: party quest sharing is deferred.

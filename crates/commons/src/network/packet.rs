@@ -73,6 +73,25 @@ impl<'a> PacketReader<'a> {
         }
         Some(String::from_utf16_lossy(&units))
     }
+
+    /// Length-prefixed UTF-16LE string (`readSizedString`): a `short` char
+    /// count, then the chars. A non-positive count reads as empty. `None` when
+    /// the body runs short; Java swallows that into `""` too, so a caller
+    /// that matters can `unwrap_or_default`.
+    pub fn read_sized_string(&mut self) -> Option<String> {
+        let count = self.read_i16()?;
+        if count <= 0 {
+            return Some(String::new());
+        }
+        let units: Vec<u16> = self
+            .take(count as usize * 2)?
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| u16::from_le_bytes(*c))
+            .collect();
+        Some(String::from_utf16_lossy(&units))
+    }
 }
 
 /// Capacity a fresh [`PacketWriter`] starts with.

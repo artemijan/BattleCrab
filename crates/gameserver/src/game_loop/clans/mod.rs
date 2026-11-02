@@ -44,6 +44,7 @@ mod crests;
 pub(crate) mod hall_auction;
 pub(crate) mod hall_function;
 mod membership;
+pub(crate) mod pledge_v3;
 mod ranks;
 mod recruit;
 pub(crate) mod reward;
@@ -273,6 +274,8 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
         }
     };
     let clan = Clan {
+        exp: 0,
+        rank: 0,
         vars: Default::default(),
         id: clan_id,
         name: name.clone(),
@@ -342,11 +345,11 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
     Some(clan_id)
 }
 
-/// `Clan.changeLevel` (admin `//pledge setlevel`): set the level, persist it,
-/// and refresh every online member — Java broadcasts `YOUR_CLAN_S_LEVEL_HAS_
-/// INCREASED` + `PledgeShowInfoUpdate`, and AdminPledge re-broadcasts UserInfo
-/// (`RELATION, CLAN`). Siege-skill grant/removal on the level-5 boundary is
-/// deferred (no siege system yet).
+/// `Clan.changeLevel` (admin `//pledge setlevel`, the village master, clan
+/// exp): set the level and the rank, persist the level, and refresh every
+/// online member — Java broadcasts `ExPledgeLevelUp`, `YOUR_CLAN_S_LEVEL_HAS_
+/// INCREASED` and `PledgeShowInfoUpdate`, and AdminPledge re-broadcasts
+/// UserInfo (`RELATION, CLAN`).
 pub(crate) fn set_clan_level(world: &mut World, clan_id: i32, level: i32) {
     let member_ids: Vec<i32> = {
         let Some(clan) = world.clans.get_mut(&clan_id) else {
@@ -355,17 +358,22 @@ pub(crate) fn set_clan_level(world: &mut World, clan_id: i32, level: i32) {
         clan.level = level;
         clan.members.iter().map(|m| m.char_id).collect()
     };
+    let rank = pledge_v3::clan_rank(world, clan_id);
+    if let Some(clan) = world.clans.get_mut(&clan_id) {
+        clan.rank = rank;
+    }
     let _ = world.db.send(DbCommand::UpdateClanLevel { clan_id, level });
-    let info = server_packets::pledge_show_info_update(
-        world.clans.get(&clan_id).expect("checked above"),
-        pledge_standing(world, clan_id),
-    );
-    broadcast_to_clan(world, clan_id, &info);
+    broadcast_to_clan(world, clan_id, &server_packets::ex_pledge_level_up(level));
     broadcast_to_clan(
         world,
         clan_id,
         &crate::network::enter_world::system_message(sm_ids::YOUR_CLAN_S_LEVEL_HAS_INCREASED),
     );
+    let info = server_packets::pledge_show_info_update(
+        world.clans.get(&clan_id).expect("checked above"),
+        pledge_standing(world, clan_id),
+    );
+    broadcast_to_clan(world, clan_id, &info);
     for oid in member_ids {
         // The level change may cross a pledge-class boundary (the on-head crown);
         // recompute per member before the UserInfo/CharInfo re-broadcast.

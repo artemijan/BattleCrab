@@ -4,8 +4,10 @@
 use super::*;
 
 /// War declaration: the guard chain, the BLOOD_DECLARATION creation with both
-/// sides' SMs + persistence, the counter-declaration turning it MUTUAL, and
-/// the PvP consequences (lawful kills, war relation bits, free attackability).
+/// sides' SMs + persistence, the counter-declarations turning it MUTUAL once
+/// both sides have answered (`mutualClanWarAccepted` marks the side it is
+/// handed as `attacker`, which is the clan declared on), and the PvP
+/// consequences (lawful kills, war relation bits, free attackability).
 #[test]
 fn clan_war_declare_and_mutual() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
@@ -88,8 +90,17 @@ fn clan_war_declare_and_mutual() {
         "attacked side shows nothing"
     );
 
-    // The attacked side declares back → MUTUAL.
+    // The attacked side declares back: that marks the attacker as declared,
+    // so the war still waits on the attacked side.
     clans::handle_request_start_pledge_war(&mut world, 2, &name_body("Clan5000"));
+    let war = clans::war_between(&world, 5000, 5001).expect("war kept");
+    assert_eq!(war.state, model::clan::ClanWarState::BloodDeclaration);
+    assert!(war.attacker_declared && !war.attacked_declared);
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+
+    // The attacker declares again: now both sides have → MUTUAL.
+    clans::handle_request_start_pledge_war(&mut world, 1, &name_body("Clan5001"));
     let war = clans::war_between(&world, 5000, 5001).expect("war kept");
     assert_eq!(war.state, model::clan::ClanWarState::Mutual);
     assert!(

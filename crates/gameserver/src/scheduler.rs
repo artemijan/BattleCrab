@@ -442,6 +442,14 @@ pub enum ScheduledTask {
     },
     /// The `ClanVariablesStoreInterval` flush of changed clan variables.
     StoreClanVariables,
+    /// `ClanTable.updateClanRanks`, every 20 minutes.
+    UpdateClanRanks,
+    /// `PlayerInventory.addItem`'s delayed destroy of the clan exp items it
+    /// just turned into clan exp.
+    DestroyClanExpItem {
+        object_id: i32,
+        count: i64,
+    },
     /// `Player._sendItemScoreTask` firing: the coalesced `ExItemScore`.
     SendItemScore {
         object_id: i32,

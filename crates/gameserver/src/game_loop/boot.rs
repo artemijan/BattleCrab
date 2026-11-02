@@ -32,6 +32,7 @@ pub(super) fn boot(world: &mut World) {
     // refill). Scheduled once here; the task reschedules itself every 24 h.
     daily_tasks::schedule_initial_daily_reset(world);
     crate::game_loop::clans::reward::schedule_variable_store(world);
+    crate::game_loop::clans::pledge_v3::schedule_rank_update(world);
     bot_report::schedule_initial_points_reset(world);
     restart::schedule_server_restart(world);
     // Grand bosses spawn/respawn once their data lands — the `grandboss_data`

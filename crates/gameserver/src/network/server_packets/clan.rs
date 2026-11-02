@@ -6,8 +6,7 @@ use super::ex;
 use super::opcodes;
 
 /// Java `Clan.getCastleId`/`getHideoutId`/`isAtWar` — what the pledge windows
-/// show of the clan's residences and wars. Forts are not ported, and the clan
-/// rank (`ClanTable.updateClanRanks`) is still written as 0.
+/// show of the clan's residences and wars. Forts are not ported.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PledgeStanding {
     pub castle_id: i32,
@@ -30,7 +29,7 @@ pub fn pledge_show_info_update(
     w.write_i32(0); // castle state
     w.write_i32(standing.hideout_id);
     w.write_i32(0); // fort id
-    w.write_i32(0); // rank
+    w.write_i32(clan.rank);
     w.write_i32(clan.reputation_score); // reputation score
     w.write_i32(0);
     w.write_i32(0);
@@ -100,7 +99,7 @@ pub fn pledge_show_member_list_all(
     w.write_i32(0);
     w.write_i32(standing.hideout_id);
     w.write_i32(0); // fort id
-    w.write_i32(0); // rank
+    w.write_i32(clan.rank);
     w.write_i32(clan.reputation_score); // reputation score
     w.write_i32(0);
     w.write_i32(0);
@@ -287,8 +286,8 @@ pub fn pledge_skill_list_add(skill_id: i32, level: i32) -> Vec<u8> {
 
 /// Port of `serverpackets/GMViewPledgeInfo` — the GM `//pledge info` clan dump.
 /// `viewer_name` is Java's `_player.getName()` (the inspected clan member the GM
-/// targeted). Castle/hideout/fort/rank/ally/war stay zero (their systems are
-/// later milestones); reputation and level are live.
+/// targeted). Castle/hideout/fort/ally/war stay zero (their systems are
+/// later milestones); reputation, level and rank are live.
 pub fn gm_view_pledge_info(
     clan: &crate::model::clan::Clan,
     standing: PledgeStanding,
@@ -308,7 +307,7 @@ pub fn gm_view_pledge_info(
     w.write_i32(standing.castle_id);
     w.write_i32(standing.hideout_id);
     w.write_i32(0); // fort id
-    w.write_i32(0); // rank (reputation-derived; RankManager unported)
+    w.write_i32(clan.rank);
     w.write_i32(clan.reputation_score);
     w.write_i32(0);
     w.write_i32(0);
@@ -753,11 +752,81 @@ pub fn ex_pledge_activity_mark_reset() -> Vec<u8> {
     super::ex(opcodes::EX_PLEDGE_ACTIVITY_MARK_RESET).into_bytes()
 }
 
-/// Port of `serverpackets/pledgedonation/ExPledgeDonationInfo`.
+/// Port of `serverpackets/pledgedonation/ExPledgeDonationInfo`: the points
+/// left today, then whether the member is still too new to donate.
 pub fn ex_pledge_donation_info(points: i32, accepted: bool) -> Vec<u8> {
     let mut w = super::ex(opcodes::EX_PLEDGE_DONATION_INFO);
     w.write_i32(points);
-    w.write_u8(u8::from(accepted));
+    w.write_u8(u8::from(!accepted));
+    w.into_bytes()
+}
+
+/// Port of `serverpackets/pledgeV3/ExPledgeV3Info`: the clan exp, its rank,
+/// the announcement and whether it shows at login.
+pub fn ex_pledge_v3_info(points: i32, rank: i32, announce: &str, show_on_enter: bool) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_PLEDGE_V3_INFO);
+    w.write_i32(points);
+    w.write_i32(rank);
+    w.write_sized_string(announce);
+    w.write_u8(u8::from(show_on_enter));
+    w.into_bytes()
+}
+
+/// One row of `ExPledgeEnemyInfoList`: the enemy clan's rank, id, name,
+/// leader name, and the war's start in epoch seconds.
+pub struct PledgeEnemyRow {
+    pub rank: i32,
+    pub clan_id: i32,
+    pub name: String,
+    pub leader_name: String,
+    pub start_secs: i32,
+}
+
+/// Port of `serverpackets/pledgeV3/ExPledgeEnemyInfoList`.
+pub fn ex_pledge_enemy_info_list(rows: &[PledgeEnemyRow]) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_PLEDGE_ENEMY_INFO_LIST);
+    w.write_i32(rows.len() as i32);
+    for row in rows {
+        w.write_i32(row.rank);
+        w.write_i32(row.clan_id);
+        w.write_sized_string(&row.name);
+        w.write_sized_string(&row.leader_name);
+        w.write_i32(row.start_secs);
+    }
+    w.into_bytes()
+}
+
+/// Port of `serverpackets/pledgeV3/ExPledgeClassicRaidInfo`: a clanless
+/// player gets a bare 0; a clan member the Monster Arena stage and five
+/// fixed `(1867, i)` pairs.
+pub fn ex_pledge_classic_raid_info(stage: Option<i32>) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_PLEDGE_CLASSIC_RAID_INFO);
+    match stage {
+        None => w.write_i32(0),
+        Some(stage) => {
+            w.write_i32(stage);
+            w.write_i32(5);
+            for i in 1..=5 {
+                w.write_i32(1867);
+                w.write_i32(i);
+            }
+        }
+    }
+    w.into_bytes()
+}
+
+/// Port of `serverpackets/pledgeV3/ExPledgeLevelUp`.
+pub fn ex_pledge_level_up(level: i32) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_PLEDGE_LEVEL_UP);
+    w.write_i32(level);
+    w.into_bytes()
+}
+
+/// Port of `serverpackets/pledgeV3/ExAllianceCreateResult`: 1 created, 0
+/// refused.
+pub fn ex_alliance_create_result(result: i32) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_ALLIANCE_CREATE);
+    w.write_i32(result);
     w.into_bytes()
 }
 

@@ -958,6 +958,24 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::REQUEST_PLEDGE_BONUS_REWARD => {
             crate::game_loop::clans::reward::handle_bonus_reward(world, client_id, ex_body)
         }
+        exop::REQUEST_EX_PLEDGE_V3_INFO => {
+            crate::game_loop::clans::pledge_v3::handle_v3_info(world, client_id, ex_body)
+        }
+        exop::REQUEST_EX_PLEDGE_ENEMY_INFO_LIST => {
+            crate::game_loop::clans::pledge_v3::handle_enemy_info_list(world, client_id, ex_body)
+        }
+        exop::REQUEST_EX_PLEDGE_ENEMY_REGISTER => {
+            crate::game_loop::clans::pledge_v3::handle_enemy_register(world, client_id, ex_body)
+        }
+        exop::REQUEST_EX_PLEDGE_ENEMY_DELETE => {
+            crate::game_loop::clans::pledge_v3::handle_enemy_delete(world, client_id, ex_body)
+        }
+        exop::REQUEST_EX_PLEDGE_V3_SET_ANNOUNCE => {
+            crate::game_loop::clans::pledge_v3::handle_set_announce(world, client_id, ex_body)
+        }
+        exop::EX_ALLIANCE_CREATE => {
+            crate::game_loop::clans::alliance::handle_alliance_create(world, client_id, ex_body)
+        }
         exop::REQUEST_ITEM_ENSOUL => {
             crate::game_loop::items::ensoul::handle_request_item_ensoul(world, client_id, ex_body)
         }

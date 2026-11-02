@@ -1210,7 +1210,8 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
   `LevelUp*ReputationScore` keys.
 - ~~The clan level 6–10 config keys~~: Essence Java parses them and nothing
   reads them ([config-keys.md](essence/config-keys.md)).
-- Pledge V2 → V3.
+- Pledge V2 → V3 (Salvation never had V2): the V3 window and the
+  donations.
 
 Port from Essence Java; the `interlude` branch is only a hint.
 
@@ -1264,6 +1265,51 @@ Port from Essence Java; the `interlude` branch is only a hint.
     (dist False) both clans get `ExEnemyKillLog` (0xFE:0x373) instead, and
     the `PVP_STREAK` variable counts the killer's streak and clears the
     victim's.
+- Checked (race village masters): `checkVillageMasterRace` and `TeachType`
+  are read only by `VillageMaster`'s `Subclass` verb. With `MaxSubclass = 0`
+  and 30109.htm's button commented out, that verb is dead, and the port has
+  no `Subclass` verb. Nothing to port.
+- Done (Pledge V3: clan exp, rank, announcement, enemy list):
+  - `ClanLevelData.xml` loads (levels 0–11, up to 20 000 000 exp). Clans
+    carry `clan_data.exp` and a rank. Every change to the exp is stored at
+    once; Java waits for its next `updateClanInDB`.
+  - `Clan.addExp` grows the exp while it stays within the top level's,
+    takes one level once the next level's exp is reached, and credits the
+    member's `CONTRIBUTION_<id>` clan variable. `CONTRIBUTION_WEEKLY_<id>` is
+    written from the all-time total, as Java writes it. Sources: a player's
+    kill of an attackable (2 in 100, 1 exp), and the clan exp item 94481,
+    whose whole stack becomes exp and is destroyed 100 ms later. Java skips
+    the item's `InventoryUpdate`; here the caller's still goes out.
+    `//pledge setlevel` takes `0..=maxLevel` and sets the level's exp
+    (`setExp`), credited to the GM.
+  - `changeLevel` sets the rank and sends `ExPledgeLevelUp` (0xFE:0x1E1)
+    before the level SM and `PledgeShowInfoUpdate`. `updateClanRanks` runs a
+    second after boot and every 20 minutes. `PledgeShowInfoUpdate`,
+    `PledgeShowMemberListAll` and `GMViewPledgeInfo` now write the rank
+    (Salvation's port wrote 0).
+  - `RequestExPledgeV3Info` (0xD0:0x1CA) answers `ExPledgeV3Info`
+    (0xFE:0x27B), the war list page and `ExPledgeClassicRaidInfo`
+    (0xFE:0x1D9, the `MA_C<clanId>` stage). `RequestExPledgeV3SetAnnounce`
+    (0x1CF) lets any member store the clan notice and its show-at-login
+    flag, and the window goes to the clan. `getNotice`'s bypass check and
+    tag strip apply to the window and to the login notice.
+  - `RequestExPledgeEnemyInfoList` (0x1CB), `…EnemyRegister` (0x1CC) and
+    `…EnemyDelete` (0x1CD), with `ExPledgeEnemyInfoList` (0xFE:0x27C): the
+    mutual wars and the ones the clan declared. Register asks no level or
+    member count and does not store an answered declaration. Delete costs
+    500 reputation with no reputation check.
+  - `mutualClanWarAccepted`'s two "declared" flags are now ported, for both
+    `RequestStartPledgeWar` and the enemy register. A war goes MUTUAL once
+    both flags are set. Java hands the clan declared on as `attacker`, so the
+    answer marks the declarer, and the declarer must declare again. The
+    flags are not stored, as in Java. `RequestStartPledgeWar` now matches
+    Java's branches: WIN by `getClanWarState`, then the raw state. A
+    DECLARATION war (only a stored row can hold one) is replaced by a fresh
+    declaration, as Java's `addWar` replaces it.
+  - Essence's `AllyCreate` (0xD0:0x2D7, the alliance window) refuses with
+    `ExAllianceCreateResult(0)` (0xFE:0x3C6). `createAlly` answers 1, also
+    for the village master's bypass.
+  - New `PacketReader::read_sized_string`.
 
 ### E9 — Core Essence systems (10–12 weeks)
 These are the systems EnterWorld or the client UI assume, in order:

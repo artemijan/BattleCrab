@@ -189,6 +189,8 @@ fn admin_castlemanage_ownership_and_side() {
     world.clans.insert(
         500,
         Clan {
+            exp: 0,
+            rank: 0,
             vars: Default::default(),
             id: 500,
             name: "Owners".into(),
@@ -349,6 +351,8 @@ fn admin_castlemanage_siege_registration_and_state() {
     world.clans.insert(
         700,
         Clan {
+            exp: 0,
+            rank: 0,
             vars: Default::default(),
             id: 700,
             name: "Besiegers".into(),
@@ -531,6 +535,8 @@ fn clan_changeleader_swaps_leader() {
     world.clans.insert(
         600,
         Clan {
+            exp: 0,
+            rank: 0,
             vars: Default::default(),
             id: 600,
             name: "Swap".into(),
@@ -612,6 +618,8 @@ fn seed_clan(world: &mut World, clan_id: i32, leader_id: i32, members: &[i32]) {
     world.clans.insert(
         clan_id,
         Clan {
+            exp: 0,
+            rank: 0,
             vars: Default::default(),
             id: clan_id,
             name: "Tail".into(),
@@ -690,4 +698,11 @@ fn pledge_setlevel_reopens_the_panel_except_when_the_parse_throws() {
         3,
         "neither refusal changed the clan"
     );
+
+    // In range: the level, and the clan exp set to the level's, credited to
+    // the GM.
+    on_packet(&mut world, 1, build_admin("pledge setlevel 5"));
+    let clan = world.clans.get(&700).unwrap();
+    assert_eq!((clan.level, clan.exp), (5, 500_000));
+    assert_eq!(clan.vars.get_int("CONTRIBUTION_7801"), 500_000);
 }

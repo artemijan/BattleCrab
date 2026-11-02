@@ -403,6 +403,9 @@ pub(crate) async fn run(
             DbCommand::UpdateClanLevel { clan_id, level } => {
                 clans::update_clan_level(&db, clan_id, level).await
             }
+            DbCommand::UpdateClanExp { clan_id, exp } => {
+                clans::update_clan_exp(&db, clan_id, exp).await
+            }
             DbCommand::UpdateClanReputation {
                 clan_id,
                 reputation,

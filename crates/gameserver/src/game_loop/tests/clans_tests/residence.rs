@@ -10,6 +10,8 @@ const DIST_RES: &str = crate::data::DIST_GAME;
 fn owner_clan(id: i32, leader: i32, castle: i32) -> Clan {
     use crate::model::clan::Clan;
     Clan {
+        exp: 0,
+        rank: 0,
         vars: Default::default(),
         id,
         name: format!("Clan{id}"),

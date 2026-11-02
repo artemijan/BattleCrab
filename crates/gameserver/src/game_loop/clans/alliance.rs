@@ -190,6 +190,45 @@ pub(crate) fn handle_create_ally(world: &mut World, client_id: u32, player_oid: 
         sm_ids::S1_TEXT,
         &[SmParam::Text(format!("Alliance {name} has been created."))],
     );
+    helpers::send_to_client(
+        world,
+        client_id,
+        server_packets::ex_alliance_create_result(1),
+    );
+}
+
+/// Essence's `AllyCreate` (ex 0x2D7, the alliance window): its own guards
+/// answer `ExAllianceCreateResult(0)`, then `Clan.createAlly` as the village
+/// master's bypass runs it. Java's last guard (`clanId == allyId`) cannot
+/// pass the one before it and is left out.
+pub(crate) fn handle_alliance_create(world: &mut World, client_id: u32, ex_body: &[u8]) {
+    let Some(player_oid) = world.player_oid(client_id) else {
+        return;
+    };
+    let mut r = PacketReader::new(ex_body);
+    let _object_id = r.read_i32();
+    let name = r.read_sized_string().unwrap_or_default();
+    let refuse = |world: &World, sm_id| {
+        send_sm(world, client_id, sm_id);
+        helpers::send_to_client(
+            world,
+            client_id,
+            server_packets::ex_alliance_create_result(0),
+        );
+    };
+    let Some((clan_id, _, is_leader)) = super::clan_membership(world, player_oid) else {
+        refuse(world, sm_ids::YOU_ARE_NOT_A_CLAN_MEMBER_2);
+        return;
+    };
+    if !is_leader {
+        refuse(world, sm_ids::ONLY_CLAN_LEADERS_MAY_CREATE_ALLIANCES);
+        return;
+    }
+    if world.clans.get(&clan_id).is_some_and(|c| c.ally_id != 0) {
+        refuse(world, sm_ids::YOU_ALREADY_BELONG_TO_ANOTHER_ALLIANCE);
+        return;
+    }
+    handle_create_ally(world, client_id, player_oid, &name);
 }
 
 /// `Clan.dissolveAlly` (the `dissolve_ally` bypass and `RequestDismissAlly`).

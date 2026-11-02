@@ -91,6 +91,8 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<crate::model::cla
             name: row.clan_name.clone().unwrap_or_default(),
             leader_id: row.leader_id.unwrap_or(0),
             level: row.clan_level.unwrap_or(0),
+            exp: row.exp.unwrap_or(0),
+            rank: 0,
             reputation_score: row.reputation_score,
             castle_id: row.has_castle.unwrap_or(0),
             blood_alliance_count: row.blood_alliance_count,
@@ -154,6 +156,8 @@ pub(crate) async fn load_clan_wars(db: &DatabaseConnection) -> Vec<crate::model:
             start_time: r.start_time,
             end_time: r.end_time,
             state: crate::model::clan::ClanWarState::from_i32(r.state),
+            attacker_declared: false,
+            attacked_declared: false,
         })
         .collect()
 }

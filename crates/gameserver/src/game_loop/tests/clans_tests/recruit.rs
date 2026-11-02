@@ -22,6 +22,8 @@ fn clan_entry_queries() {
     world.clans.insert(
         clan_id,
         Clan {
+            exp: 0,
+            rank: 0,
             vars: Default::default(),
             id: clan_id,
             name: "Recruiters".into(),

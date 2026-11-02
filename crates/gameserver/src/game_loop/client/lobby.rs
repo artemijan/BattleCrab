@@ -1062,9 +1062,10 @@ pub(in crate::game_loop) fn show_clan_notice_at_login(
     client_id: u32,
     object_id: i32,
 ) {
+    // `isNoticeEnabled`, then the text through `getNotice`'s tag strip.
     let notice = clan_of(world, object_id)
-        .and_then(|clan_id| world.clan_notices.get(&clan_id).cloned())
-        .and_then(|(enabled, text)| enabled.then_some(text));
+        .filter(|clan_id| world.clan_notices.get(clan_id).is_some_and(|(e, _)| *e))
+        .map(|clan_id| crate::game_loop::clans::pledge_v3::clan_notice(world, clan_id));
     let Some(text) = notice else {
         // Java's `else if (Config.SERVER_NEWS)`: the news page is the
         // *alternative* to a clan notice, so a player whose clan has one set

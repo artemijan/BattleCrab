@@ -366,6 +366,8 @@ fn auth_login_body(name: &str, key: SessionKey) -> Vec<u8> {
 /// look at, plus the castle id one test moves.
 fn test_clan(id: i32, leader_id: i32) -> Clan {
     Clan {
+        exp: 0,
+        rank: 0,
         vars: Default::default(),
         id,
         name: format!("Clan{id}"),
@@ -666,6 +668,8 @@ fn own_castle(world: &mut World, castle_id: i32) {
     world.clans.insert(
         clan_id,
         Clan {
+            exp: 0,
+            rank: 0,
             vars: Default::default(),
             id: clan_id,
             name: "Owners".into(),
@@ -930,6 +934,7 @@ async fn character_create_inserts_into_real_schema() {
         sayune: Default::default(),
         categories: crate::data::CategoryData::empty(),
         class_change: crate::data::class_change_data::ClassChangeData::default(),
+        clan_levels: crate::data::clan_level_data::ClanLevelData::load_from(crate::data::DIST_GAME),
         clan_rewards: Default::default(),
         collections: Default::default(),
         cursed_weapons: crate::data::CursedWeaponData::empty(),

@@ -28,6 +28,8 @@ pub const ITEMS_DIR: &str = "data/stats/items";
 pub const ADENA_ID: i32 = 57;
 /// `Inventory.LCOIN_ID`, the L-Coin item.
 pub const LCOIN_ID: i32 = 91663;
+/// `Inventory.CLAN_EXP`: an item that turns into clan exp as it arrives.
+pub const CLAN_EXP_ID: i32 = 94481;
 pub(super) const ANCIENT_ADENA_ID: i32 = 5575;
 
 // `BodyPart.getMask()` (the bodypart bitmask). Salvation widened it to a

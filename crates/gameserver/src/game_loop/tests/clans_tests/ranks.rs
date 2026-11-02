@@ -11,6 +11,8 @@ use super::*;
 fn pledge_class_table_matches_calculate_pledge_class() {
     use crate::model::clan::Clan;
     let mut clan = Clan {
+        exp: 0,
+        rank: 0,
         vars: Default::default(),
         id: 1,
         name: "Probe".into(),
@@ -138,6 +140,8 @@ fn clan_advent_aura_tracks_leader_online_state() {
     world.clans.insert(
         clan_id,
         Clan {
+            exp: 0,
+            rank: 0,
             vars: Default::default(),
             id: clan_id,
             name: "AdventClan".into(),
@@ -228,6 +232,8 @@ fn the_profession_change_listener_honours_javas_leader_gate() {
     world.clans.insert(
         clan_id,
         Clan {
+            exp: 0,
+            rank: 0,
             vars: Default::default(),
             id: clan_id,
             name: "ProfClan".into(),

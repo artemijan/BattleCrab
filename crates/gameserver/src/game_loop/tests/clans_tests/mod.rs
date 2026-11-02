@@ -4,6 +4,7 @@ mod clan_warehouse;
 mod crests;
 mod level_reputation;
 mod membership;
+mod pledge_v3;
 mod ranks;
 mod recruit;
 mod residence;
@@ -29,6 +30,8 @@ fn install_clan(world: &mut World, clan_id: i32, member_oids: &[i32]) {
     world.clans.insert(
         clan_id,
         Clan {
+            exp: 0,
+            rank: 0,
             vars: Default::default(),
             id: clan_id,
             name: format!("Clan{clan_id}"),

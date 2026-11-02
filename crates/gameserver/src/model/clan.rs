@@ -44,6 +44,12 @@ pub struct Clan {
     pub name: String,
     pub leader_id: i32,
     pub level: i32,
+    /// Java `Clan._exp` (`clan_data.exp`): Essence's clan exp, which levels
+    /// the clan by `ClanLevelData`.
+    pub exp: i32,
+    /// Java `Clan._rank`: the standing `ClanTable.getClanRank` gives it,
+    /// refreshed every 20 minutes and on a level change. 0 below level 3.
+    pub rank: i32,
     /// Java `Clan._reputationScore`. Above level 5 a clan accumulates it;
     /// clamped to ±[`MAX_REPUTATION`]. Reputation-gated clan skills are a later
     /// milestone, so nothing consumes it yet beyond the pledge windows.
@@ -520,6 +526,11 @@ pub struct ClanWar {
     pub end_time: i64,
     pub attacker_kills: i32,
     pub attacked_kills: i32,
+    /// Java `_attackerDeclared`/`_attackedDeclared`: which side has answered
+    /// the declaration (`mutualClanWarAccepted`); MUTUAL needs both. Not
+    /// stored.
+    pub attacker_declared: bool,
+    pub attacked_declared: bool,
 }
 
 /// `ClanWar.TIME_TO_CANCEL_NON_MUTUAL_CLAN_WAR` — 7 days.
@@ -538,6 +549,8 @@ impl ClanWar {
             end_time: 0,
             attacker_kills: 0,
             attacked_kills: 0,
+            attacker_declared: false,
+            attacked_declared: false,
         }
     }
 
@@ -597,6 +610,8 @@ mod pledge_class_tests {
 
     fn clan_at(level: i32, leader: i32, members: Vec<(i32, i32)>) -> Clan {
         Clan {
+            exp: 0,
+            rank: 0,
             vars: Default::default(),
             id: 1,
             name: "T".into(),
