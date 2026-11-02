@@ -417,7 +417,7 @@ pub(crate) fn apply_continuous_effects(
             || caster_oid == target_oid
             || skill.self_effects.is_empty(),
         passive: false,
-        effect_flags: skill.effect_flags(),
+        effect_flags: skill.effect_flags_on(crate::game_loop::npc::is_raid_npc(world, target_oid)),
         blocked_abnormals: [skill.blocked_abnormals(), pulsed_abnormals].concat(),
         abnormal_visuals: skill.abnormal_visuals.clone(),
         effects: buff_effects,
@@ -454,11 +454,7 @@ pub(crate) fn apply_continuous_effects(
     // knock-down is not thrown again by another. A buff this skill is about to
     // replace does not count — Java exits it (clearing the entry) before the
     // new one starts.
-    //
-    // The set is static and only `onExit` clears it, so in Java the *instant*
-    // push — which has no exit — marks its victim for the life of the server
-    // and can never move them twice. That half is a leak, not a rule, and is
-    // not reproduced: an instant push is never guarded here.
+    // An instant push's own short hold lives in `knock_back`.
     let knocked_down = buffs_snapshot(world, target_oid, |b| {
         let replaced = if skill.abnormal_type == "NONE" {
             b.skill_id == skill.id
@@ -501,8 +497,12 @@ pub(crate) fn apply_continuous_effects(
                 distance,
                 knock_down: true,
                 fly_type,
+                timing,
+                ..
             } if !knocked_down => {
-                super::knock_back(world, caster_oid, target_oid, *distance, true, *fly_type);
+                super::knock_back(
+                    world, caster_oid, target_oid, *distance, true, *fly_type, *timing,
+                );
             }
             _ => {}
         }

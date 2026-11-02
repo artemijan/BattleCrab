@@ -457,7 +457,8 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     had it). `formula_parity` is re-transcribed for all of the above. Left
     for E7, because they live in effect handlers: `DEFENCE_IGNORE_REMOVAL`
     and `SHIELD_DEFENCE_IGNORE_REMOVAL`, `PhysicalDamage`'s
-    `repeatCount`/`chanceToRepeat`, the light/shadow soul split,
+    `repeatCount`/`chanceToRepeat` (done in the param-drift batch), the
+    light/shadow soul split,
     `DispelBySkillId` (`calcCancelSuccess(rate, caster, target)`) and
     `AbnormalTimeChangeBySkillId`, which `calcEffectAbnormalTime` reads (one
     skill, 47657). The elemental spirit crit and damage wait for the spirit
@@ -774,6 +775,25 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
   - Dead in Java and not ported: `Decoy` (its NPCs aren't on this dist),
     `aggressive`, and `isSummonSpawn` (plain branch only; its one carrier,
     Mystic Freeze, summons an `EffectPoint`).
+- Done (param drift on `PhysicalDamage`, `CallSkill`, `KnockBack`):
+  - `PhysicalDamage` `repeatCount`/`chanceToRepeat` (123 and 2 carriers):
+    one defence and shield roll, then each hit rolls its own crit and
+    damage. Past the first, a repeat needs `Rnd.get(100) <
+    chanceToRepeat` when that is set. The removal stats were already in.
+  - `CallSkill` reads `skillSubLevel` (11 carriers, the Dance/Song +100x
+    routes), `isAffectedBySkillId` (18), and the carrier-less
+    `targetCheckSkillId[Level]`, `isNotAffectedBySkillId` and
+    `checkAbnormalType`. Java's not-affected loop walks the affected list;
+    that is ported as written. The delayed `CallSkillCast` now carries the
+    sub-level, which `ComboSkill`'s delayed casts also lost before.
+  - `KnockBack` reads `speed` (39 carriers), `delay`, `animationSpeed`
+    and `chance`. Essence's `FlyToLocation` always ends with speed, delay
+    and animation speed; every Rust sender wrote 12 bytes short until now.
+    Knock-backs skip the dead, the immobilized and the invulnerable. An
+    instant push holds its victim for `max(300, delay + animationSpeed +
+    200)` ms, which fixes Salvation's never-cleared set, and a knock-down
+    still holds it until the debuff ends. `canStart` keeps a knock-down's
+    `BLOCK_ACTIONS` off a raid.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

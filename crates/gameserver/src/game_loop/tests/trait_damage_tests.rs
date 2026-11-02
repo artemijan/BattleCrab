@@ -503,6 +503,8 @@ fn a_physical_skill_is_softened_by_the_weapon_trait_too() {
             abnormal_power_mod: 1.0,
             races: Vec::new(),
             race_modifier: 1.0,
+            repeat_count: 1,
+            chance_to_repeat: 0,
         }];
 
         let max = world

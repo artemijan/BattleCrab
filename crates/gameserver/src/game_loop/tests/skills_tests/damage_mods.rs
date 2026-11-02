@@ -59,6 +59,8 @@ fn physical(
         abnormal_power_mod: power_mod,
         races,
         race_modifier: race_mod,
+        repeat_count: 1,
+        chance_to_repeat: 0,
     }
 }
 

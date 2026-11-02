@@ -39,7 +39,7 @@ use crate::game_loop::helpers::stat_mul;
 
 mod attack;
 mod damage;
-mod damage_message;
+pub(crate) mod damage_message;
 pub(crate) mod death;
 pub(crate) mod duel;
 mod intent;

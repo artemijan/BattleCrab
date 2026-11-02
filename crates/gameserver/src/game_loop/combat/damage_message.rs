@@ -290,7 +290,7 @@ fn is_hp_blocked(world: &World, oid: i32) -> bool {
 
 /// Java `Creature.isInvul()`: the invul flag or a teleport in progress, and for
 /// a summon its owner's spawn protection (`Summon.isInvul`).
-fn is_invul(world: &World, oid: i32) -> bool {
+pub(crate) fn is_invul(world: &World, oid: i32) -> bool {
     world
         .objects
         .get_component::<AdminFlags>(&oid)

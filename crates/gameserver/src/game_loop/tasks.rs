@@ -102,6 +102,7 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 target,
                 skill_id,
                 skill_level,
+                skill_sub_level,
             } => {
                 skills::effects::handle_call_skill_cast(
                     world,
@@ -109,6 +110,7 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                     target,
                     skill_id,
                     skill_level,
+                    skill_sub_level,
                 );
             }
             ScheduledTask::CastEnd {

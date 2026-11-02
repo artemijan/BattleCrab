@@ -118,6 +118,8 @@ fn skill_evasion_dodges_only_its_own_magic_type() {
             abnormal_power_mod: 1.0,
             races: Vec::new(),
             race_modifier: 1.0,
+            repeat_count: 1,
+            chance_to_repeat: 0,
         },
         "NONE",
     );
@@ -620,6 +622,8 @@ fn call_skill_world(
             skill_level,
             skill_level_scale_to,
             chance: 100,
+            skill_sub_level: 0,
+            checks: Default::default(),
         },
         "NONE",
     );

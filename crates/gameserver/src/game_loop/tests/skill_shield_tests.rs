@@ -173,6 +173,8 @@ fn physical_skill(world: &World, id: i32, power: f64, ignore_shield: bool) -> Sk
         abnormal_power_mod: 1.0,
         races: Vec::new(),
         race_modifier: 1.0,
+        repeat_count: 1,
+        chance_to_repeat: 0,
     }];
     s
 }

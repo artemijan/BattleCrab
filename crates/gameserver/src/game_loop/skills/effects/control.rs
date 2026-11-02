@@ -550,11 +550,12 @@ fn fly_creature_to(
     object_id: i32,
     dest: (i32, i32, i32),
     fly_type: crate::enums::FlyType,
+    timing: crate::model::skill::effects::FlyTiming,
 ) {
     world
         .objects
         .remove_component::<crate::model::components::combat::Intent>(&object_id);
-    position::slide_to(world, object_id, dest, fly_type);
+    position::slide_to_timed(world, object_id, dest, fly_type, timing);
     if let Some(at) = maybe_position(world, object_id) {
         broadcast::broadcast_including_self(
             world,
@@ -566,9 +567,15 @@ fn fly_creature_to(
 }
 
 /// `KnockBack.knockBack` — throw `effected` `distance` straight away from
-/// `effector`, stopping at the last walkable point. Raids and non-attackable
-/// ("town") NPCs are never moved. A knock-down also turns the victim to face
-/// whoever floored them.
+/// `effector`, stopping at the last walkable point. The dead, raids,
+/// non-attackable ("town") NPCs, immobilized and invulnerable creatures are
+/// never moved. A knock-down also turns the victim to face whoever floored
+/// them.
+///
+/// Java's `ACTIVE_KNOCKBACKS` keeps one throw at a time. A knock-down holds
+/// its victim until the debuff ends (the caller's `knocked_down` check); an
+/// instant push holds it for `max(300, delay + animationSpeed + 200)` ms,
+/// and is also refused while a knock-down holds it.
 pub(crate) fn knock_back(
     world: &mut World,
     effector_oid: i32,
@@ -576,7 +583,25 @@ pub(crate) fn knock_back(
     distance: i32,
     knock_down: bool,
     fly_type: crate::enums::FlyType,
+    timing: crate::model::skill::effects::FlyTiming,
 ) {
+    use crate::model::components::combat::KnockbackLock;
+    if helpers::is_dead(world, effected_oid)
+        || world
+            .objects
+            .has_component::<crate::model::components::combat::Immobilized>(&effected_oid)
+        || crate::game_loop::combat::damage_message::is_invul(world, effected_oid)
+    {
+        return;
+    }
+    if world
+        .objects
+        .get_component::<KnockbackLock>(&effected_oid)
+        .is_some_and(|l| l.until_tick > world.tick)
+        || (!knock_down && held_by_knock_down(world, effected_oid))
+    {
+        return;
+    }
     // `effected.isRaid() || (effected.isNpc() && !effected.isAttackable())`.
     // A servitor or pet is a `Playable` in Java, not an `Npc`.
     let is_summon = world
@@ -611,7 +636,36 @@ pub(crate) fn knock_back(
         );
         position::set_position_heading(world, effected_oid, (at.x, at.y, at.z), heading);
     }
-    fly_creature_to(world, effected_oid, dest, fly_type);
+    fly_creature_to(world, effected_oid, dest, fly_type, timing);
+    if !knock_down {
+        let unlock_ms = (timing.delay + timing.animation_speed + 200).max(300);
+        world.objects.add_components(
+            &effected_oid,
+            KnockbackLock {
+                until_tick: world.tick + crate::scheduler::ms_to_ticks(unlock_ms),
+            },
+        );
+    }
+}
+
+/// Whether a landed knock-down debuff holds the creature (Java's
+/// `ACTIVE_KNOCKBACKS` entry for it, cleared by the debuff's `onExit`).
+pub(crate) fn held_by_knock_down(world: &World, oid: i32) -> bool {
+    super::buffs_snapshot(world, oid, |b| Some((b.skill_id, b.skill_level)))
+        .into_iter()
+        .any(|(id, level)| {
+            world.data.skill_data.get(id, level).is_some_and(|s| {
+                s.effects.iter().any(|e| {
+                    matches!(
+                        e,
+                        crate::model::skill::effects::SkillEffect::KnockBack {
+                            knock_down: true,
+                            ..
+                        }
+                    )
+                })
+            })
+        })
 }
 
 /// `Blink.instant`, behind its `canStart` (`!effected.cannotEscape()`).
@@ -631,5 +685,5 @@ pub(crate) fn blink(
     let (x, y, z) =
         position::heading_offset(&at, at.heading, (angle as f64).to_radians(), range as f64);
     let dest = world.geo.get_valid_location(at.x, at.y, at.z, x, y, z);
-    fly_creature_to(world, effected_oid, dest, fly_type);
+    fly_creature_to(world, effected_oid, dest, fly_type, Default::default());
 }

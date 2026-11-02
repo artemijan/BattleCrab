@@ -1057,3 +1057,120 @@ fn a_sheltered_servitor_sends_half_its_damage_to_its_owner() {
     assert_eq!(pools(&world, PLAYER).0, 4950.0);
     assert_eq!(before - servitor_hp(&world), 50.0);
 }
+
+/// The Essence params of `PhysicalDamage`, `CallSkill` and `KnockBack`.
+#[test]
+fn the_drifted_params_parse() {
+    let repeat = |id: i32| match skill(id, 1).effects.as_slice() {
+        [
+            SkillEffect::PhysicalDamage {
+                repeat_count,
+                chance_to_repeat,
+                ..
+            },
+            ..,
+        ] => (*repeat_count, *chance_to_repeat),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(repeat(716), (2, 0)); // Phoenix Flame
+    assert_eq!(repeat(87311), (2, 50)); // Enhanced Blow
+
+    // Dance of Medusa +1001 calls 89028 on the same route.
+    let medusa = dist::skills()
+        .get_enchanted(367, 4, 1001)
+        .cloned()
+        .expect("367/4/1001");
+    assert!(
+        medusa.effects.iter().any(|e| matches!(
+            e,
+            SkillEffect::CallSkill {
+                skill_id: 89028,
+                skill_sub_level: 1001,
+                ..
+            }
+        )),
+        "{:?}",
+        medusa.effects
+    );
+    // Storm Arrow Rain calls 47634 only on a 47631 target.
+    assert!(skill(47408, 1).effects.iter().any(|e| matches!(
+        e,
+        SkillEffect::CallSkill { skill_id: 47634, checks, .. } if checks.affected_by == [47631]
+    )));
+    // Dark Wind's knock-down flies at 400.
+    assert!(skill(15235, 1).effects.iter().any(|e| matches!(
+        e,
+        SkillEffect::KnockBack { knock_down: true, timing, chance: 100, .. } if timing.speed == 400
+    )));
+}
+
+/// `repeatCount` hits again after one defence roll; past the first, each
+/// repeat needs a `chanceToRepeat` roll.
+#[test]
+fn physical_damage_repeats() {
+    // Every roll the cast makes is forced to `roll` when one is given.
+    let hits = |repeat_count: i32, chance_to_repeat: i32, roll: Option<i32>| {
+        let (mut world, mut rx) = world();
+        spawn_targeted_monster(&mut world, &mut rx, MOB, 50);
+        set_pools(&mut world, MOB, 1_000_000.0, 0.0);
+        drain(&mut rx);
+        let mut s = skill(716, 1);
+        if let Some(SkillEffect::PhysicalDamage {
+            repeat_count: r,
+            chance_to_repeat: c,
+            ..
+        }) = s.effects.first_mut()
+        {
+            (*r, *c) = (repeat_count, chance_to_repeat);
+        }
+        if let Some(roll) = roll {
+            world.force_rolls([roll; 64]);
+        }
+        apply_skill_effects(&mut world, PLAYER, MOB, &s);
+        drain(&mut rx)
+            .iter()
+            .filter(|p| {
+                p.first() == Some(&server_packets::opcodes::SYSTEM_MESSAGE)
+                    && sm_id(p) == sm_ids::C1_HAS_INFLICTED_S3_DAMAGE_ON_C2
+            })
+            .count()
+    };
+    assert_eq!(hits(1, 0, None), 1);
+    assert_eq!(hits(3, 0, None), 3);
+    // `Rnd.get(100) >= chanceToRepeat` stops the repeats.
+    assert_eq!(hits(3, 50, Some(50)), 1);
+    assert_eq!(hits(3, 50, Some(49)), 3);
+}
+
+/// `isAffectedBySkillId`: `CallSkill` casts only on an effected carrying
+/// every listed skill.
+#[test]
+fn call_skill_needs_its_affected_by_skill() {
+    let (mut world, _rx) = world();
+    let blessing = skill(48933, 1);
+    let circle = skill(47455, 4);
+    world.data.skill_data.insert_for_test(blessing);
+    world.data.skill_data.insert_for_test(circle.clone());
+    let mut carrier = skill(47408, 1);
+    carrier.effects = vec![SkillEffect::CallSkill {
+        skill_id: 48933,
+        skill_level: 1,
+        skill_sub_level: 0,
+        skill_level_scale_to: 0,
+        chance: 100,
+        checks: model::skill::effects::CallSkillChecks {
+            affected_by: vec![47455],
+            ..Default::default()
+        },
+    }];
+    let blessed = |w: &World| crate::game_loop::abnormal::has_buff(w, PLAYER, 48933);
+
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &carrier);
+    advance_ticks(&mut world, 50);
+    assert!(!blessed(&world));
+
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &circle);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &carrier);
+    advance_ticks(&mut world, 50);
+    assert!(blessed(&world));
+}

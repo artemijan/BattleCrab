@@ -171,6 +171,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             abnormal_power_mod: param("powerModifier").unwrap_or(1.0),
             races: races(),
             race_modifier: param("raceModifier").unwrap_or(1.0),
+            repeat_count: cx.int_param("repeatCount", 1),
+            chance_to_repeat: cx.int_param("chanceToRepeat", 0),
         }],
         // Its `criticalChance` default is 0, and it has no pAtk/pDef mods.
         "PhysicalSoulDamage" => vec![skill::effects::SkillEffect::PhysicalSoulDamage {

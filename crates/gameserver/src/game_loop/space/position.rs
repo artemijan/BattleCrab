@@ -396,6 +396,17 @@ pub(crate) fn slide_to(
     dest: (i32, i32, i32),
     fly_type: crate::enums::FlyType,
 ) {
+    slide_to_timed(world, object_id, dest, fly_type, Default::default());
+}
+
+/// [`slide_to`] with `FlyToLocation`'s speed, delay and animation speed.
+pub(crate) fn slide_to_timed(
+    world: &mut World,
+    object_id: i32,
+    dest: (i32, i32, i32),
+    fly_type: crate::enums::FlyType,
+    timing: crate::model::skill::effects::FlyTiming,
+) {
     let Some(from) = maybe_position(world, object_id) else {
         return;
     };
@@ -414,7 +425,13 @@ pub(crate) fn slide_to(
     broadcast::broadcast_including_self(
         world,
         object_id,
-        &server_packets::fly_to_location(object_id, (from.x, from.y, from.z), dest, fly_type),
+        &server_packets::fly_to_location_timed(
+            object_id,
+            (from.x, from.y, from.z),
+            dest,
+            fly_type,
+            timing,
+        ),
     );
     carry_region_and_zones(world, object_id);
 }

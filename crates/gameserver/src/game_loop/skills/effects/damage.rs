@@ -822,6 +822,8 @@ pub(crate) enum PhysicalSkill<'a> {
         abnormal_power_mod: f64,
         races: &'a [crate::enums::Race],
         race_modifier: f64,
+        repeat_count: i32,
+        chance_to_repeat: i32,
     },
     /// `PhysicalDamageHpLink`: a raw `generalTraitMod`, then
     /// `−(curHp·2 / maxHp) + 2` keyed on the **caster's** missing HP — at full
@@ -880,125 +882,143 @@ pub(crate) fn physical_attack(
             ignore_shield_defence,
         ),
     };
-    let crit = roll_physical_skill_crit(world, caster_oid, target_oid, critical_chance);
-    let rand_roll = if random_dmg > 0 {
-        world.roll(2 * random_dmg + 1) - random_dmg
-    } else {
-        0
+    // `repeatCount`: the defence and shield roll above hold for every hit;
+    // each repeat past the first needs a `chanceToRepeat`% roll when set.
+    let (repeat_count, chance_to_repeat) = match kind {
+        PhysicalSkill::Damage {
+            repeat_count,
+            chance_to_repeat,
+            ..
+        } => (repeat_count, chance_to_repeat),
+        _ => (1, 0),
     };
-    let damage = match defence {
-        None => 1.0,
-        Some(defence) => {
-            let abnormal_hit = match kind {
-                PhysicalSkill::Damage { abnormals, .. } => {
-                    has_any_abnormal(world, target_oid, abnormals)
-                }
-                _ => false,
-            };
-            let (power, abnormal_damage) = match kind {
-                PhysicalSkill::Damage {
-                    abnormal_damage_mod,
-                    abnormal_power_mod,
-                    ..
-                } if abnormal_hit => (power * abnormal_power_mod, abnormal_damage_mod),
-                _ => (power, 1.0),
-            };
-            // `+ SKILL_POWER_ADD`, after the abnormal power mod.
-            let power = power + skill_power_add(world, caster_oid);
-            // `weaponMod` is **70 with a `+pAtk+power` bonus term** for a
-            // ranged weapon, 77 for melee — the difference between an
-            // archer's skill and a swordsman's.
-            let ranged = crate::game_loop::combat::ranged::is_ranged(
-                crate::game_loop::combat::ranged::equipped_weapon_type(world, caster_oid)
-                    .unwrap_or_default(),
-            );
-            let traits = match kind {
-                PhysicalSkill::Damage { .. } => {
-                    skill_trait_mod(world, caster_oid, target_oid, skill, true)
-                }
-                PhysicalSkill::HpLink | PhysicalSkill::Soul { .. } => {
-                    skill_trait_mod_raw(world, caster_oid, target_oid, skill)
-                }
-            };
-            let damage = formulas::physical::calc_physical_skill_damage(
-                p_atk,
-                p_atk_mod,
-                defence,
-                1.0, // already folded into `defence` above
-                power,
-                formulas::physical::level_mod(level),
-                formulas::physical::random_damage_multiplier(rand_roll),
-                crit,
-                crate::game_loop::combat::crit_damage_skill(world, caster_oid, target_oid, false),
-                formulas::physical::skill_ss_mod(
-                    ss,
-                    crate::game_loop::combat::shots_bonus_of(world, caster_oid),
-                    crate::game_loop::combat::soulshot_resistance_of(world, target_oid),
-                ),
-                ranged,
-            ) * abnormal_damage
-                * attribute_mod(world, caster_oid, target_oid, skill)
-                * traits
-                * skill_power_mul(world, caster_oid, false)
-                * pvp_pve_bonus(world, caster_oid, target_oid, Some(skill));
-            match kind {
-                PhysicalSkill::Damage {
-                    races,
-                    race_modifier,
-                    ..
-                } => {
-                    let damage = if crate::game_loop::skills::conditions::race_of(world, target_oid)
-                        .is_some_and(|r| races.contains(&r))
-                    {
-                        damage * race_modifier
-                    } else {
-                        damage
-                    };
-                    let crit_add = if crit {
-                        crate::game_loop::combat::crit_damage_add_skill(
-                            world, caster_oid, target_oid, false,
-                        )
-                    } else {
-                        0.0
-                    };
-                    // Essence's AoE term, after the crit add.
-                    super::aoe_damage(world, caster_oid, target_oid, skill, damage + crit_add)
-                }
-                PhysicalSkill::HpLink => {
-                    let v = world
-                        .objects
-                        .get_component::<components::stats::Vitals>(&caster_oid)
-                        .copied();
-                    match v {
-                        Some(v) if v.max_hp > 0 => {
-                            damage * (-((v.cur_hp * 2.0) / v.max_hp as f64) + 2.0)
-                        }
-                        _ => damage,
-                    }
-                }
-                PhysicalSkill::Soul { souls } => damage * (1.0 + souls as f64 * 0.048),
-            }
+    for i in 0..repeat_count {
+        if i > 0 && chance_to_repeat > 0 && world.roll(100) >= chance_to_repeat {
+            break;
         }
-    };
-    // `PhysicalDamage` alone hands `doAttack` a `Math.max(1, damage)`.
-    let damage = match kind {
-        PhysicalSkill::Damage { .. } => damage.max(1.0),
-        _ => damage,
-    };
-    apply_skill_damage(
-        world,
-        caster_oid,
-        target_oid,
-        SkillHit {
-            damage,
-            physical: skill.magic_type == 0,
-            crit,
-            over_hit: skill.over_hit,
-            skill_id: skill.id,
-            cast_range: skill.cast_range,
-            ..Default::default()
-        },
-    );
+        let crit = roll_physical_skill_crit(world, caster_oid, target_oid, critical_chance);
+        let rand_roll = if random_dmg > 0 {
+            world.roll(2 * random_dmg + 1) - random_dmg
+        } else {
+            0
+        };
+        let damage = match defence {
+            None => 1.0,
+            Some(defence) => {
+                let abnormal_hit = match kind {
+                    PhysicalSkill::Damage { abnormals, .. } => {
+                        has_any_abnormal(world, target_oid, abnormals)
+                    }
+                    _ => false,
+                };
+                let (power, abnormal_damage) = match kind {
+                    PhysicalSkill::Damage {
+                        abnormal_damage_mod,
+                        abnormal_power_mod,
+                        ..
+                    } if abnormal_hit => (power * abnormal_power_mod, abnormal_damage_mod),
+                    _ => (power, 1.0),
+                };
+                // `+ SKILL_POWER_ADD`, after the abnormal power mod.
+                let power = power + skill_power_add(world, caster_oid);
+                // `weaponMod` is **70 with a `+pAtk+power` bonus term** for a
+                // ranged weapon, 77 for melee — the difference between an
+                // archer's skill and a swordsman's.
+                let ranged = crate::game_loop::combat::ranged::is_ranged(
+                    crate::game_loop::combat::ranged::equipped_weapon_type(world, caster_oid)
+                        .unwrap_or_default(),
+                );
+                let traits = match kind {
+                    PhysicalSkill::Damage { .. } => {
+                        skill_trait_mod(world, caster_oid, target_oid, skill, true)
+                    }
+                    PhysicalSkill::HpLink | PhysicalSkill::Soul { .. } => {
+                        skill_trait_mod_raw(world, caster_oid, target_oid, skill)
+                    }
+                };
+                let damage = formulas::physical::calc_physical_skill_damage(
+                    p_atk,
+                    p_atk_mod,
+                    defence,
+                    1.0, // already folded into `defence` above
+                    power,
+                    formulas::physical::level_mod(level),
+                    formulas::physical::random_damage_multiplier(rand_roll),
+                    crit,
+                    crate::game_loop::combat::crit_damage_skill(
+                        world, caster_oid, target_oid, false,
+                    ),
+                    formulas::physical::skill_ss_mod(
+                        ss,
+                        crate::game_loop::combat::shots_bonus_of(world, caster_oid),
+                        crate::game_loop::combat::soulshot_resistance_of(world, target_oid),
+                    ),
+                    ranged,
+                ) * abnormal_damage
+                    * attribute_mod(world, caster_oid, target_oid, skill)
+                    * traits
+                    * skill_power_mul(world, caster_oid, false)
+                    * pvp_pve_bonus(world, caster_oid, target_oid, Some(skill));
+                match kind {
+                    PhysicalSkill::Damage {
+                        races,
+                        race_modifier,
+                        ..
+                    } => {
+                        let damage =
+                            if crate::game_loop::skills::conditions::race_of(world, target_oid)
+                                .is_some_and(|r| races.contains(&r))
+                            {
+                                damage * race_modifier
+                            } else {
+                                damage
+                            };
+                        let crit_add = if crit {
+                            crate::game_loop::combat::crit_damage_add_skill(
+                                world, caster_oid, target_oid, false,
+                            )
+                        } else {
+                            0.0
+                        };
+                        // Essence's AoE term, after the crit add.
+                        super::aoe_damage(world, caster_oid, target_oid, skill, damage + crit_add)
+                    }
+                    PhysicalSkill::HpLink => {
+                        let v = world
+                            .objects
+                            .get_component::<components::stats::Vitals>(&caster_oid)
+                            .copied();
+                        match v {
+                            Some(v) if v.max_hp > 0 => {
+                                damage * (-((v.cur_hp * 2.0) / v.max_hp as f64) + 2.0)
+                            }
+                            _ => damage,
+                        }
+                    }
+                    PhysicalSkill::Soul { souls } => damage * (1.0 + souls as f64 * 0.048),
+                }
+            }
+        };
+        // `PhysicalDamage` alone hands `doAttack` a `Math.max(1, damage)`.
+        let damage = match kind {
+            PhysicalSkill::Damage { .. } => damage.max(1.0),
+            _ => damage,
+        };
+        apply_skill_damage(
+            world,
+            caster_oid,
+            target_oid,
+            SkillHit {
+                damage,
+                physical: skill.magic_type == 0,
+                crit,
+                over_hit: skill.over_hit,
+                skill_id: skill.id,
+                cast_range: skill.cast_range,
+                ..Default::default()
+            },
+        );
+    }
 }
 
 /// `effected.hasAbnormalType(t)` for any `t` in `abnormals` — the check

@@ -1071,34 +1071,81 @@ pub(crate) fn fire_option_cast_triggers(
 /// A called skill with a `hitTime` plays its animation now and lands that long
 /// after (`ThreadPool.schedule(() -> triggerCast(...), hitTime)`); one without
 /// lands at once.
-#[allow(clippy::too_many_arguments)]
 pub(super) fn call_skill(
     world: &mut World,
     effector: i32,
     effected: i32,
     skill: &Skill,
-    skill_id: i32,
-    skill_level: i32,
-    skill_level_scale_to: i32,
-    chance: i32,
+    effect: &SkillEffect,
 ) {
+    use crate::game_loop::abnormal::has_buff;
+    let &SkillEffect::CallSkill {
+        skill_id,
+        skill_level,
+        skill_sub_level,
+        skill_level_scale_to,
+        chance,
+        ref checks,
+    } = effect
+    else {
+        return;
+    };
+    if let Some(abnormal) = &checks.abnormal_type
+        && !crate::game_loop::skills::effects::damage::has_any_abnormal(
+            world,
+            effected,
+            std::slice::from_ref(abnormal),
+        )
+    {
+        return;
+    }
     if chance < 100 && world.roll(100) > chance {
         return;
     }
+    // `targetCheckSkillId`: a copy at `targetCheckSkillLevel` or lower stops it.
+    if checks.target_check_skill_ids.iter().any(|&id| {
+        crate::game_loop::skills::cast::buff_level(world, effected, id)
+            .is_some_and(|have| checks.target_check_skill_level >= have)
+    }) {
+        return;
+    }
+    if !checks
+        .affected_by
+        .iter()
+        .all(|&id| has_buff(world, effected, id))
+    {
+        return;
+    }
+    // Java's `isNotAffectedBySkillId` loop walks `_isAffectedBySkillId`.
+    if !checks.not_affected_by.is_empty()
+        && checks
+            .affected_by
+            .iter()
+            .any(|&id| has_buff(world, effected, id))
+    {
+        return;
+    }
+    let with_sub = |world: &World, level: i32| {
+        world
+            .data
+            .skill_data
+            .get_enchanted(skill_id, level, skill_sub_level)
+            .cloned()
+    };
     let called = if skill_level_scale_to <= 0 {
         if skill_level == 0 {
             // Mobius: "Use 0 to trigger max effector learned skill level."
             let Some(known) = learned_level(world, effector, skill_id).filter(|&l| l > 0) else {
                 return;
             };
-            skill_by_id(world, skill_id, known)
+            with_sub(world, known)
         } else {
-            skill_by_id(world, skill_id, skill_level)
+            with_sub(world, skill_level)
         }
     } else {
         match crate::game_loop::skills::cast::buff_level(world, effected, skill_id) {
             Some(have) => skill_by_id(world, skill_id, skill_level_scale_to.min(have + 1)),
-            None => skill_by_id(world, skill_id, skill_level),
+            None => with_sub(world, skill_level),
         }
     };
     let Some(called) = called else {
@@ -1141,6 +1188,7 @@ fn cast_after_hit_time(world: &mut World, effector: i32, effected: i32, called: 
                 target: effected,
                 skill_id: called.id,
                 skill_level: called.level,
+                skill_sub_level: called.sub_level,
             },
         );
     } else {
@@ -1239,6 +1287,7 @@ pub(crate) fn trigger_with_delay(
                 target: effected,
                 skill_id,
                 skill_level,
+                skill_sub_level: 0,
             },
         );
     }
@@ -1297,8 +1346,14 @@ pub(crate) fn handle_call_skill_cast(
     target: i32,
     skill_id: i32,
     skill_level: i32,
+    skill_sub_level: i32,
 ) {
-    if let Some(skill) = skill_by_id(world, skill_id, skill_level) {
+    let skill = world
+        .data
+        .skill_data
+        .get_enchanted(skill_id, skill_level, skill_sub_level)
+        .cloned();
+    if let Some(skill) = skill {
         crate::game_loop::skills::cast::trigger_cast(world, caster, target, skill);
     }
 }

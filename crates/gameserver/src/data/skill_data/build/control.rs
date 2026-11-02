@@ -116,6 +116,12 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             vec![skill::effects::SkillEffect::KnockBack {
                 distance: cx.int_param("distance", 50),
                 knock_down,
+                timing: skill::effects::FlyTiming {
+                    speed: cx.int_param("speed", 0),
+                    delay: cx.int_param("delay", 0),
+                    animation_speed: cx.int_param("animationSpeed", 0),
+                },
+                chance: cx.int_param("chance", 100),
                 fly_type: value_at(params, "type", level)
                     .and_then(FlyType::from_name)
                     .unwrap_or(if knock_down {

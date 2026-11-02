@@ -626,12 +626,12 @@ pub(crate) fn apply_skill_effects(
                 randomize_hate(world, caster_oid, target_oid, skill, *chance);
             }
             // `KnockBack.instant` — the plain push, behind `calcSuccess`'s
-            // `Formulas.calcProbability(100, …)`. The knock-down form is not
+            // `Formulas.calcProbability(chance, …)`. The knock-down form is not
             // instant: it fires from `apply_continuous_effects` when the
             // skill lands.
-            SkillEffect::KnockBack { distance, knock_down, fly_type } => {
-                if !*knock_down && confuse_chance_passes(world, caster_oid, target_oid, skill, 100) {
-                    knock_back(world, caster_oid, target_oid, *distance, false, *fly_type);
+            SkillEffect::KnockBack { distance, knock_down, fly_type, timing, chance } => {
+                if !*knock_down && confuse_chance_passes(world, caster_oid, target_oid, skill, *chance) {
+                    knock_back(world, caster_oid, target_oid, *distance, false, *fly_type, *timing);
                 }
             }
             SkillEffect::Blink { angle, range, fly_type } => {
@@ -654,6 +654,8 @@ pub(crate) fn apply_skill_effects(
                 abnormal_power_mod,
                 races,
                 race_modifier,
+                repeat_count,
+                chance_to_repeat,
             } => physical_attack(
                 world,
                 caster_oid,
@@ -671,6 +673,8 @@ pub(crate) fn apply_skill_effects(
                     abnormal_power_mod: *abnormal_power_mod,
                     races,
                     race_modifier: *race_modifier,
+                    repeat_count: *repeat_count,
+                    chance_to_repeat: *chance_to_repeat,
                 },
             ),
             SkillEffect::PhysicalDamageHpLink { power, p_atk_mod, p_def_mod, critical_chance, ignore_shield_defence } => {
@@ -731,21 +735,7 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::TriggerSkillWithDelay { .. } => {
                 triggers::trigger_with_delay(world, caster_oid, target_oid, effect)
             }
-            SkillEffect::CallSkill {
-                skill_id,
-                skill_level,
-                skill_level_scale_to,
-                chance,
-            } => triggers::call_skill(
-                world,
-                caster_oid,
-                target_oid,
-                skill,
-                *skill_id,
-                *skill_level,
-                *skill_level_scale_to,
-                *chance,
-            ),
+            SkillEffect::CallSkill { .. } => triggers::call_skill(world, caster_oid, target_oid, skill, effect),
             // `NightStatModify` grants nothing at instant time; the buff's
             // stored modifiers are (re)written by `night_stats::refresh_one`,
             // which runs here so a cast made *at* night takes effect at once

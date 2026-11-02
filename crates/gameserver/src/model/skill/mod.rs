@@ -652,56 +652,80 @@ impl Skill {
     /// OR of the [`effect_flag`] bits this skill's effects contribute — Java's
     /// `AbstractEffect.getEffectFlags()` summed over the effect list.
     pub fn effect_flags(&self) -> u32 {
-        self.effects.iter().fold(0, |acc, e| {
-            acc | match e {
-                // Java splits these into BLOCK_ACTIONS vs
-                // CONDITIONAL_BLOCK_ACTIONS, but `hasBlockActions()` ORs them,
-                // so a single bit is behaviourally identical here.
-                SkillEffect::BlockActions { .. } => effect_flag::BLOCK_ACTIONS,
-                // `KnockBack.getEffectFlags()`: `_knockDown ? BLOCK_ACTIONS : 0`.
-                SkillEffect::KnockBack {
-                    knock_down: true, ..
-                } => effect_flag::BLOCK_ACTIONS,
-                SkillEffect::Root => effect_flag::ROOTED,
-                SkillEffect::Mute => effect_flag::MUTED,
-                SkillEffect::PhysicalMute => effect_flag::PHYSICAL_MUTED,
-                SkillEffect::DebuffBlock => effect_flag::DEBUFF_BLOCK,
-                SkillEffect::BlockControl => effect_flag::BLOCK_CONTROL,
-                SkillEffect::Fear { .. } => effect_flag::FEAR,
-                SkillEffect::Confuse { .. } => effect_flag::CONFUSED,
-                SkillEffect::BlockMove | SkillEffect::ImmobilePetBuff => effect_flag::IMMOBILIZED,
-                SkillEffect::Betray => effect_flag::BETRAYED,
-                SkillEffect::BlockChat => effect_flag::CHAT_BLOCK,
-                SkillEffect::ResurrectionSpecial { .. } => effect_flag::RESURRECTION_SPECIAL,
-                SkillEffect::SilentMove => effect_flag::SILENT_MOVE,
-                // `ChameleonRest.getEffectFlags()` returns SILENT_MOVE **and**
-                // RELAXING. The stealth half is what the skill is for — resting
-                // under it hides you from a monster's pre-emptive aggro — and
-                // it is the half with a consumer here; `RELAXING` is read in
-                // Java only by `Player.standUp`, which this port expresses
-                // through `sit_stand::stop_relaxing` instead.
-                SkillEffect::ChameleonRest { .. } => effect_flag::SILENT_MOVE,
-                SkillEffect::FakeDeath { .. } => effect_flag::FAKE_DEATH,
-                SkillEffect::NoblesseBless => effect_flag::NOBLESS_BLESSING,
-                // G34 S3 — flag-only effects: the whole mechanic is the bit,
-                // so `apply_skill_effects`' empty-effects guard keeps them
-                // alive via `has_state_flag` and nothing else is needed.
-                SkillEffect::BuffBlock => effect_flag::BUFF_BLOCK,
-                SkillEffect::PhysicalShieldAngleAll => effect_flag::PHYSICAL_SHIELD_ANGLE_ALL,
-                SkillEffect::Passive => effect_flag::PASSIVE,
-                SkillEffect::Untargetable => effect_flag::UNTARGETABLE,
-                SkillEffect::DisableTargeting => effect_flag::TARGETING_DISABLED,
-                SkillEffect::PhysicalDamageMute => effect_flag::PSYCHICAL_ATTACK_MUTED,
-                SkillEffect::BlockResurrection => effect_flag::BLOCK_RESURRECTION,
-                SkillEffect::BlockEscape => effect_flag::CANNOT_ESCAPE,
-                SkillEffect::AbnormalShield => effect_flag::ABNORMAL_SHIELD,
-                SkillEffect::DamageBlock { block_hp, block_mp } => {
-                    (if *block_hp { effect_flag::HP_BLOCK } else { 0 })
-                        | (if *block_mp { effect_flag::MP_BLOCK } else { 0 })
-                }
-                _ => 0,
+        self.effects
+            .iter()
+            .fold(0, |acc, e| acc | Self::effect_flag(e))
+    }
+
+    /// [`Self::effect_flags`] for the buff as it lands on a target. Essence's
+    /// `KnockBack.canStart` refuses a raid, so a knock-down adds no
+    /// `BLOCK_ACTIONS` there.
+    pub fn effect_flags_on(&self, target_is_raid: bool) -> u32 {
+        self.effects
+            .iter()
+            .filter(|e| {
+                !(target_is_raid
+                    && matches!(
+                        e,
+                        SkillEffect::KnockBack {
+                            knock_down: true,
+                            ..
+                        }
+                    ))
+            })
+            .fold(0, |acc, e| acc | Self::effect_flag(e))
+    }
+
+    /// One effect's `getEffectFlags()`.
+    fn effect_flag(e: &SkillEffect) -> u32 {
+        match e {
+            // Java splits these into BLOCK_ACTIONS vs
+            // CONDITIONAL_BLOCK_ACTIONS, but `hasBlockActions()` ORs them,
+            // so a single bit is behaviourally identical here.
+            SkillEffect::BlockActions { .. } => effect_flag::BLOCK_ACTIONS,
+            // `KnockBack.getEffectFlags()`: `_knockDown ? BLOCK_ACTIONS : 0`.
+            SkillEffect::KnockBack {
+                knock_down: true, ..
+            } => effect_flag::BLOCK_ACTIONS,
+            SkillEffect::Root => effect_flag::ROOTED,
+            SkillEffect::Mute => effect_flag::MUTED,
+            SkillEffect::PhysicalMute => effect_flag::PHYSICAL_MUTED,
+            SkillEffect::DebuffBlock => effect_flag::DEBUFF_BLOCK,
+            SkillEffect::BlockControl => effect_flag::BLOCK_CONTROL,
+            SkillEffect::Fear { .. } => effect_flag::FEAR,
+            SkillEffect::Confuse { .. } => effect_flag::CONFUSED,
+            SkillEffect::BlockMove | SkillEffect::ImmobilePetBuff => effect_flag::IMMOBILIZED,
+            SkillEffect::Betray => effect_flag::BETRAYED,
+            SkillEffect::BlockChat => effect_flag::CHAT_BLOCK,
+            SkillEffect::ResurrectionSpecial { .. } => effect_flag::RESURRECTION_SPECIAL,
+            SkillEffect::SilentMove => effect_flag::SILENT_MOVE,
+            // `ChameleonRest.getEffectFlags()` returns SILENT_MOVE **and**
+            // RELAXING. The stealth half is what the skill is for — resting
+            // under it hides you from a monster's pre-emptive aggro — and
+            // it is the half with a consumer here; `RELAXING` is read in
+            // Java only by `Player.standUp`, which this port expresses
+            // through `sit_stand::stop_relaxing` instead.
+            SkillEffect::ChameleonRest { .. } => effect_flag::SILENT_MOVE,
+            SkillEffect::FakeDeath { .. } => effect_flag::FAKE_DEATH,
+            SkillEffect::NoblesseBless => effect_flag::NOBLESS_BLESSING,
+            // G34 S3 — flag-only effects: the whole mechanic is the bit,
+            // so `apply_skill_effects`' empty-effects guard keeps them
+            // alive via `has_state_flag` and nothing else is needed.
+            SkillEffect::BuffBlock => effect_flag::BUFF_BLOCK,
+            SkillEffect::PhysicalShieldAngleAll => effect_flag::PHYSICAL_SHIELD_ANGLE_ALL,
+            SkillEffect::Passive => effect_flag::PASSIVE,
+            SkillEffect::Untargetable => effect_flag::UNTARGETABLE,
+            SkillEffect::DisableTargeting => effect_flag::TARGETING_DISABLED,
+            SkillEffect::PhysicalDamageMute => effect_flag::PSYCHICAL_ATTACK_MUTED,
+            SkillEffect::BlockResurrection => effect_flag::BLOCK_RESURRECTION,
+            SkillEffect::BlockEscape => effect_flag::CANNOT_ESCAPE,
+            SkillEffect::AbnormalShield => effect_flag::ABNORMAL_SHIELD,
+            SkillEffect::DamageBlock { block_hp, block_mp } => {
+                (if *block_hp { effect_flag::HP_BLOCK } else { 0 })
+                    | (if *block_mp { effect_flag::MP_BLOCK } else { 0 })
             }
-        })
+            _ => 0,
+        }
     }
 
     /// The abnormal types this skill blocks while active — Java

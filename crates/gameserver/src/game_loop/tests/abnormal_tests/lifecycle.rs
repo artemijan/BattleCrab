@@ -203,6 +203,8 @@ fn an_end_effect_call_skill_lands_on_expiry() {
         skill_level: 1,
         skill_level_scale_to: 0,
         chance: 100,
+        skill_sub_level: 0,
+        checks: Default::default(),
     }];
     world.data.skill_data.insert_for_test(first.clone());
 

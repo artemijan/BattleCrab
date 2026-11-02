@@ -424,6 +424,7 @@ pub enum ScheduledTask {
         target: i32,
         skill_id: i32,
         skill_level: i32,
+        skill_sub_level: i32,
     },
     /// `BuffFinishTask`: an active buff's `abnormalTime` has elapsed.
     BuffExpire {

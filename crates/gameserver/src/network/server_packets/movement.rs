@@ -130,6 +130,18 @@ pub fn fly_to_location(
     to: (i32, i32, i32),
     fly_type: crate::enums::FlyType,
 ) -> Vec<u8> {
+    fly_to_location_timed(object_id, from, to, fly_type, Default::default())
+}
+
+/// [`fly_to_location`] with the fly speed, delay and animation speed the
+/// Essence packet ends with (`KnockBack`'s are the only non-zero ones).
+pub fn fly_to_location_timed(
+    object_id: i32,
+    from: (i32, i32, i32),
+    to: (i32, i32, i32),
+    fly_type: crate::enums::FlyType,
+    timing: crate::model::skill::effects::FlyTiming,
+) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::FLY_TO_LOCATION);
     w.write_i32(object_id);
@@ -140,6 +152,9 @@ pub fn fly_to_location(
     w.write_i32(from.1);
     w.write_i32(from.2);
     w.write_i32(fly_type as i32);
+    w.write_i32(timing.speed);
+    w.write_i32(timing.delay);
+    w.write_i32(timing.animation_speed);
     w.into_bytes()
 }
 

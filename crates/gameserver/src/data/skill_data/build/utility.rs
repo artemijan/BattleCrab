@@ -139,11 +139,36 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // defaults to 0 (off).
         "CallSkill" => match param("skillId") {
             Some(sid) if sid > 0.0 => {
+                // The id lists are `,`-separated; a bad id throws in Java.
+                let ids = |key: &str| -> Option<Vec<i32>> {
+                    value_at(params, key, level)
+                        .unwrap_or("")
+                        .split(',')
+                        .filter(|s| !s.is_empty())
+                        .map(|s| s.trim().parse().ok())
+                        .collect()
+                };
+                let (Some(target_check_skill_ids), Some(affected_by), Some(not_affected_by)) = (
+                    ids("targetCheckSkillId"),
+                    ids("isAffectedBySkillId"),
+                    ids("isNotAffectedBySkillId"),
+                ) else {
+                    return Some(Vec::new());
+                };
                 vec![skill::effects::SkillEffect::CallSkill {
                     skill_id: sid as i32,
                     skill_level: param("skillLevel").unwrap_or(1.0) as i32,
+                    skill_sub_level: cx.int_param("skillSubLevel", 0),
                     skill_level_scale_to: param("skillLevelScaleTo").unwrap_or(0.0) as i32,
                     chance: param("chance").unwrap_or(100.0) as i32,
+                    checks: skill::effects::CallSkillChecks {
+                        abnormal_type: value_at(params, "checkAbnormalType", level)
+                            .map(str::to_string),
+                        target_check_skill_ids,
+                        target_check_skill_level: cx.int_param("targetCheckSkillLevel", 1),
+                        affected_by,
+                        not_affected_by,
+                    },
                 }]
             }
             _ => Vec::new(),

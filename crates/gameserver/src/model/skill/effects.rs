@@ -146,6 +146,33 @@ pub enum AppearancePart {
     HairColor,
 }
 
+/// `FlyToLocation`'s trailing fly speed, delay and animation speed, which the
+/// Essence packet always carries (zero unless a `KnockBack` sets them).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct FlyTiming {
+    pub speed: i32,
+    pub delay: i32,
+    pub animation_speed: i32,
+}
+
+/// `CallSkill`'s gates on the effected, checked in Java's order after
+/// `checkAbnormalType` and the chance roll. Only `isAffectedBySkillId` has
+/// carriers on this dist.
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+pub struct CallSkillChecks {
+    /// `checkAbnormalType`: the effected must carry it.
+    pub abnormal_type: Option<String>,
+    /// `targetCheckSkillId`: none of these may be on the effected at
+    /// `target_check_skill_level` or lower.
+    pub target_check_skill_ids: Vec<i32>,
+    pub target_check_skill_level: i32,
+    /// `isAffectedBySkillId`: every one must be on the effected.
+    pub affected_by: Vec<i32>,
+    /// `isNotAffectedBySkillId`. Java's loop then walks `affected_by`, not
+    /// this list, so only whether this is empty matters.
+    pub not_affected_by: Vec<i32>,
+}
+
 /// The rest of `SummonNpc`'s params. `aggressive` (Decoy only) and
 /// `isSummonSpawn` (read only by the plain-spawn branch, while its one carrier,
 /// Mystic Freeze 87056, summons an `EffectPoint`) change nothing on this dist
@@ -745,6 +772,10 @@ pub enum SkillEffect {
     /// dist declare it): when false, `calcShldUse` runs and a normal block adds
     /// the shield's `sDef` to the divisor while a perfect block cuts the hit to
     /// **1**.
+    ///
+    /// Essence's `repeat_count` hits again (each with its own crit) after
+    /// one defence and shield roll; past the first, each repeat needs a
+    /// `chance_to_repeat`% roll when that is set.
     PhysicalDamage {
         power: f64,
         p_atk_mod: f64,
@@ -756,6 +787,8 @@ pub enum SkillEffect {
         abnormal_power_mod: f64,
         races: Vec<crate::enums::Race>,
         race_modifier: f64,
+        repeat_count: i32,
+        chance_to_repeat: i32,
     },
     /// `handlers/skill/effects/PhysicalSoulDamage.java` — the
     /// [`SkillEffect::PhysicalDamage`] core without its pAtk/pDef mods,
@@ -894,10 +927,13 @@ pub enum SkillEffect {
         skill_id: i32,
         /// 0 is Mobius's "the effector's own learned level".
         skill_level: i32,
+        /// `skillSubLevel`: the enchant route of the called skill.
+        skill_sub_level: i32,
         /// `skillLevelScaleTo` (0 = off): step the effected's existing copy of
         /// the called skill one level up, to this cap.
         skill_level_scale_to: i32,
         chance: i32,
+        checks: CallSkillChecks,
     },
     /// `handlers/effecthandlers/Heal.java` — instant HP restore.
     Heal {
@@ -1100,10 +1136,15 @@ pub enum SkillEffect {
     /// an *instant* push gated on `Formulas.calcProbability(100, …)`; with it
     /// the push rides a landed continuous skill, which also holds the victim
     /// in `BLOCK_ACTIONS` for its duration and turns them to face the effector.
+    ///
+    /// Essence adds the `FlyToLocation` timing (`speed`, `delay`,
+    /// `animationSpeed`) and makes the instant push's `chance` a param.
     KnockBack {
         distance: i32,
         knock_down: bool,
         fly_type: crate::enums::FlyType,
+        timing: FlyTiming,
+        chance: i32,
     },
     /// `handlers/effecthandlers/Blink.java` — warp the effected creature
     /// `range` along `angle` from its own heading (0 = straight back, 180 =
