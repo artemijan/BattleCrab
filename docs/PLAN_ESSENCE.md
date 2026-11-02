@@ -684,6 +684,15 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
   target handler runs from the dodger with the attacker selected, the
   *attacker* casts, and `skillLevelScaleTo` steps the held copy with no
   disabled check or replace.
+- Done (`TriggerSkillByDualRange`): `start_casting` hands a carrier over
+  past its consumes and cast broadcast (Java's "tempfix" `DUAL_RANGE` scan in
+  `startCasting`), and the instant also runs from a `triggerCast`. The close
+  or range skill (3D distance under `distance`), at the carrier's level and
+  sub-level with `adjustLevel`, goes through the new `use_magic_skill` (the
+  `useMagic` half past the known-skill lookup), forced, without moving when its
+  cast range is over 600. As in Java, the carrier's other effects never land.
+  Left over: a queued or walk-to-cast handover keeps only the id, so it is
+  dropped on replay; NPC carriers (Java aborts their cast) are not ported.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

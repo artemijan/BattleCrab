@@ -100,9 +100,9 @@ pub(crate) use traits::{
     reuse_time_for, roll_physical_skill_crit,
 };
 pub(crate) use triggers::{
-    fire_avoid_triggers, fire_damage_dealt_triggers, fire_damage_received_triggers,
-    fire_kill_triggers, fire_magic_type_triggers, fire_option_attack_triggers,
-    fire_option_cast_triggers, handle_call_skill_cast,
+    dual_range, dual_range_effect, fire_avoid_triggers, fire_damage_dealt_triggers,
+    fire_damage_received_triggers, fire_kill_triggers, fire_magic_type_triggers,
+    fire_option_attack_triggers, fire_option_cast_triggers, handle_call_skill_cast,
 };
 #[cfg(test)]
 pub(crate) use vitals::recharge_level_penalty;
@@ -708,6 +708,11 @@ pub(crate) fn apply_skill_effects(
             // removes it. Both halves ride the buff lifecycle in
             // `apply_continuous_effects`, so the instant pass does nothing.
             SkillEffect::PolearmSingleTarget => {}
+            // A player's own cast never gets here (`start_casting` swaps it);
+            // a `triggerCast` runs the instant directly.
+            SkillEffect::TriggerSkillByDualRange { .. } => {
+                triggers::dual_range(world, caster_oid, target_oid, skill, effect)
+            }
             SkillEffect::CallSkill {
                 skill_id,
                 skill_level,

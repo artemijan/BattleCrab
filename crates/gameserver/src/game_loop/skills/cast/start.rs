@@ -237,6 +237,14 @@ pub(crate) fn start_casting(
         server_packets::setup_gauge(object_id, 0, displayed_cast_time),
     );
 
+    // "Tempfix for the delayed TriggerSkillByDualRange effect skill": past the
+    // consumes and the cast broadcast, the carrier hands over to its close or
+    // range skill and its own cast ends (`return false` → `stopCasting`).
+    if let Some(effect) = crate::game_loop::skills::effects::dual_range_effect(skill).cloned() {
+        crate::game_loop::skills::effects::dual_range(world, object_id, target_oid, skill, &effect);
+        return;
+    }
+
     let cast_seq = {
         let Some(player) = world.objects.get_component_mut::<Player>(&object_id) else {
             return;

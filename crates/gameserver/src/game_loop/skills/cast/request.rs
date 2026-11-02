@@ -17,6 +17,7 @@ use crate::game_loop::skills::effects::apply_skill_effects;
 use crate::game_loop::space::position;
 use crate::model::Player;
 
+use crate::model::skill::Skill;
 use crate::model::skill::target::OperateType;
 use crate::model::skill::target::TargetType;
 use crate::network::client_packets as cp;
@@ -151,8 +152,6 @@ pub(crate) fn use_magic_on(
     shift: bool,
     forced_target: Option<i32>,
 ) {
-    use server_packets::sm_ids;
-
     // The dead can't cast (`checkUseConditions` → `isDead`).
     if helpers::is_dead(world, object_id) {
         helpers::send_action_failed(world, client_id);
@@ -195,6 +194,34 @@ pub(crate) fn use_magic_on(
     else {
         return;
     };
+    use_magic_skill(
+        world,
+        client_id,
+        object_id,
+        skill,
+        ctrl,
+        shift,
+        forced_target,
+    );
+}
+
+/// `Player.useMagic(skill, item, forceUse, dontMove)` past the known-skill
+/// lookup — the entry for a skill the caster need not know, such as
+/// `TriggerSkillByDualRange`'s close and range skills.
+///
+/// The queued cast and the walk-to-cast intent keep only the id and replay
+/// through [`use_magic`], so an unknown skill that ends up in either is
+/// dropped on replay where Java would keep the `Skill` itself.
+pub(crate) fn use_magic_skill(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    skill: Skill,
+    ctrl: bool,
+    shift: bool,
+    forced_target: Option<i32>,
+) {
+    use server_packets::sm_ids;
 
     // Passive → ActionFailed (useMagic); toggles/unsupported targeting are
     // not castable yet and are consumed silently, same as before.
@@ -424,7 +451,7 @@ pub(crate) fn use_magic_on(
         world.objects.add_components(
             &object_id,
             components::combat::QueuedAction::Skill {
-                skill_id: magic_id,
+                skill_id: skill.id,
                 ctrl,
                 shift,
             },
@@ -542,7 +569,7 @@ pub(crate) fn use_magic_on(
         world.objects.add_components(
             &object_id,
             components::combat::Intent(crate::model::PlayerIntent::Cast {
-                skill_id: magic_id,
+                skill_id: skill.id,
                 ctrl,
                 shift,
                 target_object_id: target_oid,

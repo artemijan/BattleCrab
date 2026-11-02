@@ -305,6 +305,82 @@ pub(crate) fn fire_kill_triggers(world: &mut World, killer: i32, victim: i32) {
     }
 }
 
+/// The carrier's `TriggerSkillByDualRange`, if it has one — Java's
+/// `EffectType.DUAL_RANGE` scan in `SkillCaster.startCasting`.
+pub(crate) fn dual_range_effect(skill: &Skill) -> Option<&SkillEffect> {
+    skill
+        .effects
+        .iter()
+        .find(|e| matches!(e, SkillEffect::TriggerSkillByDualRange { .. }))
+}
+
+/// `TriggerSkillByDualRange.instant`: pick the close or range skill by the
+/// 3D distance to `target` and have the player `useMagic` it, forced, without
+/// moving when its cast range is past 600.
+pub(crate) fn dual_range(
+    world: &mut World,
+    caster: i32,
+    target: i32,
+    skill: &Skill,
+    effect: &SkillEffect,
+) {
+    let &SkillEffect::TriggerSkillByDualRange {
+        close_skill,
+        range_skill,
+        distance,
+        adjust_level,
+    } = effect
+    else {
+        return;
+    };
+    if !world.objects.has_component::<Player>(&caster) {
+        return;
+    }
+    let Some(between) = crate::geo::distance::distance_3d(world, caster, target) else {
+        return;
+    };
+    let (id, level) = if between < f64::from(distance) {
+        close_skill
+    } else {
+        range_skill
+    };
+    let picked = if adjust_level {
+        dual_range_level(world, id, skill.level, skill.sub_level)
+    } else {
+        dual_range_level(world, id, level, 0)
+    };
+    let Some(picked) = picked else {
+        return;
+    };
+    if target != caster
+        && crate::game_loop::helpers::is_playable(world, target)
+        && !crate::game_loop::combat::target::is_auto_attackable(world, caster, target)
+    {
+        crate::game_loop::combat::pvp::update_pvp_status(world, caster);
+    }
+    let Some(client_id) = crate::game_loop::helpers::client_for_player(world, caster) else {
+        return;
+    };
+    let dont_move = picked.cast_range > 600;
+    crate::game_loop::skills::cast::use_magic_skill(
+        world, client_id, caster, picked, true, dont_move, None,
+    );
+}
+
+/// `SkillData.getSkill(id, level, subLevel)` — `SkillHolder.getSkill` is the
+/// sub-level 0 form: that exact variant, else the skill's highest plain level
+/// when `level` is past it.
+fn dual_range_level(world: &World, id: i32, level: i32, sub_level: i32) -> Option<Skill> {
+    let data = &world.data.skill_data;
+    if let Some(s) = data.get_enchanted(id, level, sub_level) {
+        return Some(s.clone());
+    }
+    let max = data.max_level(id);
+    (max > 0 && level > max)
+        .then(|| data.get(id, max).cloned())
+        .flatten()
+}
+
 /// `OnCreatureAttackAvoid` — every `TriggerSkillByAvoid` started on the
 /// dodger hears the miss (`TriggerSkillByAvoid.onAvoidEvent`). Java's only
 /// callers are the auto-attack hit timers, none of them a DOT.

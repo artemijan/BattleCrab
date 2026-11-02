@@ -110,6 +110,26 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                     .is_some_and(|v| v.eq_ignore_ascii_case("true")),
             }]
         }
+        "TriggerSkillByDualRange" => {
+            // `params.getInt("closeSkill")` / `("rangeSkill")` have no
+            // default: a carrier without one fails to construct.
+            let (Some(close), Some(range)) = (
+                value_at(params, "closeSkill", level),
+                value_at(params, "rangeSkill", level),
+            ) else {
+                return Some(Vec::new());
+            };
+            let (Ok(close), Ok(range)) = (close.trim().parse(), range.trim().parse()) else {
+                return Some(Vec::new());
+            };
+            vec![skill::effects::SkillEffect::TriggerSkillByDualRange {
+                close_skill: (close, cx.int_param("closeSkillLevel", 1)),
+                range_skill: (range, cx.int_param("rangeSkillLevel", 1)),
+                distance: cx.int_param("distance", 120),
+                adjust_level: value_at(params, "adjustLevel", level)
+                    .is_none_or(|v| v.eq_ignore_ascii_case("true")),
+            }]
+        }
         "TriggerSkillByAvoid" => {
             vec![skill::effects::SkillEffect::TriggerSkillByAvoid {
                 chance: cx.int_param("chance", 100),

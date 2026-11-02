@@ -433,6 +433,17 @@ pub enum SkillEffect {
         victim_type: AttackerType,
         to_target: bool,
     },
+    /// `TriggerSkillByDualRange` — the cast is swapped at its start for
+    /// `close` (target nearer than `distance`, 3D) or `range`, which the
+    /// player then casts as a fresh `useMagic`. With `adjust_level` the
+    /// picked skill takes the carrier's level and sub-level instead of its
+    /// own `…SkillLevel`.
+    TriggerSkillByDualRange {
+        close_skill: (i32, i32),
+        range_skill: (i32, i32),
+        distance: i32,
+        adjust_level: bool,
+    },
     /// `TriggerSkillByAvoid` — fires when the bearer dodges an auto-attack
     /// (`OnCreatureAttackAvoid`). The target handler runs from the bearer's
     /// side with the attacker as the selection, and the *attacker* casts.

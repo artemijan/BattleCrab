@@ -929,3 +929,115 @@ fn by_avoid_parses_from_the_dist() {
         }
     )));
 }
+
+// ---------------------------------------------------------------------------
+// `TriggerSkillByDualRange`
+// ---------------------------------------------------------------------------
+
+/// A caster at the origin targeting a monster at `npc_x`, knowing the
+/// `TriggerSkillByDualRange` carrier 9420 (close 9421, range 9422, 100 apart)
+/// but neither skill it hands over to.
+fn dual_range_world(
+    npc_x: i32,
+    adjust_level: bool,
+) -> (
+    World,
+    db::CmdRx,
+    UnboundedReceiver<LoginLinkCommand>,
+    UnboundedReceiver<bytes::Bytes>,
+) {
+    let (mut world, db, l) = cc2_world();
+    let out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    let mut carrier = cc_skill(
+        9420,
+        SkillEffect::TriggerSkillByDualRange {
+            close_skill: (9421, 1),
+            range_skill: (9422, 1),
+            distance: 100,
+            adjust_level,
+        },
+        "NONE",
+    );
+    carrier.level = 2;
+    world.data.skill_data.insert_for_test(carrier);
+    for id in [9421, 9422] {
+        for level in 1..=2 {
+            let mut s = cc_skill(id, SkillEffect::Root, "ROOT");
+            s.level = level;
+            world.data.skill_data.insert_for_test(s);
+        }
+    }
+    world
+        .objects
+        .get_component_mut::<model::components::skills::SkillBook>(&CASTER)
+        .unwrap()
+        .0
+        .insert(9420, 2);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, npc_x, 0, 0);
+    world
+        .objects
+        .get_component_mut::<TargetRef>(&CASTER)
+        .unwrap()
+        .0 = Some(NPC_OID);
+    (world, db, l, out)
+}
+
+fn casting_of(world: &World) -> Option<(i32, i32)> {
+    world
+        .objects
+        .get_component::<Casting>(&CASTER)
+        .map(|c| (c.0.skill_id, c.0.skill_level))
+}
+
+/// The carrier's cast hands over at its start: the close skill under
+/// `distance`, the range skill past it, at their own level by default.
+#[test]
+fn dual_range_casts_the_close_or_the_range_skill() {
+    let (mut world, _db, _l, _out) = dual_range_world(60, false);
+    use_magic(&mut world, CID, CASTER, 9420, false, false);
+    assert_eq!(casting_of(&world), Some((9421, 1)));
+
+    let (mut world, _db, _l, _out) = dual_range_world(400, false);
+    use_magic(&mut world, CID, CASTER, 9420, false, false);
+    assert_eq!(casting_of(&world), Some((9422, 1)));
+}
+
+/// `adjustLevel` casts the picked skill at the carrier's level.
+#[test]
+fn dual_range_adjust_level_follows_the_carrier() {
+    let (mut world, _db, _l, _out) = dual_range_world(60, true);
+    use_magic(&mut world, CID, CASTER, 9420, false, false);
+    assert_eq!(casting_of(&world), Some((9421, 2)));
+}
+
+/// Parses off the dist: Goring Charge 47001 (88664 close, 88665 range, 700
+/// apart, level-adjusted) and Rose Attack 88550, whose duplicated
+/// `closeSkillLevel` leaves `rangeSkillLevel` at its default.
+#[test]
+fn dual_range_parses_from_the_dist() {
+    let skills = dist::skills();
+    let effects_of = |id: i32, level: i32| {
+        skills
+            .get(id, level)
+            .map(|s| s.effects.clone())
+            .unwrap_or_default()
+    };
+    assert!(effects_of(47001, 1).iter().any(|e| matches!(
+        e,
+        SkillEffect::TriggerSkillByDualRange {
+            close_skill: (88664, 1),
+            range_skill: (88665, 1),
+            distance: 700,
+            adjust_level: true,
+        }
+    )));
+    assert!(effects_of(88550, 5).iter().any(|e| matches!(
+        e,
+        SkillEffect::TriggerSkillByDualRange {
+            close_skill: (88551, 4),
+            range_skill: (88552, 1),
+            distance: 250,
+            adjust_level: false,
+        }
+    )));
+}
