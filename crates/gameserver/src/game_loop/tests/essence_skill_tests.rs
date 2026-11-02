@@ -669,6 +669,81 @@ fn a_passive_replaces_a_skill_until_it_is_removed() {
     assert_eq!(book_level(&world, PLAYER, replacement), None);
 }
 
+/// A self buff with an `abnormalTime` of 1200 s.
+fn long_buff(id: i32, abnormal_type: &str) -> Skill {
+    Skill {
+        id,
+        level: 1,
+        is_continuous: true,
+        abnormal_type: abnormal_type.into(),
+        abnormal_level: 1,
+        abnormal_time: 1200,
+        effects: vec![SkillEffect::Lucky],
+        ..Default::default()
+    }
+}
+
+/// The swap carries a buff of the outgoing skill over to the incoming one
+/// only past 2000 s (a 1200 s buff doubled by Skill Mastery), and restarts
+/// it at that full duration.
+#[test]
+fn a_long_buff_of_the_swapped_out_skill_carries_over() {
+    use crate::model::components::skills::Buffs;
+    const ORIGINAL: i32 = 99_701;
+    const REPLACEMENT: i32 = 99_702;
+    const CARRIER: i32 = 99_703;
+    for long in [false, true] {
+        let (mut world, _rx) = replace_world();
+        for s in [
+            long_buff(ORIGINAL, "TEST_ORIGINAL"),
+            long_buff(REPLACEMENT, "TEST_REPLACEMENT"),
+            Skill {
+                abnormal_time: 60,
+                effects: vec![SkillEffect::ReplaceSkillBySkill {
+                    existing_id: ORIGINAL,
+                    existing_level: 1,
+                    replacement_id: REPLACEMENT,
+                    replacement_level: 0,
+                }],
+                ..long_buff(CARRIER, "TEST_CARRIER")
+            },
+        ] {
+            world.data.skill_data.insert_for_test(s);
+        }
+        world
+            .objects
+            .get_component_mut::<SkillBook>(&PLAYER)
+            .unwrap()
+            .0
+            .insert(ORIGINAL, 1);
+        let get = |world: &World, id: i32| world.data.skill_data.get(id, 1).cloned().unwrap();
+        let original = get(&world, ORIGINAL);
+        apply_skill_effects(&mut world, PLAYER, PLAYER, &original);
+        if long {
+            let buffs = &mut world.objects.get_component_mut::<Buffs>(&PLAYER).unwrap().0;
+            let b = buffs.iter_mut().find(|b| b.skill_id == ORIGINAL).unwrap();
+            b.abnormal_time = 2400;
+        }
+
+        let carrier = get(&world, CARRIER);
+        apply_skill_effects(&mut world, PLAYER, PLAYER, &carrier);
+
+        let buffs = &world.objects.get_component::<Buffs>(&PLAYER).unwrap().0;
+        assert!(
+            !buffs.iter().any(|b| b.skill_id == ORIGINAL),
+            "it stops with its skill"
+        );
+        let carried = buffs.iter().find(|b| b.skill_id == REPLACEMENT);
+        if long {
+            let b = carried.expect("carried over");
+            assert_eq!(b.abnormal_time, 2400);
+            assert_eq!(b.expires_at_tick, world.tick + 24_000);
+        } else {
+            assert!(carried.is_none(), "1200 s is not over 2000");
+        }
+    }
+}
+
 /// Master of Combat 430/3 replaces **itself** with 88638. Java removes the
 /// original through `removeSkill`, whose `stopSkillEffects` runs the same
 /// passive's `onExit`: that puts 430 back at the replacement's level — 1,

@@ -8,8 +8,15 @@
 //! (`data::skill_tree::Learner`, `RequestAcquireSkill`, `AcquireSkillList`,
 //! `ExAcquireSkillInfo`).
 //!
-//! Not ported yet: the continuous-effect carry-over in
-//! `add/removeReplacedSkill`, `Skill.applyEffects`' buff-id swap, and pets.
+//! A long buff of the swapped-out skill (over 2000 s) passes to the one
+//! swapped in, with its full duration ([`carry_over`]).
+//!
+//! Not ported, as nothing on this dist reaches them:
+//! - `Skill.applyEffects`' buff-id swap (a playable applying an original
+//!   that is replaced lands under the replacement's id). Casts are
+//!   redirected before they get there, and no trigger, item or other path
+//!   applies one of the 235 originals.
+//! - Pets and servitors: no summon template holds an original.
 
 use crate::game_loop::admin::refresh_skill_list;
 use crate::model::components::player::AutoUseSettings;
@@ -157,6 +164,7 @@ fn add_replaced_skill(world: &mut World, object_id: i32, original: i32, replacem
         return;
     }
     swap_auto_use(world, object_id, original, replacement);
+    carry_over(world, object_id, original, replacement);
     super::remove_player_skill(world, object_id, original);
     refresh_skill_list(world, object_id);
 }
@@ -178,8 +186,71 @@ fn remove_replaced_skill(world: &mut World, object_id: i32, original: i32) {
         return;
     }
     swap_auto_use(world, object_id, replacement, original);
+    carry_over(world, object_id, replacement, original);
     super::remove_player_skill(world, object_id, replacement);
     refresh_skill_list(world, object_id);
+}
+
+/// `add/removeReplacedSkill`'s "Replace continuous effects": when the skill
+/// going out of the book is continuous and its buff is on the bearer with a
+/// duration over 2000 s (a 1200 s buff doubled by Skill Mastery, say), the
+/// skill coming in is self-applied and its buff restarts at that full
+/// duration. The outgoing buff then stops with its skill.
+fn carry_over(world: &mut World, object_id: i32, from: i32, to: i32) {
+    use crate::model::components::skills::Buffs;
+    let continuous = known_level(world, object_id, from)
+        .and_then(|level| world.data.skill_data.get(from, level))
+        .is_some_and(|s| s.is_continuous);
+    if !continuous {
+        return;
+    }
+    let Some(abnormal_time) = world
+        .objects
+        .get_component::<Buffs>(&object_id)
+        .and_then(|b| b.0.iter().find(|b| b.skill_id == from))
+        .map(|b| b.abnormal_time)
+    else {
+        return;
+    };
+    if abnormal_time <= 2000 {
+        return;
+    }
+    let Some(skill) = known_level(world, object_id, to)
+        .and_then(|level| world.data.skill_data.get(to, level))
+        .cloned()
+    else {
+        return;
+    };
+    crate::game_loop::skills::effects::apply_skill_effects(world, object_id, object_id, &skill);
+    // `resetAbnormalTime`: only a timed buff restarts.
+    let now = world.tick;
+    let expires_at_tick = world
+        .objects
+        .get_component_mut::<Buffs>(&object_id)
+        .and_then(|b| {
+            b.0.iter_mut()
+                .find(|b| b.skill_id == to && b.abnormal_time > 0)
+        })
+        .map(|b| {
+            b.abnormal_time = abnormal_time;
+            b.expires_at_tick =
+                now + abnormal_time as u64 * crate::game_loop::time::TICKS_PER_SECOND;
+            b.expires_at_tick
+        });
+    let Some(expires_at_tick) = expires_at_tick else {
+        return;
+    };
+    world.scheduler.schedule(
+        expires_at_tick,
+        crate::scheduler::ScheduledTask::BuffExpire {
+            player_object_id: object_id,
+            skill_id: to,
+        },
+    );
+    if let Some(buffs) = world.objects.get_component::<Buffs>(&object_id) {
+        let pkt = crate::network::enter_world::abnormal_status_update(buffs, now);
+        crate::game_loop::helpers::send_to_player(world, object_id, pkt);
+    }
 }
 
 /// The auto-use half of `add/removeReplacedSkill`: an attack skill

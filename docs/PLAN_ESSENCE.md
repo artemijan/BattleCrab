@@ -668,8 +668,7 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     `removeSkill` of the original runs that passive's own `onExit`, which
     restores 430 at 88638's level (1) and drops 88638, so an Orc ends up
     with Master of Combat 1. Ported as written.
-  - Left: the >2000 s continuous-effect carry-over in
-    `add/removeReplacedSkill`, `Skill.applyEffects`' buff-id swap, pets.
+  - The rest came with the carry-over batch below.
 - Done (`TriggerSkillBySkill`, `TriggerSkillBySkillDamage`): both ride
   the existing listener passes. `BySkill` hears the finished cast with the
   magic-type triggers (its `castSkillId`/`castSkillLevel` match, no
@@ -1168,6 +1167,14 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     - Clan-reputation and fame skill costs: not ported here, and not drift.
     - The raid curse: Java now curses in `callSkill` (per target, and in
       the 1000-range skill-see scan); the port still scans at cast start.
+- Done (replaced skills: the carry-over):
+  - `add/removeReplacedSkill`: when the outgoing skill is continuous and
+    its buff lasts over 2000 s (a 1200 s buff doubled by Skill Mastery),
+    the incoming skill is self-applied and restarts at that full duration.
+  - Not ported, as nothing on this dist reaches them: `applyEffects`'
+    buff-id swap (casts are redirected first, and no trigger, item or
+    other path applies one of the 235 originals), and pets and servitors
+    (no summon template holds an original).
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,
