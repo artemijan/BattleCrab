@@ -383,14 +383,6 @@ pub(crate) fn restore_guardians(world: &mut World, owner_oid: i32) {
     );
 }
 
-/// `Creature.isDisabled()`: dead, action-blocked or physically muted.
-fn is_disabled(world: &World, oid: i32) -> bool {
-    use crate::game_loop::skills::abnormal;
-    helpers::is_dead(world, oid)
-        || abnormal::is_blocked_from_actions(world, oid)
-        || abnormal::is_physical_attack_muted(world, oid)
-}
-
 /// `processSummonActions`' pick: the owner's servitors, then their summoned
 /// NPCs, of a wanted NPC id and not disabled.
 fn assisting_summons(
@@ -402,7 +394,7 @@ fn assisting_summons(
         oids.into_iter()
             .filter(|&oid| {
                 crate::game_loop::npc::npc_id_of(world, oid).is_some_and(&wanted)
-                    && !is_disabled(world, oid)
+                    && !crate::game_loop::skills::abnormal::is_disabled(world, oid)
             })
             .collect()
     };

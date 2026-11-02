@@ -154,6 +154,20 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 },
             }]
         }
+        "PullToTarget" => {
+            let speed = cx.int_param("speed", 0);
+            vec![skill::effects::SkillEffect::PullToTarget {
+                fly_type: value_at(params, "type", level)
+                    .and_then(crate::enums::FlyType::from_name)
+                    .unwrap_or(crate::enums::FlyType::WarpForward),
+                timing: skill::effects::FlyTiming {
+                    speed,
+                    delay: cx.int_param("delay", speed),
+                    animation_speed: cx.int_param("animationSpeed", 0),
+                },
+                radius: cx.int_param("radius", 100),
+            }]
+        }
         "Hide" => vec![skill::effects::SkillEffect::Hide],
         "Detection" => vec![skill::effects::SkillEffect::Detection],
         "Bluff" => vec![skill::effects::SkillEffect::Bluff {

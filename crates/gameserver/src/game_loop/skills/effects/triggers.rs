@@ -1125,6 +1125,47 @@ pub(crate) fn fire_option_cast_triggers(
     });
 }
 
+/// `CallSkillByEnemyRace.instant` — `SkillCaster.callSkill` the skill listed
+/// for the effected's race, over that skill's own affected targets.
+///
+/// Java's `callSkill` also runs the raid curse, the raid-boss heal/buff block,
+/// raid/champion flagging and the `onSkillSee` scan; none of them reach this
+/// carrier's debuffs (Constraint's race legs, `castRange -1`, `SINGLE`).
+pub(super) fn call_skill_by_enemy_race(
+    world: &mut World,
+    effector: i32,
+    effected: i32,
+    skills: &[(crate::enums::Race, i32)],
+    skill_level: i32,
+) {
+    let Some(race) = crate::game_loop::skills::conditions::race_of(world, effected) else {
+        return;
+    };
+    let Some(&(_, skill_id)) = skills.iter().find(|&&(r, _)| r == race) else {
+        return;
+    };
+    let Some(called) = world.data.skill_data.get(skill_id, skill_level).cloned() else {
+        return;
+    };
+    let targets =
+        crate::game_loop::skills::affect::targets_affected(world, effector, effected, &called);
+    // `callSkill`: a disabled caster can't finish a bad skill, and a toggle
+    // already up stays as it is.
+    if called.is_bad() && crate::game_loop::skills::abnormal::is_disabled(world, effector) {
+        return;
+    }
+    if called.operate_type == crate::model::skill::target::OperateType::Toggle
+        && crate::game_loop::abnormal::has_buff(world, effector, called.id)
+    {
+        return;
+    }
+    if targets.is_empty() {
+        return;
+    }
+    crate::game_loop::skills::cast::call_skill_on_targets(world, effector, targets, &called);
+    crate::game_loop::skills::cast::apply_self_effects(world, effector, &called);
+}
+
 /// `CallSkill.instant` — trigger-cast another skill at the effected.
 ///
 /// A called skill with a `hitTime` plays its animation now and lands that long

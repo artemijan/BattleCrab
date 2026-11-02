@@ -2081,3 +2081,95 @@ fn cp_heal_over_time_restores_cp() {
         .cur_cp;
     assert!(cp > 0.0 && cp <= f64::from(max), "cp {cp} of {max}");
 }
+
+/// Rose Thorns (88587): `PullToTarget radius=200`, `delay` and
+/// `animationSpeed` as declared.
+#[test]
+fn pull_to_target_parses() {
+    let thorns = skill(88587, 1);
+    let pull = thorns
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            SkillEffect::PullToTarget {
+                fly_type,
+                timing,
+                radius,
+            } => Some((*fly_type, *timing, *radius)),
+            _ => None,
+        })
+        .expect("PullToTarget");
+    assert_eq!(pull.0, crate::enums::FlyType::WarpForward);
+    assert_eq!(
+        (pull.1.speed, pull.1.delay, pull.1.animation_speed, pull.2),
+        (1000, 200, 400, 200)
+    );
+}
+
+/// `PullToTarget` drags everything within the radius of the effected onto
+/// it, bar the effected, the effector and town NPCs; past the radius stays.
+#[test]
+fn pull_to_target_gathers_the_creatures_round_the_target() {
+    let (mut world, _rx) = world();
+    let _other_rx = ingame_caster(&mut world, 2, OTHER, 250, 0);
+    add_test_npc(&mut world, MOB, 20001, "Monster", 1, 100, 0, 0);
+    add_test_npc(&mut world, MOB + 1, 20001, "Monster", 1, 100, 400, 0);
+    add_test_npc(&mut world, MOB + 2, 30001, "Merchant", 1, 100, 150, 0);
+    let mut thorns = skill(88587, 1);
+    thorns
+        .effects
+        .retain(|e| matches!(e, SkillEffect::PullToTarget { .. }));
+    thorns.magic_level = 1;
+    world.force_rolls([0; 16]);
+
+    apply_skill_effects(&mut world, PLAYER, MOB, &thorns);
+    let xy = |w: &World, oid| {
+        let p = pos(w, oid);
+        (p.x, p.y)
+    };
+    assert_eq!(xy(&world, OTHER), (100, 0));
+    assert_eq!(pos(&world, OTHER).z, pos(&world, MOB).z + 20);
+    assert_eq!(xy(&world, PLAYER), (0, 0));
+    assert_eq!(xy(&world, MOB), (100, 0));
+    assert_eq!(xy(&world, MOB + 1), (100, 400));
+    assert_eq!(xy(&world, MOB + 2), (100, 150));
+}
+
+/// Constraint (87381): `CallSkillByEnemyRace` lists a leg per race; only the
+/// effected's race lands.
+#[test]
+fn call_skill_by_enemy_race_lands_the_targets_race_leg() {
+    use crate::enums::Race;
+    let (mut world, _rx) = world();
+    let _other_rx = ingame_caster(&mut world, 2, OTHER, 50, 0);
+    let mut constraint = skill(87381, 1);
+    constraint
+        .effects
+        .retain(|e| matches!(e, SkillEffect::CallSkillByEnemyRace { .. }));
+    let Some(SkillEffect::CallSkillByEnemyRace {
+        skills,
+        skill_level,
+    }) = constraint.effects.first().cloned()
+    else {
+        panic!("CallSkillByEnemyRace");
+    };
+    assert_eq!(skill_level, 1);
+    assert_eq!(skills.len(), 8);
+    assert!(skills.contains(&(Race::Human, 87414)));
+    assert!(skills.contains(&(Race::HighElf, 87700)));
+    for &(_, id) in &skills {
+        world.data.skill_data.insert_for_test(skill(id, 1));
+    }
+    let race = crate::game_loop::skills::conditions::race_of(&world, OTHER).expect("race");
+    let leg = skills.iter().find(|&&(r, _)| r == race).unwrap().1;
+    world.force_rolls([0; 16]);
+
+    apply_skill_effects(&mut world, PLAYER, OTHER, &constraint);
+    let landed = live_buffs(&world, OTHER);
+    assert!(landed.contains(&leg), "{landed:?}");
+    assert!(
+        skills
+            .iter()
+            .all(|&(_, id)| id == leg || !landed.contains(&id))
+    );
+}

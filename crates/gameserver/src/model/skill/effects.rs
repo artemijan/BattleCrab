@@ -975,6 +975,13 @@ pub enum SkillEffect {
         chance: i32,
         checks: CallSkillChecks,
     },
+    /// `handlers/effecthandlers/CallSkillByEnemyRace.java` — Constraint's
+    /// race leg: `callSkill` the skill listed for the effected's race.
+    CallSkillByEnemyRace {
+        /// `(race, skill id)` for each race with an id above 0.
+        skills: Vec<(crate::enums::Race, i32)>,
+        skill_level: i32,
+    },
     /// `handlers/effecthandlers/Heal.java` — instant HP restore.
     Heal {
         power: f64,
@@ -1201,6 +1208,14 @@ pub enum SkillEffect {
     PullBack {
         fly_type: crate::enums::FlyType,
         timing: FlyTiming,
+    },
+    /// `handlers/effecthandlers/PullToTarget.java` — Rose Thorns: everything
+    /// within `radius` of the effected is dragged onto it, gated on
+    /// `Formulas.calcProbability(100, …)`.
+    PullToTarget {
+        fly_type: crate::enums::FlyType,
+        timing: FlyTiming,
+        radius: i32,
     },
     /// `handlers/effecthandlers/CallSkillOnActionTime.java` — the pulse of an
     /// aura toggle (`operateType AU`). Every `ticks` it trigger-casts

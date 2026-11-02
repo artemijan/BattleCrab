@@ -661,9 +661,7 @@ pub(crate) fn pull_back(
     fly_type: crate::enums::FlyType,
     timing: crate::model::skill::effects::FlyTiming,
 ) {
-    if raid_or_town_npc(world, effected_oid)
-        || crate::game_loop::abnormal::is_debuff_blocked(world, effected_oid)
-    {
+    if !pullable(world, effected_oid) {
         return;
     }
     let (Some(to), Some(at)) = (
@@ -681,15 +679,76 @@ pub(crate) fn pull_back(
     let dest = world
         .geo
         .get_valid_location(at.x, at.y, at.z, to.x, to.y, to.z + 20);
-    position::slide_to_timed(world, effected_oid, dest, fly_type, timing);
-    if let Some(at) = maybe_position(world, effected_oid) {
+    fly_to(world, effected_oid, dest, fly_type, timing);
+}
+
+/// The pull effects' shared refusal: raids, town NPCs and debuff-blocked
+/// creatures stay put.
+fn pullable(world: &World, oid: i32) -> bool {
+    !raid_or_town_npc(world, oid) && !crate::game_loop::abnormal::is_debuff_blocked(world, oid)
+}
+
+/// The pull effects' landing: `FlyToLocation`, the move, a `ValidateLocation`
+/// to everyone but the flier, and the zone revalidation.
+fn fly_to(
+    world: &mut World,
+    oid: i32,
+    dest: (i32, i32, i32),
+    fly_type: crate::enums::FlyType,
+    timing: crate::model::skill::effects::FlyTiming,
+) {
+    position::slide_to_timed(world, oid, dest, fly_type, timing);
+    if let Some(at) = maybe_position(world, oid) {
         broadcast::broadcast_to_others(
             world,
-            effected_oid,
-            &server_packets::validate_location(effected_oid, at.x, at.y, at.z, at.heading),
+            oid,
+            &server_packets::validate_location(oid, at.x, at.y, at.z, at.heading),
         );
     }
-    crate::game_loop::space::zones::revalidate_zone(world, effected_oid, true);
+    crate::game_loop::space::zones::revalidate_zone(world, oid, true);
+}
+
+/// `PullToTarget.instant` — every creature within `radius` (3D) of the
+/// effected, bar the effected and the effector, flies onto the effected,
+/// 20 above the geo height there, when geo lets it walk there.
+pub(crate) fn pull_to_target(
+    world: &mut World,
+    effector_oid: i32,
+    effected_oid: i32,
+    radius: i32,
+    fly_type: crate::enums::FlyType,
+    timing: crate::model::skill::effects::FlyTiming,
+) {
+    let Some(to) = maybe_position(world, effected_oid) else {
+        return;
+    };
+    let instance = helpers::instance_of(world, effected_oid);
+    let nearby: Vec<i32> = crate::game_loop::skills::affect::candidates(world, effected_oid)
+        .into_iter()
+        .filter(|&oid| oid != effected_oid && oid != effector_oid)
+        .filter(|&oid| helpers::instance_of(world, oid) == instance)
+        .filter(|&oid| {
+            maybe_position(world, oid).is_some_and(|at| {
+                crate::geo::distance::dist3d_xyz(at.x, at.y, at.z, to.x, to.y, to.z)
+                    <= radius as f64
+            })
+        })
+        .collect();
+    for oid in nearby {
+        if !pullable(world, oid) {
+            continue;
+        }
+        let Some(at) = maybe_position(world, oid) else {
+            continue;
+        };
+        if world
+            .geo
+            .can_move_to_target(at.x, at.y, at.z, to.x, to.y, to.z)
+        {
+            let z = world.geo.get_height(to.x, to.y, to.z) + 20;
+            fly_to(world, oid, (to.x, to.y, z), fly_type, timing);
+        }
+    }
 }
 
 /// Whether a landed knock-down debuff holds the creature (Java's

@@ -882,7 +882,7 @@ fn within_2d(a: &Position, b: &Position, range: i32) -> bool {
 
 /// Every creature (player or NPC) that could be swept up around `centre_oid` —
 /// the port's stand-in for `World.forEachVisibleObjectInRange`'s candidate set.
-fn candidates(world: &World, centre_oid: i32) -> Vec<i32> {
+pub(crate) fn candidates(world: &World, centre_oid: i32) -> Vec<i32> {
     let Some(region) = region_cell_of(world, centre_oid) else {
         return Vec::new();
     };

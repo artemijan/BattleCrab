@@ -188,6 +188,31 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             }
             _ => Vec::new(),
         },
+        "CallSkillByEnemyRace" => {
+            use crate::enums::Race;
+            let skills = [
+                ("humanSkillId", Race::Human),
+                ("elfSkillId", Race::Elf),
+                ("dElfSkillId", Race::DarkElf),
+                ("dwarfSkillId", Race::Dwarf),
+                ("orcSkillId", Race::Orc),
+                ("kamaelSkillId", Race::Kamael),
+                ("sylphSkillId", Race::Sylph),
+                ("hElfSkillId", Race::HighElf),
+            ]
+            .into_iter()
+            .map(|(key, race)| (race, cx.int_param(key, 0)))
+            .filter(|&(_, id)| id > 0)
+            .collect();
+            vec![skill::effects::SkillEffect::CallSkillByEnemyRace {
+                skills,
+                skill_level: cx.int_param("skillLevel", 1),
+            }]
+        }
+        // `CallSkillByKill.java` starts its kill listener in `onStart`, which
+        // only a continuous effect runs; its one carrier, Assassination
+        // (87307), is `A1`, whose `<effects>` never start, so it never fires.
+        "CallSkillByKill" => Vec::new(),
         _ => return None,
     })
 }

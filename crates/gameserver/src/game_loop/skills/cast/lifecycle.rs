@@ -289,29 +289,7 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
         &skill,
     );
 
-    // `callSkill`'s initial-checks loop, ahead of `activateSkill`: the
-    // augment-option procs, `MAGIC` on a magic cast and `ATTACK` on a physical
-    // one, rolled per affected target.
-    for &target_oid in &affected {
-        crate::game_loop::skills::effects::fire_option_cast_triggers(
-            world,
-            player_object_id,
-            target_oid,
-            skill.magic_type,
-        );
-    }
-
-    for target_oid in affected {
-        // Each target is re-checked: an AoE's effects on an early target can
-        // kill or despawn a later one (Java re-resolves through the world too).
-        if target_state(world, target_oid).is_none() {
-            continue;
-        }
-        activate_on_target(world, player_object_id, target_oid, &skill);
-        // The hate/PvP consequences are unconditional: the caster still *cast*
-        // a bad skill at this target, reflected or not.
-        apply_cast_consequences(world, player_object_id, target_oid, &skill);
-    }
+    call_skill_on_targets(world, player_object_id, affected, &skill);
 
     // `Npc.onSkillSee` for each NPC that saw the cast, plus the support-aggro
     // rule that shares Java's scan.
@@ -385,6 +363,39 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
                 cast_seq,
             },
         );
+    }
+}
+
+/// `SkillCaster.callSkill`'s per-target body: the initial-checks loop, then
+/// `activateSkill` with the PvP/hate consequences per target.
+pub(crate) fn call_skill_on_targets(
+    world: &mut World,
+    caster_oid: i32,
+    affected: Vec<i32>,
+    skill: &Skill,
+) {
+    // `callSkill`'s initial-checks loop, ahead of `activateSkill`: the
+    // augment-option procs, `MAGIC` on a magic cast and `ATTACK` on a physical
+    // one, rolled per affected target.
+    for &target_oid in &affected {
+        crate::game_loop::skills::effects::fire_option_cast_triggers(
+            world,
+            caster_oid,
+            target_oid,
+            skill.magic_type,
+        );
+    }
+
+    for target_oid in affected {
+        // Each target is re-checked: an AoE's effects on an early target can
+        // kill or despawn a later one (Java re-resolves through the world too).
+        if target_state(world, target_oid).is_none() {
+            continue;
+        }
+        activate_on_target(world, caster_oid, target_oid, skill);
+        // The hate/PvP consequences are unconditional: the caster still *cast*
+        // a bad skill at this target, reflected or not.
+        apply_cast_consequences(world, caster_oid, target_oid, skill);
     }
 }
 

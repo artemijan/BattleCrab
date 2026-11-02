@@ -58,8 +58,8 @@ pub(crate) use continuous::{
 pub(crate) use control::{
     apply_block_actions_interrupt, apply_mute_interrupt, blink, bluff, break_fake_death_on_damage,
     casting_resists_abnormal, confuse_chance_passes, fake_death, fear_action, fear_can_start,
-    knock_back, pull_back, random_bystander, retarget_onto, skill_turning, stop_effects_on_damage,
-    try_break_real_target, try_break_stun,
+    knock_back, pull_back, pull_to_target, random_bystander, retarget_onto, skill_turning,
+    stop_effects_on_damage, try_break_real_target, try_break_stun,
 };
 #[cfg(test)]
 pub(crate) use creature::creature_level_for_test;
@@ -665,6 +665,11 @@ pub(crate) fn apply_skill_effects(
                     pull_back(world, caster_oid, target_oid, *fly_type, *timing);
                 }
             }
+            SkillEffect::PullToTarget { fly_type, timing, radius } => {
+                if confuse_chance_passes(world, caster_oid, target_oid, skill, 100) {
+                    pull_to_target(world, caster_oid, target_oid, *radius, *fly_type, *timing);
+                }
+            }
             // `SkillCaster.triggerCast(effector, effected, random pick)`.
             SkillEffect::CallRandomSkill { skills } => {
                 let (id, level) = skills[world.roll(skills.len() as i32) as usize];
@@ -771,6 +776,9 @@ pub(crate) fn apply_skill_effects(
                 triggers::trigger_with_delay(world, caster_oid, target_oid, effect)
             }
             SkillEffect::CallSkill { .. } => triggers::call_skill(world, caster_oid, target_oid, skill, effect),
+            SkillEffect::CallSkillByEnemyRace { skills, skill_level } => {
+                triggers::call_skill_by_enemy_race(world, caster_oid, target_oid, skills, *skill_level);
+            }
             // `NightStatModify` grants nothing at instant time; the buff's
             // stored modifiers are (re)written by `night_stats::refresh_one`,
             // which runs here so a cast made *at* night takes effect at once

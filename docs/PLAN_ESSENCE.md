@@ -988,6 +988,21 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     up to `MaxRecoverableCp`. A drain floors at 1, and an `amount` param
     drops the effect, as Java's throw does. The potion bonus has no item
     carrier on this dist.
+- Done (`CallSkillByEnemyRace`, `PullToTarget`, `CallSkillByKill`):
+  - `CallSkillByEnemyRace` (Constraint 87381, Shillien's Curse 3045550)
+    runs `callSkill` for the leg listed under the effected's race, over that
+    skill's own affected targets. `callSkill`'s option-proc, activate and
+    consequence loop is now one helper, shared with the cast finish. The
+    raid curse, raid heal/buff block, raid flagging and `onSkillSee` scan
+    are left out: none of them reach these `SINGLE` debuffs.
+  - `PullToTarget` (Rose Thorns 88587) pulls every creature within the
+    radius (3D, same instance) of the effected onto it, at 20 above the geo
+    height there. The effected, the effector, raids, town NPCs and
+    debuff-blocked creatures stay put. It shares the refusal and landing
+    with `PullBack`.
+  - `CallSkillByKill` parses to nothing. Its listener starts in `onStart`,
+    and its one carrier, Assassination 87307, is `A1`, whose `<effects>`
+    never start.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

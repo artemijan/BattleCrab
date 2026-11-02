@@ -100,6 +100,13 @@ pub(crate) fn is_physical_attack_muted(world: &World, object_id: i32) -> bool {
     flags_of(world, object_id) & effect_flag::PSYCHICAL_ATTACK_MUTED != 0
 }
 
+/// Java `Creature.isDisabled()`: dead, action-blocked or physically muted.
+pub(crate) fn is_disabled(world: &World, object_id: i32) -> bool {
+    crate::game_loop::helpers::is_dead(world, object_id)
+        || is_blocked_from_actions(world, object_id)
+        || is_physical_attack_muted(world, object_id)
+}
+
 /// Java `Creature.cannotEscape()` — read by the `OpCanEscape` skill condition
 /// and the escape/teleport paths. See [`effect_flag::CANNOT_ESCAPE`] for why
 /// nothing raises it yet.
