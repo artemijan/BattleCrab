@@ -1134,6 +1134,13 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::MagicMpCost { .. }
             | SkillEffect::Reuse { .. }
             | SkillEffect::DamageShield { .. } => {}
+            // `ReplaceSkillBySkill.onStart`; a passive carrier goes through
+            // the pump in `recompute_conditioned_passives` instead.
+            SkillEffect::ReplaceSkillBySkill { .. } => {
+                if skill.operate_type != crate::model::skill::target::OperateType::Passive {
+                    crate::game_loop::skills::replace::start(world, target_oid, effect);
+                }
+            }
         }
     }
 

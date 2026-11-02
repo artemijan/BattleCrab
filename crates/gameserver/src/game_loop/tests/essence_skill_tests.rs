@@ -563,3 +563,128 @@ fn bonus_exp_and_sp_feed_their_own_multipliers() {
     world.cfg.character.max_bonus_exp = 1.1;
     assert_eq!(exp_bonus_multiplier(&world, PLAYER), 1.1);
 }
+
+/// The first `ReplaceSkillBySkill` of a dist skill: `(existing, replacement)`.
+fn first_replace(skill: &Skill) -> (i32, i32) {
+    skill
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            SkillEffect::ReplaceSkillBySkill {
+                existing_id,
+                replacement_id,
+                ..
+            } => Some((*existing_id, *replacement_id)),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("{} carries no ReplaceSkillBySkill", skill.id))
+}
+
+fn book_level(world: &World, oid: i32, id: i32) -> Option<i32> {
+    world
+        .objects
+        .get_component::<SkillBook>(&oid)
+        .unwrap()
+        .0
+        .get(&id)
+        .copied()
+}
+
+fn replace_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, rx) = world();
+    world.data = dist::game_data_owned();
+    (world, rx)
+}
+
+/// A buff carrier (Shadow Veil 398): while it is on, the original leaves the
+/// book for the replacement at the original's level, casts of the original's
+/// id are redirected, the skill list keeps showing the original's id, and
+/// the save writes the original's row. Its expiry swaps back.
+#[test]
+fn a_buff_replaces_a_skill_while_it_is_on() {
+    use crate::game_loop::skills::replace::{original_skill, replacement_skill};
+    let (mut world, _rx) = replace_world();
+    let veil = skill(398, 2);
+    let (existing, replacement) = first_replace(&veil);
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&PLAYER)
+        .unwrap()
+        .0
+        .insert(existing, 2);
+
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &veil);
+    assert_eq!(book_level(&world, PLAYER, existing), None);
+    assert_eq!(book_level(&world, PLAYER, replacement), Some(2));
+    assert_eq!(replacement_skill(&world, PLAYER, existing), replacement);
+    assert_eq!(original_skill(&world, PLAYER, replacement), existing);
+
+    let list = crate::game_loop::helpers::skill_list_packet(&world, PLAYER).unwrap();
+    let has_id = |id: i32| list.windows(4).any(|w| w == id.to_le_bytes());
+    assert!(has_id(existing) && !has_id(replacement));
+    let saved = crate::game_loop::net::build_save_data(&world, PLAYER).unwrap();
+    assert!(
+        saved
+            .skills
+            .iter()
+            .any(|&(id, lvl, _)| id == existing && lvl == 2)
+    );
+    assert!(!saved.skills.iter().any(|&(id, ..)| id == replacement));
+
+    crate::game_loop::skills::effects::handle_buff_expire(&mut world, PLAYER, 398);
+    assert_eq!(book_level(&world, PLAYER, existing), Some(2));
+    assert_eq!(book_level(&world, PLAYER, replacement), None);
+    assert_eq!(replacement_skill(&world, PLAYER, existing), existing);
+}
+
+/// A passive carrier (Aegis 316) swaps on the pump and back when it is
+/// removed.
+#[test]
+fn a_passive_replaces_a_skill_until_it_is_removed() {
+    let (mut world, _rx) = replace_world();
+    let aegis_level = (1..=2)
+        .find(|&l| {
+            skill(316, l)
+                .effects
+                .iter()
+                .any(|e| matches!(e, SkillEffect::ReplaceSkillBySkill { .. }))
+        })
+        .unwrap();
+    let (existing, replacement) = first_replace(&skill(316, aegis_level));
+    {
+        let book = &mut world
+            .objects
+            .get_component_mut::<SkillBook>(&PLAYER)
+            .unwrap()
+            .0;
+        book.insert(existing, 1);
+        book.insert(316, aegis_level);
+    }
+    crate::game_loop::stats::passive_skills::recompute_conditioned_passives(&mut world, PLAYER);
+    assert_eq!(book_level(&world, PLAYER, existing), None);
+    assert_eq!(book_level(&world, PLAYER, replacement), Some(1));
+
+    crate::game_loop::skills::remove_player_skill(&mut world, PLAYER, 316);
+    assert_eq!(book_level(&world, PLAYER, existing), Some(1));
+    assert_eq!(book_level(&world, PLAYER, replacement), None);
+}
+
+/// Master of Combat 430/3 replaces **itself** with 88638. Java removes the
+/// original through `removeSkill`, whose `stopSkillEffects` runs the same
+/// passive's `onExit`: that puts 430 back at the replacement's level — 1,
+/// `getSkill(88638, 3)` having fallen back to 88638's only level — and drops
+/// 88638. Ported as written.
+#[test]
+fn master_of_combat_three_falls_back_to_level_one() {
+    let (mut world, _rx) = replace_world();
+    assert_eq!(first_replace(&skill(430, 3)), (430, 88638));
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&PLAYER)
+        .unwrap()
+        .0
+        .insert(430, 3);
+    crate::game_loop::stats::passive_skills::recompute_conditioned_passives(&mut world, PLAYER);
+    assert_eq!(book_level(&world, PLAYER, 430), Some(1));
+    assert_eq!(book_level(&world, PLAYER, 88638), None);
+}

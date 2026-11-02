@@ -656,6 +656,20 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
   - `AdditionalPotionHp[Per]` are pumped but read by nothing: Java shows
     them only in `ExUserViewInfoParameter`. `ResurrectionFeeModifier` waits
     on the paid resurrection (`Die` / `RequestRestartPoint`).
+- Done (`ReplaceSkillBySkill`, `game_loop::skills::replace`): a buff's
+  `onStart` or a passive's `pump` swaps the known original for the
+  replacement (at the known level, or the skill's highest when past it, as
+  `SkillData.getSkill` falls back), and `onExit` swaps back. `SkillList`
+  writes the original's id, `RequestMagicSkillUse` redirects it, the save
+  writes the original's row, auto-learn skips a swapped-out id, and the
+  auto-use lists follow the swap. Players only.
+  - Parity note: Master of Combat 430/3 replaces itself with 88638. Java's
+    `removeSkill` of the original runs that passive's own `onExit`, which
+    restores 430 at 88638's level (1) and drops 88638, so an Orc ends up
+    with Master of Combat 1. Ported as written.
+  - Left: the acquire/enchant packets' id mapping and the skill tree's
+    replaced-skill lookups, the >2000 s continuous-effect carry-over in
+    `add/removeReplacedSkill`, `Skill.applyEffects`' buff-id swap, pets.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

@@ -227,6 +227,7 @@ pub fn skill_list(
     enchants: &crate::model::components::skills::SkillEnchants,
     clan_skills: &crate::model::components::skills::ClanSkills,
     option_skills: &crate::model::components::skills::OptionSkills,
+    replaced: &crate::model::components::skills::ReplacedSkills,
     data: &GameData,
 ) -> Vec<u8> {
     // Java `sendSkillList` writes the player's own skills *and* everything it
@@ -243,14 +244,18 @@ pub fn skill_list(
     let mut w = PacketWriter::new();
     w.write_u8(0x5F);
     w.write_i32(merged.len() as i32);
-    for (&skill_id, &level) in &merged {
+    for (&book_id, &level) in &merged {
+        // "Consider skill replacements": a replacement is written as its
+        // original, at the replacement's level, so the client keeps using the
+        // original's id.
+        let skill_id = replaced.original.get(&book_id).copied().unwrap_or(book_id);
         let skill = data.skill_data.get(skill_id, level);
         let passive = skill
             .is_some_and(|s| s.operate_type == crate::model::skill::target::OperateType::Passive);
         w.write_i32(passive as i32);
         w.write_i16(level as i16);
         // The enchant sub-level (1001–3020) — how the client shows the +N.
-        w.write_i16(enchants.0.get(&skill_id).copied().unwrap_or(0) as i16);
+        w.write_i16(enchants.0.get(&book_id).copied().unwrap_or(0) as i16);
         w.write_i32(skill_id);
         w.write_i32(skill.map_or(-1, |s| s.reuse_delay_group));
         w.write_u8(0); // disabled

@@ -31,11 +31,15 @@ pub(crate) fn handle_request_magic_skill_use(world: &mut World, client_id: u32, 
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
+    // `_magicId = player.getReplacementSkill(_magicId)`: the client casts the
+    // original's id, which a `ReplaceSkillBySkill` redirects.
+    let magic_id =
+        crate::game_loop::skills::replace::replacement_skill(world, object_id, pkt.magic_id);
     use_magic(
         world,
         client_id,
         object_id,
-        pkt.magic_id,
+        magic_id,
         pkt.ctrl_pressed,
         pkt.shift_pressed,
     );

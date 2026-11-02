@@ -662,6 +662,23 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             ),
             skill::effects::SkillEffect::TransferDamageToPlayer,
         ],
+        // Java's constructor reads both ids with `getInt` and no default, so
+        // an effect without them fails to load (Master of Combat 430's empty
+        // level-3 one).
+        "ReplaceSkillBySkill" => match (
+            value_at(cx.params, "existingSkillId", cx.level).and_then(|v| v.parse().ok()),
+            value_at(cx.params, "replacementSkillId", cx.level).and_then(|v| v.parse().ok()),
+        ) {
+            (Some(existing_id), Some(replacement_id)) => {
+                vec![skill::effects::SkillEffect::ReplaceSkillBySkill {
+                    existing_id,
+                    existing_level: cx.int_param("existingSkillLevel", -1),
+                    replacement_id,
+                    replacement_level: cx.int_param("replacementSkillLevel", -1),
+                }]
+            }
+            _ => Vec::new(),
+        },
         "FocusSouls" => vec![skill::effects::SkillEffect::FocusSouls {
             charge: cx.int_param("charge", 0),
             kind: skill::SoulType::from_xml(value_at(cx.params, "type", cx.level)),

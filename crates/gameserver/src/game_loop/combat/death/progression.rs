@@ -504,7 +504,7 @@ pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
             .unwrap_or_default();
         (p.class_id, p.level, skills.0, p.is_gm(&world.data))
     };
-    let granted = reward_skill_grants(
+    let mut granted = reward_skill_grants(
         &world.data,
         &world.cfg.character,
         class_id,
@@ -512,6 +512,13 @@ pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
         &known,
         is_gm,
     );
+    // `giveAvailableSkills` skips a skill a `ReplaceSkillBySkill` has swapped
+    // out — it is not in the book, but it is not lost either.
+    if world.cfg.character.auto_learn_skills {
+        granted.retain(|&(id, _)| {
+            crate::game_loop::skills::replace::replacement_skill(world, player_oid, id) == id
+        });
+    }
     // Java's `rewardSkills` ends with `checkItemRestriction()` — **before**
     // any early exit, since a level or class change can invalidate worn gear
     // whether or not it also granted a skill. It is placed here rather than at

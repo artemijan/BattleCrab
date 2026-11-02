@@ -105,7 +105,9 @@ pub(crate) fn announce_to_all_online(world: &World, text: &str) {
 /// object carries no skill book (not a live player). The single funnel every
 /// `SkillList` resend goes through, so clan skills never fall off the list.
 pub(crate) fn skill_list_packet(world: &World, object_id: i32) -> Option<Vec<u8>> {
-    use crate::model::components::skills::{ClanSkills, OptionSkills, SkillBook, SkillEnchants};
+    use crate::model::components::skills::{
+        ClanSkills, OptionSkills, ReplacedSkills, SkillBook, SkillEnchants,
+    };
     let book = world.objects.get_component::<SkillBook>(&object_id)?;
     let empty = ClanSkills::default();
     let clan = world
@@ -122,11 +124,17 @@ pub(crate) fn skill_list_packet(world: &World, object_id: i32) -> Option<Vec<u8>
         .objects
         .get_component::<SkillEnchants>(&object_id)
         .unwrap_or(&no_enchants);
+    let no_replacements = ReplacedSkills::default();
+    let replaced = world
+        .objects
+        .get_component::<ReplacedSkills>(&object_id)
+        .unwrap_or(&no_replacements);
     Some(crate::network::enter_world::skill_list(
         book,
         enchants,
         clan,
         options,
+        replaced,
         &world.data,
     ))
 }

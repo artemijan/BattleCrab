@@ -70,6 +70,9 @@ pub(crate) fn recompute_conditioned_passives(world: &mut World, object_id: i32) 
     // buff diff below — which returns early when the *stat* set is unchanged
     // and would skip them. Idempotent, so the extra calls cost nothing.
     crate::game_loop::skills::effects::refresh_passive_skill_rates(world, object_id);
+    // `ReplaceSkillBySkill.pump` — the passive replacements, re-run with every
+    // recompute as Java's pump is.
+    crate::game_loop::skills::replace::pump_passives(world, object_id);
 
     // --- read phase: the buffs that should be applied now, and the ones that
     // currently are (passive buffs whose skill is in the book or among the

@@ -584,6 +584,10 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
             .objects
             .remove_component::<crate::model::components::combat::LockedTarget>(&player_object_id);
     }
+    // `ReplaceSkillBySkill.onExit` — swap the original back.
+    for effect in crate::game_loop::skills::replace::effects_of(world, skill_id, expiring_level) {
+        crate::game_loop::skills::replace::exit(world, player_object_id, &effect);
+    }
     // `TransferDamageToPlayer.onExit` — `setTransferDamageTo(null)`, whoever
     // set it.
     if world.data.skill_data.get(skill_id, 1).is_some_and(|s| {

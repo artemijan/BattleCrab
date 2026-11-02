@@ -43,6 +43,17 @@ pub struct ClanSkills(pub HashMap<i32, i32>);
 #[derive(Component, Debug, Clone, Default)]
 pub struct OptionSkills(pub HashMap<i32, i32>);
 
+/// Java `Playable._replacedSkills` / `_originalSkills`: the
+/// `ReplaceSkillBySkill` swaps in force, original → replacement and back.
+/// While one is on, the replacement sits in the [`SkillBook`] instead of the
+/// original; the save writes the original back and `SkillList` shows the
+/// original's id. Session-only. Player-only.
+#[derive(Component, Debug, Clone, Default)]
+pub struct ReplacedSkills {
+    pub replaced: HashMap<i32, i32>,
+    pub original: HashMap<i32, i32>,
+}
+
 /// Augment **activation** skills — Java `Creature._triggerSkills`, a map keyed
 /// by the triggered skill's id (so re-adding the same skill replaces rather
 /// than stacks, and one option's removal takes exactly one entry).

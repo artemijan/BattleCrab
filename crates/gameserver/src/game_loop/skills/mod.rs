@@ -10,6 +10,7 @@ pub(in crate::game_loop) mod effect_point;
 pub(crate) mod effects;
 pub(crate) mod enchant;
 pub(crate) mod instant;
+pub(crate) mod replace;
 
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::character::inventory;
@@ -54,16 +55,21 @@ pub(crate) fn handle_request_magic_skill_list(world: &mut World, client_id: u32,
 /// swept), so a skill that has just left it is invisible to that diff and its
 /// modifiers would stay applied for the rest of the session.
 pub(crate) fn remove_player_skill(world: &mut World, object_id: i32, skill_id: i32) {
-    if let Some(book) = world
+    let removed = world
         .objects
         .get_component_mut::<crate::model::components::skills::SkillBook>(&object_id)
-    {
-        book.0.remove(&skill_id);
-    }
+        .and_then(|book| book.0.remove(&skill_id));
     // A no-op when the skill landed nothing (an active skill, or a passive with
     // no stat effects); otherwise it unmerges the modifiers, recomputes the max
     // vitals and rebroadcasts, exactly as a dispel of the same buff would.
     effects::handle_buff_expire(world, object_id, skill_id);
+    // A passive's `onExit` runs even when it landed no buff: a passive
+    // `ReplaceSkillBySkill` swaps its original back.
+    if let Some(level) = removed {
+        for effect in replace::effects_of(world, skill_id, level) {
+            replace::exit(world, object_id, &effect);
+        }
+    }
 }
 
 /// Port of `clientpackets/RequestDispel.runImpl` — the client's alt+click

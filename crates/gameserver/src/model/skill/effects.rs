@@ -802,6 +802,17 @@ pub enum SkillEffect {
     /// to that player. The `TRANSFER_DAMAGE_TO_PLAYER` pump is a sibling
     /// `StatModifier`.
     TransferDamageToPlayer,
+    /// `ReplaceSkillBySkill`: while it is on (a buff's `onStart` / a
+    /// passive's `pump`), the bearer's `existing_id` gives way to
+    /// `replacement_id`, at `replacement_level` or the known level when that
+    /// is `-1`; `onExit` swaps back. `existing_level` (default `-1`) is the
+    /// lowest known level that qualifies.
+    ReplaceSkillBySkill {
+        existing_id: i32,
+        existing_level: i32,
+        replacement_id: i32,
+        replacement_level: i32,
+    },
     /// `handlers/skill/effects/FocusSouls.java` — Soul Cry and friends (502,
     /// 625, 939): `charge` more souls for a living player target, capped at
     /// `MAX_SOULS`; already full → SM 2163.

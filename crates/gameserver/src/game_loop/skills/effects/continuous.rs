@@ -145,6 +145,9 @@ pub(crate) fn apply_continuous_effects(
                 // per-magicType map that only `handle_buff_expire` unmerges,
                 // so a dropped buff makes the dodge chance permanent.
                 | SkillEffect::SkillEvasion { .. }
+                // `ReplaceSkillBySkill`'s swap is undone by the buff's exit, so
+                // the buff has to land even when it is the only effect.
+                | SkillEffect::ReplaceSkillBySkill { .. }
             // `Lucky` is an empty effect in Java too — `Player.isLucky()` asks
             // whether the buff is *present*, so landing is the whole job.
             | SkillEffect::Lucky
