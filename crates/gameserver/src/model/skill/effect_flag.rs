@@ -167,6 +167,9 @@ pub const DISARMED: u32 = 1 << 26;
 /// or `ManaHealByLevel` reaches the bearer. `Faceoff.canStart` takes players
 /// only, so the readers ask it of players.
 pub const FACEOFF: u32 = 1 << 27;
+/// `CHEAPSHOT` — Silent Mind (946) and the weapon blessings: a bow, crossbow
+/// or pistol shot costs no MP.
+pub const CHEAPSHOT: u32 = 1 << 28;
 /// `BETRAYED` — Java `Summon.isBetrayed()`, with two consumers: the
 /// servitor **refuses its owner's commands** ("your servitor is
 /// unresponsive and will not obey any orders") and `PetSummonInfo` sets

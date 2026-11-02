@@ -106,8 +106,8 @@ pub(crate) use triggers::{
     fire_assist_owner_attack, fire_assist_owner_cast, fire_avoid_triggers,
     fire_damage_dealt_triggers, fire_damage_received_triggers, fire_hp_change_triggers,
     fire_kill_triggers, fire_magic_type_triggers, fire_option_attack_triggers,
-    fire_option_cast_triggers, handle_call_skill_cast, pump_stat_triggers, started_skills,
-    stop_stat_trigger,
+    fire_option_cast_triggers, handle_call_skill_cast, is_cheap_shot, pump_stat_triggers,
+    started_skills, stop_stat_trigger,
 };
 #[cfg(test)]
 pub(crate) use vitals::recharge_level_penalty;
@@ -792,7 +792,7 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::CallSkill { .. } => triggers::call_skill(world, caster_oid, target_oid, skill, effect),
             // Listeners, found on the bearer when the damage comes.
             SkillEffect::AbsorbDamage { .. } | SkillEffect::CheatDeath { .. } => {}
-            SkillEffect::ServitorShareSkills | SkillEffect::Faceoff => {}
+            SkillEffect::ServitorShareSkills | SkillEffect::Faceoff | SkillEffect::CheapShot => {}
             SkillEffect::AbnormalTimeChange { slots, time, debuff } => {
                 dispel::abnormal_time_change(world, target_oid, slots, *time, *debuff);
             }

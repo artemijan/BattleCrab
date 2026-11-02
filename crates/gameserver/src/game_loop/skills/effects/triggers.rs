@@ -1332,6 +1332,16 @@ pub(crate) fn cheat_death(world: &mut World, player: i32) {
     // The damage path that asked broadcasts the pools once this returns.
 }
 
+/// `isAffected(EffectFlag.CHEAPSHOT)`, over the bearer's buffs and started
+/// passives (Silent Mind 946 is a passive, whose flags no buff carries).
+pub(crate) fn is_cheap_shot(world: &World, oid: i32) -> bool {
+    started_skills(world, oid).iter().any(|s| {
+        s.effects
+            .iter()
+            .any(|e| matches!(e, SkillEffect::CheapShot))
+    })
+}
+
 /// `CallSkillByEnemyRace.instant` — `SkillCaster.callSkill` the skill listed
 /// for the effected's race, over that skill's own affected targets.
 ///

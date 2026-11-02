@@ -371,10 +371,12 @@ impl ActionType {
 pub enum EtcItemType {
     #[default]
     Other,
-    /// `ARROW` / `BOLT` — bow and crossbow ammunition. Matched to the weapon by
-    /// crystal grade (`findArrowForBow`) and auto-equipped into the left hand.
+    /// `ARROW` / `BOLT` / `ELEMENTAL_ORB` — bow, crossbow and pistol
+    /// ammunition. Found in the bag by the weapon's grade (`findArrowForBow`
+    /// and its siblings); Essence never equips it.
     Arrow,
     Bolt,
+    ElementalOrb,
     /// `POTION` — `ItemTemplate.isPotion()`, which the auto-play shortcut
     /// pages check.
     Potion,
@@ -409,6 +411,7 @@ impl EtcItemType {
         match name {
             Some("ARROW") => EtcItemType::Arrow,
             Some("BOLT") => EtcItemType::Bolt,
+            Some("ELEMENTAL_ORB") => EtcItemType::ElementalOrb,
             Some("CASTLE_GUARD") => EtcItemType::CastleGuard,
             Some("POTION") => EtcItemType::Potion,
             Some("ENCHT_WP") => EtcItemType::EnchtWp,

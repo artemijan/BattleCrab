@@ -61,7 +61,7 @@ fn affected(map: &GapMap, scope: &BTreeSet<i32>) -> BTreeSet<i32> {
 }
 
 /// `<effect>` names with at least one **learnable** skill behind them —
-/// the work list, worst first. Category totals: 65 name(s), 13 learnable
+/// the work list, worst first. Category totals: 64 name(s), 13 learnable
 /// skill(s) affected, 289 reachable — the live figures the tuple below
 /// asserts.
 ///
@@ -74,7 +74,8 @@ fn affected(map: &GapMap, scope: &BTreeSet<i32>) -> BTreeSet<i32> {
 /// passive, which Java never runs). What is left is recorded in
 /// `skill_data::RECORDED_OUT_OF_SCOPE`: `TriggerSkillByCombatPower` (11)
 /// waits on Combat Power, `ElixirUsageLimit` on the E9 stat points and
-/// `MagicLampExpRate` on the E11 magic lamp.
+/// `MagicLampExpRate` on the E11 magic lamp. 64 with `CheapShot` (the
+/// ammunition batch), whose carriers are neither learnable nor reachable.
 ///
 /// The Interlude history below is kept as it was written.
 ///
@@ -287,7 +288,7 @@ fn datapack_skill_coverage_census() {
         // (Porta 20213 / skill 4161) and the player prompt (Summon Friend
         // 1403 and its siblings) — so counting it as handled no longer
         // overstates anything. It did until 2026-08-06.
-        ("effect", &gaps.effects, EFFECTS, 65, 13, 289),
+        ("effect", &gaps.effects, EFFECTS, 64, 13, 289),
         ("effect-scope", &gaps.effect_scopes, EFFECT_SCOPES, 4, 0, 3),
         ("condition", &gaps.conditions, CONDITIONS, 3, 1, 3),
         ("targetType", &gaps.target_types, TARGET_TYPES, 0, 0, 0),

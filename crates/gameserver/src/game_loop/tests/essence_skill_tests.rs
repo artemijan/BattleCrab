@@ -2650,3 +2650,14 @@ fn head_accessory_display_toggles_the_accessory() {
         server_packets::sm_ids::HEAD_ACCESSORIES_ARE_VISIBLE_FROM_NOW_ON
     ));
 }
+
+/// Silent Mind (946) parses its `CheapShot` flag.
+#[test]
+fn silent_mind_carries_cheap_shot() {
+    assert!(
+        skill(946, 1)
+            .effects
+            .iter()
+            .any(|e| matches!(e, SkillEffect::CheapShot))
+    );
+}

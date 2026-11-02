@@ -1016,7 +1016,8 @@ fn agathions_need_an_open_slot_and_unequip_by_their_first() {
 }
 
 /// `RequestUnEquipItem` leaves ammunition in the left hand ("Arrows and
-/// bolts."), and an index past the paperdoll is ignored.
+/// bolts."), which only an older save can put there, and an index past the
+/// paperdoll is ignored.
 #[test]
 fn unequip_by_index_spares_arrows_and_ignores_a_bad_index() {
     use crate::model::inventory::PaperdollSlot;
@@ -1032,7 +1033,7 @@ fn unequip_by_index_spares_arrows_and_ignores_a_bad_index() {
         .objects
         .get_component_mut::<Inventory>(&8904)
         .unwrap()
-        .equip_ammunition(arrows);
+        .seat_for_test(PaperdollSlot::LHand, arrows);
 
     for index in [PaperdollSlot::LHand as i32, 37, -1] {
         items::handle_request_un_equip_item(&mut world, 1, &index.to_le_bytes());

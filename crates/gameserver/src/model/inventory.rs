@@ -918,23 +918,6 @@ impl Inventory {
     /// to what ordinary gear (and `initialEquipment.xml`) exercises. Returns
     /// the `object_id`s whose paperdoll/unequipped state changed (for
     /// `InventoryUpdate`). No-op if `object_id` isn't a known, equipable item.
-    /// Put ammunition in the left hand, bypassing the ordinary equip rules —
-    /// Java's `checkAndEquipAmmunition` calls `setPaperdollItem(PAPERDOLL_LHAND,
-    /// arrows)` directly rather than going through `equipItem`.
-    ///
-    /// Both of `equip_item`'s rules are wrong for ammunition: arrows are `Etc`
-    /// items (which it refuses outright), and its `SLOT_L_HAND` branch
-    /// *displaces a two-handed weapon* — which would unequip the very bow the
-    /// arrows are for.
-    pub fn equip_ammunition(&mut self, object_id: i32) -> Vec<i32> {
-        if self.find(object_id).is_none() {
-            return Vec::new();
-        }
-        let mut changed: Vec<i32> = self.clear(PaperdollSlot::LHand).into_iter().collect();
-        changed.push(self.set(PaperdollSlot::LHand, object_id));
-        changed
-    }
-
     pub fn equip_item(&mut self, catalog: &ItemData, object_id: i32, open: OpenSlots) -> Vec<i32> {
         use PaperdollSlot as P;
         let Some(item) = self.find(object_id) else {
@@ -981,8 +964,7 @@ impl Inventory {
             item_data::SLOT_L_HAND => {
                 // A two-handed weapon is displaced by an off-hand item. Java
                 // spares a bow from its arrows (and crossbow/bolts, rod/lure),
-                // but those are `Etc` items and never get this far: arrows go
-                // through `equip_ammunition`.
+                // but those are `Etc` items and never get this far.
                 if body_part_in(self, P::RHand) == Some(item_data::SLOT_LR_HAND) {
                     changed.extend(self.clear(P::RHand));
                 }
@@ -1140,6 +1122,13 @@ impl Inventory {
 
     fn clear(&mut self, slot: PaperdollSlot) -> Option<i32> {
         self.paperdoll[slot as usize].take()
+    }
+
+    /// Seat `object_id` in `slot` as a saved row would, past every equip rule
+    /// — an older save's quiver in the left hand, say.
+    #[cfg(test)]
+    pub fn seat_for_test(&mut self, slot: PaperdollSlot, object_id: i32) {
+        self.paperdoll[slot as usize] = Some(object_id);
     }
 
     pub fn paperdoll_item(&self, slot: PaperdollSlot) -> Option<&ItemInstance> {

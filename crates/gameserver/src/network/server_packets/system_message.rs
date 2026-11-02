@@ -1046,6 +1046,7 @@ pub mod sm_ids {
     pub const C1_CANNOT_DUEL_BECAUSE_C1_IS_ALREADY_ENGAGED_IN_A_DUEL: i16 = 2022;
     // Ranged attacks (G20).
     pub const YOU_HAVE_RUN_OUT_OF_ARROWS: i16 = 112;
+    pub const YOU_CANNOT_ATTACK_BECAUSE_YOU_DON_T_HAVE_AN_ELEMENTAL_ORB: i16 = 13393;
     pub const YOUR_CROSSBOW_IS_PREPARING_TO_FIRE: i16 = 2224;
     // Vitality (G16): the four `PlayerStat.setVitalityPoints` notices.
     pub const YOUR_SAYHA_S_GRACE_IS_AT_MAXIMUM: i16 = 2314;

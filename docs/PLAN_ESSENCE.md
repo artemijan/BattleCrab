@@ -1093,6 +1093,23 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     `UserInfo` and `ExCharInfo` read the variable instead of writing 1.
   - `AddTeleportBookmarkSlot` parses empty: its one carrier (45473) is a
     passive, and Java never runs a passive's instant effects.
+- Done (ammunition and pistols):
+  - Essence's ammunition is never equipped. A ranged shot finds a stack in
+    the bag whose `getCrystalTypePlus()` matches the weapon's: arrows for a
+    bow, bolts for a crossbow, an elemental orb for pistols. Every shot names
+    that stack in an `InventoryUpdate`. `Inventory::equip_ammunition` is
+    gone; `EnterWorld` takes a quiver an older save left in the left hand
+    off again.
+  - `isRanged()` takes in `PISTOLS`, so pistols get the ranged weapon mod,
+    the bow shield bonus and the rest. A pistol shot needs its orb (or
+    "You cannot attack, because you don't have an Elemental Orb", 13393),
+    costs MP and arms the reload, but spends nothing and shows no gauge.
+  - `CheapShot` (Silent Mind 946, the weapon blessings) is the `CHEAPSHOT`
+    flag, read over buffs and started passives: a ranged shot costs no MP.
+  - Ammunition skills (`AmmunitionSkillList`, `add/removeAmmunitionSkills`)
+    are not modelled: no arrow, bolt or orb on this dist carries an item
+    skill, so the list is empty. `BowCrossRodListener`'s left-hand clear on
+    a bow's unequip has nothing to clear once ammunition is never worn.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

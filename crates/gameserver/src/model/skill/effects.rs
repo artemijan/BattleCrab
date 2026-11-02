@@ -987,6 +987,9 @@ pub enum SkillEffect {
     /// `handlers/skill/effects/Faceoff.java` — the `FACEOFF` flag, on a
     /// player.
     Faceoff,
+    /// `handlers/skill/effects/CheapShot.java` — the `CHEAPSHOT` flag: ranged
+    /// shots cost no MP.
+    CheapShot,
     /// `handlers/skill/effects/ServitorShareSkills.java` — Powerful Servitor
     /// Share (45054): the servitors take the owner's running jewel passives
     /// while it is up.
