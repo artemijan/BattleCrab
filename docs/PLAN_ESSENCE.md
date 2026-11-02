@@ -700,6 +700,12 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
   (player effectors only) requires the possibly level-adjusted skill to exist
   and its `targetType` to resolve, then casts the plain skill on the effected,
   as Java does.
+- Done (`TriggerSkillByTargetType`, `TriggerSkillWithDelay`): instants.
+  `ByTargetType` casts the enemy skill on an effected the player may attack
+  and the ally skill otherwise. `WithDelay` schedules each skill on the
+  `CallSkill` timer at the running total of its delays. As in Java, one delay
+  applies to every skill, a malformed list fails the effect, and a delay list
+  shorter than the skill list stops early.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

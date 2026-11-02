@@ -1015,6 +1015,60 @@ pub(crate) fn combo_skill(
     cast_after_hit_time(world, effector, effected, called);
 }
 
+/// `TriggerSkillByTargetType.instant`.
+pub(crate) fn trigger_by_target_type(
+    world: &mut World,
+    effector: i32,
+    effected: i32,
+    effect: &SkillEffect,
+) {
+    let &SkillEffect::TriggerSkillByTargetType { ally, enemy } = effect else {
+        return;
+    };
+    if !world.objects.has_component::<Player>(&effector) {
+        return;
+    }
+    let (id, level) =
+        if crate::game_loop::combat::target::is_auto_attackable(world, effector, effected) {
+            enemy
+        } else {
+            ally
+        };
+    if let Some(fired) = skill_variant(world, id, level, 0) {
+        crate::game_loop::skills::cast::trigger_cast(world, effector, effected, fired);
+    }
+}
+
+/// `TriggerSkillWithDelay.instant`: each skill `triggerCast` once the running
+/// total of the delays has passed. Riding [`ScheduledTask::CallSkillCast`],
+/// which casts the same way.
+///
+/// [`ScheduledTask::CallSkillCast`]: crate::scheduler::ScheduledTask::CallSkillCast
+pub(crate) fn trigger_with_delay(
+    world: &mut World,
+    effector: i32,
+    effected: i32,
+    effect: &SkillEffect,
+) {
+    let SkillEffect::TriggerSkillWithDelay { skills, delays } = effect else {
+        return;
+    };
+    let mut delay = 0;
+    // `_delay.get(index++)` throws past the list's end, which stops the loop.
+    for (&(skill_id, skill_level), &step) in skills.iter().zip(delays) {
+        delay += step;
+        world.scheduler.schedule(
+            world.tick + crate::scheduler::ms_to_ticks(delay),
+            crate::scheduler::ScheduledTask::CallSkillCast {
+                caster: effector,
+                target: effected,
+                skill_id,
+                skill_level,
+            },
+        );
+    }
+}
+
 /// `TriggerSkill.instant`.
 pub(crate) fn trigger_skill(
     world: &mut World,

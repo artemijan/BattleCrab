@@ -463,6 +463,19 @@ pub enum SkillEffect {
         target_type: super::target::TargetType,
         adjust_level: bool,
     },
+    /// `TriggerSkillByTargetType` — an instant that has the player
+    /// `triggerCast` `enemy` on an effected it may attack, `ally` otherwise.
+    TriggerSkillByTargetType {
+        ally: (i32, i32),
+        enemy: (i32, i32),
+    },
+    /// `TriggerSkillWithDelay` — an instant that schedules each `skills`
+    /// entry's `triggerCast` on the effected, the delays adding up. Java reads
+    /// `delays[i]` per skill, so a list shorter than `skills` stops there.
+    TriggerSkillWithDelay {
+        skills: Vec<(i32, i32)>,
+        delays: Vec<i32>,
+    },
     /// `TriggerSkillByAvoid` — fires when the bearer dodges an auto-attack
     /// (`OnCreatureAttackAvoid`). The target handler runs from the bearer's
     /// side with the attacker as the selection, and the *attacker* casts.

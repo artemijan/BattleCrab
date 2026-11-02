@@ -168,6 +168,54 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 }]
             }
         }
+        "TriggerSkillByTargetType" => {
+            // `params.getInt("allySkill")` / `("enemySkill")` have no default.
+            let id =
+                |key: &str| value_at(params, key, level).and_then(|v| v.trim().parse::<i32>().ok());
+            let (Some(ally), Some(enemy)) = (id("allySkill"), id("enemySkill")) else {
+                return Some(Vec::new());
+            };
+            vec![skill::effects::SkillEffect::TriggerSkillByTargetType {
+                ally: (ally, cx.int_param("allySkillLevel", 1)),
+                enemy: (enemy, cx.int_param("enemySkillLevel", 1)),
+            }]
+        }
+        "TriggerSkillWithDelay" => {
+            // `"id,level;id,level"` (a bare id is level 1) and `"ms;ms"` (one
+            // value applies to every skill). Java `Integer.parseInt`s every
+            // piece, so a malformed one — an empty `delay` included — fails
+            // the effect's construction.
+            let raw = value_at(params, "triggerSkill", level).unwrap_or("");
+            let mut skills = Vec::new();
+            if !raw.is_empty() {
+                for entry in java_split(raw, ';') {
+                    let mut parts = entry.split(',');
+                    let id = parts.next().and_then(|p| p.parse::<i32>().ok());
+                    let lvl = match parts.next() {
+                        None => Some(1),
+                        Some(p) => p.parse::<i32>().ok(),
+                    };
+                    let (Some(id), Some(lvl)) = (id, lvl) else {
+                        return Some(Vec::new());
+                    };
+                    skills.push((id, lvl));
+                }
+            }
+            let mut delays = Vec::new();
+            if !skills.is_empty() {
+                let pieces = java_split(value_at(params, "delay", level).unwrap_or(""), ';');
+                let parsed: Option<Vec<i32>> = pieces.iter().map(|p| p.parse().ok()).collect();
+                let Some(parsed) = parsed else {
+                    return Some(Vec::new());
+                };
+                delays = if parsed.len() == 1 {
+                    vec![parsed[0]; skills.len()]
+                } else {
+                    parsed
+                };
+            }
+            vec![skill::effects::SkillEffect::TriggerSkillWithDelay { skills, delays }]
+        }
         "TriggerSkillByAvoid" => {
             vec![skill::effects::SkillEffect::TriggerSkillByAvoid {
                 chance: cx.int_param("chance", 100),
@@ -264,4 +312,14 @@ fn damage_trigger(cx: &Cx<'_>) -> Option<skill::effects::DamageTrigger> {
         skill_level_scale_to: cx.int_param("skillLevelScaleTo", 0),
         trigger_skills,
     })
+}
+
+/// Java `String.split(regex)` for a one-character separator: the trailing
+/// empty pieces are dropped, but an empty input still yields one `""`.
+fn java_split(raw: &str, sep: char) -> Vec<&str> {
+    let mut pieces: Vec<&str> = raw.split(sep).collect();
+    while pieces.len() > 1 && pieces.last() == Some(&"") {
+        pieces.pop();
+    }
+    pieces
 }

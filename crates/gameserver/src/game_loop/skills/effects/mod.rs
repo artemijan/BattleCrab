@@ -719,6 +719,12 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::TriggerSkill { .. } => {
                 triggers::trigger_skill(world, caster_oid, target_oid, skill, effect)
             }
+            SkillEffect::TriggerSkillByTargetType { .. } => {
+                triggers::trigger_by_target_type(world, caster_oid, target_oid, effect)
+            }
+            SkillEffect::TriggerSkillWithDelay { .. } => {
+                triggers::trigger_with_delay(world, caster_oid, target_oid, effect)
+            }
             SkillEffect::CallSkill {
                 skill_id,
                 skill_level,

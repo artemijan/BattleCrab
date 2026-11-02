@@ -1162,3 +1162,78 @@ fn combo_and_trigger_skill_parse_from_the_dist() {
         }
     )));
 }
+
+// ---------------------------------------------------------------------------
+// `TriggerSkillByTargetType` / `TriggerSkillWithDelay`
+// ---------------------------------------------------------------------------
+
+/// [`follow_up_world`] plus 9443, a second instant follow-up.
+fn two_follow_ups(effect: SkillEffect) -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
+    let (mut world, db, l) = follow_up_world(effect);
+    let mut second = cc_skill(9443, SkillEffect::Root, "ROOT_MAGICALLY");
+    second.hit_time = 0;
+    world.data.skill_data.insert_for_test(second);
+    (world, db, l)
+}
+
+/// An effected the player may attack gets the enemy skill; anyone else, the
+/// ally skill.
+#[test]
+fn by_target_type_picks_by_attackability() {
+    let (mut world, _db, _l) = two_follow_ups(SkillEffect::TriggerSkillByTargetType {
+        ally: (9443, 1),
+        enemy: (9440, 1),
+    });
+    land(&mut world, 9441, NPC_OID);
+    assert!(has_buff(&world, NPC_OID, 9440));
+    assert!(!has_buff(&world, NPC_OID, 9443));
+    land(&mut world, 9441, CASTER);
+    assert!(has_buff(&world, CASTER, 9443));
+    assert!(!has_buff(&world, CASTER, 9440));
+}
+
+/// Each skill lands once the running total of the delays has passed.
+#[test]
+fn with_delay_lands_each_skill_after_its_running_delay() {
+    let (mut world, _db, _l) = two_follow_ups(SkillEffect::TriggerSkillWithDelay {
+        skills: vec![(9440, 1), (9443, 1)],
+        delays: vec![200, 200],
+    });
+    land(&mut world, 9441, NPC_OID);
+    assert!(!has_buff(&world, NPC_OID, 9440), "nothing lands at once");
+    advance_ticks(&mut world, crate::scheduler::ms_to_ticks(200));
+    assert!(has_buff(&world, NPC_OID, 9440));
+    assert!(!has_buff(&world, NPC_OID, 9443), "the second waits 400 ms");
+    advance_ticks(&mut world, crate::scheduler::ms_to_ticks(200));
+    assert!(has_buff(&world, NPC_OID, 9443));
+}
+
+/// Parses off the dist: Dragon Strike - Spirit 47051, and Meteor 87043's
+/// level 1 three strikes and level 2 single 3 s Tsunami.
+#[test]
+fn by_target_type_and_with_delay_parse_from_the_dist() {
+    let skills = dist::skills();
+    let effects_of = |id: i32, level: i32| {
+        skills
+            .get(id, level)
+            .map(|s| s.effects.clone())
+            .unwrap_or_default()
+    };
+    assert!(effects_of(47051, 1).iter().any(|e| matches!(
+        e,
+        SkillEffect::TriggerSkillByTargetType {
+            ally: (47042, _),
+            enemy: (47043, _),
+        }
+    )));
+    assert!(effects_of(87043, 1).iter().any(|e| matches!(
+        e,
+        SkillEffect::TriggerSkillWithDelay { skills, delays }
+            if skills == &vec![(87044, 1); 3] && delays == &vec![900; 3]
+    )));
+    assert!(effects_of(87043, 2).iter().any(|e| matches!(
+        e,
+        SkillEffect::TriggerSkillWithDelay { skills, delays }
+            if skills == &vec![(87054, 1)] && delays == &vec![3000]
+    )));
+}
