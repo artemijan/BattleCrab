@@ -969,6 +969,9 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::ReuseSkillById { skill_id, amount } => {
                 crate::game_loop::skills::cast::reuse_skill_by_id(world, caster_oid, *skill_id, *amount);
             }
+            SkillEffect::Detection => control::detection(world, caster_oid, target_oid),
+            // Started and ended with its buff (`continuous`, `ticks`).
+            SkillEffect::Hide => {}
             // Unwrapped to its `PhysicalDamage` above the match.
             SkillEffect::AdditionalPhysicalDamage { .. } => {}
             // Pumped from the owner's buff by each summon's recompute

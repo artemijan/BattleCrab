@@ -277,6 +277,31 @@ fn player_region(world: &World, object_id: i32) -> Option<(i32, i32)> {
     region_cell_of(world, object_id)
 }
 
+/// Java `WorldObject.setInvisible` for a player — the GM's `//hide` and the
+/// `Hide` effect share the flag. Hiding drops everyone's selection of them
+/// and sends `DeleteObject`; showing re-runs the visibility exchange
+/// (`broadcastInfo`).
+pub(crate) fn set_invisible(world: &mut World, object_id: i32, invisible: bool) {
+    use crate::model::components::player::AdminFlags;
+    let mut flags = world
+        .objects
+        .get_component::<AdminFlags>(&object_id)
+        .copied()
+        .unwrap_or_default();
+    flags.hidden = invisible;
+    world.objects.add_components(&object_id, flags);
+    if invisible {
+        crate::game_loop::combat::target::release_target_holders(world, object_id);
+        crate::game_loop::net::broadcast::broadcast_to_others(
+            world,
+            object_id,
+            &server_packets::delete_object(object_id),
+        );
+    } else if let Some(client_id) = client_for_player(world, object_id) {
+        on_enter_world(world, client_id, object_id);
+    }
+}
+
 /// Java `World.addVisibleObject` for a player spawning in (`EnterWorld` →
 /// `spawnMe`): mutual `CharInfo` with every player already visible from the
 /// spawn region, plus `NpcInfo` for every NPC in the 3×3 block (NPCs are

@@ -1582,3 +1582,94 @@ fn pull_back_parses() {
         (600, 600, 0)
     );
 }
+
+fn hidden(world: &World, oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<crate::model::components::player::AdminFlags>(&oid)
+        .is_some_and(|f| f.hidden)
+}
+
+/// Hide (922): invisible while it is up; a player targeting the hider loses
+/// the selection and a monster hating them forgets. Visible again at the end.
+#[test]
+fn hide_makes_the_player_invisible_and_shakes_off_watchers() {
+    use crate::model::components::combat::TargetRef;
+    let (mut world, mut rx) = world();
+    let _other_rx = ingame_caster(&mut world, 2, OTHER, 50, 0);
+    spawn_targeted_monster(&mut world, &mut rx, MOB, 50);
+    world
+        .objects
+        .add_components(&OTHER, TargetRef(Some(PLAYER)));
+    world
+        .objects
+        .get_component_mut::<crate::model::npc::AggroList>(&MOB)
+        .unwrap()
+        .0
+        .insert(
+            PLAYER,
+            crate::model::npc::AggroInfo {
+                hate: 100.0,
+                damage: 0.0,
+            },
+        );
+    let hide = skill(922, 1);
+    world.data.skill_data.insert_for_test(hide.clone());
+    assert!(hide.effects.iter().any(|e| matches!(e, SkillEffect::Hide)));
+
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &hide);
+    assert!(hidden(&world, PLAYER));
+    assert_eq!(
+        world
+            .objects
+            .get_component::<TargetRef>(&OTHER)
+            .and_then(|t| t.0),
+        None
+    );
+    assert!(
+        world
+            .objects
+            .get_component::<crate::model::npc::AggroList>(&MOB)
+            .unwrap()
+            .0
+            .is_empty()
+    );
+
+    crate::game_loop::skills::effects::handle_buff_expire(&mut world, PLAYER, 922);
+    assert!(!hidden(&world, PLAYER));
+}
+
+/// Detection (933) strips `HIDE` off a hidden stranger, not off a clanmate.
+#[test]
+fn detection_reveals_a_hidden_stranger_only() {
+    let (mut world, _rx) = world();
+    let _other_rx = ingame_caster(&mut world, 2, OTHER, 50, 0);
+    let hide = skill(922, 1);
+    world.data.skill_data.insert_for_test(hide.clone());
+    let detection = skill(933, 1);
+    assert!(matches!(
+        detection.effects.as_slice(),
+        [SkillEffect::Detection]
+    ));
+    apply_skill_effects(&mut world, OTHER, OTHER, &hide);
+    assert!(hidden(&world, OTHER));
+
+    for oid in [PLAYER, OTHER] {
+        world
+            .objects
+            .get_component_mut::<Player>(&oid)
+            .unwrap()
+            .clan_id = 7;
+    }
+    apply_skill_effects(&mut world, PLAYER, OTHER, &detection);
+    assert!(hidden(&world, OTHER));
+
+    world
+        .objects
+        .get_component_mut::<Player>(&OTHER)
+        .unwrap()
+        .clan_id = 8;
+    apply_skill_effects(&mut world, PLAYER, OTHER, &detection);
+    assert!(!hidden(&world, OTHER));
+    assert!(!crate::game_loop::abnormal::has_buff(&world, OTHER, 922));
+}

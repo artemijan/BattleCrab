@@ -700,6 +700,13 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     if is_transform {
         crate::game_loop::admin::transforms::remove_transform_state(world, player_object_id);
     }
+    let hides = skill_level.is_some_and(|lvl| {
+        world
+            .data
+            .skill_data
+            .get(skill_id, lvl)
+            .is_some_and(|s| s.effects.iter().any(|e| matches!(e, SkillEffect::Hide)))
+    });
     let shares_with_servitors = skill_level.is_some_and(|lvl| {
         world.data.skill_data.get(skill_id, lvl).is_some_and(|s| {
             s.effects
@@ -725,6 +732,10 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     });
     // Reverting a MaxHp/MaxMp/MaxCp buff shrinks the bar (and clamps current).
     recompute_max_vitals(world, player_object_id);
+    // `Hide.onExit`, once the buff and its STEALTH visual are gone.
+    if hides {
+        super::control::hide_exit(world, player_object_id);
+    }
     // `ServitorShare.onExit`: the servitors give the share back.
     if shares_with_servitors {
         crate::game_loop::servitor::recompute_servitors(world, player_object_id);

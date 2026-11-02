@@ -179,6 +179,8 @@ pub(crate) fn apply_continuous_effects(
             | SkillEffect::TriggerSkillByMaxHp { .. }
             // Pumped onto the summons by scanning the owner's buff list.
             | SkillEffect::ServitorShare { .. }
+            // Its invisibility is undone by the buff's exit.
+            | SkillEffect::Hide
         )
     });
     if buff_effects.is_empty() && !has_periodic && !has_iconless_buff && !has_state_flag {
@@ -492,6 +494,7 @@ pub(crate) fn apply_continuous_effects(
             // `Grow.onStart` — `setCollisionHeight/Radius(getTemplate()
             // .getCollision*Grown())`, NPCs only.
             SkillEffect::Grow => set_collision_grown(world, target_oid, true),
+            SkillEffect::Hide => super::control::hide_start(world, target_oid),
             // `KnockBack.continuousInstant` — the knock-down push. The
             // `startParalyze()` beside it is the `BLOCK_ACTIONS` interrupt the
             // landed buff triggers below.

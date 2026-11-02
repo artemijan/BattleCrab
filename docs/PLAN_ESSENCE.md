@@ -902,6 +902,22 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     turned `-1` into "no limit".
   - `UnsummonCubic` drops one cubic, or every cubic at -1. The two cubic
     buffs fire it from `<endEffects>` when they end.
+- Done (`Hide`, `Detection`):
+  - `Hide` (922, Panther Hide, Seclusion) sets Java's `setInvisible`, the same
+    flag as the GM `//hide` (`AdminFlags.hidden`). Both now go through one
+    `visibility::set_invisible`.
+  - On start, every creature that had the hider targeted lets go. A monster
+    hating them clears its aggro and calms, and each one aborts its swing and
+    cast.
+  - On exit the hider becomes visible again, unless they are spectating.
+  - Java's "idle if the saved next intention is ATTACK" can't fire: the
+    port's queue holds only moves, skills and item uses.
+  - `Detection` (933, 45190) strips `HIDE` off an invisible player outside
+    the caster's party, clan and alliance. Its `INVISIBLE` affect object was
+    already ported.
+  - The party arm of `Player.isVisibleFor` is still not modelled: a hidden
+    player's own party doesn't see them, which matters now that players can
+    hide.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

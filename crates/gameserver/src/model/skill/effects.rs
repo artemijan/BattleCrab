@@ -1341,6 +1341,12 @@ pub enum SkillEffect {
     ServitorShare {
         shares: Vec<(crate::model::stats::Stat, f64)>,
     },
+    /// `Hide` — the bearer is invisible while it is up (`setInvisible`), and
+    /// whoever had them targeted lets go.
+    Hide,
+    /// `Detection` — strip `HIDE` off an invisible player outside the
+    /// caster's party, clan and alliance. Instant.
+    Detection,
     /// `CallRandomSkill` — trigger-cast one of `skills` (`(id, level)`),
     /// picked uniformly, at the effected.
     CallRandomSkill {

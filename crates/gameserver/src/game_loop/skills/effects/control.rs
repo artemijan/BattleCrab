@@ -712,6 +712,95 @@ pub(crate) fn held_by_knock_down(world: &World, oid: i32) -> bool {
         })
 }
 
+/// `Hide.onStart` — a player goes invisible, and every creature that had them
+/// targeted lets go: a monster forgets its whole aggro list (and, with it
+/// empty, calms down), and each stops its swing and cast.
+///
+/// Java first idles the hider's own AI when its saved next intention is
+/// `ATTACK`; the port saves only moves, skills and item uses, so that arm
+/// cannot fire.
+pub(crate) fn hide_start(world: &mut World, oid: i32) {
+    use crate::model::components::combat::TargetRef;
+    if !world.objects.has_component::<crate::model::Player>(&oid) {
+        return;
+    }
+    // Read before `setInvisible`, which drops the players' selections.
+    let watchers: Vec<i32> = crate::game_loop::space::visibility::visible_creatures(world, oid)
+        .into_iter()
+        .filter(|&c| {
+            world
+                .objects
+                .get_component::<TargetRef>(&c)
+                .is_some_and(|t| t.0 == Some(oid))
+                || world
+                    .objects
+                    .get_component::<crate::model::npc::NpcAi>(&c)
+                    .is_some_and(|ai| ai.target == oid)
+                || world
+                    .objects
+                    .get_component::<crate::model::npc::AggroList>(&c)
+                    .is_some_and(|a| a.most_hated() == Some(oid))
+        })
+        .collect();
+    crate::game_loop::space::visibility::set_invisible(world, oid, true);
+    for watcher in watchers {
+        if world
+            .objects
+            .has_component::<crate::model::npc::AggroList>(&watcher)
+        {
+            // `clearAggroList()`, then `setTarget(null)` on the emptied list.
+            crate::game_loop::ai::go_calm(world, watcher);
+        }
+        if let Some(ai) = world
+            .objects
+            .get_component_mut::<crate::model::npc::NpcAi>(&watcher)
+            && ai.target == oid
+        {
+            ai.target = 0;
+        }
+        crate::game_loop::combat::abort_attack(world, watcher);
+        crate::game_loop::skills::cast::abort_cast(world, watcher);
+    }
+    super::refresh_abnormal_visuals(world, oid);
+}
+
+/// `Hide.onExit` — visible again, unless the player is spectating.
+pub(crate) fn hide_exit(world: &mut World, oid: i32) {
+    if !world.objects.has_component::<crate::model::Player>(&oid)
+        || crate::game_loop::space::observation::is_observing(world, oid)
+        || crate::game_loop::olympiad::is_observing(world, oid)
+    {
+        return;
+    }
+    crate::game_loop::space::visibility::set_invisible(world, oid, false);
+}
+
+/// `Detection.instant` — a player strips `HIDE` off an invisible player,
+/// unless the two share a party, a clan or an alliance.
+pub(crate) fn detection(world: &mut World, caster_oid: i32, target_oid: i32) {
+    use crate::model::Player;
+    let (Some(me), Some(them)) = (
+        world.objects.get_component::<Player>(&caster_oid),
+        world.objects.get_component::<Player>(&target_oid),
+    ) else {
+        return;
+    };
+    let (my_clan, my_ally, their_clan, their_ally) =
+        (me.clan_id, me.ally_id, them.clan_id, them.ally_id);
+    let invisible = world
+        .objects
+        .get_component::<crate::model::components::player::AdminFlags>(&target_oid)
+        .is_some_and(|f| f.hidden);
+    if !invisible
+        || crate::game_loop::party::same_party(world, caster_oid, target_oid)
+        || (my_clan > 0 && my_clan == their_clan)
+        || (my_ally > 0 && my_ally == their_ally)
+    {
+        return;
+    }
+    expire_buffs_where(world, target_oid, |_, buff| buff.abnormal_type == "HIDE");
+}
+
 /// `Blink.instant`, behind its `canStart` (`!effected.cannotEscape()`).
 pub(crate) fn blink(
     world: &mut World,

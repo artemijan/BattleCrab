@@ -154,6 +154,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 },
             }]
         }
+        "Hide" => vec![skill::effects::SkillEffect::Hide],
+        "Detection" => vec![skill::effects::SkillEffect::Detection],
         "Bluff" => vec![skill::effects::SkillEffect::Bluff {
             chance: param("chance").unwrap_or(100.0) as i32,
         }],
