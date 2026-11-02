@@ -5,9 +5,8 @@
 //!
 //! "High-grade" skills are the ones a coupon change can extract into reward
 //! coupons and keep a history of. For a Cardinal they are the Tranquility and
-//! Eventide skills named in `config.xml`; for every other class they are the
-//! tree skills learned with a 4-star enchant book, which needs
-//! `SkillEnchantData` (E7). Until then only a Cardinal has any.
+//! Eventide skills named in `config.xml`; for every other class it is the
+//! highest-level tree skill learned with a 4-star enchant book.
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers;
@@ -81,6 +80,9 @@ fn known_level(world: &World, oid: i32, skill_id: i32) -> Option<i32> {
 
 /// `ClassChangeManager.getCurrentHighGradeSkills`. A Cardinal with Eventide
 /// lists Tranquility (Master) then Eventide; without it, base Tranquility.
+/// Any other class lists its highest-level known skill whose tree entry
+/// needs a 4-star book; on a level tie the lowest skill id wins, where Java
+/// keeps the first in its skill map's hash order.
 fn current_high_grade_skills(world: &World, oid: i32) -> Vec<SkillRef> {
     let Some(class_id) = world
         .objects
@@ -90,8 +92,9 @@ fn current_high_grade_skills(world: &World, oid: i32) -> Vec<SkillRef> {
         return Vec::new();
     };
     if class_id != CARDINAL {
-        // The 4-star enchant-book skills; see the module docs.
-        return Vec::new();
+        return four_star_book_skill(world, oid, class_id)
+            .into_iter()
+            .collect();
     }
     let cfg = &world.data.class_change;
     let mut out = Vec::new();
@@ -109,6 +112,49 @@ fn current_high_grade_skills(world: &World, oid: i32) -> Vec<SkillRef> {
         }
     }
     out
+}
+
+/// The non-Cardinal half of `getCurrentHighGradeSkills`.
+fn four_star_book_skill(world: &World, oid: i32, class_id: i32) -> Option<SkillRef> {
+    let book = world.objects.get_component::<SkillBook>(&oid)?;
+    let mut known: Vec<(i32, i32)> = book.0.iter().map(|(&id, &lvl)| (id, lvl)).collect();
+    known.sort_unstable();
+    let mut selected: Option<(i32, i32)> = None;
+    for (skill_id, level) in known {
+        let learn = world
+            .data
+            .skill_trees
+            .best_matching_learn(class_id, skill_id, level);
+        if learn.is_some_and(|l| has_required_book_for_star(world, l, 4))
+            && selected.is_none_or(|(_, best)| level > best)
+        {
+            selected = Some((skill_id, level));
+        }
+    }
+    let (skill_id, level) = selected?;
+    let sub = world
+        .objects
+        .get_component::<crate::model::components::skills::SkillEnchants>(&oid)
+        .and_then(|e| e.0.get(&skill_id).copied())
+        .unwrap_or(0);
+    Some((skill_id, level, sub))
+}
+
+/// `ClassChangeManager.hasRequiredBookForStar`: one of the entry's required
+/// items is a `star`-level enchant item worth 300000 exp or more.
+fn has_required_book_for_star(
+    world: &World,
+    learn: &crate::data::skill_tree::SkillLearn,
+    star: i32,
+) -> bool {
+    let Some(items) = world.data.skill_enchant.enchant_items(star) else {
+        return false;
+    };
+    learn.required_items.iter().any(|(id, _)| {
+        items
+            .get(id)
+            .is_some_and(|i| i.star_level == star && i.exp >= 300_000)
+    })
 }
 
 /// `ClassChangeManager.getExtractionRewardId`: a Cardinal's Eventide pays the
@@ -488,7 +534,7 @@ fn apply_class(world: &mut World, oid: i32, class_id: i32, sex: i32) {
 /// `learnSkills`: `giveAvailableSkills(false, true, true)` (every tree skill
 /// the level reaches, book skills included, no Forgotten Scroll ones), then
 /// a Cardinal loses its Tranquility and Eventide skills. Any other class
-/// loses its 4-star book skills, which need `SkillEnchantData` (E7).
+/// loses every skill its complete tree teaches with a 4-star book.
 fn learn_skills(world: &mut World, oid: i32, class_id: i32) {
     let Some(level) = world.objects.get_component::<Player>(&oid).map(|p| p.level) else {
         return;
@@ -507,18 +553,27 @@ fn learn_skills(world: &mut World, oid: i32, class_id: i32) {
             book.0.insert(id, level);
         }
     }
-    if class_id == CARDINAL {
+    let removed: Vec<i32> = if class_id == CARDINAL {
         let cfg = &world.data.class_change;
-        let cardinal_skills = [
+        vec![
             cfg.skill_id("tranquilityBaseSkill"),
             cfg.skill_id("tranquilityMasterSkill"),
             cfg.skill_id("eventideMasterSkill"),
-        ];
-        for skill_id in cardinal_skills {
-            if known_level(world, oid, skill_id).is_some() {
-                crate::game_loop::skills::remove_player_skill(world, oid, skill_id);
-                crate::game_loop::client::shortcuts::remove_skill_shortcuts(world, oid, skill_id);
-            }
+        ]
+    } else {
+        world
+            .data
+            .skill_trees
+            .complete_entries(class_id)
+            .into_iter()
+            .filter(|l| has_required_book_for_star(world, l, 4))
+            .map(|l| l.skill_id)
+            .collect()
+    };
+    for skill_id in removed {
+        if known_level(world, oid, skill_id).is_some() {
+            crate::game_loop::skills::remove_player_skill(world, oid, skill_id);
+            crate::game_loop::client::shortcuts::remove_skill_shortcuts(world, oid, skill_id);
         }
     }
 }

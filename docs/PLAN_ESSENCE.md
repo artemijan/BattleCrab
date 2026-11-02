@@ -814,6 +814,20 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     reads through the replacement and drops its class gate.
   - Shortcuts carry no sub-level yet, so `updateShortcuts` only rewrites
     the level.
+- Done (star skill enchant, second part):
+  - `RequestExtractSkillEnchant` (0x2AE) turns a +1/+2/+3 into its
+    guaranteed coupon (100678–100680) for 35280 / 97020 / 308600 L-Coins and
+    3000000 adena. `RequestSkillEnchantConfirm` (0x2AF) spends one for
+    15120 / 41580 / 132300 L-Coins and 1/2/3 million adena. Both swap the
+    skill as Java's `removeSkill` + `addSkill` do, re-pumping the passives.
+  - Ported as written: the commission item is whatever id the client sends.
+    An unknown sub-level extracts for one adena at the +3 price. An unknown
+    coupon resets the skill to +0 at the +3 price. The confirm pays its
+    adena even when the destroys fail.
+  - Class-change coupon: any class but the Cardinal now has a high-grade
+    skill. It is the highest-level known skill whose tree entry needs a
+    4-star book (a star-4 enchant item worth at least 300000 exp), and the
+    new class's `learnSkills` strips those. This closes the E5 gap.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

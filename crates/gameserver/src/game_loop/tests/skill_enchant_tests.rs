@@ -395,3 +395,117 @@ fn enchant_keeps_the_running_cooldown() {
         "the cooldown survives the enchant"
     );
 }
+
+const L_COIN: i32 = 91663;
+const COUPON_PLUS_2: i32 = 100679;
+
+/// Stackable templates for the L-Coins and the +2 coupon, which the
+/// extraction checks for.
+fn insert_coin_templates(world: &mut World) {
+    for (item_id, name) in [(L_COIN, "L-Coin"), (COUPON_PLUS_2, "Guaranteed +2")] {
+        world
+            .data
+            .item_data
+            .insert_for_test(crate::data::item_data::template::ItemTemplate {
+                item_id,
+                name: name.into(),
+                kind: crate::data::item_data::kinds::ItemKind::Etc,
+                is_stackable: true,
+                type2: 5,
+                ..crate::data::item_data::template::ItemTemplate::for_test()
+            });
+    }
+}
+
+fn extract(world: &mut World, sub: i32) {
+    let mut w = PacketWriter::new();
+    w.write_i32(SKILL);
+    w.write_i32(40);
+    w.write_i32(sub);
+    w.write_i32(L_COIN);
+    enchant::handle_request_extract_skill_enchant(world, CID, &w.into_bytes());
+}
+
+fn confirm(world: &mut World, coupon: i32) {
+    let mut w = PacketWriter::new();
+    w.write_i32(SKILL);
+    w.write_i32(coupon);
+    w.write_i32(L_COIN);
+    enchant::handle_request_skill_enchant_confirm(world, CID, &w.into_bytes());
+}
+
+/// Extracting a +2 pays 97020 L-Coins and 3000000 adena, returns the skill
+/// to +0 and hands over the +2 coupon; spending that coupon pays 41580
+/// L-Coins and 2000000 adena and puts the +2 back.
+#[test]
+fn a_plus_two_extracts_into_its_coupon_and_back() {
+    let (mut world, _db, _l) = cast_test_world();
+    let mut out = enchanter(&mut world);
+    insert_coin_templates(&mut world);
+    // Object ids for the coupon the extraction mints.
+    world.id_pool = 0x2000_0000..0x2000_0010;
+    give_item(&mut world, CASTER, 990_103, L_COIN, 200_000);
+    world
+        .objects
+        .get_component_mut::<SkillEnchants>(&CASTER)
+        .unwrap()
+        .0
+        .insert(SKILL, 1002);
+    let adena = count_of(&world, CASTER, ADENA);
+    drain(&mut out);
+
+    extract(&mut world, 1002);
+    assert_eq!(sub_of(&world, CASTER, SKILL), 0, "back to +0");
+    assert_eq!(
+        world
+            .objects
+            .get_component::<SkillBook>(&CASTER)
+            .unwrap()
+            .0
+            .get(&SKILL),
+        Some(&40),
+        "the skill stays known"
+    );
+    assert_eq!(count_of(&world, CASTER, COUPON_PLUS_2), 1);
+    assert_eq!(count_of(&world, CASTER, L_COIN), 200_000 - 97_020);
+    assert_eq!(count_of(&world, CASTER, ADENA), adena - 3_000_000);
+    let result = find_ex_opcode(&mut out, 0x38E).expect("ExExtractSkillEnchant");
+    assert_eq!(result[3], 0, "success");
+
+    confirm(&mut world, COUPON_PLUS_2);
+    assert_eq!(sub_of(&world, CASTER, SKILL), 1002, "+2 again");
+    assert_eq!(count_of(&world, CASTER, COUPON_PLUS_2), 0);
+    assert_eq!(count_of(&world, CASTER, L_COIN), 200_000 - 97_020 - 41_580);
+    assert_eq!(count_of(&world, CASTER, ADENA), adena - 5_000_000);
+    let result = find_ex_opcode(&mut out, 0x38F).expect("ExRequestSkillEnchantConfirm");
+    assert_eq!(result[3], 0, "success");
+}
+
+/// Extraction checks the known sub-level, the L-Coins and combat; each
+/// refusal charges nothing.
+#[test]
+fn extraction_refusals_charge_nothing() {
+    let (mut world, _db, _l) = cast_test_world();
+    let _out = enchanter(&mut world);
+    insert_coin_templates(&mut world);
+    world
+        .objects
+        .get_component_mut::<SkillEnchants>(&CASTER)
+        .unwrap()
+        .0
+        .insert(SKILL, 1001);
+    let adena = count_of(&world, CASTER, ADENA);
+
+    extract(&mut world, 1001);
+    assert_eq!(sub_of(&world, CASTER, SKILL), 1001, "no L-Coins");
+
+    give_item(&mut world, CASTER, 990_103, L_COIN, 200_000);
+    extract(&mut world, 1002);
+    assert_eq!(sub_of(&world, CASTER, SKILL), 1001, "a sub-level not known");
+
+    crate::game_loop::combat::refresh_attack_stance(&mut world, CASTER);
+    extract(&mut world, 1001);
+    assert_eq!(sub_of(&world, CASTER, SKILL), 1001, "in combat");
+    assert_eq!(count_of(&world, CASTER, ADENA), adena);
+    assert_eq!(count_of(&world, CASTER, L_COIN), 200_000);
+}

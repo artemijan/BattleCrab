@@ -673,6 +673,62 @@ fn a_cardinal_extracting_gets_a_coupon_per_skill() {
     );
 }
 
+/// Any other class's high-grade skill is its highest tree skill taught by a
+/// 4-star book (an enchant item worth 300000 exp at star 4); leaving keeps
+/// levels 1 and 2 of it in history.
+#[test]
+fn a_four_star_book_skill_is_kept_in_history() {
+    const BOOK_SKILL: i32 = 9600;
+    const BOOK: i32 = 93387;
+    let (mut world, mut rx, mut db) = coupon_world(WARRIOR, 80);
+    for level in 1..=2 {
+        world
+            .data
+            .skill_data
+            .insert_for_test(crate::model::skill::Skill {
+                id: BOOK_SKILL,
+                level,
+                ..Default::default()
+            });
+        world.data.skill_trees.insert_for_test(
+            WARRIOR,
+            crate::data::skill_tree::SkillLearn {
+                skill_id: BOOK_SKILL,
+                skill_level: level,
+                get_level: 76,
+                required_items: vec![(BOOK, 1)],
+                ..Default::default()
+            },
+        );
+    }
+    world.data.skill_enchant.insert_item_for_test(
+        4,
+        crate::data::skill_enchant_data::EnchantItemExp {
+            id: BOOK,
+            exp: 300_000,
+            star_level: 4,
+        },
+    );
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&PLAYER)
+        .unwrap()
+        .0
+        .insert(BOOK_SKILL, 2);
+    use_coupon(&mut world);
+    drain(&mut rx);
+
+    exchange(&mut world, HUMAN_MAGE, 0, false, 0);
+
+    let save = last_save(&mut db);
+    let history = save
+        .variables
+        .iter()
+        .find(|(k, _)| k == &format!("{CLASS_CHANGE_HISTORY}{WARRIOR}"))
+        .map(|(_, v)| v.clone());
+    assert_eq!(history.as_deref(), Some("9600,1,0|9600,2,0"));
+}
+
 #[test]
 fn disarm_unusable_equipment_takes_off_what_the_class_cannot_hold() {
     use crate::data::item_data::kinds::WeaponType;

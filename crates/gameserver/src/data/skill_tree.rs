@@ -301,7 +301,7 @@ impl SkillTreeData {
     /// (child before parent before common, matching Java's `putAll` layering
     /// where the earliest-inserted key survives an identical re-put). Returns
     /// borrowed entries so the per-class queries can filter without cloning.
-    fn complete_entries(&self, class_id: i32) -> Vec<&SkillLearn> {
+    pub fn complete_entries(&self, class_id: i32) -> Vec<&SkillLearn> {
         let mut out: Vec<&SkillLearn> = Vec::new();
         let mut seen: HashSet<(i32, i32)> = HashSet::new();
         let mut current = Some(class_id);
@@ -717,6 +717,20 @@ impl SkillTreeData {
         best.into_iter()
             .filter(|&(id, lvl)| lvl > known.get(&id).copied().unwrap_or(0))
             .collect()
+    }
+
+    /// `ClassChangeManager.getBestMatchingLearn` over the complete tree: the
+    /// highest entry for `skill_id` at or below `level`.
+    pub fn best_matching_learn(
+        &self,
+        class_id: i32,
+        skill_id: i32,
+        level: i32,
+    ) -> Option<&SkillLearn> {
+        self.complete_entries(class_id)
+            .into_iter()
+            .filter(|s| s.skill_id == skill_id && s.skill_level <= level)
+            .max_by_key(|s| s.skill_level)
     }
 
     /// The `SkillLearn` for a specific `(class_id, skill_id, skill_level)`,

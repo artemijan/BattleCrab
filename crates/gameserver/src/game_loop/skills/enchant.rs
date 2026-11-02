@@ -506,3 +506,235 @@ pub(crate) fn handle_request_enchant_skill(world: &mut World, client_id: u32, ex
     crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
     refresh_skill_list(world, object_id);
 }
+
+/// Java's `removeSkill` + `addSkill` of the `(skill_id, level, sub)` variant:
+/// the old skill's effects come off, the book takes the level, the enchant
+/// map the sub-level, and the passives are re-pumped. A variant the data
+/// lacks is `addSkill(null)`, a no-op, so the skill is simply gone.
+fn swap_skill_variant(world: &mut World, object_id: i32, skill_id: i32, level: i32, sub: i32) {
+    crate::game_loop::skills::remove_player_skill(world, object_id, skill_id);
+    if world
+        .data
+        .skill_data
+        .get_enchanted(skill_id, level, sub)
+        .is_none()
+    {
+        return;
+    }
+    if let Some(book) = world.objects.get_component_mut::<SkillBook>(&object_id) {
+        book.0.insert(skill_id, level);
+    }
+    if let Some(ench) = world.objects.get_component_mut::<SkillEnchants>(&object_id) {
+        if sub > 0 {
+            ench.0.insert(skill_id, sub);
+        } else {
+            ench.0.remove(&skill_id);
+        }
+    }
+    crate::game_loop::stats::passive_skills::recompute_conditioned_passives(world, object_id);
+}
+
+/// The three guaranteed-enchant coupons, for +1, +2 and +3.
+const GUARANTEE_COUPONS: [i32; 3] = [100678, 100679, 100680];
+/// The adena fee every extraction pays.
+const EXTRACT_FEE_ADENA: i64 = 3_000_000;
+
+/// `RequestExtractSkillEnchant` (ex 0x2AE: `d skillId, d level, d sub,
+/// d commissionItemId`) — trade a +1/+2/+3 for its guaranteed coupon: the
+/// L-Coin commission by step (35280 / 97020 / 308600) plus 3000000 adena.
+///
+/// Ported as written: the commission item is whatever id the client sends,
+/// any other sub-level pays the +3 commission for one adena, and the skill
+/// goes back to the packet's level, not the known one.
+pub(crate) fn handle_request_extract_skill_enchant(
+    world: &mut World,
+    client_id: u32,
+    ex_body: &[u8],
+) {
+    use server_packets::{SmParam, sm_ids};
+
+    let mut r = PacketReader::new(ex_body);
+    let (Some(skill_id), Some(level), Some(sub), Some(coin_id)) =
+        (r.read_i32(), r.read_i32(), r.read_i32(), r.read_i32())
+    else {
+        return;
+    };
+    let Some(object_id) = world.player_oid(client_id) else {
+        return;
+    };
+    let (fee, reward_id) = match sub {
+        1001 => (35_280, GUARANTEE_COUPONS[0]),
+        1002 => (97_020, GUARANTEE_COUPONS[1]),
+        1003 => (308_600, GUARANTEE_COUPONS[2]),
+        _ => (308_600, crate::data::item_data::ADENA_ID),
+    };
+    let refuse = |world: &World, why: &str| {
+        warn!("RequestExtractSkillEnchant: {object_id} {why} (skill {skill_id})");
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::THE_ENCHANTMENT_CANNOT_BE_EXTRACTED,
+        );
+    };
+    if world.data.item_data.get(reward_id).is_none() {
+        refuse(world, "has no reward item");
+        return;
+    }
+    if world
+        .data
+        .skill_data
+        .get_enchanted(skill_id, level, sub)
+        .is_none()
+    {
+        refuse(world, "asked for a skill that does not exist");
+        return;
+    }
+    let Some((_, known_sub)) = known_skill(world, object_id, skill_id) else {
+        refuse(world, "does not know the skill");
+        return;
+    };
+    if known_sub != sub {
+        refuse(world, "knows a different sub-level");
+        return;
+    }
+    let coins = inventory::count_of(world, object_id, coin_id);
+    if coins < fee {
+        send_sm_bare_to_client(world, client_id, sm_ids::NOT_ENOUGH_L2_COINS);
+        return;
+    }
+    if inventory::adena(world, object_id) < EXTRACT_FEE_ADENA {
+        send_sm_bare_to_client(world, client_id, sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA);
+        return;
+    }
+    if !crate::game_loop::stats::weight::validate_capacity(world, object_id, 1) {
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::UNABLE_TO_EXTRACT_BECAUSE_INVENTORY_IS_FULL,
+        );
+        return;
+    }
+    if crate::game_loop::combat::has_attack_stance(world, object_id) {
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::UNABLE_TO_EXTRACT_WHILE_IN_COMBAT_MODE,
+        );
+        return;
+    }
+    inventory::destroy_item_by_item_id(
+        world,
+        client_id,
+        object_id,
+        crate::data::item_data::ADENA_ID,
+        EXTRACT_FEE_ADENA,
+        true,
+    );
+    let mut result = 1;
+    if inventory::destroy_item_by_item_id(world, client_id, object_id, coin_id, fee, true) {
+        swap_skill_variant(world, object_id, skill_id, level, 0);
+        refresh_skill_list(world, object_id);
+        crate::game_loop::client::shortcuts::update_skill_shortcuts(
+            world, object_id, skill_id, level,
+        );
+        inventory::give_item_with_earned_message(world, client_id, object_id, reward_id, 1);
+        send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::EXTRACTED_S1_S2_SUCCESSFULLY,
+            &[SmParam::ItemName(reward_id), SmParam::Text("x1".into())],
+        );
+        result = 0;
+    }
+    send_to_client(
+        world,
+        client_id,
+        crate::network::enter_world::ex_extract_skill_enchant(result, skill_id, level, sub),
+    );
+}
+
+/// `RequestSkillEnchantConfirm` (ex 0x2AF: `d skillId, d couponId,
+/// d commissionItemId`) — spend a guaranteed coupon: the known skill jumps
+/// to the coupon's step for an L-Coin commission (15120 / 41580 / 132300)
+/// and 1/2/3 million adena.
+///
+/// Ported as written: nothing checks the skill is enchantable or the coupon
+/// is one of the three (any other item resets the skill to +0 at the +3
+/// price), the commission item is whatever id the client sends, and the
+/// adena is paid even when the destroys fail.
+pub(crate) fn handle_request_skill_enchant_confirm(
+    world: &mut World,
+    client_id: u32,
+    ex_body: &[u8],
+) {
+    use server_packets::sm_ids;
+
+    let mut r = PacketReader::new(ex_body);
+    let (Some(skill_id), Some(coupon_id), Some(coin_id)) =
+        (r.read_i32(), r.read_i32(), r.read_i32())
+    else {
+        return;
+    };
+    let Some(object_id) = world.player_oid(client_id) else {
+        return;
+    };
+    let (fee, sub, fee_adena) = match GUARANTEE_COUPONS.iter().position(|&c| c == coupon_id) {
+        Some(0) => (15_120, 1001, 1_000_000),
+        Some(1) => (41_580, 1002, 2_000_000),
+        _ => (
+            132_300,
+            if coupon_id == GUARANTEE_COUPONS[2] {
+                1003
+            } else {
+                0
+            },
+            3_000_000,
+        ),
+    };
+    if inventory::count_of(world, object_id, coupon_id) <= 0 {
+        warn!("RequestSkillEnchantConfirm: {object_id} has no coupon {coupon_id}");
+        return;
+    }
+    let Some((level, _)) = known_skill(world, object_id, skill_id) else {
+        warn!("RequestSkillEnchantConfirm: {object_id} does not know skill {skill_id}");
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::THE_ENCHANTMENT_CANNOT_BE_EXTRACTED,
+        );
+        return;
+    };
+    let coins = inventory::count_of(world, object_id, coin_id);
+    if coins < fee {
+        send_sm_bare_to_client(world, client_id, sm_ids::NOT_ENOUGH_L2_COINS);
+        return;
+    }
+    if inventory::adena(world, object_id) < fee_adena {
+        send_sm_bare_to_client(world, client_id, sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA);
+        return;
+    }
+    inventory::destroy_item_by_item_id(
+        world,
+        client_id,
+        object_id,
+        crate::data::item_data::ADENA_ID,
+        fee_adena,
+        true,
+    );
+    let mut result = 1;
+    if inventory::destroy_item_by_item_id(world, client_id, object_id, coin_id, fee, true)
+        && inventory::destroy_item_by_item_id(world, client_id, object_id, coupon_id, 1, true)
+    {
+        swap_skill_variant(world, object_id, skill_id, level, sub);
+        refresh_skill_list(world, object_id);
+        crate::game_loop::client::shortcuts::update_skill_shortcuts(
+            world, object_id, skill_id, level,
+        );
+        result = 0;
+    }
+    send_to_client(
+        world,
+        client_id,
+        crate::network::enter_world::ex_request_skill_enchant_confirm(result, skill_id, level, sub),
+    );
+}

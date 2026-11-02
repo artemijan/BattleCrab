@@ -66,6 +66,10 @@ pub const REQUEST_EX_ENCHANT_SKILL_INFO_DETAIL: u16 = 0x43;
 /// `RequestExSkillEnchantCharge`.
 pub const EX_SKILL_ENCHANT_INFO: u16 = 0x273;
 pub const EX_SKILL_ENCHANT_CHARGE: u16 = 0x274;
+/// The L-Coin pair: `RequestExtractSkillEnchant` turns a +N into a
+/// guaranteed coupon, `RequestSkillEnchantConfirm` spends one.
+pub const EX_EXTRACT_SKILL_ENCHANT: u16 = 0x2AE;
+pub const EX_REQUEST_SKILL_ENCHANT_CONFIRM: u16 = 0x2AF;
 /// Duels (G20) — `RequestDuelStart` / `AnswerStart` / `Surrender`.
 pub const REQUEST_DUEL_START: u16 = 0x1B;
 pub const REQUEST_DUEL_ANSWER_START: u16 = 0x1C;

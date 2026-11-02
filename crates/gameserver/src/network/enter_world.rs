@@ -405,6 +405,31 @@ pub fn ex_skill_enchant_charge(skill_id: i32, result: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `ExExtractSkillEnchant` (0xFE 0x38E) — 0 success, 1 failure.
+pub fn ex_extract_skill_enchant(result: u8, skill_id: i32, level: i32, sub: i32) -> Vec<u8> {
+    let mut w = ex(0x38E);
+    w.write_u8(result);
+    w.write_i32(skill_id);
+    w.write_i32(level);
+    w.write_i32(sub);
+    w.into_bytes()
+}
+
+/// `ExRequestSkillEnchantConfirm` (0xFE 0x38F) — 0 success, 1 failure.
+pub fn ex_request_skill_enchant_confirm(
+    result: u8,
+    skill_id: i32,
+    level: i32,
+    sub: i32,
+) -> Vec<u8> {
+    let mut w = ex(0x38F);
+    w.write_u8(result);
+    w.write_i32(skill_id);
+    w.write_i32(level);
+    w.write_i32(sub);
+    w.into_bytes()
+}
+
 /// `AcquireSkillList` (0x90, protocol 140) — `getAvailableSkills` followed by
 /// `getNextAvailableSkills`, or nothing while transformed. Per entry: int
 /// level, the dual-class level, whether the skill is new to the player, the

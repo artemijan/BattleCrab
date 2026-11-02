@@ -810,6 +810,16 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
                 world, client_id, ex_body,
             )
         }
+        exop::EX_EXTRACT_SKILL_ENCHANT => {
+            crate::game_loop::skills::enchant::handle_request_extract_skill_enchant(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_REQUEST_SKILL_ENCHANT_CONFIRM => {
+            crate::game_loop::skills::enchant::handle_request_skill_enchant_confirm(
+                world, client_id, ex_body,
+            )
+        }
         exop::REQUEST_DUEL_START => duel::handle_request_duel_start(world, client_id, ex_body),
         exop::REQUEST_DUEL_ANSWER_START => {
             duel::handle_request_duel_answer(world, client_id, ex_body)
