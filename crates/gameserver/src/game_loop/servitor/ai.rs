@@ -95,13 +95,18 @@ pub(crate) fn summon_attack(world: &mut World, summon_oid: i32, target_oid: i32)
         }
         return false;
     }
+    summon_set_attack(world, summon_oid, target_oid);
+    true
+}
+
+/// `Summon.doAttack(target)` / `getAI().setIntentionAttack(target)`.
+pub(crate) fn summon_set_attack(world: &mut World, summon_oid: i32, target_oid: i32) {
     // An ordered attack stops the follow, or the summon would drift home
     // between swings.
     if let Some(l) = world.objects.get_component_mut::<ServitorOf>(&summon_oid) {
         l.following = false;
     }
     force_attack_target(world, summon_oid, target_oid);
-    true
 }
 
 /// `Summon.cancelAction()`: drop the target, stop moving, and go back to

@@ -390,6 +390,12 @@ pub enum ScheduledTask {
     GuardianThink {
         npc_oid: i32,
     },
+    /// One of `AssistOwnerCast.castSkills`' delayed casts by a summon.
+    AssistOwnerCast {
+        summon_oid: i32,
+        skill_id: i32,
+        skill_level: i32,
+    },
     /// `ThreadPool.schedule(() -> player.sendSkillList(), …)`.
     RefreshSkillList {
         object_id: i32,

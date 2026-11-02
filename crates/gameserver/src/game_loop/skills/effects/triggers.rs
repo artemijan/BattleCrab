@@ -36,6 +36,7 @@ pub(crate) fn fire_magic_type_triggers(
     target: i32,
     cast_skill: &Skill,
 ) {
+    fire_assist_owner_cast(world, caster, Some(target), cast_skill);
     let listeners: Vec<SkillEffect> = started_skills(world, caster)
         .into_iter()
         .flat_map(|s| s.effects)
@@ -126,6 +127,79 @@ pub(crate) fn fire_magic_type_triggers(
             super::expire_buffs_where(world, resolved, |_, b| b.skill_id == skill_id);
         }
         crate::game_loop::skills::cast::trigger_cast(world, caster, resolved, fired);
+    }
+}
+
+/// `AssistOwnerCast.onSkillUseEvent`, for both of its events: the cast's
+/// start (`ON_CREATURE_SKILL_USE`, `event_target` `None`: the caster's own
+/// target) and its finish (`ON_CREATURE_SKILL_FINISH_CAST`, the event's
+/// target). Only a player's casts count.
+pub(crate) fn fire_assist_owner_cast(
+    world: &mut World,
+    caster: i32,
+    event_target: Option<i32>,
+    cast_skill: &Skill,
+) {
+    if !world.objects.has_component::<Player>(&caster) {
+        return;
+    }
+    let on_finish = event_target.is_some();
+    let listeners: Vec<(i32, Vec<(i32, i32)>)> = started_skills(world, caster)
+        .into_iter()
+        .flat_map(|s| s.effects)
+        .filter_map(|e| match e {
+            // `onStart` subscribes nothing without skills or a cast skill id.
+            SkillEffect::AssistOwnerCast {
+                summon_id,
+                cast_skill_id,
+                skills,
+                on_finish_cast,
+            } if on_finish_cast == on_finish
+                && !skills.is_empty()
+                && cast_skill_id != 0
+                && cast_skill_id == cast_skill.id =>
+            {
+                Some((summon_id, skills))
+            }
+            _ => None,
+        })
+        .collect();
+    if listeners.is_empty() {
+        return;
+    }
+    let target = event_target.or_else(|| {
+        world
+            .objects
+            .get_component::<crate::model::components::combat::TargetRef>(&caster)
+            .and_then(|t| t.0)
+    });
+    let Some(target) = target.filter(|&t| crate::game_loop::npc::is_creature(world, t)) else {
+        return;
+    };
+    for (summon_id, skills) in listeners {
+        crate::game_loop::skills::guardian::assist_cast(world, caster, target, summon_id, &skills);
+    }
+}
+
+/// `AssistOwnerAttack.onAttackEvent` (`ON_CREATURE_ATTACK`, each landed
+/// swing). Java never takes the listener off, so it outlives its effect
+/// and stacks with each restart; here it lasts as long as the effect.
+pub(crate) fn fire_assist_owner_attack(world: &mut World, attacker: i32, target: i32) {
+    if !world.objects.has_component::<Player>(&attacker)
+        || !crate::game_loop::npc::is_creature(world, target)
+    {
+        return;
+    }
+    let listeners: Vec<Vec<i32>> = started_skills(world, attacker)
+        .into_iter()
+        .flat_map(|s| s.effects)
+        .filter_map(|e| match e {
+            SkillEffect::AssistOwnerAttack { summon_ids } => Some(summon_ids),
+            _ => None,
+        })
+        .collect();
+    for summon_ids in listeners {
+        crate::game_loop::skills::guardian::assist_attack(world, attacker, target, &summon_ids);
     }
 }
 

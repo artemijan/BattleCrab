@@ -950,8 +950,27 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     - The guardian-attacker duel leg of `Player.isAutoAttackable`.
   - `DuelistFury` never starts: its carriers (Flame/Frost Grip) list it in
     `<selfEffects>` of an A1 skill, so it parses to nothing.
-  - Next: `AssistOwnerCast` and `AssistOwnerAttack`, the owner's casts and
-    swings that command the guardian.
+- Done (`AssistOwnerCast`, `AssistOwnerAttack`):
+  - Both are listeners on the bearer (88294–88296's buff, Summoner's Attack
+    Mastery 47918, Lord Knight 87884). Like `TriggerSkillBySkill` they are
+    found on the bearer's started skills when the event comes. They command
+    the bearer's servitors and summoned NPCs of the listed ids that aren't
+    disabled.
+  - `AssistOwnerCast` hears the owner's cast of `castSkillId` at
+    `checkUseConditions`, after the busy queue and before the MP and item
+    checks, so a refused cast still counts. It fires at the finished cast
+    with `onFinishCast`, which nothing on this dist sets.
+  - Each summon targets the owner's target and casts the listed skills
+    1250·i + 50 ms apart. A harmful one first sets the attack intention.
+  - `AssistOwnerAttack` hears each landed owner swing (`onHitTarget`). A
+    servitor is ordered to attack; a summoned NPC swings at once (Java's
+    move toward the target is stopped by the swing itself).
+  - Java never removes the `AssistOwnerAttack` listener, so it outlives the
+    effect and stacks with each restart. Here it lasts as long as the
+    effect.
+  - `Guardian` joins `is_attackable_class` (Java's `Guardian extends
+    Attackable`). It keeps the one exemption Java gives it: it casts while
+    moving.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

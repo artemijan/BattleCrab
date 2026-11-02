@@ -467,6 +467,9 @@ pub(crate) fn use_magic_skill(
         helpers::send_action_failed(world, client_id);
         return;
     }
+    // `ON_CREATURE_SKILL_USE`, next in `checkUseConditions`: it fires before
+    // the MP and item checks, so a cast refused below still counts.
+    crate::game_loop::skills::effects::fire_assist_owner_cast(world, object_id, None, &skill);
 
     // MP/HP prechecks (`checkUseConditions`).
     // Java `checkUseConditions`: `getMpConsume(skill) + getMpInitialConsume(skill)`

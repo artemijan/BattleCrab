@@ -586,6 +586,8 @@ pub(crate) fn handle_attack_hit(
         0,
     );
 
+    // `onHitTarget`'s `ON_CREATURE_ATTACK`.
+    crate::game_loop::skills::effects::fire_assist_owner_attack(world, attacker, target);
     // The augment-option procs ride the same event (Java runs both loops in
     // `onHitTarget`): `ATTACK` on a normal hit, `CRITICAL` on a crit.
     crate::game_loop::skills::effects::fire_option_attack_triggers(world, attacker, target, crit);

@@ -1862,3 +1862,96 @@ fn guardians_are_stored_and_restored() {
     );
     assert_eq!(var(&world), None);
 }
+
+/// 88294's listeners, and a two-skill `AssistOwnerCast` (88222's entry in
+/// Summoner's Attack Mastery 47918).
+#[test]
+fn assist_owner_effects_parse() {
+    let buff = skill(88294, 1);
+    assert!(buff.effects.iter().any(|e| matches!(
+        e,
+        SkillEffect::AssistOwnerAttack { summon_ids } if summon_ids == &[UNICORN]
+    )));
+    assert!(buff.effects.iter().any(|e| matches!(
+        e,
+        SkillEffect::AssistOwnerCast {
+            summon_id: UNICORN,
+            cast_skill_id: 88279,
+            skills,
+            on_finish_cast: false,
+        } if skills == &[(88271, 1)]
+    )));
+    let mastery = skill(47918, 1);
+    assert!(mastery.effects.iter().any(|e| matches!(
+        e,
+        SkillEffect::AssistOwnerCast {
+            cast_skill_id: 88222,
+            skills,
+            ..
+        } if skills == &[(88277, 1), (88273, 1)]
+    )));
+}
+
+/// With 88294 on, the owner's Elemental Discharge (88279) has the unicorn
+/// cast Unicorn's Kick (88271) at the owner's target 50 ms later; any other
+/// cast does nothing.
+#[test]
+fn assist_owner_cast_has_the_unicorn_cast_at_the_owner_target() {
+    use crate::model::components::combat::Casting;
+    let (mut world, mut rx, summon) = unicorn_world();
+    spawn_targeted_monster(&mut world, &mut rx, 9001, 100);
+    world.data.skill_data.insert_for_test(skill(88271, 1));
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &summon);
+    let [g] = guardians(&world)[..] else {
+        panic!("one guardian");
+    };
+    assert!(live_buffs(&world, PLAYER).contains(&88294));
+
+    crate::game_loop::skills::effects::fire_assist_owner_cast(
+        &mut world,
+        PLAYER,
+        None,
+        &skill(1204, 1),
+    );
+    advance_ticks(&mut world, 2);
+    assert!(!world.objects.has_component::<Casting>(&g));
+
+    crate::game_loop::skills::effects::fire_assist_owner_cast(
+        &mut world,
+        PLAYER,
+        None,
+        &skill(88279, 1),
+    );
+    assert_eq!(
+        world.objects.get_component::<NpcAi>(&g).unwrap().target,
+        9001
+    );
+    advance_ticks(&mut world, 1);
+    assert!(world.objects.has_component::<Casting>(&g));
+}
+
+/// With 88294 on, the owner's landed swing makes the unicorn swing at the
+/// same target.
+#[test]
+fn assist_owner_attack_has_the_unicorn_swing_too() {
+    use crate::model::components::combat::AttackState;
+    let (mut world, mut rx, summon) = unicorn_world();
+    spawn_targeted_monster(&mut world, &mut rx, 9001, 100);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &summon);
+    let [g] = guardians(&world)[..] else {
+        panic!("one guardian");
+    };
+    let swinging = |world: &World| {
+        world
+            .objects
+            .get_component::<AttackState>(&g)
+            .is_some_and(|st| st.attack_end_tick > world.tick)
+    };
+    assert!(!swinging(&world));
+    crate::game_loop::skills::effects::fire_assist_owner_attack(&mut world, PLAYER, 9001);
+    assert_eq!(
+        world.objects.get_component::<NpcAi>(&g).unwrap().target,
+        9001
+    );
+    assert!(swinging(&world));
+}

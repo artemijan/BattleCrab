@@ -310,6 +310,7 @@ impl NpcTemplate {
                     | "Doppelganger"
                     | "FriendlyMob"
                     | "FriendlyNpc"
+                    | "Guardian"
             )
     }
 

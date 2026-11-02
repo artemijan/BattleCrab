@@ -10,6 +10,10 @@
 //! the owner's) and is marked [`Guardian`]. Its AI is
 //! `npc::ai::think::think_guardian`.
 //!
+//! `AssistOwnerCast` and `AssistOwnerAttack` command them (and any servitor
+//! of a listed id) from the owner's casts and swings: the listeners are in
+//! `skills::effects::triggers`, the summons' half is here.
+//!
 //! Not modelled: `onSpawn`'s `addSkill` of the owner's passives (an NPC has
 //! no passive-skill list to put them on), `setShowSummonAnimation`, and the
 //! `isClone` appearance, which no skill on this dist sets.
@@ -377,4 +381,119 @@ pub(crate) fn restore_guardians(world: &mut World, owner_oid: i32) {
             object_id: owner_oid,
         },
     );
+}
+
+/// `Creature.isDisabled()`: dead, action-blocked or physically muted.
+fn is_disabled(world: &World, oid: i32) -> bool {
+    use crate::game_loop::skills::abnormal;
+    helpers::is_dead(world, oid)
+        || abnormal::is_blocked_from_actions(world, oid)
+        || abnormal::is_physical_attack_muted(world, oid)
+}
+
+/// `processSummonActions`' pick: the owner's servitors, then their summoned
+/// NPCs, of a wanted NPC id and not disabled.
+fn assisting_summons(
+    world: &World,
+    owner_oid: i32,
+    wanted: impl Fn(i32) -> bool,
+) -> (Vec<i32>, Vec<i32>) {
+    let pick = |oids: Vec<i32>| -> Vec<i32> {
+        oids.into_iter()
+            .filter(|&oid| {
+                crate::game_loop::npc::npc_id_of(world, oid).is_some_and(&wanted)
+                    && !is_disabled(world, oid)
+            })
+            .collect()
+    };
+    let summoned = world
+        .objects
+        .get_component::<SummonedNpcs>(&owner_oid)
+        .map(|l| l.0.clone())
+        .unwrap_or_default();
+    (
+        pick(crate::game_loop::servitor::all_servitors(world, owner_oid)),
+        pick(summoned),
+    )
+}
+
+/// `AssistOwnerCast.processSummonActions`: each summon with the id targets
+/// `target` and casts the skills one by one, the i-th 1250·i + 50 ms later.
+pub(crate) fn assist_cast(
+    world: &mut World,
+    owner_oid: i32,
+    target_oid: i32,
+    summon_id: i32,
+    skills: &[(i32, i32)],
+) {
+    let (servitors, npcs) = assisting_summons(world, owner_oid, |id| id == summon_id);
+    for summon_oid in servitors.into_iter().chain(npcs) {
+        if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&summon_oid) {
+            ai.target = target_oid;
+        }
+        for (i, &(skill_id, skill_level)) in skills.iter().enumerate() {
+            if crate::game_loop::skills::skill_by_id(world, skill_id, skill_level).is_none() {
+                continue;
+            }
+            let delay = 1250 * i as i32 + 50;
+            world.scheduler.schedule(
+                world.tick + ms_to_ticks(delay),
+                ScheduledTask::AssistOwnerCast {
+                    summon_oid,
+                    skill_id,
+                    skill_level,
+                },
+            );
+        }
+    }
+}
+
+/// One of `castSkills`' scheduled casts: a harmful skill first sets the
+/// attack intention on the target, then `doCast` at the summon's target.
+/// Java's task checks nothing else, so a summon that has died or been
+/// stunned since still tries.
+pub(crate) fn handle_assist_cast(world: &mut World, summon_oid: i32, skill_id: i32, level: i32) {
+    let Some(target_oid) = world
+        .objects
+        .get_component::<NpcAi>(&summon_oid)
+        .map(|ai| ai.target)
+    else {
+        return;
+    };
+    let Some(skill) = crate::game_loop::skills::skill_by_id(world, skill_id, level) else {
+        return;
+    };
+    if skill.is_bad() {
+        if crate::game_loop::servitor::owner_of(world, summon_oid).is_some() {
+            crate::game_loop::servitor::summon_set_attack(world, summon_oid, target_oid);
+        } else {
+            // `AttackableAI`'s attack intention; with no hate on the target
+            // its next think drops back to ACTIVE, the follow stopped.
+            crate::game_loop::npc::ai::set_attack_intention(world, summon_oid);
+        }
+    }
+    crate::game_loop::npc::cast::start_cast(world, summon_oid, target_oid, &skill);
+}
+
+/// `AssistOwnerAttack.processSummonActions`: a servitor with one of the ids
+/// is ordered to attack (`Summon.doAttack`); a summoned NPC targets the
+/// victim and swings at once. Java first sends it toward the target, but
+/// `doAutoAttack` stops that move as it swings.
+pub(crate) fn assist_attack(
+    world: &mut World,
+    owner_oid: i32,
+    target_oid: i32,
+    summon_ids: &[i32],
+) {
+    let (servitors, npcs) = assisting_summons(world, owner_oid, |id| summon_ids.contains(&id));
+    for servitor in servitors {
+        crate::game_loop::servitor::summon_set_attack(world, servitor, target_oid);
+    }
+    for npc_oid in npcs {
+        if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
+            ai.target = target_oid;
+        }
+        crate::game_loop::npc::ai::stop_npc(world, npc_oid);
+        crate::game_loop::combat::do_auto_attack(world, npc_oid, target_oid);
+    }
 }

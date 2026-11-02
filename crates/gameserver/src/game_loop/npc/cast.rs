@@ -434,6 +434,10 @@ pub(crate) fn start_cast(world: &mut World, npc_oid: i32, target_oid: i32, skill
         .objects
         .has_component::<crate::model::components::space::Movement>(&npc_oid)
         && npc::npc_template(world, npc_oid).is_some_and(|t| t.is_attackable_class())
+        // `!(this instanceof Guardian)`.
+        && !world
+            .objects
+            .has_component::<crate::model::components::summons::Guardian>(&npc_oid)
     {
         return;
     }

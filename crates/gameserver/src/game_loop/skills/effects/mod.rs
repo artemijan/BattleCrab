@@ -102,10 +102,11 @@ pub(crate) use traits::{
     reuse_time_for, roll_physical_skill_crit,
 };
 pub(crate) use triggers::{
-    dual_range, dual_range_effect, fire_avoid_triggers, fire_damage_dealt_triggers,
-    fire_damage_received_triggers, fire_hp_change_triggers, fire_kill_triggers,
-    fire_magic_type_triggers, fire_option_attack_triggers, fire_option_cast_triggers,
-    handle_call_skill_cast, pump_stat_triggers, stop_stat_trigger,
+    dual_range, dual_range_effect, fire_assist_owner_attack, fire_assist_owner_cast,
+    fire_avoid_triggers, fire_damage_dealt_triggers, fire_damage_received_triggers,
+    fire_hp_change_triggers, fire_kill_triggers, fire_magic_type_triggers,
+    fire_option_attack_triggers, fire_option_cast_triggers, handle_call_skill_cast,
+    pump_stat_triggers, stop_stat_trigger,
 };
 #[cfg(test)]
 pub(crate) use vitals::recharge_level_penalty;
@@ -958,6 +959,9 @@ pub(crate) fn apply_skill_effects(
             ),
             // Ended with its buff (`ticks`).
             SkillEffect::UnsummonGuardiansOnExit => {}
+            // Listeners: found on the bearer when the event comes
+            // (`fire_assist_owner_cast`, `fire_assist_owner_attack`).
+            SkillEffect::AssistOwnerCast { .. } | SkillEffect::AssistOwnerAttack { .. } => {}
             SkillEffect::UnsummonCubic { cubic_id } => {
                 crate::game_loop::skills::cubic::unsummon_cubic(world, caster_oid, *cubic_id);
             }

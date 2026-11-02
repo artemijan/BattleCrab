@@ -182,6 +182,9 @@ pub(crate) fn apply_continuous_effects(
             // Its invisibility is undone by the buff's exit.
             | SkillEffect::Hide
             | SkillEffect::UnsummonGuardiansOnExit
+            // Listeners, found on the bearer when the event comes.
+            | SkillEffect::AssistOwnerCast { .. }
+            | SkillEffect::AssistOwnerAttack { .. }
         )
     });
     if buff_effects.is_empty() && !has_periodic && !has_iconless_buff && !has_state_flag {

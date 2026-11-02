@@ -99,6 +99,47 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             single_instance: value_at(params, "singleInstance", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
         }],
+        // `summonId` and `castSkillId` are required, and `skillId`/`skillLevel`
+        // are `;`-lists of one length; Java throws otherwise, which drops the
+        // effect.
+        "AssistOwnerCast" => {
+            let int = |key: &str| value_at(params, key, level).and_then(|v| v.trim().parse().ok());
+            let list = |key: &str| -> Option<Vec<i32>> {
+                value_at(params, key, level)
+                    .unwrap_or_default()
+                    .split(';')
+                    .map(|v| v.trim().parse().ok())
+                    .collect()
+            };
+            let (Some(summon_id), Some(cast_skill_id), Some(ids), Some(levels)) = (
+                int("summonId"),
+                int("castSkillId"),
+                list("skillId"),
+                list("skillLevel"),
+            ) else {
+                return Some(Vec::new());
+            };
+            if ids.len() != levels.len() {
+                return Some(Vec::new());
+            }
+            vec![skill::effects::SkillEffect::AssistOwnerCast {
+                summon_id,
+                cast_skill_id,
+                skills: ids.into_iter().zip(levels).collect(),
+                on_finish_cast: value_at(params, "onFinishCast", level)
+                    .is_some_and(|v| v.eq_ignore_ascii_case("true")),
+            }]
+        }
+        "AssistOwnerAttack" => {
+            let ids: Option<Vec<i32>> = value_at(params, "summonId", level)
+                .and_then(|v| v.split(';').map(|id| id.trim().parse().ok()).collect());
+            match ids {
+                Some(summon_ids) => {
+                    vec![skill::effects::SkillEffect::AssistOwnerAttack { summon_ids }]
+                }
+                None => Vec::new(),
+            }
+        }
         "UnsummonGuardiansOnExit" => vec![skill::effects::SkillEffect::UnsummonGuardiansOnExit],
         "UnsummonCubic" => vec![skill::effects::SkillEffect::UnsummonCubic {
             cubic_id: cx.int_param("cubicId", -1),

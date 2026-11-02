@@ -1493,6 +1493,23 @@ pub enum SkillEffect {
         despawn_delay: i32,
         single_instance: bool,
     },
+    /// `handlers/skill/effects/AssistOwnerCast.java` — while it is on, the
+    /// bearer's cast of `cast_skill_id` has their summons with NPC id
+    /// `summon_id` cast `skills` in turn at the target. Continuous, a
+    /// listener (`fire_assist_owner_cast`).
+    AssistOwnerCast {
+        summon_id: i32,
+        cast_skill_id: i32,
+        skills: Vec<(i32, i32)>,
+        /// Listen on the finished cast instead of its start.
+        on_finish_cast: bool,
+    },
+    /// `handlers/skill/effects/AssistOwnerAttack.java` — each of the
+    /// bearer's landed swings sends their summons with these NPC ids at the
+    /// same target. Continuous, a listener (`fire_assist_owner_attack`).
+    AssistOwnerAttack {
+        summon_ids: Vec<i32>,
+    },
     /// `handlers/skill/effects/UnsummonGuardiansOnExit.java` — the bearer's
     /// guardians go when the buff ends. Continuous, exit only.
     UnsummonGuardiansOnExit,
