@@ -42,6 +42,10 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     {
         return crate::game_loop::siege::attackable_door(world, target_oid);
     }
+    // `Shadow.isAutoAttackable`: never.
+    if crate::game_loop::skills::shadow::is_shadow(world, target_oid) {
+        return false;
+    }
     // `Guardian.isAutoAttackable`: as its owner is.
     if let Some(owner) = crate::game_loop::skills::guardian::guardian_owner(world, target_oid) {
         return is_auto_attackable(world, attacker_oid, owner);
@@ -53,10 +57,11 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     if friendly(target_oid) {
         return !helpers::is_playable(world, attacker_oid) && !friendly(attacker_oid);
     }
-    // `Npc.isAutoAttackable`: a guardian may attack any NPC.
-    if world
+    // `Npc.isAutoAttackable`: a guardian or a shadow may attack any NPC.
+    if (world
         .objects
         .has_component::<components::summons::Guardian>(&attacker_oid)
+        || crate::game_loop::skills::shadow::is_shadow(world, attacker_oid))
         && npc_template(world, target_oid).is_some()
     {
         return true;

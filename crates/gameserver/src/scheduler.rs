@@ -390,6 +390,10 @@ pub enum ScheduledTask {
     GuardianThink {
         npc_oid: i32,
     },
+    /// `Shadow`'s 2 s `skillRepeat`; ends with the shadow.
+    ShadowCast {
+        npc_oid: i32,
+    },
     /// One of `AssistOwnerCast.castSkills`' delayed casts by a summon.
     AssistOwnerCast {
         summon_oid: i32,

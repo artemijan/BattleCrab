@@ -923,9 +923,9 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     Guardian (34205–34207), in `skills::guardian`. Each one sits in the
     owner's `SummonedNpcs` with `SummonerRef` and a `Guardian` marker.
   - On spawn it gets full HP/MP, joins the owner's instance, copies the
-    owner's harmless buffs and follows the owner. Java gives the copies the
-    buff's full time, which the port doesn't keep, so they take the skill's
-    own. `singleInstance` deletes every summoned NPC, whatever its id.
+    owner's harmless buffs and follows the owner. (The copies' full time and
+    the owner's passives came with the Shadow batch below.)
+    `singleInstance` deletes every summoned NPC, whatever its id.
   - The 1 s attack task (`thinkCombat`) deletes the guardian once its owner
     is gone. Past 400 it drops its fight and follows again. Java remembers the
     owner's target and never uses it, and while that is set only the leash
@@ -1050,6 +1050,27 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     - A servitor's `SharedPassives` are folded into its recompute as stat
       pumps, and their defence traits are merged.
     - As in Java, a servitor summoned later gets nothing.
+- Done (`SummonShadow`, `ShadowBlast`; Shadow NPCs):
+  - `SummonShadow` (Summon Shadow 87454, called by the Assassin skills)
+    leaves a `Shadow` decoy (15995) at the player for 10 s.
+    - It needs a non-mounted player with fewer than 3 summoned NPCs, and
+      first deletes a summoned NPC of the same id.
+    - The shadow can't be targeted or attacked, may hit any NPC, and stays
+      put. Every 2 s it goes idle, targets itself and casts Blind Shadow
+      Strike (87452) round itself (`ShadowCast` task).
+    - Its hits report to the owner through the summon damage line (Java's
+      `C1_HAS_DEALT_S3_DAMAGE_TO_C2` is id 2261).
+  - `ShadowBlast` (Shadow Blast 87155): the first of the player's shadows
+    with anyone in reach of 87453 stops casting, trigger-casts it on itself
+    and is gone.
+  - The guardian's and the shadow's `onSpawn` now share
+    `copy_summoner_effects`. They copy the owner's continuous non-harmful
+    buffs for the full time those landed with, and take the owner's
+    running passives into `SharedPassives`. This closes the guardian's two
+    noted gaps (the skill's own time, and no passives).
+  - Not modelled: the summon animation, the owner's PvP flag and team on
+    the shadow, and the "has received damage" line, which nothing can
+    trigger while it can't be targeted.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

@@ -1562,6 +1562,18 @@ pub enum SkillEffect {
         despawn_delay: i32,
         single_instance: bool,
     },
+    /// `handlers/skill/effects/SummonShadow.java` — leave a `Shadow` decoy
+    /// at the player for `despawn_delay` ms (`skills::shadow`).
+    SummonShadow {
+        npc_id: i32,
+        despawn_delay: i32,
+    },
+    /// `handlers/skill/effects/ShadowBlast.java` — set off the player's
+    /// shadow with the given skill.
+    ShadowBlast {
+        skill_id: i32,
+        skill_level: i32,
+    },
     /// `handlers/skill/effects/AssistOwnerCast.java` — while it is on, the
     /// bearer's cast of `cast_skill_id` has their summons with NPC id
     /// `summon_id` cast `skills` in turn at the target. Continuous, a

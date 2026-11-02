@@ -14,9 +14,8 @@
 //! of a listed id) from the owner's casts and swings: the listeners are in
 //! `skills::effects::triggers`, the summons' half is here.
 //!
-//! Not modelled: `onSpawn`'s `addSkill` of the owner's passives (an NPC has
-//! no passive-skill list to put them on), `setShowSummonAnimation`, and the
-//! `isClone` appearance, which no skill on this dist sets.
+//! Not modelled: `setShowSummonAnimation`, and the `isClone` appearance,
+//! which no skill on this dist sets.
 
 use crate::game_loop::helpers;
 use crate::model::components::summons::{Guardian, SummonedNpcs, SummonerRef};
@@ -144,7 +143,7 @@ fn spawn_guardian(
             .objects
             .add_components(&owner_oid, SummonedNpcs(vec![npc_oid])),
     }
-    copy_owner_buffs(world, owner_oid, npc_oid);
+    copy_summoner_effects(world, owner_oid, npc_oid);
     follow_summoner(world, npc_oid);
     crate::game_loop::npc::ai::set_running(world, npc_oid);
     // The owner's `ABILITY_CHANGE` share (`CreatureStat`'s Guardian leg).
@@ -161,38 +160,53 @@ fn spawn_guardian(
     Some(npc_oid)
 }
 
-/// `Guardian.onSpawn`: every buff on the owner that is not harmful lands on
-/// the guardian too. Java gives the copy the buff's full abnormal time, which
-/// the port does not keep on a landed buff, so the copy takes the skill's own.
-fn copy_owner_buffs(world: &mut World, owner_oid: i32, npc_oid: i32) {
+/// `Guardian.onSpawn` / `Shadow.onSpawn`: every continuous buff on the owner
+/// that is not harmful lands on the summon too, for the full time it landed
+/// with (`info.getAbnormalTime()`), and the summon takes each of the owner's
+/// running passives (`addSkill`).
+pub(crate) fn copy_summoner_effects(world: &mut World, owner_oid: i32, npc_oid: i32) {
     use crate::model::skill::target::OperateType;
-    let buffs: Vec<(i32, i32)> = world
+    let buffs: Vec<(i32, i32, i32)> = world
         .objects
         .get_component::<crate::model::components::skills::Buffs>(&owner_oid)
         .map(|b| {
             b.0.iter()
                 .filter(|b| !b.passive)
-                .map(|b| (b.skill_id, b.skill_level))
+                .map(|b| (b.skill_id, b.skill_level, b.abnormal_time))
                 .collect()
         })
         .unwrap_or_default();
-    for (id, level) in buffs {
+    for (id, level, abnormal_time) in buffs {
         let Some(skill) = world.data.skill_data.get(id, level).cloned() else {
             continue;
         };
         // `getEffectList().getBuffs()`: not a dance, toggle, debuff or
-        // triggered skill; then `!hasNegativeEffect()`.
+        // triggered skill; then `!hasNegativeEffect() && isContinuous()`.
         if skill.is_dance()
             || skill.operate_type == OperateType::Toggle
             || skill.is_debuff
             || skill.is_triggered_skill
             || skill.is_bad()
+            || !skill.is_continuous
         {
             continue;
         }
         crate::game_loop::skills::effects::apply_continuous_effects(
-            world, npc_oid, npc_oid, &skill, None,
+            world,
+            npc_oid,
+            npc_oid,
+            &skill,
+            Some(abnormal_time),
         );
+    }
+    let passives: Vec<(i32, i32)> =
+        crate::game_loop::skills::effects::started_skills(world, owner_oid)
+            .into_iter()
+            .filter(|s| s.operate_type == OperateType::Passive)
+            .map(|s| (s.id, s.level))
+            .collect();
+    for (id, level) in passives {
+        crate::game_loop::servitor::add_shared_passive(world, npc_oid, id, level);
     }
 }
 

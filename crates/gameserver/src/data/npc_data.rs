@@ -311,6 +311,7 @@ impl NpcTemplate {
                     | "FriendlyMob"
                     | "FriendlyNpc"
                     | "Guardian"
+                    | "Shadow"
             )
     }
 
@@ -893,8 +894,14 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
                 if let Some(t) = cur.as_mut() {
                     t.attackable = attr_bool(&e, "attackable").unwrap_or(true);
                     t.targetable = attr_bool(&e, "targetable").unwrap_or(true);
-                    t.talkable = attr_bool(&e, "talkable").unwrap_or(true);
                     t.show_name = attr_bool(&e, "showName").unwrap_or(true);
+                    // `Shadow` overrides `isTargetable()`/`isShowName()` to
+                    // false.
+                    if t.type_name == "Shadow" {
+                        t.targetable = false;
+                        t.show_name = false;
+                    }
+                    t.talkable = attr_bool(&e, "talkable").unwrap_or(true);
                     t.can_move = attr_bool(&e, "canMove").unwrap_or(true);
                     t.can_be_sown = attr_bool(&e, "canBeSown").unwrap_or(false);
                     t.undying = attr_bool(&e, "undying").unwrap_or(false);

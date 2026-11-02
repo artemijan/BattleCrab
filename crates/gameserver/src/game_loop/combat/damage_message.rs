@@ -44,6 +44,13 @@ pub(crate) fn send_damage_message(
         player_damage_message(world, attacker, target, damage, hit);
     } else if let Some(owner) = servitor::owner_of(world, attacker) {
         summon_damage_message(world, attacker, owner, target, damage, hit);
+    } else if crate::game_loop::skills::shadow::is_shadow(world, attacker)
+        && let Some(owner) = world
+            .objects
+            .get_component::<crate::model::components::summons::SummonerRef>(&attacker)
+            .map(|s| s.0)
+    {
+        shadow_damage_message(world, attacker, owner, target, damage, hit);
     } else if let Some(owner) = world
         .objects
         .get_component::<CubicOf>(&attacker)
@@ -184,6 +191,48 @@ fn summon_damage_message(
 
 /// `Cubic.sendDamageMessage` — to the owner, under the owner's name
 /// (`Cubic.getName()` returns it); the popups carry the cubic's own id.
+/// `Shadow.sendDamageMessage`: everything goes to the owner, nothing when
+/// the target is the owner. Java's `C1_HAS_DEALT_S3_DAMAGE_TO_C2` is id 2261,
+/// the port's `C1_HAS_INFLICTED_S3_DAMAGE_ON_C2`.
+fn shadow_damage_message(
+    world: &World,
+    shadow: i32,
+    owner: i32,
+    target: i32,
+    damage: i32,
+    hit: DamageHit,
+) {
+    if target == owner {
+        return;
+    }
+    let Some(client_id) = helpers::client_for_player(world, owner) else {
+        return;
+    };
+    if is_hp_blocked(world, target) && !helpers::is_npc(world, target) {
+        helpers::send_to_client(world, client_id, blocked_popup(world, shadow, target, hit));
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED);
+    } else {
+        let popup = hit_pop_up(world, shadow, target, damage, hit);
+        helpers::send_to_client(world, client_id, popup.clone());
+        send_to_creature(world, target, popup);
+        helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::C1_HAS_INFLICTED_S3_DAMAGE_ON_C2,
+            &[
+                SmParam::NpcName(npc::npc_id_of(world, shadow).unwrap_or(0)),
+                SmParam::Text(target_name(world, target)),
+                SmParam::Int(damage),
+                SmParam::Popup {
+                    target,
+                    attacker: shadow,
+                    damage: -damage,
+                },
+            ],
+        );
+    }
+}
+
 fn cubic_damage_message(
     world: &World,
     cubic: i32,

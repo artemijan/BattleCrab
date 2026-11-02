@@ -972,6 +972,18 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::Plunder => {
                 gathering::apply_plunder(world, caster_oid, target_oid, skill);
             }
+            SkillEffect::SummonShadow { npc_id, despawn_delay } => {
+                crate::game_loop::skills::shadow::summon_shadow(
+                    world,
+                    caster_oid,
+                    target_oid,
+                    *npc_id,
+                    *despawn_delay,
+                );
+            }
+            SkillEffect::ShadowBlast { skill_id, skill_level } => {
+                crate::game_loop::skills::shadow::shadow_blast(world, caster_oid, *skill_id, *skill_level);
+            }
             SkillEffect::SummonGuardian {
                 npc_id,
                 npc_count,

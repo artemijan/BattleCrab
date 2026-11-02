@@ -59,8 +59,8 @@ pub(crate) use shots::{
     recharge_shots, recharge_spiritshots, uncharge_soulshot, uncharge_spiritshot,
 };
 pub(crate) use stats::{
-    ability_change_pump, recalculate_pet_stats, recompute_servitors, share_passives,
-    shared_passive_pumps, unshare_passives,
+    ability_change_pump, add_shared_passive, recalculate_pet_stats, recompute_servitors,
+    share_passives, shared_passive_pumps, unshare_passives,
 };
 
 /// Java's `Servitor.run()` period — a fixed `usedtime = 5000` ms.

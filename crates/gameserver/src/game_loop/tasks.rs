@@ -134,6 +134,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::GuardianThink { npc_oid } => {
                 skills::guardian::handle_guardian_think(world, npc_oid);
             }
+            ScheduledTask::ShadowCast { npc_oid } => {
+                skills::shadow::handle_shadow_cast(world, npc_oid);
+            }
             ScheduledTask::AssistOwnerCast {
                 summon_oid,
                 skill_id,

@@ -58,6 +58,10 @@ pub(super) fn think(world: &mut World, npc_oid: i32) {
         think_guardian(world, npc_oid);
         return;
     }
+    // A `Shadow` only ever acts through its `skillRepeat` cast.
+    if crate::game_loop::skills::shadow::is_shadow(world, npc_oid) {
+        return;
+    }
     // `FriendlyNpc` runs `FriendlyNpcAI`, not this one.
     if npc.friendly_ai(world) {
         super::friendly::think(world, npc_oid);

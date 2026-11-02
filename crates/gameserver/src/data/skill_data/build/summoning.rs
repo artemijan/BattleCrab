@@ -92,6 +92,14 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         }
         "SummonPet" => vec![skill::effects::SkillEffect::SummonPet],
         // `isClone` is not read: no skill on this dist sets it.
+        "SummonShadow" => vec![skill::effects::SkillEffect::SummonShadow {
+            npc_id: cx.int_param("npcId", 0),
+            despawn_delay: cx.int_param("despawnDelay", 10000),
+        }],
+        "ShadowBlast" => vec![skill::effects::SkillEffect::ShadowBlast {
+            skill_id: cx.int_param("skillId", 0),
+            skill_level: cx.int_param("skillLevel", 0),
+        }],
         "SummonGuardian" => vec![skill::effects::SkillEffect::SummonGuardian {
             npc_id: cx.int_param("npcId", 0),
             npc_count: cx.int_param("npcCount", 1),

@@ -2472,3 +2472,120 @@ fn servitor_share_skills_lends_the_jewel_passives() {
     crate::game_loop::skills::effects::handle_buff_expire(&mut world, PLAYER, 45054);
     assert_eq!(p_atk(&world), before);
 }
+
+const SHADOW_NPC: i32 = 15995;
+
+/// Summon Shadow (87454) and Shadow Blast (87155).
+#[test]
+fn shadow_effects_parse() {
+    assert!(skill(87454, 1).effects.iter().any(|e| matches!(
+        e,
+        SkillEffect::SummonShadow {
+            npc_id: SHADOW_NPC,
+            despawn_delay: 10000
+        }
+    )));
+    assert!(skill(87155, 1).effects.iter().any(|e| matches!(
+        e,
+        SkillEffect::ShadowBlast {
+            skill_id: 87453,
+            skill_level: 1
+        }
+    )));
+}
+
+/// A world with the Shadow template, its two skills, and a summoned shadow.
+fn shadow_world() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, mut rx) = world();
+    let mut t = crate::data::npc_data::default_template(SHADOW_NPC);
+    t.type_name = "Shadow".into();
+    t.targetable = false;
+    t.base_p_atk = 2000.0;
+    t.base_hp_max = 300_000.0;
+    t.base_mp_max = 18000.0;
+    world.data.npc_data.insert_for_test(t);
+    for id in [87452, 87453] {
+        world.data.skill_data.insert_for_test(skill(id, 1));
+    }
+    spawn_targeted_monster(&mut world, &mut rx, MOB, 60);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &skill(87454, 1));
+    let shadow = world
+        .objects
+        .get_component::<crate::model::components::summons::SummonedNpcs>(&PLAYER)
+        .and_then(|l| l.0.first().copied())
+        .expect("shadow");
+    (world, rx, shadow)
+}
+
+fn mob_hp(world: &World) -> f64 {
+    world.objects.get_component::<Vitals>(&MOB).unwrap().cur_hp
+}
+
+/// The shadow stands at the owner, takes their buffs (for the time they
+/// landed with) and passives, cannot be attacked, and goes after 10 s.
+#[test]
+fn summon_shadow_leaves_a_decoy_with_the_owners_effects() {
+    let (mut world, mut rx) = world();
+    let mut t = crate::data::npc_data::default_template(SHADOW_NPC);
+    t.type_name = "Shadow".into();
+    world.data.npc_data.insert_for_test(t);
+    let up = timed(&mut world, 900_005, "PA_UP", false);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &up);
+    learn_skill(&mut world, PLAYER, &skill(50353, 1));
+    advance_ticks(&mut world, 50);
+    drain(&mut rx);
+
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &skill(87454, 1));
+    let shadow = world
+        .objects
+        .get_component::<crate::model::components::summons::SummonedNpcs>(&PLAYER)
+        .and_then(|l| l.0.first().copied())
+        .expect("shadow");
+    assert!(crate::game_loop::skills::shadow::is_shadow(&world, shadow));
+    let (p, s) = (pos(&world, PLAYER), pos(&world, shadow));
+    assert_eq!((s.x, s.y), (p.x, p.y));
+    // The copy runs the full 30 s, not the 25 left on the owner's.
+    assert_eq!(expiry(&world, shadow, 900_005), Some(world.tick + 300));
+    assert!(
+        world
+            .objects
+            .get_component::<crate::model::components::summons::SharedPassives>(&shadow)
+            .is_some_and(|p| p.0.contains(&(50353, 1)))
+    );
+    assert!(!crate::game_loop::combat::target::is_auto_attackable(
+        &world, MOB, shadow
+    ));
+
+    advance_ticks(&mut world, 101);
+    assert!(
+        !world
+            .objects
+            .has_component::<crate::model::npc::Npc>(&shadow)
+    );
+}
+
+/// Every 2 s the shadow casts Blind Shadow Strike round itself.
+#[test]
+fn a_shadow_strikes_round_itself_every_two_seconds() {
+    let (mut world, _rx, _shadow) = shadow_world();
+    let before = mob_hp(&world);
+    advance_ticks(&mut world, 15);
+    assert_eq!(mob_hp(&world), before);
+    advance_ticks(&mut world, 10);
+    assert!(mob_hp(&world) < before);
+}
+
+/// Shadow Blast sets the shadow off on what is round it, and it is gone.
+#[test]
+fn shadow_blast_sets_the_shadow_off() {
+    let (mut world, _rx, shadow) = shadow_world();
+    let before = mob_hp(&world);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &skill(87155, 1));
+    advance_ticks(&mut world, 2);
+    assert!(
+        !world
+            .objects
+            .has_component::<crate::model::npc::Npc>(&shadow)
+    );
+    assert!(mob_hp(&world) < before);
+}

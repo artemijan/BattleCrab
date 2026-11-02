@@ -12,6 +12,7 @@ pub(crate) mod enchant;
 pub(crate) mod guardian;
 pub(crate) mod instant;
 pub(crate) mod replace;
+pub(crate) mod shadow;
 
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::character::inventory;

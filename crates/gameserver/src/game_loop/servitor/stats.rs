@@ -152,7 +152,6 @@ fn defence_traits_of(
 ///
 /// Only the passive's stat modifiers and defence traits reach the servitor.
 pub(crate) fn share_passives(world: &mut World, owner_oid: i32) {
-    use crate::model::components::summons::SharedPassives;
     if crate::game_loop::helpers::client_for_player(world, owner_oid).is_none() {
         return;
     }
@@ -172,31 +171,42 @@ pub(crate) fn share_passives(world: &mut World, owner_oid: i32) {
             continue;
         };
         for &servitor in &servitors {
-            if !world.objects.has_component::<SharedPassives>(&servitor) {
-                world
-                    .objects
-                    .add_components(&servitor, SharedPassives::default());
-            }
-            let Some(shared) = world.objects.get_component_mut::<SharedPassives>(&servitor) else {
-                continue;
-            };
-            // `addSkill` replaces the summon's copy of the same id.
-            let old = shared
-                .0
-                .iter()
-                .position(|&(i, _)| i == id)
-                .map(|at| shared.0.remove(at));
-            shared.0.push((id, level));
-            if let Some((_, old_level)) = old {
-                let traits = defence_traits_of(world, id, old_level);
-                crate::game_loop::skills::effects::remove_defence_traits(world, servitor, &traits);
-            }
-            let traits = defence_traits_of(world, id, level);
-            crate::game_loop::skills::effects::merge_defence_traits(world, servitor, &traits);
+            add_shared_passive(world, servitor, id, level);
             crate::game_loop::skills::effects::recompute_npc_buffed_stats(world, servitor);
             crate::game_loop::skills::effects::refresh_summon_info(world, servitor);
         }
     }
+}
+
+/// `summon.addSkill(passive)` for one of the owner's passives: into the
+/// summon's [`SharedPassives`](crate::model::components::summons::SharedPassives)
+/// (replacing a copy of the same id) with its defence traits merged. The
+/// caller recomputes the stats.
+pub(crate) fn add_shared_passive(world: &mut World, summon_oid: i32, id: i32, level: i32) {
+    use crate::model::components::summons::SharedPassives;
+    if !world.objects.has_component::<SharedPassives>(&summon_oid) {
+        world
+            .objects
+            .add_components(&summon_oid, SharedPassives::default());
+    }
+    let Some(shared) = world
+        .objects
+        .get_component_mut::<SharedPassives>(&summon_oid)
+    else {
+        return;
+    };
+    let old = shared
+        .0
+        .iter()
+        .position(|&(i, _)| i == id)
+        .map(|at| shared.0.remove(at));
+    shared.0.push((id, level));
+    if let Some((_, old_level)) = old {
+        let traits = defence_traits_of(world, id, old_level);
+        crate::game_loop::skills::effects::remove_defence_traits(world, summon_oid, &traits);
+    }
+    let traits = defence_traits_of(world, id, level);
+    crate::game_loop::skills::effects::merge_defence_traits(world, summon_oid, &traits);
 }
 
 /// `ServitorShareSkills.onExit` — each servitor gives back every listed

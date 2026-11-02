@@ -161,8 +161,13 @@ pub struct SummonedNpcs(pub Vec<i32>);
 /// [`SummonerRef`] and sits in the owner's [`SummonedNpcs`]; this marks it as
 /// the `Guardian` kind those lists are filtered by, and holds the attack
 /// task's state.
-/// Passive skills a servitor took from its owner (`ServitorShareSkills`,
-/// Java's `summon.addSkill`), as `(id, level)`.
+/// A `SummonShadow` decoy (`instance/Shadow.java`); see `skills::shadow`.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct Shadow;
+
+/// Passive skills a summon took from its owner (Java's `addSkill`):
+/// `ServitorShareSkills` on a servitor, and a guardian's or shadow's
+/// `onSpawn` copy. As `(id, level)`.
 #[derive(Component, Debug, Clone, Default)]
 pub struct SharedPassives(pub Vec<(i32, i32)>);
 
