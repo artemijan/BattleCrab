@@ -80,7 +80,7 @@ pub(crate) use gathering::{
 };
 #[cfg(test)]
 pub(crate) use gathering::{calc_harvest_success, calc_sow_success};
-pub(crate) use summoning::{betray, summon_npc};
+pub(crate) use summoning::{betray, summon_npc, teleport_to_summon};
 pub(crate) use summoning::{call_party, call_pc, call_pc_player, teleport_to_target};
 pub(crate) use support::send_sm;
 pub(crate) use support::{
@@ -543,8 +543,11 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::SummonCubic { cubic_id, cubic_level } => {
                 crate::game_loop::skills::cubic::summon_cubic(world, target_oid, *cubic_id, *cubic_level);
             }
-            SkillEffect::SummonNpc { npc_id, npc_count, despawn_delay } => {
-                summon_npc(world, target_oid, skill, *npc_id, *npc_count, *despawn_delay);
+            SkillEffect::SummonNpc { npc_id, npc_count, despawn_delay, options } => {
+                summon_npc(world, caster_oid, target_oid, skill, *npc_id, *npc_count, *despawn_delay, options);
+            }
+            SkillEffect::TeleportToSummon { summon_id, max_distance } => {
+                teleport_to_summon(world, caster_oid, target_oid, *summon_id, *max_distance);
             }
             SkillEffect::MagicalDamage { power, debuff_modifier, races, race_modifier } => {
                 instant::magical_attack(world, &ctx, skill, *power, *debuff_modifier, races, *race_modifier)

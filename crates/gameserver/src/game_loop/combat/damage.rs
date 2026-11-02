@@ -657,6 +657,13 @@ pub(crate) fn npc_receive_damage(
     // left after the cap and the damage-taken stats.
     fire_damage_events(world, attacker_oid, npc_oid, event_damage, hit);
     let hp_damage = damage_taken(world, attacker_oid, npc_oid, damage, hit);
+    // `SummonStatus.reduceHp` runs between the damage-taken stats and
+    // `CreatureStatus.reduceHp`'s dead and HP-block checks.
+    let hp_damage = if helpers::is_dead(world, npc_oid) {
+        hp_damage
+    } else {
+        transfer_damage_from_summon(world, npc_oid, attacker_oid, hp_damage)
+    };
     // `CreatureStatus.reduceHp`: a creature a trigger just killed takes
     // nothing more, and an HP-blocked one keeps its HP — though, unlike the
     // dead, it has still been *attacked* (hate, scripts, AI). Neither does a
@@ -952,7 +959,7 @@ fn transfer_damage_to_player(
     attacker_oid: i32,
     damage: f64,
 ) -> f64 {
-    use crate::geo::distance::{distance_2d, within_3d_collision};
+    use crate::geo::distance::within_3d_collision;
     let Some(caster) = world
         .objects
         .get_component::<crate::model::components::combat::TransferDamageTo>(&player_oid)
@@ -981,20 +988,45 @@ fn transfer_damage_to_player(
     if transfer <= 0 {
         return damage;
     }
+    let members_in_range = mates_in_range(world, caster);
+    if send_transfer_share(world, caster, attacker_oid, transfer, members_in_range) {
+        damage - f64::from(transfer)
+    } else {
+        damage
+    }
+}
+
+/// The caster's party mates within 1000 (2D, collision radii included),
+/// itself left out.
+fn mates_in_range(world: &World, caster: i32) -> i32 {
+    use crate::geo::distance::distance_2d;
     let radius = |oid: i32| {
         world
             .objects
             .get_component::<crate::model::components::space::Collision>(&oid)
             .map_or(0.0, |c| c.radius)
     };
-    let members_in_range = crate::game_loop::party::party_members(world, caster)
+    crate::game_loop::party::party_members(world, caster)
         .unwrap_or_default()
         .into_iter()
         .filter(|&m| m != caster)
         .filter(|&m| {
             distance_2d(world, m, caster).is_some_and(|d| d <= 1000.0 + radius(m) + radius(caster))
         })
-        .count() as i32;
+        .count() as i32
+}
+
+/// The tail both `TransferDamageToPlayer` hooks share: CP pays first against
+/// a playable attacker, then the HP rest divided by `split` goes to the caster
+/// through `reduceHp` with `ignoreCP`. With `split` 0 only the CP is taken and
+/// `false` comes back, so the damaged side keeps its whole hit.
+fn send_transfer_share(
+    world: &mut World,
+    caster: i32,
+    attacker_oid: i32,
+    transfer: i32,
+    split: i32,
+) -> bool {
     let mut hp_damage = transfer;
     if !is_npc_oid(attacker_oid)
         && let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&caster)
@@ -1005,17 +1037,81 @@ fn transfer_damage_to_player(
         hp_damage -= cp as i32;
         crate::game_loop::skills::effects::broadcast_vitals(world, caster);
     }
-    if members_in_range == 0 {
-        return damage;
+    if split == 0 {
+        return false;
     }
     player_receive_damage_ex(
         world,
         caster,
         attacker_oid,
-        f64::from(hp_damage / members_in_range),
+        f64::from(hp_damage / split),
         true,
     );
-    damage - f64::from(transfer)
+    true
+}
+
+/// `SummonStatus.reduceHp`'s transfer block: a servitor or pet under
+/// Shelter sends its share to the buff's caster. With the owner in a party
+/// the caster must be a living mate of the summon's party within 1000 (3D),
+/// and the HP rest is split as on the player side. Without one, only the
+/// owner can be the caster, and they take the whole rest.
+fn transfer_damage_from_summon(
+    world: &mut World,
+    summon_oid: i32,
+    attacker_oid: i32,
+    damage: f64,
+) -> f64 {
+    use crate::geo::distance::within_3d_collision;
+    let Some(owner) = crate::game_loop::servitor::owner_of(world, summon_oid) else {
+        return damage;
+    };
+    let Some(caster) = world
+        .objects
+        .get_component::<crate::model::components::combat::TransferDamageTo>(&summon_oid)
+        .map(|t| t.0)
+    else {
+        return damage;
+    };
+    let in_party = crate::game_loop::party::party_members(world, owner).is_some();
+    let eligible = !helpers::is_dead(world, caster)
+        && within_3d_collision(world, summon_oid, caster, 1000.0)
+        && if in_party {
+            crate::game_loop::party::same_party(world, owner, caster)
+        } else {
+            caster == owner
+        };
+    if !eligible {
+        return damage;
+    }
+    let percent = npc::npc_template(world, summon_oid).map_or(0.0, |t| {
+        crate::model::npc_stats::npc_stat_value(
+            &world.data,
+            t,
+            world
+                .objects
+                .get_component::<crate::model::components::skills::Buffs>(&summon_oid),
+            crate::model::stats::Stat::TransferDamageToPlayer,
+            0.0,
+        )
+    });
+    let caster_hp = world
+        .objects
+        .get_component::<Vitals>(&caster)
+        .map_or(0.0, |v| v.cur_hp);
+    let transfer = ((damage as i32).wrapping_mul(percent as i32) / 100).min(caster_hp as i32 - 1);
+    if transfer <= 0 {
+        return damage;
+    }
+    let split = if in_party {
+        mates_in_range(world, caster)
+    } else {
+        1
+    };
+    if send_transfer_share(world, caster, attacker_oid, transfer, split) {
+        damage - f64::from(transfer)
+    } else {
+        damage
+    }
 }
 
 pub(crate) fn player_receive_damage(

@@ -156,6 +156,31 @@ pub struct PlayerSummons(pub Vec<crate::db::SummonRow>);
 #[derive(Component, Debug, Clone, Default)]
 pub struct SummonedNpcs(pub Vec<i32>);
 
+/// Java `Creature._recallCreature` on a player: the last NPC a `SummonNpc`
+/// effect set (a servitor, an `EffectPoint` or a plain spawn), which the
+/// `RECALL_CREATURE` target type, `OpHasRecallCreature` and
+/// `TeleportToSummon` read. Read through `servitor::recall_creature`, which
+/// drops an id whose NPC is gone.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct RecallCreature(pub i32);
+
+/// The servitors a player has beyond the single [`SummonRef`] slot. Java keeps
+/// every servitor in one `getServitors()` map; the port keeps one there, and
+/// only `SummonNpc`'s `Servitor` branch (the Elemental Globe) adds one beside
+/// it. These are recall-only: they have no `ServitorOf`, no owner-side pet UI
+/// and no servitor AI.
+#[derive(Component, Debug, Clone, Default)]
+pub struct ExtraServitors(pub Vec<i32>);
+
+/// `SummonNpc`'s `skillTask` on the spawned NPC: every `delay_ms`, buff each
+/// player within 300 whose copy of a listed skill is missing or within 60 s of
+/// running out. Removing the component cancels the task.
+#[derive(Component, Debug, Clone)]
+pub struct SummonSkillPulse {
+    pub skills: Vec<(i32, i32)>,
+    pub delay_ms: i32,
+}
+
 /// A Beast Farm tamed beast (Java `TamedBeast`): the top of the feeding
 /// chain — follows its tamer and lives on a spice clock.
 #[derive(Component, Debug, Clone, Copy)]

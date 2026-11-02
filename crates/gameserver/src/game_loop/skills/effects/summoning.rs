@@ -12,23 +12,35 @@ use crate::model::components::stats::Vitals;
 use crate::model::skill::Skill;
 use crate::network::server_packets;
 use crate::world::World;
-/// `SummonNpc.instant` — the `EffectPoint` branch drops the symbol totems
-/// (PLAN_G19_SYMBOLS.md); every other template type takes Java's **default**
-/// plain-spawn branch (the Holiday Trees and Squash/Watermelon seeds —
-/// item-cast carriers, so "learnable" was never the right reachability test
-/// here). SKIP(G19): the `Decoy` branch — no reachable skill on this dist
-/// summons a template of type `Decoy` (Decoy 525 has no tree row or item
-/// grant; item 13769's "Life-size Decoy" 32544 is type `Folk`; verified
-/// 2026-08-06).
+/// `SummonNpc.instant`. The template's type picks the branch:
+///
+/// * `Servitor` — the Elemental Globe: a recall-only extra servitor
+///   ([`crate::game_loop::skills::effect_point::spawn_recall_servitor`]).
+/// * `EffectPoint` — the symbol totems and Mystic Freeze.
+/// * anything else — Java's default plain spawn (the Holiday Trees, the
+///   squash seeds, Rose Thorns, the Mother Tree).
+///
+/// `Decoy` is not ported: its one carrier, Decoy 525, names NPCs 13071–13076,
+/// which this dist doesn't have, so Java returns at the template lookup.
+///
+/// Java spawns one NPC whatever `npcCount` says; the count only has to be
+/// positive.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn summon_npc(
     world: &mut World,
+    caster_oid: i32,
     target_oid: i32,
     skill: &Skill,
     npc_id: i32,
     npc_count: i32,
     despawn_delay: i32,
+    options: &crate::model::skill::effects::SummonNpcOptions,
 ) {
-    // Java: effected must be a live player (dead/observer gated).
+    use crate::game_loop::skills::effect_point;
+    if npc_id <= 0 || npc_count <= 0 {
+        return;
+    }
+    // `!effected.isPlayer() || effected.isAlikeDead()`.
     let effected_alive_player = world
         .objects
         .has_component::<crate::model::Player>(&target_oid)
@@ -39,52 +51,116 @@ pub(crate) fn summon_npc(
     if !effected_alive_player {
         return;
     }
-    // `if (player.isMounted()) return;`
-    if world
+    // `player = effector.asPlayer()`, then observer and mount gates on it. A
+    // non-player effector would throw there in Java.
+    let Some(mounted) = world
         .objects
-        .get_component::<crate::model::Player>(&target_oid)
-        .is_some_and(|p| p.is_mounted())
+        .get_component::<crate::model::Player>(&caster_oid)
+        .map(|p| p.is_mounted())
+    else {
+        return;
+    };
+    // `inObserverMode()` covers both observer kinds.
+    if mounted
+        || crate::game_loop::space::observation::is_observing(world, caster_oid)
+        || crate::game_loop::olympiad::is_observing(world, caster_oid)
     {
         return;
     }
-    // GROUND skills spawn at the stored world position; everything else at
-    // the effected creature (`SummonNpc.instant`).
-    let fallback = pos_of(world, target_oid).unwrap_or((0, 0, 0));
-    let (x, y, z) = if skill.target_type == crate::model::skill::target::TargetType::Ground {
+    let Some(type_name) = world.data.npc_data.get(npc_id).map(|t| t.type_name.clone()) else {
+        return;
+    };
+    // GROUND reads the player's stored skill point (staying on the player
+    // without one), `summonOnTarget` the effected, anything else the
+    // effector.
+    let at = |oid: i32| pos_of(world, oid).unwrap_or((0, 0, 0));
+    let (mut x, mut y, z) = if skill.target_type == crate::model::skill::target::TargetType::Ground
+    {
         world
             .objects
-            .get_component::<crate::model::components::space::GroundSkillTarget>(&target_oid)
+            .get_component::<crate::model::components::space::GroundSkillTarget>(&caster_oid)
             .map(|g| (g.x, g.y, g.z))
-            .unwrap_or(fallback)
+            .unwrap_or_else(|| at(caster_oid))
+    } else if options.summon_on_target {
+        at(target_oid)
     } else {
-        fallback
+        at(caster_oid)
     };
-    let is_effect_point = world
-        .data
-        .npc_data
-        .get(npc_id)
-        .is_some_and(|t| t.type_name == "EffectPoint");
-    for _ in 0..npc_count.max(1) {
-        if is_effect_point {
-            crate::game_loop::skills::effect_point::spawn_effect_point(
-                world,
-                target_oid,
-                npc_id,
-                x,
-                y,
-                z,
-                despawn_delay,
-            );
-        } else {
-            crate::game_loop::skills::effect_point::spawn_plain_summon(
-                world,
-                target_oid,
-                npc_id,
-                x,
-                y,
-                z,
-                despawn_delay,
-            );
+    // `Rnd.nextBoolean() ? Rnd.get(20, 50) : Rnd.get(-50, -20)` per axis.
+    if options.random_offset {
+        for v in [&mut x, &mut y] {
+            *v += if world.roll(2) == 0 {
+                20 + world.roll(31)
+            } else {
+                -50 + world.roll(31)
+            };
+        }
+    }
+    if options.single_instance {
+        remove_earlier_instances(world, caster_oid, npc_id);
+    }
+    match type_name.as_str() {
+        "Servitor" => effect_point::spawn_recall_servitor(
+            world,
+            caster_oid,
+            npc_id,
+            (x, y, z),
+            despawn_delay,
+            options,
+        ),
+        "Decoy" => {}
+        "EffectPoint" => effect_point::spawn_effect_point(
+            world,
+            caster_oid,
+            npc_id,
+            x,
+            y,
+            z,
+            despawn_delay,
+            options,
+        ),
+        _ => effect_point::spawn_plain_summon(
+            world,
+            caster_oid,
+            npc_id,
+            x,
+            y,
+            z,
+            despawn_delay,
+            options,
+        ),
+    }
+}
+
+/// `singleInstance`: `deleteMe` every NPC in the caster's summoned-NPC list
+/// with this id, and `unSummon` every servitor with it. `EffectPoint`s are in
+/// neither list, so an earlier totem stays, as in Java.
+fn remove_earlier_instances(world: &mut World, owner_oid: i32, npc_id: i32) {
+    let template_id = |world: &World, oid: i32| {
+        world
+            .objects
+            .get_component::<crate::model::npc::Npc>(&oid)
+            .map(|n| n.npc_id)
+    };
+    let summoned: Vec<i32> = world
+        .objects
+        .get_component::<crate::model::components::summons::SummonedNpcs>(&owner_oid)
+        .map(|l| l.0.clone())
+        .unwrap_or_default();
+    for oid in summoned {
+        if template_id(world, oid) == Some(npc_id) {
+            crate::game_loop::npc::despawn_npc_by_oid(world, oid);
+        }
+    }
+    let servitor = crate::game_loop::servitor::servitor_of(world, owner_oid);
+    if let Some(oid) = servitor
+        && template_id(world, oid) == Some(npc_id)
+    {
+        crate::game_loop::servitor::unsummon_servitor(world, owner_oid);
+    }
+    for oid in crate::game_loop::servitor::extra_servitors(world, owner_oid) {
+        if template_id(world, oid) == Some(npc_id) {
+            crate::game_loop::servitor::unsummon_extra_servitor(world, owner_oid, oid);
         }
     }
 }
@@ -406,6 +482,75 @@ pub(crate) fn accept_summon_request(
 /// pipeline has already run that geodata check by the time an effect applies,
 /// so it is not repeated here.
 pub(crate) fn teleport_to_target(world: &mut World, caster_oid: i32, target_oid: i32) {
+    dash_behind(world, caster_oid, target_oid);
+}
+
+/// `TeleportToSummon.instant`. `effected.asPlayer()` is the effected player,
+/// or the owner when the effected is their servitor (the Globe, under
+/// `RECALL_CREATURE`); for anything else Java throws, and nothing happens
+/// here. The caster goes to that player's recall creature if there is one;
+/// otherwise to each servitor with `summon_id`, or with none set to the first
+/// servitor. Java skips instant effects' `canStart`, so its `hasServitors()`
+/// gate never runs.
+pub(crate) fn teleport_to_summon(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    summon_id: i32,
+    max_distance: f64,
+) {
+    use crate::game_loop::servitor;
+    let owner = if world
+        .objects
+        .has_component::<crate::model::Player>(&target_oid)
+    {
+        Some(target_oid)
+    } else {
+        servitor::owner_of(world, target_oid)
+            .or_else(|| servitor::extra_servitor_owner(world, target_oid))
+    };
+    let Some(owner) = owner else {
+        return;
+    };
+    let destinations: Vec<i32> = if let Some(recall) = servitor::recall_creature(world, owner) {
+        vec![recall]
+    } else if summon_id > 0 {
+        // `!servitor.isDisabled()`: alike dead, physical-attack muted or
+        // action-blocked. Its `_disabledAI` term isn't modelled.
+        servitor::all_servitors(world, owner)
+            .into_iter()
+            .filter(|&s| {
+                world
+                    .objects
+                    .get_component::<crate::model::npc::Npc>(&s)
+                    .is_some_and(|n| n.npc_id == summon_id)
+                    && !crate::game_loop::helpers::is_alike_dead(world, s)
+                    && !crate::game_loop::skills::abnormal::is_physical_attack_muted(world, s)
+                    && !crate::game_loop::skills::abnormal::is_blocked_from_actions(world, s)
+            })
+            .collect()
+    } else {
+        servitor::all_servitors(world, owner)
+            .into_iter()
+            .take(1)
+            .collect()
+    };
+    for summon in destinations {
+        // `calculateDistance2D(summon) >= maxDistance` refuses.
+        if max_distance > 0.0
+            && crate::geo::distance::distance_2d(world, caster_oid, summon)
+                .is_none_or(|d| d >= max_distance)
+        {
+            continue;
+        }
+        dash_behind(world, caster_oid, summon);
+    }
+}
+
+/// Java's shared dash: `mover` lands 25 units behind `anchor` (the anchor's
+/// heading flipped), clipped by geodata, with the idle/abort prologue and the
+/// `FlyToLocation` / `ValidateLocation` pair.
+fn dash_behind(world: &mut World, caster_oid: i32, target_oid: i32) {
     let (Some(from), Some(to)) = (
         maybe_position(world, caster_oid),
         maybe_position(world, target_oid),
@@ -439,6 +584,14 @@ pub(crate) fn teleport_to_target(world: &mut World, caster_oid: i32, target_oid:
         .remove_component::<crate::model::components::combat::AttackState>(&caster_oid);
     crate::game_loop::skills::cast::abort_cast_when_untargeted(world, caster_oid);
 
+    // `FlyToLocation`'s constructor arms `blinkActive` on a player mover, so
+    // its next stale `ValidatePosition` doesn't snap it back.
+    if let Some(p) = world
+        .objects
+        .get_component_mut::<crate::model::Player>(&caster_oid)
+    {
+        p.blink_active = true;
+    }
     // Java broadcasts `FlyToLocation` *before* `setXYZ` and `ValidateLocation`
     // after it: the client animates the slide, then has the landing confirmed.
     broadcast::broadcast_including_self(

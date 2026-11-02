@@ -386,6 +386,21 @@ pub enum ScheduledTask {
     EffectPointDespawn {
         npc_oid: i32,
     },
+    /// `SummonNpc`'s `skillTask`: the spawned NPC's buff pulse. Ends once
+    /// the NPC or its `SummonSkillPulse` is gone.
+    SummonSkillPulse {
+        npc_oid: i32,
+    },
+    /// `SummonNpc`'s `Servitor`-branch despawn delay: clear the owner's
+    /// recall creature and unsummon the Elemental Globe.
+    RecallServitorUnsummon {
+        owner_oid: i32,
+        npc_oid: i32,
+    },
+    /// `SummonNpc`'s `EffectPoint`-branch despawn: `setRecallCreature(null)`.
+    ClearRecallCreature {
+        owner_oid: i32,
+    },
     /// `FlyMoveStartTask` — re-light a Sayune zone's jump button while the
     /// player is still listed in zone `zone` (an index into
     /// `ZoneData::zones`) and has not started a flight.

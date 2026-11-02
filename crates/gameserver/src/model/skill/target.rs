@@ -128,6 +128,9 @@ pub enum TargetType {
     /// otherwise the caster, never a refusal. Force-use takes the selection
     /// as is.
     TargetOrSelf,
+    /// Essence `RECALL_CREATURE` (`targets/RecallCreature.java`): the caster's
+    /// recall creature, the last NPC its `SummonNpc` set (the Elemental Globe).
+    RecallCreature,
     /// `HOLYTHING` (`targethandlers/HolyThing.java`): the selection, if it is
     /// a castle's Holy Artifact (`isArtefact()`). What the clan leader's
     /// Imprint of Light / Darkness (19034 / 19035) and Seal of Ruler (246) are

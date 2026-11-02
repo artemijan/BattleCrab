@@ -129,6 +129,15 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::EffectPointDespawn { npc_oid } => {
                 effect_point::handle_effect_point_despawn(world, npc_oid);
             }
+            ScheduledTask::SummonSkillPulse { npc_oid } => {
+                effect_point::handle_summon_skill_pulse(world, npc_oid);
+            }
+            ScheduledTask::RecallServitorUnsummon { owner_oid, npc_oid } => {
+                effect_point::handle_recall_servitor_unsummon(world, owner_oid, npc_oid);
+            }
+            ScheduledTask::ClearRecallCreature { owner_oid } => {
+                crate::game_loop::servitor::set_recall_creature(world, owner_oid, None);
+            }
             ScheduledTask::RefreshVisuals { object_id } => {
                 abnormal::refresh_visuals(world, object_id);
             }

@@ -296,6 +296,12 @@ pub(crate) fn resolve_cast_target(
             return crate::game_loop::servitor::pet::pet_of(world, caster.object_id)
                 .ok_or(sm_ids::INVALID_TARGET);
         }
+        // `targets/RecallCreature.java`: the recall creature as is, with no
+        // gate; none is an invalid target.
+        TargetType::RecallCreature => {
+            return crate::game_loop::servitor::recall_creature(world, caster.object_id)
+                .ok_or(sm_ids::INVALID_TARGET);
+        }
         // `targets/TargetOrSelf.java`: every failed gate falls back to the
         // caster, some with a message, and there is no dead-target gate.
         TargetType::TargetOrSelf => {
@@ -615,6 +621,8 @@ pub(crate) fn resolve_handler_target(
             }
             return servitor::pet::pet_of(world, caster_oid);
         }
+        // `targets/RecallCreature.java`: an NPC never has one.
+        TargetType::RecallCreature => return servitor::recall_creature(world, caster_oid),
         // `targets/TargetOrSelf.java` with `forceUse` and `sendMessage` off.
         TargetType::TargetOrSelf => {
             if selected_oid == caster_oid || target_state(world, selected_oid).is_none() {

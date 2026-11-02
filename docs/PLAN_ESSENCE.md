@@ -574,8 +574,8 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     Wolf}Points` (assassination ×10000, `less` only where Java reads it);
     `HasVitalityPoints`, `NotFeared`, `OpInZone`; `CanAddMaxEntranceInzone`
     passes (Java `return true; // TODO`). Left: `OpSweeper` (recorded),
-    `CanTakeFort` (orc fortress, E10), `OpHasRecallCreature` (with
-    `RECALL_CREATURE` and `TeleportToSummon`, in the summons batch).
+    `CanTakeFort` (orc fortress, E10). `OpHasRecallCreature` came with
+    `RECALL_CREATURE` and `TeleportToSummon` in the recall batch below.
   - Targets: `PET` and `TARGET_OR_SELF` on both resolvers; `TARGET_OR_SELF`
     falls back to the caster, with Java's messages, and never refuses.
   - `BALAKAS_SCOPE` → `VALAKAS_SCOPE`.
@@ -642,8 +642,8 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
   - `TransferDamageToPlayer` (Shelter 47310) links the effected playable
     to the player who cast it; `reduceHp` sends the share to that party
     mate, CP first against a playable attacker, the rest split by the
-    caster's mates in range. The servitor side (`SummonStatus`) waits on
-    the summons batch. Shield of Faith 528 links its caster to itself,
+    caster's mates in range. The servitor side (`SummonStatus`) came with
+    the recall batch below. Shield of Faith 528 links its caster to itself,
     which `reduceHp` ignores, as in Java.
 - Done (exp and sp bonuses):
   - `ExpModify` / `SpModify` pump `BONUS_EXP` / `BONUS_SP` into their own
@@ -744,6 +744,36 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
   Blade Assault, is A1 with no abnormal time, so Java never runs its
   `onStart` and `calcEffectAbnormalTime` never sees a modifier. The same
   skill's `ReuseSkillById` is unported (not an E-only handler).
+- Done (recall creature, `SummonNpc` params, `SummonStatus` transfer):
+  - `SummonNpc` reads Essence's `randomOffset`, `singleInstance`,
+    `summonOnTarget`, `skillDelay` and `skills`, and spawns one NPC however
+    big `npcCount` is, as Java does. The effector is the summoner: it is
+    mount- and observer-gated, and its position is the default spawn
+    point. `skills` arms Java's `skillTask` on the spawned NPC. It first
+    runs after 1 s, then every `skillDelay`. Each run casts each listed
+    skill on every player within 300 who lacks the buff or has under
+    `abnormalTime - 60` s of it left.
+  - The player keeps a recall creature. The `EffectPoint` branch sets it
+    and its despawn clears it. The plain branch sets it only without a
+    despawn delay. The `Servitor` branch (the Elemental Globe 17003/17004)
+    is recall-only, the user's choice: an `ExtraServitors` entry beside
+    the single servitor slot, with no servitor AI or owner pet UI. The
+    Globe can't move and is unattackable and untargetable. Like Java, the
+    Globe's 16/20 s timer clears the recall creature even when a newer
+    Globe replaced it, and so does any `Servitor.unSummon`.
+  - `RECALL_CREATURE` (both resolvers), `OpHasRecallCreature` and
+    `TeleportToSummon` (Elemental Speed 88281). The caster dashes 25
+    behind the recall creature, or else the first servitor or the
+    `summonId` servitors. Nothing happens at `distance` or more.
+    `teleport_to_target` shares the dash, which now arms `blinkActive` on
+    a player mover.
+  - `SummonStatus.reduceHp`: a servitor or pet under Shelter sends its
+    share to a party mate, or with no party to its owner. NPCs keep no
+    modifier map, so the share is folded from the summon's buffs
+    (`npc_stat_value`). The duel-interrupt line is not ported.
+  - Dead in Java and not ported: `Decoy` (its NPCs aren't on this dist),
+    `aggressive`, and `isSummonSpawn` (plain branch only; its one carrier,
+    Mystic Freeze, summons an `EffectPoint`).
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

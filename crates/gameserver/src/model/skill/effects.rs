@@ -146,6 +146,38 @@ pub enum AppearancePart {
     HairColor,
 }
 
+/// The rest of `SummonNpc`'s params. `aggressive` (Decoy only) and
+/// `isSummonSpawn` (read only by the plain-spawn branch, while its one carrier,
+/// Mystic Freeze 87056, summons an `EffectPoint`) change nothing on this dist
+/// and are not kept.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct SummonNpcOptions {
+    /// `randomOffset`: shift the point 20..50 away on each axis.
+    pub random_offset: bool,
+    /// `singleInstance`: remove the caster's earlier NPCs and servitors with
+    /// this id first.
+    pub single_instance: bool,
+    /// `summonOnTarget`: spawn at the effected rather than the effector.
+    pub summon_on_target: bool,
+    /// `skillDelay` (default 3000 ms): the `skills` pulse period.
+    pub skill_delay: i32,
+    /// `skills`: `id[,level]` pairs the spawned NPC keeps buffing nearby
+    /// players with.
+    pub skills: Vec<(i32, i32)>,
+}
+
+impl Default for SummonNpcOptions {
+    fn default() -> Self {
+        Self {
+            random_offset: false,
+            single_instance: false,
+            summon_on_target: false,
+            skill_delay: 3000,
+            skills: Vec::new(),
+        }
+    }
+}
+
 /// A skill effect the pipeline knows how to apply. Java registers ~380 effect
 /// handler scripts by name; here each supported kind is a variant —
 /// `StatModifier` covers the whole `AbstractStatAddEffect`/
@@ -689,6 +721,16 @@ pub enum SkillEffect {
         npc_id: i32,
         npc_count: i32,
         despawn_delay: i32,
+        options: SummonNpcOptions,
+    },
+    /// `handlers/skill/effects/TeleportToSummon.java` — Elemental Speed
+    /// (88281): the caster dashes to 25 units behind the effected player's
+    /// recall creature, or failing that its first servitor (or, with a
+    /// `summon_id`, each servitor of that id). Nothing when the summon is
+    /// `distance` or more away (2D; `-1` = any range).
+    TeleportToSummon {
+        summon_id: i32,
+        max_distance: f64,
     },
     /// `handlers/skill/effects/PhysicalDamage.java` — instant physical skill
     /// damage (`77·((pAtk·pAtkMod)·levelMod + power) / (pDef·pDefMod)`). The

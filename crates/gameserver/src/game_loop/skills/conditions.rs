@@ -481,6 +481,10 @@ fn eval(
         skill::condition::SkillCondition::HaveSummon => {
             ok(crate::game_loop::servitor::servitor_of(world, caster).is_some())
         }
+        // `caster.isPlayer() && getRecallCreature() != null`.
+        skill::condition::SkillCondition::HasRecallCreature => {
+            ok(crate::game_loop::servitor::recall_creature(world, caster).is_some())
+        }
         skill::condition::SkillCondition::NeedSummonOrPet { npc_ids } => {
             ok(crate::game_loop::servitor::pet_of(world, caster)
                 .into_iter()

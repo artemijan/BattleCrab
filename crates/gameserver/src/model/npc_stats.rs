@@ -126,6 +126,26 @@ impl NpcStatMods {
 /// like Java's `Max{Hp,Mp}Finalizer` (`base × statBonus`, then the passive/buff
 /// `mul`/`add`) — NPCs are uncapped there (the HP_LIMIT branch is player-only).
 /// Shared by spawn ([`crate::model::npc::spawn`]) and buff recompute.
+/// Java `getValue(stat, base)` on an NPC for a stat with no finalizer of its
+/// own: the template passives and the live buffs, folded the way
+/// [`npc_finalized_stats`] folds them. NPCs keep no modifier map, so a stat
+/// outside the finalized set is read through here.
+pub(crate) fn npc_stat_value(
+    data: &GameData,
+    t: &crate::data::npc_data::NpcTemplate,
+    buffs: Option<&Buffs>,
+    stat: Stat,
+    base: f64,
+) -> f64 {
+    let mut mods = npc_passive_mods(data, t);
+    for buff in buffs.map_or(&[][..], |b| &b.0[..]) {
+        for effect in &buff.effects {
+            apply_modifier(&mut mods, effect);
+        }
+    }
+    finalize(&mods, stat, base)
+}
+
 pub(crate) fn npc_finalized_stats(
     data: &GameData,
     t: &crate::data::npc_data::NpcTemplate,

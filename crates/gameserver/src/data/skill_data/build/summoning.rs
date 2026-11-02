@@ -33,10 +33,46 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     Some(match xml_name.as_str() {
         // The EffectPoint totem spawner (Symbol of Noise 455, Day
         // of Doom 1422, Anti-summoning Field 1424; PLAN_G19_SYMBOLS.md).
-        "SummonNpc" => vec![skill::effects::SkillEffect::SummonNpc {
-            npc_id: param("npcId").unwrap_or(0.0) as i32,
-            npc_count: param("npcCount").unwrap_or(1.0) as i32,
-            despawn_delay: param("despawnDelay").unwrap_or(0.0) as i32,
+        "SummonNpc" => {
+            let flag = |key: &str| {
+                value_at(params, key, level).is_some_and(|v| v.eq_ignore_ascii_case("true"))
+            };
+            // `skills`: `;`-separated `id[,level]`; a bad id throws in Java,
+            // which fails the effect.
+            let skills: Option<Vec<(i32, i32)>> = value_at(params, "skills", level)
+                .map(|list| {
+                    list.split(';')
+                        .map(|entry| {
+                            let mut it = entry.split(',');
+                            let id = it.next()?.trim().parse().ok()?;
+                            let lvl = match it.next() {
+                                Some(l) => l.trim().parse().ok()?,
+                                None => 1,
+                            };
+                            Some((id, lvl))
+                        })
+                        .collect()
+                })
+                .unwrap_or(Some(Vec::new()));
+            let Some(skills) = skills else {
+                return Some(Vec::new());
+            };
+            vec![skill::effects::SkillEffect::SummonNpc {
+                npc_id: param("npcId").unwrap_or(0.0) as i32,
+                npc_count: param("npcCount").unwrap_or(1.0) as i32,
+                despawn_delay: param("despawnDelay").unwrap_or(0.0) as i32,
+                options: skill::effects::SummonNpcOptions {
+                    random_offset: flag("randomOffset"),
+                    single_instance: flag("singleInstance"),
+                    summon_on_target: flag("summonOnTarget"),
+                    skill_delay: cx.int_param("skillDelay", 3000),
+                    skills,
+                },
+            }]
+        }
+        "TeleportToSummon" => vec![skill::effects::SkillEffect::TeleportToSummon {
+            summon_id: cx.int_param("summonId", 0),
+            max_distance: param("distance").unwrap_or(-1.0),
         }],
         // Java throws on an empty `Summon` param set; here a
         // missing/zero `npcId` simply yields no effect, matching how

@@ -89,6 +89,7 @@ fn symbol_skill() -> Skill {
             npc_id: TOTEM_NPC,
             npc_count: 1,
             despawn_delay: 0,
+            options: Default::default(),
         }],
         ..Default::default()
     }
@@ -483,6 +484,7 @@ fn plain_summon_spawns_folk_with_despawn() {
             npc_id: TREE_NPC,
             npc_count: 1,
             despawn_delay: 1_000,
+            options: Default::default(),
         }],
         ..Default::default()
     };

@@ -849,3 +849,211 @@ fn abnormal_time_change_by_skill_id_is_inert_on_its_one_carrier() {
         blade.effects
     );
 }
+
+const GLOBE_SKILL: i32 = 88210;
+const GLOBE_NPC: i32 = 17003;
+const ELEMENTAL_ENERGY: i32 = 88228;
+const ELEMENTAL_SPEED: i32 = 88281;
+
+/// The Globe's world: its template and the buff it pulses.
+fn globe_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, rx) = world();
+    let npcs = dist::npcs();
+    world
+        .data
+        .npc_data
+        .insert_for_test(npcs.get(GLOBE_NPC).expect("Elemental Globe").clone());
+    world
+        .data
+        .skill_data
+        .insert_for_test(skill(ELEMENTAL_ENERGY, 1));
+    (world, rx)
+}
+
+fn recall(world: &World) -> Option<i32> {
+    crate::game_loop::servitor::recall_creature(world, PLAYER)
+}
+
+/// Summon Elemental Globe parses its Essence `SummonNpc` params, and
+/// Elemental Speed its recall target, condition and dash.
+#[test]
+fn the_globe_and_elemental_speed_parse() {
+    let globe = skill(GLOBE_SKILL, 1);
+    let Some(SkillEffect::SummonNpc {
+        npc_id, options, ..
+    }) = globe.effects.first()
+    else {
+        panic!("{:?}", globe.effects);
+    };
+    assert_eq!(*npc_id, GLOBE_NPC);
+    assert!(options.single_instance && options.summon_on_target && !options.random_offset);
+    assert_eq!(options.skill_delay, 4500);
+    assert_eq!(options.skills, vec![(ELEMENTAL_ENERGY, 1)]);
+
+    let speed = skill(ELEMENTAL_SPEED, 1);
+    assert_eq!(speed.target_type, TargetType::RecallCreature);
+    assert!(
+        speed
+            .conditions
+            .iter()
+            .any(|c| matches!(c, SkillCondition::HasRecallCreature))
+    );
+    assert!(matches!(
+        speed.effects.as_slice(),
+        [SkillEffect::TeleportToSummon { summon_id: 0, max_distance }] if *max_distance == 800.0
+    ));
+}
+
+/// The Globe becomes the recall creature beside the servitor slot, Elemental
+/// Speed's target and condition follow it, and it goes after 16 s.
+#[test]
+fn the_globe_is_the_recall_creature_until_it_despawns() {
+    let (mut world, _rx) = globe_world();
+    let speed = skill(ELEMENTAL_SPEED, 1);
+    let has_recall = [SkillCondition::HasRecallCreature];
+    assert!(!check_for_test(&world, PLAYER, PLAYER, &has_recall));
+
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &skill(GLOBE_SKILL, 1));
+    let globe = recall(&world).expect("the Globe is the recall creature");
+    assert_eq!(
+        crate::game_loop::servitor::servitor_of(&world, PLAYER),
+        None
+    );
+    assert_eq!(
+        crate::game_loop::servitor::extra_servitors(&world, PLAYER),
+        vec![globe]
+    );
+    assert_eq!(pos(&world, globe).x, pos(&world, PLAYER).x);
+    assert!(check_for_test(&world, PLAYER, PLAYER, &has_recall));
+    let player = world
+        .objects
+        .get_component::<Player>(&PLAYER)
+        .unwrap()
+        .clone();
+    let at = pos(&world, PLAYER);
+    assert_eq!(
+        resolve_cast_target(&world, &player, &at, None, &speed, false, false),
+        Ok(globe)
+    );
+
+    advance_ticks(&mut world, 160);
+    assert_eq!(recall(&world), None);
+    assert!(!world.objects.has_component::<model::npc::Npc>(&globe));
+    assert_eq!(
+        resolve_cast_target(&world, &player, &at, None, &speed, false, false),
+        Err(sm_ids::INVALID_TARGET)
+    );
+}
+
+/// `singleInstance` unsummons the earlier Globe; its old timer still clears
+/// the recall creature, as in Java.
+#[test]
+fn a_second_globe_replaces_the_first() {
+    let (mut world, _rx) = globe_world();
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &skill(GLOBE_SKILL, 1));
+    let first = recall(&world).unwrap();
+    advance_ticks(&mut world, 50);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &skill(GLOBE_SKILL, 1));
+    let second = recall(&world).unwrap();
+    assert_ne!(first, second);
+    assert!(!world.objects.has_component::<model::npc::Npc>(&first));
+    assert_eq!(
+        crate::game_loop::servitor::extra_servitors(&world, PLAYER),
+        vec![second]
+    );
+    // The first Globe's 16 s timer.
+    advance_ticks(&mut world, 115);
+    assert_eq!(recall(&world), None);
+    assert!(world.objects.has_component::<model::npc::Npc>(&second));
+}
+
+/// A second after it lands, the Globe casts Elemental Energy (instant HP
+/// and MP) on a player within 300, and again every 4.5 s. It holds no buff,
+/// so every run casts.
+#[test]
+fn the_globe_pulses_elemental_energy() {
+    let (mut world, _rx) = globe_world();
+    let hp = |w: &World| {
+        w.objects
+            .get_component::<model::components::stats::Vitals>(&PLAYER)
+            .unwrap()
+            .cur_hp
+    };
+    world
+        .objects
+        .get_component_mut::<model::components::stats::Vitals>(&PLAYER)
+        .unwrap()
+        .cur_hp = 1.0;
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &skill(GLOBE_SKILL, 1));
+    advance_ticks(&mut world, 9);
+    assert_eq!(hp(&world), 1.0);
+    advance_ticks(&mut world, 1);
+    assert!(hp(&world) > 1.0);
+
+    world
+        .objects
+        .get_component_mut::<model::components::stats::Vitals>(&PLAYER)
+        .unwrap()
+        .cur_hp = 1.0;
+    advance_ticks(&mut world, 44);
+    assert_eq!(hp(&world), 1.0);
+    advance_ticks(&mut world, 1);
+    assert!(hp(&world) > 1.0);
+}
+
+/// Elemental Speed puts the caster 25 behind the Globe, unless it is 800 or
+/// more away.
+#[test]
+fn elemental_speed_dashes_to_the_globe() {
+    let (mut world, _rx) = globe_world();
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &skill(GLOBE_SKILL, 1));
+    let globe = recall(&world).unwrap();
+    let g = pos(&world, globe);
+    let speed = skill(ELEMENTAL_SPEED, 1);
+
+    crate::game_loop::space::position::set_position(&mut world, PLAYER, (g.x + 900, g.y, g.z));
+    apply_skill_effects(&mut world, PLAYER, globe, &speed);
+    assert_eq!(pos(&world, PLAYER).x, g.x + 900, "out of range");
+
+    crate::game_loop::space::position::set_position(&mut world, PLAYER, (g.x + 500, g.y, g.z));
+    apply_skill_effects(&mut world, PLAYER, globe, &speed);
+    let p = pos(&world, PLAYER);
+    // Heading 0 flipped: 25 along -x.
+    assert_eq!((p.x, p.y), (g.x - 25, g.y));
+}
+
+/// `SummonStatus.reduceHp`: with no party, a servitor the owner sheltered
+/// sends half its damage to the owner.
+#[test]
+fn a_sheltered_servitor_sends_half_its_damage_to_its_owner() {
+    const SERVITOR_NPC: i32 = 14001;
+    let (mut world, mut rx) = world();
+    spawn_targeted_monster(&mut world, &mut rx, MOB, 50);
+    let mut t = crate::data::npc_data::default_template(SERVITOR_NPC);
+    t.type_name = "Servitor".into();
+    t.base_hp_max = 5000.0;
+    world.data.npc_data.insert_for_test(t);
+    let servitor =
+        crate::game_loop::servitor::summon_servitor(&mut world, PLAYER, SERVITOR_NPC, 0, 0, 0, 0)
+            .expect("servitor");
+    let shelter = skill(47310, 1);
+    learn_skill(&mut world, PLAYER, &shelter);
+    apply_skill_effects(&mut world, PLAYER, servitor, &shelter);
+    set_pools(&mut world, PLAYER, 5000.0, 0.0);
+    let servitor_hp = |w: &World| {
+        w.objects
+            .get_component::<model::components::stats::Vitals>(&servitor)
+            .unwrap()
+            .cur_hp
+    };
+    let before = servitor_hp(&world);
+    crate::game_loop::combat::npc_receive_damage(
+        &mut world,
+        servitor,
+        MOB,
+        100.0,
+        crate::game_loop::combat::DamageHit::default(),
+    );
+    assert_eq!(pools(&world, PLAYER).0, 4950.0);
+    assert_eq!(before - servitor_hp(&world), 50.0);
+}

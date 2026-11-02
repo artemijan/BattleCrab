@@ -130,6 +130,82 @@ pub(crate) fn owner_of(world: &World, servitor_oid: i32) -> Option<i32> {
         .filter(|&owner| owner != 0)
 }
 
+/// Java `getRecallCreature()`: a player's recall creature, if its NPC is
+/// still in the world. Java keeps the reference past a despawn; every path
+/// that despawns one of these clears it at the same moment, so the check only
+/// turns a dangling id into `None`.
+pub(crate) fn recall_creature(world: &World, owner_oid: i32) -> Option<i32> {
+    let oid = world
+        .objects
+        .get_component::<crate::model::components::summons::RecallCreature>(&owner_oid)?
+        .0;
+    world
+        .objects
+        .has_component::<crate::model::npc::Npc>(&oid)
+        .then_some(oid)
+}
+
+/// Java `setRecallCreature`.
+pub(crate) fn set_recall_creature(world: &mut World, owner_oid: i32, oid: Option<i32>) {
+    use crate::model::components::summons::RecallCreature;
+    match oid {
+        Some(oid) => world
+            .objects
+            .add_components(&owner_oid, RecallCreature(oid)),
+        None => {
+            world.objects.remove_component::<RecallCreature>(&owner_oid);
+        }
+    }
+}
+
+/// The owner's servitors beyond the single slot (see
+/// [`crate::model::components::summons::ExtraServitors`]), live ones only.
+pub(crate) fn extra_servitors(world: &World, owner_oid: i32) -> Vec<i32> {
+    world
+        .objects
+        .get_component::<crate::model::components::summons::ExtraServitors>(&owner_oid)
+        .map(|e| {
+            e.0.iter()
+                .copied()
+                .filter(|oid| world.objects.has_component::<crate::model::npc::Npc>(oid))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Every servitor of the owner, Java `getServitors().values()`: the slot one,
+/// then the extras.
+pub(crate) fn all_servitors(world: &World, owner_oid: i32) -> Vec<i32> {
+    servitor_of(world, owner_oid)
+        .into_iter()
+        .chain(extra_servitors(world, owner_oid))
+        .collect()
+}
+
+/// The owner of an extra servitor (Java `Summon.asPlayer()` for it).
+pub(crate) fn extra_servitor_owner(world: &World, oid: i32) -> Option<i32> {
+    let owner = world
+        .objects
+        .get_component::<crate::model::components::summons::SummonerRef>(&oid)?
+        .0;
+    extra_servitors(world, owner)
+        .contains(&oid)
+        .then_some(owner)
+}
+
+/// `Servitor.unSummon` for an extra servitor: out of the owner's list and the
+/// world, and the owner's recall creature cleared.
+pub(crate) fn unsummon_extra_servitor(world: &mut World, owner_oid: i32, oid: i32) {
+    if let Some(list) = world
+        .objects
+        .get_component_mut::<crate::model::components::summons::ExtraServitors>(&owner_oid)
+    {
+        list.0.retain(|&o| o != oid);
+    }
+    crate::game_loop::npc::despawn_npc_by_oid(world, oid);
+    set_recall_creature(world, owner_oid, None);
+}
+
 /// `Summon.instant` — spawn a servitor for `owner_oid`.
 ///
 /// Java unsummons any existing servitors first (`player.getServitors().values()
@@ -204,6 +280,15 @@ pub(crate) fn unsummon_servitor(world: &mut World, owner_oid: i32) -> Option<i32
     let servitor_oid = servitor_of(world, owner_oid).or_else(|| pet_of(world, owner_oid))?;
     set_summon_link(world, owner_oid, None, None, false);
     set_summon_link(world, owner_oid, None, None, true);
+    // `Servitor.unSummon` ends with `owner.setRecallCreature(null)`, whatever
+    // the recall creature was. A pet's `unSummon` doesn't.
+    if world.objects.has_component::<ServitorOf>(&servitor_oid)
+        && !world
+            .objects
+            .has_component::<crate::model::components::summons::PetOf>(&servitor_oid)
+    {
+        set_recall_creature(world, owner_oid, None);
+    }
     let region = world
         .objects
         .get_component::<crate::model::components::space::RegionCell>(&servitor_oid)?

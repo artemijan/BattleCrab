@@ -408,6 +408,7 @@ pub(super) fn target_type_from_name(raw: &str) -> Option<skill::target::TargetTy
         "OWNER_PET" => skill::target::TargetType::OwnerPet,
         "PET" => skill::target::TargetType::Pet,
         "TARGET_OR_SELF" => skill::target::TargetType::TargetOrSelf,
+        "RECALL_CREATURE" => skill::target::TargetType::RecallCreature,
         "HOLYTHING" => skill::target::TargetType::HolyThing,
         "ARTILLERY" => skill::target::TargetType::Artillery,
         "ADVANCE_BASE" => skill::target::TargetType::AdvanceBase,

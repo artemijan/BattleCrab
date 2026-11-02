@@ -1403,6 +1403,7 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         }),
         "OpCannotUseTargetWithPrivateStore" => Some(SkillCondition::TargetNoPrivateStore),
         "OpHaveSummon" => Some(SkillCondition::HaveSummon),
+        "OpHasRecallCreature" => Some(SkillCondition::HasRecallCreature),
         "OpNeedSummonOrPet" => Some(SkillCondition::NeedSummonOrPet {
             npc_ids: id_list(c, "npcIds"),
         }),

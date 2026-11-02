@@ -233,6 +233,8 @@ pub enum SkillCondition {
     TargetNoPrivateStore,
     /// `OpHaveSummon` — `caster.hasServitors()`; a pet does not count.
     HaveSummon,
+    /// `OpHasRecallCreature` — a player caster with a recall creature.
+    HasRecallCreature,
     /// `OpNeedSummonOrPet` — the caster's pet or servitor is one of these NPCs.
     NeedSummonOrPet { npc_ids: Vec<i32> },
     /// `OpHaveSummonedNpc` — the caster has summoned an NPC with this id.
