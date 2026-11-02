@@ -567,6 +567,26 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
 - **Star skill enchant:** `SkillEnchantData`, sub-levels 1001–1003 and the
   packets.
 - **Census:** `coverage_census` re-denominated on the Essence dataset.
+- Done (conditions, targets, class-point effects):
+  - Census before: 148 effect names (322 learnable skills), 16 conditions,
+    3 target types, 1 affect scope. After: 140 / 4 / 1 / 0.
+  - Conditions: `OpNotAffectedBySkill`; `{Death,Assassination,Beast,Light,
+    Wolf}Points` (assassination ×10000, `less` only where Java reads it);
+    `HasVitalityPoints`, `NotFeared`, `OpInZone`; `CanAddMaxEntranceInzone`
+    passes (Java `return true; // TODO`). Left: `OpSweeper` (recorded),
+    `CanTakeFort` (orc fortress, E10), `OpHasRecallCreature` (with
+    `RECALL_CREATURE` and `TeleportToSummon`, in the summons batch).
+  - Targets: `PET` and `TARGET_OR_SELF` on both resolvers; `TARGET_OR_SELF`
+    falls back to the caster, with Java's messages, and never refuses.
+  - `BALAKAS_SCOPE` → `VALAKAS_SCOPE`.
+  - Effects: `Modify{Death,Light,Wolf,Beast,Assassination}Points` and the
+    instant `…PointsMax` variants. `ModifyBeastPointsMax` is a
+    `BEAST_POINTS_ADD` pump that `calculateMaxBeastPoints` reads. Parity
+    note: Java never runs instant effects on a passive, so the instant
+    `…Max` effects on 87394 and 88453 do nothing, here as there.
+  - Found for the soul batch: Essence `Physical/MagicalSoulDamage` spend
+    momentum *charges* capped by `light/shadowSoulMaxConsume`, which no E
+    skill sets, so in Java all 34 of those effects refuse.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

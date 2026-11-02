@@ -507,6 +507,8 @@ pub enum Stat {
     MagicCriticalRateByCriticalRate,
     /// Raises the playable `MaxPSkillCritRate` cap.
     AddMaxPhysicalSkillCriticalRate,
+    /// Essence `BEAST_POINTS_ADD`, added to a Vanguard's beast-point cap.
+    BeastPointsAdd,
 }
 
 /// Java `AttributeType` minus `NONE` (represented as `Option<Element>`): the

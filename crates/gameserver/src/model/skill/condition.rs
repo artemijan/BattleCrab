@@ -241,6 +241,23 @@ pub enum SkillCondition {
     /// `OpAffectedBySkill` — the caster carries this skill's buff, at
     /// `skill_level` or better when that is positive.
     AffectedBySkill { skill_id: i32, skill_level: i32 },
+    /// `OpNotAffectedBySkill` — the inverse: no buff from the skill, or (with
+    /// a positive `skill_level`) only a lower level of it.
+    NotAffectedBySkill { skill_id: i32, skill_level: i32 },
+    /// `DeathPoints`, `AssassinationPoints`, `BeastPoints`, `LightPoints` and
+    /// `WolfPoints`: the player caster's class pool is at least `amount`, or
+    /// at most `amount` when `less` is set.
+    ClassPoints {
+        pool: PointPool,
+        amount: i32,
+        less: bool,
+    },
+    /// `HasVitalityPoints` — a player caster with at least `amount` vitality.
+    HasVitalityPoints { amount: i32 },
+    /// `NotFeared` — the target is a creature that is not feared.
+    NotFeared,
+    /// `OpInZone` — the caster stands inside the zone with this id.
+    InZone { zone_id: i32 },
     /// `OpCheckCrtEffect` — the target is an NPC whose template `canBeCrt()`
     /// (`<exCrtEffect>`, default true).
     CheckCrtEffect,
@@ -266,6 +283,16 @@ pub enum SkillCondition {
     /// `CanUseVitalityIncreaseItem` — the item's `amount` still fits under the
     /// vitality cap.
     VitalityRoom { amount: i32 },
+}
+
+/// Which class resource pool a [`SkillCondition::ClassPoints`] reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum PointPool {
+    Death,
+    Assassination,
+    Beast,
+    Light,
+    Wolf,
 }
 
 /// `enums/ResidenceType` — [`SkillCondition::Home`]'s parameter. `FORTRESS` is

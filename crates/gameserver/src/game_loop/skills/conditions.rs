@@ -510,6 +510,48 @@ fn eval(
                     e.skill_id == *skill_id && (*skill_level <= 0 || e.skill_level >= *skill_level)
                 })
             })),
+        // `getBuffInfoBySkillId` → none, or below `skill_level` when set.
+        skill::condition::SkillCondition::NotAffectedBySkill {
+            skill_id,
+            skill_level,
+        } => ok(world
+            .objects
+            .get_component::<components::skills::Buffs>(&caster)
+            .and_then(|b| b.0.iter().find(|e| e.skill_id == *skill_id))
+            .is_none_or(|e| *skill_level > 0 && e.skill_level < *skill_level)),
+        // `caster.asPlayer()` — a non-player caster has no pools and fails.
+        skill::condition::SkillCondition::ClassPoints { pool, amount, less } => {
+            use skill::condition::PointPool;
+            if !is_player(world, caster) {
+                return ok(false);
+            }
+            let p = crate::game_loop::character::class_points::points(world, caster);
+            let have = match pool {
+                PointPool::Death => p.death,
+                PointPool::Assassination => p.assassination,
+                PointPool::Beast => p.beast,
+                PointPool::Light => p.light,
+                PointPool::Wolf => p.wolf,
+            };
+            ok(if *less {
+                have <= *amount
+            } else {
+                have >= *amount
+            })
+        }
+        skill::condition::SkillCondition::HasVitalityPoints { amount } => {
+            ok(is_player(world, caster)
+                && crate::game_loop::character::vitality::vitality_points(world, caster) >= *amount)
+        }
+        skill::condition::SkillCondition::NotFeared => ok(world
+            .objects
+            .has_component::<components::stats::Vitals>(&target)
+            && flags_of(world, target) & skill::effect_flag::FEAR == 0),
+        skill::condition::SkillCondition::InZone { zone_id } => ok(world
+            .data
+            .zone_data
+            .by_id(*zone_id)
+            .is_some_and(|z| helpers::in_zone(world, caster, z))),
         skill::condition::SkillCondition::CheckCrtEffect => {
             ok(crate::game_loop::npc::npc_template(world, target).is_some_and(|t| t.ex_crt_effect))
         }

@@ -1387,6 +1387,34 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
             skill_id: num("skillId").unwrap_or(-1),
             skill_level: num("skillLevel").unwrap_or(-1),
         }),
+        "OpNotAffectedBySkill" => Some(SkillCondition::NotAffectedBySkill {
+            skill_id: num("skillId").unwrap_or(-1),
+            skill_level: num("skillLevel").unwrap_or(-1),
+        }),
+        // `AssassinationPoints` scales its `amount` by 10000 and, like
+        // `BeastPoints`, has no `less` param.
+        "DeathPoints" | "LightPoints" | "WolfPoints" | "BeastPoints" | "AssassinationPoints" => {
+            use crate::model::skill::condition::PointPool;
+            let (pool, scale, has_less) = match c.name.as_str() {
+                "DeathPoints" => (PointPool::Death, 1, true),
+                "LightPoints" => (PointPool::Light, 1, true),
+                "WolfPoints" => (PointPool::Wolf, 1, true),
+                "BeastPoints" => (PointPool::Beast, 1, false),
+                _ => (PointPool::Assassination, 10000, false),
+            };
+            Some(SkillCondition::ClassPoints {
+                pool,
+                amount: num("amount").unwrap_or(0) * scale,
+                less: has_less && flag("less", false),
+            })
+        }
+        "HasVitalityPoints" => Some(SkillCondition::HasVitalityPoints {
+            amount: num("amount").unwrap_or(1),
+        }),
+        "NotFeared" => Some(SkillCondition::NotFeared),
+        "OpInZone" => num("zoneId").map(|zone_id| SkillCondition::InZone { zone_id }),
+        // Java's handler is `return true; // TODO`.
+        "CanAddMaxEntranceInzone" => Some(SkillCondition::Constant { passes: true }),
         "OpCheckCrtEffect" => Some(SkillCondition::CheckCrtEffect),
         "OpInSiege" => Some(SkillCondition::InSiege {
             residence_ids: id_list(c, "residenceIds"),

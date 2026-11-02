@@ -574,6 +574,37 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "GetMomentum" => vec![skill::effects::SkillEffect::GetMomentum {
             ticks: cx.int_param("ticks", 0),
         }],
+        "ModifyDeathPoints"
+        | "ModifyLightPoints"
+        | "ModifyLightPointsMax"
+        | "ModifyWolfPoints"
+        | "ModifyWolfPointsMax"
+        | "ModifyBeastPoints"
+        | "ModifyAssassinationPoints"
+        | "ModifyAssassinationPointsMax" => {
+            use skill::condition::PointPool;
+            let name = cx.xml_name.as_str();
+            let max = name.ends_with("Max");
+            let (pool, scale) = match name.trim_end_matches("Max") {
+                "ModifyDeathPoints" => (PointPool::Death, 1),
+                "ModifyLightPoints" => (PointPool::Light, 1),
+                "ModifyWolfPoints" => (PointPool::Wolf, 1),
+                "ModifyBeastPoints" => (PointPool::Beast, 1),
+                _ => (PointPool::Assassination, 10000),
+            };
+            vec![skill::effects::SkillEffect::ModifyClassPoints {
+                pool,
+                amount: cx.int_param("amount", 0) * scale,
+                max,
+            }]
+        }
+        // `AbstractStatAddEffect`: always additive, whatever `<mode>` says.
+        "ModifyBeastPointsMax" => vec![cx.fixed_stat_mod(
+            Stat::BeastPointsAdd,
+            crate::model::stats::StatModifierType::Diff,
+            param("amount").unwrap_or(0.0),
+            None,
+        )],
         "FocusSouls" => vec![skill::effects::SkillEffect::FocusSouls {
             charge: cx.int_param("charge", 0),
         }],

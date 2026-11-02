@@ -798,6 +798,9 @@ pub(crate) fn apply_skill_effects(
             }
             SkillEffect::FocusMaxMomentum => focus_max_momentum(world, target_oid),
             SkillEffect::FocusSouls { charge } => souls::focus_souls(world, target_oid, *charge),
+            SkillEffect::ModifyClassPoints { pool, amount, max } => {
+                crate::game_loop::character::class_points::modify(world, target_oid, *pool, *amount, *max);
+            }
             SkillEffect::EnergyDamage { power, critical_chance, p_def_mod, charge_consume, ignore_shield_defence } => instant::energy_attack(world, &ctx, skill, *power, *critical_chance, *p_def_mod, *charge_consume, *ignore_shield_defence),
             SkillEffect::GiveItem { item_id, item_count, item_enchant_level } => {
                 give_item(world, target_oid, *item_id, *item_count, *item_enchant_level);

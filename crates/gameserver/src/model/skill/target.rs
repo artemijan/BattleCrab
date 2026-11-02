@@ -120,6 +120,14 @@ pub enum TargetType {
     /// owner had clicked — or refused with "invalid target" when they had
     /// clicked nothing.
     OwnerPet,
+    /// Essence `PET` (`targets/Pet.java`): the caster itself when it is a
+    /// pet, else the caster's pet; nothing when there is none.
+    Pet,
+    /// Essence `TARGET_OR_SELF` (`targets/TargetOrSelf.java`): the selected
+    /// creature when it is friendly, visible and (under shift) in range;
+    /// otherwise the caster, never a refusal. Force-use takes the selection
+    /// as is.
+    TargetOrSelf,
     /// `HOLYTHING` (`targethandlers/HolyThing.java`): the selection, if it is
     /// a castle's Holy Artifact (`isArtefact()`). What the clan leader's
     /// Imprint of Light / Darkness (19034 / 19035) and Seal of Ruler (246) are
@@ -220,10 +228,10 @@ pub enum AffectScope {
     SummonExceptMaster,
     /// `STATIC_OBJECT_SCOPE` (Nornil's Power 2353): doors in range.
     StaticObject,
-    /// `BALAKAS_SCOPE` (Valakas Meteor Storm 4690) / `WYVERN_SCOPE` (Wyvern
+    /// `VALAKAS_SCOPE` (Valakas Meteor Storm 4690) / `WYVERN_SCOPE` (Wyvern
     /// Breath 4289): both Java handlers are an empty body under a "TODO
     /// Unknown affect scope", so the cast affects **nobody**.
-    Balakas,
+    Valakas,
     Wyvern,
     /// A name with no Java handler — treated as [`AffectScope::Single`].
     /// Nothing on this dist reads as this.

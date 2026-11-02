@@ -12,6 +12,7 @@ use crate::model::components::player::{
     ASSASSINATION_POINT_COUNT, BEAST_POINT_COUNT, ClassPoints, DEATH_POINT_COUNT,
     LIGHT_POINT_COUNT, PlayerVariables, WOLF_POINT_COUNT,
 };
+use crate::model::skill::condition::PointPool;
 use crate::network::server_packets::{self, status_update_type as su};
 use crate::world::World;
 
@@ -165,8 +166,8 @@ pub(crate) fn set_death_points(world: &mut World, oid: i32, value: i32) {
 
 /// `Player.calculateMaxBeastPoints`: 1000 for a base class; from the first
 /// transfer on, `1000 + 377.24 × CON bonus` (or `975 × CON bonus` from CON
-/// 45), four times that after the second; plus `BEAST_POINTS_ADD`, which no
-/// datapack effect raises yet. The current value is not re-clamped.
+/// 45), four times that after the second; plus `BEAST_POINTS_ADD`
+/// (`ModifyBeastPointsMax`). The current value is not re-clamped.
 pub(crate) fn calculate_max_beast_points(world: &mut World, oid: i32) {
     use crate::model::stats::BaseStat;
 
@@ -193,8 +194,9 @@ pub(crate) fn calculate_max_beast_points(world: &mut World, oid: i32) {
             base *= 4.0;
         }
     }
+    let add = helpers::stat_value(world, oid, crate::model::stats::Stat::BeastPointsAdd, 0.0);
     if let Some(p) = points_mut(world, oid) {
-        p.max_beast = base as i32;
+        p.max_beast = (base + add) as i32;
     }
 }
 
@@ -220,6 +222,33 @@ pub(crate) fn set_wolf_points(world: &mut World, oid: i32, value: i32) {
     store_and_send(world, oid, (su::MAX_WP, su::CUR_WP), |p| {
         p.wolf = value.clamp(0, p.max_wolf.max(0));
     });
+}
+
+/// The `Modify*Points` effects: `player.setXPoints(getXPoints() + amount)`,
+/// or for the `…Max` ones `setMaxXPoints(getMaxXPoints() + amount)` and then
+/// `setXPoints(getXPoints())`. A non-player target has no pools.
+pub(crate) fn modify(world: &mut World, oid: i32, pool: PointPool, amount: i32, max: bool) {
+    if !world.objects.has_component::<Player>(&oid) {
+        return;
+    }
+    let cur = points(world, oid);
+    if max && let Some(p) = points_mut(world, oid) {
+        match pool {
+            PointPool::Light => p.max_light += amount,
+            PointPool::Wolf => p.max_wolf += amount,
+            PointPool::Assassination => p.max_assassination += amount,
+            // No instant `…Max` effect exists for these two.
+            PointPool::Death | PointPool::Beast => {}
+        }
+    }
+    let delta = if max { 0 } else { amount };
+    match pool {
+        PointPool::Death => set_death_points(world, oid, cur.death + delta),
+        PointPool::Beast => set_beast_points(world, oid, cur.beast + delta),
+        PointPool::Assassination => set_assassination_points(world, oid, cur.assassination + delta),
+        PointPool::Light => set_light_points(world, oid, cur.light + delta),
+        PointPool::Wolf => set_wolf_points(world, oid, cur.wolf + delta),
+    }
 }
 
 fn is_divine_templar(world: &World, oid: i32) -> bool {

@@ -786,6 +786,17 @@ pub enum SkillEffect {
     GetMomentum {
         ticks: i32,
     },
+    /// Essence `Modify{Death,Light,Wolf,Beast,Assassination}Points` and the
+    /// `…PointsMax` variants of the last three plus light: add `amount` to
+    /// the player target's class pool, or with `max` to its cap (then re-set
+    /// the pool so its gauge follows). The assassination amounts are already
+    /// ×10000. Instant, so on a passive skill (87394, 88453) Java never runs
+    /// it. `ModifyBeastPointsMax` is a `BEAST_POINTS_ADD` pump instead.
+    ModifyClassPoints {
+        pool: super::condition::PointPool,
+        amount: i32,
+        max: bool,
+    },
     /// `handlers/skill/effects/FocusSouls.java` — Soul Cry and friends (502,
     /// 625, 939): `charge` more souls for a living player target, capped at
     /// `MAX_SOULS`; already full → SM 2163.

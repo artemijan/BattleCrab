@@ -22,7 +22,7 @@
 //! (1), `RANGE_SORT_BY_HP` (4 — Chain Heal and later-chronicle heals),
 //! `SUMMON_EXCEPT_MASTER` (22 — the Freya-era Mass Servitor buffs),
 //! `STATIC_OBJECT_SCOPE` (2 — Nornil's Power and a `Test - …` debug skill),
-//! and `BALAKAS_SCOPE`/`WYVERN_SCOPE`, whose Java handlers are empty bodies.
+//! and `VALAKAS_SCOPE`/`WYVERN_SCOPE`, whose Java handlers are empty bodies.
 //! The last matters on this chronicle: Valakas casts Meteor Storm (4690), and
 //! like Java's it lands on nobody.
 //!
@@ -137,9 +137,9 @@ pub(crate) fn targets_affected(
         AffectScope::StaticObject => {
             sweep_static_objects(world, caster_oid, target_oid, skill, limit)
         }
-        // `BalakasScope.java` / `WyvernScope.java` — `// TODO Unknown affect
+        // `ValakasScope.java` / `WyvernScope.java` — `// TODO Unknown affect
         // scope.` and nothing else: `forEachAffected` never calls `action`.
-        AffectScope::Balakas | AffectScope::Wyvern => Vec::new(),
+        AffectScope::Valakas | AffectScope::Wyvern => Vec::new(),
     }
 }
 

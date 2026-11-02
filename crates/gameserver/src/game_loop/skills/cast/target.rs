@@ -291,6 +291,66 @@ pub(crate) fn resolve_cast_target(
         // skill, resolved on the servitor path in `npc_cast`), but Java would
         // self-target here rather than refuse, so this does too.
         TargetType::OwnerPet => caster.object_id,
+        // `targets/Pet.java`: a player caster is never a pet itself.
+        TargetType::Pet => {
+            return crate::game_loop::servitor::pet::pet_of(world, caster.object_id)
+                .ok_or(sm_ids::INVALID_TARGET);
+        }
+        // `targets/TargetOrSelf.java`: every failed gate falls back to the
+        // caster, some with a message, and there is no dead-target gate.
+        TargetType::TargetOrSelf => {
+            let selected = caster_target.filter(|&t| target_state(world, t).is_some());
+            let fallback = |sm: Option<i16>| {
+                if let Some(sm) = sm {
+                    crate::game_loop::helpers::send_sm_bare_to_player(world, caster.object_id, sm);
+                }
+                Ok(caster.object_id)
+            };
+            let Some(t) = selected else {
+                return fallback(None);
+            };
+            if ctrl || t == caster.object_id {
+                return Ok(t);
+            }
+            let Some(to) = maybe_position(world, t) else {
+                return fallback(None);
+            };
+            if shift {
+                let (dx, dy) = ((to.x - caster_pos.x) as f64, (to.y - caster_pos.y) as f64);
+                if (dx * dx + dy * dy).sqrt() > skill.cast_range as f64 {
+                    return fallback(Some(sm_ids::DISTANCE_TOO_FAR_CASTING_CANCELLED));
+                }
+            }
+            let can_move = || {
+                world.geo.can_move_to_target(
+                    caster_pos.x,
+                    caster_pos.y,
+                    caster_pos.z,
+                    to.x,
+                    to.y,
+                    to.z,
+                )
+            };
+            // Java's `YOU_CANNOT_ATTACK_THE_TARGET` is the same 2187.
+            if skill.fly.is_some() && !can_move() {
+                return fallback(Some(sm_ids::THE_TARGET_IS_LOCATED_WHERE_YOU_CANNOT_CHARGE));
+            }
+            if crate::game_loop::combat::target::is_auto_attackable(world, caster.object_id, t) {
+                return fallback(None);
+            }
+            let sees = world.geo.can_see_target(
+                caster_pos.x,
+                caster_pos.y,
+                caster_pos.z,
+                to.x,
+                to.y,
+                to.z,
+            );
+            if !sees || (skill.fly.is_some() && !can_move()) {
+                return fallback(Some(sm_ids::CANNOT_SEE_TARGET));
+            }
+            return Ok(t);
+        }
         // `HolyThing.java` / `Artillery.java` / `AdvanceBase.java` /
         // `FortressFlagpole.java` — one shape: the selection passes the
         // handler's own test or the cast is `THAT_IS_AN_INCORRECT_TARGET`.
@@ -543,6 +603,50 @@ pub(crate) fn resolve_handler_target(
             } else {
                 crate::game_loop::servitor::owner_of(world, caster_oid)?
             }
+        }
+        // `targets/Pet.java`: a pet casting is its own target, anyone else
+        // aims at their pet.
+        TargetType::Pet => {
+            if world
+                .objects
+                .has_component::<crate::model::components::summons::PetOf>(&caster_oid)
+            {
+                return Some(caster_oid);
+            }
+            return servitor::pet::pet_of(world, caster_oid);
+        }
+        // `targets/TargetOrSelf.java` with `forceUse` and `sendMessage` off.
+        TargetType::TargetOrSelf => {
+            if selected_oid == caster_oid || target_state(world, selected_oid).is_none() {
+                return Some(caster_oid);
+            }
+            let (Some(from), Some(to)) = (
+                maybe_position(world, caster_oid),
+                maybe_position(world, selected_oid),
+            ) else {
+                return Some(caster_oid);
+            };
+            if dont_move && !within_cast_range(world, caster_oid, selected_oid, skill) {
+                return Some(caster_oid);
+            }
+            let can_move = || {
+                world
+                    .geo
+                    .can_move_to_target(from.x, from.y, from.z, to.x, to.y, to.z)
+            };
+            if skill.fly.is_some() && !can_move() {
+                return Some(caster_oid);
+            }
+            if target::is_auto_attackable(world, caster_oid, selected_oid) {
+                return Some(caster_oid);
+            }
+            if !world
+                .geo
+                .can_see_target(from.x, from.y, from.z, to.x, to.y, to.z)
+            {
+                return Some(caster_oid);
+            }
+            return Some(selected_oid);
         }
         // A name with no Java handler; nothing on this dist reads as this.
         TargetType::Other => selected_oid,

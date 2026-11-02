@@ -1030,12 +1030,12 @@ fn static_object_scope_sweeps_doors_only() {
     assert!(targets_affected(&mut world, CASTER, CASTER, &skill).is_empty());
 }
 
-/// `BALAKAS_SCOPE` and `WYVERN_SCOPE` are empty bodies in Java, so the cast
+/// `VALAKAS_SCOPE` and `WYVERN_SCOPE` are empty bodies in Java, so the cast
 /// affects nobody — not even its own `SELF` target. Valakas casts Meteor Storm
 /// (4690) from his skill AI; reading the scope as single-target landed it on
 /// Valakas himself.
 #[test]
-fn balakas_and_wyvern_scopes_affect_nobody() {
+fn valakas_and_wyvern_scopes_affect_nobody() {
     let (mut world, _db, _l) = cast_test_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 50, 0);
     let (valakas, _b, _far) = spawn_cluster(&mut world);
@@ -1044,7 +1044,7 @@ fn balakas_and_wyvern_scopes_affect_nobody() {
         .get(4690, 1)
         .cloned()
         .expect("Valakas Meteor Storm");
-    assert_eq!(meteor_storm.affect_scope, AffectScope::Balakas);
+    assert_eq!(meteor_storm.affect_scope, AffectScope::Valakas);
     assert!(targets_affected(&mut world, valakas, valakas, &meteor_storm).is_empty());
 
     let wyvern_breath = aoe_skill(4289, AffectScope::Wyvern, AffectObject::WyvernObject, 200);

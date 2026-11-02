@@ -1,0 +1,264 @@
+//! Essence skill-layer deltas (E7): the class-point conditions and
+//! `Modify*Points` effects, the new conditions, and the `PET` /
+//! `TARGET_OR_SELF` target types.
+
+use super::*;
+
+use crate::game_loop::character::class_points;
+use crate::game_loop::skills::cast::resolve_cast_target;
+use crate::game_loop::skills::conditions::check_for_test;
+use crate::game_loop::skills::effects::apply_skill_effects;
+use crate::model::Player;
+use crate::model::components::space::Position;
+use crate::model::skill::condition::{PointPool, SkillCondition};
+use crate::model::skill::effects::SkillEffect;
+use crate::model::skill::target::TargetType;
+use crate::network::server_packets::sm_ids;
+
+const PLAYER: i32 = 2201;
+const OTHER: i32 = 2202;
+const CID: u32 = 1;
+
+const DEATH_POINTS_PASSIVE: i32 = 45352;
+const DEVOUR: i32 = 45389;
+const MOON_INFLUENCE: i32 = 88409;
+const INSTIGATOR: i32 = 45280;
+const DARK_ASSASSIN_TRANSFORMATION: i32 = 1801;
+const PIRATE_TRANSFORMATION: i32 = 1800;
+const REMOVE: i32 = 47247;
+
+fn skill(id: i32, level: i32) -> Skill {
+    dist::skills()
+        .get(id, level)
+        .cloned()
+        .unwrap_or_else(|| panic!("dist skill {id}/{level}"))
+}
+
+fn world() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, _db, _l) = combat_test_world();
+    let mut rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    drain(&mut rx);
+    (world, rx)
+}
+
+fn pos(world: &World, oid: i32) -> Position {
+    *world.objects.get_component::<Position>(&oid).unwrap()
+}
+
+/// Devour (45389): `DeathPoints amount=500 less=true` and
+/// `ModifyDeathPoints 500`, capped by the Death Points passive.
+#[test]
+fn devour_reads_and_fills_death_points() {
+    let (mut world, _rx) = world();
+    let devour = skill(DEVOUR, 1);
+    assert_eq!(
+        devour.conditions,
+        vec![SkillCondition::ClassPoints {
+            pool: PointPool::Death,
+            amount: 500,
+            less: true,
+        }]
+    );
+    assert!(devour.effects.iter().any(|e| matches!(
+        e,
+        SkillEffect::ModifyClassPoints {
+            pool: PointPool::Death,
+            amount: 500,
+            max: false,
+        }
+    )));
+
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&PLAYER)
+        .unwrap()
+        .0
+        .insert(DEATH_POINTS_PASSIVE, 3);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &devour);
+    assert_eq!(class_points::points(&world, PLAYER).death, 500);
+    assert!(check_for_test(&world, PLAYER, PLAYER, &devour.conditions));
+
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &devour);
+    assert_eq!(class_points::points(&world, PLAYER).death, 1000);
+    assert!(!check_for_test(&world, PLAYER, PLAYER, &devour.conditions));
+}
+
+/// A non-player caster has no pools, so a point condition refuses it.
+#[test]
+fn point_conditions_refuse_a_non_player() {
+    let (world, _rx) = world();
+    let cond = [SkillCondition::ClassPoints {
+        pool: PointPool::Wolf,
+        amount: 0,
+        less: true,
+    }];
+    assert!(check_for_test(&world, PLAYER, PLAYER, &cond));
+    assert!(!check_for_test(&world, 999_999, PLAYER, &cond));
+}
+
+/// `ModifyAssassinationPoints` reads `amount × 10000`; Kill Points (87342)
+/// also carries a `chance` param that Java's handler never reads.
+#[test]
+fn assassination_amounts_are_scaled() {
+    assert!(matches!(
+        skill(87342, 1).effects.as_slice(),
+        [SkillEffect::ModifyClassPoints {
+            pool: PointPool::Assassination,
+            amount: 10000,
+            max: false,
+        }]
+    ));
+}
+
+/// Moon Influence (88409) adds wolf points; a `…Max` raise lifts the cap
+/// without touching the current value.
+#[test]
+fn wolf_points_and_their_cap() {
+    let (mut world, _rx) = world();
+    let moon = skill(MOON_INFLUENCE, 1);
+    let amount = moon
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            SkillEffect::ModifyClassPoints {
+                pool: PointPool::Wolf,
+                amount,
+                max: false,
+            } => Some(*amount),
+            _ => None,
+        })
+        .expect("ModifyWolfPoints");
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &moon);
+    assert_eq!(class_points::points(&world, PLAYER).wolf, amount.min(1000));
+
+    class_points::set_wolf_points(&mut world, PLAYER, 1000);
+    class_points::modify(&mut world, PLAYER, PointPool::Wolf, 500, true);
+    let p = class_points::points(&world, PLAYER);
+    assert_eq!((p.wolf, p.max_wolf), (1000, 1500));
+    class_points::modify(&mut world, PLAYER, PointPool::Wolf, 800, false);
+    assert_eq!(class_points::points(&world, PLAYER).wolf, 1500);
+}
+
+/// Instigator (45280) pumps `BEAST_POINTS_ADD` by its `amount`, and the
+/// beast-point cap includes it.
+#[test]
+fn instigator_raises_the_beast_point_cap() {
+    let (mut world, _rx) = world();
+    let instigator = skill(INSTIGATOR, 1);
+    let add = instigator
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            SkillEffect::StatModifier(m) if m.stat == crate::model::stats::Stat::BeastPointsAdd => {
+                Some(m.amount)
+            }
+            _ => None,
+        })
+        .expect("ModifyBeastPointsMax");
+    assert_eq!(add, 850.0);
+
+    class_points::calculate_max_beast_points(&mut world, PLAYER);
+    let before = class_points::points(&world, PLAYER).max_beast;
+    learn_skill(&mut world, PLAYER, &instigator);
+    crate::game_loop::stats::passive_skills::recompute_conditioned_passives(&mut world, PLAYER);
+    class_points::calculate_max_beast_points(&mut world, PLAYER);
+    assert_eq!(class_points::points(&world, PLAYER).max_beast, before + 850);
+}
+
+/// Dark Assassin Transformation (1801) is refused while the Pirate
+/// transformation (1800) is on.
+#[test]
+fn not_affected_by_skill_refuses_while_the_buff_is_on() {
+    let (mut world, _rx) = world();
+    let dark = skill(DARK_ASSASSIN_TRANSFORMATION, 1);
+    assert!(
+        dark.conditions
+            .contains(&SkillCondition::NotAffectedBySkill {
+                skill_id: PIRATE_TRANSFORMATION,
+                skill_level: -1,
+            })
+    );
+    let cond = [SkillCondition::NotAffectedBySkill {
+        skill_id: PIRATE_TRANSFORMATION,
+        skill_level: -1,
+    }];
+    assert!(check_for_test(&world, PLAYER, PLAYER, &cond));
+    give_flag_buff(&mut world, PLAYER, PIRATE_TRANSFORMATION, 0);
+    assert!(!check_for_test(&world, PLAYER, PLAYER, &cond));
+
+    // With a level, a lower level of the buff still passes.
+    let leveled = [SkillCondition::NotAffectedBySkill {
+        skill_id: PIRATE_TRANSFORMATION,
+        skill_level: 2,
+    }];
+    assert!(check_for_test(&world, PLAYER, PLAYER, &leveled));
+}
+
+#[test]
+fn has_vitality_points_needs_the_amount() {
+    let (mut world, _rx) = world();
+    let cond = [SkillCondition::HasVitalityPoints { amount: 1 }];
+    crate::game_loop::character::vitality::set_vitality_points(&mut world, PLAYER, 0, true);
+    assert!(!check_for_test(&world, PLAYER, PLAYER, &cond));
+    crate::game_loop::character::vitality::set_vitality_points(&mut world, PLAYER, 100, true);
+    assert!(check_for_test(&world, PLAYER, PLAYER, &cond));
+}
+
+/// `PET`: the caster's pet, or a refusal when there is none.
+#[test]
+fn pet_target_type_aims_at_the_pet() {
+    let (mut world, _rx) = world();
+    let mut potion = skill(49502, 1);
+    assert_eq!(potion.target_type, TargetType::Pet);
+    potion.cast_range = -1;
+    let player = world
+        .objects
+        .get_component::<Player>(&PLAYER)
+        .unwrap()
+        .clone();
+    let at = pos(&world, PLAYER);
+    assert_eq!(
+        resolve_cast_target(&world, &player, &at, None, &potion, false, false),
+        Err(sm_ids::INVALID_TARGET)
+    );
+
+    let (npc, extra) = model::npc::Npc::for_test(7001, 40001, 10, 0, 0, 5000, 30);
+    world.objects.spawn(7001, (npc, extra));
+    world.objects.add_components(
+        &PLAYER,
+        crate::model::components::summons::SummonRef {
+            pet: Some(7001),
+            servitor: None,
+        },
+    );
+    assert_eq!(
+        resolve_cast_target(&world, &player, &at, None, &potion, false, false),
+        Ok(7001)
+    );
+}
+
+/// `TARGET_OR_SELF` (Remove 47247): a friendly selection is taken, and a
+/// hostile one or none falls back to the caster unless forced.
+#[test]
+fn target_or_self_falls_back_to_the_caster() {
+    let (mut world, mut rx) = world();
+    let _other = ingame_caster(&mut world, 2, OTHER, 100, 0);
+    let remove = skill(REMOVE, 1);
+    assert_eq!(remove.target_type, TargetType::TargetOrSelf);
+    let player = world
+        .objects
+        .get_component::<Player>(&PLAYER)
+        .unwrap()
+        .clone();
+    let at = pos(&world, PLAYER);
+    let resolve = |world: &World, target: Option<i32>, ctrl: bool| {
+        resolve_cast_target(world, &player, &at, target, &remove, ctrl, false)
+    };
+
+    assert_eq!(resolve(&world, None, false), Ok(PLAYER));
+    assert_eq!(resolve(&world, Some(OTHER), false), Ok(OTHER));
+
+    spawn_targeted_monster(&mut world, &mut rx, 7002, 50);
+    assert_eq!(resolve(&world, Some(7002), false), Ok(PLAYER));
+    assert_eq!(resolve(&world, Some(7002), true), Ok(7002));
+}

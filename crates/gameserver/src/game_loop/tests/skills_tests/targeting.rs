@@ -639,14 +639,11 @@ fn queued_far_retarget_with_real_datapack_timings() {
     );
 }
 
-/// G19 `TargetType::EnemyNot` — the "any friendly selected target" gate
-/// `targethandlers/EnemyNot.java` backs (34 instances, 4 learnable, including
-/// "Restore Life" itself), found unmodeled while testing `HealPercent`: it
-/// fell through to `Other`, and `use_magic_on` silently no-ops on that (no
-/// packet, no cast). Restore Life (1258, real dist data, level 1 heals 15%
-/// of max HP) now lands on a friendly player.
+/// Restore Life (1258, real dist data, level 1 heals 15% of max HP) lands
+/// on a friendly player. It was `ENEMY_NOT` through Salvation; Essence made
+/// it `TARGET_OR_SELF`, which takes a friendly selection the same way.
 #[test]
-fn enemy_not_targets_a_friendly_player() {
+fn restore_life_targets_a_friendly_player() {
     let (mut world, ..) = test_world();
     world.data = dist::game_data_owned();
 
@@ -710,11 +707,10 @@ fn enemy_not_targets_a_friendly_player() {
     );
 }
 
-/// The other half of `TargetType::EnemyNot`: the exact inverse of `Enemy`'s
-/// gate, so a hostile target is refused outright (no ctrl/force-use override,
-/// unlike `Enemy`).
+/// Essence made Restore Life (1258) `TARGET_OR_SELF`: a hostile selection
+/// is not refused, the heal falls back onto the caster (`TargetOrSelf.java`).
 #[test]
-fn enemy_not_refuses_a_hostile_target() {
+fn restore_life_on_a_hostile_target_heals_the_caster() {
     let (mut world, ..) = test_world();
     world.data = dist::game_data_owned();
 
@@ -750,8 +746,12 @@ fn enemy_not_refuses_a_hostile_target() {
     handle_action(&mut world, 1, &action_body(npc_oid, 0));
     drain(&mut a_rx);
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1258, false));
-    assert!(
-        !world.objects.has_component::<Casting>(&5411),
-        "refused: no cast against a hostile target"
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Casting>(&5411)
+            .map(|c| c.0.target_object_id),
+        Some(5411),
+        "the cast falls back onto the caster"
     );
 }

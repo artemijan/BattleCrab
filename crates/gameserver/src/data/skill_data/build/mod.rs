@@ -170,7 +170,7 @@ pub(crate) fn build_skill(
             Some("RANGE_SORT_BY_HP") => skill::target::AffectScope::RangeSortByHp,
             Some("SUMMON_EXCEPT_MASTER") => skill::target::AffectScope::SummonExceptMaster,
             Some("STATIC_OBJECT_SCOPE") => skill::target::AffectScope::StaticObject,
-            Some("BALAKAS_SCOPE") => skill::target::AffectScope::Balakas,
+            Some("VALAKAS_SCOPE") => skill::target::AffectScope::Valakas,
             Some("WYVERN_SCOPE") => skill::target::AffectScope::Wyvern,
             Some("SINGLE") | Some("NONE") | None => skill::target::AffectScope::Single,
             other => {
@@ -405,6 +405,8 @@ pub(super) fn target_type_from_name(raw: &str) -> Option<skill::target::TargetTy
         "OTHERS" => skill::target::TargetType::Others,
         "SUMMON" => skill::target::TargetType::Summon,
         "OWNER_PET" => skill::target::TargetType::OwnerPet,
+        "PET" => skill::target::TargetType::Pet,
+        "TARGET_OR_SELF" => skill::target::TargetType::TargetOrSelf,
         "HOLYTHING" => skill::target::TargetType::HolyThing,
         "ARTILLERY" => skill::target::TargetType::Artillery,
         "ADVANCE_BASE" => skill::target::TargetType::AdvanceBase,
