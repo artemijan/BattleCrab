@@ -668,9 +668,7 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     `removeSkill` of the original runs that passive's own `onExit`, which
     restores 430 at 88638's level (1) and drops 88638, so an Orc ends up
     with Master of Combat 1. Ported as written.
-  - Left: the acquire packets' id mapping (the enchant ones came with the
-    star enchant) and the skill tree's
-    replaced-skill lookups, the >2000 s continuous-effect carry-over in
+  - Left: the >2000 s continuous-effect carry-over in
     `add/removeReplacedSkill`, `Skill.applyEffects`' buff-id swap, pets.
 - Done (`TriggerSkillBySkill`, `TriggerSkillBySkillDamage`): both ride
   the existing listener passes. `BySkill` hears the finished cast with the
@@ -1110,6 +1108,23 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     are not modelled: no arrow, bolt or orb on this dist carries an item
     skill, so the list is empty. `BowCrossRodListener`'s left-hand clear on
     a bow's unequip has nothing to clear once ammunition is never worn.
+- Done (replaced skills in the skill trees and the acquire packets):
+  - The tree reads a swapped-out skill through its replacement, as Java's
+    `getKnownSkill(getReplacementSkill(id))` does. `getAvailableSkills`
+    offers the next level by the replacement's level, and unlearns the
+    replaced originals' `removeSkill`s. `getAvailableAutoGetSkills` does
+    the same when rewarding skills. A removed skill is looked up through
+    `getOriginalSkill`.
+  - `AcquireSkillList` writes the replacement's id, and its "new" byte
+    checks the replacement. `SkillList` writes `getOriginalSkill` of each
+    book id.
+  - `RequestAcquireSkill` learns the original's tree entry under the
+    replacement id. It refuses a skill `SkillData` does not hold (Java's
+    null-skill check).
+  - `RequestAcquireSkillInfo` now answers the CLASS type with
+    `ExAcquireSkillInfo` (0xFE:0xFF): the original's entry, written under
+    the replacement id, with the known skills the learn removes. The
+    required items are flattened, as they are in `AcquireSkillList`.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

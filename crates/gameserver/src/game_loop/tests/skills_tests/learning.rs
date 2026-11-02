@@ -302,6 +302,7 @@ fn skill_acquire_gates_send_system_messages() {
         .data
         .skill_trees
         .insert_for_test(0, skill_learn(1002, 1, "Too Pricey", 1, 100));
+    load_skills(&mut world, &[1001, 1002]);
 
     handle_request_acquire_skill(
         &mut world,
@@ -349,6 +350,7 @@ fn skill_acquire_requires_and_consumes_the_book() {
             ..skill_learn(1003, 1, "Book Gated", 1, 100)
         },
     );
+    load_skills(&mut world, &[1003]);
     drain(&mut rx);
 
     // No book in the bag → `YOU_DO_NOT_HAVE_ENOUGH_ITEMS_TO_LEARN_THIS_SKILL`,
@@ -449,6 +451,7 @@ fn acquire_skill_list_carries_the_required_book() {
     let pkt = crate::network::enter_world::acquire_skill_list(
         view.p,
         skills,
+        None,
         &world.data,
         world.cfg.character.maximum_player_level,
     );
@@ -501,6 +504,7 @@ fn divine_inspiration_book_waiver_also_waives_sp() {
             ..skill_learn(1003, 1, "Book Gated", 1, 100)
         },
     );
+    load_skills(&mut world, &[DIVINE_INSPIRATION_SKILL_ID, 1003]);
     drain(&mut rx);
 
     handle_request_acquire_skill(
@@ -540,4 +544,132 @@ fn divine_inspiration_book_waiver_also_waives_sp() {
         vec![server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ITEMS_TO_LEARN_THIS_SKILL],
         "the waiver is keyed to skill 1405 alone"
     );
+}
+
+/// `RequestAcquireSkill` refuses a skill `SkillData` does not hold (Java's
+/// null-skill check), so the fixtures load each one they learn.
+fn load_skills(world: &mut World, ids: &[i32]) {
+    for &id in ids {
+        world.data.skill_data.insert_for_test(Skill {
+            id,
+            level: 1,
+            ..Default::default()
+        });
+    }
+}
+
+/// A `ReplaceSkillBySkill` swap (Java `addReplacedSkill`) leaves the original
+/// out of the book and the replacement in. Install one: tree skill 1003 is
+/// learned at level 1 and replaced by 2003.
+fn replaced_learner(world: &mut World) {
+    use crate::model::components::skills::ReplacedSkills;
+    world.objects.get_component_mut::<Player>(&3001).unwrap().sp = 500;
+    for level in 1..=2 {
+        world
+            .data
+            .skill_trees
+            .insert_for_test(0, skill_learn(1003, level, "Swapped", 1, 100));
+        for id in [1003, 2003] {
+            world.data.skill_data.insert_for_test(Skill {
+                id,
+                level,
+                ..Default::default()
+            });
+        }
+    }
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&3001)
+        .unwrap()
+        .0
+        .insert(2003, 1);
+    let mut r = ReplacedSkills::default();
+    r.replaced.insert(1003, 2003);
+    r.original.insert(2003, 1003);
+    world.objects.add_components(&3001, r);
+}
+
+/// `getAvailableSkills` measures a replaced skill by its replacement
+/// (`getKnownSkill(getReplacementSkill(id))`), so the next level is offered,
+/// and `AcquireSkillList` names it by the replacement id — not new, since the
+/// replacement is known.
+#[test]
+fn a_replaced_skill_offers_its_next_level_under_the_replacement_id() {
+    use crate::model::components::skills::ReplacedSkills;
+    let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
+    let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    replaced_learner(&mut world);
+
+    let view = model::PlayerView::of_world(&world, 3001).expect("view");
+    let pkt = crate::network::enter_world::acquire_skill_list(
+        view.p,
+        world.objects.get_component::<SkillBook>(&3001).unwrap(),
+        world.objects.get_component::<ReplacedSkills>(&3001),
+        &world.data,
+        world.cfg.character.maximum_player_level,
+    );
+
+    assert_eq!(i16::from_le_bytes([pkt[1], pkt[2]]), 1, "one entry");
+    assert_eq!(i32::from_le_bytes(pkt[3..7].try_into().unwrap()), 2003);
+    assert_eq!(i32::from_le_bytes(pkt[7..11].try_into().unwrap()), 2);
+    assert_eq!(pkt[21], 0, "the replacement is known, so it is not new");
+}
+
+/// `RequestAcquireSkill` on the replacement id learns the original's tree
+/// entry and levels the replacement in the book; the original stays out.
+#[test]
+fn learning_a_replaced_skill_levels_the_replacement() {
+    let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    replaced_learner(&mut world);
+    drain(&mut rx);
+
+    handle_request_acquire_skill(
+        &mut world,
+        1,
+        &acquire_skill_body(2003, 2, cp::combat::RequestAcquireSkill::CLASS),
+    );
+
+    let book = world.objects.get_component::<SkillBook>(&3001).unwrap();
+    assert_eq!(book.0.get(&2003), Some(&2));
+    assert!(
+        !book.0.contains_key(&1003),
+        "the original stays swapped out"
+    );
+    assert_eq!(
+        world.objects.get_component::<Player>(&3001).unwrap().sp,
+        400
+    );
+}
+
+/// `RequestAcquireSkillInfo` (CLASS) answers `ExAcquireSkillInfo` for the
+/// original's tree entry, written under the replacement id.
+#[test]
+fn class_skill_info_names_the_replacement() {
+    let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    replaced_learner(&mut world);
+    drain(&mut rx);
+
+    crate::game_loop::skills::handle_request_class_skill_info(&world, 1, 2003, 2);
+
+    let pkts = drain(&mut rx);
+    let pkt = pkts
+        .iter()
+        .find(|p| {
+            p[0] == 0xFE
+                && i16::from_le_bytes([p[1], p[2]])
+                    == server_packets::opcodes::EX_ACQUIRE_SKILL_INFO
+        })
+        .expect("ExAcquireSkillInfo");
+    // id, level, sp, h minLevel, h dualClassLevel, d items, d removes.
+    assert_eq!(i32::from_le_bytes(pkt[3..7].try_into().unwrap()), 2003);
+    assert_eq!(i32::from_le_bytes(pkt[7..11].try_into().unwrap()), 2);
+    assert_eq!(i64::from_le_bytes(pkt[11..19].try_into().unwrap()), 100);
+    assert_eq!(i16::from_le_bytes([pkt[19], pkt[20]]), 1);
+    assert_eq!(pkt.len(), 31, "no items, no removes");
+
+    // An id/level with no tree entry gets no answer.
+    crate::game_loop::skills::handle_request_class_skill_info(&world, 1, 2003, 3);
+    assert!(drain(&mut rx).is_empty());
 }

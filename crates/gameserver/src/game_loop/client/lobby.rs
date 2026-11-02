@@ -624,6 +624,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
             bundle.player.class_id,
             bundle.player.level,
             &bundle.skills.0,
+            None,
             bundle.player.is_gm(&world.data),
         );
         for &(id, lvl) in &granted {
@@ -739,6 +740,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     session.send(ew::acquire_skill_list(
         player,
         &bundle.skills,
+        None,
         data,
         world.cfg.character.maximum_player_level,
     ));

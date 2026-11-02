@@ -135,6 +135,38 @@ pub fn skill_cool_time(
     w.into_bytes()
 }
 
+/// Port of `serverpackets/ExAcquireSkillInfo` — the class-skill learn detail
+/// (`RequestAcquireSkillInfo`, CLASS): the id (Java's
+/// `getReplacementSkill(id)`), level, SP, minimum level, dual-class level,
+/// the required items, and the known skills the learn removes.
+pub fn ex_acquire_skill_info(
+    skill_id: i32,
+    skill_level: i32,
+    sp_cost: i64,
+    min_level: i32,
+    dual_class_level: i32,
+    required_items: &[(i32, i64)],
+    removed: &[(i32, i32)],
+) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_ACQUIRE_SKILL_INFO);
+    w.write_i32(skill_id);
+    w.write_i32(skill_level);
+    w.write_i64(sp_cost);
+    w.write_i16(min_level as i16);
+    w.write_i16(dual_class_level as i16);
+    w.write_i32(required_items.len() as i32);
+    for &(item_id, count) in required_items {
+        w.write_i32(item_id);
+        w.write_i64(count);
+    }
+    w.write_i32(removed.len() as i32);
+    for &(id, level) in removed {
+        w.write_i32(id);
+        w.write_i32(level);
+    }
+    w.into_bytes()
+}
+
 /// Port of `serverpackets/AcquireSkillDone` — no body.
 pub fn acquire_skill_done() -> Vec<u8> {
     let mut w = PacketWriter::new();

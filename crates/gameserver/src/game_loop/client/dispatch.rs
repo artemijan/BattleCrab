@@ -163,19 +163,28 @@ pub(crate) fn on_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
         cop::REQUEST_MAGIC_SKILL_USE => handle_request_magic_skill_use(world, client_id, body),
         cop::REQUEST_ACQUIRE_SKILL => handle_request_acquire_skill(world, client_id, body),
         cop::REQUEST_ACQUIRE_SKILL_INFO => {
-            // `RequestAcquireSkillInfo` (ddd): only the PLEDGE branch is
-            // answered (the class flow works off the enter-world skill list).
+            // `RequestAcquireSkillInfo` (ddd): the CLASS and PLEDGE branches.
             // The SUBPLEDGE branch stays unanswered on purpose: squad skills
             // (`subPledgeSkillTree.xml`) need clan level 8+ and Knight's
             // Epaulettes (9910/9911), and the tree's own comment marks it
             // "Confirmed CT2.5" — no Interlude clan can reach it.
+            use crate::network::client_packets::combat::RequestAcquireSkill;
             let mut r = commons::network::PacketReader::new(body);
             if let (Some(id), Some(level), Some(kind)) = (r.read_i32(), r.read_i32(), r.read_i32())
-                && kind == crate::network::client_packets::combat::RequestAcquireSkill::PLEDGE
             {
-                crate::game_loop::clans::handle_request_pledge_skill_info(
-                    world, client_id, id, level,
-                );
+                match kind {
+                    RequestAcquireSkill::CLASS => {
+                        crate::game_loop::skills::handle_request_class_skill_info(
+                            world, client_id, id, level,
+                        )
+                    }
+                    RequestAcquireSkill::PLEDGE => {
+                        crate::game_loop::clans::handle_request_pledge_skill_info(
+                            world, client_id, id, level,
+                        );
+                    }
+                    _ => {}
+                }
             }
         }
         cop::ACTION => handle_action(world, client_id, body),

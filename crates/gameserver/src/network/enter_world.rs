@@ -249,7 +249,7 @@ pub fn skill_list(
         // "Consider skill replacements": a replacement is written as its
         // original, at the replacement's level, so the client keeps using the
         // original's id.
-        let skill_id = replaced.original.get(&book_id).copied().unwrap_or(book_id);
+        let skill_id = replaced.original_of(book_id);
         let skill = data.skill_data.get(skill_id, level);
         let passive = skill
             .is_some_and(|s| s.operate_type == crate::model::skill::target::OperateType::Passive);
@@ -442,6 +442,7 @@ pub fn ex_request_skill_enchant_confirm(
 pub fn acquire_skill_list(
     p: &Player,
     skills: &crate::model::components::skills::SkillBook,
+    replaced: Option<&crate::model::components::skills::ReplacedSkills>,
     data: &GameData,
     // `Config.PLAYER_MAXIMUM_LEVEL` (already `+ 1`).
     max_player_level: i32,
@@ -450,6 +451,7 @@ pub fn acquire_skill_list(
         class_id: p.class_id,
         level: p.level,
         known: &skills.0,
+        replaced,
     };
     let mut learnable = Vec::new();
     if p.transform_id == 0 {
@@ -465,12 +467,14 @@ pub fn acquire_skill_list(
     w.write_u8(0x90);
     w.write_i16(learnable.len() as i16);
     for s in &learnable {
-        w.write_i32(s.skill_id);
+        // "Consider skill replacements": the id the player casts.
+        let skill_id = replaced.map_or(s.skill_id, |r| r.replacement_of(s.skill_id));
+        w.write_i32(skill_id);
         w.write_i32(s.skill_level);
         w.write_i64(s.level_up_sp);
         w.write_u8(s.get_level as u8);
         w.write_u8(s.get_dual_class_level as u8);
-        w.write_u8(!skills.0.contains_key(&s.skill_id) as u8); // new skill
+        w.write_u8(!skills.0.contains_key(&skill_id) as u8); // new skill
         // `getRequiredItems()` — the books the client lists beside the skill.
         // Java writes them unconditionally here (unlike `AcquireSkillInfo`, which
         // drops Divine Inspiration's when `DivineInspirationSpBookNeeded` is

@@ -64,6 +64,33 @@ pub struct ReplacedSkills {
     pub original: HashMap<i32, i32>,
 }
 
+impl ReplacedSkills {
+    /// Java `Playable.getReplacementSkill`: follow the original →
+    /// replacement chain to its end, or the id itself.
+    pub fn replacement_of(&self, skill_id: i32) -> i32 {
+        Self::follow(&self.replaced, skill_id)
+    }
+
+    /// Java `Playable.getOriginalSkill`: follow the replacement → original
+    /// chain back to its start, or the id itself.
+    pub fn original_of(&self, skill_id: i32) -> i32 {
+        Self::follow(&self.original, skill_id)
+    }
+
+    fn follow(map: &HashMap<i32, i32>, skill_id: i32) -> i32 {
+        let mut id = skill_id;
+        // The chain is short; the bound only guards a data cycle Java would
+        // spin on.
+        for _ in 0..map.len() {
+            match map.get(&id) {
+                Some(&next) if next != id => id = next,
+                _ => break,
+            }
+        }
+        id
+    }
+}
+
 /// Augment **activation** skills — Java `Creature._triggerSkills`, a map keyed
 /// by the triggered skill's id (so re-adding the same skill replaces rather
 /// than stacks, and one option's removal takes exactly one entry).

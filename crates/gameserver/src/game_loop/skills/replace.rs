@@ -4,8 +4,11 @@
 //! original's id (`sendSkillList` writes it back) and every cast of that id is
 //! redirected to the replacement (`RequestMagicSkillUse`).
 //!
-//! Not ported yet: the acquire packets' id mapping, the skill tree's
-//! replaced-skill lookups, the continuous-effect carry-over in
+//! The skill trees and the acquire packets look through the swap too
+//! (`data::skill_tree::Learner`, `RequestAcquireSkill`, `AcquireSkillList`,
+//! `ExAcquireSkillInfo`).
+//!
+//! Not ported yet: the continuous-effect carry-over in
 //! `add/removeReplacedSkill`, `Skill.applyEffects`' buff-id swap, and pets.
 
 use crate::game_loop::admin::refresh_skill_list;
@@ -14,37 +17,22 @@ use crate::model::components::skills::{ReplacedSkills, SkillBook};
 use crate::model::skill::effects::SkillEffect;
 use crate::world::World;
 
-/// Java `Playable.getReplacementSkill`: follow the original → replacement
-/// chain to its end, or the id itself.
+/// [`ReplacedSkills::replacement_of`] for `object_id`, the id itself when
+/// nothing is replaced.
 pub(crate) fn replacement_skill(world: &World, object_id: i32, skill_id: i32) -> i32 {
-    follow(world, object_id, skill_id, |r| &r.replaced)
+    world
+        .objects
+        .get_component::<ReplacedSkills>(&object_id)
+        .map_or(skill_id, |r| r.replacement_of(skill_id))
 }
 
-/// Java `Playable.getOriginalSkill`: follow the replacement → original chain
-/// back to its start, or the id itself.
+/// [`ReplacedSkills::original_of`] for `object_id`, the id itself when
+/// nothing is replaced.
 pub(crate) fn original_skill(world: &World, object_id: i32, skill_id: i32) -> i32 {
-    follow(world, object_id, skill_id, |r| &r.original)
-}
-
-fn follow(
-    world: &World,
-    object_id: i32,
-    skill_id: i32,
-    map: impl Fn(&ReplacedSkills) -> &std::collections::HashMap<i32, i32>,
-) -> i32 {
-    let Some(r) = world.objects.get_component::<ReplacedSkills>(&object_id) else {
-        return skill_id;
-    };
-    let map = map(r);
-    let mut id = skill_id;
-    // The chain is short; the bound only guards a data cycle Java would spin on.
-    for _ in 0..map.len() {
-        match map.get(&id) {
-            Some(&next) if next != id => id = next,
-            _ => break,
-        }
-    }
-    id
+    world
+        .objects
+        .get_component::<ReplacedSkills>(&object_id)
+        .map_or(skill_id, |r| r.original_of(skill_id))
 }
 
 /// `canStart` / `canPump`'s shared half: a playable that is not transformed,

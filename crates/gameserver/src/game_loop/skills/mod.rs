@@ -132,6 +132,67 @@ pub(crate) fn handle_request_dispel(world: &mut World, client_id: u32, ex_body: 
 /// Port of `clientpackets/RequestAcquireSkill.runImpl`, `AcquireSkillType::CLASS`
 /// only (see the G6 plan's scope notes — every other type is silently
 /// ignored, same as Java ignores an out-of-state/unsupported request).
+/// `RequestAcquireSkillInfo`'s CLASS branch: the learn detail of the clicked
+/// skill, looked up under its original id (`ExAcquireSkillInfo`). Java skips
+/// the trainer check for this type.
+pub(crate) fn handle_request_class_skill_info(
+    world: &World,
+    client_id: u32,
+    skill_id: i32,
+    skill_level: i32,
+) {
+    if skill_id <= 0 || skill_level <= 0 {
+        return;
+    }
+    let Some(object_id) = world.player_oid(client_id) else {
+        return;
+    };
+    let original_id = replace::original_skill(world, object_id, skill_id);
+    if world
+        .data
+        .skill_data
+        .get(original_id, skill_level)
+        .is_none()
+    {
+        return;
+    }
+    let Some(class_id) = world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+        .map(|p| p.class_id)
+    else {
+        return;
+    };
+    let Some(learn) = world
+        .data
+        .skill_trees
+        .skill_learn(class_id, original_id, skill_level)
+    else {
+        return;
+    };
+    let book = world
+        .objects
+        .get_component::<crate::model::components::skills::SkillBook>(&object_id);
+    let removed: Vec<(i32, i32)> = learn
+        .remove_skills
+        .iter()
+        .filter_map(|&(id, _)| Some((id, *book?.0.get(&id)?)))
+        .collect();
+    send_to_client(
+        world,
+        client_id,
+        server_packets::ex_acquire_skill_info(
+            replace::replacement_skill(world, object_id, learn.skill_id),
+            learn.skill_level,
+            learn.level_up_sp,
+            learn.get_level,
+            learn.get_dual_class_level,
+            &learn.required_items,
+            &removed,
+        ),
+    );
+}
+
 pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::combat::RequestAcquireSkill::read(body) else {
         return;
@@ -157,13 +218,25 @@ pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, bo
         );
         return;
     }
+    // "Consider skill replacements": the player learns the id they cast, and
+    // the tree entry is the original's.
+    let skill_id = replace::replacement_skill(world, object_id, pkt.skill_id);
+    let original_id = replace::original_skill(world, object_id, pkt.skill_id);
+    if world
+        .data
+        .skill_data
+        .get(skill_id, pkt.skill_level)
+        .is_none()
+    {
+        return;
+    }
     // Java's hack check: class skills must be learned in order. Learning a
     // level already known is a silent refusal; skipping a level warns the
     // client and writes an audit record (punishment NONE).
     let prev_level = world
         .objects
         .get_component::<crate::model::components::skills::SkillBook>(&object_id)
-        .and_then(|b| b.0.get(&pkt.skill_id).copied())
+        .and_then(|b| b.0.get(&skill_id).copied())
         .unwrap_or(0);
     if prev_level == pkt.skill_level {
         return;
@@ -199,7 +272,7 @@ pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, bo
         world
             .data
             .skill_trees
-            .skill_learn(player.class_id, pkt.skill_id, pkt.skill_level)
+            .skill_learn(player.class_id, original_id, pkt.skill_level)
     else {
         return;
     };
@@ -228,8 +301,7 @@ pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, bo
         );
         return;
     }
-    let (skill_id, skill_level, mut level_up_sp) =
-        (learn.skill_id, learn.skill_level, learn.level_up_sp);
+    let (skill_level, mut level_up_sp) = (learn.skill_level, learn.level_up_sp);
     // Java's `<item id count/>` children (`SkillLearn.getRequiredItems`) — on
     // this dist only Divine Inspiration (1405) carries any, its four Ancient
     // Books. Cloned out of `world.data` so the consumption below can take
@@ -333,6 +405,9 @@ pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, bo
         cs.send(crate::network::enter_world::acquire_skill_list(
             v.p,
             skills,
+            world
+                .objects
+                .get_component::<crate::model::components::skills::ReplacedSkills>(&object_id),
             &world.data,
             world.cfg.character.maximum_player_level,
         ));

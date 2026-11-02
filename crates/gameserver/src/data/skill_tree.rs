@@ -54,16 +54,27 @@ pub struct Learner<'a> {
     pub level: i32,
     /// `player.getSkills()`: id → level.
     pub known: &'a HashMap<i32, i32>,
+    /// The `ReplaceSkillBySkill` swaps in force, if any.
+    pub replaced: Option<&'a crate::model::components::skills::ReplacedSkills>,
 }
 
 impl Learner<'_> {
     /// `oldSkill.getLevel() == skillLevel - 1`, or `skillLevel == 1` for an
-    /// unknown skill.
+    /// unknown skill. The known level is the replacement's
+    /// (`getKnownSkill(getReplacementSkill(id))`).
     fn is_next_level(&self, s: &SkillLearn) -> bool {
-        match self.known.get(&s.skill_id) {
+        match self.known.get(&self.replacement_of(s.skill_id)) {
             Some(&old) => old == s.skill_level - 1,
             None => s.skill_level == 1,
         }
+    }
+
+    fn replacement_of(&self, id: i32) -> i32 {
+        self.replaced.map_or(id, |r| r.replacement_of(id))
+    }
+
+    fn original_of(&self, id: i32) -> i32 {
+        self.replaced.map_or(id, |r| r.original_of(id))
     }
 }
 
@@ -572,11 +583,10 @@ impl SkillTreeData {
     /// complete-tree entry the learner's level reaches whose `skillLevel` is
     /// one past what they know (1 for an unknown skill), skipping autoGet and
     /// forgotten-scroll entries, the class's `<removeSkill>` ids, levels past
-    /// and the skill's highest loaded one. Ends with [`Self::drop_removed_by_known`].
+    /// and the skill's highest loaded one. Ends with [`Self::drop_removed_by_known`]
+    /// and the same unlearn over each replaced original's level-1 entry.
     ///
-    /// `max_skill_level` is `SkillData.getMaxLevel`. `hasReplacedSkill` has no
-    /// counterpart: only `ReplaceSkillBySkill` feeds it, and that effect is
-    /// not ported.
+    /// `max_skill_level` is `SkillData.getMaxLevel`.
     pub fn available_skills(
         &self,
         learner: &Learner,
@@ -593,7 +603,24 @@ impl SkillTreeData {
             .filter(|s| s.skill_level <= max_skill_level(s.skill_id))
             .filter(|s| learner.is_next_level(s))
             .collect();
-        self.drop_removed_by_known(class_id, learner.known, &mut out);
+        self.drop_removed_by_known(learner, &mut out);
+        // "Manage skill unlearn for player replaced skills."
+        if let Some(replaced) = learner.replaced {
+            let entries = self.complete_entries(class_id);
+            for &id in replaced.replaced.keys() {
+                let Some(learn) = entries
+                    .iter()
+                    .find(|s| s.skill_id == id && s.skill_level == 1)
+                else {
+                    continue;
+                };
+                for &(remove_id, _) in &learn.remove_skills {
+                    if let Some(i) = out.iter().position(|s| s.skill_id == remove_id) {
+                        out.remove(i);
+                    }
+                }
+            }
+        }
         out
     }
 
@@ -628,28 +655,25 @@ impl SkillTreeData {
         } else {
             Vec::new()
         };
-        self.drop_removed_by_known(class_id, learner.known, &mut out);
+        self.drop_removed_by_known(learner, &mut out);
         out
     }
 
     /// The "Manage skill unlearn" tail both selections share: a known skill
     /// whose class-tree entry (or, above level 1, its level-1 entry) lists
-    /// `<removeSkill>` ids takes the first offered entry of each id out.
-    fn drop_removed_by_known(
-        &self,
-        class_id: i32,
-        known: &HashMap<i32, i32>,
-        out: &mut Vec<&SkillLearn>,
-    ) {
-        let entries = self.complete_entries(class_id);
+    /// `<removeSkill>` ids takes the first offered entry of each id out. The
+    /// entry is looked up under the known skill's original id; Java's level-1
+    /// fallback uses the known id as it is.
+    fn drop_removed_by_known(&self, learner: &Learner, out: &mut Vec<&SkillLearn>) {
+        let entries = self.complete_entries(learner.class_id);
         let class_skill = |id: i32, level: i32| {
             entries
                 .iter()
                 .find(|s| s.skill_id == id && s.skill_level == level)
                 .copied()
         };
-        for (&id, &level) in known {
-            let Some(mut learn) = class_skill(id, level) else {
+        for (&id, &level) in learner.known {
+            let Some(mut learn) = class_skill(learner.original_of(id), level) else {
                 continue;
             };
             if learn.remove_skills.is_empty() {
@@ -1172,6 +1196,7 @@ mod tests {
             class_id: 0,
             level,
             known,
+            replaced: None,
         };
         let mut v: Vec<(i32, i32)> = data
             .available_skills(&learner, |_| 99)
@@ -1235,6 +1260,7 @@ mod tests {
             class_id: 0,
             level: 10,
             known: &HashMap::new(),
+            replaced: None,
         };
         let ids: Vec<i32> = data
             .available_skills(&learner, |id| if id == 5 { 0 } else { 99 })
@@ -1259,6 +1285,7 @@ mod tests {
                 class_id: 0,
                 level,
                 known,
+                replaced: None,
             };
             let mut v: Vec<(i32, i32)> = data
                 .next_available_skills(&learner, 86)

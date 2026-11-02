@@ -381,3 +381,4 @@ pub const EX_CLASS_CHANGE_UI_OPEN: i16 = 0x3B3;
 pub const EX_CLASS_CHANGE_FAIL: i16 = 0x3B4;
 /// `ExAcquireSkillResult` — a skill-acquire outcome with its message.
 pub const EX_ACQUIRE_SKILL_RESULT: i16 = 0x345;
+pub const EX_ACQUIRE_SKILL_INFO: i16 = 0xFF;

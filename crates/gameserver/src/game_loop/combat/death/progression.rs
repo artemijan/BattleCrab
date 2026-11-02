@@ -463,6 +463,7 @@ pub(crate) fn reward_skill_grants(
     class_id: i32,
     level: i32,
     known: &std::collections::HashMap<i32, i32>,
+    replaced: Option<&components::skills::ReplacedSkills>,
     is_gm: bool,
 ) -> Vec<(i32, i32)> {
     if cfg.auto_learn_skills {
@@ -477,10 +478,13 @@ pub(crate) fn reward_skill_grants(
     let mut granted = Vec::new();
     let mut seen: std::collections::HashMap<i32, i32> = std::collections::HashMap::new();
     for learn in data.skill_trees.auto_get_skills(class_id, level) {
+        // `getKnownSkill(getReplacementSkill(id))`: a swapped-out skill is
+        // measured by its replacement.
+        let held = replaced.map_or(learn.skill_id, |r| r.replacement_of(learn.skill_id));
         let cur = seen
             .get(&learn.skill_id)
             .copied()
-            .unwrap_or_else(|| known.get(&learn.skill_id).copied().unwrap_or(0));
+            .unwrap_or_else(|| known.get(&held).copied().unwrap_or(0));
         if learn.skill_level > cur {
             seen.insert(learn.skill_id, learn.skill_level);
             granted.push((learn.skill_id, learn.skill_level));
@@ -511,6 +515,9 @@ pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
         class_id,
         level,
         &known,
+        world
+            .objects
+            .get_component::<components::skills::ReplacedSkills>(&player_oid),
         is_gm,
     );
     // `giveAvailableSkills` skips a skill a `ReplaceSkillBySkill` has swapped
