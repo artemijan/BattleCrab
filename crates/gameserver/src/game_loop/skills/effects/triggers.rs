@@ -345,9 +345,9 @@ pub(crate) fn dual_range(
         range_skill
     };
     let picked = if adjust_level {
-        dual_range_level(world, id, skill.level, skill.sub_level)
+        skill_variant(world, id, skill.level, skill.sub_level)
     } else {
-        dual_range_level(world, id, level, 0)
+        skill_variant(world, id, level, 0)
     };
     let Some(picked) = picked else {
         return;
@@ -370,7 +370,7 @@ pub(crate) fn dual_range(
 /// `SkillData.getSkill(id, level, subLevel)` — `SkillHolder.getSkill` is the
 /// sub-level 0 form: that exact variant, else the skill's highest plain level
 /// when `level` is past it.
-fn dual_range_level(world: &World, id: i32, level: i32, sub_level: i32) -> Option<Skill> {
+fn skill_variant(world: &World, id: i32, level: i32, sub_level: i32) -> Option<Skill> {
     let data = &world.data.skill_data;
     if let Some(s) = data.get_enchanted(id, level, sub_level) {
         return Some(s.clone());
@@ -933,6 +933,13 @@ pub(super) fn call_skill(
     if skill.id == called.id && skill.level == called.level {
         return;
     }
+    cast_after_hit_time(world, effector, effected, called);
+}
+
+/// The tail `CallSkill` and `ComboSkill` share: a skill with a `hitTime` is
+/// shown (`MagicSkillUse`, unless it is disabled, which drops it) and
+/// `triggerCast` once that has played out; anything else is cast now.
+fn cast_after_hit_time(world: &mut World, effector: i32, effected: i32, called: Skill) {
     if called.hit_time > 0 {
         if crate::game_loop::skills::cast::is_skill_disabled(world, effector, &called) {
             return;
@@ -963,6 +970,94 @@ pub(super) fn call_skill(
         );
     } else {
         crate::game_loop::skills::cast::trigger_cast(world, effector, effected, called);
+    }
+}
+
+/// `ComboSkill.instant`.
+pub(crate) fn combo_skill(
+    world: &mut World,
+    effector: i32,
+    effected: i32,
+    skill: &Skill,
+    effect: &SkillEffect,
+) {
+    use crate::game_loop::abnormal::has_buff;
+    use crate::model::skill::effects::ComboMode;
+    let &SkillEffect::ComboSkill {
+        skill: (id, level, sub_level),
+        check,
+        check2,
+        mode,
+        chance,
+    } = effect
+    else {
+        return;
+    };
+    let ready = match mode {
+        ComboMode::Dual => has_buff(world, effected, check),
+        ComboMode::Triple => has_buff(world, effected, check) && has_buff(world, effected, check2),
+        ComboMode::Unchecked => true,
+    };
+    if !ready {
+        return;
+    }
+    // `>=`, unlike the other triggers' `>`.
+    if chance < 100 && world.roll(100) >= chance {
+        return;
+    }
+    let Some(called) = skill_variant(world, id, level, sub_level) else {
+        return;
+    };
+    // "Prevent infinite loop."
+    if skill.id == called.id && skill.level == called.level {
+        return;
+    }
+    cast_after_hit_time(world, effector, effected, called);
+}
+
+/// `TriggerSkill.instant`.
+pub(crate) fn trigger_skill(
+    world: &mut World,
+    effector: i32,
+    effected: i32,
+    skill: &Skill,
+    effect: &SkillEffect,
+) {
+    let &SkillEffect::TriggerSkill {
+        skill: (id, level),
+        target_type,
+        adjust_level,
+    } = effect
+    else {
+        return;
+    };
+    if !world.objects.has_component::<Player>(&effector) {
+        return;
+    }
+    let gate = if adjust_level {
+        skill_variant(world, id, skill.level, skill.sub_level)
+    } else {
+        skill_variant(world, id, level, 0)
+    };
+    let Some(gate) = gate else {
+        return;
+    };
+    if crate::game_loop::skills::cast::resolve_handler_target(
+        world,
+        effector,
+        effected,
+        target_type,
+        &gate,
+        false,
+    )
+    .is_none()
+    {
+        return;
+    }
+    // Java resolves the target and the adjusted level, then casts the plain
+    // `_skill.getSkill()` on the effected regardless.
+    if let Some(cast) = skill_variant(world, id, level, 0) {
+        crate::game_loop::skills::cast::trigger_cast(world, effector, effected, cast);
     }
 }
 

@@ -713,6 +713,12 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::TriggerSkillByDualRange { .. } => {
                 triggers::dual_range(world, caster_oid, target_oid, skill, effect)
             }
+            SkillEffect::ComboSkill { .. } => {
+                triggers::combo_skill(world, caster_oid, target_oid, skill, effect)
+            }
+            SkillEffect::TriggerSkill { .. } => {
+                triggers::trigger_skill(world, caster_oid, target_oid, skill, effect)
+            }
             SkillEffect::CallSkill {
                 skill_id,
                 skill_level,

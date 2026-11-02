@@ -130,6 +130,44 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                     .is_none_or(|v| v.eq_ignore_ascii_case("true")),
             }]
         }
+        "ComboSkill" | "TriggerSkill" => {
+            // `params.getInt("skillId")` has no default: a carrier without one
+            // fails to construct.
+            let Some(Ok(skill_id)) =
+                value_at(params, "skillId", level).map(|v| v.trim().parse::<i32>())
+            else {
+                return Some(Vec::new());
+            };
+            let skill_level = cx.int_param("skillLevel", 1);
+            if xml_name.as_str() == "ComboSkill" {
+                vec![skill::effects::SkillEffect::ComboSkill {
+                    skill: (skill_id, skill_level, cx.int_param("skillSubLevel", 0)),
+                    check: cx.int_param("targetCheckSkillId", 0),
+                    check2: cx.int_param("targetCheckSkillId2", 0),
+                    // `<mode>` is lifted out of the params into `cx.mode`, which
+                    // reads `"DIFF"` when absent — Java's `"DUAL"` default here.
+                    mode: match cx.mode.as_str() {
+                        "DUAL" | "DIFF" => skill::effects::ComboMode::Dual,
+                        "TRIPLE" => skill::effects::ComboMode::Triple,
+                        _ => skill::effects::ComboMode::Unchecked,
+                    },
+                    chance: cx.int_param("chance", 100),
+                }]
+            } else {
+                vec![skill::effects::SkillEffect::TriggerSkill {
+                    skill: (skill_id, skill_level),
+                    target_type: match value_at(params, "targetType", level) {
+                        None => skill::target::TargetType::Target,
+                        Some(raw) => match super::target_type_from_name(raw) {
+                            Some(t) => t,
+                            None => return Some(Vec::new()),
+                        },
+                    },
+                    adjust_level: value_at(params, "adjustLevel", level)
+                        .is_some_and(|v| v.eq_ignore_ascii_case("true")),
+                }]
+            }
+        }
         "TriggerSkillByAvoid" => {
             vec![skill::effects::SkillEffect::TriggerSkillByAvoid {
                 chance: cx.int_param("chance", 100),

@@ -444,6 +444,25 @@ pub enum SkillEffect {
         distance: i32,
         adjust_level: bool,
     },
+    /// `ComboSkill` — an instant that follows up with `skill` (id, level,
+    /// sub-level) on a target already under `check` (`DUAL`) or under both
+    /// `check` and `check2` (`TRIPLE`); any other `mode` checks nothing.
+    ComboSkill {
+        skill: (i32, i32, i32),
+        check: i32,
+        check2: i32,
+        mode: ComboMode,
+        chance: i32,
+    },
+    /// `TriggerSkill` — an instant that has the player `triggerCast` `skill`
+    /// on the effected. `target_type` and `adjust_level` only gate it: the
+    /// (adjusted) skill must exist and `target_type` must resolve to a
+    /// creature, yet Java casts the plain `skill` either way.
+    TriggerSkill {
+        skill: (i32, i32),
+        target_type: super::target::TargetType,
+        adjust_level: bool,
+    },
     /// `TriggerSkillByAvoid` — fires when the bearer dodges an auto-attack
     /// (`OnCreatureAttackAvoid`). The target handler runs from the bearer's
     /// side with the attacker as the selection, and the *attacker* casts.
@@ -1473,6 +1492,15 @@ pub struct DamageTrigger {
     /// `skillId` when set: a target already under one entry has it silently
     /// removed and gets the next.
     pub trigger_skills: Vec<(i32, i32)>,
+}
+
+/// `ComboSkill`'s `mode` string.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum ComboMode {
+    Dual,
+    Triple,
+    /// Any other string: the `switch` falls through with no check.
+    Unchecked,
 }
 
 /// Java `InstanceType`, as `attackerType` and `victimType` use it — `isType`

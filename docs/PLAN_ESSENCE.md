@@ -693,6 +693,13 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
   cast range is over 600. As in Java, the carrier's other effects never land.
   Left over: a queued or walk-to-cast handover keeps only the id, so it is
   dropped on replay; NPC carriers (Java aborts their cast) are not ported.
+- Done (`ComboSkill`, `TriggerSkill`): both instants. `ComboSkill` follows
+  up on a target under its check skill (`DUAL`) or both (`TRIPLE`; any other
+  mode checks nothing), rolls `>= chance`, and shares `CallSkill`'s
+  `hitTime` tail (shown, then cast once it has played out). `TriggerSkill`
+  (player effectors only) requires the possibly level-adjusted skill to exist
+  and its `targetType` to resolve, then casts the plain skill on the effected,
+  as Java does.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

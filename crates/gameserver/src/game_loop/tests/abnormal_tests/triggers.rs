@@ -1041,3 +1041,124 @@ fn dual_range_parses_from_the_dist() {
         }
     )));
 }
+
+// ---------------------------------------------------------------------------
+// `ComboSkill` / `TriggerSkill`
+// ---------------------------------------------------------------------------
+
+/// A caster and a monster, with 9440 the instant follow-up (no `hitTime`, so
+/// it lands at once) and 9441 a carrier holding `effect`.
+fn follow_up_world(effect: SkillEffect) -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
+    let (mut world, db, l) = cc2_world();
+    let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
+    add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
+    let mut follow_up = cc_skill(9440, SkillEffect::Root, "ROOT");
+    follow_up.hit_time = 0;
+    world.data.skill_data.insert_for_test(follow_up);
+    world
+        .data
+        .skill_data
+        .insert_for_test(cc_skill(9441, effect, "NONE"));
+    (world, db, l)
+}
+
+fn combo(mode: model::skill::effects::ComboMode) -> SkillEffect {
+    SkillEffect::ComboSkill {
+        skill: (9440, 1, 0),
+        check: ROOT_ID,
+        check2: STUN_ID,
+        mode,
+        chance: 100,
+    }
+}
+
+/// `DUAL` follows up only on a target already under the check skill.
+#[test]
+fn combo_dual_needs_the_check_skill_on_the_target() {
+    let (mut world, _db, _l) = follow_up_world(combo(model::skill::effects::ComboMode::Dual));
+    land(&mut world, 9441, NPC_OID);
+    assert!(!has_buff(&world, NPC_OID, 9440), "no check skill, no combo");
+    land(&mut world, ROOT_ID, NPC_OID);
+    land(&mut world, 9441, NPC_OID);
+    assert!(has_buff(&world, NPC_OID, 9440));
+}
+
+/// `TRIPLE` needs both check skills; one of the two is not enough.
+#[test]
+fn combo_triple_needs_both_check_skills() {
+    let (mut world, _db, _l) = follow_up_world(combo(model::skill::effects::ComboMode::Triple));
+    land(&mut world, ROOT_ID, NPC_OID);
+    land(&mut world, 9441, NPC_OID);
+    assert!(!has_buff(&world, NPC_OID, 9440), "one of two");
+    land(&mut world, STUN_ID, NPC_OID);
+    land(&mut world, 9441, NPC_OID);
+    assert!(has_buff(&world, NPC_OID, 9440));
+}
+
+/// `TriggerSkill` casts its skill on the effected even when its own
+/// `targetType` names someone else, and only for a player effector.
+#[test]
+fn trigger_skill_casts_on_the_effected() {
+    let (mut world, _db, _l) = follow_up_world(SkillEffect::TriggerSkill {
+        skill: (9440, 1),
+        target_type: TargetType::Self_,
+        adjust_level: false,
+    });
+    land(&mut world, 9441, NPC_OID);
+    assert!(has_buff(&world, NPC_OID, 9440));
+    assert!(!has_buff(&world, CASTER, 9440));
+
+    let (mut world, _db, _l) = follow_up_world(SkillEffect::TriggerSkill {
+        skill: (9440, 1),
+        target_type: TargetType::Target,
+        adjust_level: false,
+    });
+    let carrier = skill_by_id(&world, 9441, 1).unwrap();
+    effects::apply_skill_effects(&mut world, NPC_OID, CASTER, &carrier);
+    assert!(
+        !has_buff(&world, CASTER, 9440),
+        "an NPC effector fires nothing"
+    );
+}
+
+/// Both parse off the dist: Flame Piercing 47698's `TRIPLE` and
+/// 88408's 25 % `DUAL` link, and 47041's `ENEMY_ONLY` `TriggerSkill`.
+#[test]
+fn combo_and_trigger_skill_parse_from_the_dist() {
+    use model::skill::effects::ComboMode;
+    let skills = dist::skills();
+    let effects_of = |id: i32| {
+        skills
+            .get(id, 1)
+            .map(|s| s.effects.clone())
+            .unwrap_or_default()
+    };
+    assert!(effects_of(47698).iter().any(|e| matches!(
+        e,
+        SkillEffect::ComboSkill {
+            skill: (47647, 1, 0),
+            check: 47649,
+            check2: 47650,
+            mode: ComboMode::Triple,
+            chance: 100,
+        }
+    )));
+    assert!(effects_of(88408).iter().any(|e| matches!(
+        e,
+        SkillEffect::ComboSkill {
+            skill: (88494, 1, 0),
+            check: 88493,
+            mode: ComboMode::Dual,
+            chance: 25,
+            ..
+        }
+    )));
+    assert!(effects_of(47041).iter().any(|e| matches!(
+        e,
+        SkillEffect::TriggerSkill {
+            skill: (47043, 1),
+            target_type: TargetType::EnemyOnly,
+            adjust_level: false,
+        }
+    )));
+}
