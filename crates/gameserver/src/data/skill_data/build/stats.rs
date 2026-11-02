@@ -647,6 +647,25 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             param("amount").unwrap_or(0.0),
             None,
         )],
+        // `StatUp.pump`: `mergeAdd(STAT_<stat>, amount)` for each listed
+        // stat, whatever the `<mode>`; an unknown name fails `Stat.valueOf`.
+        "StatUp" => {
+            let names = value_at(params, "stat", level).unwrap_or("STR");
+            let stats = super::super::stat_up_stats(names);
+            let amount = param("amount").unwrap_or(0.0);
+            stats
+                .unwrap_or_default()
+                .into_iter()
+                .map(|stat| {
+                    cx.fixed_stat_mod(
+                        stat,
+                        crate::model::stats::StatModifierType::Diff,
+                        amount,
+                        None,
+                    )
+                })
+                .collect()
+        }
         "MpShield" => vec![cx.fixed_stat_mod(
             Stat::ManaShieldPercent,
             crate::model::stats::StatModifierType::Diff,

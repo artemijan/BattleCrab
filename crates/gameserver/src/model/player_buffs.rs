@@ -21,7 +21,7 @@ impl Player {
     pub fn apply_buff(
         &self,
         data: &GameData,
-        base: &BaseStats,
+        base: &mut BaseStats,
         mods: &mut StatModifiers,
         inventory: &Inventory,
         buffs: &mut Buffs,
@@ -36,6 +36,7 @@ impl Player {
                 apply_modifier(mods, effect);
             }
             buffs.0.push(buff);
+            base.refinalize(mods);
             self.recalculate_stats(data, base, mods, inventory, speeds, combat);
             return true;
         }
@@ -94,7 +95,7 @@ impl Player {
     pub fn remove_buff(
         &self,
         data: &GameData,
-        base: &BaseStats,
+        base: &mut BaseStats,
         mods: &mut StatModifiers,
         inventory: &Inventory,
         buffs: &mut Buffs,
@@ -113,7 +114,7 @@ impl Player {
     pub fn rebuild_modifiers(
         &self,
         data: &GameData,
-        base: &BaseStats,
+        base: &mut BaseStats,
         mods: &mut StatModifiers,
         inventory: &Inventory,
         buffs: &Buffs,
@@ -129,6 +130,7 @@ impl Player {
                 apply_modifier(mods, effect);
             }
         }
+        base.refinalize(mods);
         self.recalculate_stats(data, base, mods, inventory, speeds, combat);
     }
 }

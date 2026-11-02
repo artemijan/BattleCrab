@@ -688,3 +688,100 @@ fn master_of_combat_three_falls_back_to_level_one() {
     assert_eq!(book_level(&world, PLAYER, 430), Some(1));
     assert_eq!(book_level(&world, PLAYER, 88638), None);
 }
+
+fn base_of(world: &World, oid: i32) -> model::components::stats::BaseStats {
+    *world
+        .objects
+        .get_component::<model::components::stats::BaseStats>(&oid)
+        .unwrap()
+}
+
+/// `StatUp` parses one stat or a `,` list onto the `STAT_*` stats, as a flat
+/// add whatever its `<mode>`.
+#[test]
+fn stat_up_parses_onto_the_base_stats() {
+    use model::stats::Stat;
+    let added = |s: &Skill| -> Vec<(Stat, f64)> {
+        s.effects
+            .iter()
+            .filter_map(|e| match e {
+                SkillEffect::StatModifier(m)
+                    if m.mode == model::stats::StatModifierType::Diff
+                        && matches!(
+                            m.stat,
+                            Stat::StatStr
+                                | Stat::StatDex
+                                | Stat::StatCon
+                                | Stat::StatInt
+                                | Stat::StatWit
+                                | Stat::StatMen
+                        ) =>
+                {
+                    Some((m.stat, m.amount))
+                }
+                _ => None,
+            })
+            .collect()
+    };
+    // Gludio Territory Benefaction 848: STR +1 and INT +1.
+    assert_eq!(
+        added(&skill(848, 1)),
+        vec![(Stat::StatStr, 1.0), (Stat::StatInt, 1.0)]
+    );
+    // Blessing of Light 48933: all six +1 from one effect (besides its other
+    // stats).
+    assert_eq!(
+        added(&skill(48933, 1)),
+        [
+            Stat::StatStr,
+            Stat::StatInt,
+            Stat::StatDex,
+            Stat::StatWit,
+            Stat::StatCon,
+            Stat::StatMen,
+        ]
+        .map(|s| (s, 1.0))
+        .to_vec()
+    );
+}
+
+/// A `StatUp` buff moves the finalized base stats — and what they feed — and
+/// they fall back when it ends.
+#[test]
+fn stat_up_buff_raises_the_base_stats_while_it_is_on() {
+    let (mut world, _rx) = world();
+    let blessing = skill(48933, 1);
+    world.data.skill_data.insert_for_test(blessing.clone());
+    let before = base_of(&world, PLAYER);
+    let p_atk = |w: &World| {
+        w.objects
+            .get_component::<model::components::stats::CombatStats>(&PLAYER)
+            .unwrap()
+            .p_atk
+    };
+    let atk_before = p_atk(&world);
+
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &blessing);
+    let during = base_of(&world, PLAYER);
+    assert_eq!(during.str_, before.str_ + 1);
+    assert_eq!(during.men, before.men + 1);
+    assert!(p_atk(&world) > atk_before, "STR feeds P. Atk");
+
+    crate::game_loop::skills::effects::expire_buffs_where(&mut world, PLAYER, |_, b| {
+        b.skill_id == 48933
+    });
+    assert_eq!(base_of(&world, PLAYER), before);
+    assert_eq!(p_atk(&world), atk_before);
+}
+
+/// `BaseStatFinalizer` validates to `1..=200`.
+#[test]
+fn base_stats_are_clamped_once_modified() {
+    use model::stats::Stat;
+    let mut mods = model::components::stats::StatModifiers::default();
+    mods.add.insert(Stat::StatStr, 500.0);
+    mods.add.insert(Stat::StatDex, -500.0);
+    let mut base = model::components::stats::BaseStats::composed([40, 30, 40, 20, 10, 20]);
+    base.refinalize(&mods);
+    assert_eq!((base.str_, base.dex, base.con), (200, 1, 40));
+}

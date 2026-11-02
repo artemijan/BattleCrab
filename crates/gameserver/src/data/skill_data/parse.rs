@@ -447,7 +447,7 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
 ///   exact skill ids: someone can hit it in game today.
 /// * **Off-chronicle** — everything else, and it is the bulk. The dist's
 ///   `skills/*.xml` is shared with far later chronicles and carries Territory
-///   War / Gracia / Freya content (`StatUp`, `SummonAgathion`, `ExpModify`, …)
+///   War / Gracia / Freya content (`SummonAgathion`, …)
 ///   that no Interlude tree references. Ignoring those is a *decision*, so the
 ///   line is an `info!` — porting them would grow the port without changing
 ///   anything a player can reach.

@@ -403,29 +403,31 @@ pub struct SkillGaps {
 /// is the property the census was built for; what changes is only that the
 /// running server can now tell a decision from an unrecorded gap.
 pub const RECORDED_OUT_OF_SCOPE: &[(i32, &str)] = &[
-    // `StatUp` — the nine "<Town> Territory Benefaction" skills, i.e.
-    // Territory War content, which this chronicle has none of.
-    (848, "StatUp: Gludio Territory Benefaction (Territory War)"),
-    (849, "StatUp: Dion Territory Benefaction (Territory War)"),
-    (850, "StatUp: Giran Territory Benefaction (Territory War)"),
-    (851, "StatUp: Oren Territory Benefaction (Territory War)"),
-    (852, "StatUp: Aden Territory Benefaction (Territory War)"),
-    (
-        853,
-        "StatUp: Innadril Territory Benefaction (Territory War)",
-    ),
-    (854, "StatUp: Goddard Territory Benefaction (Territory War)"),
-    (855, "StatUp: Rune Territory Benefaction (Territory War)"),
-    (
-        856,
-        "StatUp: Schuttgart Territory Benefaction (Territory War)",
-    ),
     // `OpSweeper` — Sweeper (42), deliberate: Java's cast condition re-runs
     // the whole per-corpse sweep that `effects::sweep` already does at apply
     // time, with the right per-corpse messages. Gating the cast on it too
     // would double every one of them.
     (42, "OpSweeper: Sweeper — enforced at apply time instead"),
 ];
+
+/// `StatUp`'s `<stat>`: one name or a `,` list, each Java's
+/// `Stat.valueOf("STAT_" + name)`. `None` for a name that would throw, which
+/// fails the effect.
+pub(crate) fn stat_up_stats(names: &str) -> Option<Vec<crate::model::stats::Stat>> {
+    use crate::model::stats::Stat;
+    names
+        .split(',')
+        .map(|n| match n {
+            "STR" => Some(Stat::StatStr),
+            "DEX" => Some(Stat::StatDex),
+            "CON" => Some(Stat::StatCon),
+            "INT" => Some(Stat::StatInt),
+            "WIT" => Some(Stat::StatWit),
+            "MEN" => Some(Stat::StatMen),
+            _ => None,
+        })
+        .collect()
+}
 
 /// The recorded reason skill `id` is out of scope, if it is on
 /// [`RECORDED_OUT_OF_SCOPE`]. A linear scan over ten entries, called once per

@@ -556,6 +556,16 @@ pub enum Stat {
     DefenceIgnoreRemovalAdd,
     ShieldDefenceIgnoreRemoval,
     ShieldDefenceIgnoreRemovalAdd,
+    /// Java `STAT_STR` … `STAT_MEN` (`BaseStatFinalizer`): the `StatUp`
+    /// modifiers on the six base stats, folded by [`BaseStats::refinalize`].
+    ///
+    /// [`BaseStats::refinalize`]: crate::model::components::stats::BaseStats::refinalize
+    StatStr,
+    StatDex,
+    StatCon,
+    StatInt,
+    StatWit,
+    StatMen,
 }
 
 /// Java `AttributeType` minus `NONE` (represented as `Option<Element>`): the

@@ -715,6 +715,17 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
   checked on every change (keeping Java's typo that loops the affected list).
   `TriggerSkillByMaxHp` (one carrier, Grand Khavatari 45409) is still open for
   the same reason: Java checks it once, 100 ms after the passive starts.
+- Done (`StatUp`): 908 skill and 50 augment-option effects add flat
+  `STAT_STR` … `STAT_MEN` (one stat or a `,` list, `<mode>` ignored as in Java).
+  `BaseStats` now keeps the composed values (template, hennas, armor sets),
+  and its public fields are the `BaseStatFinalizer` result, `mul × base +
+  add` validated to 1..200. That result is re-derived on every modifier
+  rebuild (`apply_buff` / `remove_buff` / `rebuild_modifiers`) and on every
+  recompose, so every consumer (P.Atk, HP, regen, cast speed, `UserInfo`)
+  reads the buffed values. With no `STAT_*` modifier the composed values
+  stand unclamped. The Territory Benefaction skills leave the out-of-scope
+  list. Still not ported: `ExSetStatusBonus` stat points (E9), and a class
+  change does not recompose the template part (pre-existing).
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

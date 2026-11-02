@@ -48,7 +48,7 @@ pub struct OptionEntry {
     pub id: i32,
     /// Stat contributions, already mapped to the port's stat vocabulary.
     /// Effect names the port doesn't model yet (`DefenceTrait`,
-    /// `DefenceAttribute`, `AttackTrait`, `StatUp`, …) are dropped here, the
+    /// `DefenceAttribute`, `AttackTrait`, …) are dropped here, the
     /// same way an unmapped skill effect is.
     pub effects: Vec<StatModifierEffect>,
     pub passive_skills: Vec<(i32, i32)>,
@@ -131,6 +131,8 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, OptionEntry>) {
     let mut effect_name: Option<String> = None;
     let mut amount: Option<f64> = None;
     let mut mode = StatModifierType::Diff;
+    // `StatUp`'s `<stat>` list (Java's default `STR`).
+    let mut stat_names: Option<String> = None;
     let mut text_target: Option<&'static str> = None;
 
     loop {
@@ -152,8 +154,10 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, OptionEntry>) {
                         effect_name = attr("name");
                         amount = None;
                         mode = StatModifierType::Diff;
+                        stat_names = None;
                     }
                     "amount" => text_target = Some("amount"),
+                    "stat" => text_target = Some("stat"),
                     "mode" => text_target = Some("mode"),
                     tag @ ("passive_skill" | "active_skill" | "attack_skill" | "magic_skill"
                     | "critical_skill") => {
@@ -185,6 +189,7 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, OptionEntry>) {
                 let value = t.into_inner().trim().to_string();
                 match text_target.take() {
                     Some("amount") => amount = value.parse().ok(),
+                    Some("stat") => stat_names = Some(value),
                     Some("mode") => {
                         mode = if value == "PER" {
                             StatModifierType::Per
@@ -197,6 +202,28 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, OptionEntry>) {
             }
             Ok(Event::End(e)) => match e.name().as_ref() {
                 "effect" => {
+                    let names = stat_names.take();
+                    if let (Some(o), Some("StatUp"), Some(amount)) =
+                        (current.as_mut(), effect_name.as_deref(), amount)
+                    {
+                        // `StatUp.pump` merges a flat add whatever the `<mode>`.
+                        for stat in crate::data::skill_data::stat_up_stats(
+                            names.as_deref().unwrap_or("STR"),
+                        )
+                        .unwrap_or_default()
+                        {
+                            o.effects.push(StatModifierEffect {
+                                stat,
+                                mode: StatModifierType::Diff,
+                                amount,
+                                armor_condition: 0,
+                                weapon_condition: 0,
+                                qualifier: None,
+                                two_handed: false,
+                                hp_percent: 0,
+                            });
+                        }
+                    }
                     if let (Some(o), Some(name), Some(amount)) =
                         (current.as_mut(), effect_name.take(), amount.take())
                         && let Some(stat) = crate::data::skill_data::stat_for_effect_name(&name)
@@ -261,5 +288,16 @@ mod tests {
             .filter(|o| !o.active_skills.is_empty() || !o.passive_skills.is_empty())
             .count();
         assert!(with_skills > 100, "skill options load: {with_skills}");
+    }
+
+    /// `StatUp` options (`o_f_75_1u_92`, STR +1) become a flat `STAT_STR` add.
+    #[test]
+    fn stat_up_options_add_to_the_base_stats() {
+        let data = OptionData::load_from(DIST);
+        let o = data.get(16377).expect("option 16377");
+        assert_eq!(o.effects.len(), 1);
+        assert_eq!(o.effects[0].stat, crate::model::stats::Stat::StatStr);
+        assert_eq!(o.effects[0].mode, StatModifierType::Diff);
+        assert_eq!(o.effects[0].amount, 1.0);
     }
 }

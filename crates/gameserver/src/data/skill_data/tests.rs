@@ -1559,12 +1559,10 @@ fn every_datapack_abnormal_visual_name_resolves() {
 fn the_recorded_out_of_scope_list_demotes_sweeper() {
     use super::is_recorded_decision;
 
-    let learnable = BTreeSet::from([42, 848, 4242]);
+    let learnable = BTreeSet::from([42, 4242]);
 
     // Sweeper alone: recorded, so `log_gaps` reports it at `info` with a reason.
     assert!(is_recorded_decision(&BTreeSet::from([42]), &learnable));
-    // Every `StatUp` carrier is recorded too (Territory War content).
-    assert!(is_recorded_decision(&BTreeSet::from([848]), &learnable));
     // An id nobody has decided about stays a warning.
     assert!(!is_recorded_decision(&BTreeSet::from([4242]), &learnable));
     // Mixed: one decided carrier must not excuse the undecided one.

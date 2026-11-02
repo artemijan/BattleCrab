@@ -102,7 +102,11 @@ pub(crate) fn compose_base_stats(world: &crate::world::World, oid: i32) -> Optio
         .unwrap_or_default();
     let hs = world.data.hennas.stat_sums(&slots);
     let sets = game_loop::items::armor_sets::set_stat_sums(world, oid);
-    Some(compose_base_stats_from(&t, &hs, &sets))
+    let mut base = compose_base_stats_from(&t, &hs, &sets);
+    if let Some(mods) = world.objects.get_component::<StatModifiers>(&oid) {
+        base.refinalize(mods);
+    }
+    Some(base)
 }
 
 /// [`compose_base_stats`]'s arithmetic, for the login path that has the three
@@ -116,14 +120,14 @@ pub(crate) fn compose_base_stats_from(
     hs: &crate::data::henna_data::HennaStatSums,
     sets: &crate::data::armor_set_data::ArmorSetStats,
 ) -> BaseStats {
-    BaseStats {
-        str_: t.base_str + hs.str_ + sets.str_ as i32,
-        dex: t.base_dex + hs.dex + sets.dex as i32,
-        con: t.base_con + hs.con + sets.con as i32,
-        int_: t.base_int + hs.int_ + sets.int_ as i32,
-        wit: t.base_wit + hs.wit + sets.wit as i32,
-        men: t.base_men + hs.men + sets.men as i32,
-    }
+    BaseStats::composed([
+        t.base_str + hs.str_ + sets.str_ as i32,
+        t.base_dex + hs.dex + sets.dex as i32,
+        t.base_con + hs.con + sets.con as i32,
+        t.base_int + hs.int_ + sets.int_ as i32,
+        t.base_wit + hs.wit + sets.wit as i32,
+        t.base_men + hs.men + sets.men as i32,
+    ])
 }
 
 /// Java `CreatureStat.mergeAdd`/`mergeMul`/`mergeMoveTypeValue`/
