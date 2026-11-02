@@ -90,14 +90,21 @@ pub(crate) fn check_skill_reuse(
 /// trivially short (`> 10` ms, like Java). Shared by `start_casting` and the
 /// `ItemSkills` item handler (immediate-effect items never enter
 /// `start_casting`).
-pub(crate) fn set_skill_reuse(world: &mut World, object_id: i32, skill: &Skill) {
+pub(crate) fn set_skill_reuse(world: &mut World, object_id: i32, skill: &Skill) -> i32 {
     // Java gates on the **computed** delay (`getReuseTime`), not the raw one,
     // so a −99 % Super Haste can take a skill under the 10 ms floor and out of
     // the cooldown map entirely.
     let mut reuse_delay =
         crate::game_loop::skills::effects::reuse_time_for(world, object_id, skill);
+    // Essence: under `TIME_DISTORTION` every cast waits 30 s longer, and Skill
+    // Mastery cannot cut that short.
+    let time_distortion =
+        crate::game_loop::abnormal::has_abnormal_type(world, object_id, "TIME_DISTORTION");
+    if time_distortion {
+        reuse_delay += 30_000;
+    }
     if reuse_delay <= 10 {
-        return;
+        return reuse_delay;
     }
     // `Formulas.calcSkillMastery` — Skill Mastery (330 STR / 331 INT) and
     // Focus Skill Mastery (334, the rate multiplier). On a proc the cooldown
@@ -107,7 +114,7 @@ pub(crate) fn set_skill_reuse(world: &mut World, object_id: i32, skill: &Skill) 
     // one cast from an **item** (`getReferenceItemId() != 0`) and anything that
     // is not `operateType A1` are never mastered — so it fires on ordinary
     // active skills only, not on toggles, buffs (A2) or potions.
-    if reuse_delay > 10
+    if !time_distortion
         && skill.magic_type != 2
         && skill.item_consume_id == 0
         // `OperateType::Active` collapses A1 and A2, and `is_continuous` is
@@ -139,6 +146,7 @@ pub(crate) fn set_skill_reuse(world: &mut World, object_id: i32, skill: &Skill) 
             },
         );
     }
+    reuse_delay
 }
 
 /// The live `_reuseTimeStampsSkills` entry — Java `hasSkillReuse`.

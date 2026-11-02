@@ -18,6 +18,7 @@ use tracing::warn;
 
 use crate::data::GameData;
 use crate::db::ItemRow;
+use crate::game_loop::abnormal::has_abnormal_type;
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::character::inventory;
 use crate::game_loop::character::sit_stand::is_sitting;
@@ -27,7 +28,7 @@ use crate::game_loop::items::item_mana;
 use crate::game_loop::stats::passive_skills::refresh_conditioned_passives;
 use crate::model::components::commerce::{EnchantRequest, Trade};
 use crate::model::components::player::FishingSession;
-use crate::model::components::skills::{Buffs, OptionSkills, SkillBook};
+use crate::model::components::skills::{OptionSkills, SkillBook};
 use crate::model::inventory::{Inventory, ItemChange, ItemInstance};
 use crate::network::server_packets::{self as sp, sm_ids};
 use crate::world::World;
@@ -366,13 +367,6 @@ fn read_item_ensoul(body: &[u8]) -> Option<(i32, i32, Option<Vec<Option<EnsoulEn
         );
     }
     Some((item_oid, last_type, Some(entries)))
-}
-
-fn has_abnormal_type(world: &World, object_id: i32, abnormal_type: &str) -> bool {
-    world
-        .objects
-        .get_component::<Buffs>(&object_id)
-        .is_some_and(|b| b.0.iter().any(|x| x.abnormal_type == abnormal_type))
 }
 
 /// `RequestItemEnsoul` (0xD0 0x108) — put soul crystals into an item.

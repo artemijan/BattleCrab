@@ -132,7 +132,11 @@ fn casting_near_a_fighting_raid_boss_curses_by_skill_kind() {
             .or_default()
             .damage = 100.0;
 
-        crate::game_loop::raid_curse::on_skill_cast_near_raid(&mut world, PLAYER, is_bad);
+        let skill = crate::model::skill::Skill {
+            effect_point: if is_bad { -100 } else { 100 },
+            ..Default::default()
+        };
+        crate::game_loop::raid_curse::on_skill_cast_near_raid(&mut world, PLAYER, &skill);
         assert!(
             has_buff(&world, PLAYER, expected),
             "is_bad={is_bad} should apply {expected}"
@@ -149,11 +153,43 @@ fn casting_near_an_idle_raid_boss_is_free() {
     add_test_npc(&mut world, BOSS, BOSS_NPC, "RaidBoss", 20, 60, 0, 0);
     set_level(&mut world, PLAYER, 40);
 
-    crate::game_loop::raid_curse::on_skill_cast_near_raid(&mut world, PLAYER, true);
+    crate::game_loop::raid_curse::on_skill_cast_near_raid(&mut world, PLAYER, &bad_skill());
     assert!(
         !has_buff(&world, PLAYER, RAID_CURSE2),
         "an idle boss does not curse"
     );
+}
+
+fn bad_skill() -> crate::model::skill::Skill {
+    crate::model::skill::Skill {
+        effect_point: -100,
+        ..Default::default()
+    }
+}
+
+/// Essence: a static skill (a potion, a recipe book) is not casting, so it
+/// draws no curse even beside a fighting boss.
+#[test]
+fn a_static_skill_near_a_fighting_raid_boss_is_free() {
+    let (mut world, _db, _l) = curse_world();
+    let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    add_test_npc(&mut world, BOSS, BOSS_NPC, "RaidBoss", 20, 60, 0, 0);
+    set_level(&mut world, PLAYER, 40);
+    world
+        .objects
+        .get_component_mut::<AggroList>(&BOSS)
+        .unwrap()
+        .0
+        .entry(PLAYER + 1)
+        .or_default()
+        .damage = 100.0;
+
+    let potion = crate::model::skill::Skill {
+        magic_type: 2,
+        ..bad_skill()
+    };
+    crate::game_loop::raid_curse::on_skill_cast_near_raid(&mut world, PLAYER, &potion);
+    assert!(!has_buff(&world, PLAYER, RAID_CURSE2));
 }
 
 /// End-to-end through the real damage path: the helper being right proves

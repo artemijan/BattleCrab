@@ -1216,6 +1216,46 @@ pub(crate) fn set_npc_title(world: &mut World, npc_oid: i32, name: String) {
 /// The template is borrowed out of `world.data`, which is immutable after boot,
 /// so the returned reference lives as long as the `&World` rather than as long
 /// as the component lookup.
+/// Java `Attackable.getHateRatio`: the `SetHateGroup`, `SetHateOccupation`
+/// and `SetHateRace` parameters raise the hate a matching player draws, each
+/// by its `…Ratio` percent. Anyone but a player draws ×1.
+///
+/// `None` is Java's throw: `StatSet.getEnum`/`getInt` refuse a value that is
+/// not an enum constant or a number, and every present key is read whoever
+/// the attacker is. 23 templates carry such a value (`attacker_group`,
+/// `race_dark_elf`, `elven_wizard`, …); the callers port what the exception
+/// skips.
+pub(crate) fn hate_ratio(world: &World, npc_oid: i32, attacker_oid: i32) -> Option<f64> {
+    let Some(player) = world.objects.get_component::<Player>(&attacker_oid) else {
+        return Some(1.0);
+    };
+    let Some(template) = npc_template(world, npc_oid) else {
+        return Some(1.0);
+    };
+    let params = &template.ai_params;
+    let int = |key: &str, default: i32| params.get(key).map_or(Some(default), |v| v.parse().ok());
+    let mut ratio = 0;
+    if let Some(group) = params.get("SetHateGroup") {
+        if !world.data.categories.knows(group) {
+            return None;
+        }
+        if world.data.categories.contains(group, player.class_id) {
+            ratio += int("SetHateGroupRatio", 0)?;
+        }
+    }
+    if player.class_id == int("SetHateOccupation", -1)? {
+        ratio += int("SetHateOccupationRatio", 0)?;
+    }
+    let race = match params.get("SetHateRace") {
+        Some(name) => Some(crate::enums::Race::from_name(name)?),
+        None => None,
+    };
+    if race.is_some_and(|r| r.ordinal() == player.race) {
+        ratio += int("SetHateRaceRatio", 0)?;
+    }
+    Some(1.0 + f64::from(ratio) / 100.0)
+}
+
 pub(crate) fn npc_template(world: &World, object_id: i32) -> Option<&NpcTemplate> {
     world
         .objects

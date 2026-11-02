@@ -275,6 +275,13 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
             .collect(),
         _ => Vec::new(),
     };
+    // Essence's raid-boss block: `callSkill` with nothing left returns before
+    // any of it runs, the skill-see scan included.
+    let mut affected = affected;
+    let mut skill_see_witnesses = skill_see_witnesses;
+    if !super::consequences::drop_supported_raids(world, player_object_id, &skill, &mut affected) {
+        skill_see_witnesses.clear();
+    }
     // The skill's target list, kept for the support-aggro test below (the
     // effect loop consumes `affected`).
     let affected_for_hate = affected.clone();
@@ -288,6 +295,22 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
         cast.target_object_id,
         &skill,
     );
+
+    // Essence `finishSkill`: a `GROUND` skill swept as a fan forgets its aimed
+    // spot once it lands.
+    if skill.target_type == crate::model::skill::target::TargetType::Ground
+        && matches!(
+            skill.affect_scope,
+            crate::model::skill::target::AffectScope::Fan
+                | crate::model::skill::target::AffectScope::FanPointBlank
+        )
+    {
+        world
+            .objects
+            .remove_component::<crate::model::components::space::GroundSkillTarget>(
+                &player_object_id,
+            );
+    }
 
     call_skill_on_targets(world, player_object_id, affected, &skill);
 
@@ -330,8 +353,13 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
                 .iter()
                 .any(|&t| Some(t) == npc_target || t == witness);
             if relevant {
+                // A throwing `getHateRatio` leaves `callSkill`: the NPCs not
+                // yet visited see nothing.
+                let Some(ratio) = npc::hate_ratio(world, witness, player_object_id) else {
+                    break;
+                };
                 let level = npc::npc_template(world, witness).map_or(1, |tpl| tpl.level);
-                let hate = f64::from(skill.effect_point) * 150.0 / f64::from(level + 7);
+                let hate = f64::from(skill.effect_point) * 150.0 / f64::from(level + 7) * ratio;
                 crate::game_loop::npc::minions::add_hate(world, witness, player_object_id, hate);
             }
         }
@@ -386,6 +414,7 @@ pub(crate) fn call_skill_on_targets(
         );
     }
 
+    let targets = affected.clone();
     for target_oid in affected {
         // Each target is re-checked: an AoE's effects on an early target can
         // kill or despawn a later one (Java re-resolves through the world too).
@@ -397,6 +426,7 @@ pub(crate) fn call_skill_on_targets(
         // a bad skill at this target, reflected or not.
         apply_cast_consequences(world, caster_oid, target_oid, skill);
     }
+    super::consequences::flag_on_raid_or_champion(world, caster_oid, &targets, skill);
 }
 
 /// One target's leg of `Skill.activateSkill` — shared by a finished cast and a

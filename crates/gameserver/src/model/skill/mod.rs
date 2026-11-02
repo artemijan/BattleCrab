@@ -632,6 +632,16 @@ impl Skill {
     /// `DeleteTopAgro` has no port variant: its sole carrier is Mischief
     /// (10526), an off-chronicle skill no class learns.
     pub fn has_hate_effect(&self) -> bool {
+        self.has_effect(|e| {
+            matches!(
+                e,
+                SkillEffect::DeleteHate { .. } | SkillEffect::DeleteHateOfMe { .. }
+            )
+        })
+    }
+
+    /// Java `hasEffectType`'s scan: any effect in any scope.
+    fn has_effect(&self, f: impl Fn(&SkillEffect) -> bool) -> bool {
         [
             &self.effects,
             &self.self_effects,
@@ -641,12 +651,69 @@ impl Skill {
         ]
         .into_iter()
         .flatten()
-        .any(|e| {
+        .any(f)
+    }
+
+    /// `hasEffectType(PHYSICAL_ATTACK, MAGICAL_ATTACK)`: the damage effects
+    /// (`AdditionalPhysicalDamage` inherits `PhysicalDamage`'s type).
+    pub fn has_attack_effect(&self) -> bool {
+        self.has_effect(|e| {
             matches!(
                 e,
-                SkillEffect::DeleteHate { .. } | SkillEffect::DeleteHateOfMe { .. }
+                SkillEffect::PhysicalDamage { .. }
+                    | SkillEffect::AdditionalPhysicalDamage { .. }
+                    | SkillEffect::Blow { .. }
+                    | SkillEffect::EnergyDamage { .. }
+                    | SkillEffect::PhysicalSoulDamage { .. }
+                    | SkillEffect::MagicalDamage { .. }
+                    | SkillEffect::MagicalDamageByAbnormalSlot { .. }
+                    | SkillEffect::MagicalDamageRange { .. }
+                    | SkillEffect::MagicalSoulDamage { .. }
+                    | SkillEffect::MagicalDamageMp { .. }
             )
         })
+    }
+
+    /// `hasEffectType(HEAL, CPHEAL, MANAHEAL_BY_LEVEL, MANAHEAL_PERCENT,
+    /// REBALANCE_HP)`. `CpHeal`, `HpCpHeal`, `RebalanceHPSummon` and
+    /// `TriggerHealPercentBySkill` have no port variant.
+    pub fn has_heal_effect(&self) -> bool {
+        self.has_effect(|e| {
+            matches!(
+                e,
+                SkillEffect::Heal { .. }
+                    | SkillEffect::HealPercent { .. }
+                    | SkillEffect::ManaHealByLevel { .. }
+                    | SkillEffect::ManaHealPercent { .. }
+                    | SkillEffect::RebalanceHp
+            )
+        })
+    }
+
+    /// `hasEffectType(NOBLESSE_BLESSING, CHARM_OF_LUCK, RELAXING)`.
+    /// `CharmOfLuck` has no port variant.
+    pub fn has_blessing_or_rest_effect(&self) -> bool {
+        self.has_effect(|e| {
+            matches!(
+                e,
+                SkillEffect::NoblesseBless
+                    | SkillEffect::Relax { .. }
+                    | SkillEffect::ChameleonRest { .. }
+            )
+        })
+    }
+
+    /// `getBuffType().isBuff() || isDance() || isToggle()`. Java's `_buffType`
+    /// tests trigger, toggle, dance and debuff in that order, and a healing
+    /// potion (`HP_RECOVER`) is `NONE`.
+    pub fn is_buff_dance_or_toggle_type(&self) -> bool {
+        if self.is_triggered_skill {
+            false
+        } else if self.operate_type == OperateType::Toggle || self.is_dance() {
+            true
+        } else {
+            !self.is_debuff && self.abnormal_type != "HP_RECOVER"
+        }
     }
 
     /// OR of the [`effect_flag`] bits this skill's effects contribute — Java's
@@ -700,6 +767,7 @@ impl Skill {
             SkillEffect::Disarm => effect_flag::DISARMED,
             SkillEffect::Faceoff => effect_flag::FACEOFF,
             SkillEffect::CheapShot => effect_flag::CHEAPSHOT,
+            SkillEffect::BlockRush => effect_flag::BLOCK_RUSH,
             SkillEffect::ResurrectionSpecial { .. } => effect_flag::RESURRECTION_SPECIAL,
             SkillEffect::SilentMove => effect_flag::SILENT_MOVE,
             // `ChameleonRest.getEffectFlags()` returns SILENT_MOVE **and**

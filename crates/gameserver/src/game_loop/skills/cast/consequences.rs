@@ -68,6 +68,72 @@ pub(super) fn matchup_effects(
     attackable.then(|| skill.pve_effects.clone())
 }
 
+/// Essence `callSkill`'s raid-boss block: with `DisableRaidBossHealFromPlayers`
+/// or `DisableRaidBossBuffFromPlayers`, a heal or a buff from a player (or
+/// their servitor or pet) passes over every raid boss among the targets.
+/// `false` when that leaves none, where Java returns from `callSkill`.
+pub(crate) fn drop_supported_raids(
+    world: &World,
+    caster_oid: i32,
+    skill: &Skill,
+    affected: &mut Vec<i32>,
+) -> bool {
+    let cfg = &world.cfg.grand_boss;
+    if !cfg.disable_raidboss_heal_from_players && !cfg.disable_raidboss_buff_from_players {
+        return true;
+    }
+    let acting_player = world.objects.has_component::<Player>(&caster_oid)
+        || crate::game_loop::servitor::owner_of(world, caster_oid).is_some();
+    if !acting_player {
+        return true;
+    }
+    let heal = skill.has_heal_effect();
+    let buff = !heal
+        && !skill.is_bad()
+        && (skill.is_continuous
+            || skill.is_buff_dance_or_toggle_type()
+            || skill.has_blessing_or_rest_effect());
+    if !(heal && cfg.disable_raidboss_heal_from_players)
+        && !(buff && cfg.disable_raidboss_buff_from_players)
+    {
+        return true;
+    }
+    affected.retain(|&t| !npc_template(world, t).is_some_and(|tpl| tpl.is_raid()));
+    !affected.is_empty()
+}
+
+/// Essence `callSkill`, after `activateSkill`: with `FlagPlayerOnRaidAttack`
+/// or `FlagPlayerOnChampionAttack`, an offensive skill that reaches a raid or
+/// a champion flags the player. A servitor's or pet's owner is flagged only
+/// with `FlagPlayerOnSummonPetRaidChampionAttack`.
+pub(super) fn flag_on_raid_or_champion(
+    world: &mut World,
+    caster_oid: i32,
+    targets: &[i32],
+    skill: &Skill,
+) {
+    let cfg = &world.cfg.pvp;
+    if !skill.is_bad() || !(cfg.flag_player_on_raid_attack || cfg.flag_player_on_champion_attack) {
+        return;
+    }
+    let acting = if world.objects.has_component::<Player>(&caster_oid) {
+        Some(caster_oid)
+    } else if cfg.flag_player_on_summon_pet_raid_champion_attack {
+        crate::game_loop::servitor::owner_of(world, caster_oid)
+    } else {
+        None
+    };
+    let Some(acting) = acting else {
+        return;
+    };
+    if targets
+        .iter()
+        .any(|&t| crate::game_loop::combat::pvp::flags_on_raid_or_champion(world, t))
+    {
+        crate::game_loop::combat::pvp::update_pvp_status(world, acting);
+    }
+}
+
 #[cfg(test)]
 pub(crate) fn apply_bad_skill_aggro_for_test(
     world: &mut World,

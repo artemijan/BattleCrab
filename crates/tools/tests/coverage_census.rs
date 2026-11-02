@@ -288,7 +288,7 @@ fn datapack_skill_coverage_census() {
         // (Porta 20213 / skill 4161) and the player prompt (Summon Friend
         // 1403 and its siblings) — so counting it as handled no longer
         // overstates anything. It did until 2026-08-06.
-        ("effect", &gaps.effects, EFFECTS, 64, 13, 289),
+        ("effect", &gaps.effects, EFFECTS, 63, 13, 289),
         ("effect-scope", &gaps.effect_scopes, EFFECT_SCOPES, 4, 0, 3),
         ("condition", &gaps.conditions, CONDITIONS, 3, 1, 3),
         ("targetType", &gaps.target_types, TARGET_TYPES, 0, 0, 0),

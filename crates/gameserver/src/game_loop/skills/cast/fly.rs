@@ -23,8 +23,20 @@ pub(super) fn handle_skill_fly(
     skill: &Skill,
     fly: SkillFly,
 ) {
+    if crate::game_loop::abnormal::flags_of(world, caster_oid)
+        & crate::model::skill::effect_flag::BLOCK_RUSH
+        != 0
+    {
+        return;
+    }
     let Some(from) = maybe_position(world, caster_oid) else {
         return;
+    };
+    let radius = |oid: i32| {
+        world
+            .objects
+            .get_component::<components::space::Collision>(&oid)
+            .map_or(0.0, |c| c.radius)
     };
     use std::f64::consts::PI;
     let offset = position::heading_offset;
@@ -35,11 +47,22 @@ pub(super) fn handle_skill_fly(
             // a full turn, i.e. `castRange` straight ahead.
             offset(&from, from.heading, PI, skill.cast_range as f64)
         }
+        // Essence stops short of the target: both collision radii and 10
+        // more from its centre, on the caster's side — or stays put when
+        // already that close.
         SkillFly::ToTarget => {
             let Some(to) = maybe_position(world, target_oid) else {
                 return;
             };
-            (to.x, to.y, to.z)
+            let (dx, dy) = (f64::from(from.x - to.x), f64::from(from.y - to.y));
+            let distance = dx.hypot(dy);
+            let offset = radius(caster_oid) + 10.0 + radius(target_oid);
+            if distance > offset {
+                let ratio = offset / distance;
+                (to.x + (dx * ratio) as i32, to.y + (dy * ratio) as i32, to.z)
+            } else {
+                (from.x, from.y, from.z)
+            }
         }
         // No course: `Math.PI + heading` is straight back.
         SkillFly::Back => {
@@ -54,12 +77,6 @@ pub(super) fn handle_skill_fly(
                 270f64.to_radians()
             } else {
                 90f64.to_radians()
-            };
-            let radius = |oid: i32| {
-                world
-                    .objects
-                    .get_component::<components::space::Collision>(&oid)
-                    .map_or(0.0, |c| c.radius)
             };
             offset(
                 &to,

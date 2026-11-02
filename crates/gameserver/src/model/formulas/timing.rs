@@ -180,7 +180,9 @@ pub fn calc_cast_times(
         let cool = calc_atk_spd(combat, skill, skill.cool_time as f64);
         return (hit, 2866, cool);
     }
-    let hit = (skill.hit_time as f64 / factor - cancel).max(0.0) as i32;
+    // Essence divides after the cancel is taken off; Salvation took the
+    // cancel off the scaled hit time.
+    let hit = ((skill.hit_time as f64 - cancel) / factor).max(0.0) as i32;
     let cool = calc_atk_spd(combat, skill, skill.cool_time as f64);
     (hit, cancel as i32, cool)
 }

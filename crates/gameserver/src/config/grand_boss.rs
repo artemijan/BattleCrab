@@ -33,6 +33,11 @@ pub struct GrandBossConfig {
     pub core: RespawnWindow,
     pub orfen: RespawnWindow,
     pub queen_ant: RespawnWindow,
+    /// `DisableRaidBossHealFromPlayers` — a player's heal passes over raid
+    /// bosses (`SkillCaster.callSkill`).
+    pub disable_raidboss_heal_from_players: bool,
+    /// `DisableRaidBossBuffFromPlayers` — likewise for a buff.
+    pub disable_raidboss_buff_from_players: bool,
 }
 
 impl Default for GrandBossConfig {
@@ -65,6 +70,8 @@ impl Default for GrandBossConfig {
                 interval_hours: 36,
                 random_hours: 17,
             },
+            disable_raidboss_heal_from_players: false,
+            disable_raidboss_buff_from_players: false,
         }
     }
 }
@@ -90,6 +97,14 @@ impl GrandBossConfig {
             core: w("Core", d.core),
             orfen: w("Orfen", d.orfen),
             queen_ant: w("QueenAnt", d.queen_ant),
+            disable_raidboss_heal_from_players: p.get_bool(
+                "DisableRaidBossHealFromPlayers",
+                d.disable_raidboss_heal_from_players,
+            ),
+            disable_raidboss_buff_from_players: p.get_bool(
+                "DisableRaidBossBuffFromPlayers",
+                d.disable_raidboss_buff_from_players,
+            ),
         }
     }
 

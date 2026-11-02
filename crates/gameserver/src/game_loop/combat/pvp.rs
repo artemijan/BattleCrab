@@ -316,6 +316,18 @@ pub(crate) fn update_pvp_status(world: &mut World, object_id: i32) {
 /// Java `Player.updatePvPStatus(Creature target)`: flag the actor for a hostile
 /// action toward a player `target`. Duration is `PVP_PVP_TIME` when the target
 /// is already in PvP (`checkIfPvP`), else `PVP_NORMAL_TIME`.
+/// Essence's `FlagPlayerOnRaidAttack` / `FlagPlayerOnChampionAttack`: hitting
+/// a raid or a champion flags the attacker outright.
+pub(crate) fn flags_on_raid_or_champion(world: &World, target_oid: i32) -> bool {
+    let cfg = &world.cfg.pvp;
+    let raid = crate::game_loop::npc::npc_template(world, target_oid).is_some_and(|t| t.is_raid());
+    let champion = world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&target_oid)
+        .is_some_and(|n| n.champion);
+    (raid && cfg.flag_player_on_raid_attack) || (champion && cfg.flag_player_on_champion_attack)
+}
+
 pub(crate) fn update_pvp_status_target(world: &mut World, object_id: i32, target_oid: i32) {
     // Java flags `getActingPlayer()`, and a `Summon`'s is its **owner** — so
     // setting your pet or servitor on another player flags *you*. Resolving

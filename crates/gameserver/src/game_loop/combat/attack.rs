@@ -391,10 +391,22 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
     //
     // A plain monster resolves to itself, is not a player, and so still flags
     // nobody.
+    //
+    // Essence: hitting your own pet or servitor flags nothing, and with
+    // `FlagPlayerOnRaidAttack`/`…ChampionAttack` a raid or a champion flags
+    // you outright. Java's second branch, for a summon's owner, is never
+    // reached: `Summon.asPlayer()` is the owner, so the first one took it.
     let actor = crate::game_loop::combat::pvp::acting_player(world, attacker_oid);
     if world.objects.has_component::<crate::model::Player>(&actor) {
         refresh_attack_stance(world, actor);
-        crate::game_loop::combat::pvp::update_pvp_status_target(world, actor, target_oid);
+        let own_summon = crate::game_loop::servitor::owner_of(world, target_oid) == Some(actor);
+        if !own_summon {
+            if crate::game_loop::combat::pvp::flags_on_raid_or_champion(world, target_oid) {
+                crate::game_loop::combat::pvp::update_pvp_status(world, actor);
+            } else {
+                crate::game_loop::combat::pvp::update_pvp_status_target(world, actor, target_oid);
+            }
+        }
     }
 }
 

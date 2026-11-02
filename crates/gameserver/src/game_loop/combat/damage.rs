@@ -565,6 +565,8 @@ pub(crate) fn npc_receive_damage(
         attacker_oid,
     );
 
+    // Read before the borrow below; `None` is `getHateRatio` throwing.
+    let hate_ratio = npc::hate_ratio(world, npc_oid, attacker_oid);
     let hate_attack_mul = if auto_attack {
         helpers::stat_mul(world, attacker_oid, crate::model::stats::Stat::HateAttack)
     } else {
@@ -617,12 +619,29 @@ pub(crate) fn npc_receive_damage(
         // auto-attack. A skill's hate is deliberately not amplified, which is
         // why Sword/Blunt Weapon Mastery (217) helps a tank hold aggro through
         // ordinary swings and does nothing for their taunts.
-        let hate = damage * 100.0 / (level + 7) as f64 * hate_attack_mul;
+        //
+        // When `getHateRatio` throws, `addDamage` has already woken the AI —
+        // which seeds a newcomer with 1 hate — and skips `addDamageHate`: no
+        // damage tally, no hit hate.
+        let (tally, hate) = match hate_ratio {
+            Some(ratio) => (
+                damage,
+                damage * 100.0 / (level + 7) as f64 * ratio * hate_attack_mul,
+            ),
+            None => (
+                0.0,
+                if aggro.0.contains_key(&attacker_oid) {
+                    0.0
+                } else {
+                    1.0
+                },
+            ),
+        };
         // The damage tally is kept either way — it is what `doDie` reads to
         // decide who gets the kill credit, and that is true of a summon that
         // never fought back.
         let entry = aggro.0.entry(attacker_oid).or_default();
-        entry.damage += damage;
+        entry.damage += tally;
         if friendly_victim {
             entry.hate += hate;
         } else if summon_retaliates {
@@ -758,7 +777,11 @@ pub(crate) fn npc_receive_damage(
     } else {
         crate::game_loop::servitor::owner_of(world, attacker_oid).map(|owner| (owner, true))
     };
-    if let Some((player_oid, is_summon)) = quest_attacker {
+    // `OnAttackableAttack` sits after the hate add, so a throwing
+    // `getHateRatio` skips it too.
+    if let Some((player_oid, is_summon)) = quest_attacker
+        && hate_ratio.is_some()
+    {
         let npc_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
         let skill_id = world.quest_attack_skill;
         crate::game_loop::quests::notify_attack(

@@ -1125,6 +1125,49 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     `ExAcquireSkillInfo` (0xFE:0xFF): the original's entry, written under
     the replacement id, with the known skills the learn removes. The
     required items are flattened, as they are in `AcquireSkillList`.
+- Done (`SkillCaster` drift, Salvation → Essence):
+  - Reuse: under `TIME_DISTORTION` every cast waits 30 s longer, even a
+    skill with no reuse, and Skill Mastery cannot shorten it.
+    `MagicSkillUse` now carries the computed reuse.
+  - Cast time: `(hitTime − cancelTime) / timeFactor`; Salvation took the
+    cancel off the scaled time.
+  - A `GROUND` + `FAN_PB` cast broadcasts `ExMagicSkillUseGround`
+    (0xFE:0x2AA) 100 ms after it starts. A `GROUND` fan (`FAN`/`FAN_PB`)
+    forgets its aimed spot as it lands.
+  - `callSkill`: with `DisableRaidBossHealFromPlayers` or
+    `DisableRaidBossBuffFromPlayers`, a player's heal or buff passes over
+    raid bosses, and a cast left with no target ends. With
+    `FlagPlayerOnRaidAttack`/`FlagPlayerOnChampionAttack`, an offensive skill
+    or an auto-attack on a raid or a champion flags the player outright. A
+    summon's owner is flagged by its skills only with
+    `FlagPlayerOnSummonPetRaidChampionAttack`. All five keys default off.
+    Hitting your own summon flags nothing.
+  - Hate: `getHateRatio` scales hit hate and skill-see hate by the
+    `SetHateGroup`/`Occupation`/`Race` parameters. Parity note: Java throws
+    on 23 templates whose value is no enum constant or number
+    (`attacker_group`, `race_dark_elf`, `elven_wizard`, …). 6 of them are
+    spawned (20006, 20009, 20011, 20017, 20093, 20836). Ported as written,
+    at the user's call: a player's hit on one wakes it with 1 hate but
+    records no damage, no hit hate and no `OnAttackableAttack`. A
+    skill-see that reaches one stops the scan there.
+  - The cast-time raid-curse scan skips static skills and only a raid
+    itself curses there, not its minions.
+  - `triggerCast`: a triggered skill that is negative or deals damage
+    flags its player against every playable it reaches, even at
+    `effectPoint` 0.
+  - Rush: `BlockRush` (Burning Cold 87079, Shillien's Curse 88032) is the
+    `BLOCK_RUSH` flag, and a fly-type skill under it moves nobody. `DA1`/`DA2`
+    onto a target stops both collision radii and 10 short of it.
+  - No-ops: the renamed system messages keep their ids; the 3-argument
+    `checkCondition(…, true)` is Salvation's 2-argument form.
+  - Left:
+    - `DA6`: no skill on this dist uses it.
+    - The Einhasad Overseeing teleport delay (+2–6 s at levels 6–10): the
+      reputation-driven Einhasad Overseeing system is not ported.
+    - The Olympiad countdown gate: matches are not ported.
+    - Clan-reputation and fame skill costs: not ported here, and not drift.
+    - The raid curse: Java now curses in `callSkill` (per target, and in
+      the 1000-range skill-see scan); the port still scans at cast start.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

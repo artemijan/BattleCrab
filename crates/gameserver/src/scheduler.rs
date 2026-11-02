@@ -694,6 +694,15 @@ pub enum ScheduledTask {
     BroadcastCharInfo {
         object_id: i32,
     },
+    /// `SkillCaster.startCasting`'s delayed `ExMagicSkillUseGround` for a
+    /// `GROUND`/`FAN_PB` cast: the aimed spot, as it stood at cast start.
+    MagicSkillUseGround {
+        object_id: i32,
+        skill_id: i32,
+        x: i32,
+        y: i32,
+        z: i32,
+    },
     /// The community board teleport's 3 s `disableAllSkills` window ending —
     /// Java's `ThreadPool.schedule(enableAllSkills, 3000)`.
     SkillsReenable {

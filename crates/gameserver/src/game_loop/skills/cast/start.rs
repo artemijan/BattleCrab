@@ -96,8 +96,9 @@ pub(crate) fn start_casting(
     }
 
     // Register the reuse (skipped when trivially short, like Java's `> 10`),
-    // under the shared group id when the skill has one.
-    set_skill_reuse(world, object_id, skill);
+    // under the shared group id when the skill has one. `MagicSkillUse`
+    // carries the delay as computed here.
+    let reuse_delay = set_skill_reuse(world, object_id, skill);
 
     // Reagent consume (`SkillCaster.startCasting`): bad skills and pure
     // reagents (Java `defaultAction == NONE` — this port's `ActionType::Other`
@@ -128,7 +129,7 @@ pub(crate) fn start_casting(
     // the skill itself goes off first). Catches a high-level player *helping*
     // a low-level raid party from outside the fight, which the damage-side
     // check never sees.
-    crate::game_loop::raid_curse::on_skill_cast_near_raid(world, object_id, skill.is_bad());
+    crate::game_loop::raid_curse::on_skill_cast_near_raid(world, object_id, skill);
 
     // A new cast wipes the queue slot — Java clears `_queuedSkill` on every
     // successful `useMagic`, `changeIntention` drops `_nextIntention` for
@@ -217,9 +218,27 @@ pub(crate) fn start_casting(
                     skill.level,
                     displayed_cast_time,
                     skill.reuse_delay_group,
-                    skill.reuse_delay,
+                    reuse_delay,
                 ),
             );
+            // A `GROUND`/`FAN_PB` cast also shows its aimed spot, 100 ms on.
+            if skill.target_type == crate::model::skill::target::TargetType::Ground
+                && skill.affect_scope == crate::model::skill::target::AffectScope::FanPointBlank
+                && let Some(spot) = world
+                    .objects
+                    .get_component::<crate::model::components::space::GroundSkillTarget>(&object_id)
+            {
+                let task = ScheduledTask::MagicSkillUseGround {
+                    object_id,
+                    skill_id: skill.id,
+                    x: spot.x,
+                    y: spot.y,
+                    z: spot.z,
+                };
+                world
+                    .scheduler
+                    .schedule(world.tick + ms_to_ticks(100), task);
+            }
         }
     }
     helpers::send_sm_to_client(

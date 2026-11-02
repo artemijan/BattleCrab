@@ -231,6 +231,28 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::BroadcastCharInfo { object_id } => {
                 player_info::broadcast_char_info_now(world, object_id);
             }
+            ScheduledTask::MagicSkillUseGround {
+                object_id,
+                skill_id,
+                x,
+                y,
+                z,
+            } => {
+                if world
+                    .objects
+                    .has_component::<crate::model::Player>(&object_id)
+                {
+                    crate::game_loop::net::broadcast::broadcast_including_self(
+                        world,
+                        object_id,
+                        &crate::network::server_packets::ex_magic_skill_use_ground(
+                            object_id,
+                            skill_id,
+                            (x, y, z),
+                        ),
+                    );
+                }
+            }
             ScheduledTask::SkillsReenable { object_id } => {
                 world
                     .objects

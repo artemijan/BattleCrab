@@ -151,6 +151,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "UnsummonGuardiansOnExit" => vec![skill::effects::SkillEffect::UnsummonGuardiansOnExit],
         "Faceoff" => vec![skill::effects::SkillEffect::Faceoff],
         "CheapShot" => vec![skill::effects::SkillEffect::CheapShot],
+        "BlockRush" => vec![skill::effects::SkillEffect::BlockRush],
         "ServitorShareSkills" => vec![skill::effects::SkillEffect::ServitorShareSkills],
         "Disarm" => vec![skill::effects::SkillEffect::Disarm],
         "HairAccessorySet" => vec![skill::effects::SkillEffect::HairAccessorySet],

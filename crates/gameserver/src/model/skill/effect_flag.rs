@@ -170,6 +170,9 @@ pub const FACEOFF: u32 = 1 << 27;
 /// `CHEAPSHOT` — Silent Mind (946) and the weapon blessings: a bow, crossbow
 /// or pistol shot costs no MP.
 pub const CHEAPSHOT: u32 = 1 << 28;
+/// `BLOCK_RUSH` — Burning Cold (87079), Shillien's Curse (88032): a fly-type
+/// skill no longer carries its caster anywhere.
+pub const BLOCK_RUSH: u32 = 1 << 29;
 /// `BETRAYED` — Java `Summon.isBetrayed()`, with two consumers: the
 /// servitor **refuses its owner's commands** ("your servitor is
 /// unresponsive and will not obey any orders") and `PetSummonInfo` sets

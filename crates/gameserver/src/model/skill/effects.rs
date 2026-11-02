@@ -990,6 +990,8 @@ pub enum SkillEffect {
     /// `handlers/skill/effects/CheapShot.java` — the `CHEAPSHOT` flag: ranged
     /// shots cost no MP.
     CheapShot,
+    /// `handlers/skill/effects/BlockRush.java` — the `BLOCK_RUSH` flag.
+    BlockRush,
     /// `handlers/skill/effects/ServitorShareSkills.java` — Powerful Servitor
     /// Share (45054): the servitors take the owner's running jewel passives
     /// while it is up.

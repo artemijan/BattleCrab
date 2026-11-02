@@ -135,6 +135,20 @@ fn run(
         broadcast::broadcast_including_self(world, caster_oid, &pkt);
     }
 
+    // Essence: a triggered offensive or damaging skill flags its player against
+    // every playable it reaches, as `callSkill` does for a normal cast; damage
+    // counts even at `effectPoint` 0.
+    let acting = crate::game_loop::combat::pvp::acting_player(world, caster_oid);
+    if world.objects.has_component::<crate::model::Player>(&acting)
+        && (skill.is_bad() || skill.has_attack_effect())
+    {
+        for &t in &targets {
+            if helpers::is_playable(world, t) {
+                crate::game_loop::combat::pvp::update_pvp_status_target(world, caster_oid, t);
+            }
+        }
+    }
+
     // `skill.activateSkill(creature, item, targets)`.
     for t in targets {
         activate_on_target(world, caster_oid, t, skill);

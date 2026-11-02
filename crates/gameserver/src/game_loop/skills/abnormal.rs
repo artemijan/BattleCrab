@@ -272,3 +272,11 @@ pub(crate) fn is_movement_disabled(world: &World, object_id: i32) -> bool {
             & (effect_flag::BLOCK_ACTIONS | effect_flag::ROOTED | effect_flag::IMMOBILIZED)
             != 0
 }
+
+/// Java `Creature.hasAbnormalType(type)` — a live buff of that abnormal type.
+pub(crate) fn has_abnormal_type(world: &World, object_id: i32, abnormal_type: &str) -> bool {
+    world
+        .objects
+        .get_component::<Buffs>(&object_id)
+        .is_some_and(|b| b.0.iter().any(|x| x.abnormal_type == abnormal_type))
+}

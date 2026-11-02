@@ -792,7 +792,10 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::CallSkill { .. } => triggers::call_skill(world, caster_oid, target_oid, skill, effect),
             // Listeners, found on the bearer when the damage comes.
             SkillEffect::AbsorbDamage { .. } | SkillEffect::CheatDeath { .. } => {}
-            SkillEffect::ServitorShareSkills | SkillEffect::Faceoff | SkillEffect::CheapShot => {}
+            SkillEffect::ServitorShareSkills
+            | SkillEffect::Faceoff
+            | SkillEffect::CheapShot
+            | SkillEffect::BlockRush => {}
             SkillEffect::AbnormalTimeChange { slots, time, debuff } => {
                 dispel::abnormal_time_change(world, target_oid, slots, *time, *debuff);
             }

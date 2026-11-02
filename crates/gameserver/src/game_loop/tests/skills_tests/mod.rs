@@ -3,6 +3,7 @@
 
 mod buffs;
 mod cast;
+mod caster_drift;
 mod charges;
 mod damage;
 mod damage_mods;

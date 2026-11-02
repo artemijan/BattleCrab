@@ -91,8 +91,14 @@ pub(crate) fn on_raid_attacked(world: &mut World, npc_oid: i32, attacker_oid: i3
 /// Java scans every `Attackable` within `ALT_PARTY_RANGE` of the caster, so
 /// helping a low-level party from outside the fight is caught too. The boss
 /// must be `isInCombat()`: casting near an idle boss is free.
-pub(crate) fn on_skill_cast_near_raid(world: &mut World, caster_oid: i32, skill_is_bad: bool) {
-    if world.cfg.npc.disable_raid_curse {
+pub(crate) fn on_skill_cast_near_raid(
+    world: &mut World,
+    caster_oid: i32,
+    skill: &crate::model::skill::Skill,
+) {
+    // Essence: a static skill (recipe books, potions, other item skills) is
+    // not casting, and only the raid itself curses here — not its minions.
+    if world.cfg.npc.disable_raid_curse || skill.is_static() {
         return;
     }
     if world.objects.get_component::<Player>(&caster_oid).is_none() {
@@ -106,10 +112,14 @@ pub(crate) fn on_skill_cast_near_raid(world: &mut World, caster_oid: i32, skill_
         if !crate::geo::distance::within_2d(world, caster_oid, npc_oid, PARTY_RANGE) {
             continue;
         }
-        if !in_combat(world, npc_oid) || !should_curse(world, npc_oid, caster_oid) {
+        let is_raid = world
+            .objects
+            .get_component::<crate::model::npc::Npc>(&npc_oid)
+            .is_some_and(|n| is_raid_template(world, n.npc_id));
+        if !is_raid || !in_combat(world, npc_oid) || !should_curse(world, npc_oid, caster_oid) {
             continue;
         }
-        let curse = if skill_is_bad {
+        let curse = if skill.is_bad() {
             RAID_CURSE2
         } else {
             RAID_CURSE

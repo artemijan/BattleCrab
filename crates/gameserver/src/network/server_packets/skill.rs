@@ -135,6 +135,18 @@ pub fn skill_cool_time(
     w.into_bytes()
 }
 
+/// Port of `serverpackets/ExMagicSkillUseGround` — the caster, the skill and
+/// the spot a ground skill was aimed at.
+pub fn ex_magic_skill_use_ground(object_id: i32, skill_id: i32, at: (i32, i32, i32)) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_MAGIC_SKILL_USE_GROUND);
+    w.write_i32(object_id);
+    w.write_i32(skill_id);
+    w.write_i32(at.0);
+    w.write_i32(at.1);
+    w.write_i32(at.2);
+    w.into_bytes()
+}
+
 /// Port of `serverpackets/ExAcquireSkillInfo` — the class-skill learn detail
 /// (`RequestAcquireSkillInfo`, CLASS): the id (Java's
 /// `getReplacementSkill(id)`), level, SP, minimum level, dual-class level,

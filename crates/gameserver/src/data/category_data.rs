@@ -75,6 +75,13 @@ impl CategoryData {
         self.by_name.get(category).is_some_and(|s| s.contains(&id))
     }
 
+    /// Whether `category` names a `CategoryType` — every enum constant has its
+    /// list in `CategoryData.xml`, so a name missing here is one Java's
+    /// `Enum.valueOf` refuses.
+    pub fn knows(&self, category: &str) -> bool {
+        self.by_name.contains_key(category)
+    }
+
     /// `CategoryData.getCategoryByType(type)` — every class id in a category.
     pub fn ids(&self, category: &str) -> Vec<i32> {
         self.by_name

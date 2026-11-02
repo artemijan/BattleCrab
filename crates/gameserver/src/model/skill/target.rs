@@ -29,8 +29,9 @@ pub enum OperateType {
 /// active cast that additionally moves its caster.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SkillFly {
-    /// `DA1`/`DA2`: onto the target — or `castRange` straight ahead when the
-    /// skill targets the caster.
+    /// `DA1`/`DA2`: up to the target, stopping both collision radii and 10
+    /// short of it — or `castRange` straight ahead when the skill targets the
+    /// caster.
     ToTarget,
     /// `DA3`: `castRange` straight back from where the caster stands,
     /// whatever the target.
