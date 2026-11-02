@@ -72,7 +72,9 @@ pub(crate) use damage::{
     refresh_summon_info, schedule_dam_over_time, skill_trait_mod, skill_trait_mod_raw,
     target_m_def, target_p_def,
 };
-pub(crate) use dispel::{dispel_all, dispel_by_category, dispel_by_slot_myself};
+pub(crate) use dispel::{
+    dispel_all, dispel_by_category, dispel_by_skill_id, dispel_by_slot_myself,
+};
 pub(crate) use gathering::{
     apply_consume_body, apply_harvesting, apply_sow, apply_spoil, apply_sweeper,
 };
@@ -928,6 +930,9 @@ pub(crate) fn apply_skill_effects(
                 dispel_by_slot_myself(world, target_oid, dispel);
             }
             SkillEffect::DispelAll => dispel_all(world, target_oid),
+            SkillEffect::DispelBySkillId { skill_id, rate } => {
+                dispel_by_skill_id(world, caster_oid, target_oid, *skill_id, *rate);
+            }
             // `Grow` is a continuous-only pair of hooks (onStart/onExit);
             // both live on the buff apply/expire path, so the instant
             // dispatch has nothing to do for it.

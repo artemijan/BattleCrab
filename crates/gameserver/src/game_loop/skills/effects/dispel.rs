@@ -10,6 +10,42 @@ use crate::model::skill::BuffSlot;
 use crate::model::skill::Skill;
 use crate::model::skill::effects::DispelSlot;
 use crate::world::World;
+/// `DispelBySkillId.instant`: nothing on a dead target, then
+/// `stopSkillEffects(REMOVED, skillId)`. Below 100 `rate` rolls the
+/// level-based `Formulas.calcCancelSuccess(rate, caster, target)`, and Java
+/// returns on a *success*, so a high chance protects the buff. Kept as written.
+pub(crate) fn dispel_by_skill_id(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill_id: i32,
+    rate: i32,
+) {
+    if is_dead(world, target_oid) {
+        return;
+    }
+    if rate < 100 {
+        let resist = world
+            .objects
+            .get_component::<StatModifiers>(&target_oid)
+            .map(|m| {
+                crate::model::stat_finalize::finalize(
+                    m,
+                    crate::model::stats::Stat::ResistDispelBuff,
+                    1.0,
+                )
+            })
+            .unwrap_or(1.0);
+        let level_gap =
+            super::creature_level(world, caster_oid) - super::creature_level(world, target_oid);
+        let chance = (f64::from(rate) + f64::from(level_gap * 2) + resist) as i32;
+        if world.roll(100) < chance {
+            return;
+        }
+    }
+    super::expire_buffs_where(world, target_oid, |_, b| b.skill_id == skill_id);
+}
+
 /// `DispelBySlotMyself.instant` — same shape as `DispelBySlot` with two
 /// differences that both matter: the list carries **no levels** (every level
 /// of a listed abnormal goes), and an **`irreplaceableBuff` is spared**, which

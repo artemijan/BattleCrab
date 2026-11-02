@@ -1195,6 +1195,15 @@ pub enum SkillEffect {
     /// survive a raid-boss cancel — but nothing else does, at any abnormal
     /// level, which is what makes this far blunter than `DispelBySlot`.
     DispelAll,
+    /// `handlers/effecthandlers/DispelBySkillId.java` — strip one skill's
+    /// buff (`stopSkillEffects(REMOVED, skillId)`), the Magic Circle / Blade
+    /// cancels. A `rate` below 100 rolls `Formulas.calcCancelSuccess(rate,
+    /// caster, target)` and, as Java has it, a *successful* roll skips the
+    /// dispel. No dist carrier sets `rate`.
+    DispelBySkillId {
+        skill_id: i32,
+        rate: i32,
+    },
     /// `handlers/effecthandlers/Grow.java` — an NPC-only pair of hooks:
     /// `onStart` swaps the collision cylinder for the template's `grown` one
     /// and `onExit` puts the normal one back. Nothing else; the visible swell

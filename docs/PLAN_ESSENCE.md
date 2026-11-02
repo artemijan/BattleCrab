@@ -735,6 +735,15 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
   `ByMaxHp` is checked on every recompute, where Java checks it once, 100 ms
   after the passive starts, because passives here have no start event.
   `TriggerSkillByCombatPower` waits on Combat Power (its own milestone).
+- Done (`DispelBySkillId`, `AbnormalTimeChangeBySkillId`): `DispelBySkillId`
+  is an instant that, unless the target is dead, ends one skill's buff
+  (`stopSkillEffects(REMOVED, id)`). Below 100 `rate` it rolls
+  `calcCancelSuccess(rate, caster, target)` and, as Java has it, keeps the
+  buff when the roll succeeds; no dist carrier sets `rate`.
+  `AbnormalTimeChangeBySkillId` builds to nothing: its only carrier, 47657
+  Blade Assault, is A1 with no abnormal time, so Java never runs its
+  `onStart` and `calcEffectAbnormalTime` never sees a modifier. The same
+  skill's `ReuseSkillById` is unported (not an E-only handler).
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

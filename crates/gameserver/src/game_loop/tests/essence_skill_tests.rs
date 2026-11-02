@@ -785,3 +785,67 @@ fn base_stats_are_clamped_once_modified() {
     base.refinalize(&mods);
     assert_eq!((base.str_, base.dex, base.con), (200, 1, 40));
 }
+
+fn buffed(world: &World, oid: i32, skill_id: i32) -> bool {
+    crate::game_loop::abnormal::has_buff(world, oid, skill_id)
+}
+
+/// Magic Circle Cancel (47456) takes Magic Circle (47455) off by id.
+#[test]
+fn dispel_by_skill_id_removes_that_skills_buff() {
+    let (mut world, _rx) = world();
+    let circle = skill(47455, 4);
+    world.data.skill_data.insert_for_test(circle.clone());
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &circle);
+    assert!(buffed(&world, PLAYER, 47455));
+
+    let cancel = skill(47456, 1);
+    assert!(matches!(
+        cancel.effects.as_slice(),
+        [SkillEffect::DispelBySkillId {
+            skill_id: 47455,
+            rate: 100
+        }]
+    ));
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &cancel);
+    assert!(!buffed(&world, PLAYER, 47455));
+}
+
+/// Below 100 `rate`, Java returns when `calcCancelSuccess` *succeeds*:
+/// `rate + levelGap·2 + RESIST_DISPEL_BUFF(1)` against `Rnd.get(100)`.
+#[test]
+fn dispel_by_skill_id_keeps_the_buff_on_a_successful_cancel_roll() {
+    let (mut world, _rx) = world();
+    let circle = skill(47455, 4);
+    world.data.skill_data.insert_for_test(circle.clone());
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &circle);
+    let mut cancel = skill(47456, 1);
+    cancel.effects = vec![SkillEffect::DispelBySkillId {
+        skill_id: 47455,
+        rate: 50,
+    }];
+    // Each cast first draws the magic-crit roll (999: no crit). Same level:
+    // chance 51, so a roll of 50 succeeds and the buff stays.
+    world.force_rolls([999, 50]);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &cancel);
+    assert!(buffed(&world, PLAYER, 47455));
+    // 51 fails the roll, and the dispel goes through.
+    world.force_rolls([999, 51]);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &cancel);
+    assert!(!buffed(&world, PLAYER, 47455));
+}
+
+/// Blade Assault (47657) is A1 with no abnormal time, so Java never starts its
+/// `AbnormalTimeChangeBySkillId`; the effect builds to nothing.
+#[test]
+fn abnormal_time_change_by_skill_id_is_inert_on_its_one_carrier() {
+    let blade = skill(47657, 1);
+    assert!(
+        !blade
+            .effects
+            .iter()
+            .any(|e| format!("{e:?}").contains("AbnormalTime")),
+        "{:?}",
+        blade.effects
+    );
+}

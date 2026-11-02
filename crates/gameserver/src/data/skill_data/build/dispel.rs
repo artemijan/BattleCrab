@@ -102,6 +102,24 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             vec![skill::effects::SkillEffect::DispelByCategory { slot, rate, max }]
         }
         "DispelAll" => vec![skill::effects::SkillEffect::DispelAll],
+        // `skillId` is a required `getInt`, so a missing one fails the
+        // effect. `rate` defaults to 100.
+        "DispelBySkillId" => {
+            match value_at(params, "skillId", level).and_then(|v| v.parse().ok()) {
+                Some(skill_id) => vec![skill::effects::SkillEffect::DispelBySkillId {
+                    skill_id,
+                    rate: cx.int_param("rate", 100),
+                }],
+                None => Vec::new(),
+            }
+        }
+        // Java's handler only has `onStart`/`onExit`, and `applyEffects`
+        // starts continuous effects only for a continuous or toggle
+        // `operateType`. Its one carrier, 47657 Blade Assault, is A1 with no
+        // `abnormalTime`, so the modifier is never added and
+        // `calcEffectAbnormalTime` always reads zero. Handled as the no-op
+        // it is.
+        "AbnormalTimeChangeBySkillId" => Vec::new(),
         _ => return None,
     })
 }
