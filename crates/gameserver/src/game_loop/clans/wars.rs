@@ -7,7 +7,6 @@ use super::by_name;
 use super::clan_membership;
 use super::clan_name_or_empty;
 use super::online_members;
-use super::send_to_member;
 use crate::db::DbCommand;
 use crate::game_loop::clans;
 use crate::game_loop::clans::clan_of_or_zero;
@@ -646,24 +645,69 @@ pub(crate) fn clan_war_on_kill(world: &mut World, killer_oid: i32, victim_oid: i
             add_clan_reputation(world, victim_clan, -per_kill);
             add_clan_reputation(world, killer_clan, per_kill);
         }
-        let killer_clan_name = clan_name_or_empty(world, killer_clan);
-        let victim_clan_name = clan_name_or_empty(world, victim_clan);
-        let down = server_packets::system_message_with(
-            sm_ids::BECAUSE_C1_KILLED_BY_S2_CLAN_REPUTATION_DECREASED_BY_1,
-            &[
-                SmParam::PlayerName(victim_name),
-                SmParam::Text(killer_clan_name),
-            ],
-        );
-        broadcast_to_clan_except(world, victim_clan, victim_oid, &down);
-        let up = server_packets::system_message_with(
-            sm_ids::BECAUSE_S1_MEMBER_KILLED_BY_C2_CLAN_REPUTATION_INCREASED_BY_1,
-            &[
-                SmParam::Text(victim_clan_name),
-                SmParam::PlayerName(killer_name),
-            ],
-        );
-        broadcast_to_clan_except(world, killer_clan, killer_oid, &up);
+        if world.cfg.feature.clan_war_kill_message {
+            // Essence's kill log in place of the two messages, with the PvP
+            // streaks it shows.
+            use crate::model::components::player::{PVP_STREAK, PlayerVariables};
+            if let Some(v) = world
+                .objects
+                .get_component_mut::<PlayerVariables>(&victim_oid)
+            {
+                v.remove(PVP_STREAK);
+            }
+            if let Some(v) = world
+                .objects
+                .get_component_mut::<PlayerVariables>(&killer_oid)
+            {
+                let streak = v.get_int(PVP_STREAK, 0);
+                v.set(PVP_STREAK, streak + 1);
+            }
+            let line = |world: &World, oid: i32| {
+                let p = world.objects.get_component::<Player>(&oid);
+                server_packets::EnemyKillLogLine {
+                    name: p.map(|p| p.name.clone()).unwrap_or_default(),
+                    class_id: p.map_or(0, |p| p.class_id),
+                    race: p.map_or(0, |p| p.race),
+                    sex: p.map_or(0, |p| i32::from(p.is_female)),
+                    kills: world
+                        .objects
+                        .get_component::<PlayerVariables>(&oid)
+                        .map_or(0, |v| v.get_int(PVP_STREAK, 0)),
+                }
+            };
+            let (killer, victim) = (line(world, killer_oid), line(world, victim_oid));
+            broadcast_to_clan(
+                world,
+                killer_clan,
+                &server_packets::ex_enemy_kill_log(true, &killer, &victim),
+            );
+            broadcast_to_clan(
+                world,
+                victim_clan,
+                &server_packets::ex_enemy_kill_log(false, &killer, &victim),
+            );
+        } else {
+            // Essence tells every online member, the killer and the victim
+            // included; Salvation left them out.
+            let killer_clan_name = clan_name_or_empty(world, killer_clan);
+            let victim_clan_name = clan_name_or_empty(world, victim_clan);
+            let down = server_packets::system_message_with(
+                sm_ids::C1_IS_KILLED_BY_A_MEMBER_OF_THE_S2_CLAN_CLAN_REPUTATION_POINTS_1,
+                &[
+                    SmParam::PlayerName(victim_name),
+                    SmParam::Text(killer_clan_name),
+                ],
+            );
+            broadcast_to_clan(world, victim_clan, &down);
+            let up = server_packets::system_message_with(
+                sm_ids::A_MEMBER_OF_THE_S1_CLAN_IS_KILLED_BY_C2_CLAN_REPUTATION_POINTS_1,
+                &[
+                    SmParam::Text(victim_clan_name),
+                    SmParam::PlayerName(killer_name),
+                ],
+            );
+            broadcast_to_clan(world, killer_clan, &up);
+        }
         if let Some(w) = war_between_mut(world, killer_clan, victim_clan) {
             if killer_clan == attacker_id {
                 w.attacker_kills += 1;
@@ -716,15 +760,6 @@ pub(crate) fn clan_war_on_kill(world: &mut World, killer_oid: i32, victim_oid: i
         .expect("checked above")
         .clone();
     store_war(world, &war);
-}
-
-/// `Clan.broadcastToOtherOnlineMembers` — every online member except `except`.
-fn broadcast_to_clan_except(world: &World, clan_id: i32, except: i32, pkt: &[u8]) {
-    for oid in online_members(world, clan_id) {
-        if oid != except {
-            send_to_member(world, oid, pkt.to_vec());
-        }
-    }
 }
 
 // --- G18 slice 5: alliances ------------------------------------------------

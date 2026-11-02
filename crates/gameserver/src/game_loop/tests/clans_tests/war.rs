@@ -313,3 +313,67 @@ fn clan_war_stop_surrender_timeout() {
 }
 
 // --- G18 slice 5: alliances ---
+
+/// A mutual-war kill: by default both clans hear it, killer and victim
+/// included (Essence's `broadcastToOnlineMembers`); with
+/// `ClanWarKillMessage` both get `ExEnemyKillLog` instead, and the killer's
+/// streak counts the kill.
+#[test]
+fn a_mutual_war_kill_tells_the_whole_clans() {
+    use crate::model::components::player::{PVP_STREAK, PlayerVariables};
+    let (mut world, _db_rx, _link_rx) = quest_test_world();
+    let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let mut b_rx = ingame_player(&mut world, 2, 3003, 0, 0, 0);
+    install_clan(&mut world, 5000, &[3001]);
+    install_clan(&mut world, 5001, &[3003]);
+    world.clan_wars.push(model::clan::ClanWar::new(
+        5000,
+        5001,
+        model::clan::ClanWarState::Mutual,
+        1,
+    ));
+    world
+        .objects
+        .get_component_mut::<Player>(&3001)
+        .unwrap()
+        .level = 40;
+    drain(&mut a_rx);
+    drain(&mut b_rx);
+
+    clans::clan_war_on_kill(&mut world, 3003, 3001);
+    assert!(
+        ids_after_opcode(&drain(&mut a_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
+            &server_packets::sm_ids::C1_IS_KILLED_BY_A_MEMBER_OF_THE_S2_CLAN_CLAN_REPUTATION_POINTS_1
+        ),
+        "the victim hears it"
+    );
+    assert!(
+        ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
+            &server_packets::sm_ids::A_MEMBER_OF_THE_S1_CLAN_IS_KILLED_BY_C2_CLAN_REPUTATION_POINTS_1
+        ),
+        "the killer hears it"
+    );
+
+    world.cfg.feature.clan_war_kill_message = true;
+    clans::clan_war_on_kill(&mut world, 3003, 3001);
+    clans::clan_war_on_kill(&mut world, 3003, 3001);
+    let log = |pkts: Vec<Vec<u8>>| {
+        pkts.into_iter()
+            .filter(|p| {
+                p[0] == 0xFE
+                    && i16::from_le_bytes([p[1], p[2]])
+                        == server_packets::opcodes::EX_ENEMY_KILL_LOG
+            })
+            .collect::<Vec<_>>()
+    };
+    let killer_side = log(drain(&mut b_rx));
+    assert_eq!(killer_side.len(), 2);
+    assert_eq!(killer_side[1][3], 1, "is_enemy for the killer's clan");
+    assert_eq!(log(drain(&mut a_rx))[1][3], 0);
+    let streak = world
+        .objects
+        .get_component::<PlayerVariables>(&3003)
+        .unwrap()
+        .get_int(PVP_STREAK, 0);
+    assert_eq!(streak, 2);
+}

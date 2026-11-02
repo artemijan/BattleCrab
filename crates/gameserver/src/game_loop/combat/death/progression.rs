@@ -191,6 +191,10 @@ pub(crate) fn add_exp_and_sp(
 
     let new_level = level_for_exp(world, new_exp, max_level);
     apply_level_change(world, player_oid, old_level, new_level);
+    let level = helpers::level_of(world, player_oid).unwrap_or(new_level);
+    if level > old_level {
+        crate::game_loop::clans::level_up_reputation(world, player_oid, level);
+    }
 }
 
 /// Java `PlayerStat.addExp`'s karma block: earning experience works a PK's

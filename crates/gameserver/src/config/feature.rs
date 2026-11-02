@@ -85,6 +85,15 @@ pub struct FeatureConfig {
     pub create_royal_guard_cost: i32,
     pub create_knight_unit_cost: i32,
     pub reinforce_knight_unit_cost: i32,
+    /// `LevelUp20And25ReputationScore` … `LevelUp91PlusReputationScore` — the
+    /// clan reputation a member's new level earns, by band: 20–25, 26–30, …,
+    /// 76–80 in fives, then 81–90 and 91–120.
+    pub level_up_reputation_score: [i32; 14],
+    /// `LevelObtainedReputationScoreMultiplier` — scales the sum, rounded up.
+    pub level_obtained_reputation_score_multiplier: f64,
+    /// `ClanWarKillMessage` (dist **False**) — a mutual-war kill shows both
+    /// clans `ExEnemyKillLog` instead of the two system messages.
+    pub clan_war_kill_message: bool,
     /// `FortressBloodOathCount` — Blood Oaths paid per fortress owned. Read by
     /// `Clan` in Java, but forts do not exist on this dist, so nothing ever
     /// asks.
@@ -131,12 +140,46 @@ impl Default for FeatureConfig {
             create_royal_guard_cost: 5000,
             create_knight_unit_cost: 10_000,
             reinforce_knight_unit_cost: 5000,
+            level_up_reputation_score: [4, 8, 12, 16, 25, 30, 35, 40, 54, 63, 75, 90, 120, 150],
+            level_obtained_reputation_score_multiplier: 1.0,
+            clan_war_kill_message: false,
             fortress_blood_oath_count: 1,
         }
     }
 }
 
+/// The `LevelUp*ReputationScore` keys, in band order.
+const LEVEL_UP_REPUTATION_KEYS: [&str; 14] = [
+    "LevelUp20And25ReputationScore",
+    "LevelUp26And30ReputationScore",
+    "LevelUp31And35ReputationScore",
+    "LevelUp36And40ReputationScore",
+    "LevelUp41And45ReputationScore",
+    "LevelUp46And50ReputationScore",
+    "LevelUp51And55ReputationScore",
+    "LevelUp56And60ReputationScore",
+    "LevelUp61And65ReputationScore",
+    "LevelUp66And70ReputationScore",
+    "LevelUp71And75ReputationScore",
+    "LevelUp76And80ReputationScore",
+    "LevelUp81And90ReputationScore",
+    "LevelUp91PlusReputationScore",
+];
+
 impl FeatureConfig {
+    /// The `LevelUp*ReputationScore` value for reaching `level`; 0 outside
+    /// 20–120.
+    pub fn level_up_reputation(&self, level: i32) -> i32 {
+        let band = match level {
+            20..=25 => 0,
+            26..=80 => (level - 26) / 5 + 1,
+            81..=90 => 12,
+            91..=120 => 13,
+            _ => return 0,
+        };
+        self.level_up_reputation_score[band as usize]
+    }
+
     pub fn load_from(root: &str) -> Self {
         Self::from_parser(&PropertiesParser::load_rel(root, FEATURE_CONFIG_FILE))
     }
@@ -237,6 +280,18 @@ impl FeatureConfig {
             create_knight_unit_cost: p.get_int("CreateKnightUnitCost", d.create_knight_unit_cost),
             reinforce_knight_unit_cost: p
                 .get_int("ReinforceKnightUnitCost", d.reinforce_knight_unit_cost),
+            level_up_reputation_score: {
+                let mut scores = d.level_up_reputation_score;
+                for (score, key) in scores.iter_mut().zip(LEVEL_UP_REPUTATION_KEYS) {
+                    *score = p.get_int(key, *score);
+                }
+                scores
+            },
+            level_obtained_reputation_score_multiplier: p.get_float(
+                "LevelObtainedReputationScoreMultiplier",
+                d.level_obtained_reputation_score_multiplier as f32,
+            ) as f64,
+            clan_war_kill_message: p.get_bool("ClanWarKillMessage", d.clan_war_kill_message),
             fortress_blood_oath_count: p
                 .get_int("FortressBloodOathCount", d.fortress_blood_oath_count),
         }
@@ -259,5 +314,21 @@ mod row14_tests {
         assert_eq!(f.create_royal_guard_cost, 5000);
         assert_eq!(f.create_knight_unit_cost, 10_000);
         assert_eq!(f.reinforce_knight_unit_cost, 5000);
+        assert_eq!(
+            f.level_up_reputation_score,
+            FeatureConfig::default().level_up_reputation_score
+        );
+        assert_eq!(f.level_obtained_reputation_score_multiplier, 1.0);
+        assert!(!f.clan_war_kill_message);
+        assert_eq!(
+            (20..=26)
+                .map(|l| f.level_up_reputation(l))
+                .collect::<Vec<_>>(),
+            vec![4, 4, 4, 4, 4, 4, 8]
+        );
+        assert_eq!(
+            [19, 75, 76, 80, 81, 90, 91, 120, 121].map(|l| f.level_up_reputation(l)),
+            [0, 75, 90, 90, 120, 120, 150, 150, 0]
+        );
     }
 }

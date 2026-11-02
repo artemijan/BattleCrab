@@ -383,6 +383,7 @@ pub const EX_CLASS_CHANGE_FAIL: i16 = 0x3B4;
 pub const EX_ACQUIRE_SKILL_RESULT: i16 = 0x345;
 pub const EX_ACQUIRE_SKILL_INFO: i16 = 0xFF;
 pub const EX_ITEM_SCORE: i16 = 0x390;
+pub const EX_ENEMY_KILL_LOG: i16 = 0x373;
 pub const EX_PLEDGE_BONUS_UI_OPEN: i16 = 0x1B1;
 pub const EX_PLEDGE_BONUS_LIST: i16 = 0x1B2;
 pub const EX_PLEDGE_ACTIVITY_MARK_RESET: i16 = 0x1B3;

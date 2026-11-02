@@ -760,3 +760,33 @@ pub fn ex_pledge_donation_info(points: i32, accepted: bool) -> Vec<u8> {
     w.write_u8(u8::from(accepted));
     w.into_bytes()
 }
+
+/// One side of `ExEnemyKillLog`.
+pub struct EnemyKillLogLine {
+    pub name: String,
+    pub class_id: i32,
+    pub race: i32,
+    pub sex: i32,
+    /// `getPvpStreak`.
+    pub kills: i32,
+}
+
+/// Port of `serverpackets/ExEnemyKillLog` — a clan-war kill, to the killer's
+/// clan (`is_enemy`) and to the victim's.
+pub fn ex_enemy_kill_log(
+    is_enemy: bool,
+    killer: &EnemyKillLogLine,
+    victim: &EnemyKillLogLine,
+) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_ENEMY_KILL_LOG);
+    w.write_u8(u8::from(is_enemy));
+    for side in [killer, victim] {
+        w.write_i16(100);
+        w.write_sized_string(&side.name);
+        w.write_i32(side.class_id);
+        w.write_i32(side.race);
+        w.write_i32(side.sex);
+        w.write_i32(side.kills);
+    }
+    w.into_bytes()
+}

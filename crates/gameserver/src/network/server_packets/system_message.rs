@@ -392,6 +392,8 @@ pub mod sm_ids {
     /// `Clan.addMemberOnlineTime`/`addHuntingPoints` — a clan bonus level
     /// reached.
     pub const YOUR_CLAN_HAS_ACHIEVED_LOGIN_BONUS_LV_S1: i16 = 6826;
+    /// `PlayableStat.addReputationToClanBasedOnLevel`.
+    pub const CLAN_REPUTATION_POINTS_S1: i16 = 1781;
     pub const YOUR_CLAN_HAS_ACHIEVED_HUNTING_BONUS_LV_S1: i16 = 6827;
     pub const CANNOT_SEE_TARGET: i16 = 181;
     /// "There are not enough necessary items to use the skill." — the reagent
@@ -727,8 +729,8 @@ pub mod sm_ids {
     pub const THE_WAR_ENDED_BY_YOUR_DEFEAT_DECLARATION_WITH_THE_S1_CLAN: i16 = 3284;
     pub const THE_WAR_ENDED_BY_THE_S1_CLAN_S_DEFEAT_DECLARATION: i16 = 3285;
     pub const CANNOT_DECLARE_WAR_21_DAYS_AFTER_DEFEAT_WITH_S1: i16 = 3286;
-    pub const BECAUSE_C1_KILLED_BY_S2_CLAN_REPUTATION_DECREASED_BY_1: i16 = 3811;
-    pub const BECAUSE_S1_MEMBER_KILLED_BY_C2_CLAN_REPUTATION_INCREASED_BY_1: i16 = 3812;
+    pub const C1_IS_KILLED_BY_A_MEMBER_OF_THE_S2_CLAN_CLAN_REPUTATION_POINTS_1: i16 = 3811;
+    pub const A_MEMBER_OF_THE_S1_CLAN_IS_KILLED_BY_C2_CLAN_REPUTATION_POINTS_1: i16 = 3812;
     pub const BECAUSE_CLAN_S1_DID_NOT_FIGHT_BACK_THE_WAR_WAS_CANCELLED: i16 = 3813;
     pub const A_CLAN_WAR_DECLARED_BY_CLAN_S1_WAS_CANCELLED: i16 = 3814;
     pub const S1_MEMBER_KILLED_S2_MORE_KILLS_TO_START_WAR: i16 = 3815;

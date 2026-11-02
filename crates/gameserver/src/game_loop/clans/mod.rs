@@ -417,6 +417,49 @@ pub(crate) fn add_clan_reputation(world: &mut World, clan_id: i32, points: i32) 
     Some(new_score)
 }
 
+/// `PlayableStat.addExp` after a level gain: the levels past
+/// `LAST_PLEDGE_REPUTATION_LEVEL` pay the clan their `LevelUp*ReputationScore`
+/// once (`addReputationToClanBasedOnLevel`), from clan level 3. The mark moves
+/// to the new level whether or not anything was paid, clanless included.
+pub(crate) fn level_up_reputation(world: &mut World, player_oid: i32, new_level: i32) {
+    use crate::model::components::player::{LAST_PLEDGE_REPUTATION_LEVEL, PlayerVariables};
+    let Some(last) = world
+        .objects
+        .get_component::<PlayerVariables>(&player_oid)
+        .map(|v| v.get_int(LAST_PLEDGE_REPUTATION_LEVEL, 0))
+    else {
+        return;
+    };
+    if last >= new_level {
+        return;
+    }
+    let clan_id = clan_membership(world, player_oid).map(|(id, ..)| id);
+    if let Some(clan_id) = clan_id
+        && world.clans.get(&clan_id).is_some_and(|c| c.level >= 3)
+    {
+        let feature = &world.cfg.feature;
+        let sum: i32 = (0..new_level - last)
+            .map(|i| feature.level_up_reputation(new_level - i))
+            .sum();
+        if sum != 0 {
+            let reputation =
+                (f64::from(sum) * feature.level_obtained_reputation_score_multiplier).ceil() as i32;
+            add_clan_reputation(world, clan_id, reputation);
+            let sm = server_packets::system_message_with(
+                sm_ids::CLAN_REPUTATION_POINTS_S1,
+                &[server_packets::SmParam::Int(reputation)],
+            );
+            broadcast_to_clan(world, clan_id, &sm);
+        }
+    }
+    if let Some(vars) = world
+        .objects
+        .get_component_mut::<PlayerVariables>(&player_oid)
+    {
+        vars.set(LAST_PLEDGE_REPUTATION_LEVEL, new_level);
+    }
+}
+
 /// `ClanTable.destroyClan` (admin `//pledge dismiss`), narrowed to what the port
 /// models: broadcast `CLAN_HAS_DISPERSED`, reset every member's clan state (in
 /// memory for the online ones + a blanket DB reset for all), close their clan

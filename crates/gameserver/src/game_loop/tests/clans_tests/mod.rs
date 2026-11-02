@@ -2,6 +2,7 @@ mod ally;
 mod bonus;
 mod clan_warehouse;
 mod crests;
+mod level_reputation;
 mod membership;
 mod ranks;
 mod recruit;

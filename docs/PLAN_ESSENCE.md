@@ -1249,6 +1249,21 @@ Port from Essence Java; the `interlude` branch is only a hint.
   - Noticed, not changed: Essence's `Party.distributeXpAndSp` charges
     vitality without the `useVitalityRate` gate the port keeps from
     Salvation. To check with the kill-hook work (E9).
+- Done (level-up reputation and the clan-war kill log):
+  - `LevelUp*ReputationScore` (14 bands) and
+    `LevelObtainedReputationScoreMultiplier` are parsed. An exp gain that
+    raises a member's level pays their clan (from clan level 3) each band
+    value for the levels above `LAST_PLEDGE_REPUTATION_LEVEL`, scaled and
+    rounded up, with "Clan reputation points +$s1" (1781) to the members.
+    The mark moves to the new level even when nothing is paid (no clan, or
+    one below level 3), so those levels never pay later. Set-level paths
+    (`//set_level`, subclass swaps) pay nothing, as in Java.
+  - Essence's `ClanWar.onKill` drift: a mutual-war kill's two messages
+    (3811/3812, renamed to their Essence names) now reach every online
+    member, the killer and the victim included. With `ClanWarKillMessage`
+    (dist False) both clans get `ExEnemyKillLog` (0xFE:0x373) instead, and
+    the `PVP_STREAK` variable counts the killer's streak and clears the
+    victim's.
 
 ### E9 — Core Essence systems (10–12 weeks)
 These are the systems EnterWorld or the client UI assume, in order:

@@ -104,6 +104,14 @@ pub const CLAIMED_CLAN_REWARDS: &str = "CLAIMED_CLAN_REWARDS";
 /// `Player.getClanDonationPoints()`'s variable (3 when unset).
 pub const CLAN_DONATION_POINTS: &str = "CLAN_DONATION_POINTS";
 
+/// `PlayerVariables.LAST_PLEDGE_REPUTATION_LEVEL`: the highest level that
+/// already paid its clan reputation.
+pub const LAST_PLEDGE_REPUTATION_LEVEL: &str = "LAST_PLEDGE_REPUTATION_LEVEL";
+
+/// `Player.getPvpStreak()`'s variable: clan-war kills since the last death
+/// to one, under `ClanWarKillMessage`.
+pub const PVP_STREAK: &str = "PVP_STREAK";
+
 /// `Player.getHonorCoins()`'s variable: the clan honor coins.
 pub const HONOR_COINS: &str = "HONOR_COINS";
 /// `PlayerVariables.PURGE_LAST_CATEGORY`: the purge category last hunted in
