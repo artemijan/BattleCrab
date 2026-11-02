@@ -81,7 +81,17 @@ pub(crate) fn add_pet_exp(world: &mut World, owner_oid: i32, exp: f64, sp: f64) 
     } else {
         world.cfg.rates.pet_xp_rate
     };
-    let exp = exp * rate;
+    // Essence `PetStat.addExpAndSp`: `BONUS_EXP_PET`, read off the pet, scales
+    // the exp before it is rounded. The owner-side carriers (Guardian Ring,
+    // the pendants) pump the owner, so they never reach it.
+    let pet_bonus = 1.0
+        + crate::game_loop::helpers::stat_value(
+            world,
+            pet_oid,
+            crate::model::stats::Stat::BonusExpPet,
+            0.0,
+        ) / 100.0;
+    let exp = exp * rate * pet_bonus;
     let sp = sp * rate;
     let gained = exp.round() as i64;
     if gained <= 0 && sp.round() as i64 <= 0 {

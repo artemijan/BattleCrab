@@ -84,23 +84,49 @@ pub(crate) fn vitality_exp_bonus(world: &World, object_id: i32) -> f64 {
     }
 }
 
-/// `PlayerStat.getExpBonusMultiplier` / `getSpBonusMultiplier` — both are the
-/// same shape and, with `BONUS_EXP`/`BONUS_SP` unmodelled, the same value:
-/// start at 1, add the vitality bonus's *excess over 1*, floor at 1.
-///
-/// Java also clamps to `Config.MAX_BONUS_EXP`/`MAX_BONUS_SP` when those are
-/// non-zero; both are 0 (disabled) on this dist, so the clamp is a no-op and is
-/// not ported.
+/// `PlayerStat.getExpBonusMultiplier`: start at 1, add the vitality bonus's
+/// and `BONUS_EXP`'s excess over 1, floor at 1, and clamp to `MaxExpBonus`
+/// when that is positive.
 pub(crate) fn exp_bonus_multiplier(world: &World, object_id: i32) -> f64 {
+    bonus_multiplier(
+        world,
+        object_id,
+        crate::model::stats::Stat::BonusExp,
+        world.cfg.character.max_bonus_exp,
+    )
+}
+
+/// `PlayerStat.getSpBonusMultiplier`, the same shape over `BONUS_SP` and
+/// `MaxSpBonus`.
+pub(crate) fn sp_bonus_multiplier(world: &World, object_id: i32) -> f64 {
+    bonus_multiplier(
+        world,
+        object_id,
+        crate::model::stats::Stat::BonusSp,
+        world.cfg.character.max_bonus_sp,
+    )
+}
+
+fn bonus_multiplier(
+    world: &World,
+    object_id: i32,
+    stat: crate::model::stats::Stat,
+    max: f64,
+) -> f64 {
     let vitality = vitality_exp_bonus(world, object_id);
+    let skills = 1.0 + crate::game_loop::helpers::stat_value(world, object_id, stat, 0.0) / 100.0;
     let mut bonus = 1.0;
     if vitality > 1.0 {
         bonus += vitality - 1.0;
     }
-    // Java adds `(1 + getValue(Stat.BONUS_EXP, 0) / 100) - 1` here (and
-    // `BONUS_SP` in the sp twin). Neither stat is modelled — and **no skill on
-    // this dist grants either**, so the term is identically 0.
-    bonus.max(1.0)
+    if skills > 1.0 {
+        bonus += skills - 1.0;
+    }
+    bonus = bonus.max(1.0);
+    if max > 0.0 {
+        bonus = bonus.min(max);
+    }
+    bonus
 }
 
 /// `PlayerStat.setVitalityPoints(value)`, the one-argument overload: clamp,

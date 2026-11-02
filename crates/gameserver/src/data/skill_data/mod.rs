@@ -274,6 +274,7 @@ pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
     ("SkillBonusRange", Stat::MagicAttackRange),
     ("ReflectMagic", Stat::VengeanceSkillMagicDamage),
     ("DamageShieldResist", Stat::ReflectDamagePercentDefense),
+    ("ResurrectionFeeModifier", Stat::ResurrectionFeeModifier),
 ];
 
 /// Java's `AbstractStatPercentEffect` subclasses. Their constructor rejects

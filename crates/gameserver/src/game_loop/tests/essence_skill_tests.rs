@@ -524,3 +524,42 @@ fn shelter_sends_half_the_damage_to_its_caster() {
     assert_eq!(hp - pools(&world, PLAYER).0, 40.0);
     assert_eq!(pools(&world, OTHER).0, other_hp);
 }
+
+/// The exp/sp/pet-exp pumps are `AbstractStatAddEffect`s on their bonus
+/// stats.
+#[test]
+fn exp_and_sp_modifiers_parse_onto_their_bonus_stats() {
+    use crate::model::stats::{Stat, StatModifierType};
+    for (id, stat, amount) in [
+        (4647, Stat::BonusExp, 200.0),
+        (4647, Stat::BonusSp, 200.0),
+        (40251, Stat::BonusExpPet, 30.0),
+    ] {
+        assert!(
+            skill(id, 1).effects.iter().any(|e| matches!(
+                e,
+                SkillEffect::StatModifier(m)
+                    if m.stat == stat && m.amount == amount && m.mode == StatModifierType::Diff
+            )),
+            "{id} carries {stat:?} {amount}"
+        );
+    }
+}
+
+/// `getExpBonusMultiplier` / `getSpBonusMultiplier` each read their own
+/// stat, and `MaxExpBonus` clamps when positive.
+#[test]
+fn bonus_exp_and_sp_feed_their_own_multipliers() {
+    use crate::game_loop::character::vitality::{exp_bonus_multiplier, sp_bonus_multiplier};
+    use crate::model::stats::Stat;
+    let (mut world, _rx) = world();
+    let (exp0, sp0) = (
+        exp_bonus_multiplier(&world, PLAYER),
+        sp_bonus_multiplier(&world, PLAYER),
+    );
+    set_add_modifier(&mut world, PLAYER, Stat::BonusExp, 30.0);
+    assert!((exp_bonus_multiplier(&world, PLAYER) - (exp0 + 0.3)).abs() < 1e-12);
+    assert_eq!(sp_bonus_multiplier(&world, PLAYER), sp0);
+    world.cfg.character.max_bonus_exp = 1.1;
+    assert_eq!(exp_bonus_multiplier(&world, PLAYER), 1.1);
+}

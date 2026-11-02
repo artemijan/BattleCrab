@@ -627,7 +627,26 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             param("amount").unwrap_or(0.0),
             None,
         )],
-        // `AbstractStatAddEffect`s.
+        // `AbstractStatAddEffect`s: always additive, whatever `<mode>` says
+        // (47 `ExpModify` effects declare one, 10 of them `PER`).
+        // `ExpModify`/`SpModify` also take `minLevel`/`maxLevel`, which no
+        // effect on this dist sets.
+        "ExpModify"
+        | "SpModify"
+        | "ExpModifyPet"
+        | "AdditionalPotionHp"
+        | "AdditionalPotionHpPer" => vec![cx.fixed_stat_mod(
+            match xml_name.as_str() {
+                "ExpModify" => Stat::BonusExp,
+                "SpModify" => Stat::BonusSp,
+                "ExpModifyPet" => Stat::BonusExpPet,
+                "AdditionalPotionHp" => Stat::AdditionalPotionHp,
+                _ => Stat::AdditionalPotionHpPer,
+            },
+            crate::model::stats::StatModifierType::Diff,
+            param("amount").unwrap_or(0.0),
+            None,
+        )],
         "MpShield" => vec![cx.fixed_stat_mod(
             Stat::ManaShieldPercent,
             crate::model::stats::StatModifierType::Diff,

@@ -522,6 +522,19 @@ pub enum Stat {
     /// Essence `VENGEANCE_SKILL_MAGIC_DAMAGE` (`ReflectMagic`) — the chance a
     /// magic skill hitting its bearer lands on the caster instead.
     VengeanceSkillMagicDamage,
+    /// Java `BONUS_EXP` / `BONUS_SP` (`ExpModify` / `SpModify`), percent
+    /// added to `getExpBonusMultiplier` / `getSpBonusMultiplier`.
+    BonusExp,
+    BonusSp,
+    /// Java `BONUS_EXP_PET` (`ExpModifyPet`), read off the **pet** in
+    /// `PetStat.addExpAndSp`.
+    BonusExpPet,
+    /// Java `ADDITIONAL_POTION_HP[_PER]`. Java only shows them in
+    /// `ExUserViewInfoParameter`; nothing applies them to a potion.
+    AdditionalPotionHp,
+    AdditionalPotionHpPer,
+    /// Java `RESURRECTION_FEE_MODIFIER`, the paid-resurrection price factor.
+    ResurrectionFeeModifier,
     /// Java `MANA_SHIELD_PERCENT` (`MpShield`, Arcane Shield 1556).
     ManaShieldPercent,
     /// Java `TRANSFER_DAMAGE_TO_PLAYER` — the share of the bearer's damage

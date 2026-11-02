@@ -645,6 +645,17 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     caster's mates in range. The servitor side (`SummonStatus`) waits on
     the summons batch. Shield of Faith 528 links its caster to itself,
     which `reduceHp` ignores, as in Java.
+- Done (exp and sp bonuses):
+  - `ExpModify` / `SpModify` pump `BONUS_EXP` / `BONUS_SP` into their own
+    `get{Exp,Sp}BonusMultiplier`, which `MaxExpBonus` / `MaxSpBonus` clamp
+    when positive. Neither effect on this dist sets `minLevel`/`maxLevel`.
+    `ExUserBoostStat` and its counters are not ported.
+  - `ExpModifyPet` scales the pet's exp off the **pet's** stat, as
+    `PetStat.addExpAndSp` reads it. Its owner-worn carriers (Guardian Ring,
+    the pendants) therefore never reach it, in Java as here.
+  - `AdditionalPotionHp[Per]` are pumped but read by nothing: Java shows
+    them only in `ExUserViewInfoParameter`. `ResurrectionFeeModifier` waits
+    on the paid resurrection (`Die` / `RequestRestartPoint`).
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,

@@ -95,11 +95,9 @@ pub(crate) fn add_exp_and_sp(
     use_bonuses: bool,
 ) {
     let (bonus_exp, bonus_sp) = if use_bonuses {
-        // Java reads the exp and sp multipliers separately; with BONUS_EXP /
-        // BONUS_SP unmodelled they are the same value today.
         (
             crate::game_loop::character::vitality::exp_bonus_multiplier(world, player_oid),
-            crate::game_loop::character::vitality::exp_bonus_multiplier(world, player_oid),
+            crate::game_loop::character::vitality::sp_bonus_multiplier(world, player_oid),
         )
     } else {
         (1.0, 1.0)
