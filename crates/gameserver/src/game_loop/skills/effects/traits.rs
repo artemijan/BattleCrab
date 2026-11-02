@@ -326,31 +326,37 @@ pub(crate) fn pvp_pve_bonus(
 
     // PvE: either side is an `Attackable`.
     if is_attackable(target_oid) || is_attackable(attacker_oid) {
-        let (atk_stat, def_stat, raid_def_stat) = match skill {
+        let (atk_stat, def_stat, raid_atk_stat, raid_def_stat) = match skill {
             None => (
                 Stat::PvePhysicalAttackDamage,
                 Stat::PvePhysicalAttackDefence,
+                Stat::PveRaidPhysicalAttackDamage,
                 Stat::PveRaidPhysicalAttackDefence,
             ),
             Some(s) if s.magic_type == 1 => (
                 Stat::PveMagicalSkillDamage,
                 Stat::PveMagicalSkillDefence,
+                Stat::PveRaidMagicalSkillDamage,
                 Stat::PveRaidMagicalSkillDefence,
             ),
             Some(_) => (
                 Stat::PvePhysicalSkillDamage,
                 Stat::PvePhysicalSkillDefence,
+                Stat::PveRaidPhysicalSkillDamage,
                 Stat::PveRaidPhysicalSkillDefence,
             ),
         };
-        // Java reads the raid pair off the **attacker** for both halves; there
-        // is no `PVE_RAID_*_DAMAGE` source on this dist, so only the defence
-        // half can ever move, and only while the attacker is a raid.
+        // Java reads the raid pair off the **attacker** for both halves, and
+        // only while the attacker is a raid: a player's `PveRaid*` passives
+        // never count.
         let attacker_is_raid = template(attacker_oid).is_some_and(|t| t.is_raid());
-        let raid_defence = if attacker_is_raid {
-            mul(attacker_oid, raid_def_stat)
+        let (raid_attack, raid_defence) = if attacker_is_raid {
+            (
+                mul(attacker_oid, raid_atk_stat),
+                mul(attacker_oid, raid_def_stat),
+            )
         } else {
-            1.0
+            (1.0, 1.0)
         };
         let penalty = formulas::progression::npc_level_damage_penalty(
             &world.cfg.npc.skill_dmg_penalty_for_lvl_differences,
@@ -362,7 +368,7 @@ pub(crate) fn pvp_pve_bonus(
         return formulas::progression::calculate_pvp_pve_bonus(
             mul(attacker_oid, atk_stat),
             mul(target_oid, def_stat),
-            1.0,
+            raid_attack,
             raid_defence,
             penalty,
         )

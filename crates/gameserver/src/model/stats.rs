@@ -260,14 +260,18 @@ pub enum Stat {
     PvePhysicalSkillDefence,
     PveMagicalSkillDamage,
     PveMagicalSkillDefence,
-    /// The raid trio. Java reads all three off the **attacker** — including the
-    /// `*_DEFENCE` half, which is almost certainly an upstream slip (every
-    /// other defence term reads the target) but is ported as written, and is
-    /// inert here regardless: the only carriers are three item skills, and
-    /// they are only consulted when the attacker `isRaid()`.
+    /// The raid pairs. Java reads all of them off the **attacker**, and only
+    /// when the attacker `isRaid()` — including the `*_DEFENCE` half, which
+    /// is almost certainly an upstream slip (every other defence term reads
+    /// the target) but is ported as written. So the Essence class passives
+    /// carrying the `*_DAMAGE` half (around 60 learnable skills) never move
+    /// a player's damage, in Java as here.
     PveRaidPhysicalAttackDefence,
     PveRaidPhysicalSkillDefence,
     PveRaidMagicalSkillDefence,
+    PveRaidPhysicalAttackDamage,
+    PveRaidPhysicalSkillDamage,
+    PveRaidMagicalSkillDamage,
     /// Java `Stat.PHYSICAL_POLEARM_TARGET_SINGLE` — read in exactly one place,
     /// `Creature.generateAttackTargetData`, which skips the whole polearm
     /// sweep while `getValue(stat, 0) > 0`. Focus Attack (317) is the only

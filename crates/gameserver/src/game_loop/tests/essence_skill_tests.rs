@@ -262,3 +262,36 @@ fn target_or_self_falls_back_to_the_caster() {
     assert_eq!(resolve(&world, Some(7002), false), Ok(PLAYER));
     assert_eq!(resolve(&world, Some(7002), true), Ok(7002));
 }
+
+/// Wind Mastery (88650) carries the three `PveRaid*DamageBonus` pumps (+3%),
+/// and a player's damage on a monster moves only for its plain PvE pump: Java reads
+/// the raid pair only off a raid **attacker**.
+#[test]
+fn pve_raid_damage_bonuses_do_not_count_for_a_player() {
+    use crate::model::stats::{Stat, StatModifierType};
+    let (mut world, mut rx) = world();
+    let mastery = skill(88650, 1);
+    for stat in [
+        Stat::PveRaidPhysicalAttackDamage,
+        Stat::PveRaidPhysicalSkillDamage,
+        Stat::PveRaidMagicalSkillDamage,
+    ] {
+        assert!(mastery.effects.iter().any(|e| matches!(
+            e,
+            SkillEffect::StatModifier(m)
+                if m.stat == stat && m.mode == StatModifierType::Per && m.amount == 3.0
+        )));
+    }
+    spawn_targeted_monster(&mut world, &mut rx, 7003, 50);
+    learn_skill(&mut world, PLAYER, &mastery);
+    crate::game_loop::stats::passive_skills::recompute_conditioned_passives(&mut world, PLAYER);
+    assert_eq!(
+        crate::game_loop::helpers::stat_mul(&world, PLAYER, Stat::PveRaidPhysicalAttackDamage),
+        1.03
+    );
+    // `1 + pveAttack·raidAttack − 1`: only the plain PvE pump it also
+    // carries shows, with no raid factor on top.
+    let plain = crate::game_loop::helpers::stat_mul(&world, PLAYER, Stat::PvePhysicalAttackDamage);
+    let bonus = crate::game_loop::skills::effects::pvp_pve_bonus(&world, PLAYER, 7003, None);
+    assert!((bonus - plain).abs() < 1e-9, "{bonus} vs {plain}");
+}

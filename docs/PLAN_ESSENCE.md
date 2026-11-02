@@ -606,6 +606,11 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
   enum (707 constants, 302 real ids; the `SYNERGY_*` ids are now `-1`), and
   `abnormal_type_client_ids_match_java` reads the Essence Java tree instead
   of interlude_classic. It still skips when the tree is absent.
+- Done (PvE raid damage): `PveRaid{PhysicalAttack,PhysicalSkill,MagicalSkill}
+  DamageBonus` pump their `PVE_RAID_*_DAMAGE` stats into
+  `calculatePvpPveBonus`. Java reads the raid pair only off a raid
+  attacker, so on the ~60 learnable class passives that carry them they
+  never move a player's damage, in Java as here.
 
 ### E8 — Restorations (1 week)
 - ~~The Interlude `RecipeList`/`RecipeManager` crafting model~~: done in E1,
