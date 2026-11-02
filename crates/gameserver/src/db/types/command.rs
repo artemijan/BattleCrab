@@ -437,6 +437,12 @@ pub enum DbCommand {
         clan_id: i32,
         skill_id: i32,
     },
+    /// `ClanVariables.storeMe`: the clan's whole `clan_variables` set, which
+    /// replaces the stored rows.
+    StoreClanVariables {
+        clan_id: i32,
+        values: Vec<(String, String)>,
+    },
     /// Fire-and-forget clan reputation persist (`Clan.setReputationScore`, which
     /// Java writes via `updateClanScoreInDb`).
     UpdateClanReputation {

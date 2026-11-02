@@ -51,6 +51,7 @@ fn siege_start_evicts_non_owners_to_town() {
     world.clans.insert(
         500,
         Clan {
+            vars: Default::default(),
             id: 500,
             name: "Owners".into(),
             leader_id: 9002,
@@ -186,6 +187,7 @@ fn siege_defender_respawns_at_castle_on_to_castle() {
     world.clans.insert(
         700,
         Clan {
+            vars: Default::default(),
             id: 700,
             name: "Defenders".into(),
             leader_id: 3001,
@@ -274,6 +276,7 @@ fn siege_sides_world(
     world.sieges.insert(3, siege);
     for (id, leader) in [(500, 4001), (700, 4002)] {
         let clan = Clan {
+            vars: Default::default(),
             id,
             name: format!("Clan{id}"),
             leader_id: leader,

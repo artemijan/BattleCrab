@@ -441,12 +441,9 @@ pub struct GeneralConfig {
     /// than looking unexamined.
     pub lazy_items_update: bool,
     /// `ClanVariablesStoreInterval` (dist **15** minutes) — how often
-    /// `clan_variables` is flushed.
-    ///
-    /// **No consumer yet.** Salvation stores clan mastery and development
-    /// points (`ClanVariables.CLAN_MASTERY*`, `CLAN_DEVELOPMENT_POINTS`) there;
-    /// they arrive with the clan work in S10. Interlude's clan reward keys
-    /// (`HUNTING_POINTS`, `MAX_ONLINE_MEMBERS`) are gone with `ClanReward.xml`.
+    /// `clan_variables` is flushed (0 = only at the daily reset and at
+    /// shutdown). Its keys are the clan bonus's (`HUNTING_POINTS`,
+    /// `MAX_ONLINE_MEMBERS` and their `PREVIOUS_*`).
     pub clan_variables_store_interval_minutes: i32,
 
     /// `GMSkillRestriction` (dist **True**, Java default `false`) — whether a

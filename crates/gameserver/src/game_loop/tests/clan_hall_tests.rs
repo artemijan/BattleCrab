@@ -100,6 +100,7 @@ const OTHER_HALL: i32 = 22;
 
 fn mk_clan(id: i32, level: i32) -> Clan {
     Clan {
+        vars: Default::default(),
         id,
         name: format!("Clan{id}"),
         leader_id: id * 10,

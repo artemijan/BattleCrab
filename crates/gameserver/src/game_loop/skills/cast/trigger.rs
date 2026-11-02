@@ -1,7 +1,6 @@
 //! `SkillCaster.triggerCast` — an instant, cost-free cast an effect fires on
 //! someone's behalf, queued per object.
 
-use super::lifecycle::{activate_on_target, apply_self_effects};
 use super::reuse::{disable_skill, is_skill_disabled};
 use crate::game_loop::helpers;
 use crate::game_loop::net::broadcast;
@@ -150,10 +149,7 @@ fn run(
     }
 
     // `skill.activateSkill(creature, item, targets)`.
-    for t in targets {
-        activate_on_target(world, caster_oid, t, skill);
-    }
-    apply_self_effects(world, caster_oid, skill);
+    super::lifecycle::activate_skill(world, caster_oid, &targets, skill);
 
     // `OnCreatureSkillFinishCast`, carrying the target the trigger was aimed
     // at — `target`, not the re-resolved `currentTarget`.

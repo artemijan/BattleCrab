@@ -41,6 +41,7 @@ fn own(world: &mut World, castle_id: i32, clan_id: i32) {
     world.clans.insert(
         clan_id,
         Clan {
+            vars: Default::default(),
             id: clan_id,
             name: format!("Owners{clan_id}"),
             leader_id: 0,

@@ -98,6 +98,12 @@ pub const UI_KEY_MAPPING: &str = "UI_KEY_MAPPING";
 /// config (`WorldChatPointsPerDay`) and can change under a stored value.
 pub const WORLD_CHAT_USED: &str = "WORLD_CHAT_USED";
 
+/// `ClanMember.isRewardClaimed`'s variable: the claimed clan bonus types, a
+/// `ClanRewardType` mask (all claimed when unset).
+pub const CLAIMED_CLAN_REWARDS: &str = "CLAIMED_CLAN_REWARDS";
+/// `Player.getClanDonationPoints()`'s variable (3 when unset).
+pub const CLAN_DONATION_POINTS: &str = "CLAN_DONATION_POINTS";
+
 /// `Player.getHonorCoins()`'s variable: the clan honor coins.
 pub const HONOR_COINS: &str = "HONOR_COINS";
 /// `PlayerVariables.PURGE_LAST_CATEGORY`: the purge category last hunted in

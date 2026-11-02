@@ -597,8 +597,12 @@ pub(crate) fn handle_request_pledge_set_member_power_grade(
     let online = helpers::client_for_player(world, member.char_id).is_some();
     let update = {
         let c = world.clans.get(&clan_id).expect("checked above");
-        c.member(member.char_id)
-            .map(|m| server_packets::pledge_show_member_list_update(m, online))
+        c.member(member.char_id).map(|m| {
+            server_packets::pledge_show_member_list_update(
+                m,
+                super::online_status(world, m, online),
+            )
+        })
     };
     if let Some(pkt) = update {
         broadcast_to_clan(world, clan_id, &pkt);

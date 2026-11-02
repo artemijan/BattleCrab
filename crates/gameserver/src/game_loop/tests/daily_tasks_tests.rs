@@ -188,6 +188,7 @@ fn pending_transfer_clan(world: &mut World, leader: i32, nominee: i32) -> i32 {
     world.clans.insert(
         clan_id,
         Clan {
+            vars: Default::default(),
             id: clan_id,
             name: "Pending".into(),
             leader_id: leader,

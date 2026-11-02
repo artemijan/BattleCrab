@@ -46,6 +46,7 @@ pub(crate) mod hall_function;
 mod membership;
 mod ranks;
 mod recruit;
+pub(crate) mod reward;
 mod sub_pledge;
 pub(crate) mod wars;
 
@@ -257,6 +258,7 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
             .get_component::<Player>(&leader_oid)
             .expect("checked above");
         ClanMember {
+            online_time_ms: 0,
             char_id: leader_oid,
             name: p.name.clone(),
             level: p.level,
@@ -271,6 +273,7 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
         }
     };
     let clan = Clan {
+        vars: Default::default(),
         id: clan_id,
         name: name.clone(),
         leader_id: leader_oid,
@@ -328,7 +331,7 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
         send_to_client(
             world,
             leader_client,
-            server_packets::pledge_show_member_list_update(m, true),
+            server_packets::pledge_show_member_list_update(m, online_status(world, m, true)),
         );
     }
     helpers::send_sm_bare_to_client(world, leader_client, sm_ids::YOUR_CLAN_HAS_BEEN_CREATED);
@@ -637,13 +640,24 @@ fn notify_members(world: &World, clan_id: i32, subject: i32, online: bool) {
     let Some(subject_member) = clan.member(subject) else {
         return;
     };
-    let pkt = server_packets::pledge_show_member_list_update(subject_member, online);
+    let pkt = server_packets::pledge_show_member_list_update(
+        subject_member,
+        online_status(world, subject_member, online),
+    );
     for m in &clan.members {
         if m.char_id == subject {
             continue;
         }
         send_to_player(world, m.char_id, pkt.clone());
     }
+}
+
+/// `ClanMember.getOnlineStatus` under the configured bonus time.
+pub(crate) fn online_status(world: &World, m: &crate::model::clan::ClanMember, online: bool) -> u8 {
+    m.online_status(
+        online,
+        world.cfg.character.alt_clan_members_time_for_bonus_ms,
+    )
 }
 
 /// Clan chat (`ChatType::Clan` in `Say2`): `CreatureSay` to every online
@@ -840,6 +854,7 @@ pub(crate) fn hideout_of(world: &World, clan_id: i32) -> i32 {
 pub(crate) fn member_list_packets(world: &World, clan: &Clan) -> Vec<Vec<u8>> {
     let mut ctx = server_packets::PledgeRosterContext {
         server_id: world.login.server_id.unwrap_or_default(),
+        members_time_for_bonus_ms: world.cfg.character.alt_clan_members_time_for_bonus_ms,
         ..Default::default()
     };
     // The ally id is the leader clan's id.

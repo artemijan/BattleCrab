@@ -31,6 +31,7 @@ pub(super) fn boot(world: &mut World) {
     // Java `DailyResetManager`: the daily 06:30 reset (recommends + vitality
     // refill). Scheduled once here; the task reschedules itself every 24 h.
     daily_tasks::schedule_initial_daily_reset(world);
+    crate::game_loop::clans::reward::schedule_variable_store(world);
     bot_report::schedule_initial_points_reset(world);
     restart::schedule_server_restart(world);
     // Grand bosses spawn/respawn once their data lands — the `grandboss_data`
@@ -86,4 +87,6 @@ pub(super) fn shutdown_flush(world: &mut World) {
     // in-memory between periodic writes, so without this every item dropped
     // since the last one is lost. A no-op while `SaveDroppedItem` is off.
     ground_items::store_all(world);
+    // `ClanTable.shutdown` → each clan's `getVariables().saveNow()`.
+    crate::game_loop::clans::reward::store_all_variables(world);
 }

@@ -52,6 +52,7 @@ fn give_clan_skills_grants_gates_and_persists() {
     world.clans.insert(
         clan_id,
         Clan {
+            vars: Default::default(),
             id: clan_id,
             name: "SkillClan".into(),
             leader_id: 3001,
@@ -214,6 +215,7 @@ fn give_clan_skills_purges_residence_and_reapplies() {
     world.clans.insert(
         clan_id,
         Clan {
+            vars: Default::default(),
             id: clan_id,
             name: "ResClan".into(),
             leader_id: 3001,
@@ -529,6 +531,7 @@ fn clan_skills_move_max_hp_mp_cp() {
     world.clans.insert(
         clan_id,
         Clan {
+            vars: Default::default(),
             id: clan_id,
             name: "VitalClan".into(),
             leader_id: 3001,
@@ -595,6 +598,7 @@ fn siege_skills_granted_to_level5_clan_leader_only() {
     world.clans.insert(
         clan_id,
         Clan {
+            vars: Default::default(),
             id: clan_id,
             name: "SiegeClan".into(),
             leader_id: 3001,
@@ -697,6 +701,7 @@ fn clan_skills_reapply_on_member_login() {
     world.clans.insert(
         clan_id,
         Clan {
+            vars: Default::default(),
             id: clan_id,
             name: "SkillClan".into(),
             leader_id: 3001,

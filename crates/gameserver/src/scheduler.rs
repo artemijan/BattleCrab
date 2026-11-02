@@ -434,6 +434,14 @@ pub enum ScheduledTask {
     StatPump {
         object_id: i32,
     },
+    /// `Player._onlineTimeUpdateTask`: a minute of clan online time. `seq`
+    /// must match the player's `online_time_seq` or the firing is stale.
+    ClanOnlineTime {
+        object_id: i32,
+        seq: u64,
+    },
+    /// The `ClanVariablesStoreInterval` flush of changed clan variables.
+    StoreClanVariables,
     /// `Player._sendItemScoreTask` firing: the coalesced `ExItemScore`.
     SendItemScore {
         object_id: i32,

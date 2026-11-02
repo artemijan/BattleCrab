@@ -73,7 +73,20 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<crate::model::cla
                     )
                 })
                 .collect();
+        // `ClanVariables.restoreMe`.
+        let vars = crate::model::clan::ClanVariables {
+            values: entity::clan_variables::Entity::find()
+                .filter(entity::clan_variables::Column::ClanId.eq(clan_id))
+                .all(db)
+                .await
+                .unwrap_or_default()
+                .into_iter()
+                .map(|r| (r.var, r.val))
+                .collect(),
+            ..Default::default()
+        };
         out.push(crate::model::clan::Clan {
+            vars,
             id: clan_id,
             name: row.clan_name.clone().unwrap_or_default(),
             leader_id: row.leader_id.unwrap_or(0),
@@ -98,6 +111,7 @@ pub(crate) async fn load_clans(db: &DatabaseConnection) -> Vec<crate::model::cla
             members: member_rows
                 .into_iter()
                 .map(|m| crate::model::clan::ClanMember {
+                    online_time_ms: 0,
                     char_id: m.char_id,
                     name: m.char_name,
                     level: m.level.unwrap_or(0),

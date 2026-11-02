@@ -1397,6 +1397,7 @@ fn hero_clan(world: &mut World, member: i32, level: i32) -> i32 {
     world.clans.insert(
         clan_id,
         Clan {
+            vars: Default::default(),
             id: clan_id,
             name: "Heroes".into(),
             leader_id: member,

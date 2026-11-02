@@ -1214,6 +1214,42 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
 
 Port from Essence Java; the `interlude` branch is only a hint.
 
+- Done (clan bonus and hunting points):
+  - `ClanReward.xml` loads into `ClanRewardData`: four members-online
+    levels (7–28 members) and four hunting levels (3 267 000–13 068 000
+    points), each a skill.
+  - Clans keep their `clan_variables` (`Clan.vars`), loaded with the clan.
+    Changed clans are stored every `ClanVariablesStoreInterval`, at the
+    daily reset and at shutdown, as Java's `storeMe`/`saveNow` do. The table
+    is off the persistence census's unused list.
+  - Each online member's roster entry gains a minute a minute (Java's
+    per-player task from login, in memory only). At exactly 30 minutes (Java's
+    own constant) the clan gets the member's `PledgeShowMemberListUpdate`
+    again. Members past `AltClanMembersTimeForBonus` count toward
+    `MAX_ONLINE_MEMBERS`, which only ever grows. `getOnlineStatus` (2 for a
+    member past that time) now feeds the roster and the update packet.
+  - A kill's exp, through the vitality bonus multiplier when the kill uses
+    it, adds `(int) exp / 2960` `HUNTING_POINTS`, solo and in a party.
+  - The daily reset copies both counts into `PREVIOUS_*`, drops
+    `HUNTING_POINTS`, zeroes the online minutes and every member's
+    `CLAIMED_CLAN_REWARDS` (an offline member's row directly), and sends
+    `ExPledgeBonusMarkReset` (0xFE:0x1B3).
+  - The level a clan may claim reads the `PREVIOUS_*` values. A rise past
+    the last announced level is broadcast (SM 6826/6827, with a new
+    `SmParam::Byte`); a restored clan starts with its level announced.
+  - `RequestPledgeBonusOpen` (0xD0:0x124) answers `ExPledgeBonusOpen`
+    (0xFE:0x1B1) and `ExPledgeDonationInfo` (0xFE:0x2B1).
+    `RequestPledgeBonusRewardList` (0x125) answers `ExPledgeBonusList`
+    (0xFE:0x1B2). `RequestPledgeBonusReward` (0x126) activates the level's
+    skill on the member and marks the type claimed.
+  - Java quirks kept: an unset claim mask reads as all claimed, so a new
+    member claims nothing until the first reset; the open window shows the
+    top level's skill id for any reached level; type 2 passes the range
+    check and then throws, so it does nothing.
+  - Noticed, not changed: Essence's `Party.distributeXpAndSp` charges
+    vitality without the `useVitalityRate` gate the port keeps from
+    Salvation. To check with the kill-hook work (E9).
+
 ### E9 — Core Essence systems (10–12 weeks)
 These are the systems EnterWorld or the client UI assume, in order:
 1. Auto-play / auto-use: native packets on top of the existing loops.

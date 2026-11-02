@@ -1,7 +1,7 @@
-use super::add_exp_and_sp;
 use super::award_raid_points;
 use super::consume_kill_vitality;
 use super::overhit_bonus;
+use super::{add_exp_and_sp, add_hunting_points};
 use crate::data::item_data::ADENA_ID;
 use crate::data::npc_data::DropHolder;
 use crate::data::npc_data::NpcTemplate;
@@ -284,6 +284,9 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
                 sp *= world.cfg.premium.rate_sp;
             }
             add_exp_and_sp(world, player_oid, exp, sp, use_vitality_rate);
+            if exp > 0.0 {
+                add_hunting_points(world, player_oid, exp, use_vitality_rate);
+            }
             // Java consumes vitality only when `exp > 0`, and keys the amount on
             // the *pre-bonus* exp — the same value it just handed to
             // `addExpAndSp`. A champion kill skips the whole block unless

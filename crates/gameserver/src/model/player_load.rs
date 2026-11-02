@@ -347,6 +347,7 @@ impl Player {
             reco_two_hours_given: false,
             reco_give_seq: 0,
             pc_cafe_seq: 0,
+            online_time_seq: 0,
             clan_id: c.clan_id,
             clan_privs: c.clan_privs,
             clan_leader: false, // fixed up at enter-world from World.clans

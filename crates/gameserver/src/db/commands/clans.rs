@@ -87,6 +87,33 @@ pub(super) async fn save_clan_skill(
     );
 }
 
+pub(super) async fn store_clan_variables(
+    db: &DatabaseConnection,
+    clan_id: i32,
+    values: Vec<(String, String)>,
+) {
+    warn_err(
+        entity::clan_variables::Entity::delete_many()
+            .filter(entity::clan_variables::Column::ClanId.eq(clan_id))
+            .exec(db)
+            .await,
+    );
+    if values.is_empty() {
+        return;
+    }
+    warn_err(
+        entity::clan_variables::Entity::insert_many(values.into_iter().map(|(var, val)| {
+            entity::clan_variables::ActiveModel {
+                clan_id: Set(clan_id),
+                var: Set(var),
+                val: Set(val),
+            }
+        }))
+        .exec(db)
+        .await,
+    );
+}
+
 pub(super) async fn delete_clan_skill(db: &DatabaseConnection, clan_id: i32, skill_id: i32) {
     warn_err(
         entity::clan_skills::Entity::delete_many()

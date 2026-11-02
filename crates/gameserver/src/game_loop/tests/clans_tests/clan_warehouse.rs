@@ -17,6 +17,7 @@ fn clan_warehouse_withdrawal_is_leader_only_at_the_shipped_setting() {
     world.clans.insert(
         clan_id,
         Clan {
+            vars: Default::default(),
             id: clan_id,
             name: "WhGate".into(),
             leader_id: 3001,
@@ -98,6 +99,7 @@ fn clan_warehouse_shared_deposit_withdraw_and_privilege() {
     world.clans.insert(
         clan_id,
         Clan {
+            vars: Default::default(),
             id: clan_id,
             name: "WhClan".into(),
             leader_id: 3001,

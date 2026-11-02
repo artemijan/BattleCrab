@@ -87,6 +87,17 @@ pub(crate) fn consume_kill_vitality(
 /// Java's fishing-rod branch (`FANCY_FISHING_ROD_SKILL` → ×1.5) is not ported —
 /// fishing is G32. Amounts stay `f64` until the final `Math.round`, as in Java,
 /// so the bonus never compounds a rounding error.
+/// `Attackable.onKill`/`Party.distributeXpAndSp`, after `addExpAndSp`: the
+/// killer's clan earns hunting points on the exp, taken through the vitality
+/// bonus multiplier when the kill uses it.
+pub(crate) fn add_hunting_points(world: &mut World, player_oid: i32, exp: f64, use_bonuses: bool) {
+    let mut final_exp = exp;
+    if use_bonuses {
+        final_exp *= crate::game_loop::character::vitality::exp_bonus_multiplier(world, player_oid);
+    }
+    crate::game_loop::clans::reward::add_hunting_points(world, player_oid, final_exp);
+}
+
 pub(crate) fn add_exp_and_sp(
     world: &mut World,
     player_oid: i32,

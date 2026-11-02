@@ -188,6 +188,7 @@ fn a_defender_is_spared_by_its_own_castles_trap() {
     world.clans.insert(
         clan_id,
         Clan {
+            vars: Default::default(),
             id: clan_id,
             name: "Defenders".into(),
             leader_id: PLAYER,

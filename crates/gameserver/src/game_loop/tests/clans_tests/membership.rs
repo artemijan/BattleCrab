@@ -289,6 +289,7 @@ fn clan_roster_notifications_and_chat() {
     world.clans.insert(
         clan_id,
         Clan {
+            vars: Default::default(),
             id: clan_id,
             name: "Testers".into(),
             leader_id: 3001,
@@ -950,6 +951,7 @@ fn a_castleless_clan_takes_nothing() {
 /// A minimal clan for the circlet tests.
 fn castle_owning_clan(id: i32) -> Clan {
     Clan {
+        vars: Default::default(),
         id,
         name: format!("Clan{id}"),
         leader_id: 3001,

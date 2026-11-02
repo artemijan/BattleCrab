@@ -97,6 +97,12 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::StatPump { object_id } => {
                 crate::game_loop::stats::stat_pump::run(world, object_id);
             }
+            ScheduledTask::ClanOnlineTime { object_id, seq } => {
+                crate::game_loop::clans::reward::handle_online_time(world, object_id, seq);
+            }
+            ScheduledTask::StoreClanVariables => {
+                crate::game_loop::clans::reward::handle_variable_store(world);
+            }
             ScheduledTask::SendItemScore { object_id } => {
                 crate::game_loop::character::combat_power::send_now(world, object_id);
             }

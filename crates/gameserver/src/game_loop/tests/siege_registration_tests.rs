@@ -22,6 +22,7 @@ const OTHER_CASTLE: i32 = 2;
 
 fn mk_clan(id: i32, level: i32, castle_id: i32, ally_id: i32) -> Clan {
     Clan {
+        vars: Default::default(),
         id,
         name: format!("Clan{id}"),
         leader_id: id * 10,

@@ -26,8 +26,8 @@ use lifecycle::live_cast_skill;
 #[cfg(test)]
 pub(crate) use lifecycle::resume_action_after_cast_for_test;
 pub(crate) use lifecycle::{
-    apply_self_effects, call_skill_on_targets, handle_cast_end, handle_skill_finish,
-    handle_skill_launch,
+    activate_skill, apply_self_effects, call_skill_on_targets, handle_cast_end,
+    handle_skill_finish, handle_skill_launch,
 };
 pub(crate) use request::{
     handle_request_magic_skill_use, handle_request_magic_skill_use_ground, op_exist_npc_around,

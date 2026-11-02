@@ -66,6 +66,8 @@ pub struct PledgeRosterContext {
     pub ally_master_leader: String,
     pub ally_master: String,
     pub ally_clans: String,
+    /// `AltClanMembersTimeForBonus`, for each member's online status.
+    pub members_time_for_bonus_ms: i64,
 }
 
 /// Port of `serverpackets/PledgeShowMemberListAll` — one unit's roster, with
@@ -126,9 +128,7 @@ pub fn pledge_show_member_list_all(
         w.write_i32(player.map_or(1, |p| p.race));
         w.write_i32(if player.is_some() { m.char_id } else { 0 });
         w.write_i32(i32::from(m.sponsor != 0));
-        // `getOnlineStatus`: 2 is an online member past the clan-bonus play
-        // time, which is not tracked here yet.
-        w.write_u8(u8::from(player.is_some()));
+        w.write_u8(m.online_status(player.is_some(), ctx.members_time_for_bonus_ms));
     }
     w.into_bytes()
 }
@@ -163,9 +163,14 @@ pub fn pledge_show_member_list_send_all(
 /// Port of `serverpackets/PledgeShowMemberListUpdate` — one member's
 /// online-status/level/unit refresh, pushed to the rest of the clan. An
 /// offline member goes out with object id and unit 0; the sponsor flag is
-/// set only for an academy member with a sponsor. The online status 2 (past
-/// `AltClanMembersTimeForBonus`) is not tracked, as in the roster.
-pub fn pledge_show_member_list_update(m: &crate::model::clan::ClanMember, online: bool) -> Vec<u8> {
+/// set only for an academy member with a sponsor. `online_status` is
+/// `ClanMember.getOnlineStatus`: 0 offline, 1 online, 2 online past
+/// `AltClanMembersTimeForBonus`.
+pub fn pledge_show_member_list_update(
+    m: &crate::model::clan::ClanMember,
+    online_status: u8,
+) -> Vec<u8> {
+    let online = online_status > 0;
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::PLEDGE_SHOW_MEMBER_LIST_UPDATE);
     w.write_string(&m.name);
@@ -182,7 +187,7 @@ pub fn pledge_show_member_list_update(m: &crate::model::clan::ClanMember, online
     }
     let academy = m.pledge_type == crate::model::clan::SUBUNIT_ACADEMY;
     w.write_i32(i32::from(academy && m.sponsor != 0));
-    w.write_u8(u8::from(online));
+    w.write_u8(online_status);
     w.into_bytes()
 }
 
@@ -696,4 +701,62 @@ pub fn ex_pledge_draft_list_search(rows: &[(i32, String, i32, i32, i32)]) -> Vec
 /// opcode-only ping that tells a clan leader a new application arrived.
 pub fn ex_pledge_waiting_list_alarm() -> Vec<u8> {
     ex(opcodes::EX_PLEDGE_WAITING_LIST_ALARM).into_bytes()
+}
+
+/// One side of `ExPledgeBonusOpen`: the top level's threshold, the clan's
+/// current count, the reached level and whether this member may claim.
+pub struct PledgeBonusLine {
+    pub highest_required: i32,
+    pub current: i32,
+    pub highest_skill_id: i32,
+    /// The level the clan's previous count reached, if any.
+    pub level: Option<i32>,
+    pub can_claim: bool,
+}
+
+/// Port of `serverpackets/pledgebonus/ExPledgeBonusOpen`: members online,
+/// then hunting. As Java writes it, a reached level shows the *top* level's
+/// skill id.
+pub fn ex_pledge_bonus_open(online: &PledgeBonusLine, hunting: &PledgeBonusLine) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_PLEDGE_BONUS_UI_OPEN);
+    for line in [online, hunting] {
+        w.write_i32(line.highest_required);
+        w.write_i32(line.current);
+        w.write_u8(2);
+        w.write_i32(if line.level.is_some() {
+            line.highest_skill_id
+        } else {
+            0
+        });
+        w.write_u8(line.level.unwrap_or(0) as u8);
+        w.write_u8(u8::from(line.can_claim));
+    }
+    w.into_bytes()
+}
+
+/// Port of `serverpackets/pledgebonus/ExPledgeBonusList`: each type's skill
+/// ids by level, each list behind a 0 byte.
+pub fn ex_pledge_bonus_list(online: &[i32], hunting: &[i32]) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_PLEDGE_BONUS_LIST);
+    for ids in [online, hunting] {
+        w.write_u8(0);
+        for &id in ids {
+            w.write_i32(id);
+        }
+    }
+    w.into_bytes()
+}
+
+/// Port of `serverpackets/pledgebonus/ExPledgeBonusMarkReset` — the daily
+/// clan bonus reset.
+pub fn ex_pledge_activity_mark_reset() -> Vec<u8> {
+    super::ex(opcodes::EX_PLEDGE_ACTIVITY_MARK_RESET).into_bytes()
+}
+
+/// Port of `serverpackets/pledgedonation/ExPledgeDonationInfo`.
+pub fn ex_pledge_donation_info(points: i32, accepted: bool) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_PLEDGE_DONATION_INFO);
+    w.write_i32(points);
+    w.write_u8(u8::from(accepted));
+    w.into_bytes()
 }

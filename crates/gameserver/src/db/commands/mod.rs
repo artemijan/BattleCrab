@@ -407,6 +407,9 @@ pub(crate) async fn run(
                 clan_id,
                 reputation,
             } => clans::update_clan_reputation(&db, clan_id, reputation).await,
+            DbCommand::StoreClanVariables { clan_id, values } => {
+                clans::store_clan_variables(&db, clan_id, values).await
+            }
             DbCommand::UpdateClanPenalties {
                 clan_id,
                 char_penalty_expiry_time,

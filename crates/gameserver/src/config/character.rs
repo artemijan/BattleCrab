@@ -462,8 +462,8 @@ pub struct CharacterConfig {
     pub alt_clan_leader_instant_activation: bool,
     /// `AltClanMembersTimeForBonus` (millis; the ini writes `30mins`) — how
     /// long a member must have been online before `ClanMember.getOnlineStatus`
-    /// reports `2` rather than `1`. The port does not track per-member online
-    /// time, so nothing reads this yet; parsed so the value is visible.
+    /// reports `2` rather than `1`, and counts toward the clan bonus's
+    /// `MAX_ONLINE_MEMBERS`.
     pub alt_clan_members_time_for_bonus_ms: i64,
     /// `AltCommandChannelFriends` — **True**: two parties in the same command
     /// channel cannot attack each other.

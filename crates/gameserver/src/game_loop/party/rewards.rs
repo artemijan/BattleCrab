@@ -73,6 +73,9 @@ pub(crate) fn distribute_xp_and_sp(
             }
         }
         crate::game_loop::death::add_exp_and_sp(world, member, xp, sp, use_vitality_rate);
+        if xp > 0.0 {
+            crate::game_loop::death::add_hunting_points(world, member, xp, use_vitality_rate);
+        }
         // Java charges each rewarded member's vitality on the post-cutoff xp,
         // and awards that member's PA points from the same value — both inside
         // the same `if (useVitalityRate())`.

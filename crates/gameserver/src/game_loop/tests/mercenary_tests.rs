@@ -71,6 +71,7 @@ fn merc_world(max_npc_amount: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     world.clans.insert(
         CLAN,
         Clan {
+            vars: Default::default(),
             id: CLAN,
             name: "Owners".into(),
             leader_id: LORD,

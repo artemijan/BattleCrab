@@ -189,6 +189,7 @@ fn admin_castlemanage_ownership_and_side() {
     world.clans.insert(
         500,
         Clan {
+            vars: Default::default(),
             id: 500,
             name: "Owners".into(),
             leader_id: 8002,
@@ -348,6 +349,7 @@ fn admin_castlemanage_siege_registration_and_state() {
     world.clans.insert(
         700,
         Clan {
+            vars: Default::default(),
             id: 700,
             name: "Besiegers".into(),
             leader_id: 8102,
@@ -529,6 +531,7 @@ fn clan_changeleader_swaps_leader() {
     world.clans.insert(
         600,
         Clan {
+            vars: Default::default(),
             id: 600,
             name: "Swap".into(),
             leader_id: 7602,
@@ -609,6 +612,7 @@ fn seed_clan(world: &mut World, clan_id: i32, leader_id: i32, members: &[i32]) {
     world.clans.insert(
         clan_id,
         Clan {
+            vars: Default::default(),
             id: clan_id,
             name: "Tail".into(),
             leader_id,

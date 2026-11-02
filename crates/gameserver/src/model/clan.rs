@@ -32,6 +32,9 @@ pub struct ClanMember {
     /// offline member's pane still shows their partner.
     pub apprentice: i32,
     pub sponsor: i32,
+    /// Java `ClanMember._onlineTime`: the minutes online since the last
+    /// daily reset, counted in memory only (a restart starts it at 0).
+    pub online_time_ms: i64,
 }
 
 /// Java `Clan`, narrowed to the creation/display slice.
@@ -100,6 +103,58 @@ pub struct Clan {
     pub crest_id: i32,
     pub crest_large_id: i32,
     pub ally_crest_id: i32,
+    /// Java `Clan._vars` (`clan_variables`) and the clan reward's last
+    /// announced levels.
+    pub vars: ClanVariables,
+}
+
+/// Java `ClanVariables` plus `Clan._lastMembersOnlineBonus`/
+/// `_lastHuntingBonus`. The variables are flushed every
+/// `ClanVariablesStoreInterval`, at the daily reset and at shutdown.
+#[derive(Debug, Clone, Default)]
+pub struct ClanVariables {
+    pub values: std::collections::HashMap<String, String>,
+    /// Changed since the last flush.
+    pub dirty: bool,
+    /// The clan reward levels last announced to the members, by
+    /// [`ClanRewardType`](crate::data::clan_reward_data::ClanRewardType)
+    /// client id. Transient.
+    pub last_reward_level: [Option<i32>; 2],
+}
+
+impl ClanVariables {
+    /// `getInt(name, 0)`.
+    pub fn get_int(&self, name: &str) -> i32 {
+        self.values
+            .get(name)
+            .and_then(|v| v.trim().parse().ok())
+            .unwrap_or(0)
+    }
+
+    pub fn set(&mut self, name: &str, value: impl ToString) {
+        self.values.insert(name.to_string(), value.to_string());
+        self.dirty = true;
+    }
+
+    pub fn remove(&mut self, name: &str) {
+        if self.values.remove(name).is_some() {
+            self.dirty = true;
+        }
+    }
+}
+
+impl ClanMember {
+    /// `ClanMember.getOnlineStatus`: 0 offline, 2 online for at least
+    /// `AltClanMembersTimeForBonus` since the daily reset, 1 otherwise.
+    pub fn online_status(&self, online: bool, members_time_for_bonus_ms: i64) -> u8 {
+        if !online {
+            0
+        } else if self.online_time_ms >= members_time_for_bonus_ms {
+            2
+        } else {
+            1
+        }
+    }
 }
 
 impl Clan {
@@ -542,6 +597,7 @@ mod pledge_class_tests {
 
     fn clan_at(level: i32, leader: i32, members: Vec<(i32, i32)>) -> Clan {
         Clan {
+            vars: Default::default(),
             id: 1,
             name: "T".into(),
             leader_id: leader,
@@ -551,6 +607,7 @@ mod pledge_class_tests {
             members: members
                 .iter()
                 .map(|&(id, pt)| ClanMember {
+                    online_time_ms: 0,
                     char_id: id,
                     name: format!("P{id}"),
                     level: 1,

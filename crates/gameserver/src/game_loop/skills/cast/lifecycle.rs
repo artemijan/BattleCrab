@@ -463,6 +463,15 @@ pub(crate) fn activate_on_target(
     }
 }
 
+/// `Skill.activateSkill(caster, targets)`: each target's effects, then the
+/// caster's own.
+pub(crate) fn activate_skill(world: &mut World, caster_oid: i32, targets: &[i32], skill: &Skill) {
+    for &t in targets {
+        activate_on_target(world, caster_oid, t, skill);
+    }
+    apply_self_effects(world, caster_oid, skill);
+}
+
 /// `Skill.activateSkill`'s `EffectScope.SELF` — a separate
 /// `applyEffects(caster, caster, …)` after the target loop, so a skill can buff
 /// its caster while debuffing its target (Blinding Blow 321, Critical Blow 409,

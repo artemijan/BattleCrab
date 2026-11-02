@@ -60,6 +60,8 @@ pub(crate) fn run_reset(world: &mut World, weekly: bool) {
     crate::game_loop::character::vitality::reset_vitality(world, weekly);
     crate::game_loop::character::reco::reset_recommends(world);
     reset_world_chat_points(world);
+    // `resetClanBonus`, first of the daily tasks.
+    crate::game_loop::clans::reward::reset_clan_bonus(world);
     // `OnDailyReset`, fired after the resets: `CharacterBirthday` is its one
     // listener here.
     super::birthday::check_birthdays(world);

@@ -294,6 +294,7 @@ pub(crate) fn add_clan_member(world: &mut World, clan_id: i32, player_oid: i32, 
             return;
         };
         ClanMember {
+            online_time_ms: 0,
             char_id: player_oid,
             name: p.name.clone(),
             level: p.level,

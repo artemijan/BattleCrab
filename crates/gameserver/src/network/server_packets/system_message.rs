@@ -389,6 +389,10 @@ pub mod sm_ids {
     pub const YOU_VE_BLOCKED_THE_ATTACK: i16 = 111;
     pub const YOUR_EXCELLENT_SHIELD_DEFENSE_WAS_A_SUCCESS: i16 = 1281;
     pub const NOTHING_HAPPENED: i16 = 61;
+    /// `Clan.addMemberOnlineTime`/`addHuntingPoints` — a clan bonus level
+    /// reached.
+    pub const YOUR_CLAN_HAS_ACHIEVED_LOGIN_BONUS_LV_S1: i16 = 6826;
+    pub const YOUR_CLAN_HAS_ACHIEVED_HUNTING_BONUS_LV_S1: i16 = 6827;
     pub const CANNOT_SEE_TARGET: i16 = 181;
     /// "There are not enough necessary items to use the skill." — the reagent
     /// gate (`SkillCaster.checkUseConditions`, G19).
@@ -1161,6 +1165,10 @@ pub fn system_message_with(message_id: i16, params: &[SmParam]) -> Vec<u8> {
             SmParam::Int(v) => {
                 w.write_u8(1);
                 w.write_i32(*v);
+            }
+            SmParam::Byte(v) => {
+                w.write_u8(20);
+                w.write_u8(*v as u8);
             }
             SmParam::SkillName { id, level } => {
                 w.write_u8(4);
