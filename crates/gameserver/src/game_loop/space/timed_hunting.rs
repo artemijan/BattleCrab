@@ -8,9 +8,8 @@
 //! left in milliseconds and the refill pool in seconds.
 //!
 //! The instanced zones (`instanceId > 0`) are entered through the
-//! `TimedHunting` script's `ENTER` event, a solo zone by `enterInstance`.
-//! Kelbim's and Pagan Temple's shared instances wait on their managers:
-//! those requests are ignored before anything is charged.
+//! `TimedHunting` script's `ENTER` event: a solo zone by `enterInstance`,
+//! a shared one into its manager's permanent instance.
 
 use crate::data::timed_hunting_zone_data::TimedHuntingZone;
 use crate::data::zone_data::ZoneKind;
@@ -153,8 +152,6 @@ fn list_packet(world: &World, oid: i32) -> Vec<u8> {
 
 /// The Training Zone's instance template.
 const TRAINING_ZONE_TEMPLATE: i32 = 228;
-/// Kelbim's and Pagan Temple's shared instances.
-const SHARED_TEMPLATES: [i32; 2] = [1020, 1021];
 /// The Transcendent templates whose cooldowns the other solo zones share.
 const TRANSCENDENT_TEMPLATES: std::ops::RangeInclusive<i32> = 208..=213;
 
@@ -216,9 +213,6 @@ pub(crate) fn handle_enter(world: &mut World, client_id: u32, body: &[u8]) {
             client_id,
             "Your level does not correspond the zone equivalent.",
         );
-        return;
-    }
-    if SHARED_TEMPLATES.contains(&zone.instance_id) {
         return;
     }
 

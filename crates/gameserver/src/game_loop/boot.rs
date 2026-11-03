@@ -45,6 +45,9 @@ pub(super) fn boot(world: &mut World) {
     area::spawn_at_boot(world);
     // Each event's `config.xml` cron schedule (Java's per-event `loadConfig`).
     events::schedule_at_boot(world);
+    // `Script.onLoad`: the scripts that build their world at load (the shared
+    // hunting zones' permanent instances).
+    crate::game_loop::quests::dispatch::notify_load(world);
     // Java `CreatureSeeTaskManager`: the 1 s creature-see scan behind
     // `addCreatureSeeId` (G22). Armed once; the sweep re-arms itself.
     world

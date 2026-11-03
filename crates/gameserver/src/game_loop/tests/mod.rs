@@ -187,6 +187,7 @@ mod sayune_tests;
 mod script_hook_tests;
 mod sell_buffs_tests;
 mod servitor_tests;
+mod shared_zone_tests;
 mod shop_stock_tests;
 mod shortcuts_tests;
 mod siege_registration_tests;

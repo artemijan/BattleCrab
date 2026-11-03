@@ -29,6 +29,14 @@ impl ScriptTimers {
     pub(crate) fn len(&self) -> usize {
         self.0.len()
     }
+
+    /// Whether some script holds an `event` timer on no NPC and no player.
+    #[cfg(test)]
+    pub(crate) fn has_shared(&self, event: &str) -> bool {
+        self.0
+            .keys()
+            .any(|(_, e, npc, player)| e == event && *npc == 0 && *player == 0)
+    }
 }
 
 /// `TimerExecutor.addTimer` / `addRepeatingTimer`: a same-key holder is
@@ -60,6 +68,16 @@ fn add(
             period: repeating.then_some(ticks),
         },
     );
+}
+
+/// Cancel the `event` holders on no NPC and no player, whichever script
+/// started them: a task kept in an instance's parameters, which any script
+/// holding the instance can stop.
+pub(crate) fn cancel_shared(world: &mut World, event: &str) {
+    world
+        .script_timers
+        .0
+        .retain(|(_, e, npc, player), _| !(e == event && *npc == 0 && *player == 0));
 }
 
 /// `TimerHolder.cancelTask` for every holder bound to `oid` as its NPC or

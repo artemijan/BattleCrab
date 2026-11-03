@@ -83,10 +83,30 @@ impl InstanceManager {
     }
 
     /// Create a new instance and return its id — always ≥ 1, since 0 is the
-    /// shared overworld.
+    /// shared overworld. `getNewInstanceId` skips an id already live, as a
+    /// permanent instance numbered by its template holds one.
     pub fn create(&mut self, template_id: i32) -> i32 {
-        self.next_id += 1;
+        loop {
+            self.next_id = if self.next_id == i32::MAX {
+                1
+            } else {
+                self.next_id + 1
+            };
+            if !self.live.contains_key(&self.next_id) {
+                break;
+            }
+        }
         let id = self.next_id;
+        self.create_with_id(id, template_id);
+        id
+    }
+
+    /// `new Instance(id, template, …)` with a chosen id; `register`'s
+    /// `putIfAbsent` keeps a live one. Returns whether it was added.
+    pub fn create_with_id(&mut self, id: i32, template_id: i32) -> bool {
+        if self.live.contains_key(&id) {
+            return false;
+        }
         self.live.insert(
             id,
             Instance {
@@ -94,7 +114,7 @@ impl InstanceManager {
                 ..Default::default()
             },
         );
-        id
+        true
     }
 
     /// Tear an instance down (Java `Instance.destroy`).
@@ -193,6 +213,13 @@ impl InstanceManager {
     pub fn set_var(&mut self, id: i32, key: &str, value: i64) {
         if let Some(inst) = self.live.get_mut(&id) {
             inst.vars.insert(key.to_string(), value);
+        }
+    }
+
+    /// `getParameters().remove(key)`.
+    pub fn remove_var(&mut self, id: i32, key: &str) {
+        if let Some(inst) = self.live.get_mut(&id) {
+            inst.vars.remove(key);
         }
     }
 

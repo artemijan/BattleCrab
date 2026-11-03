@@ -17,7 +17,9 @@
 //!   transcendent after leaving.
 //! - Leaving clears `TimedHuntingTaskFinished`, so a re-entry after the
 //!   waves ended starts them again.
-//! - The non-solo branch (Kelbim, Pagan Temple) waits on their managers.
+//! - A shared zone (Kelbim's Fortress, the Pagan Temple) takes the player
+//!   straight to the zone's entrance in the template's world, with no
+//!   instance conditions.
 
 use crate::enums::Race;
 use crate::game_loop::character::class_change::{ClassKind, class_kind};
@@ -534,12 +536,38 @@ impl QuestScript for TimedHunting {
         if event.starts_with("ENTER") {
             let zone_id: i32 = event.split(' ').nth(1)?.parse().ok()?;
             let zone = ctx.world.data.timed_hunting_zones.get(zone_id).cloned()?;
-            // The shared zones' `teleToLocation` into the open world waits on
-            // their managers.
             if zone.solo_instance {
                 let existing = ctx.world.instances.allowed_instance_of(ctx.player);
                 if let Some(instance_id) = ctx.enter_instance(zone.instance_id) {
                     self.on_enter(ctx, instance_id, existing.is_none());
+                }
+            } else {
+                // The shared zones: the first live world of the template (the
+                // manager's permanent one), or a new one, at the zone's
+                // entrance.
+                let live = ctx
+                    .world
+                    .instances
+                    .iter()
+                    .filter(|(_, i)| i.template_id == zone.instance_id)
+                    .map(|(id, _)| id)
+                    .min();
+                let player = ctx.player;
+                let instance_id = match live {
+                    Some(id) => Some(id),
+                    None => crate::game_loop::space::instances::create_from_template(
+                        ctx.world,
+                        zone.instance_id,
+                        player,
+                    ),
+                };
+                if let Some(instance_id) = instance_id {
+                    crate::game_loop::space::instances::enter_at(
+                        ctx.world,
+                        player,
+                        instance_id,
+                        Some(zone.enter_location),
+                    );
                 }
             }
         } else if event.starts_with("FINISH") {

@@ -36,6 +36,7 @@ pub mod feedable_beasts;
 mod forge_of_the_gods;
 mod frozen_labyrinth;
 mod hot_springs;
+pub mod kelbim_fortress_manager;
 pub mod last_imperial_tomb;
 mod mammons;
 mod misc_npcs;
@@ -48,11 +49,13 @@ pub mod oly_buffer;
 mod oly_manager;
 mod pagan_keys;
 mod pagan_teleporters;
+pub mod pagan_temple_manager;
 mod plains_of_dion;
 pub mod primeval_isle;
 mod pytan;
 pub mod quest_common;
 pub(crate) mod race_quests;
+pub mod shared_zone;
 pub(crate) mod sin_eater;
 mod teleport_to_race_track;
 pub mod teleport_with_charm;
@@ -86,6 +89,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(antharas_heart::AntharasHeart),
         Arc::new(last_imperial_tomb::LastImperialTomb),
         Arc::new(timed_hunting::TimedHunting),
+        Arc::new(kelbim_fortress_manager::KelbimFortressManager),
+        Arc::new(pagan_temple_manager::PaganTempleManager),
         Arc::new(training_zone::TrainingZone),
         Arc::new(baium::Baium),
         Arc::new(castle_chamberlain::CastleChamberlain),

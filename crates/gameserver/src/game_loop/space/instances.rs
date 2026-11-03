@@ -26,9 +26,30 @@ pub(crate) fn create_from_template(
     template_id: i32,
     creator: i32,
 ) -> Option<i32> {
-    let template = world.data.instance_templates.get(template_id)?.clone();
+    world.data.instance_templates.get(template_id)?;
     let instance_id = world.instances.create(template_id);
-    // `new Instance`: duration, then doors, then the default spawns.
+    populate(world, instance_id, template_id, creator);
+    Some(instance_id)
+}
+
+/// `new Instance(templateId, template, null)`: a scripted instance numbered
+/// by its template, as the shared hunting zones' managers build at load.
+/// `None` if the template is unknown or the id is already live.
+pub(crate) fn create_permanent(world: &mut World, template_id: i32) -> Option<i32> {
+    world.data.instance_templates.get(template_id)?;
+    if !world.instances.create_with_id(template_id, template_id) {
+        return None;
+    }
+    populate(world, template_id, template_id, 0);
+    Some(template_id)
+}
+
+/// The rest of `new Instance`: duration, then doors, then the default
+/// spawns, then the created hook.
+fn populate(world: &mut World, instance_id: i32, template_id: i32, creator: i32) {
+    let Some(template) = world.data.instance_templates.get(template_id).cloned() else {
+        return;
+    };
     set_duration(world, instance_id, template.duration_min);
     spawn_instance_doors(world, instance_id, &template.doors);
     for (group_idx, group) in template.groups.iter().enumerate() {
@@ -40,7 +61,6 @@ pub(crate) fn create_from_template(
         }
     }
     notify_instance(world, InstanceEvent::Created, instance_id, creator);
-    Some(instance_id)
 }
 
 /// One template spawn line into a live instance, tagged with its line so a
@@ -519,6 +539,26 @@ pub(crate) fn enter(world: &mut World, player: i32, instance_id: i32) {
     let Some(template_id) = world.instances.get(instance_id).map(|i| i.template_id) else {
         return;
     };
+    let loc = world
+        .data
+        .instance_templates
+        .get(template_id)
+        .cloned()
+        .and_then(|t| t.enter_location(|n| world.roll(n)));
+    enter_at(world, player, instance_id, loc);
+}
+
+/// `player.teleToLocation(loc, instance)`: into `instance_id` at `loc`
+/// (nowhere, for none). An enter hook that ejects the player keeps them out.
+pub(crate) fn enter_at(
+    world: &mut World,
+    player: i32,
+    instance_id: i32,
+    loc: Option<(i32, i32, i32)>,
+) {
+    if world.instances.get(instance_id).is_none() {
+        return;
+    }
     // A player with no Position cannot have entered; the origin fallback is
     // unreachable in practice and only keeps the return location total.
     let ret = pos_of(world, player).unwrap_or((0, 0, 0));
@@ -527,12 +567,9 @@ pub(crate) fn enter(world: &mut World, player: i32, instance_id: i32) {
         .objects
         .add_components(&player, InstanceId(instance_id));
     notify_instance(world, InstanceEvent::Enter, instance_id, player);
-    let loc = world
-        .data
-        .instance_templates
-        .get(template_id)
-        .cloned()
-        .and_then(|t| t.enter_location(|n| world.roll(n)));
+    if instance_of(world, player) != instance_id {
+        return;
+    }
     if let Some(loc) = loc {
         crate::game_loop::death::teleport_player(world, player, loc.0, loc.1, loc.2);
     }
@@ -662,6 +699,29 @@ pub(crate) fn destroy(world: &mut World, instance_id: i32) {
 /// `Instance.despawnGroup(name)`: delete the NPCs every group of that name
 /// spawned and stop their lines respawning (`NpcSpawnTemplate.despawn`, which
 /// reaches the dead ones too).
+/// `Instance.getNpcsOfGroup(name)`: the NPCs the named group spawned that
+/// are still in the world, dead or alive.
+pub(crate) fn npcs_of_group(world: &World, instance_id: i32, group_name: &str) -> Vec<i32> {
+    let Some(inst) = world.instances.get(instance_id) else {
+        return Vec::new();
+    };
+    let Some(template) = world.data.instance_templates.get(inst.template_id) else {
+        return Vec::new();
+    };
+    inst.npcs
+        .iter()
+        .copied()
+        .filter(|oid| {
+            world.objects.has_component::<crate::model::npc::Npc>(oid)
+                && world
+                    .objects
+                    .get_component::<InstanceSpawn>(oid)
+                    .and_then(|s| template.groups.get(s.group_idx))
+                    .is_some_and(|g| g.name.eq_ignore_ascii_case(group_name))
+        })
+        .collect()
+}
+
 pub(crate) fn despawn_group(world: &mut World, instance_id: i32, group_name: &str) {
     let Some(inst) = world.instances.get(instance_id) else {
         return;

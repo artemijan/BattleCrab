@@ -1834,10 +1834,49 @@ These are the systems EnterWorld or the client UI assume, in order:
          on re-entry.
        - The window checks 229's cooldown against 208–213, so a repeat
          entry pays the fee before the `Reenter` condition refuses it.
-   - E9.6e: `KelbimFortressManager` / `PaganTempleManager`. Each builds a
-     permanent instance (template 1020 / 1021) at load, and the shared
-     zones 27 / 28 join it at the zone's entrance. Until then 27 and 28
-     are ignored before the fee.
+   - Done (E9.6e, 2026-11-03): `KelbimFortressManager` and
+     `PaganTempleManager`, with the shared timed zones 27 / 28.
+     - New script hooks:
+       - `on_load` runs every script once at boot, after the world's
+         spawns.
+       - `on_instance_status_change` fires on `Instance.setStatus` for the
+         script's templates; `ctx.set_instance_status` now notifies it.
+     - Each manager builds a permanent instance at load, numbered by its
+       template (1020 / 1021); new instance ids skip a live one, as
+       `getNewInstanceId` does.
+     - The window's shared zones enter the template's live world, or a
+       new one, at the zone's own entrance: no instance conditions, nothing
+       allowed. `enter_at` is the entry at a given spot, and an enter hook
+       that ejects now keeps the player out.
+     - The weekly cycle:
+       - Opens Monday 00:00 and closes Saturday 00:00.
+       - Elite hours start Friday at 18:00. The boss's status comes at
+         22:00, as do the Pagan Temple's second-hall elites.
+       - Opening opens the entrance doors and spawns the halls.
+       - Closing ejects everyone, shuts the doors, despawns the groups,
+         clears the fight parameters and arms the reopening.
+       - Andreas's status spawns his escort and, at random, the Bloody or
+         the Normal Andreas, which does not respawn.
+     - The managers' Java tasks live in instance parameters, so any script
+       can stop them. Here they are script timers on no NPC and no player,
+       and `stopTask` cancels them whichever script set them.
+     - `spawnNpcsGroup` is `ctx.spawn_npcs_group`: a group with a living
+       NPC is left alone.
+     - Java quirks kept:
+       - `onInstanceCreated` runs twice: from `onLoad` and from the
+         created event.
+       - Kelbim's entrance doors start shut: going `NORMAL` opens them,
+         then creation closes all six.
+       - Closing Kelbim respawns `hottime_mobs`.
+       - Closing stops neither boss task; the next opening replaces it.
+       - The Pagan Temple ejects anyone entering while closed, after the
+         window has taken the fee.
+   - E9.6f: Kelbim's Fortress content: `KelbimFortressNpcAction` and the
+     `KelbimRaid` scripts (first and second form, guards; the
+     `KELBIM_CHECK_STATUS` task).
+   - E9.6g: the Pagan Temple content: `EliNpc`, `JulNpc`,
+     `MonsterGuard` and the `AndreasRaid` scripts (Van Holter, normal and
+     bloody, the acolytes; the `ANDREAS_BOSS_THINK_TASK` task).
 7. Limit shop: L-Coin shop and craft.
 8. Collections.
 9. Subjugation.

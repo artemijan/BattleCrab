@@ -179,6 +179,15 @@ pub trait QuestScript: Send + Sync {
     fn on_instance_destroy(&self, ctx: &mut QuestCtx, instance_id: i32) {
         let _ = (ctx, instance_id);
     }
+    /// `setInstanceStatusChangeId`'s listener: `Instance.setStatus(status)`
+    /// on one of [`Self::instance_template_ids`]. No player.
+    fn on_instance_status_change(&self, ctx: &mut QuestCtx, instance_id: i32, status: i32) {
+        let _ = (ctx, instance_id, status);
+    }
+    /// `Script.onLoad`, once at boot after the world's spawns. No player.
+    fn on_load(&self, ctx: &mut QuestCtx) {
+        let _ = ctx;
+    }
     /// NPCs carrying an `ON_CREATURE_DEATH` listener (`@RegisterType(NPC)`).
     fn creature_death_npcs(&self) -> &[i32] {
         &[]

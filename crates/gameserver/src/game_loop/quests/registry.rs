@@ -214,6 +214,11 @@ impl QuestRegistry {
         v
     }
 
+    /// Every registered script, in registration order.
+    pub fn all(&self) -> Vec<Arc<dyn QuestScript>> {
+        self.scripts.clone()
+    }
+
     pub fn by_id(&self, quest_id: i32) -> Option<Arc<dyn QuestScript>> {
         self.scripts.iter().find(|s| s.id() == quest_id).cloned()
     }

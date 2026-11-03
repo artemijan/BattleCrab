@@ -7,7 +7,7 @@ use crate::data::timed_hunting_zone_data::TimedHuntingZoneData;
 use crate::game_loop::character::inventory;
 use crate::game_loop::client::user_commands;
 use crate::game_loop::combat::death::handle_appearing;
-use crate::game_loop::helpers::{instance_of, player_var};
+use crate::game_loop::helpers::instance_of;
 use crate::game_loop::space::{instances, timed_hunting};
 use crate::network::server_packets::{opcodes, sm_ids};
 
@@ -180,18 +180,6 @@ fn instancezone_lists_the_live_penalties_and_drops_the_expired() {
             template_id: 136
         }
     )));
-}
-
-#[test]
-fn the_shared_zones_wait_for_their_managers() {
-    // Kelbim's Fortress (27): nothing charged.
-    let (mut world, _db, mut rx) = setup();
-    set_level_class(&mut world, PLAYER, 90, 0);
-    drain(&mut rx);
-    enter_zone(&mut world, 27);
-    assert_eq!(instance_of(&world, PLAYER), 0);
-    assert_eq!(inventory::adena(&world, PLAYER), 1_000_000);
-    assert_eq!(player_var(&world, PLAYER, "LAST_HUNTING_ZONE_ID"), None);
 }
 
 #[test]

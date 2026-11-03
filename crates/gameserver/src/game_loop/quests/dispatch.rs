@@ -722,6 +722,7 @@ pub(crate) enum InstanceEvent {
     Enter,
     Leave,
     Destroy,
+    StatusChange(i32),
 }
 
 pub(crate) fn notify_instance(
@@ -742,7 +743,19 @@ pub(crate) fn notify_instance(
             InstanceEvent::Enter => script.on_instance_enter(&mut ctx, instance_id),
             InstanceEvent::Leave => script.on_instance_leave(&mut ctx, instance_id),
             InstanceEvent::Destroy => script.on_instance_destroy(&mut ctx, instance_id),
+            InstanceEvent::StatusChange(status) => {
+                script.on_instance_status_change(&mut ctx, instance_id, status);
+            }
         }
+    }
+}
+
+/// Every script's `onLoad`, in registration order.
+pub(crate) fn notify_load(world: &mut World) {
+    let registry = world.quests.clone();
+    for script in registry.all() {
+        let mut ctx = QuestCtx::new(world, 0, 0, 0, script.clone());
+        script.on_load(&mut ctx);
     }
 }
 

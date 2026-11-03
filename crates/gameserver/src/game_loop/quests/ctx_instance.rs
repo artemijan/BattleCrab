@@ -53,9 +53,18 @@ impl QuestCtx<'_> {
         self.world.instances.status(instance_id)
     }
 
-    /// `Instance.setStatus`.
+    /// `Instance.setStatus`, telling the template's status listeners.
     pub fn set_instance_status(&mut self, instance_id: i32, status: i32) {
+        if self.simulated {
+            return;
+        }
         self.world.instances.set_status(instance_id, status);
+        crate::game_loop::quests::dispatch::notify_instance(
+            self.world,
+            crate::game_loop::quests::dispatch::InstanceEvent::StatusChange(status),
+            instance_id,
+            0,
+        );
     }
 
     /// `Instance.getParameters().getInt(key, 0)`.
@@ -71,6 +80,56 @@ impl QuestCtx<'_> {
     /// `Instance.spawnGroup(name)`.
     pub fn spawn_instance_group(&mut self, instance_id: i32, name: &str) -> Vec<i32> {
         instances::spawn_group(self.world, instance_id, name)
+    }
+
+    /// The shared zones' `spawnNpcsGroup(world, name, canDuplicate,
+    /// stopRespawn)`: without `can_duplicate`, a group with a living NPC is
+    /// left as it is and one whose NPCs are all dead is despawned and spawned
+    /// anew. With `stop_respawn` the returned NPCs' lines stay dead.
+    pub fn spawn_npcs_group(
+        &mut self,
+        instance_id: i32,
+        name: &str,
+        can_duplicate: bool,
+        stop_respawn: bool,
+    ) -> Vec<i32> {
+        if self.simulated {
+            return Vec::new();
+        }
+        let mut npcs = Vec::new();
+        if !can_duplicate {
+            npcs = instances::npcs_of_group(self.world, instance_id, name);
+            if npcs.iter().all(|&oid| is_dead(self.world, oid)) {
+                instances::despawn_group(self.world, instance_id, name);
+                npcs.clear();
+            }
+        }
+        if npcs.is_empty() {
+            npcs = instances::spawn_group(self.world, instance_id, name);
+        }
+        if stop_respawn {
+            for &npc in &npcs {
+                instances::stop_respawn(self.world, npc);
+            }
+        }
+        npcs
+    }
+
+    /// `Instance.ejectPlayer(player)`: out through the exit, if inside.
+    pub fn eject_player(&mut self, instance_id: i32, player: i32) {
+        if self.simulated || instance_of(self.world, player) != instance_id {
+            return;
+        }
+        instances::exit(self.world, player);
+    }
+
+    /// `Instance.getPlayers()`: the members inside.
+    pub fn instance_players(&self, instance_id: i32) -> Vec<i32> {
+        self.world
+            .instances
+            .get(instance_id)
+            .map(|i| i.members.keys().copied().collect())
+            .unwrap_or_default()
     }
 
     /// `addSpawn(npcId, loc, false, 0, false, instanceId)`.
