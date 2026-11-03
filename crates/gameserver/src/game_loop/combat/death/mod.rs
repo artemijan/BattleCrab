@@ -21,6 +21,7 @@
 //! - `resurrect` — revive requests/answers, the restore percentages, pet
 //!   revive, and raid points.
 
+pub(crate) mod payment;
 mod player_death;
 mod progression;
 mod restart;

@@ -519,6 +519,9 @@ pub mod sm_ids {
     pub const YOU_HAVE_OBTAINED_S1_X_S2_6: i16 = 13676;
     /// "You have obtained +$s1 $s2 x$s3." (item, count, enchant).
     pub const YOU_HAVE_OBTAINED_S1_S2_X_S3: i16 = 13675;
+    // Resurrection by payment (E9.14).
+    /// "Not enough items."
+    pub const NOT_ENOUGH_ITEMS: i16 = 6848;
     // Skill enchant extraction (E7)
     pub const EXTRACTED_S1_S2_SUCCESSFULLY: i16 = 5111;
     pub const UNABLE_TO_EXTRACT_WHILE_IN_COMBAT_MODE: i16 = 5162;

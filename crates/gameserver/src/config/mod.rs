@@ -25,6 +25,7 @@ pub mod npc;
 pub mod offline_trade;
 pub mod premium;
 pub mod rates;
+pub mod resurrect_by_payment;
 pub mod security;
 pub mod sell_buffs;
 pub mod server;
@@ -51,6 +52,7 @@ pub use ipconfig::IpConfig;
 pub use npc::NpcConfig;
 pub use offline_trade::OfflineTradeConfig;
 pub use premium::PremiumConfig;
+pub use resurrect_by_payment::ResurrectByPaymentConfig;
 pub use sell_buffs::SellBuffsConfig;
 pub use world_exchange::WorldExchangeConfig;
 mod common;
@@ -126,6 +128,8 @@ pub struct CombatConfig {
     pub auto_play: AutoPlayConfig,
     /// `WorldExchange.ini` — the world exchange market.
     pub world_exchange: WorldExchangeConfig,
+    /// `Player.ini`'s die recovery by payment block.
+    pub resurrect_by_payment: ResurrectByPaymentConfig,
     /// `FloodProtector.ini` — the per-client packet rate limits, read by the
     /// dispatch gate.
     pub flood_protector: FloodProtectorsConfig,
@@ -167,6 +171,7 @@ pub struct Config {
     pub custom_mail: CustomMailConfig,
     pub auto_play: AutoPlayConfig,
     pub world_exchange: WorldExchangeConfig,
+    pub resurrect_by_payment: ResurrectByPaymentConfig,
     pub flood_protector: FloodProtectorsConfig,
     /// `Network.ini` — the outbound drop policy (Java `ConnectionConfig`).
     pub network: network::NetworkConfig,
@@ -256,6 +261,7 @@ impl Config {
         let custom_mail = CustomMailConfig::load_from(root);
         let auto_play = AutoPlayConfig::load_from(root);
         let world_exchange = WorldExchangeConfig::load_from(root);
+        let resurrect_by_payment = ResurrectByPaymentConfig::load_from(root);
         let flood_protector = FloodProtectorsConfig::load_from(root);
         let network = network::NetworkConfig::load_from(root);
         let security = SecurityConfig::load_from(root);
@@ -292,6 +298,7 @@ impl Config {
             custom_mail,
             auto_play,
             world_exchange,
+            resurrect_by_payment,
             flood_protector,
             network,
             security,
@@ -340,6 +347,7 @@ impl Config {
             custom_mail: self.custom_mail.clone(),
             auto_play: self.auto_play.clone(),
             world_exchange: self.world_exchange.clone(),
+            resurrect_by_payment: self.resurrect_by_payment.clone(),
             flood_protector: self.flood_protector.clone(),
             chat_filter: self.chat_filter.clone(),
             bot_report: self.bot_report.clone(),

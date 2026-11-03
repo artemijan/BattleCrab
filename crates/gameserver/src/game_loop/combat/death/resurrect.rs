@@ -320,8 +320,17 @@ pub(crate) fn do_revive_with(
 }
 
 /// `Player.doRevive`: restore the configured percentages (`RespawnRestoreHP`
-/// = 65% on the stock config) and broadcast `Revive`.
+/// = 65% on the stock config) and broadcast `Revive`. Nothing for a living
+/// player, as in Java, which leaves a pending revive set: the paid
+/// resurrection revives before its second teleport marks one.
 pub(crate) fn do_revive(world: &mut World, player_oid: i32) {
+    if !world
+        .objects
+        .get_component::<Vitals>(&player_oid)
+        .is_some_and(|v| v.dead)
+    {
+        return;
+    }
     {
         let c = &world.cfg.character;
         let (hp, mp, cp) = (

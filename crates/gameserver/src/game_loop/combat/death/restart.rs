@@ -58,17 +58,46 @@ pub(crate) fn handle_request_restart_point(world: &mut World, client_id: u32, bo
     if pkt.point_type == 2 && siege_spawn.is_some() {
         restore_castle_exp(world, object_id);
     }
+    // Case 9 has no `break` of its own: with the resurrection by payment on,
+    // the free one goes to town and the paid one, or an empty price list,
+    // falls on into case 25, as case 9 does with the payment off.
+    let mut paid_spawn = None;
+    let mut point_type = pkt.point_type;
+    if point_type == 9 {
+        if world.cfg.resurrect_by_payment.enabled {
+            let town = world.data.map_region.town_respawn(px, py, pz, race, pick);
+            match super::payment::restart_by_payment(
+                world,
+                client_id,
+                object_id,
+                pkt.res_item_id,
+                town,
+            ) {
+                super::payment::PaidRestart::Stop => return,
+                super::payment::PaidRestart::Town(town) => {
+                    if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
+                        p.pending_revive = true;
+                    }
+                    teleport_player(world, object_id, town.0, town.1, town.2);
+                    return;
+                }
+                super::payment::PaidRestart::FallThrough(loc) => paid_spawn = loc,
+            }
+        }
+        point_type = 25;
+    }
     // `RequestRestartPoint`'s timed-zone cases: 25 ("to restart place") the
     // zone's exit, then the town; any type the switch has no case for, the
     // zone's entrance.
-    let timed_spawn = match pkt.point_type {
+    let timed_spawn = match point_type {
         25 => crate::game_loop::space::timed_hunting::current_zone(world, object_id)
             .and_then(|z| z.exit_location),
-        1..=7 | 9 | 27 => None,
+        1..=7 | 27 => None,
         _ => crate::game_loop::space::timed_hunting::current_zone(world, object_id)
             .map(|z| z.enter_location),
     };
     let Some((x, y, z)) = timed_spawn
+        .or(paid_spawn)
         .or(clanhall_spawn)
         .or(siege_spawn)
         .or_else(|| world.data.map_region.town_respawn(px, py, pz, race, pick))
@@ -95,7 +124,10 @@ pub(crate) fn handle_request_restart_point(world: &mut World, client_id: u32, bo
 /// Essence always offers the village, so it is not an option here.
 pub(crate) fn die_options(world: &World, player_oid: i32) -> server_packets::DieOptions {
     use crate::model::siege::SiegeClanType;
-    let mut opts = server_packets::DieOptions::default();
+    let mut opts = server_packets::DieOptions {
+        payment: super::payment::die_payment(world, player_oid),
+        ..Default::default()
+    };
     // In a timed hunting zone the only button is "to restart place".
     if crate::game_loop::space::timed_hunting::in_timed_hunting_zone(world, player_oid) {
         opts.timed_hunting = true;
@@ -191,7 +223,7 @@ fn restore_clanhall_exp(world: &mut World, player_oid: i32) {
 ///
 /// Shared by the clan-hall `EXP_RESTORE` function and the castle
 /// `FUNC_RESTORE_EXP` one, which differ only in where the percent comes from.
-fn restore_lost_exp(world: &mut World, player_oid: i32, percent: f64) {
+pub(super) fn restore_lost_exp(world: &mut World, player_oid: i32, percent: f64) {
     let restored = {
         let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
             return;

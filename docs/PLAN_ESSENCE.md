@@ -655,8 +655,8 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     `PetStat.addExpAndSp` reads it. Its owner-worn carriers (Guardian Ring,
     the pendants) therefore never reach it, in Java as here.
   - `AdditionalPotionHp[Per]` are pumped but read by nothing: Java shows
-    them only in `ExUserViewInfoParameter`. `ResurrectionFeeModifier` waits
-    on the paid resurrection (`Die` / `RequestRestartPoint`).
+    them only in `ExUserViewInfoParameter`. `ResurrectionFeeModifier` is read
+    by the paid resurrection (E9.14).
 - Done (`ReplaceSkillBySkill`, `game_loop::skills::replace`): a buff's
   `onStart` or a passive's `pump` swaps the known original for the
   replacement (at the known level, or the skill's highest when past it, as
@@ -2297,6 +2297,33 @@ These are the systems EnterWorld or the client UI assume, in order:
        been loading into their inventory.
 14. Resurrection by payment (`Die`'s payment block, `RequestRestartPoint`
     type 9).
+   - Done (E9.14, 2026-11-03): the whole system.
+     - `Player.ini`'s payment block loads: two free resurrections a day,
+       then L2 coins or adena by level bracket and the day's count, each
+       with its share of the lost exp.
+     - A player's `Die` carries the free ones left, or the adena and L2 coin
+       prices and percents, scaled by `ResurrectionFeeModifier`.
+     - `RequestRestartPoint` type 9 reads the optional item: a free one
+       revives with all the lost exp, a paid one takes the fee and gives
+       back its percent. Both teleport to town.
+     - The daily reset clears `RESURRECT_BY_PAYMENT_COUNT`.
+     - `do_revive` does nothing for a living player, as Java's.
+     - Java quirks kept:
+       - The bracket is the first level the character has not reached, or
+         the last: a level-60 character pays the level-75 prices.
+       - A count with no price row throws in Java: the request does nothing
+         and the window shows 0 and -1. A bracket with no rows answers "Not
+         enough items."
+       - Each revives first and teleports, then the switch's tail marks a
+         pending revive and teleports again. On arrival the revive no-ops,
+         so the pending flag stays set.
+       - A paid one has no `break` and falls into type 25, as does type 9
+         with the payment off or an empty price list (which charges
+         nothing and leaves the player dead for the tail's revive). In a
+         timed hunting zone that goes to the zone's exit.
+       - An exception in the `Die` block's adena pair skips the L2 coin pair.
+     - Not kept: the restored exp skips `ON_PLAYABLE_EXP_CHANGED`, as the
+       clan hall and castle restores already do.
 
 Each one replaces its E4 stub.
 

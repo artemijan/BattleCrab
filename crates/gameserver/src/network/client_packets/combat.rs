@@ -142,13 +142,20 @@ impl AttackRequest {
 /// systems that don't exist yet).
 pub struct RequestRestartPoint {
     pub point_type: i32,
+    /// The item a paid resurrection (type 9) is paid with, sent only by the
+    /// death window's payment buttons; the count after it goes unread.
+    pub res_item_id: i32,
 }
 
 impl RequestRestartPoint {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
         let point_type = r.read_i32()?;
-        Some(Self { point_type })
+        let res_item_id = r.read_i32().unwrap_or(0);
+        Some(Self {
+            point_type,
+            res_item_id,
+        })
     }
 }
 

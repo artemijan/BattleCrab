@@ -97,6 +97,28 @@ pub struct DieOptions {
     /// `isInTimedHuntingZone()`: the flags are replaced whole by the
     /// "to restart place" mask.
     pub timed_hunting: bool,
+    /// The resurrect-by-payment block (`death::payment::die_payment`).
+    pub payment: DiePayment,
+}
+
+/// `Die`'s resurrect-by-payment ints: the free resurrections left, then the
+/// adena price and restore percent, then the L2 coin ones. Java writes fewer
+/// when a price list is empty or a bracket has no rows, so only the first
+/// `len` go out. The default is Java's block for a non-player or with the
+/// system off: one free resurrection and no prices.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DiePayment {
+    pub values: [i32; 5],
+    pub len: usize,
+}
+
+impl Default for DiePayment {
+    fn default() -> Self {
+        Self {
+            values: [1, 0, -1, 0, -1],
+            len: 5,
+        }
+    }
 }
 
 /// Port of `serverpackets/Die` — broadcast on any creature's death.
@@ -107,9 +129,6 @@ pub struct DieOptions {
 /// fixed-resurrection access right and the self-resurrection items. Timed
 /// hunting zones, which replace the mask with their restart place, are not
 /// ported either. The feather delay is 0 for the same reason.
-///
-/// The resurrect-by-payment block is what Java writes with the system off:
-/// one free resurrection and no prices. The system is unported (E9).
 pub fn die(object_id: i32, opts: DieOptions) -> Vec<u8> {
     let mut flags: i64 = 1;
     if opts.to_clan_hall {
@@ -132,11 +151,9 @@ pub fn die(object_id: i32, opts: DieOptions) -> Vec<u8> {
     w.write_i32(0); // feather delay
     w.write_u8(0); // hide die animation
     w.write_i32(0);
-    w.write_i32(1); // free resurrections
-    w.write_i32(0); // adena price
-    w.write_i32(-1); // adena restore %
-    w.write_i32(0); // L-Coin price
-    w.write_i32(-1); // L-Coin restore %
+    for &v in &opts.payment.values[..opts.payment.len] {
+        w.write_i32(v);
+    }
     w.write_i32(0);
     w.into_bytes()
 }

@@ -187,6 +187,7 @@ mod ranged_tests;
 mod reduce_current_hp_tests;
 mod reflect_tests;
 mod resist_tests;
+mod resurrect_by_payment_tests;
 mod resurrection_tests;
 mod sayune_tests;
 mod script_hook_tests;
