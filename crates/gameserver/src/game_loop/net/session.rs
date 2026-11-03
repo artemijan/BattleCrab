@@ -297,6 +297,8 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
                     // Java's `deleteMe` would store the unrestored defaults
                     // over the rows; leaving them alone is the safe half.
                     aden_lab: Vec::new(),
+                    // Restored at load, as Java's is.
+                    random_craft: crate::game_loop::character::random_craft::row(&b.random_craft),
                     items: b
                         .inventory
                         .to_rows()

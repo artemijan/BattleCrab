@@ -46,6 +46,7 @@ mod player_trade;
 mod private_store;
 mod quest;
 mod quest_ui;
+mod random_craft;
 mod recipe;
 mod relics;
 mod residence;
@@ -163,8 +164,8 @@ pub use henna::{
 };
 pub use limit_shop::{
     BR_REPLY_INVALID_USER_STATE, BR_REPLY_INVENTORY_OVERFLOW, ITEM_ANNOUNCE_ENCHANT,
-    ITEM_ANNOUNCE_SPECIAL_CREATION, LimitCraftRow, ex_br_buy_product, ex_item_announce,
-    ex_purchase_limit_craft_item_list, ex_purchase_limit_shop_item_list_new,
+    ITEM_ANNOUNCE_RANDOM_CRAFT, ITEM_ANNOUNCE_SPECIAL_CREATION, LimitCraftRow, ex_br_buy_product,
+    ex_item_announce, ex_purchase_limit_craft_item_list, ex_purchase_limit_shop_item_list_new,
     ex_purchase_limit_shop_item_result,
 };
 pub use lobby::{
@@ -230,6 +231,10 @@ pub use quest::{
 pub use quest_ui::{
     ex_quest_acceptable_list, ex_quest_dialog, ex_quest_notification, ex_quest_notification_all,
     ex_quest_ui, ex_teleport_ui,
+};
+pub use random_craft::{
+    create_slot_prob_list, ex_craft_extract, ex_craft_info, ex_craft_random_info,
+    ex_craft_random_lock_slot, ex_craft_random_make, ex_craft_random_refresh,
 };
 pub use recipe::{
     recipe_book_item_list, recipe_item_make_info, recipe_shop_item_info, recipe_shop_manage_list,

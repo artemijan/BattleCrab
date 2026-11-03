@@ -827,6 +827,27 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
                 world, client_id, ex_body,
             );
         }
+        // Random craft (IN_GAME).
+        exop::EX_CRAFT_EXTRACT => {
+            crate::game_loop::character::random_craft::handle_extract(world, client_id, ex_body);
+        }
+        exop::EX_CRAFT_RANDOM_INFO => {
+            crate::game_loop::character::random_craft::handle_info(world, client_id, ex_body);
+        }
+        exop::EX_CRAFT_RANDOM_LOCK_SLOT => {
+            crate::game_loop::character::random_craft::handle_lock_slot(world, client_id, ex_body);
+        }
+        exop::EX_CRAFT_RANDOM_REFRESH => {
+            crate::game_loop::character::random_craft::handle_refresh(world, client_id, ex_body);
+        }
+        exop::EX_CRAFT_RANDOM_MAKE => {
+            crate::game_loop::character::random_craft::handle_make(world, client_id, ex_body);
+        }
+        exop::EX_CRAFT_SLOT_PROB_LIST => {
+            crate::game_loop::character::random_craft::handle_slot_prob_list(
+                world, client_id, ex_body,
+            );
+        }
         // The world exchange window (IN_GAME).
         exop::EX_WORLD_EXCHANGE_ITEM_LIST => {
             crate::game_loop::commerce::world_exchange::handle_item_list(world, client_id, ex_body);

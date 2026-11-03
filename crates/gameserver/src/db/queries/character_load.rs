@@ -151,6 +151,7 @@ async fn char_data_of(
         let henna_potens = load_henna_potens(db, object_id).await;
         let spirits = load_spirits(db, object_id).await;
         let aden_lab = load_aden_lab(db, object_id).await;
+        let random_craft = load_random_craft(db, object_id).await;
         let shortcuts_by_index = load_shortcuts(db, object_id).await;
         let macros = load_macros(db, object_id).await;
         let friends = load_friends(db, object_id).await;
@@ -211,6 +212,7 @@ async fn char_data_of(
             relics,
             relic_collections,
             aden_lab,
+            random_craft,
             access_level: row.accesslevel.unwrap_or(0),
             noble: row.nobless == 1,
             subclasses,
@@ -426,6 +428,54 @@ async fn load_aden_lab(db: &DatabaseConnection, char_id: i32) -> Vec<crate::db::
             transcend_level: r.transcend_level,
         })
         .collect()
+}
+
+/// `PlayerRandomCraft.restore`'s row.
+async fn load_random_craft(
+    db: &DatabaseConnection,
+    char_id: i32,
+) -> Option<crate::db::RandomCraftRow> {
+    let r = entity::character_random_craft::Entity::find_by_id(char_id)
+        .one(db)
+        .await
+        .ok()??;
+    Some(crate::db::RandomCraftRow {
+        full_points: r.random_craft_full_points,
+        points: r.random_craft_points,
+        sayha_roll: r.sayha_roll != 0,
+        slots: [
+            (
+                r.item_1_id,
+                r.item_1_count,
+                r.item_1_locked != 0,
+                r.item_1_lock_left,
+            ),
+            (
+                r.item_2_id,
+                r.item_2_count,
+                r.item_2_locked != 0,
+                r.item_2_lock_left,
+            ),
+            (
+                r.item_3_id,
+                r.item_3_count,
+                r.item_3_locked != 0,
+                r.item_3_lock_left,
+            ),
+            (
+                r.item_4_id,
+                r.item_4_count,
+                r.item_4_locked != 0,
+                r.item_4_lock_left,
+            ),
+            (
+                r.item_5_id,
+                r.item_5_count,
+                r.item_5_locked != 0,
+                r.item_5_lock_left,
+            ),
+        ],
+    })
 }
 
 /// `restoreDyePoten`'s rows, in slot order.

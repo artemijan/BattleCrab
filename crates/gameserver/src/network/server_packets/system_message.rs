@@ -538,6 +538,9 @@ pub mod sm_ids {
     pub const THE_FUNCTION_IS_UNAVAILABLE: i16 = 13581;
     /// "Not working. Please try again later."
     pub const NOT_WORKING_PLEASE_TRY_AGAIN_LATER: i16 = 213;
+    // Random craft (E10.3).
+    /// "Craft points +$s1."
+    pub const CRAFT_POINTS_S1: i16 = 13100;
     // Skill enchant extraction (E7)
     pub const EXTRACTED_S1_S2_SUCCESSFULLY: i16 = 5111;
     pub const UNABLE_TO_EXTRACT_WHILE_IN_COMBAT_MODE: i16 = 5162;

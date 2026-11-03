@@ -75,6 +75,17 @@ pub struct AdenLabRow {
     pub transcend_level: i32,
 }
 
+/// The `character_random_craft` row (Java `PlayerRandomCraft`): the
+/// points, the Sayha roll flag and five `(item id, count, locked, lock left)`
+/// slots.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct RandomCraftRow {
+    pub full_points: i32,
+    pub points: i32,
+    pub sayha_roll: bool,
+    pub slots: [(i32, i64, bool, i32); 5],
+}
+
 /// One `character_spirits` row — Java's `ElementalSpiritDataHolder`, which
 /// is also the live spirit's state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

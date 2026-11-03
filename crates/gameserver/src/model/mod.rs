@@ -745,6 +745,8 @@ pub struct PlayerData {
     pub relics: components::player::PlayerRelics,
     /// `aden_laboratory` (Java's `_adenLab*` fields).
     pub aden_lab: components::player::AdenLab,
+    /// `character_random_craft` (Java `PlayerRandomCraft`).
+    pub random_craft: components::player::RandomCraft,
     /// The servitor that was out at logout (`character_summons`).
     pub summons: components::summons::PlayerSummons,
     /// Items held by the player's pet (Java `PetInventory`, `loc="PET"`).

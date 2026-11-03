@@ -628,6 +628,70 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         .exec(&tx)
         .await?;
     }
+    // `PlayerRandomCraft.store` `UPDATE`s the row `storeNew` inserted at
+    // load; an upsert writes the same.
+    {
+        use entity::character_random_craft::{ActiveModel, Column, Entity};
+        let r = &s.random_craft;
+        let slot = |i: usize| r.slots[i];
+        Entity::insert(ActiveModel {
+            char_id: Set(char_id),
+            random_craft_full_points: Set(r.full_points),
+            random_craft_points: Set(r.points),
+            sayha_roll: Set(i32::from(r.sayha_roll)),
+            item_1_id: Set(slot(0).0),
+            item_1_count: Set(slot(0).1),
+            item_1_locked: Set(i32::from(slot(0).2)),
+            item_1_lock_left: Set(slot(0).3),
+            item_2_id: Set(slot(1).0),
+            item_2_count: Set(slot(1).1),
+            item_2_locked: Set(i32::from(slot(1).2)),
+            item_2_lock_left: Set(slot(1).3),
+            item_3_id: Set(slot(2).0),
+            item_3_count: Set(slot(2).1),
+            item_3_locked: Set(i32::from(slot(2).2)),
+            item_3_lock_left: Set(slot(2).3),
+            item_4_id: Set(slot(3).0),
+            item_4_count: Set(slot(3).1),
+            item_4_locked: Set(i32::from(slot(3).2)),
+            item_4_lock_left: Set(slot(3).3),
+            item_5_id: Set(slot(4).0),
+            item_5_count: Set(slot(4).1),
+            item_5_locked: Set(i32::from(slot(4).2)),
+            item_5_lock_left: Set(slot(4).3),
+        })
+        .on_conflict(
+            OnConflict::column(Column::CharId)
+                .update_columns([
+                    Column::RandomCraftFullPoints,
+                    Column::RandomCraftPoints,
+                    Column::SayhaRoll,
+                    Column::Item1Id,
+                    Column::Item1Count,
+                    Column::Item1Locked,
+                    Column::Item1LockLeft,
+                    Column::Item2Id,
+                    Column::Item2Count,
+                    Column::Item2Locked,
+                    Column::Item2LockLeft,
+                    Column::Item3Id,
+                    Column::Item3Count,
+                    Column::Item3Locked,
+                    Column::Item3LockLeft,
+                    Column::Item4Id,
+                    Column::Item4Count,
+                    Column::Item4Locked,
+                    Column::Item4LockLeft,
+                    Column::Item5Id,
+                    Column::Item5Count,
+                    Column::Item5Locked,
+                    Column::Item5LockLeft,
+                ])
+                .to_owned(),
+        )
+        .exec(&tx)
+        .await?;
+    }
     // `ElementalSpirit.save` `REPLACE`s each spirit held; the component
     // holds every row, so delete+insert writes the same set.
     if let Some(spirits) = &s.spirits {

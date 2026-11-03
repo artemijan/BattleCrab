@@ -174,6 +174,7 @@ impl PlayerData {
                 self.henna_potentials,
                 self.elemental_spirits,
                 self.aden_lab,
+                self.random_craft,
             ),
         );
         world.index_player(object_id, region);
@@ -663,6 +664,26 @@ impl Player {
                 loaded: c.aden_lab.clone(),
                 ..Default::default()
             },
+            random_craft: c.random_craft.map_or_else(Default::default, |r| {
+                components::player::RandomCraft {
+                    full_points: r.full_points,
+                    points: r.points,
+                    sayha_roll: r.sayha_roll,
+                    rewards: r
+                        .slots
+                        .iter()
+                        .map(|&(item_id, count, locked, lock_left)| {
+                            components::player::RandomCraftSlot {
+                                item_id,
+                                count,
+                                locked,
+                                lock_left,
+                            }
+                        })
+                        .collect(),
+                    request_held: false,
+                }
+            }),
             purge: components::player::PurgePoints(
                 c.purge
                     .iter()

@@ -2451,6 +2451,45 @@ fortress, in that order:
        - The character delete leaves the rows, as it does every other
          character table.
 3. Random craft.
+   - Done (E10.3, 2026-11-03): random craft, in one batch.
+     - `RandomCraft.ini` loads. `RandomCraftExtractData.xml` and
+       `RandomCraftRewardData.xml` load whatever `RandomCraftEnabled` says;
+       `DropRandomCraftMaterials` off drops materials 92908–92919 from every
+       NPC drop list.
+     - The `character_random_craft` row loads with the character and is
+       stored with every save, the entering session's included. Enter world
+       sends `ExCraftInfo` with the system on.
+     - The window: extraction for points and its fee, the refresh (a full
+       point and the fee for five rewards, the locked kept a refresh less,
+       and Sayha's Blessings after a full point is earned), the make, slot
+       locking for L-Coins, and the slot chances.
+     - Rewards come from a server-wide shuffled deck, reshuffled at its end.
+       A rare make is announced server-wide.
+     - `ModifyCraftPoints` (the craft point skills).
+     - Java quirks kept:
+       - Four rewards or fewer load none.
+       - A character with no row has an empty list; once stored, five
+         slots, the unset ones item 0 with 20 refreshes left.
+       - A refresh sends `ExCraftInfo` before and after spending its point,
+         and never draws an item the list shows, even in a slot being
+         replaced.
+       - A make on a list shorter than five takes the fee and then throws,
+         leaving the request held: the refresh, the make and the extraction
+         do nothing until the next login. A make on an item 0 slot gives
+         nothing.
+       - Locking ignores a held request, and locking a locked slot charges
+         again without resetting its count.
+       - The extraction sums its points and fee in `int`, wrapping, and
+         destroys an item with no extraction row for nothing beside others.
+         `ExCraftInfo` goes out twice on success, and on a failed fee.
+       - The slot chances answer with the system off, and truncate the
+         chance to a whole percent.
+       - `ModifyCraftPoints` adds points with the system off.
+     - Not kept:
+       - Java loops forever when no reward beats the roll, or every reward
+         is listed; the port leaves the slot as it was, or unfilled.
+       - The extraction destroys in object id order, where Java's hash map
+         has its own.
 4. Achievement box.
 5. Prison.
 6. Orc fortress.

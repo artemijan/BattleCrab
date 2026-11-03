@@ -25,6 +25,7 @@ pub mod network;
 pub mod npc;
 pub mod offline_trade;
 pub mod premium;
+pub mod random_craft;
 pub mod rates;
 pub mod relic_system;
 pub mod resurrect_by_payment;
@@ -67,6 +68,7 @@ pub mod pvp;
 pub use grand_boss::GrandBossConfig;
 pub use olympiad::OlympiadConfig;
 pub use pvp::PvpConfig;
+pub use random_craft::RandomCraftConfig;
 pub use rates::RatesConfig;
 pub use security::SecurityConfig;
 pub use server::ServerConfig;
@@ -138,6 +140,8 @@ pub struct CombatConfig {
     pub relic_system: RelicSystemConfig,
     /// `AdenLaboratory.ini` — the Aden laboratory.
     pub aden_laboratory: AdenLaboratoryConfig,
+    /// `RandomCraft.ini` — random craft.
+    pub random_craft: RandomCraftConfig,
     /// `FloodProtector.ini` — the per-client packet rate limits, read by the
     /// dispatch gate.
     pub flood_protector: FloodProtectorsConfig,
@@ -182,6 +186,7 @@ pub struct Config {
     pub resurrect_by_payment: ResurrectByPaymentConfig,
     pub relic_system: RelicSystemConfig,
     pub aden_laboratory: AdenLaboratoryConfig,
+    pub random_craft: RandomCraftConfig,
     pub flood_protector: FloodProtectorsConfig,
     /// `Network.ini` — the outbound drop policy (Java `ConnectionConfig`).
     pub network: network::NetworkConfig,
@@ -274,6 +279,7 @@ impl Config {
         let resurrect_by_payment = ResurrectByPaymentConfig::load_from(root);
         let relic_system = RelicSystemConfig::load_from(root);
         let aden_laboratory = AdenLaboratoryConfig::load_from(root);
+        let random_craft = RandomCraftConfig::load_from(root);
         let flood_protector = FloodProtectorsConfig::load_from(root);
         let network = network::NetworkConfig::load_from(root);
         let security = SecurityConfig::load_from(root);
@@ -313,6 +319,7 @@ impl Config {
             resurrect_by_payment,
             relic_system,
             aden_laboratory,
+            random_craft,
             flood_protector,
             network,
             security,
@@ -364,6 +371,7 @@ impl Config {
             resurrect_by_payment: self.resurrect_by_payment.clone(),
             relic_system: self.relic_system.clone(),
             aden_laboratory: self.aden_laboratory.clone(),
+            random_craft: self.random_craft.clone(),
             flood_protector: self.flood_protector.clone(),
             chat_filter: self.chat_filter.clone(),
             bot_report: self.bot_report.clone(),

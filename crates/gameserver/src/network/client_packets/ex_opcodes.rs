@@ -341,6 +341,14 @@ pub const EX_ADENLAB_SPECIAL_FIX: u16 = 0x2AA;
 pub const EX_ADENLAB_TRANSCEND_ENCHANT: u16 = 0x2AB;
 pub const EX_ADENLAB_TRANSCEND_PROB: u16 = 0x2AC;
 
+/// Random craft (`clientpackets/randomcraft`, `RequestCreateSlotProbList`).
+pub const EX_CRAFT_EXTRACT: u16 = 0x19C;
+pub const EX_CRAFT_RANDOM_INFO: u16 = 0x19D;
+pub const EX_CRAFT_RANDOM_LOCK_SLOT: u16 = 0x19E;
+pub const EX_CRAFT_RANDOM_REFRESH: u16 = 0x19F;
+pub const EX_CRAFT_RANDOM_MAKE: u16 = 0x1A0;
+pub const EX_CRAFT_SLOT_PROB_LIST: u16 = 0x2B1;
+
 /// The Essence pet window (`clientpackets/pet`).
 pub const EX_PET_EQUIP_ITEM: u16 = 0x1A8;
 pub const EX_PET_UNEQUIP_ITEM: u16 = 0x1A9;

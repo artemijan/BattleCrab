@@ -128,6 +128,9 @@ pub fn ex_purchase_limit_shop_item_result(
 /// `ExItemAnnounce.ENCHANT`: "enchanted up to".
 pub const ITEM_ANNOUNCE_ENCHANT: u8 = 0;
 
+/// `ExItemAnnounce.RANDOM_CRAFT`: "obtained from random creation".
+pub const ITEM_ANNOUNCE_RANDOM_CRAFT: u8 = 2;
+
 /// `ExItemAnnounce.SPECIAL_CREATION`: "obtained from special creation".
 pub const ITEM_ANNOUNCE_SPECIAL_CREATION: u8 = 3;
 

@@ -100,6 +100,7 @@ fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
         henna_potens: c.henna_potens.clone(),
         spirits: None,
         aden_lab: vec![],
+        random_craft: c.random_craft.unwrap_or_default(),
         shortcuts: c.shortcuts.clone(),
         macros: c.macros.clone(),
         quests: c.quests.clone(),
@@ -1318,6 +1319,20 @@ async fn pets_persist() {
         },
         lab.clone(),
     ];
+    // And random craft's row.
+    let craft = db::RandomCraftRow {
+        full_points: 3,
+        points: 1_250_000,
+        sayha_roll: true,
+        slots: [
+            (92408, 1, true, 17),
+            (91912, 10_000, false, 20),
+            (0, 0, false, 20),
+            (0, 0, false, 20),
+            (0, 0, false, 20),
+        ],
+    };
+    save.random_craft = craft;
     cmd_tx
         .send(DbCommand::StorePlayer {
             save: Box::new(save),
@@ -1339,6 +1354,7 @@ async fn pets_persist() {
             assert_eq!(c.henna_potens, vec![(1, 3, 2, 15, 2), (2, 0, 1, 0, 1)]);
             assert_eq!(c.spirits, vec![spirit]);
             assert_eq!(c.aden_lab, vec![lab.clone()]);
+            assert_eq!(c.random_craft, Some(craft));
             assert_eq!(c.pets.len(), 1, "the pet row came back");
             let p = &c.pets[0];
             assert_eq!(

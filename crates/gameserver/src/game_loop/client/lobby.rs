@@ -707,6 +707,15 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
             world.cfg.rates.vitality_max_items_allowed,
         ));
     }
+    // `EnterWorld`'s `ExCraftInfo`, after the vitality and magic lamp ones.
+    if world.cfg.random_craft.enabled {
+        let rc = &bundle.random_craft;
+        session.send(server_packets::ex_craft_info(
+            rc.full_points,
+            rc.points,
+            rc.sayha_roll,
+        ));
+    }
     // The character's saved key layout rides the enter-world burst, like Java's
     // `ExUISetting` there (it reads the same player variable).
     let key_mapping = crate::game_loop::client::settings::decode_key_mapping(

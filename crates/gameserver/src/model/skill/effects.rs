@@ -1472,6 +1472,11 @@ pub enum SkillEffect {
     GiveSp {
         sp: i64,
     },
+    /// `ModifyCraftPoints` — random craft points for a player target, the
+    /// system on or off.
+    ModifyCraftPoints {
+        amount: i32,
+    },
     /// `AddHuntingTime` — the time stones: charge a timed hunting zone's
     /// clock from its refill pool.
     AddHuntingTime {

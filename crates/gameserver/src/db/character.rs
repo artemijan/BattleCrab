@@ -125,6 +125,9 @@ pub struct CharData {
     pub relic_collections: Vec<crate::db::RelicCollectionRow>,
     /// `aden_laboratory` rows (Java `restorePlayerData`).
     pub aden_lab: Vec<crate::db::AdenLabRow>,
+    /// The `character_random_craft` row, if any (Java
+    /// `PlayerRandomCraft.restore`).
+    pub random_craft: Option<crate::db::RandomCraftRow>,
     pub access_level: i32,
     pub noble: bool,
     /// `character_subclasses` rows for this character (class index 1..N).

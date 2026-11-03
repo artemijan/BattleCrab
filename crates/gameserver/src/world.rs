@@ -466,6 +466,10 @@ pub struct World {
     /// `WorldExchangeManager`).
     pub world_exchange: crate::model::world_exchange::WorldExchange,
 
+    /// Random craft's shuffled rewards (Java `RandomCraftData`'s draw
+    /// state).
+    pub random_craft_deck: crate::data::random_craft_data::RandomCraftDeck,
+
     /// Party matching rooms + the looking-for-party waiting list (G30) — the
     /// party half of Java `MatchingRoomManager`.
     pub matching_rooms: crate::model::matching_room::MatchingRoomManager,
@@ -735,6 +739,7 @@ impl World {
             events: crate::model::event::EventManager::default(),
             item_auctions: crate::model::item_auction::ItemAuctionManager::default(),
             world_exchange: crate::model::world_exchange::WorldExchange::default(),
+            random_craft_deck: Default::default(),
             matching_rooms: crate::model::matching_room::MatchingRoomManager::default(),
             mail: crate::model::mail::MailManager::default(),
             char_ids_by_name: HashMap::new(),

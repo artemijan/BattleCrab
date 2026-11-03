@@ -532,5 +532,13 @@ pub const EX_ADENLAB_SPECIAL_FIX: i16 = 0x387;
 pub const EX_ADENLAB_TRANSCEND_ENCHANT: i16 = 0x388;
 pub const EX_ADENLAB_TRANSCEND_ANNOUNCE: i16 = 0x389;
 pub const EX_ADENLAB_TRANSCEND_PROB: i16 = 0x38B;
+// Random craft (`serverpackets/randomcraft`, `CreateSlotProbList`).
+pub const EX_CRAFT_INFO: i16 = 0x247;
+pub const EX_CRAFT_EXTRACT: i16 = 0x248;
+pub const EX_CRAFT_RANDOM_INFO: i16 = 0x249;
+pub const EX_CRAFT_RANDOM_LOCK_SLOT: i16 = 0x24A;
+pub const EX_CRAFT_RANDOM_REFRESH: i16 = 0x24B;
+pub const EX_CRAFT_RANDOM_MAKE: i16 = 0x24C;
+pub const EX_CRAFT_SLOT_PROB_LIST: i16 = 0x397;
 pub const EX_RELICS_SUMMON_LIST: i16 = 0x3A0;
 pub const EX_RELICS_POINT_INFO: i16 = 0x3A1;

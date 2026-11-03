@@ -60,6 +60,7 @@ pub mod pet_extract_data;
 pub mod pet_type_data;
 pub mod player_template;
 pub mod pledge_skill_tree;
+pub mod random_craft_data;
 pub mod recipe_data;
 pub mod relic_coupon_data;
 pub mod relic_data;
@@ -334,6 +335,9 @@ pub struct GameData {
     pub relic_coupons: relic_coupon_data::RelicCouponData,
     /// `AdenLaboratoryData.xml` — see [`aden_lab_data`].
     pub aden_lab: aden_lab_data::AdenLabData,
+    /// `RandomCraftExtractData.xml` and `RandomCraftRewardData.xml` — see
+    /// [`random_craft_data`].
+    pub random_craft: random_craft_data::RandomCraftData,
     /// The purges and their key gacha — see [`subjugation_data`].
     pub subjugation: subjugation_data::SubjugationData,
     /// The enchant challenge points — see [`enchant_challenge_data`].
@@ -423,6 +427,9 @@ pub struct DataOptions {
     pub relic_system_enabled: bool,
     /// `AdenLabEnabled`: the laboratory data loads only with it.
     pub aden_lab_enabled: bool,
+    /// `DropRandomCraftMaterials`: off, the NPC drop lists lose the random
+    /// craft materials.
+    pub drop_random_craft_materials: bool,
 }
 
 impl Default for DataOptions {
@@ -439,6 +446,7 @@ impl Default for DataOptions {
             custom_buylist_load: true,
             relic_system_enabled: true,
             aden_lab_enabled: true,
+            drop_random_craft_materials: true,
         }
     }
 }
@@ -462,6 +470,7 @@ impl GameData {
             custom_buylist_load,
             relic_system_enabled,
             aden_lab_enabled,
+            drop_random_craft_materials,
         } = opts;
         // Buy lists read item reference prices (`CorrectPrices`), so items
         // load first.
@@ -476,7 +485,10 @@ impl GameData {
         // what the AI would use them for, so it needs both loaders done first
         // (Java does the same bucketing inline at the end of `NpcData.parse`).
         let skill_data = SkillData::load_from_with(file_path, custom_skills_load);
-        let npc_data = NpcData::load_from_with(file_path, custom_npc_data);
+        let mut npc_data = NpcData::load_from_with(file_path, custom_npc_data);
+        if !drop_random_craft_materials {
+            npc_data.remove_random_craft_materials();
+        }
         let cubic_data = CubicData::load_from(file_path);
         let fishing_data = FishingData::load_from(file_path);
         let mission_level = mission_level::MissionLevelData::load_from(file_path);
@@ -496,6 +508,7 @@ impl GameData {
         let relics = relic_data::RelicData::load_from(file_path, relic_system_enabled);
         let relic_coupons =
             relic_coupon_data::RelicCouponData::load_from(file_path, &item_data, &relics);
+        let random_craft = random_craft_data::RandomCraftData::load_from(file_path, &item_data);
         let enchant_challenge =
             enchant_challenge_data::EnchantChallengeData::load_from(file_path, &item_data);
         let henna_potential =
@@ -561,6 +574,7 @@ impl GameData {
             collections,
             relic_coupons,
             aden_lab: aden_lab_data::AdenLabData::load_from(file_path, aden_lab_enabled),
+            random_craft,
             relics,
             subjugation: subjugation_data::SubjugationData::load_from(file_path),
             enchant_challenge,
@@ -670,6 +684,7 @@ impl GameData {
             relics: Default::default(),
             relic_coupons: Default::default(),
             aden_lab: Default::default(),
+            random_craft: Default::default(),
             subjugation: Default::default(),
             enchant_challenge: Default::default(),
             henna_potential: Default::default(),

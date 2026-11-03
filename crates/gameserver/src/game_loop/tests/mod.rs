@@ -184,6 +184,7 @@ mod queen_ant_tests;
 mod quest_config_tests;
 mod quests_tests;
 mod raid_curse_tests;
+mod random_craft_tests;
 mod ranged_tests;
 mod reduce_current_hp_tests;
 mod reflect_tests;
@@ -822,6 +823,7 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         relics: vec![],
         relic_collections: vec![],
         aden_lab: vec![],
+        random_craft: None,
         access_level: 0,
         noble: false,
         subclasses: Vec::new(),
@@ -984,6 +986,7 @@ async fn character_create_inserts_into_real_schema() {
         relics: Default::default(),
         relic_coupons: Default::default(),
         aden_lab: Default::default(),
+        random_craft: Default::default(),
         subjugation: Default::default(),
         enchant_challenge: Default::default(),
         henna_potential: Default::default(),

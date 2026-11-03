@@ -251,4 +251,6 @@ pub struct PlayerSaveData {
     /// `aden_laboratory` rows, one per boss in the data, each `REPLACE`d;
     /// none with the laboratory off.
     pub aden_lab: Vec<crate::db::AdenLabRow>,
+    /// The `character_random_craft` row, written over any held.
+    pub random_craft: crate::db::RandomCraftRow,
 }

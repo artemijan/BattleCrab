@@ -432,6 +432,21 @@ impl NpcData {
         self.by_id.get(&npc_id)
     }
 
+    /// `DropRandomCraftMaterials` off: Java's parse skips the random craft
+    /// materials (92908–92919) in every drop list and group, an emptied
+    /// group kept.
+    pub fn remove_random_craft_materials(&mut self) {
+        let keep = |d: &DropHolder| !(92908..=92919).contains(&d.item_id);
+        for t in self.by_id.values_mut() {
+            t.drop_list_death.retain(keep);
+            t.drop_list_spoil.retain(keep);
+            t.drop_list_fortune.retain(keep);
+            for group in &mut t.drop_groups {
+                group.items.retain(keep);
+            }
+        }
+    }
+
     /// Java `NpcData.getTemplateByName` — first template whose name matches
     /// `name` case-insensitively (linear scan, as in Java). Used by the admin
     /// spawn commands, whose "Id/Name" input accepts a name in place of an id.

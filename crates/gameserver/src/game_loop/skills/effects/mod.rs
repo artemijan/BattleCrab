@@ -891,6 +891,9 @@ pub(crate) fn apply_skill_effects(
                 give_item_random(world, target_oid, groups);
             }
             SkillEffect::GiveSp { sp } => give_sp(world, caster_oid, target_oid, *sp),
+            SkillEffect::ModifyCraftPoints { amount } => {
+                crate::game_loop::character::random_craft::add_craft_points(world, target_oid, *amount);
+            }
             // `AddHuntingTime.instant`: a refused charge gives the stone back
             // (`item.getId()` — every carrier consumes its own stone, so the
             // skill's consume id stands in for it).

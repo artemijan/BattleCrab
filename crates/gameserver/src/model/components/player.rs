@@ -66,6 +66,35 @@ pub struct AdenLab {
     pub confirmed: AdenLabOptions,
 }
 
+/// Java `PlayerRandomCraft` (`game_loop::character::random_craft`),
+/// restored at load whatever `RandomCraftEnabled` says.
+#[derive(Component, Debug, Clone, Default)]
+pub struct RandomCraft {
+    /// `_fullCraftPoints`: the refreshes in hand, at most 99.
+    pub full_points: i32,
+    /// `_craftPoints`: toward the next full point, 20,000,000 a point.
+    pub points: i32,
+    /// `_isSayhaRoll`: the next refresh gives two Sayha's Blessings.
+    pub sayha_roll: bool,
+    /// `_rewardList`: empty until the first refresh, or after a make; five
+    /// slots once stored.
+    pub rewards: Vec<RandomCraftSlot>,
+    /// A make thrown on a short list leaves Java's `RandomCraftRequest`
+    /// held, refusing the refresh, the make and the extraction until the
+    /// next login. Not stored.
+    pub request_held: bool,
+}
+
+/// `RandomCraftRewardItemHolder`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RandomCraftSlot {
+    pub item_id: i32,
+    pub count: i64,
+    pub locked: bool,
+    /// The refreshes it stays locked, 20 from the draw.
+    pub lock_left: i32,
+}
+
 /// Boss → page → option → stage level.
 pub type AdenLabOptions = std::collections::BTreeMap<
     i32,

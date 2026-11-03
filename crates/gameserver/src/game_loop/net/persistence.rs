@@ -344,6 +344,11 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         henna_potens,
         spirits,
         aden_lab: crate::game_loop::character::aden_lab::rows(world, object_id),
+        random_craft: world
+            .objects
+            .get_component::<crate::model::components::player::RandomCraft>(&object_id)
+            .map(crate::game_loop::character::random_craft::row)
+            .unwrap_or_else(|| crate::game_loop::character::random_craft::row(&Default::default())),
         items,
         skills,
         skills_by_index,

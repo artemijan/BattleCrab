@@ -62,6 +62,13 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "TeleportToTeleportLocation" => {
             vec![skill::effects::SkillEffect::TeleportToTeleportLocation]
         }
+        // Java's required `amount`: a missing one drops the effect.
+        "ModifyCraftPoints" => param("amount")
+            .map(|amount| skill::effects::SkillEffect::ModifyCraftPoints {
+                amount: amount as i32,
+            })
+            .into_iter()
+            .collect(),
         "GiveSp" => vec![skill::effects::SkillEffect::GiveSp {
             sp: param("sp").unwrap_or(0.0) as i64,
         }],

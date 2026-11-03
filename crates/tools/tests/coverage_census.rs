@@ -285,8 +285,9 @@ fn datapack_skill_coverage_census() {
         // `CallPc` is now handled on **both** halves — the monster drag
         // (Porta 20213 / skill 4161) and the player prompt (Summon Friend
         // 1403 and its siblings) — so counting it as handled no longer
-        // overstates anything. It did until 2026-08-06.
-        ("effect", &gaps.effects, EFFECTS, 55, 2, 215),
+        // overstates anything. It did until 2026-08-06. `ModifyCraftPoints`
+        // (E10.3, random craft) took 55 → 54 names, reachable 215 → 203.
+        ("effect", &gaps.effects, EFFECTS, 54, 2, 203),
         ("effect-scope", &gaps.effect_scopes, EFFECT_SCOPES, 4, 0, 3),
         ("condition", &gaps.conditions, CONDITIONS, 3, 1, 3),
         ("targetType", &gaps.target_types, TARGET_TYPES, 0, 0, 0),
