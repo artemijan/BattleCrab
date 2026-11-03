@@ -840,6 +840,19 @@ pub enum ScheduledTask {
     DailyReset,
     /// `RankManager.update`, every 30 minutes.
     CharRankingUpdate,
+    /// `RankingPowerManager.cloneTask`'s 10-second round: the leader's
+    /// clone buffs the players beside it.
+    RankingPowerTick {
+        seq: u64,
+    },
+    /// The clone's random wave, 4.5 s into a round.
+    RankingPowerSocial {
+        seq: u64,
+    },
+    /// `RankingPowerManager.reset`, 12 hours after the power is used.
+    RankingPowerReset {
+        seq: u64,
+    },
     /// Java `PurgeRankingManager.updateRankingFromDB`, every 5 minutes on the
     /// 5-minute mark: the Sunday purge rewards, then the ranking's reload.
     PurgeRankingUpdate,

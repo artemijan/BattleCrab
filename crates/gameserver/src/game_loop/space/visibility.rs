@@ -383,8 +383,13 @@ pub(crate) fn on_enter_world(world: &World, client_id: u32, object_id: i32) {
     }
 }
 
-/// `StaticObject.sendInfo(player)`.
+/// `StaticObject.sendInfo(player)`, or `Decoy.sendInfo` for the ranking
+/// leader's clone, which shares the static objects' region index.
 fn send_static_object_info(world: &World, session: &ClientSession, object_id: i32) {
+    if let Some(info) = crate::game_loop::upkeep::ranking_power::decoy_info(world, object_id) {
+        session.send(info);
+        return;
+    }
     if let Some(so) = world
         .objects
         .get_component::<crate::model::static_object::StaticObj>(&object_id)

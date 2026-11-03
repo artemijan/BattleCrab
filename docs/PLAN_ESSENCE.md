@@ -2775,6 +2775,27 @@ order:
      - Not kept: the date in the olympiad my-info is UTC, like the port's
        other dates; pet names are read from `pets` at each update rather
        than from a cache filled at start.
+   - Done (E11.1d, 2026-11-03): `RankingPowerManager`, Leader's Power,
+     `game_loop/upkeep/ranking_power.rs`.
+     - `RequestExRankingCharSpawnBuffzoneNpc`: 20,000,000 adena in a peace
+       zone, out of a store, past the 12-hour cooldown. It stores the place
+       and the cooldown as global variables, leaves a clone of the player
+       and a Leader Statue (18485) for 12 hours, and tells every player.
+     - The clone (Java's `Decoy`) is drawn as the player's `ExCharInfo` at
+       its own id and place; it shares the static objects' region index.
+       Every 10 seconds it gives Leader's Power (52018) to the players
+       within 300 who have held theirs for over a minute, and sometimes
+       waves.
+     - `RequestExRankingCharBuffzoneNpcPosition`: the place, with the
+       cooldown for the server's first.
+     - New `DbCommand::DeleteGlobalVariable` for
+       `GlobalVariablesManager.remove`.
+     - Java quirks kept: the request does not check the rank; the
+       server's start clears the cooldown and the place.
+     - Not kept: the clone's status update at its spawn. Java draws the
+       clone from the leader's live `Player` object; here it is drawn from
+       the leader while online and from a snapshot taken at the spawn
+       otherwise.
 
 ### E12 — Quests and content (open-ended)
 - **Quests:** the remaining ~300 quests on the E9 `NewQuestData` engine.

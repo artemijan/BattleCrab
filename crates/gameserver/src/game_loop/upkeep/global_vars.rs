@@ -35,6 +35,15 @@ pub(crate) fn get_bool(world: &World, name: &str, default: bool) -> bool {
         .unwrap_or(default)
 }
 
+/// `remove(name)` — drop it from the map and the table.
+pub(crate) fn remove(world: &mut World, name: &str) {
+    if world.global_vars.remove(name).is_some() {
+        let _ = world.db.send(DbCommand::DeleteGlobalVariable {
+            var: name.to_string(),
+        });
+    }
+}
+
 /// `set(name, value)` — update the in-memory map and persist.
 pub(crate) fn set(world: &mut World, name: &str, value: impl ToString) {
     let value = value.to_string();

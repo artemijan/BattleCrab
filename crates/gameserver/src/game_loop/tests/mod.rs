@@ -192,6 +192,7 @@ mod quests_tests;
 mod raid_curse_tests;
 mod random_craft_tests;
 mod ranged_tests;
+mod ranking_power_tests;
 mod ranking_tests;
 mod reduce_current_hp_tests;
 mod reflect_tests;

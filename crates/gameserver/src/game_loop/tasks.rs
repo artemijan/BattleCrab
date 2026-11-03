@@ -626,6 +626,17 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::CharRankingUpdate => {
                 crate::game_loop::upkeep::ranking::handle_update(world);
             }
+            ScheduledTask::RankingPowerTick { seq } => {
+                crate::game_loop::upkeep::ranking_power::handle_tick(world, seq);
+            }
+            ScheduledTask::RankingPowerSocial { seq } => {
+                crate::game_loop::upkeep::ranking_power::handle_social(world, seq);
+            }
+            ScheduledTask::RankingPowerReset { seq } => {
+                if seq == world.ranking_power.seq {
+                    crate::game_loop::upkeep::ranking_power::reset(world);
+                }
+            }
             ScheduledTask::PurgeRankingUpdate => {
                 crate::game_loop::upkeep::purge_ranking::handle_update(world);
             }

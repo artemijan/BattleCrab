@@ -346,6 +346,9 @@ pub(crate) async fn run(
             DbCommand::SaveGlobalVariable { var, value } => {
                 world::save_global_variable(&db, var, value).await
             }
+            DbCommand::DeleteGlobalVariable { var } => {
+                world::delete_global_variable(&db, var).await
+            }
             DbCommand::SaveSiegeClan {
                 castle_id,
                 clan_id,

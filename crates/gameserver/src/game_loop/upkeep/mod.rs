@@ -12,4 +12,5 @@ pub(crate) mod game_time;
 pub(crate) mod global_vars;
 pub(crate) mod purge_ranking;
 pub(crate) mod ranking;
+pub(crate) mod ranking_power;
 pub(crate) mod restart;

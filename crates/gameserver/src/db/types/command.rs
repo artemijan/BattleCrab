@@ -356,6 +356,11 @@ pub enum DbCommand {
         var: String,
         value: String,
     },
+    /// `GlobalVariablesManager.remove` — drop one `global_variables` row
+    /// (Java's next `onSave` rewrites the table without it).
+    DeleteGlobalVariable {
+        var: String,
+    },
     /// `Siege.saveSiegeClan` — register a clan for a castle's siege.
     SaveSiegeClan {
         castle_id: i32,

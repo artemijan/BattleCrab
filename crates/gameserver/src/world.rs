@@ -592,6 +592,8 @@ pub struct World {
     pub purge_ranking: HashMap<i32, Vec<(i32, i32)>>,
     /// `RankManager`'s character ranking.
     pub char_ranking: crate::model::ranking::CharRanking,
+    /// `RankingPowerManager`: the ranking leader's buff zone.
+    pub ranking_power: crate::model::ranking::RankingPower,
     pub duels: HashMap<u32, crate::game_loop::combat::duel::Duel>,
     pub next_duel_id: u32,
     /// Region cell → ground-item object ids in it (same shape as `npc_regions`;
@@ -777,6 +779,7 @@ impl World {
             global_vars: HashMap::new(),
             purge_ranking: HashMap::new(),
             char_ranking: Default::default(),
+            ranking_power: Default::default(),
             duels: HashMap::new(),
             next_duel_id: 1,
             ground_item_regions: HashMap::new(),

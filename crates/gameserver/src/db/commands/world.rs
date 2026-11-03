@@ -93,6 +93,14 @@ pub(super) async fn delete_npc_respawn(db: &DatabaseConnection, npc_id: i32) {
     );
 }
 
+pub(super) async fn delete_global_variable(db: &DatabaseConnection, var: String) {
+    warn_err(
+        entity::global_variables::Entity::delete_by_id(var)
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn save_global_variable(db: &DatabaseConnection, var: String, value: String) {
     warn_err(
         entity::global_variables::Entity::insert(entity::global_variables::ActiveModel {

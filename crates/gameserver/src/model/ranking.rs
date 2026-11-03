@@ -178,6 +178,24 @@ impl CharRanking {
     }
 }
 
+/// `RankingPowerManager`'s clone of the leader (Java's `Decoy`): drawn as
+/// the leader's `ExCharInfo` at its own id and place.
+#[derive(Component, Debug, Clone)]
+pub struct LeaderDecoy {
+    pub owner: i32,
+    /// The leader's look when the clone was made, drawn while the leader is
+    /// away.
+    pub snapshot: Vec<u8>,
+}
+
+/// `RankingPowerManager`'s state: the standing clone and the generation its
+/// timers belong to.
+#[derive(Debug, Default)]
+pub struct RankingPower {
+    pub decoy: Option<i32>,
+    pub seq: u64,
+}
+
 /// `RankingHistory`'s cache on the player: the rows last read and when they
 /// may be read again.
 #[derive(Component, Debug, Default, Clone)]

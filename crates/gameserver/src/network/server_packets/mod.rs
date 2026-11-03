@@ -247,8 +247,8 @@ pub use ranking::{
     OlyMyRanking, OlyRankingQuery, RankRequester, ex_olympiad_hero_and_legend_info,
     ex_olympiad_my_ranking_info, ex_olympiad_ranking_info, ex_pet_ranking_list,
     ex_pet_ranking_my_info, ex_pledge_ranking_list, ex_pledge_ranking_my_info, ex_pvp_ranking_list,
-    ex_pvp_ranking_my_info, ex_ranking_buff_zone_npc_info, ex_ranking_char_history,
-    ex_ranking_char_info, ex_ranking_char_rankers,
+    ex_pvp_ranking_my_info, ex_ranking_buff_zone_npc_info, ex_ranking_buff_zone_npc_position,
+    ex_ranking_char_history, ex_ranking_char_info, ex_ranking_char_rankers,
 };
 pub use recipe::{
     recipe_book_item_list, recipe_item_make_info, recipe_shop_item_info, recipe_shop_manage_list,

@@ -637,3 +637,15 @@ pub fn ex_pet_ranking_my_info(list: &[PetRanked], pet_id: i32, my_type: i32) -> 
     w.write_i32(type_rank);
     w.into_bytes()
 }
+
+/// `ExRankingBuffZoneNpcPosition` (0xFE:0x235): where the leader's buff zone
+/// stands, or a zero place while it is down.
+pub fn ex_ranking_buff_zone_npc_position(place: Option<(i32, i32, i32)>) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_RANKING_CHAR_BUFFZONE_NPC_POSITION);
+    let (x, y, z) = place.unwrap_or_default();
+    w.write_u8(u8::from(place.is_some()));
+    w.write_i32(x);
+    w.write_i32(y);
+    w.write_i32(z);
+    w.into_bytes()
+}
