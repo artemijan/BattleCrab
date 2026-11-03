@@ -36,6 +36,7 @@ mod henna;
 mod hunt_pass;
 mod limit_shop;
 mod lobby;
+mod magic_lamp;
 mod mail;
 mod manor;
 mod movement;
@@ -186,6 +187,7 @@ pub use lobby::{
     key_packet_server_type, leave_world, login_fail, login_success, new_character_success,
     restart_response,
 };
+pub use magic_lamp::{ex_magic_lamp_info, ex_magic_lamp_result};
 pub use mail::{
     MESSAGE_FEE, MESSAGE_FEE_PER_SLOT, MailListView, ex_change_post_state, ex_notice_post_arrived,
     ex_notice_post_sent, ex_reply_post_item_list, ex_reply_received_post, ex_reply_sent_post,

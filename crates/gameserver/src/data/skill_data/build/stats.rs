@@ -644,6 +644,26 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             param("amount").unwrap_or(0.0),
             None,
         )],
+        // `MagicLampExpRate.pump` overrides its percent parent: three adds,
+        // whatever `<mode>` says.
+        "MagicLampExpRate" => {
+            let amount = param("amount").unwrap_or(0.0);
+            [
+                (Stat::MagicLampExpRate, amount),
+                (Stat::LampBonusExp, amount),
+                (Stat::LampBonusBuffsCount, 1.0),
+            ]
+            .into_iter()
+            .map(|(stat, amount)| {
+                cx.fixed_stat_mod(
+                    stat,
+                    crate::model::stats::StatModifierType::Diff,
+                    amount,
+                    None,
+                )
+            })
+            .collect()
+        }
         // `AbstractStatAddEffect`s: always additive, whatever `<mode>` says
         // (47 `ExpModify` effects declare one, 10 of them `PER`).
         // `ExpModify`/`SpModify` also take `minLevel`/`maxLevel`, which no

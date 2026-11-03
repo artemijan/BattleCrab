@@ -891,6 +891,9 @@ pub(crate) fn apply_skill_effects(
                 give_item_random(world, target_oid, groups);
             }
             SkillEffect::GiveSp { sp } => give_sp(world, caster_oid, target_oid, *sp),
+            SkillEffect::ModifyMagicLampPoints { amount } => {
+                crate::game_loop::character::magic_lamp::modify_points(world, target_oid, *amount);
+            }
             SkillEffect::VipUp { amount } => {
                 if world.objects.get_component::<crate::model::Player>(&target_oid).is_some() {
                     crate::game_loop::character::vip::update_points(world, target_oid, *amount);

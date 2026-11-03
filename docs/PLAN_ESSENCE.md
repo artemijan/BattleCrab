@@ -2890,6 +2890,29 @@ order:
        Scroll does nothing because Java throws first).
      - Not ported: the prime shop's VIP points (no prime shop) and the VIP
        attendance packets (E11.6).
+5. Magic lamp (`MagicLampManager`, off in this dist's `MagicLamp.ini`).
+   - Done (E11.5, 2026-11-04): `game_loop/character/magic_lamp.rs`.
+     - `MagicLampConfig` and `MagicLampData` (`data/MagicLampData.xml`, 20
+       lamps over five level ranges, loaded with the lamp on or off).
+     - The charge is the player variable `MAGIC_LAMP_EXP`. A solo kill
+       with the vitality rate charges it (beside the PC café points), and a
+       party kill charges every member with exp: at least the level's
+       share of the full lamp, through the level difference, the exp bonus
+       and the charge rate.
+     - A full lamp fires one lamp for the level (file order, each at its
+       chance): its exp and sp, `ExMagicLampResult`, `ExMagicLampInfo`,
+       then the lamp's visual skill (52038–52041) cast after the swing and
+       the cast are broken. The remainder stays.
+     - `EnterWorld` sends `ExMagicLampInfo` with the lamp on.
+     - Effects: `MagicLampExpRate` (three new stats, shown in the info;
+       the info goes after each stat recompute of a player holding one)
+       and `ModifyMagicLampPoints`. The client's two lamp-game requests
+       (0xD0:0x171/0x172) are read and ignored, as in Java.
+     - Java quirks kept: listed at the top of the module (the rate effect
+       never changes the charge, the level's share as the floor, one lamp
+       however far past full, the old charge in the fired lamp's info).
+     - Not kept: with no lamp for the level, Java loops for ever; here
+       nothing fires.
 
 ### E12 — Quests and content (open-ended)
 - **Quests:** the remaining ~300 quests on the E9 `NewQuestData` engine.

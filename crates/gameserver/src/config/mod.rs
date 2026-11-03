@@ -23,6 +23,7 @@ pub mod geoengine;
 pub mod hexid;
 pub mod hunt_pass;
 pub mod ipconfig;
+pub mod magic_lamp;
 pub mod network;
 pub mod npc;
 pub mod offline_trade;
@@ -61,6 +62,7 @@ pub use geoengine::GeoEngineConfig;
 pub use hexid::HexId;
 pub use hunt_pass::HuntPassConfig;
 pub use ipconfig::IpConfig;
+pub use magic_lamp::MagicLampConfig;
 pub use npc::NpcConfig;
 pub use offline_trade::OfflineTradeConfig;
 pub use premium::PremiumConfig;
@@ -155,6 +157,8 @@ pub struct CombatConfig {
     pub hunt_pass: HuntPassConfig,
     /// `Custom/VipSystem.ini` — the VIP tiers.
     pub vip: VipSystemConfig,
+    /// `MagicLamp.ini` — the magic lamp.
+    pub magic_lamp: MagicLampConfig,
     /// `AdenLaboratory.ini` — the Aden laboratory.
     pub aden_laboratory: AdenLaboratoryConfig,
     /// `RandomCraft.ini` — random craft.
@@ -211,6 +215,7 @@ pub struct Config {
     pub relic_system: RelicSystemConfig,
     pub hunt_pass: HuntPassConfig,
     pub vip: VipSystemConfig,
+    pub magic_lamp: MagicLampConfig,
     pub aden_laboratory: AdenLaboratoryConfig,
     pub random_craft: RandomCraftConfig,
     pub achievement_box: AchievementBoxConfig,
@@ -310,6 +315,7 @@ impl Config {
         let relic_system = RelicSystemConfig::load_from(root);
         let hunt_pass = HuntPassConfig::load_from(root);
         let vip = VipSystemConfig::load_from(root);
+        let magic_lamp = MagicLampConfig::load_from(root);
         let aden_laboratory = AdenLaboratoryConfig::load_from(root);
         let random_craft = RandomCraftConfig::load_from(root);
         let achievement_box = AchievementBoxConfig::load_from(root);
@@ -356,6 +362,7 @@ impl Config {
             relic_system,
             hunt_pass,
             vip,
+            magic_lamp,
             aden_laboratory,
             random_craft,
             achievement_box,
@@ -414,6 +421,7 @@ impl Config {
             relic_system: self.relic_system.clone(),
             hunt_pass: self.hunt_pass.clone(),
             vip: self.vip.clone(),
+            magic_lamp: self.magic_lamp.clone(),
             aden_laboratory: self.aden_laboratory.clone(),
             random_craft: self.random_craft.clone(),
             achievement_box: self.achievement_box.clone(),

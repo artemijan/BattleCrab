@@ -77,7 +77,8 @@ fn affected(map: &GapMap, scope: &BTreeSet<i32>) -> BTreeSet<i32> {
 /// `CheapShot` (the ammunition batch), whose carriers are neither learnable
 /// nor reachable; 61 once Combat Power took `TriggerSkillByCombatPower` and
 /// `CombatPower` off; 60 with the teleport window's
-/// `TeleportToTeleportLocation` (E9).
+/// `TeleportToTeleportLocation` (E9). The E11 magic lamp has since taken
+/// `MagicLampExpRate` off the recorded list.
 ///
 /// The Interlude history below is kept as it was written.
 ///
@@ -196,7 +197,7 @@ fn affected(map: &GapMap, scope: &BTreeSet<i32>) -> BTreeSet<i32> {
 /// of Escape: Clan Hall/Castle and their blessed twins — but `FORTRESS` still
 /// drops on purpose. There is no fortress system to teleport to, and letting
 /// it fall back to town would hide that behind a plausible-looking result.
-const EFFECTS: &[(&str, usize)] = &[("ElixirUsageLimit", 1), ("MagicLampExpRate", 1)];
+const EFFECTS: &[(&str, usize)] = &[("ElixirUsageLimit", 1)];
 
 /// `<effect-scope>` names with at least one **learnable** skill behind them —
 /// the work list, worst first. Category totals: 2 name(s), 0 learnable
@@ -289,8 +290,10 @@ fn datapack_skill_coverage_census() {
         // overstates anything. It did until 2026-08-06. `ModifyCraftPoints`
         // (E10.3, random craft) took 55 → 54 names, reachable 215 → 203;
         // `TakeFort` (E10.6c) reachable 203 → 201; `VipUp` (E11.4, the six
-        // VIP Gain Scrolls) 54 → 53 names, reachable 201 → 195.
-        ("effect", &gaps.effects, EFFECTS, 53, 2, 195),
+        // VIP Gain Scrolls) 54 → 53 names, reachable 201 → 195;
+        // `MagicLampExpRate` and `ModifyMagicLampPoints` (E11.5) 53 → 51
+        // names, learnable 2 → 1, reachable 195 → 185.
+        ("effect", &gaps.effects, EFFECTS, 51, 1, 185),
         ("effect-scope", &gaps.effect_scopes, EFFECT_SCOPES, 2, 0, 1),
         ("condition", &gaps.conditions, CONDITIONS, 2, 1, 1),
         ("targetType", &gaps.target_types, TARGET_TYPES, 0, 0, 0),

@@ -1063,7 +1063,6 @@ mod tests {
             vec![
                 "condition/conditions/OpSweeper [42]",
                 "effect/ElixirUsageLimit [45471]",
-                "effect/MagicLampExpRate [45408]",
             ],
             "the set of parser gaps reachable from a skill tree changed"
         );

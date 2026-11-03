@@ -596,6 +596,13 @@ pub enum Stat {
     StatInt,
     StatWit,
     StatMen,
+    /// Essence `MAGIC_LAMP_EXP_RATE`: the magic lamp reads it with
+    /// `getMul`, but `MagicLampExpRate` only ever adds to it.
+    MagicLampExpRate,
+    /// Essence `LAMP_BONUS_EXP` / `LAMP_BONUS_BUFFS_COUNT`, shown in
+    /// `ExMagicLampInfo`: the `MagicLampExpRate` amounts and their count.
+    LampBonusExp,
+    LampBonusBuffsCount,
 }
 
 /// Java `AttributeType` minus `NONE` (represented as `Option<Element>`): the
@@ -704,6 +711,9 @@ impl Stat {
             "STAT_INT" => Stat::StatInt,
             "STAT_WIT" => Stat::StatWit,
             "STAT_MEN" => Stat::StatMen,
+            "MAGIC_LAMP_EXP_RATE" => Stat::MagicLampExpRate,
+            "LAMP_BONUS_EXP" => Stat::LampBonusExp,
+            "LAMP_BONUS_BUFFS_COUNT" => Stat::LampBonusBuffsCount,
             "MAX_HP" => Stat::MaxHp,
             "PHYSICAL_ATTACK" => Stat::PhysicalAttack,
             "PHYSICAL_DEFENCE" => Stat::PhysicalDefence,

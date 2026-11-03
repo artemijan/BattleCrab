@@ -1243,6 +1243,8 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_SAYHAS_SUPPORT_TOGGLE => {
             crate::game_loop::character::hunt_pass::handle_sayha_toggle(world, client_id, ex_body)
         }
+        // Java reads both and does nothing.
+        exop::EX_MAGICLAMP_GAME_INFO | exop::EX_MAGICLAMP_GAME_START => {}
         exop::EX_VIP_INFO => crate::game_loop::character::vip::handle_info(world, client_id),
         exop::EX_REQUEST_LUCKY_GAME_INFO => {
             crate::game_loop::character::vip::handle_lucky_game_info(world, client_id)

@@ -724,6 +724,12 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
             world.cfg.rates.vitality_max_items_allowed,
         ));
     }
+    if world.cfg.magic_lamp.enabled {
+        session.send(crate::game_loop::character::magic_lamp::info_packet(
+            &bundle.variables,
+            &bundle.stat_modifiers,
+        ));
+    }
     // `EnterWorld`'s `ExCraftInfo`, after the vitality and magic lamp ones.
     if world.cfg.random_craft.enabled {
         let rc = &bundle.random_craft;

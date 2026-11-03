@@ -1477,6 +1477,11 @@ pub enum SkillEffect {
     ModifyCraftPoints {
         amount: i32,
     },
+    /// `ModifyMagicLampPoints` — magic lamp exp for a player target, at its
+    /// own level and without the charge rate.
+    ModifyMagicLampPoints {
+        amount: i32,
+    },
     /// `VipUp` — VIP points for a player target (the VIP Gain Scrolls).
     VipUp {
         amount: i64,

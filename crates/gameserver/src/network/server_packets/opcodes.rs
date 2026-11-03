@@ -579,3 +579,7 @@ pub const EX_BR_EXIST_NEW_PRODUCT_ACK: i16 = 0x13D;
 pub const EX_LUCKY_GAME_INFO: i16 = 0x189;
 /// `ReceiveVipInfo`.
 pub const EX_VIP_INFO: i16 = 0x18C;
+/// `ExMagicLampInfo`.
+pub const EX_MAGICLAMP_INFO: i16 = 0x353;
+/// `ExMagicLampResult`.
+pub const EX_MAGICLAMP_RESULT: i16 = 0x354;

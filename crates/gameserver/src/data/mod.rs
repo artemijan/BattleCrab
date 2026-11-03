@@ -47,6 +47,7 @@ pub mod item_cond;
 pub mod item_data;
 pub mod karma_loss_data;
 pub mod limit_shop_data;
+pub mod magic_lamp_data;
 pub mod manor_data;
 pub mod map_region;
 pub mod mission_level;
@@ -276,6 +277,8 @@ pub struct GameData {
     pub hunt_pass: hunt_pass_data::HuntPassData,
     /// The VIP tiers — see [`vip_data`].
     pub vip: vip_data::VipData,
+    /// The magic lamp rewards — see [`magic_lamp_data`].
+    pub magic_lamp: magic_lamp_data::MagicLampData,
     /// Essence daily missions — see [`daily_mission_data`].
     pub daily_missions: daily_mission_data::DailyMissionData,
     /// Essence time-limited hunting zones — see [`timed_hunting_zone_data`].
@@ -511,6 +514,7 @@ impl GameData {
         let hunt_pass =
             hunt_pass_data::HuntPassData::load_from(file_path, hunt_pass_enabled, &item_data);
         let vip = vip_data::VipData::load_from(file_path, vip_enabled);
+        let magic_lamp = magic_lamp_data::MagicLampData::load_from(file_path);
         let npc_ai_skills = NpcAiSkillIndex::build(&npc_data, &skill_data);
         // Player templates size their level tables by `ExperienceData.getMaxLevel()`.
         let experience = ExperienceData::load_from_with(file_path, maximum_player_level);
@@ -559,6 +563,7 @@ impl GameData {
             mission_level,
             hunt_pass,
             vip,
+            magic_lamp,
             timed_hunting_zones: timed_hunting_zone_data::TimedHuntingZoneData::load_from(
                 file_path,
             ),
@@ -669,6 +674,7 @@ impl GameData {
             mission_level: Default::default(),
             hunt_pass: Default::default(),
             vip: Default::default(),
+            magic_lamp: Default::default(),
             daily_missions: Default::default(),
             timed_hunting_zones: Default::default(),
             class_list: Default::default(),

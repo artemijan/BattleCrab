@@ -434,3 +434,7 @@ pub const EX_CHECK_CLIENT_INFO: u16 = 0x2C3;
 pub const EX_REQUEST_LUCKY_GAME_INFO: u16 = 0x10D;
 /// `ExRequestVipInfo`.
 pub const EX_VIP_INFO: u16 = 0x110;
+/// `ExMagicLampGameInfo`: Java reads and does nothing.
+pub const EX_MAGICLAMP_GAME_INFO: u16 = 0x171;
+/// `ExMagicLampGameStart`: Java reads and does nothing.
+pub const EX_MAGICLAMP_GAME_START: u16 = 0x172;

@@ -419,11 +419,6 @@ pub const RECORDED_OUT_OF_SCOPE: &[(i32, &str)] = &[
         45471,
         "ElixirUsageLimit: Glorious Warrior: Elixir Upgrade — stat points are E9",
     ),
-    // `MagicLampExpRate` — the magic lamp (E11).
-    (
-        45408,
-        "MagicLampExpRate: Blessed by Sayha — the magic lamp is E11",
-    ),
 ];
 
 /// `StatUp`'s `<stat>`: one name or a `,` list, each Java's
