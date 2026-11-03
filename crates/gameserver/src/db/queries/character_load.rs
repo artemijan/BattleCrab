@@ -778,6 +778,7 @@ pub(super) async fn load_items(db: &DatabaseConnection, owner_id: i32) -> Vec<It
     // inventory arrangement (`RequestSaveInventoryOrder`) survives relog.
     let rows = entity::items::Entity::find()
         .filter(entity::items::Column::OwnerId.eq(owner_id))
+        .filter(entity::items::Column::Loc.is_in(super::CHARACTER_ITEM_LOCS))
         .order_by_asc(entity::items::Column::LocData)
         .all(db)
         .await

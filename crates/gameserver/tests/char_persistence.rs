@@ -1652,3 +1652,95 @@ async fn ids_resume_above_the_stored_ones_after_a_restart() {
         .unwrap();
     test_db.remove().await;
 }
+
+/// Rows a character owns outside its own containers belong to their systems:
+/// a mail attachment stored under its sender neither loads into the sender's
+/// inventory (where it would exist twice) nor goes when the sender saves.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn mail_attachments_stay_out_of_the_senders_items() {
+    let test_db = commons::db::testing::TestDb::new("mailrows").await;
+    let url = test_db.url.clone();
+    migrate(&url).await;
+    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
+    cmd_tx
+        .send(DbCommand::CreateCharacter {
+            client_id: 1,
+            data: new_char("Sender"),
+        })
+        .unwrap();
+    assert!(matches!(
+        recv(&event_rx),
+        DbEvent::CharacterCreated {
+            result: CreateResult::Ok,
+            ..
+        }
+    ));
+    let loaded = match recv(&event_rx) {
+        DbEvent::CharactersLoaded { chars, .. } => chars[0].clone(),
+        _ => panic!("expected CharactersLoaded"),
+    };
+    let attachment = db::ItemRow {
+        object_id: 0x7000_0001,
+        item_id: 57,
+        count: 1000,
+        enchant_level: 0,
+        loc: "MAIL".into(),
+        loc_data: 5,
+        custom_type1: 0,
+        custom_type2: 0,
+        mana_left: -1,
+        time: -1,
+        augment_mineral: 0,
+        augment_option1: 0,
+        augment_option2: 0,
+        augment_option3: 0,
+        ensoul_options: [0; 2],
+        ensoul_special_option: 0,
+    };
+    cmd_tx
+        .send(DbCommand::StoreMailItems {
+            message_id: 5,
+            owner_id: loaded.object_id,
+            items: vec![attachment],
+        })
+        .unwrap();
+    cmd_tx
+        .send(DbCommand::StorePlayer {
+            save: Box::new(save_from(&loaded)),
+        })
+        .unwrap();
+    cmd_tx
+        .send(DbCommand::LoadCharacters {
+            client_id: 1,
+            account: "acc".into(),
+        })
+        .unwrap();
+    match recv(&event_rx) {
+        DbEvent::CharactersLoaded { chars, .. } => {
+            assert!(
+                chars[0].items.iter().all(|r| r.object_id != 0x7000_0001),
+                "the attachment is not the sender's item"
+            );
+        }
+        _ => panic!("expected CharactersLoaded"),
+    }
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+
+    use models::sea_orm::EntityTrait;
+    let conn = commons::db::connect(&url, 1).await.unwrap();
+    let row = models::entity::items::Entity::find_by_id(0x7000_0001)
+        .one(&conn)
+        .await
+        .unwrap();
+    assert_eq!(
+        row.and_then(|r| r.loc).as_deref(),
+        Some("MAIL"),
+        "the sender's save left the attachment alone"
+    );
+    conn.close().await.unwrap();
+    test_db.remove().await;
+}

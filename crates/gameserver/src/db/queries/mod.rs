@@ -46,6 +46,19 @@ pub(crate) fn warn_err<T>(res: Result<T, DbErr>) {
         warn!("DB thread: query failed: {e}");
     }
 }
+/// The `items` locations a character's load reads and its save rewrites:
+/// the inventory, the warehouse, freight and the pet's bag. Java restores
+/// each container by its own location; rows a character owns elsewhere
+/// (mail attachments, world exchange listings) belong to those systems.
+pub(crate) const CHARACTER_ITEM_LOCS: [&str; 6] = [
+    "INVENTORY",
+    "PAPERDOLL",
+    "WAREHOUSE",
+    "FREIGHT",
+    "PET",
+    "PET_EQUIP",
+];
+
 /// One `items` row as every container flush writes it (player inventory, clan
 /// warehouse, offline warehouse, mail attachments). `loc_override` replaces the
 /// row's own `(loc, loc_data)` for containers that store a fixed location.

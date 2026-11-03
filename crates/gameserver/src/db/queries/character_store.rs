@@ -384,6 +384,7 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
     if s.store_items {
         entity::items::Entity::delete_many()
             .filter(entity::items::Column::OwnerId.eq(char_id))
+            .filter(entity::items::Column::Loc.is_in(super::CHARACTER_ITEM_LOCS))
             .exec(&tx)
             .await?;
         for it in &s.items {
