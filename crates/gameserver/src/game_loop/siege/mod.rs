@@ -19,6 +19,7 @@ mod capture;
 pub(crate) mod combat_flag;
 mod doors;
 pub(crate) mod fort_capture;
+pub(crate) mod fort_updater;
 mod mercenaries;
 pub(crate) mod orc_fortress;
 // Unlike the tick drivers in `game_loop/mod.rs`, this re-export is load-bearing:

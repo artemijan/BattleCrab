@@ -498,6 +498,18 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::OrcFortressSiegeEnd { seq } => {
                 crate::game_loop::siege::orc_fortress::handle_siege_end(world, seq);
             }
+            ScheduledTask::FortPeriodicUpdate { clan_id, seq } => {
+                crate::game_loop::siege::fort_updater::handle_periodic(world, clan_id, seq);
+            }
+            ScheduledTask::FortMaxOwnTime {
+                clan_id,
+                seq,
+                repeat,
+            } => {
+                crate::game_loop::siege::fort_updater::handle_max_own_time(
+                    world, clan_id, seq, repeat,
+                );
+            }
             ScheduledTask::PrisonSentenceMinute { player_oid, seq } => {
                 crate::game_loop::character::prison::handle_minute(world, player_oid, seq);
             }

@@ -98,10 +98,15 @@ pub struct FeatureConfig {
     /// `ClanWarKillMessage` (dist **False**) — a mutual-war kill shows both
     /// clans `ExEnemyKillLog` instead of the two system messages.
     pub clan_war_kill_message: bool,
-    /// `FortressBloodOathCount` — Blood Oaths paid per fortress owned. Read by
-    /// `Clan` in Java, but forts do not exist on this dist, so nothing ever
-    /// asks.
+    /// `FortressBloodOathCount` — Blood Oaths the fortress owner's clan gets
+    /// at each periodic update (dist 0).
     pub fortress_blood_oath_count: i32,
+    /// `FortressPeriodicUpdateFrequency` — minutes between the fortress
+    /// owner's periodic updates.
+    pub fortress_update_frequency: i32,
+    /// `FortressMaximumOwnTime` — hours a clan can hold a fortress; 0 for no
+    /// limit.
+    pub fortress_max_own_time: i32,
 }
 
 impl Default for FeatureConfig {
@@ -150,6 +155,8 @@ impl Default for FeatureConfig {
             level_obtained_reputation_score_multiplier: 1.0,
             clan_war_kill_message: false,
             fortress_blood_oath_count: 1,
+            fortress_update_frequency: 360,
+            fortress_max_own_time: 168,
         }
     }
 }
@@ -302,6 +309,11 @@ impl FeatureConfig {
             clan_war_kill_message: p.get_bool("ClanWarKillMessage", d.clan_war_kill_message),
             fortress_blood_oath_count: p
                 .get_int("FortressBloodOathCount", d.fortress_blood_oath_count),
+            fortress_update_frequency: p.get_int(
+                "FortressPeriodicUpdateFrequency",
+                d.fortress_update_frequency,
+            ),
+            fortress_max_own_time: p.get_int("FortressMaximumOwnTime", d.fortress_max_own_time),
         }
     }
 }
@@ -319,6 +331,14 @@ mod row14_tests {
         assert_eq!(f.castle_defended_points, 750);
         assert_eq!(f.loose_castle_points, 3000);
         assert_eq!((f.take_fort_points, f.loose_fort_points), (200, 0));
+        assert_eq!(
+            (
+                f.fortress_blood_oath_count,
+                f.fortress_update_frequency,
+                f.fortress_max_own_time
+            ),
+            (0, 360, 168)
+        );
         assert_eq!(f.reputation_score_per_kill, 1);
         assert_eq!(f.create_royal_guard_cost, 5000);
         assert_eq!(f.create_knight_unit_cost, 10_000);

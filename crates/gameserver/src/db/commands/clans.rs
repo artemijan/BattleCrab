@@ -179,6 +179,20 @@ pub(super) async fn update_clan_blood_alliance(db: &DatabaseConnection, clan_id:
     .await;
 }
 
+pub(super) async fn add_clan_blood_oath(db: &DatabaseConnection, clan_id: i32, count: i32) {
+    use models::sea_orm::sea_query::{Expr, ExprTrait as _};
+    warn_err(
+        entity::clan_data::Entity::update_many()
+            .col_expr(
+                entity::clan_data::Column::BloodOathCount,
+                Expr::col(entity::clan_data::Column::BloodOathCount).add(count),
+            )
+            .filter(entity::clan_data::Column::ClanId.eq(clan_id))
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn update_clan_level(db: &DatabaseConnection, clan_id: i32, level: i32) {
     set_clan_col(
         db,

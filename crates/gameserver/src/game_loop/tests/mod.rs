@@ -116,6 +116,7 @@ mod fear_tests;
 mod feature_gate_tests;
 mod flood_tests;
 mod fort_capture_tests;
+mod fort_updater_tests;
 mod friendly_npc_tests;
 mod frintezza_tests;
 mod geo_editor_tests;

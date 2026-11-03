@@ -566,6 +566,18 @@ pub enum ScheduledTask {
     OrcFortressSiegeEnd {
         seq: u64,
     },
+    /// `FortUpdater` `PERIODIC_UPDATE`, at a fixed rate. `seq` must match the
+    /// fortress's `updater_seq` or the timer is cancelled.
+    FortPeriodicUpdate {
+        clan_id: i32,
+        seq: u64,
+    },
+    /// `FortUpdater` `MAX_OWN_TIME`: hourly when `repeat`, else once.
+    FortMaxOwnTime {
+        clan_id: i32,
+        seq: u64,
+        repeat: bool,
+    },
     /// `Prisoner.sentenceTask`'s minute beat. `seq` must match the player's
     /// `PrisonSentenceTask` or the firing is stale.
     PrisonSentenceMinute {

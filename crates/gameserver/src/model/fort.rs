@@ -26,6 +26,9 @@ pub struct Fort {
     /// Bumped by the start and the end; a scheduled step carrying an older
     /// value is stale.
     pub seq: u64,
+    /// Bumped whenever the owner's timers (`FortUpdater`) start or stop; a
+    /// timer carrying an older value is cancelled.
+    pub updater_seq: u64,
     /// Each Combat Flag's `GREG_SPAWN` item variable, the Greg group it came
     /// from, by the flag's object id on the ground or in a bag.
     pub flag_groups: std::collections::HashMap<i32, String>,

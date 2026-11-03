@@ -252,6 +252,12 @@ impl QuestCtx<'_> {
         self.world.geo.can_see_target(x, y, z, tx, ty, tz)
     }
 
+    /// `World.forEachVisibleObject(oid, Creature.class, …)`: the living
+    /// creatures in `oid`'s region block.
+    pub fn visible_creatures(&mut self, oid: i32) -> Vec<i32> {
+        crate::game_loop::space::visibility::visible_creatures(self.world, oid)
+    }
+
     /// `giveStoryQuestReward(npc, player)`: with `StoryQuestRewardBuff`, the
     /// NPC trigger-casts the story-quest buff (27580) on the player.
     pub fn give_story_quest_reward(&mut self) {

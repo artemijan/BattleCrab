@@ -269,6 +269,9 @@ pub(crate) async fn run(
             DbCommand::UpdateClanBloodAlliance { clan_id, count } => {
                 clans::update_clan_blood_alliance(&db, clan_id, count).await
             }
+            DbCommand::AddClanBloodOath { clan_id, count } => {
+                clans::add_clan_blood_oath(&db, clan_id, count).await
+            }
             DbCommand::UpdateCastleTicketCount { castle_id, count } => {
                 residences::update_castle_ticket_count(&db, castle_id, count).await
             }

@@ -256,6 +256,7 @@ fn update_owner_in_db(world: &mut World, now: i64) {
         last_owned_time,
     });
     if owner == 0 {
+        super::fort_updater::cancel(world);
         return;
     }
     let clan_name = world
@@ -273,4 +274,5 @@ fn update_owner_in_db(world: &mut World, now: i64) {
     broadcast_pledge_info(world, owner);
     // `new PlaySound(1, "Siege_Victory", 0, 0, 0, 0, 0)`.
     clans::broadcast_to_clan(world, owner, &sp::play_music("Siege_Victory"));
+    super::fort_updater::schedule_for_new_owner(world, owner);
 }

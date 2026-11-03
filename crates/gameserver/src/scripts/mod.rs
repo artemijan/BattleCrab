@@ -128,6 +128,9 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(underground_labyrinth::UndergroundLabyrinthGuide),
         Arc::new(underground_labyrinth::UndergroundLabyrinthMonsters),
         Arc::new(orc_fortress::GregSentry),
+        Arc::new(orc_fortress::GateKeeper),
+        Arc::new(orc_fortress::LogisticOfficer),
+        Arc::new(orc_fortress::RunnersOrcs),
         Arc::new(town_gatekeepers::TownGatekeepers),
         // ai/areas — slice 2: the small combat scripts.
         Arc::new(cave_maiden::CaveMaiden),

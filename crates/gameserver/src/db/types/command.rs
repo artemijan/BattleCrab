@@ -236,6 +236,11 @@ pub enum DbCommand {
         clan_id: i32,
         count: i32,
     },
+    /// `Clan.increaseBloodOathCount` — add `count` to the clan's blood oaths.
+    AddClanBloodOath {
+        clan_id: i32,
+        count: i32,
+    },
     /// `Castle.setTicketBuyCount` — persist the mercenary ticket-buy count.
     UpdateCastleTicketCount {
         castle_id: i32,

@@ -2657,6 +2657,30 @@ fortress, in that order:
        refusal (Java's condition throws); no supply level, functions or
        envoys (fortress 122 has none); `StaticObjectClick`'s second-click
        signboards and maps.
+   - Done (E10.6d, 2026-11-03): the owner's timers,
+     `game_loop/siege/fort_updater.rs`, and the fortress's NPC scripts.
+     - `FortUpdater`: every `FortressPeriodicUpdateFrequency` minutes (360)
+       the owner's clan gets `FortressBloodOathCount` Blood Oaths (0 on
+       this dist; the row is still written); every hour, an owner past
+       `FortressMaximumOwnTime` (168 h) loses the fortress. The load
+       resumes the period where it was, or removes an owner already past
+       the limit a minute later; a new owner restarts both, no owner
+       stops them.
+     - `GateKeeper` (34146) and `LogisticOfficer` (34148): anyone not of
+       the owning clan gets `noclan.html`.
+     - `RunnersOrcs`: an orc guard (22175–22181) spawning goes for the
+       Flag of Aden (18397) in sight; an orc (22164–22181) seeing a player
+       turns on every player within 800.
+     - Java quirks kept: the owning clan's members get no window from the
+       gatekeeper or the officer (the scripts return null and stand in
+       for the NPCs' own chat), so the scripts' `34146.html` and
+       `34148.html` never show; an orc seeing one player turns on all of
+       them.
+     - Not kept: the contracted fortress's castle fee and supply level
+       (fortress 122 never contracts); the clan's in-memory Blood Oath
+       count (the database adds to its own; nothing on this dist reads
+       it); the orcs' commanded attack sets the hate to 1,000,000 (the
+       port's `seed_attack`) where Java adds 999,999.
 
 ### E11 — Optional systems that ship off (5–6 weeks)
 Ranking, damage meter, hunt pass, VIP, magic lamp, training camp, attendance,

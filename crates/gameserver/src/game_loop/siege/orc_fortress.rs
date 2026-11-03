@@ -6,8 +6,10 @@
 //! and ends after 30, sending everyone not of the owning clan out of the
 //! battlefield to town.
 //!
-//! The flag the sentries drop is [`super::combat_flag`]; the flagpole, the
-//! change of owner and the fortress's NPC scripts are E10.6c.
+//! The flag the sentries drop is [`super::combat_flag`]; raising it on the
+//! flagpole and the change of owner are [`super::fort_capture`]; the
+//! owner's timers are [`super::fort_updater`]; the fortress's NPC scripts
+//! are `scripts::orc_fortress`.
 //!
 //! Java quirks kept:
 //! - The battle is set once, when the fortress loads: nothing schedules
@@ -66,7 +68,9 @@ const SUSPICIOUS_MERCHANT_RESPAWN_DELAY: i64 = 180;
 /// `checkAutoTask`.
 pub(crate) fn on_loaded(world: &mut World, forts: Vec<Fort>) {
     world.orc_fortress = forts.into_iter().find(|f| f.id == ORC_FORTRESS);
-    check_auto_task(world, commons::util::now_millis());
+    let now = commons::util::now_millis();
+    super::fort_updater::schedule_at_load(world, now);
+    check_auto_task(world, now);
 }
 
 /// `FortSiege.checkAutoTask`.
