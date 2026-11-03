@@ -1765,13 +1765,45 @@ These are the systems EnterWorld or the client UI assume, in order:
        instance-name SM params as shorts. The port wrote ints.
      - Not ported: the `InstanceZoneInfo` action. This dist's ActionData
        has no row for it.
-   - E9.6c: the `TimedHunting` script, for Transcendent 110 → 229 and
+   - Done (E9.6c, 2026-11-03): the `TrainingZone` script (228).
+     - Instance script hooks: `instance_template_ids` plus
+       `on_instance_created` / `enter` / `leave` / `destroy`, dispatched on
+       the template.
+       - Created fires after the default spawns, naming the creator, so
+         `create_from_template` now takes a `creator`.
+       - Enter fires on joining and on the login restore.
+       - Leave fires on `exit` only; Java fires none on logout.
+       - Destroy fires first in `destroy`.
+     - The script itself:
+       - Toka's and Eri's buffs.
+       - Grown's grounds: `choose_zone` despawns `Mobs_1`–`Mobs_20` and
+         spawns the pick.
+       - Grown's shout every 11 s from its first sighting.
+       - Tind's pages and teleports.
+       - `SPAWN_BOSS` 50 min after creation: the pick's raid, respawn
+         stopped, announced to the instance.
+       - Training Time (48489) and the `TIME_LEFT` timer on enter.
+       - On leave, twice as Java registers it: the timer hidden, the buffs
+         stripped (except stay-after-death and the five kept ids), and the
+         zone window closed.
+     - Java quirks kept:
+       - The `Mobs_21` pick is never despawned.
+       - `onInstanceDestroy`'s cancel matches no timer.
+       - With no ground chosen, the farm teleport and the boss do nothing.
+     - Instance spawn lines carry a `Spawn` identity. `stopRespawn` and
+       `despawnGroup` switch a line off, including a dead NPC's pending
+       respawn. Group names match case-insensitively, as
+       `getGroupsByName` does.
+     - Fixes found on the way:
+       - `broadcast_from` now reaches the speaker's own instance; it was
+         overworld-only, so instance NPCs' speech went nowhere.
+       - An effectless continuous skill lands as a buff (Java adds its
+         `BuffInfo`), as Training Time needs.
+   - E9.6d: the `TimedHunting` script, for Transcendent 110 → 229 and
      Ironheart 35 → 1032 (solo by default). Re-entry into either runs
      `onEnter` → skill replacement and `startEvent`'s waves, guardians and
-     treasures. Also the `TrainingZone` script (228's NPCs and its
-     onEnter/onLeave hooks). Until then 35 and 110 are ignored before the
-     fee.
-   - E9.6d: `KelbimFortressManager` / `PaganTempleManager`. Each builds a
+     treasures. Until then 35 and 110 are ignored before the fee.
+   - E9.6e: `KelbimFortressManager` / `PaganTempleManager`. Each builds a
      permanent instance (template 1020 / 1021) at load, and the shared
      zones 27 / 28 join it at the zone's entrance. Until then 27 and 28
      are ignored before the fee.

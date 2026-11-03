@@ -207,6 +207,14 @@ impl<'w> QuestCtx<'w> {
         crate::game_loop::npc::say::npc_say_text(self.world, self.npc, text);
     }
 
+    /// `npc.broadcastSay(chatType, text)` from the in-context npc.
+    pub fn npc_say_text_typed(&self, chat_type: i32, text: &str) {
+        if self.simulated {
+            return;
+        }
+        crate::game_loop::npc::say::npc_say_text_typed(self.world, self.npc, chat_type, text);
+    }
+
     /// The same literal-text bubble, but from an *arbitrary* npc — a spawned
     /// finale actor rather than the in-context one.
     pub fn broadcast_npc_text(&self, npc_oid: i32, text: &str) {

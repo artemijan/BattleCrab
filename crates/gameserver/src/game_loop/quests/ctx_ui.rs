@@ -118,6 +118,11 @@ impl<'w> QuestCtx<'w> {
 
     /// `player.sendPacket(new ExSendUIEvent(player, hide, countUp,
     /// startTime, endTime, npcString))`, times in seconds.
+    /// `TimedHuntingZoneExit(zoneId)`: the window's zone timer goes away.
+    pub fn send_timed_hunting_zone_exit(&mut self, zone_id: i32) {
+        self.send(server_packets::ex_time_restrict_field_user_exit(zone_id));
+    }
+
     pub fn send_ui_event(
         &mut self,
         hide: bool,

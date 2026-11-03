@@ -50,7 +50,7 @@ fn admin_instance_detail_lists_live_instances() {
             doors: vec![],
             groups: vec![],
         });
-    let iid = crate::game_loop::space::instances::create_from_template(&mut world, 900)
+    let iid = crate::game_loop::space::instances::create_from_template(&mut world, 900, 0)
         .expect("template");
 
     let mut rx = ingame_player_access(&mut world, 1, 6440, 100);
@@ -841,7 +841,7 @@ fn admin_instancedestroy_warns_the_players_inside() {
             doors: vec![],
             groups: vec![],
         });
-    let iid = crate::game_loop::space::instances::create_from_template(&mut world, 902)
+    let iid = crate::game_loop::space::instances::create_from_template(&mut world, 902, 0)
         .expect("template");
     let mut gm = ingame_player_access(&mut world, 1, 6441, 100);
     let mut inhabitant = ingame_player_access(&mut world, 2, 6442, 0);

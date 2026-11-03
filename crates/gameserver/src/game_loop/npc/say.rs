@@ -50,9 +50,15 @@ pub(crate) fn npc_say_param(world: &World, npc_oid: i32, npc_string_id: i32, par
 
 /// `npc.broadcastSay(NPC_GENERAL, text)` — a literal-text chat bubble.
 pub(crate) fn npc_say_text(world: &World, npc_oid: i32, text: &str) {
+    npc_say_text_typed(world, npc_oid, 22, text);
+}
+
+/// [`npc_say_text`] with an explicit `ChatType` client id.
+pub(crate) fn npc_say_text_typed(world: &World, npc_oid: i32, chat_type: i32, text: &str) {
     let Some(npc) = world.objects.get_component::<Npc>(&npc_oid) else {
         return;
     };
-    let pkt = crate::network::server_packets::npc_say_text(npc_oid, npc.npc_id, text);
+    let pkt =
+        crate::network::server_packets::npc_say_text_typed(npc_oid, npc.npc_id, chat_type, text);
     broadcast::broadcast_from(world, npc_oid, &pkt);
 }

@@ -74,7 +74,7 @@ pub(super) fn admin_instance_create(world: &mut World, client_id: u32, gm_oid: i
         }
     };
 
-    let Some(instance_id) = instances::create_from_template(world, template_id) else {
+    let Some(instance_id) = instances::create_from_template(world, template_id, gm_oid) else {
         send_message(world, client_id, "Wrong parameters! Please try again.");
         return;
     };

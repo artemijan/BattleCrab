@@ -24,6 +24,7 @@ pub struct QuestRegistry {
     creature_death: HashMap<i32, Vec<usize>>,
     first_talk: HashMap<i32, Vec<usize>>,
     item_add: HashMap<i32, Vec<usize>>,
+    instance: HashMap<i32, Vec<usize>>,
     /// Scripts with `handles_global_events()` (login / tutorial-mark /
     /// item-pickup listeners).
     global_events: Vec<usize>,
@@ -49,6 +50,7 @@ impl QuestRegistry {
         // page.
         let mut first_talk: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut item_add: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut instance: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut global_events: Vec<usize> = Vec::new();
         for (idx, s) in scripts.iter().enumerate() {
             by_name.insert(s.name(), idx);
@@ -100,6 +102,9 @@ impl QuestRegistry {
             for &id in s.item_add_ids() {
                 item_add.entry(id).or_default().push(idx);
             }
+            for &id in s.instance_template_ids() {
+                instance.entry(id).or_default().push(idx);
+            }
         }
         Self {
             scripts,
@@ -119,6 +124,7 @@ impl QuestRegistry {
             spell_finished,
             first_talk,
             item_add,
+            instance,
             global_events,
         }
     }
@@ -283,6 +289,14 @@ impl QuestRegistry {
     /// Scripts listening for entry into zone `id`.
     pub fn enter_zone_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
         self.enter_zone
+            .get(&id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Scripts listening to instances of template `id`.
+    pub fn instance_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.instance
             .get(&id)
             .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
             .unwrap_or_default()

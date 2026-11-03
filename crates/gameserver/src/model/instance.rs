@@ -32,6 +32,11 @@ pub struct Instance {
     /// Bumped by every `setDuration`, so a superseded clean-up or destroy task
     /// finds itself stale (Java cancels `_cleanUpTask`).
     pub cleanup_seq: u64,
+    /// The spawn lines still respawning (Java `Spawn._doRespawn`), by
+    /// [`InstanceSpawn::spawn_id`], with their group index.
+    ///
+    /// [`InstanceSpawn::spawn_id`]: crate::model::components::space::InstanceSpawn
+    pub respawning: HashMap<u64, usize>,
 }
 
 /// Allocates instance ids and tracks the live instances (Java `InstanceManager`).

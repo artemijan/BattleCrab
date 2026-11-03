@@ -154,6 +154,31 @@ pub trait QuestScript: Send + Sync {
     fn on_exit_zone(&self, ctx: &mut QuestCtx, creature: i32, zone_id: i32) {
         let _ = (ctx, creature, zone_id);
     }
+    /// Instance templates whose lifecycle reaches the `on_instance_*` hooks
+    /// (`addInstanceCreatedId` / `EnterId` / `LeaveId` / `DestroyId`). A hook
+    /// left at its default listens to nothing.
+    fn instance_template_ids(&self) -> &[i32] {
+        &[]
+    }
+    /// `onInstanceCreated(instance, player)`: `ctx.player` is the creator,
+    /// 0 when there is none.
+    fn on_instance_created(&self, ctx: &mut QuestCtx, instance_id: i32) {
+        let _ = (ctx, instance_id);
+    }
+    /// `onInstanceEnter(player, instance)`: the player joined the instance
+    /// world.
+    fn on_instance_enter(&self, ctx: &mut QuestCtx, instance_id: i32) {
+        let _ = (ctx, instance_id);
+    }
+    /// `onInstanceLeave(player, instance)`: the player left it (not on
+    /// logout).
+    fn on_instance_leave(&self, ctx: &mut QuestCtx, instance_id: i32) {
+        let _ = (ctx, instance_id);
+    }
+    /// `onInstanceDestroy(instance)`, before anyone is ousted. No player.
+    fn on_instance_destroy(&self, ctx: &mut QuestCtx, instance_id: i32) {
+        let _ = (ctx, instance_id);
+    }
     /// NPCs carrying an `ON_CREATURE_DEATH` listener (`@RegisterType(NPC)`).
     fn creature_death_npcs(&self) -> &[i32] {
         &[]

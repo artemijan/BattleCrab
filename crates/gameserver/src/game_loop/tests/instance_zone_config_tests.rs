@@ -144,7 +144,7 @@ fn jail_point(world: &World) -> Option<(i32, i32, i32)> {
 #[test]
 fn a_corpse_in_an_instance_is_ejected_unless_it_is_raised_first() {
     let (mut world, ..) = instance_world();
-    let iid = instances::create_from_template(&mut world, TEST_TEMPLATE).expect("instance");
+    let iid = instances::create_from_template(&mut world, TEST_TEMPLATE, 0).expect("instance");
     let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
     instances::enter(&mut world, 100, iid);
     assert_eq!(instances::instance_of_for_test(&world, 100), iid);
@@ -191,7 +191,7 @@ fn a_corpse_in_an_instance_is_ejected_unless_it_is_raised_first() {
 fn a_zero_eject_time_arms_nothing() {
     let (mut world, ..) = instance_world();
     world.cfg.general.eject_dead_player_time_min = 0;
-    let iid = instances::create_from_template(&mut world, TEST_TEMPLATE).expect("instance");
+    let iid = instances::create_from_template(&mut world, TEST_TEMPLATE, 0).expect("instance");
     let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
     instances::enter(&mut world, 100, iid);
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&100) {
@@ -209,7 +209,7 @@ fn the_instance_is_remembered_across_a_logout_only_when_the_key_is_set() {
     for key in [true, false] {
         let (mut world, ..) = instance_world();
         world.cfg.general.restore_player_instance = key;
-        let iid = instances::create_from_template(&mut world, TEST_TEMPLATE).expect("instance");
+        let iid = instances::create_from_template(&mut world, TEST_TEMPLATE, 0).expect("instance");
         let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
         instances::enter(&mut world, 100, iid);
 

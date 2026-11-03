@@ -393,9 +393,8 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 instance_id,
                 group_idx,
                 npc_idx,
-            } => {
-                instances::spawn_template_npc(world, instance_id, group_idx, npc_idx);
-            }
+                spawn_id,
+            } => instances::handle_respawn(world, instance_id, group_idx, npc_idx, spawn_id),
             ScheduledTask::FrintezzaIntro { instance_id, step } => {
                 frintezza::handle_intro_step(world, instance_id, step)
             }

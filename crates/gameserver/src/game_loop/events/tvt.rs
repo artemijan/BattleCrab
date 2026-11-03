@@ -192,7 +192,7 @@ pub(crate) fn teleport_to_arena(world: &mut World) {
     }
 
     // Enough players — stand the arena up.
-    let Some(instance_id) = instances::create_from_template(world, INSTANCE_ID) else {
+    let Some(instance_id) = instances::create_from_template(world, INSTANCE_ID, 0) else {
         warn!("TvT: failed to create coliseum instance {INSTANCE_ID}; canceling.");
         helpers::announce_to_all_online(world, "TvT Event: Event was canceled.");
         clear_registrations(world);

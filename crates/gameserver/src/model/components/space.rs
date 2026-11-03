@@ -37,11 +37,13 @@ pub struct InstanceDoorOpen(pub bool);
 
 /// The template spawn line an instance NPC came from (group and NPC index into
 /// `InstanceTemplate.groups`), for its `respawnTime` respawn back into the
-/// same instance.
+/// same instance. `spawn_id` is the line's Java `Spawn` object: a respawn
+/// keeps it, a fresh `spawnGroup` makes a new one.
 #[derive(Component, Debug, Clone, Copy)]
 pub struct InstanceSpawn {
     pub group_idx: usize,
     pub npc_idx: usize,
+    pub spawn_id: u64,
 }
 
 /// The world-region cell this object is registered in (Java

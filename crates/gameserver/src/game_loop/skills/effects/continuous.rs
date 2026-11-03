@@ -197,10 +197,12 @@ pub(crate) fn apply_continuous_effects(
     });
     // A skill with no `<effect>` but an abnormal type is a bare abnormal
     // (Forbidden to Die's `BLOCK_RESURRECTION`, 387 such on this dist):
-    // Java's `applyEffects` adds its `BuffInfo` all the same.
+    // Java's `applyEffects` adds its `BuffInfo` all the same — as it does for
+    // any continuous skill without effects, abnormal type or not (Essence's
+    // Training Time, 48489, is only an icon and a timer).
     let bare_abnormal = skill.effects.is_empty()
-        && !skill.abnormal_type.is_empty()
-        && skill.abnormal_type != "NONE";
+        && ((!skill.abnormal_type.is_empty() && skill.abnormal_type != "NONE")
+            || skill.is_continuous);
     if buff_effects.is_empty()
         && !has_periodic
         && !has_iconless_buff

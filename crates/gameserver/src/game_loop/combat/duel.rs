@@ -558,7 +558,7 @@ fn teleport_party_duel(world: &mut World, duel_id: u32) {
     };
     let (team_a, team_b) = (duel.team_a.clone(), duel.team_b.clone());
     let template = DUEL_ARENAS[world.roll(DUEL_ARENAS.len() as i32) as usize];
-    let instance_id = instances::create_from_template(world, template)
+    let instance_id = instances::create_from_template(world, template, 0)
         .unwrap_or_else(|| world.instances.create(0));
 
     let mut snapshot = Vec::new();

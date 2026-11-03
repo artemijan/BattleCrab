@@ -276,6 +276,7 @@ pub enum ScheduledTask {
         instance_id: i32,
         group_idx: usize,
         npc_idx: usize,
+        spawn_id: u64,
     },
     /// Frintezza (G27 content): one beat of the intro cinematic step machine
     /// (step 0 = the 10-min-later start; the chain spawns the boss ensemble and

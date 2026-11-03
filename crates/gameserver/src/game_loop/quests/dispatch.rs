@@ -714,6 +714,38 @@ pub(crate) fn notify_enter_zone(world: &mut World, creature: i32, zone_id: i32) 
     }
 }
 
+/// The `ON_INSTANCE_*` events, fired on the instance's template. `player` is
+/// the creator, the entering or leaving player, or 0.
+#[derive(Clone, Copy)]
+pub(crate) enum InstanceEvent {
+    Created,
+    Enter,
+    Leave,
+    Destroy,
+}
+
+pub(crate) fn notify_instance(
+    world: &mut World,
+    event: InstanceEvent,
+    instance_id: i32,
+    player: i32,
+) {
+    let Some(template_id) = world.instances.get(instance_id).map(|i| i.template_id) else {
+        return;
+    };
+    let registry = world.quests.clone();
+    let (player, client_id) = ctx_player_of(world, player);
+    for script in registry.instance_quests(template_id) {
+        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
+        match event {
+            InstanceEvent::Created => script.on_instance_created(&mut ctx, instance_id),
+            InstanceEvent::Enter => script.on_instance_enter(&mut ctx, instance_id),
+            InstanceEvent::Leave => script.on_instance_leave(&mut ctx, instance_id),
+            InstanceEvent::Destroy => script.on_instance_destroy(&mut ctx, instance_id),
+        }
+    }
+}
+
 /// `ON_CREATURE_ZONE_EXIT` on a script-listened zone.
 pub(crate) fn notify_exit_zone(world: &mut World, creature: i32, zone_id: i32) {
     let registry = world.quests.clone();

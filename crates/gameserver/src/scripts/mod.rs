@@ -58,6 +58,7 @@ mod teleport_to_race_track;
 pub mod teleport_with_charm;
 mod toma;
 pub mod town_gatekeepers;
+pub mod training_zone;
 mod tunatun;
 pub mod tvt;
 pub mod wyvern_manager;
@@ -83,6 +84,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(teleport_to_race_track::TeleportToRaceTrack),
         Arc::new(antharas_heart::AntharasHeart),
         Arc::new(last_imperial_tomb::LastImperialTomb),
+        Arc::new(training_zone::TrainingZone),
         Arc::new(baium::Baium),
         Arc::new(castle_chamberlain::CastleChamberlain),
         Arc::new(clan_hall_auctioneer::ClanHallAuctioneer),

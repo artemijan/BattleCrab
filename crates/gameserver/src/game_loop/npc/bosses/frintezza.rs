@@ -55,7 +55,7 @@ fn open_doors(world: &mut World, instance_id: i32, doors: &[i32]) {
 /// (Java `onTalk` GUIDE → `enterInstance`). The default group (HALL_ALARM)
 /// spawns with the instance. Returns whether the player was let in.
 pub(crate) fn try_enter(world: &mut World, player_oid: i32) -> bool {
-    let Some(instance_id) = instances::create_from_template(world, TEMPLATE_ID) else {
+    let Some(instance_id) = instances::create_from_template(world, TEMPLATE_ID, player_oid) else {
         return false;
     };
     instances::enter(world, player_oid, instance_id);

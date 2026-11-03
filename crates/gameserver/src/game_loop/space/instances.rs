@@ -6,6 +6,7 @@
 use crate::data::instance_data::{ExitType, ReenterType};
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::net::broadcast;
+use crate::game_loop::quests::dispatch::{InstanceEvent, notify_instance};
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::space::position::region_cell_of;
 use crate::model::components::space::{
@@ -16,10 +17,15 @@ use crate::network::server_packets;
 use crate::scheduler::ScheduledTask;
 use crate::world::{World, region_of};
 
-/// `InstanceManager.createInstance` from a template: allocate the instance and
-/// spawn its default groups into it. Returns the new instance id, or `None` if
-/// the template is unknown.
-pub(crate) fn create_from_template(world: &mut World, template_id: i32) -> Option<i32> {
+/// `InstanceManager.createInstance` from a template: allocate the instance,
+/// spawn its default groups into it and tell the template's scripts, naming
+/// `creator` (0 for none). Returns the new instance id, or `None` if the
+/// template is unknown.
+pub(crate) fn create_from_template(
+    world: &mut World,
+    template_id: i32,
+    creator: i32,
+) -> Option<i32> {
     let template = world.data.instance_templates.get(template_id)?.clone();
     let instance_id = world.instances.create(template_id);
     // `new Instance`: duration, then doors, then the default spawns.
@@ -33,6 +39,7 @@ pub(crate) fn create_from_template(world: &mut World, template_id: i32) -> Optio
             spawn_template_npc(world, instance_id, group_idx, npc_idx);
         }
     }
+    notify_instance(world, InstanceEvent::Created, instance_id, creator);
     Some(instance_id)
 }
 
@@ -43,6 +50,53 @@ pub(crate) fn spawn_template_npc(
     instance_id: i32,
     group_idx: usize,
     npc_idx: usize,
+) -> Option<i32> {
+    world.instances.get(instance_id)?;
+    let spawn_id = world.next_request_seq();
+    world
+        .instances
+        .get_mut(instance_id)?
+        .respawning
+        .insert(spawn_id, group_idx);
+    spawn_line(world, instance_id, group_idx, npc_idx, spawn_id)
+}
+
+/// The scheduled respawn of one line, unless its `Spawn` was stopped since.
+pub(crate) fn handle_respawn(
+    world: &mut World,
+    instance_id: i32,
+    group_idx: usize,
+    npc_idx: usize,
+    spawn_id: u64,
+) {
+    if world
+        .instances
+        .get(instance_id)
+        .is_some_and(|i| i.respawning.contains_key(&spawn_id))
+    {
+        spawn_line(world, instance_id, group_idx, npc_idx, spawn_id);
+    }
+}
+
+/// `npc.getSpawn().stopRespawn()` for an instance NPC.
+pub(crate) fn stop_respawn(world: &mut World, npc_oid: i32) {
+    let instance_id = instance_of(world, npc_oid);
+    let Some(&InstanceSpawn { spawn_id, .. }) =
+        world.objects.get_component::<InstanceSpawn>(&npc_oid)
+    else {
+        return;
+    };
+    if let Some(inst) = world.instances.get_mut(instance_id) {
+        inst.respawning.remove(&spawn_id);
+    }
+}
+
+fn spawn_line(
+    world: &mut World,
+    instance_id: i32,
+    group_idx: usize,
+    npc_idx: usize,
+    spawn_id: u64,
 ) -> Option<i32> {
     let template_id = world.instances.get(instance_id)?.template_id;
     let spawn = world
@@ -63,9 +117,14 @@ pub(crate) fn spawn_template_npc(
         spawn.heading,
     )?;
     world.objects.add_components(&oid, InstanceId(instance_id));
-    world
-        .objects
-        .add_components(&oid, InstanceSpawn { group_idx, npc_idx });
+    world.objects.add_components(
+        &oid,
+        InstanceSpawn {
+            group_idx,
+            npc_idx,
+            spawn_id,
+        },
+    );
     world.instances.record_npc(instance_id, oid);
     // `Spawn.doSpawn` shows the NPC to whoever is already inside.
     crate::game_loop::npc::introduce_npc(world, oid);
@@ -76,14 +135,18 @@ pub(crate) fn spawn_template_npc(
 /// back into the same instance when the line has a `respawnTime`.
 pub(crate) fn schedule_respawn(world: &mut World, npc_oid: i32) {
     let instance_id = instance_of(world, npc_oid);
-    let Some(&InstanceSpawn { group_idx, npc_idx }) =
-        world.objects.get_component::<InstanceSpawn>(&npc_oid)
+    let Some(&InstanceSpawn {
+        group_idx,
+        npc_idx,
+        spawn_id,
+    }) = world.objects.get_component::<InstanceSpawn>(&npc_oid)
     else {
         return;
     };
     let Some(respawn_secs) = world
         .instances
         .get(instance_id)
+        .filter(|i| i.respawning.contains_key(&spawn_id))
         .and_then(|i| world.data.instance_templates.get(i.template_id))
         .and_then(|t| t.groups.get(group_idx))
         .and_then(|g| g.npcs.get(npc_idx))
@@ -98,6 +161,7 @@ pub(crate) fn schedule_respawn(world: &mut World, npc_oid: i32) {
             instance_id,
             group_idx,
             npc_idx,
+            spawn_id,
         },
     );
 }
@@ -131,6 +195,15 @@ pub(crate) fn set_duration(world: &mut World, instance_id: i32, minutes: i32) {
         tick + (minutes - lead) as u64 * 600,
         ScheduledTask::InstanceCleanUp { instance_id, seq },
     );
+}
+
+/// `Instance.getRemainingTime()` in milliseconds, -1 for an instance that
+/// never ends.
+pub(crate) fn remaining_ms(world: &World, instance_id: i32) -> i64 {
+    match world.instances.get(instance_id).and_then(|i| i.end_tick) {
+        Some(end) => (end as i64 - world.tick as i64) * 100,
+        None => -1,
+    }
 }
 
 /// `Instance.cleanUp`.
@@ -400,7 +473,8 @@ pub(crate) fn spawn_group(world: &mut World, instance_id: i32, group_name: &str)
     };
     let mut spawned = Vec::new();
     for (group_idx, group) in template.groups.iter().enumerate() {
-        if group.name != group_name {
+        // `SpawnTemplate.getGroupsByName` ignores case.
+        if !group.name.eq_ignore_ascii_case(group_name) {
             continue;
         }
         for npc_idx in 0..group.npcs.len() {
@@ -452,6 +526,7 @@ pub(crate) fn enter(world: &mut World, player: i32, instance_id: i32) {
     world
         .objects
         .add_components(&player, InstanceId(instance_id));
+    notify_instance(world, InstanceEvent::Enter, instance_id, player);
     let loc = world
         .data
         .instance_templates
@@ -505,6 +580,7 @@ pub(crate) fn exit(world: &mut World, player: i32) {
         return;
     }
     let (template_id, dest) = leave_instance(world, player, instance_id);
+    notify_instance(world, InstanceEvent::Leave, instance_id, player);
     if let Some((x, y, z)) = dest {
         crate::game_loop::death::teleport_player(world, player, x, y, z);
     }
@@ -545,6 +621,7 @@ pub(crate) fn handle_empty_check(world: &mut World, instance_id: i32) {
 /// Tear an instance down: oust any members still inside, despawn its NPCs, and
 /// drop its bookkeeping (Java `Instance.destroy` teleports players out first).
 pub(crate) fn destroy(world: &mut World, instance_id: i32) {
+    notify_instance(world, InstanceEvent::Destroy, instance_id, 0);
     let members: Vec<i32> = world
         .instances
         .get(instance_id)
@@ -583,7 +660,8 @@ pub(crate) fn destroy(world: &mut World, instance_id: i32) {
 }
 
 /// `Instance.despawnGroup(name)`: delete the NPCs every group of that name
-/// spawned (`SpawnTemplate.despawn`).
+/// spawned and stop their lines respawning (`NpcSpawnTemplate.despawn`, which
+/// reaches the dead ones too).
 pub(crate) fn despawn_group(world: &mut World, instance_id: i32, group_name: &str) {
     let Some(inst) = world.instances.get(instance_id) else {
         return;
@@ -591,6 +669,18 @@ pub(crate) fn despawn_group(world: &mut World, instance_id: i32, group_name: &st
     let Some(template) = world.data.instance_templates.get(inst.template_id) else {
         return;
     };
+    let in_group = |g: usize| {
+        template
+            .groups
+            .get(g)
+            .is_some_and(|g| g.name.eq_ignore_ascii_case(group_name))
+    };
+    let stopped: Vec<u64> = inst
+        .respawning
+        .iter()
+        .filter(|&(_, &g)| in_group(g))
+        .map(|(&id, _)| id)
+        .collect();
     let npcs: Vec<i32> = inst
         .npcs
         .iter()
@@ -600,9 +690,14 @@ pub(crate) fn despawn_group(world: &mut World, instance_id: i32, group_name: &st
                 .objects
                 .get_component::<InstanceSpawn>(oid)
                 .and_then(|s| template.groups.get(s.group_idx))
-                .is_some_and(|g| g.name == group_name)
+                .is_some_and(|g| g.name.eq_ignore_ascii_case(group_name))
         })
         .collect();
+    if let Some(inst) = world.instances.get_mut(instance_id) {
+        for id in stopped {
+            inst.respawning.remove(&id);
+        }
+    }
     for npc_oid in npcs {
         crate::game_loop::npc::despawn_npc_by_oid(world, npc_oid);
     }
@@ -764,6 +859,7 @@ pub(crate) fn restore_on_login(world: &mut World, player: i32) {
     world
         .objects
         .add_components(&player, InstanceId(instance_id));
+    notify_instance(world, InstanceEvent::Enter, instance_id, player);
 }
 
 /// [`instance_of`] for the config tests, which assert membership directly.
@@ -1008,7 +1104,7 @@ pub(crate) fn enter_instance(world: &mut World, player: i32, template_id: i32) -
         }
         return None;
     }
-    let instance_id = create_from_template(world, template_id)?;
+    let instance_id = create_from_template(world, template_id, player)?;
     for &member in &group {
         world.instances.add_allowed(instance_id, member);
         teleport_in(world, member, instance_id);

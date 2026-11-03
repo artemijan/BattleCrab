@@ -197,8 +197,8 @@ fn instance_doors_are_private_copies_toggled_independently() {
         .instance_templates
         .insert_for_test(door_template_with_door(910));
 
-    let a = instances::create_from_template(&mut world, 910).expect("instance a");
-    let b = instances::create_from_template(&mut world, 910).expect("instance b");
+    let a = instances::create_from_template(&mut world, 910, 0).expect("instance a");
+    let b = instances::create_from_template(&mut world, 910, 0).expect("instance b");
 
     // Each instance spawned its own private door copy, tagged into it and
     // closed by default.
@@ -248,7 +248,7 @@ fn destroying_an_instance_despawns_its_doors() {
         .instance_templates
         .insert_for_test(door_template_with_door(911));
 
-    let iid = instances::create_from_template(&mut world, 911).expect("instance");
+    let iid = instances::create_from_template(&mut world, 911, 0).expect("instance");
     let door = world.instances.get(iid).unwrap().doors[0];
     assert!(world.objects.get_component::<Door>(&door).is_some());
 
@@ -264,7 +264,7 @@ fn create_from_template_spawns_only_the_default_group() {
     let (mut world, _tx, _db, _l) = test_world();
     seed_instance_template(&mut world, 900, 30001);
 
-    let iid = instances::create_from_template(&mut world, 900).expect("template exists");
+    let iid = instances::create_from_template(&mut world, 900, 0).expect("template exists");
     let inst = world.instances.get(iid).expect("live");
     // Only the spawn_by_default group populated (1 NPC, not 2).
     assert_eq!(inst.npcs.len(), 1, "the on-demand group stays dormant");
@@ -278,7 +278,7 @@ fn create_from_template_spawns_only_the_default_group() {
     );
 
     // An unknown template id yields nothing.
-    assert!(instances::create_from_template(&mut world, 99999).is_none());
+    assert!(instances::create_from_template(&mut world, 99999, 0).is_none());
 }
 
 #[test]
@@ -287,7 +287,7 @@ fn enter_then_exit_round_trips_position_and_membership() {
     seed_instance_template(&mut world, 900, 30001);
     let _rx = ingame_player(&mut world, 1, 100, 1000, 1000, 0);
 
-    let iid = instances::create_from_template(&mut world, 900).expect("template");
+    let iid = instances::create_from_template(&mut world, 900, 0).expect("template");
 
     instances::enter(&mut world, 100, iid);
     assert_eq!(instance_of(&world, 100), iid, "player is inside");
@@ -318,7 +318,7 @@ fn destroy_ousts_members_and_despawns_npcs() {
     seed_instance_template(&mut world, 900, 30001);
     let _rx = ingame_player(&mut world, 1, 100, 1000, 1000, 0);
 
-    let iid = instances::create_from_template(&mut world, 900).expect("template");
+    let iid = instances::create_from_template(&mut world, 900, 0).expect("template");
     let npc_oid = world.instances.get(iid).unwrap().npcs[0];
     instances::enter(&mut world, 100, iid);
 
@@ -384,7 +384,7 @@ fn empty_check_destroys_only_when_still_empty() {
     seed_instance_template(&mut world, 900, 30001);
     let _rx = ingame_player(&mut world, 1, 100, 1000, 1000, 0);
 
-    let iid = instances::create_from_template(&mut world, 900).expect("template");
+    let iid = instances::create_from_template(&mut world, 900, 0).expect("template");
     instances::enter(&mut world, 100, iid);
     instances::exit(&mut world, 100); // arms the empty check
 
