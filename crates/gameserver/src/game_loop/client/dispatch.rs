@@ -1225,6 +1225,21 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_RANKING_CHAR_RANKERS => {
             crate::game_loop::upkeep::ranking::handle_char_rankers(world, client_id, ex_body)
         }
+        exop::EX_OLYMPIAD_MY_RANKING_INFO => {
+            crate::game_loop::upkeep::ranking::handle_olympiad_my_info(world, client_id)
+        }
+        exop::EX_OLYMPIAD_RANKING_INFO => {
+            crate::game_loop::upkeep::ranking::handle_olympiad_ranking(world, client_id, ex_body)
+        }
+        exop::EX_OLYMPIAD_HERO_AND_LEGEND_INFO => {
+            crate::game_loop::upkeep::ranking::handle_hero_and_legend(world, client_id)
+        }
+        exop::EX_PET_RANKING_MY_INFO => {
+            crate::game_loop::upkeep::ranking::handle_pet_my_info(world, client_id, ex_body)
+        }
+        exop::EX_PET_RANKING_LIST => {
+            crate::game_loop::upkeep::ranking::handle_pet_list(world, client_id, ex_body)
+        }
         exop::EX_PVP_RANKING_MY_INFO => {
             crate::game_loop::upkeep::ranking::handle_pvp_my_info(world, client_id)
         }

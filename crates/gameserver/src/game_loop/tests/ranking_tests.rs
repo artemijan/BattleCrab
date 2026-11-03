@@ -2,7 +2,7 @@
 //! window's character tabs and the history; the PvP and clan tabs.
 
 use super::*;
-use crate::db::{CharRankRow, DbCommand};
+use crate::db::{CharRankRow, DbCommand, RankingRows};
 use crate::game_loop::upkeep::ranking;
 use crate::network::server_packets::opcodes;
 use crate::scheduler::{ScheduledTask, ms_to_ticks};
@@ -32,7 +32,13 @@ fn row(char_id: i32, race: i32, race_rank: i32, class_rank: i32) -> CharRankRow 
 
 /// The exp list alone.
 fn load(world: &mut World, rows: Vec<CharRankRow>) {
-    ranking::on_loaded(world, rows, vec![], vec![]);
+    ranking::on_loaded(
+        world,
+        RankingRows {
+            chars: rows,
+            ..Default::default()
+        },
+    );
 }
 
 /// `n` ranked characters 1..=n, the requester at `at` when given.
@@ -404,7 +410,13 @@ fn pvp_ranked(world: &mut World, n: i32, at: i32) {
             race_rank: i,
         })
         .collect();
-    ranking::on_loaded(world, vec![], pvp, vec![]);
+    ranking::on_loaded(
+        world,
+        RankingRows {
+            pvp,
+            ..Default::default()
+        },
+    );
 }
 
 /// `ExPvpRankingList`'s rows as `(name, rank, kills)`, `None` when nothing
@@ -514,7 +526,13 @@ fn clans_ranked(world: &mut World, n: i32, at: i32) {
             exp: i64::from(1000 - i),
         })
         .collect();
-    ranking::on_loaded(world, vec![], vec![], clans);
+    ranking::on_loaded(
+        world,
+        RankingRows {
+            clans,
+            ..Default::default()
+        },
+    );
 }
 
 #[test]
@@ -578,4 +596,430 @@ fn the_clan_tabs_list_the_top_or_the_clans_around_the_requesters() {
     let mut r = commons::network::PacketReader::new(&pkt[4..]);
     assert_eq!(r.read_i32(), Some(20));
     assert_eq!(r.read_i32(), Some(10));
+}
+
+// ---------------------------------------------------------------------------
+// The olympiad, hero and pet lists
+// ---------------------------------------------------------------------------
+
+/// Five nobles 1..=5 by points, the requester third; odd places of class 88,
+/// even of 90.
+fn nobles_ranked(world: &mut World) {
+    let olympiad = (1..=5)
+        .map(|i| crate::db::OlyRankRow {
+            char_id: if i == 3 { PLAYER } else { 9000 + i },
+            name: format!("N{i}"),
+            level: 85,
+            class_id: if i % 2 == 1 { 88 } else { 90 },
+            points: 100 - i,
+            hero_count: i32::from(i == 1),
+            ..Default::default()
+        })
+        .collect();
+    ranking::on_loaded(
+        world,
+        RankingRows {
+            olympiad,
+            ..Default::default()
+        },
+    );
+}
+
+/// `ExOlympiadRankingInfo`'s rows as `(name, rank, previous rank)`; `None`
+/// when nothing came, `Some(None)` when it ended before the count.
+fn oly_list(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    tab: u8,
+    kind: u8,
+    class_id: i32,
+) -> Option<Option<Vec<(String, i32, i32)>>> {
+    drain(rx);
+    let mut b = vec![tab, kind, 1];
+    b.extend(class_id.to_le_bytes());
+    b.extend(0i32.to_le_bytes());
+    on_packet(
+        world,
+        CID,
+        ex_packet(cp::ex_opcodes::EX_OLYMPIAD_RANKING_INFO, &b),
+    );
+    let pkt = find_ex_opcode(rx, opcodes::EX_OLYMPIAD_RANKING_INFO)?;
+    let mut r = commons::network::PacketReader::new(&pkt[3..]);
+    assert_eq!(
+        (r.read_u8(), r.read_u8(), r.read_u8(), r.read_i32()),
+        (Some(tab), Some(kind), Some(1), Some(class_id))
+    );
+    assert_eq!(r.read_i32_array::<3>(), Some([0, 933, 10]));
+    let Some(n) = r.read_i32() else {
+        return Some(None);
+    };
+    let rows = (0..n)
+        .map(|_| {
+            let name = r.read_sized_string().unwrap();
+            r.read_sized_string().unwrap();
+            let [rank, prev] = r.read_i32_array::<2>().unwrap();
+            r.read_i32_array::<11>().unwrap();
+            (name, rank, prev)
+        })
+        .collect();
+    assert!(r.read_u8().is_none(), "nothing past the rows");
+    Some(Some(rows))
+}
+
+#[test]
+fn the_olympiad_tabs_show_the_top_or_the_requesters_place() {
+    let (mut world, _db, mut rx) = rank_world();
+    // Nothing ranked: the header alone.
+    assert_eq!(oly_list(&mut world, &mut rx, 0, 0, 88), Some(None));
+    nobles_ranked(&mut world);
+    let row = |n: i32, rank, prev| (format!("N{n}"), rank, prev);
+    // The top: ranked from 1, every previous rank 1.
+    assert_eq!(
+        oly_list(&mut world, &mut rx, 0, 0, 88),
+        Some(Some(vec![
+            row(1, 1, 1),
+            row(2, 2, 1),
+            row(3, 3, 1),
+            row(4, 4, 1),
+            row(5, 5, 1)
+        ]))
+    );
+    // A class's top.
+    assert_eq!(
+        oly_list(&mut world, &mut rx, 1, 0, 90),
+        Some(Some(vec![row(2, 1, 1), row(4, 2, 1)]))
+    );
+    // Around the requester, within the class: places in the whole list.
+    assert_eq!(
+        oly_list(&mut world, &mut rx, 1, 1, 88),
+        Some(Some(vec![row(1, 1, 1), row(3, 3, 3), row(5, 5, 5)]))
+    );
+    // A tab past the class's, or a class Java does not know: nothing.
+    assert_eq!(oly_list(&mut world, &mut rx, 2, 0, 88), None);
+    assert_eq!(oly_list(&mut world, &mut rx, 1, 0, 9999), None);
+}
+
+#[test]
+fn the_olympiad_my_info_reads_the_places_then_writes_them() {
+    let (mut world, mut db_rx, mut rx) = rank_world();
+    world
+        .objects
+        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .unwrap()
+        .base_class_id = 88;
+    world.olympiad.current_cycle = 4;
+    while db_rx.try_recv().is_ok() {}
+    on_packet(
+        &mut world,
+        CID,
+        ex_packet(cp::ex_opcodes::EX_OLYMPIAD_MY_RANKING_INFO, &[]),
+    );
+    assert!(matches!(
+        db_rx.try_recv(),
+        Ok(DbCommand::LoadOlympiadMyRanking {
+            client_id: CID,
+            char_id: PLAYER,
+            class_id: 88
+        })
+    ));
+    drain(&mut rx);
+    ranking::on_olympiad_my_ranking_loaded(
+        &mut world,
+        CID,
+        (2, 6, 1, 0, 80),
+        (5, 3, 3, 1, 40),
+        (2, 1),
+    );
+    let pkt = find_ex_opcode(&mut rx, opcodes::EX_OLYMPIAD_MY_RANKING_INFO).unwrap();
+    let (year, month, ..) = commons::util::civil_from_millis(commons::util::now_millis());
+    let mut w = PacketWriter::new();
+    header(&mut w, opcodes::EX_OLYMPIAD_MY_RANKING_INFO);
+    // The cycle is `min(cycle - 1, 0)`: 0.
+    for v in [
+        year as i32,
+        month as i32,
+        0,
+        2,
+        6,
+        1,
+        80,
+        5,
+        3,
+        3,
+        1,
+        10,
+        40,
+        2,
+        1,
+        0,
+    ] {
+        w.write_i32(v);
+    }
+    assert_eq!(pkt, w.into_bytes());
+}
+
+fn hero_row(name: &str, clan_id: i32) -> crate::db::HeroRankRow {
+    crate::db::HeroRankRow {
+        name: name.into(),
+        clan_id,
+        male: true,
+        base_class: 88,
+        level: 85,
+        points: 50,
+        ..Default::default()
+    }
+}
+
+fn write_hero(w: &mut PacketWriter, name: &str, clan: &str, clan_level: i32) {
+    w.write_sized_string(name);
+    w.write_sized_string(clan);
+    w.write_i32(2);
+    w.write_i32(0);
+    w.write_i32(1);
+    w.write_i32(88);
+    w.write_i32(85);
+    for v in [0, 0, 0, 0, 50, clan_level] {
+        w.write_i32(v);
+    }
+}
+
+#[test]
+fn the_hero_list_stops_at_a_hero_whose_clan_is_gone() {
+    let (mut world, _db, mut rx) = rank_world();
+    let mut clan = test_clan(77, PLAYER);
+    clan.name = "Wolves".into();
+    clan.level = 6;
+    world.clans.insert(77, clan);
+    let lists = || RankingRows {
+        heroes: vec![
+            hero_row("H1", 77),
+            hero_row("H2", 0),
+            hero_row("H3", 0),
+            hero_row("H4", 555),
+            hero_row("H5", 0),
+        ],
+        ..Default::default()
+    };
+    // No crowned heroes: the list is not read.
+    ranking::on_loaded(&mut world, lists());
+    assert!(world.char_ranking.heroes.is_empty());
+    world.olympiad.heroes = vec![(1, 88), (2, 88)];
+    ranking::on_loaded(&mut world, lists());
+    assert_eq!(world.char_ranking.heroes.len(), 3);
+    drain(&mut rx);
+    on_packet(
+        &mut world,
+        CID,
+        ex_packet(cp::ex_opcodes::EX_OLYMPIAD_HERO_AND_LEGEND_INFO, &[]),
+    );
+    let pkt = find_ex_opcode(&mut rx, opcodes::EX_OLYMPIAD_HERO_AND_LEGEND_INFO).unwrap();
+    let mut w = PacketWriter::new();
+    header(&mut w, opcodes::EX_OLYMPIAD_HERO_AND_LEGEND_INFO);
+    // The top hero after two bytes; the heroes now less one before the
+    // rest, each followed by the list's count less one.
+    w.write_u8(1);
+    w.write_u8(1);
+    write_hero(&mut w, "H1", "Wolves", 6);
+    w.write_i32(1);
+    write_hero(&mut w, "H2", "", 0);
+    w.write_i32(2);
+    write_hero(&mut w, "H3", "", 0);
+    w.write_i32(2);
+    assert_eq!(pkt, w.into_bytes());
+}
+
+const COLLAR: i32 = 93_000;
+
+/// Three ranked pets: two of type 12 (the requester's collar 0x7100_0002
+/// second) and one of type 15.
+fn pets_ranked(world: &mut World) {
+    for (npc_id, item_id, pet_type, index) in [(16_100, COLLAR, 12, 1), (16_101, 93_001, 15, 2)] {
+        world
+            .data
+            .pet_data
+            .insert_for_test(crate::data::pet_data::PetTemplate {
+                npc_id,
+                item_id,
+                pet_type,
+                index,
+                ..Default::default()
+            });
+    }
+    world
+        .data
+        .pet_types
+        .insert_for_test(crate::data::pet_type_data::PetType {
+            id: 12,
+            name: "Swift".into(),
+            skill: (49_001, 1),
+        });
+    world
+        .data
+        .pet_types
+        .insert_for_test(crate::data::pet_type_data::PetType {
+            id: 105,
+            name: "Kitty".into(),
+            skill: (0, 0),
+        });
+    let pet = |collar, item_id, name: &str| crate::db::PetRankRow {
+        item_obj_id: collar,
+        item_id,
+        name: Some(name.into()),
+        level: 50,
+        owner_id: 9001,
+        owner_name: "Owner".into(),
+        owner_race: 1,
+        owner_level: 80,
+        clan_id: 0,
+    };
+    ranking::on_loaded(
+        world,
+        RankingRows {
+            pets: vec![
+                pet(0x7100_0001, 93_001, "Swift Kitty"),
+                pet(0x7100_0003, COLLAR, "Rex"),
+                pet(0x7100_0002, COLLAR, "Swift Kitty"),
+            ],
+            ..Default::default()
+        },
+    );
+}
+
+/// `ExPetRankingList`'s rows as `(name, npc, type, rank)`; `None` when
+/// nothing came, `Some(None)` when it ended before the count.
+fn pet_list(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    season: u8,
+    tab: u8,
+    kind: u8,
+) -> Option<Option<Vec<(String, i32, i16, i32)>>> {
+    drain(rx);
+    let mut b = vec![season, tab, kind];
+    b.extend(0x7100_0002i32.to_le_bytes());
+    on_packet(
+        world,
+        CID,
+        ex_packet(cp::ex_opcodes::EX_PET_RANKING_LIST, &b),
+    );
+    let pkt = find_ex_opcode(rx, opcodes::EX_PET_RANKING_LIST)?;
+    let mut r = commons::network::PacketReader::new(&pkt[3..]);
+    assert_eq!(
+        (r.read_u8(), r.read_u8(), r.read_i16(), r.read_i32()),
+        (
+            Some(season),
+            Some(tab),
+            Some(i16::from(kind)),
+            Some(0x7100_0002)
+        )
+    );
+    let Some(n) = r.read_i32() else {
+        return Some(None);
+    };
+    let rows = (0..n)
+        .map(|_| {
+            let name = r.read_sized_string().unwrap();
+            assert_eq!(r.read_sized_string().as_deref(), Some("Owner"));
+            r.read_sized_string().unwrap();
+            let npc = r.read_i32().unwrap();
+            let pet_type = r.read_i16().unwrap();
+            assert_eq!(
+                (r.read_i16(), r.read_i16(), r.read_i16()),
+                (Some(50), Some(1), Some(80))
+            );
+            let [rank, snapshot] = r.read_i32_array::<2>().unwrap();
+            assert_eq!(rank, snapshot);
+            (name, npc, pet_type, rank)
+        })
+        .collect();
+    assert!(r.read_u8().is_none(), "nothing past the rows");
+    Some(Some(rows))
+}
+
+#[test]
+fn the_pet_tabs_rank_by_exp_and_never_find_the_requester() {
+    let (mut world, _db, mut rx) = rank_world();
+    pets_ranked(&mut world);
+    // The name is the type's skill and the name's id: "Rex" has no type.
+    let kitty = "49001;1;105".to_string();
+    assert_eq!(
+        pet_list(&mut world, &mut rx, 0, 0, 0),
+        Some(Some(vec![
+            (kitty.clone(), 1_016_101, 15, 1),
+            (String::new(), 1_016_100, 12, 2),
+            (kitty.clone(), 1_016_100, 12, 3),
+        ]))
+    );
+    // A pet type.
+    assert_eq!(
+        pet_list(&mut world, &mut rx, 0, 1, 12),
+        Some(Some(vec![
+            (String::new(), 1_016_100, 12, 1),
+            (kitty, 1_016_100, 12, 2),
+        ]))
+    );
+    // "Around the requester" finds nobody; the class tab writes no count;
+    // the friends tab throws in Java.
+    assert_eq!(pet_list(&mut world, &mut rx, 1, 0, 0), Some(Some(vec![])));
+    assert_eq!(pet_list(&mut world, &mut rx, 0, 2, 0), Some(None));
+    assert_eq!(pet_list(&mut world, &mut rx, 0, 4, 0), None);
+}
+
+#[test]
+fn the_pet_my_info_ranks_the_collar_among_its_type() {
+    let (mut world, _db, mut rx) = rank_world();
+    pets_ranked(&mut world);
+    let my_info = |world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, pet_id: i32| {
+        drain(rx);
+        on_packet(
+            world,
+            CID,
+            ex_packet(
+                cp::ex_opcodes::EX_PET_RANKING_MY_INFO,
+                &pet_id.to_le_bytes(),
+            ),
+        );
+        find_ex_opcode(rx, opcodes::EX_PET_RANKING_MY_INFO).unwrap()
+    };
+    let expect = |pet_id: i32, ranks: [i32; 4]| {
+        let mut w = PacketWriter::new();
+        header(&mut w, opcodes::EX_PET_RANKING_MY_INFO);
+        w.write_i32(pet_id);
+        w.write_i16(1);
+        w.write_i32(-1);
+        w.write_i32(0);
+        for v in ranks {
+            w.write_i32(v);
+        }
+        w.into_bytes()
+    };
+    // A collar the requester holds no evolve or item of: index 0, which no
+    // species has, so type 0 and no type rank.
+    assert_eq!(
+        my_info(&mut world, &mut rx, 0x7100_0002),
+        expect(0x7100_0002, [3, 3, 0, 0])
+    );
+    // Evolved to index 1 (type 12): second of its type.
+    let row = crate::db::PetRow {
+        collar_object_id: 0x7100_0002,
+        name: String::new(),
+        level: 50,
+        cur_hp: 0.0,
+        cur_mp: 0.0,
+        exp: 0,
+        sp: 0,
+        fed: 0,
+        restore: false,
+        evolve: Some((1, 1)),
+        skills: Vec::new(),
+    };
+    world.objects.add_components(
+        &PLAYER,
+        crate::model::components::summons::PlayerPets([(0x7100_0002, row)].into()),
+    );
+    assert_eq!(
+        my_info(&mut world, &mut rx, 0x7100_0002),
+        expect(0x7100_0002, [3, 3, 2, 2])
+    );
+    assert_eq!(my_info(&mut world, &mut rx, 0), expect(0, [0; 4]));
 }

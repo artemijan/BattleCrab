@@ -59,6 +59,28 @@ impl PetTypeData {
             .map(|t| t.name.as_str())
     }
 
+    /// `PetDataTable.getNameByItemObjectId`'s name: the skill of the first
+    /// type the name starts with (`getSkillByName`), and the id of the first
+    /// the name past its first space ends with (`getIdByName`, 0 for none),
+    /// as "skill id;skill level;name id"; "" when no type starts it.
+    pub fn rank_name(&self, name: &str) -> String {
+        let Some(t) = self.types.iter().find(|t| name.starts_with(&t.name)) else {
+            return String::new();
+        };
+        let search = name.split_once(' ').map_or(name, |(_, rest)| rest);
+        let id = self
+            .types
+            .iter()
+            .find(|t| search.ends_with(&t.name))
+            .map_or(0, |t| t.id);
+        format!("{};{};{id}", t.skill.0, t.skill.1)
+    }
+
+    #[cfg(test)]
+    pub fn insert_for_test(&mut self, t: PetType) {
+        self.types.push(t);
+    }
+
     /// `getRandomSkill()`: a uniform pick among the types with a skill.
     pub fn random_skill(&self) -> Option<&PetType> {
         let with_skill: Vec<&PetType> = self.types.iter().filter(|t| t.skill.0 > 0).collect();

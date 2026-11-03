@@ -12,14 +12,16 @@ use crate::network::server_packets as sp;
 use crate::network::server_packets::SmParam;
 use crate::network::server_packets::sm_ids;
 use crate::world::World;
-/// Apply the boot-loaded `heroes` rows (Java `Hero.init`) into the live crown.
+/// Apply the boot-loaded `heroes` rows (Java `Hero.init`) into the live crown;
+/// `counts` are every hero's, past ones too, as a new crown adds to them.
 pub(crate) fn apply_heroes_loaded(
     world: &mut World,
     heroes: Vec<HeroRow>,
+    counts: Vec<(i32, i32)>,
     diary: Vec<(i32, i64, i8, i32)>,
 ) {
     world.olympiad.heroes = heroes.iter().map(|h| (h.char_id, h.class_id)).collect();
-    world.olympiad.hero_counts = heroes.iter().map(|h| (h.char_id, h.count)).collect();
+    world.olympiad.hero_counts = counts.into_iter().collect();
     world.olympiad.claimed_heroes = heroes
         .iter()
         .filter(|h| h.claimed)

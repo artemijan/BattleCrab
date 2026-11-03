@@ -2752,6 +2752,29 @@ order:
        below; a tab past 4 or a race past Java's enum sends nothing; the
        clan list's names are the table's, the PvP list's the clans' now.
      - Not kept: ties go to the lower character or clan id.
+   - Done (E11.1c2, 2026-11-03): the olympiad, hero and pet lists.
+     - The update also reads the olympiad list (every noble by this
+       cycle's points, with its hero counts), the heroes (the crowned, of
+       access level 0, with last cycle's record; only while there are
+       heroes) and the pets (evolved, above level 39, of owners ranked as
+       characters are, by pet exp).
+     - `RequestOlympiadMyRankingInfo` (the noble's place in its base class
+       this cycle and last, read from the tables as Java does),
+       `RequestOlympiadRankingInfo` (the server's top 100, a class's top
+       50, or around the requester), `RequestOlympiadHeroAndLegendInfo`,
+       `RequestPetRankingMyInfo` and `RequestPetRankingList`.
+     - Fixed on the way: a new crown no longer deletes the old heroes'
+       rows; they are uncrowned (`played = 0`) as in Java, and the boot
+       loads every hero's count, so a hero crowned again counts on.
+     - Java quirks kept: a hero of a vanished clan or a pet without pet
+       data ends its list; the olympiad top lists' previous rank is
+       always 1 and the my-info cycle never above 0; the pet tabs never
+       find the requester, the class tab writes no count and the friends
+       tab sends nothing; the olympiad list ends before its count when
+       empty.
+     - Not kept: the date in the olympiad my-info is UTC, like the port's
+       other dates; pet names are read from `pets` at each update rather
+       than from a cache filled at start.
 
 ### E12 — Quests and content (open-ended)
 - **Quests:** the remaining ~300 quests on the E9 `NewQuestData` engine.

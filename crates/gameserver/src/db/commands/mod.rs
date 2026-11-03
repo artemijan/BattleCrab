@@ -690,6 +690,14 @@ pub(crate) async fn run(
             DbCommand::LoadCharacterRanking { since } => {
                 characters::load_character_ranking(&db, &event_tx, since).await
             }
+            DbCommand::LoadOlympiadMyRanking {
+                client_id,
+                char_id,
+                class_id,
+            } => {
+                characters::load_olympiad_my_ranking(&db, &event_tx, client_id, char_id, class_id)
+                    .await
+            }
             DbCommand::StoreRankingHistory {
                 char_id,
                 day,

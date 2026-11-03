@@ -6,7 +6,7 @@ use super::super::warn_err;
 use models::entity;
 use models::sea_orm::ActiveValue::Set;
 use models::sea_orm::DatabaseConnection;
-use models::sea_orm::sea_query::OnConflict;
+use models::sea_orm::sea_query::{Expr, OnConflict};
 use models::sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 
 pub(super) async fn save_olympiad(
@@ -73,8 +73,14 @@ pub(super) async fn save_olympiad(
 }
 
 pub(super) async fn save_heroes(db: &DatabaseConnection, heroes: Vec<HeroRow>) {
-    // `Hero.computeNewHeroes` replaces the active crown.
-    warn_err(entity::heroes::Entity::delete_many().exec(db).await);
+    // `Hero.computeNewHeroes`: the old crown is uncrowned (`updateHeroes(true)`,
+    // `played = 0`) but kept, its counts with it; the new one is upserted.
+    warn_err(
+        entity::heroes::Entity::update_many()
+            .col_expr(entity::heroes::Column::Played, Expr::value(0))
+            .exec(db)
+            .await,
+    );
     for h in heroes {
         warn_err(
             entity::heroes::Entity::insert(entity::heroes::ActiveModel {

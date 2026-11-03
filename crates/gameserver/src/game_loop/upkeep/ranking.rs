@@ -3,8 +3,18 @@
 //! character tabs (`RequestRankingCharInfo`, `RequestRankingCharRankers`,
 //! `RequestRankingCharHistory`) with `RankingHistory`, the last seven days'
 //! rank and exp kept for each character. The same update reads the PvP list
-//! (by total kills) and the clan list (by clan exp) for the PvP and clan
-//! tabs (`RequestPvpRanking*`, `RequestPledgeRanking*`).
+//! (by total kills), the clan list (by clan exp), the olympiad list (by this
+//! cycle's points), the hero list and the pet list (by pet exp) for the
+//! other tabs (`RequestPvpRanking*`, `RequestPledgeRanking*`,
+//! `RequestOlympiad*`, `RequestPetRanking*`).
+//!
+//! Java quirks kept in those lists:
+//! - A hero whose clan is gone, or a ranked pet whose collar has no pet
+//!   data, throws in the update and ends that list there.
+//! - The olympiad top lists give every row a previous rank of 1, and the
+//!   my-info cycle is `min(cycle - 1, 0)`.
+//! - The pet rows carry no character id: "around the requester" never
+//!   finds them and the friends tab throws; the class tab writes no count.
 //!
 //! The ranking takes characters of access level 0 above level 39 seen in the
 //! 30 days before the server started, by exp then online time, the first
@@ -40,13 +50,15 @@
 //! MySQL leaves them unordered; `OlympiadHideNames` (false on this dist) does
 //! not hide an olympiad fighter's crown.
 
-use crate::db::{CharRankRow, ClanRankRow, DbCommand, PvpRankRow};
+use crate::db::{DbCommand, OlyPlace, RankingRows};
 use crate::enums::Race;
 use crate::game_loop::character::class_change::{ClassKind, class_kind};
 use crate::game_loop::helpers;
 use crate::model::Player;
 use crate::model::components::skills::{OptionSkills, SkillBook};
-use crate::model::ranking::{PvpRanked, RankedChar, RankedClan, RankingHistoryCache};
+use crate::model::ranking::{
+    HeroRanked, OlyRanked, PetRanked, PvpRanked, RankedChar, RankedClan, RankingHistoryCache,
+};
 use crate::network::server_packets as sp;
 use crate::scheduler::{ScheduledTask, ms_to_ticks};
 use crate::world::World;
@@ -234,12 +246,85 @@ fn clan_name(world: &World, clan_id: i32) -> String {
 
 /// The update's rows in: the clans' names as they are now (the clan list's
 /// own names are the table's).
-pub(crate) fn on_loaded(
-    world: &mut World,
-    rows: Vec<CharRankRow>,
-    pvp: Vec<PvpRankRow>,
-    clans: Vec<ClanRankRow>,
-) {
+pub(crate) fn on_loaded(world: &mut World, lists: RankingRows) {
+    let RankingRows {
+        chars,
+        pvp,
+        clans,
+        olympiad,
+        heroes,
+        pets,
+    } = lists;
+    world.char_ranking.olympiad = olympiad
+        .into_iter()
+        .map(|r| OlyRanked {
+            clan_name: clan_name(world, r.clan_id),
+            clan_level: world.clans.get(&r.clan_id).map_or(0, |c| c.level),
+            char_id: r.char_id,
+            name: r.name,
+            level: r.level,
+            class_id: r.class_id,
+            won: r.won,
+            lost: r.lost,
+            drawn: r.drawn,
+            points: r.points,
+            hero_count: r.hero_count,
+            legend_count: r.legend_count,
+        })
+        .collect();
+    // Read only while there are heroes; a hero whose clan is gone throws,
+    // ending the list there.
+    let mut hero_list = Vec::new();
+    if !world.olympiad.heroes.is_empty() {
+        for r in heroes {
+            let clan = if r.clan_id > 0 {
+                match world.clans.get(&r.clan_id) {
+                    Some(c) => Some(c),
+                    None => break,
+                }
+            } else {
+                None
+            };
+            hero_list.push(HeroRanked {
+                clan_name: clan.map(|c| c.name.clone()).unwrap_or_default(),
+                clan_level: clan.map_or(0, |c| c.level),
+                top: hero_list.is_empty(),
+                name: r.name,
+                race: r.race,
+                male: r.male,
+                base_class: r.base_class,
+                level: r.level,
+                legend_count: r.legend_count,
+                won: r.won,
+                lost: r.lost,
+                drawn: r.drawn,
+                points: r.points,
+            });
+        }
+    }
+    world.char_ranking.heroes = hero_list;
+    // A collar with no pet data throws, ending the list there.
+    let mut pet_list = Vec::new();
+    for r in pets {
+        let Some(pet) = world.data.pet_data.by_item_id(r.item_id) else {
+            break;
+        };
+        pet_list.push(PetRanked {
+            name: world
+                .data
+                .pet_types
+                .rank_name(r.name.as_deref().unwrap_or("No name")),
+            clan_name: clan_name(world, r.clan_id),
+            pet_type: pet.pet_type,
+            npc_id: pet.npc_id,
+            item_obj_id: r.item_obj_id,
+            owner_name: r.owner_name,
+            owner_race: r.owner_race,
+            owner_level: r.owner_level,
+            level: r.level,
+        });
+    }
+    world.char_ranking.pets = pet_list;
     world.char_ranking.pvp = pvp
         .into_iter()
         .map(|r| PvpRanked {
@@ -266,7 +351,7 @@ pub(crate) fn on_loaded(
             exp: r.exp,
         })
         .collect();
-    let list = rows
+    let list = chars
         .into_iter()
         .map(|r| RankedChar {
             clan_name: clan_name(world, r.clan_id),
@@ -486,4 +571,138 @@ pub(crate) fn on_history_loaded(
         c.rows = rows.clone();
     }
     helpers::send_to_client(world, client_id, sp::ex_ranking_char_history(&rows));
+}
+
+/// `RequestOlympiadMyRankingInfo`: Java queries the nobles' tables as it
+/// writes the packet; here the reads go first.
+pub(crate) fn handle_olympiad_my_info(world: &mut World, client_id: u32) {
+    let Some(oid) = world.player_oid(client_id) else {
+        return;
+    };
+    let Some(p) = world.objects.get_component::<Player>(&oid) else {
+        return;
+    };
+    let _ = world.db.send(DbCommand::LoadOlympiadMyRanking {
+        client_id,
+        char_id: oid,
+        class_id: p.base_class_id,
+    });
+}
+
+/// The reads in: the packet, dated now.
+pub(crate) fn on_olympiad_my_ranking_loaded(
+    world: &mut World,
+    client_id: u32,
+    current: OlyPlace,
+    previous: OlyPlace,
+    (hero_count, legend_count): (i32, i32),
+) {
+    let (year, month, ..) = commons::util::civil_from_millis(commons::util::now_millis());
+    let pkt = sp::ex_olympiad_my_ranking_info(&sp::OlyMyRanking {
+        year: year as i32,
+        month: month as i32,
+        current_cycle: world.olympiad.current_cycle,
+        current,
+        previous,
+        min_matches: world.cfg.olympiad.min_matches_for_points,
+        hero_count,
+        legend_count,
+    });
+    helpers::send_to_client(world, client_id, pkt);
+}
+
+/// `RequestOlympiadRankingInfo`.
+pub(crate) fn handle_olympiad_ranking(world: &mut World, client_id: u32, body: &[u8]) {
+    let mut r = commons::network::PacketReader::new(body);
+    let (Some(tab), Some(kind), Some(unk), Some(class_id), Some(server_id)) = (
+        r.read_u8(),
+        r.read_u8(),
+        r.read_u8(),
+        r.read_i32(),
+        r.read_i32(),
+    ) else {
+        return;
+    };
+    let Some(oid) = world.player_oid(client_id) else {
+        return;
+    };
+    let query = sp::OlyRankingQuery {
+        tab,
+        kind,
+        unk,
+        class_id,
+        server_id,
+    };
+    if let Some(pkt) = sp::ex_olympiad_ranking_info(
+        &world.char_ranking.olympiad,
+        oid,
+        query,
+        world.cfg.olympiad.min_matches_for_points,
+        world.login.server_id.unwrap_or_default(),
+    ) {
+        helpers::send_to_client(world, client_id, pkt);
+    }
+}
+
+/// `RequestOlympiadHeroAndLegendInfo`.
+pub(crate) fn handle_hero_and_legend(world: &mut World, client_id: u32) {
+    if world.player_oid(client_id).is_none() {
+        return;
+    }
+    let pkt = sp::ex_olympiad_hero_and_legend_info(
+        &world.char_ranking.heroes,
+        world.login.server_id.unwrap_or_default(),
+        world.olympiad.heroes.len() as i32,
+    );
+    helpers::send_to_client(world, client_id, pkt);
+}
+
+/// `RequestPetRankingMyInfo`.
+pub(crate) fn handle_pet_my_info(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(pet_id) = commons::network::PacketReader::new(body).read_i32() else {
+        return;
+    };
+    let Some(oid) = world.player_oid(client_id) else {
+        return;
+    };
+    // `getTypeByIndex(player.getPetEvolve(petId).getIndex())`: the evolve's
+    // index, else the collar's own species', else 0.
+    let index = world
+        .objects
+        .get_component::<crate::model::components::summons::PlayerPets>(&oid)
+        .and_then(|p| p.0.get(&pet_id))
+        .and_then(|p| p.evolve)
+        .map(|(index, _)| index)
+        .or_else(|| {
+            crate::game_loop::character::inventory::item_id_of(world, oid, pet_id)
+                .and_then(|item_id| world.data.pet_data.by_item_id(item_id))
+                .map(|t| t.index)
+        })
+        .unwrap_or(0);
+    let my_type = world.data.pet_data.type_by_index(index);
+    let pkt = sp::ex_pet_ranking_my_info(&world.char_ranking.pets, pet_id, my_type);
+    helpers::send_to_client(world, client_id, pkt);
+}
+
+/// `RequestPetRankingList`.
+pub(crate) fn handle_pet_list(world: &mut World, client_id: u32, body: &[u8]) {
+    let mut r = commons::network::PacketReader::new(body);
+    let (Some(season), Some(tab), Some(kind), Some(pet_id)) =
+        (r.read_u8(), r.read_u8(), r.read_u8(), r.read_i32())
+    else {
+        return;
+    };
+    let Some(clan) = clan_of(world, client_id) else {
+        return;
+    };
+    if let Some(pkt) = sp::ex_pet_ranking_list(
+        &world.char_ranking.pets,
+        clan.map(|c| c.name.as_str()),
+        season,
+        tab,
+        kind,
+        pet_id,
+    ) {
+        helpers::send_to_client(world, client_id, pkt);
+    }
 }

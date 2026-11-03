@@ -7,9 +7,9 @@ use super::super::NpcRespawnRow;
 use super::super::OfflineTraderRow;
 use super::CreateResult;
 use super::rows::{
-    BirthdayMatch, CharRankRow, ClanHallBidRow, ClanHallRow, ClanRankRow, CursedWeaponRow,
-    CustomMailRow, GroundItemRow, HeroRow, ManorProcureRow, ManorProductionRow, OlympiadEomRow,
-    OlympiadNobleRow, PvpRankRow, ResidenceFunctionRow, SiegeClanRow,
+    BirthdayMatch, ClanHallBidRow, ClanHallRow, CursedWeaponRow, CustomMailRow, GroundItemRow,
+    HeroRow, ManorProcureRow, ManorProductionRow, OlyPlace, OlympiadEomRow, OlympiadNobleRow,
+    RankingRows, ResidenceFunctionRow, SiegeClanRow,
 };
 
 /// DB thread → game thread (drained in tick step 2).
@@ -78,10 +78,15 @@ pub enum DbEvent {
     BirthdaysLoaded { rows: Vec<BirthdayMatch> },
     /// The reply to [`super::command::DbCommand::LoadCharacterRanking`]: the
     /// exp list, the PvP list and the clan list, best first.
-    CharacterRankingLoaded {
-        rows: Vec<CharRankRow>,
-        pvp: Vec<PvpRankRow>,
-        clans: Vec<ClanRankRow>,
+    CharacterRankingLoaded { lists: Box<RankingRows> },
+    /// The reply to [`super::command::DbCommand::LoadOlympiadMyRanking`]:
+    /// the noble's place this cycle and last, and its `heroes` row's
+    /// `(count, legend_count)`.
+    OlympiadMyRankingLoaded {
+        client_id: u32,
+        current: OlyPlace,
+        previous: OlyPlace,
+        hero: (i32, i32),
     },
     /// The reply to [`super::command::DbCommand::LoadRankingHistory`]: the
     /// character's `(day, ranking, exp)` rows, latest day first.
@@ -192,10 +197,13 @@ pub enum DbEvent {
         /// the Olympiad Manager's class leaderboard shows.
         eom: Vec<OlympiadEomRow>,
     },
-    /// The current heroes (`heroes` rows with `played = 1`) + every hero-diary
-    /// entry (`heroes_diary`, `(charId, time, action, param)`), loaded at boot.
+    /// The current heroes (`heroes` rows with `played = 1`), every hero's
+    /// `(charId, count)` (`Hero.getCompleteHeroes`, past heroes too) and every
+    /// hero-diary entry (`heroes_diary`, `(charId, time, action, param)`),
+    /// loaded at boot.
     HeroesLoaded {
         heroes: Vec<HeroRow>,
+        counts: Vec<(i32, i32)>,
         diary: Vec<(i32, i64, i8, i32)>,
     },
     /// The `castle_siege_guards` table (the stationed garrison, `isHired=0`),

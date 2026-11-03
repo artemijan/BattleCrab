@@ -1,6 +1,6 @@
 //! `RankManager`'s lists: the character ranking the ranking window, the
-//! UserInfo crown and the chat tier read, the PvP ranking and the clan
-//! ranking.
+//! UserInfo crown and the chat tier read, and the PvP, clan, olympiad,
+//! hero and pet lists.
 
 use bevy_ecs::component::Component;
 use std::collections::HashMap;
@@ -49,6 +49,62 @@ pub struct RankedClan {
     pub exp: i64,
 }
 
+/// One noble of the olympiad ranking, `_mainOlyList`'s `StatSet`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct OlyRanked {
+    pub char_id: i32,
+    pub name: String,
+    /// The clan's name and level at the update, "" and 0 without one.
+    pub clan_name: String,
+    pub clan_level: i32,
+    pub level: i32,
+    /// The base class.
+    pub class_id: i32,
+    pub won: i32,
+    pub lost: i32,
+    pub drawn: i32,
+    pub points: i32,
+    pub hero_count: i32,
+    pub legend_count: i32,
+}
+
+/// One hero of the hero list, `RankManager.HeroInfo`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct HeroRanked {
+    pub name: String,
+    pub clan_name: String,
+    pub clan_level: i32,
+    pub race: i32,
+    pub male: bool,
+    pub base_class: i32,
+    pub level: i32,
+    pub legend_count: i32,
+    pub won: i32,
+    pub lost: i32,
+    pub drawn: i32,
+    pub points: i32,
+    /// The first of the list.
+    pub top: bool,
+}
+
+/// One pet of the pet ranking, `_mainPetList`'s `StatSet`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PetRanked {
+    /// The collar's object id.
+    pub item_obj_id: i32,
+    /// `PetDataTable.getNameByItemObjectId`: "skill id;skill level;name id",
+    /// or "" for a name with no pet type.
+    pub name: String,
+    pub owner_name: String,
+    pub owner_race: i32,
+    pub owner_level: i32,
+    pub clan_name: String,
+    pub level: i32,
+    /// The collar's species' type and npc.
+    pub pet_type: i32,
+    pub npc_id: i32,
+}
+
 /// `RankManager`'s lists. Java's snapshot lists are the same maps as the
 /// main ones (`_snapshotList = _mainList` before clearing it), so there is
 /// only the one of each.
@@ -62,6 +118,12 @@ pub struct CharRanking {
     pub pvp: Vec<PvpRanked>,
     /// The clan ranking, best first.
     pub clans: Vec<RankedClan>,
+    /// The olympiad ranking, best first.
+    pub olympiad: Vec<OlyRanked>,
+    /// The heroes, the top one first.
+    pub heroes: Vec<HeroRanked>,
+    /// The pet ranking, best first.
+    pub pets: Vec<PetRanked>,
     /// `RankManager.CURRENT_TIME - TIME_LIMIT`: characters seen since then
     /// are ranked. Fixed when the manager starts, as Java's constant is.
     pub since: i64,

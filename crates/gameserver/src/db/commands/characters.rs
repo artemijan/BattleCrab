@@ -674,11 +674,251 @@ pub(super) async fn load_character_ranking(
             race_rank: place(&|o| o.race == r.race, r.char_id),
         })
         .collect();
-    let clans = load_clan_ranking(db).await;
-    let _ = event_tx.send(DbEvent::CharacterRankingLoaded {
-        rows: ranked,
+    let lists = crate::db::RankingRows {
+        chars: ranked,
         pvp,
-        clans,
+        clans: load_clan_ranking(db).await,
+        olympiad: load_olympiad_ranking(db).await,
+        heroes: load_hero_ranking(db).await,
+        pets: load_pet_ranking(db, since).await,
+    };
+    let _ = event_tx.send(DbEvent::CharacterRankingLoaded {
+        lists: Box::new(lists),
+    });
+}
+
+/// `heroes`' `(count, legend_count)` by character, every row
+/// (`Hero.getCompleteHeroes`).
+async fn hero_counts(db: &DatabaseConnection) -> std::collections::HashMap<i32, (i32, i32)> {
+    entity::heroes::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|h| (h.char_id, (h.count, h.legend_count)))
+        .collect()
+}
+
+/// `GET_CURRENT_CYCLE_DATA`: every noble with a character, by points (the
+/// character id breaks ties), the first 500.
+async fn load_olympiad_ranking(db: &DatabaseConnection) -> Vec<crate::db::OlyRankRow> {
+    let mut nobles = entity::olympiad_nobles::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default();
+    nobles.sort_by_key(|n| (std::cmp::Reverse(n.olympiad_points), n.char_id));
+    let chars = characters_by_id(db, nobles.iter().map(|n| n.char_id).collect()).await;
+    let heroes = hero_counts(db).await;
+    nobles
+        .into_iter()
+        .filter_map(|n| {
+            let c = chars.get(&n.char_id)?;
+            let (hero_count, legend_count) = heroes.get(&n.char_id).copied().unwrap_or_default();
+            Some(crate::db::OlyRankRow {
+                char_id: n.char_id,
+                name: c.char_name.clone(),
+                clan_id: c.clanid.unwrap_or_default(),
+                level: c.level.unwrap_or_default(),
+                class_id: c.base_class,
+                won: n.competitions_won,
+                lost: n.competitions_lost,
+                drawn: n.competitions_drawn,
+                points: n.olympiad_points,
+                hero_count,
+                legend_count,
+            })
+        })
+        .take(RANK_LIMIT)
+        .collect()
+}
+
+/// `RankManager.GET_HEROES`: the crowned heroes (`played = 1`) of access
+/// level 0 with a last-cycle record, by that cycle's points then base class,
+/// the first 500.
+async fn load_hero_ranking(db: &DatabaseConnection) -> Vec<crate::db::HeroRankRow> {
+    let heroes = entity::heroes::Entity::find()
+        .filter(entity::heroes::Column::Played.eq(1))
+        .all(db)
+        .await
+        .unwrap_or_default();
+    let ids: Vec<i32> = heroes.iter().map(|h| h.char_id).collect();
+    let chars = characters_by_id(db, ids.clone()).await;
+    let eom: std::collections::HashMap<i32, entity::olympiad_nobles_eom::Model> =
+        entity::olympiad_nobles_eom::Entity::find()
+            .filter(entity::olympiad_nobles_eom::Column::CharId.is_in(ids))
+            .all(db)
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .map(|n| (n.char_id, n))
+            .collect();
+    let mut rows: Vec<(i32, crate::db::HeroRankRow)> = heroes
+        .iter()
+        .filter_map(|h| {
+            let c = chars.get(&h.char_id)?;
+            let n = eom.get(&h.char_id)?;
+            (c.accesslevel == Some(0)).then(|| {
+                (
+                    h.char_id,
+                    crate::db::HeroRankRow {
+                        name: c.char_name.clone(),
+                        clan_id: c.clanid.unwrap_or_default(),
+                        race: c.race.unwrap_or_default(),
+                        male: c.sex != Some(1),
+                        base_class: c.base_class,
+                        level: c.level.unwrap_or_default(),
+                        legend_count: h.legend_count,
+                        won: n.competitions_won,
+                        lost: n.competitions_lost,
+                        drawn: n.competitions_drawn,
+                        points: n.olympiad_points,
+                    },
+                )
+            })
+        })
+        .collect();
+    rows.sort_by_key(|(id, r)| (std::cmp::Reverse(r.points), r.base_class, *id));
+    rows.into_iter().take(RANK_LIMIT).map(|(_, r)| r).collect()
+}
+
+/// `SELECT_PETS`: pets above level 39 with an evolve row and their collar,
+/// whose access-level-0 owner was seen since `since`, by pet exp then the
+/// owner's online time (the collar breaks ties), the first 500.
+async fn load_pet_ranking(db: &DatabaseConnection, since: i64) -> Vec<crate::db::PetRankRow> {
+    let pets = entity::pets::Entity::find()
+        .filter(entity::pets::Column::Level.gt(39))
+        .all(db)
+        .await
+        .unwrap_or_default();
+    let collars: Vec<i32> = pets.iter().map(|p| p.item_obj_id).collect();
+    let evolved: std::collections::HashSet<i64> = entity::pet_evolves::Entity::find()
+        .filter(entity::pet_evolves::Column::ItemObjId.is_in(collars.iter().map(|&c| i64::from(c))))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|e| e.item_obj_id)
+        .collect();
+    let items: std::collections::HashMap<i32, i32> = entity::items::Entity::find()
+        .filter(entity::items::Column::ObjectId.is_in(collars))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|i| (i.object_id, i.item_id.unwrap_or_default()))
+        .collect();
+    let owners = characters_by_id(db, pets.iter().map(|p| p.owner_id).collect()).await;
+    let mut rows: Vec<(&entity::pets::Model, &entity::characters::Model, i32)> = pets
+        .iter()
+        .filter(|p| evolved.contains(&i64::from(p.item_obj_id)))
+        .filter_map(|p| {
+            let owner = owners.get(&p.owner_id)?;
+            let item_id = *items.get(&p.item_obj_id)?;
+            (owner.last_access > since && owner.accesslevel == Some(0))
+                .then_some((p, owner, item_id))
+        })
+        .collect();
+    rows.sort_by_key(|(p, o, _)| {
+        (
+            std::cmp::Reverse(p.exp),
+            std::cmp::Reverse(o.onlinetime),
+            p.item_obj_id,
+        )
+    });
+    rows.into_iter()
+        .take(RANK_LIMIT)
+        .map(|(p, o, item_id)| crate::db::PetRankRow {
+            item_obj_id: p.item_obj_id,
+            item_id,
+            name: p.name.clone(),
+            level: p.level,
+            owner_id: o.char_id,
+            owner_name: o.char_name.clone(),
+            owner_race: o.race.unwrap_or_default(),
+            owner_level: o.level.unwrap_or_default(),
+            clan_id: o.clanid.unwrap_or_default(),
+        })
+        .collect()
+}
+
+async fn characters_by_id(
+    db: &DatabaseConnection,
+    ids: Vec<i32>,
+) -> std::collections::HashMap<i32, entity::characters::Model> {
+    entity::characters::Entity::find()
+        .filter(entity::characters::Column::CharId.is_in(ids))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|c| (c.char_id, c))
+        .collect()
+}
+
+/// `ExOlympiadMyRankingInfo`'s queries.
+pub(super) async fn load_olympiad_my_ranking(
+    db: &DatabaseConnection,
+    event_tx: &EventTx,
+    client_id: u32,
+    char_id: i32,
+    class_id: i32,
+) {
+    // `WHERE class_id = ? ORDER BY olympiad_points DESC, competitions_won
+    // DESC LIMIT 500`; the character id breaks the remaining ties.
+    fn place(mut rows: Vec<(i32, i32, i32, i32, i32)>, char_id: i32) -> crate::db::OlyPlace {
+        rows.sort_by_key(|&(id, points, won, ..)| {
+            (std::cmp::Reverse(points), std::cmp::Reverse(won), id)
+        });
+        rows.iter()
+            .take(RANK_LIMIT)
+            .position(|r| r.0 == char_id)
+            .map_or((0, 0, 0, 0, 0), |i| {
+                let (_, points, won, lost, drawn) = rows[i];
+                (i as i32 + 1, won, lost, drawn, points)
+            })
+    }
+    let current = entity::olympiad_nobles::Entity::find()
+        .filter(entity::olympiad_nobles::Column::ClassId.eq(class_id))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|n| {
+            (
+                n.char_id,
+                n.olympiad_points,
+                n.competitions_won,
+                n.competitions_lost,
+                n.competitions_drawn,
+            )
+        })
+        .collect();
+    let previous = entity::olympiad_nobles_eom::Entity::find()
+        .filter(entity::olympiad_nobles_eom::Column::ClassId.eq(class_id))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|n| {
+            (
+                n.char_id,
+                n.olympiad_points,
+                n.competitions_won,
+                n.competitions_lost,
+                n.competitions_drawn,
+            )
+        })
+        .collect();
+    let hero = hero_counts(db)
+        .await
+        .get(&char_id)
+        .copied()
+        .unwrap_or_default();
+    let _ = event_tx.send(DbEvent::OlympiadMyRankingLoaded {
+        client_id,
+        current: place(current, char_id),
+        previous: place(previous, char_id),
+        hero,
     });
 }
 

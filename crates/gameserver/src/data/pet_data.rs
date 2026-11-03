@@ -281,6 +281,13 @@ impl PetData {
             .collect()
     }
 
+    /// `getTypeByIndex`: the first species of that index's type, 0 for none.
+    pub fn type_by_index(&self, index: i32) -> i32 {
+        self.in_order()
+            .find(|t| t.index == index)
+            .map_or(0, |t| t.pet_type)
+    }
+
     pub fn get(&self, npc_id: i32) -> Option<&PetTemplate> {
         self.by_npc.get(&npc_id)
     }

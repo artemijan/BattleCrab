@@ -118,6 +118,16 @@ pub(crate) async fn load_heroes(db: &DatabaseConnection) -> Vec<HeroRow> {
         })
         .collect()
 }
+/// `Hero.init`'s `GET_ALL_HEROES`: every hero ever crowned, `(charId, count)`.
+pub(crate) async fn load_hero_counts(db: &DatabaseConnection) -> Vec<(i32, i32)> {
+    entity::heroes::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|h| (h.char_id, h.count))
+        .collect()
+}
 /// Every hero-diary entry (Java `Hero.loadDiary` per hero, batched here into one
 /// query), oldest first: `(charId, time, action, param)`.
 pub(crate) async fn load_hero_diary(db: &DatabaseConnection) -> Vec<(i32, i64, i8, i32)> {

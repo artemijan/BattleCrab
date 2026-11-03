@@ -1988,9 +1988,15 @@ async fn the_character_ranking_and_its_history() {
             since: commons::util::now_millis() - 60_000,
         })
         .unwrap();
-    let DbEvent::CharacterRankingLoaded { rows, pvp, clans } = recv(&event_rx) else {
+    let DbEvent::CharacterRankingLoaded { lists } = recv(&event_rx) else {
         panic!("expected CharacterRankingLoaded");
     };
+    let db::RankingRows {
+        chars: rows,
+        pvp,
+        clans,
+        ..
+    } = *lists;
     // By total kills; the race place is the exp one.
     let pvp: Vec<(i32, i32, i32, i32, i32, i32)> = pvp
         .iter()
@@ -2052,7 +2058,7 @@ async fn the_character_ranking_and_its_history() {
         .unwrap();
     assert!(matches!(
         recv(&event_rx),
-        DbEvent::CharacterRankingLoaded { rows, .. } if rows.is_empty()
+        DbEvent::CharacterRankingLoaded { lists } if lists.chars.is_empty()
     ));
 
     let first = id("First");
@@ -2084,6 +2090,212 @@ async fn the_character_ranking_and_its_history() {
         _ => panic!("expected RankingHistoryLoaded"),
     }
 
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+    test_db.remove().await;
+}
+
+/// `RankManager`'s olympiad, hero and pet lists, `ExOlympiadMyRankingInfo`'s
+/// places this cycle and last, and a new crown keeping the old heroes'
+/// rows (uncrowned) and counts.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_olympiad_hero_and_pet_rankings() {
+    use gameserver::db::{HeroRow, OlympiadNobleRow};
+    use models::sea_orm::{ActiveModelTrait, IntoActiveModel};
+    let test_db = commons::db::testing::TestDb::new("rank_oly").await;
+    let url = test_db.url.clone();
+    migrate(&url).await;
+    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
+
+    let mut loaded = Vec::new();
+    for (name, sex) in [("Ana", 1), ("Bo", 0)] {
+        let mut c = new_char(name);
+        c.sex = sex;
+        cmd_tx
+            .send(DbCommand::CreateCharacter {
+                client_id: 1,
+                data: c,
+            })
+            .unwrap();
+        assert!(matches!(
+            recv(&event_rx),
+            DbEvent::CharacterCreated {
+                result: CreateResult::Ok,
+                ..
+            }
+        ));
+        if let DbEvent::CharactersLoaded { chars, .. } = recv(&event_rx) {
+            loaded = chars;
+        }
+    }
+    let id = |name: &str| loaded.iter().find(|c| c.name == name).unwrap().object_id;
+    let (ana, bo) = (id("Ana"), id("Bo"));
+    for name in ["Ana", "Bo"] {
+        let c = loaded.iter().find(|c| c.name == name).unwrap();
+        let mut save = save_from(c);
+        save.base.level = 50;
+        save.base.base_class_id = 88;
+        cmd_tx
+            .send(DbCommand::StorePlayer {
+                save: Box::new(save),
+            })
+            .unwrap();
+    }
+    let noble = |char_id, points, won| OlympiadNobleRow {
+        char_id,
+        class_id: 88,
+        points,
+        comp_done: 8,
+        comp_won: won,
+        comp_lost: 1,
+        comp_drawn: 2,
+        comp_done_week: 0,
+    };
+    let save_olympiad = |nobles| DbCommand::SaveOlympiad {
+        current_cycle: 3,
+        period: 0,
+        olympiad_end: 0,
+        validation_end: 0,
+        next_weekly_change: 0,
+        nobles,
+    };
+    // Last cycle Bo led; this one Ana does.
+    cmd_tx
+        .send(save_olympiad(vec![noble(ana, 30, 5), noble(bo, 50, 7)]))
+        .unwrap();
+    cmd_tx.send(DbCommand::SnapshotOlympiadEom).unwrap();
+    cmd_tx
+        .send(save_olympiad(vec![noble(ana, 70, 5), noble(bo, 50, 7)]))
+        .unwrap();
+    let hero = |char_id| HeroRow {
+        char_id,
+        class_id: 88,
+        count: 1,
+        name: String::new(),
+        clan_id: 0,
+        message: String::new(),
+        claimed: false,
+    };
+    // Ana was crowned, then Bo: Ana's row stays, uncrowned.
+    cmd_tx
+        .send(DbCommand::SaveHeroes {
+            heroes: vec![hero(ana)],
+        })
+        .unwrap();
+    cmd_tx
+        .send(DbCommand::SaveHeroes {
+            heroes: vec![hero(bo)],
+        })
+        .unwrap();
+
+    cmd_tx
+        .send(DbCommand::LoadOlympiadMyRanking {
+            client_id: 4,
+            char_id: ana,
+            class_id: 88,
+        })
+        .unwrap();
+    match recv(&event_rx) {
+        DbEvent::OlympiadMyRankingLoaded {
+            client_id,
+            current,
+            previous,
+            hero,
+        } => {
+            assert_eq!(client_id, 4);
+            assert_eq!(current, (1, 5, 1, 2, 70));
+            assert_eq!(previous, (2, 5, 1, 2, 30));
+            assert_eq!(hero, (1, 0));
+        }
+        _ => panic!("expected OlympiadMyRankingLoaded"),
+    }
+
+    // Ana's pets: one evolved above level 39, one not evolved, one at 39.
+    let conn = commons::db::connect(&url, 1).await.unwrap();
+    for (collar, level, evolved) in [
+        (0x7100_0001, 45, true),
+        (0x7100_0002, 60, false),
+        (0x7100_0003, 39, true),
+    ] {
+        models::entity::items::Model {
+            owner_id: Some(ana),
+            object_id: collar,
+            item_id: Some(93_000),
+            count: 1,
+            enchant_level: Some(0),
+            loc: Some("INVENTORY".into()),
+            loc_data: Some(0),
+            time_of_use: None,
+            custom_type1: Some(0),
+            custom_type2: Some(0),
+            mana_left: -1,
+            time: -1,
+        }
+        .into_active_model()
+        .insert(&conn)
+        .await
+        .unwrap();
+        models::entity::pets::Model {
+            item_obj_id: collar,
+            name: Some("Swift Kitty".into()),
+            level,
+            cur_hp: None,
+            cur_mp: None,
+            exp: Some(i64::from(level) * 1000),
+            sp: Some(0),
+            fed: Some(0),
+            owner_id: ana,
+            restore: "false".into(),
+        }
+        .into_active_model()
+        .insert(&conn)
+        .await
+        .unwrap();
+        if evolved {
+            models::entity::pet_evolves::Model {
+                item_obj_id: i64::from(collar),
+                index: 2,
+                level: 1,
+            }
+            .into_active_model()
+            .insert(&conn)
+            .await
+            .unwrap();
+        }
+    }
+
+    cmd_tx
+        .send(DbCommand::LoadCharacterRanking {
+            since: commons::util::now_millis() - 60_000,
+        })
+        .unwrap();
+    let DbEvent::CharacterRankingLoaded { lists } = recv(&event_rx) else {
+        panic!("expected CharacterRankingLoaded");
+    };
+    let oly: Vec<(i32, i32, i32, i32)> = lists
+        .olympiad
+        .iter()
+        .map(|r| (r.char_id, r.points, r.class_id, r.hero_count))
+        .collect();
+    assert_eq!(oly, vec![(ana, 70, 88, 1), (bo, 50, 88, 1)]);
+    // Only the crowned hero, with last cycle's record.
+    let heroes: Vec<(&str, bool, i32, i32)> = lists
+        .heroes
+        .iter()
+        .map(|h| (h.name.as_str(), h.male, h.points, h.won))
+        .collect();
+    assert_eq!(heroes, vec![("Bo", true, 50, 7)]);
+    let pets: Vec<(i32, i32, i32, Option<&str>)> = lists
+        .pets
+        .iter()
+        .map(|p| (p.item_obj_id, p.item_id, p.owner_id, p.name.as_deref()))
+        .collect();
+    assert_eq!(pets, vec![(0x7100_0001, 93_000, ana, Some("Swift Kitty"))]);
+
+    conn.close().await.unwrap();
     cmd_tx.send(DbCommand::Shutdown).unwrap();
     tokio::task::spawn_blocking(move || handle.join())
         .await

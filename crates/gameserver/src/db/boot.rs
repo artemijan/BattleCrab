@@ -19,6 +19,7 @@ use super::load_forts;
 use super::load_global_variables;
 use super::load_grandboss_data;
 use super::load_ground_items;
+use super::load_hero_counts;
 use super::load_hero_diary;
 use super::load_heroes;
 use super::load_hired_siege_guards;
@@ -233,9 +234,11 @@ pub(crate) async fn send_boot_events(
     // `Olympiad.load` — the period/cycle row + every noble's record.
     let _ = event_tx.send(load_olympiad(db).await);
 
-    // `Hero.init` — the currently-crowned heroes (`played = 1`) + their diaries.
+    // `Hero.init` — the currently-crowned heroes (`played = 1`), every hero's
+    // count, and the diaries.
     let _ = event_tx.send(DbEvent::HeroesLoaded {
         heroes: load_heroes(db).await,
+        counts: load_hero_counts(db).await,
         diary: load_hero_diary(db).await,
     });
 

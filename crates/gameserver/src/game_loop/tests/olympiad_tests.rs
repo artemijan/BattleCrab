@@ -783,6 +783,7 @@ fn heroes_persist_and_apply_on_login() {
             // crown carries hero status across a login.
             claimed: true,
         }],
+        vec![(100, 2)],
         vec![],
     );
     assert!(world.olympiad.is_hero(100), "loaded into the crown");

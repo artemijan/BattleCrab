@@ -400,8 +400,18 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         DbEvent::BirthdaysLoaded { rows } => {
             crate::game_loop::upkeep::birthday::apply_loaded(world, rows);
         }
-        DbEvent::CharacterRankingLoaded { rows, pvp, clans } => {
-            crate::game_loop::upkeep::ranking::on_loaded(world, rows, pvp, clans);
+        DbEvent::CharacterRankingLoaded { lists } => {
+            crate::game_loop::upkeep::ranking::on_loaded(world, *lists);
+        }
+        DbEvent::OlympiadMyRankingLoaded {
+            client_id,
+            current,
+            previous,
+            hero,
+        } => {
+            crate::game_loop::upkeep::ranking::on_olympiad_my_ranking_loaded(
+                world, client_id, current, previous, hero,
+            );
         }
         DbEvent::RankingHistoryLoaded {
             client_id,
@@ -436,8 +446,12 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             // weekly-refresh schedules now the persisted state is in place.
             crate::game_loop::olympiad::schedule_at_boot(world);
         }
-        DbEvent::HeroesLoaded { heroes, diary } => {
-            crate::game_loop::olympiad::apply_heroes_loaded(world, heroes, diary);
+        DbEvent::HeroesLoaded {
+            heroes,
+            counts,
+            diary,
+        } => {
+            crate::game_loop::olympiad::apply_heroes_loaded(world, heroes, counts, diary);
         }
         // `BuyListData.load`'s restore loop and both its guards: a row whose
         // list or product the datapack no longer declares is warned about and

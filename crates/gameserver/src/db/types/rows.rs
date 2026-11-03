@@ -351,6 +351,76 @@ pub struct PvpRankRow {
     pub race_rank: i32,
 }
 
+/// One noble of `RankManager`'s olympiad ranking, by this cycle's points.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct OlyRankRow {
+    pub char_id: i32,
+    pub name: String,
+    pub clan_id: i32,
+    pub level: i32,
+    /// `characters.base_class`.
+    pub class_id: i32,
+    pub won: i32,
+    pub lost: i32,
+    pub drawn: i32,
+    pub points: i32,
+    /// The `heroes` row's `count` and `legend_count`, 0 for a noble never
+    /// a hero.
+    pub hero_count: i32,
+    pub legend_count: i32,
+}
+
+/// One hero of `RankManager`'s hero list, with the last cycle's record.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct HeroRankRow {
+    pub name: String,
+    pub clan_id: i32,
+    pub race: i32,
+    pub male: bool,
+    pub base_class: i32,
+    pub level: i32,
+    pub legend_count: i32,
+    pub won: i32,
+    pub lost: i32,
+    pub drawn: i32,
+    pub points: i32,
+}
+
+/// One pet of `RankManager`'s pet ranking, by pet exp.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PetRankRow {
+    /// The collar's object id.
+    pub item_obj_id: i32,
+    /// The collar's item id.
+    pub item_id: i32,
+    /// `pets.name`, `None` when unset.
+    pub name: Option<String>,
+    pub level: i32,
+    pub owner_id: i32,
+    pub owner_name: String,
+    pub owner_race: i32,
+    pub owner_level: i32,
+    pub clan_id: i32,
+}
+
+/// Every list `RankManager.update` reads, best first.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RankingRows {
+    /// By exp.
+    pub chars: Vec<CharRankRow>,
+    /// The same characters by total kills.
+    pub pvp: Vec<PvpRankRow>,
+    pub clans: Vec<ClanRankRow>,
+    pub olympiad: Vec<OlyRankRow>,
+    pub heroes: Vec<HeroRankRow>,
+    pub pets: Vec<PetRankRow>,
+}
+
+/// The ranks `ExOlympiadMyRankingInfo` reads for one noble:
+/// `(place, won, lost, drawn, points)` in its base class's first 500, all 0
+/// when absent.
+pub type OlyPlace = (i32, i32, i32, i32, i32);
+
 /// One clan of `RankManager`'s clan ranking, by clan exp.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ClanRankRow {

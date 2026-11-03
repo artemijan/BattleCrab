@@ -244,7 +244,9 @@ pub use random_craft::{
     ex_craft_random_lock_slot, ex_craft_random_make, ex_craft_random_refresh,
 };
 pub use ranking::{
-    RankRequester, ex_pledge_ranking_list, ex_pledge_ranking_my_info, ex_pvp_ranking_list,
+    OlyMyRanking, OlyRankingQuery, RankRequester, ex_olympiad_hero_and_legend_info,
+    ex_olympiad_my_ranking_info, ex_olympiad_ranking_info, ex_pet_ranking_list,
+    ex_pet_ranking_my_info, ex_pledge_ranking_list, ex_pledge_ranking_my_info, ex_pvp_ranking_list,
     ex_pvp_ranking_my_info, ex_ranking_buff_zone_npc_info, ex_ranking_char_history,
     ex_ranking_char_info, ex_ranking_char_rankers,
 };

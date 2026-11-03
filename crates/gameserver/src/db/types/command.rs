@@ -785,6 +785,15 @@ pub enum DbCommand {
     LoadCharacterRanking {
         since: i64,
     },
+    /// `ExOlympiadMyRankingInfo`'s reads: the noble's place among its base
+    /// class in `olympiad_nobles` and `olympiad_nobles_eom` (by points then
+    /// wins, the first 500) and its `heroes` counts. Replies with
+    /// [`super::event::DbEvent::OlympiadMyRankingLoaded`].
+    LoadOlympiadMyRanking {
+        client_id: u32,
+        char_id: i32,
+        class_id: i32,
+    },
     /// `RankingHistory.store`: today's rank and exp for the character, and
     /// the days before `oldest_day` dropped.
     StoreRankingHistory {

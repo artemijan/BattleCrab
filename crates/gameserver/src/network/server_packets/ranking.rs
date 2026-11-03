@@ -4,7 +4,7 @@
 //! below is the current one, read back the way Java finds it.
 
 use super::{ex, opcodes};
-use crate::model::ranking::{PvpRanked, RankedChar, RankedClan};
+use crate::model::ranking::{HeroRanked, OlyRanked, PetRanked, PvpRanked, RankedChar, RankedClan};
 use commons::network::PacketWriter;
 
 /// The requester, as `ExRankingCharRankers` reads it off the player.
@@ -393,5 +393,247 @@ pub fn ex_pledge_ranking_my_info(
     w.write_i32(rank);
     w.write_i32(rank);
     w.write_i32(if clan_id.is_some() { clan_exp } else { 0 });
+    w.into_bytes()
+}
+
+/// What `ExOlympiadMyRankingInfo` writes: the date, the cycle, the noble's
+/// place this cycle and last, and its hero counts.
+#[derive(Debug, Clone, Default)]
+pub struct OlyMyRanking {
+    pub year: i32,
+    /// 1–12.
+    pub month: i32,
+    pub current_cycle: i32,
+    /// `(place, won, lost, drawn, points)`.
+    pub current: (i32, i32, i32, i32, i32),
+    pub previous: (i32, i32, i32, i32, i32),
+    pub min_matches: i32,
+    pub hero_count: i32,
+    pub legend_count: i32,
+}
+
+/// `ExOlympiadMyRankingInfo` (0xFE:0x243).
+pub fn ex_olympiad_my_ranking_info(m: &OlyMyRanking) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_OLYMPIAD_MY_RANKING_INFO);
+    let (place, won, lost, _, points) = m.current;
+    let (prev_place, prev_won, prev_lost, prev_drawn, prev_points) = m.previous;
+    w.write_i32(m.year);
+    w.write_i32(m.month);
+    // `Math.min(cycle - 1, 0)`: never above 0.
+    w.write_i32((m.current_cycle - 1).min(0));
+    for v in [place, won, lost, points] {
+        w.write_i32(v);
+    }
+    for v in [prev_place, prev_won, prev_lost, prev_drawn] {
+        w.write_i32(v);
+    }
+    w.write_i32(m.min_matches);
+    w.write_i32(prev_points);
+    w.write_i32(m.hero_count);
+    w.write_i32(m.legend_count);
+    w.write_i32(0);
+    w.into_bytes()
+}
+
+/// The client's `RequestOlympiadRankingInfo`, written back.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct OlyRankingQuery {
+    /// 0 the server, 1 a class.
+    pub tab: u8,
+    /// 0 the top, else around the requester.
+    pub kind: u8,
+    pub unk: u8,
+    pub class_id: i32,
+    pub server_id: i32,
+}
+
+/// `ExOlympiadRankingInfo` (0xFE:0x244): the server's top 100 or a class's
+/// top 50, or the nobles around the requester. With nothing ranked it ends
+/// before the count. `None` where Java throws writing it (a tab past 1, the
+/// class tab with a class Java does not know), and nothing is sent.
+pub fn ex_olympiad_ranking_info(
+    list: &[OlyRanked],
+    char_id: i32,
+    q: OlyRankingQuery,
+    min_matches: i32,
+    server_id: i32,
+) -> Option<Vec<u8>> {
+    let mut w = ex(opcodes::EX_OLYMPIAD_RANKING_INFO);
+    w.write_u8(q.tab);
+    w.write_u8(q.kind);
+    w.write_u8(q.unk);
+    w.write_i32(q.class_id);
+    w.write_i32(q.server_id);
+    w.write_i32(933);
+    w.write_i32(min_matches);
+    if list.is_empty() {
+        return Some(w.into_bytes());
+    }
+    if q.tab > 1 || (q.tab == 1 && crate::model::class_names::class_name(q.class_id).is_none()) {
+        return None;
+    }
+    let sub: Vec<(i32, &OlyRanked)> = list
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| q.tab == 0 || c.class_id == q.class_id)
+        .map(|(i, c)| (i as i32 + 1, c))
+        .collect();
+    let around_me = q.kind != 0;
+    let shown: &[(i32, &OlyRanked)] = if around_me {
+        match sub.iter().position(|(_, c)| c.char_id == char_id) {
+            Some(i) => around(&sub, i),
+            None => &[],
+        }
+    } else if q.tab == 0 {
+        &sub[..sub.len().min(100)]
+    } else {
+        &sub[..sub.len().min(50)]
+    };
+    w.write_i32(shown.len() as i32);
+    for (i, &(key, c)) in shown.iter().enumerate() {
+        w.write_sized_string(&c.name);
+        w.write_sized_string(&c.clan_name);
+        w.write_i32(if around_me { key } else { i as i32 + 1 });
+        // The previous rank: Java's counter only moves past a match, so
+        // the top lists always show 1.
+        w.write_i32(if around_me { key } else { 1 });
+        w.write_i32(min_matches);
+        w.write_i32(server_id);
+        w.write_i32(c.level);
+        w.write_i32(c.class_id);
+        w.write_i32(c.clan_level);
+        w.write_i32(c.won);
+        w.write_i32(c.lost);
+        w.write_i32(c.drawn);
+        w.write_i32(c.points);
+        w.write_i32(c.legend_count);
+        w.write_i32(c.hero_count);
+    }
+    Some(w.into_bytes())
+}
+
+/// `ExOlympiadHeroAndLegendInfo` (0xFE:0x245): the top hero after two
+/// bytes, then the count of heroes now less one, then each other hero
+/// followed by the list's count less one. Nothing past the opcode when the
+/// list is empty.
+pub fn ex_olympiad_hero_and_legend_info(
+    heroes: &[HeroRanked],
+    server_id: i32,
+    heroes_now: i32,
+) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_OLYMPIAD_HERO_AND_LEGEND_INFO);
+    let mut wrote_count = false;
+    for h in heroes {
+        if h.top {
+            w.write_u8(1);
+            w.write_u8(1);
+        } else if !wrote_count {
+            wrote_count = true;
+            w.write_i32(heroes_now - 1);
+        }
+        w.write_sized_string(&h.name);
+        w.write_sized_string(&h.clan_name);
+        w.write_i32(server_id);
+        w.write_i32(h.race);
+        w.write_i32(i32::from(h.male));
+        w.write_i32(h.base_class);
+        w.write_i32(h.level);
+        w.write_i32(h.legend_count);
+        w.write_i32(h.won);
+        w.write_i32(h.lost);
+        w.write_i32(h.drawn);
+        w.write_i32(h.points);
+        w.write_i32(h.clan_level);
+        if !h.top {
+            w.write_i32(heroes.len() as i32 - 1);
+        }
+    }
+    w.into_bytes()
+}
+
+/// `ExPetRankingList` (0xFE:0x290): a tab of the pet ranking. `tab`: 0
+/// all, 1 the pet type `kind`, 3 the requester's clan. `season` 0 is the
+/// top (150, or 100 for a type), else "around the requester", which never
+/// finds them: Java's pet rows carry no character id. The class tab writes
+/// no count; `None` where Java throws (the friends tab, a tab past 4) and
+/// nothing is sent.
+pub fn ex_pet_ranking_list(
+    list: &[PetRanked],
+    clan_name: Option<&str>,
+    season: u8,
+    tab: u8,
+    kind: u8,
+    pet_item_obj_id: i32,
+) -> Option<Vec<u8>> {
+    let mut w = ex(opcodes::EX_PET_RANKING_LIST);
+    w.write_u8(season);
+    w.write_u8(tab);
+    w.write_i16(i16::from(kind));
+    w.write_i32(pet_item_obj_id);
+    if list.is_empty() {
+        w.write_i32(0);
+        return Some(w.into_bytes());
+    }
+    let sub: Vec<&PetRanked> = match tab {
+        0 => list.iter().collect(),
+        1 => list
+            .iter()
+            .filter(|p| p.pet_type == i32::from(kind))
+            .collect(),
+        2 => return Some(w.into_bytes()),
+        3 => match clan_name {
+            Some(n) => list.iter().filter(|p| p.clan_name == n).collect(),
+            None => Vec::new(),
+        },
+        _ => return None,
+    };
+    let shown: &[&PetRanked] = match tab {
+        3 => &sub,
+        _ if season != 0 => &[],
+        0 => &sub[..sub.len().min(150)],
+        _ => &sub[..sub.len().min(100)],
+    };
+    w.write_i32(shown.len() as i32);
+    for (i, p) in shown.iter().enumerate() {
+        w.write_sized_string(&p.name);
+        w.write_sized_string(&p.owner_name);
+        w.write_sized_string(&p.clan_name);
+        w.write_i32(1_000_000 + p.npc_id);
+        w.write_i16(p.pet_type as i16);
+        w.write_i16(p.level as i16);
+        w.write_i16(p.owner_race as i16);
+        w.write_i16(p.owner_level as i16);
+        w.write_i32(i as i32 + 1);
+        // The snapshot row, the same one.
+        w.write_i32(i as i32 + 1);
+    }
+    Some(w.into_bytes())
+}
+
+/// `ExPetRankingMyInfo` (0xFE:0x28F): the pet's server rank (twice) and,
+/// for a positive id, its place among the pets of `my_type` (twice), the
+/// type the requester's evolve of that collar gives.
+pub fn ex_pet_ranking_my_info(list: &[PetRanked], pet_id: i32, my_type: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_PET_RANKING_MY_INFO);
+    w.write_i32(pet_id);
+    w.write_i16(1);
+    w.write_i32(-1);
+    w.write_i32(0);
+    let rank = list
+        .iter()
+        .position(|p| p.item_obj_id == pet_id)
+        .map_or(0, |i| i as i32 + 1);
+    w.write_i32(rank);
+    w.write_i32(rank);
+    let type_rank = if pet_id > 0 {
+        list.iter()
+            .filter(|p| p.pet_type == my_type)
+            .position(|p| p.item_obj_id == pet_id)
+            .map_or(0, |i| i as i32 + 1)
+    } else {
+        0
+    };
+    w.write_i32(type_rank);
+    w.write_i32(type_rank);
     w.into_bytes()
 }
