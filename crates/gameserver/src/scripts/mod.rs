@@ -71,6 +71,7 @@ pub mod training_zone;
 mod tunatun;
 pub mod tvt;
 pub mod wyvern_manager;
+pub(crate) mod yand;
 
 use std::sync::Arc;
 
@@ -119,6 +120,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(elroki_teleporters::ElrokiTeleporters),
         Arc::new(pagan_teleporters::PaganTeleporters),
         Arc::new(tunatun::Tunatun),
+        Arc::new(yand::Yand),
         Arc::new(town_gatekeepers::TownGatekeepers),
         // ai/areas — slice 2: the small combat scripts.
         Arc::new(cave_maiden::CaveMaiden),

@@ -743,6 +743,16 @@ pub enum DbCommand {
     /// rows an operator (or a web shop) writes straight into the table are the
     /// whole interface — the game server only ever reads and deletes them.
     LoadCustomMail,
+    /// `PurgeRankingManager.restoreByCategories` for categories 1–9: the
+    /// `character_purge` rows ranked by `points + keys * 1000000`, best
+    /// first. Replies with [`super::event::DbEvent::PurgeRankingLoaded`].
+    LoadPurgeRanking,
+    /// One character's `character_purge` row of a category (the weekly
+    /// purge reward's `DELETE_SUBJUGATION`).
+    DeletePurgeRow {
+        char_id: i32,
+        category: i32,
+    },
     /// `TaskBirthday`'s query: every character whose `create_date` ends in one
     /// of these `MM-DD` day keys, with the year that day belongs to (the task
     /// catches up a day at a time, so a run can carry several). Replies with

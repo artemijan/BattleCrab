@@ -303,6 +303,7 @@ pub const EX_COLLECTION_REGISTER: u16 = 0x1E3;
 pub const EX_COLLECTION_RECEIVE_REWARD: u16 = 0x1E4;
 /// The purge window.
 pub const EX_SUBJUGATION_LIST: u16 = 0x1F1;
+pub const EX_SUBJUGATION_RANKING: u16 = 0x1F2;
 pub const EX_SUBJUGATION_GACHA_UI: u16 = 0x1F3;
 pub const EX_SUBJUGATION_GACHA: u16 = 0x1F4;
 /// IN_GAME telemetry and anti-bot reports Essence registers with a `null`

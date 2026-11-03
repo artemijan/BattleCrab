@@ -1056,6 +1056,9 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_SUBJUGATION_LIST => {
             crate::game_loop::character::subjugation::handle_list(world, client_id)
         }
+        exop::EX_SUBJUGATION_RANKING => {
+            crate::game_loop::upkeep::purge_ranking::handle_ranking(world, client_id, ex_body)
+        }
         exop::EX_SUBJUGATION_GACHA_UI => {
             crate::game_loop::character::subjugation::handle_gacha_ui(world, client_id, ex_body)
         }

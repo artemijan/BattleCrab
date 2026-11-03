@@ -27,6 +27,27 @@ pub fn ex_subjugation_list(rows: &[(i32, i32, i32, i32)]) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `ExSubjugationRanking` (0xFE:0x2AD): the top five as `(name, points)`,
+/// each with its rank, then the category and the player's points and rank.
+pub fn ex_subjugation_ranking(
+    top: &[(String, i32)],
+    category: i32,
+    points: i32,
+    rank: i32,
+) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_SUBJUGATION_RANKING);
+    w.write_i32(top.len() as i32);
+    for (i, (name, points)) in top.iter().enumerate() {
+        w.write_sized_string(name);
+        w.write_i32(*points);
+        w.write_i32(i as i32 + 1);
+    }
+    w.write_i32(category);
+    w.write_i32(points);
+    w.write_i32(rank);
+    w.into_bytes()
+}
+
 /// `ExSubjugationGachaUI` (0xFE:0x2AE): the keys held and the gacha's rates,
 /// times 100. `rates` is `None` for a category with no gacha.
 pub fn ex_subjugation_gacha_ui(category: i32, keys: i32, rates: Option<&[(i32, f64)]>) -> Vec<u8> {

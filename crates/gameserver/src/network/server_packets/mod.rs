@@ -230,7 +230,8 @@ pub use status::{
     ex_item_score, relation_changed, status_update, status_update_type, status_update_visible,
 };
 pub use subjugation::{
-    ex_subjugation_gacha, ex_subjugation_gacha_ui, ex_subjugation_list, ex_subjugation_sidebar,
+    ex_subjugation_gacha, ex_subjugation_gacha_ui, ex_subjugation_list, ex_subjugation_ranking,
+    ex_subjugation_sidebar,
 };
 pub use system_message::{
     S1_3_MESSAGE_ID, SmParam, confirm_dlg, confirm_dlg_text, confirm_dlg_with, obtained_item_sm,

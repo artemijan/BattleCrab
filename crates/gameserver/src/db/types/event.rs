@@ -76,6 +76,11 @@ pub enum DbEvent {
     /// from the same row rather than from a second lookup — Java reads it back
     /// out of `CharInfoTable`, which is that table's own index.
     BirthdaysLoaded { rows: Vec<BirthdayMatch> },
+    /// The reply to [`super::command::DbCommand::LoadPurgeRanking`]: per
+    /// category, `(charId, total)` best first.
+    PurgeRankingLoaded {
+        by_category: Vec<(i32, Vec<(i32, i32)>)>,
+    },
     /// The Monster Race history + current lane bets (Java `MonsterRace
     /// .loadHistory`/`loadBets`), pushed unprompted at boot.
     MdtLoaded {

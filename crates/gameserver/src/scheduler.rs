@@ -807,6 +807,9 @@ pub enum ScheduledTask {
     /// reset + the vitality daily/weekly refill (G33). Reschedules itself 24 h
     /// out.
     DailyReset,
+    /// Java `PurgeRankingManager.updateRankingFromDB`, every 5 minutes on the
+    /// 5-minute mark: the Sunday purge rewards, then the ranking's reload.
+    PurgeRankingUpdate,
     /// Java `BotReportTable.ResetPointTask` — every reporter's daily budget
     /// back to 7, at `BotReportPointsResetHour`. Separate from `DailyReset`:
     /// Java schedules it on its own clock (00:00 here, not 06:30).

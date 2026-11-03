@@ -183,3 +183,187 @@ fn the_store_writes_the_points_before_filling_in_the_remaining_keys() {
     crate::game_loop::net::store_player_now(&mut world, PLAYER);
     assert_eq!(holder(&world, 2).unwrap().points(), 300);
 }
+
+// ---------------------------------------------------------------------------
+// The ranking and the Sunday rewards
+// ---------------------------------------------------------------------------
+
+use crate::game_loop::upkeep::purge_ranking;
+
+/// 2026-11-01 at noon, a Sunday.
+const SUNDAY_NOON: i64 = 20_758 * 86_400_000 + 12 * 3_600_000;
+
+fn ranked_world() -> (World, UnboundedReceiver<bytes::Bytes>, db::CmdRx) {
+    let (mut world, _, db_rx, _) = test_world();
+    world.data = dist::game_data_owned();
+    world.id_pool = 0x2000_0000..0x2000_1000;
+    let rx = ingame_player(&mut world, 1, PLAYER, 78000, 148000, -3500);
+    for (name, id) in [("alpha", 5001), ("beta", 5002), ("gamma", 5003)] {
+        world.char_ids_by_name.insert(name.into(), id);
+    }
+    // Category 2: three others around the player; category 5: the player.
+    purge_ranking::on_loaded(
+        &mut world,
+        vec![
+            (
+                2,
+                vec![
+                    (5001, 4_000_000),
+                    (PLAYER, 2_500_000),
+                    (5002, 2_000_000),
+                    (5003, 10),
+                ],
+            ),
+            (5, vec![(PLAYER, 300)]),
+        ],
+    );
+    (world, rx, db_rx)
+}
+
+#[test]
+fn the_ranking_lists_the_top_and_the_player() {
+    let (mut world, mut rx, _db) = ranked_world();
+    drain(&mut rx);
+    purge_ranking::handle_ranking(&mut world, 1, &2i32.to_le_bytes());
+    let pkt = find_ex_opcode(&mut rx, opcodes::EX_SUBJUGATION_RANKING).expect("ranking");
+    let mut expected = vec![0xFE];
+    expected.extend(opcodes::EX_SUBJUGATION_RANKING.to_le_bytes());
+    expected.extend(4i32.to_le_bytes());
+    for (rank, (name, points)) in [
+        ("alpha", 4_000_000i32),
+        ("P4001", 2_500_000),
+        ("beta", 2_000_000),
+        ("gamma", 10),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        expected.extend((name.len() as i16).to_le_bytes());
+        expected.extend(name.encode_utf16().flat_map(u16::to_le_bytes));
+        expected.extend(points.to_le_bytes());
+        expected.extend((rank as i32 + 1).to_le_bytes());
+    }
+    expected.extend(2i32.to_le_bytes());
+    expected.extend(2_500_000i32.to_le_bytes());
+    expected.extend(2i32.to_le_bytes());
+    assert_eq!(pkt, expected);
+
+    assert_eq!(purge_ranking::player_rating(&world, 3, PLAYER), (0, 0));
+}
+
+#[test]
+fn sunday_mails_the_top_five_and_clears_the_online_winner() {
+    let (mut world, mut rx, mut db_rx) = ranked_world();
+    set_holder(&mut world, 2, 500, 2, 30);
+    set_holder(&mut world, 5, 300, 0, 40);
+    drain(&mut rx);
+    drain_db(&mut db_rx);
+    purge_ranking::update(&mut world, SUNDAY_NOON);
+
+    let mut mails: Vec<(i32, i64)> = world
+        .mail
+        .messages
+        .values()
+        .filter(|m| m.mail_type == crate::model::mail::MailType::PurgeReward)
+        .map(|m| {
+            let attached = world.mail.attachments.get(&m.id).unwrap();
+            let item = &attached.items()[0];
+            (m.receiver_id, item.count)
+        })
+        .collect();
+    mails.sort_unstable();
+    assert_eq!(
+        mails,
+        [
+            (PLAYER, 4), // second in category 2
+            (PLAYER, 5), // first in category 5
+            (5001, 5),
+            (5002, 3),
+            (5003, 2)
+        ]
+    );
+    assert!(
+        world
+            .objects
+            .get_component::<PurgePoints>(&PLAYER)
+            .unwrap()
+            .0
+            .is_empty(),
+        "every category goes"
+    );
+    let sidebar = find_ex_opcode(&mut rx, opcodes::EX_SUBJUGATION_SIDEBAR).expect("sidebar");
+    assert_eq!(&sidebar[3..15], &[0; 12]);
+    let commands = drain_db(&mut db_rx);
+    let deleted = commands
+        .iter()
+        .filter(|c| matches!(c, db::DbCommand::DeletePurgeRow { .. }))
+        .count();
+    assert_eq!(deleted, 5);
+    assert!(matches!(
+        commands.last(),
+        Some(db::DbCommand::LoadPurgeRanking)
+    ));
+    assert!(world.purge_ranking.is_empty(), "until the reload lands");
+
+    // Within the week: nothing more, whatever the ranking.
+    purge_ranking::on_loaded(&mut world, vec![(2, vec![(5001, 10)])]);
+    purge_ranking::update(&mut world, SUNDAY_NOON + 3_600_000);
+    let count = world
+        .mail
+        .messages
+        .values()
+        .filter(|m| m.mail_type == crate::model::mail::MailType::PurgeReward)
+        .count();
+    assert_eq!(count, 5);
+}
+
+#[test]
+fn other_days_mail_nobody() {
+    let (mut world, _rx, _db) = ranked_world();
+    purge_ranking::update(&mut world, SUNDAY_NOON + 86_400_000);
+    assert!(world.mail.messages.is_empty());
+    assert!(!world.global_vars.contains_key("PURGE_REWARD_TIME"));
+}
+
+// ---------------------------------------------------------------------------
+// Yand
+// ---------------------------------------------------------------------------
+
+#[test]
+fn yand_lets_a_character_in_free_once() {
+    let (mut world, mut rx) = purge_world();
+    const YAND_OID: i32 = 0x6000_0001;
+    add_test_npc(
+        &mut world, YAND_OID, 34327, "Folk", 70, 78000, 148000, -3500,
+    );
+    let bypass = bypass_body(&format!("npc_{YAND_OID}_Script Yand GoToInsideMorgos"));
+    handle_request_bypass_to_server(&mut world, 1, &bypass);
+    assert_eq!(
+        crate::game_loop::helpers::player_var_int(&world, PLAYER, "MORGOS_MILITARY_FREE", 1),
+        0
+    );
+    let (x, y, _) = crate::game_loop::space::position::pos_of(&world, PLAYER).unwrap();
+    assert_eq!((x, y), (146915, -82589));
+
+    // The daily reset clears the account's variable, not the character's.
+    crate::scripts::yand::on_daily_reset(&mut world);
+    // A Yand where the player now stands.
+    add_test_npc(
+        &mut world,
+        YAND_OID + 1,
+        34327,
+        "Folk",
+        70,
+        146915,
+        -82589,
+        -5128,
+    );
+    let bypass = bypass_body(&format!(
+        "npc_{}_Script Yand GoToInsideMorgos",
+        YAND_OID + 1
+    ));
+    drain(&mut rx);
+    handle_request_bypass_to_server(&mut world, 1, &bypass);
+    let html = served_html(&mut rx).expect("html");
+    assert!(html.contains("Scroll of Escape: Morgos"), "{html}");
+}

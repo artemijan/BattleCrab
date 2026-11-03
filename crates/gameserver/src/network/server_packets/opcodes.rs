@@ -452,5 +452,6 @@ pub const EX_COLLECTION_ACTIVE_EVENT: i16 = 0x29C;
 /// The purge window.
 pub const EX_SUBJUGATION_SIDEBAR: i16 = 0x2AB;
 pub const EX_SUBJUGATION_LIST: i16 = 0x2AC;
+pub const EX_SUBJUGATION_RANKING: i16 = 0x2AD;
 pub const EX_SUBJUGATION_GACHA_UI: i16 = 0x2AE;
 pub const EX_SUBJUGATION_GACHA: i16 = 0x2AF;

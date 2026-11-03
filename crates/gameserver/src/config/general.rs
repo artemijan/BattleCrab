@@ -349,6 +349,10 @@ pub struct GeneralConfig {
     /// `AltBirthdayMailText` — its body, with Java's two substitutions:
     /// `$c1` is the character's name and `$s1` its age in years.
     pub alt_birthday_mail_text: String,
+    /// `SubjugationTopicHeader` — the weekly purge reward mail's subject.
+    pub subjugation_topic_header: String,
+    /// `SubjugationTopicBody` — its body.
+    pub subjugation_topic_body: String,
     /// `CorrectPrices` (dist **True**) — never let a shop sell below the
     /// item's own sell value. Java applies it in **two** loaders: `BuyListData`
     /// floors an npc-served product's price at `referencePrice / 2`, and
@@ -785,6 +789,11 @@ impl GeneralConfig {
             alt_birthday_mail_text: p.get_string(
                 "AltBirthdayMailText",
                 "Hello Adventurer!! Seeing as you're one year older now, I thought I would send you some birthday cheer :) Please find your birthday pack attached. May these gifts bring you joy and happiness on this very special day.\n\nSincerely, Alegria",
+            ),
+            subjugation_topic_header: p.get_string("SubjugationTopicHeader", "Purge reward"),
+            subjugation_topic_body: p.get_string(
+                "SubjugationTopicBody",
+                "Reward for being in the top of the best players in clearing the lands of Aden",
             ),
             correct_prices: p.get_bool("CorrectPrices", true),
             // Java's code defaults are `true` for these three.

@@ -497,6 +497,36 @@ pub(super) async fn store_collection_favorites(
     );
 }
 
+pub(super) async fn load_purge_ranking(db: &DatabaseConnection, event_tx: &EventTx) {
+    let rows = entity::character_purge::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default();
+    let by_category = (1..=9)
+        .map(|category| {
+            let mut ranked: Vec<(i32, i32)> = rows
+                .iter()
+                .filter(|r| r.category == category)
+                .map(|r| (r.char_id, r.points + r.keys * 1_000_000))
+                .collect();
+            // `ORDER BY total DESC`; the character id breaks ties.
+            ranked.sort_by_key(|&(char_id, total)| (std::cmp::Reverse(total), char_id));
+            (category, ranked)
+        })
+        .collect();
+    let _ = event_tx.send(DbEvent::PurgeRankingLoaded { by_category });
+}
+
+pub(super) async fn delete_purge_row(db: &DatabaseConnection, char_id: i32, category: i32) {
+    warn_err(
+        entity::character_purge::Entity::delete_many()
+            .filter(entity::character_purge::Column::CharId.eq(char_id))
+            .filter(entity::character_purge::Column::Category.eq(category))
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn delete_char_var_for_all(db: &DatabaseConnection, var: String) {
     warn_err(
         entity::character_variables::Entity::delete_many()

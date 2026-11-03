@@ -56,6 +56,8 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         DbEvent::GlobalVariablesLoaded { entries } => {
             info!("GameLoop: loaded {} global variables.", entries.len());
             world.global_vars = entries.into_iter().collect();
+            // `PurgeRankingManager`'s start reads `PURGE_REWARD_TIME`.
+            crate::game_loop::upkeep::purge_ranking::start(world);
             // Re-derive upgraded castle-door HP now that the ratios are known
             // (the doors spawned before this table landed) — Java's
             // `loadDoorUpgrade` at castle load.
@@ -390,6 +392,9 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         }
         DbEvent::BirthdaysLoaded { rows } => {
             crate::game_loop::upkeep::birthday::apply_loaded(world, rows);
+        }
+        DbEvent::PurgeRankingLoaded { by_category } => {
+            crate::game_loop::upkeep::purge_ranking::on_loaded(world, by_category);
         }
         DbEvent::OlympiadLoaded {
             current_cycle,

@@ -2060,8 +2060,30 @@ These are the systems EnterWorld or the client UI assume, in order:
          keys are spent.
        - The store writes the points before its read fills in the
          remaining keys.
-     - Next (E9.9b): `PurgeRankingManager` (the ranking and the Sunday mail
-       rewards) and Yand.
+   - Done (E9.9b, 2026-11-03): the ranking, its Sunday rewards, and Yand.
+     - `PurgeRankingManager`:
+       - It reads `character_purge` back from the DB, ranked by points plus
+         keys × 1000000. Ties are broken by character id.
+       - The first update runs once the global variables land, then every
+         5 minutes from the next 5-minute mark.
+       - On a Sunday (UTC), at most once a week (`PURGE_REWARD_TIME`), each
+         category's top five get the category's item by mail (5 down to
+         1, `SubjugationTopicHeader`/`Body`) and lose their row.
+       - `RequestSubjugationRanking` sends the top five and the player's
+         rank and points.
+     - Yand (34327): the free entry into the Morgos barracks, then the
+       scroll multisell. The account variable is cleared on the daily
+       reset.
+     - Java quirks kept:
+       - The first update checks the rewards before any ranking is loaded,
+         so a Sunday start mails nobody that week.
+       - An online winner loses every category's points, not only the
+         rewarded one.
+       - A start on a 5-minute mark waits an hour.
+       - Yand marks the free entry on the character, but the reset clears
+         the account's, so the entry never comes back.
+     - Divergence: the Yand reset deletes the rows of online accounts too,
+       as the limit shop's reset does.
 10. Enchant challenge points.
 11. Henna potential.
 12. Elemental spirits, including their damage terms.
