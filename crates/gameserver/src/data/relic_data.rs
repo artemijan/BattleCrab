@@ -64,7 +64,7 @@ impl RelicGrade {
     }
 
     /// `RelicGrade.valueOf`.
-    fn parse(name: &str) -> Option<Self> {
+    pub(crate) fn parse(name: &str) -> Option<Self> {
         Some(match name {
             "NONE" => Self::None,
             "COMMON" => Self::Common,

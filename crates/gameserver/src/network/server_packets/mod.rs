@@ -228,9 +228,10 @@ pub use recipe::{
     recipe_shop_msg, recipe_shop_sell_list,
 };
 pub use relics::{
-    RELIC_EXCHANGE_MAX_POINTS, UNCONFIRMED_INDEX, ex_relics_active_info, ex_relics_collection_info,
+    RELIC_EXCHANGE_MAX_POINTS, UNCONFIRMED_INDEX, ex_relics_active_info, ex_relics_announce,
+    ex_relics_collection_complete_announce, ex_relics_collection_info, ex_relics_collection_update,
     ex_relics_exchange, ex_relics_exchange_list, ex_relics_list, ex_relics_point_info,
-    ex_relics_summon_list, relics_prob_list,
+    ex_relics_summon_list, ex_relics_summon_result, ex_relics_update_list, relics_prob_list,
 };
 pub use residence::{ex_show_castle_info, ex_show_fortress_info};
 pub use shortcut::{

@@ -467,6 +467,67 @@ pub(super) async fn store_collection(
     );
 }
 
+pub(super) async fn store_relics(
+    db: &DatabaseConnection,
+    account_name: String,
+    rows: Vec<crate::db::RelicRow>,
+) {
+    use entity::relics::{ActiveModel, Column, Entity};
+    for r in rows {
+        warn_err(
+            Entity::insert(ActiveModel {
+                account_name: Set(account_name.clone()),
+                relic_id: Set(r.relic_id),
+                relic_level: Set(r.level),
+                relic_count: Set(r.count),
+                relic_index: Set(r.index),
+                relic_summon_time: Set(r.summon_time),
+            })
+            .on_conflict(
+                OnConflict::columns([Column::AccountName, Column::RelicId, Column::RelicIndex])
+                    .update_columns([
+                        Column::RelicLevel,
+                        Column::RelicCount,
+                        Column::RelicSummonTime,
+                    ])
+                    .to_owned(),
+            )
+            .exec(db)
+            .await,
+        );
+    }
+}
+
+pub(super) async fn store_relic_collections(
+    db: &DatabaseConnection,
+    account_name: String,
+    rows: Vec<crate::db::RelicCollectionRow>,
+) {
+    use entity::relic_collections::{ActiveModel, Column, Entity};
+    for r in rows {
+        warn_err(
+            Entity::insert(ActiveModel {
+                account_name: Set(account_name.clone()),
+                relic_id: Set(r.relic_id),
+                relic_level: Set(r.level),
+                relic_collection_id: Set(r.collection_id),
+                index: Set(r.index),
+            })
+            .on_conflict(
+                OnConflict::columns([
+                    Column::AccountName,
+                    Column::RelicCollectionId,
+                    Column::Index,
+                ])
+                .update_columns([Column::RelicId, Column::RelicLevel])
+                .to_owned(),
+            )
+            .exec(db)
+            .await,
+        );
+    }
+}
+
 pub(super) async fn store_collection_favorites(
     db: &DatabaseConnection,
     account_name: String,

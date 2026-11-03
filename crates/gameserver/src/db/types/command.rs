@@ -682,6 +682,18 @@ pub enum DbCommand {
         collection_id: i32,
         index: i32,
     },
+    /// `Player.storeRelics`: `REPLACE INTO relics` for each of the
+    /// account's relics.
+    StoreRelics {
+        account_name: String,
+        rows: Vec<crate::db::RelicRow>,
+    },
+    /// `Player.storeRelicCollections`: `REPLACE INTO relic_collections` for
+    /// each registered relic.
+    StoreRelicCollections {
+        account_name: String,
+        rows: Vec<crate::db::RelicCollectionRow>,
+    },
     /// Rewrite the account's `collection_favorites` (Java
     /// `storeCollectionFavorites`: delete all, then insert each).
     StoreCollectionFavorites {

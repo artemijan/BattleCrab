@@ -2362,6 +2362,36 @@ fortress, in that order:
          the port's keeps them, as it keeps the other unstored skills.
        - The relics of a grade come in id order where Java's hash set has
          none, and the active summon categories in file order.
+   - Done (E10.1b, 2026-11-03): summoning.
+     - `RelicCouponData.xml` loads with the system on: 346 of its
+       353 coupons.
+     - The window summons by coupon and by category, and the bag coupon
+       handler summons. Each relic counts up or joins at level 0, registers
+       in the collections that want it at its level, and gives its family
+       skill. A completed collection is announced and applies its option.
+     - The window's summons store the relics. The logout and the shutdown
+       store the relics and the collections.
+     - The summon request lasts until the window closes; it counts as an
+       open request for Sayune.
+     - The coupon chances in `RelicsProbList`.
+     - Java quirks kept:
+       - Four nested-`chanceGroups` coupons do not load. A chance-roll
+         coupon's chances are empty.
+       - A grade coupon takes a grade when a roll of 100 beats its chance.
+       - The "registered" check compares the relic id with collection ids,
+         so a relic whose id names one of its collections skips the
+         collection update from its second summon on.
+       - Only the last collection wanting the relic is checked for
+         completion.
+       - The bag coupon neither stores nor lists, and checks a limit of 100
+         whatever `RelicUnconfirmedListLimit` says.
+       - The announce is off with `RelicAnnounceOnlyABGrade` on (the Java
+         default; the dist sets it off).
+     - Not kept:
+       - A chance-roll coupon loops forever in Java, and a grade with no
+         relic throws; the port ends the summon with the coupon spent.
+       - The announce always names the player; there is no "announce
+         disabled" client setting.
 2. Aden laboratory.
 3. Random craft.
 4. Achievement box.

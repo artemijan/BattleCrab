@@ -66,6 +66,9 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
     crate::game_loop::items::item_mana::on_player_leave_world(world, player_object_id);
     // `CharSummonTable.storeGuardians`, before the variables are stored.
     crate::game_loop::skills::guardian::store_guardians(world, player_object_id);
+    // `Player.deleteMe`: the relics and the relic collections, which no
+    // autosave stores.
+    crate::game_loop::character::relics::store(world, player_object_id);
     // Gather everything persistence needs before despawn — components drop
     // with the entity (PLAN_ECS_STAGE2 §7 risk 3).
     if let Some(save) = build_save_data(world, player_object_id) {
@@ -494,6 +497,8 @@ pub(crate) fn save_all_players(world: &mut World) {
     let count = ids.len();
     for oid in ids {
         store_player_now(world, oid);
+        // The shutdown's `deleteMe`.
+        crate::game_loop::character::relics::store(world, oid);
     }
     if count > 0 {
         info!("GameLoop: saved {count} online player(s) on shutdown.");

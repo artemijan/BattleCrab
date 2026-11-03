@@ -144,3 +144,62 @@ pub fn relics_prob_list(kind: i32, value: i32, relics: &[(i32, i64)]) -> Vec<u8>
     }
     w.into_bytes()
 }
+
+/// `ExRelicsUpdateList` of `size` copies of one relic.
+pub fn ex_relics_update_list(size: i32, relic_id: i32, level: i32, count: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_RELICS_UPDATE_LIST);
+    w.write_i32(size);
+    for _ in 0..size {
+        w.write_i32(relic_id);
+        w.write_i32(level);
+        w.write_i32(count);
+    }
+    w.into_bytes()
+}
+
+/// `ExRelicsAnnounce`: who summoned which relic.
+pub fn ex_relics_announce(name: &str, relic_id: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_RELICS_ANNOUNCE);
+    w.write_sized_string(name);
+    w.write_i32(relic_id);
+    w.into_bytes()
+}
+
+/// `ExRelicsSummonResult`: the coupon item id or the category id, and the
+/// relics. Java writes nothing, not even the id, for no relics.
+pub fn ex_relics_summon_result(source_id: i32, relics: &[i32]) -> Option<Vec<u8>> {
+    if relics.is_empty() {
+        return None;
+    }
+    let mut w = ex(opcodes::EX_RELICS_SUMMON_RESULT);
+    w.write_u8(1);
+    w.write_i32(source_id);
+    w.write_i32(relics.len() as i32);
+    for &id in relics {
+        w.write_i32(id);
+    }
+    Some(w.into_bytes())
+}
+
+/// `ExRelicsCollectionUpdate`: the opcode alone, or one collection the
+/// relic completed: `(collection id, complete, relic id, relic level)`.
+pub fn ex_relics_collection_update(completed: Option<(i32, bool, i32, i32)>) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_RELICS_COLLECTION_UPDATE);
+    if let Some((collection_id, complete, relic_id, relic_level)) = completed {
+        w.write_i32(1);
+        w.write_i32(collection_id);
+        w.write_u8(complete as u8);
+        w.write_i32(1);
+        w.write_i32(1);
+        w.write_i32(relic_id);
+        w.write_i32(relic_level);
+    }
+    w.into_bytes()
+}
+
+/// `ExRelicsCollectionCompleteAnnounce`.
+pub fn ex_relics_collection_complete_announce(collection_id: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_RELICS_COLLECTION_COMPLETE_ANNOUNCE);
+    w.write_i32(collection_id);
+    w.into_bytes()
+}

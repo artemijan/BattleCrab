@@ -760,6 +760,15 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_RELICS_PROB_LIST => {
             crate::game_loop::character::relics::handle_prob_list(world, client_id, ex_body);
         }
+        exop::EX_RELICS_SUMMON => {
+            crate::game_loop::character::relics::handle_summon(world, client_id, ex_body);
+        }
+        exop::EX_RELICS_ID_SUMMON => {
+            crate::game_loop::character::relics::handle_id_summon(world, client_id, ex_body);
+        }
+        exop::EX_RELICS_SUMMON_CLOSE_UI => {
+            crate::game_loop::character::relics::handle_summon_close_ui(world, client_id);
+        }
         // The world exchange window (IN_GAME).
         exop::EX_WORLD_EXCHANGE_ITEM_LIST => {
             crate::game_loop::commerce::world_exchange::handle_item_list(world, client_id, ex_body);

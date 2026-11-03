@@ -47,6 +47,11 @@ pub struct PlayerRelics {
     pub collections: Vec<crate::db::RelicCollectionRow>,
 }
 
+/// Java `RelicSummonRequest`: from a relic summon until
+/// `RequestRelicsSummonCloseUI`, with no timeout.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct RelicSummonRequest;
+
 /// `PlayerPurgeHolder`: one purge category's points toward the next key, the
 /// keys held, and the keys the category can still give.
 ///

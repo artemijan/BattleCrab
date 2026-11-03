@@ -1171,6 +1171,16 @@ impl World {
         self.rng.borrow_mut().random_range(0..bound.max(1))
     }
 
+    /// Java `Rnd.get(long)`, for bounds past `i32`. A forced value `v` reads
+    /// as `v` itself.
+    pub fn roll_i64(&self, bound: i64) -> i64 {
+        #[cfg(test)]
+        if let Some(v) = self.forced_rolls.borrow_mut().pop_front() {
+            return i64::from(v);
+        }
+        self.rng.borrow_mut().random_range(0..bound.max(1))
+    }
+
     /// Java `Rnd.nextDouble()` in `[0, 1)`, quantized through `roll()` so
     /// tests can force it with the same `forced_rolls` queue (a forced value
     /// `v` reads as `v / 1_000_000`).

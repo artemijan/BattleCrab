@@ -522,6 +522,15 @@ pub mod sm_ids {
     // Resurrection by payment (E9.14).
     /// "Not enough items."
     pub const NOT_ENOUGH_ITEMS: i16 = 6848;
+    // Relic summoning (E10.1b).
+    /// "An error has occurred. Please try again later."
+    pub const AN_ERROR_HAS_OCCURRED_PLEASE_TRY_AGAIN_LATER: i16 = 4334;
+    /// "Summon/ compound is unavailable, as you have more than 100
+    /// unconfirmed dolls."
+    pub const SUMMON_COMPOUND_IS_UNAVAILABLE_AS_YOU_HAVE_MORE_THAN_100_UNCONFIRMED_DOLLS: i16 =
+        13911;
+    /// "Failure! All items have disappeared."
+    pub const FAILURE_ALL_ITEMS_HAVE_DISAPPEARED: i16 = 13924;
     // Skill enchant extraction (E7)
     pub const EXTRACTED_S1_S2_SUCCESSFULLY: i16 = 5111;
     pub const UNABLE_TO_EXTRACT_WHILE_IN_COMBAT_MODE: i16 = 5162;

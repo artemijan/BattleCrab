@@ -980,6 +980,7 @@ async fn character_create_inserts_into_real_schema() {
         new_quests: Default::default(),
         collections: Default::default(),
         relics: Default::default(),
+        relic_coupons: Default::default(),
         subjugation: Default::default(),
         enchant_challenge: Default::default(),
         henna_potential: Default::default(),

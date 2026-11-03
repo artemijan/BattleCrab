@@ -105,6 +105,12 @@ pub(super) fn use_etc_item(world: &mut World, client_id: u32, object_id: i32, it
                 item_object_id,
             )
         }
+        ItemHandler::RelicSummonCoupon => crate::game_loop::character::relics::use_summon_coupon(
+            world,
+            client_id,
+            object_id,
+            item_object_id,
+        ),
         ItemHandler::None => {}
     }
 }

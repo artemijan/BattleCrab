@@ -60,6 +60,7 @@ pub mod pet_type_data;
 pub mod player_template;
 pub mod pledge_skill_tree;
 pub mod recipe_data;
+pub mod relic_coupon_data;
 pub mod relic_data;
 pub mod residence_function_data;
 pub mod route_data;
@@ -328,6 +329,8 @@ pub struct GameData {
     pub collections: collection_data::CollectionData,
     /// `RelicData.xml` and `RelicCollectionData.xml` — see [`relic_data`].
     pub relics: relic_data::RelicData,
+    /// `RelicCouponData.xml` — see [`relic_coupon_data`].
+    pub relic_coupons: relic_coupon_data::RelicCouponData,
     /// The purges and their key gacha — see [`subjugation_data`].
     pub subjugation: subjugation_data::SubjugationData,
     /// The enchant challenge points — see [`enchant_challenge_data`].
@@ -483,6 +486,9 @@ impl GameData {
         }
         let limit_shop = limit_shop_data::LimitShopData::load_from(file_path, &item_data);
         let collections = collection_data::CollectionData::load_from(file_path, &item_data);
+        let relics = relic_data::RelicData::load_from(file_path, relic_system_enabled);
+        let relic_coupons =
+            relic_coupon_data::RelicCouponData::load_from(file_path, &item_data, &relics);
         let enchant_challenge =
             enchant_challenge_data::EnchantChallengeData::load_from(file_path, &item_data);
         let henna_potential =
@@ -546,7 +552,8 @@ impl GameData {
             raid_teleport_list: teleport_list_data::TeleportListData::load_raid_from(file_path),
             new_quests: new_quest_data::NewQuestData::load_from(file_path, max_level),
             collections,
-            relics: relic_data::RelicData::load_from(file_path, relic_system_enabled),
+            relic_coupons,
+            relics,
             subjugation: subjugation_data::SubjugationData::load_from(file_path),
             enchant_challenge,
             henna_potential,
@@ -653,6 +660,7 @@ impl GameData {
             new_quests: Default::default(),
             collections: Default::default(),
             relics: Default::default(),
+            relic_coupons: Default::default(),
             subjugation: Default::default(),
             enchant_challenge: Default::default(),
             henna_potential: Default::default(),

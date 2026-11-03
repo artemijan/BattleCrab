@@ -316,6 +316,8 @@ pub enum ItemHandler {
     /// `handlers/items/AddSpiritExp` — Essence's spirit exp items: 9300 exp
     /// for the item's elemental spirit.
     AddSpiritExp,
+    /// `handlers/items/RelicSummonCoupon` — Essence's relic summon coupons.
+    RelicSummonCoupon,
 }
 
 impl ItemHandler {
