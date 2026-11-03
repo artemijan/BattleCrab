@@ -708,6 +708,12 @@ pub(crate) fn npc_receive_damage(
         crate::game_loop::skills::effects::try_break_stun(world, npc_oid);
         crate::game_loop::skills::effects::try_break_real_target(world, npc_oid);
     }
+    // `CreatureStatus.reduceHp`: `max(hp - value, isUndying() ? 1 : 0)`,
+    // `setUndying` being a script's (`AdminFlags.undying` here).
+    let undying = world
+        .objects
+        .get_component::<crate::model::components::player::AdminFlags>(&npc_oid)
+        .is_some_and(|f| f.undying);
     let (cur_hp, max_hp) = {
         let Some(vitals) = world.objects.get_component_mut::<Vitals>(&npc_oid) else {
             return Some(hp_damage);
@@ -721,6 +727,9 @@ pub(crate) fn npc_receive_damage(
         // the HP cut to `super`.
         if !blocked {
             vitals.cur_hp -= hp_damage / champion_divisor;
+            if undying && vitals.cur_hp < 1.0 {
+                vitals.cur_hp = 1.0;
+            }
             if vitals.cur_hp <= 0.0 {
                 vitals.cur_hp = 0.0;
                 died = true;

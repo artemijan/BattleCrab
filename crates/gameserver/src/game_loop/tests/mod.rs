@@ -133,6 +133,7 @@ mod item_condition_tests;
 mod item_link_tests;
 mod item_mana_tests;
 mod items_tests;
+mod kelbim_fortress_tests;
 mod live_gap_tests;
 mod lobby_tests;
 mod magic_resist_tests;

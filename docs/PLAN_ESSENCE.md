@@ -1871,9 +1871,46 @@ These are the systems EnterWorld or the client UI assume, in order:
        - Closing stops neither boss task; the next opening replaces it.
        - The Pagan Temple ejects anyone entering while closed, after the
          window has taken the fee.
-   - E9.6f: Kelbim's Fortress content: `KelbimFortressNpcAction` and the
-     `KelbimRaid` scripts (first and second form, guards; the
-     `KELBIM_CHECK_STATUS` task).
+   - Done (E9.6f, 2026-11-03): Kelbim's Fortress content.
+     - `KelbimFortressNpcAction`:
+       - Grocer Monin's page.
+       - The courtyard device (18828): the fortress stops for 100k / 200k
+         / 500k adena.
+       - The roof device (18829), and 18828's roof options once Kelbim is
+         in his second form. The fee is free at Teleport Overload 0, then
+         2.5M plus 150k a level, and each trip adds an Overload level
+         (48690).
+     - The `KelbimRaid` scripts:
+       - The first form (29206) spawns undying on `KELBIM_FIRST`.
+       - Attacks and spell ends start the 2 s `KELBIM_CHECK_STATUS`
+         think:
+         - a guard group for each 5 % of HP lost, down to 50 %;
+         - Reflection Armor kept up, otherwise Dancing Blade or Cloud of
+           Dark;
+         - below 40 %, a coin flip each beat to go to the roof
+           (`KELBIM_SECOND`), and the undying flag dropped.
+       - The second form (29205) spawns on `KELBIM_SECOND`. Killing either
+         form ends on `KELBIM_DEAD`, which the manager answers by shutting
+         every door.
+       - The guards (18853–18859) cast the attack that matches the guard
+         status when hit.
+     - Shared tasks may carry an NPC (Kelbim's think holds Kelbim). They
+       are cancelled on any NPC with no player.
+     - NPC damage now honours `setUndying`: HP stops at 1, as
+       `CreatureStatus.reduceHp` does. This also makes Queen Ant's larva
+       truly unkillable.
+     - Java quirks kept:
+       - Nothing calls `setStatus(KELBIM_FIRST)`, because the manager
+         changes status through its own handler only, so Kelbim never
+         spawns on the schedule. The raid runs only when the status is set
+         for real.
+       - `PHASE_CHECK` is read, never set, so the under-40 % coin is flipped
+         every beat, and the kill flips it too.
+       - The second form's guards are the first form's groups, and they do
+         not attack.
+       - A bad teleport option, or a roof trip before the second form,
+         ejects the player from the fortress.
+       - Overload above 40 has no fee entry, so nothing happens.
    - E9.6g: the Pagan Temple content: `EliNpc`, `JulNpc`,
      `MonsterGuard` and the `AndreasRaid` scripts (Van Holter, normal and
      bloody, the acolytes; the `ANDREAS_BOSS_THINK_TASK` task).

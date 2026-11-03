@@ -162,6 +162,67 @@ impl QuestCtx<'_> {
         );
     }
 
+    /// `getEffectList().getBuffInfoBySkillId(id).getSkill().getLevel()`.
+    pub fn buff_level(&self, oid: i32, skill_id: i32) -> Option<i32> {
+        self.world
+            .objects
+            .get_component::<crate::model::components::skills::Buffs>(&oid)
+            .and_then(|b| b.0.iter().find(|e| e.skill_id == skill_id))
+            .map(|e| e.skill_level)
+    }
+
+    /// `creature.isCastingNow()`.
+    pub fn is_casting_now(&self, oid: i32) -> bool {
+        self.world
+            .objects
+            .has_component::<crate::model::components::combat::Casting>(&oid)
+    }
+
+    /// `creature.isMovementDisabled()`.
+    pub fn is_movement_disabled(&self, oid: i32) -> bool {
+        crate::game_loop::skills::abnormal::is_movement_disabled(self.world, oid)
+    }
+
+    /// `creature.getCurrentHpPercent()`: `(int) (hp * 100 / maxHp)`.
+    pub fn current_hp_percent(&self, oid: i32) -> i32 {
+        self.world
+            .objects
+            .get_component::<crate::model::components::stats::Vitals>(&oid)
+            .map_or(0, |v| {
+                (v.cur_hp * 100.0 / f64::from(v.max_hp).max(1.0)) as i32
+            })
+    }
+
+    /// `creature.getTarget()`'s object id.
+    pub fn target_of(&self, oid: i32) -> Option<i32> {
+        self.world
+            .objects
+            .get_component::<crate::model::components::combat::TargetRef>(&oid)
+            .and_then(|t| t.0)
+    }
+
+    /// `npc.setUndying(undying)`: HP stops at 1 while it holds.
+    pub fn set_npc_undying(&mut self, npc: i32, undying: bool) {
+        if self.simulated {
+            return;
+        }
+        let mut flags = self
+            .world
+            .objects
+            .get_component::<crate::model::components::player::AdminFlags>(&npc)
+            .copied()
+            .unwrap_or_default();
+        flags.undying = undying;
+        self.world.objects.add_components(&npc, flags);
+    }
+
+    /// `npc.doCast(skill)`: at the NPC's current target, itself when it has
+    /// none.
+    pub fn npc_do_cast(&mut self, npc: i32, skill_id: i32, level: i32) -> bool {
+        let target = self.target_of(npc).unwrap_or(npc);
+        self.npc_cast(npc, target, skill_id, level)
+    }
+
     /// `npc.getAI().getIntention() == Intention.ATTACK`.
     pub fn npc_is_attacking(&self, npc: i32) -> bool {
         self.world

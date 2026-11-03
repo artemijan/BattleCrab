@@ -37,6 +37,8 @@ mod forge_of_the_gods;
 mod frozen_labyrinth;
 mod hot_springs;
 pub mod kelbim_fortress_manager;
+pub mod kelbim_fortress_npc_action;
+pub mod kelbim_raid;
 pub mod last_imperial_tomb;
 mod mammons;
 mod misc_npcs;
@@ -90,6 +92,10 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(last_imperial_tomb::LastImperialTomb),
         Arc::new(timed_hunting::TimedHunting),
         Arc::new(kelbim_fortress_manager::KelbimFortressManager),
+        Arc::new(kelbim_fortress_npc_action::KelbimFortressNpcAction),
+        Arc::new(kelbim_raid::KelbimFortressKelbimFirst),
+        Arc::new(kelbim_raid::KelbimFortressKelbimSecond),
+        Arc::new(kelbim_raid::KelbimFortressKelbimGuards),
         Arc::new(pagan_temple_manager::PaganTempleManager),
         Arc::new(training_zone::TrainingZone),
         Arc::new(baium::Baium),

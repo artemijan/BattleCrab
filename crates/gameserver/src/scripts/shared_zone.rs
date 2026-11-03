@@ -2,9 +2,10 @@
 //! `SchedulingPattern`s, the Friday checks on `Calendar`, and `createTask` /
 //! `stopTask` over tasks kept in the instance's parameters.
 //!
-//! A task is a script timer on no NPC and no player whose event is the
-//! task's name and the instance id, so any script can stop it, as any can
-//! reach Java's parameter.
+//! A task is a script timer on no player whose event is the task's name and
+//! the instance id, so any script can stop it, as any can reach Java's
+//! parameter. A task about an NPC (Kelbim's think) holds it as the timer's
+//! NPC.
 
 use crate::game_loop::quests::QuestCtx;
 use commons::cron::SchedulingPattern;
@@ -72,6 +73,25 @@ pub(crate) fn create_task(
 ) {
     stop_task(ctx, name, instance_id);
     ctx.add_timer(&event(name, instance_id), when.delay_from(now), 0, 0);
+}
+
+/// `world.getParameters().contains(name)` for a task.
+pub(crate) fn has_task(ctx: &QuestCtx, name: &str, instance_id: i32) -> bool {
+    ctx.world
+        .script_timers
+        .has_shared(&event(name, instance_id))
+}
+
+/// `world.getParameters().set(name, ThreadPool.scheduleAtFixedRate(…,
+/// period, period))`, a task about `npc`.
+pub(crate) fn start_repeating_task(
+    ctx: &mut QuestCtx,
+    name: &str,
+    instance_id: i32,
+    period_ms: u64,
+    npc: i32,
+) {
+    ctx.add_repeating_timer(&event(name, instance_id), period_ms, npc, 0);
 }
 
 /// `stopTask(world, name, true, …)`.
