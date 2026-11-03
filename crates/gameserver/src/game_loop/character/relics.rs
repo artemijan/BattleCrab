@@ -32,6 +32,18 @@
 //!   summon request before rolling.
 //! - Summon requests have no timeout; only `RequestRelicsSummonCloseUI`
 //!   ends one.
+//! - A compound succeeds on a roll of 100 under the next grade's summed
+//!   weights (each at least 1, at most 100 in all), so every common and
+//!   enhanced compound succeeds. Its screen message reads "failed" when
+//!   the successes outnumber the failures. Its announce goes to the player
+//!   alone, whatever the announce config says.
+//! - Compounds and guaranteed compounds give no family skill; the next
+//!   login does. A guaranteed compound lists a held relic's new count plus
+//!   one.
+//! - An upgrade's ingredients are the first relics of each id, the upgraded
+//!   one included, and it sends "Not enough adena" twice.
+//! - Confirming a full exchange slot empties it and gives nothing (Java's
+//!   delivery is a TODO).
 //!
 //! Not kept:
 //! - Java's class switch drops every relic skill until the next login; the
@@ -861,4 +873,437 @@ pub(crate) fn use_summon_coupon(world: &mut World, client_id: u32, oid: i32, ite
     if let Some(p) = sp::ex_relics_summon_result(coupon.item_id, &obtained) {
         send_to_client(world, client_id, p);
     }
+}
+
+/// A weighted pick over the relics of a grade by their compound chance
+/// against `grade`, with Java's fallback when no relic is picked.
+fn relic_by_compound_chance(
+    world: &World,
+    of: RelicGrade,
+    grade: RelicGrade,
+    fallback_bound: impl Fn(usize) -> usize,
+) -> i32 {
+    let data = &world.data.relics;
+    let relics: Vec<(i32, i64)> = data
+        .by_grade(of)
+        .map(|r| (r.id, data.compound_chance(r.id, grade)))
+        .collect();
+    let total = relics.iter().map(|&(_, w)| w).sum::<i64>().max(1);
+    let rng = world.roll_i64(total);
+    let mut cumulative = 0;
+    for &(id, weight) in &relics {
+        cumulative += weight;
+        if rng < cumulative {
+            return id;
+        }
+    }
+    let pick = world.roll(fallback_bound(relics.len()) as i32) as usize;
+    relics.get(pick).map_or(0, |&(id, _)| id)
+}
+
+/// `RelicData.getRelicByCompound`: a roll of 100 against the next grade's
+/// summed weights (at most 100) picks the grade, then a relic of it by
+/// compound chance. `None` where Java throws: no next grade, or none of its
+/// relics.
+fn relic_by_compound(world: &World, grade: RelicGrade) -> Option<(bool, i32)> {
+    let success_grade = RelicGrade::from_ordinal(grade.ordinal() + 1)?;
+    let data = &world.data.relics;
+    data.by_grade(success_grade).next()?;
+    let success_weight: i64 = data
+        .by_grade(success_grade)
+        .map(|r| {
+            let div = r.compound_up_grade_chance_modifier.max(1.0);
+            let scaled = (r.summon_chance / 100_000_000).max(1);
+            ((scaled as f32 / div) as i64).max(1)
+        })
+        .sum();
+    let success = i64::from(world.roll(100)) < success_weight.min(100);
+    let result_grade = if success { success_grade } else { grade };
+    if data.by_grade(result_grade).next().is_none() {
+        return Some((success, 0));
+    }
+    // The fallback rolls one short of the list, as Java's does.
+    let id = relic_by_compound_chance(world, result_grade, grade, |n| n.saturating_sub(1));
+    Some((success, id))
+}
+
+/// `RelicData.getGuaranteedRelicByCompound`: a relic of the next grade by
+/// compound chance, or 0 for none. `None` where Java throws: no next grade.
+fn guaranteed_relic_by_compound(world: &World, grade: RelicGrade) -> Option<i32> {
+    let success_grade = RelicGrade::from_ordinal(grade.ordinal() + 1)?;
+    if world.data.relics.by_grade(success_grade).next().is_none() {
+        return Some(0);
+    }
+    Some(relic_by_compound_chance(world, success_grade, grade, |n| n))
+}
+
+/// `RequestRelicsCombination`: `count / 4` compounds of `grade`, paid by
+/// the grade's fee per compound, each taking one of every ingredient and
+/// adding a point to the grade's slot.
+pub(crate) fn handle_combination(world: &mut World, client_id: u32, body: &[u8]) {
+    let mut r = PacketReader::new(body);
+    let (Some(grade_ordinal), Some(used_count)) = (r.read_i32(), r.read_i32()) else {
+        return;
+    };
+    let ingredients: Vec<i32> = std::iter::from_fn(|| r.read_i32()).collect();
+    let Some(oid) = world.player_oid(client_id) else {
+        return;
+    };
+    let attempts = used_count / 4;
+    let unconfirmed = relics_of(world, oid).map_or(0, |r| {
+        r.relics
+            .iter()
+            .filter(|r| r.index >= sp::UNCONFIRMED_INDEX && r.count == 1)
+            .count()
+    }) as i32;
+    if unconfirmed == world.cfg.relic_system.unconfirmed_list_limit {
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::SUMMON_COMPOUND_IS_UNAVAILABLE_AS_YOU_HAVE_MORE_THAN_100_UNCONFIRMED_DOLLS,
+        );
+        return;
+    }
+    // An unknown grade, or one with no fee, throws in Java.
+    let Some(grade) = RelicGrade::from_ordinal(grade_ordinal) else {
+        return;
+    };
+    let Some((fee_id, fee_count)) = world.data.relics.compound_fee(grade) else {
+        return;
+    };
+    if !inventory::destroy_item_by_item_id(
+        world,
+        client_id,
+        oid,
+        fee_id,
+        fee_count * i64::from(attempts),
+        true,
+    ) {
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::AUTO_COMPOUNDING_IS_CANCELLED_NOT_ENOUGH_MONEY,
+        );
+        return;
+    }
+    if let Some(r) = world.objects.get_component_mut::<PlayerRelics>(&oid) {
+        for &id in &ingredients {
+            if let Some(relic) = r
+                .relics
+                .iter_mut()
+                .find(|r| r.relic_id == id && r.index < sp::UNCONFIRMED_INDEX)
+                .filter(|r| r.count > 0)
+            {
+                relic.count -= 1;
+            }
+        }
+    }
+    let mut success_ids = Vec::new();
+    let mut fail_ids = Vec::new();
+    let pity_key = exchange_key(grade_ordinal);
+    for _ in 0..attempts {
+        let Some((success, relic_id)) = relic_by_compound(world, grade) else {
+            return;
+        };
+        if success {
+            success_ids.push(relic_id);
+        } else {
+            fail_ids.push(relic_id);
+        }
+        let name = crate::game_loop::helpers::player_name_or_empty(world, oid);
+        send_to_client(world, client_id, sp::ex_relics_announce(&name, relic_id));
+        let pity = player_var_int(world, oid, &pity_key, 0);
+        if pity < sp::RELIC_EXCHANGE_MAX_POINTS {
+            set_player_var_int(world, oid, &pity_key, pity + 1);
+        }
+        let Some(r) = world.objects.get_component_mut::<PlayerRelics>(&oid) else {
+            return;
+        };
+        let relic = match r.relics.iter_mut().find(|r| r.relic_id == relic_id) {
+            Some(existing) => {
+                existing.count += 1;
+                *existing
+            }
+            None => {
+                let relic = crate::db::RelicRow {
+                    relic_id,
+                    level: 0,
+                    count: 0,
+                    index: 0,
+                    summon_time: 0,
+                };
+                r.relics.push(relic);
+                relic
+            }
+        };
+        if relic.index == 0
+            && relics_of(world, oid).is_some_and(|r| !is_relic_registered(r, relic_id, relic.level))
+        {
+            send_collection_update(world, client_id, oid, relic_id, relic.level);
+        }
+    }
+    if success_ids.len() > fail_ids.len() {
+        send_to_client(
+            world,
+            client_id,
+            sp::ex_show_screen_message_styled(
+                "Relics compound has failed.",
+                2,
+                5000,
+                0,
+                true,
+                false,
+            ),
+        );
+    }
+    send_message(
+        world,
+        client_id,
+        &format!("You obtained through compounding: {attempts} relics."),
+    );
+    send_message(
+        world,
+        client_id,
+        &format!(
+            "Relics compound summary: {} succeded and {} failed.",
+            success_ids.len(),
+            fail_ids.len()
+        ),
+    );
+    send_to_client(
+        world,
+        client_id,
+        sp::ex_relics_combination(&success_ids, &fail_ids),
+    );
+    if let Some(p) = list_packet(world, oid) {
+        send_to_client(world, client_id, p);
+    }
+    send_to_client(world, client_id, exchange_list_packet(world, oid));
+    if let Some(p) = point_info_packet(world, oid) {
+        send_to_client(world, client_id, p);
+    }
+    store_relics(world, oid);
+}
+
+/// `RequestRelicsCombinationComplete`: the item list.
+pub(crate) fn handle_combination_complete(world: &mut World, client_id: u32) {
+    if let Some(oid) = world.player_oid(client_id) {
+        inventory::send_inventory_item_list(world, oid);
+    }
+}
+
+/// `RequestRelicsConfirmCombination`: every guaranteed compound the grade
+/// slot's points pay for (165 / `RelicGuaranteedCompoundLimit` each), each
+/// a relic of the next grade.
+pub(crate) fn handle_confirm_combination(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(grade_ordinal) = PacketReader::new(body).read_i32() else {
+        return;
+    };
+    let limit = world.cfg.relic_system.guaranteed_compound_limit;
+    // A limit of 0 divides by zero in Java.
+    if limit == 0 {
+        return;
+    }
+    let points_per_attempt = sp::RELIC_EXCHANGE_MAX_POINTS / limit;
+    let Some(oid) = world.player_oid(client_id) else {
+        return;
+    };
+    let pity_key = exchange_key(grade_ordinal);
+    let pity = player_var_int(world, oid, &pity_key, 0);
+    if pity < points_per_attempt {
+        return;
+    }
+    let attempts = pity / points_per_attempt;
+    let Some(grade) = RelicGrade::from_ordinal(grade_ordinal) else {
+        return;
+    };
+    let mut success_ids = Vec::new();
+    for _ in 0..attempts {
+        let Some(relic_id) = guaranteed_relic_by_compound(world, grade) else {
+            return;
+        };
+        success_ids.push(relic_id);
+        let Some(r) = world.objects.get_component_mut::<PlayerRelics>(&oid) else {
+            return;
+        };
+        let (relic, listed_count) = match r.relics.iter_mut().find(|r| r.relic_id == relic_id) {
+            // Java lists the new count plus one.
+            Some(existing) => {
+                existing.count += 1;
+                (*existing, existing.count + 1)
+            }
+            None => {
+                let relic = crate::db::RelicRow {
+                    relic_id,
+                    level: 0,
+                    count: 0,
+                    index: 0,
+                    summon_time: 0,
+                };
+                r.relics.push(relic);
+                (relic, 0)
+            }
+        };
+        send_to_client(
+            world,
+            client_id,
+            sp::ex_relics_update_list(1, relic_id, 0, listed_count),
+        );
+        if relics_of(world, oid).is_some_and(|r| !is_relic_registered(r, relic_id, relic.level)) {
+            send_collection_update(world, client_id, oid, relic_id, relic.level);
+        }
+        let name = crate::game_loop::helpers::player_name_or_empty(world, oid);
+        send_to_client(world, client_id, sp::ex_relics_announce(&name, relic_id));
+    }
+    send_to_client(
+        world,
+        client_id,
+        sp::ex_relics_combination(&success_ids, &[]),
+    );
+    set_player_var_int(world, oid, &pity_key, pity - attempts * points_per_attempt);
+    if let Some(p) = point_info_packet(world, oid) {
+        send_to_client(world, client_id, p);
+    }
+    if let Some(p) = list_packet(world, oid) {
+        send_to_client(world, client_id, p);
+    }
+    send_to_client(world, client_id, exchange_list_packet(world, oid));
+    store_relics(world, oid);
+}
+
+/// `RequestRelicsUpgrade`: the enchant fee, then a roll against the
+/// ingredient count's chance raises a held relic below level 4. Every
+/// ingredient spends one.
+pub(crate) fn handle_upgrade(world: &mut World, client_id: u32, body: &[u8]) {
+    let mut r = PacketReader::new(body);
+    let (Some(relic_id), Some(mut relic_level), Some(count)) =
+        (r.read_i32(), r.read_i32(), r.read_i32())
+    else {
+        return;
+    };
+    let mut ingredients = Vec::new();
+    for _ in 0..count {
+        let Some(id) = r.read_i32() else {
+            return;
+        };
+        ingredients.push(id);
+    }
+    // `ENCHANT_CHANCES.get(count - 1)` throws in the read for any other
+    // count, and the packet is dropped.
+    let Some(chance) = usize::try_from(count - 1)
+        .ok()
+        .and_then(|i| world.data.relics.enchant_chances.get(i).copied())
+    else {
+        return;
+    };
+    let Some(oid) = world.player_oid(client_id) else {
+        return;
+    };
+    let Some((fee_id, fee_count)) = world.data.relics.enchant_fee else {
+        return;
+    };
+    if !inventory::destroy_item_by_item_id(world, client_id, oid, fee_id, fee_count, true) {
+        send_sm_bare_to_client(world, client_id, sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA);
+        return;
+    }
+    let success = world.roll(100) < chance;
+    let upgraded = world
+        .objects
+        .get_component_mut::<PlayerRelics>(&oid)
+        .and_then(|r| {
+            r.relics
+                .iter_mut()
+                .find(|r| r.relic_id == relic_id && r.index < sp::UNCONFIRMED_INDEX)
+        })
+        .filter(|r| r.level < 4)
+        .map(|r| {
+            if success {
+                r.level += 1;
+            }
+            *r
+        });
+    if let Some(relic) = upgraded {
+        relic_level = relic.level;
+        send_to_client(
+            world,
+            client_id,
+            sp::ex_relics_update_list(1, relic_id, relic.level, relic.count),
+        );
+        if relics_of(world, oid).is_some_and(|r| !is_relic_registered(r, relic_id, relic.level)) {
+            send_collection_update(world, client_id, oid, relic_id, relic.level);
+        }
+    }
+    if let Some(r) = world.objects.get_component_mut::<PlayerRelics>(&oid) {
+        for &id in &ingredients {
+            if let Some(relic) = r
+                .relics
+                .iter_mut()
+                .find(|r| r.relic_id == id)
+                .filter(|r| r.count > 0)
+            {
+                relic.count -= 1;
+            }
+        }
+    }
+    store_relics(world, oid);
+    // An unknown relic throws in `giveRelicSkill`.
+    if world.data.relics.get(relic_id).is_none() {
+        return;
+    }
+    give_relic_skill(world, oid, relic_id, relic_level);
+    if let Some(p) = list_packet(world, oid) {
+        send_to_client(world, client_id, p);
+    }
+    send_to_client(
+        world,
+        client_id,
+        sp::ex_relics_upgrade(success, relic_id, relic_level),
+    );
+}
+
+/// `RequestRelicsExchange`: the slot's points out of 165.
+pub(crate) fn handle_exchange(world: &mut World, client_id: u32, body: &[u8]) {
+    let mut r = PacketReader::new(body);
+    let (Some(index), Some(relic_id)) = (r.read_i32(), r.read_i32()) else {
+        return;
+    };
+    let Some(oid) = world.player_oid(client_id) else {
+        return;
+    };
+    let remain = player_var_int(world, oid, &exchange_key(index), 0);
+    send_to_client(
+        world,
+        client_id,
+        sp::ex_relics_exchange(index, true, remain, sp::RELIC_EXCHANGE_MAX_POINTS, relic_id),
+    );
+}
+
+/// `RequestRelicsExchangeConfirm`: a full slot is emptied, and gives
+/// nothing (Java's delivery is a TODO).
+pub(crate) fn handle_exchange_confirm(world: &mut World, client_id: u32, body: &[u8]) {
+    let mut r = PacketReader::new(body);
+    let (Some(index), Some(relic_id)) = (r.read_i32(), r.read_i32()) else {
+        return;
+    };
+    let Some(oid) = world.player_oid(client_id) else {
+        return;
+    };
+    let key = exchange_key(index);
+    if player_var_int(world, oid, &key, 0) < sp::RELIC_EXCHANGE_MAX_POINTS {
+        send_to_client(
+            world,
+            client_id,
+            sp::ex_relics_exchange_confirm(index, false, relic_id),
+        );
+        return;
+    }
+    set_player_var_int(world, oid, &key, 0);
+    if let Some(p) = point_info_packet(world, oid) {
+        send_to_client(world, client_id, p);
+    }
+    send_to_client(
+        world,
+        client_id,
+        sp::ex_relics_exchange_confirm(index, true, relic_id),
+    );
 }

@@ -531,6 +531,8 @@ pub mod sm_ids {
         13911;
     /// "Failure! All items have disappeared."
     pub const FAILURE_ALL_ITEMS_HAVE_DISAPPEARED: i16 = 13924;
+    /// "Auto-compounding is cancelled. Not enough money."
+    pub const AUTO_COMPOUNDING_IS_CANCELLED_NOT_ENOUGH_MONEY: i16 = 13698;
     // Skill enchant extraction (E7)
     pub const EXTRACTED_S1_S2_SUCCESSFULLY: i16 = 5111;
     pub const UNABLE_TO_EXTRACT_WHILE_IN_COMBAT_MODE: i16 = 5162;

@@ -583,3 +583,220 @@ fn the_coupon_chances() {
         assert!(drain(&mut rx).is_empty());
     }
 }
+
+fn relic_count(world: &World, relic_id: i32) -> Option<i32> {
+    held(world)
+        .into_iter()
+        .find(|&(id, ..)| id == relic_id)
+        .map(|(_, _, count)| count)
+}
+
+fn body_of(values: &[i32]) -> Vec<u8> {
+    values.iter().flat_map(|v| v.to_le_bytes()).collect()
+}
+
+#[test]
+fn a_compound_pays_spends_the_ingredients_and_scores_a_point() {
+    let (mut world, mut rx) = relic_world();
+    set_relics(
+        &mut world,
+        vec![RelicRow {
+            count: 3,
+            ..relic(MOLRANG, 0)
+        }],
+        vec![],
+    );
+    // Four commons: one compound at 100,000 adena.
+    let body = body_of(&[1, 4, MOLRANG, MOLRANG, MOLRANG, MOLRANG]);
+    drain(&mut rx);
+    relics::handle_combination(&mut world, 1, &body);
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::AUTO_COMPOUNDING_IS_CANCELLED_NOT_ENOUGH_MONEY
+    ));
+    assert_eq!(relic_count(&world, MOLRANG), Some(3));
+
+    give_item(&mut world, PLAYER, 9001, 57, 100_000);
+    // The enhanced weights sum past 100, so any roll succeeds; then the
+    // first enhanced relic.
+    world.force_rolls([0, 0]);
+    relics::handle_combination(&mut world, 1, &body);
+    let out = drain(&mut rx);
+    assert_eq!(inventory::adena(&world, PLAYER), 0);
+    // Three of the four ingredients could be spent.
+    assert_eq!(relic_count(&world, MOLRANG), Some(0));
+    assert_eq!(relic_count(&world, MOLRANG_ENHANCED), Some(0));
+    assert_eq!(
+        player_var_int(&world, PLAYER, &relics::exchange_key(1), 0),
+        1
+    );
+    let subs = relic_subs(&out);
+    assert_eq!(subs[0], opcodes::EX_RELICS_ANNOUNCE);
+    assert_eq!(subs[1], opcodes::EX_RELICS_COLLECTION_UPDATE);
+    assert!(subs.ends_with(&[opcodes::EX_RELICS_LIST]));
+    assert_eq!(
+        ex_bodies(&out, opcodes::EX_RELICS_COMBINATION)[0],
+        [
+            &[1u8][..],
+            &body_of(&[1, MOLRANG_ENHANCED, 0, 1]),
+            &1i64.to_le_bytes()
+        ]
+        .concat()
+    );
+    // More successes than failures reads "failed".
+    assert!(
+        out.iter()
+            .any(|p| is_ex(p, opcodes::EX_SHOW_SCREEN_MESSAGE))
+    );
+    // No family skill until the next login.
+    assert_eq!(option_skill(&world, 50702), None);
+    assert!(!out.iter().any(|p| is_ex(p, opcodes::EX_RELICS_PROB_LIST)));
+    let order: Vec<i16> = out
+        .iter()
+        .filter(|p| p[0] == 0xFE)
+        .map(|p| i16::from_le_bytes([p[1], p[2]]))
+        .filter(|s| {
+            [
+                opcodes::EX_RELICS_COMBINATION,
+                opcodes::EX_RELICS_LIST,
+                opcodes::EX_RELICS_EXCHANGE_LIST,
+                opcodes::EX_RELICS_POINT_INFO,
+            ]
+            .contains(s)
+        })
+        .collect();
+    assert_eq!(
+        order,
+        [
+            opcodes::EX_RELICS_COMBINATION,
+            opcodes::EX_RELICS_LIST,
+            opcodes::EX_RELICS_EXCHANGE_LIST,
+            opcodes::EX_RELICS_POINT_INFO,
+        ]
+    );
+}
+
+#[test]
+fn a_guaranteed_compound_spends_whole_attempts() {
+    let (mut world, mut rx) = relic_world();
+    // 165 / 11 = 15 points an attempt: 32 pays two, leaving 2.
+    set_player_var_int(&mut world, PLAYER, &relics::exchange_key(1), 32);
+    world.force_rolls([0, 0]);
+    drain(&mut rx);
+    relics::handle_confirm_combination(&mut world, 1, &1i32.to_le_bytes());
+    let out = drain(&mut rx);
+    assert_eq!(relic_count(&world, MOLRANG_ENHANCED), Some(1));
+    assert_eq!(
+        player_var_int(&world, PLAYER, &relics::exchange_key(1), 0),
+        2
+    );
+    let updates = ex_bodies(&out, opcodes::EX_RELICS_UPDATE_LIST);
+    assert_eq!(ints(&updates[0]), [1, MOLRANG_ENHANCED, 0, 0]);
+    // The new count, plus one.
+    assert_eq!(ints(&updates[1]), [1, MOLRANG_ENHANCED, 0, 2]);
+    let combination = &ex_bodies(&out, opcodes::EX_RELICS_COMBINATION)[0];
+    assert_eq!(
+        ints(&combination[1..13]),
+        [2, MOLRANG_ENHANCED, MOLRANG_ENHANCED]
+    );
+
+    // Short of one attempt: nothing.
+    relics::handle_confirm_combination(&mut world, 1, &1i32.to_le_bytes());
+    assert!(drain(&mut rx).is_empty());
+}
+
+#[test]
+fn an_upgrade_raises_a_relic_below_level_four() {
+    let (mut world, mut rx) = relic_world();
+    set_relics(
+        &mut world,
+        vec![RelicRow {
+            count: 2,
+            ..relic(MOLRANG, 0)
+        }],
+        vec![],
+    );
+    relics::on_enter_world(&mut world, PLAYER);
+    // Two ingredients: 20%.
+    let body = body_of(&[MOLRANG, 0, 2, MOLRANG, MOLRANG]);
+    give_item(&mut world, PLAYER, 9001, 57, 400_000_000);
+    world.force_roll(19);
+    drain(&mut rx);
+    relics::handle_upgrade(&mut world, 1, &body);
+    let out = drain(&mut rx);
+    assert_eq!(held(&world), [(MOLRANG, 1, 0)]);
+    assert_eq!(
+        ints(&ex_bodies(&out, opcodes::EX_RELICS_UPDATE_LIST)[0]),
+        [1, MOLRANG, 1, 2],
+        "listed before the ingredients are spent"
+    );
+    assert_eq!(
+        ex_bodies(&out, opcodes::EX_RELICS_UPGRADE)[0],
+        [&[1u8][..], &body_of(&[MOLRANG, 1])].concat()
+    );
+    // A common Molrang has no +1 row: its first one's level.
+    assert_eq!(option_skill(&world, 50702), Some(1));
+
+    // 20 misses.
+    world.force_roll(20);
+    relics::handle_upgrade(&mut world, 1, &body);
+    let out = drain(&mut rx);
+    assert_eq!(held(&world), [(MOLRANG, 1, 0)]);
+    assert_eq!(
+        ex_bodies(&out, opcodes::EX_RELICS_UPGRADE)[0],
+        [&[0u8][..], &body_of(&[MOLRANG, 1])].concat()
+    );
+    assert_eq!(inventory::adena(&world, PLAYER), 0);
+
+    // No fee, then a count with no chance: the latter takes nothing.
+    relics::handle_upgrade(&mut world, 1, &body);
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .filter(|p| sm_id(p) == sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA)
+            .count()
+            == 2
+    );
+    give_item(&mut world, PLAYER, 9002, 57, 200_000_000);
+    relics::handle_upgrade(&mut world, 1, &body_of(&[MOLRANG, 0, 0]));
+    assert!(drain(&mut rx).is_empty());
+    assert_eq!(inventory::adena(&world, PLAYER), 200_000_000);
+}
+
+#[test]
+fn the_exchange_reports_and_a_full_slot_empties_for_nothing() {
+    let (mut world, mut rx) = relic_world();
+    set_player_var_int(&mut world, PLAYER, &relics::exchange_key(2), 164);
+    drain(&mut rx);
+    relics::handle_exchange(&mut world, 1, &body_of(&[2, 77]));
+    let exchange = &ex_bodies(&drain(&mut rx), opcodes::EX_RELICS_EXCHANGE)[0];
+    assert_eq!(
+        exchange,
+        &[&2i32.to_le_bytes()[..], &[1], &body_of(&[164, 165, 77])].concat()
+    );
+    relics::handle_exchange_confirm(&mut world, 1, &body_of(&[2, 77]));
+    assert_eq!(
+        ex_bodies(&drain(&mut rx), opcodes::EX_RELICS_EXCHANGE_CONFIRM)[0],
+        [&2i32.to_le_bytes()[..], &[0], &77i32.to_le_bytes()].concat()
+    );
+    set_player_var_int(&mut world, PLAYER, &relics::exchange_key(2), 165);
+    relics::handle_exchange_confirm(&mut world, 1, &body_of(&[2, 77]));
+    let out = drain(&mut rx);
+    assert_eq!(
+        ex_bodies(&out, opcodes::EX_RELICS_EXCHANGE_CONFIRM)[0],
+        [&2i32.to_le_bytes()[..], &[1], &77i32.to_le_bytes()].concat()
+    );
+    assert!(out.iter().any(|p| is_ex(p, opcodes::EX_RELICS_POINT_INFO)));
+    assert_eq!(
+        player_var_int(&world, PLAYER, &relics::exchange_key(2), -1),
+        0
+    );
+    assert!(held(&world).is_empty());
+
+    relics::handle_combination_complete(&mut world, 1);
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .any(|p| is_ex(p, opcodes::EX_QUEST_ITEM_LIST))
+    );
+}

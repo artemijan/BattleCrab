@@ -203,3 +203,36 @@ pub fn ex_relics_collection_complete_announce(collection_id: i32) -> Vec<u8> {
     w.write_i32(collection_id);
     w.into_bytes()
 }
+
+/// `ExRelicsCombination`: the successes, then the failures, and a fixed
+/// empty item list Java follows with one item it does not count.
+pub fn ex_relics_combination(success: &[i32], fail: &[i32]) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_RELICS_COMBINATION);
+    w.write_u8(1);
+    w.write_i32((success.len() + fail.len()) as i32);
+    for &id in success.iter().chain(fail) {
+        w.write_i32(id);
+    }
+    w.write_i32(0);
+    w.write_i32(1);
+    w.write_i64(1);
+    w.into_bytes()
+}
+
+/// `ExRelicsExchangeConfirm`.
+pub fn ex_relics_exchange_confirm(index: i32, result: bool, relic_id: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_RELICS_EXCHANGE_CONFIRM);
+    w.write_i32(index);
+    w.write_u8(result as u8);
+    w.write_i32(relic_id);
+    w.into_bytes()
+}
+
+/// `ExRelicsUpgrade`.
+pub fn ex_relics_upgrade(success: bool, relic_id: i32, relic_level: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_RELICS_UPGRADE);
+    w.write_u8(success as u8);
+    w.write_i32(relic_id);
+    w.write_i32(relic_level);
+    w.into_bytes()
+}

@@ -54,6 +54,35 @@ pub fn ex_show_screen_message(text: &str, position: i32, time: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `ExShowScreenMessage(String text, int position, int time, int size,
+/// boolean fade, boolean showEffect)`: the free-text banner as type 1, with
+/// its size and flags.
+pub fn ex_show_screen_message_styled(
+    text: &str,
+    position: i32,
+    time: i32,
+    size: i32,
+    fade: bool,
+    show_effect: bool,
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_SHOW_SCREEN_MESSAGE);
+    w.write_i32(1); // type
+    w.write_i32(-1); // sysMessageId
+    w.write_i32(position);
+    w.write_i32(0); // unk1
+    w.write_i32(size);
+    w.write_i32(0); // unk2
+    w.write_i32(0); // unk3
+    w.write_i32(i32::from(show_effect));
+    w.write_i32(time);
+    w.write_i32(i32::from(fade));
+    w.write_i32(-1); // npcString
+    w.write_string(text);
+    w.into_bytes()
+}
+
 /// Everything up to and including the `npcString` field — the whole packet but
 /// its tail, which is the only part the two `ExShowScreenMessage` constructors
 /// disagree on. `npc_string_id` of `-1` selects the free-text form.

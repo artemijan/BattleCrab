@@ -116,7 +116,8 @@ pub use door::{door_status_update, static_object_info, static_object_info_door};
 pub use effect::{
     PVP_MATCH_FINISH, PVP_MATCH_INITIALIZE, PVP_MATCH_UPDATE, earthquake, ex_pvp_match_cc_record,
     ex_red_sky, ex_show_screen_message, ex_show_screen_message_npc_string,
-    ex_show_screen_message_npc_string_effect, magic_skill_use_raw, sun_rise, sun_set,
+    ex_show_screen_message_npc_string_effect, ex_show_screen_message_styled, magic_skill_use_raw,
+    sun_rise, sun_set,
 };
 pub use elemental_spirit::{
     SpiritView, elemental_spirit_absorb_info, elemental_spirit_evolution_info,
@@ -230,8 +231,9 @@ pub use recipe::{
 pub use relics::{
     RELIC_EXCHANGE_MAX_POINTS, UNCONFIRMED_INDEX, ex_relics_active_info, ex_relics_announce,
     ex_relics_collection_complete_announce, ex_relics_collection_info, ex_relics_collection_update,
-    ex_relics_exchange, ex_relics_exchange_list, ex_relics_list, ex_relics_point_info,
-    ex_relics_summon_list, ex_relics_summon_result, ex_relics_update_list, relics_prob_list,
+    ex_relics_combination, ex_relics_exchange, ex_relics_exchange_confirm, ex_relics_exchange_list,
+    ex_relics_list, ex_relics_point_info, ex_relics_summon_list, ex_relics_summon_result,
+    ex_relics_update_list, ex_relics_upgrade, relics_prob_list,
 };
 pub use residence::{ex_show_castle_info, ex_show_fortress_info};
 pub use shortcut::{

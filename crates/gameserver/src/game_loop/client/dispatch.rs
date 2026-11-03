@@ -769,6 +769,26 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_RELICS_SUMMON_CLOSE_UI => {
             crate::game_loop::character::relics::handle_summon_close_ui(world, client_id);
         }
+        exop::EX_RELICS_COMBINATION => {
+            crate::game_loop::character::relics::handle_combination(world, client_id, ex_body);
+        }
+        exop::EX_RELICS_COMBINATION_COMPLETE => {
+            crate::game_loop::character::relics::handle_combination_complete(world, client_id);
+        }
+        exop::EX_RELICS_CONFIRM_COMBINATION => {
+            crate::game_loop::character::relics::handle_confirm_combination(
+                world, client_id, ex_body,
+            );
+        }
+        exop::EX_RELICS_UPGRADE => {
+            crate::game_loop::character::relics::handle_upgrade(world, client_id, ex_body);
+        }
+        exop::EX_RELICS_EXCHANGE => {
+            crate::game_loop::character::relics::handle_exchange(world, client_id, ex_body);
+        }
+        exop::EX_RELICS_EXCHANGE_CONFIRM => {
+            crate::game_loop::character::relics::handle_exchange_confirm(world, client_id, ex_body);
+        }
         // The world exchange window (IN_GAME).
         exop::EX_WORLD_EXCHANGE_ITEM_LIST => {
             crate::game_loop::commerce::world_exchange::handle_item_list(world, client_id, ex_body);

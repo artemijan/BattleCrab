@@ -2392,6 +2392,28 @@ fortress, in that order:
          relic throws; the port ends the summon with the coupon spent.
        - The announce always names the player; there is no "announce
          disabled" client setting.
+   - Done (E10.1c, 2026-11-03): compounding, upgrading and the exchange.
+     - A compound pays the grade's fee per four relics, spends the
+       ingredients, rolls a relic of the next grade or the same one, and
+       adds a point to the grade's exchange slot.
+     - A guaranteed compound spends the slot's points (165 /
+       `RelicGuaranteedCompoundLimit` an attempt) on relics of the next
+       grade.
+     - An upgrade pays the enchant fee and rolls the ingredient count's
+       chance to raise a relic below +4, then gives the family skill at the
+       new level.
+     - The exchange reports a slot; confirming a full one empties it.
+       Completing a compound sends the item list.
+     - Java quirks kept:
+       - Each next-grade weight is at least 1 and the sum is capped at 100,
+         so every common and enhanced compound succeeds.
+       - The compound's screen message reads "failed" when the successes
+         outnumber the failures. Its announce goes to the player only.
+       - Compounds give no family skill until the next login.
+       - A guaranteed compound lists a held relic's count plus one.
+       - An upgrade can spend the upgraded relic as its own ingredient, and
+         sends "Not enough adena" twice.
+       - A full exchange slot empties and gives nothing.
 2. Aden laboratory.
 3. Random craft.
 4. Achievement box.
