@@ -208,7 +208,7 @@ pub(crate) fn call_party(world: &mut World, caster_oid: i32) {
         if member == caster_oid {
             continue;
         }
-        if let Some((sm, params)) = check_summon_target_status(world, member) {
+        if let Some((sm, params)) = check_summon_target_status(world, member, caster_oid) {
             send_sm_with(world, caster_oid, sm, &params);
             continue;
         }
@@ -236,6 +236,7 @@ pub(crate) fn call_party(world: &mut World, caster_oid: i32) {
 pub(crate) fn check_summon_target_status(
     world: &World,
     member: i32,
+    effector: i32,
 ) -> Option<(i16, Vec<server_packets::SmParam>)> {
     use server_packets::{SmParam, sm_ids};
 
@@ -286,8 +287,9 @@ pub(crate) fn check_summon_target_status(
         ));
     }
     // `isOnEvent() || isFlyingMounted() || isCombatFlagEquipped() ||
-    // isInTraingCamp()`. The Training Camp is off-chronicle for this build, so
-    // three of the four are testable and the fourth can never be true.
+    // isInTraingCamp() || isInTimedHuntingZone()` of the target, or the
+    // effector in a timed hunting zone. The Training Camp is off-chronicle for
+    // this build and can never be true.
     let flying = world
         .objects
         .get_component::<crate::model::Player>(&member)
@@ -295,6 +297,8 @@ pub(crate) fn check_summon_target_status(
     if crate::game_loop::events::tvt::is_on_event(world, member)
         || flying
         || crate::game_loop::npc::teleporter::has_combat_flag(world, member)
+        || crate::game_loop::space::timed_hunting::in_timed_hunting_zone(world, member)
+        || crate::game_loop::space::timed_hunting::in_timed_hunting_zone(world, effector)
     {
         return Some((
             sm_ids::YOU_CANNOT_USE_SUMMONING_OR_TELEPORTING_IN_THIS_AREA,
@@ -366,7 +370,7 @@ pub(crate) fn call_pc_player(
     {
         return;
     }
-    if let Some((sm, params)) = check_summon_target_status(world, target_oid) {
+    if let Some((sm, params)) = check_summon_target_status(world, target_oid, caster_oid) {
         send_sm_with(world, caster_oid, sm, &params);
         return;
     }

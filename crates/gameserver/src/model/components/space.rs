@@ -199,6 +199,9 @@ pub struct ZoneFlags {
     /// Java `isInsideZone(ZoneId.SAYUNE)`. Set by `SayuneZone.onEnter` only
     /// for a player who qualified on entry, so it is not the geometry.
     pub sayune: bool,
+    /// Java `isInsideZone(ZoneId.TIMED_HUNTING)`, edge-triggering
+    /// `TimedHuntingZone.onEnter`/`onExit`.
+    pub timed_hunting: bool,
 }
 
 impl Default for ZoneFlags {
@@ -214,6 +217,7 @@ impl Default for ZoneFlags {
             fishing_available: false,
             sayune_zone: None,
             sayune: false,
+            timed_hunting: false,
         }
     }
 }

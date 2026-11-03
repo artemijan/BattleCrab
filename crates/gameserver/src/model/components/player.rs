@@ -15,6 +15,19 @@ use std::collections::HashMap;
 #[derive(Component, Debug, Clone, Default)]
 pub struct PlayerVariables(pub HashMap<String, String>);
 
+/// `Player._timedHuntingZoneTask`, present while it runs: the zone it counts
+/// down and the generation its `TimedHuntingMinute` firings carry.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct TimedHuntingTask {
+    pub zone_id: i32,
+    pub seq: u64,
+}
+
+/// The generation of the last death in a timed hunting zone, matched by its
+/// `TimedHuntingDecay` firing.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct TimedHuntingCorpse(pub u64);
+
 /// The daily mission entries (`character_daily_rewards`), keyed by mission
 /// id. Java reads them per handler into a cache; here they load and save
 /// with the character.
@@ -188,6 +201,11 @@ pub const LAST_FREE_RAID_TELEPORT_TIME: &str = "LastFreeRaidTeleportTime";
 /// `PlayerVariables.LAST_HUNTING_ZONE_ID`: the timed hunting zone the player
 /// is in, 0 outside (`isInTimedHuntingZone`).
 pub const LAST_HUNTING_ZONE_ID: &str = "LAST_HUNTING_ZONE_ID";
+/// `PlayerVariables.HUNTING_ZONE_ENTRY` / `_TIME` / `_REMAIN_REFILL`, each
+/// suffixed with the zone id.
+pub const HUNTING_ZONE_ENTRY: &str = "HUNTING_ZONE_ENTRY_";
+pub const HUNTING_ZONE_TIME: &str = "HUNTING_ZONE_TIME_";
+pub const HUNTING_ZONE_REMAIN_REFILL: &str = "HUNTING_ZONE_REMAIN_REFILL_";
 
 /// `Player._teleportLocation` and `_castingTeleportSkill`: where the
 /// teleport skill's `TeleportToTeleportLocation` lands, and until when

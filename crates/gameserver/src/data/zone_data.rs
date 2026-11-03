@@ -124,6 +124,10 @@ pub enum ZoneKind {
     /// Java `SayuneZone` (`sayune_zones.xml`): a Sayune jump point. Its
     /// `<stat name="mapId">` is held in [`Zone::sayune_map_id`].
     Sayune,
+    /// Java `TimedHuntingZone` → `ZoneId.TIMED_HUNTING` (`timed_hunting.xml`):
+    /// the area of an Essence time-limited hunting zone. Entering without
+    /// time on the clock sends the player to town.
+    TimedHunting,
 }
 
 impl ZoneKind {
@@ -179,6 +183,9 @@ impl ZoneKind {
             // `ZoneId.SAYUNE` is set only for a player who qualified on entry,
             // so it lives on `ZoneFlags::sayune`, not in the geometry mask.
             ZoneKind::Sayune => 0,
+            // Queried by geometry (`in_timed_hunting_zone`); the player's
+            // `ZoneId.TIMED_HUNTING` flag lives in `ZoneFlags::timed_hunting`.
+            ZoneKind::TimedHunting => 0,
         }
     }
 }
@@ -382,6 +389,7 @@ impl ZoneData {
             ("no_summon_friend.xml", ZoneKind::NoSummonFriend),
             ("landing.xml", ZoneKind::Landing),
             ("sayune_zones.xml", ZoneKind::Sayune),
+            ("timed_hunting.xml", ZoneKind::TimedHunting),
         ] {
             let before = zones.len();
             parse_file(
@@ -619,6 +627,12 @@ impl ZoneData {
             .find(|&i| self.zones[i].kind == ZoneKind::Sayune)
     }
 
+    /// Whether a `TimedHuntingZone` covers the point.
+    pub fn in_timed_hunting_zone(&self, x: i32, y: i32, z: i32) -> bool {
+        self.zones_at(x, y, z)
+            .any(|zn| zn.kind == ZoneKind::TimedHunting)
+    }
+
     /// Java `isInsideZone(ZoneId.LANDING)`.
     pub fn in_landing_zone(&self, x: i32, y: i32, z: i32) -> bool {
         self.zones_at(x, y, z)
@@ -672,6 +686,7 @@ fn kind_from_type(ty: &str) -> Option<ZoneKind> {
         "NoSummonFriendZone" => ZoneKind::NoSummonFriend,
         "LandingZone" => ZoneKind::Landing,
         "SayuneZone" => ZoneKind::Sayune,
+        "TimedHuntingZone" => ZoneKind::TimedHunting,
         _ => return None,
     })
 }
@@ -1027,6 +1042,9 @@ mod tests {
         assert!(data.in_no_landing_zone(210000, -115000, 0));
         assert!(!data.in_no_landing_zone(-14000, 123000, -3100));
         assert_eq!(count(ZoneKind::ClanHall), 57, "clan_hall.xml");
+        assert_eq!(count(ZoneKind::TimedHunting), 21, "timed_hunting.xml");
+        assert!(data.in_timed_hunting_zone(6025, -2274, -2990));
+        assert!(!data.in_timed_hunting_zone(83400, 147900, -3400));
         assert_eq!(count(ZoneKind::Script), 190, "the two ScriptZone files");
         assert_eq!(count(ZoneKind::Peace), 108);
         assert_eq!(count(ZoneKind::Water), 423);
@@ -1152,6 +1170,7 @@ mod effect_zone_tests {
                         | ZoneKind::NoSummonFriend
                         | ZoneKind::Landing
                         | ZoneKind::Sayune
+                        | ZoneKind::TimedHunting
                         | ZoneKind::Hq
                         | ZoneKind::Pvp
                         | ZoneKind::Siege

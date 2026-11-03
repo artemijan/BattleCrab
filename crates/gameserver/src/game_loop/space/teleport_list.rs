@@ -16,8 +16,7 @@ use crate::game_loop::helpers::{self, send_sm_bare_to_client, send_to_client};
 use crate::model::Player;
 use crate::model::components::combat::Casting;
 use crate::model::components::player::{
-    FAVORITE_TELEPORTS, LAST_FREE_RAID_TELEPORT_TIME, LAST_HUNTING_ZONE_ID, PlayerVariables,
-    TeleportState,
+    FAVORITE_TELEPORTS, LAST_FREE_RAID_TELEPORT_TIME, PlayerVariables, TeleportState,
 };
 use crate::network::server_packets::{self, sm_ids};
 use crate::world::World;
@@ -31,11 +30,6 @@ const DAY_MS: i64 = 86_400_000;
 
 fn variables(world: &World, oid: i32) -> Option<&PlayerVariables> {
     world.objects.get_component::<PlayerVariables>(&oid)
-}
-
-/// `isInTimedHuntingZone()`.
-fn in_timed_hunting_zone(world: &World, oid: i32) -> bool {
-    variables(world, oid).is_some_and(|v| v.get_int(LAST_HUNTING_ZONE_ID, 0) > 0)
 }
 
 /// `inObserverMode()`: both observer kinds.
@@ -77,7 +71,7 @@ fn in_special_place(world: &World, oid: i32) -> bool {
         || crate::game_loop::events::tvt::is_on_event(world, oid)
         || crate::game_loop::olympiad::matches::in_match(world, oid)
         || in_observer_mode(world, oid)
-        || in_timed_hunting_zone(world, oid)
+        || super::timed_hunting::in_timed_hunting_zone(world, oid)
 }
 
 /// The karma gate: refused with negative reputation unless both

@@ -284,6 +284,10 @@ pub const EX_ONE_DAY_RECEIVE_REWARD: u16 = 0x122;
 pub const EX_MISSION_LEVEL_REWARD_LIST: u16 = 0x239;
 pub const EX_MISSION_LEVEL_RECEIVE_REWARD: u16 = 0x23A;
 pub const EX_MISSION_LEVEL_JUMP_LEVEL: u16 = 0x23B;
+/// The time-limited hunting zone window.
+pub const EX_TIME_RESTRICT_FIELD_LIST: u16 = 0x181;
+pub const EX_TIME_RESTRICT_FIELD_USER_ENTER: u16 = 0x182;
+pub const EX_TIME_RESTRICT_FIELD_USER_LEAVE: u16 = 0x183;
 /// IN_GAME telemetry and anti-bot reports Essence registers with a `null`
 /// handler: consumed and ignored.
 pub const EX_BLOCK_PACKET_FOR_AD: u16 = 0x15F;

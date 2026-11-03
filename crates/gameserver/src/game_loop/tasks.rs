@@ -487,6 +487,18 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::SiegeFame { player_oid } => {
                 siege::handle_siege_fame(world, player_oid);
             }
+            ScheduledTask::TimedHuntingMinute { player_oid, seq } => {
+                crate::game_loop::space::timed_hunting::handle_minute(world, player_oid, seq);
+            }
+            ScheduledTask::TimedHuntingDecay { player_oid, seq } => {
+                crate::game_loop::space::timed_hunting::handle_decay(world, player_oid, seq);
+            }
+            ScheduledTask::TimedHuntingExit {
+                player_oid,
+                zone_id,
+            } => {
+                crate::game_loop::space::timed_hunting::handle_exit(world, player_oid, zone_id);
+            }
             ScheduledTask::AttackFinish { object_id } => {
                 crate::game_loop::combat::run_queued_action(world, object_id);
             }

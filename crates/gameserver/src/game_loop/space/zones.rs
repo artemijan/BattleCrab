@@ -188,6 +188,13 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
     let sayune_zone = world.data.zone_data.sayune_zone_at(pos.x, pos.y, pos.z);
     super::sayune::on_zone_change(world, object_id, flags.sayune_zone, sayune_zone);
 
+    // TimedHuntingZone.onEnter/onExit, edge-triggered off the geometry.
+    let timed = world
+        .data
+        .zone_data
+        .in_timed_hunting_zone(pos.x, pos.y, pos.z);
+    super::timed_hunting::on_zone_change(world, object_id, flags.timed_hunting, timed);
+
     // SiegeZone.onEnter/onExit — see `refresh_siege_zone_flag`.
     refresh_siege_zone_flag(world, object_id);
 

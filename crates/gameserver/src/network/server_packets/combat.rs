@@ -94,6 +94,9 @@ pub struct DieOptions {
     pub to_outpost: bool,
     /// `isAttackable() && isSweepActive()` — the corpse carries spoiled loot.
     pub sweepable: bool,
+    /// `isInTimedHuntingZone()`: the flags are replaced whole by the
+    /// "to restart place" mask.
+    pub timed_hunting: bool,
 }
 
 /// Port of `serverpackets/Die` — broadcast on any creature's death.
@@ -117,6 +120,9 @@ pub fn die(object_id: i32, opts: DieOptions) -> Vec<u8> {
     }
     if opts.to_outpost {
         flags += 16; // siege HQ / base camp
+    }
+    if opts.timed_hunting {
+        flags = -32388608; // to restart place
     }
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::DIE);

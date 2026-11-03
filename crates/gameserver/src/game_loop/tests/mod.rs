@@ -206,6 +206,7 @@ mod symbol_tests;
 mod target_reconsider_tests;
 mod teleport_cmds_tests;
 mod teleport_list_tests;
+mod timed_hunting_tests;
 mod trait_damage_tests;
 mod trigger_skill_tests;
 mod tvt_tests;
@@ -919,6 +920,7 @@ async fn character_create_inserts_into_real_schema() {
         pet_extract: Default::default(),
         mission_level: Default::default(),
         daily_missions: Default::default(),
+        timed_hunting_zones: Default::default(),
         npc_ai_skills: Default::default(),
         spawn_data: crate::data::SpawnData::empty(),
         hit_condition_bonus: crate::data::HitConditionBonusData::default(),

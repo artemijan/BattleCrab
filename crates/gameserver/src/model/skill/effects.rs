@@ -1472,6 +1472,12 @@ pub enum SkillEffect {
     GiveSp {
         sp: i64,
     },
+    /// `AddHuntingTime` — the time stones: charge a timed hunting zone's
+    /// clock from its refill pool.
+    AddHuntingTime {
+        zone_id: i32,
+        time: i64,
+    },
     /// `handlers/effecthandlers/TeleportToTarget.java` — the caster jumps to a
     /// point 25 units **behind** the target (the target's heading, flipped),
     /// with a `FlyToLocation(DUMMY)` so the client animates the dash.

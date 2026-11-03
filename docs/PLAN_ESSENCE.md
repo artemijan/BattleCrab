@@ -1695,6 +1695,54 @@ These are the systems EnterWorld or the client UI assume, in order:
        the level to Java's literal 30 and keep the exp; the answer is the
        daily mission list. Short: SM 6800 and `ActionFailed`.
 6. Timed hunting zones.
+   - Done (E9.6a, 2026-11-03): the zones without an instance.
+     - `TimedHuntingZoneData.xml` (15 zones, in Java's `HashMap` order) and
+       the 21 `TimedHuntingZone` areas of `timed_hunting.xml`.
+     - The window: the list (0x181 → 0x22C), entry (0x182) and leave
+       (0x183). The list hides the off-week swap zone, shows a lapsed,
+       empty zone's fresh allowance, and keeps Frost Lord's Castle closed
+       unless `AvailableFrostLord` is set (its script is not ported).
+     - Entry keeps Java's guards and order. The adena fee needs strictly
+       more adena than the fee. Re-entry from inside is allowed and pays
+       again: Java's guard is commented out.
+     - The zone area: walking in without time sends a non-GM to town;
+       with time it starts the minute countdown. The countdown warns
+       under five minutes and expels at zero. It keeps beating while the
+       player is elsewhere, as Java's task does.
+     - On arrival from a teleport, a player outside the area gets the exit
+       packet, which also zeroes `LAST_HUNTING_ZONE_ID`.
+     - Death inside:
+       - `Die` carries only the restart-place mask, with the ten-minute
+         clock.
+       - The corpse goes to town when that clock runs out.
+       - Restart type 25 goes to the exit, then the town; a type with no
+         case of its own goes back to the entrance.
+     - Login and logout:
+       - Character select moves a character that logged out inside to the
+         exit or the town, and clears the zone variable.
+       - EnterWorld removes the zone variable at its end.
+     - The daily reset clears the non-weekly zones' variables, and on
+       Wednesday the weekly ones. The week swap flips `IS_EVEN_WEEK` and
+       stamps the next Wednesday 06:25.
+     - `AddHuntingTime` (the 31 time stones): charges the clock and the
+       refill pool, or refunds the stone.
+       - Java compares the pool (seconds) with the charge (milliseconds),
+         so a pool over 3,600,000 refuses.
+       - An untouched zone charges on top of its fresh allowance.
+     - Summon Friend refuses a target in a zone, or a summoner in one.
+     - Not ported:
+       - `CanUseHuntingTimeIncreaseItem`: no skill uses it.
+       - The PvP / no-PvP flags: no zone sets them.
+       - `deleteMe`'s teleport to town: character select covers it.
+       - The other zone gates, because their Rust features don't exist
+         yet: Essence olympiad matchmaking, party inquiry, revenge, hunt
+         pass, Balrog war, bookmarks and `TeleportToPlayer`.
+     - Deviation: a player leaving an instance on expiry or decay is not
+       taken out of it.
+   - E9.6b: the five instanced zones (27, 28, 35, 108, 110). Their entry
+     request is ignored until then. That batch adds the `TimedHunting`,
+     `TrainingZone` and Kelbim/Pagan scripts, and the solo-instance
+     cooldowns.
 7. Limit shop: L-Coin shop and craft.
 8. Collections.
 9. Subjugation.

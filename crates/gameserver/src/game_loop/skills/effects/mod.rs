@@ -891,6 +891,22 @@ pub(crate) fn apply_skill_effects(
                 give_item_random(world, target_oid, groups);
             }
             SkillEffect::GiveSp { sp } => give_sp(world, caster_oid, target_oid, *sp),
+            // `AddHuntingTime.instant`: a refused charge gives the stone back
+            // (`item.getId()` — every carrier consumes its own stone, so the
+            // skill's consume id stands in for it).
+            SkillEffect::AddHuntingTime { zone_id, time } => {
+                if world.objects.has_component::<crate::model::Player>(&target_oid)
+                    && world.data.timed_hunting_zones.get(*zone_id).is_some()
+                    && !crate::game_loop::space::timed_hunting::add_time(world, target_oid, *zone_id, *time)
+                {
+                    if let Some(changes) = crate::game_loop::character::inventory::add_inventory_item_changes(world, target_oid, skill.item_consume_id, 1) {
+                        crate::game_loop::character::inventory::send_inventory_update(world, target_oid, changes);
+                    }
+                    if let Some(cid) = crate::game_loop::helpers::client_for_player(world, target_oid) {
+                        crate::game_loop::helpers::send_message(world, cid, "You cannot exceed the time zone limit.");
+                    }
+                }
+            }
             // The appearance potions: one field, then `broadcastUserInfo`.
             SkillEffect::ChangeAppearance { part, value } => {
                 change_appearance(world, target_oid, *part, *value);

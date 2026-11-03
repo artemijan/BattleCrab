@@ -65,6 +65,10 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "GiveSp" => vec![skill::effects::SkillEffect::GiveSp {
             sp: param("sp").unwrap_or(0.0) as i64,
         }],
+        "AddHuntingTime" => vec![skill::effects::SkillEffect::AddHuntingTime {
+            zone_id: param("zoneId").unwrap_or(0.0) as i32,
+            time: param("time").unwrap_or(3_600_000.0) as i64,
+        }],
         // Java throws if amount is 0/missing; we drop the effect
         // (silent no-op) to match how other bad effect bodies fall
         // through, rather than panicking at data-load.

@@ -546,6 +546,23 @@ pub enum ScheduledTask {
     SiegeFame {
         player_oid: i32,
     },
+    /// `Player._timedHuntingZoneTask`'s minute beat. `seq` must match the
+    /// player's `TimedHuntingTask` or the firing is stale.
+    TimedHuntingMinute {
+        player_oid: i32,
+        seq: u64,
+    },
+    /// `DecayTaskManager`'s ten minutes for a corpse in a timed hunting zone
+    /// (`Creature.onDecay` → town). `seq` must match `TimedHuntingCorpse`.
+    TimedHuntingDecay {
+        player_oid: i32,
+        seq: u64,
+    },
+    /// `ExTimedHuntingZoneLeave`'s exit packet, 3 s after the teleport out.
+    TimedHuntingExit {
+        player_oid: i32,
+        zone_id: i32,
+    },
     /// An NPC's swing period ended (`CreatureAttackTaskManager` re-firing at the
     /// weapon's attack rate): re-run the AI think so it swings again without
     /// waiting for the coarse 1 s `AttackableAI` tick. A no-op if the NPC has

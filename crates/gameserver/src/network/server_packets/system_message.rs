@@ -144,6 +144,10 @@ pub mod sm_ids {
     pub const TELEPORTATION_LIMIT_FOR_THE_COORDINATES_RECEIVED_IS_REACHED: i16 = 13182;
     pub const LOCATION_CANNOT_BE_SHARED_SINCE_THE_CONDITIONS_ARE_NOT_MET: i16 = 13188;
     pub const YOU_CANNOT_TELEPORT_TO_YOURSELF: i16 = 13353;
+    // Time-limited hunting zones.
+    pub const YOU_CANNOT_TELEPORT_IN_BATTLE: i16 = 7166;
+    pub const THE_HUNTING_ZONE_S_USE_TIME_HAS_EXPIRED_SO_YOU_WERE_MOVED_OUTSIDE: i16 = 13012;
+    pub const THE_TIME_FOR_HUNTING_IN_THIS_ZONE_EXPIRES_IN_S1_MIN_PLEASE_ADD_MORE_TIME: i16 = 13016;
     // Manor (G26). The ids come from `SystemMessageId.java`'s `@ClientString`
     // annotations — earlier manor slices assumed they weren't available here.
     /// `The manor information has been updated.`

@@ -73,6 +73,7 @@ pub mod stat_bonus;
 pub mod static_object_data;
 pub mod teleport_list_data;
 pub mod teleporter_data;
+pub mod timed_hunting_zone_data;
 pub mod transform_data;
 pub mod variation_data;
 pub mod xml;
@@ -260,6 +261,8 @@ pub struct GameData {
     pub mission_level: mission_level::MissionLevelData,
     /// Essence daily missions — see [`daily_mission_data`].
     pub daily_missions: daily_mission_data::DailyMissionData,
+    /// Essence time-limited hunting zones — see [`timed_hunting_zone_data`].
+    pub timed_hunting_zones: timed_hunting_zone_data::TimedHuntingZoneData,
     /// Per-template AI skill buckets — see [`NpcAiSkillIndex`].
     pub npc_ai_skills: NpcAiSkillIndex,
     pub spawn_data: SpawnData,
@@ -475,6 +478,9 @@ impl GameData {
                 mission_level.current_season(),
             ),
             mission_level,
+            timed_hunting_zones: timed_hunting_zone_data::TimedHuntingZoneData::load_from(
+                file_path,
+            ),
             npc_ai_skills,
             spawn_data: SpawnData::load_from(file_path),
             hit_condition_bonus: HitConditionBonusData::load_from(file_path),
@@ -570,6 +576,7 @@ impl GameData {
             pet_extract: Default::default(),
             mission_level: Default::default(),
             daily_missions: Default::default(),
+            timed_hunting_zones: Default::default(),
             npc_ai_skills: NpcAiSkillIndex::default(),
             spawn_data: SpawnData::empty(),
             hit_condition_bonus: HitConditionBonusData::default(),

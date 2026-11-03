@@ -143,6 +143,10 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
     // a timed arena respawn. `killer_oid` is already the acting player.
     crate::game_loop::events::tvt::on_player_death(world, player_oid, killer_oid);
 
+    // `Player.doDie`'s tail: a corpse in a timed hunting zone is sent to town
+    // after ten minutes, and the client shows the clock.
+    crate::game_loop::space::timed_hunting::on_death(world, player_oid);
+
     // `Instance.onDeath`: a corpse in an instance is expelled after
     // `EjectDeadPlayerTime` minutes unless it is resurrected first.
     crate::game_loop::space::instances::arm_eject_on_death(world, player_oid);

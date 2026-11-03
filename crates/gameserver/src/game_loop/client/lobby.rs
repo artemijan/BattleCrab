@@ -463,6 +463,8 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
     // runtime object on `World`, not part of `GameData`; `from_char` sees only
     // the latter. Same split as the skill check's reporting half.
     drop_invalid_quest_states(world, &mut bundle, chr.object_id);
+    // A character that logged out in a timed hunting zone comes back outside.
+    crate::game_loop::space::timed_hunting::relocate_on_select(world, &mut bundle);
     // `Player._isSamurai`: the base class is a Samurai one.
     let samurai = world
         .data
@@ -1048,6 +1050,13 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         let opts = crate::game_loop::death::die_options(world, object_id);
         send_to_client(world, client_id, server_packets::die(object_id, opts));
     }
+
+    // "Remove variable used by hunting zone system."
+    crate::game_loop::helpers::unset_player_var(
+        world,
+        object_id,
+        crate::model::components::player::LAST_HUNTING_ZONE_ID,
+    );
 
     // "EnterWorld has finished."
     if let Some(p) = world

@@ -58,7 +58,18 @@ pub(crate) fn handle_request_restart_point(world: &mut World, client_id: u32, bo
     if pkt.point_type == 2 && siege_spawn.is_some() {
         restore_castle_exp(world, object_id);
     }
-    let Some((x, y, z)) = clanhall_spawn
+    // `RequestRestartPoint`'s timed-zone cases: 25 ("to restart place") the
+    // zone's exit, then the town; any type the switch has no case for, the
+    // zone's entrance.
+    let timed_spawn = match pkt.point_type {
+        25 => crate::game_loop::space::timed_hunting::current_zone(world, object_id)
+            .and_then(|z| z.exit_location),
+        1..=7 | 9 | 27 => None,
+        _ => crate::game_loop::space::timed_hunting::current_zone(world, object_id)
+            .map(|z| z.enter_location),
+    };
+    let Some((x, y, z)) = timed_spawn
+        .or(clanhall_spawn)
         .or(siege_spawn)
         .or_else(|| world.data.map_region.town_respawn(px, py, pz, race, pick))
     else {
@@ -85,6 +96,11 @@ pub(crate) fn handle_request_restart_point(world: &mut World, client_id: u32, bo
 pub(crate) fn die_options(world: &World, player_oid: i32) -> server_packets::DieOptions {
     use crate::model::siege::SiegeClanType;
     let mut opts = server_packets::DieOptions::default();
+    // In a timed hunting zone the only button is "to restart place".
+    if crate::game_loop::space::timed_hunting::in_timed_hunting_zone(world, player_oid) {
+        opts.timed_hunting = true;
+        return opts;
+    }
     let Some(clan_id) = clan_of(world, player_oid) else {
         return opts;
     };
@@ -477,6 +493,8 @@ fn on_teleported(world: &mut World, client_id: Option<u32>, object_id: i32) {
     crate::game_loop::items::check_item_restriction(world, object_id);
     // `Player.onTeleported`: the guardians are brought along.
     crate::game_loop::skills::guardian::teleport_guardians(world, object_id);
+    // "Close time limited zone window."
+    crate::game_loop::space::timed_hunting::on_teleported(world, object_id);
     // `Player.onTeleported`'s tail: auto play and auto use stop, and the
     // client's auto-play window is switched off, before `broadcastInfo`.
     crate::game_loop::automation::play::stop_and_send(world, object_id);

@@ -1016,6 +1016,15 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_MISSION_LEVEL_JUMP_LEVEL => {
             crate::game_loop::character::mission_level::handle_jump_level(world, client_id)
         }
+        exop::EX_TIME_RESTRICT_FIELD_LIST => {
+            crate::game_loop::space::timed_hunting::handle_list(world, client_id)
+        }
+        exop::EX_TIME_RESTRICT_FIELD_USER_ENTER => {
+            crate::game_loop::space::timed_hunting::handle_enter(world, client_id, ex_body)
+        }
+        exop::EX_TIME_RESTRICT_FIELD_USER_LEAVE => {
+            crate::game_loop::space::timed_hunting::handle_leave(world, client_id)
+        }
         exop::EX_TODOLIST => {
             crate::game_loop::character::daily_missions::handle_todo_list(world, client_id, ex_body)
         }
