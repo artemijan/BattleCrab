@@ -142,6 +142,7 @@ fn shutdown_saves_all_online_players() {
     let mut snaps = std::collections::HashMap::new();
     for _ in 0..2 {
         let s = expect_store_player(&mut db_rx);
+        expect_ranking_history(&mut db_rx, s.base.object_id);
         snaps.insert(s.base.object_id, s);
     }
     assert_eq!(snaps.len(), 2, "both online players saved");
@@ -327,6 +328,7 @@ fn autosave_flushes_one_due_player_and_reschedules() {
         save.base.object_id, 5001,
         "lowest due object id flushed first"
     );
+    expect_ranking_history(&mut db_rx, 5001);
     assert!(
         db_rx.try_recv().is_err(),
         "only one player flushed per sweep"
@@ -343,6 +345,7 @@ fn autosave_flushes_one_due_player_and_reschedules() {
     // Next sweep flushes the other player; a third finds nothing due.
     autosave_tick(&mut world);
     assert_eq!(expect_store_player(&mut db_rx).base.object_id, 5002);
+    expect_ranking_history(&mut db_rx, 5002);
     autosave_tick(&mut world);
     assert!(
         db_rx.try_recv().is_err(),

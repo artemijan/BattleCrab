@@ -2684,7 +2684,40 @@ fortress, in that order:
 
 ### E11 — Optional systems that ship off (5–6 weeks)
 Ranking, damage meter, hunt pass, VIP, magic lamp, training camp, attendance,
-captcha, store/revenge history, and the mable/gacha/Balok events.
+captcha, store/revenge history, and the mable/gacha/Balok events, in that
+order:
+1. Ranking (`RankManager`, which Java starts unconditionally), in four
+   batches: (a) the character ranking, its crown, chat tier, window and
+   history; (b) `RankingSkillBonuses`; (c) the olympiad, hero, PvP, pet and
+   clan lists; (d) `RankingPowerManager`'s buff zone.
+   - Done (E11.1a, 2026-11-03): the character ranking,
+     `game_loop/upkeep/ranking.rs`.
+     - `RankManager`'s character list: read from `characters` once the
+       clans are in and every 30 minutes; access level 0, above level 39,
+       seen in the 30 days before the start, by exp then online time, the
+       first 500, each with its race and base-class place.
+     - The crown in UserInfo and ExCharInfo (1 for the server's first, 2
+       for a race's first) and `CreatureSay`'s rank tier (top 10, 50, 100).
+     - The window: `RequestRankingCharInfo`, `RequestRankingCharRankers`
+       (all, race, clan, friends and class; the top or around the
+       requester) and `RequestRankingCharHistory`.
+     - `RankingHistory`: each character store writes the day's rank and
+       exp and drops days past seven; the window reads them back, stored
+       first on the first read, then kept for the autosave interval.
+     - Java quirks kept:
+       - The 30 days count back from the server's start.
+       - The snapshot list is the main list itself: every rank change
+         shown is nil.
+       - The lists write every ranker past the count they announce (150,
+         or 100 for a race or a class).
+       - Around the requester the count is one short past the tenth
+         place, and the server tab gives every row the requester's own
+         snapshot ranks.
+       - The friends tab counts the requester whether ranked or not.
+     - Not kept: ties past the online time go to the lower character id
+       (MySQL leaves them unordered); `OlympiadHideNames` (false here) is
+       not read; `ExRequestNewInvitePartyInquiry`'s rank grade waits for
+       that packet.
 
 ### E12 — Quests and content (open-ended)
 - **Quests:** the remaining ~300 quests on the E9 `NewQuestData` engine.

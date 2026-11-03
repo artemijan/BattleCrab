@@ -483,6 +483,10 @@ pub const EX_COLLECTION_REGISTER: i16 = 0x298;
 pub const EX_COLLECTION_COMPLETE: i16 = 0x299;
 pub const EX_COLLECTION_RECEIVE_REWARD: i16 = 0x29A;
 pub const EX_COLLECTION_ACTIVE_EVENT: i16 = 0x29C;
+/// The ranking window.
+pub const EX_RANKING_CHAR_INFO: i16 = 0x231;
+pub const EX_RANKING_CHAR_HISTORY: i16 = 0x232;
+pub const EX_RANKING_CHAR_RANKERS: i16 = 0x233;
 /// The purge window.
 pub const EX_SUBJUGATION_SIDEBAR: i16 = 0x2AB;
 pub const EX_SUBJUGATION_LIST: i16 = 0x2AC;

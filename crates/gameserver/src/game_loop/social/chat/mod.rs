@@ -1049,9 +1049,8 @@ fn charge_share_location(world: &mut World, client_id: u32, sender_oid: i32) -> 
 /// sender). Only the friend bit (0x01) is representable so far — the
 /// clan/mentor/ally bits need their systems.
 /// The `CreatureSay` tail for `sender` speaking on `chat_type`, `None` when the
-/// sender is not a player. Ranking, mentoring and character styles are not
-/// ported, so the tier, the mentee flag and the background are those of a
-/// player with none.
+/// sender is not a player. Mentoring and character styles are not ported, so
+/// the mentee flag and the background are those of a player with none.
 pub(crate) fn player_say_tail(
     world: &World,
     sender: i32,
@@ -1063,6 +1062,7 @@ pub(crate) fn player_say_tail(
     let clan = world.clans.get(&clan_of_or_zero(world, sender));
     Some(server_packets::PlayerSayTail {
         clan_chat: clan.is_some() && matches!(chat_type, ChatType::Clan | ChatType::Alliance),
+        rank_tier: world.char_ranking.chat_tier(sender),
         castle_id: clan.map_or(0, |c| c.castle_id as u8),
         ..Default::default()
     })

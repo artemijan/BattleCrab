@@ -11,4 +11,5 @@ pub(in crate::game_loop) mod daily_tasks;
 pub(crate) mod game_time;
 pub(crate) mod global_vars;
 pub(crate) mod purge_ranking;
+pub(crate) mod ranking;
 pub(crate) mod restart;

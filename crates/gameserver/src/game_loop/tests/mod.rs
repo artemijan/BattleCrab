@@ -192,6 +192,7 @@ mod quests_tests;
 mod raid_curse_tests;
 mod random_craft_tests;
 mod ranged_tests;
+mod ranking_tests;
 mod reduce_current_hp_tests;
 mod reflect_tests;
 mod relic_tests;
@@ -1834,6 +1835,14 @@ fn validate_position_body(x: i32, y: i32, z: i32, heading: i32) -> Vec<u8> {
     w.write_i32(heading);
     w.write_i32(0); // vehicle id
     w.into_bytes()
+}
+
+/// The `RankingHistory.store` every character store ends with.
+fn expect_ranking_history(db_rx: &mut db::CmdRx, oid: i32) {
+    match db_rx.try_recv() {
+        Ok(db::DbCommand::StoreRankingHistory { char_id, .. }) => assert_eq!(char_id, oid),
+        _ => panic!("expected the ranking history after the store"),
+    }
 }
 
 /// The next queued DB command, which must be a `StorePlayer`; returns its

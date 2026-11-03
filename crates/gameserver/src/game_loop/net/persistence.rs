@@ -78,10 +78,22 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
         // still there to locate it — and only on the branch that actually
         // despawns, so a player left in the world keeps receiving broadcasts.
         world.unindex_player(player_object_id);
+        // `getExp()`: the active class's.
+        let exp = world
+            .objects
+            .get_component::<crate::model::Player>(&player_object_id)
+            .map_or(0, |p| p.exp);
         world.objects.despawn(&player_object_id);
         let _ = world.db.send(db::DbCommand::StorePlayer {
             save: Box::new(save),
         });
+        // `Player.store`'s `_rankingHistory.store()`.
+        crate::game_loop::upkeep::ranking::store_history(
+            world,
+            player_object_id,
+            exp,
+            commons::util::now_millis(),
+        );
     }
 }
 
@@ -483,9 +495,21 @@ pub(crate) fn store_player_now(world: &mut World, player_object_id: i32) {
     // `CharSummonTable.storeGuardians`, before the variables are stored.
     crate::game_loop::skills::guardian::store_guardians(world, player_object_id);
     if let Some(save) = build_save_data(world, player_object_id) {
+        // `getExp()`: the active class's.
+        let exp = world
+            .objects
+            .get_component::<crate::model::Player>(&player_object_id)
+            .map_or(0, |p| p.exp);
         let _ = world.db.send(db::DbCommand::StorePlayer {
             save: Box::new(save),
         });
+        // `Player.store`'s `_rankingHistory.store()`.
+        crate::game_loop::upkeep::ranking::store_history(
+            world,
+            player_object_id,
+            exp,
+            commons::util::now_millis(),
+        );
     }
     crate::game_loop::character::subjugation::after_store(world, player_object_id);
 }

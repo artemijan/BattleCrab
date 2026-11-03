@@ -198,6 +198,7 @@ async fn user_info_test() {
         variables: None,
         afk_animation: 0,
         spirits: None,
+        rank_crown: 0,
     };
     let gd = GameData::load_from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../dist/game/"));
     let cfg = CharacterConfig::default();

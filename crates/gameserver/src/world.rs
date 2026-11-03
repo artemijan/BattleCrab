@@ -590,6 +590,8 @@ pub struct World {
     /// Java `PurgeRankingManager._ranking`: per purge category, `(charId,
     /// points + keys * 1000000)` best first, as last read from the DB.
     pub purge_ranking: HashMap<i32, Vec<(i32, i32)>>,
+    /// `RankManager`'s character ranking.
+    pub char_ranking: crate::model::ranking::CharRanking,
     pub duels: HashMap<u32, crate::game_loop::combat::duel::Duel>,
     pub next_duel_id: u32,
     /// Region cell → ground-item object ids in it (same shape as `npc_regions`;
@@ -774,6 +776,7 @@ impl World {
             channelized: HashMap::new(),
             global_vars: HashMap::new(),
             purge_ranking: HashMap::new(),
+            char_ranking: Default::default(),
             duels: HashMap::new(),
             next_duel_id: 1,
             ground_item_regions: HashMap::new(),

@@ -623,6 +623,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::DailyReset => {
                 daily_tasks::handle_daily_reset(world);
             }
+            ScheduledTask::CharRankingUpdate => {
+                crate::game_loop::upkeep::ranking::handle_update(world);
+            }
             ScheduledTask::PurgeRankingUpdate => {
                 crate::game_loop::upkeep::purge_ranking::handle_update(world);
             }

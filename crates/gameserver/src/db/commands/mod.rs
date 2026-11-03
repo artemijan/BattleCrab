@@ -687,6 +687,21 @@ pub(crate) async fn run(
             DbCommand::LoadCustomMail => social::load_custom_mail(&db, &event_tx).await,
             DbCommand::LoadBirthdays { days } => social::load_birthdays(&db, &event_tx, days).await,
             DbCommand::LoadPurgeRanking => characters::load_purge_ranking(&db, &event_tx).await,
+            DbCommand::LoadCharacterRanking { since } => {
+                characters::load_character_ranking(&db, &event_tx, since).await
+            }
+            DbCommand::StoreRankingHistory {
+                char_id,
+                day,
+                ranking,
+                exp,
+                oldest_day,
+            } => {
+                characters::store_ranking_history(&db, char_id, day, ranking, exp, oldest_day).await
+            }
+            DbCommand::LoadRankingHistory { client_id, char_id } => {
+                characters::load_ranking_history(&db, &event_tx, client_id, char_id).await
+            }
             DbCommand::DeletePurgeRow { char_id, category } => {
                 characters::delete_purge_row(&db, char_id, category).await
             }

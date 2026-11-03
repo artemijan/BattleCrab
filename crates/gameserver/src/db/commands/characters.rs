@@ -596,6 +596,118 @@ pub(super) async fn load_purge_ranking(db: &DatabaseConnection, event_tx: &Event
     let _ = event_tx.send(DbEvent::PurgeRankingLoaded { by_category });
 }
 
+/// `RankManager`'s query limit.
+const RANK_LIMIT: usize = 500;
+
+pub(super) async fn load_character_ranking(
+    db: &DatabaseConnection,
+    event_tx: &EventTx,
+    since: i64,
+) {
+    use entity::characters::Column as C;
+    // `(start - lastAccess < 30 days) AND accesslevel = 0 AND level > 39`.
+    let mut rows = entity::characters::Entity::find()
+        .filter(C::LastAccess.gt(since))
+        .filter(C::Accesslevel.eq(0))
+        .filter(C::Level.gt(39))
+        .all(db)
+        .await
+        .unwrap_or_default();
+    // `ORDER BY exp DESC, onlinetime DESC`, NULLs last as in MySQL; the
+    // character id breaks the remaining ties.
+    rows.sort_by_key(|r| {
+        (
+            std::cmp::Reverse(r.exp),
+            std::cmp::Reverse(r.onlinetime),
+            r.char_id,
+        )
+    });
+    // The place in the same ordering over one race or one base class, within
+    // that query's own 500.
+    let place = |keep: &dyn Fn(&entity::characters::Model) -> bool, char_id: i32| {
+        rows.iter()
+            .filter(|r| keep(r))
+            .take(RANK_LIMIT)
+            .position(|r| r.char_id == char_id)
+            .map_or(0, |i| i as i32 + 1)
+    };
+    let ranked = rows
+        .iter()
+        .take(RANK_LIMIT)
+        .map(|r| {
+            let race = r.race.unwrap_or_default();
+            crate::db::CharRankRow {
+                char_id: r.char_id,
+                name: r.char_name.clone(),
+                level: r.level.unwrap_or_default(),
+                class_id: r.base_class,
+                race,
+                clan_id: r.clanid.unwrap_or_default(),
+                race_rank: place(&|o| o.race == r.race, r.char_id),
+                class_rank: place(&|o| o.base_class == r.base_class, r.char_id),
+            }
+        })
+        .collect();
+    let _ = event_tx.send(DbEvent::CharacterRankingLoaded { rows: ranked });
+}
+
+pub(super) async fn store_ranking_history(
+    db: &DatabaseConnection,
+    char_id: i32,
+    day: i32,
+    ranking: i32,
+    exp: i64,
+    oldest_day: i32,
+) {
+    use entity::character_ranking_history::{ActiveModel, Column, Entity};
+    warn_err(
+        Entity::insert(ActiveModel {
+            char_id: Set(char_id),
+            day: Set(day),
+            ranking: Set(ranking),
+            exp: Set(exp),
+        })
+        .on_conflict(
+            OnConflict::columns([Column::CharId, Column::Day])
+                .update_columns([Column::Ranking, Column::Exp])
+                .to_owned(),
+        )
+        .exec_without_returning(db)
+        .await,
+    );
+    warn_err(
+        Entity::delete_many()
+            .filter(Column::CharId.eq(char_id))
+            .filter(Column::Day.lt(oldest_day))
+            .exec(db)
+            .await,
+    );
+}
+
+pub(super) async fn load_ranking_history(
+    db: &DatabaseConnection,
+    event_tx: &EventTx,
+    client_id: u32,
+    char_id: i32,
+) {
+    use entity::character_ranking_history::{Column, Entity};
+    use models::sea_orm::QueryOrder;
+    let rows = Entity::find()
+        .filter(Column::CharId.eq(char_id))
+        .order_by_desc(Column::Day)
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| (r.day, r.ranking, r.exp))
+        .collect();
+    let _ = event_tx.send(DbEvent::RankingHistoryLoaded {
+        client_id,
+        char_id,
+        rows,
+    });
+}
+
 pub(super) async fn delete_purge_row(db: &DatabaseConnection, char_id: i32, category: i32) {
     warn_err(
         entity::character_purge::Entity::delete_many()

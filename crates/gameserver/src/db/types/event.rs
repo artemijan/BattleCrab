@@ -7,8 +7,8 @@ use super::super::NpcRespawnRow;
 use super::super::OfflineTraderRow;
 use super::CreateResult;
 use super::rows::{
-    BirthdayMatch, ClanHallBidRow, ClanHallRow, CursedWeaponRow, CustomMailRow, GroundItemRow,
-    HeroRow, ManorProcureRow, ManorProductionRow, OlympiadEomRow, OlympiadNobleRow,
+    BirthdayMatch, CharRankRow, ClanHallBidRow, ClanHallRow, CursedWeaponRow, CustomMailRow,
+    GroundItemRow, HeroRow, ManorProcureRow, ManorProductionRow, OlympiadEomRow, OlympiadNobleRow,
     ResidenceFunctionRow, SiegeClanRow,
 };
 
@@ -76,6 +76,15 @@ pub enum DbEvent {
     /// from the same row rather than from a second lookup — Java reads it back
     /// out of `CharInfoTable`, which is that table's own index.
     BirthdaysLoaded { rows: Vec<BirthdayMatch> },
+    /// The reply to [`super::command::DbCommand::LoadCharacterRanking`].
+    CharacterRankingLoaded { rows: Vec<CharRankRow> },
+    /// The reply to [`super::command::DbCommand::LoadRankingHistory`]: the
+    /// character's `(day, ranking, exp)` rows, latest day first.
+    RankingHistoryLoaded {
+        client_id: u32,
+        char_id: i32,
+        rows: Vec<(i32, i32, i64)>,
+    },
     /// The reply to [`super::command::DbCommand::LoadPurgeRanking`]: per
     /// category, `(charId, total)` best first.
     PurgeRankingLoaded {

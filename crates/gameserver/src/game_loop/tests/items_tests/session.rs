@@ -29,6 +29,7 @@ fn restart_stores_player_and_returns_to_lobby() {
         (save.base.object_id, save.base.exp, save.base.x),
         (5001, 1234, 777)
     );
+    expect_ranking_history(&mut db_rx, 5001);
     match db_rx.try_recv() {
         Ok(db::DbCommand::LoadCharacters { client_id, account }) => {
             assert_eq!((client_id, account.as_str()), (1, "bob"));

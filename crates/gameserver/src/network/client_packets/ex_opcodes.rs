@@ -393,6 +393,10 @@ pub const EX_REQ_ENCHANT_FAIL_REWARD_INFO: u16 = 0x22A;
 pub const EX_SET_ENCHANT_CHALLENGE_POINT: u16 = 0x22B;
 pub const EX_RESET_ENCHANT_CHALLENGE_POINT: u16 = 0x22C;
 pub const EX_REQ_VIEW_ENCHANT_RESULT: u16 = 0x22D;
+/// The ranking window.
+pub const EX_RANKING_CHAR_INFO: u16 = 0x184;
+pub const EX_RANKING_CHAR_HISTORY: u16 = 0x185;
+pub const EX_RANKING_CHAR_RANKERS: u16 = 0x186;
 /// The purge window.
 pub const EX_SUBJUGATION_LIST: u16 = 0x1F1;
 pub const EX_SUBJUGATION_RANKING: u16 = 0x1F2;

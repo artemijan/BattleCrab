@@ -32,6 +32,7 @@ pub mod party;
 pub mod petition;
 pub mod punishment;
 pub mod quest;
+pub mod ranking;
 pub mod shared_teleport;
 pub mod shortcut;
 pub mod siege;
@@ -835,6 +836,9 @@ pub struct PlayerView<'a> {
     pub afk_animation: i32,
     /// The elemental spirits, for the ATT_SPIRITS block.
     pub spirits: Option<&'a components::player::ElementalSpirits>,
+    /// The ranking crown, 1 for the server's first and 2 for a race's first
+    /// (`RankManager`). Resolved by [`Self::of_world`].
+    pub rank_crown: i32,
 }
 
 impl<'a> PlayerView<'a> {
@@ -862,6 +866,7 @@ impl<'a> PlayerView<'a> {
             variables: objects.get_component::<components::player::PlayerVariables>(&object_id),
             afk_animation: 0,
             spirits: objects.get_component::<components::player::ElementalSpirits>(&object_id),
+            rank_crown: 0,
         })
     }
 
@@ -890,6 +895,7 @@ impl<'a> PlayerView<'a> {
         {
             v.afk_animation = if v.p.clan_leader { 100 } else { 101 };
         }
+        v.rank_crown = world.char_ranking.crown(object_id);
         Some(v)
     }
 }
@@ -917,6 +923,7 @@ impl PlayerData {
             variables: Some(&self.variables),
             afk_animation: 0,
             spirits: Some(&self.elemental_spirits),
+            rank_crown: 0,
         }
     }
 }

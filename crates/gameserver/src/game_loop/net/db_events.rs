@@ -400,6 +400,16 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         DbEvent::BirthdaysLoaded { rows } => {
             crate::game_loop::upkeep::birthday::apply_loaded(world, rows);
         }
+        DbEvent::CharacterRankingLoaded { rows } => {
+            crate::game_loop::upkeep::ranking::on_loaded(world, rows);
+        }
+        DbEvent::RankingHistoryLoaded {
+            client_id,
+            char_id,
+            rows,
+        } => {
+            crate::game_loop::upkeep::ranking::on_history_loaded(world, client_id, char_id, rows);
+        }
         DbEvent::PurgeRankingLoaded { by_category } => {
             crate::game_loop::upkeep::purge_ranking::on_loaded(world, by_category);
         }
@@ -541,6 +551,8 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
                 recruit_applicants.iter().len()
             );
             world.clans = clans.into_iter().map(|c| (c.id, c)).collect();
+            // `RankManager` starts after `ClanTable`.
+            crate::game_loop::upkeep::ranking::start(world);
             crate::game_loop::clans::reward::init_announced_levels(world);
             world.clan_wars = wars;
             world.next_crest_id = crests.iter().map(|c| c.id + 1).max().unwrap_or(1);

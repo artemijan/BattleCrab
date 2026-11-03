@@ -312,6 +312,25 @@ pub struct BirthdayDay {
     pub year: i32,
 }
 
+/// One character of `RankManager`'s total ranking, best first, as
+/// [`super::command::DbCommand::LoadCharacterRanking`] reads it.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct CharRankRow {
+    pub char_id: i32,
+    pub name: String,
+    pub level: i32,
+    /// `characters.base_class`.
+    pub class_id: i32,
+    pub race: i32,
+    pub clan_id: i32,
+    /// The place in the same query over the character's race alone
+    /// (`loadRaceRank`).
+    pub race_rank: i32,
+    /// The place in the same query over the character's base class alone
+    /// (`loadClassRank`).
+    pub class_rank: i32,
+}
+
 /// One character found by [`super::command::DbCommand::LoadBirthdays`].
 #[derive(Debug, Clone)]
 pub struct BirthdayMatch {

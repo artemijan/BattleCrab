@@ -838,6 +838,8 @@ pub enum ScheduledTask {
     /// reset + the vitality daily/weekly refill (G33). Reschedules itself 24 h
     /// out.
     DailyReset,
+    /// `RankManager.update`, every 30 minutes.
+    CharRankingUpdate,
     /// Java `PurgeRankingManager.updateRankingFromDB`, every 5 minutes on the
     /// 5-minute mark: the Sunday purge rewards, then the ranking's reload.
     PurgeRankingUpdate,

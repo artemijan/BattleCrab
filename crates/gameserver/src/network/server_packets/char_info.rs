@@ -116,8 +116,7 @@ pub struct CharInfoState {
 /// callers). `visuals` is the creature's live abnormal-visual client-id list
 /// (`game_loop::abnormal::visual_effects`), passed in rather than read off the
 /// view because `PlayerView` carries no `Buffs`; `state` carries the
-/// manager-sourced fields ([`CharInfoState`]). Ranking is not ported, so the
-/// rank crown is 0.
+/// manager-sourced fields ([`CharInfoState`]).
 pub fn ex_char_info(
     v: &crate::model::PlayerView,
     visuals: &[i16],
@@ -290,7 +289,7 @@ pub fn ex_char_info(
     w.write_u8(0); // used ability points
     w.write_i32(0); // nCursedWeaponClassId
     w.write_i32(v.afk_animation);
-    w.write_i32(0); // rank
+    w.write_i32(v.rank_crown); // rank
     w.write_i16(0); // fame
     w.write_i32(p.class_id);
     // Hair colour shifted by one: down for the Warg and Blood Rose lines.

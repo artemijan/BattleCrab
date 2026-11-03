@@ -1900,3 +1900,122 @@ async fn world_exchange_rows_survive_a_restart() {
     conn.close().await.unwrap();
     test_db.remove().await;
 }
+
+/// `RankManager`'s character ranking reads the stored characters: recent,
+/// access level 0, above level 39, by exp, the race and class places beside;
+/// and `RankingHistory` keeps a day's rank and exp, read back latest first.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_character_ranking_and_its_history() {
+    let test_db = commons::db::testing::TestDb::new("rank").await;
+    let url = test_db.url.clone();
+    migrate(&url).await;
+    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
+
+    // (name, race, level, exp)
+    let chars = [
+        ("Low", 0, 39, 9_000_000_000),
+        ("Second", 0, 60, 2_000_000),
+        ("First", 1, 70, 5_000_000),
+        ("Third", 0, 50, 1_000_000),
+    ];
+    let mut loaded = Vec::new();
+    for (name, race, ..) in chars {
+        let mut c = new_char(name);
+        c.race = race;
+        cmd_tx
+            .send(DbCommand::CreateCharacter {
+                client_id: 1,
+                data: c,
+            })
+            .unwrap();
+        assert!(matches!(
+            recv(&event_rx),
+            DbEvent::CharacterCreated {
+                result: CreateResult::Ok,
+                ..
+            }
+        ));
+        if let DbEvent::CharactersLoaded { chars, .. } = recv(&event_rx) {
+            loaded = chars;
+        }
+    }
+    for (name, _, level, exp) in chars {
+        let c = loaded.iter().find(|c| c.name == name).unwrap();
+        let mut save = save_from(c);
+        save.base.level = level;
+        save.base.exp = exp;
+        cmd_tx
+            .send(DbCommand::StorePlayer {
+                save: Box::new(save),
+            })
+            .unwrap();
+    }
+    let id = |name: &str| loaded.iter().find(|c| c.name == name).unwrap().object_id;
+
+    cmd_tx
+        .send(DbCommand::LoadCharacterRanking {
+            since: commons::util::now_millis() - 60_000,
+        })
+        .unwrap();
+    let DbEvent::CharacterRankingLoaded { rows } = recv(&event_rx) else {
+        panic!("expected CharacterRankingLoaded");
+    };
+    let ranked: Vec<(i32, i32, i32, i32)> = rows
+        .iter()
+        .map(|r| (r.char_id, r.level, r.race_rank, r.class_rank))
+        .collect();
+    assert_eq!(
+        ranked,
+        vec![
+            (id("First"), 70, 1, 1),
+            (id("Second"), 60, 1, 2),
+            (id("Third"), 50, 2, 3),
+        ]
+    );
+    // Nobody seen since a minute from now.
+    cmd_tx
+        .send(DbCommand::LoadCharacterRanking {
+            since: commons::util::now_millis() + 60_000,
+        })
+        .unwrap();
+    assert!(matches!(
+        recv(&event_rx),
+        DbEvent::CharacterRankingLoaded { rows } if rows.is_empty()
+    ));
+
+    let first = id("First");
+    for (day, ranking, exp) in [(99, 3, 10), (105, 2, 20), (106, 1, 30), (106, 1, 40)] {
+        cmd_tx
+            .send(DbCommand::StoreRankingHistory {
+                char_id: first,
+                day,
+                ranking,
+                exp,
+                oldest_day: day - 6,
+            })
+            .unwrap();
+    }
+    cmd_tx
+        .send(DbCommand::LoadRankingHistory {
+            client_id: 7,
+            char_id: first,
+        })
+        .unwrap();
+    match recv(&event_rx) {
+        DbEvent::RankingHistoryLoaded {
+            client_id, rows, ..
+        } => {
+            assert_eq!(client_id, 7);
+            // Day 99 fell out of the week; the second day-106 store updated.
+            assert_eq!(rows, vec![(106, 1, 40), (105, 2, 20)]);
+        }
+        _ => panic!("expected RankingHistoryLoaded"),
+    }
+
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+    test_db.remove().await;
+}

@@ -383,10 +383,9 @@ pub fn user_info(
         }
     }
 
-    // RANKING — 1 for the global #1, 2 for a race #1. `RankManager` is not
-    // ported.
+    // RANKING — 1 for the global #1, 2 for a race #1.
     w.write_i16(UserInfoType::Ranking.block_length() as i16);
-    w.write_i32(0);
+    w.write_i32(v.rank_crown);
 
     // STAT_POINTS — the usable points (one per level past 75, plus the
     // elixirs), then the points spent per stat, twice.

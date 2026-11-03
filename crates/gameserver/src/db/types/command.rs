@@ -777,6 +777,28 @@ pub enum DbCommand {
     /// rows an operator (or a web shop) writes straight into the table are the
     /// whole interface — the game server only ever reads and deletes them.
     LoadCustomMail,
+    /// `RankManager.update`'s character list: characters seen since `since`
+    /// (epoch ms), of access level 0 and above level 39, by exp then online
+    /// time, the first 500, each with its race and class place. Replies
+    /// with [`super::event::DbEvent::CharacterRankingLoaded`].
+    LoadCharacterRanking {
+        since: i64,
+    },
+    /// `RankingHistory.store`: today's rank and exp for the character, and
+    /// the days before `oldest_day` dropped.
+    StoreRankingHistory {
+        char_id: i32,
+        day: i32,
+        ranking: i32,
+        exp: i64,
+        oldest_day: i32,
+    },
+    /// `RankingHistory.getData`'s read. Replies with
+    /// [`super::event::DbEvent::RankingHistoryLoaded`].
+    LoadRankingHistory {
+        client_id: u32,
+        char_id: i32,
+    },
     /// `PurgeRankingManager.restoreByCategories` for categories 1–9: the
     /// `character_purge` rows ranked by `points + keys * 1000000`, best
     /// first. Replies with [`super::event::DbEvent::PurgeRankingLoaded`].

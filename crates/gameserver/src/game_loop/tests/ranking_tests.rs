@@ -1,0 +1,297 @@
+//! `RankManager`'s character ranking: the crown, the chat tier, the ranking
+//! window's character tabs and the history.
+
+use super::*;
+use crate::db::{CharRankRow, DbCommand};
+use crate::game_loop::upkeep::ranking;
+use crate::network::server_packets::opcodes;
+use crate::scheduler::{ScheduledTask, ms_to_ticks};
+
+const PLAYER: i32 = 5101;
+const CID: u32 = 1;
+
+fn rank_world() -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, _tx, db_rx, _) = test_world();
+    let rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
+    world.login.server_id = Some(2);
+    (world, db_rx, rx)
+}
+
+fn row(char_id: i32, race: i32, race_rank: i32, class_rank: i32) -> CharRankRow {
+    CharRankRow {
+        char_id,
+        name: format!("C{char_id}"),
+        level: 80,
+        class_id: 10,
+        race,
+        clan_id: 0,
+        race_rank,
+        class_rank,
+    }
+}
+
+/// `n` ranked characters 1..=n, the requester at `at` when given.
+fn ranked(world: &mut World, n: i32, at: Option<i32>) {
+    let rows = (1..=n)
+        .map(|i| {
+            let id = if Some(i) == at { PLAYER } else { 9000 + i };
+            row(id, 0, i, i)
+        })
+        .collect();
+    ranking::on_loaded(world, rows);
+}
+
+fn header(w: &mut PacketWriter, op: i16) {
+    w.write_u8(0xFE);
+    w.write_i16(op);
+}
+
+fn ranker(w: &mut PacketWriter, name: &str, clan: &str, race: i32) {
+    w.write_sized_string(name);
+    w.write_sized_string(clan);
+    w.write_i32(2);
+    w.write_i32(80);
+    w.write_i32(10);
+    w.write_i32(race);
+}
+
+fn rankers_request(world: &mut World, group: u8, scope: u8, race: i32, class: i32) {
+    let mut b = vec![group, scope];
+    b.extend(race.to_le_bytes());
+    b.extend(class.to_le_bytes());
+    on_packet(
+        world,
+        CID,
+        ex_packet(cp::ex_opcodes::EX_RANKING_CHAR_RANKERS, &b),
+    );
+}
+
+#[test]
+fn the_update_starts_with_the_clans_and_repeats_every_half_hour() {
+    let (mut world, mut db_rx, _rx) = rank_world();
+    ranking::start(&mut world);
+    let since = world.char_ranking.since;
+    assert!(matches!(
+        db_rx.try_recv(),
+        Ok(DbCommand::LoadCharacterRanking { since: s }) if s == since
+    ));
+    assert!(world.scheduler.pending_for_test().contains(&(
+        world.tick + ms_to_ticks(1_800_000i64),
+        ScheduledTask::CharRankingUpdate
+    )));
+    let mut clan = test_clan(77, 9002);
+    clan.name = "Wolves".into();
+    world.clans.insert(77, clan);
+    let mut r = row(9002, 1, 1, 1);
+    r.clan_id = 77;
+    ranking::on_loaded(&mut world, vec![row(9001, 0, 1, 1), r]);
+    assert_eq!(world.char_ranking.list[1].clan_name, "Wolves");
+    assert_eq!(world.char_ranking.list[0].clan_name, "");
+}
+
+#[test]
+fn the_firsts_wear_the_crown_and_the_top_hundred_a_chat_tier() {
+    let (mut world, ..) = rank_world();
+    // The server's first, then a race's first in second place.
+    ranking::on_loaded(
+        &mut world,
+        vec![row(PLAYER, 0, 1, 1), row(9002, 1, 1, 1), row(9003, 0, 2, 2)],
+    );
+    let r = &world.char_ranking;
+    assert_eq!(
+        (r.crown(PLAYER), r.crown(9002), r.crown(9003), r.crown(1)),
+        (1, 2, 0, 0)
+    );
+    assert_eq!(
+        crate::model::PlayerView::of_world(&world, PLAYER)
+            .unwrap()
+            .rank_crown,
+        1
+    );
+    ranked(&mut world, 120, Some(1));
+    let tier = |w: &World, id| w.char_ranking.chat_tier(id);
+    assert_eq!(
+        (
+            tier(&world, PLAYER),
+            tier(&world, 9011),
+            tier(&world, 9051),
+            tier(&world, 9101)
+        ),
+        (1, 2, 3, 0)
+    );
+}
+
+#[test]
+fn the_char_info_packet_repeats_the_ranks_as_the_snapshot() {
+    let (mut world, _db, mut rx) = rank_world();
+    ranking::on_loaded(&mut world, vec![row(9001, 0, 1, 1), row(PLAYER, 0, 2, 3)]);
+    drain(&mut rx);
+    on_packet(
+        &mut world,
+        CID,
+        ex_packet(cp::ex_opcodes::EX_RANKING_CHAR_INFO, &[0]),
+    );
+    let pkt = find_ex_opcode(&mut rx, opcodes::EX_RANKING_CHAR_INFO).unwrap();
+    let mut w = PacketWriter::new();
+    header(&mut w, opcodes::EX_RANKING_CHAR_INFO);
+    for v in [2, 2, 3, 2, 3, 3, 0, 0, 0] {
+        w.write_i32(v);
+    }
+    assert_eq!(pkt, w.into_bytes());
+    // Unranked: six zeros.
+    ranking::on_loaded(&mut world, vec![row(9001, 0, 1, 1)]);
+    on_packet(
+        &mut world,
+        CID,
+        ex_packet(cp::ex_opcodes::EX_RANKING_CHAR_INFO, &[0]),
+    );
+    let pkt = find_ex_opcode(&mut rx, opcodes::EX_RANKING_CHAR_INFO).unwrap();
+    assert_eq!(pkt.len(), 3 + 6 * 4);
+}
+
+#[test]
+fn the_top_list_writes_every_ranker_past_its_count_of_150() {
+    let (mut world, _db, mut rx) = rank_world();
+    ranked(&mut world, 160, None);
+    drain(&mut rx);
+    rankers_request(&mut world, 0, 0, 0, 0);
+    let pkt = find_ex_opcode(&mut rx, opcodes::EX_RANKING_CHAR_RANKERS).unwrap();
+    let mut w = PacketWriter::new();
+    header(&mut w, opcodes::EX_RANKING_CHAR_RANKERS);
+    w.write_u8(0);
+    w.write_u8(0);
+    w.write_i32(0);
+    let class_id = world
+        .objects
+        .get_component::<crate::model::Player>(&PLAYER)
+        .unwrap()
+        .class_id;
+    w.write_i32(class_id);
+    w.write_i32(150);
+    for i in 1..=160 {
+        ranker(&mut w, &format!("C{}", 9000 + i), "", 0);
+        for v in [i, i, i, i] {
+            w.write_i32(v);
+        }
+    }
+    assert_eq!(pkt, w.into_bytes());
+}
+
+#[test]
+fn around_the_requester_the_count_is_one_short_and_the_snapshot_is_theirs() {
+    let (mut world, _db, mut rx) = rank_world();
+    ranked(&mut world, 30, Some(15));
+    drain(&mut rx);
+    rankers_request(&mut world, 0, 1, 0, 0);
+    let pkt = find_ex_opcode(&mut rx, opcodes::EX_RANKING_CHAR_RANKERS).unwrap();
+    let class_id = world
+        .objects
+        .get_component::<crate::model::Player>(&PLAYER)
+        .unwrap()
+        .class_id;
+    let mut w = PacketWriter::new();
+    header(&mut w, opcodes::EX_RANKING_CHAR_RANKERS);
+    w.write_u8(0);
+    w.write_u8(1);
+    w.write_i32(0);
+    w.write_i32(class_id);
+    // Places 6 to 25: twenty rows, counted as 19.
+    w.write_i32(19);
+    for i in 6..=25 {
+        let name = if i == 15 {
+            format!("C{PLAYER}")
+        } else {
+            format!("C{}", 9000 + i)
+        };
+        ranker(&mut w, &name, "", 0);
+        w.write_i32(i);
+        for v in [15, 15, 15] {
+            w.write_i32(v);
+        }
+    }
+    assert_eq!(pkt, w.into_bytes());
+}
+
+#[test]
+fn a_friendless_requester_sees_only_themselves() {
+    let (mut world, _db, mut rx) = rank_world();
+    ranked(&mut world, 3, Some(2));
+    drain(&mut rx);
+    rankers_request(&mut world, 3, 0, 0, 0);
+    let pkt = find_ex_opcode(&mut rx, opcodes::EX_RANKING_CHAR_RANKERS).unwrap();
+    let p = world
+        .objects
+        .get_component::<crate::model::Player>(&PLAYER)
+        .unwrap();
+    let mut w = PacketWriter::new();
+    header(&mut w, opcodes::EX_RANKING_CHAR_RANKERS);
+    w.write_u8(3);
+    w.write_u8(0);
+    w.write_i32(0);
+    w.write_i32(p.class_id);
+    w.write_i32(1);
+    w.write_sized_string(&p.name);
+    w.write_sized_string("");
+    w.write_i32(2);
+    w.write_i32(p.level);
+    w.write_i32(p.base_class_id);
+    w.write_i32(p.race);
+    w.write_i32(1);
+    for v in [2, 2, 2] {
+        w.write_i32(v);
+    }
+    assert_eq!(pkt, w.into_bytes());
+}
+
+#[test]
+fn the_history_is_stored_and_read_once_then_kept_until_the_autosave_interval() {
+    let (mut world, mut db_rx, mut rx) = rank_world();
+    ranked(&mut world, 3, Some(3));
+    let now = 20_000 * 86_400_000 + 5000;
+    ranking::handle_char_history_at(&mut world, CID, now);
+    match db_rx.try_recv() {
+        Ok(DbCommand::StoreRankingHistory {
+            char_id,
+            day,
+            ranking,
+            oldest_day,
+            ..
+        }) => assert_eq!(
+            (char_id, day, ranking, oldest_day),
+            (PLAYER, 20_000, 3, 19_994)
+        ),
+        _ => panic!("expected the store"),
+    }
+    assert!(matches!(
+        db_rx.try_recv(),
+        Ok(DbCommand::LoadRankingHistory {
+            client_id: CID,
+            char_id: PLAYER
+        })
+    ));
+    drain(&mut rx);
+    ranking::on_history_loaded(&mut world, CID, PLAYER, vec![(20_000, 3, 77)]);
+    let pkt = find_ex_opcode(&mut rx, opcodes::EX_RANKING_CHAR_HISTORY).unwrap();
+    let mut w = PacketWriter::new();
+    header(&mut w, opcodes::EX_RANKING_CHAR_HISTORY);
+    w.write_i32(1);
+    w.write_i32(20_001 * 86_400);
+    w.write_i32(3);
+    w.write_i64(77);
+    let expected = w.into_bytes();
+    assert_eq!(pkt, expected);
+    // Within the interval: the kept rows, no reads.
+    ranking::handle_char_history_at(&mut world, CID, now + 60_000);
+    assert!(db_rx.try_recv().is_err());
+    assert_eq!(
+        find_ex_opcode(&mut rx, opcodes::EX_RANKING_CHAR_HISTORY).unwrap(),
+        expected
+    );
+    // Past it: read again, without a store.
+    let interval = world.cfg.character.character_data_store_interval_ticks as i64 * 100;
+    ranking::handle_char_history_at(&mut world, CID, now + interval + 1);
+    assert!(matches!(
+        db_rx.try_recv(),
+        Ok(DbCommand::LoadRankingHistory { .. })
+    ));
+}
