@@ -263,8 +263,11 @@ pub(crate) fn handle_ex_request_class_change(world: &mut World, client_id: u32, 
             crate::game_loop::character::class_points::set_assassination_points(world, oid, 1);
         }
     }
-    // Java's `THIRD_CLASS_GROUP` elemental-spirit upgrade is E9. Its
-    // `AUTO_LEARN_SKILLS` pass repeats the one `set_class_id`'s
+    // The elemental spirits, for the third class group.
+    if in_category(world, oid, "THIRD_CLASS_GROUP") {
+        crate::game_loop::character::elemental_spirits::on_third_class_group(world, oid);
+    }
+    // Java's `AUTO_LEARN_SKILLS` pass repeats the one `set_class_id`'s
     // `rewardSkills` already ran, as do its `broadcastUserInfo` and
     // `sendSkillList`.
 

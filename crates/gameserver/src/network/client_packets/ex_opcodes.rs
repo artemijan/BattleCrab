@@ -277,6 +277,22 @@ pub const REQUEST_NEW_HENNA_POTEN_ENCHANT: u16 = 0x21F;
 pub const EX_REQUEST_NEW_HENNA_ENCHANT_RESET: u16 = 0x283;
 pub const REQUEST_NEW_HENNA_POTEN_OPENSLOT_PROB_INFO: u16 = 0x2BA;
 pub const REQUEST_NEW_HENNA_POTEN_OPENSLOT: u16 = 0x2BB;
+/// The elemental spirit window: `ExElementalSpiritInfo` (`c type`),
+/// `…ExtractInfo` and `…Extract` (`c type`), `…EvolutionInfo` and
+/// `…Evolution` (`c type`), `…SetTalent` (`c type, c 4, then per
+/// characteristic c id, c points`), `ExElementalInitTalent` (`c type`),
+/// `…AbsorbInfo` (`c unk, c type`) and `…Absorb` (`c type, d 1, d itemId,
+/// d amount`).
+pub const EX_ELEMENTAL_SPIRIT_INFO: u16 = 0x152;
+pub const EX_ELEMENTAL_SPIRIT_EXTRACT_INFO: u16 = 0x153;
+pub const EX_ELEMENTAL_SPIRIT_EXTRACT: u16 = 0x154;
+pub const EX_ELEMENTAL_SPIRIT_EVOLUTION_INFO: u16 = 0x155;
+pub const EX_ELEMENTAL_SPIRIT_EVOLUTION: u16 = 0x156;
+pub const EX_ELEMENTAL_SPIRIT_SET_TALENT: u16 = 0x157;
+pub const EX_ELEMENTAL_SPIRIT_INIT_TALENT: u16 = 0x158;
+pub const EX_ELEMENTAL_SPIRIT_ABSORB_INFO: u16 = 0x159;
+pub const EX_ELEMENTAL_SPIRIT_ABSORB: u16 = 0x15A;
+
 /// Dye composition: `RequestNewHennaCompose` (`d slot, d itemObjectId,
 /// d itemObjectId`, -1 for none) and `RequestNewHennaComposeProbList`
 /// (empty).

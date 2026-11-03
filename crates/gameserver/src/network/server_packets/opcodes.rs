@@ -370,6 +370,26 @@ pub const EX_NEW_HENNA_LIST: i16 = 0x2D9;
 pub const EX_NEW_HENNA_EQUIP: i16 = 0x2DA;
 /// `NewHennaUnequip` — the remove result for one slot.
 pub const EX_NEW_HENNA_UNEQUIP: i16 = 0x2DB;
+/// `ElementalSpiritInfo` — the spirit window.
+pub const EX_ELEMENTAL_SPIRIT_INFO: i16 = 0x1F3;
+/// `ElementalSpiritExtractInfo` — what an extraction would cost and give.
+pub const EX_ELEMENTAL_SPIRIT_EXTRACT_INFO: i16 = 0x1F4;
+/// `ElementalSpiritEvolutionInfo` — what evolving takes.
+pub const EX_ELEMENTAL_SPIRIT_EVOLUTION_INFO: i16 = 0x1F5;
+/// `ElementalSpiritEvolution` — an evolution's result.
+pub const EX_ELEMENTAL_SPIRIT_EVOLUTION: i16 = 0x1F6;
+/// `ElementalSpiritSetTalent` — a characteristics change's result.
+pub const EX_ELEMENTAL_SPIRIT_SET_TALENT: i16 = 0x1F7;
+/// `ElementalSpiritAbsorbInfo` — the items a spirit absorbs.
+pub const EX_ELEMENTAL_SPIRIT_ABSORB_INFO: i16 = 0x1F8;
+/// `ElementalSpiritAbsorb` — an absorption's result.
+pub const EX_ELEMENTAL_SPIRIT_ABSORB: i16 = 0x1F9;
+/// `ElementalSpiritExtract` — an extraction's result.
+pub const EX_ELEMENTAL_SPIRIT_EXTRACT: i16 = 0x1FC;
+/// `ExElementalSpiritGetExp` — a spirit's new exp.
+pub const EX_ELEMENTAL_SPIRIT_GET_EXP: i16 = 0x200;
+/// `ExElementalSpiritAttackType` — the active spirit's element.
+pub const EX_ELEMENTAL_SPIRIT_ATTACK_TYPE: i16 = 0x334;
 /// `NewHennaPotenSelect` — the potential chosen for a slot.
 pub const EX_NEW_HENNA_POTEN_SELECT: i16 = 0x2DC;
 /// `NewHennaPotenEnchant` — a potential enchant's result.

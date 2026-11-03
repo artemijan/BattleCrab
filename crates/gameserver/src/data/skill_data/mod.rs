@@ -247,6 +247,7 @@ pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
     // Essence's single-stat `AbstractStatPercentEffect`s (listed in
     // [`PERCENT_EFFECTS`]) and `AbstractStatEffect`s.
     ("SoulshotResistance", Stat::SoulshotResistance),
+    ("SpiritExpModify", Stat::ElementalSpiritBonusExp),
     ("SpiritshotResistance", Stat::SpiritshotResistance),
     ("AreaOfEffectDamageModify", Stat::AreaOfEffectDamageModify),
     (

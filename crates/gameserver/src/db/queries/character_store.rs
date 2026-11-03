@@ -601,6 +601,30 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         .exec(&tx)
         .await?;
     }
+    // `ElementalSpirit.save` `REPLACE`s each spirit held; the component
+    // holds every row, so delete+insert writes the same set.
+    if let Some(spirits) = &s.spirits {
+        entity::character_spirits::Entity::delete_many()
+            .filter(entity::character_spirits::Column::CharId.eq(char_id))
+            .exec(&tx)
+            .await?;
+        for r in spirits {
+            entity::character_spirits::Entity::insert(entity::character_spirits::ActiveModel {
+                char_id: Set(char_id),
+                r#type: Set(r.spirit_type),
+                level: Set(r.level),
+                stage: Set(r.stage),
+                experience: Set(r.experience),
+                attack_points: Set(r.attack_points),
+                defense_points: Set(r.defense_points),
+                crit_rate_points: Set(r.crit_rate_points),
+                crit_damage_points: Set(r.crit_damage_points),
+                in_use: Set(r.in_use as i32),
+            })
+            .exec(&tx)
+            .await?;
+        }
+    }
     // `storeDyePoten` `REPLACE`s every numbered slot; the component always
     // holds all four, so delete+insert writes the same set.
     entity::character_potens::Entity::delete_many()

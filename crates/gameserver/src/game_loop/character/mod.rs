@@ -12,6 +12,7 @@ pub(crate) mod class_points;
 pub(crate) mod collections;
 pub(crate) mod combat_power;
 pub(crate) mod daily_missions;
+pub(crate) mod elemental_spirits;
 pub(in crate::game_loop) mod henna;
 pub mod inventory;
 pub(crate) mod mission_level;

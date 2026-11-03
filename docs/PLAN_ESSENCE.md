@@ -2189,6 +2189,27 @@ These are the systems EnterWorld or the client UI assume, in order:
        - A composed dye goes through `removeHenna(slot, false)`: no refund,
          but the deletion message.
 12. Elemental spirits, including their damage terms.
+   - Done (E9.12a, 2026-11-03): the spirits themselves.
+     - `ElementalSpiritData.xml` loads: four elements, stages 0–5, each
+       stage's levels, evolution items, absorb items and extract item.
+     - `character_spirits` loads with the character and stays dormant until
+       `initElementalSpirits`: at enter-world from level 40 past the first
+       class, on reaching the third class, through `ExRequestClassChange`
+       into the third class group, and from Svein (`AttributeMaster`).
+       Spirits never initialised leave the table alone on save.
+     - A first init makes four stage-1 spirits with fire active.
+     - The spirit stats (`ElementalSpiritAttack`/`Defense`, `SpiritExpModify`
+       and the critical pair) and `UserInfo`'s ATT_SPIRITS block.
+     - The spirit window, the characteristics window and its reset.
+     - Java quirks kept:
+       - The characteristics window spends each amount against what the
+         ones before it left.
+       - `changeElementalSpirit` sends the attack type once per spirit.
+     - Not kept: Java's re-read of the table on a repeat init (the port
+       keeps the live state), and the 4 s delay on the loaded spirits'
+       window update.
+   - Next (E9.12b): spirit exp (kills, `AddSpiritExp`, absorb), extract
+     and evolution. Then (E9.12c) the damage terms and the attack switch.
 13. World exchange.
 14. Resurrection by payment (`Die`'s payment block, `RequestRestartPoint`
     type 9).

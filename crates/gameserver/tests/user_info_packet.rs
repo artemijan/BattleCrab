@@ -196,6 +196,7 @@ async fn user_info_test() {
         in_water: false,
         variables: None,
         afk_animation: 0,
+        spirits: None,
     };
     let gd = GameData::load_from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../dist/game/"));
     let cfg = CharacterConfig::default();

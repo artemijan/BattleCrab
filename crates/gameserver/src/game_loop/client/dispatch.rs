@@ -1227,6 +1227,19 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::REQUEST_NEW_HENNA_POTEN_OPENSLOT => {
             crate::game_loop::character::henna::handle_openslot(world, client_id, ex_body)
         }
+        exop::EX_ELEMENTAL_SPIRIT_INFO => {
+            crate::game_loop::character::elemental_spirits::handle_info(world, client_id, ex_body)
+        }
+        exop::EX_ELEMENTAL_SPIRIT_SET_TALENT => {
+            crate::game_loop::character::elemental_spirits::handle_set_talent(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_ELEMENTAL_SPIRIT_INIT_TALENT => {
+            crate::game_loop::character::elemental_spirits::handle_init_talent(
+                world, client_id, ex_body,
+            )
+        }
         exop::REQUEST_NEW_HENNA_COMPOSE => {
             crate::game_loop::character::henna::handle_compose(world, client_id, ex_body)
         }

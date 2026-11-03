@@ -171,6 +171,7 @@ impl PlayerData {
                 self.purge,
                 self.challenge_points,
                 self.henna_potentials,
+                self.elemental_spirits,
             ),
         );
         world.index_player(object_id, region);
@@ -667,6 +668,10 @@ impl Player {
                 ..Default::default()
             },
             henna_potentials: components::skills::HennaPotentials::from_rows(&c.henna_potens),
+            elemental_spirits: components::player::ElementalSpirits {
+                stored: c.spirits.clone(),
+                ..Default::default()
+            },
             pet_inventory,
             shortcuts: Shortcuts::from_list(shortcuts),
             macros: Macros::from_list(c.macros.clone()),

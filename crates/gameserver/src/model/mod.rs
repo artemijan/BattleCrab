@@ -735,6 +735,8 @@ pub struct PlayerData {
     pub challenge_points: components::player::ChallengePoints,
     /// `character_potens`.
     pub henna_potentials: components::skills::HennaPotentials,
+    /// `character_spirits`, dormant until `initElementalSpirits`.
+    pub elemental_spirits: components::player::ElementalSpirits,
     /// `account_gsdata` (Java `AccountVariables`).
     pub account_variables: components::player::AccountVariables,
     /// `collections` and `collection_favorites` (account-scoped).
@@ -817,6 +819,8 @@ pub struct PlayerView<'a> {
     /// 101 for its members, else 0. Resolved by [`Self::of_world`], since
     /// clans live on `World`.
     pub afk_animation: i32,
+    /// The elemental spirits, for the ATT_SPIRITS block.
+    pub spirits: Option<&'a components::player::ElementalSpirits>,
 }
 
 impl<'a> PlayerView<'a> {
@@ -843,6 +847,7 @@ impl<'a> PlayerView<'a> {
             cursed_weapon_level: 0,
             variables: objects.get_component::<components::player::PlayerVariables>(&object_id),
             afk_animation: 0,
+            spirits: objects.get_component::<components::player::ElementalSpirits>(&object_id),
         })
     }
 
@@ -897,6 +902,7 @@ impl PlayerData {
             cursed_weapon_level: 0,
             variables: Some(&self.variables),
             afk_animation: 0,
+            spirits: Some(&self.elemental_spirits),
         }
     }
 }

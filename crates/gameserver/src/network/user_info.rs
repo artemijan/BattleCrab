@@ -361,11 +361,26 @@ pub fn user_info(
     w.write_i16(0);
     w.write_u8(if p.true_hero { 100 } else { 0 });
 
-    // ATT_SPIRITS — fire, water, wind, earth attack then defence. Elemental
-    // spirits are not ported, so all eight are 0.
+    // ATT_SPIRITS — fire, water, wind, earth attack then defence: each
+    // element's stat over its spirit's own value (0 without one).
     w.write_i16(UserInfoType::AttSpirits.block_length() as i16);
-    for _ in 0..8 {
-        w.write_i32(0);
+    for attack in [true, false] {
+        for element in 1..=4 {
+            let spirit = v.spirits.and_then(|s| s.get(element));
+            let (stat, base) = if attack {
+                (
+                    Stat::spirit_attack(element),
+                    spirit.map_or(0, |s| data.elemental_spirits.attack(s)),
+                )
+            } else {
+                (
+                    Stat::spirit_defense(element),
+                    spirit.map_or(0, |s| data.elemental_spirits.defense(s)),
+                )
+            };
+            let value = stat.map_or(0.0, |stat| finalize(v.mods, stat, f64::from(base)));
+            w.write_i32(value as i32);
+        }
     }
 
     // RANKING — 1 for the global #1, 2 for a race #1. `RankManager` is not

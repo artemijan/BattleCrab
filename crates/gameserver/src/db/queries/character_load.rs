@@ -146,6 +146,7 @@ async fn char_data_of(
         let purge = load_purge(db, object_id).await;
         let (challenge_points, challenge_recharges) = load_challenge_points(db, object_id).await;
         let henna_potens = load_henna_potens(db, object_id).await;
+        let spirits = load_spirits(db, object_id).await;
         let shortcuts_by_index = load_shortcuts(db, object_id).await;
         let macros = load_macros(db, object_id).await;
         let friends = load_friends(db, object_id).await;
@@ -229,6 +230,7 @@ async fn char_data_of(
             challenge_points,
             challenge_recharges,
             henna_potens,
+            spirits,
             shortcuts: shortcuts_by_index
                 .get(&active_index)
                 .cloned()
@@ -374,6 +376,29 @@ async fn load_challenge_points(
         .map(|r| (r.group_id, r.option_index, r.count))
         .collect();
     (points, recharges)
+}
+
+/// `tryLoadSpirits`' rows.
+async fn load_spirits(db: &DatabaseConnection, owner_id: i32) -> Vec<crate::db::SpiritRow> {
+    entity::character_spirits::Entity::find()
+        .filter(entity::character_spirits::Column::CharId.eq(owner_id))
+        .order_by_asc(entity::character_spirits::Column::Type)
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| crate::db::SpiritRow {
+            spirit_type: r.r#type,
+            level: r.level,
+            stage: r.stage,
+            experience: r.experience,
+            attack_points: r.attack_points,
+            defense_points: r.defense_points,
+            crit_rate_points: r.crit_rate_points,
+            crit_damage_points: r.crit_damage_points,
+            in_use: r.in_use == 1,
+        })
+        .collect()
 }
 
 /// `restoreDyePoten`'s rows, in slot order.

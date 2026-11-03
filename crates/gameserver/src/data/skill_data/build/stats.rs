@@ -618,6 +618,21 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 .into_iter()
                 .collect()
         }
+        // `AbstractStatEffect`s over the `<type>` element's stat; `getEnum`
+        // throws on a missing or unknown one and the effect doesn't load.
+        "ElementalSpiritAttack" | "ElementalSpiritDefense" => {
+            let element = value_at(params, "type", level)
+                .and_then(crate::data::elemental_spirit_data::element_from_xml);
+            let stat = element.and_then(if xml_name == "ElementalSpiritAttack" {
+                Stat::spirit_attack
+            } else {
+                Stat::spirit_defense
+            });
+            match (stat, param("amount")) {
+                (Some(stat), Some(amount)) => vec![stat_mod(stat, amount)],
+                _ => Vec::new(),
+            }
+        }
         "ShieldDefenceIgnoreRemoval" => cx.stat_mod_by_mode(
             Stat::ShieldDefenceIgnoreRemoval,
             Stat::ShieldDefenceIgnoreRemovalAdd,

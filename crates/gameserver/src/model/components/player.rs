@@ -278,6 +278,39 @@ pub const HONOR_COINS: &str = "HONOR_COINS";
 /// (1 when unset).
 pub const PURGE_LAST_CATEGORY: &str = "PURGE_LAST_CATEGORY";
 
+/// Java `Player._spirits` and `_activeElementalSpiritType`.
+#[derive(Component, Debug, Clone, Default, PartialEq, Eq)]
+pub struct ElementalSpirits {
+    /// One per element, fire to earth, `None` until `initElementalSpirits`.
+    /// A slot stays `None` when the stored rows lack its element.
+    pub spirits: Option<[Option<crate::db::SpiritRow>; 4]>,
+    /// The active element's id, 0 before one is set.
+    pub active: i32,
+    /// The rows loaded with the character: what `tryLoadSpirits` reads.
+    pub stored: Vec<crate::db::SpiritRow>,
+}
+
+impl ElementalSpirits {
+    /// `getElementalSpirit(type)`.
+    pub fn get(&self, spirit_type: i32) -> Option<&crate::db::SpiritRow> {
+        let index = usize::try_from(spirit_type.checked_sub(1)?).ok()?;
+        self.spirits.as_ref()?.get(index)?.as_ref()
+    }
+
+    /// Mutable [`Self::get`].
+    pub fn get_mut(&mut self, spirit_type: i32) -> Option<&mut crate::db::SpiritRow> {
+        let index = usize::try_from(spirit_type.checked_sub(1)?).ok()?;
+        self.spirits.as_mut()?.get_mut(index)?.as_mut()
+    }
+
+    /// The rows to store: every spirit held, or `None` before init.
+    pub fn rows(&self) -> Option<Vec<crate::db::SpiritRow>> {
+        self.spirits
+            .as_ref()
+            .map(|s| s.iter().flatten().copied().collect())
+    }
+}
+
 /// `PlayerVariables.DYE_POTENTIAL_DAILY_STEP` / `_COUNT` /
 /// `_COUNT_ENCHANT_RESET`: the dye potential enchant's fee step (1 when
 /// unset), the tries left today (20 when unset) and the resets bought.

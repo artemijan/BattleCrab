@@ -98,6 +98,7 @@ fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
         challenge_points: c.challenge_points.clone(),
         challenge_recharges: c.challenge_recharges.clone(),
         henna_potens: c.henna_potens.clone(),
+        spirits: None,
         shortcuts: c.shortcuts.clone(),
         macros: c.macros.clone(),
         quests: c.quests.clone(),
@@ -1290,6 +1291,15 @@ async fn pets_persist() {
     save.challenge_recharges = vec![(1, 5, 2)];
     // And the dye potentials.
     save.henna_potens = vec![(1, 3, 2, 15, 2), (2, 0, 1, 0, 1)];
+    // And the elemental spirits.
+    let spirit = db::SpiritRow {
+        experience: 4321,
+        attack_points: 2,
+        crit_damage_points: 1,
+        in_use: true,
+        ..db::SpiritRow::new(3)
+    };
+    save.spirits = Some(vec![spirit]);
     cmd_tx
         .send(DbCommand::StorePlayer {
             save: Box::new(save),
@@ -1309,6 +1319,7 @@ async fn pets_persist() {
             assert_eq!(c.challenge_points, vec![(1, 42)]);
             assert_eq!(c.challenge_recharges, vec![(1, 5, 2)]);
             assert_eq!(c.henna_potens, vec![(1, 3, 2, 15, 2), (2, 0, 1, 0, 1)]);
+            assert_eq!(c.spirits, vec![spirit]);
             assert_eq!(c.pets.len(), 1, "the pet row came back");
             let p = &c.pets[0];
             assert_eq!(

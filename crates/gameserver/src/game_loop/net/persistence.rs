@@ -265,6 +265,10 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         .get_component::<crate::model::components::skills::HennaPotentials>(&object_id)
         .map(|p| p.rows())
         .unwrap_or_default();
+    let spirits = world
+        .objects
+        .get_component::<crate::model::components::player::ElementalSpirits>(&object_id)
+        .and_then(|s| s.rows());
 
     // `PlayerVariables.storeMe` — the whole map, flushed with the character.
     let variables = world
@@ -335,6 +339,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         challenge_points,
         challenge_recharges,
         henna_potens,
+        spirits,
         items,
         skills,
         skills_by_index,

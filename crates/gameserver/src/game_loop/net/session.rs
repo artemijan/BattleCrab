@@ -293,6 +293,7 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
                     challenge_points,
                     challenge_recharges,
                     henna_potens: b.henna_potentials.rows(),
+                    spirits: b.elemental_spirits.rows(),
                     items: b
                         .inventory
                         .to_rows()

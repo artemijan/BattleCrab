@@ -22,6 +22,7 @@ pub(crate) const VILLAGE_MASTERS: [i32; 60] = [
 pub mod alliance_master;
 pub mod andreas_raid;
 pub mod antharas_heart;
+pub mod attribute_master;
 pub mod baby_pets;
 pub mod baium;
 pub mod castle_chamberlain;
@@ -90,6 +91,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(oly_manager::OlyManager),
         Arc::new(monument_of_heroes::MonumentOfHeroes),
         Arc::new(nobless_master::NoblessMaster),
+        Arc::new(attribute_master::AttributeMaster),
         Arc::new(npc_location_info::NpcLocationInfo),
         Arc::new(teleport_to_race_track::TeleportToRaceTrack),
         Arc::new(antharas_heart::AntharasHeart),

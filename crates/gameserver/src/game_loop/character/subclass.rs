@@ -498,15 +498,22 @@ pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) ->
     }
 
     // Essence's transfer line, keyed on `getPlayerClass().level() == 3`: the
-    // third-transfer quest message there, the plain class-change one for
-    // every other tier. (Java also seeds the elemental spirits on the former,
-    // which are E9.)
-    let message = if crate::game_loop::helpers::class_level(world, class_id) == 3 {
-        sm_ids::CONGRATULATIONS_YOU_VE_COMPLETED_YOUR_THIRD_CLASS_TRANSFER_QUEST
+    // third-transfer quest message and the elemental spirits there, the
+    // plain class-change message for every other tier.
+    if crate::game_loop::helpers::class_level(world, class_id) == 3 {
+        crate::game_loop::helpers::send_sm_bare_to_player(
+            world,
+            player_oid,
+            sm_ids::CONGRATULATIONS_YOU_VE_COMPLETED_YOUR_THIRD_CLASS_TRANSFER_QUEST,
+        );
+        crate::game_loop::character::elemental_spirits::init(world, player_oid);
     } else {
-        sm_ids::CONGRATULATIONS_YOU_VE_COMPLETED_THE_CLASS_CHANGE
-    };
-    crate::game_loop::helpers::send_sm_bare_to_player(world, player_oid, message);
+        crate::game_loop::helpers::send_sm_bare_to_player(
+            world,
+            player_oid,
+            sm_ids::CONGRATULATIONS_YOU_VE_COMPLETED_THE_CLASS_CHANGE,
+        );
+    }
 
     strip_stat_skill_buffs(world, player_oid);
     true

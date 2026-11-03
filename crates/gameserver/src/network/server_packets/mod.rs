@@ -21,6 +21,7 @@ mod community_board;
 mod daily_mission;
 mod door;
 mod effect;
+mod elemental_spirit;
 mod enchant;
 mod ensoul;
 mod fishing;
@@ -114,6 +115,9 @@ pub use effect::{
     PVP_MATCH_FINISH, PVP_MATCH_INITIALIZE, PVP_MATCH_UPDATE, earthquake, ex_pvp_match_cc_record,
     ex_red_sky, ex_show_screen_message, ex_show_screen_message_npc_string,
     ex_show_screen_message_npc_string_effect, magic_skill_use_raw, sun_rise, sun_set,
+};
+pub use elemental_spirit::{
+    SpiritView, elemental_spirit_info, ex_elemental_spirit_attack_type, update_elemental_spirit,
 };
 pub use enchant::{
     changed_enchant_target_item_probability_list, choose_inventory_item, enchant_result,

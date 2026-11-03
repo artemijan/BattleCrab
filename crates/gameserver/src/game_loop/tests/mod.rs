@@ -105,6 +105,7 @@ mod duel_tests;
 mod effect_level_tests;
 mod effect_scope_tests;
 mod effect_zone_tests;
+mod elemental_spirit_tests;
 mod ensoul_tests;
 mod essence_skill_tests;
 mod falling_tests;
@@ -836,6 +837,7 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         challenge_points: vec![],
         challenge_recharges: vec![],
         henna_potens: vec![],
+        spirits: vec![],
         shortcuts: vec![],
         macros: vec![],
         friends: vec![],
@@ -976,6 +978,7 @@ async fn character_create_inserts_into_real_schema() {
         enchant_challenge: Default::default(),
         henna_potential: Default::default(),
         henna_combination: Default::default(),
+        elemental_spirits: Default::default(),
         cursed_weapons: crate::data::CursedWeaponData::empty(),
         siege_towers: std::collections::HashMap::new(),
         siege_schedule: std::collections::HashMap::new(),

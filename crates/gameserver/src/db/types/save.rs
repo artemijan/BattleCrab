@@ -244,4 +244,8 @@ pub struct PlayerSaveData {
     /// `character_potens` `(slot, poten, level, exp, unlock)` rows (Java
     /// `restoreDyePoten`/`storeDyePoten`).
     pub henna_potens: Vec<(i32, i32, i32, i32, i32)>,
+    /// `character_spirits` rows, replaced as a set — `None` while the spirits
+    /// were never initialised, which leaves the table alone as Java's
+    /// `storeMe` does with a null `_spirits`.
+    pub spirits: Option<Vec<crate::db::SpiritRow>>,
 }

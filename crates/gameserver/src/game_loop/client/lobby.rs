@@ -933,6 +933,9 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // `EnterWorld`'s over-enchant sweep, before the protection window so a
     // punished login is still punished.
     enchant::over_enchant_sweep(world, object_id);
+    // `EnterWorld`'s `initElementalSpirits`, from level 40 past the first
+    // class.
+    crate::game_loop::character::elemental_spirits::on_enter_world(world, object_id);
     // `EnterWorld`: with the tutorial on, `sendQuestList()` — the quest
     // window's counts and the first quest to offer.
     if !world.cfg.character.disable_tutorial {

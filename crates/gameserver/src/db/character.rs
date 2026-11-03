@@ -162,6 +162,8 @@ pub struct CharData {
     /// `character_potens` `(slot, poten, level, exp, unlock)` rows (Java
     /// `restoreDyePoten`/`storeDyePoten`).
     pub henna_potens: Vec<(i32, i32, i32, i32, i32)>,
+    /// `character_spirits` rows (Java `tryLoadSpirits`).
+    pub spirits: Vec<crate::db::SpiritRow>,
     /// `character_shortcuts` rows (class_index 0).
     pub shortcuts: Vec<crate::model::shortcut::Shortcut>,
     /// `character_macroses` rows, commands already decoded.

@@ -62,6 +62,39 @@ pub struct PurgeRow {
     pub remaining_keys: i32,
 }
 
+/// One `character_spirits` row — Java's `ElementalSpiritDataHolder`, which
+/// is also the live spirit's state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpiritRow {
+    /// `ElementalSpiritType` id, 1 (fire) to 4 (earth).
+    pub spirit_type: i32,
+    pub level: i32,
+    pub stage: i32,
+    pub experience: i64,
+    pub attack_points: i32,
+    pub defense_points: i32,
+    pub crit_rate_points: i32,
+    pub crit_damage_points: i32,
+    pub in_use: bool,
+}
+
+impl SpiritRow {
+    /// `new ElementalSpiritDataHolder(type, objectId)`: level 1, stage 1.
+    pub fn new(spirit_type: i32) -> Self {
+        Self {
+            spirit_type,
+            level: 1,
+            stage: 1,
+            experience: 0,
+            attack_points: 0,
+            defense_points: 0,
+            crit_rate_points: 0,
+            crit_damage_points: 0,
+            in_use: false,
+        }
+    }
+}
+
 /// One `pets` row — a pet's saved state, keyed by the **object id of its
 /// collar** (`item_obj_id`), which is what makes two collars of the same kind
 /// two different pets.

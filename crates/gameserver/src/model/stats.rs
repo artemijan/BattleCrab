@@ -538,6 +538,24 @@ pub enum Stat {
     /// Java `ENCHANT_RATE` (`EnchantRate`), percent added to a graded item's
     /// enchant chance.
     EnchantRate,
+    /// Java `ELEMENTAL_SPIRIT_*_ATTACK` / `_DEFENSE`
+    /// (`ElementalSpiritAttack`/`Defense`): each over the element's spirit's
+    /// own attack or defence as the base.
+    ElementalSpiritFireAttack,
+    ElementalSpiritWaterAttack,
+    ElementalSpiritWindAttack,
+    ElementalSpiritEarthAttack,
+    ElementalSpiritFireDefense,
+    ElementalSpiritWaterDefense,
+    ElementalSpiritWindDefense,
+    ElementalSpiritEarthDefense,
+    /// Java `ELEMENTAL_SPIRIT_CRITICAL_RATE` / `_DAMAGE`, over the active
+    /// spirit's own. No effect on this dist writes them.
+    ElementalSpiritCriticalRate,
+    ElementalSpiritCriticalDamage,
+    /// Java `ELEMENTAL_SPIRIT_BONUS_EXP` (`SpiritExpModify`), the spirit exp
+    /// multiplier over a base of 1.
+    ElementalSpiritBonusExp,
     /// Java `BONUS_EXP_PET` (`ExpModifyPet`), read off the **pet** in
     /// `PetStat.addExpAndSp`.
     BonusExpPet,
@@ -643,6 +661,28 @@ impl Element {
 }
 
 impl Stat {
+    /// `ElementalSpiritType.getAttackStat`: `None` for `NONE`.
+    pub fn spirit_attack(element: i32) -> Option<Stat> {
+        Some(match element {
+            1 => Stat::ElementalSpiritFireAttack,
+            2 => Stat::ElementalSpiritWaterAttack,
+            3 => Stat::ElementalSpiritWindAttack,
+            4 => Stat::ElementalSpiritEarthAttack,
+            _ => return None,
+        })
+    }
+
+    /// `ElementalSpiritType.getDefenseStat`: `None` for `NONE`.
+    pub fn spirit_defense(element: i32) -> Option<Stat> {
+        Some(match element {
+            1 => Stat::ElementalSpiritFireDefense,
+            2 => Stat::ElementalSpiritWaterDefense,
+            3 => Stat::ElementalSpiritWindDefense,
+            4 => Stat::ElementalSpiritEarthDefense,
+            _ => return None,
+        })
+    }
+
     /// Java `Stat.valueOf(name)` — the datapack's `<stat>` element name.
     ///
     /// Java's enum covers all ~200 stats; only the names the dist's
