@@ -335,3 +335,17 @@ pub struct CursedWeaponRow {
     pub nb_kills: i32,
     pub end_time: i64,
 }
+
+/// One `world_exchange_items` row (Java `WorldExchangeManager`'s
+/// `REPLACE INTO`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorldExchangeRow {
+    pub world_exchange_id: i64,
+    pub item_object_id: i32,
+    pub item_status: i32,
+    pub category_id: i32,
+    pub price: i64,
+    pub old_owner_id: i32,
+    pub start_time: i64,
+    pub end_time: i64,
+}

@@ -272,6 +272,48 @@ impl ItemInstance {
         }
     }
 
+    /// The instance an `items` row stores.
+    pub fn from_row(r: &ItemRow) -> Self {
+        Self {
+            object_id: r.object_id,
+            item_id: r.item_id,
+            count: r.count,
+            enchant_level: r.enchant_level,
+            custom_type1: r.custom_type1,
+            custom_type2: r.custom_type2,
+            mana_left: r.mana_left,
+            time: r.time,
+            augment_mineral: r.augment_mineral,
+            augment_option1: r.augment_option1,
+            augment_option2: r.augment_option2,
+            augment_option3: r.augment_option3,
+            ensoul_options: r.ensoul_options,
+            ensoul_special_option: r.ensoul_special_option,
+        }
+    }
+
+    /// The `items` row of this instance at `loc`/`loc_data`.
+    pub fn to_row(&self, loc: String, loc_data: i32) -> ItemRow {
+        ItemRow {
+            object_id: self.object_id,
+            item_id: self.item_id,
+            count: self.count,
+            enchant_level: self.enchant_level,
+            loc,
+            loc_data,
+            custom_type1: self.custom_type1,
+            custom_type2: self.custom_type2,
+            mana_left: self.mana_left,
+            time: self.time,
+            augment_mineral: self.augment_mineral,
+            augment_option1: self.augment_option1,
+            augment_option2: self.augment_option2,
+            augment_option3: self.augment_option3,
+            ensoul_options: self.ensoul_options,
+            ensoul_special_option: self.ensoul_special_option,
+        }
+    }
+
     /// Java `Item.isAugmented` — has a variation attached.
     pub fn is_augmented(&self) -> bool {
         self.augment_option1 != 0 || self.augment_option2 != 0 || self.augment_option3 != 0
@@ -412,23 +454,7 @@ impl Inventory {
     pub fn from_rows(rows: &[ItemRow]) -> Self {
         let mut inv = Self::new();
         for r in rows {
-            let inst = ItemInstance {
-                object_id: r.object_id,
-                item_id: r.item_id,
-                count: r.count,
-                enchant_level: r.enchant_level,
-                custom_type1: r.custom_type1,
-                custom_type2: r.custom_type2,
-                mana_left: r.mana_left,
-                time: r.time,
-                augment_mineral: r.augment_mineral,
-                augment_option1: r.augment_option1,
-                augment_option2: r.augment_option2,
-                augment_option3: r.augment_option3,
-                ensoul_options: r.ensoul_options,
-                ensoul_special_option: r.ensoul_special_option,
-            };
-            inv.items.push(inst);
+            inv.items.push(ItemInstance::from_row(r));
             if r.loc == "PAPERDOLL" && (r.loc_data as usize) < PAPERDOLL_TOTAL_SLOTS {
                 inv.paperdoll[r.loc_data as usize] = Some(r.object_id);
             }
@@ -504,24 +530,7 @@ impl Inventory {
                             ("INVENTORY".to_string(), order)
                         }
                     };
-                ItemRow {
-                    object_id: i.object_id,
-                    item_id: i.item_id,
-                    count: i.count,
-                    enchant_level: i.enchant_level,
-                    loc,
-                    loc_data,
-                    custom_type1: i.custom_type1,
-                    custom_type2: i.custom_type2,
-                    mana_left: i.mana_left,
-                    time: i.time,
-                    augment_mineral: i.augment_mineral,
-                    augment_option1: i.augment_option1,
-                    augment_option2: i.augment_option2,
-                    augment_option3: i.augment_option3,
-                    ensoul_options: i.ensoul_options,
-                    ensoul_special_option: i.ensoul_special_option,
-                }
+                i.to_row(loc, loc_data)
             })
             .collect()
     }

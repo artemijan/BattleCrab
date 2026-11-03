@@ -110,3 +110,35 @@ pub(crate) async fn load_buy_list_stock(db: &DatabaseConnection) -> Vec<(i32, i3
         .map(|r| (r.buylist_id, r.item_id, r.count, r.next_restock_time))
         .collect()
 }
+
+/// `WorldExchangeManager.firstLoad`: every `world_exchange_items` row and
+/// every `loc = 'EXCHANGE'` item.
+pub(crate) async fn load_world_exchange(
+    db: &DatabaseConnection,
+) -> (
+    Vec<super::super::WorldExchangeRow>,
+    Vec<super::super::ItemRow>,
+) {
+    let rows = entity::world_exchange_items::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| super::super::WorldExchangeRow {
+            world_exchange_id: i64::from(r.world_exchange_id),
+            item_object_id: r.item_object_id,
+            item_status: r.item_status,
+            category_id: r.category_id,
+            price: r.price,
+            old_owner_id: r.old_owner_id,
+            start_time: r.start_time,
+            end_time: r.end_time,
+        })
+        .collect();
+    let items = entity::items::Entity::find()
+        .filter(entity::items::Column::Loc.eq("EXCHANGE"))
+        .all(db)
+        .await
+        .unwrap_or_default();
+    (rows, super::character_load::item_rows(db, items).await)
+}

@@ -37,6 +37,7 @@ pub mod siege;
 pub mod skill;
 pub mod static_object;
 pub mod stats;
+pub mod world_exchange;
 
 use crate::data::GameData;
 use crate::data::admin_data::AccessLevel;

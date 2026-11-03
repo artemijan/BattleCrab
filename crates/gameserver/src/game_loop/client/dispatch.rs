@@ -741,9 +741,41 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         // ExSendClientIni (AUTHENTICATED): the client reports its client.ini
         // after auth; Mobius registers a null handler, so consume it silently.
         exop::EX_SEND_CLIENT_INI => {}
-        // RequestBRVersion (CONNECTED, AUTHENTICATED): no answer without the
-        // world exchange.
-        exop::EX_BR_VERSION => {}
+        // RequestBRVersion (CONNECTED, AUTHENTICATED): `ExBRVersion` with the
+        // world exchange on.
+        exop::EX_BR_VERSION => {
+            crate::game_loop::commerce::world_exchange::handle_br_version(world, client_id);
+        }
+        // The world exchange window (IN_GAME).
+        exop::EX_WORLD_EXCHANGE_ITEM_LIST => {
+            crate::game_loop::commerce::world_exchange::handle_item_list(world, client_id, ex_body);
+        }
+        exop::EX_WORLD_EXCHANGE_REGI_ITEM => {
+            crate::game_loop::commerce::world_exchange::handle_register_item(
+                world, client_id, ex_body,
+            );
+        }
+        exop::EX_WORLD_EXCHANGE_BUY_ITEM => {
+            crate::game_loop::commerce::world_exchange::handle_buy_item(world, client_id, ex_body);
+        }
+        exop::EX_WORLD_EXCHANGE_SETTLE_LIST => {
+            crate::game_loop::commerce::world_exchange::handle_settle_list(world, client_id);
+        }
+        exop::EX_WORLD_EXCHANGE_SETTLE_RECV_RESULT => {
+            crate::game_loop::commerce::world_exchange::handle_settle_recv_result(
+                world, client_id, ex_body,
+            );
+        }
+        exop::EX_WORLD_EXCHANGE_AVERAGE_PRICE => {
+            crate::game_loop::commerce::world_exchange::handle_average_price(
+                world, client_id, ex_body,
+            );
+        }
+        exop::EX_WORLD_EXCHANGE_TOTAL_LIST => {
+            crate::game_loop::commerce::world_exchange::handle_total_list(
+                world, client_id, ex_body,
+            );
+        }
         // Essence's null-handler IN_GAME reports: consumed silently.
         exop::EX_BLOCK_PACKET_FOR_AD
         | exop::EX_NET_LATENCY

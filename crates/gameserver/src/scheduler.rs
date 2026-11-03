@@ -918,6 +918,9 @@ pub enum ScheduledTask {
     ItemAuctionState {
         auction_id: i32,
     },
+    /// `WorldExchangeManager.checkBidStatus` at its `BidItemsIntervalStatusCheck`
+    /// fixed rate: expire the listings past their end time. Re-arms itself.
+    WorldExchangeCheck,
     /// A timed punishment's expiry (Java `PunishmentTask` scheduling itself at
     /// `expirationTime`, G31): drop the punishment and run its release effect
     /// (jail-out teleport). Keyed by the `punishments.id`; a stale timer (the

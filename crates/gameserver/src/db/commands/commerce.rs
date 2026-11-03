@@ -338,3 +338,134 @@ pub(super) async fn store_offline_warehouse_item(
         .await,
     );
 }
+
+/// `WorldExchangeManager`'s `REPLACE INTO world_exchange_items`, by
+/// `world_exchange_id`.
+pub(super) async fn store_world_exchange(
+    db: &DatabaseConnection,
+    rows: Vec<crate::db::WorldExchangeRow>,
+) {
+    use entity::world_exchange_items::{ActiveModel, Column, Entity};
+    for r in rows {
+        warn_err(
+            Entity::insert(ActiveModel {
+                world_exchange_id: Set(r.world_exchange_id as i32),
+                item_object_id: Set(r.item_object_id),
+                item_status: Set(r.item_status),
+                category_id: Set(r.category_id),
+                price: Set(r.price),
+                old_owner_id: Set(r.old_owner_id),
+                start_time: Set(r.start_time),
+                end_time: Set(r.end_time),
+            })
+            .on_conflict(
+                OnConflict::column(Column::WorldExchangeId)
+                    .update_columns([
+                        Column::ItemObjectId,
+                        Column::ItemStatus,
+                        Column::CategoryId,
+                        Column::Price,
+                        Column::OldOwnerId,
+                        Column::StartTime,
+                        Column::EndTime,
+                    ])
+                    .to_owned(),
+            )
+            .exec(db)
+            .await,
+        );
+    }
+}
+
+/// One item where the world exchange put it: the `items` row upserted by
+/// object id at the row's `loc`, then its augmentation and soul crystal rows
+/// rewritten.
+pub(super) async fn store_exchange_item(db: &DatabaseConnection, owner_id: i32, it: ItemRow) {
+    let loc = it.loc.clone();
+    warn_err(
+        entity::items::Entity::insert(item_row_model(owner_id, &it, Some((&loc, it.loc_data))))
+            .on_conflict(
+                OnConflict::column(entity::items::Column::ObjectId)
+                    .update_columns([
+                        entity::items::Column::OwnerId,
+                        entity::items::Column::ItemId,
+                        entity::items::Column::Count,
+                        entity::items::Column::EnchantLevel,
+                        entity::items::Column::Loc,
+                        entity::items::Column::LocData,
+                        entity::items::Column::CustomType1,
+                        entity::items::Column::CustomType2,
+                        entity::items::Column::ManaLeft,
+                        entity::items::Column::Time,
+                    ])
+                    .to_owned(),
+            )
+            .exec(db)
+            .await,
+    );
+    warn_err(
+        entity::item_variations::Entity::delete_by_id(it.object_id)
+            .exec(db)
+            .await,
+    );
+    if it.augment_option1 != 0 || it.augment_option2 != 0 || it.augment_option3 != 0 {
+        warn_err(
+            entity::item_variations::Entity::insert(entity::item_variations::ActiveModel {
+                item_id: Set(it.object_id),
+                mineral_id: Set(it.augment_mineral),
+                option1: Set(it.augment_option1),
+                option2: Set(it.augment_option2),
+                option3: Set(it.augment_option3),
+            })
+            .exec(db)
+            .await,
+        );
+    }
+    warn_err(
+        entity::item_special_abilities::Entity::delete_many()
+            .filter(entity::item_special_abilities::Column::ObjectId.eq(it.object_id))
+            .exec(db)
+            .await,
+    );
+    for (option_id, (r#type, position)) in crate::db::queries::character_store::ensoul_rows(&it) {
+        warn_err(
+            entity::item_special_abilities::Entity::insert(
+                entity::item_special_abilities::ActiveModel {
+                    object_id: Set(it.object_id),
+                    r#type: Set(r#type),
+                    option_id: Set(option_id),
+                    position: Set(position),
+                },
+            )
+            .exec(db)
+            .await,
+        );
+    }
+}
+
+/// Java `Item.removeFromDb`, less `item_variables`, which the port never
+/// writes.
+pub(super) async fn delete_item_row(db: &DatabaseConnection, object_id: i32) {
+    warn_err(
+        entity::items::Entity::delete_by_id(object_id)
+            .exec(db)
+            .await,
+    );
+    warn_err(
+        entity::item_variations::Entity::delete_by_id(object_id)
+            .exec(db)
+            .await,
+    );
+    warn_err(
+        entity::item_elementals::Entity::delete_many()
+            .filter(entity::item_elementals::Column::ItemId.eq(object_id))
+            .exec(db)
+            .await,
+    );
+    warn_err(
+        entity::item_special_abilities::Entity::delete_many()
+            .filter(entity::item_special_abilities::Column::ObjectId.eq(object_id))
+            .exec(db)
+            .await,
+    );
+}

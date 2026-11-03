@@ -2251,6 +2251,50 @@ These are the systems EnterWorld or the client UI assume, in order:
        Java registers no listener and `OnElementalSpiritUpgrade` has no
        reader.
 13. World exchange.
+   - Done (E9.13, 2026-11-03): the whole exchange.
+     - `WorldExchange.ini` loads. At boot the `world_exchange_items` rows
+       and the `EXCHANGE` items load. Expired rows settle: a registered one
+       starts its return period, and a sold or expired one has its item
+       destroyed. The status check then runs every
+       `BidItemsIntervalStatusCheck`.
+     - The item list (by category, or by item ids, which files the ids under
+       the category), the sorts, the 100-a-page paging and the 399 cap.
+     - Registering: `price × AdenaFee` adena. The whole stack moves as
+       itself; part of one moves as a new plain item.
+     - Buying for L2 coins: the item moves to the buyer, the seller gets a
+       sold copy and the sell alarm. The settle list and its three actions:
+       cancel, take the coins less `LCoinFee`, take back an expired item.
+     - The average price, the total list, the login sell alarm, and
+       `ExBRVersion` with the exchange on.
+     - Listing rows are written through, or under `DBLazy` stored at
+       shutdown. Item rows are always written through: the listed item, the
+       seller's copy, an item handed back, an item destroyed.
+     - Java quirks kept:
+       - The ten-listing limit never fires (it measures the status map,
+         always 3).
+       - `getNextId` post-increments from the highest loaded id. The first
+         listing after a restart therefore replaces that row and, if still
+         listed, that listing, whose item stays behind unreferenced.
+       - The category check comes after the item has left the inventory. An
+         item listed before the client sent its category is lost, and no
+         inventory update goes out.
+       - The per-piece price is paid once for the whole stack.
+       - The fee and the buyer's coins come off with only the count packets.
+         The buyer gets an inventory update removing the seller's copy. The
+         obtained line counts the whole merged stack.
+       - An expired listing loaded at boot gets a fresh return period held
+         in memory only, so it restarts every boot.
+       - Localised name sorting never happens. Java loads
+         `ItemNameLocalisation.xml`, but the datapack ships
+         `ItemNamesLocalisation.xml`.
+     - Not kept:
+       - The 30-minute `DailyResetManager.onSave` store under `DBLazy` (the
+         port has no such task); shutdown still stores.
+       - A zero coin payout (price 1) adds nothing, where Java adds a
+         zero-count coin.
+     - Fixed beforehand (94a58cec1): a character's load and save touch only
+       the character's own item locations. A sender's mail attachments had
+       been loading into their inventory.
 14. Resurrection by payment (`Die`'s payment block, `RequestRestartPoint`
     type 9).
 

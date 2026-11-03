@@ -59,6 +59,7 @@ mod timed_hunting;
 mod variation;
 mod vehicle;
 mod warehouse;
+mod world_exchange;
 
 pub use char_info::{CharInfoState, delete_object, ex_char_info, ex_vote_system_info};
 pub use chat::{
@@ -273,6 +274,11 @@ pub use vehicle::{
 pub use warehouse::{
     WH_TYPE_CLAN, WH_TYPE_PRIVATE, package_sendable_list, package_to_list, warehouse_deposit_list,
     warehouse_withdrawal_list,
+};
+pub use world_exchange::{
+    ex_br_version, world_exchange_average_price, world_exchange_buy_item, world_exchange_item_list,
+    world_exchange_register_item, world_exchange_sell_complete_alarm, world_exchange_settle_list,
+    world_exchange_settle_recv_result, world_exchange_total_list,
 };
 
 /// The `PAPERDOLL_ITEM_SLOTS` list `CharSelectionInfo` and

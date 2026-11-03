@@ -1001,6 +1001,10 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     crate::game_loop::skills::guardian::restore_guardians(world, object_id);
     // Java `EnterWorld`'s "old ammunition check".
     crate::game_loop::combat::ranged::unequip_old_ammunition(world, client_id, object_id);
+    // Then "World Trade": `WorldExchangeManager.checkPlayerSellAlarm`.
+    crate::game_loop::commerce::world_exchange::check_player_sell_alarm(
+        world, client_id, object_id,
+    );
     // Java `EnterWorld`, immediately after `spawnMe`: a character who logged
     // out wielding a cursed weapon comes back cursed — transform, skill and the
     // `isCursedWeaponEquipped()` flag every gate reads. Also sweeps a leftover

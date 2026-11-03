@@ -300,8 +300,17 @@ pub const REQUEST_NEW_HENNA_COMPOSE: u16 = 0x220;
 pub const REQUEST_NEW_HENNA_COMPOSE_PROB_LIST: u16 = 0x2B2;
 
 /// `RequestBRVersion` (CONNECTED, AUTHENTICATED), empty. Java answers
-/// `ExBRVersion` only with the world exchange on, which this port lacks.
+/// `ExBRVersion` only with the world exchange on.
 pub const EX_BR_VERSION: u16 = 0x24D;
+
+/// The world exchange window (`clientpackets/worldexchange`).
+pub const EX_WORLD_EXCHANGE_ITEM_LIST: u16 = 0x241;
+pub const EX_WORLD_EXCHANGE_REGI_ITEM: u16 = 0x242;
+pub const EX_WORLD_EXCHANGE_BUY_ITEM: u16 = 0x243;
+pub const EX_WORLD_EXCHANGE_SETTLE_LIST: u16 = 0x244;
+pub const EX_WORLD_EXCHANGE_SETTLE_RECV_RESULT: u16 = 0x245;
+pub const EX_WORLD_EXCHANGE_AVERAGE_PRICE: u16 = 0x25D;
+pub const EX_WORLD_EXCHANGE_TOTAL_LIST: u16 = 0x25E;
 
 /// The Essence pet window (`clientpackets/pet`).
 pub const EX_PET_EQUIP_ITEM: u16 = 0x1A8;

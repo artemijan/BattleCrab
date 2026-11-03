@@ -508,6 +508,17 @@ pub mod sm_ids {
     pub const NOT_ENOUGH_MATERIALS_FOR_EXTRACTION: i16 = 5147;
     pub const S1_ATTACK_CRITICAL_IS_ACTIVATED: i16 = 5174;
     pub const S1_HAS_DEALT_S3_DAMAGE_TO_S2_S4_ATTRIBUTE_DAMAGE: i16 = 5176;
+    // World exchange (E9.13)
+    pub const NO_SLOTS_AVAILABLE: i16 = 2398;
+    pub const NO_ITEM_FOUND: i16 = 3373;
+    pub const THE_ITEM_YOU_REGISTERED_HAS_BEEN_SOLD: i16 = 3490;
+    pub const THE_REGISTRATION_PERIOD_FOR_THE_ITEM_YOU_REGISTERED_HAS_EXPIRED: i16 = 3492;
+    pub const ITEM_OUT_OF_STOCK: i16 = 350;
+    pub const ITEM_TO_BE_TRADED_DOES_NOT_EXIST: i16 = 4010;
+    /// "You have obtained +$s1 x$s2." (enchant, item).
+    pub const YOU_HAVE_OBTAINED_S1_X_S2_6: i16 = 13676;
+    /// "You have obtained +$s1 $s2 x$s3." (item, count, enchant).
+    pub const YOU_HAVE_OBTAINED_S1_S2_X_S3: i16 = 13675;
     // Skill enchant extraction (E7)
     pub const EXTRACTED_S1_S2_SUCCESSFULLY: i16 = 5111;
     pub const UNABLE_TO_EXTRACT_WHILE_IN_COMBAT_MODE: i16 = 5162;

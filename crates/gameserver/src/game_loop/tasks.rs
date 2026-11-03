@@ -671,6 +671,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::ItemAuctionState { auction_id } => {
                 item_auction::run_state_task(world, auction_id)
             }
+            ScheduledTask::WorldExchangeCheck => {
+                crate::game_loop::commerce::world_exchange::check_bid_status(world)
+            }
             ScheduledTask::PunishmentExpire { punishment_id } => {
                 punishment::on_expire(world, punishment_id)
             }

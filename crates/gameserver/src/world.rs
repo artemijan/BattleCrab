@@ -462,6 +462,10 @@ pub struct World {
     /// The item-auction house runtime (G30.5).
     pub item_auctions: crate::model::item_auction::ItemAuctionManager,
 
+    /// The world exchange's listings and categories (Java
+    /// `WorldExchangeManager`).
+    pub world_exchange: crate::model::world_exchange::WorldExchange,
+
     /// Party matching rooms + the looking-for-party waiting list (G30) — the
     /// party half of Java `MatchingRoomManager`.
     pub matching_rooms: crate::model::matching_room::MatchingRoomManager,
@@ -730,6 +734,7 @@ impl World {
             instances: crate::model::instance::InstanceManager::default(),
             events: crate::model::event::EventManager::default(),
             item_auctions: crate::model::item_auction::ItemAuctionManager::default(),
+            world_exchange: crate::model::world_exchange::WorldExchange::default(),
             matching_rooms: crate::model::matching_room::MatchingRoomManager::default(),
             mail: crate::model::mail::MailManager::default(),
             char_ids_by_name: HashMap::new(),

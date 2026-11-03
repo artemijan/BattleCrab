@@ -93,6 +93,12 @@ pub enum DbEvent {
         next_auction_id: i32,
         auctions: Vec<crate::model::item_auction::ItemAuction>,
     },
+    /// The world exchange's rows and the `EXCHANGE` items (Java
+    /// `WorldExchangeManager.firstLoad`), pushed unprompted at boot.
+    WorldExchangeLoaded {
+        rows: Vec<crate::db::WorldExchangeRow>,
+        items: Vec<crate::db::ItemRow>,
+    },
     /// Every mail message + its attachments, and the offline character
     /// name -> id table mail needs to address them (Java `MailManager.load`
     /// + `CharInfoTable`, G30). Pushed unprompted at boot.

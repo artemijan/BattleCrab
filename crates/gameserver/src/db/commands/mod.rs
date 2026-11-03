@@ -713,6 +713,15 @@ pub(crate) async fn run(
             DbCommand::DeleteItemAuction { auction_id } => {
                 commerce::delete_item_auction(&db, auction_id).await
             }
+            DbCommand::StoreWorldExchange { rows } => {
+                commerce::store_world_exchange(&db, rows).await
+            }
+            DbCommand::StoreExchangeItem { owner_id, item } => {
+                commerce::store_exchange_item(&db, owner_id, item).await
+            }
+            DbCommand::DeleteItemRow { object_id } => {
+                commerce::delete_item_row(&db, object_id).await
+            }
             DbCommand::StoreBotReports { rows } => social::store_bot_reports(&db, rows).await,
             DbCommand::StorePunishment {
                 id,

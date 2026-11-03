@@ -39,6 +39,7 @@ use super::load_recruit_waiting;
 use super::load_residence_functions;
 use super::load_siege_clans;
 use super::load_siege_guards;
+use super::load_world_exchange;
 use models::sea_orm::DatabaseConnection;
 use tracing::info;
 use tracing::warn;
@@ -135,6 +136,12 @@ pub(crate) async fn send_boot_events(
         next_auction_id,
         auctions,
     });
+
+    // `WorldExchangeManager.firstLoad` — likewise unprompted, before
+    // `ClansLoaded`. Read whatever `EnableWorldExchange` says: the game thread
+    // gates on it.
+    let (rows, items) = load_world_exchange(db).await;
+    let _ = event_tx.send(DbEvent::WorldExchangeLoaded { rows, items });
 
     // Mail + attachments + the offline name->id table (Java `MailManager.load`
     // and `CharInfoTable`, G30) — likewise unprompted, before `ClansLoaded`.

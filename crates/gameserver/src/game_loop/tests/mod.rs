@@ -228,6 +228,7 @@ mod walker_tests;
 mod water_tests;
 mod weight_tests;
 mod world_chat_tests;
+mod world_exchange_tests;
 mod wyvern_tests;
 mod zone_kinds_tests;
 mod zones_tests;

@@ -783,6 +783,14 @@ pub(super) async fn load_items(db: &DatabaseConnection, owner_id: i32) -> Vec<It
         .all(db)
         .await
         .unwrap_or_default();
+    item_rows(db, rows).await
+}
+
+/// `items` rows with their augmentations and soul crystal options.
+pub(super) async fn item_rows(
+    db: &DatabaseConnection,
+    rows: Vec<entity::items::Model>,
+) -> Vec<ItemRow> {
     // Augmentations (Java `Item.restoreAttributes`): object_id → (mineral, o1, o2, o3).
     let variations: std::collections::HashMap<i32, (i32, i32, i32, i32)> =
         entity::item_variations::Entity::find()

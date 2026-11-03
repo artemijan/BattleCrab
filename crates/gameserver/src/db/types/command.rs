@@ -804,6 +804,23 @@ pub enum DbCommand {
     DeleteItemAuction {
         auction_id: i32,
     },
+    /// `REPLACE INTO world_exchange_items` for each row (Java
+    /// `WorldExchangeManager.insert` and `storeMe`).
+    StoreWorldExchange {
+        rows: Vec<crate::db::WorldExchangeRow>,
+    },
+    /// Write one item where the world exchange put it (`Item.updateDatabase`
+    /// for a listed, cloned or returned item): its `items` row by object id,
+    /// and its augmentation and soul crystal rows.
+    StoreExchangeItem {
+        owner_id: i32,
+        item: ItemRow,
+    },
+    /// Java `Item.removeFromDb`: the `items` row and the item's attribute
+    /// rows.
+    DeleteItemRow {
+        object_id: i32,
+    },
     /// Insert a punishment row (Java `PunishmentTask.onStart`'s INSERT, G31).
     /// The `id` is allocated on the game thread so the row can be deleted by id
     /// without waiting for a generated-key round-trip.

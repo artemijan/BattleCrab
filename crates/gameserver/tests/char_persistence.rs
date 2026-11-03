@@ -124,6 +124,7 @@ fn recv(rx: &std::sync::mpsc::Receiver<gameserver::events::GameEvent>) -> DbEven
             | DbEvent::PremiumLoaded { .. }
             | DbEvent::MdtLoaded { .. }
             | DbEvent::ItemAuctionsLoaded { .. }
+            | DbEvent::WorldExchangeLoaded { .. }
             | DbEvent::PunishmentsLoaded { .. }
             | DbEvent::BotReportsLoaded { .. }
             | DbEvent::BufferSchemesLoaded { .. }
@@ -1740,6 +1741,114 @@ async fn mail_attachments_stay_out_of_the_senders_items() {
         row.and_then(|r| r.loc).as_deref(),
         Some("MAIL"),
         "the sender's save left the attachment alone"
+    );
+    conn.close().await.unwrap();
+    test_db.remove().await;
+}
+
+/// The world exchange's writes: a listed item is upserted at `EXCHANGE` with
+/// its augmentation, its listing row is replaced by id, and both come back
+/// at the next boot. A destroyed item takes its attribute rows with it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn world_exchange_rows_survive_a_restart() {
+    let test_db = commons::db::testing::TestDb::new("wxrows").await;
+    let url = test_db.url.clone();
+    migrate(&url).await;
+    let item = |object_id: i32, loc: &str, option: i32| db::ItemRow {
+        object_id,
+        item_id: 1060,
+        count: 4,
+        enchant_level: 0,
+        loc: loc.into(),
+        loc_data: 0,
+        custom_type1: 0,
+        custom_type2: 0,
+        mana_left: -1,
+        time: -1,
+        augment_mineral: 0,
+        augment_option1: option,
+        augment_option2: 0,
+        augment_option3: 0,
+        ensoul_options: [0; 2],
+        ensoul_special_option: 0,
+    };
+    let row = |status: i32| db::WorldExchangeRow {
+        world_exchange_id: 3,
+        item_object_id: 0x7000_0001,
+        item_status: status,
+        category_id: 3,
+        price: 5,
+        old_owner_id: 77,
+        start_time: 10,
+        end_time: 20,
+    };
+    let (cmd_tx, _event_rx, handle, _) = boot_db_thread(&url);
+    // Written first at the inventory, then moved to the exchange.
+    for loc in ["INVENTORY", "EXCHANGE"] {
+        cmd_tx
+            .send(DbCommand::StoreExchangeItem {
+                owner_id: 77,
+                item: item(0x7000_0001, loc, 9),
+            })
+            .unwrap();
+    }
+    cmd_tx
+        .send(DbCommand::StoreExchangeItem {
+            owner_id: 77,
+            item: item(0x7000_0002, "EXCHANGE", 8),
+        })
+        .unwrap();
+    cmd_tx
+        .send(DbCommand::DeleteItemRow {
+            object_id: 0x7000_0002,
+        })
+        .unwrap();
+    for status in [0, 1] {
+        cmd_tx
+            .send(DbCommand::StoreWorldExchange {
+                rows: vec![row(status)],
+            })
+            .unwrap();
+    }
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+
+    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
+    let (rows, items) = loop {
+        let gameserver::events::GameEvent::Db(event) = event_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("db event")
+        else {
+            unreachable!("the DB thread only sends DB events");
+        };
+        if let DbEvent::WorldExchangeLoaded { rows, items } = event {
+            break (rows, items);
+        }
+    };
+    assert_eq!(rows, [row(1)]);
+    assert_eq!(items.len(), 1);
+    assert_eq!(
+        (items[0].object_id, items[0].augment_option1, items[0].count),
+        (0x7000_0001, 9, 4)
+    );
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+
+    use models::sea_orm::EntityTrait;
+    let conn = commons::db::connect(&url, 1).await.unwrap();
+    assert!(
+        models::entity::item_variations::Entity::find_by_id(0x7000_0002)
+            .one(&conn)
+            .await
+            .unwrap()
+            .is_none(),
+        "the destroyed item's augmentation went with it"
     );
     conn.close().await.unwrap();
     test_db.remove().await;

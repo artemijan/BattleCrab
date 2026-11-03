@@ -884,7 +884,9 @@ pub(crate) async fn count_characters(db: &DatabaseConnection, account: &str) -> 
 /// an option sitting in two slots at once is one row, and the slot written
 /// last owns it: after a relog the item carries that option once. Filing into
 /// a map keyed by the option id in the same order gives the same rows.
-fn ensoul_rows(it: &crate::db::character::ItemRow) -> std::collections::BTreeMap<i32, (i32, i32)> {
+pub(crate) fn ensoul_rows(
+    it: &crate::db::character::ItemRow,
+) -> std::collections::BTreeMap<i32, (i32, i32)> {
     let mut rows = std::collections::BTreeMap::new();
     for (position, &option_id) in it.ensoul_options.iter().enumerate() {
         if option_id != 0 {

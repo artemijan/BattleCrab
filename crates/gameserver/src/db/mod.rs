@@ -42,7 +42,9 @@ pub(crate) use queries::clans::{
     load_recruit_clans, load_recruit_waiting,
 };
 pub use queries::commerce::OfflineTraderRow;
-pub(crate) use queries::commerce::{load_buy_list_stock, load_item_auctions, load_offline_traders};
+pub(crate) use queries::commerce::{
+    load_buy_list_stock, load_item_auctions, load_offline_traders, load_world_exchange,
+};
 pub(crate) use queries::minigames::{load_mdt_bets, load_mdt_history};
 pub(crate) use queries::olympiad::{load_hero_diary, load_heroes, load_olympiad};
 pub(crate) use queries::residences::{
@@ -65,7 +67,7 @@ pub use types::rows::{
     BirthdayDay, BirthdayMatch, ClanHallBidRow, ClanHallRow, CursedWeaponRow, CustomMailRow,
     DailyMissionRow, FreightItemRow, GroundItemRow, HeroRow, MailRow, ManorProcureRow,
     ManorProductionRow, OlympiadEomRow, OlympiadNobleRow, PetRow, PurgeRow, ResidenceFunctionRow,
-    SiegeClanRow, SkillBuffRow, SkillReuseRow, SpiritRow, SummonRow,
+    SiegeClanRow, SkillBuffRow, SkillReuseRow, SpiritRow, SummonRow, WorldExchangeRow,
 };
 pub use types::save::{NewCharacter, NewItem, NewShortcut, PlayerSaveData, PlayerSnapshot};
 pub use types::{CmdTx, CreateResult};
