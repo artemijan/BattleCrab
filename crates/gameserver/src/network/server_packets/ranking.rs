@@ -212,6 +212,14 @@ pub fn ex_ranking_char_rankers(
     w.into_bytes()
 }
 
+/// `ExRankingBuffZoneNpcInfo` (0xFE:0x234): the seconds left before the
+/// server's first may summon the buff zone NPC again, 0 when it may.
+pub fn ex_ranking_buff_zone_npc_info(reuse_secs: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_RANKING_CHAR_BUFFZONE_NPC_INFO);
+    w.write_i32(reuse_secs);
+    w.into_bytes()
+}
+
 /// `ExRankingCharHistory` (0xFE:0x232): the last days' `(day, rank, exp)`,
 /// the day as the end of that day in epoch seconds.
 pub fn ex_ranking_char_history(rows: &[(i32, i32, i64)]) -> Vec<u8> {

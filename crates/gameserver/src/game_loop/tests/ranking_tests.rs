@@ -295,3 +295,82 @@ fn the_history_is_stored_and_read_once_then_kept_until_the_autosave_interval() {
         Ok(DbCommand::LoadRankingHistory { .. })
     ));
 }
+
+fn bonus_world(race: crate::enums::Race) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, _db, rx) = rank_world();
+    world.data = dist::game_data_owned();
+    let p = world
+        .objects
+        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .unwrap();
+    p.race = race.ordinal();
+    p.base_class_id = 0;
+    (world, rx)
+}
+
+fn buffs(world: &World) -> Vec<i32> {
+    world
+        .objects
+        .get_component::<crate::model::components::skills::Buffs>(&PLAYER)
+        .map(|b| b.0.iter().map(|b| b.skill_id).collect())
+        .unwrap_or_default()
+}
+
+fn held(world: &World) -> Vec<i32> {
+    let mut v: Vec<i32> = world
+        .objects
+        .get_component::<crate::model::components::skills::OptionSkills>(&PLAYER)
+        .map(|o| o.0.keys().copied().collect())
+        .unwrap_or_default();
+    v.sort();
+    v
+}
+
+#[test]
+fn the_server_first_gets_every_bonus_and_the_buff_zone_clock() {
+    let (mut world, mut rx) = bonus_world(crate::enums::Race::Human);
+    ranking::on_loaded(&mut world, vec![row(PLAYER, 0, 1, 1)]);
+    drain(&mut rx);
+    ranking::apply_skill_bonuses(&mut world, CID, PLAYER);
+    assert!(buffs(&world).contains(&60003));
+    assert!(buffs(&world).contains(&60006));
+    assert_eq!(held(&world), vec![54204, 60012, 60013, 60014, 60015]);
+    let pkt = find_ex_opcode(&mut rx, opcodes::EX_RANKING_CHAR_BUFFZONE_NPC_INFO).unwrap();
+    assert_eq!(&pkt[3..], &0i32.to_le_bytes());
+}
+
+#[test]
+fn a_lower_rank_at_the_next_login_takes_the_old_bonuses_off() {
+    let (mut world, _rx) = bonus_world(crate::enums::Race::Human);
+    ranking::on_loaded(&mut world, vec![row(PLAYER, 0, 1, 1)]);
+    ranking::apply_skill_bonuses(&mut world, CID, PLAYER);
+    // Now 40th of the server and 2nd of the race.
+    let mut rows: Vec<CharRankRow> = (1..=39).map(|i| row(9000 + i, 1, i, i)).collect();
+    rows.push(row(PLAYER, 0, 2, 2));
+    ranking::on_loaded(&mut world, rows);
+    ranking::apply_skill_bonuses(&mut world, CID, PLAYER);
+    let b = buffs(&world);
+    assert!(b.contains(&60005) && !b.contains(&60003) && !b.contains(&60006));
+    // The transformation stays for a race's first three.
+    assert_eq!(held(&world), vec![54204, 60012]);
+}
+
+#[test]
+fn the_sylph_and_high_elf_firsts_keep_their_race_buff_past_the_login() {
+    let (mut world, _rx) = bonus_world(crate::enums::Race::Sylph);
+    // A race's first outside the server's hundred.
+    let mut rows: Vec<CharRankRow> = (1..=100).map(|i| row(9000 + i, 0, i, i)).collect();
+    rows.push(row(PLAYER, 30, 1, 1));
+    ranking::on_loaded(&mut world, rows);
+    ranking::apply_skill_bonuses(&mut world, CID, PLAYER);
+    assert!(buffs(&world).contains(&46033));
+    assert_eq!(held(&world), vec![54226, 60015]);
+    // Dropped to the race's fourth: the passive and the transformation go,
+    // the buff stays.
+    let mut rows: Vec<CharRankRow> = (1..=100).map(|i| row(9000 + i, 0, i, i)).collect();
+    rows.push(row(PLAYER, 30, 4, 4));
+    ranking::on_loaded(&mut world, rows);
+    ranking::apply_skill_bonuses(&mut world, CID, PLAYER);
+    assert!(buffs(&world).contains(&46033));
+    assert_eq!(held(&world), vec![54226]);
+}

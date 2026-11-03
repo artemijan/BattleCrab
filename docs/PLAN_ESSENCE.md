@@ -2718,6 +2718,19 @@ order:
        (MySQL leaves them unordered); `OlympiadHideNames` (false here) is
        not read; `ExRequestNewInvitePartyInquiry`'s rank grade waits for
        that packet.
+   - Done (E11.1b, 2026-11-03): `RankingSkillBonuses`, at login.
+     - The server's first gets its buff (60003) and the three bonus
+       passives, the 2nd–30th theirs (60004) and two, the 31st–100th
+       theirs (60005) and one; the first is also sent the buff zone NPC's
+       reuse time (`ExRankingBuffZoneNpcInfo`).
+     - A race's first gets its race's buff and the race passive (60015); a
+       race's first three get the race's Worthy Warrior transformation (the
+       Death Knights', Assassins', Vanguards' and High Elf women's own).
+     - The skills are unstored (`OptionSkills`); each login first takes the
+       ranking buffs and passives off.
+     - Java quirks kept: the Sylphs' and High Elves' race buffs and the
+       transformation skills are not taken off at login; the skills come
+       after the enter-world skill list.
 
 ### E12 — Quests and content (open-ended)
 - **Quests:** the remaining ~300 quests on the E9 `NewQuestData` engine.

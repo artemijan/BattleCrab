@@ -21,13 +21,29 @@
 //! - The history is stored with every character store, and its first read
 //!   stores it again; it is read again only after the autosave interval.
 //!
+//! `RankingSkillBonuses` (the login's ranking skills) is
+//! [`apply_skill_bonuses`]: the server's top 100 get a buff by tier and one
+//! to three bonus passives, a race's first its race's buff and the race
+//! passive, a race's first three its race's Worthy Warrior transformation.
+//! The skills are added unstored, into [`OptionSkills`].
+//!
+//! Java quirks kept:
+//! - The login takes off every ranking buff it may give but the Sylphs' and
+//!   the High Elves' race buffs, and none of the transformation skills, which
+//!   no store keeps anyway.
+//! - The skills come after the enter-world skill list, which does not show
+//!   them.
+//!
 //! Not kept: ties past the online time go to the lower character id, where
 //! MySQL leaves them unordered; `OlympiadHideNames` (false on this dist) does
 //! not hide an olympiad fighter's crown.
 
 use crate::db::{CharRankRow, DbCommand};
+use crate::enums::Race;
+use crate::game_loop::character::class_change::{ClassKind, class_kind};
 use crate::game_loop::helpers;
 use crate::model::Player;
+use crate::model::components::skills::{OptionSkills, SkillBook};
 use crate::model::ranking::{RankedChar, RankingHistoryCache};
 use crate::network::server_packets as sp;
 use crate::scheduler::{ScheduledTask, ms_to_ticks};
@@ -39,6 +55,154 @@ const UPDATE_PERIOD_MS: i64 = 1_800_000;
 /// `RankingHistory.NUM_HISTORY_DAYS`.
 const HISTORY_DAYS: i32 = 7;
 const MILLIS_PER_DAY: i64 = 86_400_000;
+
+/// `SERVER_LEVEL_RANKING_1ST/2ND/3RD_CLASS`, the server tiers' buffs.
+const SERVER_BUFFS: [i32; 3] = [60003, 60004, 60005];
+/// `SERVER_RANKING_BENEFIT_1/2/3`.
+const SERVER_BENEFITS: [i32; 3] = [60012, 60013, 60014];
+/// `RACE_RANKING_BENEFIT`.
+const RACE_BENEFIT: i32 = 60015;
+/// The race firsts' buffs the login takes off: not the Sylphs' (46033) nor
+/// the High Elves' (46034).
+const REMOVED_RACE_BUFFS: [i32; 6] = [60006, 60007, 60008, 60009, 60010, 60011];
+/// The Worthy Warrior transformations the login takes off.
+const REMOVED_TRANSFORMS: [i32; 12] = [
+    54204, 54210, 54211, 54209, 54212, 54205, 54208, 54226, 54239, 54242, 54254, 54255,
+];
+/// `GlobalVariablesManager.RANKING_POWER_COOLDOWN`.
+const RANKING_POWER_COOLDOWN: &str = "RANKING_POWER_COOLDOWN";
+
+/// A race's first's buff.
+fn race_buff(race: Race) -> Option<i32> {
+    Some(match race {
+        Race::Human => 60006,
+        Race::Elf => 60007,
+        Race::DarkElf => 60008,
+        Race::Orc => 60009,
+        Race::Dwarf => 60010,
+        Race::Kamael => 60011,
+        Race::Sylph => 46033,
+        Race::HighElf => 46034,
+        _ => return None,
+    })
+}
+
+/// A race's first three's transformation skill.
+fn race_transform(race: Race, kind: Option<ClassKind>, female: bool) -> Option<i32> {
+    let death_knight = kind == Some(ClassKind::DeathKnight);
+    let assassin = kind == Some(ClassKind::Assassin);
+    Some(match race {
+        Race::Human if death_knight => 54208,
+        Race::Human if assassin => 54242,
+        Race::Human => 54204,
+        Race::Elf if death_knight => 54208,
+        Race::Elf => 54210,
+        Race::DarkElf if death_knight => 54208,
+        Race::DarkElf if assassin => 54242,
+        Race::DarkElf => 54211,
+        Race::Orc if kind == Some(ClassKind::Vanguard) => 54239,
+        Race::Orc => 54209,
+        Race::Dwarf => 54212,
+        Race::Kamael => 54205,
+        Race::Sylph => 54226,
+        Race::HighElf if female => 54255,
+        Race::HighElf => 54254,
+        _ => return None,
+    })
+}
+
+/// `Skill.applyEffects(player, player)` for a level-1 skill.
+fn apply_buff(world: &mut World, oid: i32, skill_id: i32) {
+    let Some(skill) = world.data.skill_data.get(skill_id, 1).cloned() else {
+        return;
+    };
+    crate::game_loop::skills::effects::apply_skill_effects(world, oid, oid, &skill);
+}
+
+/// `addSkill(skill, false)`: held, never stored.
+fn add_unstored_skill(world: &mut World, oid: i32, skill_id: i32) {
+    if world.data.skill_data.get(skill_id, 1).is_none() {
+        return;
+    }
+    if let Some(o) = world.objects.get_component_mut::<OptionSkills>(&oid) {
+        o.0.insert(skill_id, 1);
+    }
+}
+
+/// `removeSkill(skill)`, from either map, with its passive's stats.
+fn remove_skill(world: &mut World, oid: i32, skill_id: i32) {
+    let mut removed = false;
+    if let Some(o) = world.objects.get_component_mut::<OptionSkills>(&oid) {
+        removed |= o.0.remove(&skill_id).is_some();
+    }
+    if let Some(b) = world.objects.get_component_mut::<SkillBook>(&oid) {
+        removed |= b.0.remove(&skill_id).is_some();
+    }
+    if removed {
+        crate::game_loop::stats::context::with_stat_ctx(world, oid, |ctx| ctx.remove(skill_id));
+    }
+}
+
+/// `RankingSkillBonuses.onPlayerLogin`.
+pub(crate) fn apply_skill_bonuses(world: &mut World, client_id: u32, oid: i32) {
+    use crate::game_loop::skills::effects::handle_buff_expire;
+    for skill_id in SERVER_BUFFS
+        .into_iter()
+        .chain(REMOVED_RACE_BUFFS)
+        .chain(REMOVED_TRANSFORMS)
+    {
+        handle_buff_expire(world, oid, skill_id);
+    }
+    for skill_id in SERVER_BENEFITS.into_iter().chain([RACE_BENEFIT]) {
+        remove_skill(world, oid, skill_id);
+    }
+    let rank = world.char_ranking.global_rank(oid);
+    let tier = match rank {
+        1 => Some(0),
+        2..=30 => Some(1),
+        31..=100 => Some(2),
+        _ => None,
+    };
+    if let Some(tier) = tier {
+        if tier == 0 {
+            let cooldown =
+                crate::game_loop::upkeep::global_vars::get_i64(world, RANKING_POWER_COOLDOWN, 0);
+            let now = commons::util::now_millis();
+            let reuse = if cooldown > now {
+                ((cooldown - now) / 1000) as i32
+            } else {
+                0
+            };
+            helpers::send_to_client(world, client_id, sp::ex_ranking_buff_zone_npc_info(reuse));
+        }
+        apply_buff(world, oid, SERVER_BUFFS[tier]);
+        for &skill_id in &SERVER_BENEFITS[..3 - tier] {
+            add_unstored_skill(world, oid, skill_id);
+        }
+    }
+    let Some((race, female)) = world
+        .objects
+        .get_component::<Player>(&oid)
+        .map(|p| (Race::from_ordinal(p.race), p.is_female))
+    else {
+        return;
+    };
+    let race_rank = world.char_ranking.race_rank(oid);
+    if race_rank == 1 {
+        if let Some(buff) = race.and_then(race_buff) {
+            apply_buff(world, oid, buff);
+        }
+        add_unstored_skill(world, oid, RACE_BENEFIT);
+    }
+    if (1..=3).contains(&race_rank) {
+        let kind = class_kind(world, oid);
+        if let Some(skill_id) = race.and_then(|r| race_transform(r, kind, female)) {
+            add_unstored_skill(world, oid, skill_id);
+        }
+    }
+    // `addSkill` starts a passive's stats at once.
+    crate::game_loop::stats::passive_skills::recompute_conditioned_passives(world, oid);
+}
 
 /// The manager's start, once the clans are in: an update now and every 30
 /// minutes.

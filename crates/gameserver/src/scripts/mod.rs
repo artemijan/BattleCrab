@@ -62,6 +62,7 @@ pub mod primeval_isle;
 mod pytan;
 pub mod quest_common;
 pub(crate) mod race_quests;
+pub(crate) mod ranking_skill_bonuses;
 pub mod shared_zone;
 pub(crate) mod sin_eater;
 mod teleport_to_race_track;
@@ -131,6 +132,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(orc_fortress::GateKeeper),
         Arc::new(orc_fortress::LogisticOfficer),
         Arc::new(orc_fortress::RunnersOrcs),
+        Arc::new(ranking_skill_bonuses::RankingSkillBonuses),
         Arc::new(town_gatekeepers::TownGatekeepers),
         // ai/areas — slice 2: the small combat scripts.
         Arc::new(cave_maiden::CaveMaiden),
