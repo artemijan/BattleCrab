@@ -124,6 +124,7 @@ mod guard_aggro_tests;
 mod henna_tests;
 mod hero_voice_tests;
 mod hwid_tests;
+mod instance_reenter_tests;
 mod instance_script_tests;
 mod instance_tests;
 mod instance_zone_config_tests;
@@ -2222,8 +2223,11 @@ fn sysmsg_int(p: &[u8]) -> Option<i32> {
             0 | 12 => {
                 r.read_string()?;
             }
-            2 | 3 | 5 | 13 => {
+            2 | 3 => {
                 r.read_i32()?;
+            }
+            5 | 10 | 13 => {
+                r.read_i16()?;
             }
             4 => {
                 r.read_i32()?;

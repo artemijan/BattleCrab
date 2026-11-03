@@ -114,6 +114,7 @@ fn recv(rx: &std::sync::mpsc::Receiver<gameserver::events::GameEvent>) -> DbEven
             // clan tables), not part of any exchange.
             DbEvent::IdBlock { .. }
             | DbEvent::GlobalVariablesLoaded { .. }
+            | DbEvent::InstanceTimesLoaded { .. }
             | DbEvent::ClansLoaded { .. }
             | DbEvent::PremiumLoaded { .. }
             | DbEvent::MdtLoaded { .. }

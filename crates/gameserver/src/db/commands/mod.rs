@@ -764,6 +764,15 @@ pub(crate) async fn run(
             DbCommand::ResetDailyMission { reward_id } => {
                 characters::reset_daily_mission(&db, reward_id).await
             }
+            DbCommand::StoreInstanceTime {
+                char_id,
+                template_id,
+                time,
+            } => characters::store_instance_time(&db, char_id, template_id, time).await,
+            DbCommand::DeleteInstanceTime {
+                char_id,
+                template_id,
+            } => characters::delete_instance_time(&db, char_id, template_id).await,
             DbCommand::DeleteCharVarForAll { var } => {
                 characters::delete_char_var_for_all(&db, var).await
             }

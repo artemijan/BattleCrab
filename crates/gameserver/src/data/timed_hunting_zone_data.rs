@@ -28,6 +28,7 @@ pub struct TimedHuntingZone {
     pub remain_refill_time: i32,
     pub refill_time_max: i32,
     pub instance_id: i32,
+    pub solo_instance: bool,
     pub weekly: bool,
     pub use_world_prefix: bool,
     pub premium_only: bool,
@@ -51,6 +52,7 @@ impl TimedHuntingZone {
             remain_refill_time: 3600,
             refill_time_max: 3600,
             instance_id: 0,
+            solo_instance: true,
             weekly: false,
             use_world_prefix: false,
             premium_only: false,
@@ -131,6 +133,7 @@ impl TimedHuntingZoneData {
                         "remainRefillTime" => z.remain_refill_time = int(),
                         "refillTimeMax" => z.refill_time_max = int(),
                         "instanceId" => z.instance_id = int(),
+                        "soloInstance" => z.solo_instance = flag(),
                         "weekly" => z.weekly = flag(),
                         "useWorldPrefix" => z.use_world_prefix = flag(),
                         "zonePremiumUserOnly" => z.premium_only = flag(),
@@ -199,6 +202,10 @@ mod tests {
         assert!(!isle.weekly && isle.is_even_week && !isle.is_swap_week);
         let pagan = data.get(28).unwrap();
         assert_eq!(pagan.instance_id, 1021);
+        assert!(!pagan.solo_instance);
+        // `soloInstance` defaults to true, Ironheart Fortress included.
+        assert!(data.get(35).unwrap().solo_instance);
+        assert_eq!(data.get(108).unwrap().instance_id, 228);
         assert!(pagan.weekly && pagan.is_swap_week && !pagan.is_even_week);
         assert!(data.all().all(|z| z.exit_location.is_none()));
         // Java's HashMap order: 15 entries live in a 32-slot table.

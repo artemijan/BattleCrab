@@ -868,6 +868,18 @@ pub enum DbCommand {
     ResetDailyMission {
         reward_id: i32,
     },
+    /// `Instance.setReenterTime`'s `INSERT IGNORE INTO character_instance_time`
+    /// — an existing row keeps its time.
+    StoreInstanceTime {
+        char_id: i32,
+        template_id: i32,
+        time: i64,
+    },
+    /// `InstanceManager.deleteInstanceTime`.
+    DeleteInstanceTime {
+        char_id: i32,
+        template_id: i32,
+    },
     /// Every character's `var` row (Java `resetClanDonationPoints`'s
     /// offline DELETE). Java filters on `characters.online = 0`, a column the
     /// port does not keep; an online character's variables live in memory

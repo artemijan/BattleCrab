@@ -61,6 +61,20 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             // `loadDoorUpgrade` at castle load.
             crate::game_loop::siege::treasury::apply_door_upgrades_at_boot(world);
         }
+        DbEvent::InstanceTimesLoaded { rows } => {
+            info!(
+                "InstanceManager: Loaded instance reenter times for {} players.",
+                rows.iter()
+                    .map(|r| r.0)
+                    .collect::<std::collections::HashSet<_>>()
+                    .len()
+            );
+            for (char_id, template_id, time) in rows {
+                world
+                    .instances
+                    .set_reenter_penalty(char_id, template_id, time);
+            }
+        }
         DbEvent::GroundItemsLoaded { items } => {
             let n = crate::game_loop::items::ground_items::restore_from_db(world, &items);
             info!("GameLoop: restored {n} ground items.");

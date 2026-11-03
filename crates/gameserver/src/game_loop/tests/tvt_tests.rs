@@ -32,6 +32,7 @@ fn register_coliseum_template(world: &mut World) {
             enter_type: crate::data::instance_data::EnterType::None,
             enter_locations: Vec::new(),
             conditions: Vec::new(),
+            reenter: Default::default(),
             exit: ExitType::Origin,
             doors: vec![],
             groups: vec![],

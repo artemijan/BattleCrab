@@ -3,7 +3,7 @@
 //! `Instance` (create → spawn groups; addPlayer → enter location; on the last
 //! player leaving, the `<time empty>` grace period, then destroy).
 
-use crate::data::instance_data::ExitType;
+use crate::data::instance_data::{ExitType, ReenterType};
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::pos_of;
@@ -181,10 +181,108 @@ fn send_world_destroy_message(world: &World, instance_id: i32, minutes: i32) {
     broadcast_to_instance(world, instance_id, &packet);
 }
 
-/// `Instance.finishInstance(delay)`. No template this port enters declares a
-/// `<reenter>`, so the `ON_FINISH` re-entry stamp has nothing to write.
+/// `Instance.finishInstance(delay)`: stamp the `ON_FINISH` re-entry penalty,
+/// then shorten the instance's life.
 pub(crate) fn finish_instance(world: &mut World, instance_id: i32, delay_min: i32) {
+    if reenter_of(world, instance_id).apply == ReenterType::OnFinish {
+        set_reenter_time(world, instance_id);
+    }
     set_duration(world, instance_id, delay_min);
+}
+
+/// The instance's template `<reenter>` block (empty when either is gone).
+fn reenter_of(world: &World, instance_id: i32) -> crate::data::instance_data::Reenter {
+    world
+        .instances
+        .get(instance_id)
+        .and_then(|i| world.data.instance_templates.get(i.template_id))
+        .map(|t| t.reenter.clone())
+        .unwrap_or_default()
+}
+
+/// `InstanceManager.getInstanceTime(player, id)`: the penalty end, or -1 when
+/// there is none. An expired one is deleted on the way.
+pub(crate) fn instance_time(world: &mut World, player: i32, template_id: i32) -> i64 {
+    let Some(time) = world.instances.reenter_penalty(player, template_id) else {
+        return -1;
+    };
+    if time <= commons::util::now_millis() {
+        delete_instance_time(world, player, template_id);
+        return -1;
+    }
+    time
+}
+
+/// `InstanceManager.deleteInstanceTime(player, id)`.
+pub(crate) fn delete_instance_time(world: &mut World, player: i32, template_id: i32) {
+    let _ = world.db.send(crate::db::DbCommand::DeleteInstanceTime {
+        char_id: player,
+        template_id,
+    });
+    world.instances.remove_reenter_penalty(player, template_id);
+}
+
+/// `InstanceManager.getAllInstanceTimes(player)`: the live penalties, after
+/// deleting the expired ones, in Java's map order.
+pub(crate) fn all_instance_times(world: &mut World, player: i32) -> Vec<(i32, i64)> {
+    let now = commons::util::now_millis();
+    let all = world.instances.reenter_penalties(player);
+    for &(id, time) in &all {
+        if time <= now {
+            delete_instance_time(world, player, id);
+        }
+    }
+    all.into_iter().filter(|&(_, time)| time > now).collect()
+}
+
+/// `Instance.setReenterTime()`: the template's next re-entry time, stamped on
+/// everyone the instance let in. A template whose reenter block has no resets
+/// stamps -1, as Java's does.
+pub(crate) fn set_reenter_time(world: &mut World, instance_id: i32) {
+    let time = reenter_of(world, instance_id).calculate(commons::util::now_millis());
+    let Some(inst) = world.instances.get(instance_id) else {
+        return;
+    };
+    let template_id = inst.template_id;
+    let mut allowed: Vec<i32> = inst.allowed.iter().copied().collect();
+    allowed.sort_unstable();
+    if template_id == -1 && time > 0 {
+        return;
+    }
+    for &player in &allowed {
+        let _ = world.db.send(crate::db::DbCommand::StoreInstanceTime {
+            char_id: player,
+            template_id,
+            time,
+        });
+    }
+    let param = if world
+        .data
+        .instance_templates
+        .instance_name(template_id)
+        .is_some()
+    {
+        server_packets::SmParam::InstanceName(template_id)
+    } else {
+        let name = world
+            .data
+            .instance_templates
+            .get(template_id)
+            .and_then(|t| t.name.clone())
+            .unwrap_or_default();
+        server_packets::SmParam::Text(name)
+    };
+    for player in allowed {
+        world
+            .instances
+            .set_reenter_penalty(player, template_id, time);
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            player,
+            server_packets::sm_ids::INSTANCE_ZONE_S1_S_ENTRY_HAS_BEEN_RESTRICTED_YOU_CAN_CHECK_THE_NEXT_POSSIBLE_ENTRY_TIME_WITH_INSTANCEZONE,
+            std::slice::from_ref(&param),
+        );
+    }
 }
 
 /// Spawn this instance's private door copies from the template's doorlist (Java
@@ -452,6 +550,16 @@ pub(crate) fn destroy(world: &mut World, instance_id: i32) {
         .get(instance_id)
         .map(|i| i.members.keys().copied().collect())
         .unwrap_or_default();
+    // Java stamps before ousting anyone, so `_allowed` is still whole.
+    if let Some(t) = world
+        .instances
+        .get(instance_id)
+        .and_then(|i| world.data.instance_templates.get(i.template_id))
+        && t.empty_destroy_min > 0
+        && t.reenter.apply == ReenterType::OnFinish
+    {
+        set_reenter_time(world, instance_id);
+    }
     for member in members {
         exit(world, member);
     }
@@ -749,11 +857,13 @@ fn enter_group(
 }
 
 /// `InstanceTemplate.validateConditions` for the condition types the ported
-/// instances declare. `Level` sends SM 2097 to the whole group naming the
-/// member who failed. Any other type refuses entry: its Java test is not
-/// ported, and letting the group through would skip it.
+/// instances declare. `Level` (SM 2097) and `Reenter` (SM 2100) name the
+/// member who failed to the whole group, or only to that member when the
+/// condition is `onlyLeader`; `NoParty` is always leader-only and silent. Any
+/// other type refuses entry: its Java test is not ported, and letting the
+/// group through would skip it.
 fn validate_conditions(
-    world: &World,
+    world: &mut World,
     template: &crate::data::instance_data::InstanceTemplate,
     group: &[i32],
 ) -> bool {
@@ -783,6 +893,40 @@ fn validate_conditions(
                     return false;
                 }
             }
+            "Reenter" => {
+                let instance_id = c.int_param("instanceId").unwrap_or(template.id);
+                let members: Vec<i32> = if c.only_leader {
+                    group[..1].to_vec()
+                } else {
+                    group.to_vec()
+                };
+                for member in members {
+                    if commons::util::now_millis() > instance_time(world, member, instance_id) {
+                        continue;
+                    }
+                    let name =
+                        crate::game_loop::helpers::player_name(world, member).unwrap_or_default();
+                    let to: &[i32] = if c.only_leader { &[member] } else { group };
+                    for &p in to {
+                        crate::game_loop::helpers::send_sm_to_player(
+                            world,
+                            p,
+                            server_packets::sm_ids::C1_CANNOT_ENTER_YET,
+                            &[server_packets::SmParam::Text(name.clone())],
+                        );
+                    }
+                    return false;
+                }
+            }
+            // `ConditionNoParty` forces `onlyLeader` and sets no message.
+            "NoParty" => {
+                if world
+                    .objects
+                    .has_component::<crate::model::components::social::PartyRef>(&group[0])
+                {
+                    return false;
+                }
+            }
             // Read by `group_mask`; their own tests are not ported.
             other => {
                 tracing::warn!(
@@ -798,11 +942,9 @@ fn validate_conditions(
 
 /// `InstanceScript.enterInstance`: re-enter the instance that already lets the
 /// player in, or create one from `template_id` for the player's enter group
-/// and move them all in. Returns the instance entered.
-///
-/// No template a ported script enters declares `<reenter>`, so the
-/// `C1_MAY_NOT_RE_ENTER_YET` check has no stored times to read, and none of
-/// their conditions has a success effect to apply.
+/// and move them all in, stamping the `ON_ENTER` re-entry penalty. Returns the
+/// instance entered. None of the ported conditions has a success effect to
+/// apply.
 pub(crate) fn enter_instance(world: &mut World, player: i32, template_id: i32) -> Option<i32> {
     use server_packets::sm_ids;
     if let Some(instance_id) = world.instances.allowed_instance_of(player) {
@@ -845,17 +987,22 @@ pub(crate) fn enter_instance(world: &mut World, player: i32, template_id: i32) -
         );
         return None;
     }
-    // Essence names the first member found inside another instance.
-    if let Some(&busy) = group
-        .iter()
-        .find(|&&m| world.instances.allowed_instance_of(m).is_some())
-    {
-        let name = crate::game_loop::helpers::player_name_or_empty(world, busy);
+    // Essence names the first member found inside another instance, or the
+    // first still holding a re-entry penalty for this template.
+    for &member in &group {
+        let msg = if world.instances.allowed_instance_of(member).is_some() {
+            sm_ids::YOU_CANNOT_ENTER_AS_C1_IS_IN_ANOTHER_INSTANCE_ZONE
+        } else if instance_time(world, member, template_id) > 0 {
+            sm_ids::C1_CANNOT_ENTER_YET
+        } else {
+            continue;
+        };
+        let name = crate::game_loop::helpers::player_name_or_empty(world, member);
         for &m in &group {
             crate::game_loop::helpers::send_sm_to_player(
                 world,
                 m,
-                sm_ids::YOU_CANNOT_ENTER_AS_C1_IS_IN_ANOTHER_INSTANCE_ZONE,
+                msg,
                 &[server_packets::SmParam::Text(name.clone())],
             );
         }
@@ -865,6 +1012,9 @@ pub(crate) fn enter_instance(world: &mut World, player: i32, template_id: i32) -
     for &member in &group {
         world.instances.add_allowed(instance_id, member);
         teleport_in(world, member, instance_id);
+    }
+    if template.reenter.apply == ReenterType::OnEnter {
+        set_reenter_time(world, instance_id);
     }
     Some(instance_id)
 }

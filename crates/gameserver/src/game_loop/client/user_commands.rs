@@ -326,14 +326,9 @@ fn clan_wars_list(world: &World, client_id: u32, object_id: i32, command_id: i32
 }
 
 /// Port of `usercommandhandlers/InstanceZone.java` — `ExInzoneWaiting`, the
-/// instance re-enter window. The penalty list is empty, and that is exact
-/// parity: the only template with a `<reenter>` block on this dist
-/// (LastImperialTomb 136) declares no `apply` attribute, which Java parses as
-/// `InstanceReenterType.NONE` — so `setReenterTime` never fires anywhere,
-/// `character_instance_time` stays empty, and Java's own list is permanently
-/// empty too (verified 2026-08-06). The current instance's template id is
-/// real.
-fn instance_zone(world: &World, client_id: u32, object_id: i32) {
+/// instance re-enter window: the current instance's template and every live
+/// re-entry penalty, in seconds left.
+fn instance_zone(world: &mut World, client_id: u32, object_id: i32) {
     // Java `InstanceManager.getPlayerInstance(player, false).getTemplateId()`;
     // -1 when the player is in the overworld.
     let instance_id = helpers::instance_of(world, object_id);
@@ -343,10 +338,16 @@ fn instance_zone(world: &World, client_id: u32, object_id: i32) {
         .map(|i| i.template_id)
         .filter(|&id| id >= 0)
         .unwrap_or(-1);
+    let now = commons::util::now_millis();
+    let times: Vec<(i32, i32)> =
+        crate::game_loop::space::instances::all_instance_times(world, object_id)
+            .into_iter()
+            .map(|(id, time)| (id, ((time - now) / 1000) as i32))
+            .collect();
     helpers::send_to_client(
         world,
         client_id,
-        server_packets::ex_inzone_waiting(template_id, &[]),
+        server_packets::ex_inzone_waiting(template_id, &times),
     );
 }
 

@@ -11,6 +11,7 @@ use quick_xml::events::{BytesStart, Event};
 use tracing::info;
 
 const INSTANCE_DIR: &str = "data/instances";
+const INSTANCE_NAMES_FILE: &str = "data/InstanceNames.xml";
 
 /// One NPC placement in a spawn group (`<npc id x y z heading/>`).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -79,6 +80,72 @@ pub struct TemplateDoor {
     pub open_by_default: Option<bool>,
 }
 
+/// `InstanceReenterType`: when the re-entry penalty is stamped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub enum ReenterType {
+    #[default]
+    None,
+    OnEnter,
+    OnFinish,
+}
+
+/// One `<reenter>/<reset>` (Java `InstanceReenterTimeHolder`): a fixed delay,
+/// or a time of day on an optional weekday (Monday = 1 … Sunday = 7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum ReenterReset {
+    After {
+        millis: i64,
+    },
+    At {
+        day: Option<i32>,
+        hour: i32,
+        minute: i32,
+    },
+}
+
+/// The `<reenter>` block.
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+pub struct Reenter {
+    pub apply: ReenterType,
+    pub resets: Vec<ReenterReset>,
+}
+
+impl Reenter {
+    /// `InstanceTemplate.calculateReenterTime`, in UTC: the first fixed
+    /// delay, else the earliest reset still ahead. -1 without any reset.
+    pub fn calculate(&self, now: i64) -> i64 {
+        use crate::game_loop::time::MILLIS_PER_DAY;
+        let mut time = -1;
+        for reset in &self.resets {
+            let (day, hour, minute) = match *reset {
+                ReenterReset::After { millis } => return now + millis,
+                ReenterReset::At { day, hour, minute } => (day, hour, minute),
+            };
+            let today = now.div_euclid(MILLIS_PER_DAY);
+            let at = i64::from(hour) * 3_600_000 + i64::from(minute) * 60_000;
+            let mut t = today * MILLIS_PER_DAY + at;
+            if t <= now {
+                t += MILLIS_PER_DAY;
+            }
+            if let Some(day) = day {
+                // `Calendar.set(DAY_OF_WEEK)` stays in the Sunday-first week
+                // of the date so far, then a week is added if that is past.
+                let date = t.div_euclid(MILLIS_PER_DAY);
+                let since_sunday = (date + 4).rem_euclid(7);
+                let target = i64::from(day % 7); // Sunday 7 → 0
+                t += (target - since_sunday) * MILLIS_PER_DAY;
+                if t <= now {
+                    t += 7 * MILLIS_PER_DAY;
+                }
+            }
+            if time == -1 || t < time {
+                time = t;
+            }
+        }
+        time
+    }
+}
+
 /// A parsed instance template (Java `InstanceTemplate`).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct InstanceTemplate {
@@ -102,6 +169,7 @@ pub struct InstanceTemplate {
     pub doors: Vec<TemplateDoor>,
     pub groups: Vec<SpawnGroup>,
     pub conditions: Vec<EnterCondition>,
+    pub reenter: Reenter,
 }
 
 impl InstanceTemplate {
@@ -124,6 +192,8 @@ impl InstanceTemplate {
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct InstanceData {
     by_id: HashMap<i32, InstanceTemplate>,
+    /// `data/InstanceNames.xml` (Java `InstanceManager._instanceNames`).
+    names: HashMap<i32, String>,
 }
 
 impl InstanceData {
@@ -141,7 +211,23 @@ impl InstanceData {
             }
         }
         info!("InstanceData: Loaded {} instance templates.", by_id.len());
-        Self { by_id }
+        let mut names = HashMap::new();
+        if let Ok(content) = std::fs::read_to_string(format!("{root}{INSTANCE_NAMES_FILE}")) {
+            for event in xml::events(&content) {
+                if let Event::Start(e) | Event::Empty(e) = event
+                    && e.name().as_ref() == "instance"
+                    && let (Some(id), Some(name)) = (attr_i32(&e, "id"), attr_str(&e, "name"))
+                {
+                    names.insert(id, name);
+                }
+            }
+        }
+        Self { by_id, names }
+    }
+
+    /// `InstanceManager.getInstanceName(templateId)`.
+    pub fn instance_name(&self, template_id: i32) -> Option<&str> {
+        self.names.get(&template_id).map(String::as_str)
     }
 
     pub fn empty() -> Self {
@@ -184,6 +270,7 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
     let mut groups = Vec::new();
     let mut group: Option<SpawnGroup> = None;
     let mut conditions: Vec<EnterCondition> = Vec::new();
+    let mut reenter = Reenter::default();
     let mut in_enter = false;
     let mut in_exit = false;
     let mut in_condition = false;
@@ -205,6 +292,7 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
                         doors: &mut doors,
                         group: &mut group,
                         conditions: &mut conditions,
+                        reenter: &mut reenter,
                         in_enter: &mut in_enter,
                         in_exit: &mut in_exit,
                         in_condition: &mut in_condition,
@@ -237,6 +325,7 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
         doors,
         groups,
         conditions,
+        reenter,
     })
 }
 
@@ -253,6 +342,7 @@ struct Parsed<'a> {
     doors: &'a mut Vec<TemplateDoor>,
     group: &'a mut Option<SpawnGroup>,
     conditions: &'a mut Vec<EnterCondition>,
+    reenter: &'a mut Reenter,
     in_enter: &'a mut bool,
     in_exit: &'a mut bool,
     in_condition: &'a mut bool,
@@ -329,6 +419,40 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
                 c.params.insert(name, value);
             }
         }
+        "reenter" => {
+            p.reenter.apply = match attr_str(e, "apply").as_deref() {
+                Some("ON_ENTER") => ReenterType::OnEnter,
+                Some("ON_FINISH") => ReenterType::OnFinish,
+                _ => ReenterType::None,
+            };
+        }
+        "reset" => {
+            let time = attr_i32(e, "time").unwrap_or(-1);
+            p.reenter.resets.push(if time > 0 {
+                ReenterReset::After {
+                    millis: i64::from(time) * 60_000,
+                }
+            } else {
+                ReenterReset::At {
+                    day: attr_str(e, "day").and_then(|d| {
+                        [
+                            "MONDAY",
+                            "TUESDAY",
+                            "WEDNESDAY",
+                            "THURSDAY",
+                            "FRIDAY",
+                            "SATURDAY",
+                            "SUNDAY",
+                        ]
+                        .iter()
+                        .position(|n| *n == d)
+                        .map(|i| i as i32 + 1)
+                    }),
+                    hour: attr_i32(e, "hour").unwrap_or(-1),
+                    minute: attr_i32(e, "minute").unwrap_or(-1),
+                }
+            });
+        }
         "group" => {
             *p.group = Some(SpawnGroup {
                 name: attr_str(e, "name").unwrap_or_default(),
@@ -360,6 +484,57 @@ mod tests {
     use super::*;
 
     const ROOT: &str = crate::data::DIST_GAME;
+
+    #[test]
+    fn the_training_zone_resets_every_morning() {
+        let data = InstanceData::load_from(ROOT);
+        let tz = data.get(228).expect("training zone");
+        assert_eq!(tz.reenter.apply, ReenterType::OnFinish);
+        assert_eq!(tz.reenter.resets.len(), 7);
+        let kinds: Vec<&str> = tz.conditions.iter().map(|c| c.kind.as_str()).collect();
+        assert_eq!(kinds, ["NoParty", "Level", "Reenter"]);
+        assert_eq!(data.instance_name(228), Some("Training Zone"));
+        assert_eq!(data.instance_name(1032), Some("Ironheart Fortress"));
+        assert_eq!(data.instance_name(9999), None);
+
+        // Monday 2026-11-02 06:00 UTC: today's 06:30, then Tuesday's.
+        let monday_6 = 1_793_599_200_000;
+        assert_eq!(tz.reenter.calculate(monday_6), monday_6 + 1_800_000);
+        assert_eq!(
+            tz.reenter.calculate(monday_6 + 3_600_000),
+            monday_6 + 88_200_000
+        );
+    }
+
+    #[test]
+    fn a_weekly_reset_lands_on_its_day() {
+        let monday_only = Reenter {
+            apply: ReenterType::OnFinish,
+            resets: vec![ReenterReset::At {
+                day: Some(1),
+                hour: 6,
+                minute: 30,
+            }],
+        };
+        let monday_6 = 1_793_599_200_000;
+        let day = 86_400_000;
+        // Saturday noon → the coming Monday; Monday 07:00 → a week on.
+        assert_eq!(
+            monday_only.calculate(monday_6 - 2 * day + 6 * 3_600_000),
+            monday_6 + 1_800_000
+        );
+        assert_eq!(
+            monday_only.calculate(monday_6 + 3_600_000),
+            monday_6 + 7 * day + 1_800_000
+        );
+        let none = Reenter::default();
+        assert_eq!(none.calculate(monday_6), -1);
+        let after = Reenter {
+            apply: ReenterType::OnEnter,
+            resets: vec![ReenterReset::After { millis: 60_000 }],
+        };
+        assert_eq!(after.calculate(monday_6), monday_6 + 60_000);
+    }
 
     #[test]
     fn loads_the_real_instance_templates() {

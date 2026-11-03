@@ -87,6 +87,7 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
             enter_type: crate::data::instance_data::EnterType::Fixed,
             enter_locations: vec![(-88015, -141153, -9168)],
             conditions: Vec::new(),
+            reenter: Default::default(),
             exit: ExitType::Origin,
             doors: vec![crate::data::instance_data::TemplateDoor {
                 id: FIRST_ROOM_DOOR,

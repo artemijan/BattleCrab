@@ -1136,6 +1136,8 @@ pub mod sm_ids {
     pub const SAYUNE_CANNOT_BE_USED_WHILE_TAKING_OTHER_ACTIONS: i16 = 4205;
     // Instance entry and lifetime (`InstanceScript.enterInstance`, `Instance`).
     pub const C1_S_LEVEL_DOES_NOT_CORRESPOND_TO_THE_REQUIREMENTS_FOR_ENTRY: i16 = 2097;
+    pub const C1_CANNOT_ENTER_YET: i16 = 2100;
+    pub const INSTANCE_ZONE_S1_S_ENTRY_HAS_BEEN_RESTRICTED_YOU_CAN_CHECK_THE_NEXT_POSSIBLE_ENTRY_TIME_WITH_INSTANCEZONE: i16 = 2720;
     pub const YOU_CANNOT_ENTER_AS_C1_IS_IN_ANOTHER_INSTANCE_ZONE: i16 = 2105;
     pub const THIS_INSTANT_ZONE_WILL_BE_TERMINATED_IN_S1_MIN_YOU_WILL_BE_FORCED_OUT_OF_THE_DUNGEON_WHEN_THE_TIME_EXPIRES: i16 = 2107;
     pub const THE_NUMBER_OF_INSTANT_ZONES_THAT_CAN_BE_CREATED_HAS_BEEN_EXCEEDED_PLEASE_TRY_AGAIN_LATER: i16 = 3148;
@@ -1205,9 +1207,11 @@ pub fn system_message_with(message_id: i16, params: &[SmParam]) -> Vec<u8> {
                 w.write_u8(3);
                 w.write_i32(*item_id);
             }
+            // Essence writes the castle, system string and instance name
+            // ids as shorts.
             SmParam::CastleName(castle_id) => {
                 w.write_u8(5);
-                w.write_i32(*castle_id);
+                w.write_i16(*castle_id as i16);
             }
             SmParam::Long(v) => {
                 w.write_u8(6);
@@ -1225,7 +1229,11 @@ pub fn system_message_with(message_id: i16, params: &[SmParam]) -> Vec<u8> {
             }
             SmParam::SysString(id) => {
                 w.write_u8(13);
-                w.write_i32(*id);
+                w.write_i16(*id as i16);
+            }
+            SmParam::InstanceName(id) => {
+                w.write_u8(10);
+                w.write_i16(*id as i16);
             }
             SmParam::Popup {
                 target,

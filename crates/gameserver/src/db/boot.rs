@@ -21,6 +21,7 @@ use super::load_ground_items;
 use super::load_hero_diary;
 use super::load_heroes;
 use super::load_hired_siege_guards;
+use super::load_instance_times;
 use super::load_item_auctions;
 use super::load_mail;
 use super::load_manor_procure;
@@ -85,6 +86,11 @@ pub(crate) async fn send_boot_events(
     // runs before the world is up, so it goes first.
     let _ = event_tx.send(DbEvent::GlobalVariablesLoaded {
         entries: load_global_variables(db).await,
+    });
+
+    // `InstanceManager.restoreInstanceTimes` — the live re-entry penalties.
+    let _ = event_tx.send(DbEvent::InstanceTimesLoaded {
+        rows: load_instance_times(db, commons::util::now_millis()).await,
     });
 
     // `ItemsOnGroundManager` construction, in Java's own order: the

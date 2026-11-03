@@ -271,13 +271,6 @@ fn kv_int(args: &[&str], key: &str) -> Option<i32> {
 /// holding, as a page with a Clear button per row. Falls back to the current
 /// **target** when no name is given, and to the GM themself when there is no
 /// target either.
-///
-/// **The list is always empty on this dist, in Java as much as here.** The one
-/// template with a `<reenter>` block (LastImperialTomb, 136) declares no
-/// `apply` attribute, so its reenter type is `NONE` and `Instance.setReenterTime`
-/// — which only fires for `ON_ENTER`/`ON_FINISH` — never runs. Nothing ever
-/// writes `character_instance_time`, which is why the port has no reuse store
-/// to read: the page renders the header and no rows, exactly as Java's does.
 pub(super) fn admin_instancezone(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let subject = match args.first() {
         Some(name) if !name.trim().is_empty() => {
@@ -303,12 +296,9 @@ pub(super) fn admin_instancezone(world: &mut World, client_id: u32, object_id: i
     display_instance_times(world, client_id, subject);
 }
 
-/// `//instancezone_clear <playername> <instanceId>` — drop one reuse entry.
-///
-/// With nothing ever stored (see [`admin_instancezone`]), the clear has no row
-/// to remove; what it still does is Java's messaging — the GM is told, the
-/// player is told, and the panel is redrawn — so the button on the (empty)
-/// page behaves the same way it would with a row under it.
+/// `//instancezone_clear <playername> <instanceId>` — drop one reuse entry,
+/// tell the GM and the player, and redraw the GM's own page. The name is
+/// `InstanceNames.xml`'s, Java's `"null"` when it has none.
 pub(super) fn admin_instancezone_clear(
     world: &mut World,
     client_id: u32,
@@ -328,12 +318,13 @@ pub(super) fn admin_instancezone_clear(
         send_message(world, client_id, usage);
         return;
     };
-    let instance_name: String = world
+    let instance_name = world
         .data
         .instance_templates
-        .get(template_id)
-        .and_then(|t| t.name.clone())
-        .unwrap_or_default();
+        .instance_name(template_id)
+        .unwrap_or("null")
+        .to_string();
+    crate::game_loop::space::instances::delete_instance_time(world, target, template_id);
     send_message(
         world,
         client_id,
@@ -350,11 +341,31 @@ pub(super) fn admin_instancezone_clear(
     display_instance_times(world, client_id, object_id);
 }
 
-/// `AdminInstanceZone.display` — the page itself.
-fn display_instance_times(world: &World, client_id: u32, subject: i32) {
+/// `AdminInstanceZone.display` — the page itself, one row per live penalty.
+fn display_instance_times(world: &mut World, client_id: u32, subject: i32) {
     let name = crate::game_loop::helpers::player_name_or_empty(world, subject);
+    let now = commons::util::now_millis();
+    let mut rows = String::new();
+    for (id, time) in crate::game_loop::space::instances::all_instance_times(world, subject) {
+        let remaining = (time - now) / 1000;
+        let (hours, minutes) = if remaining > 0 {
+            (remaining / 3600, (remaining % 3600) / 60)
+        } else {
+            (0, 0)
+        };
+        let instance = world
+            .data
+            .instance_templates
+            .instance_name(id)
+            .unwrap_or("null");
+        rows.push_str(&format!(
+            "<tr><td>{instance}</td><td>{hours}:{minutes}</td><td><button value=\"Clear\" \
+             action=\"bypass -h admin_instancezone_clear {name} {id}\" width=60 height=15 \
+             back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td></tr>"
+        ));
+    }
     let html = format!(
-        "<html><center><table width=260>\
+        "<html><title>Instances</title><center><table width=260>\
          <tr><td width=40><button value=\"Main\" action=\"bypass admin_admin\" width=40 height=21 \
          back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td>\
          <td width=180><center>Character Instances</center></td>\
@@ -362,7 +373,7 @@ fn display_instance_times(world: &World, client_id: u32, subject: i32) {
          height=21 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td></tr></table><br>\
          <font color=\"LEVEL\">Instances for {name}</font><center><br>\
          <table><tr><td width=150>Name</td><td width=50>Time</td><td width=70>Action</td></tr>\
-         </table></html>"
+         {rows}</table></html>"
     );
     super::menu::send_admin_html_content(world, client_id, &html);
 }

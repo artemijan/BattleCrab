@@ -119,6 +119,18 @@ pub(crate) async fn load_grandboss_data(
     }
 }
 /// `CastleManager.load`: every `castle` row (id/name/side).
+/// `InstanceManager.restoreInstanceTimes` — every `character_instance_time`
+/// row still in the future, as `(charId, instanceId, time)`.
+pub(crate) async fn load_instance_times(db: &DatabaseConnection, now: i64) -> Vec<(i32, i32, i64)> {
+    entity::character_instance_time::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|r| r.time > now)
+        .map(|r| (r.char_id, r.instance_id, r.time))
+        .collect()
+}
 /// `GlobalVariablesManager.restoreMe` — the whole `global_variables` table.
 pub(crate) async fn load_global_variables(db: &DatabaseConnection) -> Vec<(String, String)> {
     entity::global_variables::Entity::find()

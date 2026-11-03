@@ -1739,10 +1739,42 @@ These are the systems EnterWorld or the client UI assume, in order:
          pass, Balrog war, bookmarks and `TeleportToPlayer`.
      - Deviation: a player leaving an instance on expiry or decay is not
        taken out of it.
-   - E9.6b: the five instanced zones (27, 28, 35, 108, 110). Their entry
-     request is ignored until then. That batch adds the `TimedHunting`,
-     `TrainingZone` and Kelbim/Pagan scripts, and the solo-instance
-     cooldowns.
+   - Done (E9.6b, 2026-11-03): instance re-entry penalties, and the
+     Training Zone (108 → template 228) through the timed window.
+     - The penalty store (`character_instance_time`):
+       - Loaded at boot (future rows only).
+       - Kept in `InstanceManager.reenter`.
+       - Stored with insert-ignore, deleted when found expired.
+     - `<reenter apply>` and its resets are parsed;
+       `calculateReenterTime` runs in UTC on a Sunday-first week.
+     - `InstanceNames.xml` is loaded.
+     - `setReenterTime` stamps every allowed player and sends SM 2720. It
+       names the instance as an `InstanceName` param, or as the template
+       name when InstanceNames has no entry. It runs:
+       - on `ON_ENTER` after the group enters;
+       - in `finishInstance` on `ON_FINISH`;
+       - in `destroy` when `empty > 0` and `ON_FINISH`.
+     - `enterInstance` refuses a member still under penalty (SM 2100).
+     - The `Reenter` and `NoParty` conditions are ported.
+     - `/instancezone` (`ExInzoneWaiting`) and `//instancezone` list the
+       live penalties in Java's map order. `//instancezone_clear` deletes
+       one; its page gained Java's `<title>`.
+     - The window's solo cooldown checks are in: Training Zone 228, and
+       the shared Transcendent 208–213.
+     - Wire fix: Essence writes the castle-name, sys-string and
+       instance-name SM params as shorts. The port wrote ints.
+     - Not ported: the `InstanceZoneInfo` action. This dist's ActionData
+       has no row for it.
+   - E9.6c: the `TimedHunting` script, for Transcendent 110 → 229 and
+     Ironheart 35 → 1032 (solo by default). Re-entry into either runs
+     `onEnter` → skill replacement and `startEvent`'s waves, guardians and
+     treasures. Also the `TrainingZone` script (228's NPCs and its
+     onEnter/onLeave hooks). Until then 35 and 110 are ignored before the
+     fee.
+   - E9.6d: `KelbimFortressManager` / `PaganTempleManager`. Each builds a
+     permanent instance (template 1020 / 1021) at load, and the shared
+     zones 27 / 28 join it at the zone's entrance. Until then 27 and 28
+     are ignored before the fee.
 7. Limit shop: L-Coin shop and craft.
 8. Collections.
 9. Subjugation.

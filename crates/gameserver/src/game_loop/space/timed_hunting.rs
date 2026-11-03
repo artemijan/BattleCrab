@@ -8,7 +8,10 @@
 //! left in milliseconds and the refill pool in seconds.
 //!
 //! The instanced zones (`instanceId > 0`) are entered through the
-//! `TimedHunting` script, which is not ported yet: their entry request is
+//! `TimedHunting` script's `ENTER` event, a solo zone by `enterInstance`.
+//! Only the Training Zone (228) is open so far: the Transcendent and
+//! Ironheart re-entries run the script's wave event, and Kelbim's and Pagan
+//! Temple's shared instances are their managers' — those requests are
 //! ignored before anything is charged.
 
 use crate::data::timed_hunting_zone_data::TimedHuntingZone;
@@ -150,6 +153,11 @@ fn list_packet(world: &World, oid: i32) -> Vec<u8> {
     sp::ex_time_restrict_field_list(&rows)
 }
 
+/// The Training Zone's instance template.
+const TRAINING_ZONE_TEMPLATE: i32 = 228;
+/// The Transcendent templates whose cooldowns the other solo zones share.
+const TRANSCENDENT_TEMPLATES: std::ops::RangeInclusive<i32> = 208..=213;
+
 /// `ExTimedHuntingZoneEnter` (0xD0:0x182).
 ///
 /// The commented-out `isInTimedHuntingZone()` guard is Java's: a player
@@ -210,13 +218,32 @@ pub(crate) fn handle_enter(world: &mut World, client_id: u32, body: &[u8]) {
         );
         return;
     }
-    // The instanced zones, and their solo cooldowns, are the `TimedHunting`
-    // script's.
-    if zone.instance_id != 0 {
+    if zone.instance_id != 0 && zone.instance_id != TRAINING_ZONE_TEMPLATE {
         return;
     }
 
     let now = commons::util::now_millis();
+    // "TODO: Move shared instance cooldown to XML." — Java's.
+    if zone.instance_id > 0 && zone.solo_instance {
+        let (ids, text) = if zone.instance_id == TRAINING_ZONE_TEMPLATE {
+            (
+                TRAINING_ZONE_TEMPLATE..=TRAINING_ZONE_TEMPLATE,
+                "The training zone has not reset yet.",
+            )
+        } else {
+            (
+                TRANSCENDENT_TEMPLATES,
+                "The transcendent instance has not reset yet.",
+            )
+        };
+        for id in ids {
+            if crate::game_loop::space::instances::instance_time(world, oid, id) > now {
+                send_message(world, client_id, text);
+                return;
+            }
+        }
+    }
+
     let mut end_time = now + remaining_time(world, oid, zone_id);
     let entry_key = var_key(HUNTING_ZONE_ENTRY, zone_id);
     if var_long(world, oid, &entry_key, 0) + zone.reset_delay < now {
@@ -268,8 +295,14 @@ pub(crate) fn handle_enter(world: &mut World, client_id: u32, body: &[u8]) {
         &var_key(HUNTING_ZONE_TIME, zone_id),
         (end_time - now).to_string(),
     );
-    let (x, y, z) = zone.enter_location;
-    crate::game_loop::death::teleport_player(world, oid, x, y, z);
+    if zone.instance_id == 0 {
+        let (x, y, z) = zone.enter_location;
+        crate::game_loop::death::teleport_player(world, oid, x, y, z);
+    } else {
+        // `TimedHunting.onEvent("ENTER")`; its `onEnter` override adds
+        // nothing for the Training Zone.
+        crate::game_loop::space::instances::enter_instance(world, oid, zone.instance_id);
+    }
     let pkt = sp::ex_time_restrict_field_user_enter(
         zone_id,
         (now / 1000) as i32,

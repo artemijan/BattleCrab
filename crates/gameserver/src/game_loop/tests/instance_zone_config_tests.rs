@@ -33,6 +33,7 @@ fn instance_world() -> (
             enter_type: crate::data::instance_data::EnterType::Fixed,
             enter_locations: vec![(5000, 5000, 100)],
             conditions: Vec::new(),
+            reenter: Default::default(),
             exit: ExitType::Origin,
             doors: vec![],
             groups: vec![],

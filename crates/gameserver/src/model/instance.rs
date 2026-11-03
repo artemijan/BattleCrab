@@ -39,9 +39,44 @@ pub struct Instance {
 pub struct InstanceManager {
     next_id: i32,
     live: HashMap<i32, Instance>,
+    /// Java `_playerTimes`: per character, the re-entry penalty end (millis)
+    /// per template id.
+    reenter: HashMap<i32, HashMap<i32, i64>>,
 }
 
 impl InstanceManager {
+    /// `setReenterPenalty`: memory only.
+    pub fn set_reenter_penalty(&mut self, player: i32, template_id: i32, time: i64) {
+        self.reenter
+            .entry(player)
+            .or_default()
+            .insert(template_id, time);
+    }
+
+    /// The penalty end on record, expired or not.
+    pub fn reenter_penalty(&self, player: i32, template_id: i32) -> Option<i64> {
+        self.reenter.get(&player)?.get(&template_id).copied()
+    }
+
+    /// Drop one penalty from memory.
+    pub fn remove_reenter_penalty(&mut self, player: i32, template_id: i32) {
+        if let Some(m) = self.reenter.get_mut(&player) {
+            m.remove(&template_id);
+        }
+    }
+
+    /// Every penalty on record for `player`, expired or not, in Java's
+    /// `ConcurrentHashMap<Integer, Long>` order.
+    pub fn reenter_penalties(&self, player: i32) -> Vec<(i32, i64)> {
+        let Some(m) = self.reenter.get(&player) else {
+            return Vec::new();
+        };
+        crate::data::pet_data::java_hash_order(m.keys().copied().collect())
+            .into_iter()
+            .map(|id| (id, m[&id]))
+            .collect()
+    }
+
     /// Create a new instance and return its id — always ≥ 1, since 0 is the
     /// shared overworld.
     pub fn create(&mut self, template_id: i32) -> i32 {
