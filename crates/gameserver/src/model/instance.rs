@@ -24,6 +24,8 @@ pub struct Instance {
     /// Script scratch integers (Java `Instance.setParameter` for ints — kill
     /// counters, flags, and object-ref parameters stored as object ids).
     pub vars: HashMap<String, i64>,
+    /// Script integer lists (`getParameters().setIntegerList`): player ids.
+    pub lists: HashMap<String, Vec<i32>>,
     /// Java `Instance._allowed`: everyone let in, whether inside right now or
     /// not. `InstanceManager.getPlayerInstance(player, false)` reads it.
     pub allowed: HashSet<i32>,
@@ -216,10 +218,27 @@ impl InstanceManager {
         }
     }
 
-    /// `getParameters().remove(key)`.
+    /// `getParameters().remove(key)`, whichever kind of value it holds.
     pub fn remove_var(&mut self, id: i32, key: &str) {
         if let Some(inst) = self.live.get_mut(&id) {
             inst.vars.remove(key);
+            inst.lists.remove(key);
+        }
+    }
+
+    /// `getParameters().getIntegerList(key)`, empty when unset.
+    pub fn int_list(&self, id: i32, key: &str) -> Vec<i32> {
+        self.live
+            .get(&id)
+            .and_then(|i| i.lists.get(key))
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// `getParameters().setIntegerList(key, list)`.
+    pub fn set_int_list(&mut self, id: i32, key: &str, list: Vec<i32>) {
+        if let Some(inst) = self.live.get_mut(&id) {
+            inst.lists.insert(key.to_string(), list);
         }
     }
 

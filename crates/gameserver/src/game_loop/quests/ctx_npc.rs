@@ -550,7 +550,7 @@ impl<'w> QuestCtx<'w> {
     /// repeat spawns.
     ///
     /// [`Self::summoned_npc_count`]: Self::summoned_npc_count
-    fn link_summoned(&mut self, spawned: i32) {
+    pub fn link_summoned(&mut self, spawned: i32) {
         use crate::model::components::summons::SummonedNpcs;
         let npc = self.npc;
         match self.world.objects.get_component_mut::<SummonedNpcs>(&npc) {
@@ -560,6 +560,26 @@ impl<'w> QuestCtx<'w> {
                 .objects
                 .add_components(&npc, SummonedNpcs(vec![spawned])),
         }
+    }
+
+    /// Java `npc.getSummonedNpcs()`: the NPCs this one spawned still in the
+    /// world.
+    pub fn summoned_npcs(&self) -> Vec<i32> {
+        use crate::model::components::summons::SummonedNpcs;
+        self.world
+            .objects
+            .get_component::<SummonedNpcs>(&self.npc)
+            .map(|l| {
+                l.0.iter()
+                    .copied()
+                    .filter(|oid| {
+                        self.world
+                            .objects
+                            .has_component::<crate::model::npc::Npc>(oid)
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     /// Java `npc.getSummonedNpcCount()` — how many of the NPCs this one spawned

@@ -282,6 +282,45 @@ impl QuestCtx<'_> {
         instances::broadcast_to_instance(self.world, instance_id, &pkt);
     }
 
+    /// `World.getVisibleObjectsInRange(object, Player.class, range)`: the
+    /// players in the 3×3 regions around `oid`, in its instance, within
+    /// `range` in 3D.
+    pub fn visible_players(&self, oid: i32, range: i32) -> Vec<i32> {
+        let Some(region) = crate::game_loop::space::position::region_cell_of(self.world, oid)
+        else {
+            return Vec::new();
+        };
+        let Some(origin) = crate::game_loop::space::position::maybe_position(self.world, oid)
+        else {
+            return Vec::new();
+        };
+        let instance = instance_of(self.world, oid);
+        self.world
+            .players_visible_from(region)
+            .filter(|&p| p != oid && instance_of(self.world, p) == instance)
+            .filter(|&p| {
+                crate::game_loop::space::position::maybe_position(self.world, p).is_some_and(|q| {
+                    let (dx, dy, dz) = (
+                        f64::from(q.x - origin.x),
+                        f64::from(q.y - origin.y),
+                        f64::from(q.z - origin.z),
+                    );
+                    (dx * dx + dy * dy + dz * dz).sqrt() <= f64::from(range)
+                })
+            })
+            .collect()
+    }
+
+    /// `getParameters().getIntegerList(key)`.
+    pub fn instance_int_list(&self, instance_id: i32, key: &str) -> Vec<i32> {
+        self.world.instances.int_list(instance_id, key)
+    }
+
+    /// `getParameters().setIntegerList(key, list)`.
+    pub fn set_instance_int_list(&mut self, instance_id: i32, key: &str, list: Vec<i32>) {
+        self.world.instances.set_int_list(instance_id, key, list);
+    }
+
     /// The NPC half of `World.getVisibleObjects(object, …)` and, with a
     /// range, `getVisibleObjectsInRange`: the NPCs in the 3×3 regions around
     /// `oid`, in its instance, other than itself, within `range` in 3D when

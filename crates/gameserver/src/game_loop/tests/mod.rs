@@ -167,6 +167,7 @@ mod orfen_tests;
 mod others_scripts_tests;
 mod overhit_tests;
 mod packet_gap_tests;
+mod pagan_temple_tests;
 mod party_room_tests;
 mod pc_cafe_tests;
 mod periodic_tests;

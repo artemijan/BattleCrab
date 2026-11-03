@@ -1911,9 +1911,41 @@ These are the systems EnterWorld or the client UI assume, in order:
        - A bad teleport option, or a roof trip before the second form,
          ejects the player from the fortress.
        - Overload above 40 has no fee entry, so nothing happens.
-   - E9.6g: the Pagan Temple content: `EliNpc`, `JulNpc`,
-     `MonsterGuard` and the `AndreasRaid` scripts (Van Holter, normal and
-     bloody, the acolytes; the `ANDREAS_BOSS_THINK_TASK` task).
+   - Done (E9.6g, 2026-11-03): Pagan Temple content.
+     - `PaganTempleEliNpc` (34379):
+       - the temple stops for 0 / 500k adena, and from `ANDREAS_BOSS`
+         Triol's altar for 1M / 1.5M;
+       - an altar trip needs a Triol's Revelation (15993) standing, puts
+         the player on the fight list (Eli's `-ex` page), and every tenth
+         trip takes a Revelation away.
+     - `PaganTempleJulNpc` (34382): his page.
+     - `PaganTempleMonsterGuard`:
+       - a Triol Priest or High Priest at 80 % HP calls three guards and
+         two guard warriors once, each sent at a random player on its hate
+         list; they go when the priest dies;
+       - a Praetorian's death raises the first `TRIOLS_REVALATION_n` not
+         standing, its script value set to n.
+     - The `AndreasRaid` scripts:
+       - attacks and spell ends on the Normal (29211) or Bloody (29212)
+         start the 2 s `ANDREAS_BOSS_THINK_TASK`;
+       - each beat spawns the five acolyte groups, sent at random players
+         within 600 (the Normal at 80 / 60 / 40 / 20 %, the Bloody on every
+         beat under 95 %), then rolls the form's skill rotation;
+       - killing him is `ANDREAS_DEAD`, on which the form and the acolytes
+         despawn;
+       - an acolyte (29213/29214) drops item 98231 55 % of the time.
+     - Instances keep integer lists (the fight list), cleared with the
+       parameter. Setting a status from a script notifies every listener.
+     - Java quirks kept:
+       - The think task stops only with the temple's closing. A dead
+         Andreas reads 0 %, so the Bloody's acolytes return every 2 s until
+         Saturday, and the Normal's once more if he died above 20 %.
+       - The Normal's guard threshold is never reset, so later weeks call
+         fewer guards.
+       - A priest's guards come outside the temple too. With an empty hate
+         list, only the first guard comes.
+       - Option 2, an option past 5, or a bare `TELEPORT_ME_TO` ejects the
+         player. Eli's fee is taken silently at `adena >= fee`.
 7. Limit shop: L-Coin shop and craft.
 8. Collections.
 9. Subjugation.

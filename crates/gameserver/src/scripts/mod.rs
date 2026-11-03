@@ -20,6 +20,7 @@ pub(crate) const VILLAGE_MASTERS: [i32; 60] = [
     30854, 30857, 30862, 30865, 30894, 30897, 30900, 30905, 30910, 30913,
 ];
 pub mod alliance_master;
+pub mod andreas_raid;
 pub mod antharas_heart;
 pub mod baby_pets;
 pub mod baium;
@@ -52,6 +53,8 @@ mod oly_manager;
 mod pagan_keys;
 mod pagan_teleporters;
 pub mod pagan_temple_manager;
+pub mod pagan_temple_monster_guard;
+pub mod pagan_temple_npcs;
 mod plains_of_dion;
 pub mod primeval_isle;
 mod pytan;
@@ -97,6 +100,12 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(kelbim_raid::KelbimFortressKelbimSecond),
         Arc::new(kelbim_raid::KelbimFortressKelbimGuards),
         Arc::new(pagan_temple_manager::PaganTempleManager),
+        Arc::new(pagan_temple_npcs::PaganTempleEliNpc),
+        Arc::new(pagan_temple_npcs::PaganTempleJulNpc),
+        Arc::new(pagan_temple_monster_guard::PaganTempleMonsterGuard),
+        Arc::new(andreas_raid::PaganTempleAndreasVanHolterNormal),
+        Arc::new(andreas_raid::PaganTempleAndreasVanHolterBloody),
+        Arc::new(andreas_raid::PaganTempleAndreasAkolyth),
         Arc::new(training_zone::TrainingZone),
         Arc::new(baium::Baium),
         Arc::new(castle_chamberlain::CastleChamberlain),

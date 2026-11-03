@@ -178,9 +178,12 @@ impl QuestCtx<'_> {
             .has_component::<crate::model::components::combat::Casting>(&oid)
     }
 
-    /// `creature.isMovementDisabled()`.
+    /// `creature.isMovementDisabled()`: crowd control, `isAlikeDead`, and
+    /// for an NPC a template that cannot move.
     pub fn is_movement_disabled(&self, oid: i32) -> bool {
         crate::game_loop::skills::abnormal::is_movement_disabled(self.world, oid)
+            || helpers::is_alike_dead(self.world, oid)
+            || crate::game_loop::npc::npc_template(self.world, oid).is_some_and(|t| !t.can_move)
     }
 
     /// `creature.getCurrentHpPercent()`: `(int) (hp * 100 / maxHp)`.
