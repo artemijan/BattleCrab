@@ -1419,6 +1419,7 @@ fn hp_effect_damage(
         target_oid,
         damage as i32,
         hit,
+        Default::default(),
     );
 }
 

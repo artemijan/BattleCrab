@@ -11,9 +11,9 @@
 //!
 //! Java's `miss` argument is `false` at every caller, so the miss branches
 //! (`C1_S_ATTACK_WENT_ASTRAY`, `C1_HAS_EVADED_C2_S_ATTACK`, the `DODGE` and
-//! `EVADED` popups) never run and are not ported. Nor is the elemental-spirit
-//! line pair (`S1_ATTACK_CRITICAL_IS_ACTIVATED`, the `…_ATTRIBUTE_DAMAGE`
-//! damage line): no hit carries elemental damage here. The `DUELIST_FURY` term of
+//! `EVADED` popups) never run and are not ported. Only `Player`'s reads the
+//! spirit part of the hit: its spirit-critical line, and the damage line
+//! naming the attribute damage when there is any. The `DUELIST_FURY` term of
 //! the blocked check is always false here: the `DuelistFury` effect is on no
 //! skill in this datapack.
 //!
@@ -21,6 +21,8 @@
 //! matches keep no per-competitor damage tally to feed (docs/PLAN_SALVATION.md).
 
 use super::DamageHit;
+use crate::data::elemental_spirit_data::element_name;
+use crate::game_loop::character::elemental_spirits::SpiritHit;
 use crate::game_loop::{helpers, npc, servitor};
 use crate::model::components::player::AdminFlags;
 use crate::model::components::summons::{CubicOf, PetOf};
@@ -29,19 +31,21 @@ use crate::network::server_packets::SmParam;
 use crate::network::server_packets::sm_ids;
 use crate::world::World;
 
-/// `attacker.sendDamageMessage(target, skill, (int) amount, critical, false)`.
+/// `attacker.sendDamageMessage(target, skill, (int) amount, elementalDamage,
+/// critical, false, elementalCrit)`.
 pub(crate) fn send_damage_message(
     world: &World,
     attacker: i32,
     target: i32,
     damage: i32,
     hit: DamageHit,
+    spirit: SpiritHit,
 ) {
     if world
         .objects
         .has_component::<crate::model::Player>(&attacker)
     {
-        player_damage_message(world, attacker, target, damage, hit);
+        player_damage_message(world, attacker, target, damage, hit, spirit);
     } else if let Some(owner) = servitor::owner_of(world, attacker) {
         summon_damage_message(world, attacker, owner, target, damage, hit);
     } else if crate::game_loop::skills::shadow::is_shadow(world, attacker)
@@ -61,7 +65,14 @@ pub(crate) fn send_damage_message(
 }
 
 /// `Player.sendDamageMessage`.
-fn player_damage_message(world: &World, attacker: i32, target: i32, damage: i32, hit: DamageHit) {
+fn player_damage_message(
+    world: &World,
+    attacker: i32,
+    target: i32,
+    damage: i32,
+    hit: DamageHit,
+    spirit: SpiritHit,
+) {
     let Some(client_id) = helpers::client_for_player(world, attacker) else {
         return;
     };
@@ -91,6 +102,18 @@ fn player_damage_message(world: &World, attacker: i32, target: i32, damage: i32,
                 server_packets::ex_magic_attack_info(attacker, target, kind),
             );
         }
+    }
+    if spirit.crit {
+        let active = world
+            .objects
+            .get_component::<crate::model::components::player::ElementalSpirits>(&attacker)
+            .map_or(0, |s| s.active);
+        helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::S1_ATTACK_CRITICAL_IS_ACTIVATED,
+            &[SmParam::Text(element_name(active).into())],
+        );
     }
     // `(target.isHpBlocked() && !target.isNpc()) || target.isInvul()`.
     if (is_hp_blocked(world, target) && !helpers::is_npc(world, target)) || is_invul(world, target)
@@ -122,21 +145,23 @@ fn player_damage_message(world: &World, attacker: i32, target: i32, damage: i32,
         let popup = hit_pop_up(world, attacker, target, damage, hit);
         helpers::send_to_client(world, client_id, popup.clone());
         send_to_creature(world, target, popup);
-        helpers::send_sm_to_client(
-            world,
-            client_id,
-            sm_ids::C1_HAS_INFLICTED_S3_DAMAGE_ON_C2,
-            &[
-                SmParam::PlayerName(name),
-                SmParam::Text(target_name(world, target)),
-                SmParam::Int(damage),
-                SmParam::Popup {
-                    target,
-                    attacker,
-                    damage: -damage,
-                },
-            ],
-        );
+        let mut params = vec![
+            SmParam::PlayerName(name),
+            SmParam::Text(target_name(world, target)),
+            SmParam::Int(damage),
+        ];
+        let message = if spirit.damage != 0.0 {
+            params.push(SmParam::Int(spirit.damage as i32));
+            sm_ids::S1_HAS_DEALT_S3_DAMAGE_TO_S2_S4_ATTRIBUTE_DAMAGE
+        } else {
+            sm_ids::C1_HAS_INFLICTED_S3_DAMAGE_ON_C2
+        };
+        params.push(SmParam::Popup {
+            target,
+            attacker,
+            damage: -damage,
+        });
+        helpers::send_sm_to_client(world, client_id, message, &params);
     }
 }
 

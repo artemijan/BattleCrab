@@ -319,17 +319,15 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
                 .objects
                 .get_component::<Vitals>(&player_oid)
                 .is_none_or(|v| v.dead);
-            if !dead
-                && !crate::game_loop::character::elemental_spirits::reward_attribute_exp(
+            if !dead {
+                crate::game_loop::character::elemental_spirits::reward_attribute_exp(
                     world,
                     player_oid,
                     npc_oid,
                     &t,
                     damage,
                     total_damage,
-                )
-            {
-                return;
+                );
             }
             continue;
         };
@@ -410,16 +408,14 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
         // Every rewarded member gets spirit exp off the share of the attacker
         // that opened the party branch, as Java's `damage` is.
         for &(member, _) in &rewarded {
-            if !crate::game_loop::character::elemental_spirits::reward_attribute_exp(
+            crate::game_loop::character::elemental_spirits::reward_attribute_exp(
                 world,
                 member,
                 npc_oid,
                 &t,
                 damage,
                 total_damage,
-            ) {
-                return;
-            }
+            );
         }
     }
 }

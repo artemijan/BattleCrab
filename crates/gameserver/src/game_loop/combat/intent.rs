@@ -359,6 +359,14 @@ pub(crate) fn apply_door_damage(
 ) {
     // A door carries no buffs, so nothing overrides the amount.
     let _ = super::fire_damage_events(world, attacker_oid, door_oid, f64::from(damage), hit);
+    // The spirit block runs for a door too, its element `NONE`.
+    let spirit = crate::game_loop::character::elemental_spirits::spirit_hit(
+        world,
+        attacker_oid,
+        door_oid,
+        f64::from(damage),
+    );
+    let damage = (f64::from(damage) + spirit.damage) as i32;
     crate::game_loop::siege::damage_door(world, door_oid, damage);
     let (cur_hp, max_hp) = {
         let d = world
@@ -385,7 +393,7 @@ pub(crate) fn apply_door_damage(
             ),
         );
     }
-    super::send_damage_message(world, attacker_oid, door_oid, damage, hit);
+    super::send_damage_message(world, attacker_oid, door_oid, damage, hit, spirit);
 }
 
 /// Per-tick player combat system: drive every attack/cast intent one step.

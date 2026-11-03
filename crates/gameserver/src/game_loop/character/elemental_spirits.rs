@@ -13,7 +13,9 @@
 //! stats (`UserInfo`'s ATT_SPIRITS) and the characteristics window spends
 //! the points. Exp comes from kills of elemental npcs, the `AddSpiritExp`
 //! items and the absorb window; the extract window trades it back for
-//! fragments, and a full level-10 spirit evolves a stage. Ported as written:
+//! fragments, and a full level-10 spirit evolves a stage. The active spirit
+//! adds its damage to the player's hits, and hitting an elemental monster
+//! switches to the element that beats it. Ported as written:
 //! - `initElementalSpirits` re-reads the table in Java, which on a character
 //!   whose spirits are already live restores the last saved state. The port
 //!   keeps the live state, as if a save had run just before.
@@ -432,10 +434,6 @@ fn is_full(world: &World, s: &SpiritRow) -> bool {
 /// elemental npc with spirit exp feeds the spirit of the element that beats
 /// it, `attributeExp * damage / totalDamage` (whole numbers) times the
 /// spirit exp bonus, while any spirit is active.
-///
-/// An npc with spirit exp but no `element` (51 on this dist) is Java's null
-/// type, which passes the `!= NONE` test and throws on `getSuperior`; the
-/// throw ends `calculateRewards`. `false` says the caller has to stop there.
 pub(crate) fn reward_attribute_exp(
     world: &mut World,
     oid: i32,
@@ -443,20 +441,17 @@ pub(crate) fn reward_attribute_exp(
     t: &crate::data::npc_data::NpcTemplate,
     damage: f64,
     total_damage: f64,
-) -> bool {
+) {
     use crate::game_loop::helpers::instance_of;
     if instance_of(world, oid) != instance_of(world, npc_oid) {
-        return true;
+        return;
     }
-    if t.attribute_exp <= 0 || t.element == Some(0) || spirits_of(world, oid).active <= 0 {
-        return true;
+    if t.attribute_exp <= 0 || t.element == 0 || spirits_of(world, oid).active <= 0 {
+        return;
     }
-    let Some(element) = t.element else {
-        return false;
-    };
-    let superior = superior(element);
+    let superior = superior(t.element);
     if spirits_of(world, oid).get(superior).is_none() {
-        return true;
+        return;
     }
     let bonus = crate::game_loop::helpers::stat_value(
         world,
@@ -466,7 +461,6 @@ pub(crate) fn reward_attribute_exp(
     );
     let share = t.attribute_exp.wrapping_mul(damage as i64) / (total_damage as i64).max(1);
     add_experience(world, oid, superior, (share as f64 * bonus) as i32);
-    true
 }
 
 /// `handlers/items/AddSpiritExp`: each spirit's two exp items give it 9300,
@@ -829,4 +823,117 @@ fn consume_evolve_items(world: &mut World, client_id: u32, oid: i32, s: &SpiritR
         inventory::destroy_item_by_item_id(world, client_id, oid, id, count, true);
     }
     true
+}
+
+/// What `Creature.reduceCurrentHp`'s spirit block adds to a hit: the spirit
+/// damage and whether it was a spirit critical.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) struct SpiritHit {
+    pub damage: f64,
+    pub crit: bool,
+}
+
+/// `Creature.getElementalSpiritType`: an npc's template element; a player,
+/// a summon (a `Playable` in Java) and the rest are `NONE`.
+fn element_of(world: &World, oid: i32) -> i32 {
+    if crate::game_loop::servitor::owner_of(world, oid).is_some() {
+        return 0;
+    }
+    crate::game_loop::npc::npc_template(world, oid).map_or(0, |t| t.element)
+}
+
+/// `calcSpiritElementalCrit` then `calcSpiritElementalDamage` over the hit's
+/// `amount`: only a player with an active spirit deals it. The attack is the
+/// active spirit's, through its stat, less the target's defence of that
+/// element (a player's spirit's through its stat; an npc of the element
+/// 100, else 0), plus `Rnd.get(-2, 6)`. Against a player the PvP formula,
+/// else the PvE one against the target's element.
+pub(crate) fn spirit_hit(world: &World, attacker: i32, target: i32, amount: f64) -> SpiritHit {
+    use crate::game_loop::helpers::stat_value;
+    use crate::model::formulas::elemental_spirit as f;
+    use crate::model::stats::Stat;
+    if !world
+        .objects
+        .has_component::<crate::model::Player>(&attacker)
+    {
+        return SpiritHit::default();
+    }
+    let spirits = spirits_of(world, attacker);
+    let active = spirits.active;
+    if active == 0 {
+        return SpiritHit::default();
+    }
+    let data = &world.data.elemental_spirits;
+    let spirit = spirits.get(active);
+    let crit_rate = stat_value(
+        world,
+        attacker,
+        Stat::ElementalSpiritCriticalRate,
+        spirit.map_or(0, |s| data.critical_rate(s)) as f64,
+    );
+    let crit = f::spirit_crit(crit_rate, world.roll(1000));
+    let crit_damage = stat_value(
+        world,
+        attacker,
+        Stat::ElementalSpiritCriticalDamage,
+        spirit.map_or(0, |s| data.critical_damage(s)) as f64,
+    );
+    let power = Stat::spirit_attack(active).map_or(0.0, |stat| {
+        stat_value(
+            world,
+            attacker,
+            stat,
+            spirit.map_or(0, |s| data.attack(s)) as f64,
+        )
+    });
+    let target_is_player = world.objects.has_component::<crate::model::Player>(&target);
+    let defense = if target_is_player {
+        let own = spirits_of(world, target)
+            .get(active)
+            .map_or(0, |s| data.defense(s));
+        Stat::spirit_defense(active).map_or(0.0, |stat| stat_value(world, target, stat, own as f64))
+    } else if element_of(world, target) == active {
+        100.0
+    } else {
+        0.0
+    };
+    let attack = power - defense + (world.roll(9) - 2) as f64;
+    let damage = if target_is_player {
+        let crit_roll = crit.then(|| world.roll(8) + 13);
+        f::spirit_pvp_damage(attack, crit_damage, crit_roll, amount)
+    } else {
+        let crit_roll = crit.then(|| world.roll(41) - 10);
+        f::spirit_pve_damage(
+            active,
+            element_of(world, target),
+            attack,
+            crit_damage,
+            crit_roll,
+            amount,
+        )
+    };
+    SpiritHit { damage, crit }
+}
+
+/// The tail of `Creature.reduceCurrentHp`: a playable's hit on an elemental
+/// monster switches its player's spirits, once they are initialised, to the
+/// element that beats the monster's whenever the active one is not the
+/// monster's own. Java compares against the monster's element rather than
+/// the one it switches to, so with the superior already active every hit
+/// switches again (and resends the attack type and `UserInfo`).
+pub(crate) fn on_monster_hit(world: &mut World, monster: i32, attacker: i32) {
+    if !crate::game_loop::npc::npc_template(world, monster).is_some_and(|t| t.is_monster())
+        || !crate::game_loop::helpers::is_playable(world, attacker)
+    {
+        return;
+    }
+    let player = crate::game_loop::combat::pvp::acting_player(world, attacker);
+    let spirits = spirits_of(world, player);
+    if spirits.spirits.is_none() {
+        return;
+    }
+    let element = element_of(world, monster);
+    if element != 0 && spirits.active != element {
+        change(world, player, superior(element));
+    }
 }

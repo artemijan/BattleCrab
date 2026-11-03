@@ -13,6 +13,7 @@
 //! spots rather than this module folding them, which is why the signatures
 //! stop short of them.
 
+pub mod elemental_spirit;
 pub mod heal;
 pub mod land_rate;
 pub mod magic;

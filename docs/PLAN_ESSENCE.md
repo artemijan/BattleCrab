@@ -2218,19 +2218,38 @@ These are the systems EnterWorld or the client UI assume, in order:
        attack type and `UserInfo`; the `AddSpiritExp` items (9300).
      - The absorb, extract and evolution windows and requests.
      - Java quirks kept:
-       - 51 npcs have spirit exp but no element. Java's null type passes
-         the `!= NONE` check and throws on `getSuperior`, which ends
-         `calculateRewards`; the port stops the rewards there too.
        - The party branch uses the damage of the attacker that opened it
          for every member's spirit exp.
        - Extraction counts the previous level's cap on top of the exp,
          drops a level, and resets the exp to the cap of the level below
          the new one. In battle it is refused with the evolve line.
        - A seed's extract window throws in Java's writer and is not sent.
-     - Deferred to E9.12c: `OnElementalSpiritUpgrade` (the inert spirit
-       mission).
-   - Next (E9.12c): the damage terms, the spirit critical line, the
-     attack-time switch and the inert spirit mission.
+   - Done (E9.12c, 2026-11-03): the spirit damage.
+     - `Creature.reduceCurrentHp`'s spirit block. A player with an active
+       spirit rolls `calcSpiritElementalCrit` and adds
+       `calcSpiritElementalDamage` to every hit but a reflected one. Against
+       a player it uses the PvP formula; against anything else, the PvE one
+       by element (an npc of the active element defends with 100).
+     - Essence's order: the damage-taken stats, then the spirit damage,
+       then `DAMAGE_LIMIT`. Salvation capped first.
+     - `Player.sendDamageMessage`: the spirit-critical line, and the
+       attribute-damage line in place of the plain one when there is
+       spirit damage.
+     - The attack-time switch: a playable's hit on an elemental monster
+       moves its player to the element that beats it.
+     - Java quirks kept:
+       - The switch compares the active spirit with the monster's element,
+         not the one it switches to, so every hit on that monster switches
+         again and resends the attack type and `UserInfo`.
+       - Falling, drowning and damage zones make the player their own
+         attacker, so an active spirit adds PvP spirit damage to them. A
+         fall can then go past its `hp - 1` cap.
+     - Fixed from E9.12b: an npc with no `element` is `NONE`, not Java's
+       null. `StatSet.set` drops the null and `getEnum` falls back to
+       `NONE`, so nothing throws and kill rewards run to the end.
+     - The spirit missions are inert, as before: no row sets `kind`, so
+       Java registers no listener and `OnElementalSpiritUpgrade` has no
+       reader.
 13. World exchange.
 14. Resurrection by payment (`Die`'s payment block, `RequestRestartPoint`
     type 9).

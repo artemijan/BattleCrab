@@ -142,9 +142,9 @@ pub struct NpcTemplate {
     pub sp: f64,
     /// `<acquire attributeExp>`: the spirit exp a kill shares out.
     pub attribute_exp: i64,
-    /// `<npc element>`: the `ElementalSpiritType` id, `None` when the
-    /// attribute is absent (Java's null, which is not `NONE`).
-    pub element: Option<i32>,
+    /// `<npc element>`: the `ElementalSpiritType` id; absent is `NONE` (0),
+    /// as `StatSet.set` drops the null and `getEnum` falls back to it.
+    pub element: i32,
 
     /// `<corpseTime>` (seconds); `None` = `Config.DEFAULT_CORPSE_TIME`.
     pub corpse_time: Option<i32>,
@@ -596,7 +596,7 @@ pub fn default_template(id: i32) -> NpcTemplate {
         raid_points: 0.0,
         sp: 0.0,
         attribute_exp: 0,
-        element: None,
+        element: 0,
         corpse_time: None,
         ex_crt_effect: true,
         drop_list_death: Vec::new(),
@@ -805,7 +805,8 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
                 t.server_side_name = attr_bool(&e, "usingServerSideName").unwrap_or(false);
                 t.server_side_title = attr_bool(&e, "usingServerSideTitle").unwrap_or(false);
                 t.element = attr_str(&e, "element")
-                    .and_then(|v| crate::data::elemental_spirit_data::element_from_xml(&v));
+                    .and_then(|v| crate::data::elemental_spirit_data::element_from_xml(&v))
+                    .unwrap_or(0);
                 cur = Some(t);
             }
             "attribute" => in_attribute = true,
@@ -1240,8 +1241,8 @@ mod tests {
     fn spirit_element_and_exp_parse() {
         let data = dist::npcs();
         let t = data.get(22600).expect("npc 22600");
-        assert_eq!((t.element, t.attribute_exp), (Some(3), 1330));
-        assert_eq!(data.get(20003).map(|t| t.element), Some(None));
+        assert_eq!((t.element, t.attribute_exp), (3, 1330));
+        assert_eq!(data.get(20003).map(|t| t.element), Some(0));
     }
 
     #[test]

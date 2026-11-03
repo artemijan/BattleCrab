@@ -622,8 +622,8 @@ fn the_spirit_exp_item() {
 }
 
 /// A kill of a water npc with spirit exp feeds the wind spirit its share
-/// times the bonus while a spirit is active; an npc with no element ends
-/// the rewards, as Java's throw does.
+/// times the bonus while a spirit is active; an npc of no element feeds
+/// none.
 #[test]
 fn kills_feed_the_superior_spirit() {
     const MOB: i32 = 0x2200_0001;
@@ -633,28 +633,158 @@ fn kills_feed_the_superior_spirit() {
     t.type_name = "Monster".into();
     t.level = 1;
     t.attribute_exp = 1000;
-    t.element = Some(WATER);
+    t.element = WATER;
     world.data.npc_data.insert_for_test(t.clone());
     add_test_npc(&mut world, MOB, 20500, "Monster", 1, 60, 0, 0);
     drain(&mut rx);
 
     set_add_modifier(&mut world, PLAYER, Stat::ElementalSpiritBonusExp, 0.5);
-    assert!(spirits::reward_attribute_exp(
-        &mut world, PLAYER, MOB, &t, 300.0, 1000.0
-    ));
+    spirits::reward_attribute_exp(&mut world, PLAYER, MOB, &t, 300.0, 1000.0);
     assert_eq!(state(&world).get(WIND).unwrap().experience, 450);
 
     add_hate(&mut world, MOB, PLAYER, 100.0, 300.0);
     crate::game_loop::death::calculate_rewards(&mut world, MOB, PLAYER);
     assert_eq!(state(&world).get(WIND).unwrap().experience, 1950);
 
-    t.element = None;
-    assert!(!spirits::reward_attribute_exp(
-        &mut world, PLAYER, MOB, &t, 300.0, 1000.0
-    ));
-    t.element = Some(0);
-    assert!(spirits::reward_attribute_exp(
-        &mut world, PLAYER, MOB, &t, 300.0, 1000.0
-    ));
+    t.element = 0;
+    spirits::reward_attribute_exp(&mut world, PLAYER, MOB, &t, 300.0, 1000.0);
     assert_eq!(state(&world).get(WIND).unwrap().experience, 1950);
+}
+
+const MOB: i32 = 0x2200_0002;
+
+/// A water monster next to a player whose fire spirit is active.
+fn water_mob(world: &mut World) {
+    let mut t = crate::data::npc_data::default_template(20501);
+    t.type_name = "Monster".into();
+    t.level = 1;
+    t.element = WATER;
+    world.data.npc_data.insert_for_test(t);
+    add_test_npc(world, MOB, 20501, "Monster", 1, 60, 0, 0);
+}
+
+/// `calcSpiritElementalDamage` against an npc: Ignis at level 1 attacks
+/// for 10, plus `Rnd.get(-2, 6)`; the npc's element is not its own, so the
+/// defence is 0. Fire does not beat water: |10 × 0.8| × 1.1 and a 1.1
+/// bonus. Against a fire npc the defence is 100.
+#[test]
+fn spirit_damage_against_an_npc() {
+    use crate::model::formulas::elemental_spirit::spirit_pve_damage;
+    let (mut world, mut rx) = spirit_world();
+    spirits::init(&mut world, PLAYER);
+    water_mob(&mut world);
+    drain(&mut rx);
+
+    // No crit (999 against 10), `Rnd.get(-2, 6)` = 0.
+    world.force_rolls([999, 2]);
+    let hit = spirits::spirit_hit(&world, PLAYER, MOB, 100.0);
+    assert!(!hit.crit);
+    assert_eq!(
+        hit.damage,
+        spirit_pve_damage(FIRE, WATER, 10.0, 1.0, None, 100.0)
+    );
+    assert!((hit.damage - (8.8 + 100.0) * 1.1 / 128.8f64.ln()).abs() < 1e-9);
+
+    // A crit (0 < 10), `Rnd.get(-2, 6)` = 6, `Rnd.get(-10, 30)` = 30.
+    world.force_rolls([0, 8, 40]);
+    let hit = spirits::spirit_hit(&world, PLAYER, MOB, 100.0);
+    assert!(hit.crit);
+    assert_eq!(
+        hit.damage,
+        spirit_pve_damage(FIRE, WATER, 16.0, 1.0, Some(30), 100.0)
+    );
+
+    world
+        .data
+        .npc_data
+        .insert_for_test(crate::data::npc_data::NpcTemplate {
+            element: FIRE,
+            ..world.data.npc_data.get(20501).unwrap().clone()
+        });
+    world.force_rolls([999, 2]);
+    let hit = spirits::spirit_hit(&world, PLAYER, MOB, 100.0);
+    assert_eq!(
+        hit.damage,
+        spirit_pve_damage(FIRE, FIRE, -90.0, 1.0, None, 100.0)
+    );
+
+    // Without spirits there is none, and nothing is rolled.
+    let (world, _rx) = spirit_world();
+    assert_eq!(
+        spirits::spirit_hit(&world, PLAYER, MOB, 100.0),
+        spirits::SpiritHit::default()
+    );
+}
+
+/// A hit on a water monster with fire active carries the attribute damage
+/// line and switches to wind. With wind active Java compares against water,
+/// not wind, so the next hit switches again.
+#[test]
+fn a_hit_names_the_attribute_damage_and_switches_the_spirit() {
+    let (mut world, mut rx) = spirit_world();
+    spirits::init(&mut world, PLAYER);
+    water_mob(&mut world);
+    drain(&mut rx);
+
+    crate::game_loop::combat::apply_physical_damage(
+        &mut world,
+        PLAYER,
+        MOB,
+        10.0,
+        crate::game_loop::combat::DamageHit::default(),
+    );
+    assert_eq!(state(&world).active, WIND);
+    let out = drain(&mut rx);
+    assert!(has_sm(
+        &out,
+        server_packets::sm_ids::S1_HAS_DEALT_S3_DAMAGE_TO_S2_S4_ATTRIBUTE_DAMAGE
+    ));
+    assert!(!has_sm(
+        &out,
+        server_packets::sm_ids::C1_HAS_INFLICTED_S3_DAMAGE_ON_C2
+    ));
+    assert_eq!(
+        ex_bodies(
+            &out,
+            server_packets::opcodes::EX_ELEMENTAL_SPIRIT_ATTACK_TYPE
+        ),
+        vec![vec![4u8]; 4]
+    );
+
+    crate::game_loop::combat::apply_physical_damage(
+        &mut world,
+        PLAYER,
+        MOB,
+        10.0,
+        crate::game_loop::combat::DamageHit::default(),
+    );
+    assert_eq!(
+        ex_bodies(
+            &drain(&mut rx),
+            server_packets::opcodes::EX_ELEMENTAL_SPIRIT_ATTACK_TYPE
+        ),
+        vec![vec![4u8]; 4],
+        "switched again"
+    );
+}
+
+/// The spirit critical line names the active spirit.
+#[test]
+fn the_spirit_critical_line() {
+    let (mut world, mut rx) = spirit_world();
+    spirits::init(&mut world, PLAYER);
+    water_mob(&mut world);
+    drain(&mut rx);
+    world.force_rolls([0]);
+    crate::game_loop::combat::apply_physical_damage(
+        &mut world,
+        PLAYER,
+        MOB,
+        10.0,
+        crate::game_loop::combat::DamageHit::default(),
+    );
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::S1_ATTACK_CRITICAL_IS_ACTIVATED
+    ));
 }

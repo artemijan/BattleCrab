@@ -1,6 +1,7 @@
 use super::attacker_display_name;
 use super::is_npc_oid;
 use super::refresh_attack_stance;
+use crate::game_loop::character::elemental_spirits::{self, SpiritHit};
 use crate::game_loop::common::maybe_distance_too_far;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::skills::cast::break_cast;
@@ -58,25 +59,21 @@ impl DamageHit {
     };
 }
 
-/// `Creature.reduceCurrentHp`'s amount after the damage events: the
-/// `DAMAGE_LIMIT` cap (a GM attacker is exempt), then the PvP/PvE damage-taken
-/// stats, each floored at -80 %. A player hit by a skill with a cast range
-/// takes 0 when the attacker has no line of sight to them.
+/// `Creature.reduceCurrentHp`'s amount after the damage events: the PvP/PvE
+/// damage-taken stats, each floored at -80 %, then (on all but a reflected
+/// hit) the spirit damage, then the `DAMAGE_LIMIT` cap (a GM attacker is
+/// exempt). Essence caps last; Salvation capped first. A player hit by a
+/// skill with a cast range takes 0 when the attacker has no line of sight
+/// to them. Returns the amount and the spirit part of it.
 pub(crate) fn damage_taken(
     world: &World,
     attacker: i32,
     target: i32,
     amount: f64,
     hit: DamageHit,
-) -> f64 {
+) -> (f64, SpiritHit) {
     use crate::model::stats::Stat;
     let mut amount = amount;
-    if !helpers::is_gm(world, attacker) {
-        let cap = helpers::stat_add(world, target, Stat::DamageLimit);
-        if cap > 0.0 {
-            amount = amount.min(cap);
-        }
-    }
     let taken = |stat: Stat| (100.0 + helpers::stat_add(world, target, stat).max(-80.0)) / 100.0;
     amount *= if helpers::is_playable(world, attacker) {
         taken(Stat::PvpDamageTaken)
@@ -88,6 +85,18 @@ pub(crate) fn damage_taken(
         amount *= taken(Stat::PveDamageTakenRaid);
     } else if attacker_npc.is_some_and(|t| t.is_monster()) {
         amount *= taken(Stat::PveDamageTakenMonster);
+    }
+    let spirit = if hit.reflect {
+        SpiritHit::default()
+    } else {
+        elemental_spirits::spirit_hit(world, attacker, target, amount)
+    };
+    amount += spirit.damage;
+    if !helpers::is_gm(world, attacker) {
+        let cap = helpers::stat_add(world, target, Stat::DamageLimit);
+        if cap > 0.0 {
+            amount = amount.min(cap);
+        }
     }
     if !is_npc_oid(target)
         && !hit.dot
@@ -103,7 +112,7 @@ pub(crate) fn damage_taken(
     {
         amount = 0.0;
     }
-    amount
+    (amount, spirit)
 }
 
 /// `CreatureStatus.reduceHp` / `PlayerStatus.reduceHp`: a GM whose access
@@ -465,7 +474,7 @@ pub(crate) fn apply_physical_damage(
             crate::game_loop::skills::effects::break_fake_death_on_damage(world, target);
         }
         let damage = fire_damage_events(world, attacker, target, damage, hit).unwrap_or(damage);
-        let damage = damage_taken(world, attacker, target, damage, hit);
+        let (damage, spirit) = damage_taken(world, attacker, target, damage, hit);
         // `CreatureStatus.reduceHp`'s invul gate — after the events, which
         // see a blocked hit too, and ahead of the message, which reports it.
         if hit.dot || !crate::game_loop::abnormal::is_hp_blocked(world, target) {
@@ -479,24 +488,25 @@ pub(crate) fn apply_physical_damage(
             }
             player_receive_damage(world, target, attacker, damage);
         }
-        Some(damage)
+        Some((damage, spirit))
     };
-    if let Some(amount) = landed {
-        super::send_damage_message(world, attacker, target, amount as i32, hit);
+    if let Some((amount, spirit)) = landed {
+        super::send_damage_message(world, attacker, target, amount as i32, hit, spirit);
+        elemental_spirits::on_monster_hit(world, target, attacker);
     }
 }
 
 /// `Attackable.reduceCurrentHp` → `addDamage`/`addDamageHate` + the
 /// `onEvtAttacked` AI reaction, then `super.reduceCurrentHp` — the damage
 /// events, the HP cut and `doDie`. Returns the amount `sendDamageMessage`
-/// reports, `None` where Java would not reach it.
+/// reports and the spirit part of it, `None` where Java would not reach it.
 pub(crate) fn npc_receive_damage(
     world: &mut World,
     npc_oid: i32,
     attacker_oid: i32,
     damage: f64,
     hit: DamageHit,
-) -> Option<f64> {
+) -> Option<(f64, SpiritHit)> {
     if helpers::is_dead(world, npc_oid) {
         return None;
     }
@@ -516,7 +526,7 @@ pub(crate) fn npc_receive_damage(
     if crate::game_loop::servitor::owner_of(world, npc_oid)
         .is_some_and(|owner| super::spawn_protection::is_protected(world, owner))
     {
-        return Some(damage);
+        return Some((damage, SpiritHit::default()));
     }
     // `ai/others/Servitors/SinEater`'s `ON_CREATURE_ATTACKED` bark (a no-op for
     // every other NPC).
@@ -680,7 +690,7 @@ pub(crate) fn npc_receive_damage(
     // which no shield bearer ever reaches.
     let damage =
         fire_damage_events(world, attacker_oid, npc_oid, event_damage, hit).unwrap_or(damage);
-    let hp_damage = damage_taken(world, attacker_oid, npc_oid, damage, hit);
+    let (hp_damage, spirit) = damage_taken(world, attacker_oid, npc_oid, damage, hit);
     // `SummonStatus.reduceHp` runs between the damage-taken stats and
     // `CreatureStatus.reduceHp`'s dead and HP-block checks.
     let hp_damage = if helpers::is_dead(world, npc_oid) {
@@ -693,7 +703,7 @@ pub(crate) fn npc_receive_damage(
     // dead, it has still been *attacked* (hate, scripts, AI). Neither does a
     // GM whose access level gives no damage.
     if helpers::is_dead(world, npc_oid) {
-        return Some(hp_damage);
+        return Some((hp_damage, spirit));
     }
     let blocked = (!hit.dot && crate::game_loop::abnormal::is_hp_blocked(world, npc_oid))
         || gm_cannot_give_damage(world, attacker_oid);
@@ -716,7 +726,7 @@ pub(crate) fn npc_receive_damage(
         .is_some_and(|f| f.undying);
     let (cur_hp, max_hp) = {
         let Some(vitals) = world.objects.get_component_mut::<Vitals>(&npc_oid) else {
-            return Some(hp_damage);
+            return Some((hp_damage, spirit));
         };
         // `Creature.reduceCurrentHp`'s champion arm: the hit is divided by
         // `ChampionHp` — Java models a champion's bulk as damage reduction,
@@ -798,7 +808,7 @@ pub(crate) fn npc_receive_damage(
         );
     }
     let Some(region) = position::region_cell_of(world, npc_oid) else {
-        return Some(hp_damage);
+        return Some((hp_damage, spirit));
     };
 
     if became_running {
@@ -811,10 +821,10 @@ pub(crate) fn npc_receive_damage(
     }
     if died {
         npc::npc_do_die(world, npc_oid, attacker_oid);
-        return Some(hp_damage);
+        return Some((hp_damage, spirit));
     }
     if blocked {
-        return Some(hp_damage);
+        return Some((hp_damage, spirit));
     }
     // `broadcastStatusUpdate` — the HP bar for everyone targeting it.
     broadcast::broadcast_near_region_in(
@@ -829,7 +839,7 @@ pub(crate) fn npc_receive_damage(
             ],
         ),
     );
-    Some(hp_damage)
+    Some((hp_damage, spirit))
 }
 
 /// `AttackableAI.MAX_ATTACK_TIMEOUT`: 1200 game ticks (120 s) without combat
