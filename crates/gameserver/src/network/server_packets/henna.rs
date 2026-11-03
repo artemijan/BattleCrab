@@ -223,6 +223,36 @@ pub fn new_henna_poten_enchant(
     w.into_bytes()
 }
 
+/// Port of `newhenna/NewHennaPotenCompose`.
+pub fn new_henna_poten_compose(
+    result_henna_id: i32,
+    result_item_id: i32,
+    success: bool,
+) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_NEW_HENNA_COMPOSE);
+    w.write_i32(result_henna_id);
+    w.write_i32(result_item_id);
+    w.write_u8(success as u8);
+    w.into_bytes()
+}
+
+/// Port of `newhenna/NewHennaComposeProbList`: `count` heads the list
+/// whatever the number of `(dye, [(itemTwo, chance × 100)])` entries
+/// after it, as Java writes it.
+pub fn new_henna_compose_prob_list(count: i32, dyes: &[(i32, Vec<(i32, i32)>)]) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_NEW_HENNA_COMPOSE_PROB_LIST);
+    w.write_i32(count);
+    for (dye_id, rows) in dyes {
+        w.write_i32(*dye_id);
+        w.write_i32(rows.len() as i32);
+        for &(item_two, chance) in rows {
+            w.write_i32(item_two);
+            w.write_i32(chance);
+        }
+    }
+    w.into_bytes()
+}
+
 /// Port of `newhenna/NewHennaPotenEnchantReset`.
 pub fn new_henna_poten_enchant_reset(success: bool) -> Vec<u8> {
     let mut w = ex(opcodes::EX_NEW_HENNA_POTEN_ENCHANT_RESET);

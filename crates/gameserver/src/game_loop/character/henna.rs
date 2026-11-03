@@ -28,6 +28,12 @@
 //! - At level 30 the exp tops out at the table's 2500, which makes the
 //!   active step the full level — but the skills are re-applied only on a
 //!   level-up, so that last step lands at the next select, unlock or login.
+//!
+//! A worn dye also composes (`RequestNewHennaCompose`) into the next one of
+//! its line, for adena and a material, at the combination's chance; a
+//! failure leaves the failure dye, on this dist always the same one. The
+//! swap is Java's `removeHenna(slot, false)` + `addHenna`, so a composed dye
+//! keeps its slot, refunds nothing and announces the deletion.
 
 use crate::data::item_data::{ADENA_ID, LCOIN_ID};
 use crate::game_loop::character::inventory::{self, adena};
@@ -636,6 +642,206 @@ pub(crate) fn drop_hennas_the_class_cannot_wear(world: &mut World, oid: i32) -> 
     removed
 }
 
+// --- composition -------------------------------------------------------------
+
+/// `Player.getHenna(slot)`: the dye of a slot within both the four-slot
+/// array and the available count.
+fn henna_at(world: &World, oid: i32, slot: i32) -> Option<i32> {
+    if slot < 1 || slot > HENNA_SLOT_COUNT as i32 || slot > available_slots(world, oid) {
+        return None;
+    }
+    slots_of(world, oid).0[slot as usize - 1]
+}
+
+/// `RequestNewHennaComposeProbList` → `NewHennaComposeProbList`: each dye
+/// within the available slots, with its compositions' second items and
+/// chances. The count leading it is `available - empty`, which at base
+/// class (no empty slots counted) is the whole available count however few
+/// dyes follow.
+pub(crate) fn handle_compose_prob_list(world: &mut World, client_id: u32) {
+    let Some(oid) = player_of(world, client_id) else {
+        return;
+    };
+    let available = available_slots(world, oid);
+    let empty = empty_slots_for(class_level_of(world, oid), available, &slots_of(world, oid));
+    let dyes: Vec<(i32, Vec<(i32, i32)>)> = (1..=available)
+        .filter_map(|slot| henna_at(world, oid, slot))
+        .map(|dye_id| {
+            let rows = world
+                .data
+                .henna_combination
+                .of(dye_id)
+                .map(|c| (c.item_two, (c.chance * 100.0) as i32))
+                .collect();
+            (dye_id, rows)
+        })
+        .collect();
+    send(
+        world,
+        client_id,
+        sp::new_henna_compose_prob_list(available - empty, &dyes),
+    );
+}
+
+/// `RequestNewHennaCompose` (`d slot, d itemObjectId, d itemObjectId`): the
+/// slot's dye composes, against the commission and the combination's items,
+/// into its success dye or its failure one.
+///
+/// The combination is the first of the dye's whose items include the
+/// client's and are all held, else the first whose items are held. The
+/// client's items are refused only when both are given and neither is the
+/// combination's.
+pub(crate) fn handle_compose(world: &mut World, client_id: u32, body: &[u8]) {
+    let mut r = PacketReader::new(body);
+    let (Some(slot), Some(item_oid_one), Some(item_oid_two)) =
+        (r.read_i32(), r.read_i32(), r.read_i32())
+    else {
+        return;
+    };
+    let Some(oid) = player_of(world, client_id) else {
+        return;
+    };
+    let item_id_of = |world: &World, item_oid: i32| {
+        world
+            .objects
+            .get_component::<Inventory>(&oid)
+            .and_then(|inv| inv.by_object_id(item_oid))
+            .map(|i| i.item_id)
+    };
+    let Some(dye_id) = henna_at(world, oid, slot) else {
+        return;
+    };
+    let client_one = (item_oid_one != -1).then(|| item_id_of(world, item_oid_one));
+    let client_two = (item_oid_two != -1).then(|| item_id_of(world, item_oid_two));
+    if client_one == Some(None) || client_two == Some(None) {
+        return;
+    }
+    let (client_one, client_two) = (client_one.flatten(), client_two.flatten());
+    let fail = |world: &mut World| {
+        send(
+            world,
+            client_id,
+            sp::new_henna_poten_compose(dye_id, -1, false),
+        );
+    };
+
+    let valid = |item_id: i32, c: &crate::data::henna_combination_data::CombinationHenna| {
+        item_id > 0 && (item_id == c.item_one || item_id == c.item_two)
+    };
+    let has_item = |item_id: i32, count: i64| {
+        item_id <= 0 || inventory::count_of(world, oid, item_id) >= count
+    };
+    let has_required = |c: &crate::data::henna_combination_data::CombinationHenna| {
+        has_item(c.item_one, c.count_one) && has_item(c.item_two, c.count_two)
+    };
+    let mut combination = None;
+    for c in world.data.henna_combination.of(dye_id) {
+        let client_items: Vec<i32> = client_one.iter().chain(&client_two).copied().collect();
+        if !client_items.is_empty() && client_items.iter().all(|&i| valid(i, c)) && has_required(c)
+        {
+            combination = Some(c);
+            break;
+        }
+        if combination.is_none() && has_required(c) {
+            combination = Some(c);
+        }
+    }
+    let Some(c) = combination.cloned() else {
+        fail(world);
+        return;
+    };
+    let hennas = &world.data.hennas;
+    let (Some(success), Some(failure)) = (c.on_success, c.on_failure) else {
+        fail(world);
+        return;
+    };
+    let (Some(success_henna), Some(failure_henna)) = (
+        hennas.get(success.henna_id).cloned(),
+        hennas.get(failure.henna_id).cloned(),
+    ) else {
+        tracing::info!(
+            "RequestNewHennaCompose: {oid} attempted to compose henna with incomplete reward data! Henna DyeId: {dye_id}"
+        );
+        fail(world);
+        return;
+    };
+    if c.commission > adena(world, oid) {
+        fail(world);
+        return;
+    }
+    if let (Some(one), Some(two)) = (client_one, client_two)
+        && !valid(one, &c)
+        && !valid(two, &c)
+    {
+        tracing::info!(
+            "RequestNewHennaCompose: {oid} has modified client or combination data is outdated! Henna DyeId: {dye_id} ItemOne: {} ItemTwo: {}",
+            c.item_one,
+            c.item_two
+        );
+        fail(world);
+        return;
+    }
+    let (consume_one, consume_two) = (c.item_one > 0, c.item_two > 0);
+    let short = |item_id: i32, count: i64| inventory::count_of(world, oid, item_id) < count;
+    if (consume_one && short(c.item_one, c.count_one))
+        || (consume_two && short(c.item_two, c.count_two))
+    {
+        fail(world);
+        return;
+    }
+    let paid = (c.commission <= 0
+        || inventory::destroy_item_by_item_id(world, client_id, oid, ADENA_ID, c.commission, true))
+        && (!consume_one
+            || inventory::destroy_item_by_item_id(
+                world,
+                client_id,
+                oid,
+                c.item_one,
+                c.count_one,
+                true,
+            ))
+        && (!consume_two
+            || inventory::destroy_item_by_item_id(
+                world,
+                client_id,
+                oid,
+                c.item_two,
+                c.count_two,
+                true,
+            ));
+    if !paid {
+        fail(world);
+        return;
+    }
+
+    // `Rnd.get(0, 100) <= chance`: 101 outcomes, so a 0.5 chance is a 0.
+    let succeeded = world.roll(101) as f32 <= c.chance;
+    let (reward, henna) = if succeeded {
+        (success, success_henna)
+    } else {
+        (failure, failure_henna)
+    };
+    if succeeded || dye_id != reward.henna_id {
+        remove_henna(world, oid, slot, false);
+        add_henna(world, oid, slot, &henna);
+    }
+    // `addItem(…, sendMessage false)`: the bag updates, no message.
+    if reward.id > 0
+        && reward.count > 0
+        && let Some(changes) =
+            inventory::add_inventory_item_changes(world, oid, reward.id, reward.count as i64)
+    {
+        inventory::send_inventory_update(world, oid, changes);
+    }
+    let result_item = if reward.id > 0 { reward.id } else { -1 };
+    send(
+        world,
+        client_id,
+        sp::new_henna_poten_compose(reward.henna_id, result_item, succeeded),
+    );
+    send_new_henna_list(world, client_id, oid, 1);
+}
+
 // --- dye potentials ---------------------------------------------------------
 
 fn potentials_of(world: &World, oid: i32) -> HennaPotentials {
@@ -823,6 +1029,7 @@ pub(crate) fn handle_poten_enchant(world: &mut World, client_id: u32, body: &[u8
         set_potentials(world, oid, potentials);
         let pkt = sp::new_henna_poten_enchant(slot, &line, daily_step, daily_count, true);
         send(world, client_id, pkt);
+        crate::game_loop::character::daily_missions::on_henna_enchant(world, oid);
         return;
     }
 }

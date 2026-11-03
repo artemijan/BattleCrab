@@ -323,6 +323,16 @@ pub(crate) fn on_olympiad_result(world: &mut World, winner: Option<i32>, loser: 
     }
 }
 
+/// `EnchantHennaDailyMissionHandler.onPlayerHennaEnchant`: one count per
+/// potential enchant. Its `minLevel`/`maxLevel` params are never read.
+pub(crate) fn on_henna_enchant(world: &mut World, oid: i32) {
+    for m in missions(world) {
+        if m.handler == Some(MissionHandler::EnchantHenna) {
+            count_one(world, oid, &m);
+        }
+    }
+}
+
 /// The `ON_PLAYER_LOGIN` handlers, run on the entering character's loaded
 /// entries: `EnterWorld` raises the event before it sends the list.
 /// `loginweekend` opens only on a Saturday, Sunday or Monday before 06:00

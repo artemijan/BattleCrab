@@ -1227,6 +1227,12 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::REQUEST_NEW_HENNA_POTEN_OPENSLOT => {
             crate::game_loop::character::henna::handle_openslot(world, client_id, ex_body)
         }
+        exop::REQUEST_NEW_HENNA_COMPOSE => {
+            crate::game_loop::character::henna::handle_compose(world, client_id, ex_body)
+        }
+        exop::REQUEST_NEW_HENNA_COMPOSE_PROB_LIST => {
+            crate::game_loop::character::henna::handle_compose_prob_list(world, client_id)
+        }
         exop::REQUEST_NEW_HENNA_UNEQUIP_INFO => {
             if let Some(id) = cp::combat::read_symbol_id(ex_body) {
                 crate::game_loop::character::henna::handle_new_henna_unequip_info(

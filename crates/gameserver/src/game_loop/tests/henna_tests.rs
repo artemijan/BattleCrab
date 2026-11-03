@@ -858,6 +858,30 @@ mod potentials {
         );
     }
 
+    /// Each enchant counts toward the `enchanthenna` missions (1520 daily,
+    /// 1521 weekly).
+    #[test]
+    fn an_enchant_counts_toward_the_hidden_power_missions() {
+        use crate::model::components::player::DailyMissions;
+        let (mut world, mut rx) = poten_world(&[(BOOSTER, 2), (ADENA_ID, 100_000)]);
+        world.data.daily_missions =
+            crate::data::daily_mission_data::DailyMissionData::load_from(crate::data::DIST_GAME, 0);
+        world.force_roll(0);
+        enchant(&mut world, 1, BOOSTER);
+        drain(&mut rx);
+        let progress = |world: &World, id: i32| {
+            world
+                .objects
+                .get_component::<DailyMissions>(&PLAYER)
+                .and_then(|d| d.0.get(&id))
+                .map(|e| e.progress)
+        };
+        assert_eq!(
+            (progress(&world, 1520), progress(&world, 1521)),
+            (Some(1), Some(1))
+        );
+    }
+
     /// `restoreDyePoten` fills the slots from the front with whatever rows
     /// there are; the rest are numbered by index. Two slots that end up
     /// sharing a number store as one row, the later — Java's `REPLACE`s.
@@ -872,5 +896,149 @@ mod potentials {
             p.rows(),
             vec![(2, 0, 1, 0, 1), (3, 0, 1, 0, 1), (4, 0, 1, 0, 1)]
         );
+    }
+}
+
+// --- composition --------------------------------------------------------------
+
+mod composition {
+    use super::*;
+    use crate::data::henna_combination_data::HennaCombinationData;
+    use commons::network::PacketReader;
+
+    const PLAYER: i32 = 9861;
+    /// STR Pattern <STR +1> → <STR +2> at 50%, for one 96623 and 400000 adena.
+    const STR_1: i32 = 337;
+    const STR_2: i32 = 338;
+    const MATERIAL: i32 = 96623;
+
+    fn compose_world(items: &[(i32, i64)]) -> (World, UnboundedReceiver<bytes::Bytes>) {
+        let (mut world, ..) = admin_world();
+        world.data.item_data = crate::data::dist::items_owned();
+        world.data.hennas = crate::data::henna_data::HennaData::load_from(crate::data::DIST_GAME);
+        world.data.henna_combination = HennaCombinationData::load_from(crate::data::DIST_GAME);
+        world.id_pool = 0x4100_0000..0x4100_0200;
+        let mut rx = ingame_player_access(&mut world, 1, PLAYER, 0);
+        world
+            .objects
+            .add_components(&PLAYER, HennaSlots([Some(STR_1), None, None, None]));
+        for &(item_id, count) in items {
+            inventory::add_inventory_item(&mut world, PLAYER, item_id, count).unwrap();
+        }
+        drain(&mut rx);
+        (world, rx)
+    }
+
+    fn count_of(world: &World, item_id: i32) -> i64 {
+        world
+            .objects
+            .get_component::<Inventory>(&PLAYER)
+            .unwrap()
+            .count_of(item_id)
+    }
+
+    fn compose(world: &mut World, slot: i32, one: i32, two: i32) {
+        let b: Vec<u8> = [slot, one, two]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        henna::handle_compose(world, 1, &b);
+    }
+
+    fn compose_reply(out: &[Vec<u8>]) -> Vec<u8> {
+        out.iter()
+            .find(|p| is_ex(p, server_packets::opcodes::EX_NEW_HENNA_COMPOSE))
+            .expect("NewHennaPotenCompose")[3..]
+            .to_vec()
+    }
+
+    fn reply(dye: i32, item: i32, success: bool) -> Vec<u8> {
+        [
+            &dye.to_le_bytes()[..],
+            &item.to_le_bytes(),
+            &[success as u8],
+        ]
+        .concat()
+    }
+
+    fn dye(world: &World) -> Option<i32> {
+        world
+            .objects
+            .get_component::<HennaSlots>(&PLAYER)
+            .unwrap()
+            .0[0]
+    }
+
+    /// `Rnd.get(0, 100) <= 50` composes; above it the failure dye is the
+    /// same one, so the slot stays. Either way the fee is spent and the
+    /// panel resent.
+    #[test]
+    fn a_composition_succeeds_or_fails_on_its_chance() {
+        let (mut world, mut rx) = compose_world(&[(MATERIAL, 2), (ADENA_ID, 1_000_000)]);
+        let material = item_oid(&world, PLAYER, MATERIAL);
+
+        world.force_roll(51);
+        compose(&mut world, 1, -1, material);
+        let out = drain(&mut rx);
+        assert_eq!(compose_reply(&out), reply(STR_1, -1, false));
+        assert!(
+            out.iter()
+                .any(|p| is_ex(p, server_packets::opcodes::EX_NEW_HENNA_LIST))
+        );
+        assert_eq!(dye(&world), Some(STR_1));
+        assert_eq!(
+            (count_of(&world, MATERIAL), count_of(&world, ADENA_ID)),
+            (1, 600_000)
+        );
+
+        world.force_roll(50);
+        compose(&mut world, 1, -1, material);
+        assert_eq!(compose_reply(&drain(&mut rx)), reply(STR_2, -1, true));
+        assert_eq!(dye(&world), Some(STR_2));
+        assert_eq!(
+            (count_of(&world, MATERIAL), count_of(&world, ADENA_ID)),
+            (0, 200_000)
+        );
+    }
+
+    /// Short of the commission, or of the material, the dye answers a
+    /// failure and nothing is spent; an empty slot answers nothing.
+    #[test]
+    fn a_composition_short_of_its_fee_spends_nothing() {
+        let (mut world, mut rx) = compose_world(&[(MATERIAL, 1), (ADENA_ID, 399_999)]);
+        compose(&mut world, 1, -1, -1);
+        assert_eq!(compose_reply(&drain(&mut rx)), reply(STR_1, -1, false));
+        assert_eq!(
+            (count_of(&world, MATERIAL), count_of(&world, ADENA_ID)),
+            (1, 399_999)
+        );
+
+        let (mut world, mut rx) = compose_world(&[(ADENA_ID, 1_000_000)]);
+        compose(&mut world, 1, -1, -1);
+        assert_eq!(compose_reply(&drain(&mut rx)), reply(STR_1, -1, false));
+        assert_eq!(count_of(&world, ADENA_ID), 1_000_000);
+
+        compose(&mut world, 2, -1, -1);
+        assert!(drain(&mut rx).is_empty());
+    }
+
+    /// The prob list carries each worn dye's second items and chances × 100,
+    /// headed by `available - empty`: at base class that is all four slots,
+    /// however few dyes follow. STR +1 has two compositions.
+    #[test]
+    fn the_prob_list_lists_the_worn_dyes() {
+        let (mut world, mut rx) = compose_world(&[]);
+        henna::handle_compose_prob_list(&mut world, 1);
+        let out = drain(&mut rx);
+        let pkt = out
+            .iter()
+            .find(|p| is_ex(p, server_packets::opcodes::EX_NEW_HENNA_COMPOSE_PROB_LIST))
+            .expect("NewHennaComposeProbList");
+        let mut r = PacketReader::new(&pkt[3..]);
+        let mut ints = Vec::new();
+        while let Some(v) = r.read_i32() {
+            ints.push(v);
+        }
+        assert_eq!(ints, vec![4, STR_1, 2, MATERIAL, 5000, 100722, 5000]);
     }
 }

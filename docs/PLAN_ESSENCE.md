@@ -2172,7 +2172,22 @@ These are the systems EnterWorld or the client UI assume, in order:
          number.
        - At level 30 the exp tops out and the step reads full, but the
          skill moves only at the next re-apply.
-   - Next (E9.11b): dye composition and the `enchanthenna` mission hook.
+   - Done (E9.11b, 2026-11-03): dye composition and the mission hook.
+     - `hennaCombinations.xml` loads: each dye's compositions, their
+       material, adena and chance, and the success and failure dyes.
+     - `RequestNewHennaCompose` picks the dye's combination (the client's
+       items first, then any held), charges it, and on `Rnd.get(0, 100)`
+       under the chance swaps the slot's dye. `NewHennaList` follows.
+     - `RequestNewHennaComposeProbList` lists each worn dye's materials and
+       chances.
+     - Each potential enchant counts toward the `enchanthenna` missions.
+     - Java quirks kept:
+       - The prob list's count is `available - empty`, not the number of
+         dyes listed.
+       - The client's items are refused only when both are given and
+         neither is the combination's.
+       - A composed dye goes through `removeHenna(slot, false)`: no refund,
+         but the deletion message.
 12. Elemental spirits, including their damage terms.
 13. World exchange.
 14. Resurrection by payment (`Die`'s payment block, `RequestRestartPoint`

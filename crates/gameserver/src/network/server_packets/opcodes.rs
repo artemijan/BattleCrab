@@ -374,6 +374,10 @@ pub const EX_NEW_HENNA_UNEQUIP: i16 = 0x2DB;
 pub const EX_NEW_HENNA_POTEN_SELECT: i16 = 0x2DC;
 /// `NewHennaPotenEnchant` — a potential enchant's result.
 pub const EX_NEW_HENNA_POTEN_ENCHANT: i16 = 0x2DD;
+/// `NewHennaPotenCompose` — a composition's result.
+pub const EX_NEW_HENNA_COMPOSE: i16 = 0x2DE;
+/// `NewHennaComposeProbList` — each worn dye's compositions and chances.
+pub const EX_NEW_HENNA_COMPOSE_PROB_LIST: i16 = 0x398;
 /// `NewHennaPotenEnchantReset` — the daily count refilled.
 pub const EX_NEW_HENNA_POTEN_ENCHANT_RESET: i16 = 0x355;
 /// `NewHennaPotenOpenslotProbInfo` — the next step's unlock chance and fee.

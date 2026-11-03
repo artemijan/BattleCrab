@@ -277,6 +277,11 @@ pub const REQUEST_NEW_HENNA_POTEN_ENCHANT: u16 = 0x21F;
 pub const EX_REQUEST_NEW_HENNA_ENCHANT_RESET: u16 = 0x283;
 pub const REQUEST_NEW_HENNA_POTEN_OPENSLOT_PROB_INFO: u16 = 0x2BA;
 pub const REQUEST_NEW_HENNA_POTEN_OPENSLOT: u16 = 0x2BB;
+/// Dye composition: `RequestNewHennaCompose` (`d slot, d itemObjectId,
+/// d itemObjectId`, -1 for none) and `RequestNewHennaComposeProbList`
+/// (empty).
+pub const REQUEST_NEW_HENNA_COMPOSE: u16 = 0x220;
+pub const REQUEST_NEW_HENNA_COMPOSE_PROB_LIST: u16 = 0x2B2;
 
 /// `RequestBRVersion` (CONNECTED, AUTHENTICATED), empty. Java answers
 /// `ExBRVersion` only with the world exchange on, which this port lacks.

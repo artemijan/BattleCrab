@@ -31,6 +31,7 @@ pub mod ensoul_data;
 pub mod experience;
 pub mod experience_loss_data;
 pub mod fishing_data;
+pub mod henna_combination_data;
 pub mod henna_data;
 pub mod henna_potential_data;
 pub mod hit_condition_bonus;
@@ -329,6 +330,8 @@ pub struct GameData {
     pub enchant_challenge: enchant_challenge_data::EnchantChallengeData,
     /// The dye potentials — see [`henna_potential_data`].
     pub henna_potential: henna_potential_data::HennaPotentialData,
+    /// The dye compositions — see [`henna_combination_data`].
+    pub henna_combination: henna_combination_data::HennaCombinationData,
     pub cursed_weapons: CursedWeaponData,
     /// Control/flame tower spawns per castle, from `Siege.ini`.
     pub siege_towers: std::collections::HashMap<i32, Vec<crate::model::siege::SiegeSpawn>>,
@@ -536,6 +539,7 @@ impl GameData {
             subjugation: subjugation_data::SubjugationData::load_from(file_path),
             enchant_challenge,
             henna_potential,
+            henna_combination: henna_combination_data::HennaCombinationData::load_from(file_path),
             cursed_weapons: CursedWeaponData::load_from(file_path),
             siege_towers: siege_data::load_siege_towers(file_path),
             siege_schedule: siege_data::load_siege_schedule(file_path),
@@ -639,6 +643,7 @@ impl GameData {
             subjugation: Default::default(),
             enchant_challenge: Default::default(),
             henna_potential: Default::default(),
+            henna_combination: Default::default(),
             cursed_weapons: CursedWeaponData::empty(),
             siege_towers: std::collections::HashMap::new(),
             siege_schedule: std::collections::HashMap::new(),

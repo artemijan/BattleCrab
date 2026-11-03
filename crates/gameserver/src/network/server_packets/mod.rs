@@ -141,9 +141,9 @@ pub use ground_item::{GroundItemView, drop_item, get_item, spawn_item};
 pub use henna::{
     HENNA_STAT_ORDER, HennaDaily, HennaLine, HennaPotenLine, HennaStatWire, StatPreview,
     henna_equip_list, henna_info, henna_item_draw_info, henna_item_remove_info, henna_remove_list,
-    new_henna_equip, new_henna_list, new_henna_poten_enchant, new_henna_poten_enchant_reset,
-    new_henna_poten_openslot, new_henna_poten_openslot_prob_info, new_henna_poten_select,
-    new_henna_unequip,
+    new_henna_compose_prob_list, new_henna_equip, new_henna_list, new_henna_poten_compose,
+    new_henna_poten_enchant, new_henna_poten_enchant_reset, new_henna_poten_openslot,
+    new_henna_poten_openslot_prob_info, new_henna_poten_select, new_henna_unequip,
 };
 pub use limit_shop::{
     BR_REPLY_INVALID_USER_STATE, BR_REPLY_INVENTORY_OVERFLOW, ITEM_ANNOUNCE_ENCHANT,
