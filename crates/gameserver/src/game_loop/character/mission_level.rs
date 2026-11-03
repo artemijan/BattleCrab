@@ -1,10 +1,15 @@
 //! Java `MissionLevelPlayerDataHolder`: the season's mission level, kept in
 //! the `MISSION_LEVEL_PROGRESS_<season>` player variable and parsed once per
-//! session into [`MissionLevelProgress`].
+//! session into [`MissionLevelProgress`]; and the mission level window
+//! (`RequestMissionRewardList`, `RequestMissionLevelReceiveReward`,
+//! `RequestMissionLevelJumpLevel` → `ExMissionLevelRewardList`).
 
+use crate::game_loop::character::{daily_missions, inventory};
 use crate::game_loop::helpers;
 use crate::model::components::player::{MissionLevelProgress, PlayerVariables};
+use crate::network::server_packets::{self, sm_ids};
 use crate::world::World;
+use commons::network::PacketReader;
 
 /// `PlayerVariables.MISSION_LEVEL_PROGRESS`.
 const MISSION_LEVEL_PROGRESS: &str = "MISSION_LEVEL_PROGRESS_";
@@ -145,6 +150,237 @@ pub(crate) fn add_exp(world: &mut World, oid: i32, exp: i32) {
             p.exp += give;
             break;
         }
+    }
+}
+
+/// The season's reward levels in Java's `HashMap` key order.
+fn levels(map: &std::collections::HashMap<i32, (i32, i64)>) -> Vec<i32> {
+    crate::data::pet_data::java_hash_order(map.keys().copied().collect())
+}
+
+/// `ExMissionLevelRewardList(player)`; `None` with no season (Java's NPE).
+pub(crate) fn reward_list_packet(world: &World, oid: i32) -> Option<Vec<u8>> {
+    let data = &world.data.mission_level;
+    let season = data.current()?;
+    let p = world.objects.get_component::<MissionLevelProgress>(&oid)?;
+    let tag = data.current_season().to_string();
+    let year = tag.get(0..4)?.parse().ok()?;
+    let month = tag.get(4..6)?.parse().ok()?;
+    let max_normal = season.bonus_level;
+    let (max, level) = (season.max_level, p.level);
+    let by_level_up = season.bonus_reward_is_available && season.bonus_reward_by_level_up;
+    let open_bonus = || (max_normal..=max).find(|&l| l <= level && !p.bonus_rewards.contains(&l));
+
+    let rows: Vec<(i32, i32, i32)> = if level == 0 {
+        vec![(3, -1, 0)]
+    } else {
+        let mut rows = Vec::new();
+        for l in levels(&season.normal_rewards) {
+            if l <= level {
+                rows.push((1, l, if p.normal_rewards.contains(&l) { 2 } else { 1 }));
+            }
+        }
+        for l in levels(&season.key_rewards) {
+            if l <= level {
+                rows.push((2, l, if p.key_rewards.contains(&l) { 2 } else { 1 }));
+            }
+        }
+        if season.bonus_reward_by_level_up
+            && p.special_reward
+            && season.bonus_reward_is_available
+            && max_normal <= level
+        {
+            rows.push((3, open_bonus().unwrap_or(max), 2));
+        } else if p.special_reward && season.bonus_reward_is_available && max_normal <= level {
+            rows.push((3, max, 2));
+        } else if max_normal <= level {
+            rows.push((3, max, i32::from(!p.special_reward)));
+        }
+        rows
+    };
+
+    // `getAvailableRewards`.
+    let mut available = season
+        .normal_rewards
+        .keys()
+        .filter(|l| **l <= level && !p.normal_rewards.contains(l))
+        .count() as i32
+        + season
+            .key_rewards
+            .keys()
+            .filter(|l| **l <= level && !p.key_rewards.contains(l))
+            .count() as i32;
+    if by_level_up && p.special_reward {
+        available += i32::from(open_bonus().is_some());
+    } else if (by_level_up && level >= max_normal)
+        || (season.bonus_reward_is_available && level >= max && !p.bonus_reward && p.special_reward)
+        || (level >= max && !p.bonus_reward)
+    {
+        available += 1;
+    }
+
+    let extra_available = if by_level_up {
+        open_bonus().is_some()
+    } else {
+        season.bonus_reward_is_available && p.special_reward && !p.bonus_reward
+    };
+    // `getPercent`: the exp over the *current* level's row.
+    let percent = if level >= max {
+        100
+    } else {
+        (f64::from(p.exp) / f64::from(season.xp_for(level)?) * 100.0) as i32
+    };
+    Some(server_packets::ex_mission_level_reward_list(
+        &rows,
+        &server_packets::MissionLevelInfo {
+            level,
+            percent,
+            year,
+            month,
+            available,
+            extra_available,
+        },
+    ))
+}
+
+fn send_reward_list(world: &World, oid: i32) {
+    if let Some(p) = reward_list_packet(world, oid) {
+        helpers::send_to_player(world, oid, p);
+    }
+}
+
+/// `RequestMissionRewardList` (0xD0:0x239).
+pub(crate) fn handle_reward_list(world: &mut World, client_id: u32) {
+    if let Some(oid) = world.player_oid(client_id) {
+        send_reward_list(world, oid);
+    }
+}
+
+/// `RequestMissionLevelReceiveReward` (0xD0:0x23A): `level`, `rewardType`
+/// (1 normal, 2 key, 3 special, 4 bonus). Each needs the level reached and
+/// the reward not yet taken; the bonus also needs the special one. A
+/// season paying the bonus per level hands out the lowest open bonus level,
+/// whatever level was asked. Any other type only answers the list.
+pub(crate) fn handle_receive_reward(world: &mut World, client_id: u32, body: &[u8]) {
+    let mut r = PacketReader::new(body);
+    let (Some(level), Some(kind)) = (r.read_i32(), r.read_i32()) else {
+        return;
+    };
+    let Some(oid) = world.player_oid(client_id) else {
+        return;
+    };
+    if daily_missions::has_reward_request(world, oid) {
+        return;
+    }
+    let Some(season) = world.data.mission_level.current().cloned() else {
+        return;
+    };
+    let Some(p) = world
+        .objects
+        .get_component::<MissionLevelProgress>(&oid)
+        .cloned()
+    else {
+        return;
+    };
+    let reached = p.level >= level;
+    let reward = match kind {
+        1 | 2 => {
+            let (map, taken) = if kind == 1 {
+                (&season.normal_rewards, &p.normal_rewards)
+            } else {
+                (&season.key_rewards, &p.key_rewards)
+            };
+            match map.get(&level) {
+                Some(&reward) if !taken.contains(&level) && reached => Some(reward),
+                _ => return,
+            }
+        }
+        3 => match season.special_reward {
+            Some(reward) if !p.special_reward && reached => Some(reward),
+            _ => return,
+        },
+        4 => {
+            let Some(reward) = season.bonus_reward else {
+                return;
+            };
+            if !season.bonus_reward_is_available || !p.special_reward || p.bonus_reward || !reached
+            {
+                return;
+            }
+            if season.bonus_reward_by_level_up
+                && !(season.bonus_level..=season.max_level)
+                    .any(|l| l <= p.level && !p.bonus_rewards.contains(&l))
+            {
+                return;
+            }
+            Some(reward)
+        }
+        _ => None,
+    };
+    let until = world.tick + crate::scheduler::ms_to_ticks(300);
+    world
+        .objects
+        .add_components(&oid, daily_missions::RewardRequest(until));
+    if let Some((item_id, count)) = reward {
+        inventory::give_reward(world, client_id, oid, item_id, count);
+        if let Some(p) = world
+            .objects
+            .get_component_mut::<MissionLevelProgress>(&oid)
+        {
+            match kind {
+                1 => p.normal_rewards.push(level),
+                2 => p.key_rewards.push(level),
+                3 => p.special_reward = true,
+                _ if season.bonus_reward_by_level_up => {
+                    let open = (season.bonus_level..=season.max_level)
+                        .find(|&l| l <= p.level && !p.bonus_rewards.contains(&l));
+                    p.bonus_rewards.extend(open);
+                }
+                _ => p.bonus_reward = true,
+            }
+        }
+        store(world, oid);
+    }
+    send_reward_list(world, oid);
+}
+
+/// `RequestMissionLevelJumpLevel` (0xD0:0x23B): 1000 L-Coins, silently
+/// taken, set the level to 30 (Java's literal, not the season's cap) and
+/// keep the exp. The answer is the daily mission list.
+pub(crate) fn handle_jump_level(world: &mut World, client_id: u32) {
+    if !crate::game_loop::client::flood::gate(
+        world,
+        client_id,
+        crate::config::flood_protector::FloodAction::PlayerAction,
+    ) {
+        return;
+    }
+    let Some(oid) = world.player_oid(client_id) else {
+        return;
+    };
+    if inventory::destroy_item_by_item_id(
+        world,
+        client_id,
+        oid,
+        crate::data::item_data::LCOIN_ID,
+        1000,
+        false,
+    ) {
+        if let Some(p) = world
+            .objects
+            .get_component_mut::<MissionLevelProgress>(&oid)
+        {
+            p.level = 30;
+        }
+        store(world, oid);
+        daily_missions::send_list(world, oid);
+    } else {
+        helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_DO_NOT_HAVE_ENOUGH_L2_COINS_ADD_MORE_L2_COINS_AND_TRY_AGAIN,
+        );
+        helpers::send_action_failed(world, client_id);
     }
 }
 

@@ -8,7 +8,7 @@ use crate::data::daily_mission_data::{
 use crate::data::mission_level::MissionLevelSeason;
 use crate::game_loop::character::{daily_missions, mission_level};
 use crate::model::components::player::{DailyMissions, MissionLevelProgress};
-use crate::network::server_packets::opcodes;
+use crate::network::server_packets::{opcodes, sm_ids};
 
 const PLAYER: i32 = 4001;
 const MOB: i32 = 22_001;
@@ -338,5 +338,172 @@ fn mission_points_stop_at_the_season_cap() {
         Some(
             "CurrentLevel:3;LevelXP:0;ListOfNormalRewards:;ListOfKeyRewards:;SpecialReward:false;BonusReward:false;ListOfBonusRewards:;"
         )
+    );
+}
+
+/// The real 202304 season, the player at `level`.
+fn season_world(level: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, rx) = world(Vec::new());
+    world.data.mission_level =
+        crate::data::mission_level::MissionLevelData::load_from(crate::data::DIST_GAME);
+    world
+        .objects
+        .get_component_mut::<MissionLevelProgress>(&PLAYER)
+        .unwrap()
+        .level = level;
+    for item_id in [3031, 90907, 94271, 94269, 91712, 92035, 97357, 91641] {
+        world
+            .data
+            .item_data
+            .insert_for_test(crate::data::item_data::template::ItemTemplate {
+                item_id,
+                kind: crate::data::item_data::kinds::ItemKind::Etc,
+                is_stackable: true,
+                ..crate::data::item_data::template::ItemTemplate::for_test()
+            });
+    }
+    (world, rx)
+}
+
+/// `ExMissionLevelRewardList`: rows, then level, percent, year, month,
+/// available, extra.
+fn level_list(pkts: &[Vec<u8>]) -> (Vec<(i32, i32, i32)>, [i32; 6]) {
+    let p = pkts
+        .iter()
+        .rev()
+        .find(|p| is_ex(p, opcodes::EX_MISSION_LEVEL_REWARD_LIST))
+        .expect("the mission level list");
+    let int = |at: usize| i32::from_le_bytes(p[3 + at..7 + at].try_into().unwrap());
+    let n = int(0) as usize;
+    let rows = (0..n)
+        .map(|i| (int(4 + i * 12), int(8 + i * 12), int(12 + i * 12)))
+        .collect();
+    let tail = 4 + n * 12;
+    (rows, std::array::from_fn(|i| int(tail + i * 4)))
+}
+
+fn receive(world: &mut World, level: i32, kind: i32) {
+    world.tick += 10;
+    let mut body = level.to_le_bytes().to_vec();
+    body.extend(kind.to_le_bytes());
+    mission_level::handle_receive_reward(world, 1, &body);
+}
+
+#[test]
+fn a_fresh_season_shows_the_placeholder_row() {
+    let (mut world, mut rx) = season_world(0);
+    drain(&mut rx);
+    mission_level::handle_reward_list(&mut world, 1);
+    let (rows, tail) = level_list(&drain(&mut rx));
+    assert_eq!(rows, vec![(3, -1, 0)]);
+    assert_eq!(tail, [0, 0, 2023, 4, 0, 0]);
+}
+
+/// Normal rows, then the key rows in Java's `HashMap` order; level 1's
+/// normal reward is taken once and only once.
+#[test]
+fn the_reward_list_and_a_normal_claim() {
+    let (mut world, mut rx) = season_world(8);
+    world
+        .objects
+        .get_component_mut::<MissionLevelProgress>(&PLAYER)
+        .unwrap()
+        .exp = 22;
+    drain(&mut rx);
+    receive(&mut world, 1, 1);
+    let (rows, tail) = level_list(&drain(&mut rx));
+    assert_eq!(
+        rows,
+        vec![
+            (1, 1, 2),
+            (1, 2, 1),
+            (1, 3, 1),
+            (1, 4, 1),
+            (1, 5, 1),
+            (1, 6, 1),
+            (1, 7, 1),
+            (1, 8, 1),
+            (2, 4, 1),
+            (2, 8, 1),
+        ]
+    );
+    // Level 8, 22 of level 8's 55, nine open.
+    assert_eq!(tail, [8, 40, 2023, 4, 9, 0]);
+    assert_eq!(inventory::count_of(&world, PLAYER, 3031), 100);
+
+    receive(&mut world, 1, 1);
+    assert!(drain(&mut rx).is_empty(), "taken: no answer");
+    // A key level not yet reached.
+    receive(&mut world, 12, 2);
+    assert!(drain(&mut rx).is_empty());
+}
+
+/// At the cap: the special reward, then a bonus per level from the bonus
+/// level on.
+#[test]
+fn the_special_then_the_bonus_at_the_cap() {
+    let (mut world, mut rx) = season_world(30);
+    receive(&mut world, 30, 4);
+    assert!(
+        drain(&mut rx).is_empty(),
+        "the bonus needs the special first"
+    );
+    receive(&mut world, 30, 3);
+    assert_eq!(inventory::count_of(&world, PLAYER, 97357), 1);
+    drain(&mut rx);
+    receive(&mut world, 30, 4);
+    let (rows, tail) = level_list(&drain(&mut rx));
+    assert_eq!(inventory::count_of(&world, PLAYER, 91641), 20);
+    assert_eq!(rows.last(), Some(&(3, 30, 2)));
+    // The key rows walk Java's `HashMap` buckets.
+    let keys: Vec<i32> = rows.iter().filter(|r| r.0 == 2).map(|r| r.1).collect();
+    assert_eq!(keys, vec![16, 4, 20, 8, 24, 12, 28]);
+    assert_eq!(tail[5], 0, "no bonus level left");
+    let p = world
+        .objects
+        .get_component::<MissionLevelProgress>(&PLAYER)
+        .unwrap();
+    assert_eq!(p.bonus_rewards, vec![30]);
+    assert!(!p.bonus_reward);
+}
+
+#[test]
+fn the_level_jump_costs_1000_l_coins() {
+    let (mut world, mut rx) = season_world(3);
+    drain(&mut rx);
+    world.tick += 10;
+    mission_level::handle_jump_level(&mut world, 1);
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::YOU_DO_NOT_HAVE_ENOUGH_L2_COINS_ADD_MORE_L2_COINS_AND_TRY_AGAIN
+    ));
+    world
+        .data
+        .item_data
+        .insert_for_test(crate::data::item_data::template::ItemTemplate {
+            item_id: crate::data::item_data::LCOIN_ID,
+            kind: crate::data::item_data::kinds::ItemKind::Etc,
+            is_stackable: true,
+            ..crate::data::item_data::template::ItemTemplate::for_test()
+        });
+    inventory::add_inventory_item_tracked(
+        &mut world,
+        PLAYER,
+        crate::data::item_data::LCOIN_ID,
+        1000,
+    );
+    world.tick += 10;
+    mission_level::handle_jump_level(&mut world, 1);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<MissionLevelProgress>(&PLAYER)
+            .unwrap()
+            .level,
+        30
+    );
+    assert_eq!(
+        inventory::count_of(&world, PLAYER, crate::data::item_data::LCOIN_ID),
+        0
     );
 }

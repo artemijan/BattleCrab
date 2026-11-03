@@ -96,7 +96,8 @@ pub use command_channel::{
 };
 pub use community_board::{radar_control, show_board, show_board_hide};
 pub use daily_mission::{
-    MissionRow, ex_connected_time_and_gettable_reward, ex_one_day_receive_reward_list,
+    MissionLevelInfo, MissionRow, ex_connected_time_and_gettable_reward,
+    ex_mission_level_reward_list, ex_one_day_receive_reward_list,
 };
 pub use door::{door_status_update, static_object_info, static_object_info_door};
 pub use effect::{

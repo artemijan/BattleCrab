@@ -420,5 +420,6 @@ pub const EX_PET_SKILL_LIST: i16 = 0x274;
 /// The daily mission window.
 pub const EX_ONE_DAY_REWARD_LIST: i16 = 0x1AB;
 pub const EX_ONE_DAY_REWARD_INFO: i16 = 0x1AC;
+pub const EX_MISSION_LEVEL_REWARD_LIST: i16 = 0x2F7;
 pub const EX_RESULT_PET_EXTRACT_SYSTEM: i16 = 0x281;
 pub const EX_ACQUIRE_PET_SKILL_RESULT: i16 = 0x39F;

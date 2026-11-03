@@ -1005,6 +1005,17 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
                 world, client_id, ex_body,
             )
         }
+        exop::EX_MISSION_LEVEL_REWARD_LIST => {
+            crate::game_loop::character::mission_level::handle_reward_list(world, client_id)
+        }
+        exop::EX_MISSION_LEVEL_RECEIVE_REWARD => {
+            crate::game_loop::character::mission_level::handle_receive_reward(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_MISSION_LEVEL_JUMP_LEVEL => {
+            crate::game_loop::character::mission_level::handle_jump_level(world, client_id)
+        }
         exop::EX_TODOLIST => {
             crate::game_loop::character::daily_missions::handle_todo_list(world, client_id, ex_body)
         }

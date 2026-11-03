@@ -1679,6 +1679,21 @@ These are the systems EnterWorld or the client UI assume, in order:
        handlers run on the loaded entries before the enter-world burst
        (Java raises the event before it sends the list), and the level
        handler before the count and list are sent.
+   - Done (E9.5b, 2026-11-03): the mission level window.
+     - `RequestMissionRewardList` → `ExMissionLevelRewardList`: the normal
+       and key rows up to the level, in Java's `HashMap` key order (so the
+       key rows run 16, 4, 20, 8, …), then the special/bonus row, the
+       percent of the *current* level's row, the season's year and month
+       and the claimable counts. Level 0 sends Java's single placeholder
+       row.
+     - `RequestMissionLevelReceiveReward`: normal, key, special and bonus
+       rewards under the shared `RewardRequest` lock; a refused claim gets
+       no answer and no lock. A season paying the bonus per level hands out
+       the lowest open bonus level whatever level was asked; `BonusReward`
+       is dropped when such a season's progress is read.
+     - `RequestMissionLevelJumpLevel`: 1000 L-Coins, taken silently, set
+       the level to Java's literal 30 and keep the exp; the answer is the
+       daily mission list. Short: SM 6800 and `ActionFailed`.
 6. Timed hunting zones.
 7. Limit shop: L-Coin shop and craft.
 8. Collections.

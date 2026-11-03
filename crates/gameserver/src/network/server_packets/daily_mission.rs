@@ -1,5 +1,6 @@
 //! The Essence daily mission window: `serverpackets/dailymission`
-//! (`ExOneDayReceiveRewardList`, `ExConnectedTimeAndGettableReward`).
+//! (`ExOneDayReceiveRewardList`, `ExConnectedTimeAndGettableReward`,
+//! `ExMissionLevelRewardList`).
 
 use super::{ex, opcodes};
 
@@ -46,5 +47,37 @@ pub fn ex_connected_time_and_gettable_reward(available: i32) -> Vec<u8> {
     for _ in 0..10 {
         w.write_i32(0);
     }
+    w.into_bytes()
+}
+
+/// `ExMissionLevelRewardList`'s fields after the reward rows.
+pub struct MissionLevelInfo {
+    pub level: i32,
+    pub percent: i32,
+    pub year: i32,
+    pub month: i32,
+    pub available: i32,
+    pub extra_available: bool,
+}
+
+/// `ExMissionLevelRewardList` (0xFE:0x2F7): the reward rows as
+/// `(type, level, state)`, then the level, the percent towards the next,
+/// the season and the claimable counts.
+pub fn ex_mission_level_reward_list(rows: &[(i32, i32, i32)], info: &MissionLevelInfo) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_MISSION_LEVEL_REWARD_LIST);
+    w.write_i32(rows.len() as i32);
+    for &(kind, level, state) in rows {
+        w.write_i32(kind);
+        w.write_i32(level);
+        w.write_i32(state);
+    }
+    w.write_i32(info.level);
+    w.write_i32(info.percent);
+    w.write_i32(info.year);
+    w.write_i32(info.month);
+    w.write_i32(info.available);
+    w.write_i32(i32::from(info.extra_available));
+    w.write_i32(0); // RemainSeasonTime
+    w.write_u8(0); // AccountLevelJumped
     w.into_bytes()
 }

@@ -187,6 +187,13 @@ fn send_window(world: &World, oid: i32) {
     }
 }
 
+/// `ExOneDayReceiveRewardList(player, true)` on its own.
+pub(crate) fn send_list(world: &World, oid: i32) {
+    if let Some(p) = with_who(world, oid, |who| reward_list_packet(world, who)).flatten() {
+        helpers::send_to_player(world, oid, p);
+    }
+}
+
 /// `PlayerStat.addLevel`: the claimable count, and (after the level-up
 /// burst) the list.
 pub(crate) fn on_level_changed(world: &mut World, oid: i32) {
