@@ -241,4 +241,7 @@ pub struct PlayerSaveData {
     /// (`ChallengePoints` component), replaced as sets.
     pub challenge_points: Vec<(i32, i32)>,
     pub challenge_recharges: Vec<(i32, i32, i32)>,
+    /// `character_potens` `(slot, poten, level, exp, unlock)` rows (Java
+    /// `restoreDyePoten`/`storeDyePoten`).
+    pub henna_potens: Vec<(i32, i32, i32, i32, i32)>,
 }

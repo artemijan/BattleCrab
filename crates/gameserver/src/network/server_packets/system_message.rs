@@ -488,6 +488,7 @@ pub mod sm_ids {
     pub const YOU_DO_NOT_HAVE_ENOUGH_ADENA_TO_REGISTER_THE_ITEM: i16 = 3364;
     pub const YOU_DO_NOT_HAVE_ENOUGH_L2_COINS_ADD_MORE_L2_COINS_AND_TRY_AGAIN: i16 = 6800;
     pub const NOT_ENOUGH_L2_COINS: i16 = 7113;
+    pub const NOT_ENOUGH_MONEY_TO_USE_THE_FUNCTION: i16 = 13052;
     // Skill enchant extraction (E7)
     pub const EXTRACTED_S1_S2_SUCCESSFULLY: i16 = 5111;
     pub const UNABLE_TO_EXTRACT_WHILE_IN_COMBAT_MODE: i16 = 5162;

@@ -1212,6 +1212,21 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
                 );
             }
         }
+        exop::REQUEST_NEW_HENNA_POTEN_SELECT => {
+            crate::game_loop::character::henna::handle_poten_select(world, client_id, ex_body)
+        }
+        exop::REQUEST_NEW_HENNA_POTEN_ENCHANT => {
+            crate::game_loop::character::henna::handle_poten_enchant(world, client_id, ex_body)
+        }
+        exop::EX_REQUEST_NEW_HENNA_ENCHANT_RESET => {
+            crate::game_loop::character::henna::handle_enchant_reset(world, client_id, ex_body)
+        }
+        exop::REQUEST_NEW_HENNA_POTEN_OPENSLOT_PROB_INFO => {
+            crate::game_loop::character::henna::handle_openslot_prob_info(world, client_id, ex_body)
+        }
+        exop::REQUEST_NEW_HENNA_POTEN_OPENSLOT => {
+            crate::game_loop::character::henna::handle_openslot(world, client_id, ex_body)
+        }
         exop::REQUEST_NEW_HENNA_UNEQUIP_INFO => {
             if let Some(id) = cp::combat::read_symbol_id(ex_body) {
                 crate::game_loop::character::henna::handle_new_henna_unequip_info(

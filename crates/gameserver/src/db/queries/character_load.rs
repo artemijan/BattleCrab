@@ -145,6 +145,7 @@ async fn char_data_of(
         let daily_missions = load_daily_missions(db, object_id).await;
         let purge = load_purge(db, object_id).await;
         let (challenge_points, challenge_recharges) = load_challenge_points(db, object_id).await;
+        let henna_potens = load_henna_potens(db, object_id).await;
         let shortcuts_by_index = load_shortcuts(db, object_id).await;
         let macros = load_macros(db, object_id).await;
         let friends = load_friends(db, object_id).await;
@@ -227,6 +228,7 @@ async fn char_data_of(
             purge,
             challenge_points,
             challenge_recharges,
+            henna_potens,
             shortcuts: shortcuts_by_index
                 .get(&active_index)
                 .cloned()
@@ -372,6 +374,30 @@ async fn load_challenge_points(
         .map(|r| (r.group_id, r.option_index, r.count))
         .collect();
     (points, recharges)
+}
+
+/// `restoreDyePoten`'s rows, in slot order.
+async fn load_henna_potens(
+    db: &DatabaseConnection,
+    owner_id: i32,
+) -> Vec<(i32, i32, i32, i32, i32)> {
+    entity::character_potens::Entity::find()
+        .filter(entity::character_potens::Column::CharId.eq(owner_id))
+        .order_by_asc(entity::character_potens::Column::SlotPosition)
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| {
+            (
+                r.slot_position,
+                r.poten_id,
+                r.enchant_level,
+                r.enchant_exp,
+                r.unlock_slot,
+            )
+        })
+        .collect()
 }
 
 async fn load_purge(db: &DatabaseConnection, owner_id: i32) -> Vec<crate::db::PurgeRow> {

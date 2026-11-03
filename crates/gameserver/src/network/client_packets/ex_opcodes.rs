@@ -267,6 +267,16 @@ pub const REQUEST_NEW_HENNA_LIST: u16 = 0x21B;
 pub const REQUEST_NEW_HENNA_EQUIP: u16 = 0x21C;
 pub const REQUEST_NEW_HENNA_UNEQUIP: u16 = 0x21D;
 pub const REQUEST_NEW_HENNA_UNEQUIP_INFO: u16 = 0x255;
+/// The dye potentials: `RequestNewHennaPotenSelect` (`c slot, d potenId`),
+/// `RequestNewHennaPotenEnchant` (`c slot, d costItemId`),
+/// `ExRequestNewHennaEnchantReset` (`d costItemId`),
+/// `RequestNewHennaPotenOpenslotProbInfo` (`d slot`) and
+/// `RequestNewHennaPotenOpenslot` (`d slot, d step, d feeItemId`).
+pub const REQUEST_NEW_HENNA_POTEN_SELECT: u16 = 0x21E;
+pub const REQUEST_NEW_HENNA_POTEN_ENCHANT: u16 = 0x21F;
+pub const EX_REQUEST_NEW_HENNA_ENCHANT_RESET: u16 = 0x283;
+pub const REQUEST_NEW_HENNA_POTEN_OPENSLOT_PROB_INFO: u16 = 0x2BA;
+pub const REQUEST_NEW_HENNA_POTEN_OPENSLOT: u16 = 0x2BB;
 
 /// `RequestBRVersion` (CONNECTED, AUTHENTICATED), empty. Java answers
 /// `ExBRVersion` only with the world exchange on, which this port lacks.

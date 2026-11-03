@@ -733,6 +733,8 @@ pub struct PlayerData {
     pub purge: components::player::PurgePoints,
     /// `enchant_challenge_points` and its recharges.
     pub challenge_points: components::player::ChallengePoints,
+    /// `character_potens`.
+    pub henna_potentials: components::skills::HennaPotentials,
     /// `account_gsdata` (Java `AccountVariables`).
     pub account_variables: components::player::AccountVariables,
     /// `collections` and `collection_favorites` (account-scoped).

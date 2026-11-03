@@ -1,8 +1,8 @@
 //! Henna / dye symbol packets (G16). Ports of `serverpackets/HennaInfo`,
 //! `HennaEquipList`, `HennaRemoveList`, `HennaItemDrawInfo`,
 //! `HennaItemRemoveInfo` and the Essence `newhenna/NewHennaList`,
-//! `NewHennaEquip`, `NewHennaUnequip`. The runtime flow lives in
-//! `game_loop/character/henna.rs`.
+//! `NewHennaEquip`, `NewHennaUnequip` and the `NewHennaPoten*` potential
+//! packets. The runtime flow lives in `game_loop/character/henna.rs`.
 
 use commons::network::PacketWriter;
 
@@ -130,33 +130,125 @@ pub fn henna_item_remove_info(
     w.into_bytes()
 }
 
-/// Port of `newhenna/NewHennaList` — the four-slot panel. The potential
-/// fields (poten id, enchant level/exp, active step, the daily counters and
-/// the reset items) are E9's; until then they are the values Java writes for
-/// a character who never touched them: poten 0, enchant level 1, daily step 1,
-/// daily count 20, reset count 0, no reset items, every slot unlocked.
-pub fn new_henna_list(send_type: u8, dyes: &[Option<i32>], available_slots: i32) -> Vec<u8> {
-    const DAILY_STEP: i16 = 1;
-    const DAILY_COUNT: i16 = 20;
+/// One slot of `NewHennaList`: the worn dye (0 for none) and its potential.
+#[derive(Debug, Clone, Copy)]
+pub struct HennaPotenLine {
+    pub dye_id: i32,
+    pub poten_id: i32,
+    pub enchant_level: i32,
+    pub enchant_exp: i32,
+    pub active_step: i32,
+    pub unlock_slot: i32,
+}
+
+/// `NewHennaList`'s counters: the daily step and count, and the resets
+/// bought today.
+#[derive(Debug, Clone, Copy)]
+pub struct HennaDaily {
+    pub step: i32,
+    pub count: i32,
+    pub resets: i32,
+}
+
+/// Port of `newhenna/NewHennaList` — the four-slot panel. The per-slot
+/// "locked" byte is Java's `i != availableSlots`, set on every slot but the
+/// last available one.
+pub fn new_henna_list(
+    send_type: u8,
+    daily: HennaDaily,
+    reset_items: &[(i32, i64)],
+    slots: &[HennaPotenLine],
+    available_slots: i32,
+) -> Vec<u8> {
     let mut w = ex(opcodes::EX_NEW_HENNA_LIST);
     w.write_u8(send_type);
-    w.write_i16(DAILY_STEP);
-    w.write_i16(DAILY_COUNT);
-    w.write_i16(1); // reset count + 1
+    w.write_i16(daily.step as i16);
+    w.write_i16(daily.count as i16);
+    w.write_i16((daily.resets + 1) as i16);
     w.write_i16(-1); // unlimited resets
-    w.write_i32(0); // reset items
-    w.write_i32(dyes.len() as i32);
-    for (i, dye) in dyes.iter().enumerate() {
-        w.write_i32(dye.unwrap_or(0));
-        w.write_i32(0); // poten id
-        w.write_u8((i as i32 + 1 != available_slots) as u8);
-        w.write_i16(1); // enchant level
-        w.write_i32(0); // enchant exp
-        w.write_i16(0); // active step
-        w.write_i16(DAILY_STEP);
-        w.write_i16(DAILY_COUNT);
-        w.write_i16(1); // unlock slot
+    w.write_i32(reset_items.len() as i32);
+    for &(id, count) in reset_items {
+        w.write_i32(id);
+        w.write_i64(count);
     }
+    w.write_i32(slots.len() as i32);
+    for (i, s) in slots.iter().enumerate() {
+        w.write_i32(s.dye_id);
+        w.write_i32(s.poten_id);
+        w.write_u8((i as i32 + 1 != available_slots) as u8);
+        w.write_i16(s.enchant_level as i16);
+        w.write_i32(s.enchant_exp);
+        w.write_i16(s.active_step as i16);
+        w.write_i16(daily.step as i16);
+        w.write_i16(daily.count as i16);
+        w.write_i16(s.unlock_slot as i16);
+    }
+    w.into_bytes()
+}
+
+/// Port of `newhenna/NewHennaPotenSelect`.
+pub fn new_henna_poten_select(
+    slot: i32,
+    poten_id: i32,
+    active_step: i32,
+    success: bool,
+) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_NEW_HENNA_POTEN_SELECT);
+    w.write_u8(slot as u8);
+    w.write_i32(poten_id);
+    w.write_i16(active_step as i16);
+    w.write_u8(success as u8);
+    w.into_bytes()
+}
+
+/// Port of `newhenna/NewHennaPotenEnchant`; the daily step and count go out
+/// twice, as Java writes them.
+pub fn new_henna_poten_enchant(
+    slot: i32,
+    poten: &HennaPotenLine,
+    daily_step: i32,
+    daily_count: i32,
+    success: bool,
+) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_NEW_HENNA_POTEN_ENCHANT);
+    w.write_u8(slot as u8);
+    w.write_i16(poten.enchant_level as i16);
+    w.write_i32(poten.enchant_exp);
+    w.write_i16(daily_step as i16);
+    w.write_i16(daily_count as i16);
+    w.write_i16(poten.active_step as i16);
+    w.write_u8(success as u8);
+    w.write_i16(daily_step as i16);
+    w.write_i16(daily_count as i16);
+    w.into_bytes()
+}
+
+/// Port of `newhenna/NewHennaPotenEnchantReset`.
+pub fn new_henna_poten_enchant_reset(success: bool) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_NEW_HENNA_POTEN_ENCHANT_RESET);
+    w.write_u8(success as u8);
+    w.into_bytes()
+}
+
+/// Port of `newhenna/NewHennaPotenOpenslot`.
+pub fn new_henna_poten_openslot(success: bool, slot: i32, step: i32, active_step: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_NEW_HENNA_POTEN_OPENSLOT);
+    w.write_i32(success as i32);
+    w.write_i32(slot);
+    w.write_i32(step);
+    w.write_i32(active_step);
+    w.into_bytes()
+}
+
+/// Port of `newhenna/NewHennaPotenOpenslotProbInfo`: Java's fixed answer, a
+/// sure unlock for 10000 adena (with a fee count of 0).
+pub fn new_henna_poten_openslot_prob_info(slot: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_NEW_HENNA_POTEN_OPENSLOT_PROB_INFO);
+    w.write_i32(slot);
+    w.write_i32(10000); // chance
+    w.write_i32(0); // fee size
+    w.write_i32(crate::data::item_data::ADENA_ID);
+    w.write_i64(10000);
     w.into_bytes()
 }
 

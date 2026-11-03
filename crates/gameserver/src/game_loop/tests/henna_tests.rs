@@ -552,3 +552,325 @@ fn an_extra_henna_slot_opens_a_fifth_that_cannot_be_drawn() {
         server_packets::sm_ids::YOU_CANNOT_MAKE_A_PATTERN
     ));
 }
+
+// --- dye potentials ---------------------------------------------------------
+
+mod potentials {
+    use super::*;
+    use crate::model::components::player::{
+        DYE_POTENTIAL_DAILY_COUNT, DYE_POTENTIAL_DAILY_COUNT_ENCHANT_RESET,
+    };
+    use crate::model::components::skills::{HennaPoten, HennaPotentials};
+    use commons::network::PacketReader;
+
+    const PLAYER: i32 = 9851;
+    /// Hidden Power Booster, step 1's fee item.
+    const BOOSTER: i32 = 97147;
+    /// Potential Enchantment Count Reset Ticket - Imprint.
+    const RESET_TICKET: i32 = 101504;
+    const LCOIN: i32 = 91663;
+
+    /// The dist's items, skills and potentials, and an online player holding
+    /// `items`.
+    fn poten_world(items: &[(i32, i64)]) -> (World, UnboundedReceiver<bytes::Bytes>) {
+        let (mut world, ..) = admin_world();
+        world.data.item_data = crate::data::dist::items_owned();
+        world.data.skill_data = crate::data::dist::skills_owned();
+        world.data.henna_potential =
+            crate::data::henna_potential_data::HennaPotentialData::load_from(
+                crate::data::DIST_GAME,
+                &world.data.item_data,
+            );
+        world.id_pool = 0x4100_0000..0x4100_0200;
+        let mut rx = ingame_player_access(&mut world, 1, PLAYER, 0);
+        for &(item_id, count) in items {
+            inventory::add_inventory_item(&mut world, PLAYER, item_id, count).unwrap();
+        }
+        drain(&mut rx);
+        (world, rx)
+    }
+
+    fn poten(world: &World, slot: usize) -> HennaPoten {
+        world
+            .objects
+            .get_component::<HennaPotentials>(&PLAYER)
+            .copied()
+            .unwrap_or_default()
+            .0[slot - 1]
+    }
+
+    fn set_poten(world: &mut World, slot: usize, p: HennaPoten) {
+        let mut all = world
+            .objects
+            .get_component::<HennaPotentials>(&PLAYER)
+            .copied()
+            .unwrap_or_default();
+        all.0[slot - 1] = p;
+        world.objects.add_components(&PLAYER, all);
+    }
+
+    fn count_of(world: &World, item_id: i32) -> i64 {
+        world
+            .objects
+            .get_component::<Inventory>(&PLAYER)
+            .unwrap()
+            .count_of(item_id)
+    }
+
+    fn skill_level(world: &World, id: i32) -> Option<i32> {
+        world
+            .objects
+            .get_component::<SkillBook>(&PLAYER)
+            .unwrap()
+            .0
+            .get(&id)
+            .copied()
+    }
+
+    fn var(world: &World, key: &str) -> Option<i32> {
+        crate::game_loop::helpers::player_var(world, PLAYER, key).and_then(|v| v.parse().ok())
+    }
+
+    fn ex_body(out: &[Vec<u8>], sub: i16) -> &[u8] {
+        &out.iter()
+            .find(|p| is_ex(p, sub))
+            .unwrap_or_else(|| panic!("ex packet {sub:#x}"))[3..]
+    }
+
+    fn select(world: &mut World, slot: u8, poten_id: i32) {
+        let mut b = vec![slot];
+        b.extend(poten_id.to_le_bytes());
+        henna::handle_poten_select(world, 1, &b);
+    }
+
+    fn enchant(world: &mut World, slot: u8, cost_item: i32) {
+        let mut b = vec![slot];
+        b.extend(cost_item.to_le_bytes());
+        henna::handle_poten_enchant(world, 1, &b);
+    }
+
+    fn openslot(world: &mut World, slot: i32, step: i32) {
+        let b: Vec<u8> = [slot, step, ADENA_ID]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        henna::handle_openslot(world, 1, &b);
+    }
+
+    /// `(slot, level, exp, daily step, daily count, active step, success)`
+    /// of `NewHennaPotenEnchant`.
+    fn enchant_reply(out: &[Vec<u8>]) -> (u8, i16, i32, i16, i16, i16, u8) {
+        let mut r = PacketReader::new(ex_body(
+            out,
+            server_packets::opcodes::EX_NEW_HENNA_POTEN_ENCHANT,
+        ));
+        (
+            r.read_u8().unwrap(),
+            r.read_i16().unwrap(),
+            r.read_i32().unwrap(),
+            r.read_i16().unwrap(),
+            r.read_i16().unwrap(),
+            r.read_i16().unwrap(),
+            r.read_u8().unwrap(),
+        )
+    }
+
+    /// A slot takes only its own potentials; its skill waits for a step.
+    /// An enchant that levels the slot grants the skill at the step below
+    /// (the exp is not full), and unlocking a step costs nothing.
+    #[test]
+    fn select_enchant_and_unlock_a_potential() {
+        let (mut world, mut rx) = poten_world(&[(BOOSTER, 3), (ADENA_ID, 100_000)]);
+
+        // Potential 4 is slot 2's.
+        select(&mut world, 1, 4);
+        let out = drain(&mut rx);
+        let b = ex_body(&out, server_packets::opcodes::EX_NEW_HENNA_POTEN_SELECT);
+        assert_eq!(
+            b,
+            [&[1u8][..], &4i32.to_le_bytes(), &0i16.to_le_bytes(), &[0]].concat()
+        );
+        assert_eq!(poten(&world, 1).poten_id, 0);
+
+        select(&mut world, 1, 1);
+        let out = drain(&mut rx);
+        let b = ex_body(&out, server_packets::opcodes::EX_NEW_HENNA_POTEN_SELECT);
+        assert_eq!(b[b.len() - 1], 1, "accepted");
+        assert_eq!(poten(&world, 1).poten_id, 1);
+        assert_eq!(
+            skill_level(&world, 83001),
+            None,
+            "level 1 has no active step"
+        );
+
+        // 19 of level 1's 20 exp; a roll under 60 adds 1.
+        let p1 = poten(&world, 1);
+        set_poten(
+            &mut world,
+            1,
+            HennaPoten {
+                enchant_exp: 19,
+                ..p1
+            },
+        );
+        world.force_roll(0);
+        enchant(&mut world, 1, BOOSTER);
+        let out = drain(&mut rx);
+        assert_eq!(enchant_reply(&out), (1, 2, 0, 1, 19, 1, 1));
+        assert_eq!(skill_level(&world, 83001), Some(1));
+        assert_eq!(
+            (count_of(&world, BOOSTER), count_of(&world, ADENA_ID)),
+            (2, 90_000)
+        );
+        assert_eq!(var(&world, DYE_POTENTIAL_DAILY_COUNT), Some(19));
+        let skill_list = crate::game_loop::helpers::skill_list_packet(&world, PLAYER).unwrap();
+        assert!(out.contains(&skill_list));
+
+        // A fee item the step does not take is refused before anything goes.
+        enchant(&mut world, 1, ADENA_ID);
+        assert!(drain(&mut rx).is_empty());
+
+        // Steps unlock one at a time, for free.
+        openslot(&mut world, 1, 3);
+        let out = drain(&mut rx);
+        let b = ex_body(&out, server_packets::opcodes::EX_NEW_HENNA_POTEN_OPENSLOT);
+        assert_eq!(
+            b,
+            [0, 1, 3, 1]
+                .iter()
+                .flat_map(|v: &i32| v.to_le_bytes())
+                .collect::<Vec<_>>()
+        );
+        assert!(
+            out.iter()
+                .any(|p| p[0] == server_packets::opcodes::ACTION_FAIL)
+        );
+        openslot(&mut world, 1, 2);
+        let out = drain(&mut rx);
+        let b = ex_body(&out, server_packets::opcodes::EX_NEW_HENNA_POTEN_OPENSLOT);
+        assert_eq!(
+            b,
+            [1, 1, 2, 1]
+                .iter()
+                .flat_map(|v: &i32| v.to_le_bytes())
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(poten(&world, 1).unlock_slot, 2);
+        assert_eq!(count_of(&world, ADENA_ID), 90_000);
+    }
+
+    /// At level 30 the exp tops out at 2500 and the step reads full, but the
+    /// skill keeps its level until the next re-apply; past that the window
+    /// answers without charging.
+    #[test]
+    fn the_top_level_caps_the_exp() {
+        let (mut world, mut rx) = poten_world(&[(BOOSTER, 3), (ADENA_ID, 100_000)]);
+        set_poten(
+            &mut world,
+            2,
+            HennaPoten {
+                slot_position: 2,
+                poten_id: 4,
+                enchant_level: 30,
+                enchant_exp: 2499,
+                unlock_slot: 30,
+            },
+        );
+        world.force_roll(999_999); // the last bucket: +5
+        enchant(&mut world, 2, BOOSTER);
+        assert_eq!(enchant_reply(&drain(&mut rx)), (2, 30, 2500, 1, 19, 30, 1));
+        assert_eq!(poten(&world, 2).enchant_exp, 2500);
+        assert_eq!(skill_level(&world, 83004), None, "not re-applied");
+
+        enchant(&mut world, 2, BOOSTER);
+        assert_eq!(enchant_reply(&drain(&mut rx)), (2, 30, 2500, 1, 19, 30, 1));
+        assert_eq!(count_of(&world, BOOSTER), 2, "the full slot costs nothing");
+
+        // The next re-apply lands the full step.
+        select(&mut world, 2, 4);
+        assert_eq!(skill_level(&world, 83004), Some(30));
+    }
+
+    /// An empty count refuses the enchant; a reset item refills it to step 1's
+    /// 20 and counts the reset; the daily reset clears the count, not the
+    /// resets.
+    #[test]
+    fn the_daily_count_and_its_resets() {
+        let (mut world, mut rx) =
+            poten_world(&[(BOOSTER, 1), (ADENA_ID, 100_000), (RESET_TICKET, 1)]);
+        crate::game_loop::helpers::set_player_var_int(
+            &mut world,
+            PLAYER,
+            DYE_POTENTIAL_DAILY_COUNT,
+            0,
+        );
+        enchant(&mut world, 1, BOOSTER);
+        assert!(drain(&mut rx).is_empty());
+        assert_eq!(count_of(&world, BOOSTER), 1);
+
+        let reset = |world: &mut World, id: i32| {
+            henna::handle_enchant_reset(world, 1, &id.to_le_bytes());
+        };
+        reset(&mut world, BOOSTER); // not a reset item
+        assert!(drain(&mut rx).is_empty());
+
+        reset(&mut world, RESET_TICKET);
+        let out = drain(&mut rx);
+        assert_eq!(
+            ex_body(
+                &out,
+                server_packets::opcodes::EX_NEW_HENNA_POTEN_ENCHANT_RESET
+            ),
+            [1]
+        );
+        let list = ex_body(&out, server_packets::opcodes::EX_NEW_HENNA_LIST);
+        let mut r = PacketReader::new(list);
+        assert_eq!(
+            (
+                r.read_u8(),
+                r.read_i16(),
+                r.read_i16(),
+                r.read_i16(),
+                r.read_i16()
+            ),
+            (Some(1), Some(1), Some(20), Some(2), Some(-1)),
+            "send type 1, step 1, 20 tries, reset count + 1"
+        );
+        assert_eq!(r.read_i32(), Some(3), "the three reset items");
+        assert_eq!(count_of(&world, RESET_TICKET), 0);
+        assert_eq!(var(&world, DYE_POTENTIAL_DAILY_COUNT), Some(20));
+        assert_eq!(
+            var(&world, DYE_POTENTIAL_DAILY_COUNT_ENCHANT_RESET),
+            Some(1)
+        );
+
+        reset(&mut world, LCOIN);
+        assert!(has_sm(
+            &drain(&mut rx),
+            server_packets::sm_ids::NOT_ENOUGH_MONEY_TO_USE_THE_FUNCTION
+        ));
+
+        henna::reset_daily_henna_pattern(&mut world);
+        assert_eq!(var(&world, DYE_POTENTIAL_DAILY_COUNT), None);
+        assert_eq!(
+            var(&world, DYE_POTENTIAL_DAILY_COUNT_ENCHANT_RESET),
+            Some(1)
+        );
+    }
+
+    /// `restoreDyePoten` fills the slots from the front with whatever rows
+    /// there are; the rest are numbered by index. Two slots that end up
+    /// sharing a number store as one row, the later — Java's `REPLACE`s.
+    #[test]
+    fn stored_rows_fill_from_the_front() {
+        let p = HennaPotentials::from_rows(&[(3, 9, 4, 7, 2)]);
+        assert_eq!(
+            p.0.map(|s| (s.slot_position, s.poten_id)),
+            [(3, 9), (2, 0), (3, 0), (4, 0)]
+        );
+        assert_eq!(
+            p.rows(),
+            vec![(2, 0, 1, 0, 1), (3, 0, 1, 0, 1), (4, 0, 1, 0, 1)]
+        );
+    }
+}

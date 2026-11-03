@@ -601,6 +601,24 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         .exec(&tx)
         .await?;
     }
+    // `storeDyePoten` `REPLACE`s every numbered slot; the component always
+    // holds all four, so delete+insert writes the same set.
+    entity::character_potens::Entity::delete_many()
+        .filter(entity::character_potens::Column::CharId.eq(char_id))
+        .exec(&tx)
+        .await?;
+    for &(slot_position, poten_id, enchant_level, enchant_exp, unlock_slot) in &s.henna_potens {
+        entity::character_potens::Entity::insert(entity::character_potens::ActiveModel {
+            char_id: Set(char_id),
+            slot_position: Set(slot_position),
+            poten_id: Set(poten_id),
+            enchant_level: Set(enchant_level),
+            enchant_exp: Set(enchant_exp),
+            unlock_slot: Set(unlock_slot),
+        })
+        .exec(&tx)
+        .await?;
+    }
 
     for pet in &s.pets {
         entity::pets::Entity::insert(entity::pets::ActiveModel {

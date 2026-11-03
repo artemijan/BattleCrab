@@ -2151,6 +2151,28 @@ These are the systems EnterWorld or the client UI assume, in order:
        deletes. The component holds every row loaded, so the rows written
        are the same.
 11. Henna potential.
+   - Done (E9.11a, 2026-11-03): the potentials.
+     - `hennaPatternPotential.xml` loads: one fee step (a booster plus
+       10000 adena, 20 tries a day, +1 to +5 exp), three reset items, the
+       exp of levels 1–30, and sixteen potentials, four to a slot.
+     - `character_potens` loads and stores with the character. The
+       potentials are the character's, not the class's.
+     - `NewHennaList` sends the real potentials, daily counters and reset
+       items.
+     - Select, enchant, unlock a step, the unlock's prob info and the
+       daily-count reset are handled. Each slot's potential skill applies
+       at its active step, session only, at login, on a class switch and
+       on every change.
+     - The daily reset clears the daily count.
+     - Java quirks kept:
+       - Unlocking a step is free and always succeeds.
+       - The daily reset never clears the resets bought, so the panel's
+         reset counter only grows.
+       - Stored rows fill the slots from the front, whatever their slot
+         number.
+       - At level 30 the exp tops out and the step reads full, but the
+         skill moves only at the next re-apply.
+   - Next (E9.11b): dye composition and the `enchanthenna` mission hook.
 12. Elemental spirits, including their damage terms.
 13. World exchange.
 14. Resurrection by payment (`Die`'s payment block, `RequestRestartPoint`

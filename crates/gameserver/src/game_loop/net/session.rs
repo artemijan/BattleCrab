@@ -292,6 +292,7 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
                     purge: crate::game_loop::character::subjugation::rows_of(&b.purge),
                     challenge_points,
                     challenge_recharges,
+                    henna_potens: b.henna_potentials.rows(),
                     items: b
                         .inventory
                         .to_rows()

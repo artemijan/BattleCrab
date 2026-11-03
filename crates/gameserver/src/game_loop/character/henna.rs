@@ -10,22 +10,44 @@
 //! or L-Coin. A dye's `<skill>` grants ride along while it is worn, session
 //! only, like armor-set skills. Every dye on this dist is permanent (no
 //! `<duration>`), so the timed-henna scheduler + `HennaDuration` variables
-//! stay out of scope, and the dye potentials are E9's.
+//! stay out of scope.
+//!
+//! The dye potentials (`HennaPoten`, `RequestNewHennaPoten*`) are per
+//! character, not per class: each slot picks one of its four potentials,
+//! whose skill applies at the slot's active step. Enchanting fills exp toward
+//! the next level, paid per try and capped by a daily count that the daily
+//! reset refills and an item can refill early; unlocking a step is free.
+//! Ported as written, quirks included:
+//! - Unlocking a step charges nothing and always succeeds; the client's fee
+//!   item is read and ignored.
+//! - With the dist's one fee step the daily step never moves. With more,
+//!   Java advances the step for the reply only (the setter is commented
+//!   out) and zeroes the count.
+//! - The daily reset refills the count but never clears the resets bought,
+//!   so the reset counter the panel shows only grows.
+//! - At level 30 the exp tops out at the table's 2500, which makes the
+//!   active step the full level — but the skills are re-applied only on a
+//!   level-up, so that last step lands at the next select, unlock or login.
 
 use crate::data::item_data::{ADENA_ID, LCOIN_ID};
 use crate::game_loop::character::inventory::{self, adena};
 use crate::game_loop::helpers::{
-    class_level, player_of, send_action_failed, send_sm_bare_to_client, send_sm_to_client,
-    send_to_client as send,
+    class_level, player_of, player_var_int, send_action_failed, send_sm_bare_to_client,
+    send_sm_to_client, send_to_client as send, send_to_player, set_player_var_int,
+    skill_list_packet, unset_player_var,
 };
 use crate::model::Player;
 use crate::model::components;
-use crate::model::components::skills::{HENNA_SLOT_COUNT, HennaSlots, SkillBook};
+use crate::model::components::player::{
+    DYE_POTENTIAL_DAILY_COUNT, DYE_POTENTIAL_DAILY_COUNT_ENCHANT_RESET, DYE_POTENTIAL_DAILY_STEP,
+};
+use crate::model::components::skills::{HENNA_SLOT_COUNT, HennaPotentials, HennaSlots, SkillBook};
 use crate::model::components::stats::StatModifiers;
 use crate::model::inventory::Inventory;
 use crate::model::stats::Stat;
 use crate::network::server_packets::{self as sp, HENNA_STAT_ORDER, SmParam, StatPreview, sm_ids};
 use crate::world::World;
+use commons::network::PacketReader;
 
 /// `Player.getAvailableHennaSlots`: the `HENNA_SLOTS_AVAILABLE` stat over a
 /// base of 4. Expanded Potential of Dyes (45269) makes it 5, one more than
@@ -99,12 +121,29 @@ pub(crate) fn handle_new_henna_list(world: &mut World, client_id: u32) {
     let Some(oid) = player_of(world, client_id) else {
         return;
     };
+    send_new_henna_list(world, client_id, oid, 0);
+}
+
+/// `NewHennaList(player, sendType)`. The dye column is the slot's own,
+/// unlike `getHenna(slot)` it ignores the available-slot count.
+fn send_new_henna_list(world: &mut World, client_id: u32, oid: i32, send_type: u8) {
     let slots = slots_of(world, oid);
-    send(
-        world,
-        client_id,
-        sp::new_henna_list(0, &slots.0, available_slots(world, oid)),
+    let potentials = potentials_of(world, oid);
+    let max_exp = world.data.henna_potential.max_poten_exp;
+    let lines: Vec<sp::HennaPotenLine> = slots
+        .0
+        .iter()
+        .zip(&potentials.0)
+        .map(|(dye, p)| poten_line(dye.unwrap_or(0), p, max_exp))
+        .collect();
+    let pkt = sp::new_henna_list(
+        send_type,
+        daily_of(world, oid),
+        &world.data.henna_potential.enchant_reset,
+        &lines,
+        available_slots(world, oid),
     );
+    send(world, client_id, pkt);
 }
 
 // --- per-dye previews -----------------------------------------------------
@@ -446,6 +485,9 @@ pub(crate) fn send_henna_info(world: &World, client_id: u32, oid: i32) {
 /// re-fold their stats, and show the panel.
 pub(crate) fn restore_henna(world: &mut World, client_id: u32, oid: i32) {
     refresh_henna_skills(world, oid);
+    // `restoreHenna`'s `restoreDyePoten`: the potentials are the character's,
+    // so only their skills need putting back on the new class's book.
+    apply_dye_poten_skills(world, oid);
     recalc_henna_stats(world, oid);
     send_henna_info(world, client_id, oid);
 }
@@ -592,4 +634,297 @@ pub(crate) fn drop_hennas_the_class_cannot_wear(world: &mut World, oid: i32) -> 
         }
     }
     removed
+}
+
+// --- dye potentials ---------------------------------------------------------
+
+fn potentials_of(world: &World, oid: i32) -> HennaPotentials {
+    world
+        .objects
+        .get_component::<HennaPotentials>(&oid)
+        .copied()
+        .unwrap_or_default()
+}
+
+fn set_potentials(world: &mut World, oid: i32, potentials: HennaPotentials) {
+    world.objects.add_components(&oid, potentials);
+}
+
+/// `getDyePotentialDailyStep`/`Count`/`EnchantReset`.
+fn daily_of(world: &World, oid: i32) -> sp::HennaDaily {
+    sp::HennaDaily {
+        step: player_var_int(world, oid, DYE_POTENTIAL_DAILY_STEP, 1),
+        count: player_var_int(world, oid, DYE_POTENTIAL_DAILY_COUNT, 20),
+        resets: player_var_int(world, oid, DYE_POTENTIAL_DAILY_COUNT_ENCHANT_RESET, 0),
+    }
+}
+
+fn poten_line(
+    dye_id: i32,
+    p: &crate::model::components::skills::HennaPoten,
+    max_exp: i32,
+) -> sp::HennaPotenLine {
+    sp::HennaPotenLine {
+        dye_id,
+        poten_id: p.poten_id,
+        enchant_level: p.enchant_level,
+        enchant_exp: p.enchant_exp,
+        active_step: p.active_step(max_exp),
+        unlock_slot: p.unlock_slot,
+    }
+}
+
+/// `applyDyePotenSkills`: drop every potential skill of every slot, grant
+/// each slot's one where it beats the held level, and send the skill list.
+fn apply_dye_poten_skills(world: &mut World, oid: i32) {
+    let grants = world
+        .data
+        .henna_potential
+        .granted_skills(&world.data.skill_data, &potentials_of(world, oid));
+    let slot_skills: Vec<i32> = (1..=HENNA_SLOT_COUNT as i32)
+        .flat_map(|slot| world.data.henna_potential.skill_ids_by_slot(slot))
+        .collect();
+    let Some(book) = world.objects.get_component_mut::<SkillBook>(&oid) else {
+        return;
+    };
+    for id in slot_skills {
+        book.0.remove(&id);
+    }
+    for (id, level) in grants {
+        if level > book.0.get(&id).copied().unwrap_or(0) {
+            book.0.insert(id, level);
+        }
+    }
+    crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, oid);
+    if let Some(pkt) = skill_list_packet(world, oid) {
+        send_to_player(world, oid, pkt);
+    }
+}
+
+/// `RequestNewHennaPotenSelect` (`c slot, d potenId`): a potential of the
+/// slot's own becomes its choice.
+pub(crate) fn handle_poten_select(world: &mut World, client_id: u32, body: &[u8]) {
+    let mut r = PacketReader::new(body);
+    let (Some(slot), Some(poten_id)) = (r.read_u8().map(|b| b as i8 as i32), r.read_i32()) else {
+        return;
+    };
+    let Some(oid) = player_of(world, client_id) else {
+        return;
+    };
+    if !(1..=HENNA_SLOT_COUNT as i32).contains(&slot) {
+        return;
+    }
+    let mut potentials = potentials_of(world, oid);
+    let max_exp = world.data.henna_potential.max_poten_exp;
+    let fits = world
+        .data
+        .henna_potential
+        .potential(poten_id)
+        .is_some_and(|p| p.slot_id == slot);
+    let p = &mut potentials.0[slot as usize - 1];
+    if !fits {
+        let pkt = sp::new_henna_poten_select(slot, poten_id, p.active_step(max_exp), false);
+        send(world, client_id, pkt);
+        return;
+    }
+    p.poten_id = poten_id;
+    let pkt = sp::new_henna_poten_select(slot, poten_id, p.active_step(max_exp), true);
+    set_potentials(world, oid, potentials);
+    send(world, client_id, pkt);
+    apply_dye_poten_skills(world, oid);
+}
+
+/// `RequestNewHennaPotenEnchant` (`c slot, d costItemId`): one try of the
+/// day's count, paid with one of the step's items plus its adena, for exp
+/// rolled off the step's table.
+pub(crate) fn handle_poten_enchant(world: &mut World, client_id: u32, body: &[u8]) {
+    /// Java's literal top level, beside the table's own maximum.
+    const TOP_LEVEL: i32 = 30;
+    let mut r = PacketReader::new(body);
+    let (Some(slot), Some(cost_item_id)) = (r.read_u8().map(|b| b as i8 as i32), r.read_i32())
+    else {
+        return;
+    };
+    let Some(oid) = player_of(world, client_id) else {
+        return;
+    };
+    if !(1..=HENNA_SLOT_COUNT as i32).contains(&slot) {
+        return;
+    }
+    let sp::HennaDaily {
+        step: mut daily_step,
+        count: mut daily_count,
+        ..
+    } = daily_of(world, oid);
+    let mut potentials = potentials_of(world, oid);
+    let max_exp = world.data.henna_potential.max_poten_exp;
+    let p = potentials.0[slot as usize - 1];
+    let full_exp = world.data.henna_potential.exp_for_level(p.enchant_level);
+    if p.enchant_exp >= full_exp && p.enchant_level == TOP_LEVEL {
+        let line = poten_line(0, &p, max_exp);
+        let pkt = sp::new_henna_poten_enchant(slot, &line, daily_step, daily_count, true);
+        send(world, client_id, pkt);
+        return;
+    }
+    let Some(fee) = world.data.henna_potential.fee(daily_step).cloned() else {
+        return;
+    };
+    if daily_count <= 0 {
+        return;
+    }
+    let Some(&(item_id, count)) = fee.items.iter().find(|(id, _)| *id == cost_item_id) else {
+        return;
+    };
+    if !inventory::destroy_item_by_item_id(world, client_id, oid, item_id, count, true) {
+        return;
+    }
+    if fee.adena_fee > 0
+        && !inventory::destroy_item_by_item_id(world, client_id, oid, ADENA_ID, fee.adena_fee, true)
+    {
+        return;
+    }
+    daily_count -= 1;
+    if daily_count <= 0 && daily_step != world.data.henna_potential.max_poten_enchant_step() {
+        daily_step += 1;
+        if world.data.henna_potential.fee(daily_step).is_some() {
+            daily_count = 0;
+        }
+    }
+    set_player_var_int(world, oid, DYE_POTENTIAL_DAILY_COUNT, daily_count);
+
+    let random = world.roll_f64() * 100.0;
+    let mut total = 0.0;
+    for (&increase, &chance) in &fee.enchant_exp {
+        total += chance;
+        if random > total {
+            continue;
+        }
+        let p = &mut potentials.0[slot as usize - 1];
+        let mut new_exp = p.enchant_exp + increase;
+        let needed = world.data.henna_potential.exp_for_level(p.enchant_level);
+        let mut leveled = false;
+        if new_exp >= needed && p.enchant_level < TOP_LEVEL {
+            new_exp -= needed;
+            if p.enchant_level < world.data.henna_potential.max_poten_level {
+                p.enchant_level += 1;
+                leveled = true;
+            }
+        }
+        if leveled {
+            // Java applies the skills between the level and the exp writes,
+            // so the old exp decides the active step.
+            set_potentials(world, oid, potentials);
+            apply_dye_poten_skills(world, oid);
+        }
+        let p = &mut potentials.0[slot as usize - 1];
+        p.enchant_exp = new_exp.min(max_exp);
+        p.slot_position = slot;
+        let line = poten_line(0, p, max_exp);
+        set_potentials(world, oid, potentials);
+        let pkt = sp::new_henna_poten_enchant(slot, &line, daily_step, daily_count, true);
+        send(world, client_id, pkt);
+        return;
+    }
+}
+
+/// `ExRequestNewHennaEnchantReset` (`d costItemId`): one of the reset items
+/// refills the daily count to step 1's.
+pub(crate) fn handle_enchant_reset(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(reset_item_id) = PacketReader::new(body).read_i32() else {
+        return;
+    };
+    let Some(oid) = player_of(world, client_id) else {
+        return;
+    };
+    let resets = daily_of(world, oid).resets;
+    let Some(&(item_id, count)) = world
+        .data
+        .henna_potential
+        .enchant_reset
+        .iter()
+        .find(|(id, _)| *id == reset_item_id)
+    else {
+        return;
+    };
+    if !inventory::destroy_item_by_item_id(world, client_id, oid, item_id, count, true) {
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::NOT_ENOUGH_MONEY_TO_USE_THE_FUNCTION,
+        );
+        return;
+    }
+    // Java reads step 1's fee unchecked; the dist always has it.
+    let daily_count = world
+        .data
+        .henna_potential
+        .fee(1)
+        .map_or(0, |f| f.daily_count);
+    set_player_var_int(world, oid, DYE_POTENTIAL_DAILY_COUNT, daily_count);
+    set_player_var_int(
+        world,
+        oid,
+        DYE_POTENTIAL_DAILY_COUNT_ENCHANT_RESET,
+        resets + 1,
+    );
+    send(world, client_id, sp::new_henna_poten_enchant_reset(true));
+    send_new_henna_list(world, client_id, oid, 1);
+}
+
+/// `RequestNewHennaPotenOpenslotProbInfo` (`d slot`).
+pub(crate) fn handle_openslot_prob_info(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(slot) = PacketReader::new(body).read_i32() else {
+        return;
+    };
+    if player_of(world, client_id).is_none() {
+        return;
+    }
+    send(
+        world,
+        client_id,
+        sp::new_henna_poten_openslot_prob_info(slot),
+    );
+}
+
+/// `RequestNewHennaPotenOpenslot` (`d slot, d step, d feeItemId`): the next
+/// step (1–30) unlocks, free of charge; any other is refused.
+pub(crate) fn handle_openslot(world: &mut World, client_id: u32, body: &[u8]) {
+    let mut r = PacketReader::new(body);
+    let (Some(slot), Some(step)) = (r.read_i32(), r.read_i32()) else {
+        return;
+    };
+    let Some(oid) = player_of(world, client_id) else {
+        return;
+    };
+    // Java indexes the array unchecked; a bad slot throws.
+    if !(1..=HENNA_SLOT_COUNT as i32).contains(&slot) || !(1..31).contains(&step) {
+        return;
+    }
+    let mut potentials = potentials_of(world, oid);
+    let max_exp = world.data.henna_potential.max_poten_exp;
+    let p = &mut potentials.0[slot as usize - 1];
+    if p.unlock_slot + 1 != step {
+        send_action_failed(world, client_id);
+        let pkt = sp::new_henna_poten_openslot(false, slot, step, p.active_step(max_exp));
+        send(world, client_id, pkt);
+        return;
+    }
+    p.unlock_slot = step;
+    let pkt = sp::new_henna_poten_openslot(true, slot, step, p.active_step(max_exp));
+    set_potentials(world, oid, potentials);
+    send(world, client_id, pkt);
+    apply_dye_poten_skills(world, oid);
+}
+
+/// `DailyResetManager.resetDailyHennaPattern`: the daily count's variable
+/// goes for every character, so the next read is step 1's default again.
+pub(crate) fn reset_daily_henna_pattern(world: &mut World) {
+    let _ = world.db.send(crate::db::DbCommand::DeleteCharVarForAll {
+        var: DYE_POTENTIAL_DAILY_COUNT.to_string(),
+    });
+    let online: Vec<i32> = world.in_game_player_oids().collect();
+    for oid in online {
+        unset_player_var(world, oid, DYE_POTENTIAL_DAILY_COUNT);
+    }
+    tracing::info!("Daily Henna Count have been reset.");
 }

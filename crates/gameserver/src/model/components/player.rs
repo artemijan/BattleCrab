@@ -278,6 +278,13 @@ pub const HONOR_COINS: &str = "HONOR_COINS";
 /// (1 when unset).
 pub const PURGE_LAST_CATEGORY: &str = "PURGE_LAST_CATEGORY";
 
+/// `PlayerVariables.DYE_POTENTIAL_DAILY_STEP` / `_COUNT` /
+/// `_COUNT_ENCHANT_RESET`: the dye potential enchant's fee step (1 when
+/// unset), the tries left today (20 when unset) and the resets bought.
+pub const DYE_POTENTIAL_DAILY_STEP: &str = "DYE_POTENTIAL_DAILY_STEP";
+pub const DYE_POTENTIAL_DAILY_COUNT: &str = "DYE_POTENTIAL_DAILY_COUNT";
+pub const DYE_POTENTIAL_DAILY_COUNT_ENCHANT_RESET: &str = "DYE_POTENTIAL_DAILY_COUNT_ENCHANT_RESET";
+
 /// `PlayerVariables.ELIXIRS_AVAILABLE`: elixirs drunk, each one a stat point
 /// on top of the level ones (UserInfo STAT_POINTS and ELIXIR_USED).
 pub const ELIXIRS_AVAILABLE: &str = "ELIXIRS_AVAILABLE";

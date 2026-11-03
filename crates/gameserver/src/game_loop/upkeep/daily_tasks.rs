@@ -84,6 +84,7 @@ pub(crate) fn run_reset(world: &mut World, weekly: bool, monthly: bool) {
     crate::game_loop::clans::reward::reset_clan_bonus(world);
     crate::game_loop::clans::pledge_donation::reset_weekly_contributions(world);
     crate::game_loop::clans::pledge_donation::reset_donation_points(world);
+    crate::game_loop::character::henna::reset_daily_henna_pattern(world);
     crate::game_loop::space::timed_hunting::reset(world, false);
     crate::game_loop::character::daily_missions::reset(world);
     crate::game_loop::commerce::limit_shop::reset(

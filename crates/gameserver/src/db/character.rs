@@ -159,6 +159,9 @@ pub struct CharData {
     /// (Java `restoreChallengePoints`).
     pub challenge_points: Vec<(i32, i32)>,
     pub challenge_recharges: Vec<(i32, i32, i32)>,
+    /// `character_potens` `(slot, poten, level, exp, unlock)` rows (Java
+    /// `restoreDyePoten`/`storeDyePoten`).
+    pub henna_potens: Vec<(i32, i32, i32, i32, i32)>,
     /// `character_shortcuts` rows (class_index 0).
     pub shortcuts: Vec<crate::model::shortcut::Shortcut>,
     /// `character_macroses` rows, commands already decoded.

@@ -110,7 +110,7 @@ pub const HENNA_SLOT_COUNT: usize = 4;
 /// transaction. The dyes' base-stat bonuses are folded into
 /// [`super::stats::BaseStats`] (recomputed on add/remove); this component
 /// holds only the slot assignments. Player-only. The potential half of a
-/// `HennaPoten` (E9) is not ported.
+/// `HennaPoten` is [`HennaPotentials`].
 #[derive(Component, Debug, Clone, Default)]
 pub struct HennaSlots(pub [Option<i32>; HENNA_SLOT_COUNT]);
 
@@ -123,6 +123,104 @@ impl HennaSlots {
     /// The worn dye ids in slot order.
     pub fn dye_ids(&self) -> impl Iterator<Item = i32> + '_ {
         self.0.iter().filter_map(|s| *s)
+    }
+}
+
+/// The potential half of Java's `HennaPoten`: one per slot, per character
+/// (not per class), stored in `character_potens`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HennaPoten {
+    /// 0 for a slot Java never numbered (see [`HennaPotentials::from_rows`]).
+    pub slot_position: i32,
+    pub poten_id: i32,
+    pub enchant_level: i32,
+    /// Capped at the table's top exp when written (Java caps it in the
+    /// getter, which every reader calls first).
+    pub enchant_exp: i32,
+    pub unlock_slot: i32,
+}
+
+impl Default for HennaPoten {
+    fn default() -> Self {
+        Self {
+            slot_position: 0,
+            poten_id: 0,
+            enchant_level: 1,
+            enchant_exp: 0,
+            unlock_slot: 1,
+        }
+    }
+}
+
+impl HennaPoten {
+    /// `getActiveStep`: the level whose skill applies — the current one once
+    /// the exp is full, the one below it until then, never past the unlocked
+    /// step.
+    pub fn active_step(&self, max_exp: i32) -> i32 {
+        if self.enchant_exp == max_exp {
+            self.enchant_level.min(self.unlock_slot)
+        } else {
+            (self.enchant_level - 1).min(self.unlock_slot)
+        }
+    }
+}
+
+/// Java `Player._hennaPoten`'s potentials.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HennaPotentials(pub [HennaPoten; HENNA_SLOT_COUNT]);
+
+impl Default for HennaPotentials {
+    fn default() -> Self {
+        Self::from_rows(&[])
+    }
+}
+
+impl HennaPotentials {
+    /// `restoreDyePoten`: the rows, in slot order, fill the array from the
+    /// front whatever their `slot_position` (one stored row for slot 3 lands
+    /// in slot 1); the rest are fresh, numbered by their index.
+    pub fn from_rows(rows: &[(i32, i32, i32, i32, i32)]) -> Self {
+        let mut rows = rows.to_vec();
+        rows.sort_unstable_by_key(|r| r.0);
+        let mut out = [HennaPoten::default(); HENNA_SLOT_COUNT];
+        for (i, p) in out.iter_mut().enumerate() {
+            *p = match rows.get(i) {
+                Some(&(slot_position, poten_id, enchant_level, enchant_exp, unlock_slot)) => {
+                    HennaPoten {
+                        slot_position,
+                        poten_id,
+                        enchant_level,
+                        enchant_exp,
+                        unlock_slot,
+                    }
+                }
+                None => HennaPoten {
+                    slot_position: i as i32 + 1,
+                    ..Default::default()
+                },
+            };
+        }
+        Self(out)
+    }
+
+    /// `storeDyePoten`: a row per numbered slot. Two slots sharing a
+    /// number (the gap case of [`Self::from_rows`]) keep the later one, as
+    /// Java's successive `REPLACE`s do.
+    pub fn rows(&self) -> Vec<(i32, i32, i32, i32, i32)> {
+        let mut by_slot = std::collections::BTreeMap::new();
+        for p in self.0.iter().filter(|p| p.slot_position > 0) {
+            by_slot.insert(
+                p.slot_position,
+                (
+                    p.slot_position,
+                    p.poten_id,
+                    p.enchant_level,
+                    p.enchant_exp,
+                    p.unlock_slot,
+                ),
+            );
+        }
+        by_slot.into_values().collect()
     }
 }
 

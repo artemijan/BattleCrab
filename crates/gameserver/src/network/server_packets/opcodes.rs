@@ -370,6 +370,16 @@ pub const EX_NEW_HENNA_LIST: i16 = 0x2D9;
 pub const EX_NEW_HENNA_EQUIP: i16 = 0x2DA;
 /// `NewHennaUnequip` — the remove result for one slot.
 pub const EX_NEW_HENNA_UNEQUIP: i16 = 0x2DB;
+/// `NewHennaPotenSelect` — the potential chosen for a slot.
+pub const EX_NEW_HENNA_POTEN_SELECT: i16 = 0x2DC;
+/// `NewHennaPotenEnchant` — a potential enchant's result.
+pub const EX_NEW_HENNA_POTEN_ENCHANT: i16 = 0x2DD;
+/// `NewHennaPotenEnchantReset` — the daily count refilled.
+pub const EX_NEW_HENNA_POTEN_ENCHANT_RESET: i16 = 0x355;
+/// `NewHennaPotenOpenslotProbInfo` — the next step's unlock chance and fee.
+pub const EX_NEW_HENNA_POTEN_OPENSLOT_PROB_INFO: i16 = 0x39D;
+/// `NewHennaPotenOpenslot` — a step unlock's result.
+pub const EX_NEW_HENNA_POTEN_OPENSLOT: i16 = 0x39E;
 
 /// `ExClassChangeSetAlarm` — lights the HUD's class-change button.
 pub const EX_CLASS_CHANGE_SET_ALARM: i16 = 0x20B;

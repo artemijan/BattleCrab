@@ -149,6 +149,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
                     !world.data.transforms.is_transform_skill(**id)
                         && !world.data.armor_sets.is_armor_set_skill(**id)
                         && !world.data.hennas.is_henna_skill(**id)
+                        && !world.data.henna_potential.is_potential_skill(**id)
                 })
                 // The GM convenience kits are the same shape: granted at
                 // enter-world with Java's `addSkill(skill, false)`, so they
@@ -259,6 +260,11 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         .get_component::<crate::model::components::player::ChallengePoints>(&object_id)
         .map(crate::game_loop::items::enchant::challenge_rows)
         .unwrap_or_default();
+    let henna_potens = world
+        .objects
+        .get_component::<crate::model::components::skills::HennaPotentials>(&object_id)
+        .map(|p| p.rows())
+        .unwrap_or_default();
 
     // `PlayerVariables.storeMe` — the whole map, flushed with the character.
     let variables = world
@@ -290,6 +296,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
             !world.data.transforms.is_transform_skill(id)
                 && !world.data.armor_sets.is_armor_set_skill(id)
                 && !world.data.hennas.is_henna_skill(id)
+                && !world.data.henna_potential.is_potential_skill(id)
         });
     }
     // The banked maps are a **login-time** snapshot, refreshed only when a
@@ -327,6 +334,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         purge,
         challenge_points,
         challenge_recharges,
+        henna_potens,
         items,
         skills,
         skills_by_index,

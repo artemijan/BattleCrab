@@ -170,6 +170,7 @@ impl PlayerData {
                 self.collections,
                 self.purge,
                 self.challenge_points,
+                self.henna_potentials,
             ),
         );
         world.index_player(object_id, region);
@@ -443,6 +444,7 @@ impl Player {
                     !data.transforms.is_transform_skill(id)
                         && !data.armor_sets.is_armor_set_skill(id)
                         && !data.hennas.is_henna_skill(id)
+                        && !data.henna_potential.is_potential_skill(id)
                 })
                 .map(|&(id, lvl, _)| (id, lvl))
                 .collect(),
@@ -470,6 +472,17 @@ impl Player {
         // Java `restoreHenna`: every worn dye's skills, granted, never stored.
         for (id, level) in data.hennas.granted_skills(&henna_slots) {
             skills.0.insert(id, level);
+        }
+        // Java `restoreDyePoten`'s `applyDyePotenSkills`: each slot's
+        // potential at its active step, granted, never stored.
+        let potentials = components::skills::HennaPotentials::from_rows(&c.henna_potens);
+        for (id, level) in data
+            .henna_potential
+            .granted_skills(&data.skill_data, &potentials)
+        {
+            if level > skills.0.get(&id).copied().unwrap_or(0) {
+                skills.0.insert(id, level);
+            }
         }
         // Java `Player.restore`: `player.setNoble(rset.getInt("nobless") == 1)`,
         // whose `setNoble(true)` grants the noble tree with
@@ -653,6 +666,7 @@ impl Player {
                     .collect(),
                 ..Default::default()
             },
+            henna_potentials: components::skills::HennaPotentials::from_rows(&c.henna_potens),
             pet_inventory,
             shortcuts: Shortcuts::from_list(shortcuts),
             macros: Macros::from_list(c.macros.clone()),
