@@ -410,6 +410,8 @@ pub(crate) fn calc_counter_attack(
             physical: skill.magic_type == 0,
             cast_range: skill.cast_range,
             skill_id: skill.id,
+            skill_level: skill.level,
+            skill_sub_level: skill.sub_level,
             ..crate::game_loop::combat::DamageHit::SKILL
         },
     );
@@ -442,6 +444,9 @@ pub(crate) struct SkillHit {
     /// The skill driving this hit, surfaced to quest `onAttack` handlers so they
     /// can distinguish a skill from a melee swing (Java's `onAttack(..., Skill)`).
     pub skill_id: i32,
+    /// The skill's level and enchant sub-level, for the Damage Meter's rows.
+    pub skill_level: i32,
+    pub skill_sub_level: i32,
     /// The skill's cast range — `reduceCurrentHp` zeroes a hit on a player the
     /// caster cannot see when it is positive.
     pub cast_range: i32,
@@ -466,6 +471,8 @@ pub(crate) fn apply_skill_damage(
         over_hit,
         is_dot,
         skill_id,
+        skill_level,
+        skill_sub_level,
         cast_range,
     } = hit;
     record_overhit(world, caster_oid, target_oid, damage, over_hit);
@@ -501,6 +508,8 @@ pub(crate) fn apply_skill_damage(
                     reflect: true,
                     cast_range,
                     skill_id,
+                    skill_level,
+                    skill_sub_level,
                 },
             );
             return;
@@ -527,6 +536,8 @@ pub(crate) fn apply_skill_damage(
                 reflect: false,
                 cast_range,
                 skill_id,
+                skill_level,
+                skill_sub_level,
             },
         );
         return;
@@ -545,6 +556,7 @@ pub(crate) fn apply_skill_damage(
     // rides on the world for the duration of the hit so quest `onAttack` can
     // read it (Java threads `Skill` straight into the notification).
     world.quest_attack_skill = Some(skill_id);
+    world.attack_skill_level = (skill_level, skill_sub_level);
     crate::game_loop::combat::apply_attack_damage(
         world,
         caster_oid,
@@ -557,6 +569,7 @@ pub(crate) fn apply_skill_damage(
         cast_range,
     );
     world.quest_attack_skill = None;
+    world.attack_skill_level = (0, 0);
 }
 
 /// Land a buff on an NPC: store it (a re-cast of the same skill replaces the
@@ -1025,6 +1038,8 @@ pub(crate) fn physical_attack(
                 crit,
                 over_hit: skill.over_hit,
                 skill_id: skill.id,
+                skill_level: skill.level,
+                skill_sub_level: skill.sub_level,
                 cast_range: skill.cast_range,
                 ..Default::default()
             },

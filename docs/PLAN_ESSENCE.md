@@ -2796,6 +2796,35 @@ order:
        clone from the leader's live `Player` object; here it is drawn from
        the leader while online and from a snapshot taken at the spawn
        otherwise.
+2. Damage meter (`DamageMeterManager`, on in this dist's
+   `Custom/ClientUiFeatures.ini`).
+   - Done (E11.2, 2026-11-03): `game_loop/upkeep/damage_meter.rs`, state
+     in `model/damage_meter.rs`, packets in
+     `server_packets/damage_meter.rs`.
+     - `ClientUiFeaturesConfig`: `ClientUiFeatureFlags` and
+       `DamageMeterStopDelay`. `EnterWorld` sends `ExUiFeatures` after
+       `ExEnterWorld` when the flags are not 0.
+     - `EX_DPSVR` (`RequestEx2Packet`): the version-2 subscribe (sub-opcode
+       0x11, ten bytes). It is also the heartbeat, the reset and the close.
+       Other EX2 requests are dropped, as in Java.
+     - Each player's meter holds 8 roster slots (the viewer and their
+       party, each with a pet and a servitor source), the live fight, the
+       last 8 closed fights and the overall total. A fight closes after 5
+       quiet seconds; a minute without a heartbeat closes the meter; data
+       clears 30 minutes after the last fight; a logout drops it all.
+     - `onDamage` runs after the attacker's damage message in
+       `apply_physical_damage` and in the door path, for a playable
+       attacker. It feeds every recording meter in the owner's party.
+     - Rows are keyed by display id, level and sub-level. `DamageHit` and
+       `SkillHit` now carry the skill's level and sub-level, and the
+       skill-damage path passes them beside `quest_attack_skill`.
+     - `ExDamageMeter` (0xFE:0x114 sub 0x0F, version 2) is
+       `MeterData.write` byte for byte: roster, segments, totals (merged
+       pets on option 1), the tooltip's 9 rows and the detail's 25.
+     - Not kept: Java's push task runs from the manager's start; here it
+       starts with the first subscribe, before which it has nothing to do.
+       Java's rows and target totals sit in hash maps; here they keep
+       first-hit order, so equal damages sort the same way every time.
 
 ### E12 — Quests and content (open-ended)
 - **Quests:** the remaining ~300 quests on the E9 `NewQuestData` engine.

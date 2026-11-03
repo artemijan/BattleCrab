@@ -560,6 +560,7 @@ fn reflect_magic_turns_a_magic_skill_back_on_its_caster() {
         is_dot: false,
         skill_id,
         cast_range: 600,
+        ..Default::default()
     };
     let wind_strike = dist::skills().get(1177, 1).unwrap().magic_type;
     assert_eq!(wind_strike, 1);

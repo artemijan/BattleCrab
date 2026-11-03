@@ -12,6 +12,7 @@ pub mod class_names;
 pub mod command_channel;
 pub mod components;
 pub mod cursed_weapon;
+pub mod damage_meter;
 pub mod door;
 pub mod enchant_bonus;
 pub mod event;

@@ -42,6 +42,11 @@ pub(crate) struct DamageHit {
     pub cast_range: i32,
     /// The skill's id (0 with no skill), for the `ExDamagePopUp` icon.
     pub skill_id: i32,
+    /// The skill's level and enchant sub-level (0 with no skill): the Damage
+    /// Meter keys its rows by `(displayId, displayLevel, subLevel)`. No skill
+    /// in this datapack sets `displayLevel`, so it is the level.
+    pub skill_level: i32,
+    pub skill_sub_level: i32,
 }
 
 impl DamageHit {
@@ -56,6 +61,8 @@ impl DamageHit {
         reflect: false,
         cast_range: 0,
         skill_id: 0,
+        skill_level: 0,
+        skill_sub_level: 0,
     };
 }
 
@@ -193,6 +200,8 @@ pub(crate) fn apply_attack_damage(
         cast_range,
         // `apply_skill_damage` sets the hit's skill around this call.
         skill_id: world.quest_attack_skill.unwrap_or(0),
+        skill_level: world.attack_skill_level.0,
+        skill_sub_level: world.attack_skill_level.1,
     };
     absorb_damage_to_hp(world, attacker, target, damage, is_dot, skill_magic);
     absorb_damage_to_mp(world, attacker, target, damage, is_dot, skill_magic);
@@ -492,6 +501,9 @@ pub(crate) fn apply_physical_damage(
     };
     if let Some((amount, spirit)) = landed {
         super::send_damage_message(world, attacker, target, amount as i32, hit, spirit);
+        if helpers::is_playable(world, attacker) {
+            crate::game_loop::upkeep::damage_meter::on_damage(world, attacker, target, amount, hit);
+        }
         elemental_spirits::on_monster_hit(world, target, attacker);
     }
 }

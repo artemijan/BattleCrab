@@ -47,7 +47,8 @@ pub use character::CharacterConfig;
 pub use chat_filter::ChatFilterConfig;
 pub use community_board::CommunityBoardConfig;
 pub use custom_misc::{
-    AllowedRacesConfig, BankingConfig, BossAnnouncementsConfig, CustomMailConfig, CustomMiscConfig,
+    AllowedRacesConfig, BankingConfig, BossAnnouncementsConfig, ClientUiFeaturesConfig,
+    CustomMailConfig, CustomMiscConfig,
 };
 pub use custom_pvp::{CustomNpcConfig, PvpRewardConfig, PvpTitleColorConfig, RandomSpawnsConfig};
 pub use dualbox::DualboxConfig;
@@ -136,6 +137,8 @@ pub struct CombatConfig {
     pub auto_potions: AutoPotionsConfig,
     /// `Custom/CustomMailManager.ini` — the inbound mail table poll.
     pub custom_mail: CustomMailConfig,
+    /// `Custom/ClientUiFeatures.ini` — the Damage Meter window.
+    pub client_ui: ClientUiFeaturesConfig,
     /// `General.ini`'s auto-play block — the auto-hunt loops.
     pub auto_play: AutoPlayConfig,
     /// `WorldExchange.ini` — the world exchange market.
@@ -193,6 +196,7 @@ pub struct Config {
     pub sell_buffs: SellBuffsConfig,
     pub auto_potions: AutoPotionsConfig,
     pub custom_mail: CustomMailConfig,
+    pub client_ui: ClientUiFeaturesConfig,
     pub auto_play: AutoPlayConfig,
     pub world_exchange: WorldExchangeConfig,
     pub resurrect_by_payment: ResurrectByPaymentConfig,
@@ -289,6 +293,7 @@ impl Config {
         let sell_buffs = SellBuffsConfig::load_from(root);
         let auto_potions = AutoPotionsConfig::load_from(root);
         let custom_mail = CustomMailConfig::load_from(root);
+        let client_ui = ClientUiFeaturesConfig::load_from(root);
         let auto_play = AutoPlayConfig::load_from(root);
         let world_exchange = WorldExchangeConfig::load_from(root);
         let resurrect_by_payment = ResurrectByPaymentConfig::load_from(root);
@@ -332,6 +337,7 @@ impl Config {
             sell_buffs,
             auto_potions,
             custom_mail,
+            client_ui,
             auto_play,
             world_exchange,
             resurrect_by_payment,
@@ -387,6 +393,7 @@ impl Config {
             sell_buffs: self.sell_buffs.clone(),
             auto_potions: self.auto_potions.clone(),
             custom_mail: self.custom_mail.clone(),
+            client_ui: self.client_ui.clone(),
             auto_play: self.auto_play.clone(),
             world_exchange: self.world_exchange.clone(),
             resurrect_by_payment: self.resurrect_by_payment.clone(),

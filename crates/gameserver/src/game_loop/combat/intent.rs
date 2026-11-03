@@ -394,6 +394,15 @@ pub(crate) fn apply_door_damage(
         );
     }
     super::send_damage_message(world, attacker_oid, door_oid, damage, hit, spirit);
+    if helpers::is_playable(world, attacker_oid) {
+        crate::game_loop::upkeep::damage_meter::on_damage(
+            world,
+            attacker_oid,
+            door_oid,
+            f64::from(damage),
+            hit,
+        );
+    }
 }
 
 /// Per-tick player combat system: drive every attack/cast intent one step.

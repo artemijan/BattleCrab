@@ -21,6 +21,7 @@ mod combat;
 mod command_channel;
 mod community_board;
 mod daily_mission;
+mod damage_meter;
 mod door;
 mod effect;
 mod elemental_spirit;
@@ -124,6 +125,9 @@ pub use community_board::{radar_control, show_board, show_board_hide};
 pub use daily_mission::{
     MissionLevelInfo, MissionRow, ex_connected_time_and_gettable_reward,
     ex_mission_level_reward_list, ex_one_day_receive_reward_list,
+};
+pub use damage_meter::{
+    UI_FEATURE_DAMAGE_METER, ex_damage_meter, ex_damage_meter_disabled, ex_ui_features,
 };
 pub use door::{door_status_update, static_object_info, static_object_info_door};
 pub use effect::{

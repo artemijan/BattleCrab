@@ -632,6 +632,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::RankingPowerSocial { seq } => {
                 crate::game_loop::upkeep::ranking_power::handle_social(world, seq);
             }
+            ScheduledTask::DamageMeterPush => {
+                crate::game_loop::upkeep::damage_meter::handle_push(world);
+            }
             ScheduledTask::RankingPowerReset { seq } => {
                 if seq == world.ranking_power.seq {
                     crate::game_loop::upkeep::ranking_power::reset(world);

@@ -352,6 +352,8 @@ pub(crate) fn handle_dam_over_time_tick(
                     is_magic: skill.magic_type == 1,
                     is_dot: true,
                     skill_id: skill.id,
+                    skill_level: skill.level,
+                    skill_sub_level: skill.sub_level,
                     cast_range: skill.cast_range,
                     ..Default::default()
                 },

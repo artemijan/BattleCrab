@@ -498,6 +498,9 @@ pub const EX_PVP_RANKING_MY_INFO: i16 = 0x279;
 pub const EX_PVP_RANKING_LIST: i16 = 0x27A;
 pub const EX_PLEDGE_RANKING_MY_INFO: i16 = 0x2B4;
 pub const EX_PLEDGE_RANKING_LIST: i16 = 0x2B5;
+/// The EX2 packets (`ExUiFeatures`, `ExDamageMeter`): the first byte is a
+/// sub-opcode. Same id as `EX_SAY2_FAIL`.
+pub const EX_UI_FEATURES: i16 = 0x114;
 /// The purge window.
 pub const EX_SUBJUGATION_SIDEBAR: i16 = 0x2AB;
 pub const EX_SUBJUGATION_LIST: i16 = 0x2AC;

@@ -697,6 +697,12 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         (commons::util::now_millis() / 1000) as i32,
         world.cfg.character.max_free_teleport_level,
     ));
+    // Unlock optional client UI windows, such as the Damage Meter.
+    if world.cfg.client_ui.flags != 0 {
+        session.send(crate::network::server_packets::ex_ui_features(
+            world.cfg.client_ui.flags,
+        ));
+    }
     // `EnterWorld`: the vitality block only goes out when the system is on.
     // The player isn't in the world store yet (the bundle still owns them), so
     // the bonus is computed here rather than through `vitality::`.

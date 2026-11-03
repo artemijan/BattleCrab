@@ -1228,6 +1228,9 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_RANKING_CHAR_SPAWN_BUFFZONE_NPC => {
             crate::game_loop::upkeep::ranking_power::handle_spawn_request(world, client_id)
         }
+        exop::EX_DPSVR => {
+            crate::game_loop::upkeep::damage_meter::handle_ex2(world, client_id, ex_body)
+        }
         exop::EX_RANKING_CHAR_BUFFZONE_NPC_POSITION => {
             crate::game_loop::upkeep::ranking_power::handle_position_request(world, client_id)
         }

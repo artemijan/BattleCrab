@@ -1598,6 +1598,8 @@ fn dam_over_time_crit_burst(
                     is_magic: true,
                     over_hit: skill.over_hit,
                     skill_id: skill.id,
+                    skill_level: skill.level,
+                    skill_sub_level: skill.sub_level,
                     cast_range: skill.cast_range,
                     ..Default::default()
                 },

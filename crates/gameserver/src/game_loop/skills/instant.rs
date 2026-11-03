@@ -148,6 +148,8 @@ fn apply_magic_hit(world: &mut World, ctx: &CastCtx, skill: &Skill, damage: f64)
             is_magic: true,
             over_hit: skill.over_hit,
             skill_id: skill.id,
+            skill_level: skill.level,
+            skill_sub_level: skill.sub_level,
             cast_range: skill.cast_range,
             ..Default::default()
         },
@@ -652,6 +654,8 @@ pub(super) fn blow(
             crit: true,
             over_hit: skill.over_hit,
             skill_id: skill.id,
+            skill_level: skill.level,
+            skill_sub_level: skill.sub_level,
             cast_range: skill.cast_range,
             ..Default::default()
         },
@@ -1340,6 +1344,8 @@ pub(super) fn energy_attack(
             crit,
             over_hit: skill.over_hit,
             skill_id: skill.id,
+            skill_level: skill.level,
+            skill_sub_level: skill.sub_level,
             cast_range: skill.cast_range,
             ..Default::default()
         },
@@ -1408,6 +1414,8 @@ fn hp_effect_damage(
         physical: skill.magic_type == 0,
         cast_range: skill.cast_range,
         skill_id: skill.id,
+        skill_level: skill.level,
+        skill_sub_level: skill.sub_level,
         ..crate::game_loop::combat::DamageHit::SKILL
     };
     world.quest_attack_skill = Some(skill.id);

@@ -17,6 +17,30 @@ pub const WALKER_BOT_PROTECTION_CONFIG_FILE: &str = "config/Custom/WalkerBotProt
 pub const CUSTOM_MAIL_MANAGER_CONFIG_FILE: &str = "config/Custom/CustomMailManager.ini";
 pub const SCHEME_BUFFER_CONFIG_FILE: &str = "config/Custom/SchemeBuffer.ini";
 pub const SAYUNE_FOR_ALL_CONFIG_FILE: &str = "config/Custom/SayuneForAll.ini";
+pub const CLIENT_UI_FEATURES_CONFIG_FILE: &str = "config/Custom/ClientUiFeatures.ini";
+
+/// `Custom/ClientUiFeatures.ini` (Java `ClientUiFeaturesConfig`) — the optional
+/// client windows `EnterWorld` unlocks with `ExUiFeatures`. This dist sets the
+/// Damage Meter bit (32).
+#[derive(Debug, Clone, Default)]
+pub struct ClientUiFeaturesConfig {
+    /// `ClientUiFeatureFlags` (Java default 0): the `ExUiFeatures` bit mask.
+    pub flags: i64,
+    /// `DamageMeterStopDelay` (seconds in the file, kept in ms like Java's
+    /// `* 1000L`): how long a closed meter keeps recording without the keep
+    /// recording option.
+    pub damage_meter_stop_delay_ms: i64,
+}
+
+impl ClientUiFeaturesConfig {
+    pub fn load_from(root: &str) -> Self {
+        let p = PropertiesParser::load_rel(root, CLIENT_UI_FEATURES_CONFIG_FILE);
+        Self {
+            flags: p.get_long("ClientUiFeatureFlags", 0),
+            damage_meter_stop_delay_ms: i64::from(p.get_int("DamageMeterStopDelay", 0)) * 1000,
+        }
+    }
+}
 
 /// `Custom/CustomMailManager.ini` — the inbound `custom_mail` table poll.
 #[derive(Debug, Clone)]

@@ -594,6 +594,8 @@ pub struct World {
     pub char_ranking: crate::model::ranking::CharRanking,
     /// `RankingPowerManager`: the ranking leader's buff zone.
     pub ranking_power: crate::model::ranking::RankingPower,
+    /// `DamageMeterManager`: every player's Damage Meter.
+    pub damage_meter: crate::model::damage_meter::DamageMeter,
     pub duels: HashMap<u32, crate::game_loop::combat::duel::Duel>,
     pub next_duel_id: u32,
     /// Region cell → ground-item object ids in it (same shape as `npc_regions`;
@@ -650,6 +652,9 @@ pub struct World {
     /// `apply_physical_damage` and read by `quests::notify_attack`; `None` on
     /// the auto-attack path. Transient — never persisted, cleared after use.
     pub(crate) quest_attack_skill: Option<i32>,
+    /// The level and sub-level of [`Self::quest_attack_skill`], riding the
+    /// same window for the Damage Meter's row keys; `(0, 0)` outside it.
+    pub(crate) attack_skill_level: (i32, i32),
     /// Test hook: pre-queued values returned by `roll()` before touching the
     /// RNG. Cheaper and more explicit than seed archaeology in tests.
     #[cfg(test)]
@@ -780,6 +785,7 @@ impl World {
             purge_ranking: HashMap::new(),
             char_ranking: Default::default(),
             ranking_power: Default::default(),
+            damage_meter: Default::default(),
             duels: HashMap::new(),
             next_duel_id: 1,
             ground_item_regions: HashMap::new(),
@@ -794,6 +800,7 @@ impl World {
             auto_play_idle: HashMap::new(),
             rng: std::cell::RefCell::new(rand::make_rng()),
             quest_attack_skill: None,
+            attack_skill_level: (0, 0),
             #[cfg(test)]
             forced_rolls: std::cell::RefCell::new(std::collections::VecDeque::new()),
             #[cfg(test)]

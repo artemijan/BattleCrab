@@ -849,6 +849,8 @@ pub enum ScheduledTask {
     RankingPowerSocial {
         seq: u64,
     },
+    /// `DamageMeterManager.update`, every second: the open meters' push.
+    DamageMeterPush,
     /// `RankingPowerManager.reset`, 12 hours after the power is used.
     RankingPowerReset {
         seq: u64,

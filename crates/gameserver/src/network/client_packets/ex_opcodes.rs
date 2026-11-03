@@ -408,6 +408,9 @@ pub const EX_PVP_RANKING_MY_INFO: u16 = 0x1C7;
 pub const EX_PVP_RANKING_LIST: u16 = 0x1C8;
 pub const EX_PLEDGE_RANKING_MY_INFO: u16 = 0x1F8;
 pub const EX_PLEDGE_RANKING_LIST: u16 = 0x1F9;
+/// `RequestEx2Packet`: the EX2 requests, of which only the Damage Meter
+/// subscribe (sub-opcode 0x11) is handled.
+pub const EX_DPSVR: u16 = 0x1B9;
 /// The purge window.
 pub const EX_SUBJUGATION_LIST: u16 = 0x1F1;
 pub const EX_SUBJUGATION_RANKING: u16 = 0x1F2;
