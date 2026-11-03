@@ -719,6 +719,7 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
             p.reputation = killer_rep - calculate_karma_gain(killer_pk);
             p.pk_kills += 1;
         }
+        p.total_kills += 1;
     }
 
     // `updatePvpTitleAndColor(true)` — the `Custom/PvpTitleColor.ini` ladder,

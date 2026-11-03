@@ -807,6 +807,8 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         pk_kills: 0,
         raidboss_points: 0,
         pvp_kills: 0,
+        total_kills: 0,
+        total_deaths: 0,
         rec_have: 0,
         rec_left: 20,
         clan_id: 0,

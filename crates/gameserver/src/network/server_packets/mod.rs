@@ -244,8 +244,9 @@ pub use random_craft::{
     ex_craft_random_lock_slot, ex_craft_random_make, ex_craft_random_refresh,
 };
 pub use ranking::{
-    RankRequester, ex_ranking_buff_zone_npc_info, ex_ranking_char_history, ex_ranking_char_info,
-    ex_ranking_char_rankers,
+    RankRequester, ex_pledge_ranking_list, ex_pledge_ranking_my_info, ex_pvp_ranking_list,
+    ex_pvp_ranking_my_info, ex_ranking_buff_zone_npc_info, ex_ranking_char_history,
+    ex_ranking_char_info, ex_ranking_char_rankers,
 };
 pub use recipe::{
     recipe_book_item_list, recipe_item_make_info, recipe_shop_item_info, recipe_shop_manage_list,

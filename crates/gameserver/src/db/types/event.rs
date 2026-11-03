@@ -7,9 +7,9 @@ use super::super::NpcRespawnRow;
 use super::super::OfflineTraderRow;
 use super::CreateResult;
 use super::rows::{
-    BirthdayMatch, CharRankRow, ClanHallBidRow, ClanHallRow, CursedWeaponRow, CustomMailRow,
-    GroundItemRow, HeroRow, ManorProcureRow, ManorProductionRow, OlympiadEomRow, OlympiadNobleRow,
-    ResidenceFunctionRow, SiegeClanRow,
+    BirthdayMatch, CharRankRow, ClanHallBidRow, ClanHallRow, ClanRankRow, CursedWeaponRow,
+    CustomMailRow, GroundItemRow, HeroRow, ManorProcureRow, ManorProductionRow, OlympiadEomRow,
+    OlympiadNobleRow, PvpRankRow, ResidenceFunctionRow, SiegeClanRow,
 };
 
 /// DB thread → game thread (drained in tick step 2).
@@ -76,8 +76,13 @@ pub enum DbEvent {
     /// from the same row rather than from a second lookup — Java reads it back
     /// out of `CharInfoTable`, which is that table's own index.
     BirthdaysLoaded { rows: Vec<BirthdayMatch> },
-    /// The reply to [`super::command::DbCommand::LoadCharacterRanking`].
-    CharacterRankingLoaded { rows: Vec<CharRankRow> },
+    /// The reply to [`super::command::DbCommand::LoadCharacterRanking`]: the
+    /// exp list, the PvP list and the clan list, best first.
+    CharacterRankingLoaded {
+        rows: Vec<CharRankRow>,
+        pvp: Vec<PvpRankRow>,
+        clans: Vec<ClanRankRow>,
+    },
     /// The reply to [`super::command::DbCommand::LoadRankingHistory`]: the
     /// character's `(day, ranking, exp)` rows, latest day first.
     RankingHistoryLoaded {

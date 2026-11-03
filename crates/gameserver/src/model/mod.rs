@@ -292,6 +292,10 @@ pub struct Player {
     pub reputation: i32,
     pub pk_kills: i32,
     pub pvp_kills: i32,
+    /// Java `_totalKills` (`characters.kills`): players killed, PvP or PK.
+    pub total_kills: i32,
+    /// Java `_totalDeaths` (`characters.deaths`): deaths to a player.
+    pub total_deaths: i32,
     /// `characters.raidbossPoints` — accumulated raid points. Awarded on a
     /// raid boss kill and spent on clan reputation; a pure counter here.
     pub raidboss_points: i32,

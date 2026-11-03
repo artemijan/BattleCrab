@@ -368,6 +368,8 @@ impl Player {
             pk_kills: c.pk_kills,
             raidboss_points: c.raidboss_points,
             pvp_kills: c.pvp_kills,
+            total_kills: c.total_kills,
+            total_deaths: c.total_deaths,
             // A fresh session starts unowned; `cursed_weapon::on_enter_world`
             // (G28) restores it for a player who logged out still cursed.
             cursed_weapon_equipped_id: 0,

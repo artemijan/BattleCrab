@@ -1,5 +1,5 @@
 //! `RankManager`'s character ranking: the crown, the chat tier, the ranking
-//! window's character tabs and the history.
+//! window's character tabs and the history; the PvP and clan tabs.
 
 use super::*;
 use crate::db::{CharRankRow, DbCommand};
@@ -30,6 +30,11 @@ fn row(char_id: i32, race: i32, race_rank: i32, class_rank: i32) -> CharRankRow 
     }
 }
 
+/// The exp list alone.
+fn load(world: &mut World, rows: Vec<CharRankRow>) {
+    ranking::on_loaded(world, rows, vec![], vec![]);
+}
+
 /// `n` ranked characters 1..=n, the requester at `at` when given.
 fn ranked(world: &mut World, n: i32, at: Option<i32>) {
     let rows = (1..=n)
@@ -38,7 +43,7 @@ fn ranked(world: &mut World, n: i32, at: Option<i32>) {
             row(id, 0, i, i)
         })
         .collect();
-    ranking::on_loaded(world, rows);
+    load(world, rows);
 }
 
 fn header(w: &mut PacketWriter, op: i16) {
@@ -84,7 +89,7 @@ fn the_update_starts_with_the_clans_and_repeats_every_half_hour() {
     world.clans.insert(77, clan);
     let mut r = row(9002, 1, 1, 1);
     r.clan_id = 77;
-    ranking::on_loaded(&mut world, vec![row(9001, 0, 1, 1), r]);
+    load(&mut world, vec![row(9001, 0, 1, 1), r]);
     assert_eq!(world.char_ranking.list[1].clan_name, "Wolves");
     assert_eq!(world.char_ranking.list[0].clan_name, "");
 }
@@ -93,7 +98,7 @@ fn the_update_starts_with_the_clans_and_repeats_every_half_hour() {
 fn the_firsts_wear_the_crown_and_the_top_hundred_a_chat_tier() {
     let (mut world, ..) = rank_world();
     // The server's first, then a race's first in second place.
-    ranking::on_loaded(
+    load(
         &mut world,
         vec![row(PLAYER, 0, 1, 1), row(9002, 1, 1, 1), row(9003, 0, 2, 2)],
     );
@@ -124,7 +129,7 @@ fn the_firsts_wear_the_crown_and_the_top_hundred_a_chat_tier() {
 #[test]
 fn the_char_info_packet_repeats_the_ranks_as_the_snapshot() {
     let (mut world, _db, mut rx) = rank_world();
-    ranking::on_loaded(&mut world, vec![row(9001, 0, 1, 1), row(PLAYER, 0, 2, 3)]);
+    load(&mut world, vec![row(9001, 0, 1, 1), row(PLAYER, 0, 2, 3)]);
     drain(&mut rx);
     on_packet(
         &mut world,
@@ -139,7 +144,7 @@ fn the_char_info_packet_repeats_the_ranks_as_the_snapshot() {
     }
     assert_eq!(pkt, w.into_bytes());
     // Unranked: six zeros.
-    ranking::on_loaded(&mut world, vec![row(9001, 0, 1, 1)]);
+    load(&mut world, vec![row(9001, 0, 1, 1)]);
     on_packet(
         &mut world,
         CID,
@@ -329,7 +334,7 @@ fn held(world: &World) -> Vec<i32> {
 #[test]
 fn the_server_first_gets_every_bonus_and_the_buff_zone_clock() {
     let (mut world, mut rx) = bonus_world(crate::enums::Race::Human);
-    ranking::on_loaded(&mut world, vec![row(PLAYER, 0, 1, 1)]);
+    load(&mut world, vec![row(PLAYER, 0, 1, 1)]);
     drain(&mut rx);
     ranking::apply_skill_bonuses(&mut world, CID, PLAYER);
     assert!(buffs(&world).contains(&60003));
@@ -342,12 +347,12 @@ fn the_server_first_gets_every_bonus_and_the_buff_zone_clock() {
 #[test]
 fn a_lower_rank_at_the_next_login_takes_the_old_bonuses_off() {
     let (mut world, _rx) = bonus_world(crate::enums::Race::Human);
-    ranking::on_loaded(&mut world, vec![row(PLAYER, 0, 1, 1)]);
+    load(&mut world, vec![row(PLAYER, 0, 1, 1)]);
     ranking::apply_skill_bonuses(&mut world, CID, PLAYER);
     // Now 40th of the server and 2nd of the race.
     let mut rows: Vec<CharRankRow> = (1..=39).map(|i| row(9000 + i, 1, i, i)).collect();
     rows.push(row(PLAYER, 0, 2, 2));
-    ranking::on_loaded(&mut world, rows);
+    load(&mut world, rows);
     ranking::apply_skill_bonuses(&mut world, CID, PLAYER);
     let b = buffs(&world);
     assert!(b.contains(&60005) && !b.contains(&60003) && !b.contains(&60006));
@@ -361,7 +366,7 @@ fn the_sylph_and_high_elf_firsts_keep_their_race_buff_past_the_login() {
     // A race's first outside the server's hundred.
     let mut rows: Vec<CharRankRow> = (1..=100).map(|i| row(9000 + i, 0, i, i)).collect();
     rows.push(row(PLAYER, 30, 1, 1));
-    ranking::on_loaded(&mut world, rows);
+    load(&mut world, rows);
     ranking::apply_skill_bonuses(&mut world, CID, PLAYER);
     assert!(buffs(&world).contains(&46033));
     assert_eq!(held(&world), vec![54226, 60015]);
@@ -369,8 +374,208 @@ fn the_sylph_and_high_elf_firsts_keep_their_race_buff_past_the_login() {
     // the buff stays.
     let mut rows: Vec<CharRankRow> = (1..=100).map(|i| row(9000 + i, 0, i, i)).collect();
     rows.push(row(PLAYER, 30, 4, 4));
-    ranking::on_loaded(&mut world, rows);
+    load(&mut world, rows);
     ranking::apply_skill_bonuses(&mut world, CID, PLAYER);
     assert!(buffs(&world).contains(&46033));
     assert_eq!(held(&world), vec![54226]);
+}
+
+// ---------------------------------------------------------------------------
+// The PvP and clan lists
+// ---------------------------------------------------------------------------
+
+/// `n` PvP-ranked characters, the requester at `at`; every third of race 1
+/// and in clan "Wolves".
+fn pvp_ranked(world: &mut World, n: i32, at: i32) {
+    let mut clan = test_clan(77, PLAYER);
+    clan.name = "Wolves".into();
+    world.clans.insert(77, clan);
+    let pvp = (1..=n)
+        .map(|i| crate::db::PvpRankRow {
+            char_id: if i == at { PLAYER } else { 9000 + i },
+            name: format!("P{i}"),
+            level: 80,
+            class_id: 10,
+            race: i32::from(i % 3 == 0),
+            clan_id: if i % 3 == 0 { 77 } else { 0 },
+            kills: 100 - i,
+            deaths: i,
+            points: 50 - i,
+            race_rank: i,
+        })
+        .collect();
+    ranking::on_loaded(world, vec![], pvp, vec![]);
+}
+
+/// `ExPvpRankingList`'s rows as `(name, rank, kills)`, `None` when nothing
+/// came.
+fn pvp_list(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    tab: u8,
+    kind: u8,
+    race: i32,
+) -> Option<Vec<(String, i32, i32)>> {
+    drain(rx);
+    let mut b = vec![1, tab, kind];
+    b.extend(race.to_le_bytes());
+    on_packet(
+        world,
+        CID,
+        ex_packet(cp::ex_opcodes::EX_PVP_RANKING_LIST, &b),
+    );
+    let pkt = find_ex_opcode(rx, opcodes::EX_PVP_RANKING_LIST)?;
+    let mut r = commons::network::PacketReader::new(&pkt[3..]);
+    assert_eq!(
+        (r.read_u8(), r.read_u8(), r.read_u8(), r.read_i32()),
+        (Some(1), Some(tab), Some(kind), Some(race))
+    );
+    let n = r.read_i32().unwrap();
+    let rows = (0..n)
+        .map(|_| {
+            let name = r.read_sized_string().unwrap();
+            r.read_sized_string().unwrap();
+            r.read_i32_array::<3>().unwrap();
+            r.read_i64().unwrap();
+            let [rank, _race_rank, kills, _deaths] = r.read_i32_array::<4>().unwrap();
+            (name, rank, kills)
+        })
+        .collect();
+    assert!(r.read_u8().is_none(), "nothing past the rows");
+    Some(rows)
+}
+
+#[test]
+fn the_pvp_tabs_rank_by_kills_and_filter_like_the_character_tabs() {
+    let (mut world, _db, mut rx) = rank_world();
+    world
+        .objects
+        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .unwrap()
+        .clan_id = 77;
+    pvp_ranked(&mut world, 30, 15);
+    // The top: every row, ranked from 1.
+    let top = pvp_list(&mut world, &mut rx, 0, 0, 0).unwrap();
+    assert_eq!((top.len(), top[0].clone()), (30, ("P1".into(), 1, 99)));
+    // Around the requester: the 10 above, the requester and the 9 below,
+    // with their places in the whole list.
+    let around = pvp_list(&mut world, &mut rx, 0, 1, 0).unwrap();
+    let ranks: Vec<i32> = around.iter().map(|r| r.1).collect();
+    assert_eq!(ranks, (5..=24).collect::<Vec<_>>());
+    // A race: the client's race, ranked within it.
+    let race = pvp_list(&mut world, &mut rx, 1, 0, 1).unwrap();
+    assert_eq!(race.len(), 10);
+    assert_eq!(race[1], ("P6".into(), 2, 94));
+    // The clan: the requester's clan by name.
+    let clan = pvp_list(&mut world, &mut rx, 3, 0, 0).unwrap();
+    assert_eq!(clan.len(), 10);
+    // A race of 255 is an empty list; a tab or race Java has no value for
+    // sends nothing.
+    assert_eq!(pvp_list(&mut world, &mut rx, 0, 0, 255), Some(vec![]));
+    assert_eq!(pvp_list(&mut world, &mut rx, 5, 0, 0), None);
+    assert_eq!(pvp_list(&mut world, &mut rx, 1, 0, 32), None);
+}
+
+#[test]
+fn the_pvp_my_info_has_the_points_rank_kills_and_deaths() {
+    let (mut world, _db, mut rx) = rank_world();
+    let my_info = |world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>| {
+        drain(rx);
+        on_packet(
+            world,
+            CID,
+            ex_packet(cp::ex_opcodes::EX_PVP_RANKING_MY_INFO, &[]),
+        );
+        find_ex_opcode(rx, opcodes::EX_PVP_RANKING_MY_INFO).unwrap()
+    };
+    let expect = |points: i64, rest: [i32; 4]| {
+        let mut w = PacketWriter::new();
+        header(&mut w, opcodes::EX_PVP_RANKING_MY_INFO);
+        w.write_i64(points);
+        for v in rest {
+            w.write_i32(v);
+        }
+        w.into_bytes()
+    };
+    assert_eq!(my_info(&mut world, &mut rx), expect(0, [0; 4]));
+    pvp_ranked(&mut world, 5, 3);
+    assert_eq!(my_info(&mut world, &mut rx), expect(47, [3, 3, 97, 3]));
+}
+
+/// `n` ranked clans 1..=n, the requester's (77) at `at`.
+fn clans_ranked(world: &mut World, n: i32, at: i32) {
+    let clans = (1..=n)
+        .map(|i| crate::db::ClanRankRow {
+            clan_id: if i == at { 77 } else { 500 + i },
+            clan_name: format!("K{i}"),
+            clan_level: 5,
+            leader_name: format!("L{i}"),
+            leader_level: 70,
+            exp: i64::from(1000 - i),
+        })
+        .collect();
+    ranking::on_loaded(world, vec![], vec![], clans);
+}
+
+#[test]
+fn the_clan_tabs_list_the_top_or_the_clans_around_the_requesters() {
+    let (mut world, _db, mut rx) = rank_world();
+    let mut clan = test_clan(77, PLAYER);
+    clan.members.push(clan_member(PLAYER, "Me"));
+    clan.exp = 4321;
+    world.clans.insert(77, clan);
+    world
+        .objects
+        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .unwrap()
+        .clan_id = 77;
+    clans_ranked(&mut world, 3, 2);
+    drain(&mut rx);
+    on_packet(
+        &mut world,
+        CID,
+        ex_packet(cp::ex_opcodes::EX_PLEDGE_RANKING_LIST, &[1]),
+    );
+    let pkt = find_ex_opcode(&mut rx, opcodes::EX_PLEDGE_RANKING_LIST).unwrap();
+    let mut w = PacketWriter::new();
+    header(&mut w, opcodes::EX_PLEDGE_RANKING_LIST);
+    w.write_u8(1);
+    w.write_i32(3);
+    for i in 1..=3 {
+        w.write_i32(i);
+        w.write_i32(i);
+        w.write_sized_string(&format!("K{i}"));
+        w.write_i32(5);
+        w.write_sized_string(&format!("L{i}"));
+        w.write_i32(70);
+        // Only the requester's clan is still in the table.
+        w.write_i32(i32::from(i == 2));
+        w.write_i32(1000 - i);
+    }
+    assert_eq!(pkt, w.into_bytes());
+
+    on_packet(
+        &mut world,
+        CID,
+        ex_packet(cp::ex_opcodes::EX_PLEDGE_RANKING_MY_INFO, &[]),
+    );
+    let pkt = find_ex_opcode(&mut rx, opcodes::EX_PLEDGE_RANKING_MY_INFO).unwrap();
+    let mut w = PacketWriter::new();
+    header(&mut w, opcodes::EX_PLEDGE_RANKING_MY_INFO);
+    for v in [2, 2, 4321] {
+        w.write_i32(v);
+    }
+    assert_eq!(pkt, w.into_bytes());
+
+    // Around a clan past the 11th: the ten above it and the nine below.
+    clans_ranked(&mut world, 40, 20);
+    on_packet(
+        &mut world,
+        CID,
+        ex_packet(cp::ex_opcodes::EX_PLEDGE_RANKING_LIST, &[1]),
+    );
+    let pkt = find_ex_opcode(&mut rx, opcodes::EX_PLEDGE_RANKING_LIST).unwrap();
+    let mut r = commons::network::PacketReader::new(&pkt[4..]);
+    assert_eq!(r.read_i32(), Some(20));
+    assert_eq!(r.read_i32(), Some(10));
 }

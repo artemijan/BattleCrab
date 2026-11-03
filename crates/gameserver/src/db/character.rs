@@ -75,6 +75,9 @@ pub struct CharData {
     /// `characters.raidbossPoints`.
     pub raidboss_points: i32,
     pub pvp_kills: i32,
+    /// `characters.kills` / `.deaths`.
+    pub total_kills: i32,
+    pub total_deaths: i32,
     /// `character_reco_bonus.rec_have` / `.rec_left` (a separate table, not
     /// `characters`). Loaded by `db::load_reco_bonus`; 0/0 when the row is
     /// absent (Java `Player.loadRecommendations` leaves the field defaults).

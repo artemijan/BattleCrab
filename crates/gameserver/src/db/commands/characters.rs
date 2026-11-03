@@ -648,7 +648,77 @@ pub(super) async fn load_character_ranking(
             }
         })
         .collect();
-    let _ = event_tx.send(DbEvent::CharacterRankingLoaded { rows: ranked });
+    // `SELECT_CHARACTERS_PVP`: the same characters by `kills DESC,
+    // onlinetime DESC`; the race place is still the exp one.
+    let mut by_kills: Vec<&entity::characters::Model> = rows.iter().collect();
+    by_kills.sort_by_key(|r| {
+        (
+            std::cmp::Reverse(r.kills),
+            std::cmp::Reverse(r.onlinetime),
+            r.char_id,
+        )
+    });
+    let pvp = by_kills
+        .into_iter()
+        .take(RANK_LIMIT)
+        .map(|r| crate::db::PvpRankRow {
+            char_id: r.char_id,
+            name: r.char_name.clone(),
+            level: r.level.unwrap_or_default(),
+            class_id: r.base_class,
+            race: r.race.unwrap_or_default(),
+            clan_id: r.clanid.unwrap_or_default(),
+            kills: r.kills,
+            deaths: r.deaths,
+            points: r.pvpkills.unwrap_or_default(),
+            race_rank: place(&|o| o.race == r.race, r.char_id),
+        })
+        .collect();
+    let clans = load_clan_ranking(db).await;
+    let _ = event_tx.send(DbEvent::CharacterRankingLoaded {
+        rows: ranked,
+        pvp,
+        clans,
+    });
+}
+
+/// `SELECT_CLANS`: clans not being dissolved whose leader is of access level
+/// 0 and still in the clan, by `exp DESC` (NULLs last, as in MySQL; the
+/// clan id breaks ties), the first 500.
+async fn load_clan_ranking(db: &DatabaseConnection) -> Vec<crate::db::ClanRankRow> {
+    use entity::clan_data::Column as K;
+    let mut clans = entity::clan_data::Entity::find()
+        .filter(K::DissolvingExpiryTime.eq(0))
+        .all(db)
+        .await
+        .unwrap_or_default();
+    clans.sort_by_key(|c| (std::cmp::Reverse(c.exp), c.clan_id));
+    let leader_ids: Vec<i32> = clans.iter().filter_map(|c| c.leader_id).collect();
+    let leaders: std::collections::HashMap<i32, entity::characters::Model> =
+        entity::characters::Entity::find()
+            .filter(entity::characters::Column::CharId.is_in(leader_ids))
+            .filter(entity::characters::Column::Accesslevel.eq(0))
+            .all(db)
+            .await
+            .unwrap_or_default()
+            .into_iter()
+            .map(|c| (c.char_id, c))
+            .collect();
+    clans
+        .into_iter()
+        .filter_map(|c| {
+            let leader = leaders.get(&c.leader_id?)?;
+            (leader.clanid == Some(c.clan_id)).then(|| crate::db::ClanRankRow {
+                clan_id: c.clan_id,
+                clan_name: c.clan_name.clone().unwrap_or_default(),
+                clan_level: c.clan_level.unwrap_or_default(),
+                leader_name: leader.char_name.clone(),
+                leader_level: leader.level.unwrap_or_default(),
+                exp: i64::from(c.exp.unwrap_or_default()),
+            })
+        })
+        .take(RANK_LIMIT)
+        .collect()
 }
 
 pub(super) async fn store_ranking_history(

@@ -400,8 +400,8 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         DbEvent::BirthdaysLoaded { rows } => {
             crate::game_loop::upkeep::birthday::apply_loaded(world, rows);
         }
-        DbEvent::CharacterRankingLoaded { rows } => {
-            crate::game_loop::upkeep::ranking::on_loaded(world, rows);
+        DbEvent::CharacterRankingLoaded { rows, pvp, clans } => {
+            crate::game_loop::upkeep::ranking::on_loaded(world, rows, pvp, clans);
         }
         DbEvent::RankingHistoryLoaded {
             client_id,

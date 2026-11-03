@@ -2688,8 +2688,9 @@ captcha, store/revenge history, and the mable/gacha/Balok events, in that
 order:
 1. Ranking (`RankManager`, which Java starts unconditionally), in four
    batches: (a) the character ranking, its crown, chat tier, window and
-   history; (b) `RankingSkillBonuses`; (c) the olympiad, hero, PvP, pet and
-   clan lists; (d) `RankingPowerManager`'s buff zone.
+   history; (b) `RankingSkillBonuses`; (c) the other lists, in two: (c1)
+   PvP and clan, (c2) olympiad, hero and pet; (d) `RankingPowerManager`'s
+   buff zone.
    - Done (E11.1a, 2026-11-03): the character ranking,
      `game_loop/upkeep/ranking.rs`.
      - `RankManager`'s character list: read from `characters` once the
@@ -2731,6 +2732,26 @@ order:
      - Java quirks kept: the Sylphs' and High Elves' race buffs and the
        transformation skills are not taken off at login; the skills come
        after the enter-world skill list.
+   - Done (E11.1c1, 2026-11-03): the PvP and clan lists.
+     - Java's total kills and deaths (`characters.kills` / `.deaths`) are
+       now kept: a kill counts for every PvP or PK kill of a player, a
+       death for every death to a player (self-kills and arena deaths
+       too); both load and store with the character.
+     - The update also reads the PvP list (the same characters by total
+       kills, then online time; points are the PvP kills; the race place
+       is the exp one) and the clan list (clans not being dissolved whose
+       access-level-0 leader is still in them, by clan exp, the first
+       500).
+     - `RequestPvpRankingMyInfo`, `RequestPvpRankingList` (all, race,
+       class, clan, friends; the top 150 or 100, or around the
+       requester), `RequestPledgeRankingMyInfo` and
+       `RequestPledgeRankingList` (the top 150 or around the requester's
+       clan, with each clan's member count now).
+     - Java quirks kept: the snapshot is the main list, so ranks never
+       change; the window around the requester is ten above and nine
+       below; a tab past 4 or a race past Java's enum sends nothing; the
+       clan list's names are the table's, the PvP list's the clans' now.
+     - Not kept: ties go to the lower character or clan id.
 
 ### E12 — Quests and content (open-ended)
 - **Quests:** the remaining ~300 quests on the E9 `NewQuestData` engine.

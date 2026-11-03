@@ -331,6 +331,37 @@ pub struct CharRankRow {
     pub class_rank: i32,
 }
 
+/// One character of `RankManager`'s PvP ranking, by total kills then online
+/// time.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PvpRankRow {
+    pub char_id: i32,
+    pub name: String,
+    pub level: i32,
+    /// `characters.base_class`.
+    pub class_id: i32,
+    pub race: i32,
+    pub clan_id: i32,
+    /// `characters.kills` / `.deaths`.
+    pub kills: i32,
+    pub deaths: i32,
+    /// `characters.pvpkills`, the list's points.
+    pub points: i32,
+    /// The place in the exp ranking over the character's race alone.
+    pub race_rank: i32,
+}
+
+/// One clan of `RankManager`'s clan ranking, by clan exp.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ClanRankRow {
+    pub clan_id: i32,
+    pub clan_name: String,
+    pub clan_level: i32,
+    pub leader_name: String,
+    pub leader_level: i32,
+    pub exp: i64,
+}
+
 /// One character found by [`super::command::DbCommand::LoadBirthdays`].
 #[derive(Debug, Clone)]
 pub struct BirthdayMatch {

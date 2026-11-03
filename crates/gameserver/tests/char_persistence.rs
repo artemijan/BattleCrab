@@ -71,6 +71,8 @@ fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
             sp: c.sp,
             reputation: c.reputation,
             pvp_kills: c.pvp_kills,
+            total_kills: c.total_kills,
+            total_deaths: c.total_deaths,
             pk_kills: c.pk_kills,
             raidboss_points: c.raidboss_points,
             rec_have: c.rec_have,
@@ -1911,12 +1913,12 @@ async fn the_character_ranking_and_its_history() {
     migrate(&url).await;
     let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
 
-    // (name, race, level, exp)
+    // (name, race, level, exp, kills, deaths, pvp kills)
     let chars = [
-        ("Low", 0, 39, 9_000_000_000),
-        ("Second", 0, 60, 2_000_000),
-        ("First", 1, 70, 5_000_000),
-        ("Third", 0, 50, 1_000_000),
+        ("Low", 0, 39, 9_000_000_000, 9, 0, 0),
+        ("Second", 0, 60, 2_000_000, 5, 1, 4),
+        ("First", 1, 70, 5_000_000, 2, 3, 2),
+        ("Third", 0, 50, 1_000_000, 1, 7, 0),
     ];
     let mut loaded = Vec::new();
     for (name, race, ..) in chars {
@@ -1939,11 +1941,14 @@ async fn the_character_ranking_and_its_history() {
             loaded = chars;
         }
     }
-    for (name, _, level, exp) in chars {
+    for (name, _, level, exp, kills, deaths, pvp) in chars {
         let c = loaded.iter().find(|c| c.name == name).unwrap();
         let mut save = save_from(c);
         save.base.level = level;
         save.base.exp = exp;
+        save.base.total_kills = kills;
+        save.base.total_deaths = deaths;
+        save.base.pvp_kills = pvp;
         cmd_tx
             .send(DbCommand::StorePlayer {
                 save: Box::new(save),
@@ -1951,15 +1956,82 @@ async fn the_character_ranking_and_its_history() {
             .unwrap();
     }
     let id = |name: &str| loaded.iter().find(|c| c.name == name).unwrap().object_id;
+    // Clans led by First and Second; Third leads one it is not in.
+    for (clan_id, name, leader, exp, member) in [
+        (501, "Alpha", "First", 100, true),
+        (502, "Beta", "Second", 300, true),
+        (503, "Gamma", "Third", 900, false),
+    ] {
+        cmd_tx
+            .send(DbCommand::InsertClan {
+                clan_id,
+                name: name.into(),
+                leader_id: id(leader),
+            })
+            .unwrap();
+        cmd_tx
+            .send(DbCommand::UpdateClanExp { clan_id, exp })
+            .unwrap();
+        if member {
+            cmd_tx
+                .send(DbCommand::UpdateCharClan {
+                    char_id: id(leader),
+                    clan_id,
+                    clan_privs: 0,
+                })
+                .unwrap();
+        }
+    }
 
     cmd_tx
         .send(DbCommand::LoadCharacterRanking {
             since: commons::util::now_millis() - 60_000,
         })
         .unwrap();
-    let DbEvent::CharacterRankingLoaded { rows } = recv(&event_rx) else {
+    let DbEvent::CharacterRankingLoaded { rows, pvp, clans } = recv(&event_rx) else {
         panic!("expected CharacterRankingLoaded");
     };
+    // By total kills; the race place is the exp one.
+    let pvp: Vec<(i32, i32, i32, i32, i32, i32)> = pvp
+        .iter()
+        .map(|r| {
+            (
+                r.char_id,
+                r.kills,
+                r.deaths,
+                r.points,
+                r.race_rank,
+                r.clan_id,
+            )
+        })
+        .collect();
+    assert_eq!(
+        pvp,
+        vec![
+            (id("Second"), 5, 1, 4, 1, 502),
+            (id("First"), 2, 3, 2, 1, 501),
+            (id("Third"), 1, 7, 0, 2, 0),
+        ]
+    );
+    let clans: Vec<(i32, &str, &str, i32, i64)> = clans
+        .iter()
+        .map(|c| {
+            (
+                c.clan_id,
+                c.clan_name.as_str(),
+                c.leader_name.as_str(),
+                c.leader_level,
+                c.exp,
+            )
+        })
+        .collect();
+    assert_eq!(
+        clans,
+        vec![
+            (502, "Beta", "Second", 60, 300),
+            (501, "Alpha", "First", 70, 100)
+        ]
+    );
     let ranked: Vec<(i32, i32, i32, i32)> = rows
         .iter()
         .map(|r| (r.char_id, r.level, r.race_rank, r.class_rank))
@@ -1980,7 +2052,7 @@ async fn the_character_ranking_and_its_history() {
         .unwrap();
     assert!(matches!(
         recv(&event_rx),
-        DbEvent::CharacterRankingLoaded { rows } if rows.is_empty()
+        DbEvent::CharacterRankingLoaded { rows, .. } if rows.is_empty()
     ));
 
     let first = id("First");

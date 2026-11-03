@@ -1,5 +1,6 @@
-//! `RankManager`'s character ranking: the list the ranking window, the
-//! UserInfo crown and the chat tier read.
+//! `RankManager`'s lists: the character ranking the ranking window, the
+//! UserInfo crown and the chat tier read, the PvP ranking and the clan
+//! ranking.
 
 use bevy_ecs::component::Component;
 use std::collections::HashMap;
@@ -19,15 +20,48 @@ pub struct RankedChar {
     pub class_rank: i32,
 }
 
-/// `RankManager`'s character list. Java's snapshot list is the same map as
-/// the main one (`_snapshotList = _mainList` before clearing it), so there
-/// is only the one.
+/// One character of the PvP ranking, `_mainPvpList`'s `StatSet`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PvpRanked {
+    pub char_id: i32,
+    pub name: String,
+    /// The clan's name at the update, "" without one.
+    pub clan_name: String,
+    pub level: i32,
+    /// The base class.
+    pub class_id: i32,
+    pub race: i32,
+    pub kills: i32,
+    pub deaths: i32,
+    /// The PvP kills.
+    pub points: i32,
+    pub race_rank: i32,
+}
+
+/// One clan of the clan ranking, `_mainClanList`'s `StatSet`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RankedClan {
+    pub clan_id: i32,
+    pub clan_name: String,
+    pub clan_level: i32,
+    pub leader_name: String,
+    pub leader_level: i32,
+    pub exp: i64,
+}
+
+/// `RankManager`'s lists. Java's snapshot lists are the same maps as the
+/// main ones (`_snapshotList = _mainList` before clearing it), so there is
+/// only the one of each.
 #[derive(Debug, Default)]
 pub struct CharRanking {
     /// Best first: the server rank is the index plus one.
     pub list: Vec<RankedChar>,
     /// Character id → index into `list`.
     pub by_char: HashMap<i32, usize>,
+    /// The PvP ranking, best first.
+    pub pvp: Vec<PvpRanked>,
+    /// The clan ranking, best first.
+    pub clans: Vec<RankedClan>,
     /// `RankManager.CURRENT_TIME - TIME_LIMIT`: characters seen since then
     /// are ranked. Fixed when the manager starts, as Java's constant is.
     pub since: i64,

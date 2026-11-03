@@ -2,7 +2,9 @@
 //! the server starts and every 30 minutes after, and the ranking window's
 //! character tabs (`RequestRankingCharInfo`, `RequestRankingCharRankers`,
 //! `RequestRankingCharHistory`) with `RankingHistory`, the last seven days'
-//! rank and exp kept for each character.
+//! rank and exp kept for each character. The same update reads the PvP list
+//! (by total kills) and the clan list (by clan exp) for the PvP and clan
+//! tabs (`RequestPvpRanking*`, `RequestPledgeRanking*`).
 //!
 //! The ranking takes characters of access level 0 above level 39 seen in the
 //! 30 days before the server started, by exp then online time, the first
@@ -38,13 +40,13 @@
 //! MySQL leaves them unordered; `OlympiadHideNames` (false on this dist) does
 //! not hide an olympiad fighter's crown.
 
-use crate::db::{CharRankRow, DbCommand};
+use crate::db::{CharRankRow, ClanRankRow, DbCommand, PvpRankRow};
 use crate::enums::Race;
 use crate::game_loop::character::class_change::{ClassKind, class_kind};
 use crate::game_loop::helpers;
 use crate::model::Player;
 use crate::model::components::skills::{OptionSkills, SkillBook};
-use crate::model::ranking::{RankedChar, RankingHistoryCache};
+use crate::model::ranking::{PvpRanked, RankedChar, RankedClan, RankingHistoryCache};
 use crate::network::server_packets as sp;
 use crate::scheduler::{ScheduledTask, ms_to_ticks};
 use crate::world::World;
@@ -222,16 +224,52 @@ pub(crate) fn handle_update(world: &mut World) {
     );
 }
 
-/// The update's rows in: the clans' names as they are now.
-pub(crate) fn on_loaded(world: &mut World, rows: Vec<CharRankRow>) {
+fn clan_name(world: &World, clan_id: i32) -> String {
+    world
+        .clans
+        .get(&clan_id)
+        .map(|c| c.name.clone())
+        .unwrap_or_default()
+}
+
+/// The update's rows in: the clans' names as they are now (the clan list's
+/// own names are the table's).
+pub(crate) fn on_loaded(
+    world: &mut World,
+    rows: Vec<CharRankRow>,
+    pvp: Vec<PvpRankRow>,
+    clans: Vec<ClanRankRow>,
+) {
+    world.char_ranking.pvp = pvp
+        .into_iter()
+        .map(|r| PvpRanked {
+            clan_name: clan_name(world, r.clan_id),
+            char_id: r.char_id,
+            name: r.name,
+            level: r.level,
+            class_id: r.class_id,
+            race: r.race,
+            kills: r.kills,
+            deaths: r.deaths,
+            points: r.points,
+            race_rank: r.race_rank,
+        })
+        .collect();
+    world.char_ranking.clans = clans
+        .into_iter()
+        .map(|r| RankedClan {
+            clan_id: r.clan_id,
+            clan_name: r.clan_name,
+            clan_level: r.clan_level,
+            leader_name: r.leader_name,
+            leader_level: r.leader_level,
+            exp: r.exp,
+        })
+        .collect();
     let list = rows
         .into_iter()
         .map(|r| RankedChar {
-            clan_name: world
-                .clans
-                .get(&r.clan_id)
-                .map(|c| c.name.clone())
-                .unwrap_or_default(),
+            clan_name: clan_name(world, r.clan_id),
             char_id: r.char_id,
             name: r.name,
             level: r.level,
@@ -276,13 +314,28 @@ pub(crate) fn handle_char_rankers(world: &mut World, client_id: u32, body: &[u8]
     else {
         return;
     };
-    let Some(oid) = world.player_oid(client_id) else {
+    let Some(me) = world
+        .player_oid(client_id)
+        .and_then(|oid| requester(world, oid))
+    else {
         return;
     };
-    let Some(p) = world.objects.get_component::<Player>(&oid) else {
-        return;
-    };
-    let me = sp::RankRequester {
+    let pkt = sp::ex_ranking_char_rankers(
+        &world.char_ranking.list,
+        &me,
+        world.login.server_id.unwrap_or_default(),
+        group,
+        scope,
+        race,
+        class,
+    );
+    helpers::send_to_client(world, client_id, pkt);
+}
+
+/// The requester as the ranking packets read it off the player.
+fn requester(world: &World, oid: i32) -> Option<sp::RankRequester> {
+    let p = world.objects.get_component::<Player>(&oid)?;
+    Some(sp::RankRequester {
         char_id: oid,
         name: p.name.clone(),
         clan_name: world.clans.get(&p.clan_id).map(|c| c.name.clone()),
@@ -299,15 +352,75 @@ pub(crate) fn handle_char_rankers(world: &mut World, client_id: u32, body: &[u8]
             .get_component::<crate::model::components::social::Friends>(&oid)
             .map(|f| f.0.iter().map(|f| f.char_id).collect())
             .unwrap_or_default(),
+    })
+}
+
+/// `RequestPvpRankingMyInfo`.
+pub(crate) fn handle_pvp_my_info(world: &mut World, client_id: u32) {
+    let Some(oid) = world.player_oid(client_id) else {
+        return;
     };
-    let pkt = sp::ex_ranking_char_rankers(
-        &world.char_ranking.list,
-        &me,
-        world.login.server_id.unwrap_or_default(),
-        group,
-        scope,
-        race,
-        class,
+    helpers::send_to_client(
+        world,
+        client_id,
+        sp::ex_pvp_ranking_my_info(&world.char_ranking.pvp, oid),
+    );
+}
+
+/// `RequestPvpRankingList`.
+pub(crate) fn handle_pvp_list(world: &mut World, client_id: u32, body: &[u8]) {
+    let mut r = commons::network::PacketReader::new(body);
+    let (Some(season), Some(tab), Some(kind), Some(race)) =
+        (r.read_u8(), r.read_u8(), r.read_u8(), r.read_i32())
+    else {
+        return;
+    };
+    let Some(me) = world
+        .player_oid(client_id)
+        .and_then(|oid| requester(world, oid))
+    else {
+        return;
+    };
+    if let Some(pkt) =
+        sp::ex_pvp_ranking_list(&world.char_ranking.pvp, &me, season, tab, kind, race)
+    {
+        helpers::send_to_client(world, client_id, pkt);
+    }
+}
+
+/// The requester's clan, `None` without one.
+fn clan_of(world: &World, client_id: u32) -> Option<Option<&crate::model::clan::Clan>> {
+    let oid = world.player_oid(client_id)?;
+    let p = world.objects.get_component::<Player>(&oid)?;
+    Some(world.clans.get(&p.clan_id))
+}
+
+/// `RequestPledgeRankingMyInfo`.
+pub(crate) fn handle_pledge_my_info(world: &mut World, client_id: u32) {
+    let Some(clan) = clan_of(world, client_id) else {
+        return;
+    };
+    let pkt = sp::ex_pledge_ranking_my_info(
+        &world.char_ranking.clans,
+        clan.map(|c| c.id),
+        clan.map_or(0, |c| c.exp),
+    );
+    helpers::send_to_client(world, client_id, pkt);
+}
+
+/// `RequestPledgeRankingList`.
+pub(crate) fn handle_pledge_list(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(category) = commons::network::PacketReader::new(body).read_u8() else {
+        return;
+    };
+    let Some(clan) = clan_of(world, client_id) else {
+        return;
+    };
+    let pkt = sp::ex_pledge_ranking_list(
+        &world.char_ranking.clans,
+        clan.map_or(0, |c| c.id),
+        category,
+        |id| world.clans.get(&id).map_or(0, |c| c.members.len() as i32),
     );
     helpers::send_to_client(world, client_id, pkt);
 }

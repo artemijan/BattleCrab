@@ -779,8 +779,9 @@ pub enum DbCommand {
     LoadCustomMail,
     /// `RankManager.update`'s character list: characters seen since `since`
     /// (epoch ms), of access level 0 and above level 39, by exp then online
-    /// time, the first 500, each with its race and class place. Replies
-    /// with [`super::event::DbEvent::CharacterRankingLoaded`].
+    /// time, the first 500, each with its race and class place; the same
+    /// characters by total kills; and the clans by exp. Replies with
+    /// [`super::event::DbEvent::CharacterRankingLoaded`].
     LoadCharacterRanking {
         since: i64,
     },

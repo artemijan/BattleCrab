@@ -4,7 +4,7 @@
 //! below is the current one, read back the way Java finds it.
 
 use super::{ex, opcodes};
-use crate::model::ranking::RankedChar;
+use crate::model::ranking::{PvpRanked, RankedChar, RankedClan};
 use commons::network::PacketWriter;
 
 /// The requester, as `ExRankingCharRankers` reads it off the player.
@@ -235,5 +235,163 @@ pub fn ex_ranking_char_history(rows: &[(i32, i32, i64)]) -> Vec<u8> {
         w.write_i32(rank);
         w.write_i64(exp);
     }
+    w.into_bytes()
+}
+
+/// Java's `Race` enum has 32 values; a larger race throws.
+const RACES: i32 = 32;
+
+/// The ±10 window `writeScopeData` takes around index `i`:
+/// `subList(max(0, i - 10), min(size, i + 10))`.
+fn around<T>(list: &[T], i: usize) -> &[T] {
+    &list[i.saturating_sub(10)..list.len().min(i + 10)]
+}
+
+/// `ExPvpRankingList` (0xFE:0x27A): a tab of the PvP ranking. `tab`: 0
+/// all, 1 race, 2 class, 3 clan, 4 friends; `kind`: 0 the top, else around
+/// the requester; `race` the client's race for the race tab. `None` where
+/// Java throws writing it (a tab past 4, a race past Java's enum), and
+/// nothing is sent.
+pub fn ex_pvp_ranking_list(
+    list: &[PvpRanked],
+    me: &RankRequester,
+    season: u8,
+    tab: u8,
+    kind: u8,
+    race: i32,
+) -> Option<Vec<u8>> {
+    let mut w = ex(opcodes::EX_PVP_RANKING_LIST);
+    w.write_u8(season);
+    w.write_u8(tab);
+    w.write_u8(kind);
+    w.write_i32(race);
+    if list.is_empty() || kind == 255 || race == 255 {
+        w.write_i32(0);
+        return Some(w.into_bytes());
+    }
+    if tab > 4 || !(0..RACES).contains(&race) {
+        return None;
+    }
+    // The rows kept, each with its key in the whole list.
+    let keep = |c: &PvpRanked| match tab {
+        1 => c.race == race,
+        2 => c.class_id == me.base_class,
+        3 => me.clan_name.as_ref().is_some_and(|n| &c.clan_name == n),
+        4 => me.friends.contains(&c.char_id),
+        _ => true,
+    };
+    let sub: Vec<(i32, &PvpRanked)> = list
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| keep(c))
+        .map(|(i, c)| (i as i32 + 1, c))
+        .collect();
+    let around_me = kind != 0 && tab <= 2;
+    let shown: &[(i32, &PvpRanked)] = match tab {
+        _ if around_me => match sub.iter().position(|(_, c)| c.char_id == me.char_id) {
+            Some(i) => around(&sub, i),
+            None => &[],
+        },
+        0 => &sub[..sub.len().min(150)],
+        1 | 2 => &sub[..sub.len().min(100)],
+        _ => &sub,
+    };
+    w.write_i32(shown.len() as i32);
+    for (i, &(key, c)) in shown.iter().enumerate() {
+        w.write_sized_string(&c.name);
+        w.write_sized_string(&c.clan_name);
+        w.write_i32(c.level);
+        w.write_i32(c.race);
+        w.write_i32(c.class_id);
+        w.write_i64(i64::from(c.points));
+        // The snapshot row, the same one: always found.
+        w.write_i32(if around_me { key } else { i as i32 + 1 });
+        w.write_i32(c.race_rank);
+        w.write_i32(c.kills);
+        w.write_i32(c.deaths);
+    }
+    Some(w.into_bytes())
+}
+
+/// `ExPvpRankingMyInfo` (0xFE:0x279): the requester's PvP points, rank
+/// (twice, the snapshot's being the same), kills and deaths; zeros when
+/// unranked.
+pub fn ex_pvp_ranking_my_info(list: &[PvpRanked], char_id: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_PVP_RANKING_MY_INFO);
+    match list.iter().position(|c| c.char_id == char_id) {
+        Some(i) => {
+            let c = &list[i];
+            w.write_i64(i64::from(c.points));
+            w.write_i32(i as i32 + 1);
+            w.write_i32(i as i32 + 1);
+            w.write_i32(c.kills);
+            w.write_i32(c.deaths);
+        }
+        None => {
+            w.write_i64(0);
+            for _ in 0..4 {
+                w.write_i32(0);
+            }
+        }
+    }
+    w.into_bytes()
+}
+
+/// `ExPledgeRankingList` (0xFE:0x2B5): `category` 0 the top 150, else the
+/// clans around the requester's. `members` is a clan's member count now, 0
+/// for a clan gone.
+pub fn ex_pledge_ranking_list(
+    list: &[RankedClan],
+    clan_id: i32,
+    category: u8,
+    members: impl Fn(i32) -> i32,
+) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_PLEDGE_RANKING_LIST);
+    w.write_u8(category);
+    let top = category == 0;
+    let keyed: Vec<(i32, &RankedClan)> = list
+        .iter()
+        .enumerate()
+        .map(|(i, c)| (i as i32 + 1, c))
+        .collect();
+    let shown: &[(i32, &RankedClan)] = if top {
+        &keyed[..keyed.len().min(150)]
+    } else {
+        match list.iter().position(|c| c.clan_id == clan_id) {
+            Some(i) => around(&keyed, i),
+            None => &[],
+        }
+    };
+    w.write_i32(shown.len() as i32);
+    for (i, &(key, c)) in shown.iter().enumerate() {
+        let rank = if top { i as i32 + 1 } else { key };
+        w.write_i32(rank);
+        // The snapshot row, the same one.
+        w.write_i32(rank);
+        w.write_sized_string(&c.clan_name);
+        w.write_i32(c.clan_level);
+        w.write_sized_string(&c.leader_name);
+        w.write_i32(c.leader_level);
+        w.write_i32(members(c.clan_id));
+        w.write_i32(c.exp.min(i64::from(i32::MAX)) as i32);
+    }
+    w.into_bytes()
+}
+
+/// `ExPledgeRankingMyInfo` (0xFE:0x2B4): the requester's clan's rank (twice,
+/// the snapshot's being the same) and exp; zeros without a clan, the rank 0
+/// when unranked.
+pub fn ex_pledge_ranking_my_info(
+    list: &[RankedClan],
+    clan_id: Option<i32>,
+    clan_exp: i32,
+) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_PLEDGE_RANKING_MY_INFO);
+    let rank = clan_id
+        .and_then(|id| list.iter().position(|c| c.clan_id == id))
+        .map_or(0, |i| i as i32 + 1);
+    w.write_i32(rank);
+    w.write_i32(rank);
+    w.write_i32(if clan_id.is_some() { clan_exp } else { 0 });
     w.into_bytes()
 }

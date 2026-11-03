@@ -184,6 +184,8 @@ async fn char_data_of(
             pk_kills: row.pkkills.unwrap_or(0),
             raidboss_points: row.raidboss_points,
             pvp_kills: row.pvpkills.unwrap_or(0),
+            total_kills: row.kills,
+            total_deaths: row.deaths,
             rec_have,
             rec_left,
             clan_id: row.clanid.unwrap_or(0),

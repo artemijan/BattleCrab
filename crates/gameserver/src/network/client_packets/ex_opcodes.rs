@@ -397,6 +397,10 @@ pub const EX_REQ_VIEW_ENCHANT_RESULT: u16 = 0x22D;
 pub const EX_RANKING_CHAR_INFO: u16 = 0x184;
 pub const EX_RANKING_CHAR_HISTORY: u16 = 0x185;
 pub const EX_RANKING_CHAR_RANKERS: u16 = 0x186;
+pub const EX_PVP_RANKING_MY_INFO: u16 = 0x1C7;
+pub const EX_PVP_RANKING_LIST: u16 = 0x1C8;
+pub const EX_PLEDGE_RANKING_MY_INFO: u16 = 0x1F8;
+pub const EX_PLEDGE_RANKING_LIST: u16 = 0x1F9;
 /// The purge window.
 pub const EX_SUBJUGATION_LIST: u16 = 0x1F1;
 pub const EX_SUBJUGATION_RANKING: u16 = 0x1F2;

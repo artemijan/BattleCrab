@@ -73,6 +73,10 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
     // `Player.doDie`'s reputation block: a player killer takes the PvP/PK
     // consequences (counters, karma) for this death.
     if world.objects.has_component::<Player>(&killer_oid) {
+        // `setTotalDeaths`: any player's kill, a self-kill too, wherever.
+        if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
+            p.total_deaths += 1;
+        }
         crate::game_loop::combat::pvp::on_kill_update_pvp_reputation(world, killer_oid, player_oid);
         // `Player.doDie`'s pvp/pk item reward (`Custom/PvpRewardItem.ini`),
         // paid to the killer and chosen by whether the victim was flagged. Its
