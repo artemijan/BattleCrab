@@ -44,6 +44,7 @@ mod party;
 mod party_room;
 mod pet_window;
 mod player_trade;
+mod prison;
 mod private_store;
 mod quest;
 mod quest_ui;
@@ -220,6 +221,7 @@ pub use player_trade::{
     TRADE_MASK_GM, send_trade_request, trade_add, trade_done, trade_press_ok, trade_start,
     trade_update,
 };
+pub use prison::{ex_prison_user_donation, ex_prison_user_info};
 pub use private_store::{
     StoreLine, ex_private_store_whole_msg, list_buy, list_sell, manage_list_buy, manage_list_sell,
     msg_buy, msg_sell,

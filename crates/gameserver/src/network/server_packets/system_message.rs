@@ -541,6 +541,19 @@ pub mod sm_ids {
     // Random craft (E10.3).
     /// "Craft points +$s1."
     pub const CRAFT_POINTS_S1: i16 = 13100;
+    // The prison (E10.5).
+    /// "Your reputation has reached $s1, you'll be teleported to the
+    /// Underground Labyrinth."
+    pub const YOUR_REPUTATION_HAS_REACHED_S1_YOU_LL_BE_TELEPORTED_TO_THE_UNDERGROUND_LABYRINTH:
+        i16 = 13748;
+    /// "You cannot use this function in the Underground Labyrinth."
+    pub const YOU_CANNOT_USE_THIS_FUNCTION_IN_THE_UNDERGROUND_LABYRINTH: i16 = 13749;
+    /// "If your reputation reaches $s1 or your PK counter is $s2 or less, you
+    /// will be teleported to the Underground Labyrinth."
+    pub const IF_YOUR_REPUTATION_REACHES_S1_OR_YOUR_PK_COUNTER_IS_S2_OR_LESS_YOU_WILL_BE_TELEPORTED_TO_THE_UNDERGROUND_LABYRINTH: i16 = 13793;
+    /// "Your reputation has reached $s1 or your PK counter is $s2 or less, so
+    /// you are teleported to the Underground Labyrinth."
+    pub const YOUR_REPUTATION_HAS_REACHED_S1_OR_YOUR_PK_COUNTER_IS_S2_OR_LESS_SO_YOU_ARE_TELEPORTED_TO_THE_UNDERGROUND_LABYRINTH: i16 = 13794;
     // Skill enchant extraction (E7)
     pub const EXTRACTED_S1_S2_SUCCESSFULLY: i16 = 5111;
     pub const UNABLE_TO_EXTRACT_WHILE_IN_COMBAT_MODE: i16 = 5162;

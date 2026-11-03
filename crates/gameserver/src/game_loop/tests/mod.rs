@@ -179,6 +179,7 @@ mod periodic_tests;
 mod petition_tests;
 mod player_actions_tests;
 mod premium_rates_tests;
+mod prison_tests;
 mod punishment_tests;
 mod pvp_kill_tests;
 mod queen_ant_tests;
@@ -826,6 +827,7 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         aden_lab: vec![],
         random_craft: None,
         achievement_box: None,
+        prisoner: None,
         access_level: 0,
         noble: false,
         subclasses: Vec::new(),

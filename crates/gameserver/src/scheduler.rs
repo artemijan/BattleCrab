@@ -553,6 +553,12 @@ pub enum ScheduledTask {
         player_oid: i32,
         seq: u64,
     },
+    /// `Prisoner.sentenceTask`'s minute beat. `seq` must match the player's
+    /// `PrisonSentenceTask` or the firing is stale.
+    PrisonSentenceMinute {
+        player_oid: i32,
+        seq: u64,
+    },
     /// `DecayTaskManager`'s ten minutes for a corpse in a timed hunting zone
     /// (`Creature.onDecay` → town). `seq` must match `TimedHuntingCorpse`.
     TimedHuntingDecay {

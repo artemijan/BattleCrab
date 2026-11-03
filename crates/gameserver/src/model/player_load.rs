@@ -202,6 +202,7 @@ impl PlayerData {
                 self.aden_lab,
                 self.random_craft,
                 self.achievement_box,
+                self.prisoner,
             ),
         );
         world.index_player(object_id, region);
@@ -714,6 +715,7 @@ impl Player {
             achievement_box: c
                 .achievement_box
                 .map_or_else(Default::default, achievement_box_from_row),
+            prisoner: Default::default(),
             purge: components::player::PurgePoints(
                 c.purge
                     .iter()

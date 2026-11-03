@@ -95,4 +95,6 @@ pub(super) fn shutdown_flush(world: &mut World) {
     crate::game_loop::clans::reward::store_all_variables(world);
     // `Shutdown` → `WorldExchangeManager.storeMe()`: the lazy listing rows.
     crate::game_loop::commerce::world_exchange::store_me(world);
+    // `Shutdown` → `PrisonManager.savePrisoners()`.
+    crate::game_loop::character::prison::store_on_shutdown(world);
 }

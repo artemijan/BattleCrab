@@ -153,6 +153,7 @@ async fn char_data_of(
         let aden_lab = load_aden_lab(db, object_id).await;
         let random_craft = load_random_craft(db, object_id).await;
         let achievement_box = load_achievement_box(db, object_id).await;
+        let prisoner = load_prisoner(db, object_id).await;
         let shortcuts_by_index = load_shortcuts(db, object_id).await;
         let macros = load_macros(db, object_id).await;
         let friends = load_friends(db, object_id).await;
@@ -215,6 +216,7 @@ async fn char_data_of(
             aden_lab,
             random_craft,
             achievement_box,
+            prisoner,
             access_level: row.accesslevel.unwrap_or(0),
             noble: row.nobless == 1,
             subclasses,
@@ -501,6 +503,20 @@ async fn load_achievement_box(
             (r.box_state_slot_3, r.boxtype_slot_3),
             (r.box_state_slot_4, r.boxtype_slot_4),
         ],
+    })
+}
+
+/// `PrisonManager.loadPrisonerFromDB`'s row.
+async fn load_prisoner(db: &DatabaseConnection, char_id: i32) -> Option<crate::db::PrisonerRow> {
+    let r = entity::prisoners::Entity::find_by_id(char_id)
+        .one(db)
+        .await
+        .ok()??;
+    Some(crate::db::PrisonerRow {
+        char_id: r.char_id,
+        zone_id: r.zone_id,
+        sentence_time: r.sentence_time,
+        time_spent: r.time_spent,
     })
 }
 

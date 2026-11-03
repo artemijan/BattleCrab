@@ -489,6 +489,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::TimedHuntingMinute { player_oid, seq } => {
                 crate::game_loop::space::timed_hunting::handle_minute(world, player_oid, seq);
             }
+            ScheduledTask::PrisonSentenceMinute { player_oid, seq } => {
+                crate::game_loop::character::prison::handle_minute(world, player_oid, seq);
+            }
             ScheduledTask::TimedHuntingDecay { player_oid, seq } => {
                 crate::game_loop::space::timed_hunting::handle_decay(world, player_oid, seq);
             }

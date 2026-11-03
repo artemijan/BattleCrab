@@ -467,6 +467,24 @@ pub(super) async fn store_collection(
     );
 }
 
+pub(super) async fn replace_prisoners(db: &DatabaseConnection, rows: Vec<crate::db::PrisonerRow>) {
+    use entity::prisoners::{ActiveModel, Entity};
+    warn_err(Entity::delete_many().exec(db).await);
+    for r in rows {
+        warn_err(
+            Entity::insert(ActiveModel {
+                char_id: Set(r.char_id),
+                sentence_time: Set(r.sentence_time),
+                time_spent: Set(r.time_spent),
+                zone_id: Set(r.zone_id),
+                bail_amount: Set(0),
+            })
+            .exec(db)
+            .await,
+        );
+    }
+}
+
 pub(super) async fn store_relics(
     db: &DatabaseConnection,
     account_name: String,

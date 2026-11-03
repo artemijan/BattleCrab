@@ -2522,6 +2522,37 @@ fortress, in that order:
      - Not kept: with the box off and PvP points on, Java throws on every
        PvP kill; the port adds nothing.
 5. Prison.
+   - Done (E10.5, 2026-11-03): the Underground Labyrinth, in one batch.
+     - `Prison.ini` loads; the prison ships off (`EnablePrison = False`).
+       `prison.xml`'s `PrisonZone` loads with its arena and peace zones.
+     - Sentencing: a karma kill past `ReputationForZone1`, or with more than
+       `PKsForZone1` kills, sentences to zone 1 or 2 and sends the killer to
+       the entrance; a lesser one is warned. At character select a PK held
+       or stored comes back at the entrance, and one with neither is
+       sentenced there.
+     - The zone: a prisoner entering starts the minute beat and is announced
+       on every screen; one leaving is sent back in; anyone else entering is
+       sent to zone 1's release point. The beat ends in the release: the
+       zone's reputation (capped by `MaxReputation`) and the release point.
+     - `RequestPrisonUserDonation` pays the zone's donation bail for the
+       release; `RequestPrisonUserInfo` echoes its values.
+     - The guide Robin (out to Aden, Marks of Repentance, L-Coins), the
+       labyrinth's monsters' marks, the shutdown's `prisoners` rows.
+     - A prisoner is refused the teleport list, the quest teleport, the
+       timed hunting zones and the Escape effect.
+     - Java quirks kept:
+       - `restorePrisoners` is never called: a row is read only at its
+         character's select, and the shutdown replaces the table with the
+         prisoners held, dropping the rest.
+       - The sentencing can sentence twice; the later wins.
+       - The Marks of Repentance never buy the release: none or 100 and up
+         are refused, fewer can't pay 100.
+       - The donation and the L-Coin release ask for no sentence: a released
+         prisoner pays and is sent out again; a character never sentenced
+         pays the guide for nothing.
+       - The prisoner's entry is broadcast to every player online.
+     - Not reached: the olympiad match-making refusal (the port has no
+       `OlympiadMatchMaking`) and the `.offline` commands' (none here).
 6. Orc fortress.
 
 ### E11 — Optional systems that ship off (5–6 weeks)

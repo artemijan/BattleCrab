@@ -938,11 +938,13 @@ pub(crate) fn apply_skill_effects(
                 );
             }
             // `Escape.instant()` → `teleToLocation(TeleportWhereType)`. Players
-            // only — nothing else carries the effect.
+            // only — nothing else carries the effect. `canStart` refuses a
+            // prisoner.
             SkillEffect::Escape { dest } => {
                 if world
                     .objects
                     .has_component::<crate::model::Player>(&target_oid)
+                    && !crate::game_loop::character::prison::is_prisoner(world, target_oid)
                 {
                     escape_to(world, target_oid, *dest);
                 }

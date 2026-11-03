@@ -226,7 +226,9 @@ pub(crate) fn handle_quest_teleport(world: &mut World, client_id: u32, body: &[u
     if teleport_busy(world, player) {
         return;
     }
-    // `isPrisoner()` waits for the prison (E10).
+    if crate::game_loop::character::prison::refuse_prisoner(world, client_id, player) {
+        return;
+    }
     notify_event(world, client_id, player, quest_id, "TELEPORT");
 }
 

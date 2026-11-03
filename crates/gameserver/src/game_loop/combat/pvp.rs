@@ -700,6 +700,8 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
         world.cfg.pvp.reputation_increase,
         world.cfg.pvp.max_reputation,
     );
+    // The karma branch, the one the prison follows.
+    let karma_gain = !legitimate && !(killer_rep > 0 && killer_pk == 0);
     if let Some(p) = world.objects.get_component_mut::<Player>(&killer_oid) {
         if legitimate {
             // Killing a PK within ±10 levels earns reputation back.
@@ -723,6 +725,9 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
     update_pvp_title_and_color(world, killer_oid, false);
     if legitimate {
         crate::game_loop::character::achievement_box::add_pvp_points(world, killer_oid, 1);
+    }
+    if karma_gain {
+        crate::game_loop::character::prison::on_pk(world, killer_oid);
     }
 
     // `broadcastUserInfo(UserInfoType.SOCIAL)` — the name/title colour and the

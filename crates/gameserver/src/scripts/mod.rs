@@ -71,6 +71,7 @@ pub mod town_gatekeepers;
 pub mod training_zone;
 mod tunatun;
 pub mod tvt;
+pub(crate) mod underground_labyrinth;
 pub mod wyvern_manager;
 pub(crate) mod yand;
 
@@ -123,6 +124,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(pagan_teleporters::PaganTeleporters),
         Arc::new(tunatun::Tunatun),
         Arc::new(yand::Yand),
+        Arc::new(underground_labyrinth::UndergroundLabyrinthGuide),
+        Arc::new(underground_labyrinth::UndergroundLabyrinthMonsters),
         Arc::new(town_gatekeepers::TownGatekeepers),
         // ai/areas — slice 2: the small combat scripts.
         Arc::new(cave_maiden::CaveMaiden),

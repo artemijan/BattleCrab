@@ -67,8 +67,8 @@ pub use types::rows::{
     AchievementBoxRow, AdenLabRow, BirthdayDay, BirthdayMatch, ClanHallBidRow, ClanHallRow,
     CursedWeaponRow, CustomMailRow, DailyMissionRow, FreightItemRow, GroundItemRow, HeroRow,
     MailRow, ManorProcureRow, ManorProductionRow, OlympiadEomRow, OlympiadNobleRow, PetRow,
-    PurgeRow, RandomCraftRow, RelicCollectionRow, RelicRow, ResidenceFunctionRow, SiegeClanRow,
-    SkillBuffRow, SkillReuseRow, SpiritRow, SummonRow, WorldExchangeRow,
+    PrisonerRow, PurgeRow, RandomCraftRow, RelicCollectionRow, RelicRow, ResidenceFunctionRow,
+    SiegeClanRow, SkillBuffRow, SkillReuseRow, SpiritRow, SummonRow, WorldExchangeRow,
 };
 pub use types::save::{NewCharacter, NewItem, NewShortcut, PlayerSaveData, PlayerSnapshot};
 pub use types::{CmdTx, CreateResult};

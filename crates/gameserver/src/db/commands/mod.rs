@@ -622,6 +622,7 @@ pub(crate) async fn run(
             } => {
                 characters::store_collection(&db, account_name, item_id, collection_id, index).await
             }
+            DbCommand::ReplacePrisoners { rows } => characters::replace_prisoners(&db, rows).await,
             DbCommand::StoreRelics { account_name, rows } => {
                 characters::store_relics(&db, account_name, rows).await
             }

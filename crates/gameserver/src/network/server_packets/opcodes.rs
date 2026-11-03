@@ -544,5 +544,8 @@ pub const EX_CRAFT_SLOT_PROB_LIST: i16 = 0x397;
 pub const EX_STEADY_BOX_UI_INIT: i16 = 0x28B;
 pub const EX_STEADY_ALL_BOX_UPDATE: i16 = 0x28C;
 pub const EX_STEADY_BOX_REWARD: i16 = 0x28E;
+// The prison (`serverpackets/prison`).
+pub const EX_PRISON_USER_INFO: i16 = 0x329;
+pub const EX_PRISON_USER_DONATION: i16 = 0x32A;
 pub const EX_RELICS_SUMMON_LIST: i16 = 0x3A0;
 pub const EX_RELICS_POINT_INFO: i16 = 0x3A1;

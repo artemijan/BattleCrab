@@ -72,6 +72,10 @@ pub enum ZoneKind {
     /// by geometry (`jail_zone_at`), never by membership mask — the u8 mask is
     /// full — so it claims no bit.
     Jail,
+    /// Java `PrisonZone` → `ZoneId.PRISON` (`prison.xml`): the Underground
+    /// Labyrinth, which also sets `NO_BOOKMARK` and `NO_SUMMON_FRIEND`.
+    /// Queried by geometry (`in_prison_zone`), so it claims no bit.
+    Prison,
     /// Java `HqZone` → `ZoneId.HQ` (`castle_hq.xml`): the marked-out patches of
     /// a castle's battlefield where an attacking clan may plant its
     /// headquarters. `BuildCampSkillCondition` refuses the cast anywhere else,
@@ -170,6 +174,8 @@ impl ZoneKind {
             ZoneKind::DerbyTrack => 0,
             // Queried by geometry (`jail_zone_at`), no membership bit (mask full).
             ZoneKind::Jail => 0,
+            // Queried by geometry (`in_prison_zone`), no membership bit.
+            ZoneKind::Prison => 0,
             // Queried by geometry (`residence_teleport_zone`), no bit (mask full).
             ZoneKind::ResidenceTeleport => 0,
             // Queried by geometry (`hq_castle_at`), no membership bit (mask full).
@@ -390,6 +396,8 @@ impl ZoneData {
             ("landing.xml", ZoneKind::Landing),
             ("sayune_zones.xml", ZoneKind::Sayune),
             ("timed_hunting.xml", ZoneKind::TimedHunting),
+            // The Underground Labyrinth: its prison, arena and peace zones.
+            ("prison.xml", ZoneKind::Prison),
         ] {
             let before = zones.len();
             parse_file(
@@ -614,10 +622,16 @@ impl ZoneData {
             .any(|zn| zn.kind == ZoneKind::NoStore)
     }
 
-    /// Java `isInsideZone(ZoneId.NO_SUMMON_FRIEND)`.
+    /// Java `isInsideZone(ZoneId.NO_SUMMON_FRIEND)`: a `NoSummonFriendZone`,
+    /// or the prison, which sets the flag too.
     pub fn in_no_summon_friend_zone(&self, x: i32, y: i32, z: i32) -> bool {
         self.zones_at(x, y, z)
-            .any(|zn| zn.kind == ZoneKind::NoSummonFriend)
+            .any(|zn| matches!(zn.kind, ZoneKind::NoSummonFriend | ZoneKind::Prison))
+    }
+
+    /// Java `isInsideZone(ZoneId.PRISON)`.
+    pub fn in_prison_zone(&self, x: i32, y: i32, z: i32) -> bool {
+        self.zones_at(x, y, z).any(|zn| zn.kind == ZoneKind::Prison)
     }
 
     /// Java `ZoneManager.getZone(creature, SayuneZone.class)` — the index
@@ -676,6 +690,7 @@ fn kind_from_type(ty: &str) -> Option<ZoneKind> {
         "ClanHallZone" => ZoneKind::ClanHall,
         "DerbyTrackZone" => ZoneKind::DerbyTrack,
         "JailZone" => ZoneKind::Jail,
+        "PrisonZone" => ZoneKind::Prison,
         "ResidenceTeleportZone" => ZoneKind::ResidenceTeleport,
         "CastleZone" => ZoneKind::Castle,
         "TaxZone" => ZoneKind::Tax,
@@ -1171,6 +1186,7 @@ mod effect_zone_tests {
                         | ZoneKind::Landing
                         | ZoneKind::Sayune
                         | ZoneKind::TimedHunting
+                        | ZoneKind::Prison
                         | ZoneKind::Hq
                         | ZoneKind::Pvp
                         | ZoneKind::Siege

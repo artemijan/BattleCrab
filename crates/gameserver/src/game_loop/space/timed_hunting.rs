@@ -202,7 +202,9 @@ pub(crate) fn handle_enter(world: &mut World, client_id: u32, body: &[u8]) {
         send_message(world, client_id, text);
         return;
     }
-    // `isPrisoner()` waits for the prison (E10).
+    if crate::game_loop::character::prison::refuse_prisoner(world, client_id, oid) {
+        return;
+    }
     let Some(zone) = world.data.timed_hunting_zones.get(zone_id).cloned() else {
         return;
     };

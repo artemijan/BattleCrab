@@ -26,6 +26,7 @@ pub mod network;
 pub mod npc;
 pub mod offline_trade;
 pub mod premium;
+pub mod prison;
 pub mod random_craft;
 pub mod rates;
 pub mod relic_system;
@@ -69,6 +70,7 @@ pub mod pvp;
 
 pub use grand_boss::GrandBossConfig;
 pub use olympiad::OlympiadConfig;
+pub use prison::PrisonConfig;
 pub use pvp::PvpConfig;
 pub use random_craft::RandomCraftConfig;
 pub use rates::RatesConfig;
@@ -146,6 +148,8 @@ pub struct CombatConfig {
     pub random_craft: RandomCraftConfig,
     /// `AchievementBox.ini` — the achievement box.
     pub achievement_box: AchievementBoxConfig,
+    /// `Prison.ini` — the Underground Labyrinth prison.
+    pub prison: PrisonConfig,
     /// `FloodProtector.ini` — the per-client packet rate limits, read by the
     /// dispatch gate.
     pub flood_protector: FloodProtectorsConfig,
@@ -192,6 +196,7 @@ pub struct Config {
     pub aden_laboratory: AdenLaboratoryConfig,
     pub random_craft: RandomCraftConfig,
     pub achievement_box: AchievementBoxConfig,
+    pub prison: PrisonConfig,
     pub flood_protector: FloodProtectorsConfig,
     /// `Network.ini` — the outbound drop policy (Java `ConnectionConfig`).
     pub network: network::NetworkConfig,
@@ -286,6 +291,7 @@ impl Config {
         let aden_laboratory = AdenLaboratoryConfig::load_from(root);
         let random_craft = RandomCraftConfig::load_from(root);
         let achievement_box = AchievementBoxConfig::load_from(root);
+        let prison = PrisonConfig::load_from(root);
         let flood_protector = FloodProtectorsConfig::load_from(root);
         let network = network::NetworkConfig::load_from(root);
         let security = SecurityConfig::load_from(root);
@@ -327,6 +333,7 @@ impl Config {
             aden_laboratory,
             random_craft,
             achievement_box,
+            prison,
             flood_protector,
             network,
             security,
@@ -380,6 +387,7 @@ impl Config {
             aden_laboratory: self.aden_laboratory.clone(),
             random_craft: self.random_craft.clone(),
             achievement_box: self.achievement_box.clone(),
+            prison: self.prison.clone(),
             flood_protector: self.flood_protector.clone(),
             chat_filter: self.chat_filter.clone(),
             bot_report: self.bot_report.clone(),

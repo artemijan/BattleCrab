@@ -99,6 +99,15 @@ pub struct AchievementBoxRow {
     pub slots: [(i32, i32); 4],
 }
 
+/// A `prisoners` row (Java `PrisonManager`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PrisonerRow {
+    pub char_id: i32,
+    pub zone_id: i32,
+    pub sentence_time: i64,
+    pub time_spent: i64,
+}
+
 /// One `character_spirits` row — Java's `ElementalSpiritDataHolder`, which
 /// is also the live spirit's state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -20,6 +20,7 @@ pub mod inventory;
 pub(crate) mod mission_level;
 pub(crate) mod pc_cafe;
 pub(crate) mod player_info;
+pub(crate) mod prison;
 pub(crate) mod random_craft;
 pub(in crate::game_loop) mod reco;
 pub(crate) mod relics;

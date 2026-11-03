@@ -682,6 +682,11 @@ pub enum DbCommand {
         collection_id: i32,
         index: i32,
     },
+    /// `PrisonManager.savePrisoners`: `DELETE FROM prisoners`, then a row
+    /// per prisoner held.
+    ReplacePrisoners {
+        rows: Vec<crate::db::PrisonerRow>,
+    },
     /// `Player.storeRelics`: `REPLACE INTO relics` for each of the
     /// account's relics.
     StoreRelics {

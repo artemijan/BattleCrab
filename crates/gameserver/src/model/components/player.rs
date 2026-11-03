@@ -117,6 +117,33 @@ impl Default for AchievementBox {
     }
 }
 
+/// Java `mechanics/prison/Prisoner` (`game_loop::character::prison`).
+/// A default one is no prisoner: Java's `new Prisoner()`, with no donation
+/// bail.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Prisoner {
+    pub char_id: i32,
+    /// 1 or 2; 0 once released.
+    pub zone_id: i32,
+    /// `_sentenceTime` and `_timeSpent`, in ms. A prisoner is one whose
+    /// sentence is not 0.
+    pub sentence_time: i64,
+    pub time_spent: i64,
+    /// `_donationBailHolder`: `(item id, count)`, kept past the release.
+    pub donation: Option<(i32, i64)>,
+}
+
+/// Java `Player._prisonerInfo`; the world's `prisoners` holds the same
+/// prisoner while sentenced.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct PrisonerInfo(pub Prisoner);
+
+/// Java `Prisoner.sentenceTask`, armed while a prisoner stands in the prison.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct PrisonSentenceTask {
+    pub seq: u64,
+}
+
 /// `AchievementBoxStateType`, by ordinal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AchievementBoxState {

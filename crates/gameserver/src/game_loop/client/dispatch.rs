@@ -846,6 +846,13 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
                 world, client_id, ex_body,
             );
         }
+        // The Underground Labyrinth (IN_GAME).
+        exop::EX_PRISON_USER_INFO => {
+            crate::game_loop::character::prison::handle_user_info(world, client_id, ex_body);
+        }
+        exop::EX_PRISON_USER_DONATION => {
+            crate::game_loop::character::prison::handle_donation(world, client_id, ex_body);
+        }
         // Random craft (IN_GAME).
         exop::EX_CRAFT_EXTRACT => {
             crate::game_loop::character::random_craft::handle_extract(world, client_id, ex_body);

@@ -113,7 +113,9 @@ pub(crate) fn handle_request_teleport(world: &mut World, client_id: u32, body: &
         );
         return;
     }
-    // `isPrisoner()` waits for the prison (E10).
+    if crate::game_loop::character::prison::refuse_prisoner(world, client_id, oid) {
+        return;
+    }
     // `getMovieHolder() != null || isFishing() || … || isInStoreMode()`.
     let in_store = world
         .objects

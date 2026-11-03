@@ -195,6 +195,10 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
         .in_timed_hunting_zone(pos.x, pos.y, pos.z);
     super::timed_hunting::on_zone_change(world, object_id, flags.timed_hunting, timed);
 
+    // PrisonZone.onEnter/onExit, edge-triggered off the geometry.
+    let prison = world.data.zone_data.in_prison_zone(pos.x, pos.y, pos.z);
+    crate::game_loop::character::prison::on_zone_change(world, object_id, flags.prison, prison);
+
     // SiegeZone.onEnter/onExit — see `refresh_siege_zone_flag`.
     refresh_siege_zone_flag(world, object_id);
 

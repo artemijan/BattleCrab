@@ -355,6 +355,10 @@ pub const EX_STEADY_OPEN_SLOT: u16 = 0x1D8;
 pub const EX_STEADY_OPEN_BOX: u16 = 0x1D9;
 pub const EX_STEADY_GET_REWARD: u16 = 0x1DA;
 
+/// The prison (`clientpackets/prison`).
+pub const EX_PRISON_USER_INFO: u16 = 0x25F;
+pub const EX_PRISON_USER_DONATION: u16 = 0x260;
+
 /// The Essence pet window (`clientpackets/pet`).
 pub const EX_PET_EQUIP_ITEM: u16 = 0x1A8;
 pub const EX_PET_UNEQUIP_ITEM: u16 = 0x1A9;

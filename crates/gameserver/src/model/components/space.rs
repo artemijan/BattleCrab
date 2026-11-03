@@ -204,6 +204,9 @@ pub struct ZoneFlags {
     /// Java `isInsideZone(ZoneId.TIMED_HUNTING)`, edge-triggering
     /// `TimedHuntingZone.onEnter`/`onExit`.
     pub timed_hunting: bool,
+    /// Java `isInsideZone(ZoneId.PRISON)`, edge-triggering
+    /// `PrisonZone.onEnter`/`onExit`.
+    pub prison: bool,
 }
 
 impl Default for ZoneFlags {
@@ -220,6 +223,7 @@ impl Default for ZoneFlags {
             sayune_zone: None,
             sayune: false,
             timed_hunting: false,
+            prison: false,
         }
     }
 }
