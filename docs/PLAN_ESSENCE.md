@@ -2415,6 +2415,41 @@ fortress, in that order:
          sends "Not enough adena" twice.
        - A full exchange slot empties and gives nothing.
 2. Aden laboratory.
+   - Done (E10.2, 2026-11-03): the laboratory, in one batch.
+     - `AdenLaboratory.ini` loads (the fees). `AdenLaboratoryData.xml` loads
+       only with `AdenLabEnabled`.
+     - The `aden_laboratory` rows load with the character and are stored
+       with every save. Enter world gives the normal skills up to the page
+       being played, and every confirmed special and incredible stage's
+       skills.
+     - The window: the boss list, unlocking a boss, the boss info, the
+       normal game (slot and card play), the special game (slot, chances,
+       draw and confirm) and the incredible enchant, each with its fees.
+     - Each page's skills start their passives, and the special and
+       incredible combat power goes into `ExItemScore`.
+     - Relic fix (E10.1): a relic family skill now starts its passive stats
+       when given, not only at the next login.
+     - Java quirks kept:
+       - A malformed page ends the whole file's parse. A normal page reads
+         no combat power and no secondary skill.
+       - A new character holds the first page's skill.
+       - A fee item at an index the list lacks, or that the player does not
+         hold, is not charged.
+       - A normal success on an earlier page gives its skill again and
+         resets the card count, without moving the page. The last card
+         always succeeds.
+       - The combat power counts each special page's first confirmed option
+         only, and is not sent until the next `ExItemScore`.
+       - Confirming a special page charges and moves on even with nothing
+         drawn.
+       - The incredible page is page 25, option 1, with no level cap: past
+         the last stage the chance is 0.
+       - Each stored row carries every boss's option strings.
+     - Not kept:
+       - A disconnect before enter world stores nothing, where Java would
+         store the defaults over the rows.
+       - The character delete leaves the rows, as it does every other
+         character table.
 3. Random craft.
 4. Achievement box.
 5. Prison.

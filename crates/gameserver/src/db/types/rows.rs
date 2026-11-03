@@ -62,6 +62,19 @@ pub struct PurgeRow {
     pub remaining_keys: i32,
 }
 
+/// One `aden_laboratory` row: a boss's progress (Java
+/// `AdenLaboratoryManager.restorePlayerData`). The option strings hold
+/// `boss,page,option,level` entries joined by `;`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AdenLabRow {
+    pub boss_id: i32,
+    pub unlocked_page: i32,
+    pub opened_cards: i32,
+    pub drawn_options: Option<String>,
+    pub confirmed_options: Option<String>,
+    pub transcend_level: i32,
+}
+
 /// One `character_spirits` row — Java's `ElementalSpiritDataHolder`, which
 /// is also the live spirit's state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

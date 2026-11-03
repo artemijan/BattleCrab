@@ -99,6 +99,7 @@ fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
         challenge_recharges: c.challenge_recharges.clone(),
         henna_potens: c.henna_potens.clone(),
         spirits: None,
+        aden_lab: vec![],
         shortcuts: c.shortcuts.clone(),
         macros: c.macros.clone(),
         quests: c.quests.clone(),
@@ -1301,6 +1302,22 @@ async fn pets_persist() {
         ..db::SpiritRow::new(3)
     };
     save.spirits = Some(vec![spirit]);
+    // And the Aden laboratory, written twice: the second replaces.
+    let lab = db::AdenLabRow {
+        boss_id: 1,
+        unlocked_page: 6,
+        opened_cards: 2,
+        drawn_options: Some(String::new()),
+        confirmed_options: Some("1,5,1,7".into()),
+        transcend_level: 0,
+    };
+    save.aden_lab = vec![
+        db::AdenLabRow {
+            unlocked_page: 3,
+            ..lab.clone()
+        },
+        lab.clone(),
+    ];
     cmd_tx
         .send(DbCommand::StorePlayer {
             save: Box::new(save),
@@ -1321,6 +1338,7 @@ async fn pets_persist() {
             assert_eq!(c.challenge_recharges, vec![(1, 5, 2)]);
             assert_eq!(c.henna_potens, vec![(1, 3, 2, 15, 2), (2, 0, 1, 0, 1)]);
             assert_eq!(c.spirits, vec![spirit]);
+            assert_eq!(c.aden_lab, vec![lab.clone()]);
             assert_eq!(c.pets.len(), 1, "the pet row came back");
             let p = &c.pets[0];
             assert_eq!(

@@ -328,6 +328,19 @@ pub const EX_RELICS_ID_SUMMON: u16 = 0x2B7;
 pub const EX_RELICS_SUMMON_LIST: u16 = 0x2B8;
 pub const EX_RELICS_CONFIRM_COMBINATION: u16 = 0x2B9;
 
+/// The Aden laboratory (`clientpackets/adenlab`).
+pub const EX_ADENLAB_BOSS_LIST: u16 = 0x2A2;
+pub const EX_ADENLAB_UNLOCK_BOSS: u16 = 0x2A3;
+pub const EX_ADENLAB_BOSS_INFO: u16 = 0x2A4;
+pub const EX_ADENLAB_NORMAL_SLOT: u16 = 0x2A5;
+pub const EX_ADENLAB_NORMAL_PLAY: u16 = 0x2A6;
+pub const EX_ADENLAB_SPECIAL_SLOT: u16 = 0x2A7;
+pub const EX_ADENLAB_SPECIAL_PROB: u16 = 0x2A8;
+pub const EX_ADENLAB_SPECIAL_PLAY: u16 = 0x2A9;
+pub const EX_ADENLAB_SPECIAL_FIX: u16 = 0x2AA;
+pub const EX_ADENLAB_TRANSCEND_ENCHANT: u16 = 0x2AB;
+pub const EX_ADENLAB_TRANSCEND_PROB: u16 = 0x2AC;
+
 /// The Essence pet window (`clientpackets/pet`).
 pub const EX_PET_EQUIP_ITEM: u16 = 0x1A8;
 pub const EX_PET_UNEQUIP_ITEM: u16 = 0x1A9;

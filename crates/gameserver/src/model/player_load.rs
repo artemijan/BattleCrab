@@ -173,6 +173,7 @@ impl PlayerData {
                 self.challenge_points,
                 self.henna_potentials,
                 self.elemental_spirits,
+                self.aden_lab,
             ),
         );
         world.index_player(object_id, region);
@@ -656,6 +657,11 @@ impl Player {
                     .filter(|r| data.relics.collection(r.collection_id).is_some())
                     .copied()
                     .collect(),
+            },
+            // Applied by the enter-world restore, with the laboratory on.
+            aden_lab: components::player::AdenLab {
+                loaded: c.aden_lab.clone(),
+                ..Default::default()
             },
             purge: components::player::PurgePoints(
                 c.purge

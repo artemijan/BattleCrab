@@ -6,6 +6,7 @@
 //! [`crate::game_loop::stats`]; what lives here is the state itself and the
 //! packets that let a player change it.
 
+pub(crate) mod aden_lab;
 pub(crate) mod class_change;
 pub(crate) mod class_coupon;
 pub(crate) mod class_points;

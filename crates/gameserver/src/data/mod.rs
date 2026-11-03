@@ -3,6 +3,7 @@
 //! set (experience table + player templates).
 
 pub mod action_data;
+pub mod aden_lab_data;
 pub mod admin_data;
 pub mod armor_set_data;
 pub mod buy_list_data;
@@ -331,6 +332,8 @@ pub struct GameData {
     pub relics: relic_data::RelicData,
     /// `RelicCouponData.xml` — see [`relic_coupon_data`].
     pub relic_coupons: relic_coupon_data::RelicCouponData,
+    /// `AdenLaboratoryData.xml` — see [`aden_lab_data`].
+    pub aden_lab: aden_lab_data::AdenLabData,
     /// The purges and their key gacha — see [`subjugation_data`].
     pub subjugation: subjugation_data::SubjugationData,
     /// The enchant challenge points — see [`enchant_challenge_data`].
@@ -418,6 +421,8 @@ pub struct DataOptions {
     pub custom_buylist_load: bool,
     /// `RelicSystemEnabled`: the relic data loads only with it.
     pub relic_system_enabled: bool,
+    /// `AdenLabEnabled`: the laboratory data loads only with it.
+    pub aden_lab_enabled: bool,
 }
 
 impl Default for DataOptions {
@@ -433,6 +438,7 @@ impl Default for DataOptions {
             custom_multisell_load: true,
             custom_buylist_load: true,
             relic_system_enabled: true,
+            aden_lab_enabled: true,
         }
     }
 }
@@ -455,6 +461,7 @@ impl GameData {
             custom_multisell_load,
             custom_buylist_load,
             relic_system_enabled,
+            aden_lab_enabled,
         } = opts;
         // Buy lists read item reference prices (`CorrectPrices`), so items
         // load first.
@@ -553,6 +560,7 @@ impl GameData {
             new_quests: new_quest_data::NewQuestData::load_from(file_path, max_level),
             collections,
             relic_coupons,
+            aden_lab: aden_lab_data::AdenLabData::load_from(file_path, aden_lab_enabled),
             relics,
             subjugation: subjugation_data::SubjugationData::load_from(file_path),
             enchant_challenge,
@@ -661,6 +669,7 @@ impl GameData {
             collections: Default::default(),
             relics: Default::default(),
             relic_coupons: Default::default(),
+            aden_lab: Default::default(),
             subjugation: Default::default(),
             enchant_challenge: Default::default(),
             henna_potential: Default::default(),

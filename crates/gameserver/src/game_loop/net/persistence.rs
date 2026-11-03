@@ -343,6 +343,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         challenge_recharges,
         henna_potens,
         spirits,
+        aden_lab: crate::game_loop::character::aden_lab::rows(world, object_id),
         items,
         skills,
         skills_by_index,

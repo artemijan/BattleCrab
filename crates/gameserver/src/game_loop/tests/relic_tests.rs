@@ -371,6 +371,11 @@ fn a_window_coupon_summons_registers_and_stores() {
     assert_eq!(result[0], 1);
     assert_eq!(ints(&result[1..]), [MOLRANG_COUPON, 1, MOLRANG]);
     assert_eq!(option_skill(&world, 50702), Some(1));
+    // Its passive starts at once.
+    assert!(
+        crate::game_loop::skills::effects::buffs_snapshot(&world, PLAYER, |b| Some(b.skill_id))
+            .contains(&50702)
+    );
     assert!(has_summon_request(&world));
     let stores: Vec<_> = drain_db(&mut db_rx)
         .into_iter()

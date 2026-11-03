@@ -235,6 +235,8 @@ pub(crate) fn give_relic_skill(world: &mut World, oid: i32, relic_id: i32, encha
     if let Some(o) = world.objects.get_component_mut::<OptionSkills>(&oid) {
         o.0.insert(granted.skill_id, granted.skill_level);
     }
+    // `addSkill` starts a passive's stats at once.
+    crate::game_loop::stats::passive_skills::recompute_conditioned_passives(world, oid);
     update_relic_combat_power(world, oid);
     crate::game_loop::character::combat_power::send(world, oid);
 }

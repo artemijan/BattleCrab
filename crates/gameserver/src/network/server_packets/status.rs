@@ -93,7 +93,7 @@ pub fn ex_item_score(cp: &crate::model::components::stats::CombatPower) -> Vec<u
     w.write_i32(cp.item);
     w.write_i32(cp.relic_effect);
     w.write_i32(cp.relic_collection);
-    w.write_i32(0);
+    w.write_i32(cp.aden_lab);
     w.write_i32(cp.ensoul);
     w.write_i32(0);
     w.into_bytes()

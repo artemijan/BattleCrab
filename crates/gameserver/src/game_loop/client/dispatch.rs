@@ -789,6 +789,44 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_RELICS_EXCHANGE_CONFIRM => {
             crate::game_loop::character::relics::handle_exchange_confirm(world, client_id, ex_body);
         }
+        // The Aden laboratory (IN_GAME).
+        exop::EX_ADENLAB_BOSS_LIST => {
+            crate::game_loop::character::aden_lab::handle_boss_list(world, client_id, ex_body);
+        }
+        exop::EX_ADENLAB_UNLOCK_BOSS => {
+            crate::game_loop::character::aden_lab::handle_boss_unlock(world, client_id, ex_body);
+        }
+        exop::EX_ADENLAB_BOSS_INFO => {
+            crate::game_loop::character::aden_lab::handle_boss_info(world, client_id, ex_body);
+        }
+        exop::EX_ADENLAB_NORMAL_SLOT => {
+            crate::game_loop::character::aden_lab::handle_normal_slot(world, client_id, ex_body);
+        }
+        exop::EX_ADENLAB_NORMAL_PLAY => {
+            crate::game_loop::character::aden_lab::handle_normal_play(world, client_id, ex_body);
+        }
+        exop::EX_ADENLAB_SPECIAL_SLOT => {
+            crate::game_loop::character::aden_lab::handle_special_slot(world, client_id, ex_body);
+        }
+        exop::EX_ADENLAB_SPECIAL_PROB => {
+            crate::game_loop::character::aden_lab::handle_special_prob(world, client_id, ex_body);
+        }
+        exop::EX_ADENLAB_SPECIAL_PLAY => {
+            crate::game_loop::character::aden_lab::handle_special_play(world, client_id, ex_body);
+        }
+        exop::EX_ADENLAB_SPECIAL_FIX => {
+            crate::game_loop::character::aden_lab::handle_special_fix(world, client_id, ex_body);
+        }
+        exop::EX_ADENLAB_TRANSCEND_ENCHANT => {
+            crate::game_loop::character::aden_lab::handle_transcendent_enchant(
+                world, client_id, ex_body,
+            );
+        }
+        exop::EX_ADENLAB_TRANSCEND_PROB => {
+            crate::game_loop::character::aden_lab::handle_transcendent_prob(
+                world, client_id, ex_body,
+            );
+        }
         // The world exchange window (IN_GAME).
         exop::EX_WORLD_EXCHANGE_ITEM_LIST => {
             crate::game_loop::commerce::world_exchange::handle_item_list(world, client_id, ex_body);

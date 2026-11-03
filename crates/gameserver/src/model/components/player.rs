@@ -47,6 +47,31 @@ pub struct PlayerRelics {
     pub collections: Vec<crate::db::RelicCollectionRow>,
 }
 
+/// Java's `_adenLab*` fields: the Aden laboratory progress, by boss
+/// (`game_loop::character::aden_lab`). Java's byte keys are `i32` here.
+#[derive(Component, Debug, Clone, Default)]
+pub struct AdenLab {
+    /// The stored rows, until the enter-world restore applies them.
+    pub loaded: Vec<crate::db::AdenLabRow>,
+    /// `_adenLabCurrentlyUnlockedPage`: the page to play; 1 when absent.
+    pub unlocked_page: std::collections::BTreeMap<i32, i32>,
+    /// `_adenLabCurrentTranscendLevel`.
+    pub transcend_level: std::collections::BTreeMap<i32, i32>,
+    /// `_adenLabNormalGameOpenedCardsCount`: the current normal page's
+    /// failed cards.
+    pub opened_cards: std::collections::BTreeMap<i32, i32>,
+    /// `_adenLabSpecialStagesDrawnOptions` and `…ConfirmedOptions`: boss →
+    /// page → option → stage level.
+    pub drawn: AdenLabOptions,
+    pub confirmed: AdenLabOptions,
+}
+
+/// Boss → page → option → stage level.
+pub type AdenLabOptions = std::collections::BTreeMap<
+    i32,
+    std::collections::BTreeMap<i32, std::collections::BTreeMap<i32, i32>>,
+>;
+
 /// Java `RelicSummonRequest`: from a relic summon until
 /// `RequestRelicsSummonCloseUI`, with no timeout.
 #[derive(Component, Debug, Clone, Copy, Default)]

@@ -150,6 +150,7 @@ async fn char_data_of(
         let (challenge_points, challenge_recharges) = load_challenge_points(db, object_id).await;
         let henna_potens = load_henna_potens(db, object_id).await;
         let spirits = load_spirits(db, object_id).await;
+        let aden_lab = load_aden_lab(db, object_id).await;
         let shortcuts_by_index = load_shortcuts(db, object_id).await;
         let macros = load_macros(db, object_id).await;
         let friends = load_friends(db, object_id).await;
@@ -209,6 +210,7 @@ async fn char_data_of(
             collection_favorites,
             relics,
             relic_collections,
+            aden_lab,
             access_level: row.accesslevel.unwrap_or(0),
             noble: row.nobless == 1,
             subclasses,
@@ -402,6 +404,26 @@ async fn load_spirits(db: &DatabaseConnection, owner_id: i32) -> Vec<crate::db::
             crit_rate_points: r.crit_rate_points,
             crit_damage_points: r.crit_damage_points,
             in_use: r.in_use == 1,
+        })
+        .collect()
+}
+
+/// `AdenLaboratoryManager.restorePlayerData`'s rows, by boss.
+async fn load_aden_lab(db: &DatabaseConnection, char_id: i32) -> Vec<crate::db::AdenLabRow> {
+    entity::aden_laboratory::Entity::find()
+        .filter(entity::aden_laboratory::Column::CharId.eq(char_id))
+        .order_by_asc(entity::aden_laboratory::Column::BossId)
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| crate::db::AdenLabRow {
+            boss_id: r.boss_id,
+            unlocked_page: r.unlocked_page,
+            opened_cards: r.opened_cards_count,
+            drawn_options: r.special_drawn_options,
+            confirmed_options: r.special_confirmed_options,
+            transcend_level: r.transcend_level,
         })
         .collect()
 }

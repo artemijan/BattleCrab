@@ -10,6 +10,7 @@
 
 pub mod opcodes;
 
+mod aden_lab;
 mod char_info;
 mod chat;
 mod clan;
@@ -62,6 +63,12 @@ mod vehicle;
 mod warehouse;
 mod world_exchange;
 
+pub use aden_lab::{
+    ex_aden_lab_boss_info, ex_aden_lab_boss_list, ex_aden_lab_boss_unlock, ex_aden_lab_normal_play,
+    ex_aden_lab_normal_slot, ex_aden_lab_special_fix, ex_aden_lab_special_play,
+    ex_aden_lab_special_prob, ex_aden_lab_special_slot, ex_aden_lab_transcend_announce,
+    ex_aden_lab_transcend_enchant, ex_aden_lab_transcend_prob,
+};
 pub use char_info::{CharInfoState, delete_object, ex_char_info, ex_vote_system_info};
 pub use chat::{
     PlayerSayTail, creature_say, creature_say_system, ex_world_chat_cnt, petition_vote, snoop,

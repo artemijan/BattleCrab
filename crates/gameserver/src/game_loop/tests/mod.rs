@@ -53,6 +53,7 @@ use std::time::Duration;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 mod abnormal_tests;
+mod aden_lab_tests;
 mod admin_tests;
 mod affect_tests;
 mod antharas_tests;
@@ -820,6 +821,7 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         collection_favorites: vec![],
         relics: vec![],
         relic_collections: vec![],
+        aden_lab: vec![],
         access_level: 0,
         noble: false,
         subclasses: Vec::new(),
@@ -981,6 +983,7 @@ async fn character_create_inserts_into_real_schema() {
         collections: Default::default(),
         relics: Default::default(),
         relic_coupons: Default::default(),
+        aden_lab: Default::default(),
         subjugation: Default::default(),
         enchant_challenge: Default::default(),
         henna_potential: Default::default(),

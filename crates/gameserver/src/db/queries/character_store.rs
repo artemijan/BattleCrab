@@ -602,6 +602,32 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         .exec(&tx)
         .await?;
     }
+    // `storeAdenLabBossData` `REPLACE`s a row per boss.
+    for r in &s.aden_lab {
+        use entity::aden_laboratory::{ActiveModel, Column, Entity};
+        Entity::insert(ActiveModel {
+            char_id: Set(char_id),
+            boss_id: Set(r.boss_id),
+            unlocked_page: Set(r.unlocked_page),
+            opened_cards_count: Set(r.opened_cards),
+            special_drawn_options: Set(r.drawn_options.clone()),
+            special_confirmed_options: Set(r.confirmed_options.clone()),
+            transcend_level: Set(r.transcend_level),
+        })
+        .on_conflict(
+            OnConflict::columns([Column::CharId, Column::BossId])
+                .update_columns([
+                    Column::UnlockedPage,
+                    Column::OpenedCardsCount,
+                    Column::SpecialDrawnOptions,
+                    Column::SpecialConfirmedOptions,
+                    Column::TranscendLevel,
+                ])
+                .to_owned(),
+        )
+        .exec(&tx)
+        .await?;
+    }
     // `ElementalSpirit.save` `REPLACE`s each spirit held; the component
     // holds every row, so delete+insert writes the same set.
     if let Some(spirits) = &s.spirits {

@@ -248,4 +248,7 @@ pub struct PlayerSaveData {
     /// were never initialised, which leaves the table alone as Java's
     /// `storeMe` does with a null `_spirits`.
     pub spirits: Option<Vec<crate::db::SpiritRow>>,
+    /// `aden_laboratory` rows, one per boss in the data, each `REPLACE`d;
+    /// none with the laboratory off.
+    pub aden_lab: Vec<crate::db::AdenLabRow>,
 }

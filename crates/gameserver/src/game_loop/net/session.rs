@@ -294,6 +294,9 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
                     challenge_recharges,
                     henna_potens: b.henna_potentials.rows(),
                     spirits: b.elemental_spirits.rows(),
+                    // Java's `deleteMe` would store the unrestored defaults
+                    // over the rows; leaving them alone is the safe half.
+                    aden_lab: Vec::new(),
                     items: b
                         .inventory
                         .to_rows()

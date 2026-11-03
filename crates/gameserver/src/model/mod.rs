@@ -743,6 +743,8 @@ pub struct PlayerData {
     /// `collections` and `collection_favorites` (account-scoped).
     pub collections: components::player::PlayerCollections,
     pub relics: components::player::PlayerRelics,
+    /// `aden_laboratory` (Java's `_adenLab*` fields).
+    pub aden_lab: components::player::AdenLab,
     /// The servitor that was out at logout (`character_summons`).
     pub summons: components::summons::PlayerSummons,
     /// Items held by the player's pet (Java `PetInventory`, `loc="PET"`).

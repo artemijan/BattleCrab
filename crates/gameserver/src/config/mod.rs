@@ -4,6 +4,7 @@
 //! shared [`PropertiesParser`](commons::config::PropertiesParser). Ported
 //! incrementally: each milestone adds the ini files / keys its subsystem needs.
 
+pub mod aden_laboratory;
 pub mod auto_play;
 pub mod auto_potions;
 pub mod bot_report;
@@ -32,6 +33,7 @@ pub mod sell_buffs;
 pub mod server;
 pub mod world_exchange;
 
+pub use aden_laboratory::AdenLaboratoryConfig;
 pub use auto_play::AutoPlayConfig;
 pub use auto_potions::AutoPotionsConfig;
 pub use bot_report::BotReportConfig;
@@ -134,6 +136,8 @@ pub struct CombatConfig {
     pub resurrect_by_payment: ResurrectByPaymentConfig,
     /// `RelicSystem.ini` — the relic window.
     pub relic_system: RelicSystemConfig,
+    /// `AdenLaboratory.ini` — the Aden laboratory.
+    pub aden_laboratory: AdenLaboratoryConfig,
     /// `FloodProtector.ini` — the per-client packet rate limits, read by the
     /// dispatch gate.
     pub flood_protector: FloodProtectorsConfig,
@@ -177,6 +181,7 @@ pub struct Config {
     pub world_exchange: WorldExchangeConfig,
     pub resurrect_by_payment: ResurrectByPaymentConfig,
     pub relic_system: RelicSystemConfig,
+    pub aden_laboratory: AdenLaboratoryConfig,
     pub flood_protector: FloodProtectorsConfig,
     /// `Network.ini` — the outbound drop policy (Java `ConnectionConfig`).
     pub network: network::NetworkConfig,
@@ -268,6 +273,7 @@ impl Config {
         let world_exchange = WorldExchangeConfig::load_from(root);
         let resurrect_by_payment = ResurrectByPaymentConfig::load_from(root);
         let relic_system = RelicSystemConfig::load_from(root);
+        let aden_laboratory = AdenLaboratoryConfig::load_from(root);
         let flood_protector = FloodProtectorsConfig::load_from(root);
         let network = network::NetworkConfig::load_from(root);
         let security = SecurityConfig::load_from(root);
@@ -306,6 +312,7 @@ impl Config {
             world_exchange,
             resurrect_by_payment,
             relic_system,
+            aden_laboratory,
             flood_protector,
             network,
             security,
@@ -356,6 +363,7 @@ impl Config {
             world_exchange: self.world_exchange.clone(),
             resurrect_by_payment: self.resurrect_by_payment.clone(),
             relic_system: self.relic_system.clone(),
+            aden_laboratory: self.aden_laboratory.clone(),
             flood_protector: self.flood_protector.clone(),
             chat_filter: self.chat_filter.clone(),
             bot_report: self.bot_report.clone(),

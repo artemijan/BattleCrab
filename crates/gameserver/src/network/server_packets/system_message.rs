@@ -533,6 +533,11 @@ pub mod sm_ids {
     pub const FAILURE_ALL_ITEMS_HAVE_DISAPPEARED: i16 = 13924;
     /// "Auto-compounding is cancelled. Not enough money."
     pub const AUTO_COMPOUNDING_IS_CANCELLED_NOT_ENOUGH_MONEY: i16 = 13698;
+    // The Aden laboratory (E10.2).
+    /// "The function is unavailable."
+    pub const THE_FUNCTION_IS_UNAVAILABLE: i16 = 13581;
+    /// "Not working. Please try again later."
+    pub const NOT_WORKING_PLEASE_TRY_AGAIN_LATER: i16 = 213;
     // Skill enchant extraction (E7)
     pub const EXTRACTED_S1_S2_SUCCESSFULLY: i16 = 5111;
     pub const UNABLE_TO_EXTRACT_WHILE_IN_COMBAT_MODE: i16 = 5162;

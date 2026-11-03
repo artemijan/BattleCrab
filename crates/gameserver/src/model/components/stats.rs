@@ -490,7 +490,7 @@ pub enum CombatPowerBucket {
 }
 
 /// Java `Player._combatPowerHolder`: the Combat Power counters `ExItemScore`
-/// shows. The Aden Lab is not ported, so its counter stays 0.
+/// shows.
 #[derive(Component, Debug, Clone, Default)]
 pub struct CombatPower {
     /// `_itemCP`.
@@ -503,6 +503,8 @@ pub struct CombatPower {
     /// `game_loop::character::relics`.
     pub relic_effect: i32,
     pub relic_collection: i32,
+    /// `_adenLabCollectionCP`, set whole by `game_loop::character::aden_lab`.
+    pub aden_lab: i32,
     /// The equipped items counted in, by object id: the counter each went
     /// into and the amount it added.
     pub worn: HashMap<i32, (CombatPowerBucket, i32)>,
@@ -513,6 +515,11 @@ pub struct CombatPower {
 impl CombatPower {
     /// `getTotalCombatPower`.
     pub fn total(&self) -> i32 {
-        self.item + self.ensoul + self.relic_effect + self.relic_collection + self.skill
+        self.item
+            + self.ensoul
+            + self.relic_effect
+            + self.relic_collection
+            + self.aden_lab
+            + self.skill
     }
 }

@@ -123,6 +123,8 @@ pub struct CharData {
     /// The account's `relics` and `relic_collections` rows.
     pub relics: Vec<crate::db::RelicRow>,
     pub relic_collections: Vec<crate::db::RelicCollectionRow>,
+    /// `aden_laboratory` rows (Java `restorePlayerData`).
+    pub aden_lab: Vec<crate::db::AdenLabRow>,
     pub access_level: i32,
     pub noble: bool,
     /// `character_subclasses` rows for this character (class index 1..N).

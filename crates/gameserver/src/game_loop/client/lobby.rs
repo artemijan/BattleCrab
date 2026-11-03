@@ -963,6 +963,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     crate::game_loop::stats::options::apply_equipped_item_options(world, object_id);
     crate::game_loop::character::collections::apply_bonuses(world, object_id);
     crate::game_loop::character::relics::on_enter_world(world, object_id);
+    // `EnterWorld`: the Aden laboratory's restore, skills and combat power.
+    crate::game_loop::character::aden_lab::on_enter_world(world, object_id);
     // `applyItemSkills`' soul crystal half; its stats land with the passive
     // pump below.
     crate::game_loop::items::ensoul::apply_equipped(world, object_id);
