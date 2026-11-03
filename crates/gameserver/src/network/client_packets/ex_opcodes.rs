@@ -288,6 +288,10 @@ pub const EX_MISSION_LEVEL_JUMP_LEVEL: u16 = 0x23B;
 pub const EX_TIME_RESTRICT_FIELD_LIST: u16 = 0x181;
 pub const EX_TIME_RESTRICT_FIELD_USER_ENTER: u16 = 0x182;
 pub const EX_TIME_RESTRICT_FIELD_USER_LEAVE: u16 = 0x183;
+/// The L-Coin store, special craft and clan shop.
+pub const EX_PURCHASE_LIMIT_SHOP_ITEM_LIST: u16 = 0x164;
+pub const EX_PURCHASE_LIMIT_SHOP_ITEM_BUY: u16 = 0x165;
+pub const EX_PURCHASE_LIMIT_CRAFT_ITEM: u16 = 0x2D3;
 /// IN_GAME telemetry and anti-bot reports Essence registers with a `null`
 /// handler: consumed and ignored.
 pub const EX_BLOCK_PACKET_FOR_AD: u16 = 0x15F;

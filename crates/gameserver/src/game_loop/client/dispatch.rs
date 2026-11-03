@@ -1016,6 +1016,12 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_MISSION_LEVEL_JUMP_LEVEL => {
             crate::game_loop::character::mission_level::handle_jump_level(world, client_id)
         }
+        exop::EX_PURCHASE_LIMIT_SHOP_ITEM_LIST => {
+            crate::game_loop::commerce::limit_shop::handle_list(world, client_id, ex_body)
+        }
+        exop::EX_PURCHASE_LIMIT_SHOP_ITEM_BUY => {
+            crate::game_loop::commerce::limit_shop::handle_buy(world, client_id, ex_body)
+        }
         exop::EX_TIME_RESTRICT_FIELD_LIST => {
             crate::game_loop::space::timed_hunting::handle_list(world, client_id)
         }

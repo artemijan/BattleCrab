@@ -431,3 +431,8 @@ pub const EX_CLIENT_EFFECT_INFO: i16 = 0xC6;
 pub const EX_TIME_RESTRICT_FIELD_DIE_LIMIT_TIME: i16 = 0x308;
 pub const EX_RESULT_PET_EXTRACT_SYSTEM: i16 = 0x281;
 pub const EX_ACQUIRE_PET_SKILL_RESULT: i16 = 0x39F;
+/// The L-Coin store, special craft and clan shop.
+pub const EX_PURCHASE_LIMIT_SHOP_ITEM_BUY: i16 = 0x209;
+pub const EX_PURCHASE_LIMIT_SHOP_ITEM_LIST_NEW: i16 = 0x254;
+pub const EX_PURCHASE_LIMIT_CRAFT_ITEM_LIST: i16 = 0x3BD;
+pub const EX_BR_BUY_PRODUCT_ACK: i16 = 0xDC;

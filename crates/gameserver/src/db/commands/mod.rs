@@ -608,6 +608,12 @@ pub(crate) async fn run(
                 var,
                 value,
             } => characters::store_account_var(&db, account_name, var, value).await,
+            DbCommand::DeleteAccountVar { account_name, var } => {
+                characters::delete_account_var(&db, account_name, var).await
+            }
+            DbCommand::DeleteAccountVarsWithPrefix { prefix } => {
+                characters::delete_account_vars_with_prefix(&db, prefix).await
+            }
             DbCommand::StoreCharVar {
                 char_id,
                 var,

@@ -137,12 +137,12 @@ fn a_pending_clan_leader_transfer_applies_on_the_weekly_reset() {
     let clan_id = pending_transfer_clan(&mut world, 3001, 3002);
 
     // A non-Wednesday reset leaves the stamp alone.
-    daily_tasks::run_reset(&mut world, false);
+    daily_tasks::run_reset(&mut world, false, false);
     assert_eq!(world.clans[&clan_id].leader_id, 3001, "daily reset: no-op");
     assert_eq!(world.clans[&clan_id].new_leader_id, 3002, "stamp survives");
 
     // Wednesday applies it and clears the stamp.
-    daily_tasks::run_reset(&mut world, true);
+    daily_tasks::run_reset(&mut world, true, false);
     assert_eq!(world.clans[&clan_id].leader_id, 3002, "leadership moved");
     assert_eq!(world.clans[&clan_id].new_leader_id, 0, "stamp cleared");
     assert!(
@@ -170,7 +170,7 @@ fn a_transfer_to_a_departed_member_is_skipped_not_cleared() {
         .members
         .retain(|m| m.char_id != 3002);
 
-    daily_tasks::run_reset(&mut world, true);
+    daily_tasks::run_reset(&mut world, true, false);
 
     assert_eq!(
         world.clans[&clan_id].leader_id, 3001,

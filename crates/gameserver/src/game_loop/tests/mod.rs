@@ -134,6 +134,7 @@ mod item_link_tests;
 mod item_mana_tests;
 mod items_tests;
 mod kelbim_fortress_tests;
+mod limit_shop_tests;
 mod live_gap_tests;
 mod lobby_tests;
 mod magic_resist_tests;
@@ -808,6 +809,7 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         vitality_points: 0,
         pccafe_points: 0,
         prime_points: 0,
+        account_vars: vec![],
         access_level: 0,
         noble: false,
         subclasses: Vec::new(),
@@ -928,6 +930,7 @@ async fn character_create_inserts_into_real_schema() {
         daily_missions: Default::default(),
         timed_hunting_zones: Default::default(),
         class_list: Default::default(),
+        limit_shop: Default::default(),
         npc_ai_skills: Default::default(),
         spawn_data: crate::data::SpawnData::empty(),
         hit_condition_bonus: crate::data::HitConditionBonusData::default(),

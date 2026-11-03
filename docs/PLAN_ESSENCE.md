@@ -1947,6 +1947,38 @@ These are the systems EnterWorld or the client UI assume, in order:
        - Option 2, an option past 5, or a bare `TELEPORT_ME_TO` ejects the
          player. Eli's fee is taken silently at `adena >= fee`.
 7. Limit shop: L-Coin shop and craft.
+   - Done (E9.7a, 2026-11-03): the data, the lists, the store and clan
+     shop purchases, and the resets.
+     - `LimitShop.xml`, `LimitShopCraft.xml` and `LimitShopClan.xml` load
+       as Java's three loaders do (62, 756 and 8 products).
+     - `RequestPurchaseLimitShopItemList` sends shops 3 and 100 as
+       `ExPurchaseLimitShopItemListNew` and craft (4) as
+       `ExPurchaseLimitCraftItemList`, 350 a page. Each product carries what
+       its account has left under its first limit, and craft carries its
+       reset countdown and period start.
+     - `RequestPurchaseLimitShopItemBuy` (shops 3 and 100):
+       - the amount, inventory, level and request gates;
+       - the account limit;
+       - the ingredients (adena, items by enchant, honor coins, PC café
+         points), all checked before any is taken;
+       - the production and the result.
+       A purchase holds a `PrimeShopRequest` for a second.
+     - Account variables: every `account_gsdata` row now loads with the
+       character and is written through on change.
+     - The daily reset clears `LCSDailyCount*`, Wednesday's
+       `LCSWeeklyCount*`, and the 1st's `LCSMonthlyCount*`. The DB rows go
+       for every account; online accounts drop the three shops' production
+       keys.
+     - Java quirks kept:
+       - Craft's list reads its counters by product id, and the shop and
+         clan shop by production id.
+       - The purchase result's remaining count leaves out the weekly limit.
+       - An enchanted ingredient is taken by instances, once whatever the
+         amount.
+       - Craft's countdown says midnight for daily and monthly, though the
+         reset is at 06:30. Weeks start on Sunday, all UTC.
+       - VIP points are not added: VIP is not ported (it ships off).
+   - E9.7b: `RequestPurchaseLimitCraftItem`, the special craft purchase.
 8. Collections.
 9. Subjugation.
 10. Enchant challenge points.

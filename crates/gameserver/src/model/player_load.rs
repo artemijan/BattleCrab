@@ -164,7 +164,7 @@ impl PlayerData {
         );
         world
             .objects
-            .add_components(&object_id, self.daily_missions);
+            .add_components(&object_id, (self.daily_missions, self.account_variables));
         world.index_player(object_id, region);
     }
 }
@@ -599,6 +599,9 @@ impl Player {
                     .collect(),
             ),
             summons: components::summons::PlayerSummons(c.summons.clone()),
+            account_variables: components::player::AccountVariables(
+                c.account_vars.iter().cloned().collect(),
+            ),
             daily_missions: components::player::DailyMissions(
                 c.daily_missions.iter().map(|m| (m.reward_id, *m)).collect(),
             ),

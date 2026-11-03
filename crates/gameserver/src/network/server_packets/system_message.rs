@@ -341,6 +341,8 @@ pub mod sm_ids {
     /// soul crystal extraction's, 351 `Player.destroyItem`'s.
     pub const INCORRECT_ITEM_COUNT: i16 = 347;
     pub const INCORRECT_ITEM_COUNT_2: i16 = 351;
+    /// The limit shop's level gate.
+    pub const YOUR_LEVEL_CANNOT_PURCHASE_THIS_ITEM: i16 = 6129;
     // Soul crystal system (`RequestItemEnsoul`).
     pub const CANNOT_USE_THE_SOUL_CRYSTAL_SYSTEM_WHILE_USING_THE_PRIVATE_STORE_WORKSHOP: i16 = 4337;
     pub const CANNOT_USE_THE_SOUL_CRYSTAL_SYSTEM_WHILE_FROZEN: i16 = 4338;

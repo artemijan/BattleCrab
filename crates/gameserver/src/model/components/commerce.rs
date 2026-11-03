@@ -142,6 +142,14 @@ pub struct EnchantRequest {
     pub stamped_tick: Option<u64>,
 }
 
+/// Java `PrimeShopRequest`, as the limit shop holds it: a purchase is under
+/// way until `until_tick` (Java drops it a second after a success, at once
+/// on a refusal).
+#[derive(Component, Debug, Clone, Copy)]
+pub struct PrimeShopRequest {
+    pub until_tick: u64,
+}
+
 /// A player's active private *manufacture* store (Java `Player._manufactureItems`
 /// + store title): the recipes they craft-for-hire and the adena fee each.
 ///   Present only while the store is open; not persisted (`StoreRecipeShopList =

@@ -15,6 +15,11 @@ use std::collections::HashMap;
 #[derive(Component, Debug, Clone, Default)]
 pub struct PlayerVariables(pub HashMap<String, String>);
 
+/// Java `AccountVariables`: the account's `account_gsdata` rows, held by its
+/// character in the world and written through on every change.
+#[derive(Component, Debug, Clone, Default)]
+pub struct AccountVariables(pub HashMap<String, String>);
+
 /// `Player._timedHuntingZoneTask`, present while it runs: the zone it counts
 /// down and the generation its `TimedHuntingMinute` firings carry.
 #[derive(Component, Debug, Clone, Copy)]

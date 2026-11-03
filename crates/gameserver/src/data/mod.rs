@@ -40,6 +40,7 @@ pub mod item_auction_data;
 pub mod item_cond;
 pub mod item_data;
 pub mod karma_loss_data;
+pub mod limit_shop_data;
 pub mod manor_data;
 pub mod map_region;
 pub mod mission_level;
@@ -266,6 +267,8 @@ pub struct GameData {
     pub timed_hunting_zones: timed_hunting_zone_data::TimedHuntingZoneData,
     /// Class display names — see [`class_list_data`].
     pub class_list: class_list_data::ClassListData,
+    /// The L-Coin store, special craft and clan shop — see [`limit_shop_data`].
+    pub limit_shop: limit_shop_data::LimitShopData,
     /// Per-template AI skill buckets — see [`NpcAiSkillIndex`].
     pub npc_ai_skills: NpcAiSkillIndex,
     pub spawn_data: SpawnData,
@@ -456,6 +459,7 @@ impl GameData {
         for (old_id, new_id) in skill_data.replace_skill_pairs() {
             skill_enchant.add_replaced(old_id, new_id);
         }
+        let limit_shop = limit_shop_data::LimitShopData::load_from(file_path, &item_data);
         let data = Self {
             root: file_path.to_string(),
             experience,
@@ -485,6 +489,7 @@ impl GameData {
                 file_path,
             ),
             class_list: class_list_data::ClassListData::load_from(file_path),
+            limit_shop,
             npc_ai_skills,
             spawn_data: SpawnData::load_from(file_path),
             hit_condition_bonus: HitConditionBonusData::load_from(file_path),
@@ -582,6 +587,7 @@ impl GameData {
             daily_missions: Default::default(),
             timed_hunting_zones: Default::default(),
             class_list: Default::default(),
+            limit_shop: Default::default(),
             npc_ai_skills: NpcAiSkillIndex::default(),
             spawn_data: SpawnData::empty(),
             hit_condition_bonus: HitConditionBonusData::default(),

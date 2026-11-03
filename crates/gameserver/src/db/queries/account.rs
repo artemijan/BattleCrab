@@ -22,6 +22,23 @@ pub(super) async fn load_account_var(
         .flatten()
         .map(|row| row.value)
 }
+/// Every `account_gsdata` row of `account` (Java `AccountVariables.restoreMe`),
+/// best-effort like [`load_account_var`].
+pub(super) async fn load_account_vars(
+    db: &DatabaseConnection,
+    account: &str,
+) -> Vec<(String, String)> {
+    use models::sea_orm::{ColumnTrait, QueryFilter};
+    entity::account_gsdata::Entity::find()
+        .filter(entity::account_gsdata::Column::AccountName.eq(account))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|row| (row.var, row.value))
+        .collect()
+}
+
 /// Best-effort boot load of the whole `account_premium` table (Java
 /// `PremiumManager` has no table-wide load; this port caches all rows so the
 /// admin `//premium_*` commands work for offline accounts). Missing table → empty.

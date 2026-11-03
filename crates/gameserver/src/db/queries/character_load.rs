@@ -11,7 +11,7 @@ use super::super::PetRow;
 use super::super::SkillBuffRow;
 use super::super::SkillReuseRow;
 use super::super::SummonRow;
-use super::account::load_account_var;
+use super::account::{load_account_var, load_account_vars};
 use super::character_store::delete_char;
 use commons::util::now_millis;
 use models::entity;
@@ -86,6 +86,7 @@ async fn load_characters(db: &DatabaseConnection, account: &str) -> Vec<CharData
         .await
         .and_then(|v| v.parse::<i32>().ok())
         .unwrap_or(0);
+    let account_vars = load_account_vars(db, account).await;
 
     let now = now_millis();
     let mut out = Vec::new();
@@ -96,7 +97,7 @@ async fn load_characters(db: &DatabaseConnection, account: &str) -> Vec<CharData
             delete_char(db, object_id).await; // restoreChar: purge expired
             continue;
         }
-        out.push(char_data_of(db, row, slot as i32, prime_points).await);
+        out.push(char_data_of(db, row, slot as i32, prime_points, &account_vars).await);
     }
     // Characters marked for deletion are listed last in the lobby; the stable
     // sort keeps createDate order within each group. Slots are the list
@@ -115,6 +116,7 @@ async fn char_data_of(
     row: &entity::characters::Model,
     slot: i32,
     prime_points: i32,
+    account_vars: &[(String, String)],
 ) -> CharData {
     {
         let object_id = row.char_id;
@@ -190,6 +192,7 @@ async fn char_data_of(
             // subtraction belongs here rather than at the write.
             lost_exp_on_death: (row.exp_before_death.unwrap_or(0) - row.exp.unwrap_or(0)).max(0),
             prime_points,
+            account_vars: account_vars.to_vec(),
             access_level: row.accesslevel.unwrap_or(0),
             noble: row.nobless == 1,
             subclasses,
@@ -240,7 +243,11 @@ pub(super) async fn load_character(db: &DatabaseConnection, char_id: i32) -> Opt
             .unwrap_or(0),
         None => 0,
     };
-    Some(char_data_of(db, &row, 0, prime_points).await)
+    let account_vars = match row.account_name.as_deref() {
+        Some(account) => load_account_vars(db, account).await,
+        None => Vec::new(),
+    };
+    Some(char_data_of(db, &row, 0, prime_points, &account_vars).await)
 }
 /// A character's `character_skills` rows (Java: `Player.restoreSkills`,
 /// called for every row shown in `CharSelectionInfo` — same treatment as

@@ -31,21 +31,29 @@ fn is_weekly_reset_day(now: i64) -> bool {
     ((now / MILLIS_PER_DAY) + 4).rem_euclid(7) == WEEKLY_VITALITY_WEEKDAY
 }
 
+/// Whether `now` falls on the 1st of a UTC month (Java's
+/// `DAY_OF_MONTH == 1`, the monthly limit shop reset).
+fn is_monthly_reset_day(now: i64) -> bool {
+    commons::util::civil_from_days(now / MILLIS_PER_DAY).2 == 1
+}
+
 /// `ScheduledTask::DailyReset` → Java `DailyResetManager.onReset`: run each daily
 /// sub-reset, then re-arm 24 h out.
 pub(crate) fn handle_daily_reset(world: &mut World) {
     // Wednesday → clan-leader transfers + full vitality; any other day → the
     // daily vitality add (Java's `Calendar.DAY_OF_WEEK == WEDNESDAY` branch).
-    run_reset(world, is_weekly_reset_day(commons::util::now_millis()));
+    let now = commons::util::now_millis();
+    run_reset(world, is_weekly_reset_day(now), is_monthly_reset_day(now));
 
     world
         .scheduler
         .schedule(world.tick + DAILY_RESET_PERIOD, ScheduledTask::DailyReset);
 }
 
-/// The sub-resets themselves, with the weekday decided by the caller — split
-/// out so a test can run either branch without moving the wall clock.
-pub(crate) fn run_reset(world: &mut World, weekly: bool) {
+/// The sub-resets themselves, with the weekday and the month's first day
+/// decided by the caller — split out so a test can run either branch without
+/// moving the wall clock.
+pub(crate) fn run_reset(world: &mut World, weekly: bool, monthly: bool) {
     // Java `onReset`'s first line: stamp the reset. Salvation's boot catch-up
     // reads it back; the port does not have that catch-up yet (see
     // `schedule_initial_daily_reset`).
@@ -57,8 +65,18 @@ pub(crate) fn run_reset(world: &mut World, weekly: bool) {
     if weekly {
         clan_leader_apply(world);
         crate::game_loop::space::timed_hunting::reset(world, true);
+        crate::game_loop::commerce::limit_shop::reset(
+            world,
+            crate::game_loop::commerce::limit_shop::LCOIN_SHOP_PRODUCT_WEEKLY_COUNT,
+        );
     }
     crate::game_loop::character::vitality::reset_vitality(world, weekly);
+    if monthly {
+        crate::game_loop::commerce::limit_shop::reset(
+            world,
+            crate::game_loop::commerce::limit_shop::LCOIN_SHOP_PRODUCT_MONTHLY_COUNT,
+        );
+    }
     crate::game_loop::character::reco::reset_recommends(world);
     reset_world_chat_points(world);
     // `resetClanBonus`, first of the daily tasks, then the contribution list
@@ -68,6 +86,10 @@ pub(crate) fn run_reset(world: &mut World, weekly: bool) {
     crate::game_loop::clans::pledge_donation::reset_donation_points(world);
     crate::game_loop::space::timed_hunting::reset(world, false);
     crate::game_loop::character::daily_missions::reset(world);
+    crate::game_loop::commerce::limit_shop::reset(
+        world,
+        crate::game_loop::commerce::limit_shop::LCOIN_SHOP_PRODUCT_DAILY_COUNT,
+    );
     crate::game_loop::space::timed_hunting::check_week_swap(world);
     // `OnDailyReset`, fired after the resets: `CharacterBirthday` is its one
     // listener here.

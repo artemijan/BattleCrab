@@ -420,6 +420,25 @@ pub(super) async fn delete_instance_time(db: &DatabaseConnection, char_id: i32, 
     );
 }
 
+pub(super) async fn delete_account_var(db: &DatabaseConnection, account_name: String, var: String) {
+    warn_err(
+        entity::account_gsdata::Entity::delete_many()
+            .filter(entity::account_gsdata::Column::AccountName.eq(account_name))
+            .filter(entity::account_gsdata::Column::Var.eq(var))
+            .exec(db)
+            .await,
+    );
+}
+
+pub(super) async fn delete_account_vars_with_prefix(db: &DatabaseConnection, prefix: String) {
+    warn_err(
+        entity::account_gsdata::Entity::delete_many()
+            .filter(entity::account_gsdata::Column::Var.starts_with(prefix))
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn delete_char_var_for_all(db: &DatabaseConnection, var: String) {
     warn_err(
         entity::character_variables::Entity::delete_many()

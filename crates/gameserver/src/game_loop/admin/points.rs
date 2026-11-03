@@ -54,7 +54,7 @@ pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i
                     return;
                 }
                 let value = value.max(0);
-                set_points(world, target, value);
+                crate::game_loop::character::pc_cafe::set_points(world, target, value);
                 announce(
                     world,
                     client_id,
@@ -76,7 +76,7 @@ pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i
                 }
                 let new_count =
                     (cur as i64 + value as i64).clamp(0, max_points(world) as i64) as i32;
-                set_points(world, target, new_count);
+                crate::game_loop::character::pc_cafe::set_points(world, target, new_count);
                 announce(
                     world,
                     client_id,
@@ -97,7 +97,7 @@ pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i
                     return;
                 }
                 let new_count = (cur - value).max(0);
-                set_points(world, target, new_count);
+                crate::game_loop::character::pc_cafe::set_points(world, target, new_count);
                 announce(
                     world,
                     client_id,
@@ -154,7 +154,7 @@ fn reward_online_pccafe(world: &mut World, gm_oid: i32, value: i32, range: i32) 
             continue;
         };
         let new_count = (cur as i64 + value as i64).clamp(0, max_points(world) as i64) as i32;
-        set_points(world, t, new_count);
+        crate::game_loop::character::pc_cafe::set_points(world, t, new_count);
         send_player_message(
             world,
             t,
@@ -351,14 +351,6 @@ fn points_of(world: &World, target: i32) -> i32 {
         .objects
         .get_component::<Player>(&target)
         .map_or(0, |p| p.pccafe_points)
-}
-
-/// Java `Player.setPcCafePoints` — store the value capped at the max.
-fn set_points(world: &mut World, target: i32, value: i32) {
-    let capped = value.min(max_points(world));
-    if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
-        p.pccafe_points = capped;
-    }
 }
 
 /// Java `target.sendMessage(...)` — a system message to the target player (the

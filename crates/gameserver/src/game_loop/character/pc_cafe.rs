@@ -34,6 +34,14 @@ pub(crate) fn points_of(world: &World, object_id: i32) -> i32 {
         .unwrap_or(0)
 }
 
+/// Java `Player.setPcCafePoints` — store the value capped at the max.
+pub(crate) fn set_points(world: &mut World, object_id: i32, value: i32) {
+    let capped = value.min(world.cfg.premium.pc_cafe_max_points);
+    if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
+        p.pccafe_points = capped;
+    }
+}
+
 /// Award `points`, announce it, and refresh the client's counter — the tail
 /// both Java methods share verbatim: clamp to the ceiling, `addLong(points)`
 /// on the already-chosen message, `setPcCafePoints`, `ExPCCafePointInfo`.

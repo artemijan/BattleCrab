@@ -214,6 +214,60 @@ pub(crate) fn unset_player_var(world: &mut World, object_id: i32, key: &str) {
     }
 }
 
+/// Java `player.getAccountVariables().getInt(key, default)`.
+pub(crate) fn account_var_int(world: &World, object_id: i32, key: &str, default: i32) -> i32 {
+    world
+        .objects
+        .get_component::<model::components::player::AccountVariables>(&object_id)
+        .and_then(|v| v.0.get(key))
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(default)
+}
+
+/// Java `player.getAccountVariables().set(key, value)`, written through.
+pub(crate) fn set_account_var_int(world: &mut World, object_id: i32, key: &str, value: i32) {
+    let Some(account) = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .map(|p| p.account.clone())
+    else {
+        return;
+    };
+    let Some(vars) = world
+        .objects
+        .get_component_mut::<model::components::player::AccountVariables>(&object_id)
+    else {
+        return;
+    };
+    vars.0.insert(key.to_string(), value.to_string());
+    let _ = world.db.send(crate::db::DbCommand::StoreAccountVar {
+        account_name: account,
+        var: key.to_string(),
+        value: value.to_string(),
+    });
+}
+
+/// Java `player.getAccountVariables().remove(key)`, written through.
+pub(crate) fn unset_account_var(world: &mut World, object_id: i32, key: &str) {
+    let Some(account) = world
+        .objects
+        .get_component::<Player>(&object_id)
+        .map(|p| p.account.clone())
+    else {
+        return;
+    };
+    let removed = world
+        .objects
+        .get_component_mut::<model::components::player::AccountVariables>(&object_id)
+        .is_some_and(|v| v.0.remove(key).is_some());
+    if removed {
+        let _ = world.db.send(crate::db::DbCommand::DeleteAccountVar {
+            account_name: account,
+            var: key.to_string(),
+        });
+    }
+}
+
 /// Java `Creature.isPlayable()` — the `Playable` subtree: a player, their pet,
 /// or a summoned servitor. A monster, a guard, or a door is false.
 ///

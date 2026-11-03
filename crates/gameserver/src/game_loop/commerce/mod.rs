@@ -7,6 +7,7 @@
 //! [`crate::game_loop::items`]; this module is about the exchange around them.
 
 pub(in crate::game_loop) mod crafting;
+pub(crate) mod limit_shop;
 pub(crate) mod multisell;
 pub(crate) mod offline_trade;
 pub(in crate::game_loop) mod private_store;

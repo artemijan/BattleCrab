@@ -663,6 +663,17 @@ pub enum DbCommand {
         var: String,
         value: String,
     },
+    /// Delete one `account_gsdata` row (Java `AccountVariables.remove`).
+    DeleteAccountVar {
+        account_name: String,
+        var: String,
+    },
+    /// Every account's `account_gsdata` rows whose `var` starts with
+    /// `prefix` (the limit shop's resets). Java spares online accounts; the
+    /// port drops theirs too, their counters living in memory.
+    DeleteAccountVarsWithPrefix {
+        prefix: String,
+    },
     /// Upsert a single `character_variables` row for a (possibly offline)
     /// character — a targeted replace (delete + insert), unlike the wholesale
     /// rewrite in the player flush. Used to bank Olympiad trade points for

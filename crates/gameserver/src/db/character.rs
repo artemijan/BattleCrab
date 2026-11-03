@@ -112,6 +112,9 @@ pub struct CharData {
     /// Account-scoped `account_gsdata` "PRIME_POINTS" (NCoin balance). Loaded at
     /// selection alongside the character row; not a `characters` column.
     pub prime_points: i32,
+    /// Every `account_gsdata` row of the account (Java `AccountVariables`),
+    /// loaded beside `prime_points`.
+    pub account_vars: Vec<(String, String)>,
     pub access_level: i32,
     pub noble: bool,
     /// `character_subclasses` rows for this character (class index 1..N).

@@ -42,7 +42,7 @@ pub(crate) fn set_clan_join_time(world: &mut World, player_oid: i32, time: i64) 
 }
 
 /// `Player.getHonorCoins()`.
-fn honor_coins(world: &World, player_oid: i32) -> i64 {
+pub(crate) fn honor_coins(world: &World, player_oid: i32) -> i64 {
     world
         .objects
         .get_component::<PlayerVariables>(&player_oid)
@@ -50,7 +50,7 @@ fn honor_coins(world: &World, player_oid: i32) -> i64 {
 }
 
 /// `Player.setHonorCoins(value)`, with its `ExPledgeCoinInfo`.
-fn set_honor_coins(world: &mut World, player_oid: i32, value: i64) {
+pub(crate) fn set_honor_coins(world: &mut World, player_oid: i32, value: i64) {
     set_player_var(world, player_oid, HONOR_COINS, value.to_string());
     send_to_player(
         world,
