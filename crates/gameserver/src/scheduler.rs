@@ -553,6 +553,19 @@ pub enum ScheduledTask {
         player_oid: i32,
         seq: u64,
     },
+    /// `FortSiege.ScheduleStartSiegeTask(time)`: the Orc Fortress countdown
+    /// step for `time` seconds left.
+    OrcFortressCountdown {
+        time: i32,
+    },
+    /// `ScheduleGregSentrySpawnTask`, 20 minutes into the battle.
+    OrcFortressGregSpawn {
+        seq: u64,
+    },
+    /// `ScheduleEndSiegeTask`, 30 minutes into the battle.
+    OrcFortressSiegeEnd {
+        seq: u64,
+    },
     /// `Prisoner.sentenceTask`'s minute beat. `seq` must match the player's
     /// `PrisonSentenceTask` or the firing is stale.
     PrisonSentenceMinute {

@@ -40,6 +40,7 @@ mod movement;
 mod multisell;
 mod npc;
 mod olympiad;
+mod orc_fortress;
 mod party;
 mod party_room;
 mod pet_window;
@@ -205,6 +206,7 @@ pub use olympiad::{
     HeroListRow, OlympiadMatchRow, ex_hero_list, ex_olympiad_info, ex_olympiad_match_list,
     ex_olympiad_mode,
 };
+pub use orc_fortress::ex_aden_fortress_siege_hud_info;
 pub use party::{
     PartyMemberView, PartySummonView, ask_join_party, ex_ask_modify_party_looting,
     ex_inzone_waiting, ex_set_party_looting, ex_tactical_sign, join_party, party_member_position,

@@ -236,6 +236,10 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             info!("GameLoop: loaded {} castles.", castles.len());
             world.castles = castles;
         }
+        DbEvent::FortsLoaded { forts } => {
+            info!("GameLoop: loaded {} fortress.", forts.len());
+            crate::game_loop::siege::orc_fortress::on_loaded(world, forts);
+        }
         DbEvent::SiegesLoaded { rows } => {
             // One Siege per castle (Java creates a Siege for every castle),
             // then attach the registered clans from `siege_clans`.

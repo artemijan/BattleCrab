@@ -473,6 +473,13 @@ pub struct World {
     /// Java `PrisonManager.PRISONERS`: the sentenced, online or not, by
     /// character id.
     pub prisoners: std::collections::BTreeMap<i32, crate::model::components::player::Prisoner>,
+    /// The Orc Fortress (`fort` row 122) and its siege, once loaded.
+    pub orc_fortress: Option<crate::model::fort::Fort>,
+    /// `Spawn.setRespawnDelay`/`stopRespawn` laid over a spawn group's own
+    /// respawn time: `(spawn_idx, group_idx)` → `(seconds, random seconds)`,
+    /// `(0, 0)` for no respawn. Read when the group's NPCs spawn and when a
+    /// respawn fires.
+    pub spawn_respawn_overrides: std::collections::HashMap<(usize, usize), (i32, i32)>,
 
     /// Party matching rooms + the looking-for-party waiting list (G30) — the
     /// party half of Java `MatchingRoomManager`.
@@ -745,6 +752,8 @@ impl World {
             world_exchange: crate::model::world_exchange::WorldExchange::default(),
             random_craft_deck: Default::default(),
             prisoners: Default::default(),
+            orc_fortress: None,
+            spawn_respawn_overrides: Default::default(),
             matching_rooms: crate::model::matching_room::MatchingRoomManager::default(),
             mail: crate::model::mail::MailManager::default(),
             char_ids_by_name: HashMap::new(),

@@ -182,6 +182,16 @@ pub(super) async fn update_castle_treasury(db: &DatabaseConnection, castle_id: i
     .await;
 }
 
+pub(super) async fn update_fort_siege_date(db: &DatabaseConnection, fort_id: i32, siege_date: i64) {
+    warn_err(
+        entity::fort::Entity::update_many()
+            .col_expr(entity::fort::Column::SiegeDate, siege_date.into())
+            .filter(entity::fort::Column::Id.eq(fort_id))
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn update_castle_siege_time(
     db: &DatabaseConnection,
     castle_id: i32,

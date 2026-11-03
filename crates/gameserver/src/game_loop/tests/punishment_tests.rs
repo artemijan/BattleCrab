@@ -47,6 +47,7 @@ fn add_jail_zone(world: &mut World) {
             max_z: 0,
         },
         castle_id: 0,
+        fort_id: 0,
         clan_hall_id: 0,
         effect: None,
         damage: None,

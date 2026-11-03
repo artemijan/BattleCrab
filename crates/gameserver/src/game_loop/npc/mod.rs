@@ -335,6 +335,11 @@ pub(crate) fn spawn_one(
         )
     };
     let (x, y, z, heading) = loc?;
+    let (respawn_secs, respawn_random_secs) = world
+        .spawn_respawn_overrides
+        .get(&(spawn_idx, group_idx))
+        .copied()
+        .unwrap_or((respawn_secs, respawn_random_secs));
     // `Spawn.initializeNpc`'s `ENABLE_RANDOM_MONSTER_SPAWNS` jitter.
     let (x, y) = randomize_spawn_point(world, npc_id, x, y, z, heading);
     let oid = spawn_npc_entity(
@@ -1144,6 +1149,14 @@ pub(crate) fn handle_npc_respawn(
     // climb back out during the other half of the day (Java's `despawnAll`
     // stops the spawn outright; here the scheduled task outlives the despawn).
     if !spawn_scripts::respawn_is_in_phase(world, spawn_idx, group_idx) {
+        return;
+    }
+    // A group whose respawn was stopped after this one was scheduled.
+    if world
+        .spawn_respawn_overrides
+        .get(&(spawn_idx, group_idx))
+        .is_some_and(|&(secs, _)| secs == 0)
+    {
         return;
     }
     let Some(object_id) = spawn_one(world, spawn_idx, group_idx, npc_idx) else {

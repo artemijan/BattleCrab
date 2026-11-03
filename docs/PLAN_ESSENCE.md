@@ -2523,7 +2523,8 @@ fortress, in that order:
        PvP kill; the port adds nothing.
 5. Prison.
    - Done (E10.5, 2026-11-03): the Underground Labyrinth, in one batch.
-     - `Prison.ini` loads; the prison ships off (`EnablePrison = False`).
+     - `Prison.ini` loads; the prison ships on (`Enable = true`, with
+       `PKsForZone1`/`2` at 500 and 1,500).
        `prison.xml`'s `PrisonZone` loads with its arena and peace zones.
      - Sentencing: a karma kill past `ReputationForZone1`, or with more than
        `PKsForZone1` kills, sentences to zone 1 or 2 and sends the killer to
@@ -2553,7 +2554,41 @@ fortress, in that order:
        - The prisoner's entry is broadcast to every player online.
      - Not reached: the olympiad match-making refusal (the port has no
        `OlympiadMatchMaking`) and the `.offline` commands' (none here).
-6. Orc fortress.
+6. Orc fortress, in two batches: the battle (E10.6a), then the flag, the
+   capture and the fortress's NPC scripts (E10.6b).
+   - Done (E10.6a, 2026-11-03): the battle.
+     - `OrcFortress.ini` loads. The `fort` row loads at boot; with the
+       fortress on, its battle is set for the next `OrcFortressTime`.
+     - The countdown: the preparation NPCs spawn at the load; the last 20
+       minutes show on every HUD, with the 20, 10, 5 and 1 minute and 30
+       and 10 second messages to the owning clan.
+     - The battle: the gate (23170012) opens, the owner's NPCs go, the
+       orcs, runners, inner guards and Jeras's guards spawn with their
+       battle respawns, the owner's online members are the defenders, and
+       every player gets the HUD and the "Seal the Seal Tower" message.
+       The flag sentries Greg come 20 minutes in, without respawn.
+     - The battlefield (`fortress_siege.xml`'s `SiegeZone`s, now loaded,
+       each fortress's by its id) is a combat zone while the battle runs:
+       `ZoneId.PVP`, the combat zone messages and the exit flag.
+     - The end, 30 minutes in: everything spawned for it goes, respawns
+       stopped; everyone on the battlefield not of the owning clan goes to
+       town; the gate closes and the owner's NPCs return. A login during
+       the countdown or the battle gets the HUD.
+     - `Spawn.setRespawnDelay`/`stopRespawn` over a spawn group are
+       `World::spawn_respawn_overrides`, read at spawn and at respawn.
+     - Java quirks kept:
+       - The battle is set once, at the load: the fortress fights once per
+         server start.
+       - The preparation NPCs spawn at the load, whatever the time left.
+       - The countdown and start messages go to the owning clan only, as
+         no clan can register for this fortress.
+       - The HUD clock is the epoch millis cast to `int`, then divided.
+       - The Greg message goes out over the fortress area even after the
+         battle has ended.
+       - The end stores a siege date three hours on that nothing reads.
+     - Not kept: the time is UTC, as the port's other calendars; the
+       battlefield sets no `ZoneId.SIEGE` or `NO_SUMMON_FRIEND`; no fame
+       task (`FortressZoneFameAquirePoints` is 0 on this dist).
 
 ### E11 — Optional systems that ship off (5–6 weeks)
 Ranking, damage meter, hunt pass, VIP, magic lamp, training camp, attendance,

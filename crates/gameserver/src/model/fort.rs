@@ -1,0 +1,27 @@
+//! Fortresses — Java `mechanics/siege/Fort` with its `FortSiege`, the slice
+//! the Orc Fortress uses. The `fort` table holds Essence's one fortress,
+//! 122; its battle lives in [`crate::game_loop::siege::orc_fortress`].
+
+/// One `fort` row with its siege's runtime state.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Fort {
+    pub id: i32,
+    pub name: String,
+    /// `fort.owner`, 0 for none.
+    pub owner_clan_id: i32,
+    /// `fort.siegeDate`, epoch ms (`Fort._siegeDate`).
+    pub siege_date: i64,
+    /// `FortSiege._isInProgress`.
+    pub in_progress: bool,
+    /// `FortSiege._isInPreparation`: the last 20 minutes before the start.
+    pub in_preparation: bool,
+    /// `FortSiege._hasSpawnedPreparationNpcs`.
+    pub preparation_spawned: bool,
+    /// `FortSiege._flagCount`.
+    pub flag_count: i32,
+    /// When the running siege's end task fires, epoch ms (`_siegeEnd`).
+    pub siege_end: i64,
+    /// Bumped by the start and the end; a scheduled step carrying an older
+    /// value is stale.
+    pub seq: u64,
+}

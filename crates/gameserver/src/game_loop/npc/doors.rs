@@ -95,6 +95,13 @@ pub(crate) fn open_door_by_id(world: &mut World, door_id: i32) {
     }
 }
 
+/// Close the door with a given **door id** (Java `DoorData.getDoor(id).closeMe()`).
+pub(crate) fn close_door_by_id(world: &mut World, door_id: i32) {
+    if let Some(oid) = find_shared_door(world, door_id) {
+        close_door(world, oid);
+    }
+}
+
 /// Open a door by id and arm a scripted close `close_ticks` later — the
 /// `openDoor(id); startQuestTimer("Close_Door", …)` pattern (Pagan Temple's
 /// mark-gated doors). Rides the auto-close seq, so a newer open or close

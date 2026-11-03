@@ -71,6 +71,7 @@ fn sayune_zone(map_id: i32) -> Zone {
             max_z: 100,
         },
         castle_id: 0,
+        fort_id: 0,
         clan_hall_id: 0,
         effect: None,
         damage: None,

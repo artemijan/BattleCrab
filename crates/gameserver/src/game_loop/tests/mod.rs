@@ -168,6 +168,7 @@ mod observation_tests;
 mod offline_trade_tests;
 mod olympiad_tests;
 mod onhit_tests;
+mod orc_fortress_tests;
 mod orfen_tests;
 mod others_scripts_tests;
 mod overhit_tests;
@@ -2700,6 +2701,7 @@ fn insert_zone(
             max_z: 1000,
         },
         castle_id: 0,
+        fort_id: 0,
         clan_hall_id: 0,
         effect: None,
         damage: None,
@@ -2842,6 +2844,7 @@ fn insert_siege_zone(world: &mut World, castle_id: i32, x1: i32, x2: i32, y1: i3
             max_z: 1000,
         },
         castle_id,
+        fort_id: 0,
         clan_hall_id: 0,
         effect: None,
         damage: None,
@@ -2865,6 +2868,7 @@ fn insert_hq_zone(world: &mut World, castle_id: i32, x1: i32, x2: i32, y1: i32, 
             max_z: 1000,
         },
         castle_id,
+        fort_id: 0,
         clan_hall_id: 0,
         effect: None,
         damage: None,

@@ -316,6 +316,10 @@ pub(crate) async fn run(
                 castle_id,
                 treasury,
             } => residences::update_castle_treasury(&db, castle_id, treasury).await,
+            DbCommand::UpdateFortSiegeDate {
+                fort_id,
+                siege_date,
+            } => residences::update_fort_siege_date(&db, fort_id, siege_date).await,
             DbCommand::UpdateCastleSiegeTime {
                 castle_id,
                 siege_date,

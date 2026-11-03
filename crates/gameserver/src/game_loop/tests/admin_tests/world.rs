@@ -900,6 +900,7 @@ fn zone_visual_outlines_the_zone_and_clears_it_again() {
             max_z: 1000,
         },
         castle_id: 0,
+        fort_id: 0,
         clan_hall_id: 0,
         effect: None,
         damage: None,

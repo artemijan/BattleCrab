@@ -162,6 +162,24 @@ pub(crate) async fn load_residence_functions(db: &DatabaseConnection) -> Vec<Res
         })
         .collect()
 }
+/// `FortManager.loadInstances` → `Fort.load`: every `fort` row.
+pub(crate) async fn load_forts(db: &DatabaseConnection) -> Vec<crate::model::fort::Fort> {
+    entity::fort::Entity::find()
+        .order_by_asc(entity::fort::Column::Id)
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| crate::model::fort::Fort {
+            id: r.id,
+            name: r.name,
+            owner_clan_id: r.owner.max(0),
+            siege_date: r.siege_date,
+            ..Default::default()
+        })
+        .collect()
+}
+
 pub(crate) async fn load_castles(db: &DatabaseConnection) -> Vec<crate::model::castle::Castle> {
     entity::castle::Entity::find()
         .order_by_asc(entity::castle::Column::Id)

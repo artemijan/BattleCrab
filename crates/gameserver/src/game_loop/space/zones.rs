@@ -333,7 +333,8 @@ fn apply_zone_config(world: &World, object_id: i32, pos: (i32, i32, i32), mask: 
 /// (the attackable siege icon), and — on exit — flag the player (`startPvPFlag`),
 /// which the PvP task then blinks out.
 pub(crate) fn refresh_siege_zone_flag(world: &mut World, object_id: i32) {
-    let now_active_siege = pvp::active_siege_castle(world, object_id).is_some();
+    let now_active_siege = pvp::active_siege_castle(world, object_id).is_some()
+        || crate::game_loop::siege::orc_fortress::in_active_zone_of(world, object_id);
     let was = world
         .objects
         .get_component::<ZoneFlags>(&object_id)

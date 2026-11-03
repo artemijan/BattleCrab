@@ -148,6 +148,11 @@ pub enum DbEvent {
     CastlesLoaded {
         castles: Vec<crate::model::castle::Castle>,
     },
+    /// The `fort` table (Java `FortManager.loadInstances`), pushed unprompted
+    /// at boot.
+    FortsLoaded {
+        forts: Vec<crate::model::fort::Fort>,
+    },
     /// The `siege_clans` table (Java `Siege.loadSiegeClan`), pushed unprompted at
     /// boot after `CastlesLoaded`. Grouped into per-castle sieges on the game thread.
     SiegesLoaded { rows: Vec<SiegeClanRow> },

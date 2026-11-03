@@ -1079,6 +1079,11 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     crate::game_loop::mail::on_enter_world(world, object_id);
     // Java `Player.onPlayerEnter` → `ON_PLAYER_LOGIN` listeners.
     crate::game_loop::quests::notify_login(world, client_id, object_id);
+    crate::game_loop::siege::orc_fortress::on_enter_world(
+        world,
+        object_id,
+        commons::util::now_millis(),
+    );
     // `EnterWorld`'s `getMissionLevelProgress()`.
     crate::game_loop::character::mission_level::on_enter_world(world, object_id);
     // `EnterWorld`'s class point pool restore.

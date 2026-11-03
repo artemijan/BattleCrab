@@ -654,6 +654,7 @@ fn register_hq_zones(world: &mut World) {
                 max_z: -3000,
             },
             castle_id: 0,
+            fort_id: 0,
             clan_hall_id: 0,
             effect: None,
             damage: None,

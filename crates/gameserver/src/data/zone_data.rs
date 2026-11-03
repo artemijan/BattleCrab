@@ -76,6 +76,10 @@ pub enum ZoneKind {
     /// Labyrinth, which also sets `NO_BOOKMARK` and `NO_SUMMON_FRIEND`.
     /// Queried by geometry (`in_prison_zone`), so it claims no bit.
     Prison,
+    /// Java `SiegeZone` with a `fortId` (`fortress_siege.xml`): a fortress's
+    /// battlefield, a combat zone only while its siege runs. Queried by
+    /// geometry (`in_fort_siege_zone`), so it claims no bit.
+    FortSiege,
     /// Java `HqZone` → `ZoneId.HQ` (`castle_hq.xml`): the marked-out patches of
     /// a castle's battlefield where an attacking clan may plant its
     /// headquarters. `BuildCampSkillCondition` refuses the cast anywhere else,
@@ -176,6 +180,7 @@ impl ZoneKind {
             ZoneKind::Jail => 0,
             // Queried by geometry (`in_prison_zone`), no membership bit.
             ZoneKind::Prison => 0,
+            ZoneKind::FortSiege => 0,
             // Queried by geometry (`residence_teleport_zone`), no bit (mask full).
             ZoneKind::ResidenceTeleport => 0,
             // Queried by geometry (`hq_castle_at`), no membership bit (mask full).
@@ -207,6 +212,8 @@ pub struct Zone {
     pub territory: Territory,
     /// `<stat name="castleId">` for `SiegeZone`s; 0 otherwise.
     pub castle_id: i32,
+    /// `<stat name="fortId">` for a fortress's `SiegeZone`; 0 otherwise.
+    pub fort_id: i32,
     /// `<stat name="clanHallId">` for `ClanHallZone`s; 0 otherwise.
     pub clan_hall_id: i32,
     /// `EffectZone` parameters; `None` for every other kind.
@@ -398,6 +405,9 @@ impl ZoneData {
             ("timed_hunting.xml", ZoneKind::TimedHunting),
             // The Underground Labyrinth: its prison, arena and peace zones.
             ("prison.xml", ZoneKind::Prison),
+            // The fortresses' battlefields; a `fortId` makes each a
+            // `FortSiege`.
+            ("fortress_siege.xml", ZoneKind::Siege),
         ] {
             let before = zones.len();
             parse_file(
@@ -634,6 +644,13 @@ impl ZoneData {
         self.zones_at(x, y, z).any(|zn| zn.kind == ZoneKind::Prison)
     }
 
+    /// Inside fortress `fort_id`'s `SiegeZone` (Java `Fort.checkIfInZone`,
+    /// which finds the zone by its id: the old fortresses' zones overlap).
+    pub fn in_fort_siege_zone(&self, fort_id: i32, x: i32, y: i32, z: i32) -> bool {
+        self.zones_at(x, y, z)
+            .any(|zn| zn.kind == ZoneKind::FortSiege && zn.fort_id == fort_id)
+    }
+
     /// Java `ZoneManager.getZone(creature, SayuneZone.class)` — the index
     /// (into [`Self::zones`]) of the first Sayune zone covering the point.
     pub fn sayune_zone_at(&self, x: i32, y: i32, z: i32) -> Option<usize> {
@@ -738,6 +755,7 @@ fn parse_file(
         xs: Vec<i32>,
         ys: Vec<i32>,
         castle_id: i32,
+        fort_id: i32,
         clan_hall_id: i32,
         kind: ZoneKind,
         skills: Vec<(i32, i32)>,
@@ -812,7 +830,11 @@ fn parse_file(
                     out.push(Zone {
                         id: p.id,
                         name: p.name,
-                        kind: p.kind,
+                        kind: if p.kind == ZoneKind::Siege && p.fort_id > 0 {
+                            ZoneKind::FortSiege
+                        } else {
+                            p.kind
+                        },
                         territory: {
                             // `ZoneNPoly` / `ZoneCuboid` store `Math.min/max`
                             // of the two bounds, so a file that swaps them
@@ -826,6 +848,7 @@ fn parse_file(
                             Territory { form, min_z, max_z }
                         },
                         castle_id: p.castle_id,
+                        fort_id: p.fort_id,
                         clan_hall_id: p.clan_hall_id,
                         effect,
                         damage,
@@ -851,6 +874,7 @@ fn parse_file(
                     xs: Vec::new(),
                     ys: Vec::new(),
                     castle_id: 0,
+                    fort_id: 0,
                     clan_hall_id: 0,
                     // A zone's own `type=` wins; the filename mapping is the
                     // fallback for the single-type files.
@@ -913,6 +937,7 @@ fn parse_file(
                 let val = attr_str(&e, "val").unwrap_or_default();
                 match name.as_str() {
                     "castleId" => p.castle_id = val.parse().unwrap_or(0),
+                    "fortId" => p.fort_id = val.parse().unwrap_or(0),
                     // `ResidenceTeleportZone` names its castle `residenceId`.
                     "residenceId" if p.kind == ZoneKind::ResidenceTeleport => {
                         p.castle_id = val.parse().unwrap_or(0);
@@ -1110,6 +1135,7 @@ mod tests {
                 max_z: 100,
             },
             castle_id: 0,
+            fort_id: 0,
             clan_hall_id: 0,
             effect: None,
             damage: None,
@@ -1187,6 +1213,7 @@ mod effect_zone_tests {
                         | ZoneKind::Sayune
                         | ZoneKind::TimedHunting
                         | ZoneKind::Prison
+                        | ZoneKind::FortSiege
                         | ZoneKind::Hq
                         | ZoneKind::Pvp
                         | ZoneKind::Siege

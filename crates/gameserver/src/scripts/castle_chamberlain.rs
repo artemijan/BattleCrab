@@ -409,7 +409,7 @@ fn operate_door<'a>(
         if open {
             crate::game_loop::npc::doors::open_door_by_id(ctx.world, door_id);
         } else {
-            close_door_by_id(ctx.world, door_id);
+            crate::game_loop::npc::doors::close_door_by_id(ctx.world, door_id);
         }
     }
     Some(
@@ -420,23 +420,6 @@ fn operate_door<'a>(
         }
         .to_string(),
     )
-}
-
-/// `Door.closeMe` by door id (the mirror of `open_door_by_id`).
-fn close_door_by_id(world: &mut crate::world::World, door_id: i32) {
-    let oid = world.door_regions.values().flatten().copied().find(|oid| {
-        world
-            .objects
-            .get_component::<crate::model::components::space::InstanceDoorOpen>(oid)
-            .is_none()
-            && world
-                .objects
-                .get_component::<crate::model::door::Door>(oid)
-                .is_some_and(|d| d.door_id == door_id)
-    });
-    if let Some(oid) = oid {
-        crate::game_loop::npc::doors::close_door(world, oid);
-    }
 }
 
 // ---------------------------------------------------------------------------

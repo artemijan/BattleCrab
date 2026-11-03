@@ -1,0 +1,560 @@
+//! The Orc Fortress battle: Java `FortSiege`, `Fort` and `FortManager` for
+//! fortress 122, the one `fort` row Essence ships. With `OrcFortressEnable`
+//! the battle is set for `OrcFortressTime` the next time the clock reaches
+//! it. The last 20 minutes count down on the HUD; the battle opens the gate,
+//! fills the fortress with orcs, brings the flag sentries Greg 20 minutes in
+//! and ends after 30, sending everyone not of the owning clan out of the
+//! battlefield to town.
+//!
+//! The flag the sentries drop, the flagpole, the change of owner and the
+//! fortress's NPC scripts are E10.6b.
+//!
+//! Java quirks kept:
+//! - The battle is set once, when the fortress loads: nothing schedules
+//!   the next day's, so the fortress fights once per server start.
+//! - The preparation NPCs spawn at the load, whatever the time left.
+//! - The countdown messages and the start's go to the participating clans
+//!   only: the owner's (no clan can register for this fortress).
+//! - The HUD's clock is the epoch millis cast to `int`, then divided: a
+//!   wrapped value.
+//! - The Greg message goes out over the fortress area even when the battle
+//!   has already ended.
+//! - The end stores a siege date three hours on (`fort.siegeDate`), which
+//!   nothing reads for this fortress.
+//!
+//! Not kept:
+//! - The battle is set for `OrcFortressTime` in UTC, as the port's other
+//!   calendars; Java uses the server's zone.
+//! - The fortress's battlefield is a combat zone (`ZoneId.PVP`, combat zone
+//!   messages, the exit flag) during the battle, but sets no `ZoneId.SIEGE`
+//!   or `NO_SUMMON_FRIEND`.
+//! - The fame task: `FortressZoneFameAquirePoints` is 0 on this dist.
+
+use crate::db::DbCommand;
+use crate::model::fort::Fort;
+use crate::network::server_packets::{self as sp, SmParam, sm_ids};
+use crate::scheduler::{ScheduledTask, ms_to_ticks};
+use crate::world::World;
+
+/// `FortManager.ORC_FORTRESS`.
+pub(crate) const ORC_FORTRESS: i32 = 122;
+/// The gate `openOrcFortressDoors` opens.
+const GATE: i32 = 23170012;
+/// The spawn template whose groups are the preparation NPCs.
+const PREPARATION_TEMPLATE: &str = "orc_fortress_preparation_npcs";
+const OWNER_NPCS: &str = "orc_fortress_owner_npcs";
+const MONSTERS: &str = "orc_fortress";
+const RUNNERS: &str = "orc_runners";
+const INSIDE: &str = "orc_fortress_inside";
+const JERAS_GUARDS: &str = "orc_fortress_jeras_guards";
+/// `FortSiege.ORC_FORTRESS_GREG_*_SPAWN`.
+const GREG_GROUPS: [&str; 3] = [
+    "orc_fortress_greg_upper_left",
+    "orc_fortress_greg_upper_right",
+    "orc_fortress_greg_bottom_right",
+];
+/// `FORTRESS_ZONE`, where the Greg message goes.
+const GENERAL_AREA: &str = "orc_fortress_general_area";
+/// `NpcStringId.FLAG_SENTRY_GREG_HAS_APPEARED`.
+const FLAG_SENTRY_GREG_HAS_APPEARED: i32 = 1_804_011;
+const SIEGE_LENGTH_MS: i64 = 30 * 60_000;
+const GREG_DELAY_MS: i64 = 20 * 60_000;
+/// `FortSiege.ini` `SuspiciousMerchantRespawnDelay`, minutes.
+const SUSPICIOUS_MERCHANT_RESPAWN_DELAY: i64 = 180;
+
+/// `FortManager.loadInstances`: the fortress's row, then its siege's
+/// `checkAutoTask`.
+pub(crate) fn on_loaded(world: &mut World, forts: Vec<Fort>) {
+    world.orc_fortress = forts.into_iter().find(|f| f.id == ORC_FORTRESS);
+    check_auto_task(world, commons::util::now_millis());
+}
+
+/// `FortSiege.checkAutoTask`.
+pub(crate) fn check_auto_task(world: &mut World, now: i64) {
+    let Some(fort) = world.orc_fortress.as_ref() else {
+        return;
+    };
+    if !world.cfg.orc_fortress.enabled {
+        // The generic fortress's branch: a date gone by is cleared, and with
+        // no clan registered nothing is set.
+        if fort.siege_date - now < 0 {
+            save_siege_date(world, 0);
+        }
+        return;
+    }
+    let cfg = &world.cfg.orc_fortress;
+    let day = now.div_euclid(crate::game_loop::time::MILLIS_PER_DAY);
+    let mut date = day * crate::game_loop::time::MILLIS_PER_DAY
+        + i64::from(cfg.hour) * crate::game_loop::time::MILLIS_PER_HOUR
+        + i64::from(cfg.minute) * crate::game_loop::time::MILLIS_PER_MINUTE;
+    if date < now {
+        date += crate::game_loop::time::MILLIS_PER_DAY;
+    }
+    save_siege_date(world, date);
+    run_start_task(world, 0, date - now, now);
+}
+
+/// `saveSiegeDate`, with the date it saves.
+fn save_siege_date(world: &mut World, date: i64) {
+    if let Some(f) = world.orc_fortress.as_mut() {
+        f.siege_date = date;
+    }
+    let _ = world.db.send(DbCommand::UpdateFortSiegeDate {
+        fort_id: ORC_FORTRESS,
+        siege_date: date,
+    });
+}
+
+/// The HUD's clock: `(int) Calendar.getTimeInMillis() / 1000`.
+fn hud_clock(now: i64) -> i32 {
+    (now as i32) / 1000
+}
+
+fn schedule_countdown(world: &mut World, time: i32, delay_ms: i64) {
+    world.scheduler.schedule(
+        world.tick + ms_to_ticks(delay_ms.max(0)),
+        ScheduledTask::OrcFortressCountdown { time },
+    );
+}
+
+/// A countdown step firing.
+pub(crate) fn handle_countdown(world: &mut World, time: i32) {
+    run_start_task(world, time, 0, commons::util::now_millis());
+}
+
+/// `ScheduleStartSiegeTask.run`: `initial_delay` is set only by the load,
+/// which picks the first step.
+fn run_start_task(world: &mut World, time: i32, initial_delay: i64, now: i64) {
+    let Some(fort) = world.orc_fortress.as_ref() else {
+        return;
+    };
+    if fort.in_progress {
+        return;
+    }
+    if !fort.preparation_spawned {
+        if let Some(f) = world.orc_fortress.as_mut() {
+            f.preparation_spawned = true;
+        }
+        spawn_preparation_npcs(world);
+    }
+    if initial_delay != 0 {
+        let next = if initial_delay >= 1_200_000 {
+            1200
+        } else {
+            set_in_preparation(world, true);
+            let next = match initial_delay {
+                d if d >= 600_000 => 600,
+                d if d >= 300_000 => 300,
+                d if d >= 60_000 => 60,
+                d if d >= 30_000 => 30,
+                d if d >= 10_000 => 10,
+                d if d >= 5_000 => 5,
+                _ => 0,
+            };
+            world.broadcast_to_all_online(&sp::ex_aden_fortress_siege_hud_info(
+                ORC_FORTRESS,
+                0,
+                hud_clock(now),
+                (initial_delay as i32) / 1000,
+            ));
+            next
+        };
+        schedule_countdown(world, next, initial_delay - i64::from(next) * 1000);
+        return;
+    }
+    let starts_in = |id, n| sp::system_message_with(id, &[SmParam::Int(n)]);
+    match time {
+        1200 => {
+            set_in_preparation(world, true);
+            announce_to_player(
+                world,
+                &starts_in(sm_ids::THE_FORTRESS_BATTLE_STARTS_IN_S1_MIN, 20),
+            );
+            world.broadcast_to_all_online(&sp::ex_aden_fortress_siege_hud_info(
+                ORC_FORTRESS,
+                0,
+                hud_clock(now),
+                1200,
+            ));
+            schedule_countdown(world, 600, 600_000);
+        }
+        600 => {
+            announce_to_player(
+                world,
+                &starts_in(sm_ids::THE_FORTRESS_BATTLE_STARTS_IN_S1_MIN, 10),
+            );
+            schedule_countdown(world, 300, 300_000);
+        }
+        300 => {
+            announce_to_player(
+                world,
+                &starts_in(sm_ids::THE_FORTRESS_BATTLE_STARTS_IN_S1_MIN, 5),
+            );
+            schedule_countdown(world, 60, 240_000);
+        }
+        60 => {
+            announce_to_player(
+                world,
+                &starts_in(sm_ids::THE_FORTRESS_BATTLE_STARTS_IN_S1_MIN, 1),
+            );
+            schedule_countdown(world, 30, 30_000);
+        }
+        30 => {
+            announce_to_player(
+                world,
+                &starts_in(sm_ids::THE_FORTRESS_BATTLE_STARTS_IN_S1_SEC, 30),
+            );
+            schedule_countdown(world, 10, 20_000);
+        }
+        10 => {
+            announce_to_player(
+                world,
+                &starts_in(sm_ids::THE_FORTRESS_BATTLE_STARTS_IN_S1_SEC, 10),
+            );
+            schedule_countdown(world, 5, 5_000);
+        }
+        5 => schedule_countdown(world, 1, 4_000),
+        1 => schedule_countdown(world, 0, 1_000),
+        0 => {
+            set_in_preparation(world, false);
+            start_siege(world, now);
+        }
+        _ => tracing::warn!("OrcFortress: unknown siege time: {time}"),
+    }
+}
+
+fn set_in_preparation(world: &mut World, value: bool) {
+    if let Some(f) = world.orc_fortress.as_mut() {
+        f.in_preparation = value;
+    }
+}
+
+/// `announceToPlayer`: the attacking clans' and the owner's online members.
+/// No clan can register for this fortress, so it is the owner's.
+fn announce_to_player(world: &World, pkt: &[u8]) {
+    let owner = owner_clan_id(world);
+    if owner == 0 {
+        return;
+    }
+    for oid in crate::game_loop::clans::online_members(world, owner) {
+        crate::game_loop::helpers::send_to_player(world, oid, pkt.to_vec());
+    }
+}
+
+/// `Fort.getOwnerClan().getId()`, 0 for none.
+pub(crate) fn owner_clan_id(world: &World) -> i32 {
+    world.orc_fortress.as_ref().map_or(0, |f| f.owner_clan_id)
+}
+
+/// `FortSiege.isInProgress`.
+pub(crate) fn in_progress(world: &World) -> bool {
+    world.orc_fortress.as_ref().is_some_and(|f| f.in_progress)
+}
+
+/// Inside the fortress's battlefield while the battle runs (the active
+/// `SiegeZone`).
+pub(crate) fn in_active_zone(world: &World, x: i32, y: i32, z: i32) -> bool {
+    in_progress(world)
+        && world
+            .data
+            .zone_data
+            .in_fort_siege_zone(ORC_FORTRESS, x, y, z)
+}
+
+/// [`in_active_zone`] at a creature's position.
+pub(crate) fn in_active_zone_of(world: &World, oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<crate::model::components::space::Position>(&oid)
+        .is_some_and(|p| in_active_zone(world, p.x, p.y, p.z))
+}
+
+/// `updatePlayerSiegeStateFlags`: the owner's online members are the
+/// defenders.
+fn update_player_siege_state_flags(world: &mut World, clear: bool) {
+    let owner = owner_clan_id(world);
+    if owner == 0 {
+        return;
+    }
+    let members = crate::game_loop::clans::online_members(world, owner);
+    for &oid in &members {
+        if let Some(p) = world
+            .objects
+            .get_component_mut::<crate::model::Player>(&oid)
+        {
+            p.siege_state = if clear { 0 } else { 2 };
+            p.siege_side = if clear { 0 } else { ORC_FORTRESS };
+        }
+    }
+    for oid in members {
+        crate::game_loop::character::player_info::broadcast_user_info(world, oid);
+        crate::game_loop::combat::pvp::broadcast_siege_relation(world, oid);
+    }
+}
+
+/// `FortSiege.startSiege`.
+pub(crate) fn start_siege(world: &mut World, now: i64) {
+    let Some(fort) = world.orc_fortress.as_mut() else {
+        return;
+    };
+    if fort.in_progress {
+        return;
+    }
+    fort.in_progress = true;
+    fort.flag_count = 0;
+    fort.seq += 1;
+    fort.siege_end = now + SIEGE_LENGTH_MS;
+    let seq = fort.seq;
+    update_player_siege_state_flags(world, false);
+    crate::game_loop::npc::doors::open_door_by_id(world, GATE);
+    despawn_named(world, OWNER_NPCS);
+    crate::game_loop::space::zones::refresh_siege_zone_for_all(world);
+    world.scheduler.schedule(
+        world.tick + ms_to_ticks(GREG_DELAY_MS),
+        ScheduledTask::OrcFortressGregSpawn { seq },
+    );
+    world.scheduler.schedule(
+        world.tick + ms_to_ticks(SIEGE_LENGTH_MS),
+        ScheduledTask::OrcFortressSiegeEnd { seq },
+    );
+    announce_to_player(
+        world,
+        &sp::system_message_with(sm_ids::THE_FORTRESS_BATTLE_HAS_BEGUN, &[]),
+    );
+    save_siege_date(world, 0);
+    spawn_named(world, MONSTERS, Some((5, 0)));
+    // `setRespawnDelay(5, 10)`: 1 to 15 seconds.
+    spawn_named(world, RUNNERS, Some((8, 7)));
+    spawn_named(world, INSIDE, Some((5, 0)));
+    spawn_named(world, JERAS_GUARDS, Some((160, 0)));
+    tracing::info!("FortSiege: Siege of Orc Fortress fort started.");
+    // `announceStartToPlayers`.
+    world.broadcast_to_all_online(&sp::ex_aden_fortress_siege_hud_info(
+        ORC_FORTRESS,
+        1,
+        0,
+        30 * 60,
+    ));
+    world.broadcast_to_all_online(&sp::system_message_with(
+        sm_ids::SEAL_THE_SEAL_TOWER_AND_CONQUER_ORC_FORTRESS,
+        &[],
+    ));
+}
+
+/// `ScheduleGregSentrySpawnTask`.
+pub(crate) fn handle_greg_spawn(world: &mut World, seq: u64) {
+    if world.orc_fortress.as_ref().is_none_or(|f| f.seq != seq) {
+        return;
+    }
+    let pkt = sp::ex_show_screen_message_npc_string_effect(
+        FLAG_SENTRY_GREG_HAS_APPEARED,
+        2,
+        8000,
+        true,
+        &[],
+    );
+    if let Some(zone) = world
+        .data
+        .zone_data
+        .zones
+        .iter()
+        .find(|z| z.name == GENERAL_AREA)
+    {
+        for oid in world.in_game_player_oids() {
+            if crate::game_loop::helpers::in_zone(world, oid, zone) {
+                crate::game_loop::helpers::send_to_player(world, oid, pkt.clone());
+            }
+        }
+    }
+    if !in_progress(world) {
+        return;
+    }
+    for group in GREG_GROUPS {
+        spawn_named(world, group, Some((0, 0)));
+    }
+}
+
+/// `ScheduleEndSiegeTask`.
+pub(crate) fn handle_siege_end(world: &mut World, seq: u64) {
+    if world.orc_fortress.as_ref().is_none_or(|f| f.seq != seq) {
+        return;
+    }
+    end_siege(world, commons::util::now_millis());
+}
+
+/// `FortSiege.endSiege`.
+pub(crate) fn end_siege(world: &mut World, now: i64) {
+    let Some(fort) = world.orc_fortress.as_mut() else {
+        return;
+    };
+    if !fort.in_progress {
+        return;
+    }
+    fort.seq += 1;
+    for group in [MONSTERS, RUNNERS, INSIDE, JERAS_GUARDS]
+        .into_iter()
+        .chain(GREG_GROUPS)
+    {
+        despawn_named(world, group);
+    }
+    despawn_preparation_npcs(world);
+    if let Some(f) = world.orc_fortress.as_mut() {
+        f.in_progress = false;
+        f.preparation_spawned = false;
+    }
+    update_player_siege_state_flags(world, true);
+    banish_foreigners(world);
+    crate::game_loop::space::zones::refresh_siege_zone_for_all(world);
+    save_siege_date(world, 0);
+    crate::game_loop::npc::doors::close_door_by_id(world, GATE);
+    spawn_named(world, OWNER_NPCS, None);
+    // `setSiegeDateTime(true)`.
+    save_siege_date(
+        world,
+        now + SUSPICIOUS_MERCHANT_RESPAWN_DELAY * crate::game_loop::time::MILLIS_PER_MINUTE,
+    );
+    tracing::info!("FortSiege: Siege of Orc Fortress fort finished.");
+    // `announceEndToPlayers`.
+    world.broadcast_to_all_online(&sp::ex_aden_fortress_siege_hud_info(ORC_FORTRESS, 0, 0, 0));
+}
+
+/// `SiegeZone.banishForeigners(ownerId)`: everyone on the battlefield not of
+/// the owning clan (-1 with none, so a clanless player too) goes to town.
+fn banish_foreigners(world: &mut World) {
+    let owner = match owner_clan_id(world) {
+        0 => -1,
+        id => id,
+    };
+    let inside: Vec<i32> = world
+        .in_game_player_oids()
+        .filter(|&oid| {
+            world
+                .objects
+                .get_component::<crate::model::components::space::Position>(&oid)
+                .is_some_and(|p| {
+                    world
+                        .data
+                        .zone_data
+                        .in_fort_siege_zone(ORC_FORTRESS, p.x, p.y, p.z)
+                })
+                && crate::game_loop::clans::clan_of_or_zero(world, oid) != owner
+        })
+        .collect();
+    for oid in inside {
+        let pick = if world.cfg.character.random_respawn_in_town {
+            world.roll(64) as usize
+        } else {
+            0
+        };
+        crate::game_loop::death::teleport_to_town(world, oid, pick);
+    }
+}
+
+/// `EnterWorld`: a member of the owning clan joins the battle's defenders
+/// (here past the first `UserInfo`, so it is sent again), and the HUD shows
+/// the countdown or the battle (`showHUDToPlayer`).
+pub(crate) fn on_enter_world(world: &mut World, oid: i32, now: i64) {
+    let Some(fort) = world.orc_fortress.clone() else {
+        return;
+    };
+    if fort.in_progress
+        && fort.owner_clan_id != 0
+        && crate::game_loop::clans::clan_of_or_zero(world, oid) == fort.owner_clan_id
+        && let Some(p) = world
+            .objects
+            .get_component_mut::<crate::model::Player>(&oid)
+    {
+        p.siege_state = 2;
+        p.siege_side = ORC_FORTRESS;
+        crate::game_loop::character::player_info::broadcast_user_info(world, oid);
+    }
+    let pkt = if fort.in_preparation {
+        sp::ex_aden_fortress_siege_hud_info(
+            ORC_FORTRESS,
+            0,
+            hud_clock(now),
+            ((fort.siege_date - now) as i32) / 1000,
+        )
+    } else if fort.in_progress {
+        sp::ex_aden_fortress_siege_hud_info(
+            ORC_FORTRESS,
+            1,
+            hud_clock(now),
+            ((fort.siege_end - now) / 1000) as i32,
+        )
+    } else {
+        return;
+    };
+    crate::game_loop::helpers::send_to_player(world, oid, pkt);
+}
+
+/// Every group named `name`, any template: `SpawnGroup.spawnAll`, with the
+/// respawn `setRespawnDelay`/`stopRespawn` lays over it, or the group's own
+/// with `None`.
+fn spawn_named(world: &mut World, name: &str, respawn: Option<(i32, i32)>) {
+    for (spawn_idx, group_idx) in groups_named(world, |_, group| group == Some(name)) {
+        match respawn {
+            Some(r) => world
+                .spawn_respawn_overrides
+                .insert((spawn_idx, group_idx), r),
+            None => world
+                .spawn_respawn_overrides
+                .remove(&(spawn_idx, group_idx)),
+        };
+        for oid in crate::game_loop::npc::spawn_scripts::spawn_group(world, spawn_idx, group_idx) {
+            crate::game_loop::npc::introduce_npc(world, oid);
+        }
+    }
+}
+
+/// `SpawnGroup.despawnAll`, which stops the respawns too.
+fn despawn_named(world: &mut World, name: &str) {
+    for key in groups_named(world, |_, group| group == Some(name)) {
+        despawn_group(world, key);
+    }
+}
+
+fn spawn_preparation_npcs(world: &mut World) {
+    for (spawn_idx, group_idx) in groups_named(world, |template, _| {
+        template.is_some_and(|t| t.contains(PREPARATION_TEMPLATE))
+    }) {
+        world
+            .spawn_respawn_overrides
+            .remove(&(spawn_idx, group_idx));
+        for oid in crate::game_loop::npc::spawn_scripts::spawn_group(world, spawn_idx, group_idx) {
+            crate::game_loop::npc::introduce_npc(world, oid);
+        }
+    }
+}
+
+fn despawn_preparation_npcs(world: &mut World) {
+    for key in groups_named(world, |template, _| {
+        template.is_some_and(|t| t.contains(PREPARATION_TEMPLATE))
+    }) {
+        despawn_group(world, key);
+    }
+}
+
+fn despawn_group(world: &mut World, (spawn_idx, group_idx): (usize, usize)) {
+    world
+        .spawn_respawn_overrides
+        .insert((spawn_idx, group_idx), (0, 0));
+    crate::game_loop::npc::spawn_scripts::despawn_group(world, spawn_idx, group_idx);
+}
+
+/// `(spawn_idx, group_idx)` of every group the filter takes, given the
+/// template's and the group's names.
+fn groups_named(
+    world: &World,
+    filter: impl Fn(Option<&str>, Option<&str>) -> bool,
+) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    for (spawn_idx, template) in world.data.spawn_data.spawns.iter().enumerate() {
+        for (group_idx, group) in template.groups.iter().enumerate() {
+            if filter(template.name.as_deref(), group.name.as_deref()) {
+                out.push((spawn_idx, group_idx));
+            }
+        }
+    }
+    out
+}

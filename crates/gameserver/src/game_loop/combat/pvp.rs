@@ -61,8 +61,10 @@ fn in_peace(world: &World, oid: i32) -> bool {
 
 /// In an `ArenaZone` (`ZoneId.PVP`): free-for-all, and hostile actions there
 /// don't raise a flag.
+/// The Orc Fortress's battlefield is one while the battle runs.
 pub(crate) fn in_pvp_zone(world: &World, oid: i32) -> bool {
     crate::game_loop::space::zones::has_zone_flag(world, oid, crate::data::zone_data::ZoneKind::Pvp)
+        || crate::game_loop::siege::orc_fortress::in_active_zone_of(world, oid)
 }
 
 /// The castle id of the active siege zone the creature stands in, if any. A

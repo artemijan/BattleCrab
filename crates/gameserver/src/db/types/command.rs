@@ -318,6 +318,11 @@ pub enum DbCommand {
         castle_id: i32,
         treasury: i64,
     },
+    /// `FortSiege.saveSiegeDate` — `fort.siegeDate`.
+    UpdateFortSiegeDate {
+        fort_id: i32,
+        siege_date: i64,
+    },
     /// `Siege.saveSiegeDate` — persist the owner-chosen siege time + that the
     /// time-registration window has closed.
     UpdateCastleSiegeTime {

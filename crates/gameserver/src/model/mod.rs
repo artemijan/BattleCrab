@@ -16,6 +16,7 @@ pub mod door;
 pub mod enchant_bonus;
 pub mod event;
 pub mod formulas;
+pub mod fort;
 pub mod grand_boss;
 pub mod instance;
 pub mod inventory;

@@ -95,7 +95,7 @@ fn apply_phase(world: &mut World, night: bool, despawn_stale: bool) -> usize {
 
 /// `SpawnGroup.spawnAll` — place every `<npc>` line's `count`, and report the
 /// object ids so the caller can show them to nearby players.
-fn spawn_group(world: &mut World, spawn_idx: usize, group_idx: usize) -> Vec<i32> {
+pub(crate) fn spawn_group(world: &mut World, spawn_idx: usize, group_idx: usize) -> Vec<i32> {
     let mut placed = Vec::new();
     let lines = world.data.spawn_data.spawns[spawn_idx].groups[group_idx]
         .npcs
@@ -116,7 +116,7 @@ fn spawn_group(world: &mut World, spawn_idx: usize, group_idx: usize) -> Vec<i32
 /// `SpawnGroup.despawnAll` — every NPC still standing from this group's lines
 /// goes, including corpses waiting to decay. Their pending respawns are left
 /// to [`respawn_is_in_phase`], which refuses to place an out-of-phase group.
-fn despawn_group(world: &mut World, spawn_idx: usize, group_idx: usize) {
+pub(crate) fn despawn_group(world: &mut World, spawn_idx: usize, group_idx: usize) {
     let mut victims: Vec<(i32, (i32, i32))> = Vec::new();
     world
         .objects

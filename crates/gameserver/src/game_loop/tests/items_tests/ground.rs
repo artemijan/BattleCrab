@@ -401,6 +401,7 @@ fn drop_inside_a_no_item_drop_zone_is_refused() {
             max_z: 1000,
         },
         castle_id: 0,
+        fort_id: 0,
         clan_hall_id: 0,
         effect: None,
         damage: None,

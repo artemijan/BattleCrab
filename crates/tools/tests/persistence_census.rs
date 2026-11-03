@@ -54,11 +54,13 @@ const UNWRITTEN_TABLES: &[(&str, &str)] = &[
     ),
     ("commission_items", "the commission house is post-Interlude"),
     (
-        "fort",
-        "fortresses are off-chronicle per the scope gate (docs/SCOPE.md)",
+        "fort_doorupgrade",
+        "the Orc Fortress's battle upgrades no door",
     ),
-    ("fort_doorupgrade", "fortresses — as above"),
-    ("fortsiege_clans", "fortresses — as above"),
+    (
+        "fortsiege_clans",
+        "no clan registers for the Orc Fortress, Essence's one fortress",
+    ),
     (
         "forums",
         "the BBS forum tables; this dist's board is the custom one",

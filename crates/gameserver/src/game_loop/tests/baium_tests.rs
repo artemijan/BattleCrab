@@ -984,6 +984,7 @@ fn insert_zone(world: &mut World) {
             max_z: 11_061,
         },
         castle_id: 0,
+        fort_id: 0,
         clan_hall_id: 0,
         effect: None,
         damage: None,

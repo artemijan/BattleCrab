@@ -1025,6 +1025,7 @@ fn insert_tax_zone_for(world: &mut World, castle_id: i32) {
         kind: crate::data::zone_data::ZoneKind::Tax,
         territory: test_territory(),
         castle_id,
+        fort_id: 0,
         clan_hall_id: 0,
         effect: None,
         damage: None,

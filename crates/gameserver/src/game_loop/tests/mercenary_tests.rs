@@ -38,6 +38,7 @@ fn siege_zone(castle_id: i32) -> Zone {
             max_z: 2000,
         },
         castle_id,
+        fort_id: 0,
         clan_hall_id: 0,
         effect: None,
         damage: None,

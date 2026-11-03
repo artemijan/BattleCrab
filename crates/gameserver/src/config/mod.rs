@@ -25,6 +25,7 @@ pub mod ipconfig;
 pub mod network;
 pub mod npc;
 pub mod offline_trade;
+pub mod orc_fortress;
 pub mod premium;
 pub mod prison;
 pub mod random_craft;
@@ -70,6 +71,7 @@ pub mod pvp;
 
 pub use grand_boss::GrandBossConfig;
 pub use olympiad::OlympiadConfig;
+pub use orc_fortress::OrcFortressConfig;
 pub use prison::PrisonConfig;
 pub use pvp::PvpConfig;
 pub use random_craft::RandomCraftConfig;
@@ -150,6 +152,8 @@ pub struct CombatConfig {
     pub achievement_box: AchievementBoxConfig,
     /// `Prison.ini` — the Underground Labyrinth prison.
     pub prison: PrisonConfig,
+    /// `OrcFortress.ini` — the Orc Fortress battle.
+    pub orc_fortress: OrcFortressConfig,
     /// `FloodProtector.ini` — the per-client packet rate limits, read by the
     /// dispatch gate.
     pub flood_protector: FloodProtectorsConfig,
@@ -197,6 +201,7 @@ pub struct Config {
     pub random_craft: RandomCraftConfig,
     pub achievement_box: AchievementBoxConfig,
     pub prison: PrisonConfig,
+    pub orc_fortress: OrcFortressConfig,
     pub flood_protector: FloodProtectorsConfig,
     /// `Network.ini` — the outbound drop policy (Java `ConnectionConfig`).
     pub network: network::NetworkConfig,
@@ -292,6 +297,7 @@ impl Config {
         let random_craft = RandomCraftConfig::load_from(root);
         let achievement_box = AchievementBoxConfig::load_from(root);
         let prison = PrisonConfig::load_from(root);
+        let orc_fortress = OrcFortressConfig::load_from(root);
         let flood_protector = FloodProtectorsConfig::load_from(root);
         let network = network::NetworkConfig::load_from(root);
         let security = SecurityConfig::load_from(root);
@@ -334,6 +340,7 @@ impl Config {
             random_craft,
             achievement_box,
             prison,
+            orc_fortress,
             flood_protector,
             network,
             security,
@@ -388,6 +395,7 @@ impl Config {
             random_craft: self.random_craft.clone(),
             achievement_box: self.achievement_box.clone(),
             prison: self.prison.clone(),
+            orc_fortress: self.orc_fortress.clone(),
             flood_protector: self.flood_protector.clone(),
             chat_filter: self.chat_filter.clone(),
             bot_report: self.bot_report.clone(),

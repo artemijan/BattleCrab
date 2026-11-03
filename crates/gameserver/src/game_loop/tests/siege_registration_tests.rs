@@ -803,6 +803,7 @@ fn a_headquarters_needs_an_hq_zone() {
                 max_z: 1000,
             },
             castle_id,
+            fort_id: 0,
             clan_hall_id: 0,
             effect: None,
             damage: None,

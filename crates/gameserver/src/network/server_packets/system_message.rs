@@ -554,6 +554,15 @@ pub mod sm_ids {
     /// "Your reputation has reached $s1 or your PK counter is $s2 or less, so
     /// you are teleported to the Underground Labyrinth."
     pub const YOUR_REPUTATION_HAS_REACHED_S1_OR_YOUR_PK_COUNTER_IS_S2_OR_LESS_SO_YOU_ARE_TELEPORTED_TO_THE_UNDERGROUND_LABYRINTH: i16 = 13794;
+    // The Orc Fortress (E10)
+    /// "The fortress battle starts in $s1 min."
+    pub const THE_FORTRESS_BATTLE_STARTS_IN_S1_MIN: i16 = 2088;
+    /// "The fortress battle starts in $s1 sec."
+    pub const THE_FORTRESS_BATTLE_STARTS_IN_S1_SEC: i16 = 2089;
+    /// "Seal the Seal Tower and conquer Orc Fortress!"
+    pub const SEAL_THE_SEAL_TOWER_AND_CONQUER_ORC_FORTRESS: i16 = 5508;
+    /// "The fortress battle has begun."
+    pub const THE_FORTRESS_BATTLE_HAS_BEGUN: i16 = 13148;
     // Skill enchant extraction (E7)
     pub const EXTRACTED_S1_S2_SUCCESSFULLY: i16 = 5111;
     pub const UNABLE_TO_EXTRACT_WHILE_IN_COMBAT_MODE: i16 = 5162;

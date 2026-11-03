@@ -15,6 +15,7 @@ use super::load_clans;
 use super::load_crests;
 use super::load_cursed_weapons;
 use super::load_favorites;
+use super::load_forts;
 use super::load_global_variables;
 use super::load_grandboss_data;
 use super::load_ground_items;
@@ -196,6 +197,11 @@ pub(crate) async fn send_boot_events(
     // `CastleManager.load` — likewise unprompted, before `ClansLoaded`.
     let _ = event_tx.send(DbEvent::CastlesLoaded {
         castles: load_castles(db).await,
+    });
+
+    // `FortManager.loadInstances` — likewise unprompted.
+    let _ = event_tx.send(DbEvent::FortsLoaded {
+        forts: load_forts(db).await,
     });
 
     // `Siege.loadSiegeClan` — after castles (the game loop keys sieges off them).
