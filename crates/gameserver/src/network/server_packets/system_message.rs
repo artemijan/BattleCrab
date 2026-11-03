@@ -563,6 +563,8 @@ pub mod sm_ids {
     pub const SEAL_THE_SEAL_TOWER_AND_CONQUER_ORC_FORTRESS: i16 = 5508;
     /// "The fortress battle has begun."
     pub const THE_FORTRESS_BATTLE_HAS_BEGUN: i16 = 13148;
+    pub const C1_HAS_ACQUIRED_THE_FLAG: i16 = 2168;
+    pub const THE_FORTRESS_BATTLE_OF_S1_HAS_FINISHED: i16 = 2183;
     // Skill enchant extraction (E7)
     pub const EXTRACTED_S1_S2_SUCCESSFULLY: i16 = 5111;
     pub const UNABLE_TO_EXTRACT_WHILE_IN_COMBAT_MODE: i16 = 5162;

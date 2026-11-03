@@ -489,15 +489,15 @@ pub(crate) fn refresh_equip_state(world: &mut World, client_id: u32, object_id: 
 /// before the `Ride` goes out, with the same client traffic as a manual
 /// unequip (InventoryUpdate/UserInfo/equip-slot via `finish_equip_change`)
 /// plus Java's per-item system message. Returns false when the weapon can't
-/// be removed: a cursed weapon refuses the whole mount (Java also refuses on
-/// an equipped Combat Flag and on force-equip weapons — neither state exists
-/// in the port yet). Java additionally calls `abortAttack()` here; the mount
+/// be removed: a cursed weapon or a worn Combat Flag refuses the whole mount
+/// (Java also refuses on force-equip weapons, which the port does not have).
+/// Java additionally calls `abortAttack()` here; the mount
 /// paths can't currently be reached mid-swing, so that leg is skipped.
 pub(crate) fn disarm_hands(world: &mut World, target: i32) -> bool {
     if world
         .objects
         .get_component::<crate::model::Player>(&target)
-        .is_some_and(|p| p.cursed_weapon_equipped_id != 0)
+        .is_some_and(|p| p.cursed_weapon_equipped_id != 0 || p.combat_flag_equipped)
     {
         return false;
     }

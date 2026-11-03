@@ -1,5 +1,4 @@
 use super::*;
-use crate::game_loop::character::inventory;
 use crate::game_loop::client::user_commands;
 
 /// `showTeleports` builds the button list: the fee suffix shows only above
@@ -521,22 +520,14 @@ fn a_besieged_destination_is_refused() {
     assert_eq!(adena_of(&world, 3001), 20_000, "nothing was charged");
 }
 
-/// **Carrying a siege ward blocks the gatekeeper** (Java
+/// **Wearing the Combat Flag blocks the gatekeeper** (Java
 /// `isCombatFlagEquipped`).
 #[test]
 fn a_ward_carrier_cannot_teleport() {
     let (mut world, mut rx) = teleporter_world(20_000);
-    world
-        .objects
-        .get_component_mut::<Player>(&3001)
-        .unwrap()
-        .level = 80;
-    // The combat flag (9819) in the bag.
-    let mut flag = world.data.item_data.get(57).cloned().unwrap();
-    flag.item_id = 9819;
-    flag.name = "Combat Flag".into();
-    world.data.item_data.insert_for_test(flag);
-    inventory::add_inventory_item(&mut world, 3001, 9819, 1);
+    let p = world.objects.get_component_mut::<Player>(&3001).unwrap();
+    p.level = 80;
+    p.combat_flag_equipped = true;
     drain(&mut rx);
 
     handle_request_bypass_to_server(

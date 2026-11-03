@@ -59,6 +59,20 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
     {
         return;
     }
+    // `FortSiegeManager.isCombat(_itemId)`, then `isCombatFlagEquipped()`:
+    // the Combat Flag is never put on or taken off here, and its holder
+    // changes no equipment. No message.
+    if let Some(item_id) = inventory::item_id_of(world, object_id, pkt.object_id)
+        && world
+            .data
+            .item_data
+            .get(item_id)
+            .is_some_and(|t| t.is_equipable())
+        && (crate::game_loop::siege::combat_flag::is_combat(item_id)
+            || crate::game_loop::siege::combat_flag::is_equipped(world, object_id))
+    {
+        return;
+    }
     // Essence's `!player.canUseEquipment(item)` refusal, inside Java's
     // `isEquipable()` branch, so it applies to taking an item off through
     // this packet too. It runs before the cursed-weapon hand-slot guard,
@@ -140,7 +154,7 @@ pub(crate) fn handle_request_un_equip_item(world: &mut World, client_id: u32, bo
     {
         return;
     }
-    // "Prevent of unequipping a cursed weapon." Java tests the body part
+    // "Prevent of unequipping a cursed weapon" (or a Combat Flag). Java tests the body part
     // (`_slot == BodyPart.LR_HAND`), and `fromPaperdollSlot` answers `R_HAND`
     // for the right hand, never `LR_HAND`, so this guard cannot fire on
     // Salvation. Kept because Java keeps it.
@@ -148,7 +162,7 @@ pub(crate) fn handle_request_un_equip_item(world: &mut World, client_id: u32, bo
         && world
             .objects
             .get_component::<crate::model::Player>(&object_id)
-            .is_some_and(|p| p.cursed_weapon_equipped_id != 0)
+            .is_some_and(|p| p.cursed_weapon_equipped_id != 0 || p.combat_flag_equipped)
     {
         return;
     }

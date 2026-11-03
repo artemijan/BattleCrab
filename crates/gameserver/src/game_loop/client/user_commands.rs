@@ -140,8 +140,12 @@ fn loc(world: &World, client_id: u32, object_id: i32) {
 /// (systems don't exist): jail, faction, olympiad, mute, observer, combat
 /// flag, `isMovementDisabled` beyond death.
 fn unstuck(world: &mut World, client_id: u32, object_id: i32) {
-    // `isCastingNow || isAlikeDead` → refuse silently (Java returns false).
-    if world.objects.has_component::<Casting>(&object_id) || helpers::is_dead(world, object_id) {
+    // `isCastingNow || isAlikeDead || isCombatFlagEquipped` → refuse silently
+    // (Java returns false).
+    if world.objects.has_component::<Casting>(&object_id)
+        || helpers::is_dead(world, object_id)
+        || crate::game_loop::siege::combat_flag::is_equipped(world, object_id)
+    {
         return;
     }
     let (is_gm, interval) = {
@@ -763,6 +767,21 @@ pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
             .is_some_and(|p| p.transform_id != 0)
     {
         helpers::send_action_failed(world, client_id);
+        return;
+    }
+    // Any Combat Flag in the bag, worn or not ("FIXME: Wrong Message").
+    if crate::game_loop::character::inventory::count_of(
+        world,
+        object_id,
+        crate::game_loop::siege::combat_flag::ORC_FORTRESS_FLAG,
+    ) > 0
+    {
+        helpers::send_action_failed(world, client_id);
+        send_message(
+            world,
+            client_id,
+            "You cannot mount a steed while holding a flag.",
+        );
         return;
     }
     if !crate::geo::distance::within_3d(world, object_id, pet, MOUNT_RANGE) {

@@ -39,6 +39,8 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
         let clan_id = clan_of_or_zero(world, player_object_id);
         crate::game_loop::clans::on_leave_world(world, player_object_id, clan_id);
     }
+    // `Player.deleteMe`'s "Remove combat flag".
+    crate::game_loop::siege::combat_flag::on_leave_or_enter(world, player_object_id, false);
     // deleteMe → World.removeVisibleObject: DeleteObject to everyone watching.
     crate::game_loop::space::visibility::on_leave_world(world, player_object_id);
     // `.apon` does not survive a logout — Java's task manager holds `Player`

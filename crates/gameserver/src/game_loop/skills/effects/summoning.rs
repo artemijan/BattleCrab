@@ -296,7 +296,7 @@ pub(crate) fn check_summon_target_status(
         .is_some_and(crate::model::Player::is_flying);
     if crate::game_loop::events::tvt::is_on_event(world, member)
         || flying
-        || crate::game_loop::npc::teleporter::has_combat_flag(world, member)
+        || crate::game_loop::siege::combat_flag::is_equipped(world, member)
         || crate::game_loop::space::timed_hunting::in_timed_hunting_zone(world, member)
         || crate::game_loop::space::timed_hunting::in_timed_hunting_zone(world, effector)
     {

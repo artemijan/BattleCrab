@@ -410,7 +410,7 @@ pub(crate) fn handle_request_pet_get_item(world: &mut World, client_id: u32, bod
                 .by_item(castle_id, ground.item_id)
                 .is_some()
         });
-    if on_castle_ticket {
+    if on_castle_ticket || crate::game_loop::siege::combat_flag::is_combat(ground.item_id) {
         crate::game_loop::helpers::send_action_failed(world, client_id);
         return;
     }
@@ -517,6 +517,10 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
     else {
         return;
     };
+    // `FortSiegeManager.isCombat`: a pet never lifts a Combat Flag.
+    if crate::game_loop::siege::combat_flag::is_combat(g.item_id) {
+        return;
+    }
     // Loot protection, measured against the owner exactly as Java does.
     if g.owner_id != 0
         && world.tick < g.owner_until_tick

@@ -309,6 +309,12 @@ pub(crate) fn pickup_ground_item(
         send_to_client(world, client_id, sm);
         return;
     }
+    // "You can pickup only 1 combat flag."
+    let combat_flag = crate::game_loop::siege::combat_flag::is_combat(g.item_id);
+    if combat_flag && !crate::game_loop::siege::combat_flag::check_if_can_pickup(world, player_oid)
+    {
+        return;
+    }
     broadcast::broadcast_near_region(
         world,
         region,
@@ -318,6 +324,9 @@ pub(crate) fn pickup_ground_item(
     inventory::give_item_with_earned_message_enchanted(
         world, client_id, player_oid, g.item_id, g.count, g.enchant,
     );
+    if combat_flag {
+        crate::game_loop::siege::combat_flag::on_picked_up(world, client_id, player_oid, item_oid);
+    }
     // Java `ON_PLAYER_ITEM_PICKUP` (the tutorial's Blue Gemstone listener).
     quests::notify_item_pickup(world, client_id, player_oid, g.item_id);
 }

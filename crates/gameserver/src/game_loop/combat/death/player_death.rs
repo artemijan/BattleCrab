@@ -90,6 +90,8 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
         .is_some_and(|p| p.cursed_weapon_equipped_id != 0);
     if was_cursed {
         crate::game_loop::items::cursed_weapon::on_wielder_death(world, player_oid, killer_oid);
+    } else if crate::game_loop::siege::combat_flag::on_holder_death(world, player_oid) {
+        // A Combat Flag holder loses the flag instead.
     } else {
         // `onDieDropItem` — a PK (or anyone a monster killed) can scatter part
         // of their inventory on the ground. Runs before the XP penalty.

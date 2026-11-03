@@ -298,6 +298,9 @@ pub struct Player {
     /// player currently wields (0 = none). Set by `CursedWeapon.activate`,
     /// cleared by `endOfLife`; suppresses karma decay and gates un-equip.
     pub cursed_weapon_equipped_id: i32,
+    /// Java `Player._combatFlagEquippedId`: wearing the Orc Fortress's Combat
+    /// Flag (`game_loop::siege::combat_flag`).
+    pub combat_flag_equipped: bool,
     /// Java `Player._enteredWorld` — set as `EnterWorld` finishes. Until then
     /// `PlayerStat` reports the maximum talisman, brooch-jewel and agathion
     /// slots, so the login burst's `UserInfo` shows 6/6/5 whatever is worn.

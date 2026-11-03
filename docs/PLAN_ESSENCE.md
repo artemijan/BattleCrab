@@ -2554,8 +2554,8 @@ fortress, in that order:
        - The prisoner's entry is broadcast to every player online.
      - Not reached: the olympiad match-making refusal (the port has no
        `OlympiadMatchMaking`) and the `.offline` commands' (none here).
-6. Orc fortress, in two batches: the battle (E10.6a), then the flag, the
-   capture and the fortress's NPC scripts (E10.6b).
+6. Orc fortress, in three batches: the battle (E10.6a), the flag
+   (E10.6b), then the capture and the fortress's NPC scripts (E10.6c).
    - Done (E10.6a, 2026-11-03): the battle.
      - `OrcFortress.ini` loads. The `fort` row loads at boot; with the
        fortress on, its battle is set for the next `OrcFortressTime`.
@@ -2589,6 +2589,41 @@ fortress, in that order:
      - Not kept: the time is UTC, as the port's other calendars; the
        battlefield sets no `ZoneId.SIEGE` or `NO_SUMMON_FRIEND`; no fame
        task (`FortressZoneFameAquirePoints` is 0 on this dist).
+   - Done (E10.6b, 2026-11-03): the Combat Flag (93331),
+     `game_loop/siege/combat_flag.rs`.
+     - `GregSentry`: a killed Greg drops a flag, reserved for the killer,
+       while fewer than three are out, and the flag remembers its Greg
+       group.
+     - The pickup: one flag a player, only while the battle runs (else
+       "The fortress battle of … has finished"). The flag goes on, with
+       Flag Display, Remote Flag Display, Fast Run, Flag Bearer and the
+       class's flag power for a holder whose clan is level 4 or more; the
+       owning clan is told who took it.
+     - Losing it: at death (in place of the item drop), at logout and at
+       the next login. Inside the battlefield the flag is dropped: skills
+       off, flag destroyed, its Greg group back without respawn, one fewer
+       out. The end of the battle takes every worn flag, gives the
+       holders' clans Orc Fortress Owner (52016), and the flags on the
+       ground decay.
+     - The holder can't change gear, be disarmed, mount (any flag in the
+       bag), use a gatekeeper, be summoned, or `/unstuck`; a pet never
+       lifts a flag.
+     - Java quirks kept:
+       - A clanless player carries a flag, without the skills; a mounted
+         one takes it unworn, and the clan is still told.
+       - Death, logout or login outside the battlefield only destroys the
+         flag: no Greg returns, the count stays, and a dead holder keeps
+         the skills and the flag state until they log out.
+       - A flag decaying on the ground never frees its place in the count.
+       - Leaving the battlefield keeps the flag (`SiegeZone.onExit` only
+         reaches it for a holder of the old ward, 9819).
+       - The end stops at the first clanless holder (the clan buff's loop
+         throws), and the battle stays in progress until a restart.
+       - A Greg group comes back whole, beside any of its sentries alive.
+     - Not kept: the flag's own `<skills>` list (the port grants no
+       equipped item's skills); the `GREG_SPAWN` variable lives in memory,
+       so after a restart a flag falls back to the bottom-right group;
+       flag skills the skill book stored are scrubbed at login.
 
 ### E11 — Optional systems that ship off (5–6 weeks)
 Ranking, damage meter, hunt pass, VIP, magic lamp, training camp, attendance,

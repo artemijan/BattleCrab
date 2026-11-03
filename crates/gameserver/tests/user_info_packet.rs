@@ -61,6 +61,7 @@ async fn user_info_test() {
         pvp_kills: 0,
         raidboss_points: 0,
         cursed_weapon_equipped_id: 0,
+        combat_flag_equipped: false,
         // In the world, so the SLOTS counts come off the (empty) stats.
         entered_world: true,
         charges: 0,

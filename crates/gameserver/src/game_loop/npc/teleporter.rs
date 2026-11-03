@@ -189,16 +189,6 @@ fn is_subclass_active(world: &World, object_id: i32) -> bool {
         .is_some_and(|p| p.class_id != p.base_class_id)
 }
 
-/// Java `Player.isCombatFlagEquipped()` — carrying a siege ward (item 9819)
-/// blocks gatekeeper teleports.
-pub(crate) fn has_combat_flag(world: &World, object_id: i32) -> bool {
-    const COMBAT_FLAG: i32 = 9819;
-    world
-        .objects
-        .get_component::<crate::model::inventory::Inventory>(&object_id)
-        .is_some_and(|inv| inv.count_of(COMBAT_FLAG) > 0)
-}
-
 /// Whether any of `castle_ids` has a siege running (Java's destination check).
 fn any_siege_in_progress(world: &World, castle_ids: &[i32]) -> bool {
     castle_ids
@@ -354,7 +344,7 @@ pub(crate) fn do_teleport(
             send_message(world, client_id, "Go away, you're not welcome here.");
             return;
         }
-        if has_combat_flag(world, object_id) {
+        if crate::game_loop::siege::combat_flag::is_equipped(world, object_id) {
             send_to_client(
                 world,
                 client_id,

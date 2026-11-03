@@ -16,6 +16,7 @@
 
 mod battlefield;
 mod capture;
+pub(crate) mod combat_flag;
 mod doors;
 mod mercenaries;
 pub(crate) mod orc_fortress;

@@ -6,8 +6,8 @@
 //! and ends after 30, sending everyone not of the owning clan out of the
 //! battlefield to town.
 //!
-//! The flag the sentries drop, the flagpole, the change of owner and the
-//! fortress's NPC scripts are E10.6b.
+//! The flag the sentries drop is [`super::combat_flag`]; the flagpole, the
+//! change of owner and the fortress's NPC scripts are E10.6c.
 //!
 //! Java quirks kept:
 //! - The battle is set once, when the fortress loads: nothing schedules
@@ -231,7 +231,7 @@ fn set_in_preparation(world: &mut World, value: bool) {
 
 /// `announceToPlayer`: the attacking clans' and the owner's online members.
 /// No clan can register for this fortress, so it is the owner's.
-fn announce_to_player(world: &World, pkt: &[u8]) {
+pub(crate) fn announce_to_player(world: &World, pkt: &[u8]) {
     let owner = owner_clan_id(world);
     if owner == 0 {
         return;
@@ -391,6 +391,9 @@ pub(crate) fn end_siege(world: &mut World, now: i64) {
         return;
     }
     fort.seq += 1;
+    if !super::combat_flag::on_siege_end(world) {
+        return;
+    }
     for group in [MONSTERS, RUNNERS, INSIDE, JERAS_GUARDS]
         .into_iter()
         .chain(GREG_GROUPS)
@@ -491,7 +494,7 @@ pub(crate) fn on_enter_world(world: &mut World, oid: i32, now: i64) {
 /// Every group named `name`, any template: `SpawnGroup.spawnAll`, with the
 /// respawn `setRespawnDelay`/`stopRespawn` lays over it, or the group's own
 /// with `None`.
-fn spawn_named(world: &mut World, name: &str, respawn: Option<(i32, i32)>) {
+pub(crate) fn spawn_named(world: &mut World, name: &str, respawn: Option<(i32, i32)>) {
     for (spawn_idx, group_idx) in groups_named(world, |_, group| group == Some(name)) {
         match respawn {
             Some(r) => world

@@ -51,6 +51,7 @@ pub mod nobless_master;
 pub mod npc_location_info;
 pub mod oly_buffer;
 mod oly_manager;
+pub(crate) mod orc_fortress;
 mod pagan_keys;
 mod pagan_teleporters;
 pub mod pagan_temple_manager;
@@ -126,6 +127,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(yand::Yand),
         Arc::new(underground_labyrinth::UndergroundLabyrinthGuide),
         Arc::new(underground_labyrinth::UndergroundLabyrinthMonsters),
+        Arc::new(orc_fortress::GregSentry),
         Arc::new(town_gatekeepers::TownGatekeepers),
         // ai/areas — slice 2: the small combat scripts.
         Arc::new(cave_maiden::CaveMaiden),

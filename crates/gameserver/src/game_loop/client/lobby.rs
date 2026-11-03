@@ -1048,6 +1048,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // `isCursedWeaponEquipped()` flag every gate reads. Also sweeps a leftover
     // Zariche/Akamanah out of the bag of someone no longer cursed.
     crate::game_loop::items::cursed_weapon::on_enter_world(world, client_id, object_id);
+    // `EnterWorld`'s "Remove combat flag before teleporting".
+    crate::game_loop::siege::combat_flag::on_leave_or_enter(world, object_id, true);
     // Schedule the first periodic autosave (Java `PlayerAutoSaveTaskManager.add`)
     // one interval out; `game_loop::autosave_tick` flushes and reschedules it.
     let due = world.tick + world.cfg.character.character_data_store_interval_ticks;
