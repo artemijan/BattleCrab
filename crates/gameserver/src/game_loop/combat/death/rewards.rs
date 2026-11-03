@@ -314,6 +314,23 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
                 // early-returns on, so it has to sit out here.
                 crate::game_loop::character::pc_cafe::give_point(world, player_oid, exp);
             }
+            // `rewardAttributeExp` closes Java's `!attacker.isDead()` block.
+            let dead = world
+                .objects
+                .get_component::<Vitals>(&player_oid)
+                .is_none_or(|v| v.dead);
+            if !dead
+                && !crate::game_loop::character::elemental_spirits::reward_attribute_exp(
+                    world,
+                    player_oid,
+                    npc_oid,
+                    &t,
+                    damage,
+                    total_damage,
+                )
+            {
+                return;
+            }
             continue;
         };
 
@@ -390,6 +407,20 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
             &t,
             use_vitality_rate,
         );
+        // Every rewarded member gets spirit exp off the share of the attacker
+        // that opened the party branch, as Java's `damage` is.
+        for &(member, _) in &rewarded {
+            if !crate::game_loop::character::elemental_spirits::reward_attribute_exp(
+                world,
+                member,
+                npc_oid,
+                &t,
+                damage,
+                total_damage,
+            ) {
+                return;
+            }
+        }
     }
 }
 

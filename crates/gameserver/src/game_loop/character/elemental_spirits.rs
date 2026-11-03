@@ -11,7 +11,9 @@
 //!
 //! Each spirit's level and points feed the per-element attack and defence
 //! stats (`UserInfo`'s ATT_SPIRITS) and the characteristics window spends
-//! the points. Ported as written:
+//! the points. Exp comes from kills of elemental npcs, the `AddSpiritExp`
+//! items and the absorb window; the extract window trades it back for
+//! fragments, and a full level-10 spirit evolves a stage. Ported as written:
 //! - `initElementalSpirits` re-reads the table in Java, which on a character
 //!   whose spirits are already live restores the last saved state. The port
 //!   keeps the live state, as if a save had run just before.
@@ -24,17 +26,20 @@
 
 use commons::network::PacketReader;
 
-use crate::data::elemental_spirit_data::{FIRE, TALENT_INIT_FEE, available_characteristics_points};
+use crate::data::elemental_spirit_data::{
+    EARTH, EXTRACT_FEES, FIRE, FRAGMENT_XP_CONSUME, TALENT_INIT_FEE, WATER, WIND,
+    available_characteristics_points, element_name, superior,
+};
 use crate::data::item_data::ADENA_ID;
 use crate::db::SpiritRow;
 use crate::game_loop::character::inventory;
 use crate::game_loop::character::player_info::send_user_info;
 use crate::game_loop::helpers::{
-    class_level, level_of, player_of, send_sm_bare_to_client, send_to_client as send,
-    send_to_player,
+    class_level, level_of, player_of, send_sm_bare_to_client, send_sm_to_client, send_sm_to_player,
+    send_to_client as send, send_to_player,
 };
 use crate::model::components::player::ElementalSpirits;
-use crate::network::server_packets::{self as sp, SpiritView, opcodes, sm_ids};
+use crate::network::server_packets::{self as sp, SmParam, SpiritView, opcodes, sm_ids};
 use crate::world::World;
 
 fn spirits_of(world: &World, oid: i32) -> ElementalSpirits {
@@ -343,4 +348,485 @@ pub(crate) fn handle_init_talent(world: &mut World, client_id: u32, body: &[u8])
         sm_ids::RESET_THE_SELECTED_SPIRIT_S_CHARACTERISTICS_SUCCESSFULLY,
     );
     reply(world, true);
+}
+
+fn in_store_mode(world: &World, oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<crate::model::Player>(&oid)
+        .is_some_and(|p| p.store_type != 0)
+}
+
+/// `ElementalSpirit.addExperience`: nothing once the last level is full;
+/// otherwise the gain, its packet and line, and past the level's cap the
+/// level-up (which fills a capped last level to its cap), its line, the
+/// window, the attack type and the character info.
+pub(crate) fn add_experience(world: &mut World, oid: i32, spirit_type: i32, experience: i32) {
+    let mut spirits = spirits_of(world, oid);
+    let Some(s) = spirits.get_mut(spirit_type) else {
+        return;
+    };
+    let Some(t) = world.data.elemental_spirits.spirit(s.spirit_type, s.stage) else {
+        return;
+    };
+    let max_level = t.max_level();
+    if s.level == max_level && s.experience >= t.max_experience_at(max_level) {
+        return;
+    }
+    s.experience += experience as i64;
+    let leveled = s.experience > t.max_experience_at(s.level);
+    if leveled {
+        loop {
+            if s.level < max_level {
+                s.level += 1;
+            } else {
+                s.experience = t.max_experience_at(s.level);
+            }
+            if s.experience <= t.max_experience_at(s.level) {
+                break;
+            }
+        }
+    }
+    let (total, level) = (s.experience, s.level);
+    set_spirits(world, oid, spirits);
+    send_to_player(
+        world,
+        oid,
+        sp::ex_elemental_spirit_get_exp(spirit_type, total),
+    );
+    send_sm_to_player(
+        world,
+        oid,
+        sm_ids::YOU_HAVE_ACQUIRED_S1_S2_ATTRIBUTE_XP,
+        &[
+            SmParam::Int(experience),
+            SmParam::Text(element_name(spirit_type).into()),
+        ],
+    );
+    if leveled {
+        send_sm_to_player(
+            world,
+            oid,
+            sm_ids::S1_ATTRIBUTE_SPIRIT_HAS_REACHED_LV_S2,
+            &[
+                SmParam::Text(element_name(spirit_type).into()),
+                SmParam::Byte(level),
+            ],
+        );
+        send_to_player(world, oid, info_packet(world, oid, 0));
+        let active = spirits_of(world, oid).active;
+        send_to_player(world, oid, sp::ex_elemental_spirit_attack_type(active));
+        send_user_info(world, oid);
+    }
+}
+
+/// Whether the spirit's last level is full (`getLevel() == getMaxLevel()
+/// && getExperience() == getExperienceToNextLevel()`), the absorb refusal.
+fn is_full(world: &World, s: &SpiritRow) -> bool {
+    let data = &world.data.elemental_spirits;
+    let max_level = data.template_of(s).map_or(0, |t| t.max_level());
+    s.level == max_level && s.experience == data.experience_to_next_level(s)
+}
+
+/// `Attackable.rewardAttributeExp`: in the corpse's instance, a kill of an
+/// elemental npc with spirit exp feeds the spirit of the element that beats
+/// it, `attributeExp * damage / totalDamage` (whole numbers) times the
+/// spirit exp bonus, while any spirit is active.
+///
+/// An npc with spirit exp but no `element` (51 on this dist) is Java's null
+/// type, which passes the `!= NONE` test and throws on `getSuperior`; the
+/// throw ends `calculateRewards`. `false` says the caller has to stop there.
+pub(crate) fn reward_attribute_exp(
+    world: &mut World,
+    oid: i32,
+    npc_oid: i32,
+    t: &crate::data::npc_data::NpcTemplate,
+    damage: f64,
+    total_damage: f64,
+) -> bool {
+    use crate::game_loop::helpers::instance_of;
+    if instance_of(world, oid) != instance_of(world, npc_oid) {
+        return true;
+    }
+    if t.attribute_exp <= 0 || t.element == Some(0) || spirits_of(world, oid).active <= 0 {
+        return true;
+    }
+    let Some(element) = t.element else {
+        return false;
+    };
+    let superior = superior(element);
+    if spirits_of(world, oid).get(superior).is_none() {
+        return true;
+    }
+    let bonus = crate::game_loop::helpers::stat_value(
+        world,
+        oid,
+        crate::model::stats::Stat::ElementalSpiritBonusExp,
+        1.0,
+    );
+    let share = t.attribute_exp.wrapping_mul(damage as i64) / (total_damage as i64).max(1);
+    add_experience(world, oid, superior, (share as f64 * bonus) as i32);
+    true
+}
+
+/// `handlers/items/AddSpiritExp`: each spirit's two exp items give it 9300,
+/// out of battle and below the full last level, for one of the item.
+pub(crate) fn use_add_spirit_exp(world: &mut World, client_id: u32, oid: i32, item_oid: i32) {
+    let Some(item_id) = inventory::item_id_of(world, oid, item_oid) else {
+        return;
+    };
+    let spirit_type = match item_id {
+        91999 | 91035 => WATER,
+        92000 | 91036 => FIRE,
+        92001 | 91037 => WIND,
+        92002 | 91038 => EARTH,
+        _ => return,
+    };
+    let Some(s) = spirits_of(world, oid).get(spirit_type).copied() else {
+        return;
+    };
+    if crate::game_loop::combat::has_attack_stance(world, oid) {
+        send_sm_bare_to_client(world, client_id, sm_ids::UNABLE_TO_ABSORB_DURING_BATTLE);
+        return;
+    }
+    if is_full(world, &s) {
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_HAVE_REACHED_THE_MAXIMUM_LEVEL_AND_CANNOT_ABSORB_ANY_FURTHER,
+        );
+        return;
+    }
+    inventory::destroy_item_with_message(world, client_id, oid, item_oid, 1);
+    add_experience(world, oid, spirit_type, 9300);
+}
+
+/// `ExElementalSpiritAbsorbInfo` (`c unk, c type`): the absorb window.
+pub(crate) fn handle_absorb_info(world: &mut World, client_id: u32, body: &[u8]) {
+    let mut r = PacketReader::new(body);
+    let (Some(_), Some(spirit_type)) = (r.read_u8(), r.read_u8().map(|b| b as i8 as i32)) else {
+        return;
+    };
+    let Some(oid) = player_of(world, client_id) else {
+        return;
+    };
+    let spirit = spirits_of(world, oid).get(spirit_type).copied();
+    let pkt = match spirit {
+        Some(s) => {
+            let items: Vec<(i32, i32, i32)> = world
+                .data
+                .elemental_spirits
+                .template_of(&s)
+                .map(|t| t.absorb_items.as_slice())
+                .unwrap_or_default()
+                .iter()
+                .map(|&(id, exp)| (id, inventory::count_of(world, oid, id) as i32, exp))
+                .collect();
+            sp::elemental_spirit_absorb_info(spirit_type, Some((&view(world, &s), &items)))
+        }
+        None => sp::elemental_spirit_absorb_info(spirit_type, None),
+    };
+    send(world, client_id, pkt);
+}
+
+/// `ExElementalSpiritAbsorb` (`c type, d 1, d item, d amount`): the item's
+/// exp times the amount, for the items, out of a store and of battle, below
+/// the full last level.
+pub(crate) fn handle_absorb(world: &mut World, client_id: u32, body: &[u8]) {
+    let mut r = PacketReader::new(body);
+    let (Some(spirit_type), Some(_), Some(item_id), Some(amount)) = (
+        r.read_u8().map(|b| b as i8 as i32),
+        r.read_i32(),
+        r.read_i32(),
+        r.read_i32(),
+    ) else {
+        return;
+    };
+    let Some(oid) = player_of(world, client_id) else {
+        return;
+    };
+    let Some(s) = spirits_of(world, oid).get(spirit_type).copied() else {
+        send_sm_bare_to_client(world, client_id, sm_ids::NO_SPIRITS_ARE_AVAILABLE);
+        return;
+    };
+    let absorb_exp = world
+        .data
+        .elemental_spirits
+        .template_of(&s)
+        .and_then(|t| t.absorb_items.iter().find(|&&(id, _)| id == item_id))
+        .map(|&(_, exp)| exp);
+    let reply = |world: &mut World, ok: bool| {
+        let pkt = update_packet(
+            world,
+            oid,
+            opcodes::EX_ELEMENTAL_SPIRIT_ABSORB,
+            spirit_type,
+            ok,
+        );
+        send(world, client_id, pkt);
+    };
+    let Some(absorb_exp) = absorb_exp else {
+        reply(world, false);
+        return;
+    };
+    let refusal = if in_store_mode(world, oid) {
+        Some(sm_ids::CANNOT_EVOLVE_ABSORB_EXTRACT_WHILE_USING_THE_PRIVATE_STORE_WORKSHOP)
+    } else if crate::game_loop::combat::has_attack_stance(world, oid) {
+        Some(sm_ids::UNABLE_TO_ABSORB_DURING_BATTLE)
+    } else if is_full(world, &s) {
+        Some(sm_ids::YOU_HAVE_REACHED_THE_MAXIMUM_LEVEL_AND_CANNOT_ABSORB_ANY_FURTHER)
+    } else if amount < 1
+        || !inventory::destroy_item_by_item_id(world, client_id, oid, item_id, amount as i64, true)
+    {
+        Some(sm_ids::NOT_ENOUGH_INGREDIENTS_TO_ABSORB)
+    } else {
+        None
+    };
+    if let Some(id) = refusal {
+        send_sm_bare_to_client(world, client_id, id);
+        reply(world, false);
+        return;
+    }
+    send_sm_bare_to_client(world, client_id, sm_ids::SUCCESSFUL_ABSORPTION);
+    add_experience(world, oid, spirit_type, absorb_exp.wrapping_mul(amount));
+    send_user_info(world, oid);
+    reply(world, true);
+}
+
+/// `ElementalSpirit.getExtractAmount`: the exp in fragments (`Math.round`
+/// in float), plus, past level 1, the previous level's cap in fragments,
+/// the sum cut to an int.
+fn extract_amount(world: &World, s: &SpiritRow) -> i32 {
+    let mut amount = ((s.experience as f32 / FRAGMENT_XP_CONSUME) + 0.5).floor() as i32;
+    if s.level > 1 {
+        let previous = world
+            .data
+            .elemental_spirits
+            .template_of(s)
+            .map_or(0, |t| t.max_experience_at(s.level - 1));
+        amount = (amount as f32 + previous as f32 / FRAGMENT_XP_CONSUME) as i32;
+    }
+    amount
+}
+
+/// `EXTRACT_FEES[stage - 1]`; `None` for a seed, where Java's index throws.
+fn extract_fee(stage: i32) -> Option<i32> {
+    usize::try_from(stage - 1)
+        .ok()
+        .and_then(|i| EXTRACT_FEES.get(i))
+        .copied()
+}
+
+/// `ExElementalSpiritExtractInfo` (`c type`): the extract window. A seed's
+/// window throws in Java's writer and is never sent.
+pub(crate) fn handle_extract_info(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(spirit_type) = PacketReader::new(body).read_u8().map(|b| b as i8 as i32) else {
+        return;
+    };
+    let Some(oid) = player_of(world, client_id) else {
+        return;
+    };
+    let extract = match spirits_of(world, oid).get(spirit_type).copied() {
+        Some(s) => {
+            let Some(fee) = extract_fee(s.stage) else {
+                return;
+            };
+            let item = world
+                .data
+                .elemental_spirits
+                .template_of(&s)
+                .map_or(0, |t| t.extract_item);
+            Some((fee, item, extract_amount(world, &s)))
+        }
+        None => None,
+    };
+    send(
+        world,
+        client_id,
+        sp::elemental_spirit_extract_info(spirit_type, extract),
+    );
+}
+
+/// `ExElementalSpiritExtract` (`c type`): from level 2, for the stage's
+/// adena fee, the spirit's exp as fragments; the spirit drops a level, to
+/// the exp cap of the level below that, and loses its points. In battle it
+/// is refused with the evolve line, as in Java.
+pub(crate) fn handle_extract(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(spirit_type) = PacketReader::new(body).read_u8().map(|b| b as i8 as i32) else {
+        return;
+    };
+    let Some(oid) = player_of(world, client_id) else {
+        return;
+    };
+    let Some(s) = spirits_of(world, oid).get(spirit_type).copied() else {
+        send_sm_bare_to_client(world, client_id, sm_ids::NO_SPIRITS_ARE_AVAILABLE);
+        return;
+    };
+    let refusal = if s.level < 2 || extract_amount(world, &s) < 1 {
+        Some(sm_ids::NOT_ENOUGH_ATTRIBUTE_XP_FOR_EXTRACTION)
+    } else if !crate::game_loop::stats::weight::validate_capacity(world, oid, 1) {
+        Some(sm_ids::UNABLE_TO_EXTRACT_BECAUSE_INVENTORY_IS_FULL)
+    } else if in_store_mode(world, oid) {
+        Some(sm_ids::CANNOT_EVOLVE_ABSORB_EXTRACT_WHILE_USING_THE_PRIVATE_STORE_WORKSHOP)
+    } else if crate::game_loop::combat::has_attack_stance(world, oid) {
+        Some(sm_ids::UNABLE_TO_EVOLVE_DURING_BATTLE)
+    } else {
+        // From level 2 the spirit is past its seed, so the fee is there.
+        let fee = extract_fee(s.stage).unwrap_or(0);
+        if inventory::destroy_item_by_item_id(world, client_id, oid, ADENA_ID, fee as i64, true) {
+            None
+        } else {
+            Some(sm_ids::NOT_ENOUGH_MATERIALS_FOR_EXTRACTION)
+        }
+    };
+    if let Some(id) = refusal {
+        send_sm_bare_to_client(world, client_id, id);
+    } else {
+        let amount = extract_amount(world, &s);
+        let item = world
+            .data
+            .elemental_spirits
+            .template_of(&s)
+            .map_or(0, |t| t.extract_item);
+        send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::EXTRACTED_S1_S2_SUCCESSFULLY,
+            &[SmParam::ItemName(item), SmParam::Int(amount)],
+        );
+        let mut spirits = spirits_of(world, oid);
+        if let Some(live) = spirits.get_mut(spirit_type) {
+            live.level = (live.level - 1).max(1);
+            live.experience = world
+                .data
+                .elemental_spirits
+                .spirit(live.spirit_type, live.stage)
+                .map_or(0, |t| t.max_experience_at(live.level - 1));
+            live.attack_points = 0;
+            live.defense_points = 0;
+            live.crit_rate_points = 0;
+            live.crit_damage_points = 0;
+        }
+        set_spirits(world, oid, spirits);
+        inventory::give_reward(world, client_id, oid, item, amount as i64);
+        send_user_info(world, oid);
+    }
+    let pkt = update_packet(
+        world,
+        oid,
+        opcodes::EX_ELEMENTAL_SPIRIT_EXTRACT,
+        spirit_type,
+        refusal.is_none(),
+    );
+    send(world, client_id, pkt);
+}
+
+/// `ExElementalSpiritEvolutionInfo` (`c type`): the evolution window.
+pub(crate) fn handle_evolution_info(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(spirit_type) = PacketReader::new(body).read_u8().map(|b| b as i8 as i32) else {
+        return;
+    };
+    let Some(oid) = player_of(world, client_id) else {
+        return;
+    };
+    let spirit = spirits_of(world, oid).get(spirit_type).copied();
+    let template = spirit.and_then(|s| world.data.elemental_spirits.template_of(&s));
+    let pkt = sp::elemental_spirit_evolution_info(
+        spirit_type,
+        spirit.map(|s| {
+            (
+                template.map_or(0, |t| t.npc_id),
+                s.stage,
+                template.map_or(&[][..], |t| t.items_to_evolve.as_slice()),
+            )
+        }),
+    );
+    send(world, client_id, pkt);
+}
+
+/// `ElementalSpirit.canEvolve`: below stage 5, at level 10 with its exp
+/// full.
+fn can_evolve(world: &World, s: &SpiritRow) -> bool {
+    s.stage < 5
+        && s.level == 10
+        && s.experience == world.data.elemental_spirits.experience_to_next_level(s)
+}
+
+/// `ExElementalSpiritEvolution` (`c type`): a full level-10 spirit takes the
+/// stage's items and grows a stage, back to level 1 with no exp, out of a
+/// store and of battle.
+pub(crate) fn handle_evolution(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(spirit_type) = PacketReader::new(body).read_u8().map(|b| b as i8 as i32) else {
+        return;
+    };
+    let Some(oid) = player_of(world, client_id) else {
+        return;
+    };
+    let Some(s) = spirits_of(world, oid).get(spirit_type).copied() else {
+        send_sm_bare_to_client(world, client_id, sm_ids::NO_SPIRITS_ARE_AVAILABLE);
+        return;
+    };
+    let refusal = if in_store_mode(world, oid) {
+        Some(sm_ids::CANNOT_EVOLVE_ABSORB_EXTRACT_WHILE_USING_THE_PRIVATE_STORE_WORKSHOP)
+    } else if crate::game_loop::combat::has_attack_stance(world, oid) {
+        Some(sm_ids::UNABLE_TO_EVOLVE_DURING_BATTLE)
+    } else if !can_evolve(world, &s) {
+        Some(sm_ids::THIS_SPIRIT_CANNOT_EVOLVE)
+    } else if !consume_evolve_items(world, client_id, oid, &s) {
+        Some(sm_ids::NOT_ENOUGH_INGREDIENTS_FOR_EVOLUTION)
+    } else {
+        None
+    };
+    if let Some(id) = refusal {
+        send_sm_bare_to_client(world, client_id, id);
+    } else {
+        let mut spirits = spirits_of(world, oid);
+        let mut stage = 0;
+        if let Some(live) = spirits.get_mut(spirit_type) {
+            live.stage += 1;
+            live.level = 1;
+            live.experience = 0;
+            stage = live.stage;
+        }
+        set_spirits(world, oid, spirits);
+        send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::S1_HAS_EVOLVED_TO_LV_S2,
+            &[
+                SmParam::Text(element_name(spirit_type).into()),
+                SmParam::Int(stage),
+            ],
+        );
+        send_user_info(world, oid);
+    }
+    let pkt = update_packet(
+        world,
+        oid,
+        opcodes::EX_ELEMENTAL_SPIRIT_EVOLUTION,
+        spirit_type,
+        refusal.is_none(),
+    );
+    send(world, client_id, pkt);
+}
+
+/// `consumeEvolveItems`: every item held in full, then each destroyed with
+/// its line.
+fn consume_evolve_items(world: &mut World, client_id: u32, oid: i32, s: &SpiritRow) -> bool {
+    let items = world
+        .data
+        .elemental_spirits
+        .template_of(s)
+        .map(|t| t.items_to_evolve.clone())
+        .unwrap_or_default();
+    if items
+        .iter()
+        .any(|&(id, count)| inventory::count_of(world, oid, id) < count)
+    {
+        return false;
+    }
+    for (id, count) in items {
+        inventory::destroy_item_by_item_id(world, client_id, oid, id, count, true);
+    }
+    true
 }

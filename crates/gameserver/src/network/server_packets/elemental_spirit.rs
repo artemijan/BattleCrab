@@ -1,6 +1,7 @@
 //! The elemental spirit packets: ports of `serverpackets/elementalspirits`'
 //! `ElementalSpiritInfo`, the `UpdateElementalSpiritPacket` family
-//! (`ElementalSpiritSetTalent`, `…Absorb`, `…Extract`, `…Evolution`) and
+//! (`ElementalSpiritSetTalent`, `…Absorb`, `…Extract`, `…Evolution`), the
+//! absorb, extract and evolution windows, `ExElementalSpiritGetExp` and
 //! `ExElementalSpiritAttackType`. The runtime flow lives in
 //! `game_loop/character/elemental_spirits.rs`.
 
@@ -101,5 +102,92 @@ pub fn ex_elemental_spirit_attack_type(active: i32) -> Vec<u8> {
         4 => 8,
         other => other as u8,
     });
+    w.into_bytes()
+}
+
+/// Port of `ExElementalSpiritGetExp`: the spirit's exp after a gain.
+pub fn ex_elemental_spirit_get_exp(spirit_type: i32, experience: i64) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_ELEMENTAL_SPIRIT_GET_EXP);
+    w.write_u8(spirit_type as u8);
+    w.write_i64(experience);
+    w.into_bytes()
+}
+
+/// Port of `ElementalSpiritAbsorbInfo`: the spirit's exp and levels, then
+/// each absorb item as `(id, count held, exp)`. `None` (no such spirit)
+/// writes two zeros.
+pub fn elemental_spirit_absorb_info(
+    spirit_type: i32,
+    spirit: Option<(&SpiritView, &[(i32, i32, i32)])>,
+) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_ELEMENTAL_SPIRIT_ABSORB_INFO);
+    let Some((s, items)) = spirit else {
+        w.write_u8(0);
+        w.write_u8(0);
+        return w.into_bytes();
+    };
+    w.write_u8(1);
+    w.write_u8(spirit_type as u8);
+    w.write_u8(s.stage as u8);
+    w.write_i64(s.experience);
+    w.write_i64(s.experience_to_next_level); // NextExp
+    w.write_i64(s.experience_to_next_level); // MaxExp
+    w.write_i32(s.level);
+    w.write_i32(s.max_level);
+    w.write_i32(items.len() as i32);
+    for &(id, count, experience) in items {
+        w.write_i32(id);
+        w.write_i32(count);
+        w.write_i32(experience);
+    }
+    w.into_bytes()
+}
+
+/// Port of `ElementalSpiritExtractInfo`: the adena fee, then the item and
+/// amount an extraction gives, as `(fee, item, amount)`. `None` (no such
+/// spirit) writes two zeros.
+pub fn elemental_spirit_extract_info(
+    spirit_type: i32,
+    extract: Option<(i32, i32, i32)>,
+) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_ELEMENTAL_SPIRIT_EXTRACT_INFO);
+    let Some((fee, item, amount)) = extract else {
+        w.write_u8(0);
+        w.write_u8(0);
+        return w.into_bytes();
+    };
+    w.write_u8(spirit_type as u8);
+    w.write_u8(1); // is extract ?
+    w.write_u8(1); // cost count
+    w.write_i32(crate::data::item_data::ADENA_ID);
+    w.write_i32(fee);
+    w.write_i32(item);
+    w.write_i32(amount);
+    w.into_bytes()
+}
+
+/// Port of `ElementalSpiritEvolutionInfo`: the spirit's npc and stage, a
+/// fixed 100 chance, and the evolution cost. `None` (no such spirit) writes
+/// a zero byte and a zero int.
+pub fn elemental_spirit_evolution_info(
+    spirit_type: i32,
+    spirit: Option<(i32, i32, &[(i32, i64)])>,
+) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_ELEMENTAL_SPIRIT_EVOLUTION_INFO);
+    let Some((npc_id, stage, items)) = spirit else {
+        w.write_u8(0);
+        w.write_i32(0);
+        return w.into_bytes();
+    };
+    w.write_u8(spirit_type as u8);
+    w.write_i32(npc_id);
+    w.write_i32(1); // unk
+    w.write_i32(stage);
+    w.write_f64(100.0); // chance ??
+    w.write_i32(items.len() as i32);
+    for &(id, count) in items {
+        w.write_i32(id);
+        w.write_i64(count);
+    }
     w.into_bytes()
 }

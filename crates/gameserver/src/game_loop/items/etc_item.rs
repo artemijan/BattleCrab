@@ -97,6 +97,14 @@ pub(super) fn use_etc_item(world: &mut World, client_id: u32, object_id: i32, it
                 crate::game_loop::character::class_coupon::use_coupon(world, object_id, item_id);
             }
         }
+        ItemHandler::AddSpiritExp => {
+            crate::game_loop::character::elemental_spirits::use_add_spirit_exp(
+                world,
+                client_id,
+                object_id,
+                item_object_id,
+            )
+        }
         ItemHandler::None => {}
     }
 }

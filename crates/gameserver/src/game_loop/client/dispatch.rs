@@ -1240,6 +1240,34 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
                 world, client_id, ex_body,
             )
         }
+        exop::EX_ELEMENTAL_SPIRIT_ABSORB_INFO => {
+            crate::game_loop::character::elemental_spirits::handle_absorb_info(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_ELEMENTAL_SPIRIT_ABSORB => {
+            crate::game_loop::character::elemental_spirits::handle_absorb(world, client_id, ex_body)
+        }
+        exop::EX_ELEMENTAL_SPIRIT_EXTRACT_INFO => {
+            crate::game_loop::character::elemental_spirits::handle_extract_info(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_ELEMENTAL_SPIRIT_EXTRACT => {
+            crate::game_loop::character::elemental_spirits::handle_extract(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_ELEMENTAL_SPIRIT_EVOLUTION_INFO => {
+            crate::game_loop::character::elemental_spirits::handle_evolution_info(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_ELEMENTAL_SPIRIT_EVOLUTION => {
+            crate::game_loop::character::elemental_spirits::handle_evolution(
+                world, client_id, ex_body,
+            )
+        }
         exop::REQUEST_NEW_HENNA_COMPOSE => {
             crate::game_loop::character::henna::handle_compose(world, client_id, ex_body)
         }

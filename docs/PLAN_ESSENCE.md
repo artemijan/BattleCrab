@@ -2208,8 +2208,29 @@ These are the systems EnterWorld or the client UI assume, in order:
      - Not kept: Java's re-read of the table on a repeat init (the port
        keeps the live state), and the 4 s delay on the loaded spirits'
        window update.
-   - Next (E9.12b): spirit exp (kills, `AddSpiritExp`, absorb), extract
-     and evolution. Then (E9.12c) the damage terms and the attack switch.
+   - Done (E9.12b, 2026-11-03): spirit exp, extract and evolution.
+     - npc templates carry `element` and `attributeExp`. A kill feeds the
+       spirit of the element that beats the npc's: `attributeExp * damage
+       / totalDamage` times the spirit exp bonus, in the npc's instance,
+       while any spirit is active. Solo it closes the living-attacker
+       block; in a party every rewarded member gets it.
+     - `ElementalSpirit.addExperience` with its level-up, lines, window,
+       attack type and `UserInfo`; the `AddSpiritExp` items (9300).
+     - The absorb, extract and evolution windows and requests.
+     - Java quirks kept:
+       - 51 npcs have spirit exp but no element. Java's null type passes
+         the `!= NONE` check and throws on `getSuperior`, which ends
+         `calculateRewards`; the port stops the rewards there too.
+       - The party branch uses the damage of the attacker that opened it
+         for every member's spirit exp.
+       - Extraction counts the previous level's cap on top of the exp,
+         drops a level, and resets the exp to the cap of the level below
+         the new one. In battle it is refused with the evolve line.
+       - A seed's extract window throws in Java's writer and is not sent.
+     - Deferred to E9.12c: `OnElementalSpiritUpgrade` (the inert spirit
+       mission).
+   - Next (E9.12c): the damage terms, the spirit critical line, the
+     attack-time switch and the inert spirit mission.
 13. World exchange.
 14. Resurrection by payment (`Die`'s payment block, `RequestRestartPoint`
     type 9).

@@ -312,3 +312,349 @@ fn the_spirit_effects_parse_onto_their_stats() {
         StatModifierType::Per
     ));
 }
+
+fn live_fire(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, fire: SpiritRow) {
+    set_stored(
+        world,
+        vec![SpiritRow {
+            in_use: true,
+            ..fire
+        }],
+    );
+    spirits::init(world, PLAYER);
+    drain(rx);
+}
+
+fn fire(world: &World) -> SpiritRow {
+    state(world).get(FIRE).copied().unwrap()
+}
+
+/// Past the level's cap the spirit levels up with its lines, the window,
+/// the attack type and `UserInfo`; a full last level takes no more; a gain
+/// past the last cap stops at it.
+#[test]
+fn spirit_exp_levels_up_and_caps() {
+    let (mut world, mut rx) = spirit_world();
+    live_fire(
+        &mut world,
+        &mut rx,
+        SpiritRow {
+            experience: 50_000,
+            ..SpiritRow::new(FIRE)
+        },
+    );
+
+    spirits::add_experience(&mut world, PLAYER, FIRE, 9300);
+    assert_eq!((fire(&world).level, fire(&world).experience), (2, 59_300));
+    let out = drain(&mut rx);
+    let mut get_exp = vec![1u8];
+    get_exp.extend(59_300i64.to_le_bytes());
+    assert_eq!(
+        ex_bodies(&out, server_packets::opcodes::EX_ELEMENTAL_SPIRIT_GET_EXP),
+        vec![get_exp]
+    );
+    assert!(has_sm(
+        &out,
+        server_packets::sm_ids::YOU_HAVE_ACQUIRED_S1_S2_ATTRIBUTE_XP
+    ));
+    assert!(has_sm(
+        &out,
+        server_packets::sm_ids::S1_ATTRIBUTE_SPIRIT_HAS_REACHED_LV_S2
+    ));
+    assert_eq!(
+        ex_bodies(&out, server_packets::opcodes::EX_ELEMENTAL_SPIRIT_INFO).len(),
+        1
+    );
+    assert!(out.iter().any(|p| p[0] == 0x32), "UserInfo");
+
+    // Level 10's cap is 2260211: the gain stops there, and then none lands.
+    let mut spirits_now = state(&world);
+    *spirits_now.get_mut(FIRE).unwrap() = SpiritRow {
+        level: 10,
+        experience: 2_260_000,
+        in_use: true,
+        ..SpiritRow::new(FIRE)
+    };
+    world.objects.add_components(&PLAYER, spirits_now);
+    spirits::add_experience(&mut world, PLAYER, FIRE, 9300);
+    assert_eq!(
+        (fire(&world).level, fire(&world).experience),
+        (10, 2_260_211)
+    );
+    drain(&mut rx);
+    spirits::add_experience(&mut world, PLAYER, FIRE, 9300);
+    assert_eq!(fire(&world).experience, 2_260_211);
+    assert!(drain(&mut rx).is_empty());
+}
+
+fn absorb_packet(spirit_type: u8, item_id: i32, amount: i32) -> Vec<u8> {
+    let mut b = vec![spirit_type];
+    b.extend(1i32.to_le_bytes());
+    b.extend(item_id.to_le_bytes());
+    b.extend(amount.to_le_bytes());
+    b
+}
+
+/// Absorbing takes the items for their exp; an item the spirit doesn't
+/// absorb fails without a line, a short stack with one, and battle and a
+/// store refuse. The info window lists the item and the count held.
+#[test]
+fn absorbing_items() {
+    let (mut world, mut rx) = spirit_world();
+    live_fire(&mut world, &mut rx, SpiritRow::new(FIRE));
+    inventory::add_inventory_item(&mut world, PLAYER, 91036, 3).unwrap();
+    drain(&mut rx);
+
+    spirits::handle_absorb_info(&mut world, 1, &[0, 1]);
+    let info = &ex_bodies(
+        &drain(&mut rx),
+        server_packets::opcodes::EX_ELEMENTAL_SPIRIT_ABSORB_INFO,
+    )[0];
+    assert_eq!(&info[..3], &[1, 1, 1], "found, fire, stage 1");
+    let mut tail = 1i32.to_le_bytes().to_vec();
+    tail.extend(91036i32.to_le_bytes());
+    tail.extend(3i32.to_le_bytes());
+    tail.extend(9300i32.to_le_bytes());
+    assert!(info.ends_with(&tail));
+
+    spirits::handle_absorb(&mut world, 1, &absorb_packet(1, 91035, 1));
+    let out = drain(&mut rx);
+    assert_eq!(
+        ex_bodies(&out, server_packets::opcodes::EX_ELEMENTAL_SPIRIT_ABSORB),
+        vec![vec![0u8, 1]]
+    );
+    assert!(!out.iter().any(|p| p[0] == 0x62), "no line");
+
+    spirits::handle_absorb(&mut world, 1, &absorb_packet(1, 91036, 5));
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::NOT_ENOUGH_INGREDIENTS_TO_ABSORB
+    ));
+
+    crate::game_loop::combat::refresh_attack_stance(&mut world, PLAYER);
+    drain(&mut rx);
+    spirits::handle_absorb(&mut world, 1, &absorb_packet(1, 91036, 2));
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::UNABLE_TO_ABSORB_DURING_BATTLE
+    ));
+    world.tick += 1000;
+
+    world
+        .objects
+        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .unwrap()
+        .store_type = 1;
+    spirits::handle_absorb(&mut world, 1, &absorb_packet(1, 91036, 2));
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::CANNOT_EVOLVE_ABSORB_EXTRACT_WHILE_USING_THE_PRIVATE_STORE_WORKSHOP
+    ));
+    world
+        .objects
+        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .unwrap()
+        .store_type = 0;
+    assert_eq!(fire(&world).experience, 0);
+
+    spirits::handle_absorb(&mut world, 1, &absorb_packet(1, 91036, 2));
+    assert_eq!(fire(&world).experience, 18_600);
+    assert_eq!(inventory::count_of(&world, PLAYER, 91036), 1);
+    let out = drain(&mut rx);
+    assert!(has_sm(&out, server_packets::sm_ids::SUCCESSFUL_ABSORPTION));
+    assert_eq!(
+        &ex_bodies(&out, server_packets::opcodes::EX_ELEMENTAL_SPIRIT_ABSORB)[0][..3],
+        &[1, 1, 1]
+    );
+}
+
+/// Extracting at level 3 with 200000 exp gives round(4.0) + 135313 / 50000
+/// = 6 fragments for 100000 adena; the spirit drops to level 2 at level 1's
+/// cap and loses its points. Below level 2 there is nothing to extract.
+#[test]
+fn extracting_fragments() {
+    let (mut world, mut rx) = spirit_world();
+    live_fire(
+        &mut world,
+        &mut rx,
+        SpiritRow {
+            level: 3,
+            experience: 200_000,
+            attack_points: 2,
+            ..SpiritRow::new(FIRE)
+        },
+    );
+
+    spirits::handle_extract_info(&mut world, 1, &[1]);
+    let mut info = vec![1u8, 1, 1];
+    for v in [57, 100_000, 91040, 6] {
+        info.extend(i32::to_le_bytes(v));
+    }
+    assert_eq!(
+        ex_bodies(
+            &drain(&mut rx),
+            server_packets::opcodes::EX_ELEMENTAL_SPIRIT_EXTRACT_INFO
+        ),
+        vec![info]
+    );
+
+    spirits::handle_extract(&mut world, 1, &[1]);
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::NOT_ENOUGH_MATERIALS_FOR_EXTRACTION
+    ));
+    assert_eq!(fire(&world).level, 3);
+
+    inventory::add_inventory_item(
+        &mut world,
+        PLAYER,
+        crate::data::item_data::ADENA_ID,
+        150_000,
+    )
+    .unwrap();
+    drain(&mut rx);
+    spirits::handle_extract(&mut world, 1, &[1]);
+    let s = fire(&world);
+    assert_eq!((s.level, s.experience, s.attack_points), (2, 57_713, 0));
+    assert_eq!(inventory::count_of(&world, PLAYER, 91040), 6);
+    assert_eq!(inventory::adena(&world, PLAYER), 50_000);
+    let out = drain(&mut rx);
+    assert!(has_sm(
+        &out,
+        server_packets::sm_ids::EXTRACTED_S1_S2_SUCCESSFULLY
+    ));
+    assert_eq!(
+        &ex_bodies(&out, server_packets::opcodes::EX_ELEMENTAL_SPIRIT_EXTRACT)[0][..2],
+        &[1, 1]
+    );
+
+    let mut spirits_now = state(&world);
+    spirits_now.get_mut(FIRE).unwrap().level = 1;
+    world.objects.add_components(&PLAYER, spirits_now);
+    spirits::handle_extract(&mut world, 1, &[1]);
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::NOT_ENOUGH_ATTRIBUTE_XP_FOR_EXTRACTION
+    ));
+}
+
+/// A full level-10 spirit evolves for its items into stage 2 at level 1;
+/// short of an item nothing is taken; a spirit not yet full cannot evolve.
+#[test]
+fn evolving_a_stage() {
+    let (mut world, mut rx) = spirit_world();
+    live_fire(
+        &mut world,
+        &mut rx,
+        SpiritRow {
+            level: 10,
+            experience: 2_260_210,
+            ..SpiritRow::new(FIRE)
+        },
+    );
+
+    spirits::handle_evolution_info(&mut world, 1, &[1]);
+    let info = &ex_bodies(
+        &drain(&mut rx),
+        server_packets::opcodes::EX_ELEMENTAL_SPIRIT_EVOLUTION_INFO,
+    )[0];
+    assert_eq!(info[0], 1);
+    assert_eq!(&info[1..5], &13566i32.to_le_bytes(), "Ignis' npc");
+    assert_eq!(&info[9..13], &1i32.to_le_bytes(), "stage 1");
+    assert_eq!(&info[21..25], &2i32.to_le_bytes(), "two items");
+
+    spirits::handle_evolution(&mut world, 1, &[1]);
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::THIS_SPIRIT_CANNOT_EVOLVE
+    ));
+
+    let mut spirits_now = state(&world);
+    spirits_now.get_mut(FIRE).unwrap().experience = 2_260_211;
+    world.objects.add_components(&PLAYER, spirits_now);
+    inventory::add_inventory_item(
+        &mut world,
+        PLAYER,
+        crate::data::item_data::ADENA_ID,
+        1_000_000,
+    )
+    .unwrap();
+    drain(&mut rx);
+    spirits::handle_evolution(&mut world, 1, &[1]);
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::NOT_ENOUGH_INGREDIENTS_FOR_EVOLUTION
+    ));
+    assert_eq!(inventory::adena(&world, PLAYER), 1_000_000);
+
+    inventory::add_inventory_item(&mut world, PLAYER, 91032, 1).unwrap();
+    drain(&mut rx);
+    spirits::handle_evolution(&mut world, 1, &[1]);
+    let s = fire(&world);
+    assert_eq!((s.stage, s.level, s.experience), (2, 1, 0));
+    assert_eq!(inventory::adena(&world, PLAYER), 0);
+    assert_eq!(inventory::count_of(&world, PLAYER, 91032), 0);
+    let out = drain(&mut rx);
+    assert!(has_sm(
+        &out,
+        server_packets::sm_ids::S1_HAS_EVOLVED_TO_LV_S2
+    ));
+    assert_eq!(
+        &ex_bodies(&out, server_packets::opcodes::EX_ELEMENTAL_SPIRIT_EVOLUTION)[0][..3],
+        &[1, 1, 1]
+    );
+}
+
+/// `AddSpiritExp`: 92000 feeds the fire spirit 9300 and is used up.
+#[test]
+fn the_spirit_exp_item() {
+    let (mut world, mut rx) = spirit_world();
+    assert_eq!(
+        world.data.item_data.get(92000).map(|t| t.handler),
+        Some(crate::data::item_data::kinds::ItemHandler::AddSpiritExp)
+    );
+    live_fire(&mut world, &mut rx, SpiritRow::new(FIRE));
+    inventory::add_inventory_item(&mut world, PLAYER, 92000, 2).unwrap();
+    let oid = item_oid(&world, PLAYER, 92000);
+    spirits::use_add_spirit_exp(&mut world, 1, PLAYER, oid);
+    assert_eq!(fire(&world).experience, 9300);
+    assert_eq!(inventory::count_of(&world, PLAYER, 92000), 1);
+}
+
+/// A kill of a water npc with spirit exp feeds the wind spirit its share
+/// times the bonus while a spirit is active; an npc with no element ends
+/// the rewards, as Java's throw does.
+#[test]
+fn kills_feed_the_superior_spirit() {
+    const MOB: i32 = 0x2200_0001;
+    let (mut world, mut rx) = spirit_world();
+    spirits::init(&mut world, PLAYER);
+    let mut t = crate::data::npc_data::default_template(20500);
+    t.type_name = "Monster".into();
+    t.level = 1;
+    t.attribute_exp = 1000;
+    t.element = Some(WATER);
+    world.data.npc_data.insert_for_test(t.clone());
+    add_test_npc(&mut world, MOB, 20500, "Monster", 1, 60, 0, 0);
+    drain(&mut rx);
+
+    set_add_modifier(&mut world, PLAYER, Stat::ElementalSpiritBonusExp, 0.5);
+    assert!(spirits::reward_attribute_exp(
+        &mut world, PLAYER, MOB, &t, 300.0, 1000.0
+    ));
+    assert_eq!(state(&world).get(WIND).unwrap().experience, 450);
+
+    add_hate(&mut world, MOB, PLAYER, 100.0, 300.0);
+    crate::game_loop::death::calculate_rewards(&mut world, MOB, PLAYER);
+    assert_eq!(state(&world).get(WIND).unwrap().experience, 1950);
+
+    t.element = None;
+    assert!(!spirits::reward_attribute_exp(
+        &mut world, PLAYER, MOB, &t, 300.0, 1000.0
+    ));
+    t.element = Some(0);
+    assert!(spirits::reward_attribute_exp(
+        &mut world, PLAYER, MOB, &t, 300.0, 1000.0
+    ));
+    assert_eq!(state(&world).get(WIND).unwrap().experience, 1950);
+}

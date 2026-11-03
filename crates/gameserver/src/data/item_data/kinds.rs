@@ -313,6 +313,9 @@ pub enum ItemHandler {
     /// `handlers/items/ClassChangeCoupon` — Essence's class-change coupon:
     /// arms the coupon and opens the class-change window.
     ClassChangeCoupon,
+    /// `handlers/items/AddSpiritExp` — Essence's spirit exp items: 9300 exp
+    /// for the item's elemental spirit.
+    AddSpiritExp,
 }
 
 impl ItemHandler {

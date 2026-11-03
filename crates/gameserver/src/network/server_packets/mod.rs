@@ -117,7 +117,9 @@ pub use effect::{
     ex_show_screen_message_npc_string_effect, magic_skill_use_raw, sun_rise, sun_set,
 };
 pub use elemental_spirit::{
-    SpiritView, elemental_spirit_info, ex_elemental_spirit_attack_type, update_elemental_spirit,
+    SpiritView, elemental_spirit_absorb_info, elemental_spirit_evolution_info,
+    elemental_spirit_extract_info, elemental_spirit_info, ex_elemental_spirit_attack_type,
+    ex_elemental_spirit_get_exp, update_elemental_spirit,
 };
 pub use enchant::{
     changed_enchant_target_item_probability_list, choose_inventory_item, enchant_result,

@@ -140,6 +140,11 @@ pub struct NpcTemplate {
     /// this dist carry a non-zero value; ordinary mobs leave it 0.
     pub raid_points: f64,
     pub sp: f64,
+    /// `<acquire attributeExp>`: the spirit exp a kill shares out.
+    pub attribute_exp: i64,
+    /// `<npc element>`: the `ElementalSpiritType` id, `None` when the
+    /// attribute is absent (Java's null, which is not `NONE`).
+    pub element: Option<i32>,
 
     /// `<corpseTime>` (seconds); `None` = `Config.DEFAULT_CORPSE_TIME`.
     pub corpse_time: Option<i32>,
@@ -590,6 +595,8 @@ pub fn default_template(id: i32) -> NpcTemplate {
         exp: 0.0,
         raid_points: 0.0,
         sp: 0.0,
+        attribute_exp: 0,
+        element: None,
         corpse_time: None,
         ex_crt_effect: true,
         drop_list_death: Vec::new(),
@@ -797,6 +804,8 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
                 t.random_walk = t.type_name != "Guard";
                 t.server_side_name = attr_bool(&e, "usingServerSideName").unwrap_or(false);
                 t.server_side_title = attr_bool(&e, "usingServerSideTitle").unwrap_or(false);
+                t.element = attr_str(&e, "element")
+                    .and_then(|v| crate::data::elemental_spirit_data::element_from_xml(&v));
                 cur = Some(t);
             }
             "attribute" => in_attribute = true,
@@ -881,6 +890,9 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
                     set_f64(&e, "exp", &mut t.exp);
                     set_f64(&e, "sp", &mut t.sp);
                     set_f64(&e, "raidPoints", &mut t.raid_points);
+                    if let Some(v) = crate::data::xml::attr_i64(&e, "attributeExp") {
+                        t.attribute_exp = v;
+                    }
                 }
             }
             "equipment" => {
@@ -1220,6 +1232,16 @@ mod tests {
         assert_eq!(t.drop_list_fortune.len(), 3);
         assert!(t.drop_list_fortune.iter().all(|d| d.item_id == 101963));
         assert!(!t.drop_list_death.iter().any(|d| d.item_id == 101963));
+    }
+
+    /// `<npc element>` and `<acquire attributeExp>`: 22600 is a wind npc
+    /// with 1330 spirit exp; an npc without the attribute has no element.
+    #[test]
+    fn spirit_element_and_exp_parse() {
+        let data = dist::npcs();
+        let t = data.get(22600).expect("npc 22600");
+        assert_eq!((t.element, t.attribute_exp), (Some(3), 1330));
+        assert_eq!(data.get(20003).map(|t| t.element), Some(None));
     }
 
     #[test]
