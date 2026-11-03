@@ -489,6 +489,8 @@ pub(crate) fn give_item_with_earned_message(
 /// has to be carried across explicitly. It must be stamped *before* the
 /// `InventoryUpdate` below is built, or the client is told about a `+0` item
 /// the server considers enchanted.
+///
+/// Returns the object ids it touched (Java's returned `Item`).
 pub(crate) fn give_item_with_earned_message_enchanted(
     world: &mut World,
     client_id: u32,
@@ -496,10 +498,10 @@ pub(crate) fn give_item_with_earned_message_enchanted(
     item_id: i32,
     count: i64,
     enchant: i32,
-) {
+) -> Vec<i32> {
     let Some(added) = add_inventory_item_tracked(world, player, item_id, count) else {
         warn!("quest give_items: object-id pool exhausted, dropping {item_id}×{count}");
-        return;
+        return Vec::new();
     };
     if enchant != 0
         && let Some(inv) = world.objects.get_component_mut::<Inventory>(&player)
@@ -532,6 +534,7 @@ pub(crate) fn give_item_with_earned_message_enchanted(
     // `InventoryUpdate` + adena counter + weight bar (Java `sendInventoryUpdate`),
     // so the status-bar adena count refreshes on adena gains (`//create_coin`).
     send_inventory_update(world, player, changes);
+    added.iter().map(|&(oid, _)| oid).collect()
 }
 
 /// The game-loop half of `takeItems`: `Inventory::remove_item` + DB deletes/

@@ -160,3 +160,113 @@ fn the_clan_shop_takes_honor_coins() {
     unlock(&mut world);
     assert_eq!(buy(&mut world, &mut rx, 100, 300, 1), (false, 15), "2 of 8");
 }
+
+fn craft_body(
+    product: i32,
+    amount: i32,
+    succession: i32,
+    material: i32,
+    costs: [i32; 5],
+) -> Vec<u8> {
+    [product, amount, succession, material]
+        .into_iter()
+        .chain(costs)
+        .flat_map(i32::to_le_bytes)
+        .collect()
+}
+
+/// Craft, then read the result: success, the reward count and the
+/// remaining count.
+fn craft(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    body: &[u8],
+) -> (bool, i32, i32) {
+    drain(rx);
+    limit_shop::handle_craft(world, 1, body);
+    let pkt = find_ex_opcode(rx, opcodes::EX_PURCHASE_LIMIT_SHOP_ITEM_BUY).expect("result");
+    let rewards = i32::from_le_bytes(pkt[9..13].try_into().unwrap());
+    let remaining = i32::from_le_bytes(pkt[pkt.len() - 4..].try_into().unwrap());
+    (pkt[3] == 0, rewards, remaining)
+}
+
+const DRAGON_SWORDS: [i32; 4] = [103875, 103833, 103847, 103861];
+
+#[test]
+fn a_named_choice_pays_the_slot_and_each_unit_rolls_a_production() {
+    let (mut world, mut rx) = shop_world();
+    give_item(&mut world, PLAYER, 0x7300_0001, 57, 1_200_000_000);
+    give_item(&mut world, PLAYER, 0x7300_0002, 98136, 3);
+    give_item(&mut world, PLAYER, 0x7300_0003, 103875, 1);
+    let body = craft_body(6736, 1, 0, 0, [0x7300_0003, 0, 0, 0, 0]);
+    assert_eq!(craft(&mut world, &mut rx, &body), (true, 1, 0));
+    // Four alternatives and the essence fill the five ingredients; the adena
+    // after them was never loaded.
+    assert_eq!(count(&world, 57), 1_200_000_000);
+    assert_eq!(count(&world, 98136), 0);
+    let swords: i64 = DRAGON_SWORDS.iter().map(|&id| count(&world, id)).sum();
+    assert_eq!(swords, 1, "the named sword went, one came");
+}
+
+#[test]
+fn an_unnamed_choice_wants_every_alternative() {
+    let (mut world, mut rx) = shop_world();
+    give_item(&mut world, PLAYER, 0x7300_0001, 57, 1_200_000_000);
+    give_item(&mut world, PLAYER, 0x7300_0002, 98136, 3);
+    give_item(&mut world, PLAYER, 0x7300_0003, 103875, 1);
+    let body = craft_body(6736, 1, 0, 0, [0; 5]);
+    assert_eq!(craft(&mut world, &mut rx, &body), (false, 0, 0));
+    assert_eq!(count(&world, 103875), 1);
+}
+
+#[test]
+fn the_keep_option_carries_the_enchant_and_augmentation_for_a_fee() {
+    let (mut world, mut rx) = shop_world();
+    give_item(&mut world, PLAYER, 0x7300_0001, 57, 10_000_000);
+    give_item(&mut world, PLAYER, 0x7300_0002, 97259, 1);
+    give_item(&mut world, PLAYER, 0x7300_0003, 97259, 1);
+    {
+        let inv = world
+            .objects
+            .get_component_mut::<Inventory>(&PLAYER)
+            .unwrap();
+        inv.set_enchant_level(0x7300_0002, 4);
+        inv.set_enchant_level(0x7300_0003, 4);
+        inv.set_augmentation(0x7300_0002, 8723, [4001, 4002, 0]);
+    }
+    let body = craft_body(5690, 1, 0x7300_0002, 0x7300_0003, [0; 5]);
+    assert_eq!(craft(&mut world, &mut rx, &body), (true, 1, 0));
+    assert_eq!(count(&world, 97259), 0);
+    assert_eq!(count(&world, 57), 5_000_000, "the transfer fee");
+    let inv = world.objects.get_component::<Inventory>(&PLAYER).unwrap();
+    let made = inv
+        .items()
+        .iter()
+        .find(|i| i.item_id == 102672)
+        .expect("product");
+    assert_eq!(made.enchant_level, 4);
+    assert_eq!(
+        (made.augment_mineral, made.augment_options()),
+        (8723, [4001, 4002, 0])
+    );
+}
+
+#[test]
+fn a_craft_limit_is_checked_by_product_but_counted_by_production() {
+    let (mut world, mut rx) = shop_world();
+    give_item(&mut world, PLAYER, 0x7300_0001, 57, 1_000_000_000);
+    give_item(&mut world, PLAYER, 0x7300_0002, 104143, 6000);
+    let body = craft_body(6890, 1, 0, 0, [0; 5]);
+    assert_eq!(craft(&mut world, &mut rx, &body), (true, 1, 1));
+    unlock(&mut world);
+    assert_eq!(
+        craft(&mut world, &mut rx, &body),
+        (true, 1, 1),
+        "one a day, twice"
+    );
+    assert_eq!(
+        crate::game_loop::helpers::account_var_int(&world, PLAYER, "LCSDailyCount103940", 0),
+        2
+    );
+    assert_eq!(count(&world, 103940), 2);
+}

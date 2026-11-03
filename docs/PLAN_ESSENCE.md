@@ -1978,7 +1978,35 @@ These are the systems EnterWorld or the client UI assume, in order:
        - Craft's countdown says midnight for daily and monthly, though the
          reset is at 06:30. Weeks start on Sunday, all UTC.
        - VIP points are not added: VIP is not ported (it ships off).
-   - E9.7b: `RequestPurchaseLimitCraftItem`, the special craft purchase.
+   - Done (E9.7b, 2026-11-03): `RequestPurchaseLimitCraftItem`, the special
+     craft purchase.
+     - The same gates as the store, then the account limit.
+     - Ingredients:
+       - a choice slot (`costN`) is paid with the item the client names:
+         valid, enchanted enough, enough of it;
+       - plain ingredients are counted unequipped;
+       - currencies are counted as in the store.
+     - The keep option: the succession item's enchant goes to the first
+       production. The augmentation of the succession item (or the material
+       item, if no succession item was named) goes too, for the adena fee.
+       Both items are destroyed.
+     - Each unit rolls its production over the accumulated chances. An
+       `announce` production broadcasts `ExItemAnnounce` (special creation),
+       and the inventory is resent.
+     - The shop's ingredient check and take, gates, counters and one-second
+       lock are now shared by both purchases.
+       `give_item_with_earned_message_enchanted` returns the object ids it
+       gave.
+     - Java quirks kept:
+       - The limit is checked by product id but counted by production id,
+         so a product whose ids differ is never stopped by it. The result's
+         remaining count reads the product id's counter.
+       - A choice slot with no item named wants, and takes, every
+         alternative.
+       - Choice alternatives count toward the five kept ingredients, so the
+         dragon weapons' adena fee is never loaded or paid.
+       - The succession and material items are destroyed only when a
+         succession item was named.
 8. Collections.
 9. Subjugation.
 10. Enchant challenge points.

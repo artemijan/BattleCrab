@@ -125,6 +125,20 @@ pub fn ex_purchase_limit_shop_item_result(
     w.into_bytes()
 }
 
+/// `ExItemAnnounce.SPECIAL_CREATION`: "obtained from special creation".
+pub const ITEM_ANNOUNCE_SPECIAL_CREATION: u8 = 3;
+
+/// `ExItemAnnounce` (0xFE:0x201): the server-wide line for a rare item.
+pub fn ex_item_announce(kind: u8, name: &str, item_id: i32, enchant: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_ITEM_ANNOUNCE);
+    w.write_u8(kind);
+    w.write_sized_string(name);
+    w.write_i32(item_id);
+    w.write_u8(enchant as u8);
+    w.write_i32(0); // chest item id
+    w.into_bytes()
+}
+
 /// `ExBrProductReplyType.INVENTORY_OVERFLOW`.
 pub const BR_REPLY_INVENTORY_OVERFLOW: i32 = -4;
 /// `ExBrProductReplyType.INVALID_USER_STATE`.

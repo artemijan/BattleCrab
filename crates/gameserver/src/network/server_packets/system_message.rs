@@ -343,6 +343,11 @@ pub mod sm_ids {
     pub const INCORRECT_ITEM_COUNT_2: i16 = 351;
     /// The limit shop's level gate.
     pub const YOUR_LEVEL_CANNOT_PURCHASE_THIS_ITEM: i16 = 6129;
+    // Special craft (`RequestPurchaseLimitCraftItem`).
+    pub const YOU_HAVE_NO_LIMITED_CRAFT_ATTEMPTS_LEFT: i16 = 13864;
+    pub const FAILED_TO_BUY_PLEASE_REFRESH_AND_TRY_AGAIN: i16 = 13681;
+    pub const THIS_IS_NOT_A_VALID_COMBINATION: i16 = 4221;
+    pub const THE_ITEM_ENCHANTMENT_ERROR_PLEASE_TRY_AGAIN: i16 = 7188;
     // Soul crystal system (`RequestItemEnsoul`).
     pub const CANNOT_USE_THE_SOUL_CRYSTAL_SYSTEM_WHILE_USING_THE_PRIVATE_STORE_WORKSHOP: i16 = 4337;
     pub const CANNOT_USE_THE_SOUL_CRYSTAL_SYSTEM_WHILE_FROZEN: i16 = 4338;
