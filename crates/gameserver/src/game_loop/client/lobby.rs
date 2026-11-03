@@ -656,6 +656,13 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         &bundle.skills,
         &bundle.inventory,
     );
+    // `onPlayerEnter`'s `ON_PLAYER_LOGIN`, for the daily missions: before
+    // the burst, which carries their list.
+    crate::game_loop::character::daily_missions::on_login(
+        &world.data,
+        &mut bundle.daily_missions,
+        commons::util::now_millis(),
+    );
     let view = bundle.view();
     let player = &bundle.player;
     let name = player.name.clone();
@@ -820,6 +827,25 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // out-of-range code (e.g. 0) leaves the client in an unknown zone state
     // where it refuses to open the world map.
     session.send(ew::move_to_location(player.object_id, &bundle.position));
+    // The daily mission count and list, before the soulshot reset.
+    {
+        use crate::game_loop::character::daily_missions;
+        let who = daily_missions::Who {
+            oid: player.object_id,
+            class_id: player.class_id,
+            level: player.level,
+            subclass_active: player.class_index != 0,
+            entries: &bundle.daily_missions,
+            recent: &world.daily_mission_recent,
+        };
+        let packets = [
+            daily_missions::gettable_packet(world, &who),
+            daily_missions::reward_list_packet(world, &who),
+        ];
+        for p in packets.into_iter().flatten() {
+            session.send(p);
+        }
+    }
     for kind in 0..4 {
         session.send(ew::ex_auto_soul_shot(0, true, kind));
     }
@@ -998,6 +1024,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     crate::game_loop::mail::on_enter_world(world, object_id);
     // Java `Player.onPlayerEnter` → `ON_PLAYER_LOGIN` listeners.
     crate::game_loop::quests::notify_login(world, client_id, object_id);
+    // `EnterWorld`'s `getMissionLevelProgress()`.
+    crate::game_loop::character::mission_level::on_enter_world(world, object_id);
     // `EnterWorld`'s class point pool restore.
     crate::game_loop::character::class_points::on_enter_world(world, object_id);
     // The `SecondClassChange` / `ThirdClassChange` login listeners.

@@ -373,6 +373,16 @@ pub(super) async fn reset_world_chat_points(db: &DatabaseConnection) {
     );
 }
 
+pub(super) async fn reset_daily_mission(db: &DatabaseConnection, reward_id: i32) {
+    warn_err(
+        entity::character_daily_rewards::Entity::delete_many()
+            .filter(entity::character_daily_rewards::Column::RewardId.eq(reward_id))
+            .filter(entity::character_daily_rewards::Column::Status.eq(3))
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn delete_char_var_for_all(db: &DatabaseConnection, var: String) {
     warn_err(
         entity::character_variables::Entity::delete_many()

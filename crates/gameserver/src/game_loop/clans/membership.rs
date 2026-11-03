@@ -398,6 +398,8 @@ pub(crate) fn add_clan_member(world: &mut World, clan_id: i32, player_oid: i32, 
         send_to_member(world, player_oid, pkt);
     }
     crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
+    // `ON_PLAYER_CLAN_JOIN`.
+    crate::game_loop::character::daily_missions::on_clan_join(world, player_oid);
 }
 
 /// Java `Clan.removeClanMember(objectId, clanJoinExpiryTime)`, narrowed to the

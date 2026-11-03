@@ -91,6 +91,7 @@ mod cruma_tower_tests;
 mod cubic_tests;
 mod cursed_weapon_tests;
 mod custom_loader_tests;
+mod daily_mission_tests;
 mod daily_tasks_tests;
 mod damage_message_tests;
 mod damage_swamp_tests;
@@ -817,6 +818,7 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         variables: vec![],
         pets: vec![],
         summons: vec![],
+        daily_missions: vec![],
         shortcuts: vec![],
         macros: vec![],
         friends: vec![],
@@ -915,6 +917,8 @@ async fn character_create_inserts_into_real_schema() {
         pet_types: Default::default(),
         pet_acquire_list: Default::default(),
         pet_extract: Default::default(),
+        mission_level: Default::default(),
+        daily_missions: Default::default(),
         npc_ai_skills: Default::default(),
         spawn_data: crate::data::SpawnData::empty(),
         hit_condition_bonus: crate::data::HitConditionBonusData::default(),

@@ -242,6 +242,12 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         .map(|p| p.0.values().cloned().collect())
         .unwrap_or_default();
 
+    let daily_missions = world
+        .objects
+        .get_component::<crate::model::components::player::DailyMissions>(&object_id)
+        .map(|m| m.0.values().copied().collect())
+        .unwrap_or_default();
+
     // `PlayerVariables.storeMe` — the whole map, flushed with the character.
     let variables = world
         .objects
@@ -305,6 +311,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         base,
         pets,
         summons,
+        daily_missions,
         items,
         skills,
         skills_by_index,

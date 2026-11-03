@@ -17,6 +17,7 @@ mod class_change;
 mod combat;
 mod command_channel;
 mod community_board;
+mod daily_mission;
 mod door;
 mod effect;
 mod enchant;
@@ -94,6 +95,9 @@ pub use command_channel::{
     ex_mpcc_show_party_member_info, ex_multi_party_command_channel_info, ex_open_mpcc,
 };
 pub use community_board::{radar_control, show_board, show_board_hide};
+pub use daily_mission::{
+    MissionRow, ex_connected_time_and_gettable_reward, ex_one_day_receive_reward_list,
+};
 pub use door::{door_status_update, static_object_info, static_object_info_door};
 pub use effect::{
     PVP_MATCH_FINISH, PVP_MATCH_INITIALIZE, PVP_MATCH_UPDATE, earthquake, ex_pvp_match_cc_record,

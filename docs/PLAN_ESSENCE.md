@@ -1632,6 +1632,53 @@ These are the systems EnterWorld or the client UI assume, in order:
        count of 0 makes the non-adena destroy fail with no result packet.
      - `ShowPetExtractSystem` has no sender in Java and none here.
 5. Daily missions and mission level.
+   - Done (E9.5a, 2026-11-03): daily missions, and the mission level's
+     season data and points.
+     - Data: `DailyMission.xml` (`DailyMissionData`; 76 live rows, the rest
+       sit in a comment) and `MissionLevel.xml` (`MissionLevelData`). With
+       no current season the mission point rewards are dropped at load.
+     - Entries: `character_daily_rewards` loads and saves with the
+       character (`DailyMissions`), not on every change. Java's
+       `recentlyCompleted` lives in its handler cache, which outlives a
+       logout and is cleared only by the mission's reset; it is
+       `World::daily_mission_recent` here.
+     - Handlers the dist uses: `monster` (the killer's own kill of a
+       `Monster`-subtree NPC; party or channel members in `AltPartyRange`
+       and at most five levels under it), `level`, `loginweekend`,
+       `olympiad` (wins, and losses too since no row sets `winOnly`),
+       `joinclan` (clan join and clan create), `spirit` (no row sets
+       `kind`, so Java registers no listener: never progresses) and
+       `enchanthenna` (its event waits on E9.11's henna potential).
+       `quest`, `siege`, `boss`, `fishing`, `purge`, `useitem` and
+       `loginmonth`'s rows do not exist; `loginmonth` is ported anyway, the
+       rest are not. `startHour` / `endHour` are not ported (no row).
+     - Packets: `RequestTodoList` (tab 9) and `RequestOneDayRewardReceive`
+       (the `PlayerAction` flood gate and the 300 ms `RewardRequest` lock,
+       which `hasRequests` now sees) → `ExOneDayReceiveRewardList` and
+       `ExConnectedTimeAndGettableReward`; both also at `EnterWorld` and
+       after a level change. Rewards: items, clan exp, mission points.
+     - Mission level: `MISSION_LEVEL_PROGRESS_<season>` parsed once at
+       `EnterWorld` into `MissionLevelProgress`, created when absent;
+       `calculateEXP` and `storeInfoInVariable`.
+     - Daily reset: each `dailyReset` mission but the level ones drops its
+       completed entries (offline through the database) and its recent
+       flags.
+     - Java quirks kept: `duration` is read as a `MissionResetType` from a
+       string and so is always `DAY`; weekly and monthly rows reset only by
+       `dailyReset`. Unfinished progress survives the reset. `isAvailable`
+       promotes a finished entry but answers `false`, so such an entry
+       needs a second claim. A second clan join completes the clan mission
+       unpaid. `loginweekend` opens Saturday to Monday before 06:00 in an
+       hour's first 30 minutes. Clan exp is announced under the mission
+       points' item name. The list's progress is 0 for an available row
+       and the level for a level row.
+     - Deviations: dates and weekdays are UTC, as elsewhere in the port.
+       The olympiad hook fires on a win only; Java's both-disconnected tie
+       also counts both as losers, which the port's draw does not tell
+       apart. Java's level and login events are async; here the login
+       handlers run on the loaded entries before the enter-world burst
+       (Java raises the event before it sends the list), and the level
+       handler before the count and list are sent.
 6. Timed hunting zones.
 7. Limit shop: L-Coin shop and craft.
 8. Collections.

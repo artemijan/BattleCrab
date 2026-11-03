@@ -16,6 +16,7 @@ pub mod class_change_data;
 pub mod collection_data;
 pub mod cubic_data;
 pub mod cursed_weapon_data;
+pub mod daily_mission_data;
 /// The real datapack, loaded once per test process — the fixture every test
 /// that wants dist content should go through.
 #[cfg(test)]
@@ -40,6 +41,7 @@ pub mod item_data;
 pub mod karma_loss_data;
 pub mod manor_data;
 pub mod map_region;
+pub mod mission_level;
 pub mod multisell_data;
 pub mod new_quest_data;
 pub mod npc_ai_skills;
@@ -254,6 +256,10 @@ pub struct GameData {
     pub pet_acquire_list: pet_acquire_list::PetAcquireList,
     /// Essence pet extraction — see [`pet_extract_data`].
     pub pet_extract: pet_extract_data::PetExtractData,
+    /// Essence mission level seasons — see [`mission_level`].
+    pub mission_level: mission_level::MissionLevelData,
+    /// Essence daily missions — see [`daily_mission_data`].
+    pub daily_missions: daily_mission_data::DailyMissionData,
     /// Per-template AI skill buckets — see [`NpcAiSkillIndex`].
     pub npc_ai_skills: NpcAiSkillIndex,
     pub spawn_data: SpawnData,
@@ -432,6 +438,7 @@ impl GameData {
         let npc_data = NpcData::load_from_with(file_path, custom_npc_data);
         let cubic_data = CubicData::load_from(file_path);
         let fishing_data = FishingData::load_from(file_path);
+        let mission_level = mission_level::MissionLevelData::load_from(file_path);
         let npc_ai_skills = NpcAiSkillIndex::build(&npc_data, &skill_data);
         // Player templates size their level tables by `ExperienceData.getMaxLevel()`.
         let experience = ExperienceData::load_from_with(file_path, maximum_player_level);
@@ -463,6 +470,11 @@ impl GameData {
             pet_types: pet_type_data::PetTypeData::load_from(file_path),
             pet_acquire_list: pet_acquire_list::PetAcquireList::load_from(file_path),
             pet_extract: pet_extract_data::PetExtractData::load_from(file_path),
+            daily_missions: daily_mission_data::DailyMissionData::load_from(
+                file_path,
+                mission_level.current_season(),
+            ),
+            mission_level,
             npc_ai_skills,
             spawn_data: SpawnData::load_from(file_path),
             hit_condition_bonus: HitConditionBonusData::load_from(file_path),
@@ -556,6 +568,8 @@ impl GameData {
             pet_types: Default::default(),
             pet_acquire_list: Default::default(),
             pet_extract: Default::default(),
+            mission_level: Default::default(),
+            daily_missions: Default::default(),
             npc_ai_skills: NpcAiSkillIndex::default(),
             spawn_data: SpawnData::empty(),
             hit_condition_bonus: HitConditionBonusData::default(),

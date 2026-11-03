@@ -1005,6 +1005,14 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
                 world, client_id, ex_body,
             )
         }
+        exop::EX_TODOLIST => {
+            crate::game_loop::character::daily_missions::handle_todo_list(world, client_id, ex_body)
+        }
+        exop::EX_ONE_DAY_RECEIVE_REWARD => {
+            crate::game_loop::character::daily_missions::handle_one_day_reward_receive(
+                world, client_id, ex_body,
+            )
+        }
         exop::EX_TRY_PET_EXTRACT_SYSTEM => {
             crate::game_loop::servitor::essence::handle_try_pet_extract(world, client_id, ex_body)
         }

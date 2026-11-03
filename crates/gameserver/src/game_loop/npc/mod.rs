@@ -919,6 +919,18 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
             // player themselves.
             let is_summon = quest_killer != killer_oid;
             quests::notify_kill(world, quest_killer, npc_oid, npc_id, is_summon);
+            // The daily missions listen on `Containers.Monsters()`, to the
+            // event `doDie` raises only for a player's own kill.
+            if world
+                .data
+                .npc_data
+                .get(npc_id)
+                .is_some_and(|t| t.is_monster())
+            {
+                crate::game_loop::character::daily_missions::on_kill(
+                    world, killer_oid, npc_oid, npc_id,
+                );
+            }
         }
     }
 

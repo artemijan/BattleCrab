@@ -2,7 +2,7 @@
 //! starting rows, and the full player snapshot the autosave flushes.
 
 use super::super::ItemRow;
-use super::rows::{PetRow, SkillBuffRow, SkillReuseRow, SummonRow};
+use super::rows::{DailyMissionRow, PetRow, SkillBuffRow, SkillReuseRow, SummonRow};
 
 /// A starting item, already slot-resolved by the game thread (see
 /// `game_loop::handle_character_create`) so the DB thread just persists rows.
@@ -231,4 +231,7 @@ pub struct PlayerSaveData {
     /// (unlike `pets`), because a servitor row is keyed by its **owner** and
     /// so cannot be traded away.
     pub summons: Vec<SummonRow>,
+    /// `character_daily_rewards` rows (`DailyMissions` component), replaced
+    /// as a set.
+    pub daily_missions: Vec<DailyMissionRow>,
 }

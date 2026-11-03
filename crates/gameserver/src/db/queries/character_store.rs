@@ -532,6 +532,25 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         .await?;
     }
 
+    // `storePlayerEntry`'s `REPLACE`, for the whole set.
+    entity::character_daily_rewards::Entity::delete_many()
+        .filter(entity::character_daily_rewards::Column::CharId.eq(char_id))
+        .exec(&tx)
+        .await?;
+    for m in &s.daily_missions {
+        entity::character_daily_rewards::Entity::insert(
+            entity::character_daily_rewards::ActiveModel {
+                char_id: Set(char_id),
+                reward_id: Set(m.reward_id),
+                status: Set(m.status),
+                progress: Set(m.progress),
+                last_completed: Set(m.last_completed),
+            },
+        )
+        .exec(&tx)
+        .await?;
+    }
+
     for pet in &s.pets {
         entity::pets::Entity::insert(entity::pets::ActiveModel {
             item_obj_id: Set(pet.collar_object_id),

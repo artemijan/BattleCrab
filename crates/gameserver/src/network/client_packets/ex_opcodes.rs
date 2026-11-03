@@ -278,6 +278,9 @@ pub const EX_PET_UNEQUIP_ITEM: u16 = 0x1A9;
 pub const EX_EVOLVE_PET: u16 = 0x1B2;
 pub const EX_ACQUIRE_PET_SKILL: u16 = 0x1C9;
 pub const EX_TRY_PET_EXTRACT_SYSTEM: u16 = 0x1CE;
+/// The daily mission window.
+pub const EX_TODOLIST: u16 = 0x120;
+pub const EX_ONE_DAY_RECEIVE_REWARD: u16 = 0x122;
 /// IN_GAME telemetry and anti-bot reports Essence registers with a `null`
 /// handler: consumed and ignored.
 pub const EX_BLOCK_PACKET_FOR_AD: u16 = 0x15F;

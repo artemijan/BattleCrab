@@ -2,6 +2,7 @@
 //! per-character row set enter-world needs.
 
 use super::super::CharData;
+use super::super::DailyMissionRow;
 use super::super::DbEvent;
 use super::super::EventTx;
 use super::super::FriendInfo;
@@ -134,6 +135,7 @@ async fn char_data_of(
         let variables = load_variables(db, object_id).await;
         let pets = load_pets(db, object_id).await;
         let summons = load_summons(db, object_id).await;
+        let daily_missions = load_daily_missions(db, object_id).await;
         let shortcuts_by_index = load_shortcuts(db, object_id).await;
         let macros = load_macros(db, object_id).await;
         let friends = load_friends(db, object_id).await;
@@ -209,6 +211,7 @@ async fn char_data_of(
             variables,
             pets,
             summons,
+            daily_missions,
             shortcuts: shortcuts_by_index
                 .get(&active_index)
                 .cloned()
@@ -310,6 +313,24 @@ async fn load_variables(db: &DatabaseConnection, owner_id: i32) -> Vec<(String, 
         .map(|row| (row.var, row.val))
         .collect()
 }
+/// `AbstractDailyMissionHandler.getPlayerEntry`'s select, for every mission
+/// at once.
+async fn load_daily_missions(db: &DatabaseConnection, owner_id: i32) -> Vec<DailyMissionRow> {
+    entity::character_daily_rewards::Entity::find()
+        .filter(entity::character_daily_rewards::Column::CharId.eq(owner_id))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| DailyMissionRow {
+            reward_id: r.reward_id,
+            status: r.status,
+            progress: r.progress,
+            last_completed: r.last_completed,
+        })
+        .collect()
+}
+
 /// Every pet this character owns (Java `Pet.restore`, hoisted from per-summon
 /// to per-login — see `PlayerPets`). Java reads one row by collar object id at
 /// summon time; loading the whole set here keeps the summon path off the DB

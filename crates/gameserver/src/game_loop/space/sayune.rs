@@ -89,13 +89,15 @@ pub(crate) fn in_sayune_zone(world: &World, object_id: i32) -> bool {
 }
 
 /// Java `Player.hasRequests()` — any `AbstractRequest` open. Of Java's request
-/// classes this port has the enchant window, a party invitation and Sayune
-/// itself; the rest belong to systems not ported.
+/// classes this port has the enchant window, a party invitation, Sayune
+/// itself and the daily mission reward lock; the rest belong to systems not
+/// ported.
 fn has_requests(world: &World, object_id: i32) -> bool {
     world
         .objects
         .has_component::<crate::model::components::commerce::EnchantRequest>(&object_id)
         || world.objects.has_component::<SayuneRequest>(&object_id)
+        || crate::game_loop::character::daily_missions::has_reward_request(world, object_id)
         || world
             .objects
             .get_component::<crate::model::components::social::PendingRequest>(&object_id)

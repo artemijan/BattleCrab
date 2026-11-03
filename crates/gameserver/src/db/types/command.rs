@@ -863,6 +863,11 @@ pub enum DbCommand {
     /// Harmless there and here: the online half runs straight after and writes
     /// the same 0 into memory.
     ResetWorldChatPoints,
+    /// `AbstractDailyMissionHandler.reset`'s
+    /// `DELETE FROM character_daily_rewards WHERE rewardId = ? AND status = 3`.
+    ResetDailyMission {
+        reward_id: i32,
+    },
     /// Every character's `var` row (Java `resetClanDonationPoints`'s
     /// offline DELETE). Java filters on `characters.online = 0`, a column the
     /// port does not keep; an online character's variables live in memory

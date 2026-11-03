@@ -43,6 +43,16 @@ pub struct SummonRow {
     pub buffs: Vec<SkillBuffRow>,
 }
 
+/// One `character_daily_rewards` row (Java `DailyMissionPlayerEntry`):
+/// `status` is `DailyMissionStatus`'s client id.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DailyMissionRow {
+    pub reward_id: i32,
+    pub status: i32,
+    pub progress: i32,
+    pub last_completed: i64,
+}
+
 /// One `pets` row — a pet's saved state, keyed by the **object id of its
 /// collar** (`item_obj_id`), which is what makes two collars of the same kind
 /// two different pets.

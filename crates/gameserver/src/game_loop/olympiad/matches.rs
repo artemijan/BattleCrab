@@ -339,6 +339,12 @@ fn resolve_match(world: &mut World, m: &OlympiadMatch, result: &MatchResult) {
             );
             reward_participant(world, *winner, &win);
             reward_participant(world, *loser, &lose);
+            // `ON_OLYMPIAD_MATCH_RESULT`.
+            crate::game_loop::character::daily_missions::on_olympiad_result(
+                world,
+                Some(*winner),
+                Some(*loser),
+            );
         }
         MatchResult::Draw => {
             update_noble(world, m.player_a, |n| n.comp_drawn += 1);

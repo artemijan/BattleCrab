@@ -162,6 +162,9 @@ impl PlayerData {
                 ),
             ),
         );
+        world
+            .objects
+            .add_components(&object_id, self.daily_missions);
         world.index_player(object_id, region);
     }
 }
@@ -596,6 +599,9 @@ impl Player {
                     .collect(),
             ),
             summons: components::summons::PlayerSummons(c.summons.clone()),
+            daily_missions: components::player::DailyMissions(
+                c.daily_missions.iter().map(|m| (m.reward_id, *m)).collect(),
+            ),
             pet_inventory,
             shortcuts: Shortcuts::from_list(shortcuts),
             macros: Macros::from_list(c.macros.clone()),

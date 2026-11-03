@@ -93,6 +93,7 @@ fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
         variables: c.variables.clone(),
         pets: c.pets.clone(),
         summons: c.summons.clone(),
+        daily_missions: c.daily_missions.clone(),
         shortcuts: c.shortcuts.clone(),
         macros: c.macros.clone(),
         quests: c.quests.clone(),
@@ -1263,6 +1264,14 @@ async fn pets_persist() {
             remaining_time_secs: 480,
         }],
     }];
+    // Essence daily mission entries ride with the character too.
+    let mission = db::DailyMissionRow {
+        reward_id: 2005,
+        status: 2,
+        progress: 417,
+        last_completed: 1_700_000_000_000,
+    };
+    save.daily_missions = vec![mission];
     cmd_tx
         .send(DbCommand::StorePlayer {
             save: Box::new(save),
@@ -1277,6 +1286,7 @@ async fn pets_persist() {
     let reloaded = match recv(&event_rx) {
         DbEvent::CharactersLoaded { chars, .. } => {
             let c = &chars[0];
+            assert_eq!(c.daily_missions, vec![mission]);
             assert_eq!(c.pets.len(), 1, "the pet row came back");
             let p = &c.pets[0];
             assert_eq!(

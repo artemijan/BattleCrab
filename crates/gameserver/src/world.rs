@@ -6,7 +6,7 @@
 //! sessions, and the login-link bookkeeping. Object registries, the region grid,
 //! and managers land in the world/enter-world milestones (G3–G5).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::data::GameData;
 use crate::db;
@@ -547,6 +547,10 @@ pub struct World {
     /// Live command channels (Java `CommandChannel` objects, also
     /// registry-less there — linked from each `Party`).
     pub command_channels: HashMap<u32, crate::model::command_channel::CommandChannel>,
+    /// `DailyMissionPlayerEntry.isRecentlyCompleted`, as `(char, mission)`.
+    /// Java keeps it in the handler's entry cache, which outlives a logout
+    /// and is dropped by the mission's daily reset.
+    pub daily_mission_recent: HashSet<(i32, i32)>,
     pub next_command_channel_id: u32,
     /// Running duels (Java `DuelManager._duels`), keyed by duel id.
     /// Java `Creature.getSkillChannelized()` — per target, which channelers are
@@ -738,6 +742,7 @@ impl World {
             parties: HashMap::new(),
             next_party_id: 1,
             command_channels: HashMap::new(),
+            daily_mission_recent: HashSet::new(),
             next_command_channel_id: 1,
             channelized: HashMap::new(),
             global_vars: HashMap::new(),

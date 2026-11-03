@@ -15,6 +15,25 @@ use std::collections::HashMap;
 #[derive(Component, Debug, Clone, Default)]
 pub struct PlayerVariables(pub HashMap<String, String>);
 
+/// The daily mission entries (`character_daily_rewards`), keyed by mission
+/// id. Java reads them per handler into a cache; here they load and save
+/// with the character.
+#[derive(Component, Debug, Clone, Default)]
+pub struct DailyMissions(pub HashMap<i32, crate::db::DailyMissionRow>);
+
+/// Java `MissionLevelPlayerDataHolder`: the season's progress, parsed once
+/// per session from `MISSION_LEVEL_PROGRESS_<season>`.
+#[derive(Component, Debug, Clone, Default, PartialEq, Eq)]
+pub struct MissionLevelProgress {
+    pub level: i32,
+    pub exp: i32,
+    pub normal_rewards: Vec<i32>,
+    pub key_rewards: Vec<i32>,
+    pub special_reward: bool,
+    pub bonus_reward: bool,
+    pub bonus_rewards: Vec<i32>,
+}
+
 impl PlayerVariables {
     /// Java `AbstractVariables.getInt(key, default)` — a non-numeric or absent
     /// value yields the default.

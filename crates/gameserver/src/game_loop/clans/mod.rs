@@ -343,6 +343,8 @@ pub(crate) fn create_clan(world: &mut World, leader_oid: i32, name: &str) -> Opt
     // `broadcastUserInfo(RELATION, CLAN)` — the full re-send stands in
     // (same G10 substitution for RelationChanged).
     super::character::player_info::broadcast_user_info(world, leader_oid);
+    // `ON_PLAYER_CLAN_CREATE`.
+    super::character::daily_missions::on_clan_join(world, leader_oid);
     Some(clan_id)
 }
 
