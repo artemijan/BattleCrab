@@ -125,6 +125,9 @@ pub fn ex_purchase_limit_shop_item_result(
     w.into_bytes()
 }
 
+/// `ExItemAnnounce.ENCHANT`: "enchanted up to".
+pub const ITEM_ANNOUNCE_ENCHANT: u8 = 0;
+
 /// `ExItemAnnounce.SPECIAL_CREATION`: "obtained from special creation".
 pub const ITEM_ANNOUNCE_SPECIAL_CREATION: u8 = 3;
 

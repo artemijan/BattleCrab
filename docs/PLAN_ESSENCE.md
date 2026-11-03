@@ -2085,6 +2085,43 @@ These are the systems EnterWorld or the client UI assume, in order:
      - Divergence: the Yand reset deletes the rows of online accounts too,
        as the limit shop's reset does.
 10. Enchant challenge points.
+   - Done (E9.10a, 2026-11-03): the Essence enchant flow, which challenge
+     points hook into. It resolves the enchant logic E4 deferred.
+     - Scrolls: the cursed scroll types, `randomEnchantChance` (default
+       50) and `isBlessed`, which lets a scroll with no item list take any
+       weapon of its grade.
+     - The `EnchantRate` effect (`ENCHANT_RATE`) adds to the chance of a
+       graded item.
+     - The target window answers with `ChangedEnchantTargetItemProbabilityList`
+       and `ExChangedEnchantTargetItemProbList`. The support windows send
+       the first. An unfit target clears and hands the scroll back.
+     - `RequestEnchantItem`:
+       - It is refused in a private store or a trade.
+       - A cursed success takes a level off. Otherwise the step is the
+         minimum, or the rolled range with `randomEnchantChance` percent.
+       - Successes in the `Player.ini` announce range are broadcast,
+         announced server-wide with `ExItemAnnounce` and fireworked.
+       - A cursed failure goes one level down, like blessed-down.
+       - A destroy pays the crystals of the item's enchant level
+         (`getCrystalCount(enchant)`).
+       - The messages are Java's, and cancel answers with an error result.
+     - Essence's anti-autoenchant check is commented out, so the port's
+       2-second guard is gone.
+     - `DisableOverEnchanting` is `RequestEnchantItem`'s own clause again.
+       The `enchantLimit` check in the validity is ungated, as in Java.
+     - Java quirks kept:
+       - A supported success adds one more level past the support's cap.
+       - A cursed success has no floor at 0.
+       - A missing scroll template leaves the request processing.
+       - Removing the support always clears it.
+       - The two rate lists share an opcode, and the base rate is
+         truncated to a whole percent.
+     - Not ported:
+       - The worn armor's `ON_ENCHANT` skills, since equipped items' own
+         skills aren't granted yet.
+       - The destroy rewards: the dist's rows carry no `targetIds`, so Java
+         loads none.
+       - `BlackCouponManager`.
 11. Henna potential.
 12. Elemental spirits, including their damage terms.
 13. World exchange.

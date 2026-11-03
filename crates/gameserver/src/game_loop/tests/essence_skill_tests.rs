@@ -534,6 +534,7 @@ fn exp_and_sp_modifiers_parse_onto_their_bonus_stats() {
         (4647, Stat::BonusExp, 200.0),
         (4647, Stat::BonusSp, 200.0),
         (40251, Stat::BonusExpPet, 30.0),
+        (59853, Stat::EnchantRate, 1.0),
     ] {
         assert!(
             skill(id, 1).effects.iter().any(|e| matches!(

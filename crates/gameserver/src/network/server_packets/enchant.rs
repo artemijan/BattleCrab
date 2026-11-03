@@ -18,6 +18,51 @@ pub mod enchant_result {
     pub const SAFE_FAIL_02: i32 = 10;
 }
 
+/// `ChangedEnchantTargetItemProbabilityList` (0xFE:0x2E6), the single-item
+/// form: the item's total, base, support and passive rates in hundredths of
+/// a percent, then `VariationProbPermyriad`.
+pub fn changed_enchant_target_item_probability_list(
+    item_oid: i32,
+    total: i32,
+    base: i32,
+    support: i32,
+    passive: i32,
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_CHANGED_ENCHANT_TARGET_ITEM_PROB_LIST);
+    w.write_i32(1);
+    w.write_i32(item_oid);
+    w.write_i32(total);
+    w.write_i32(base);
+    w.write_i32(support);
+    w.write_i32(passive);
+    w.write_i32(0);
+    w.into_bytes()
+}
+
+/// `ExChangedEnchantTargetItemProbList` (0xFE:0x2E6), one `EnchantProbInfo`:
+/// the same opcode as [`changed_enchant_target_item_probability_list`] without
+/// its trailing int. `total` is capped at 10000.
+pub fn ex_changed_enchant_target_item_prob_list(
+    item_oid: i32,
+    total: i32,
+    base: i32,
+    support: i32,
+    item_skill: i32,
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_CHANGED_ENCHANT_TARGET_ITEM_PROB_LIST);
+    w.write_i32(1);
+    w.write_i32(item_oid);
+    w.write_i32(total.min(10000));
+    w.write_i32(base);
+    w.write_i32(support);
+    w.write_i32(item_skill);
+    w.into_bytes()
+}
+
 /// Port of `serverpackets/ChooseInventoryItem` — tells the client to open the
 /// enchant window for scroll `item_id` (sent by the `EnchantScrolls` handler).
 pub fn choose_inventory_item(item_id: i32) -> Vec<u8> {

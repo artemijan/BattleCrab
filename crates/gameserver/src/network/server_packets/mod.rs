@@ -116,7 +116,8 @@ pub use effect::{
     ex_show_screen_message_npc_string_effect, magic_skill_use_raw, sun_rise, sun_set,
 };
 pub use enchant::{
-    choose_inventory_item, enchant_result, ex_put_enchant_scroll_item_result,
+    changed_enchant_target_item_probability_list, choose_inventory_item, enchant_result,
+    ex_changed_enchant_target_item_prob_list, ex_put_enchant_scroll_item_result,
     ex_put_enchant_support_item_result, ex_put_enchant_target_item_result,
     ex_remove_enchant_support_item_result,
 };
@@ -141,9 +142,10 @@ pub use henna::{
     new_henna_list, new_henna_unequip,
 };
 pub use limit_shop::{
-    BR_REPLY_INVALID_USER_STATE, BR_REPLY_INVENTORY_OVERFLOW, ITEM_ANNOUNCE_SPECIAL_CREATION,
-    LimitCraftRow, ex_br_buy_product, ex_item_announce, ex_purchase_limit_craft_item_list,
-    ex_purchase_limit_shop_item_list_new, ex_purchase_limit_shop_item_result,
+    BR_REPLY_INVALID_USER_STATE, BR_REPLY_INVENTORY_OVERFLOW, ITEM_ANNOUNCE_ENCHANT,
+    ITEM_ANNOUNCE_SPECIAL_CREATION, LimitCraftRow, ex_br_buy_product, ex_item_announce,
+    ex_purchase_limit_craft_item_list, ex_purchase_limit_shop_item_list_new,
+    ex_purchase_limit_shop_item_result,
 };
 pub use lobby::{
     CharSelectCtx, char_create_fail, char_create_ok, char_delete_fail, char_delete_success,

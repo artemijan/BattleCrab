@@ -535,6 +535,9 @@ pub enum Stat {
     /// added to `getExpBonusMultiplier` / `getSpBonusMultiplier`.
     BonusExp,
     BonusSp,
+    /// Java `ENCHANT_RATE` (`EnchantRate`), percent added to a graded item's
+    /// enchant chance.
+    EnchantRate,
     /// Java `BONUS_EXP_PET` (`ExpModifyPet`), read off the **pet** in
     /// `PetStat.addExpAndSp`.
     BonusExpPet,

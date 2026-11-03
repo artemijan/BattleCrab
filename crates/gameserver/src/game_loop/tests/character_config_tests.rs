@@ -284,10 +284,7 @@ fn no_item_on_this_dist_is_pvp_flagged() {
 fn the_enchant_blacklist_vetoes_an_otherwise_enchantable_item() {
     use crate::data::enchant_data::TargetGates;
     let plain = TargetGates::default();
-    let listed = TargetGates {
-        blacklisted: true,
-        ..TargetGates::default()
-    };
+    let listed = TargetGates { blacklisted: true };
     assert!(!plain.blacklisted);
     assert!(listed.blacklisted);
     // The dist's own list is what feeds it.

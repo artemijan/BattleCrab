@@ -636,11 +636,13 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "ExpModify"
         | "SpModify"
         | "ExpModifyPet"
+        | "EnchantRate"
         | "AdditionalPotionHp"
         | "AdditionalPotionHpPer" => vec![cx.fixed_stat_mod(
             match xml_name.as_str() {
                 "ExpModify" => Stat::BonusExp,
                 "SpModify" => Stat::BonusSp,
+                "EnchantRate" => Stat::EnchantRate,
                 "ExpModifyPet" => Stat::BonusExpPet,
                 "AdditionalPotionHp" => Stat::AdditionalPotionHp,
                 _ => Stat::AdditionalPotionHpPer,

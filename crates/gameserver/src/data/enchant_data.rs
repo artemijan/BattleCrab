@@ -131,6 +131,12 @@ pub struct EnchantScroll {
     /// do carry them are the only ones that behave differently.
     pub random_min: i32,
     pub random_max: i32,
+    /// `randomEnchantChance` (default 50) — the percent chance the step is
+    /// rolled over the range at all; otherwise it is `randomEnchantMin`.
+    pub random_chance: i32,
+    /// `isBlessed` (Java `isActionBlessed`): a whitelist-free scroll then
+    /// fits any weapon of exactly its grade. No row on this dist sets it.
+    pub action_blessed: bool,
     /// `<item id=…>` whitelist; empty = the scroll works on any matching item.
     pub item_ids: HashSet<i32>,
 }
@@ -151,6 +157,8 @@ pub struct EnchantSupport {
     /// grants instead of the scroll's.
     pub random_min: i32,
     pub random_max: i32,
+    /// `randomEnchantChance` (default 50), as on the scroll.
+    pub random_chance: i32,
 }
 
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
@@ -318,6 +326,13 @@ impl EnchantData {
             if !scroll.item_ids.contains(&target.item_id) {
                 return false;
             }
+        } else if scroll.action_blessed
+            && target.type2 == super::item_data::TYPE2_WEAPON
+            && target.crystal_type == scroll.target_grade
+        {
+            // Essence: an action-blessed scroll without a whitelist fits any
+            // weapon of its own grade, skipping every other check.
+            return true;
         } else if self.scrolls.values().any(|s| {
             s.id != scroll.id && !s.item_ids.is_empty() && s.item_ids.contains(&target.item_id)
         }) {
@@ -366,10 +381,7 @@ impl EnchantData {
             return false;
         }
         // `AbstractEnchantItem.isValid(item)` for the support itself. It
-        // re-runs the target checks, so it takes the same gates — the
-        // blacklist half is Java's here too, and the `DisableOverEnchanting`
-        // half is idempotent, since the caller has already run
-        // `is_target_valid` on this same item with these same gates.
+        // re-runs the target checks, so it takes the same blacklist gate.
         accepts_target(
             target,
             target_enchant,
@@ -524,28 +536,16 @@ impl EnchantData {
 /// supplies `is_weapon` and the bounds: the target must be enchantable, below
 /// its enchant limit, of the matching weapon/armor `type2`, inside
 /// `[min_enchant, max_enchant)`, and of the enchant item's own grade.
-/// The two `Player.ini` gates the enchant target check needs but the data
-/// layer cannot reach: the blacklist half of `ItemTemplate.isEnchantable()` and
-/// `DisableOverEnchanting`. Passed in rather than read here so `EnchantData`
-/// stays a pure view of the datapack.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// The `Player.ini` gate the enchant target check needs but the data layer
+/// cannot reach: the blacklist half of `ItemTemplate.isEnchantable()`. Passed
+/// in rather than read here so `EnchantData` stays a pure view of the
+/// datapack. (`DisableOverEnchanting` is `RequestEnchantItem`'s own clause,
+/// checked there.)
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct TargetGates {
     /// `binarySearch(ENCHANT_BLACKLIST, id) < 0` — already resolved for this
     /// item by the caller.
     pub blacklisted: bool,
-    /// `Config.DISABLE_OVER_ENCHANTING`.
-    pub disable_over_enchanting: bool,
-}
-
-impl Default for TargetGates {
-    /// Not blacklisted, and over-enchanting disabled — this dist's shipped
-    /// answer for an item that is not on the list.
-    fn default() -> Self {
-        Self {
-            blacklisted: false,
-            disable_over_enchanting: true,
-        }
-    }
 }
 
 fn accepts_target(
@@ -563,12 +563,9 @@ fn accepts_target(
     if gates.blacklisted || !target.is_enchantable() {
         return false;
     }
-    // `RequestEnchantItem`'s over-enchant clause, which Java gates on
-    // `DISABLE_OVER_ENCHANTING`. The port used to apply it unconditionally.
-    if gates.disable_over_enchanting
-        && target.enchant_limit != 0
-        && target_enchant == target.enchant_limit
-    {
+    // `isValid`'s enchant-limit clause, ungated. (`RequestEnchantItem`
+    // repeats it behind `DISABLE_OVER_ENCHANTING`, a no-op over this one.)
+    if target.enchant_limit != 0 && target_enchant == target.enchant_limit {
         return false;
     }
     // isValidItemType(type2): a weapon item ↔ weapon; an armor item ↔
@@ -611,6 +608,9 @@ fn build_support(e: &quick_xml::events::BytesStart) -> Option<EnchantSupport> {
         random_max: attr(e, "randomEnchantMax")
             .and_then(|s| s.parse().ok())
             .unwrap_or(min),
+        random_chance: attr(e, "randomEnchantChance")
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(50),
     })
 }
 
@@ -643,6 +643,10 @@ fn build_scroll(e: &quick_xml::events::BytesStart) -> Option<EnchantScroll> {
         random_max: attr(e, "randomEnchantMax")
             .and_then(|s| s.parse().ok())
             .unwrap_or(min),
+        random_chance: attr(e, "randomEnchantChance")
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(50),
+        action_blessed: attr(e, "isBlessed").is_some_and(|s| s.eq_ignore_ascii_case("true")),
         item_ids: HashSet::new(),
     })
 }

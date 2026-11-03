@@ -1,5 +1,5 @@
 //! Enchanting: the scroll's success and failure, support items, the
-//! random-range roll, and the punishment for pressing too fast.
+//! random-range roll, cursed scrolls, the rate lists and the announce.
 
 use super::*;
 
@@ -84,10 +84,8 @@ fn enchant_scroll_success_and_failure() {
     on_packet(&mut world, 1, add_scroll_packet(scroll_oid, sword_oid));
     on_packet(&mut world, 1, put_target_packet(sword_oid));
 
-    // +0 weapon is a guaranteed (100%) success → +1.
-    // Java's anti-autoenchant guard punishes an Enchant pressed within 2 s of
-    // the last window interaction, so the window has to age before the press.
-    world.tick += 20;
+    // +0 weapon is a guaranteed (100%) success → +1. Pressed at once:
+    // Essence's anti-autoenchant check is commented out.
     world.force_roll(0); // roll_f64 = 0.0 < 100
     on_packet(&mut world, 1, do_enchant_packet(sword_oid, 0));
     let level = |w: &World| enchant_level(w, 9800, sword_oid);
@@ -102,7 +100,7 @@ fn enchant_scroll_success_and_failure() {
         "one scroll consumed"
     );
 
-    // Bump to +4 (66.67% group chance), then force a failing roll (90%) →
+    // Bump to +4 (70% group chance), then force a failing roll (90%) →
     // weapon destroyed, crystals returned.
     world
         .objects
@@ -111,17 +109,23 @@ fn enchant_scroll_success_and_failure() {
         .set_item_enchant(sword_oid, 4);
     on_packet(&mut world, 1, add_scroll_packet(scroll_oid, sword_oid));
     on_packet(&mut world, 1, put_target_packet(sword_oid));
-    world.tick += 20;
-    world.force_roll(900_000); // roll_f64 = 90.0 > 66.67 → fail
+    drain(&mut rx);
+    world.force_roll(900_000); // roll_f64 = 90.0 > 70 → fail
     on_packet(&mut world, 1, do_enchant_packet(sword_oid, 0));
     let inv = world.objects.get_component::<Inventory>(&9800).unwrap();
     assert_eq!(inv.count_of(69), 0, "failed enchant destroyed the sword");
-    let expected_crystals = (sword_cc - (sword_cc + 1) / 2).max(0) as i64;
+    // `getCrystalCount(4)` for a D weapon: 1170 + 90 * (2 * 4 - 3), less half
+    // the base count.
+    assert_eq!(sword_cc, 1170);
     assert_eq!(
         inv.count_of(crystal_id),
-        expected_crystals,
-        "crystals returned on break"
+        1170 + 450 - 585,
+        "crystals of the +4 sword returned on break"
     );
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::YOU_HAVE_OBTAINED_S2_S1
+    ));
     assert_eq!(inv.count_of(955), 3, "second scroll consumed");
 }
 
@@ -181,8 +185,6 @@ fn enchant_support_item_bonus_and_consume() {
     );
 
     // Roll 80%: bare chance 66.67 would fail, but +20 support → 86.67 succeeds.
-    // Age the window past Java's 2 s anti-autoenchant guard first.
-    world.tick += 20;
     world.force_roll(800_000);
     on_packet(&mut world, 1, do_enchant_packet(sword, support));
 
@@ -193,156 +195,281 @@ fn enchant_support_item_bonus_and_consume() {
     assert_eq!(inv.count_of(955), 0, "scroll consumed");
 }
 
-/// `randomEnchantMin`/`Max` on the **scroll** — the success step is a roll over
-/// an inclusive range, not a flat `+1`.
-///
-/// Java `RequestEnchantItem`'s SUCCESS arm is
-/// `Rnd.get(randomEnchantMin, randomEnchantMax)` capped at `maxEnchant`. The
-/// port had this on the support side only and hard-coded the scroll side to
-/// `+1`, which is correct for every scroll that omits the attributes (Java
-/// defaults min to 1 and max to min) and wrong for the 20 that carry them.
-///
-/// Driven with 33808 "Giant's Scroll: Enchant Weapon (B-grade)" — `min 1 max 3`.
-#[test]
-fn a_scroll_with_a_random_range_rolls_its_enchant_step() {
-    use crate::model::inventory::Inventory;
-    const DIST: &str = crate::data::DIST_GAME;
-    const SCROLL: i32 = 33808; // Giant's Scroll: Enchant Weapon (B-grade)
-    const SWORD: i32 = 78; // Great Sword — B-grade weapon
-    const PLAYER: i32 = 9801;
-
+/// The dist's items and enchant data, and an online player holding `items`.
+fn enchant_world(player: i32, items: &[(i32, i64)]) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
-    world.data.enchant = crate::data::EnchantData::load_from(DIST);
+    world.data.enchant = crate::data::EnchantData::load_from(crate::data::DIST_GAME);
     world.id_pool = 0x4100_0000..0x4100_0200;
-
-    // The range really is in the dist, and really is a range — a scroll whose
-    // min == max would make every assertion below pass for the wrong reason.
-    let tpl = world.data.enchant.scroll(SCROLL).expect("33808 loaded");
-    assert_eq!((tpl.random_min, tpl.random_max), (1, 3));
-
-    let mut rx = ingame_player_access(&mut world, 1, PLAYER, 0);
+    let mut rx = ingame_player_access(&mut world, 1, player, 0);
+    for &(item_id, count) in items {
+        inventory::add_inventory_item(&mut world, player, item_id, count).unwrap();
+    }
     drain(&mut rx);
-    inventory::add_inventory_item(&mut world, PLAYER, SCROLL, 5).unwrap();
-    inventory::add_inventory_item(&mut world, PLAYER, SWORD, 1).unwrap();
+    (world, rx)
+}
+
+fn set_level(world: &mut World, player: i32, item_oid: i32, level: i32) {
+    world
+        .objects
+        .get_component_mut::<crate::model::inventory::Inventory>(&player)
+        .unwrap()
+        .set_item_enchant(item_oid, level);
+}
+
+/// The ints of an `EX` packet's body, after the opcode and sub-opcode.
+fn ex_ints(pkt: &[u8]) -> Vec<i32> {
+    pkt[3..]
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|&c| i32::from_le_bytes(c))
+        .collect()
+}
+
+/// `randomEnchantMin`/`Max`/`Chance` on the **scroll**: with
+/// `randomEnchantChance` percent the step is rolled over the inclusive range,
+/// otherwise it is the minimum.
+///
+/// Driven with 33808 "Giant's Scroll: Enchant Weapon (B-grade)" — `min 1 max 3
+/// chance 10`.
+#[test]
+fn a_scroll_with_a_random_range_rolls_its_enchant_step() {
+    const SCROLL: i32 = 33808;
+    const SWORD: i32 = 78; // Great Sword — B-grade weapon
+    const PLAYER: i32 = 9801;
+    let (mut world, _rx) = enchant_world(PLAYER, &[(SCROLL, 5), (SWORD, 1)]);
+
+    let tpl = world.data.enchant.scroll(SCROLL).expect("33808 loaded");
+    assert_eq!(
+        (tpl.random_min, tpl.random_max, tpl.random_chance),
+        (1, 3, 10)
+    );
+
     let scroll_oid = item_oid(&world, PLAYER, SCROLL);
     let sword_oid = item_oid(&world, PLAYER, SWORD);
     let level = |w: &World| enchant_level(w, PLAYER, sword_oid).unwrap();
+    let enchant = |world: &mut World| {
+        arm_enchant(world, scroll_oid, sword_oid);
+        on_packet(world, 1, do_enchant_packet(sword_oid, 0));
+    };
 
-    let arm = |world: &mut World| arm_enchant(world, scroll_oid, sword_oid);
-    let do_enchant = |world: &mut World| on_packet(world, 1, do_enchant_packet(sword_oid, 0));
-
-    // Roll order per attempt: the success check (`roll_f64`) consumes one
-    // forced value, then the step roll consumes the next. `roll(3)` returns an
-    // index in 0..3, so the step is `min + index`.
-    arm(&mut world);
-    // Java's anti-autoenchant guard punishes an Enchant pressed within 2 s of
-    // the last window interaction, so the window has to age before the press.
-    world.tick += 20;
+    // Roll order: the success check, `Rnd.get(1, 100)` against the chance,
+    // then the range.
     world.force_roll(0); // success
-    world.force_roll(2); // index 2 → step 1 + 2 = 3
-    do_enchant(&mut world);
-    assert_eq!(level(&world), 3, "the top of the range is +3, not +1");
+    world.force_roll(8); // 9 < 10: the range
+    world.force_roll(2); // index 2 → step 3
+    enchant(&mut world);
+    assert_eq!(level(&world), 3, "the top of the range is +3");
 
-    arm(&mut world);
-    world.tick += 20;
     world.force_roll(0); // success
-    world.force_roll(0); // index 0 → step 1
-    do_enchant(&mut world);
-    assert_eq!(level(&world), 4, "the bottom of the range is +1");
+    world.force_roll(9); // 10 >= 10: the minimum, no range roll
+    enchant(&mut world);
+    assert_eq!(
+        level(&world),
+        4,
+        "outside the chance the step is the minimum"
+    );
+    assert_eq!(world.forced_rolls_len(), 0);
+}
 
+/// A cursed scroll's success takes a level off (95704 "Cursed Scroll: Enchant
+/// D-grade Weapon", `safeEnchant 16`, so it always succeeds below +16).
+#[test]
+fn a_cursed_scroll_success_takes_a_level_off() {
+    const CURSED: i32 = 95704;
+    const PLAYER: i32 = 9802;
+    let (mut world, mut rx) = enchant_world(PLAYER, &[(CURSED, 1), (69, 1)]);
+    let scroll_oid = item_oid(&world, PLAYER, CURSED);
+    let sword_oid = item_oid(&world, PLAYER, 69);
+    set_level(&mut world, PLAYER, sword_oid, 5);
+
+    arm_enchant(&mut world, scroll_oid, sword_oid);
+    drain(&mut rx);
+    world.force_roll(500_000);
+    on_packet(&mut world, 1, do_enchant_packet(sword_oid, 0));
+
+    assert_eq!(enchant_level(&world, PLAYER, sword_oid), Some(4));
+    let out = drain(&mut rx);
+    assert!(has_sm(
+        &out,
+        server_packets::sm_ids::THE_ENCHANT_VALUE_IS_DECREASED_BY_1
+    ));
+    assert!(
+        out.iter()
+            .any(|p| p[0] == server_packets::opcodes::ENCHANT_RESULT
+                && i32::from_le_bytes([p[1], p[2], p[3], p[4]]) == 0)
+    );
     assert_eq!(
         world
             .objects
-            .get_component::<Inventory>(&PLAYER)
+            .get_component::<crate::model::inventory::Inventory>(&PLAYER)
             .unwrap()
-            .count_of(SCROLL),
-        3,
-        "one scroll per attempt"
+            .count_of(CURSED),
+        0,
+        "the scroll is spent"
     );
 }
 
-/// Java's anti-autoenchant guard: pressing Enchant within 2 s of the last
-/// window interaction is treated as a bot — punished, and the attempt consumes
-/// nothing.
-///
-/// The heuristic is coarse and deliberately so: `RequestEnchantItem` compares
-/// against `AbstractRequest._timestamp`, which the four `RequestEx*Enchant*`
-/// packets stamp on their success path, so it measures "time since the player
-/// last touched the window" rather than anything about the enchant itself.
+/// The target window answers with both rate lists (one opcode, two layouts),
+/// and the `ENCHANT_RATE` stat shows in them and lifts the real roll.
 #[test]
-fn pressing_enchant_within_two_seconds_is_punished_and_costs_nothing() {
-    use crate::model::components::commerce::EnchantRequest;
-    use crate::model::inventory::Inventory;
-    const DIST: &str = crate::data::DIST_GAME;
-    const PLAYER: i32 = 9805;
-
-    let (mut world, ..) = admin_world();
-    world.data.item_data = dist::items_owned();
-    world.data.enchant = crate::data::EnchantData::load_from(DIST);
-    world.id_pool = 0x4200_0000..0x4200_0200;
-    // Start well clear of tick 0 so "stamped at tick 0" and "never stamped"
-    // cannot be confused — the bug this test caught in the first place.
-    world.tick = 500;
-
-    let mut rx = ingame_player_access(&mut world, 1, PLAYER, 0);
-    drain(&mut rx);
-    inventory::add_inventory_item(&mut world, PLAYER, 955, 3).unwrap();
-    inventory::add_inventory_item(&mut world, PLAYER, 69, 1).unwrap();
+fn the_target_window_sends_the_rates_and_the_enchant_rate_stat_counts() {
+    use crate::model::stats::Stat;
+    const PLAYER: i32 = 9803;
+    let (mut world, mut rx) = enchant_world(PLAYER, &[(955, 2), (69, 1)]);
     let scroll_oid = item_oid(&world, PLAYER, 955);
     let sword_oid = item_oid(&world, PLAYER, 69);
-    let level = |w: &World| enchant_level(w, PLAYER, sword_oid).unwrap();
-    let scrolls_left = |w: &World| {
-        w.objects
-            .get_component::<Inventory>(&PLAYER)
-            .unwrap()
-            .count_of(955)
-    };
+    set_level(&mut world, PLAYER, sword_oid, 4);
+    set_add_modifier(&mut world, PLAYER, Stat::EnchantRate, 5.0);
 
-    let arm = |world: &mut World| arm_enchant(world, scroll_oid, sword_oid);
-    let press = |world: &mut World| on_packet(world, 1, do_enchant_packet(sword_oid, 0));
-
-    // Straight from arming the window to pressing Enchant: 0 ticks elapsed.
-    arm(&mut world);
-    drain(&mut rx);
-    world.force_roll(0); // would be a guaranteed success
-    press(&mut world);
-
-    assert_eq!(level(&world), 0, "the enchant never happened");
-    assert_eq!(scrolls_left(&world), 3, "and cost no scroll");
-    assert!(
-        !world.objects.has_component::<EnchantRequest>(&PLAYER),
-        "Java drops the request on this branch, unlike a plain validation error"
-    );
-    assert!(
-        !drain(&mut rx).is_empty(),
-        "the punishment's warning line goes out"
-    );
-    // The forced roll was never reached — the guard returns before the roll.
+    arm_enchant(&mut world, scroll_oid, sword_oid);
+    let lists: Vec<Vec<i32>> = drain(&mut rx)
+        .iter()
+        .filter(|p| {
+            is_ex(
+                p,
+                server_packets::opcodes::EX_CHANGED_ENCHANT_TARGET_ITEM_PROB_LIST,
+            )
+        })
+        .map(|p| ex_ints(p))
+        .collect();
+    // +4 D weapon: 70%. `ChangedEnchantTargetItemProbabilityList` scales the
+    // base by the 5% stat (7000 * 500 / 10000);
+    // `ExChangedEnchantTargetItemProbList` adds the stat instead.
     assert_eq!(
-        world.forced_rolls_len(),
-        1,
-        "the guard bails before the success roll is drawn"
+        lists,
+        vec![
+            vec![1, sword_oid, 7350, 7000, 0, 350, 0],
+            vec![1, sword_oid, 7500, 7000, 0, 500],
+        ]
     );
-    world.clear_forced_rolls();
 
-    // One tick short of the window is still a bot. This is what pins the
-    // threshold at 2 s rather than "some delay": with only the 0-tick and
-    // 20-tick cases below, a guard that fired at 100 ms would pass too.
-    arm(&mut world);
-    world.tick += 19;
-    press(&mut world);
-    assert_eq!(level(&world), 0, "19 ticks (1.9 s) is inside the window");
-    assert_eq!(scrolls_left(&world), 3, "still no scroll spent");
+    // A roll of 72 misses 70 but lands under 75.
+    world.force_roll(720_000);
+    on_packet(&mut world, 1, do_enchant_packet(sword_oid, 0));
+    assert_eq!(enchant_level(&world, PLAYER, sword_oid), Some(5));
+}
 
-    // Wait the window out and the identical sequence succeeds, which is what
-    // makes the assertions above about the guard rather than about the setup.
-    arm(&mut world);
-    world.tick += 20;
+/// A target the scroll can't take is refused, but the window stays: the
+/// target clears and the scroll is handed back to the client.
+#[test]
+fn an_unfit_target_is_refused_and_the_window_stays() {
+    use crate::model::components::commerce::EnchantRequest;
+    const PLAYER: i32 = 9804;
+    // A D-grade scroll on a B-grade sword.
+    let (mut world, mut rx) = enchant_world(PLAYER, &[(955, 1), (78, 1)]);
+    let scroll_oid = item_oid(&world, PLAYER, 955);
+    let sword_oid = item_oid(&world, PLAYER, 78);
+
+    arm_enchant(&mut world, scroll_oid, sword_oid);
+    let out = drain(&mut rx);
+    assert!(has_sm(
+        &out,
+        server_packets::sm_ids::DOES_NOT_FIT_STRENGTHENING_CONDITIONS_OF_THE_SCROLL
+    ));
+    assert!(out.iter().any(|p| is_ex(
+        p,
+        server_packets::opcodes::EX_PUT_ENCHANT_SCROLL_ITEM_RESULT
+    ) && ex_ints(p) == vec![1]));
+    let q = world
+        .objects
+        .get_component::<EnchantRequest>(&PLAYER)
+        .expect("the request stays");
+    assert_eq!((q.scroll_oid, q.item_oid), (scroll_oid, 0));
+}
+
+/// A success within the announce range (weapons +7..=30) is broadcast,
+/// announced server-wide and fireworked.
+#[test]
+fn an_announced_success_is_broadcast_and_fireworked() {
+    const PLAYER: i32 = 9806;
+    let (mut world, mut rx) = enchant_world(PLAYER, &[(955, 2), (69, 1)]);
+    let scroll_oid = item_oid(&world, PLAYER, 955);
+    let sword_oid = item_oid(&world, PLAYER, 69);
+
+    // +5 → +6 is below the range.
+    set_level(&mut world, PLAYER, sword_oid, 5);
+    arm_enchant(&mut world, scroll_oid, sword_oid);
+    drain(&mut rx);
     world.force_roll(0);
-    press(&mut world);
-    assert_eq!(level(&world), 1, "past the 2 s window it enchants normally");
-    assert_eq!(scrolls_left(&world), 2, "and now a scroll is consumed");
+    on_packet(&mut world, 1, do_enchant_packet(sword_oid, 0));
+    assert_eq!(enchant_level(&world, PLAYER, sword_oid), Some(6));
+    assert!(!has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::C1_HAS_ENCHANTED_S3_UP_TO_S2
+    ));
+
+    // +6 → +7 is in it.
+    arm_enchant(&mut world, scroll_oid, sword_oid);
+    drain(&mut rx);
+    world.force_roll(0);
+    on_packet(&mut world, 1, do_enchant_packet(sword_oid, 0));
+    assert_eq!(enchant_level(&world, PLAYER, sword_oid), Some(7));
+    let out = drain(&mut rx);
+    assert!(has_sm(
+        &out,
+        server_packets::sm_ids::C1_HAS_ENCHANTED_S3_UP_TO_S2
+    ));
+    let announce = out
+        .iter()
+        .find(|p| is_ex(p, server_packets::opcodes::EX_ITEM_ANNOUNCE))
+        .expect("ExItemAnnounce");
+    assert_eq!(announce[3], server_packets::ITEM_ANNOUNCE_ENCHANT);
+    assert!(
+        out.iter()
+            .any(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE
+                && i32::from_le_bytes([p[13], p[14], p[15], p[16]]) == 5965)
+    );
+}
+
+/// Cancel answers with an error result and drops the request; a player in a
+/// private store can't enchant, and spends nothing trying.
+#[test]
+fn cancel_and_the_store_mode_refusal() {
+    use crate::model::components::commerce::EnchantRequest;
+    const PLAYER: i32 = 9807;
+    let (mut world, mut rx) = enchant_world(PLAYER, &[(955, 1), (69, 1)]);
+    let scroll_oid = item_oid(&world, PLAYER, 955);
+    let sword_oid = item_oid(&world, PLAYER, 69);
+
+    arm_enchant(&mut world, scroll_oid, sword_oid);
+    drain(&mut rx);
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(cp::ex_opcodes::REQUEST_EX_CANCEL_ENCHANT_ITEM, &[]),
+    );
+    assert!(!world.objects.has_component::<EnchantRequest>(&PLAYER));
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::ENCHANT_RESULT
+                && i32::from_le_bytes([p[1], p[2], p[3], p[4]]) == 2)
+    );
+
+    arm_enchant(&mut world, scroll_oid, sword_oid);
+    world
+        .objects
+        .get_component_mut::<crate::model::Player>(&PLAYER)
+        .unwrap()
+        .store_type = 1;
+    drain(&mut rx);
+    on_packet(&mut world, 1, do_enchant_packet(sword_oid, 0));
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::YOU_CANNOT_ENCHANT_WHILE_OPERATING_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP
+    ));
+    assert!(!world.objects.has_component::<EnchantRequest>(&PLAYER));
+    assert_eq!(enchant_level(&world, PLAYER, sword_oid), Some(0));
+    assert_eq!(
+        world
+            .objects
+            .get_component::<crate::model::inventory::Inventory>(&PLAYER)
+            .unwrap()
+            .count_of(955),
+        1
+    );
 }
 
 // ---------------------------------------------------------------------------

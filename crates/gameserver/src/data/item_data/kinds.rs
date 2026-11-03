@@ -191,6 +191,19 @@ impl CrystalType {
         }
     }
 
+    /// `CrystalType`'s `(crystalEnchantBonusArmor, crystalEnchantBonusWeapon)`.
+    pub fn crystal_enchant_bonus(self) -> (i32, i32) {
+        match self {
+            CrystalType::D => (11, 90),
+            CrystalType::C => (6, 45),
+            CrystalType::B => (11, 67),
+            CrystalType::A => (20, 145),
+            CrystalType::S | CrystalType::S80 | CrystalType::S84 => (25, 250),
+            CrystalType::R | CrystalType::R95 | CrystalType::R99 => (30, 500),
+            CrystalType::None | CrystalType::Event => (0, 0),
+        }
+    }
+
     /// `CrystalType.getCrystalItemId()` — the crystal item the grade yields on
     /// crystallization (`Crystal (D-grade)` 1458 … `S-grade` 1462). `None` for
     /// un-crystallizable grades (NONE and R+, which the ported set doesn't use).
@@ -388,6 +401,10 @@ pub enum EtcItemType {
     BlessEnchtWp,
     BlessEnchtAm,
     BlessEnchtAmDown,
+    /// `CURSED_ENCHT_WP`/`AM` — Essence's cursed scrolls: a success takes
+    /// one enchant level off, a failure too.
+    CursedEnchtWp,
+    CursedEnchtAm,
     GiantEnchtWp,
     GiantEnchtAm,
     EnchtAttrCrystalEnchantWp,
@@ -419,6 +436,8 @@ impl EtcItemType {
             Some("BLESS_ENCHT_WP") => EtcItemType::BlessEnchtWp,
             Some("BLESS_ENCHT_AM") => EtcItemType::BlessEnchtAm,
             Some("BLESS_ENCHT_AM_DOWN") => EtcItemType::BlessEnchtAmDown,
+            Some("CURSED_ENCHT_WP") => EtcItemType::CursedEnchtWp,
+            Some("CURSED_ENCHT_AM") => EtcItemType::CursedEnchtAm,
             Some("GIANT_ENCHT_WP") => EtcItemType::GiantEnchtWp,
             Some("GIANT_ENCHT_AM") => EtcItemType::GiantEnchtAm,
             Some("ENCHT_ATTR_CRYSTAL_ENCHANT_WP") => EtcItemType::EnchtAttrCrystalEnchantWp,
@@ -511,6 +530,7 @@ impl EtcItemType {
                 | EtcItemType::BlessEnchtWp
                 | EtcItemType::GiantEnchtWp
                 | EtcItemType::EnchtAttrAncientCrystalEnchantWp
+                | EtcItemType::CursedEnchtWp
         )
     }
 
@@ -522,6 +542,14 @@ impl EtcItemType {
     /// `EnchantScroll._isBlessedDown` — item survives, enchant drops by 1.
     pub fn is_blessed_down(self) -> bool {
         self == EtcItemType::BlessEnchtAmDown
+    }
+
+    /// `EnchantScroll._isCursed`.
+    pub fn is_cursed(self) -> bool {
+        matches!(
+            self,
+            EtcItemType::CursedEnchtWp | EtcItemType::CursedEnchtAm
+        )
     }
 
     /// `EnchantScroll._isGiant`.

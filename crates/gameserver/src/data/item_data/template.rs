@@ -307,6 +307,30 @@ impl ItemTemplate {
         (11605..=12361).contains(&self.item_id) || (20639..=20653).contains(&self.item_id)
     }
 
+    /// `ItemTemplate.getCrystalCount(enchantLevel)`: the crystals an item at
+    /// this enchant yields, the grade's enchant bonus added per level (more
+    /// steeply past +3).
+    pub fn crystal_count_at(&self, enchant: i32) -> i32 {
+        let (armor, weapon) = self.crystal_type.crystal_enchant_bonus();
+        let bonus = match self.type2 {
+            super::TYPE2_SHIELD_ARMOR | super::TYPE2_ACCESSORY => armor,
+            super::TYPE2_WEAPON => weapon,
+            _ => return self.crystal_count,
+        };
+        if enchant > 3 {
+            let steps = if self.type2 == super::TYPE2_WEAPON {
+                2 * enchant - 3
+            } else {
+                3 * enchant - 6
+            };
+            self.crystal_count + bonus * steps
+        } else if enchant > 0 {
+            self.crystal_count + bonus * enchant
+        } else {
+            self.crystal_count
+        }
+    }
+
     /// `ItemTemplate.isEnchantable` — narrowed to the `enchant_enabled` flag
     /// (the `Config.ENCHANT_BLACKLIST` check isn't modelled).
     pub fn is_enchantable(&self) -> bool {

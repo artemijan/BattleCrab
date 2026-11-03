@@ -394,11 +394,17 @@ pub struct CharacterConfig {
     /// `AugmentationBlackList` — the same idea for `AbstractRefinePacket`'s
     /// target check, which is its last gate.
     pub augmentation_black_list: Vec<i32>,
-    /// `DisableOverEnchanting` — **True**. Refuses a scroll whose target is
-    /// already at the scroll's own ceiling or at the item's `enchantLimit`.
-    /// The port already enforced that unconditionally inside `accepts_target`;
-    /// the key now gates it.
+    /// `DisableOverEnchanting` — **True**. `RequestEnchantItem` refuses a
+    /// target already at the scroll's own ceiling or at the item's
+    /// `enchantLimit`.
     pub disable_over_enchanting: bool,
+    /// `MinimumArmorEnchantAnnounce` / `MinimumWeaponEnchantAnnounce` /
+    /// `MaximumArmorEnchantAnnounce` / `MaximumWeaponEnchantAnnounce` (6, 7,
+    /// 30, 30): the enchant levels a success is announced at.
+    pub min_armor_enchant_announce: i32,
+    pub min_weapon_enchant_announce: i32,
+    pub max_armor_enchant_announce: i32,
+    pub max_weapon_enchant_announce: i32,
     /// `OverEnchantProtection` — **True**: scan the inventory on login,
     /// destroy anything enchanted past the ceilings derived from
     /// `EnchantItemGroups.xml`, and punish the owner.
@@ -806,6 +812,10 @@ impl Default for CharacterConfig {
             enchant_black_list: Vec::new(),
             augmentation_black_list: Vec::new(),
             disable_over_enchanting: true,
+            min_armor_enchant_announce: 6,
+            min_weapon_enchant_announce: 7,
+            max_armor_enchant_announce: 30,
+            max_weapon_enchant_announce: 30,
             over_enchant_protection: true,
             over_enchant_punishment: crate::model::punishment::IllegalActionPunishment::Jail,
             alt_allow_augment_pvp_items: false,
@@ -1171,6 +1181,18 @@ impl CharacterConfig {
             enchant_black_list: parse_id_list(&p.get_string("EnchantBlackList", "")),
             augmentation_black_list: parse_id_list(&p.get_string("AugmentationBlackList", "")),
             disable_over_enchanting: p.get_bool("DisableOverEnchanting", d.disable_over_enchanting),
+            min_armor_enchant_announce: p
+                .get_int("MinimumArmorEnchantAnnounce", d.min_armor_enchant_announce),
+            min_weapon_enchant_announce: p.get_int(
+                "MinimumWeaponEnchantAnnounce",
+                d.min_weapon_enchant_announce,
+            ),
+            max_armor_enchant_announce: p
+                .get_int("MaximumArmorEnchantAnnounce", d.max_armor_enchant_announce),
+            max_weapon_enchant_announce: p.get_int(
+                "MaximumWeaponEnchantAnnounce",
+                d.max_weapon_enchant_announce,
+            ),
             over_enchant_protection: p.get_bool("OverEnchantProtection", d.over_enchant_protection),
             over_enchant_punishment:
                 crate::model::punishment::IllegalActionPunishment::find_by_name(
