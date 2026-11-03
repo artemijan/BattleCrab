@@ -1053,6 +1053,15 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
                 world, client_id, ex_body,
             )
         }
+        exop::EX_SUBJUGATION_LIST => {
+            crate::game_loop::character::subjugation::handle_list(world, client_id)
+        }
+        exop::EX_SUBJUGATION_GACHA_UI => {
+            crate::game_loop::character::subjugation::handle_gacha_ui(world, client_id, ex_body)
+        }
+        exop::EX_SUBJUGATION_GACHA => {
+            crate::game_loop::character::subjugation::handle_gacha(world, client_id, ex_body)
+        }
         exop::EX_TIME_RESTRICT_FIELD_LIST => {
             crate::game_loop::space::timed_hunting::handle_list(world, client_id)
         }

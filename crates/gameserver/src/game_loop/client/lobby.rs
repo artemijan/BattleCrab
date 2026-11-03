@@ -863,7 +863,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     session.send(server_packets::ex_collection_active_event(
         data.collections.ids_in_tab(7),
     ));
-    session.send(ew::ex_subjugation_sidebar(
+    session.send(crate::game_loop::character::subjugation::sidebar_packet(
+        &bundle.purge,
         bundle.variables.get_int(PURGE_LAST_CATEGORY, 1),
     ));
     session.send(ew::item_deletion_info());

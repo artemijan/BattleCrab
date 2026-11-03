@@ -287,6 +287,7 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
                     pets: b.pets.0.values().cloned().collect(),
                     summons: b.summons.0.clone(),
                     daily_missions: b.daily_missions.0.values().copied().collect(),
+                    purge: crate::game_loop::character::subjugation::rows_of(&b.purge),
                     items: b
                         .inventory
                         .to_rows()

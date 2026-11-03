@@ -168,6 +168,7 @@ impl PlayerData {
                 self.daily_missions,
                 self.account_variables,
                 self.collections,
+                self.purge,
             ),
         );
         world.index_player(object_id, region);
@@ -624,6 +625,21 @@ impl Player {
                     .collect(),
                 favorites: c.collection_favorites.clone(),
             },
+            purge: components::player::PurgePoints(
+                c.purge
+                    .iter()
+                    .map(|p| {
+                        (
+                            p.category,
+                            components::player::PurgeHolder {
+                                points: p.points,
+                                keys: p.keys,
+                                remaining_keys: p.remaining_keys,
+                            },
+                        )
+                    })
+                    .collect(),
+            ),
             daily_missions: components::player::DailyMissions(
                 c.daily_missions.iter().map(|m| (m.reward_id, *m)).collect(),
             ),

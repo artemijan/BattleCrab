@@ -729,6 +729,8 @@ pub struct PlayerData {
     pub pets: components::summons::PlayerPets,
     /// `character_daily_rewards`, keyed by mission id.
     pub daily_missions: components::player::DailyMissions,
+    /// `character_purge`, by category.
+    pub purge: components::player::PurgePoints,
     /// `account_gsdata` (Java `AccountVariables`).
     pub account_variables: components::player::AccountVariables,
     /// `collections` and `collection_favorites` (account-scoped).

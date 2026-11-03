@@ -152,6 +152,8 @@ pub struct CharData {
     pub summons: Vec<crate::db::SummonRow>,
     /// `character_daily_rewards` rows.
     pub daily_missions: Vec<crate::db::DailyMissionRow>,
+    /// `character_purge` rows (Java `restoreSubjugation`).
+    pub purge: Vec<crate::db::PurgeRow>,
     /// `character_shortcuts` rows (class_index 0).
     pub shortcuts: Vec<crate::model::shortcut::Shortcut>,
     /// `character_macroses` rows, commands already decoded.

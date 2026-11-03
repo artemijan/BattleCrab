@@ -967,17 +967,6 @@ pub fn ex_item_announce_setting(announce_disabled: bool) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `ExSubjugationSidebar` (0x2AB): the last purge category with its points
-/// and keys. Purge is not ported, so the points and keys are 0.
-pub fn ex_subjugation_sidebar(last_category: i32) -> Vec<u8> {
-    let mut w = ex(0x2AB);
-    w.write_i32(last_category);
-    w.write_i32(0); // points
-    w.write_i32(0); // keys
-    w.write_i32(0);
-    w.into_bytes()
-}
-
 /// `ItemDeletionInfo` (0x27D): scheduled item deletions, then skills.
 /// `ItemDeletionInfoManager` is not ported, so both lists are empty.
 pub fn item_deletion_info() -> Vec<u8> {

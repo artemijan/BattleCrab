@@ -94,6 +94,7 @@ fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
         pets: c.pets.clone(),
         summons: c.summons.clone(),
         daily_missions: c.daily_missions.clone(),
+        purge: c.purge.clone(),
         shortcuts: c.shortcuts.clone(),
         macros: c.macros.clone(),
         quests: c.quests.clone(),
@@ -1273,6 +1274,14 @@ async fn pets_persist() {
         last_completed: 1_700_000_000_000,
     };
     save.daily_missions = vec![mission];
+    // And the purge points.
+    let purge = db::PurgeRow {
+        category: 3,
+        points: 412_000,
+        keys: 2,
+        remaining_keys: 37,
+    };
+    save.purge = vec![purge];
     cmd_tx
         .send(DbCommand::StorePlayer {
             save: Box::new(save),
@@ -1288,6 +1297,7 @@ async fn pets_persist() {
         DbEvent::CharactersLoaded { chars, .. } => {
             let c = &chars[0];
             assert_eq!(c.daily_missions, vec![mission]);
+            assert_eq!(c.purge, vec![purge]);
             assert_eq!(c.pets.len(), 1, "the pet row came back");
             let p = &c.pets[0];
             assert_eq!(

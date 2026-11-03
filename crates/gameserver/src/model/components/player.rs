@@ -38,6 +38,42 @@ pub struct PlayerCollections {
     pub favorites: Vec<i32>,
 }
 
+/// `PlayerPurgeHolder`: one purge category's points toward the next key, the
+/// keys held, and the keys the category can still give.
+///
+/// Java quirks kept, in its getters: the points read 0 while no key remains
+/// to be earned, and reading the remaining keys of a holder with no keys and
+/// none remaining turns them into 40.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PurgeHolder {
+    pub points: i32,
+    pub keys: i32,
+    pub remaining_keys: i32,
+}
+
+impl PurgeHolder {
+    /// `getPoints()`.
+    pub fn points(&self) -> i32 {
+        if self.remaining_keys == 0 {
+            0
+        } else {
+            self.points
+        }
+    }
+
+    /// `getRemainingKeys()`.
+    pub fn remaining_keys(&mut self) -> i32 {
+        if self.keys == 0 && self.remaining_keys == 0 {
+            self.remaining_keys = 40;
+        }
+        self.remaining_keys
+    }
+}
+
+/// Java `Player._purgePoints`: the `character_purge` rows by category.
+#[derive(Component, Debug, Clone, Default)]
+pub struct PurgePoints(pub std::collections::BTreeMap<i32, PurgeHolder>);
+
 /// Java `CollectionRequest`: the collection list was asked for and the window
 /// not yet closed. Nothing reads it but the list request itself.
 #[derive(Component, Debug, Clone, Copy)]

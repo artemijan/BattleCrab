@@ -551,6 +551,23 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         .await?;
     }
 
+    // `storeSubjugation`: delete all, then the whole set.
+    entity::character_purge::Entity::delete_many()
+        .filter(entity::character_purge::Column::CharId.eq(char_id))
+        .exec(&tx)
+        .await?;
+    for p in &s.purge {
+        entity::character_purge::Entity::insert(entity::character_purge::ActiveModel {
+            char_id: Set(char_id),
+            category: Set(p.category),
+            points: Set(p.points),
+            keys: Set(p.keys),
+            remaining_keys: Set(p.remaining_keys),
+        })
+        .exec(&tx)
+        .await?;
+    }
+
     for pet in &s.pets {
         entity::pets::Entity::insert(entity::pets::ActiveModel {
             item_obj_id: Set(pet.collar_object_id),

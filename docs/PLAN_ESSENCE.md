@@ -2038,6 +2038,30 @@ These are the systems EnterWorld or the client UI assume, in order:
        auto peel is not ported. An index past the list sends enchant 0,
        where Java throws.
 9. Subjugation.
+   - Done (E9.9a, 2026-11-03): purge points, keys and the gacha.
+     - `SubjugationData.xml` (nine purges, their hot times and monster
+       points) and `SubjugationGacha.xml` (the items and rates) load.
+     - `character_purge` loads and stores with the character.
+     - The nine `*Purge` scripts are one `on_kill`, called beside the quest
+       kill notification, because the script registry is built before the
+       data. A kill with vitality adds the monster's points, doubled in the
+       hot hours (UTC here). A full bar turns into a key, up to 40. The kill
+       records the last category and sends `ExSubjugationSidebar`.
+     - `EnterWorld` sends the real sidebar.
+     - `RequestSubjugationList`, `RequestSubjugationGachaUI` and
+       `RequestSubjugationGacha` are handled. The gacha takes keys and 20000
+       adena each, then rolls Java's sliding bound per key.
+     - Java quirks kept, through `PlayerPurgeHolder`'s getters:
+       - The first kill in a category is lost, since its points read 0
+         until the remaining keys are filled in.
+       - The points are capped before a key is taken, so the overflow is
+         lost.
+       - After the gacha the points read 0, and stop growing, until the
+         keys are spent.
+       - The store writes the points before its read fills in the
+         remaining keys.
+     - Next (E9.9b): `PurgeRankingManager` (the ranking and the Sunday mail
+       rewards) and Yand.
 10. Enchant challenge points.
 11. Henna potential.
 12. Elemental spirits, including their damage terms.

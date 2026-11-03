@@ -143,6 +143,7 @@ async fn char_data_of(
         let pets = load_pets(db, object_id).await;
         let summons = load_summons(db, object_id).await;
         let daily_missions = load_daily_missions(db, object_id).await;
+        let purge = load_purge(db, object_id).await;
         let shortcuts_by_index = load_shortcuts(db, object_id).await;
         let macros = load_macros(db, object_id).await;
         let friends = load_friends(db, object_id).await;
@@ -222,6 +223,7 @@ async fn char_data_of(
             pets,
             summons,
             daily_missions,
+            purge,
             shortcuts: shortcuts_by_index
                 .get(&active_index)
                 .cloned()
@@ -341,6 +343,22 @@ async fn load_daily_missions(db: &DatabaseConnection, owner_id: i32) -> Vec<Dail
             status: r.status,
             progress: r.progress,
             last_completed: r.last_completed,
+        })
+        .collect()
+}
+
+async fn load_purge(db: &DatabaseConnection, owner_id: i32) -> Vec<crate::db::PurgeRow> {
+    entity::character_purge::Entity::find()
+        .filter(entity::character_purge::Column::CharId.eq(owner_id))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| crate::db::PurgeRow {
+            category: r.category,
+            points: r.points,
+            keys: r.keys,
+            remaining_keys: r.remaining_keys,
         })
         .collect()
 }

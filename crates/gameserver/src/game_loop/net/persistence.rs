@@ -248,6 +248,12 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         .map(|m| m.0.values().copied().collect())
         .unwrap_or_default();
 
+    let purge = world
+        .objects
+        .get_component::<crate::model::components::player::PurgePoints>(&object_id)
+        .map(crate::game_loop::character::subjugation::rows_of)
+        .unwrap_or_default();
+
     // `PlayerVariables.storeMe` — the whole map, flushed with the character.
     let variables = world
         .objects
@@ -312,6 +318,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         pets,
         summons,
         daily_missions,
+        purge,
         items,
         skills,
         skills_by_index,
@@ -447,6 +454,7 @@ pub(crate) fn store_player_now(world: &mut World, player_object_id: i32) {
             save: Box::new(save),
         });
     }
+    crate::game_loop::character::subjugation::after_store(world, player_object_id);
 }
 
 /// Server-shutdown save-all (Java `Shutdown` → `GameServer` disconnect-all →

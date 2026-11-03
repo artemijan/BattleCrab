@@ -20,4 +20,5 @@ pub(crate) mod player_info;
 pub(in crate::game_loop) mod reco;
 pub(in crate::game_loop) mod sit_stand;
 pub(crate) mod subclass;
+pub(crate) mod subjugation;
 pub(in crate::game_loop) mod vitality;

@@ -208,6 +208,7 @@ mod social_tests;
 mod special_camera_tests;
 mod stealth_tests;
 mod subclass_tests;
+mod subjugation_tests;
 mod symbol_tests;
 mod target_reconsider_tests;
 mod teleport_cmds_tests;
@@ -831,6 +832,7 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         pets: vec![],
         summons: vec![],
         daily_missions: vec![],
+        purge: vec![],
         shortcuts: vec![],
         macros: vec![],
         friends: vec![],
@@ -967,6 +969,7 @@ async fn character_create_inserts_into_real_schema() {
         ),
         new_quests: Default::default(),
         collections: Default::default(),
+        subjugation: Default::default(),
         cursed_weapons: crate::data::CursedWeaponData::empty(),
         siege_towers: std::collections::HashMap::new(),
         siege_schedule: std::collections::HashMap::new(),

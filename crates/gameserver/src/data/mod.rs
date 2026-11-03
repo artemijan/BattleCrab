@@ -73,6 +73,7 @@ pub(crate) mod snapshot;
 pub mod spawn_data;
 pub mod stat_bonus;
 pub mod static_object_data;
+pub mod subjugation_data;
 pub mod teleport_list_data;
 pub mod teleporter_data;
 pub mod timed_hunting_zone_data;
@@ -320,6 +321,8 @@ pub struct GameData {
     pub new_quests: new_quest_data::NewQuestData,
     /// `CollectionData.xml`, the collection ids per tab.
     pub collections: collection_data::CollectionData,
+    /// The purges and their key gacha — see [`subjugation_data`].
+    pub subjugation: subjugation_data::SubjugationData,
     pub cursed_weapons: CursedWeaponData,
     /// Control/flame tower spawns per castle, from `Siege.ini`.
     pub siege_towers: std::collections::HashMap<i32, Vec<crate::model::siege::SiegeSpawn>>,
@@ -520,6 +523,7 @@ impl GameData {
             raid_teleport_list: teleport_list_data::TeleportListData::load_raid_from(file_path),
             new_quests: new_quest_data::NewQuestData::load_from(file_path, max_level),
             collections,
+            subjugation: subjugation_data::SubjugationData::load_from(file_path),
             cursed_weapons: CursedWeaponData::load_from(file_path),
             siege_towers: siege_data::load_siege_towers(file_path),
             siege_schedule: siege_data::load_siege_schedule(file_path),
@@ -620,6 +624,7 @@ impl GameData {
             raid_teleport_list: teleport_list_data::TeleportListData::load_raid_from(DIST_GAME),
             new_quests: Default::default(),
             collections: Default::default(),
+            subjugation: Default::default(),
             cursed_weapons: CursedWeaponData::empty(),
             siege_towers: std::collections::HashMap::new(),
             siege_schedule: std::collections::HashMap::new(),

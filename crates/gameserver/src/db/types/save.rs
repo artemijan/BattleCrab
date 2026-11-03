@@ -234,4 +234,6 @@ pub struct PlayerSaveData {
     /// `character_daily_rewards` rows (`DailyMissions` component), replaced
     /// as a set.
     pub daily_missions: Vec<DailyMissionRow>,
+    /// `character_purge` rows (`PurgePoints` component), replaced as a set.
+    pub purge: Vec<crate::db::PurgeRow>,
 }

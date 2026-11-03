@@ -53,6 +53,15 @@ pub struct DailyMissionRow {
     pub last_completed: i64,
 }
 
+/// One `character_purge` row, as `storeSubjugation` writes it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PurgeRow {
+    pub category: i32,
+    pub points: i32,
+    pub keys: i32,
+    pub remaining_keys: i32,
+}
+
 /// One `pets` row — a pet's saved state, keyed by the **object id of its
 /// collar** (`item_obj_id`), which is what makes two collars of the same kind
 /// two different pets.
