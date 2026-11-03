@@ -199,14 +199,15 @@ fn affected(map: &GapMap, scope: &BTreeSet<i32>) -> BTreeSet<i32> {
 const EFFECTS: &[(&str, usize)] = &[("ElixirUsageLimit", 1), ("MagicLampExpRate", 1)];
 
 /// `<effect-scope>` names with at least one **learnable** skill behind them —
-/// the work list, worst first. Category totals: 4 name(s), 0 learnable
-/// skill(s) affected, 3 reachable.
+/// the work list, worst first. Category totals: 2 name(s), 0 learnable
+/// skill(s) affected, 1 reachable. `startEffects` (E10.6c, the flag's
+/// `TakeFortStart`) took 4 → 2 names, reachable 3 → 1.
 const EFFECT_SCOPES: &[(&str, usize)] = &[];
 
 /// `<condition>` names with at least one **learnable** skill behind them —
-/// the work list, worst first. Category totals: 3 name(s), 1 learnable
-/// skill(s) affected, 3 reachable (Essence: `OpSweeper`, and `CanTakeFort`
-/// for the E10 orc fortress).
+/// the work list, worst first. Category totals: 2 name(s), 1 learnable
+/// skill(s) affected, 1 reachable (Essence: `OpSweeper`; `CanTakeFort` went
+/// with E10.6c, the orc fortress capture, reachable 3 → 1).
 ///
 /// **G34 S1 took this from 111 names / 215 learnable skills down to this.**
 /// The single learnable hold-out is `OpSweeper`, left out on purpose: Java's
@@ -286,10 +287,11 @@ fn datapack_skill_coverage_census() {
         // (Porta 20213 / skill 4161) and the player prompt (Summon Friend
         // 1403 and its siblings) — so counting it as handled no longer
         // overstates anything. It did until 2026-08-06. `ModifyCraftPoints`
-        // (E10.3, random craft) took 55 → 54 names, reachable 215 → 203.
-        ("effect", &gaps.effects, EFFECTS, 54, 2, 203),
-        ("effect-scope", &gaps.effect_scopes, EFFECT_SCOPES, 4, 0, 3),
-        ("condition", &gaps.conditions, CONDITIONS, 3, 1, 3),
+        // (E10.3, random craft) took 55 → 54 names, reachable 215 → 203;
+        // `TakeFort` (E10.6c) reachable 203 → 201.
+        ("effect", &gaps.effects, EFFECTS, 54, 2, 201),
+        ("effect-scope", &gaps.effect_scopes, EFFECT_SCOPES, 2, 0, 1),
+        ("condition", &gaps.conditions, CONDITIONS, 2, 1, 1),
         ("targetType", &gaps.target_types, TARGET_TYPES, 0, 0, 0),
         ("affectScope", &gaps.affect_scopes, AFFECT_SCOPES, 0, 0, 0),
         (

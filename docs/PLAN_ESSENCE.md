@@ -2554,8 +2554,11 @@ fortress, in that order:
        - The prisoner's entry is broadcast to every player online.
      - Not reached: the olympiad match-making refusal (the port has no
        `OlympiadMatchMaking`) and the `.offline` commands' (none here).
-6. Orc fortress, in three batches: the battle (E10.6a), the flag
-   (E10.6b), then the capture and the fortress's NPC scripts (E10.6c).
+6. Orc fortress, in four batches: the battle (E10.6a), the flag
+   (E10.6b), the capture (E10.6c), then the owner's timers and the
+   fortress's NPC scripts (E10.6d: `FortUpdater`'s blood oath and the
+   168 h `MAX_OWN_TIME`, scheduled at the load; GateKeeper 34146 and
+   LogisticOfficer 34148; `RunnersOrcs`).
    - Done (E10.6a, 2026-11-03): the battle.
      - `OrcFortress.ini` loads. The `fort` row loads at boot; with the
        fortress on, its battle is set for the next `OrcFortressTime`.
@@ -2624,6 +2627,36 @@ fortress, in that order:
        equipped item's skills); the `GREG_SPAWN` variable lives in memory,
        so after a restart a flag falls back to the bottom-right group;
        flag skills the skill book stored are scrubbed at login.
+   - Done (E10.6c, 2026-11-03): the capture,
+     `game_loop/siege/fort_capture.rs`.
+     - Skills' `startEffects` are built and applied when a cast starts
+       (`Skill::start_effects`).
+     - The flagpole (static object 23170500) can be clicked and targeted,
+       and a cast can resolve to it.
+     - `CanTakeFort`: alive, uncursed, the battle running, a clan of level
+       4 or more, aimed at the flagpole; every failing line is sent.
+     - `TakeFortStart` tells the owning clan who is raising the flag.
+       `TakeFort`, in the battlefield while the battle runs, drops the
+       flag, mails the raiser 30,000,000 adena ("Orc Fortress") and gives
+       the clan the fortress.
+     - `Fort.setOwner`: the old owner loses `LooseFortPoints` reputation,
+       its leader's wyvern and the residential skill; the new owner gains
+       `TakeFortPoints`, Orc Fortress Owner (52016) and the fortress in
+       its clan info (`PledgeStanding.fort_id`), everyone hears the
+       victory and the clan hears "Siege_Victory"; the battle ends. The
+       row stores the owner and `lastOwnedTime`; members logging in get
+       the residential skill.
+     - Java quirks kept:
+       - The condition's "requirements are not met" line comes twice.
+       - A clan holding a castle takes nothing ("The rebel army recaptured
+         the fortress"), but the old owner has already lost it.
+       - The owner taking its own fortress loses and regains it.
+       - The mail is paid even when the change of owner fails.
+     - Not kept: the change of owner follows the flag drop at once (Java
+       hands it to another thread); a clanless caster gets the generic
+       refusal (Java's condition throws); no supply level, functions or
+       envoys (fortress 122 has none); `StaticObjectClick`'s second-click
+       signboards and maps.
 
 ### E11 — Optional systems that ship off (5–6 weeks)
 Ranking, damage meter, hunt pass, VIP, magic lamp, training camp, attendance,

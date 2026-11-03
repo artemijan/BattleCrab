@@ -175,6 +175,7 @@ pub(crate) async fn load_forts(db: &DatabaseConnection) -> Vec<crate::model::for
             name: r.name,
             owner_clan_id: r.owner.max(0),
             siege_date: r.siege_date,
+            last_owned_time: r.last_owned_time,
             ..Default::default()
         })
         .collect()

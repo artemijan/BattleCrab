@@ -201,6 +201,11 @@ pub(crate) fn apply_clan_skills_to_member(world: &mut World, clan_id: i32, membe
     if castle_id > 0 {
         give_residential_skills(world, member_oid, castle_id, clan_id);
     }
+    // …and a fortress-owning clan's, that fortress's.
+    let fort_id = crate::game_loop::siege::orc_fortress::fort_id_of_clan(world, clan_id);
+    if fort_id > 0 {
+        give_residential_skills(world, member_oid, fort_id, clan_id);
+    }
     if applied {
         refresh_skill_list(world, member_oid);
     }

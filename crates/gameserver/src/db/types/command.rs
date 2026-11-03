@@ -323,6 +323,13 @@ pub enum DbCommand {
         fort_id: i32,
         siege_date: i64,
     },
+    /// `Fort.updateOwnerInDB` — `fort.owner` and `lastOwnedTime`, with
+    /// `state` and `castleId` reset to 0.
+    UpdateFortOwner {
+        fort_id: i32,
+        owner: i32,
+        last_owned_time: i64,
+    },
     /// `Siege.saveSiegeDate` — persist the owner-chosen siege time + that the
     /// time-registration window has closed.
     UpdateCastleSiegeTime {

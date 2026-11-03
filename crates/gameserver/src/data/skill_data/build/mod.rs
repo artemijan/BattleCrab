@@ -244,14 +244,13 @@ pub(crate) fn build_skill(
                 .flat_map(|e| effect::of(e, values, level, id, gaps))
                 .collect::<Vec<_>>()
         };
-        // Java keeps one effect list per `EffectScope`; the port carries the
-        // ones it can act on. `START`/`END` parse as `Other` and are dropped —
-        // they hang off lifecycle hooks this port doesn't have.
+        // Java keeps one effect list per `EffectScope`; so does the port.
         let skill_effects = build_scope(EffectScope::General);
         let self_effects = build_scope(EffectScope::SelfScope);
         let pve_effects = build_scope(EffectScope::Pve);
         let pvp_effects = build_scope(EffectScope::Pvp);
         let channeling_effects = build_scope(EffectScope::Channeling);
+        let start_effects = build_scope(EffectScope::Start);
         let end_effects = build_scope(EffectScope::End);
 
         // Effect names present in the XML but not in `EFFECT_REGISTRY` are
@@ -368,6 +367,7 @@ pub(crate) fn build_skill(
             pve_effects,
             pvp_effects,
             channeling_effects,
+            start_effects,
             end_effects,
             basic_property: value_at(values, "basicProperty", level)
                 .map(skill::BasicProperty::from_xml)

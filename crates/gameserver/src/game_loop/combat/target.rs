@@ -420,6 +420,13 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
         } else {
             set_target(world, client_id, object_id, Some(pkt.object_id));
         }
+    } else if world
+        .objects
+        .has_component::<model::static_object::StaticObj>(&pkt.object_id)
+    {
+        // `StaticObjectClick`: the first click selects it. The second click's
+        // signboard and town-map pages are not ported.
+        set_target(world, client_id, object_id, Some(pkt.object_id));
     }
     helpers::send_action_failed(world, client_id);
 }
@@ -532,6 +539,26 @@ fn target_info(world: &World, viewer_level: i32, target_id: i32) -> Option<Targe
             color: 0,
             is_npc: true,
             dead: door.current_hp <= 0,
+            heading: pos.heading,
+            x: pos.x,
+            y: pos.y,
+        });
+    }
+    if world
+        .objects
+        .has_component::<model::static_object::StaticObj>(&target_id)
+    {
+        // `StaticObject` is a creature on an empty template: no HP to show.
+        let pos = world
+            .objects
+            .get_component::<components::space::Position>(&target_id)?;
+        return Some(TargetInfo {
+            z: pos.z,
+            max_hp: 0,
+            cur_hp: 0,
+            color: 0,
+            is_npc: true,
+            dead: false,
             heading: pos.heading,
             x: pos.x,
             y: pos.y,

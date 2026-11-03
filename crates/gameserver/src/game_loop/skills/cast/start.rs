@@ -263,6 +263,19 @@ pub(crate) fn start_casting(
         crate::game_loop::skills::effects::dual_range(world, object_id, target_oid, skill, &effect);
         return;
     }
+    // `applyEffectScope(EffectScope.START, …)` on the target. Only the
+    // scope's own list, so the skill's other scopes are not applied twice.
+    if !skill.start_effects.is_empty() {
+        let start = crate::model::skill::Skill {
+            id: skill.id,
+            level: skill.level,
+            effects: skill.start_effects.clone(),
+            ..Default::default()
+        };
+        crate::game_loop::skills::effects::apply_skill_effects(
+            world, object_id, target_oid, &start,
+        );
+    }
 
     let cast_seq = {
         let Some(player) = world.objects.get_component_mut::<Player>(&object_id) else {

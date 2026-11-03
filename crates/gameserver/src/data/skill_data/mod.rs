@@ -366,8 +366,7 @@ pub struct SkillGaps {
     /// genuinely unported.
     pub effects: GapMap,
     /// Effects declared in an `<*Effects>` block this port does not build at
-    /// all (`startEffects`/`endEffects` — Java's `START`/`END` scopes, which
-    /// hang off lifecycle hooks that don't exist here). Keyed by
+    /// all. Every scope is built today, so this stays empty. Keyed by
     /// `"<block>/<effect name>"`, since the *scope* is the reason it was
     /// dropped, not the name.
     pub effect_scopes: GapMap,
@@ -644,6 +643,7 @@ impl SkillData {
                 &s.pve_effects,
                 &s.pvp_effects,
                 &s.channeling_effects,
+                &s.start_effects,
                 &s.end_effects,
             ];
             for e in lists.into_iter().flatten() {
@@ -858,8 +858,9 @@ pub(crate) fn record_dropped_scope(
 /// first stage holds the body rigid, the end-effect fires skill 6091 for the
 /// paralysis its own description promises.
 ///
-/// `START` is still parsed as [`Self::Other`] and dropped — no reachable skill
-/// on this dist declares one. `CHANNELING` feeds `Skill.channeling_effects`,
+/// `START` feeds `Skill.start_effects`, applied as the cast starts
+/// (`SkillCaster.startCasting`); the Combat Flag's display skills announce
+/// themselves through it. `CHANNELING` feeds `Skill.channeling_effects`,
 /// applied per `ChannelingTick` (PLAN_G19_GROUND_CHANNELING.md).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum EffectScope {
@@ -868,6 +869,7 @@ pub(crate) enum EffectScope {
     Pve,
     Pvp,
     Channeling,
+    Start,
     End,
     Other,
 }
@@ -880,6 +882,7 @@ impl EffectScope {
             "pveEffects" => Self::Pve,
             "pvpEffects" => Self::Pvp,
             "channelingEffects" => Self::Channeling,
+            "startEffects" => Self::Start,
             "endEffects" => Self::End,
             _ => Self::Other,
         }
@@ -1286,6 +1289,7 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         }),
         "BuildCamp" => Some(SkillCondition::BuildCamp),
         "PossessHolything" => Some(SkillCondition::PossessHolything),
+        "CanTakeFort" => Some(SkillCondition::CanTakeFort),
         "OpSkillAcquire" => num("skillId").map(|skill_id| SkillCondition::SkillAcquire {
             skill_id,
             has_learned: flag("hasLearned", false),

@@ -147,6 +147,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             .and_then(crate::model::castle::CastleSide::from_string)
             .map(|side| vec![skill::effects::SkillEffect::TakeCastle { side }])
             .unwrap_or_default(),
+        "TakeFortStart" => vec![skill::effects::SkillEffect::TakeFortStart],
+        "TakeFort" => vec![skill::effects::SkillEffect::TakeFort],
         "Flag" => vec![skill::effects::SkillEffect::PvpFlag],
         // `CallRandomSkill.java` — `id,level;id,level`. A bad number
         // throws in Java, and an empty list throws at cast time

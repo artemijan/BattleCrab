@@ -947,6 +947,7 @@ pub(crate) fn pledge_standing(world: &World, clan_id: i32) -> server_packets::Pl
     server_packets::PledgeStanding {
         castle_id: world.clans.get(&clan_id).map_or(0, |c| c.castle_id),
         hideout_id: hideout_of(world, clan_id),
+        fort_id: crate::game_loop::siege::orc_fortress::fort_id_of_clan(world, clan_id),
         at_war: wars::clan_is_at_war(world, clan_id),
     }
 }

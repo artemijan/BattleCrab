@@ -5,12 +5,13 @@ use commons::network::PacketWriter;
 use super::ex;
 use super::opcodes;
 
-/// Java `Clan.getCastleId`/`getHideoutId`/`isAtWar` — what the pledge windows
-/// show of the clan's residences and wars. Forts are not ported.
+/// Java `Clan.getCastleId`/`getHideoutId`/`getFortId`/`isAtWar` — what the
+/// pledge windows show of the clan's residences and wars.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PledgeStanding {
     pub castle_id: i32,
     pub hideout_id: i32,
+    pub fort_id: i32,
     pub at_war: bool,
 }
 
@@ -28,7 +29,7 @@ pub fn pledge_show_info_update(
     w.write_i32(standing.castle_id);
     w.write_i32(0); // castle state
     w.write_i32(standing.hideout_id);
-    w.write_i32(0); // fort id
+    w.write_i32(standing.fort_id);
     w.write_i32(clan.rank);
     w.write_i32(clan.reputation_score); // reputation score
     w.write_i32(0);
@@ -98,7 +99,7 @@ pub fn pledge_show_member_list_all(
     w.write_i32(standing.castle_id);
     w.write_i32(0);
     w.write_i32(standing.hideout_id);
-    w.write_i32(0); // fort id
+    w.write_i32(standing.fort_id);
     w.write_i32(clan.rank);
     w.write_i32(clan.reputation_score); // reputation score
     w.write_i32(0);
@@ -286,8 +287,8 @@ pub fn pledge_skill_list_add(skill_id: i32, level: i32) -> Vec<u8> {
 
 /// Port of `serverpackets/GMViewPledgeInfo` — the GM `//pledge info` clan dump.
 /// `viewer_name` is Java's `_player.getName()` (the inspected clan member the GM
-/// targeted). Castle/hideout/fort/ally/war stay zero (their systems are
-/// later milestones); reputation, level and rank are live.
+/// targeted). Ally and war stay zero; the residences, reputation, level and
+/// rank are live.
 pub fn gm_view_pledge_info(
     clan: &crate::model::clan::Clan,
     standing: PledgeStanding,
@@ -306,7 +307,7 @@ pub fn gm_view_pledge_info(
     w.write_i32(clan.level);
     w.write_i32(standing.castle_id);
     w.write_i32(standing.hideout_id);
-    w.write_i32(0); // fort id
+    w.write_i32(standing.fort_id);
     w.write_i32(clan.rank);
     w.write_i32(clan.reputation_score);
     w.write_i32(0);

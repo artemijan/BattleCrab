@@ -115,6 +115,7 @@ mod falling_tests;
 mod fear_tests;
 mod feature_gate_tests;
 mod flood_tests;
+mod fort_capture_tests;
 mod friendly_npc_tests;
 mod frintezza_tests;
 mod geo_editor_tests;
@@ -1203,6 +1204,7 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
         attribute_type: None,
         sub_level: 0,
         attribute_value: 0,
+        start_effects: Vec::new(),
         end_effects: Vec::new(),
         channeling_effects: Vec::new(),
         mp_per_channeling: 0,
@@ -2506,6 +2508,7 @@ fn passive_clan_test_skill(id: i32) -> Skill {
         attribute_type: None,
         sub_level: 0,
         attribute_value: 0,
+        start_effects: Vec::new(),
         end_effects: Vec::new(),
         channeling_effects: Vec::new(),
         mp_per_channeling: 0,
@@ -2603,6 +2606,7 @@ fn clan_advent_test_skill() -> Skill {
         attribute_type: None,
         sub_level: 0,
         attribute_value: 0,
+        start_effects: Vec::new(),
         end_effects: Vec::new(),
         channeling_effects: Vec::new(),
         mp_per_channeling: 0,

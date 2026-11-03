@@ -192,6 +192,24 @@ pub(super) async fn update_fort_siege_date(db: &DatabaseConnection, fort_id: i32
     );
 }
 
+pub(super) async fn update_fort_owner(
+    db: &DatabaseConnection,
+    fort_id: i32,
+    owner: i32,
+    last_owned_time: i64,
+) {
+    warn_err(
+        entity::fort::Entity::update_many()
+            .col_expr(entity::fort::Column::Owner, owner.into())
+            .col_expr(entity::fort::Column::LastOwnedTime, last_owned_time.into())
+            .col_expr(entity::fort::Column::State, 0.into())
+            .col_expr(entity::fort::Column::CastleId, 0.into())
+            .filter(entity::fort::Column::Id.eq(fort_id))
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn update_castle_siege_time(
     db: &DatabaseConnection,
     castle_id: i32,

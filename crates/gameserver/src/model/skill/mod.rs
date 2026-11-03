@@ -263,6 +263,9 @@ pub struct Skill {
     /// `SkillChannelizer` tick to each swept target while a `CA1` cast runs
     /// (Volcano's `MagicalAttack power=500`), never at cast finish.
     pub channeling_effects: Vec<SkillEffect>,
+    /// Java `EffectScope.START` (`<startEffects>`) — applied as the cast
+    /// starts, after the consumes (`SkillCaster.startCasting`).
+    pub start_effects: Vec<SkillEffect>,
     /// Java `EffectScope.END` (`<endEffects>`) — applied when the buff comes
     /// **off**, as the last thing `EffectList` does on removal. Anchor (1170)
     /// is the learnable carrier: its first stage holds the body rigid, and the
@@ -512,6 +515,7 @@ impl Default for Skill {
             pve_effects: Vec::new(),
             pvp_effects: Vec::new(),
             channeling_effects: Vec::new(),
+            start_effects: Vec::new(),
             end_effects: Vec::new(),
             mp_per_channeling: 0,
             channeling_skill_id: 0,

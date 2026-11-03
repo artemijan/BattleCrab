@@ -11,6 +11,8 @@ pub struct Fort {
     pub owner_clan_id: i32,
     /// `fort.siegeDate`, epoch ms (`Fort._siegeDate`).
     pub siege_date: i64,
+    /// `fort.lastOwnedTime`, epoch ms: when the owner took it, 0 for none.
+    pub last_owned_time: i64,
     /// `FortSiege._isInProgress`.
     pub in_progress: bool,
     /// `FortSiege._isInPreparation`: the last 20 minutes before the start.

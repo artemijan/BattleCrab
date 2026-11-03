@@ -1554,6 +1554,12 @@ pub enum SkillEffect {
     TakeCastle {
         side: crate::model::castle::CastleSide,
     },
+    /// `TakeFortStart.java` — the Combat Flag's display skills, as the cast
+    /// starts: the fortress's clans hear who is raising the flag.
+    TakeFortStart,
+    /// `TakeFort.java` — the flag is up: the caster's clan takes the Orc
+    /// Fortress ([`crate::game_loop::siege::fort_capture`]).
+    TakeFort,
     /// `handlers/effecthandlers/OpenCommonRecipeBook.java` /
     /// `OpenDwarfRecipeBook.java` — the "Common Craft" (1322) / "Dwarven Craft"
     /// (1321) ability skills: casting one opens the matching recipe window

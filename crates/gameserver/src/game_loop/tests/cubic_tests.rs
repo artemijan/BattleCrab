@@ -483,6 +483,7 @@ fn the_cubic_buffs_unsummon_their_cubic_at_the_end() {
         abnormal_level: 1,
         abnormal_type: "CUBIC_TEST".into(),
         effects: vec![model::skill::effects::SkillEffect::Lucky],
+        start_effects: Vec::new(),
         end_effects: vec![model::skill::effects::SkillEffect::UnsummonCubic { cubic_id: CUBIC_ID }],
         ..Default::default()
     };

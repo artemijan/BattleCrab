@@ -115,6 +115,9 @@ pub enum SkillCondition {
     /// Artifact: a living, uncursed clan leader on the attacker side of the
     /// siege they stand in, aimed at that castle's artifact from close by.
     PossessHolything,
+    /// `CanTakeFort` — may this caster raise the Combat Flag on the Orc
+    /// Fortress's flagpole.
+    CanTakeFort,
     /// `OpSkillAcquire` — the *target* has (or hasn't) learned a skill.
     SkillAcquire { skill_id: i32, has_learned: bool },
     /// `OpStrider` / `OpWyvern` — the caster is riding that mount.

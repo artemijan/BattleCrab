@@ -78,6 +78,10 @@ pub struct FeatureConfig {
     pub castle_defended_points: i32,
     /// `LooseCastlePoints` — reputation the former owner loses.
     pub loose_castle_points: i32,
+    /// `TakeFortPoints` and `LooseFortPoints` — the same for a fortress
+    /// (`Fort.updateClansReputation`), uncapped.
+    pub take_fort_points: i32,
+    pub loose_fort_points: i32,
     /// `ReputationScorePerKill` — moved between clans on a mutual-war kill.
     pub reputation_score_per_kill: i32,
     /// `CreateRoyalGuardCost` / `CreateKnightUnitCost` /
@@ -136,6 +140,8 @@ impl Default for FeatureConfig {
             take_castle_points: 1500,
             castle_defended_points: 750,
             loose_castle_points: 3000,
+            take_fort_points: 200,
+            loose_fort_points: 0,
             reputation_score_per_kill: 1,
             create_royal_guard_cost: 5000,
             create_knight_unit_cost: 10_000,
@@ -274,6 +280,8 @@ impl FeatureConfig {
             take_castle_points: p.get_int("TakeCastlePoints", d.take_castle_points),
             castle_defended_points: p.get_int("CastleDefendedPoints", d.castle_defended_points),
             loose_castle_points: p.get_int("LooseCastlePoints", d.loose_castle_points),
+            take_fort_points: p.get_int("TakeFortPoints", d.take_fort_points),
+            loose_fort_points: p.get_int("LooseFortPoints", d.loose_fort_points),
             reputation_score_per_kill: p
                 .get_int("ReputationScorePerKill", d.reputation_score_per_kill),
             create_royal_guard_cost: p.get_int("CreateRoyalGuardCost", d.create_royal_guard_cost),
@@ -310,6 +318,7 @@ mod row14_tests {
         assert_eq!(f.take_castle_points, 1500);
         assert_eq!(f.castle_defended_points, 750);
         assert_eq!(f.loose_castle_points, 3000);
+        assert_eq!((f.take_fort_points, f.loose_fort_points), (200, 0));
         assert_eq!(f.reputation_score_per_kill, 1);
         assert_eq!(f.create_royal_guard_cost, 5000);
         assert_eq!(f.create_knight_unit_cost, 10_000);

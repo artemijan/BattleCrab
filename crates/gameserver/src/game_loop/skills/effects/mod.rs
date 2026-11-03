@@ -989,6 +989,12 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::TakeCastle { side } => {
                 crate::game_loop::siege::engrave(world, caster_oid, target_oid, *side);
             }
+            SkillEffect::TakeFortStart => {
+                crate::game_loop::siege::fort_capture::take_fort_start(world, caster_oid);
+            }
+            SkillEffect::TakeFort => {
+                crate::game_loop::siege::fort_capture::take_fort(world, caster_oid);
+            }
             SkillEffect::OpenRecipeBook { dwarven } => {
                 open_recipe_book(world, caster_oid, *dwarven);
             }

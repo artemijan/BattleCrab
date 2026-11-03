@@ -766,6 +766,15 @@ pub(crate) fn target_state(world: &World, object_id: i32) -> Option<(i32, i32, i
         let pos = world.objects.get_component::<Position>(&object_id)?;
         return Some((pos.x, pos.y, pos.z, door.current_hp <= 0));
     }
+    // A static object (Java's `StaticObject`, a creature that never dies): the
+    // flagpole the Combat Flag goes up on.
+    if world
+        .objects
+        .has_component::<crate::model::static_object::StaticObj>(&object_id)
+    {
+        let pos = world.objects.get_component::<Position>(&object_id)?;
+        return Some((pos.x, pos.y, pos.z, false));
+    }
     world
         .objects
         .get_component::<crate::model::npc::Npc>(&object_id)?;

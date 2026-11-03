@@ -246,6 +246,15 @@ pub(crate) fn owner_clan_id(world: &World) -> i32 {
     world.orc_fortress.as_ref().map_or(0, |f| f.owner_clan_id)
 }
 
+/// `Clan.getFortId`: the fortress the clan owns, 0 for none.
+pub(crate) fn fort_id_of_clan(world: &World, clan_id: i32) -> i32 {
+    if clan_id != 0 && owner_clan_id(world) == clan_id {
+        ORC_FORTRESS
+    } else {
+        0
+    }
+}
+
 /// `FortSiege.isInProgress`.
 pub(crate) fn in_progress(world: &World) -> bool {
     world.orc_fortress.as_ref().is_some_and(|f| f.in_progress)
@@ -271,7 +280,7 @@ pub(crate) fn in_active_zone_of(world: &World, oid: i32) -> bool {
 
 /// `updatePlayerSiegeStateFlags`: the owner's online members are the
 /// defenders.
-fn update_player_siege_state_flags(world: &mut World, clear: bool) {
+pub(crate) fn update_player_siege_state_flags(world: &mut World, clear: bool) {
     let owner = owner_clan_id(world);
     if owner == 0 {
         return;

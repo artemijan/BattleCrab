@@ -62,7 +62,37 @@ pub(crate) struct Refusal(pub Option<RefusalLine>);
 /// string.
 pub(crate) enum RefusalLine {
     Sm(i16),
+    /// A message naming the skill.
+    SmSkillName(i16),
     Text(&'static str),
+    /// Several lines, in order (`CanTakeFort` can send two).
+    Lines(Vec<RefusalLine>),
+}
+
+fn send_refusal_line(world: &World, client_id: u32, skill: &skill::Skill, line: &RefusalLine) {
+    match line {
+        RefusalLine::Sm(sm) => helpers::send_sm_bare_to_client(world, client_id, *sm),
+        RefusalLine::SmSkillName(sm) => helpers::send_sm_to_client(
+            world,
+            client_id,
+            *sm,
+            &[server_packets::SmParam::SkillName {
+                id: skill.id,
+                level: skill.level,
+            }],
+        ),
+        RefusalLine::Text(text) => helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::S1_TEXT,
+            &[server_packets::SmParam::Text((*text).into())],
+        ),
+        RefusalLine::Lines(lines) => {
+            for l in lines {
+                send_refusal_line(world, client_id, skill, l);
+            }
+        }
+    }
 }
 
 /// Java `Skill.checkCondition(caster, target)`: GENERAL then TARGET, first
@@ -191,15 +221,8 @@ pub(crate) fn send_refusal_lines(
     target_oid: i32,
     refusal: &Refusal,
 ) {
-    match &refusal.0 {
-        Some(RefusalLine::Sm(sm)) => helpers::send_sm_bare_to_client(world, client_id, *sm),
-        Some(RefusalLine::Text(text)) => helpers::send_sm_to_client(
-            world,
-            client_id,
-            sm_ids::S1_TEXT,
-            &[server_packets::SmParam::Text((*text).into())],
-        ),
-        None => {}
+    if let Some(line) = &refusal.0 {
+        send_refusal_line(world, client_id, skill, line);
     }
     if !(caster_oid == target_oid && skill.is_bad()) {
         helpers::send_sm_to_client(
@@ -598,6 +621,9 @@ fn eval(
                 <= crate::model::MAX_VITALITY_POINTS),
         skill::condition::SkillCondition::PossessHolything => {
             possess_holything(world, caster, skill, target)
+        }
+        skill::condition::SkillCondition::CanTakeFort => {
+            crate::game_loop::siege::fort_capture::can_take_fort(world, caster, target)
         }
         skill::condition::SkillCondition::CallPc => call_pc(world, caster),
         skill::condition::SkillCondition::CanUntransform => can_untransform(world, caster),
