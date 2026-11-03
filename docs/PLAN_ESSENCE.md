@@ -1441,8 +1441,8 @@ These are the systems EnterWorld or the client UI assume, in order:
        `Teleporter` bypass `showTeleportList` and from the new
        `TownGatekeepers` script, which takes over the first talk of the 18
        town gatekeepers.
-     - Not ported: `isPrisoner` (the prison is E10), the training camp (it
-       ships off), and `isImmobilized`, which nothing sets on a player.
+     - Not ported: `isPrisoner` (the prison is E10), the training camp
+       (E11.6 adds it), and `isImmobilized`, which nothing sets on a player.
    - Done (shared teleport):
      - `Say2`'s share flag reaches the channels.
        - General, shout, trade, party, clan, alliance and world check the
@@ -2889,7 +2889,7 @@ order:
        until relog; a drop renews the 30 days; with VIP off, a VIP Gain
        Scroll does nothing because Java throws first).
      - Not ported: the prime shop's VIP points (no prime shop) and the VIP
-       attendance packets (E11.6).
+       attendance packets (E11.7, attendance).
 5. Magic lamp (`MagicLampManager`, off in this dist's `MagicLamp.ini`).
    - Done (E11.5, 2026-11-04): `game_loop/character/magic_lamp.rs`.
      - `MagicLampConfig` and `MagicLampData` (`data/MagicLampData.xml`, 20
@@ -2913,6 +2913,25 @@ order:
        however far past full, the old charge in the fired lamp's info).
      - Not kept: with no lamp for the level, Java loops for ever; here
        nothing fires.
+6. Training camp (`TrainingCamp.ini`, off in this dist).
+   - Done (E11.6, 2026-11-04): `game_loop/character/training_camp.rs`.
+     - Essence keeps only the remains: nothing enters the camp (no script
+       stores a `TrainingHolder` or sends `ExTrainingZone_Admission`).
+     - `isInTraingCamp` reads the account variable `TRAINING_CAMP` (end
+       time still ahead) and now joins the teleport window's and the
+       shared location's special places and `CallPc`'s target check.
+     - `NotifyTrainingRoomEnd` (0xD0:0xF5) ends a training under way: the
+       end time, the skills, invul, visibility and movement freed,
+       `ExTrainingZone_Leaving`.
+     - The daily reset drops every account's `TRAINING_CAMP_DURATION`
+       with the camp on.
+     - `TrainingCampConfig` reads only `TrainingCampEnable`; the other keys
+       feed the admission packet and the holder's timers, which nothing
+       reaches.
+     - Java quirks kept: a training under way is not "in the camp", and
+       the account's row counts for every character on it.
+     - Not kept: a malformed row reads as none (Java throws); the leaving
+       request does not teleport, the port keeping no shared last location.
 
 ### E12 — Quests and content (open-ended)
 - **Quests:** the remaining ~300 quests on the E9 `NewQuestData` engine.

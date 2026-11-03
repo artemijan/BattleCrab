@@ -66,6 +66,7 @@ mod system_message;
 mod target;
 mod teleport;
 mod timed_hunting;
+mod training_camp;
 mod variation;
 mod vehicle;
 mod vip;
@@ -305,6 +306,7 @@ pub use timed_hunting::{
     ex_time_restrict_field_user_charge_result, ex_time_restrict_field_user_enter,
     ex_time_restrict_field_user_exit,
 };
+pub use training_camp::ex_training_zone_leaving;
 pub use variation::{
     ex_put_commission_result_for_variation_make, ex_put_intensive_result_for_variation_make,
     ex_put_item_result_for_variation_cancel, ex_put_item_result_for_variation_make,

@@ -82,6 +82,7 @@ pub(crate) fn run_reset(world: &mut World, weekly: bool, monthly: bool) {
         );
     }
     crate::game_loop::character::reco::reset_recommends(world);
+    crate::game_loop::character::training_camp::on_daily_reset(world);
     reset_world_chat_points(world);
     // `resetClanBonus`, first of the daily tasks, then the contribution list
     // and the donation points.

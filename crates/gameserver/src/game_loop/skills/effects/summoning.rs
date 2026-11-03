@@ -230,9 +230,8 @@ pub(crate) fn call_party(world: &mut World, caster_oid: i32) {
 /// `addPcName` — a plain string parameter, not the pc-name one the first three
 /// branches use. That is a real wire difference, so it is reproduced.
 ///
-/// Not ported: `isInTraingCamp` (Training Camp is off-chronicle here) and the
-/// instance `isPlayerSummonAllowed` permission (instances exist, but the flag
-/// is not on the template). Both are noted at the branch they belong to.
+/// Not ported: the instance `isPlayerSummonAllowed` permission (instances
+/// exist, but the flag is not on the template).
 pub(crate) fn check_summon_target_status(
     world: &World,
     member: i32,
@@ -288,8 +287,7 @@ pub(crate) fn check_summon_target_status(
     }
     // `isOnEvent() || isFlyingMounted() || isCombatFlagEquipped() ||
     // isInTraingCamp() || isInTimedHuntingZone()` of the target, or the
-    // effector in a timed hunting zone. The Training Camp is off-chronicle for
-    // this build and can never be true.
+    // effector in a timed hunting zone.
     let flying = world
         .objects
         .get_component::<crate::model::Player>(&member)
@@ -297,6 +295,7 @@ pub(crate) fn check_summon_target_status(
     if crate::game_loop::events::tvt::is_on_event(world, member)
         || flying
         || crate::game_loop::siege::combat_flag::is_equipped(world, member)
+        || crate::game_loop::character::training_camp::is_in_training_camp(world, member)
         || crate::game_loop::space::timed_hunting::in_timed_hunting_zone(world, member)
         || crate::game_loop::space::timed_hunting::in_timed_hunting_zone(world, effector)
     {

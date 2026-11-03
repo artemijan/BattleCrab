@@ -37,6 +37,7 @@ pub mod resurrect_by_payment;
 pub mod security;
 pub mod sell_buffs;
 pub mod server;
+pub mod training_camp;
 pub mod vip;
 pub mod world_exchange;
 
@@ -69,6 +70,7 @@ pub use premium::PremiumConfig;
 pub use relic_system::RelicSystemConfig;
 pub use resurrect_by_payment::ResurrectByPaymentConfig;
 pub use sell_buffs::SellBuffsConfig;
+pub use training_camp::TrainingCampConfig;
 pub use vip::VipSystemConfig;
 pub use world_exchange::WorldExchangeConfig;
 mod common;
@@ -159,6 +161,8 @@ pub struct CombatConfig {
     pub vip: VipSystemConfig,
     /// `MagicLamp.ini` — the magic lamp.
     pub magic_lamp: MagicLampConfig,
+    /// `TrainingCamp.ini` — the training camp.
+    pub training_camp: TrainingCampConfig,
     /// `AdenLaboratory.ini` — the Aden laboratory.
     pub aden_laboratory: AdenLaboratoryConfig,
     /// `RandomCraft.ini` — random craft.
@@ -216,6 +220,7 @@ pub struct Config {
     pub hunt_pass: HuntPassConfig,
     pub vip: VipSystemConfig,
     pub magic_lamp: MagicLampConfig,
+    pub training_camp: TrainingCampConfig,
     pub aden_laboratory: AdenLaboratoryConfig,
     pub random_craft: RandomCraftConfig,
     pub achievement_box: AchievementBoxConfig,
@@ -316,6 +321,7 @@ impl Config {
         let hunt_pass = HuntPassConfig::load_from(root);
         let vip = VipSystemConfig::load_from(root);
         let magic_lamp = MagicLampConfig::load_from(root);
+        let training_camp = TrainingCampConfig::load_from(root);
         let aden_laboratory = AdenLaboratoryConfig::load_from(root);
         let random_craft = RandomCraftConfig::load_from(root);
         let achievement_box = AchievementBoxConfig::load_from(root);
@@ -363,6 +369,7 @@ impl Config {
             hunt_pass,
             vip,
             magic_lamp,
+            training_camp,
             aden_laboratory,
             random_craft,
             achievement_box,
@@ -422,6 +429,7 @@ impl Config {
             hunt_pass: self.hunt_pass.clone(),
             vip: self.vip.clone(),
             magic_lamp: self.magic_lamp.clone(),
+            training_camp: self.training_camp.clone(),
             aden_laboratory: self.aden_laboratory.clone(),
             random_craft: self.random_craft.clone(),
             achievement_box: self.achievement_box.clone(),

@@ -583,3 +583,5 @@ pub const EX_VIP_INFO: i16 = 0x18C;
 pub const EX_MAGICLAMP_INFO: i16 = 0x353;
 /// `ExMagicLampResult`.
 pub const EX_MAGICLAMP_RESULT: i16 = 0x354;
+/// `ExTrainingZone_Leaving`.
+pub const EX_TRAININGZONE_LEAVING: i16 = 0x166;

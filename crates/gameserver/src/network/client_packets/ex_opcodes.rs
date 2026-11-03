@@ -438,3 +438,5 @@ pub const EX_VIP_INFO: u16 = 0x110;
 pub const EX_MAGICLAMP_GAME_INFO: u16 = 0x171;
 /// `ExMagicLampGameStart`: Java reads and does nothing.
 pub const EX_MAGICLAMP_GAME_START: u16 = 0x172;
+/// `NotifyTrainingRoomEnd`.
+pub const EX_TRAININGZONE_LEAVING: u16 = 0xF5;
