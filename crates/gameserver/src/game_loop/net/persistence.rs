@@ -254,6 +254,12 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         .map(crate::game_loop::character::subjugation::rows_of)
         .unwrap_or_default();
 
+    let (challenge_points, challenge_recharges) = world
+        .objects
+        .get_component::<crate::model::components::player::ChallengePoints>(&object_id)
+        .map(crate::game_loop::items::enchant::challenge_rows)
+        .unwrap_or_default();
+
     // `PlayerVariables.storeMe` — the whole map, flushed with the character.
     let variables = world
         .objects
@@ -319,6 +325,8 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         summons,
         daily_missions,
         purge,
+        challenge_points,
+        challenge_recharges,
         items,
         skills,
         skills_by_index,

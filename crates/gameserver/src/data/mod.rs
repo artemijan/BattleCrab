@@ -23,6 +23,7 @@ pub mod daily_mission_data;
 #[cfg(test)]
 pub(crate) mod dist;
 pub mod door_data;
+pub mod enchant_challenge_data;
 pub mod enchant_data;
 pub mod enchant_hp_bonus;
 pub mod enchant_skill_groups;
@@ -323,6 +324,8 @@ pub struct GameData {
     pub collections: collection_data::CollectionData,
     /// The purges and their key gacha — see [`subjugation_data`].
     pub subjugation: subjugation_data::SubjugationData,
+    /// The enchant challenge points — see [`enchant_challenge_data`].
+    pub enchant_challenge: enchant_challenge_data::EnchantChallengeData,
     pub cursed_weapons: CursedWeaponData,
     /// Control/flame tower spawns per castle, from `Siege.ini`.
     pub siege_towers: std::collections::HashMap<i32, Vec<crate::model::siege::SiegeSpawn>>,
@@ -464,6 +467,8 @@ impl GameData {
         }
         let limit_shop = limit_shop_data::LimitShopData::load_from(file_path, &item_data);
         let collections = collection_data::CollectionData::load_from(file_path, &item_data);
+        let enchant_challenge =
+            enchant_challenge_data::EnchantChallengeData::load_from(file_path, &item_data);
         let data = Self {
             root: file_path.to_string(),
             experience,
@@ -524,6 +529,7 @@ impl GameData {
             new_quests: new_quest_data::NewQuestData::load_from(file_path, max_level),
             collections,
             subjugation: subjugation_data::SubjugationData::load_from(file_path),
+            enchant_challenge,
             cursed_weapons: CursedWeaponData::load_from(file_path),
             siege_towers: siege_data::load_siege_towers(file_path),
             siege_schedule: siege_data::load_siege_schedule(file_path),
@@ -625,6 +631,7 @@ impl GameData {
             new_quests: Default::default(),
             collections: Default::default(),
             subjugation: Default::default(),
+            enchant_challenge: Default::default(),
             cursed_weapons: CursedWeaponData::empty(),
             siege_towers: std::collections::HashMap::new(),
             siege_schedule: std::collections::HashMap::new(),

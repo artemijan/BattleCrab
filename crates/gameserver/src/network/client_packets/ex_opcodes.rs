@@ -301,6 +301,11 @@ pub const EX_COLLECTION_FAVORITE_LIST: u16 = 0x1E1;
 pub const EX_COLLECTION_SUMMARY: u16 = 0x1E2;
 pub const EX_COLLECTION_REGISTER: u16 = 0x1E3;
 pub const EX_COLLECTION_RECEIVE_REWARD: u16 = 0x1E4;
+/// The enchant window's failure preview, challenge points and result view.
+pub const EX_REQ_ENCHANT_FAIL_REWARD_INFO: u16 = 0x22A;
+pub const EX_SET_ENCHANT_CHALLENGE_POINT: u16 = 0x22B;
+pub const EX_RESET_ENCHANT_CHALLENGE_POINT: u16 = 0x22C;
+pub const EX_REQ_VIEW_ENCHANT_RESULT: u16 = 0x22D;
 /// The purge window.
 pub const EX_SUBJUGATION_LIST: u16 = 0x1F1;
 pub const EX_SUBJUGATION_RANKING: u16 = 0x1F2;

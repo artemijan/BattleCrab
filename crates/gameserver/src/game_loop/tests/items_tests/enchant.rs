@@ -472,6 +472,258 @@ fn cancel_and_the_store_mode_refusal() {
     );
 }
 
+const RARE_SCROLL: i32 = 94383; // Scroll: Enchant Rare Accessories
+const CORE_RING: i32 = 6662; // challenge group 1
+
+/// `ExRequestSetEnchantChallengePoint`.
+fn set_challenge_packet(option: i32, use_ticket: bool) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_i32(option);
+    w.write_u8(use_ticket as u8);
+    ex_packet(
+        cp::ex_opcodes::EX_SET_ENCHANT_CHALLENGE_POINT,
+        &w.into_bytes(),
+    )
+}
+
+fn challenge_world(
+    player: i32,
+    ring_level: i32,
+) -> (World, UnboundedReceiver<bytes::Bytes>, i32, i32) {
+    let (mut world, rx) = enchant_world(player, &[(RARE_SCROLL, 3), (CORE_RING, 1)]);
+    world.data.enchant_challenge =
+        crate::data::enchant_challenge_data::EnchantChallengeData::load_from(
+            crate::data::DIST_GAME,
+            &world.data.item_data,
+        );
+    let scroll_oid = item_oid(&world, player, RARE_SCROLL);
+    let ring_oid = item_oid(&world, player, CORE_RING);
+    set_level(&mut world, player, ring_oid, ring_level);
+    (world, rx, scroll_oid, ring_oid)
+}
+
+fn challenge(world: &World, player: i32) -> crate::model::components::player::ChallengePoints {
+    world
+        .objects
+        .get_component::<crate::model::components::player::ChallengePoints>(&player)
+        .unwrap()
+        .clone()
+}
+
+fn give_points(world: &mut World, player: i32, group: i32, points: i32) {
+    world
+        .objects
+        .get_component_mut::<crate::model::components::player::ChallengePoints>(&player)
+        .unwrap()
+        .points
+        .insert(group, points);
+}
+
+/// The `ResetEnchantItemFailRewardInfo` ints, or `None` if none was sent.
+fn fail_reward_info(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    item: i32,
+) -> Option<Vec<i32>> {
+    let mut w = PacketWriter::new();
+    w.write_i32(item);
+    on_packet(
+        world,
+        1,
+        ex_packet(
+            cp::ex_opcodes::EX_REQ_ENCHANT_FAIL_REWARD_INFO,
+            &w.into_bytes(),
+        ),
+    );
+    drain(rx)
+        .iter()
+        .find(|p| {
+            is_ex(
+                p,
+                server_packets::opcodes::EX_RES_ENCHANT_ITEM_FAIL_REWARD_INFO,
+            )
+        })
+        .map(|p| ex_ints(p))
+}
+
+/// A destroyed Ring of Core at +4 earns group 1 its 4 points. Java's
+/// `handleFailure` then reports them to the failure preview as the
+/// **group** (it sets `_nowGroup` twice), once.
+#[test]
+fn a_destroyed_item_earns_its_group_challenge_points() {
+    const PLAYER: i32 = 9810;
+    let (mut world, mut rx, scroll_oid, ring_oid) = challenge_world(PLAYER, 4);
+    inventory::add_inventory_item(&mut world, PLAYER, CORE_RING, 1).unwrap();
+    let second_ring = world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&PLAYER)
+        .unwrap()
+        .items()
+        .iter()
+        .find(|it| it.item_id == CORE_RING && it.object_id != ring_oid)
+        .unwrap()
+        .object_id;
+
+    arm_enchant(&mut world, scroll_oid, ring_oid);
+    drain(&mut rx);
+    // An ungraded ring leaves nothing on a failure.
+    assert_eq!(
+        fail_reward_info(&mut world, &mut rx, ring_oid),
+        Some(vec![ring_oid, 0, 0, 0])
+    );
+
+    world.force_roll(900_000); // 90 > 20: destroyed
+    on_packet(&mut world, 1, do_enchant_packet(ring_oid, 0));
+    assert_eq!(challenge(&world, PLAYER).points.get(&1), Some(&4));
+    let info = drain(&mut rx)
+        .into_iter()
+        .rfind(|p| is_ex(p, server_packets::opcodes::EX_ENCHANT_CHALLENGE_POINT_INFO))
+        .expect("ExEnchantChallengePointInfo");
+    assert_eq!(ex_ints(&info), vec![1, 1, 4, 0, 0, 0, 0, 0, 0]);
+
+    arm_enchant(&mut world, scroll_oid, second_ring);
+    drain(&mut rx);
+    assert_eq!(
+        fail_reward_info(&mut world, &mut rx, second_ring),
+        Some(vec![second_ring, 4, 0, 0]),
+        "the points come back as the group"
+    );
+    assert_eq!(
+        fail_reward_info(&mut world, &mut rx, second_ring),
+        Some(vec![second_ring, 0, 0, 0]),
+        "and are read once"
+    );
+}
+
+/// Buying the protect option takes its fee and arms it; the failure it saves
+/// keeps the level and spends the recharge. With no recharge left, the ticket
+/// is refused.
+#[test]
+fn a_bought_protect_option_saves_a_failure_and_spends_its_recharge() {
+    const PLAYER: i32 = 9811;
+    let (mut world, mut rx, scroll_oid, ring_oid) = challenge_world(PLAYER, 3);
+    give_points(&mut world, PLAYER, 1, 150);
+    arm_enchant(&mut world, scroll_oid, ring_oid);
+    drain(&mut rx);
+
+    on_packet(&mut world, 1, set_challenge_packet(5, false));
+    let out = drain(&mut rx);
+    assert!(
+        out.iter().any(
+            |p| is_ex(p, server_packets::opcodes::EX_SET_ENCHANT_CHALLENGE_POINT) && p[3] == 1
+        )
+    );
+    let cp = challenge(&world, PLAYER);
+    assert_eq!(cp.points.get(&1), Some(&50), "150 less the 100 fee");
+    assert_eq!((cp.recharges_of(1, 5), cp.pending), (1, (1, 5)));
+
+    world.force_roll(900_000); // 90 > 30: a failure
+    world.force_roll(10); // 10 < 30: protected
+    on_packet(&mut world, 1, do_enchant_packet(ring_oid, 0));
+    assert_eq!(
+        enchant_level(&world, PLAYER, ring_oid),
+        Some(3),
+        "the level is kept"
+    );
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::ENCHANT_FAILED_THE_ENCHANT_SKILL_FOR_THE_CORRESPONDING_ITEM_WILL_BE_EXACTLY_RETAINED
+    ));
+    let cp = challenge(&world, PLAYER);
+    assert_eq!((cp.recharges_of(1, 5), cp.pending), (0, (-1, -1)));
+
+    on_packet(&mut world, 1, set_challenge_packet(5, true));
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .any(
+                |p| is_ex(p, server_packets::opcodes::EX_SET_ENCHANT_CHALLENGE_POINT) && p[3] == 0
+            )
+    );
+}
+
+/// The reset option (100% for group 1 up to +3) keeps a failed ring at 0.
+#[test]
+fn a_reset_option_keeps_the_item_at_zero() {
+    const PLAYER: i32 = 9812;
+    let (mut world, mut rx, scroll_oid, ring_oid) = challenge_world(PLAYER, 2);
+    give_points(&mut world, PLAYER, 1, 30);
+    arm_enchant(&mut world, scroll_oid, ring_oid);
+    on_packet(&mut world, 1, set_challenge_packet(3, false));
+    assert_eq!(challenge(&world, PLAYER).points.get(&1), Some(&0));
+    drain(&mut rx);
+
+    world.force_roll(900_000); // 90 > 40: a failure
+    world.force_roll(99); // under 100
+    on_packet(&mut world, 1, do_enchant_packet(ring_oid, 0));
+    assert_eq!(
+        enchant_level(&world, PLAYER, ring_oid),
+        Some(0),
+        "kept, at 0"
+    );
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::THE_BLESSED_ENCHANT_FAILED_THE_ENCHANT_VALUE_OF_THE_ITEM_BECAME_0
+    ));
+}
+
+/// A chance option shows in the rates when set, and putting the target
+/// again shows it once more and disarms it, so it never reaches the roll.
+/// Reset and cancel disarm too.
+#[test]
+fn a_chance_option_shows_in_the_rates_and_is_disarmed_by_the_target_window() {
+    const PLAYER: i32 = 9813;
+    let (mut world, mut rx, scroll_oid, ring_oid) = challenge_world(PLAYER, 1);
+    give_points(&mut world, PLAYER, 1, 150);
+    let rates = |rx: &mut UnboundedReceiver<bytes::Bytes>| -> Vec<Vec<i32>> {
+        drain(rx)
+            .iter()
+            .filter(|p| {
+                is_ex(
+                    p,
+                    server_packets::opcodes::EX_CHANGED_ENCHANT_TARGET_ITEM_PROB_LIST,
+                )
+            })
+            .map(|p| ex_ints(p))
+            .filter(|ints| ints.len() == 6)
+            .collect()
+    };
+    arm_enchant(&mut world, scroll_oid, ring_oid);
+    drain(&mut rx);
+
+    // Option 1: +8% at +1..+2 on the 50% of a +1 ring.
+    on_packet(&mut world, 1, set_challenge_packet(1, false));
+    assert_eq!(rates(&mut rx), vec![vec![1, ring_oid, 5800, 5000, 800, 0]]);
+    assert_eq!(challenge(&world, PLAYER).pending, (1, 1));
+
+    on_packet(&mut world, 1, put_target_packet(ring_oid));
+    assert_eq!(rates(&mut rx), vec![vec![1, ring_oid, 5800, 5000, 800, 0]]);
+    assert_eq!(challenge(&world, PLAYER).pending, (-1, -1), "disarmed");
+
+    on_packet(&mut world, 1, set_challenge_packet(1, true));
+    assert_eq!(
+        challenge(&world, PLAYER).pending,
+        (1, 1),
+        "armed from the recharge"
+    );
+    drain(&mut rx);
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(cp::ex_opcodes::EX_RESET_ENCHANT_CHALLENGE_POINT, &[0]),
+    );
+    assert_eq!(challenge(&world, PLAYER).pending, (-1, -1));
+    assert_eq!(rates(&mut rx), vec![vec![1, ring_oid, 5000, 5000, 0, 0]]);
+
+    on_packet(&mut world, 1, set_challenge_packet(1, true));
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(cp::ex_opcodes::REQUEST_EX_CANCEL_ENCHANT_ITEM, &[]),
+    );
+    assert_eq!(challenge(&world, PLAYER).pending, (-1, -1));
+}
+
 // ---------------------------------------------------------------------------
 // Item handlers restored with row 6 (`Book`, `RollingDice`, `PetFood`)
 // ---------------------------------------------------------------------------

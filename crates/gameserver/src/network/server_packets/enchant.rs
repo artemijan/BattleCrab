@@ -41,6 +41,67 @@ pub fn changed_enchant_target_item_probability_list(
     w.into_bytes()
 }
 
+/// `ExEnchantChallengePointInfo` (0xFE:0x2E7): per group, its points and the
+/// recharges of its six options.
+pub fn ex_enchant_challenge_point_info(groups: &[(i32, i32, [i32; 6])]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_ENCHANT_CHALLENGE_POINT_INFO);
+    w.write_i32(groups.len() as i32);
+    for (group_id, points, recharges) in groups {
+        w.write_i32(*group_id);
+        w.write_i32(*points);
+        for count in recharges {
+            w.write_i32(*count);
+        }
+    }
+    w.into_bytes()
+}
+
+/// `ExSetEnchantChallengePoint` (0xFE:0x2E8).
+pub fn ex_set_enchant_challenge_point(result: bool) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_SET_ENCHANT_CHALLENGE_POINT);
+    w.write_u8(result as u8);
+    w.into_bytes()
+}
+
+/// `ExResetEnchantChallengePoint` (0xFE:0x2E9).
+pub fn ex_reset_enchant_challenge_point(result: bool) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_RESET_ENCHANT_CHALLENGE_POINT);
+    w.write_u8(result as u8);
+    w.into_bytes()
+}
+
+/// `ResetEnchantItemFailRewardInfo` (0xFE:0x2E5): what a failure would leave
+/// — `(item id, count)`, if anything — with the last failure's challenge
+/// group and points.
+pub fn reset_enchant_item_fail_reward_info(
+    item_oid: i32,
+    challenge_group: i32,
+    challenge_point: i32,
+    reward: Option<(i32, i32)>,
+) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_RES_ENCHANT_ITEM_FAIL_REWARD_INFO);
+    w.write_i32(item_oid);
+    w.write_i32(challenge_group);
+    w.write_i32(challenge_point);
+    match reward {
+        Some((item_id, count)) => {
+            w.write_i32(1);
+            w.write_i32(item_id);
+            w.write_i32(count);
+        }
+        None => w.write_i32(0),
+    }
+    w.into_bytes()
+}
+
 /// `ExChangedEnchantTargetItemProbList` (0xFE:0x2E6), one `EnchantProbInfo`:
 /// the same opcode as [`changed_enchant_target_item_probability_list`] without
 /// its trailing int. `total` is capped at 10000.

@@ -731,6 +731,8 @@ pub struct PlayerData {
     pub daily_missions: components::player::DailyMissions,
     /// `character_purge`, by category.
     pub purge: components::player::PurgePoints,
+    /// `enchant_challenge_points` and its recharges.
+    pub challenge_points: components::player::ChallengePoints,
     /// `account_gsdata` (Java `AccountVariables`).
     pub account_variables: components::player::AccountVariables,
     /// `collections` and `collection_favorites` (account-scoped).

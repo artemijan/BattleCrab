@@ -2122,6 +2122,34 @@ These are the systems EnterWorld or the client UI assume, in order:
        - The destroy rewards: the dist's rows carry no `targetIds`, so Java
          loads none.
        - `BlackCouponManager`.
+   - Done (E9.10b, 2026-11-03): the challenge points.
+     - `EnchantChallengePoints.xml` loads: the 150-point cap, three
+       recharges per option, the six fees, and three groups with their
+       options and items. Unknown items are skipped.
+     - `enchant_challenge_points` and `_recharges` load and store with the
+       character. `EnterWorld` sends the real `ExEnchantChallengePointInfo`.
+     - A destroyed item earns its group the points of its enchant level.
+     - `ExRequestSetEnchantChallengePoint` arms an option, from a recharge
+       held or by buying one with points, and resends the rates.
+       `ExRequestResetEnchantChallengePoint` and cancel disarm it.
+     - An armed option fires in `RequestEnchantItem`, within its range and
+       under its chance:
+       - over-up: a supported success steps +2;
+       - protect: a failure keeps the level;
+       - reset: a failure keeps the item at 0;
+       - down: a failure keeps it one level down.
+
+       The recharge is spent whatever the outcome.
+     - `ExRequestEnchantFailRewardInfo` previews what a failure would leave.
+       `ExRequestViewEnchantResult` resends the shortcut panel.
+     - Java quirks kept:
+       - The two chance options are shown but never rolled. The target
+         window disarms them.
+       - The failure preview reports the last failure's points as its group.
+       - Buying at the recharge cap answers nothing but resends the rates.
+     - Store: delete and reinsert, where Java replaces rows and never
+       deletes. The component holds every row loaded, so the rows written
+       are the same.
 11. Henna potential.
 12. Elemental spirits, including their damage terms.
 13. World exchange.

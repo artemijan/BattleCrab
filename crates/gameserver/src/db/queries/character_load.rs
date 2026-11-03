@@ -144,6 +144,7 @@ async fn char_data_of(
         let summons = load_summons(db, object_id).await;
         let daily_missions = load_daily_missions(db, object_id).await;
         let purge = load_purge(db, object_id).await;
+        let (challenge_points, challenge_recharges) = load_challenge_points(db, object_id).await;
         let shortcuts_by_index = load_shortcuts(db, object_id).await;
         let macros = load_macros(db, object_id).await;
         let friends = load_friends(db, object_id).await;
@@ -224,6 +225,8 @@ async fn char_data_of(
             summons,
             daily_missions,
             purge,
+            challenge_points,
+            challenge_recharges,
             shortcuts: shortcuts_by_index
                 .get(&active_index)
                 .cloned()
@@ -345,6 +348,30 @@ async fn load_daily_missions(db: &DatabaseConnection, owner_id: i32) -> Vec<Dail
             last_completed: r.last_completed,
         })
         .collect()
+}
+
+/// `restoreChallengePoints`.
+async fn load_challenge_points(
+    db: &DatabaseConnection,
+    owner_id: i32,
+) -> (Vec<(i32, i32)>, Vec<(i32, i32, i32)>) {
+    let points = entity::enchant_challenge_points::Entity::find()
+        .filter(entity::enchant_challenge_points::Column::CharId.eq(owner_id))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| (r.group_id, r.points))
+        .collect();
+    let recharges = entity::enchant_challenge_points_recharges::Entity::find()
+        .filter(entity::enchant_challenge_points_recharges::Column::CharId.eq(owner_id))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| (r.group_id, r.option_index, r.count))
+        .collect();
+    (points, recharges)
 }
 
 async fn load_purge(db: &DatabaseConnection, owner_id: i32) -> Vec<crate::db::PurgeRow> {

@@ -262,6 +262,8 @@ fn bench_char(object_id: i32, name: &str) -> CharData {
         summons: vec![],
         daily_missions: vec![],
         purge: vec![],
+        challenge_points: vec![],
+        challenge_recharges: vec![],
         shortcuts: vec![],
         macros: vec![],
         friends: vec![],

@@ -117,9 +117,11 @@ pub use effect::{
 };
 pub use enchant::{
     changed_enchant_target_item_probability_list, choose_inventory_item, enchant_result,
-    ex_changed_enchant_target_item_prob_list, ex_put_enchant_scroll_item_result,
-    ex_put_enchant_support_item_result, ex_put_enchant_target_item_result,
-    ex_remove_enchant_support_item_result,
+    ex_changed_enchant_target_item_prob_list, ex_enchant_challenge_point_info,
+    ex_put_enchant_scroll_item_result, ex_put_enchant_support_item_result,
+    ex_put_enchant_target_item_result, ex_remove_enchant_support_item_result,
+    ex_reset_enchant_challenge_point, ex_set_enchant_challenge_point,
+    reset_enchant_item_fail_reward_info,
 };
 pub use ensoul::{
     ex_ensoul_extraction_result, ex_ensoul_result, ex_show_ensoul_extraction_window,

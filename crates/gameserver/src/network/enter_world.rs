@@ -951,15 +951,6 @@ pub fn ex_br_premium_state(object_id: i32, premium: bool) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `ExEnchantChallengePointInfo` (0x2E7): one row per point group the player
-/// holds. Challenge points are not ported, so the list is empty, as Java's is
-/// for a player with none.
-pub fn ex_enchant_challenge_point_info() -> Vec<u8> {
-    let mut w = ex(0x2E7);
-    w.write_i32(0);
-    w.into_bytes()
-}
-
 /// `ExItemAnnounceSetting` (0x24D): the client-settings announce flag.
 pub fn ex_item_announce_setting(announce_disabled: bool) -> Vec<u8> {
     let mut w = ex(0x24D);

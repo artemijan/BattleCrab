@@ -789,7 +789,9 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         player.object_id,
         crate::game_loop::admin::premium::account_has_premium(world, &player.account),
     ));
-    session.send(ew::ex_enchant_challenge_point_info());
+    session.send(server_packets::ex_enchant_challenge_point_info(
+        &crate::game_loop::items::enchant::challenge_info_rows(&bundle.challenge_points),
+    ));
     session.send(ew::ex_storage_max_count(
         player.race,
         player.is_gm(&world.data),

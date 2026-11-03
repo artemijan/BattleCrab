@@ -236,4 +236,9 @@ pub struct PlayerSaveData {
     pub daily_missions: Vec<DailyMissionRow>,
     /// `character_purge` rows (`PurgePoints` component), replaced as a set.
     pub purge: Vec<crate::db::PurgeRow>,
+    /// `enchant_challenge_points` `(group, points)` and
+    /// `enchant_challenge_points_recharges` `(group, option, count)` rows
+    /// (`ChallengePoints` component), replaced as sets.
+    pub challenge_points: Vec<(i32, i32)>,
+    pub challenge_recharges: Vec<(i32, i32, i32)>,
 }

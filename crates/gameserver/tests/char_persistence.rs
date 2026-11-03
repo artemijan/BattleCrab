@@ -95,6 +95,8 @@ fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
         summons: c.summons.clone(),
         daily_missions: c.daily_missions.clone(),
         purge: c.purge.clone(),
+        challenge_points: c.challenge_points.clone(),
+        challenge_recharges: c.challenge_recharges.clone(),
         shortcuts: c.shortcuts.clone(),
         macros: c.macros.clone(),
         quests: c.quests.clone(),
@@ -1282,6 +1284,9 @@ async fn pets_persist() {
         remaining_keys: 37,
     };
     save.purge = vec![purge];
+    // And the enchant challenge points.
+    save.challenge_points = vec![(1, 42)];
+    save.challenge_recharges = vec![(1, 5, 2)];
     cmd_tx
         .send(DbCommand::StorePlayer {
             save: Box::new(save),
@@ -1298,6 +1303,8 @@ async fn pets_persist() {
             let c = &chars[0];
             assert_eq!(c.daily_missions, vec![mission]);
             assert_eq!(c.purge, vec![purge]);
+            assert_eq!(c.challenge_points, vec![(1, 42)]);
+            assert_eq!(c.challenge_recharges, vec![(1, 5, 2)]);
             assert_eq!(c.pets.len(), 1, "the pet row came back");
             let p = &c.pets[0];
             assert_eq!(

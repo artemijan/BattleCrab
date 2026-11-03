@@ -568,6 +568,40 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         .await?;
     }
 
+    // `storeChallengePoints` replaces each row it holds and never deletes;
+    // the component holds every row loaded, so the set is the same.
+    entity::enchant_challenge_points::Entity::delete_many()
+        .filter(entity::enchant_challenge_points::Column::CharId.eq(char_id))
+        .exec(&tx)
+        .await?;
+    for &(group_id, points) in &s.challenge_points {
+        entity::enchant_challenge_points::Entity::insert(
+            entity::enchant_challenge_points::ActiveModel {
+                char_id: Set(char_id),
+                group_id: Set(group_id),
+                points: Set(points),
+            },
+        )
+        .exec(&tx)
+        .await?;
+    }
+    entity::enchant_challenge_points_recharges::Entity::delete_many()
+        .filter(entity::enchant_challenge_points_recharges::Column::CharId.eq(char_id))
+        .exec(&tx)
+        .await?;
+    for &(group_id, option_index, count) in &s.challenge_recharges {
+        entity::enchant_challenge_points_recharges::Entity::insert(
+            entity::enchant_challenge_points_recharges::ActiveModel {
+                char_id: Set(char_id),
+                group_id: Set(group_id),
+                option_index: Set(option_index),
+                count: Set(count),
+            },
+        )
+        .exec(&tx)
+        .await?;
+    }
+
     for pet in &s.pets {
         entity::pets::Entity::insert(entity::pets::ActiveModel {
             item_obj_id: Set(pet.collar_object_id),

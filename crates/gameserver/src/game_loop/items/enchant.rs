@@ -32,6 +32,22 @@
 //! - The two probability lists share an opcode, and the target window sends
 //!   both.
 //!
+//! Challenge points: a destroyed item listed in `EnchantChallengePoints.xml`
+//! earns its group points by its enchant level. They buy recharges of six
+//! options (`ExRequestSetEnchantChallengePoint`). An option armed for the
+//! target's group fires on the next enchant, within its enchant range and
+//! under its chance:
+//! - +2 instead of the supported +1;
+//! - a failure kept, at 0, or one level down.
+//!
+//! The enchant spends the armed recharge whatever the outcome.
+//!
+//! Challenge quirks kept:
+//! - The two chance options only show in the rate lists. The target window
+//!   disarms them, and `calculateSuccess` never reads them.
+//! - `handleFailure` sets `_nowGroup` twice, so the failure preview reports
+//!   the points as the group.
+//!
 //! Essence's anti-autoenchant check is commented out, so there is none here.
 //!
 //! Not here:
@@ -45,11 +61,16 @@
 use commons::network::PacketReader;
 use commons::system_messages::SmParam;
 
+use crate::data::enchant_challenge_data::{
+    ChallengeOption, OPTION_NUM_DOWN_PROB, OPTION_NUM_PROTECT_PROB, OPTION_NUM_RESET_PROB,
+    OPTION_OVER_UP_PROB, OPTION_PROB_INC1, OPTION_PROB_INC2,
+};
 use crate::data::enchant_data::{EnchantScroll, EnchantSupport};
 use crate::data::item_data::kinds::{CrystalType, EtcItemType};
 use crate::data::item_data::template::ItemTemplate;
 use crate::game_loop::character::inventory;
 use crate::model::components::commerce::EnchantRequest;
+use crate::model::components::player::ChallengePoints;
 use crate::model::inventory::Inventory;
 use crate::network::server_packets::{self as sp, enchant_result, sm_ids};
 use crate::world::World;
@@ -228,15 +249,38 @@ pub(crate) fn handle_put_target(world: &mut World, client_id: u32, body: &[u8]) 
     };
     let chance = scroll_chance(world, scroll, target, enchant);
     if chance > 0.0 {
+        // An armed chance option shows here and is disarmed, never reaching
+        // the roll (quirk, see the header).
+        let mut challenge_chance = 0.0;
+        if let Some(group_id) = world
+            .data
+            .enchant_challenge
+            .item(item_id)
+            .map(|i| i.group_id)
+            && let Some((pending_group, pending_option)) = pending_of(world, player)
+            && pending_group == group_id
+            && (pending_option == OPTION_PROB_INC1 || pending_option == OPTION_PROB_INC2)
+            && let Some(option) = world
+                .data
+                .enchant_challenge
+                .option(pending_group, pending_option)
+                .copied()
+            && option.covers(enchant)
+        {
+            challenge_chance = f64::from(option.chance);
+            if let Some(cp) = world.objects.get_component_mut::<ChallengePoints>(&player) {
+                cp.pending = (-1, -1);
+            }
+        }
         let rate = enchant_rate_stat(world, player, target);
         send(
             world,
             client_id,
             sp::ex_changed_enchant_target_item_prob_list(
                 item_oid,
-                ((chance + rate) * 100.0) as i32,
+                ((chance + challenge_chance + rate) * 100.0) as i32,
                 (chance * 100.0) as i32,
-                0,
+                (challenge_chance * 100.0) as i32,
                 (rate * 100.0) as i32,
             ),
         );
@@ -254,6 +298,9 @@ pub(crate) fn handle_cancel(world: &mut World, client_id: u32) {
         enchant_result(enchant_result::ERROR, (0, 0), (0, 0), 0),
     );
     world.objects.remove_component::<EnchantRequest>(&player);
+    if let Some(cp) = world.objects.get_component_mut::<ChallengePoints>(&player) {
+        cp.pending = (-1, -1);
+    }
 }
 
 /// `RequestExTryToPutEnchantSupportItem`: attach a support item; validate it
@@ -625,10 +672,27 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     }
 
+    // The challenge option armed for this item's group, if any.
+    let armed_for = world
+        .data
+        .enchant_challenge
+        .item(item_id)
+        .map(|i| i.group_id)
+        .and_then(|group_id| pending_of(world, player).filter(|p| p.0 == group_id));
+    let armed = armed_for.and_then(|(group_id, option)| {
+        let info = world
+            .data
+            .enchant_challenge
+            .option(group_id, option)
+            .copied()?;
+        Some((option, info))
+    });
+
     // `calculateSuccess`.
     let chance = scroll_chance(world, &scroll, &target_tpl, current);
     if chance == -1.0 {
         err(world);
+        spend_armed_option(world, client_id, player, armed_for);
         inventory::send_inventory_item_list(world, player);
         crate::game_loop::character::player_info::broadcast_user_info(world, player);
         return;
@@ -673,6 +737,7 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
             chance,
             (&scroll, etc),
             support.map(|(s, _)| s),
+            armed,
             &target_tpl,
         );
     } else {
@@ -685,9 +750,11 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
             current,
             etc,
             support_blessed,
+            armed,
             &target_tpl,
         );
     }
+    spend_armed_option(world, client_id, player, armed_for);
 
     // The request persists until the client cancels the window (Java only
     // clears `_isProcessing`).
@@ -725,6 +792,7 @@ fn apply_success(
     chance: f64,
     (scroll, etc): (&EnchantScroll, EtcItemType),
     support: Option<EnchantSupport>,
+    armed: Option<(i32, ChallengeOption)>,
     target_tpl: &ItemTemplate,
 ) {
     let new_level = if etc.is_cursed() {
@@ -738,7 +806,18 @@ fn apply_success(
         match support {
             Some(s) => {
                 let step = roll_enchant_step(world, s.random_chance, s.random_min, s.random_max);
-                (current + step).min(s.max_enchant) + 1
+                let stepped = (current + step).min(s.max_enchant);
+                // `OPTION_OVER_UP_PROB` turns the extra level into two, read
+                // at the stepped level.
+                let extra = match armed {
+                    Some((OPTION_OVER_UP_PROB, option))
+                        if option.covers(stepped) && world.roll(100) < option.chance =>
+                    {
+                        2
+                    }
+                    _ => 1,
+                };
+                stepped + extra
             }
             None => {
                 let step = roll_enchant_step(
@@ -834,10 +913,18 @@ fn apply_failure(
     current: i32,
     etc: EtcItemType,
     support_blessed: bool,
+    armed: Option<(i32, ChallengeOption)>,
     target_tpl: &ItemTemplate,
 ) {
     let item_id = target_tpl.item_id;
-    if etc.is_safe() {
+    // A challenge option fires on a roll under its chance, within its range.
+    let fires = |world: &mut World, wanted: i32| match armed {
+        Some((option_index, option)) if option_index == wanted && option.covers(current) => {
+            world.roll(100) < option.chance
+        }
+        _ => false,
+    };
+    if fires(world, OPTION_NUM_PROTECT_PROB) || etc.is_safe() {
         send_sm_bare_to_client(
             world,
             client_id,
@@ -875,8 +962,16 @@ fn apply_failure(
         unequip_if_worn(world, client_id, player, item_oid);
     }
 
-    if etc.is_blessed() || etc.is_blessed_down() || etc.is_cursed() || support_blessed {
-        let new_level = if etc.is_blessed_down() || etc.is_cursed() {
+    let challenge_blessed = fires(world, OPTION_NUM_RESET_PROB);
+    let challenge_blessed_down = fires(world, OPTION_NUM_DOWN_PROB);
+    if challenge_blessed
+        || challenge_blessed_down
+        || etc.is_blessed()
+        || etc.is_blessed_down()
+        || etc.is_cursed()
+        || support_blessed
+    {
+        let new_level = if etc.is_blessed_down() || challenge_blessed_down || etc.is_cursed() {
             send_sm_bare_to_client(
                 world,
                 client_id,
@@ -902,8 +997,10 @@ fn apply_failure(
         return;
     }
 
-    // The item is destroyed; the crystals are those of its enchant level less
-    // half the base count.
+    // The item earns its group challenge points, then is destroyed; the
+    // crystals are those of its enchant level less half the base count.
+    add_failure_points(world, player, item_id, current);
+    send_challenge_info(world, client_id, player);
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
         inv.remove_by_object_id(item_oid, 1);
     }
@@ -944,6 +1041,340 @@ fn apply_failure(
                 0,
             ),
         );
+    }
+    send_challenge_info(world, client_id, player);
+}
+
+// ---------------------------------------------------------------------------
+// Enchant challenge points (`EnchantChallengePointData`, `ChallengePoint`)
+// ---------------------------------------------------------------------------
+
+/// `getChallengePointsPendingRecharge`, `None` when nothing is armed.
+fn pending_of(world: &World, player: i32) -> Option<(i32, i32)> {
+    world
+        .objects
+        .get_component::<ChallengePoints>(&player)
+        .map(|cp| cp.pending)
+        .filter(|&(group_id, _)| group_id != -1)
+}
+
+/// The end of `RequestEnchantItem`: an option armed for the item's group is
+/// disarmed and one of its recharges spent, whatever the outcome.
+fn spend_armed_option(
+    world: &mut World,
+    client_id: u32,
+    player: i32,
+    armed_for: Option<(i32, i32)>,
+) {
+    let Some((group_id, option)) = armed_for else {
+        return;
+    };
+    if let Some(cp) = world.objects.get_component_mut::<ChallengePoints>(&player) {
+        cp.pending = (-1, -1);
+        cp.add_recharge(group_id, option, -1);
+    }
+    send_challenge_info(world, client_id, player);
+}
+
+/// `EnchantChallengePointData.handleFailure`: a destroyed item earns its group
+/// the points of its enchant level, capped at `maxPoints`.
+///
+/// Java quirk kept: it sets `_nowGroup` twice, the second time to the points,
+/// so the failure preview reports the points as the group and 0 points.
+fn add_failure_points(world: &mut World, player: i32, item_id: i32, enchant: i32) {
+    let Some(info) = world.data.enchant_challenge.item(item_id) else {
+        return;
+    };
+    let group_id = info.group_id;
+    let points = info.points_by_enchant.get(&enchant).copied().unwrap_or(0);
+    let max = world.data.enchant_challenge.max_points;
+    if points <= 0 {
+        return;
+    }
+    if let Some(cp) = world.objects.get_component_mut::<ChallengePoints>(&player) {
+        let held = cp.points.entry(group_id).or_insert(0);
+        *held = (*held + points).min(max);
+        cp.now_group = group_id;
+        cp.now_group = points;
+    }
+}
+
+/// `initializeChallengePoints`: per held group, its points and the six
+/// options' recharges.
+pub(crate) fn challenge_info_rows(cp: &ChallengePoints) -> Vec<(i32, i32, [i32; 6])> {
+    cp.points
+        .iter()
+        .map(|(&group_id, &points)| {
+            (
+                group_id,
+                points,
+                std::array::from_fn(|option| cp.recharges_of(group_id, option as i32)),
+            )
+        })
+        .collect()
+}
+
+/// The `enchant_challenge_points` and `_recharges` rows of a store.
+pub(crate) fn challenge_rows(cp: &ChallengePoints) -> (Vec<(i32, i32)>, Vec<(i32, i32, i32)>) {
+    (
+        cp.points.iter().map(|(&g, &p)| (g, p)).collect(),
+        cp.recharges
+            .iter()
+            .map(|(&(g, o), &count)| (g, o, count))
+            .collect(),
+    )
+}
+
+/// `ExEnchantChallengePointInfo` to the player.
+fn send_challenge_info(world: &World, client_id: u32, player: i32) {
+    let rows = world
+        .objects
+        .get_component::<ChallengePoints>(&player)
+        .map(challenge_info_rows)
+        .unwrap_or_default();
+    send(world, client_id, sp::ex_enchant_challenge_point_info(&rows));
+}
+
+/// `ExRequestSetEnchantChallengePoint`: arm an option for the target's group,
+/// with a recharge already held (`useTicket`) or by buying one with points,
+/// then resend the target's rates.
+///
+/// Java quirk kept: buying at the recharge cap answers nothing but still
+/// sends the rates.
+pub(crate) fn handle_set_challenge_point(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(player) = player_of(world, client_id) else {
+        return;
+    };
+    let mut r = PacketReader::new(body);
+    let (Some(option), Some(use_ticket)) = (r.read_i32(), r.read_u8()) else {
+        return;
+    };
+    let refuse = |world: &World| send(world, client_id, sp::ex_set_enchant_challenge_point(false));
+    let Some(q) = world
+        .objects
+        .get_component::<EnchantRequest>(&player)
+        .copied()
+    else {
+        refuse(world);
+        return;
+    };
+    if q.processing {
+        refuse(world);
+        return;
+    }
+    let Some((item_id, enchant)) = item_facts(world, player, q.item_oid) else {
+        refuse(world);
+        return;
+    };
+    let Some(group_id) = world
+        .data
+        .enchant_challenge
+        .item(item_id)
+        .map(|i| i.group_id)
+    else {
+        refuse(world);
+        return;
+    };
+    let max_charge = world.data.enchant_challenge.max_ticket_charge;
+    let fee = world.data.enchant_challenge.fee(option);
+    let Some(cp) = world.objects.get_component_mut::<ChallengePoints>(&player) else {
+        return;
+    };
+    let recharges = cp.recharges_of(group_id, option);
+    if use_ticket != 0 {
+        if recharges <= 0 {
+            refuse(world);
+            return;
+        }
+        cp.pending = (group_id, option);
+        send(world, client_id, sp::ex_set_enchant_challenge_point(true));
+        send_challenge_info(world, client_id, player);
+    } else if recharges < max_charge {
+        // An index with no fee throws in Java, before any answer.
+        let Some(fee) = fee else {
+            return;
+        };
+        let held = cp.points.get(&group_id).copied().unwrap_or(0);
+        if held < fee {
+            refuse(world);
+            return;
+        }
+        cp.points.insert(group_id, held - fee);
+        cp.add_recharge(group_id, option, 1);
+        cp.pending = (group_id, option);
+        send(world, client_id, sp::ex_set_enchant_challenge_point(true));
+        send_challenge_info(world, client_id, player);
+    }
+
+    let Some((scroll_id, _)) = item_facts(world, player, q.scroll_oid) else {
+        return;
+    };
+    let (Some(scroll), Some(target)) = (
+        world.data.enchant.scroll(scroll_id),
+        world.data.item_data.get(item_id),
+    ) else {
+        return;
+    };
+    let chance = scroll_chance(world, scroll, target, enchant);
+    let challenge_chance = match pending_of(world, player) {
+        Some((pending_group, pending_option))
+            if pending_group == group_id
+                && (pending_option == OPTION_PROB_INC1 || pending_option == OPTION_PROB_INC2) =>
+        {
+            world
+                .data
+                .enchant_challenge
+                .option(pending_group, pending_option)
+                .filter(|o| o.covers(enchant))
+                .map_or(0.0, |o| f64::from(o.chance))
+        }
+        _ => 0.0,
+    };
+    let rate = enchant_rate_stat(world, player, target);
+    send(
+        world,
+        client_id,
+        sp::ex_changed_enchant_target_item_prob_list(
+            q.item_oid,
+            ((chance + challenge_chance + rate) * 100.0) as i32,
+            (chance * 100.0) as i32,
+            (challenge_chance * 100.0) as i32,
+            (rate * 100.0) as i32,
+        ),
+    );
+}
+
+/// `ExRequestResetEnchantChallengePoint`: disarm the option and resend the
+/// target's rates without it.
+pub(crate) fn handle_reset_challenge_point(world: &mut World, client_id: u32) {
+    let Some(player) = player_of(world, client_id) else {
+        return;
+    };
+    if let Some(cp) = world.objects.get_component_mut::<ChallengePoints>(&player) {
+        cp.pending = (-1, -1);
+    }
+    send(world, client_id, sp::ex_reset_enchant_challenge_point(true));
+    let Some(q) = world
+        .objects
+        .get_component::<EnchantRequest>(&player)
+        .copied()
+    else {
+        return;
+    };
+    if q.processing {
+        return;
+    }
+    // Java throws on a missing scroll or target; nothing more is sent.
+    let (Some((scroll_id, _)), Some((item_id, enchant))) = (
+        item_facts(world, player, q.scroll_oid),
+        item_facts(world, player, q.item_oid),
+    ) else {
+        return;
+    };
+    let (Some(scroll), Some(target)) = (
+        world.data.enchant.scroll(scroll_id),
+        world.data.item_data.get(item_id),
+    ) else {
+        return;
+    };
+    let chance = scroll_chance(world, scroll, target, enchant);
+    let rate = enchant_rate_stat(world, player, target);
+    send(
+        world,
+        client_id,
+        sp::ex_changed_enchant_target_item_prob_list(
+            q.item_oid,
+            ((chance + rate) * 100.0) as i32,
+            (chance * 100.0) as i32,
+            0,
+            (rate * 100.0) as i32,
+        ),
+    );
+}
+
+/// `ExRequestEnchantFailRewardInfo` → `ResetEnchantItemFailRewardInfo`: what
+/// the armed enchant would leave on a failure, with the last failure's
+/// challenge report (read once). Nothing without a target in the window.
+///
+/// Java quirk kept: the preview reads the scroll alone, so a challenge option
+/// that would save the item shows as its destruction.
+pub(crate) fn handle_fail_reward_info(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(player) = player_of(world, client_id) else {
+        return;
+    };
+    let Some(asked_oid) = PacketReader::new(body).read_i32() else {
+        return;
+    };
+    if item_facts(world, player, asked_oid).is_none() {
+        return;
+    }
+    let Some(q) = world
+        .objects
+        .get_component::<EnchantRequest>(&player)
+        .copied()
+    else {
+        return;
+    };
+    if q.processing {
+        return;
+    }
+    let (Some((scroll_id, _)), Some((item_id, enchant))) = (
+        item_facts(world, player, q.scroll_oid),
+        item_facts(world, player, q.item_oid),
+    ) else {
+        return;
+    };
+    let (Some(scroll_etc), Some(target)) = (
+        world
+            .data
+            .item_data
+            .get(scroll_id)
+            .filter(|_| world.data.enchant.scroll(scroll_id).is_some())
+            .map(|t| t.etc_item_type),
+        world.data.item_data.get(item_id),
+    ) else {
+        return;
+    };
+    let support_blessed = item_facts(world, player, q.support_oid)
+        .filter(|&(id, _)| world.data.enchant.support(id).is_some())
+        .and_then(|(id, _)| world.data.item_data.get(id))
+        .is_some_and(|t| t.etc_item_type.support_is_blessed());
+    let kept = scroll_etc.is_blessed()
+        || support_blessed
+        || scroll_etc.is_blessed_down()
+        || scroll_etc.is_cursed()
+        || scroll_etc.is_safe();
+    let reward = if kept {
+        Some((item_id, 1))
+    } else if target.crystal_type != CrystalType::None && target.crystal_count > 0 {
+        Some((
+            target.crystal_type.crystal_item_id().unwrap_or(0),
+            (target.crystal_count_at(enchant) - (target.crystal_count + 1) / 2).max(0),
+        ))
+    } else {
+        None
+    };
+    let (group, points) = match world.objects.get_component_mut::<ChallengePoints>(&player) {
+        Some(cp) => (
+            std::mem::take(&mut cp.now_group),
+            std::mem::take(&mut cp.now_point),
+        ),
+        None => (0, 0),
+    };
+    send(
+        world,
+        client_id,
+        sp::reset_enchant_item_fail_reward_info(q.item_oid, group, points, reward),
+    );
+}
+
+/// `ExRequestViewEnchantResult`: the shortcut panel again.
+pub(crate) fn handle_view_result(world: &mut World, client_id: u32) {
+    let Some(player) = player_of(world, client_id) else {
+        return;
+    };
+    if let Some(pkt) = crate::game_loop::client::shortcuts::init_packet(world, player) {
+        send(world, client_id, pkt);
     }
 }
 

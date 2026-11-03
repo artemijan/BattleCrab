@@ -169,6 +169,7 @@ impl PlayerData {
                 self.account_variables,
                 self.collections,
                 self.purge,
+                self.challenge_points,
             ),
         );
         world.index_player(object_id, region);
@@ -643,6 +644,15 @@ impl Player {
             daily_missions: components::player::DailyMissions(
                 c.daily_missions.iter().map(|m| (m.reward_id, *m)).collect(),
             ),
+            challenge_points: components::player::ChallengePoints {
+                points: c.challenge_points.iter().copied().collect(),
+                recharges: c
+                    .challenge_recharges
+                    .iter()
+                    .map(|&(group, option, count)| ((group, option), count))
+                    .collect(),
+                ..Default::default()
+            },
             pet_inventory,
             shortcuts: Shortcuts::from_list(shortcuts),
             macros: Macros::from_list(c.macros.clone()),

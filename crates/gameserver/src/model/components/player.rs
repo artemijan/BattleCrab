@@ -74,6 +74,50 @@ impl PurgeHolder {
 #[derive(Component, Debug, Clone, Default)]
 pub struct PurgePoints(pub std::collections::BTreeMap<i32, PurgeHolder>);
 
+/// Java `ChallengePoint`: the enchant challenge points by group, the option
+/// recharges bought with them, the option armed for the next enchant, and the
+/// last failure's report for `ResetEnchantItemFailRewardInfo`.
+#[derive(Component, Debug, Clone)]
+pub struct ChallengePoints {
+    /// `enchant_challenge_points`: points by group id.
+    pub points: std::collections::BTreeMap<i32, i32>,
+    /// `enchant_challenge_points_recharges`: count by `(group id, option)`.
+    pub recharges: std::collections::BTreeMap<(i32, i32), i32>,
+    /// `_challengePointsPendingRecharge`: `(group id, option)`, `(-1, -1)`
+    /// for none.
+    pub pending: (i32, i32),
+    /// `_nowGroup` / `_nowPoint`, read once each.
+    pub now_group: i32,
+    pub now_point: i32,
+}
+
+impl Default for ChallengePoints {
+    fn default() -> Self {
+        Self {
+            points: Default::default(),
+            recharges: Default::default(),
+            pending: (-1, -1),
+            now_group: 0,
+            now_point: 0,
+        }
+    }
+}
+
+impl ChallengePoints {
+    /// `getChallengePointsRecharges`.
+    pub fn recharges_of(&self, group_id: i32, option: i32) -> i32 {
+        self.recharges
+            .get(&(group_id, option))
+            .copied()
+            .unwrap_or(0)
+    }
+
+    /// `addChallengePointsRecharge`.
+    pub fn add_recharge(&mut self, group_id: i32, option: i32, amount: i32) {
+        *self.recharges.entry((group_id, option)).or_insert(0) += amount;
+    }
+}
+
 /// Java `CollectionRequest`: the collection list was asked for and the window
 /// not yet closed. Nothing reads it but the list request itself.
 #[derive(Component, Debug, Clone, Copy)]

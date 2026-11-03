@@ -268,6 +268,8 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
             // carry every child collection: `store_player` reconciles them, so an
             // items/skills-empty save here would wipe the just-loaded character.
             let b = s.player();
+            let (challenge_points, challenge_recharges) =
+                crate::game_loop::items::enchant::challenge_rows(&b.challenge_points);
             let _ = world.db.send(db::DbCommand::StorePlayer {
                 save: Box::new(db::PlayerSaveData {
                     // Unconditional here, unlike the periodic save: this is the
@@ -288,6 +290,8 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
                     summons: b.summons.0.clone(),
                     daily_missions: b.daily_missions.0.values().copied().collect(),
                     purge: crate::game_loop::character::subjugation::rows_of(&b.purge),
+                    challenge_points,
+                    challenge_recharges,
                     items: b
                         .inventory
                         .to_rows()

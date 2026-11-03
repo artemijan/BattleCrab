@@ -1174,6 +1174,16 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
             enchant::handle_put_target(world, client_id, ex_body)
         }
         exop::REQUEST_EX_CANCEL_ENCHANT_ITEM => enchant::handle_cancel(world, client_id),
+        exop::EX_REQ_ENCHANT_FAIL_REWARD_INFO => {
+            enchant::handle_fail_reward_info(world, client_id, ex_body)
+        }
+        exop::EX_SET_ENCHANT_CHALLENGE_POINT => {
+            enchant::handle_set_challenge_point(world, client_id, ex_body)
+        }
+        exop::EX_RESET_ENCHANT_CHALLENGE_POINT => {
+            enchant::handle_reset_challenge_point(world, client_id)
+        }
+        exop::EX_REQ_VIEW_ENCHANT_RESULT => enchant::handle_view_result(world, client_id),
         exop::REQUEST_EX_TRY_TO_PUT_ENCHANT_SUPPORT_ITEM => {
             enchant::handle_put_support(world, client_id, ex_body)
         }

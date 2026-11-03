@@ -154,6 +154,11 @@ pub struct CharData {
     pub daily_missions: Vec<crate::db::DailyMissionRow>,
     /// `character_purge` rows (Java `restoreSubjugation`).
     pub purge: Vec<crate::db::PurgeRow>,
+    /// `enchant_challenge_points` `(group, points)` and
+    /// `enchant_challenge_points_recharges` `(group, option, count)` rows
+    /// (Java `restoreChallengePoints`).
+    pub challenge_points: Vec<(i32, i32)>,
+    pub challenge_recharges: Vec<(i32, i32, i32)>,
     /// `character_shortcuts` rows (class_index 0).
     pub shortcuts: Vec<crate::model::shortcut::Shortcut>,
     /// `character_macroses` rows, commands already decoded.
