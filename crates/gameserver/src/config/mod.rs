@@ -36,6 +36,7 @@ pub mod resurrect_by_payment;
 pub mod security;
 pub mod sell_buffs;
 pub mod server;
+pub mod vip;
 pub mod world_exchange;
 
 pub use achievement_box::AchievementBoxConfig;
@@ -66,6 +67,7 @@ pub use premium::PremiumConfig;
 pub use relic_system::RelicSystemConfig;
 pub use resurrect_by_payment::ResurrectByPaymentConfig;
 pub use sell_buffs::SellBuffsConfig;
+pub use vip::VipSystemConfig;
 pub use world_exchange::WorldExchangeConfig;
 mod common;
 pub mod grand_boss;
@@ -151,6 +153,8 @@ pub struct CombatConfig {
     pub relic_system: RelicSystemConfig,
     /// `HuntPass.ini` — the Season Pass.
     pub hunt_pass: HuntPassConfig,
+    /// `Custom/VipSystem.ini` — the VIP tiers.
+    pub vip: VipSystemConfig,
     /// `AdenLaboratory.ini` — the Aden laboratory.
     pub aden_laboratory: AdenLaboratoryConfig,
     /// `RandomCraft.ini` — random craft.
@@ -206,6 +210,7 @@ pub struct Config {
     pub resurrect_by_payment: ResurrectByPaymentConfig,
     pub relic_system: RelicSystemConfig,
     pub hunt_pass: HuntPassConfig,
+    pub vip: VipSystemConfig,
     pub aden_laboratory: AdenLaboratoryConfig,
     pub random_craft: RandomCraftConfig,
     pub achievement_box: AchievementBoxConfig,
@@ -304,6 +309,7 @@ impl Config {
         let resurrect_by_payment = ResurrectByPaymentConfig::load_from(root);
         let relic_system = RelicSystemConfig::load_from(root);
         let hunt_pass = HuntPassConfig::load_from(root);
+        let vip = VipSystemConfig::load_from(root);
         let aden_laboratory = AdenLaboratoryConfig::load_from(root);
         let random_craft = RandomCraftConfig::load_from(root);
         let achievement_box = AchievementBoxConfig::load_from(root);
@@ -349,6 +355,7 @@ impl Config {
             resurrect_by_payment,
             relic_system,
             hunt_pass,
+            vip,
             aden_laboratory,
             random_craft,
             achievement_box,
@@ -406,6 +413,7 @@ impl Config {
             resurrect_by_payment: self.resurrect_by_payment.clone(),
             relic_system: self.relic_system.clone(),
             hunt_pass: self.hunt_pass.clone(),
+            vip: self.vip.clone(),
             aden_laboratory: self.aden_laboratory.clone(),
             random_craft: self.random_craft.clone(),
             achievement_box: self.achievement_box.clone(),

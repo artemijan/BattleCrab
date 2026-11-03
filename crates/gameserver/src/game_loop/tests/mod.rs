@@ -236,6 +236,7 @@ mod trigger_skill_tests;
 mod tvt_tests;
 mod two_handed_tests;
 mod user_command_tests;
+mod vip_tests;
 mod visibility_tests;
 mod vitality_tests;
 mod walker_tests;
@@ -962,6 +963,7 @@ async fn character_create_inserts_into_real_schema() {
         pet_extract: Default::default(),
         mission_level: Default::default(),
         hunt_pass: Default::default(),
+        vip: Default::default(),
         daily_missions: Default::default(),
         timed_hunting_zones: Default::default(),
         class_list: Default::default(),

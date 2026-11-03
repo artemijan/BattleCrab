@@ -1977,7 +1977,7 @@ These are the systems EnterWorld or the client UI assume, in order:
          amount.
        - Craft's countdown says midnight for daily and monthly, though the
          reset is at 06:30. Weeks start on Sunday, all UTC.
-       - VIP points are not added: VIP is not ported (it ships off).
+       - VIP points were not added then; E11.4 adds them.
    - Done (E9.7b, 2026-11-03): `RequestPurchaseLimitCraftItem`, the special
      craft purchase.
      - The same gates as the store, then the account limit.
@@ -2855,6 +2855,41 @@ order:
        reset; here the next save writes it. With the pass off, Java's
        claim and premium requests throw, the premium one after taking the
        price; here they do nothing.
+4. VIP (`VipManager`, off in this dist's `Custom/VipSystem.ini`).
+   - Done (E11.4, 2026-11-04): `game_loop/character/vip.rs`.
+     - `VipSystemConfig` and `VipData` (`data/Vip.xml`, tiers 0–10, loaded
+       only with VIP on; the other keys are read only then too, the max
+       tier capped at 10).
+     - Points are the account variable `VipPoints`; the tier, a transient
+       `Vip` component, is the last one the points reach, capped at
+       `MaxVipLevel`. A tier change renews `VipExpiration` 30 days out and
+       gives the tier's bonus skill, level 1, held but never stored.
+     - Enter-world runs the load listener, then the login one: the
+       expiry check (an expired tier loses its depreciated points), the
+       skill, `ExBRNewIconCashBtnWnd` (the gift mark while
+       `Vip_Item_Bought` is unset) and `ReceiveVipInfo`. They run after the
+       enter-world burst; Java's load runs at character select.
+       `ExBrPremiumState` counts a tier above 0, read from the stored
+       points.
+     - Points come from the `VipUp` effect (the six VIP Gain Scrolls) and,
+       with `LShopAffectPoints`, the limit shop and craft: the amount for
+       each ingredient taken, currencies too.
+     - `ExWorldChatCnt` shows 0 below tier 1, and `PcCafeOnlyVip` gates the
+       non-retail PC café points.
+     - The requests: `ExRequestVipInfo` (0xD0:0x110) and
+       `RequestVipLuckGameInfo` (0xD0:0x10D, adena and L-coins cut to
+       shorts).
+     - The daily reset deletes every account's `Vip_Item_Bought` (new
+       `DbCommand::DeleteAccountVarForAll`) and checks the online tiers'
+       expiry.
+     - `set_account_var_int` and `account_var_int` take any number type
+       now.
+     - Java quirks kept: listed at the top of the module (a tier change
+       removes only the skill just below, so a drop keeps the old skill
+       until relog; a drop renews the 30 days; with VIP off, a VIP Gain
+       Scroll does nothing because Java throws first).
+     - Not ported: the prime shop's VIP points (no prime shop) and the VIP
+       attendance packets (E11.6).
 
 ### E12 — Quests and content (open-ended)
 - **Quests:** the remaining ~300 quests on the E9 `NewQuestData` engine.

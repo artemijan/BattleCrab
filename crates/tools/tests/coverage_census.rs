@@ -288,8 +288,9 @@ fn datapack_skill_coverage_census() {
         // 1403 and its siblings) — so counting it as handled no longer
         // overstates anything. It did until 2026-08-06. `ModifyCraftPoints`
         // (E10.3, random craft) took 55 → 54 names, reachable 215 → 203;
-        // `TakeFort` (E10.6c) reachable 203 → 201.
-        ("effect", &gaps.effects, EFFECTS, 54, 2, 201),
+        // `TakeFort` (E10.6c) reachable 203 → 201; `VipUp` (E11.4, the six
+        // VIP Gain Scrolls) 54 → 53 names, reachable 201 → 195.
+        ("effect", &gaps.effects, EFFECTS, 53, 2, 195),
         ("effect-scope", &gaps.effect_scopes, EFFECT_SCOPES, 2, 0, 1),
         ("condition", &gaps.conditions, CONDITIONS, 2, 1, 1),
         ("targetType", &gaps.target_types, TARGET_TYPES, 0, 0, 0),

@@ -1477,6 +1477,10 @@ pub enum SkillEffect {
     ModifyCraftPoints {
         amount: i32,
     },
+    /// `VipUp` — VIP points for a player target (the VIP Gain Scrolls).
+    VipUp {
+        amount: i64,
+    },
     /// `AddHuntingTime` — the time stones: charge a timed hunting zone's
     /// clock from its refill pool.
     AddHuntingTime {

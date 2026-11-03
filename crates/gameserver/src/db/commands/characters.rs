@@ -439,6 +439,15 @@ pub(super) async fn delete_account_vars_with_prefix(db: &DatabaseConnection, pre
     );
 }
 
+pub(super) async fn delete_account_var_for_all(db: &DatabaseConnection, var: String) {
+    warn_err(
+        entity::account_gsdata::Entity::delete_many()
+            .filter(entity::account_gsdata::Column::Var.eq(var))
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn store_collection(
     db: &DatabaseConnection,
     account_name: String,

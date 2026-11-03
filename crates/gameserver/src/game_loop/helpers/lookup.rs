@@ -214,8 +214,14 @@ pub(crate) fn unset_player_var(world: &mut World, object_id: i32, key: &str) {
     }
 }
 
-/// Java `player.getAccountVariables().getInt(key, default)`.
-pub(crate) fn account_var_int(world: &World, object_id: i32, key: &str, default: i32) -> i32 {
+/// Java `player.getAccountVariables().getInt(key, default)`, or `getLong`
+/// with an `i64` default.
+pub(crate) fn account_var_int<T: std::str::FromStr>(
+    world: &World,
+    object_id: i32,
+    key: &str,
+    default: T,
+) -> T {
     world
         .objects
         .get_component::<model::components::player::AccountVariables>(&object_id)
@@ -224,8 +230,14 @@ pub(crate) fn account_var_int(world: &World, object_id: i32, key: &str, default:
         .unwrap_or(default)
 }
 
-/// Java `player.getAccountVariables().set(key, value)`, written through.
-pub(crate) fn set_account_var_int(world: &mut World, object_id: i32, key: &str, value: i32) {
+/// Java `player.getAccountVariables().set(key, value)` for a number,
+/// written through.
+pub(crate) fn set_account_var_int<T: ToString>(
+    world: &mut World,
+    object_id: i32,
+    key: &str,
+    value: T,
+) {
     let Some(account) = world
         .objects
         .get_component::<Player>(&object_id)

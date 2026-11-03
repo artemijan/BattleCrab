@@ -353,7 +353,8 @@ fn close_purchase(world: &mut World, oid: i32) {
 /// - The store and clan shop never load a second production, so the
 ///   per-unit roll over five productions is never reached; the one production
 ///   comes at its chance (always 100) for the whole amount.
-/// - VIP points are not added: the VIP system is not ported (it ships off).
+/// - With `LShopAffectPoints`, VIP points are added per ingredient taken,
+///   currencies too, the amount bought each time; not once per purchase.
 pub(crate) fn handle_buy(world: &mut World, client_id: u32, body: &[u8]) {
     let mut r = PacketReader::new(body);
     let (Some(shop), Some(product_id), Some(amount)) = (r.read_u8(), r.read_i32(), r.read_i32())
@@ -437,19 +438,21 @@ pub(crate) fn handle_buy(world: &mut World, client_id: u32, body: &[u8]) {
         }
         let quantity = product.ingredient_quantities[i];
         let total = quantity * i64::from(amount);
-        if take_currency(world, client_id, oid, id, total) {
-            continue;
-        }
-        let enchant = product.ingredient_enchants[i];
-        if enchant > 0 {
-            for (item_oid, count) in instances_of(world, oid, id, enchant)
-                .into_iter()
-                .take(quantity.max(0) as usize)
-            {
-                inventory::destroy_item_with_message(world, client_id, oid, item_oid, count);
+        if !take_currency(world, client_id, oid, id, total) {
+            let enchant = product.ingredient_enchants[i];
+            if enchant > 0 {
+                for (item_oid, count) in instances_of(world, oid, id, enchant)
+                    .into_iter()
+                    .take(quantity.max(0) as usize)
+                {
+                    inventory::destroy_item_with_message(world, client_id, oid, item_oid, count);
+                }
+            } else {
+                inventory::destroy_item_by_item_id(world, client_id, oid, id, total, true);
             }
-        } else {
-            inventory::destroy_item_by_item_id(world, client_id, oid, id, total, true);
+        }
+        if world.cfg.vip.l_shop_affect {
+            crate::game_loop::character::vip::update_points(world, oid, i64::from(amount));
         }
     }
 
@@ -502,7 +505,9 @@ pub(crate) fn handle_buy(world: &mut World, client_id: u32, body: &[u8]) {
 ///   fee unloaded and unpaid.
 /// - The succession and material items are destroyed only when a succession
 ///   item was named; a material named alone stays.
-/// - VIP points are not added: the VIP system is not ported (it ships off).
+/// - With `LShopAffectPoints`, VIP points are added per ingredient taken,
+///   currencies too, the amount crafted each time; a slot already destroyed
+///   adds none.
 pub(crate) fn handle_craft(world: &mut World, client_id: u32, body: &[u8]) {
     let mut r = PacketReader::new(body);
     let Some(
@@ -681,9 +686,8 @@ pub(crate) fn handle_craft(world: &mut World, client_id: u32, body: &[u8]) {
         let total = product.ingredient_quantities[i] * i64::from(amount);
         let sid = sid_of(slot);
         if take_currency(world, client_id, oid, id, total) {
-            continue;
-        }
-        if slot >= 0 && sid > 0 {
+            // A currency: taken.
+        } else if slot >= 0 && sid > 0 {
             inventory::destroy_item_with_message(world, client_id, oid, sid, total);
             destroyed[slot as usize] = true;
         } else if product.ingredient_enchants[i] > 0 {
@@ -698,6 +702,9 @@ pub(crate) fn handle_craft(world: &mut World, client_id: u32, body: &[u8]) {
             }
         } else {
             inventory::destroy_item_by_item_id(world, client_id, oid, id, total, true);
+        }
+        if world.cfg.vip.l_shop_affect {
+            crate::game_loop::character::vip::update_points(world, oid, i64::from(amount));
         }
     }
     if product.keep_option && succession_sid > 0 {

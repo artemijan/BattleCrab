@@ -687,6 +687,11 @@ pub(crate) fn world_chat_points_left(world: &World, player_oid: i32) -> i32 {
     if p.level < world.cfg.general.world_chat_min_level {
         return 0;
     }
+    // `ExWorldChatCnt`: with VIP on, only a tier above 0 shows points. The
+    // chat itself does not check the tier.
+    if world.cfg.vip.enabled && crate::game_loop::character::vip::tier_of(world, player_oid) <= 0 {
+        return 0;
+    }
     let used = get_used_world_chat(world, player_oid);
     (world.cfg.general.world_chat_points_per_day - used).max(0)
 }

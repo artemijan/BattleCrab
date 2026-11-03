@@ -698,6 +698,11 @@ pub enum DbCommand {
     DeleteAccountVarsWithPrefix {
         prefix: String,
     },
+    /// Every account's `account_gsdata` row named `var` (Java
+    /// `AccountVariables.deleteVipPurchases`).
+    DeleteAccountVarForAll {
+        var: String,
+    },
     /// `REPLACE INTO collections` for one registered item (Java
     /// `storeCollections`, which runs with the character store).
     StoreCollection {

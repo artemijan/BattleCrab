@@ -891,6 +891,11 @@ pub(crate) fn apply_skill_effects(
                 give_item_random(world, target_oid, groups);
             }
             SkillEffect::GiveSp { sp } => give_sp(world, caster_oid, target_oid, *sp),
+            SkillEffect::VipUp { amount } => {
+                if world.objects.get_component::<crate::model::Player>(&target_oid).is_some() {
+                    crate::game_loop::character::vip::update_points(world, target_oid, *amount);
+                }
+            }
             SkillEffect::ModifyCraftPoints { amount } => {
                 crate::game_loop::character::random_craft::add_craft_points(world, target_oid, *amount);
             }

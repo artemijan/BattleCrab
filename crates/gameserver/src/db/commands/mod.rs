@@ -630,6 +630,9 @@ pub(crate) async fn run(
             DbCommand::DeleteAccountVarsWithPrefix { prefix } => {
                 characters::delete_account_vars_with_prefix(&db, prefix).await
             }
+            DbCommand::DeleteAccountVarForAll { var } => {
+                characters::delete_account_var_for_all(&db, var).await
+            }
             DbCommand::StoreCollection {
                 account_name,
                 item_id,

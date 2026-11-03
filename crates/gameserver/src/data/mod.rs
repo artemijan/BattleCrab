@@ -88,6 +88,7 @@ pub mod teleporter_data;
 pub mod timed_hunting_zone_data;
 pub mod transform_data;
 pub mod variation_data;
+pub mod vip_data;
 pub mod xml;
 pub mod zone_data;
 
@@ -273,6 +274,8 @@ pub struct GameData {
     pub mission_level: mission_level::MissionLevelData,
     /// The Season Pass rewards — see [`hunt_pass_data`].
     pub hunt_pass: hunt_pass_data::HuntPassData,
+    /// The VIP tiers — see [`vip_data`].
+    pub vip: vip_data::VipData,
     /// Essence daily missions — see [`daily_mission_data`].
     pub daily_missions: daily_mission_data::DailyMissionData,
     /// Essence time-limited hunting zones — see [`timed_hunting_zone_data`].
@@ -432,6 +435,8 @@ pub struct DataOptions {
     pub aden_lab_enabled: bool,
     /// `EnabledHuntPass`: the Season Pass rewards load only with it.
     pub hunt_pass_enabled: bool,
+    /// `VipEnabled`: the VIP tiers load only with it.
+    pub vip_enabled: bool,
     /// `DropRandomCraftMaterials`: off, the NPC drop lists lose the random
     /// craft materials.
     pub drop_random_craft_materials: bool,
@@ -453,6 +458,8 @@ impl Default for DataOptions {
             aden_lab_enabled: true,
             // Off in the dist, but the fixtures want the rewards.
             hunt_pass_enabled: true,
+            // Off in the dist, but the fixtures want the tiers.
+            vip_enabled: true,
             drop_random_craft_materials: true,
         }
     }
@@ -478,6 +485,7 @@ impl GameData {
             relic_system_enabled,
             aden_lab_enabled,
             hunt_pass_enabled,
+            vip_enabled,
             drop_random_craft_materials,
         } = opts;
         // Buy lists read item reference prices (`CorrectPrices`), so items
@@ -502,6 +510,7 @@ impl GameData {
         let mission_level = mission_level::MissionLevelData::load_from(file_path);
         let hunt_pass =
             hunt_pass_data::HuntPassData::load_from(file_path, hunt_pass_enabled, &item_data);
+        let vip = vip_data::VipData::load_from(file_path, vip_enabled);
         let npc_ai_skills = NpcAiSkillIndex::build(&npc_data, &skill_data);
         // Player templates size their level tables by `ExperienceData.getMaxLevel()`.
         let experience = ExperienceData::load_from_with(file_path, maximum_player_level);
@@ -549,6 +558,7 @@ impl GameData {
             ),
             mission_level,
             hunt_pass,
+            vip,
             timed_hunting_zones: timed_hunting_zone_data::TimedHuntingZoneData::load_from(
                 file_path,
             ),
@@ -658,6 +668,7 @@ impl GameData {
             pet_extract: Default::default(),
             mission_level: Default::default(),
             hunt_pass: Default::default(),
+            vip: Default::default(),
             daily_missions: Default::default(),
             timed_hunting_zones: Default::default(),
             class_list: Default::default(),

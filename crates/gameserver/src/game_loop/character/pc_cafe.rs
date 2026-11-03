@@ -228,6 +228,11 @@ pub(crate) fn give_point(world: &mut World, player_object_id: i32, exp: f64) {
     {
         return;
     }
+    if world.cfg.premium.pc_cafe_only_vip
+        && crate::game_loop::character::vip::tier_of(world, player_object_id) <= 0
+    {
+        return;
+    }
     // Unlike the retail-like path, *this* max check reads the balance.
     if points_of(world, player_object_id) >= world.cfg.premium.pc_cafe_max_points {
         send_to_player(

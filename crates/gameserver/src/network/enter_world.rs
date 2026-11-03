@@ -942,8 +942,8 @@ pub fn ex_pledge_coin_info(count: i64) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `ExBrPremiumState` (0xDD): Java's `hasPremiumStatus() || getVipTier() > 0`;
-/// VIP tiers are not ported, so it is the premium flag alone.
+/// `ExBrPremiumState` (0xDD): `premium` is Java's
+/// `hasPremiumStatus() || getVipTier() > 0`.
 pub fn ex_br_premium_state(object_id: i32, premium: bool) -> Vec<u8> {
     let mut w = ex(0xDD);
     w.write_i32(object_id);

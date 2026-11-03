@@ -95,6 +95,7 @@ pub(crate) fn run_reset(world: &mut World, weekly: bool, monthly: bool) {
         world,
         crate::game_loop::commerce::limit_shop::LCOIN_SHOP_PRODUCT_DAILY_COUNT,
     );
+    crate::game_loop::character::vip::on_daily_reset(world);
     crate::game_loop::combat::death::payment::reset(world);
     crate::game_loop::space::timed_hunting::check_week_swap(world);
     // `OnDailyReset`, fired after the resets: `CharacterBirthday` and Yand

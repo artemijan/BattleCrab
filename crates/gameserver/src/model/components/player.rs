@@ -85,6 +85,14 @@ pub struct RandomCraft {
     pub request_held: bool,
 }
 
+/// Java `Player._vipTier` (`game_loop::character::vip`): set as the
+/// character loads with `VipEnabled`, never stored (the points are an
+/// account variable). Absent reads as tier 0.
+#[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Vip {
+    pub tier: i32,
+}
+
 /// Java `HuntPass` (`game_loop::character::hunt_pass`): the account's Season
 /// Pass as this character holds it. Always attached; only read with
 /// `EnabledHuntPass`.

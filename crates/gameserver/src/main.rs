@@ -110,6 +110,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             relic_system_enabled: config.relic_system.enabled,
             aden_lab_enabled: config.aden_laboratory.enabled,
             hunt_pass_enabled: config.hunt_pass.enabled,
+            vip_enabled: config.vip.enabled,
             drop_random_craft_materials: config.random_craft.drop_materials,
         },
     );

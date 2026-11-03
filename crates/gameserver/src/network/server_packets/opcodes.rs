@@ -573,3 +573,9 @@ pub const EX_ADEN_FORTRESS_SIEGE_HUD_INFO: i16 = 0x253;
 pub const EX_PRISON_USER_DONATION: i16 = 0x32A;
 pub const EX_RELICS_SUMMON_LIST: i16 = 0x3A0;
 pub const EX_RELICS_POINT_INFO: i16 = 0x3A1;
+/// `ExBRNewIconCashBtnWnd` (Java `EX_BR_EXIST_NEW_PRODUCT_ACK`).
+pub const EX_BR_EXIST_NEW_PRODUCT_ACK: i16 = 0x13D;
+/// `ReceiveVipLuckyGameInfo`.
+pub const EX_LUCKY_GAME_INFO: i16 = 0x189;
+/// `ReceiveVipInfo`.
+pub const EX_VIP_INFO: i16 = 0x18C;

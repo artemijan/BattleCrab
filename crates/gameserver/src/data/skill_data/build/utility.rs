@@ -69,6 +69,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             })
             .into_iter()
             .collect(),
+        "VipUp" => vec![skill::effects::SkillEffect::VipUp {
+            amount: param("amount").unwrap_or(0.0) as i64,
+        }],
         "GiveSp" => vec![skill::effects::SkillEffect::GiveSp {
             sp: param("sp").unwrap_or(0.0) as i64,
         }],

@@ -67,6 +67,7 @@ mod teleport;
 mod timed_hunting;
 mod variation;
 mod vehicle;
+mod vip;
 mod warehouse;
 mod world_exchange;
 
@@ -311,6 +312,9 @@ pub use variation::{
 pub use vehicle::{
     get_off_vehicle, get_on_vehicle, move_to_location_in_vehicle, stop_move_in_vehicle,
     vehicle_departure, vehicle_info,
+};
+pub use vip::{
+    VipInfo, ex_br_new_icon_cash_btn_wnd, receive_vip_info, receive_vip_lucky_game_info,
 };
 pub use warehouse::{
     WH_TYPE_CLAN, WH_TYPE_PRIVATE, package_sendable_list, package_to_list, warehouse_deposit_list,

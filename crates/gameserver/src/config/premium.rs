@@ -50,6 +50,9 @@ pub struct PremiumConfig {
     pub pc_cafe_enabled: bool,
     /// `PcCafeOnlyPremium` (**True** here) — only premium accounts earn.
     pub pc_cafe_only_premium: bool,
+    /// `PcCafeOnlyVip` (False here) — only a VIP tier above 0 earns, on the
+    /// non-retail path.
+    pub pc_cafe_only_vip: bool,
     /// `PcCafeRetailLike` (**True** here) — which of the two earning modes is
     /// live. Retail-like pays a flat amount on a timer and *disables* the
     /// exp-proportional path entirely (`givePcCafePoint` returns immediately
@@ -105,6 +108,7 @@ impl Default for PremiumConfig {
             rate_drop_amount_by_id: std::collections::HashMap::new(),
             pc_cafe_enabled: false,
             pc_cafe_only_premium: false,
+            pc_cafe_only_vip: false,
             pc_cafe_retail_like: true,
             // Java's field default is 0 (never assigned); the dist ini's value.
             pc_cafe_reward_time: 300_000,
@@ -156,6 +160,7 @@ impl PremiumConfig {
             ),
             pc_cafe_enabled: p.get_bool("PcCafeEnabled", d.pc_cafe_enabled),
             pc_cafe_only_premium: p.get_bool("PcCafeOnlyPremium", d.pc_cafe_only_premium),
+            pc_cafe_only_vip: p.get_bool("PcCafeOnlyVip", d.pc_cafe_only_vip),
             pc_cafe_retail_like: p.get_bool("PcCafeRetailLike", d.pc_cafe_retail_like),
             pc_cafe_reward_time: p.get_int("PcCafeRewardTime", d.pc_cafe_reward_time),
             // Java: `if (PC_CAFE_MAX_POINTS < 0) PC_CAFE_MAX_POINTS = 0;`
