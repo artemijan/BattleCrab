@@ -86,6 +86,19 @@ pub struct RandomCraftRow {
     pub slots: [(i32, i64, bool, i32); 5],
 }
 
+/// The `achievement_box` row (Java `AchievementBoxHolder`): the slots
+/// owned, the kill points, the slot being opened and when it opens, and four
+/// `(state, type)` ordinal pairs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct AchievementBoxRow {
+    pub box_owned: i32,
+    pub monster_points: i32,
+    pub pvp_points: i32,
+    pub pending_slot: i32,
+    pub open_time: i64,
+    pub slots: [(i32, i32); 4],
+}
+
 /// One `character_spirits` row — Java's `ElementalSpiritDataHolder`, which
 /// is also the live spirit's state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

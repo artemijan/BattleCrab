@@ -299,6 +299,9 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
                     aden_lab: Vec::new(),
                     // Restored at load, as Java's is.
                     random_craft: crate::game_loop::character::random_craft::row(&b.random_craft),
+                    achievement_box: world.cfg.achievement_box.enabled.then(|| {
+                        crate::game_loop::character::achievement_box::row_of(&b.achievement_box)
+                    }),
                     items: b
                         .inventory
                         .to_rows()

@@ -64,11 +64,11 @@ pub(crate) use queries::{item_row_model, warn_err};
 pub use types::command::DbCommand;
 pub use types::event::DbEvent;
 pub use types::rows::{
-    AdenLabRow, BirthdayDay, BirthdayMatch, ClanHallBidRow, ClanHallRow, CursedWeaponRow,
-    CustomMailRow, DailyMissionRow, FreightItemRow, GroundItemRow, HeroRow, MailRow,
-    ManorProcureRow, ManorProductionRow, OlympiadEomRow, OlympiadNobleRow, PetRow, PurgeRow,
-    RandomCraftRow, RelicCollectionRow, RelicRow, ResidenceFunctionRow, SiegeClanRow, SkillBuffRow,
-    SkillReuseRow, SpiritRow, SummonRow, WorldExchangeRow,
+    AchievementBoxRow, AdenLabRow, BirthdayDay, BirthdayMatch, ClanHallBidRow, ClanHallRow,
+    CursedWeaponRow, CustomMailRow, DailyMissionRow, FreightItemRow, GroundItemRow, HeroRow,
+    MailRow, ManorProcureRow, ManorProductionRow, OlympiadEomRow, OlympiadNobleRow, PetRow,
+    PurgeRow, RandomCraftRow, RelicCollectionRow, RelicRow, ResidenceFunctionRow, SiegeClanRow,
+    SkillBuffRow, SkillReuseRow, SpiritRow, SummonRow, WorldExchangeRow,
 };
 pub use types::save::{NewCharacter, NewItem, NewShortcut, PlayerSaveData, PlayerSnapshot};
 pub use types::{CmdTx, CreateResult};

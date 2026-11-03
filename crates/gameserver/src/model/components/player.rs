@@ -85,6 +85,82 @@ pub struct RandomCraft {
     pub request_held: bool,
 }
 
+/// Java `AchievementBoxHolder` (`game_loop::character::achievement_box`),
+/// restored at load with the box on.
+#[derive(Component, Debug, Clone)]
+pub struct AchievementBox {
+    /// `_boxOwned`: the slots unlocked, 1 to 4.
+    pub owned: i32,
+    /// `_monsterPoints` and `_pvpPoints`.
+    pub monster_points: i32,
+    pub pvp_points: i32,
+    /// `_pendingBoxSlotId`: the slot being opened, 0 for none.
+    pub pending_slot: i32,
+    /// `_boxTimeForOpen`: when it opens, epoch ms; 0 for none.
+    pub open_time: i64,
+    /// `_achievementBox`: `(state, type)` by slot. Four once stored; a slot
+    /// unlocked inserts at its index.
+    pub boxes: Vec<(AchievementBoxState, AchievementBoxType)>,
+}
+
+impl Default for AchievementBox {
+    /// A character with no row: one slot, empty.
+    fn default() -> Self {
+        Self {
+            owned: 1,
+            monster_points: 0,
+            pvp_points: 0,
+            pending_slot: 0,
+            open_time: 0,
+            boxes: vec![(AchievementBoxState::Available, AchievementBoxType::Locked)],
+        }
+    }
+}
+
+/// `AchievementBoxStateType`, by ordinal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AchievementBoxState {
+    Locked,
+    Available,
+    Open,
+    UnlockInProgress,
+    ReceiveReward,
+}
+
+impl AchievementBoxState {
+    pub fn from_ordinal(ordinal: i32) -> Option<Self> {
+        Some(match ordinal {
+            0 => Self::Locked,
+            1 => Self::Available,
+            2 => Self::Open,
+            3 => Self::UnlockInProgress,
+            4 => Self::ReceiveReward,
+            _ => return None,
+        })
+    }
+}
+
+/// `AchievementBoxType`, by ordinal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AchievementBoxType {
+    Locked,
+    Box2h,
+    Box6h,
+    Box12h,
+}
+
+impl AchievementBoxType {
+    pub fn from_ordinal(ordinal: i32) -> Option<Self> {
+        Some(match ordinal {
+            0 => Self::Locked,
+            1 => Self::Box2h,
+            2 => Self::Box6h,
+            3 => Self::Box12h,
+            _ => return None,
+        })
+    }
+}
+
 /// `RandomCraftRewardItemHolder`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RandomCraftSlot {

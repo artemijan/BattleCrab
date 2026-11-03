@@ -349,6 +349,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
             .get_component::<crate::model::components::player::RandomCraft>(&object_id)
             .map(crate::game_loop::character::random_craft::row)
             .unwrap_or_else(|| crate::game_loop::character::random_craft::row(&Default::default())),
+        achievement_box: crate::game_loop::character::achievement_box::row(world, object_id),
         items,
         skills,
         skills_by_index,

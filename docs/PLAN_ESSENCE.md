@@ -2491,6 +2491,36 @@ fortress, in that order:
        - The extraction destroys in object id order, where Java's hash map
          has its own.
 4. Achievement box.
+   - Done (E10.4, 2026-11-03): the achievement box, in one batch.
+     - `AchievementBox.ini` loads. With the box on, the `achievement_box`
+       row loads with the character and is stored with every save, and enter
+       world sends `ExSteadyBoxUiInit`.
+     - Points: a solo kill with the vitality rate and a party member's kill
+       share earn a monster point; a legitimate PvP kill a PvP point with
+       `EnabledAchievementPvP`. At the target a 2, 6 or 12 hour box drops
+       into the first free slot.
+     - The window: loading it (finishing a box past its time), opening a
+       box, skipping the wait for L-Coins, taking the reward, and buying
+       slots 2 to 4 (100,000,000 adena, 2,000 and 8,000 L-Coins).
+     - Java quirks kept:
+       - Nothing schedules the opening: a box finishes only when the window
+         loads after its time.
+       - A PvP kill is checked before it counts, so the box comes with the
+         kill after the target, which adds nothing. Points held while every
+         slot is full stay at the target.
+       - Opening marks even an empty slot pending, and restarts a box ready
+         for its reward; one box opens at a time.
+       - Skipping charges the L-Coins the client names, for any owned slot
+         in any state, and leaves another slot's timer running.
+       - A reward is read for any slot of the list, owned or not.
+       - `ExSteadyBoxUiInit` casts the time left to `int` before dividing,
+         so with nothing opening it carries the wrapped epoch.
+       - The PvP season ends on the 1st at 6, keeping the current minutes
+         and seconds (UTC here, as the port's other calendars).
+       - A restored slot 1 that is locked reads as available; an unknown
+         ordinal ends the slots.
+     - Not kept: with the box off and PvP points on, Java throws on every
+       PvP kill; the port adds nothing.
 5. Prison.
 6. Orc fortress.
 

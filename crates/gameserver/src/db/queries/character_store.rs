@@ -692,6 +692,48 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         .exec(&tx)
         .await?;
     }
+    // `AchievementBoxHolder.store` `UPDATE`s the row `storeNew` inserted at
+    // restore; an upsert writes the same.
+    if let Some(r) = &s.achievement_box {
+        use entity::achievement_box::{ActiveModel, Column, Entity};
+        Entity::insert(ActiveModel {
+            char_id: Set(char_id),
+            box_owned: Set(r.box_owned),
+            monster_point: Set(r.monster_points),
+            pvp_point: Set(r.pvp_points),
+            pending_box: Set(r.pending_slot),
+            open_time: Set(r.open_time),
+            box_state_slot_1: Set(r.slots[0].0),
+            boxtype_slot_1: Set(r.slots[0].1),
+            box_state_slot_2: Set(r.slots[1].0),
+            boxtype_slot_2: Set(r.slots[1].1),
+            box_state_slot_3: Set(r.slots[2].0),
+            boxtype_slot_3: Set(r.slots[2].1),
+            box_state_slot_4: Set(r.slots[3].0),
+            boxtype_slot_4: Set(r.slots[3].1),
+        })
+        .on_conflict(
+            OnConflict::column(Column::CharId)
+                .update_columns([
+                    Column::BoxOwned,
+                    Column::MonsterPoint,
+                    Column::PvpPoint,
+                    Column::PendingBox,
+                    Column::OpenTime,
+                    Column::BoxStateSlot1,
+                    Column::BoxtypeSlot1,
+                    Column::BoxStateSlot2,
+                    Column::BoxtypeSlot2,
+                    Column::BoxStateSlot3,
+                    Column::BoxtypeSlot3,
+                    Column::BoxStateSlot4,
+                    Column::BoxtypeSlot4,
+                ])
+                .to_owned(),
+        )
+        .exec(&tx)
+        .await?;
+    }
     // `ElementalSpirit.save` `REPLACE`s each spirit held; the component
     // holds every row, so delete+insert writes the same set.
     if let Some(spirits) = &s.spirits {

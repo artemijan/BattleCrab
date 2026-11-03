@@ -152,6 +152,7 @@ async fn char_data_of(
         let spirits = load_spirits(db, object_id).await;
         let aden_lab = load_aden_lab(db, object_id).await;
         let random_craft = load_random_craft(db, object_id).await;
+        let achievement_box = load_achievement_box(db, object_id).await;
         let shortcuts_by_index = load_shortcuts(db, object_id).await;
         let macros = load_macros(db, object_id).await;
         let friends = load_friends(db, object_id).await;
@@ -213,6 +214,7 @@ async fn char_data_of(
             relic_collections,
             aden_lab,
             random_craft,
+            achievement_box,
             access_level: row.accesslevel.unwrap_or(0),
             noble: row.nobless == 1,
             subclasses,
@@ -474,6 +476,30 @@ async fn load_random_craft(
                 r.item_5_locked != 0,
                 r.item_5_lock_left,
             ),
+        ],
+    })
+}
+
+/// `AchievementBoxHolder.restore`'s row.
+async fn load_achievement_box(
+    db: &DatabaseConnection,
+    char_id: i32,
+) -> Option<crate::db::AchievementBoxRow> {
+    let r = entity::achievement_box::Entity::find_by_id(char_id)
+        .one(db)
+        .await
+        .ok()??;
+    Some(crate::db::AchievementBoxRow {
+        box_owned: r.box_owned,
+        monster_points: r.monster_point,
+        pvp_points: r.pvp_point,
+        pending_slot: r.pending_box,
+        open_time: r.open_time,
+        slots: [
+            (r.box_state_slot_1, r.boxtype_slot_1),
+            (r.box_state_slot_2, r.boxtype_slot_2),
+            (r.box_state_slot_3, r.boxtype_slot_3),
+            (r.box_state_slot_4, r.boxtype_slot_4),
         ],
     })
 }

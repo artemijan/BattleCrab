@@ -349,6 +349,12 @@ pub const EX_CRAFT_RANDOM_REFRESH: u16 = 0x19F;
 pub const EX_CRAFT_RANDOM_MAKE: u16 = 0x1A0;
 pub const EX_CRAFT_SLOT_PROB_LIST: u16 = 0x2B1;
 
+/// The achievement box (`clientpackets/steadybox`).
+pub const EX_STEADY_BOX_LOAD: u16 = 0x1D7;
+pub const EX_STEADY_OPEN_SLOT: u16 = 0x1D8;
+pub const EX_STEADY_OPEN_BOX: u16 = 0x1D9;
+pub const EX_STEADY_GET_REWARD: u16 = 0x1DA;
+
 /// The Essence pet window (`clientpackets/pet`).
 pub const EX_PET_EQUIP_ITEM: u16 = 0x1A8;
 pub const EX_PET_UNEQUIP_ITEM: u16 = 0x1A9;

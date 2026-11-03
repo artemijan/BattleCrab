@@ -17,6 +17,32 @@ use super::max_vitals::{calc_max_cp, calc_max_hp, calc_max_mp, hp_percent_of};
 use super::{DEFAULT_NAME_COLOR, DEFAULT_TITLE_COLOR, Player, PlayerData, SkillReuse};
 use super::{components, shortcut};
 
+/// `AchievementBoxHolder.restore`'s row: slot 1 empty reads as available,
+/// and a slot of an unknown ordinal throws, ending the slots there.
+fn achievement_box_from_row(r: crate::db::AchievementBoxRow) -> components::player::AchievementBox {
+    use components::player::{AchievementBoxState, AchievementBoxType};
+    let boxes = r
+        .slots
+        .iter()
+        .enumerate()
+        .map_while(|(i, &(state, kind))| {
+            let state = if i == 0 && state == 0 { 1 } else { state };
+            Some((
+                AchievementBoxState::from_ordinal(state)?,
+                AchievementBoxType::from_ordinal(kind)?,
+            ))
+        })
+        .collect();
+    components::player::AchievementBox {
+        owned: r.box_owned,
+        monster_points: r.monster_points,
+        pvp_points: r.pvp_points,
+        pending_slot: r.pending_slot,
+        open_time: r.open_time,
+        boxes,
+    }
+}
+
 /// Java `Player.restoreSkills`' skill check, factored out of
 /// [`Player::from_char`] so it can be read (and tested) as the one thing it is.
 ///
@@ -175,6 +201,7 @@ impl PlayerData {
                 self.elemental_spirits,
                 self.aden_lab,
                 self.random_craft,
+                self.achievement_box,
             ),
         );
         world.index_player(object_id, region);
@@ -684,6 +711,9 @@ impl Player {
                     request_held: false,
                 }
             }),
+            achievement_box: c
+                .achievement_box
+                .map_or_else(Default::default, achievement_box_from_row),
             purge: components::player::PurgePoints(
                 c.purge
                     .iter()

@@ -4,6 +4,7 @@
 //! shared [`PropertiesParser`](commons::config::PropertiesParser). Ported
 //! incrementally: each milestone adds the ini files / keys its subsystem needs.
 
+pub mod achievement_box;
 pub mod aden_laboratory;
 pub mod auto_play;
 pub mod auto_potions;
@@ -34,6 +35,7 @@ pub mod sell_buffs;
 pub mod server;
 pub mod world_exchange;
 
+pub use achievement_box::AchievementBoxConfig;
 pub use aden_laboratory::AdenLaboratoryConfig;
 pub use auto_play::AutoPlayConfig;
 pub use auto_potions::AutoPotionsConfig;
@@ -142,6 +144,8 @@ pub struct CombatConfig {
     pub aden_laboratory: AdenLaboratoryConfig,
     /// `RandomCraft.ini` — random craft.
     pub random_craft: RandomCraftConfig,
+    /// `AchievementBox.ini` — the achievement box.
+    pub achievement_box: AchievementBoxConfig,
     /// `FloodProtector.ini` — the per-client packet rate limits, read by the
     /// dispatch gate.
     pub flood_protector: FloodProtectorsConfig,
@@ -187,6 +191,7 @@ pub struct Config {
     pub relic_system: RelicSystemConfig,
     pub aden_laboratory: AdenLaboratoryConfig,
     pub random_craft: RandomCraftConfig,
+    pub achievement_box: AchievementBoxConfig,
     pub flood_protector: FloodProtectorsConfig,
     /// `Network.ini` — the outbound drop policy (Java `ConnectionConfig`).
     pub network: network::NetworkConfig,
@@ -280,6 +285,7 @@ impl Config {
         let relic_system = RelicSystemConfig::load_from(root);
         let aden_laboratory = AdenLaboratoryConfig::load_from(root);
         let random_craft = RandomCraftConfig::load_from(root);
+        let achievement_box = AchievementBoxConfig::load_from(root);
         let flood_protector = FloodProtectorsConfig::load_from(root);
         let network = network::NetworkConfig::load_from(root);
         let security = SecurityConfig::load_from(root);
@@ -320,6 +326,7 @@ impl Config {
             relic_system,
             aden_laboratory,
             random_craft,
+            achievement_box,
             flood_protector,
             network,
             security,
@@ -372,6 +379,7 @@ impl Config {
             relic_system: self.relic_system.clone(),
             aden_laboratory: self.aden_laboratory.clone(),
             random_craft: self.random_craft.clone(),
+            achievement_box: self.achievement_box.clone(),
             flood_protector: self.flood_protector.clone(),
             chat_filter: self.chat_filter.clone(),
             bot_report: self.bot_report.clone(),

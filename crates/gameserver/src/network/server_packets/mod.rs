@@ -10,6 +10,7 @@
 
 pub mod opcodes;
 
+mod achievement_box;
 mod aden_lab;
 mod char_info;
 mod chat;
@@ -64,6 +65,7 @@ mod vehicle;
 mod warehouse;
 mod world_exchange;
 
+pub use achievement_box::{ex_steady_all_box_update, ex_steady_box_reward, ex_steady_box_ui_init};
 pub use aden_lab::{
     ex_aden_lab_boss_info, ex_aden_lab_boss_list, ex_aden_lab_boss_unlock, ex_aden_lab_normal_play,
     ex_aden_lab_normal_slot, ex_aden_lab_special_fix, ex_aden_lab_special_play,

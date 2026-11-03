@@ -247,6 +247,7 @@ fn bench_char(object_id: i32, name: &str) -> CharData {
         relic_collections: vec![],
         aden_lab: vec![],
         random_craft: None,
+        achievement_box: None,
         access_level: 0,
         noble: false,
         subclasses: Vec::new(),

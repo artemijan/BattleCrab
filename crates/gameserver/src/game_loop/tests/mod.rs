@@ -53,6 +53,7 @@ use std::time::Duration;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 mod abnormal_tests;
+mod achievement_box_tests;
 mod aden_lab_tests;
 mod admin_tests;
 mod affect_tests;
@@ -824,6 +825,7 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         relic_collections: vec![],
         aden_lab: vec![],
         random_craft: None,
+        achievement_box: None,
         access_level: 0,
         noble: false,
         subclasses: Vec::new(),

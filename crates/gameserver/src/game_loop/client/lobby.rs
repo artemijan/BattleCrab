@@ -716,6 +716,16 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
             rc.sayha_roll,
         ));
     }
+    // Then, past the hunt pass, `ExSteadyBoxUiInit`.
+    if world.cfg.achievement_box.enabled {
+        session.send(
+            crate::game_loop::character::achievement_box::ui_init_packet(
+                world,
+                &bundle.achievement_box,
+                commons::util::now_millis(),
+            ),
+        );
+    }
     // The character's saved key layout rides the enter-world burst, like Java's
     // `ExUISetting` there (it reads the same player variable).
     let key_mapping = crate::game_loop::client::settings::decode_key_mapping(

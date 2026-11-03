@@ -101,6 +101,7 @@ fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
         spirits: None,
         aden_lab: vec![],
         random_craft: c.random_craft.unwrap_or_default(),
+        achievement_box: c.achievement_box,
         shortcuts: c.shortcuts.clone(),
         macros: c.macros.clone(),
         quests: c.quests.clone(),
@@ -1333,6 +1334,16 @@ async fn pets_persist() {
         ],
     };
     save.random_craft = craft;
+    // And the achievement box's.
+    let boxes = db::AchievementBoxRow {
+        box_owned: 2,
+        monster_points: 412,
+        pvp_points: 3,
+        pending_slot: 2,
+        open_time: 1_800_000_000_000,
+        slots: [(4, 1), (3, 3), (0, 0), (0, 0)],
+    };
+    save.achievement_box = Some(boxes);
     cmd_tx
         .send(DbCommand::StorePlayer {
             save: Box::new(save),
@@ -1355,6 +1366,7 @@ async fn pets_persist() {
             assert_eq!(c.spirits, vec![spirit]);
             assert_eq!(c.aden_lab, vec![lab.clone()]);
             assert_eq!(c.random_craft, Some(craft));
+            assert_eq!(c.achievement_box, Some(boxes));
             assert_eq!(c.pets.len(), 1, "the pet row came back");
             let p = &c.pets[0];
             assert_eq!(

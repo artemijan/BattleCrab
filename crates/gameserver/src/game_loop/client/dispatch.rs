@@ -827,6 +827,25 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
                 world, client_id, ex_body,
             );
         }
+        // The achievement box (IN_GAME).
+        exop::EX_STEADY_BOX_LOAD => {
+            crate::game_loop::character::achievement_box::handle_load(world, client_id, ex_body);
+        }
+        exop::EX_STEADY_OPEN_SLOT => {
+            crate::game_loop::character::achievement_box::handle_open_slot(
+                world, client_id, ex_body,
+            );
+        }
+        exop::EX_STEADY_OPEN_BOX => {
+            crate::game_loop::character::achievement_box::handle_open_box(
+                world, client_id, ex_body,
+            );
+        }
+        exop::EX_STEADY_GET_REWARD => {
+            crate::game_loop::character::achievement_box::handle_get_reward(
+                world, client_id, ex_body,
+            );
+        }
         // Random craft (IN_GAME).
         exop::EX_CRAFT_EXTRACT => {
             crate::game_loop::character::random_craft::handle_extract(world, client_id, ex_body);

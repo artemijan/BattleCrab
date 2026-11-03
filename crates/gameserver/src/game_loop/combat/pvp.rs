@@ -721,6 +721,9 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
     // applied right after the counter moves so a player crossing a threshold
     // is renamed on the spot.
     update_pvp_title_and_color(world, killer_oid, false);
+    if legitimate {
+        crate::game_loop::character::achievement_box::add_pvp_points(world, killer_oid, 1);
+    }
 
     // `broadcastUserInfo(UserInfoType.SOCIAL)` — the name/title colour and the
     // karma flag other clients draw come from here.

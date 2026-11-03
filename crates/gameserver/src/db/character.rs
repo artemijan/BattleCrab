@@ -128,6 +128,8 @@ pub struct CharData {
     /// The `character_random_craft` row, if any (Java
     /// `PlayerRandomCraft.restore`).
     pub random_craft: Option<crate::db::RandomCraftRow>,
+    /// The `achievement_box` row, if any (Java `AchievementBoxHolder.restore`).
+    pub achievement_box: Option<crate::db::AchievementBoxRow>,
     pub access_level: i32,
     pub noble: bool,
     /// `character_subclasses` rows for this character (class index 1..N).

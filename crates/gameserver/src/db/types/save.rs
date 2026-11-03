@@ -253,4 +253,7 @@ pub struct PlayerSaveData {
     pub aden_lab: Vec<crate::db::AdenLabRow>,
     /// The `character_random_craft` row, written over any held.
     pub random_craft: crate::db::RandomCraftRow,
+    /// The `achievement_box` row, written over any held; `None` with the box
+    /// off, which leaves it alone.
+    pub achievement_box: Option<crate::db::AchievementBoxRow>,
 }
