@@ -336,6 +336,27 @@ pub struct CursedWeaponRow {
     pub end_time: i64,
 }
 
+/// One `relics` row (Java `PlayerRelicData`): an account's relic, keyed by
+/// id and index. `count` is the copies beyond the first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RelicRow {
+    pub relic_id: i32,
+    pub level: i32,
+    pub count: i32,
+    pub index: i32,
+    pub summon_time: i64,
+}
+
+/// One `relic_collections` row (Java `PlayerRelicCollectionData`): a relic
+/// registered in a collection's slot `index`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RelicCollectionRow {
+    pub collection_id: i32,
+    pub relic_id: i32,
+    pub level: i32,
+    pub index: i32,
+}
+
 /// One `world_exchange_items` row (Java `WorldExchangeManager`'s
 /// `REPLACE INTO`).
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -746,6 +746,20 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_BR_VERSION => {
             crate::game_loop::commerce::world_exchange::handle_br_version(world, client_id);
         }
+        // The relic window (IN_GAME). Closing it does nothing in Java.
+        exop::EX_RELICS_OPEN_UI => {
+            crate::game_loop::character::relics::handle_open_ui(world, client_id);
+        }
+        exop::EX_RELICS_CLOSE_UI => {}
+        exop::EX_RELICS_ACTIVE => {
+            crate::game_loop::character::relics::handle_active(world, client_id, ex_body);
+        }
+        exop::EX_RELICS_SUMMON_LIST => {
+            crate::game_loop::character::relics::handle_summon_list(world, client_id);
+        }
+        exop::EX_RELICS_PROB_LIST => {
+            crate::game_loop::character::relics::handle_prob_list(world, client_id, ex_body);
+        }
         // The world exchange window (IN_GAME).
         exop::EX_WORLD_EXCHANGE_ITEM_LIST => {
             crate::game_loop::commerce::world_exchange::handle_item_list(world, client_id, ex_body);

@@ -38,6 +38,15 @@ pub struct PlayerCollections {
     pub favorites: Vec<i32>,
 }
 
+/// Java `Player._relics` and `_relicCollections`, account-scoped like the
+/// collections (`game_loop::character::relics`). The relics keep the
+/// restore's id order, then acquisition order.
+#[derive(Component, Debug, Clone, Default)]
+pub struct PlayerRelics {
+    pub relics: Vec<crate::db::RelicRow>,
+    pub collections: Vec<crate::db::RelicCollectionRow>,
+}
+
 /// `PlayerPurgeHolder`: one purge category's points toward the next key, the
 /// keys held, and the keys the category can still give.
 ///

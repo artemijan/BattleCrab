@@ -66,8 +66,9 @@ pub use types::event::DbEvent;
 pub use types::rows::{
     BirthdayDay, BirthdayMatch, ClanHallBidRow, ClanHallRow, CursedWeaponRow, CustomMailRow,
     DailyMissionRow, FreightItemRow, GroundItemRow, HeroRow, MailRow, ManorProcureRow,
-    ManorProductionRow, OlympiadEomRow, OlympiadNobleRow, PetRow, PurgeRow, ResidenceFunctionRow,
-    SiegeClanRow, SkillBuffRow, SkillReuseRow, SpiritRow, SummonRow, WorldExchangeRow,
+    ManorProductionRow, OlympiadEomRow, OlympiadNobleRow, PetRow, PurgeRow, RelicCollectionRow,
+    RelicRow, ResidenceFunctionRow, SiegeClanRow, SkillBuffRow, SkillReuseRow, SpiritRow,
+    SummonRow, WorldExchangeRow,
 };
 pub use types::save::{NewCharacter, NewItem, NewShortcut, PlayerSaveData, PlayerSnapshot};
 pub use types::{CmdTx, CreateResult};

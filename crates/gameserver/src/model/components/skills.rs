@@ -40,7 +40,9 @@ pub struct ClanSkills(pub HashMap<i32, i32>);
 /// Skills granted by currently-equipped items with `addSkill(skill, false)`
 /// (skill_id → level): the active skills of their **augment options**
 /// (`Options.apply`) and the passives of their **soul crystal options**
-/// (`Item.applySpecialAbilities`, [`crate::game_loop::items::ensoul`]).
+/// (`Item.applySpecialAbilities`, [`crate::game_loop::items::ensoul`]), and
+/// the relic family skills (`Player.giveRelicSkill`,
+/// [`crate::game_loop::character::relics`]).
 ///
 /// **Transient**, for the same reason [`ClanSkills`] is: Java's `store = false`
 /// never reaches `character_skills`, and this port persists the whole

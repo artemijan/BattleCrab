@@ -57,6 +57,52 @@ pub(super) async fn load_collections(
         .collect()
 }
 
+/// The account's `relics` rows, by relic id (Java `restoreRelics`).
+pub(super) async fn load_relics(
+    db: &DatabaseConnection,
+    account: &str,
+) -> Vec<crate::db::RelicRow> {
+    use models::sea_orm::{ColumnTrait, QueryFilter};
+    entity::relics::Entity::find()
+        .filter(entity::relics::Column::AccountName.eq(account))
+        .order_by_asc(entity::relics::Column::RelicId)
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|row| crate::db::RelicRow {
+            relic_id: row.relic_id,
+            level: row.relic_level,
+            count: row.relic_count,
+            index: row.relic_index,
+            summon_time: row.relic_summon_time,
+        })
+        .collect()
+}
+
+/// The account's `relic_collections` rows, by collection id (Java
+/// `restoreRelicCollections`).
+pub(super) async fn load_relic_collections(
+    db: &DatabaseConnection,
+    account: &str,
+) -> Vec<crate::db::RelicCollectionRow> {
+    use models::sea_orm::{ColumnTrait, QueryFilter};
+    entity::relic_collections::Entity::find()
+        .filter(entity::relic_collections::Column::AccountName.eq(account))
+        .order_by_asc(entity::relic_collections::Column::RelicCollectionId)
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|row| crate::db::RelicCollectionRow {
+            collection_id: row.relic_collection_id,
+            relic_id: row.relic_id,
+            level: row.relic_level,
+            index: row.index,
+        })
+        .collect()
+}
+
 /// The account's `collection_favorites` ids (Java `restoreCollectionFavorites`).
 pub(super) async fn load_collection_favorites(db: &DatabaseConnection, account: &str) -> Vec<i32> {
     use models::sea_orm::{ColumnTrait, QueryFilter};

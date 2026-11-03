@@ -168,6 +168,7 @@ impl PlayerData {
                 self.daily_missions,
                 self.account_variables,
                 self.collections,
+                self.relics,
                 self.purge,
                 self.challenge_points,
                 self.henna_potentials,
@@ -639,6 +640,22 @@ impl Player {
                     )
                     .collect(),
                 favorites: c.collection_favorites.clone(),
+            },
+            // `restoreRelics` and `restoreRelicCollections` drop the rows of a
+            // relic or a collection no longer in the data.
+            relics: components::player::PlayerRelics {
+                relics: c
+                    .relics
+                    .iter()
+                    .filter(|r| data.relics.get(r.relic_id).is_some())
+                    .copied()
+                    .collect(),
+                collections: c
+                    .relic_collections
+                    .iter()
+                    .filter(|r| data.relics.collection(r.collection_id).is_some())
+                    .copied()
+                    .collect(),
             },
             purge: components::player::PurgePoints(
                 c.purge

@@ -186,6 +186,7 @@ mod raid_curse_tests;
 mod ranged_tests;
 mod reduce_current_hp_tests;
 mod reflect_tests;
+mod relic_tests;
 mod resist_tests;
 mod resurrect_by_payment_tests;
 mod resurrection_tests;
@@ -817,6 +818,8 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         account_vars: vec![],
         collections: vec![],
         collection_favorites: vec![],
+        relics: vec![],
+        relic_collections: vec![],
         access_level: 0,
         noble: false,
         subclasses: Vec::new(),
@@ -976,6 +979,7 @@ async fn character_create_inserts_into_real_schema() {
         ),
         new_quests: Default::default(),
         collections: Default::default(),
+        relics: Default::default(),
         subjugation: Default::default(),
         enchant_challenge: Default::default(),
         henna_potential: Default::default(),

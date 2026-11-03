@@ -869,6 +869,13 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         &bundle.purge,
         bundle.variables.get_int(PURGE_LAST_CATEGORY, 1),
     ));
+    if world.cfg.relic_system.enabled {
+        session.send(server_packets::ex_relics_list(&bundle.relics.relics));
+        session.send(crate::game_loop::character::relics::collection_info_packet(
+            world,
+            &bundle.relics,
+        ));
+    }
     session.send(ew::item_deletion_info());
     session.send(ew::abnormal_status_update(
         &crate::model::components::skills::Buffs::default(),
@@ -955,6 +962,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // G15.5 skill half this sits next to.
     crate::game_loop::stats::options::apply_equipped_item_options(world, object_id);
     crate::game_loop::character::collections::apply_bonuses(world, object_id);
+    crate::game_loop::character::relics::on_enter_world(world, object_id);
     // `applyItemSkills`' soul crystal half; its stats land with the passive
     // pump below.
     crate::game_loop::items::ensoul::apply_equipped(world, object_id);

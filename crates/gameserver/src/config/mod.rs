@@ -25,6 +25,7 @@ pub mod npc;
 pub mod offline_trade;
 pub mod premium;
 pub mod rates;
+pub mod relic_system;
 pub mod resurrect_by_payment;
 pub mod security;
 pub mod sell_buffs;
@@ -52,6 +53,7 @@ pub use ipconfig::IpConfig;
 pub use npc::NpcConfig;
 pub use offline_trade::OfflineTradeConfig;
 pub use premium::PremiumConfig;
+pub use relic_system::RelicSystemConfig;
 pub use resurrect_by_payment::ResurrectByPaymentConfig;
 pub use sell_buffs::SellBuffsConfig;
 pub use world_exchange::WorldExchangeConfig;
@@ -130,6 +132,8 @@ pub struct CombatConfig {
     pub world_exchange: WorldExchangeConfig,
     /// `Player.ini`'s die recovery by payment block.
     pub resurrect_by_payment: ResurrectByPaymentConfig,
+    /// `RelicSystem.ini` — the relic window.
+    pub relic_system: RelicSystemConfig,
     /// `FloodProtector.ini` — the per-client packet rate limits, read by the
     /// dispatch gate.
     pub flood_protector: FloodProtectorsConfig,
@@ -172,6 +176,7 @@ pub struct Config {
     pub auto_play: AutoPlayConfig,
     pub world_exchange: WorldExchangeConfig,
     pub resurrect_by_payment: ResurrectByPaymentConfig,
+    pub relic_system: RelicSystemConfig,
     pub flood_protector: FloodProtectorsConfig,
     /// `Network.ini` — the outbound drop policy (Java `ConnectionConfig`).
     pub network: network::NetworkConfig,
@@ -262,6 +267,7 @@ impl Config {
         let auto_play = AutoPlayConfig::load_from(root);
         let world_exchange = WorldExchangeConfig::load_from(root);
         let resurrect_by_payment = ResurrectByPaymentConfig::load_from(root);
+        let relic_system = RelicSystemConfig::load_from(root);
         let flood_protector = FloodProtectorsConfig::load_from(root);
         let network = network::NetworkConfig::load_from(root);
         let security = SecurityConfig::load_from(root);
@@ -299,6 +305,7 @@ impl Config {
             auto_play,
             world_exchange,
             resurrect_by_payment,
+            relic_system,
             flood_protector,
             network,
             security,
@@ -348,6 +355,7 @@ impl Config {
             auto_play: self.auto_play.clone(),
             world_exchange: self.world_exchange.clone(),
             resurrect_by_payment: self.resurrect_by_payment.clone(),
+            relic_system: self.relic_system.clone(),
             flood_protector: self.flood_protector.clone(),
             chat_filter: self.chat_filter.clone(),
             bot_report: self.bot_report.clone(),

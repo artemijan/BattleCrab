@@ -1,0 +1,146 @@
+//! The relic window's packets (`serverpackets/relics`). The flow lives in
+//! `game_loop/character/relics.rs`.
+
+use super::{ex, opcodes};
+use crate::db::{RelicCollectionRow, RelicRow};
+
+/// The grade slots `ExRelicsExchangeList` and `ExRelicsPointInfo` list
+/// (`RelicGrade.values()`), and the 165 points of a full one.
+const GRADES: i32 = 9;
+pub const RELIC_EXCHANGE_MAX_POINTS: i32 = 165;
+
+/// Summoned relics would be set to index 300 and up until confirmed.
+pub const UNCONFIRMED_INDEX: i32 = 300;
+
+/// `ExRelicsActiveInfo`.
+pub fn ex_relics_active_info(relic_id: i32, relic_level: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_RELICS_ACTIVE_INFO);
+    w.write_i32(relic_id);
+    w.write_i32(relic_level);
+    w.into_bytes()
+}
+
+/// `ExRelicsList`: the confirmed relics, between the guessed id bounds 1 and
+/// 140.
+pub fn ex_relics_list(relics: &[RelicRow]) -> Vec<u8> {
+    let confirmed: Vec<&RelicRow> = relics
+        .iter()
+        .filter(|r| r.index < UNCONFIRMED_INDEX)
+        .collect();
+    let mut w = ex(opcodes::EX_RELICS_LIST);
+    w.write_i32(1);
+    w.write_i32(140);
+    w.write_i32(confirmed.len() as i32);
+    for r in confirmed {
+        w.write_i32(r.relic_id);
+        w.write_i32(r.level);
+        w.write_i32(r.count);
+    }
+    w.into_bytes()
+}
+
+/// `ExRelicsCollectionInfo`: each collection with a registered relic, in the
+/// order of its first registration, with whether `complete_count(id)` is
+/// reached and its relics. Page 1 of 82.
+pub fn ex_relics_collection_info(
+    collections: &[RelicCollectionRow],
+    complete_count: impl Fn(i32) -> i32,
+) -> Vec<u8> {
+    let mut ids: Vec<i32> = Vec::new();
+    for c in collections {
+        if !ids.contains(&c.collection_id) {
+            ids.push(c.collection_id);
+        }
+    }
+    let mut w = ex(opcodes::EX_RELICS_COLLECTION_INFO);
+    w.write_i32(1);
+    w.write_i32(82);
+    w.write_i32(ids.len() as i32);
+    for id in ids {
+        w.write_i32(id);
+        let entries: Vec<&RelicCollectionRow> = collections
+            .iter()
+            .filter(|c| c.collection_id == id)
+            .collect();
+        w.write_u8(u8::from(entries.len() as i32 == complete_count(id)));
+        w.write_i32(entries.len() as i32);
+        for c in entries {
+            w.write_i32(c.relic_id);
+            w.write_i32(c.level);
+        }
+    }
+    w.into_bytes()
+}
+
+/// `ExRelicsExchangeList`: each grade slot's points out of 165. `points`
+/// reads `RELIC_EXCHANGE_REMAIN_<grade>`.
+pub fn ex_relics_exchange_list(points: impl Fn(i32) -> i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_RELICS_EXCHANGE_LIST);
+    w.write_i32(GRADES);
+    for grade in 0..GRADES {
+        w.write_i32(grade);
+        w.write_i32(0); // nRelicsID
+        w.write_i32(points(grade));
+        w.write_i32(RELIC_EXCHANGE_MAX_POINTS);
+        w.write_i32(0); // nEndTime
+    }
+    w.into_bytes()
+}
+
+/// `ExRelicsPointInfo`: each grade slot's points, the points one compound
+/// adds (`165 / limit`) and `RelicGuaranteedCompoundLimit`. `None` for a
+/// limit of 0, which throws in Java's writer.
+pub fn ex_relics_point_info(points: impl Fn(i32) -> i32, limit: i32) -> Option<Vec<u8>> {
+    let per_attempt = RELIC_EXCHANGE_MAX_POINTS.checked_div(limit)?;
+    let mut w = ex(opcodes::EX_RELICS_POINT_INFO);
+    w.write_i32(GRADES);
+    for grade in 0..GRADES {
+        w.write_i32(grade);
+        w.write_i32(points(grade));
+        w.write_i32(per_attempt);
+        w.write_i32(limit);
+    }
+    Some(w.into_bytes())
+}
+
+/// `ExRelicsExchange`.
+pub fn ex_relics_exchange(
+    index: i32,
+    success: bool,
+    remain: i32,
+    max: i32,
+    relic_id: i32,
+) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_RELICS_EXCHANGE);
+    w.write_i32(index);
+    w.write_u8(u8::from(success));
+    w.write_i32(remain);
+    w.write_i32(max);
+    w.write_i32(relic_id);
+    w.into_bytes()
+}
+
+/// `ExRelicsSummonList`: the active summon categories, with no remaining
+/// time.
+pub fn ex_relics_summon_list(category_ids: &[i32]) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_RELICS_SUMMON_LIST);
+    w.write_i32(category_ids.len() as i32);
+    for &id in category_ids {
+        w.write_i32(id);
+        w.write_i32(0);
+    }
+    w.into_bytes()
+}
+
+/// `RelicsProbList`: `(relic id, chance)` in order.
+pub fn relics_prob_list(kind: i32, value: i32, relics: &[(i32, i64)]) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_RELICS_PROB_LIST);
+    w.write_i32(kind);
+    w.write_i32(value);
+    w.write_i32(relics.len() as i32);
+    for &(id, chance) in relics {
+        w.write_i32(id);
+        w.write_i64(chance);
+    }
+    w.into_bytes()
+}

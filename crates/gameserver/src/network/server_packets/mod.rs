@@ -46,6 +46,7 @@ mod private_store;
 mod quest;
 mod quest_ui;
 mod recipe;
+mod relics;
 mod residence;
 mod shortcut;
 mod siege;
@@ -225,6 +226,11 @@ pub use quest_ui::{
 pub use recipe::{
     recipe_book_item_list, recipe_item_make_info, recipe_shop_item_info, recipe_shop_manage_list,
     recipe_shop_msg, recipe_shop_sell_list,
+};
+pub use relics::{
+    RELIC_EXCHANGE_MAX_POINTS, UNCONFIRMED_INDEX, ex_relics_active_info, ex_relics_collection_info,
+    ex_relics_exchange, ex_relics_exchange_list, ex_relics_list, ex_relics_point_info,
+    ex_relics_summon_list, relics_prob_list,
 };
 pub use residence::{ex_show_castle_info, ex_show_fortress_info};
 pub use shortcut::{

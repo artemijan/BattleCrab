@@ -19,6 +19,7 @@ pub(crate) mod mission_level;
 pub(crate) mod pc_cafe;
 pub(crate) mod player_info;
 pub(in crate::game_loop) mod reco;
+pub(crate) mod relics;
 pub(in crate::game_loop) mod sit_stand;
 pub(crate) mod subclass;
 pub(crate) mod subjugation;

@@ -2329,7 +2329,44 @@ Each one replaces its E4 stub.
 
 ### E10 — Optional systems that ship on (5–6 weeks)
 Relics, Aden laboratory, random craft, achievement box, prison and orc
-fortress.
+fortress, in that order:
+1. Relics (dolls): account-scoped relics and relic collections, their
+   skills, options and combat power. In three batches: (a) the data, the
+   storage, the login and the window's read-only half; (b) summoning, by
+   category and by coupon; (c) compounding, upgrading and the exchange.
+   - Done (E10.1a, 2026-11-03): the relics at login and the window.
+     - `RelicSystem.ini` loads. `RelicData.xml` and
+       `RelicCollectionData.xml` load only with `RelicSystemEnabled`.
+     - The account's `relics` and `relic_collections` rows load with the
+       character; rows of a relic or collection no longer in the data are
+       dropped.
+     - At login each relic family gives its best member's skill, unstored.
+       Every complete collection applies its option. The relic and relic
+       collection combat power go into `ExItemScore`.
+     - `EnterWorld` sends `ExRelicsList` and `ExRelicsCollectionInfo` with
+       the system on.
+     - The window: opening it (the active relic, the list, the compound
+       points), the active relic, the summon list and the summon and
+       compound chances.
+     - Java quirks kept:
+       - The login gives each family's skill relic by relic, at the level of
+         the family's last relic by id.
+       - The active relic stores its first skill at its level plus one,
+         whatever the family's best is, and sends no skill list.
+       - Nothing ever sets a relic's index to 300, so no relic is ever
+         unconfirmed.
+       - Collection 74 is in the file three times; the last one stays.
+       - A compound-chance grade with no relic (NONE, MAX) sends nothing.
+     - Not kept:
+       - Java's class switch drops every relic skill until the next login;
+         the port's keeps them, as it keeps the other unstored skills.
+       - The relics of a grade come in id order where Java's hash set has
+         none, and the active summon categories in file order.
+2. Aden laboratory.
+3. Random craft.
+4. Achievement box.
+5. Prison.
+6. Orc fortress.
 
 ### E11 — Optional systems that ship off (5–6 weeks)
 Ranking, damage meter, hunt pass, VIP, magic lamp, training camp, attendance,

@@ -4,8 +4,9 @@
 //!
 //! Java moves its counters as each item goes on or off and as an enchant
 //! changes under a worn item; the port recomputes on every stat refold and
-//! moves the counters by what changed since the last one. Bless, relic and
-//! Aden Lab counters are not ported and stay 0.
+//! moves the counters by what changed since the last one. The relic counters
+//! are set whole by `relics`. Bless and Aden Lab counters are not ported and
+//! stay 0.
 
 use crate::model::components::stats::{CombatPower, CombatPowerBucket};
 use crate::model::inventory::{Inventory, ItemInstance};
@@ -153,7 +154,7 @@ pub(crate) fn total(world: &World, oid: i32) -> i32 {
 
 /// `Player.sendCombatPower` — one `ExItemScore` a second after the first
 /// change; changes meanwhile ride along.
-fn send(world: &mut World, oid: i32) {
+pub(crate) fn send(world: &mut World, oid: i32) {
     let Some(cp) = world.objects.get_component_mut::<CombatPower>(&oid) else {
         return;
     };
@@ -173,6 +174,6 @@ pub(crate) fn send_now(world: &mut World, oid: i32) {
         return;
     };
     cp.send_pending = false;
-    let pkt = crate::network::server_packets::ex_item_score(cp.total(), cp.item, cp.ensoul);
+    let pkt = crate::network::server_packets::ex_item_score(cp);
     crate::game_loop::helpers::send_to_player(world, oid, pkt);
 }

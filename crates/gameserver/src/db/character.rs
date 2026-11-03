@@ -120,6 +120,9 @@ pub struct CharData {
     pub collections: Vec<(i32, i32, i32)>,
     /// The account's `collection_favorites` ids.
     pub collection_favorites: Vec<i32>,
+    /// The account's `relics` and `relic_collections` rows.
+    pub relics: Vec<crate::db::RelicRow>,
+    pub relic_collections: Vec<crate::db::RelicCollectionRow>,
     pub access_level: i32,
     pub noble: bool,
     /// `character_subclasses` rows for this character (class index 1..N).

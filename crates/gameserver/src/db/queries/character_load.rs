@@ -13,6 +13,7 @@ use super::super::SkillReuseRow;
 use super::super::SummonRow;
 use super::account::{
     load_account_var, load_account_vars, load_collection_favorites, load_collections,
+    load_relic_collections, load_relics,
 };
 use super::character_store::delete_char;
 use commons::util::now_millis;
@@ -138,6 +139,8 @@ async fn char_data_of(
         let account = row.account_name.as_deref().unwrap_or_default();
         let collections = load_collections(db, account).await;
         let collection_favorites = load_collection_favorites(db, account).await;
+        let relics = load_relics(db, account).await;
+        let relic_collections = load_relic_collections(db, account).await;
         let recipe_book = load_recipe_book(db, object_id).await;
         let variables = load_variables(db, object_id).await;
         let pets = load_pets(db, object_id).await;
@@ -204,6 +207,8 @@ async fn char_data_of(
             account_vars: account_vars.to_vec(),
             collections,
             collection_favorites,
+            relics,
+            relic_collections,
             access_level: row.accesslevel.unwrap_or(0),
             noble: row.nobless == 1,
             subclasses,

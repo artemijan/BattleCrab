@@ -742,6 +742,7 @@ pub struct PlayerData {
     pub account_variables: components::player::AccountVariables,
     /// `collections` and `collection_favorites` (account-scoped).
     pub collections: components::player::PlayerCollections,
+    pub relics: components::player::PlayerRelics,
     /// The servitor that was out at logout (`character_summons`).
     pub summons: components::summons::PlayerSummons,
     /// Items held by the player's pet (Java `PetInventory`, `loc="PET"`).

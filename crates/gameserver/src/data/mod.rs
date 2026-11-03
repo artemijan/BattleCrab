@@ -60,6 +60,7 @@ pub mod pet_type_data;
 pub mod player_template;
 pub mod pledge_skill_tree;
 pub mod recipe_data;
+pub mod relic_data;
 pub mod residence_function_data;
 pub mod route_data;
 pub mod sayune_data;
@@ -325,6 +326,8 @@ pub struct GameData {
     pub new_quests: new_quest_data::NewQuestData,
     /// `CollectionData.xml`, the collection ids per tab.
     pub collections: collection_data::CollectionData,
+    /// `RelicData.xml` and `RelicCollectionData.xml` — see [`relic_data`].
+    pub relics: relic_data::RelicData,
     /// The purges and their key gacha — see [`subjugation_data`].
     pub subjugation: subjugation_data::SubjugationData,
     /// The enchant challenge points — see [`enchant_challenge_data`].
@@ -410,6 +413,8 @@ pub struct DataOptions {
     pub custom_items_load: bool,
     pub custom_multisell_load: bool,
     pub custom_buylist_load: bool,
+    /// `RelicSystemEnabled`: the relic data loads only with it.
+    pub relic_system_enabled: bool,
 }
 
 impl Default for DataOptions {
@@ -424,6 +429,7 @@ impl Default for DataOptions {
             custom_items_load: true,
             custom_multisell_load: true,
             custom_buylist_load: true,
+            relic_system_enabled: true,
         }
     }
 }
@@ -445,6 +451,7 @@ impl GameData {
             custom_items_load,
             custom_multisell_load,
             custom_buylist_load,
+            relic_system_enabled,
         } = opts;
         // Buy lists read item reference prices (`CorrectPrices`), so items
         // load first.
@@ -539,6 +546,7 @@ impl GameData {
             raid_teleport_list: teleport_list_data::TeleportListData::load_raid_from(file_path),
             new_quests: new_quest_data::NewQuestData::load_from(file_path, max_level),
             collections,
+            relics: relic_data::RelicData::load_from(file_path, relic_system_enabled),
             subjugation: subjugation_data::SubjugationData::load_from(file_path),
             enchant_challenge,
             henna_potential,
@@ -644,6 +652,7 @@ impl GameData {
             raid_teleport_list: teleport_list_data::TeleportListData::load_raid_from(DIST_GAME),
             new_quests: Default::default(),
             collections: Default::default(),
+            relics: Default::default(),
             subjugation: Default::default(),
             enchant_challenge: Default::default(),
             henna_potential: Default::default(),

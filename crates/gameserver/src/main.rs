@@ -107,6 +107,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             custom_items_load: config.general.custom_items_load,
             custom_multisell_load: config.general.custom_multisell_load,
             custom_buylist_load: config.general.custom_buylist_load,
+            relic_system_enabled: config.relic_system.enabled,
         },
     );
     // Stat ceilings + run-speed boost live in Player.ini; fold them into the

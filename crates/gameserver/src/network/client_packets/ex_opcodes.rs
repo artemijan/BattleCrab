@@ -312,6 +312,22 @@ pub const EX_WORLD_EXCHANGE_SETTLE_RECV_RESULT: u16 = 0x245;
 pub const EX_WORLD_EXCHANGE_AVERAGE_PRICE: u16 = 0x25D;
 pub const EX_WORLD_EXCHANGE_TOTAL_LIST: u16 = 0x25E;
 
+/// The relic window (`clientpackets/relics`).
+pub const EX_RELICS_OPEN_UI: u16 = 0x288;
+pub const EX_RELICS_CLOSE_UI: u16 = 0x289;
+pub const EX_RELICS_SUMMON_CLOSE_UI: u16 = 0x28A;
+pub const EX_RELICS_ACTIVE: u16 = 0x28B;
+pub const EX_RELICS_SUMMON: u16 = 0x28C;
+pub const EX_RELICS_EXCHANGE: u16 = 0x28D;
+pub const EX_RELICS_EXCHANGE_CONFIRM: u16 = 0x28E;
+pub const EX_RELICS_UPGRADE: u16 = 0x28F;
+pub const EX_RELICS_COMBINATION: u16 = 0x290;
+pub const EX_RELICS_COMBINATION_COMPLETE: u16 = 0x29B;
+pub const EX_RELICS_PROB_LIST: u16 = 0x2B4;
+pub const EX_RELICS_ID_SUMMON: u16 = 0x2B7;
+pub const EX_RELICS_SUMMON_LIST: u16 = 0x2B8;
+pub const EX_RELICS_CONFIRM_COMBINATION: u16 = 0x2B9;
+
 /// The Essence pet window (`clientpackets/pet`).
 pub const EX_PET_EQUIP_ITEM: u16 = 0x1A8;
 pub const EX_PET_UNEQUIP_ITEM: u16 = 0x1A9;

@@ -243,6 +243,8 @@ fn bench_char(object_id: i32, name: &str) -> CharData {
         account_vars: vec![],
         collections: vec![],
         collection_favorites: vec![],
+        relics: vec![],
+        relic_collections: vec![],
         access_level: 0,
         noble: false,
         subclasses: Vec::new(),
