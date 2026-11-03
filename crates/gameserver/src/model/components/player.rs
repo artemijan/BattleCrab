@@ -85,6 +85,31 @@ pub struct RandomCraft {
     pub request_held: bool,
 }
 
+/// Java `HuntPass` (`game_loop::character::hunt_pass`): the account's Season
+/// Pass as this character holds it. Always attached; only read with
+/// `EnabledHuntPass`.
+#[derive(Component, Debug, Clone, Default)]
+pub struct HuntPass {
+    pub points: i32,
+    pub current_step: i32,
+    pub reward_step: i32,
+    pub premium: bool,
+    pub premium_reward_step: i32,
+    /// `_availableSayhaTime` and `_usedSayhaTime`, in seconds.
+    pub sayha_available: i32,
+    pub sayha_used: i32,
+    /// `_rewardAlert`: a step reached and not claimed.
+    pub reward_alert: bool,
+    /// `_toggleSayha`: the sustention is on, so vitality does not move.
+    pub sayha_on: bool,
+    /// `_toggleStartTime`, epoch seconds; 0 when off.
+    pub toggle_start: i32,
+    /// `_sayhasSustentionTask != null`, and the seq that tells the running
+    /// end task from a cancelled one.
+    pub sayha_task: bool,
+    pub sayha_seq: u64,
+}
+
 /// Java `AchievementBoxHolder` (`game_loop::character::achievement_box`),
 /// restored at load with the box on.
 #[derive(Component, Debug, Clone)]

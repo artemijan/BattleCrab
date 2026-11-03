@@ -83,9 +83,10 @@ pub(crate) fn distribute_xp_and_sp(
             crate::game_loop::death::consume_kill_vitality(world, member, level, target, xp);
             crate::game_loop::character::pc_cafe::give_point(world, member, xp);
         }
-        // `distributeXpAndSp` adds the box's point on any exp, vitality rate
-        // or not.
+        // `distributeXpAndSp` adds the hunt pass's and the box's points on any
+        // exp, vitality rate or not.
         if xp > 0.0 {
+            crate::game_loop::character::hunt_pass::add_pass_point(world, member);
             crate::game_loop::character::achievement_box::add_points(world, member, 1);
         }
     }

@@ -153,6 +153,7 @@ async fn char_data_of(
         let aden_lab = load_aden_lab(db, object_id).await;
         let random_craft = load_random_craft(db, object_id).await;
         let achievement_box = load_achievement_box(db, object_id).await;
+        let hunt_pass = load_hunt_pass(db, account).await;
         let prisoner = load_prisoner(db, object_id).await;
         let shortcuts_by_index = load_shortcuts(db, object_id).await;
         let macros = load_macros(db, object_id).await;
@@ -218,6 +219,7 @@ async fn char_data_of(
             aden_lab,
             random_craft,
             achievement_box,
+            hunt_pass,
             prisoner,
             access_level: row.accesslevel.unwrap_or(0),
             noble: row.nobless == 1,
@@ -505,6 +507,24 @@ async fn load_achievement_box(
             (r.box_state_slot_3, r.boxtype_slot_3),
             (r.box_state_slot_4, r.boxtype_slot_4),
         ],
+    })
+}
+
+/// `HuntPass.restoreHuntPass`'s row, by account.
+async fn load_hunt_pass(db: &DatabaseConnection, account: &str) -> Option<crate::db::HuntPassRow> {
+    let r = entity::huntpass::Entity::find_by_id(account.to_string())
+        .one(db)
+        .await
+        .ok()??;
+    Some(crate::db::HuntPassRow {
+        current_step: r.current_step,
+        points: r.points,
+        reward_step: r.reward_step,
+        premium: r.is_premium != 0,
+        premium_reward_step: r.premium_reward_step,
+        sayha_available: r.sayha_points_available,
+        sayha_used: r.sayha_points_used,
+        reward_alert: r.unclaimed_reward != 0,
     })
 }
 

@@ -133,6 +133,8 @@ pub struct CharData {
     pub random_craft: Option<crate::db::RandomCraftRow>,
     /// The `achievement_box` row, if any (Java `AchievementBoxHolder.restore`).
     pub achievement_box: Option<crate::db::AchievementBoxRow>,
+    /// The account's `huntpass` row, if any (Java `HuntPass.restoreHuntPass`).
+    pub hunt_pass: Option<crate::db::HuntPassRow>,
     /// The `prisoners` row, if any (Java `PrisonManager.loadPrisonerFromDB`).
     pub prisoner: Option<crate::db::PrisonerRow>,
     pub access_level: i32,

@@ -223,6 +223,11 @@ pub(crate) fn update_vitality_points(
     value: i32,
     use_rates: bool,
 ) -> bool {
+    // `Player.updateVitalityPoints`: the Season Pass sustention holds the
+    // pool where it is.
+    if crate::game_loop::character::hunt_pass::sustention_on(world, object_id) {
+        return false;
+    }
     if value == 0 || !world.cfg.character.enable_vitality {
         return false;
     }

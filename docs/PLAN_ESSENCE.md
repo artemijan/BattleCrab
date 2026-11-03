@@ -2825,6 +2825,36 @@ order:
        starts with the first subscribe, before which it has nothing to do.
        Java's rows and target totals sit in hash maps; here they keep
        first-hit order, so equal damages sort the same way every time.
+3. Hunt pass (`HuntPass`, off in this dist's `HuntPass.ini`).
+   - Done (E11.3, 2026-11-03): `game_loop/character/hunt_pass.rs`.
+     - `HuntPassConfig` and `HuntPassData` (`data/HuntPass.xml`, loaded
+       only with the pass on; a step whose free item is missing is
+       dropped).
+     - The account's `huntpass` row loads with each character into a
+       `HuntPass` component and is upserted with every save; `EnterWorld`
+       sends `HuntPassSimpleInfo` and sets the season's end (`DayOfMonth`
+       at 6:30, the clock's seconds kept).
+     - A kill that earns exp adds a point (two in a timed hunting zone),
+       on the solo path beside the PC café points and on the party path
+       beside the achievement box; every `PointsForStep` points is a step
+       and raises the reward alert.
+     - The five requests (0xD0:0x225–0x229): the window, one claim, claim
+       all, the premium track (91663 ×3600, not in the season's last half
+       hour) and the Sayha's Grace sustention toggle (35,000 vitality and
+       time left). Sustention points pay minutes; while it is on,
+       `updateVitalityPoints` does nothing; a task turns it off when the
+       time runs out.
+     - The daily reset on `DayOfMonth` deletes every row and zeroes the
+       online passes (new `DbCommand::DeleteAllHuntPass`).
+     - Java quirks kept: listed at the top of the module (per-character
+       copies of the account's pass, the server-wide season end set at
+       load, the refused `setRewardStep` that the reset hits, the premium
+       bought again at full price, the account check counting offline
+       shops, the sustention restart and logout charging nothing).
+     - Not kept: Java stores the row at load, after a claim and at the
+       reset; here the next save writes it. With the pass off, Java's
+       claim and premium requests throw, the premium one after taking the
+       price; here they do nothing.
 
 ### E12 — Quests and content (open-ended)
 - **Quests:** the remaining ~300 quests on the E9 `NewQuestData` engine.

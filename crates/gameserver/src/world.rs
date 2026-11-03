@@ -596,6 +596,9 @@ pub struct World {
     pub ranking_power: crate::model::ranking::RankingPower,
     /// `DamageMeterManager`: every player's Damage Meter.
     pub damage_meter: crate::model::damage_meter::DamageMeter,
+    /// Java `HuntPass._dayEnd`, static: the Season Pass's end, epoch seconds,
+    /// set whenever a character loads with the pass on.
+    pub hunt_pass_day_end: i32,
     pub duels: HashMap<u32, crate::game_loop::combat::duel::Duel>,
     pub next_duel_id: u32,
     /// Region cell → ground-item object ids in it (same shape as `npc_regions`;
@@ -786,6 +789,7 @@ impl World {
             char_ranking: Default::default(),
             ranking_power: Default::default(),
             damage_meter: Default::default(),
+            hunt_pass_day_end: 0,
             duels: HashMap::new(),
             next_duel_id: 1,
             ground_item_regions: HashMap::new(),

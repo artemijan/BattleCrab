@@ -21,6 +21,7 @@ pub mod flood_protector;
 pub mod general;
 pub mod geoengine;
 pub mod hexid;
+pub mod hunt_pass;
 pub mod ipconfig;
 pub mod network;
 pub mod npc;
@@ -57,6 +58,7 @@ pub use flood_protector::FloodProtectorsConfig;
 pub use general::GeneralConfig;
 pub use geoengine::GeoEngineConfig;
 pub use hexid::HexId;
+pub use hunt_pass::HuntPassConfig;
 pub use ipconfig::IpConfig;
 pub use npc::NpcConfig;
 pub use offline_trade::OfflineTradeConfig;
@@ -147,6 +149,8 @@ pub struct CombatConfig {
     pub resurrect_by_payment: ResurrectByPaymentConfig,
     /// `RelicSystem.ini` — the relic window.
     pub relic_system: RelicSystemConfig,
+    /// `HuntPass.ini` — the Season Pass.
+    pub hunt_pass: HuntPassConfig,
     /// `AdenLaboratory.ini` — the Aden laboratory.
     pub aden_laboratory: AdenLaboratoryConfig,
     /// `RandomCraft.ini` — random craft.
@@ -201,6 +205,7 @@ pub struct Config {
     pub world_exchange: WorldExchangeConfig,
     pub resurrect_by_payment: ResurrectByPaymentConfig,
     pub relic_system: RelicSystemConfig,
+    pub hunt_pass: HuntPassConfig,
     pub aden_laboratory: AdenLaboratoryConfig,
     pub random_craft: RandomCraftConfig,
     pub achievement_box: AchievementBoxConfig,
@@ -298,6 +303,7 @@ impl Config {
         let world_exchange = WorldExchangeConfig::load_from(root);
         let resurrect_by_payment = ResurrectByPaymentConfig::load_from(root);
         let relic_system = RelicSystemConfig::load_from(root);
+        let hunt_pass = HuntPassConfig::load_from(root);
         let aden_laboratory = AdenLaboratoryConfig::load_from(root);
         let random_craft = RandomCraftConfig::load_from(root);
         let achievement_box = AchievementBoxConfig::load_from(root);
@@ -342,6 +348,7 @@ impl Config {
             world_exchange,
             resurrect_by_payment,
             relic_system,
+            hunt_pass,
             aden_laboratory,
             random_craft,
             achievement_box,
@@ -398,6 +405,7 @@ impl Config {
             world_exchange: self.world_exchange.clone(),
             resurrect_by_payment: self.resurrect_by_payment.clone(),
             relic_system: self.relic_system.clone(),
+            hunt_pass: self.hunt_pass.clone(),
             aden_laboratory: self.aden_laboratory.clone(),
             random_craft: self.random_craft.clone(),
             achievement_box: self.achievement_box.clone(),

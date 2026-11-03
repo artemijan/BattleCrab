@@ -260,4 +260,7 @@ pub struct PlayerSaveData {
     /// The `achievement_box` row, written over any held; `None` with the box
     /// off, which leaves it alone.
     pub achievement_box: Option<crate::db::AchievementBoxRow>,
+    /// The account and its `huntpass` row, `REPLACE`d; `None` with the pass
+    /// off.
+    pub hunt_pass: Option<(String, crate::db::HuntPassRow)>,
 }

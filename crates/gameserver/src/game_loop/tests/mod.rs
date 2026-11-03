@@ -131,6 +131,7 @@ mod ground_persistence_tests;
 mod guard_aggro_tests;
 mod henna_tests;
 mod hero_voice_tests;
+mod hunt_pass_tests;
 mod hwid_tests;
 mod instance_reenter_tests;
 mod instance_script_tests;
@@ -836,6 +837,7 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         aden_lab: vec![],
         random_craft: None,
         achievement_box: None,
+        hunt_pass: None,
         prisoner: None,
         access_level: 0,
         noble: false,
@@ -959,6 +961,7 @@ async fn character_create_inserts_into_real_schema() {
         pet_acquire_list: Default::default(),
         pet_extract: Default::default(),
         mission_level: Default::default(),
+        hunt_pass: Default::default(),
         daily_missions: Default::default(),
         timed_hunting_zones: Default::default(),
         class_list: Default::default(),

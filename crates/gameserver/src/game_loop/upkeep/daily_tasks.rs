@@ -71,6 +71,10 @@ pub(crate) fn run_reset(world: &mut World, weekly: bool, monthly: bool) {
         );
     }
     crate::game_loop::character::vitality::reset_vitality(world, weekly);
+    crate::game_loop::character::hunt_pass::on_daily_reset(
+        world,
+        commons::util::civil_from_millis(commons::util::now_millis()).2,
+    );
     if monthly {
         crate::game_loop::commerce::limit_shop::reset(
             world,

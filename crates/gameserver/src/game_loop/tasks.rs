@@ -632,6 +632,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::RankingPowerSocial { seq } => {
                 crate::game_loop::upkeep::ranking_power::handle_social(world, seq);
             }
+            ScheduledTask::HuntPassSayhaEnd { object_id, seq } => {
+                crate::game_loop::character::hunt_pass::handle_sayha_end(world, object_id, seq);
+            }
             ScheduledTask::DamageMeterPush => {
                 crate::game_loop::upkeep::damage_meter::handle_push(world);
             }

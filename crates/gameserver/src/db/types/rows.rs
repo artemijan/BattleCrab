@@ -99,6 +99,21 @@ pub struct AchievementBoxRow {
     pub slots: [(i32, i32); 4],
 }
 
+/// The `huntpass` row (Java `HuntPass`), keyed by account: the Season Pass
+/// steps, points, claimed rewards, premium flag, Sayha's Grace sustention
+/// seconds earned and used, and the unclaimed-reward alert.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct HuntPassRow {
+    pub current_step: i32,
+    pub points: i32,
+    pub reward_step: i32,
+    pub premium: bool,
+    pub premium_reward_step: i32,
+    pub sayha_available: i32,
+    pub sayha_used: i32,
+    pub reward_alert: bool,
+}
+
 /// A `prisoners` row (Java `PrisonManager`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct PrisonerRow {

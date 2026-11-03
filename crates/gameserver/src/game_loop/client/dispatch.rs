@@ -1228,6 +1228,21 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_RANKING_CHAR_SPAWN_BUFFZONE_NPC => {
             crate::game_loop::upkeep::ranking_power::handle_spawn_request(world, client_id)
         }
+        exop::EX_L2PASS_INFO => {
+            crate::game_loop::character::hunt_pass::handle_info(world, client_id, ex_body)
+        }
+        exop::EX_L2PASS_REQUEST_REWARD => {
+            crate::game_loop::character::hunt_pass::handle_reward(world, client_id, ex_body)
+        }
+        exop::EX_L2PASS_REQUEST_REWARD_ALL => {
+            crate::game_loop::character::hunt_pass::handle_reward_all(world, client_id, ex_body)
+        }
+        exop::EX_L2PASS_BUY_PREMIUM => {
+            crate::game_loop::character::hunt_pass::handle_buy_premium(world, client_id, ex_body)
+        }
+        exop::EX_SAYHAS_SUPPORT_TOGGLE => {
+            crate::game_loop::character::hunt_pass::handle_sayha_toggle(world, client_id, ex_body)
+        }
         exop::EX_DPSVR => {
             crate::game_loop::upkeep::damage_meter::handle_ex2(world, client_id, ex_body)
         }

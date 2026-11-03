@@ -104,6 +104,7 @@ fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
         aden_lab: vec![],
         random_craft: c.random_craft.unwrap_or_default(),
         achievement_box: c.achievement_box,
+        hunt_pass: None,
         shortcuts: c.shortcuts.clone(),
         macros: c.macros.clone(),
         quests: c.quests.clone(),
@@ -1347,6 +1348,18 @@ async fn pets_persist() {
         slots: [(4, 1), (3, 3), (0, 0), (0, 0)],
     };
     save.achievement_box = Some(boxes);
+    // And the account's hunt pass.
+    let pass = db::HuntPassRow {
+        current_step: 4,
+        points: 1200,
+        reward_step: 2,
+        premium: true,
+        premium_reward_step: 3,
+        sayha_available: 12_000,
+        sayha_used: 600,
+        reward_alert: true,
+    };
+    save.hunt_pass = Some(("acc".into(), pass));
     cmd_tx
         .send(DbCommand::StorePlayer {
             save: Box::new(save),
@@ -1370,6 +1383,7 @@ async fn pets_persist() {
             assert_eq!(c.aden_lab, vec![lab.clone()]);
             assert_eq!(c.random_craft, Some(craft));
             assert_eq!(c.achievement_box, Some(boxes));
+            assert_eq!(c.hunt_pass, Some(pass));
             assert_eq!(c.pets.len(), 1, "the pet row came back");
             let p = &c.pets[0];
             assert_eq!(
@@ -1433,6 +1447,19 @@ async fn pets_persist() {
             assert_eq!(chars[0].pets[0].level, 6);
             assert!(!chars[0].pets[0].restore, "and it can be cleared again");
         }
+        _ => panic!("expected CharactersLoaded"),
+    }
+
+    // The season reset deletes every pass.
+    cmd_tx.send(DbCommand::DeleteAllHuntPass).unwrap();
+    cmd_tx
+        .send(DbCommand::LoadCharacters {
+            client_id: 1,
+            account: "acc".into(),
+        })
+        .unwrap();
+    match recv(&event_rx) {
+        DbEvent::CharactersLoaded { chars, .. } => assert_eq!(chars[0].hunt_pass, None),
         _ => panic!("expected CharactersLoaded"),
     }
 

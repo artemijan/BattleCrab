@@ -17,6 +17,26 @@ use super::max_vitals::{calc_max_cp, calc_max_hp, calc_max_mp, hp_percent_of};
 use super::{DEFAULT_NAME_COLOR, DEFAULT_TITLE_COLOR, Player, PlayerData, SkillReuse};
 use super::{components, shortcut};
 
+/// `HuntPass.restoreHuntPass`: the row through the setters, which clamp the
+/// steps to the reward lists. The premium flag is set after the reward step,
+/// so its guard never holds at restore.
+fn hunt_pass_from_row(data: &GameData, r: crate::db::HuntPassRow) -> components::player::HuntPass {
+    let steps = data.hunt_pass.rewards_count();
+    components::player::HuntPass {
+        points: r.points,
+        current_step: r.current_step.clamp(0, steps),
+        reward_step: r.reward_step.clamp(0, steps),
+        premium: r.premium,
+        premium_reward_step: r
+            .premium_reward_step
+            .clamp(0, data.hunt_pass.premium_rewards_count()),
+        sayha_available: r.sayha_available,
+        sayha_used: r.sayha_used,
+        reward_alert: r.reward_alert,
+        ..Default::default()
+    }
+}
+
 /// `AchievementBoxHolder.restore`'s row: slot 1 empty reads as available,
 /// and a slot of an unknown ordinal throws, ending the slots there.
 fn achievement_box_from_row(r: crate::db::AchievementBoxRow) -> components::player::AchievementBox {
@@ -202,6 +222,7 @@ impl PlayerData {
                 self.aden_lab,
                 self.random_craft,
                 self.achievement_box,
+                self.hunt_pass,
                 self.prisoner,
             ),
         );
@@ -718,6 +739,7 @@ impl Player {
             achievement_box: c
                 .achievement_box
                 .map_or_else(Default::default, achievement_box_from_row),
+            hunt_pass: hunt_pass_from_row(data, c.hunt_pass.unwrap_or_default()),
             prisoner: Default::default(),
             purge: components::player::PurgePoints(
                 c.purge

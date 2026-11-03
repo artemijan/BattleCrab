@@ -759,6 +759,8 @@ pub struct PlayerData {
     pub random_craft: components::player::RandomCraft,
     /// `achievement_box` (Java `AchievementBoxHolder`).
     pub achievement_box: components::player::AchievementBox,
+    /// `huntpass` (Java `HuntPass`, account-scoped).
+    pub hunt_pass: components::player::HuntPass,
     /// Java `Player._prisonerInfo`, set at character select.
     pub prisoner: components::player::PrisonerInfo,
     /// The servitor that was out at logout (`character_summons`).

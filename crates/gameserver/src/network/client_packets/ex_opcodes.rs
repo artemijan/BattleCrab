@@ -411,6 +411,12 @@ pub const EX_PLEDGE_RANKING_LIST: u16 = 0x1F9;
 /// `RequestEx2Packet`: the EX2 requests, of which only the Damage Meter
 /// subscribe (sub-opcode 0x11) is handled.
 pub const EX_DPSVR: u16 = 0x1B9;
+/// The Season Pass window.
+pub const EX_L2PASS_INFO: u16 = 0x225;
+pub const EX_L2PASS_REQUEST_REWARD: u16 = 0x226;
+pub const EX_L2PASS_REQUEST_REWARD_ALL: u16 = 0x227;
+pub const EX_L2PASS_BUY_PREMIUM: u16 = 0x228;
+pub const EX_SAYHAS_SUPPORT_TOGGLE: u16 = 0x229;
 /// The purge window.
 pub const EX_SUBJUGATION_LIST: u16 = 0x1F1;
 pub const EX_SUBJUGATION_RANKING: u16 = 0x1F2;

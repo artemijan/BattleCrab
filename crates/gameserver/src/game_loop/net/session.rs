@@ -302,6 +302,12 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
                     achievement_box: world.cfg.achievement_box.enabled.then(|| {
                         crate::game_loop::character::achievement_box::row_of(&b.achievement_box)
                     }),
+                    hunt_pass: world.cfg.hunt_pass.enabled.then(|| {
+                        (
+                            b.player.account.clone(),
+                            crate::game_loop::character::hunt_pass::row_of(&b.hunt_pass),
+                        )
+                    }),
                     items: b
                         .inventory
                         .to_rows()

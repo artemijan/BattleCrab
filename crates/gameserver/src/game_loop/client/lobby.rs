@@ -614,6 +614,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         return;
     };
     let (session, mut bundle) = s.into_ingame();
+    // `new HuntPass(player)`: the season's end, computed as a character loads.
+    crate::game_loop::character::hunt_pass::on_load(world);
     // Clan-leader flag comes from the live clan table (Java reads it off
     // the restored `Clan` object) — fix it before the first UserInfo.
     if let Some(clan) = world.clans.get(&bundle.player.clan_id) {
@@ -731,7 +733,10 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
             rc.sayha_roll,
         ));
     }
-    // Then, past the hunt pass, `ExSteadyBoxUiInit`.
+    if world.cfg.hunt_pass.enabled {
+        session.send(server_packets::hunt_pass_simple_info(&bundle.hunt_pass));
+    }
+    // Then `ExSteadyBoxUiInit`.
     if world.cfg.achievement_box.enabled {
         session.send(
             crate::game_loop::character::achievement_box::ui_init_packet(

@@ -33,6 +33,7 @@ mod games;
 mod gm_view;
 mod ground_item;
 mod henna;
+mod hunt_pass;
 mod limit_shop;
 mod lobby;
 mod mail;
@@ -171,6 +172,7 @@ pub use henna::{
     new_henna_poten_enchant, new_henna_poten_enchant_reset, new_henna_poten_openslot,
     new_henna_poten_openslot_prob_info, new_henna_poten_select, new_henna_unequip,
 };
+pub use hunt_pass::{hunt_pass_info, hunt_pass_sayha_support_info, hunt_pass_simple_info};
 pub use limit_shop::{
     BR_REPLY_INVALID_USER_STATE, BR_REPLY_INVENTORY_OVERFLOW, ITEM_ANNOUNCE_ENCHANT,
     ITEM_ANNOUNCE_RANDOM_CRAFT, ITEM_ANNOUNCE_SPECIAL_CREATION, LimitCraftRow, ex_br_buy_product,

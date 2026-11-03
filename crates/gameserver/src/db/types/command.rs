@@ -361,6 +361,8 @@ pub enum DbCommand {
     DeleteGlobalVariable {
         var: String,
     },
+    /// `DailyResetManager.resetHuntPass`: `DELETE FROM huntpass`.
+    DeleteAllHuntPass,
     /// `Siege.saveSiegeClan` — register a clan for a castle's siege.
     SaveSiegeClan {
         castle_id: i32,

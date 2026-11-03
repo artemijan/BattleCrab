@@ -313,6 +313,7 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
                 // `Config.ENABLE_VITALITY`, which `consume_kill_vitality`
                 // early-returns on, so it has to sit out here.
                 crate::game_loop::character::pc_cafe::give_point(world, player_oid, exp);
+                crate::game_loop::character::hunt_pass::add_pass_point(world, player_oid);
                 crate::game_loop::character::achievement_box::add_points(world, player_oid, 1);
             }
             // `rewardAttributeExp` closes Java's `!attacker.isDead()` block.

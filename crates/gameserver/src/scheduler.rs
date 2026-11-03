@@ -851,6 +851,12 @@ pub enum ScheduledTask {
     },
     /// `DamageMeterManager.update`, every second: the open meters' push.
     DamageMeterPush,
+    /// `HuntPass.onSayhaEndTime`: the Season Pass sustention ran out; stale
+    /// once `seq` moved on.
+    HuntPassSayhaEnd {
+        object_id: i32,
+        seq: u64,
+    },
     /// `RankingPowerManager.reset`, 12 hours after the power is used.
     RankingPowerReset {
         seq: u64,

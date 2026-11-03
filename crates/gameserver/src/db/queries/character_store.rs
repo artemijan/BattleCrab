@@ -736,6 +736,37 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         .exec(&tx)
         .await?;
     }
+    // `HuntPass.store`: `REPLACE INTO huntpass` by account.
+    if let Some((account, r)) = &s.hunt_pass {
+        use entity::huntpass::{ActiveModel, Column, Entity};
+        Entity::insert(ActiveModel {
+            account_name: Set(account.clone()),
+            current_step: Set(r.current_step),
+            points: Set(r.points),
+            reward_step: Set(r.reward_step),
+            is_premium: Set(i32::from(r.premium)),
+            premium_reward_step: Set(r.premium_reward_step),
+            sayha_points_available: Set(r.sayha_available),
+            sayha_points_used: Set(r.sayha_used),
+            unclaimed_reward: Set(i32::from(r.reward_alert)),
+        })
+        .on_conflict(
+            OnConflict::column(Column::AccountName)
+                .update_columns([
+                    Column::CurrentStep,
+                    Column::Points,
+                    Column::RewardStep,
+                    Column::IsPremium,
+                    Column::PremiumRewardStep,
+                    Column::SayhaPointsAvailable,
+                    Column::SayhaPointsUsed,
+                    Column::UnclaimedReward,
+                ])
+                .to_owned(),
+        )
+        .exec(&tx)
+        .await?;
+    }
     // `ElementalSpirit.save` `REPLACE`s each spirit held; the component
     // holds every row, so delete+insert writes the same set.
     if let Some(spirits) = &s.spirits {

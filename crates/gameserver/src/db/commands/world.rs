@@ -101,6 +101,10 @@ pub(super) async fn delete_global_variable(db: &DatabaseConnection, var: String)
     );
 }
 
+pub(super) async fn delete_all_hunt_pass(db: &DatabaseConnection) {
+    warn_err(entity::huntpass::Entity::delete_many().exec(db).await);
+}
+
 pub(super) async fn save_global_variable(db: &DatabaseConnection, var: String, value: String) {
     warn_err(
         entity::global_variables::Entity::insert(entity::global_variables::ActiveModel {
