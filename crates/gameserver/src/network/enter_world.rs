@@ -967,28 +967,6 @@ pub fn ex_item_announce_setting(announce_disabled: bool) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `ExCollectionInfo` (0x291) for one category. Collections are not ported,
-/// so the player has none and no favourites: empty lists, then the category.
-pub fn ex_collection_info(category: u8) -> Vec<u8> {
-    let mut w = ex(0x291);
-    w.write_i32(0); // collections
-    w.write_i32(0); // favourites
-    w.write_i32(0); // rewards
-    w.write_u8(category);
-    w.write_i16(0);
-    w.into_bytes()
-}
-
-/// `ExCollectionActiveEvent` (0x29C): the ids of the event collections, tab 7.
-pub fn ex_collection_active_event(ids: &[i32]) -> Vec<u8> {
-    let mut w = ex(0x29C);
-    w.write_i32(ids.len() as i32);
-    for &id in ids {
-        w.write_i16(id as i16);
-    }
-    w.into_bytes()
-}
-
 /// `ExSubjugationSidebar` (0x2AB): the last purge category with its points
 /// and keys. Purge is not ported, so the points and keys are 0.
 pub fn ex_subjugation_sidebar(last_category: i32) -> Vec<u8> {

@@ -439,6 +439,64 @@ pub(super) async fn delete_account_vars_with_prefix(db: &DatabaseConnection, pre
     );
 }
 
+pub(super) async fn store_collection(
+    db: &DatabaseConnection,
+    account_name: String,
+    item_id: i32,
+    collection_id: i32,
+    index: i32,
+) {
+    warn_err(
+        entity::collections::Entity::insert(entity::collections::ActiveModel {
+            account_name: Set(account_name),
+            item_id: Set(item_id),
+            collection_id: Set(collection_id),
+            index: Set(index),
+        })
+        .on_conflict(
+            OnConflict::columns([
+                entity::collections::Column::AccountName,
+                entity::collections::Column::CollectionId,
+                entity::collections::Column::Index,
+            ])
+            .update_column(entity::collections::Column::ItemId)
+            .to_owned(),
+        )
+        .exec(db)
+        .await,
+    );
+}
+
+pub(super) async fn store_collection_favorites(
+    db: &DatabaseConnection,
+    account_name: String,
+    collection_ids: Vec<i32>,
+) {
+    warn_err(
+        entity::collection_favorites::Entity::delete_many()
+            .filter(entity::collection_favorites::Column::AccountName.eq(account_name.clone()))
+            .exec(db)
+            .await,
+    );
+    if collection_ids.is_empty() {
+        return;
+    }
+    // A favourite added twice is one row (Java's `REPLACE INTO`).
+    let mut ids = collection_ids;
+    ids.sort_unstable();
+    ids.dedup();
+    warn_err(
+        entity::collection_favorites::Entity::insert_many(ids.into_iter().map(|collection_id| {
+            entity::collection_favorites::ActiveModel {
+                account_name: Set(account_name.clone()),
+                collection_id: Set(collection_id),
+            }
+        }))
+        .exec(db)
+        .await,
+    );
+}
+
 pub(super) async fn delete_char_var_for_all(db: &DatabaseConnection, var: String) {
     warn_err(
         entity::character_variables::Entity::delete_many()

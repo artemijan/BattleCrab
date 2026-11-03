@@ -115,6 +115,11 @@ pub struct CharData {
     /// Every `account_gsdata` row of the account (Java `AccountVariables`),
     /// loaded beside `prime_points`.
     pub account_vars: Vec<(String, String)>,
+    /// The account's `collections` rows as `(collectionId, itemId, index)`,
+    /// ordered by index (Java `restoreCollections`).
+    pub collections: Vec<(i32, i32, i32)>,
+    /// The account's `collection_favorites` ids.
+    pub collection_favorites: Vec<i32>,
     pub access_level: i32,
     pub noble: bool,
     /// `character_subclasses` rows for this character (class index 1..N).

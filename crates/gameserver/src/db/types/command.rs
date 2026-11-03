@@ -674,6 +674,20 @@ pub enum DbCommand {
     DeleteAccountVarsWithPrefix {
         prefix: String,
     },
+    /// `REPLACE INTO collections` for one registered item (Java
+    /// `storeCollections`, which runs with the character store).
+    StoreCollection {
+        account_name: String,
+        item_id: i32,
+        collection_id: i32,
+        index: i32,
+    },
+    /// Rewrite the account's `collection_favorites` (Java
+    /// `storeCollectionFavorites`: delete all, then insert each).
+    StoreCollectionFavorites {
+        account_name: String,
+        collection_ids: Vec<i32>,
+    },
     /// Upsert a single `character_variables` row for a (possibly offline)
     /// character — a targeted replace (delete + insert), unlike the wholesale
     /// rewrite in the player flush. Used to bank Olympiad trade points for

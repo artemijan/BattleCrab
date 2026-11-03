@@ -80,6 +80,7 @@ mod chat_guard_tests;
 mod clan_hall_tests;
 mod clans_tests;
 mod class_change_tests;
+mod collection_tests;
 mod combat_tests;
 mod command_channel_tests;
 mod community_board_tests;
@@ -810,6 +811,8 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         pccafe_points: 0,
         prime_points: 0,
         account_vars: vec![],
+        collections: vec![],
+        collection_favorites: vec![],
         access_level: 0,
         noble: false,
         subclasses: Vec::new(),

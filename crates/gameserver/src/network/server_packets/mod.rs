@@ -14,6 +14,7 @@ mod char_info;
 mod chat;
 mod clan;
 mod class_change;
+mod collection;
 mod combat;
 mod command_channel;
 mod community_board;
@@ -83,6 +84,12 @@ pub use clan::{
 pub use class_change::{
     HighGradeHistory, ex_acquire_skill_result, ex_class_change_fail, ex_class_change_set_alarm,
     ex_class_change_ui_open, ex_max,
+};
+pub use collection::{
+    CollectionInfoRow, ex_collection_active_event, ex_collection_close_ui, ex_collection_complete,
+    ex_collection_favorite_list, ex_collection_info, ex_collection_list, ex_collection_open_ui,
+    ex_collection_receive_reward, ex_collection_register, ex_collection_summary,
+    ex_collection_update_favorite,
 };
 pub use combat::{
     AttackHit, DieOptions, SOCIAL_ACTION_LEVEL_UP, attack, auto_attack_start, auto_attack_stop,

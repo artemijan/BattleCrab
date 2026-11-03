@@ -853,10 +853,14 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     }
     // The client settings that would disable it are not ported.
     session.send(ew::ex_item_announce_setting(false));
-    for category in 1..=7 {
-        session.send(ew::ex_collection_info(category));
+    for category in crate::game_loop::character::collections::INFO_CATEGORIES {
+        session.send(crate::game_loop::character::collections::info_packet(
+            world,
+            &bundle.collections,
+            category,
+        ));
     }
-    session.send(ew::ex_collection_active_event(
+    session.send(server_packets::ex_collection_active_event(
         data.collections.ids_in_tab(7),
     ));
     session.send(ew::ex_subjugation_sidebar(
@@ -944,6 +948,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // the player manually re-equipped it — the stat half included, not just the
     // G15.5 skill half this sits next to.
     crate::game_loop::stats::options::apply_equipped_item_options(world, object_id);
+    crate::game_loop::character::collections::apply_bonuses(world, object_id);
     // `applyItemSkills`' soul crystal half; its stats land with the passive
     // pump below.
     crate::game_loop::items::ensoul::apply_equipped(world, object_id);

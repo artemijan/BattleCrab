@@ -39,6 +39,37 @@ pub(super) async fn load_account_vars(
         .collect()
 }
 
+/// The account's `collections` rows as `(collectionId, itemId, index)`,
+/// ordered by index (Java `restoreCollections`).
+pub(super) async fn load_collections(
+    db: &DatabaseConnection,
+    account: &str,
+) -> Vec<(i32, i32, i32)> {
+    use models::sea_orm::{ColumnTrait, QueryFilter, QueryOrder};
+    entity::collections::Entity::find()
+        .filter(entity::collections::Column::AccountName.eq(account))
+        .order_by_asc(entity::collections::Column::Index)
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|row| (row.collection_id, row.item_id, row.index))
+        .collect()
+}
+
+/// The account's `collection_favorites` ids (Java `restoreCollectionFavorites`).
+pub(super) async fn load_collection_favorites(db: &DatabaseConnection, account: &str) -> Vec<i32> {
+    use models::sea_orm::{ColumnTrait, QueryFilter};
+    entity::collection_favorites::Entity::find()
+        .filter(entity::collection_favorites::Column::AccountName.eq(account))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|row| row.collection_id)
+        .collect()
+}
+
 /// Best-effort boot load of the whole `account_premium` table (Java
 /// `PremiumManager` has no table-wide load; this port caches all rows so the
 /// admin `//premium_*` commands work for offline accounts). Missing table → empty.

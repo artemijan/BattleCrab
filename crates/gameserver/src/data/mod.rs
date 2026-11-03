@@ -460,6 +460,7 @@ impl GameData {
             skill_enchant.add_replaced(old_id, new_id);
         }
         let limit_shop = limit_shop_data::LimitShopData::load_from(file_path, &item_data);
+        let collections = collection_data::CollectionData::load_from(file_path, &item_data);
         let data = Self {
             root: file_path.to_string(),
             experience,
@@ -518,7 +519,7 @@ impl GameData {
             teleport_list: teleport_list_data::TeleportListData::load_from(file_path),
             raid_teleport_list: teleport_list_data::TeleportListData::load_raid_from(file_path),
             new_quests: new_quest_data::NewQuestData::load_from(file_path, max_level),
-            collections: collection_data::CollectionData::load_from(file_path),
+            collections,
             cursed_weapons: CursedWeaponData::load_from(file_path),
             siege_towers: siege_data::load_siege_towers(file_path),
             siege_schedule: siege_data::load_siege_schedule(file_path),

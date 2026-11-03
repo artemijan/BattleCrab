@@ -9,6 +9,7 @@
 pub(crate) mod class_change;
 pub(crate) mod class_coupon;
 pub(crate) mod class_points;
+pub(crate) mod collections;
 pub(crate) mod combat_power;
 pub(crate) mod daily_missions;
 pub(in crate::game_loop) mod henna;

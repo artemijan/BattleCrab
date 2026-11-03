@@ -2008,6 +2008,35 @@ These are the systems EnterWorld or the client UI assume, in order:
        - The succession and material items are destroyed only when a
          succession item was named.
 8. Collections.
+   - Done (E9.8, 2026-11-03): the collection window.
+     - `CollectionData.xml` loads in full (681 collections): the name,
+       option, category, complete count and every slot's alternatives. An
+       item with no template is dropped, as in Java.
+     - The account's `collections` and `collection_favorites` rows load
+       with the character. Rows of a collection no longer in the data are
+       dropped. They are written through on every change; Java stores them
+       with the character.
+     - `EnterWorld` sends the real `ExCollectionInfo` for categories 1–7 and
+       applies the option of every completed collection.
+     - The eight client packets (0x1DD–0x1E4) are handled:
+       - open (clears the target) and close;
+       - the list, once until the window closes;
+       - adding and removing favourites, and the favourite list;
+       - the summary and the reward;
+       - registration: the item checks, then the item is destroyed and the
+         entry added. On completion `ExCollectionComplete`,
+         `S1_COLLECTION_IS_COMPLETE` and the option follow.
+     - Java quirks kept:
+       - The duplicate-slot check reads only the collection's first entry,
+         so a later slot can be filled twice and both count. The table is
+         keyed by slot, so a relog folds them back to one.
+       - The option applies at registration only when the count lands
+         exactly on the complete count; the login restore uses "at least".
+       - `ExCollectionInfo`'s enchant level is read from the flat list of
+         alternatives at the entry's index.
+     - Not ported: `AutoPeelRequest`'s block on opening the window, since
+       auto peel is not ported. An index past the list sends enchant 0,
+       where Java throws.
 9. Subjugation.
 10. Enchant challenge points.
 11. Henna potential.

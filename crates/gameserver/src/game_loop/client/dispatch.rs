@@ -1025,6 +1025,34 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_PURCHASE_LIMIT_CRAFT_ITEM => {
             crate::game_loop::commerce::limit_shop::handle_craft(world, client_id, ex_body)
         }
+        exop::EX_COLLECTION_OPEN_UI => {
+            crate::game_loop::character::collections::handle_open_ui(world, client_id)
+        }
+        exop::EX_COLLECTION_CLOSE_UI => {
+            crate::game_loop::character::collections::handle_close_ui(world, client_id)
+        }
+        exop::EX_COLLECTION_LIST => {
+            crate::game_loop::character::collections::handle_list(world, client_id, ex_body)
+        }
+        exop::EX_COLLECTION_UPDATE_FAVORITE => {
+            crate::game_loop::character::collections::handle_update_favorite(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_COLLECTION_FAVORITE_LIST => {
+            crate::game_loop::character::collections::handle_favorite_list(world, client_id)
+        }
+        exop::EX_COLLECTION_SUMMARY => {
+            crate::game_loop::character::collections::handle_summary(world, client_id)
+        }
+        exop::EX_COLLECTION_REGISTER => {
+            crate::game_loop::character::collections::handle_register(world, client_id, ex_body)
+        }
+        exop::EX_COLLECTION_RECEIVE_REWARD => {
+            crate::game_loop::character::collections::handle_receive_reward(
+                world, client_id, ex_body,
+            )
+        }
         exop::EX_TIME_RESTRICT_FIELD_LIST => {
             crate::game_loop::space::timed_hunting::handle_list(world, client_id)
         }

@@ -113,7 +113,7 @@ fn option_ids_of(world: &World, player_oid: i32, item_object_id: i32) -> Vec<i32
 
 /// `Options.apply(player)`, narrowed to the stat half: the option's own effects
 /// plus every effect of its passive skills.
-fn apply_option(world: &mut World, player_oid: i32, option_id: i32) {
+pub(crate) fn apply_option(world: &mut World, player_oid: i32, option_id: i32) {
     // The skill halves run first and unconditionally: an option can grant an
     // active skill or a trigger while contributing no stats at all (1793
     // `<active_skill>` rows on this dist, and plenty of options carry nothing

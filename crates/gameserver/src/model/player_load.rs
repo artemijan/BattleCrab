@@ -162,9 +162,14 @@ impl PlayerData {
                 ),
             ),
         );
-        world
-            .objects
-            .add_components(&object_id, (self.daily_missions, self.account_variables));
+        world.objects.add_components(
+            &object_id,
+            (
+                self.daily_missions,
+                self.account_variables,
+                self.collections,
+            ),
+        );
         world.index_player(object_id, region);
     }
 }
@@ -602,6 +607,23 @@ impl Player {
             account_variables: components::player::AccountVariables(
                 c.account_vars.iter().cloned().collect(),
             ),
+            // `restoreCollections` drops the rows of a collection no longer
+            // in the data.
+            collections: components::player::PlayerCollections {
+                entries: c
+                    .collections
+                    .iter()
+                    .filter(|&&(collection_id, ..)| data.collections.get(collection_id).is_some())
+                    .map(
+                        |&(collection_id, item_id, index)| components::player::CollectionEntry {
+                            collection_id,
+                            item_id,
+                            index,
+                        },
+                    )
+                    .collect(),
+                favorites: c.collection_favorites.clone(),
+            },
             daily_missions: components::player::DailyMissions(
                 c.daily_missions.iter().map(|m| (m.reward_id, *m)).collect(),
             ),

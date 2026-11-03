@@ -11,7 +11,9 @@ use super::super::PetRow;
 use super::super::SkillBuffRow;
 use super::super::SkillReuseRow;
 use super::super::SummonRow;
-use super::account::{load_account_var, load_account_vars};
+use super::account::{
+    load_account_var, load_account_vars, load_collection_favorites, load_collections,
+};
 use super::character_store::delete_char;
 use commons::util::now_millis;
 use models::entity;
@@ -133,6 +135,9 @@ async fn char_data_of(
             .map(|s| s.class_index)
             .unwrap_or(0);
         let hennas_by_index = load_hennas(db, object_id).await;
+        let account = row.account_name.as_deref().unwrap_or_default();
+        let collections = load_collections(db, account).await;
+        let collection_favorites = load_collection_favorites(db, account).await;
         let recipe_book = load_recipe_book(db, object_id).await;
         let variables = load_variables(db, object_id).await;
         let pets = load_pets(db, object_id).await;
@@ -193,6 +198,8 @@ async fn char_data_of(
             lost_exp_on_death: (row.exp_before_death.unwrap_or(0) - row.exp.unwrap_or(0)).max(0),
             prime_points,
             account_vars: account_vars.to_vec(),
+            collections,
+            collection_favorites,
             access_level: row.accesslevel.unwrap_or(0),
             noble: row.nobless == 1,
             subclasses,

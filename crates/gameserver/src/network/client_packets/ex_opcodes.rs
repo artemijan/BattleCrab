@@ -292,6 +292,15 @@ pub const EX_TIME_RESTRICT_FIELD_USER_LEAVE: u16 = 0x183;
 pub const EX_PURCHASE_LIMIT_SHOP_ITEM_LIST: u16 = 0x164;
 pub const EX_PURCHASE_LIMIT_SHOP_ITEM_BUY: u16 = 0x165;
 pub const EX_PURCHASE_LIMIT_CRAFT_ITEM: u16 = 0x2D3;
+/// The collection window.
+pub const EX_COLLECTION_OPEN_UI: u16 = 0x1DD;
+pub const EX_COLLECTION_CLOSE_UI: u16 = 0x1DE;
+pub const EX_COLLECTION_LIST: u16 = 0x1DF;
+pub const EX_COLLECTION_UPDATE_FAVORITE: u16 = 0x1E0;
+pub const EX_COLLECTION_FAVORITE_LIST: u16 = 0x1E1;
+pub const EX_COLLECTION_SUMMARY: u16 = 0x1E2;
+pub const EX_COLLECTION_REGISTER: u16 = 0x1E3;
+pub const EX_COLLECTION_RECEIVE_REWARD: u16 = 0x1E4;
 /// IN_GAME telemetry and anti-bot reports Essence registers with a `null`
 /// handler: consumed and ignored.
 pub const EX_BLOCK_PACKET_FOR_AD: u16 = 0x15F;

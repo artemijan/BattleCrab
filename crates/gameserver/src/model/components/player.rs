@@ -20,6 +20,29 @@ pub struct PlayerVariables(pub HashMap<String, String>);
 #[derive(Component, Debug, Clone, Default)]
 pub struct AccountVariables(pub HashMap<String, String>);
 
+/// `PlayerCollectionData`: one item registered into a collection slot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CollectionEntry {
+    pub collection_id: i32,
+    pub item_id: i32,
+    pub index: i32,
+}
+
+/// Java `Player._collections` and `_collectionFavorites`: the account's
+/// tables `collections` and `collection_favorites`, held by its character in
+/// the world. The entries keep the restore's index order, then registration
+/// order.
+#[derive(Component, Debug, Clone, Default)]
+pub struct PlayerCollections {
+    pub entries: Vec<CollectionEntry>,
+    pub favorites: Vec<i32>,
+}
+
+/// Java `CollectionRequest`: the collection list was asked for and the window
+/// not yet closed. Nothing reads it but the list request itself.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct CollectionRequest;
+
 /// `Player._timedHuntingZoneTask`, present while it runs: the zone it counts
 /// down and the generation its `TimedHuntingMinute` firings carry.
 #[derive(Component, Debug, Clone, Copy)]
