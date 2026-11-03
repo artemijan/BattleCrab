@@ -340,6 +340,13 @@ fn reset_confirms(world: &mut World, a: i32, b: i32) {
     }
 }
 
+/// `Player.cancelActiveTrade`: close the trade `me` has open, if any.
+pub(crate) fn cancel_active_trade(world: &mut World, me: i32) {
+    if let Some(partner) = world.objects.get_component::<Trade>(&me).map(|t| t.partner) {
+        cancel(world, me, partner);
+    }
+}
+
 fn cancel(world: &mut World, me: i32, partner: i32) {
     for oid in [me, partner] {
         world.objects.remove_component::<Trade>(&oid);

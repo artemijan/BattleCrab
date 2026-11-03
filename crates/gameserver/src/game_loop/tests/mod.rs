@@ -914,6 +914,7 @@ async fn character_create_inserts_into_real_schema() {
         pet_data: Default::default(),
         pet_types: Default::default(),
         pet_acquire_list: Default::default(),
+        pet_extract: Default::default(),
         npc_ai_skills: Default::default(),
         spawn_data: crate::data::SpawnData::empty(),
         hit_condition_bonus: crate::data::HitConditionBonusData::default(),

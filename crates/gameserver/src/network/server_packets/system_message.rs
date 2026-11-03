@@ -576,6 +576,9 @@ pub mod sm_ids {
     pub const RESURRECTION_HAS_ALREADY_BEEN_PROPOSED: i16 = 1513;
     /// "$s1 cannot be used due to unsuitable terms."
     pub const S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS: i16 = 113;
+    /// The Essence pet window.
+    pub const YOU_CANNOT_EQUIP_S1_WITHOUT_EQUIPPING_A_BROOCH: i16 = 4237;
+    pub const CANNOT_BE_SENT_VIA_MAIL_SOLD_AT_A_SHOP_OR_VIA_THE_AUCTION_THE_GUARDIAN_S_INVENTORY_IS_NOT_EMPTY_PLEASE_TAKE_EVERYTHING_FROM_THERE_FIRST: i16 = 3079;
     // Item conditions (`ItemTemplate.checkCondition`) — the two Olympiad
     // refusals it picks between by whether the item is equippable.
     pub const YOU_CANNOT_EQUIP_THAT_ITEM_IN_A_OLYMPIAD_MATCH: i16 = 1507;

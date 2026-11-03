@@ -273,8 +273,11 @@ pub const REQUEST_NEW_HENNA_UNEQUIP_INFO: u16 = 0x255;
 pub const EX_BR_VERSION: u16 = 0x24D;
 
 /// The Essence pet window (`clientpackets/pet`).
+pub const EX_PET_EQUIP_ITEM: u16 = 0x1A8;
+pub const EX_PET_UNEQUIP_ITEM: u16 = 0x1A9;
 pub const EX_EVOLVE_PET: u16 = 0x1B2;
 pub const EX_ACQUIRE_PET_SKILL: u16 = 0x1C9;
+pub const EX_TRY_PET_EXTRACT_SYSTEM: u16 = 0x1CE;
 /// IN_GAME telemetry and anti-bot reports Essence registers with a `null`
 /// handler: consumed and ignored.
 pub const EX_BLOCK_PACKET_FOR_AD: u16 = 0x15F;

@@ -321,9 +321,7 @@ pub fn user_info(
     // gets a flag for it and a count of the rest.
     w.write_u8(u8::from(open.agathion > 0));
     w.write_u8(open.agathion.saturating_sub(1) as u8);
-    // `getArtifactSlots()`: 21 before EnterWorld, then `Stat.ARTIFACT_SLOTS`,
-    // whose key arrives with E5.
-    w.write_u8(if p.entered_world { 0 } else { 21 });
+    w.write_u8(crate::model::inventory::OpenSlots::artifact_slots(p.entered_world) as u8);
     w.write_i32(0);
 
     // MOVEMENTS

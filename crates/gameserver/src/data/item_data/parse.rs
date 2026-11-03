@@ -47,6 +47,7 @@ pub(super) fn parse_file(
 
     let mut cur_id: Option<i32> = None;
     let mut cur_name = String::new();
+    let mut cur_additional_name = String::new();
     let mut cur_kind = ItemKind::Etc;
     let mut attrs: HashMap<String, String> = HashMap::new();
     let mut in_capsules = false;
@@ -64,6 +65,7 @@ pub(super) fn parse_file(
             Event::Start(e) if e.name().as_ref() == "item" => {
                 cur_id = attr_i32(&e, "id");
                 cur_name = attr_str(&e, "name").unwrap_or_default();
+                cur_additional_name = attr_str(&e, "additionalName").unwrap_or_default();
                 cur_kind = match attr_str(&e, "type").as_deref() {
                     Some("Weapon") => ItemKind::Weapon,
                     Some("Armor") => ItemKind::Armor,
@@ -181,18 +183,17 @@ pub(super) fn parse_file(
             }
             Event::End(e) if e.name().as_ref() == "item" => {
                 if let Some(item_id) = cur_id.take() {
-                    out.insert(
+                    let mut template = make_template(
                         item_id,
-                        make_template(
-                            item_id,
-                            std::mem::take(&mut cur_name),
-                            cur_kind,
-                            &attrs,
-                            std::mem::take(&mut cur_capsules),
-                            std::mem::take(&mut cur_item_skills),
-                            std::mem::take(&mut cur_conditions),
-                        ),
+                        std::mem::take(&mut cur_name),
+                        cur_kind,
+                        &attrs,
+                        std::mem::take(&mut cur_capsules),
+                        std::mem::take(&mut cur_item_skills),
+                        std::mem::take(&mut cur_conditions),
                     );
+                    template.additional_name = std::mem::take(&mut cur_additional_name);
+                    out.insert(item_id, template);
                     let stats = std::mem::take(&mut cur_stats);
                     if !stats.bonuses.is_empty()
                         || stats.atk_range.is_some()
@@ -313,6 +314,7 @@ fn make_template(
     };
 
     ItemTemplate {
+        additional_name: String::new(),
         item_id,
         name,
         kind,

@@ -509,7 +509,7 @@ pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) 
 }
 
 /// Whether the player is currently standing in a JailZone.
-fn in_jail_zone(world: &World, object_id: i32) -> bool {
+pub(crate) fn in_jail_zone(world: &World, object_id: i32) -> bool {
     world
         .objects
         .get_component::<crate::model::components::space::Position>(&object_id)

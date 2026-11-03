@@ -21,7 +21,7 @@ use equip::{cursed_weapon_blocks_equip, hand_slot_blocked};
 
 pub(crate) use equip::{
     destroy_item_by_id, destroy_item_by_object_id, disarm_exit, disarm_hands, disarm_shield,
-    disarm_start, finish_equip_change, finish_equipped_item_destroyed,
+    disarm_start, finish_equip_change, finish_equipped_item_destroyed, open_slots,
     refresh_after_paperdoll_change, refresh_equip_state, unequip_if_worn, unequipped_by_removal,
     use_equipable_item,
 };

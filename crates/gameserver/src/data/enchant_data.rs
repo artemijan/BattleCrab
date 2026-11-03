@@ -686,6 +686,7 @@ mod tests {
             default_action: crate::data::item_data::kinds::ActionType::Other,
             item_id,
             name: String::new(),
+            additional_name: String::new(),
             kind: if type2 == TYPE2_WEAPON {
                 ItemKind::Weapon
             } else {

@@ -195,6 +195,12 @@ impl OpenSlots {
         }
     }
 
+    /// `PlayerStat.getArtifactSlots()`: 21 before EnterWorld, then
+    /// `Stat.ARTIFACT_SLOTS`, whose key arrives with E5, so 0.
+    pub fn artifact_slots(entered_world: bool) -> usize {
+        if entered_world { 0 } else { 21 }
+    }
+
     /// A pet's bag: Java would call `asPlayer()` on a pet and fail, but a pet
     /// never reaches these body parts — none of its gear has them.
     pub const NONE: Self = Self {

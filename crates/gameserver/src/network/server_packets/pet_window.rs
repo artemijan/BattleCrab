@@ -1,5 +1,5 @@
 //! The Essence pet window: `serverpackets/pet` (`ExPetSkillList`,
-//! `ExAcquirePetSkillResult`).
+//! `ExAcquirePetSkillResult`, `ResultPetExtractSystem`).
 
 use super::{ex, opcodes};
 
@@ -25,5 +25,12 @@ pub fn ex_acquire_pet_skill_result(skill_id: i32, skill_level: i32, success: boo
     w.write_u8(u8::from(!success));
     w.write_i32(skill_id);
     w.write_i32(skill_level);
+    w.into_bytes()
+}
+
+/// `ResultPetExtractSystem` (0xFE:0x281): success as an int.
+pub fn result_pet_extract_system(success: bool) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_RESULT_PET_EXTRACT_SYSTEM);
+    w.write_i32(i32::from(success));
     w.into_bytes()
 }

@@ -417,4 +417,5 @@ pub const EX_QUEST_ACCEPTABLE_LIST: i16 = 0x33E;
 pub const EX_MAGIC_SKILL_USE_GROUND: i16 = 0x2AA;
 /// The Essence pet window.
 pub const EX_PET_SKILL_LIST: i16 = 0x274;
+pub const EX_RESULT_PET_EXTRACT_SYSTEM: i16 = 0x281;
 pub const EX_ACQUIRE_PET_SKILL_RESULT: i16 = 0x39F;

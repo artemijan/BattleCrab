@@ -47,6 +47,7 @@ pub mod npc_data;
 pub mod option_data;
 pub mod pet_acquire_list;
 pub mod pet_data;
+pub mod pet_extract_data;
 pub mod pet_type_data;
 pub mod player_template;
 pub mod pledge_skill_tree;
@@ -251,6 +252,8 @@ pub struct GameData {
     pub pet_types: pet_type_data::PetTypeData,
     /// Essence pet skill window — see [`pet_acquire_list`].
     pub pet_acquire_list: pet_acquire_list::PetAcquireList,
+    /// Essence pet extraction — see [`pet_extract_data`].
+    pub pet_extract: pet_extract_data::PetExtractData,
     /// Per-template AI skill buckets — see [`NpcAiSkillIndex`].
     pub npc_ai_skills: NpcAiSkillIndex,
     pub spawn_data: SpawnData,
@@ -459,6 +462,7 @@ impl GameData {
             pet_data: pet_data::PetData::load_from(file_path),
             pet_types: pet_type_data::PetTypeData::load_from(file_path),
             pet_acquire_list: pet_acquire_list::PetAcquireList::load_from(file_path),
+            pet_extract: pet_extract_data::PetExtractData::load_from(file_path),
             npc_ai_skills,
             spawn_data: SpawnData::load_from(file_path),
             hit_condition_bonus: HitConditionBonusData::load_from(file_path),
@@ -551,6 +555,7 @@ impl GameData {
             pet_data: Default::default(),
             pet_types: Default::default(),
             pet_acquire_list: Default::default(),
+            pet_extract: Default::default(),
             npc_ai_skills: NpcAiSkillIndex::default(),
             spawn_data: SpawnData::empty(),
             hit_condition_bonus: HitConditionBonusData::default(),

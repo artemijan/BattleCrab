@@ -279,6 +279,7 @@ fn request_sell_item_pays_adena() {
         .data
         .item_data
         .insert_for_test(crate::data::item_data::template::ItemTemplate {
+            additional_name: String::new(),
             trade_flags: Default::default(),
             pre_conditions: Vec::new(),
             is_oly_restricted: false,

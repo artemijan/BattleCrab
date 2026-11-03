@@ -19,6 +19,7 @@ mod exp;
 mod feeding;
 mod lifetime;
 pub(crate) mod pet;
+pub(crate) mod pet_equip;
 mod restore;
 mod shots;
 mod stats;

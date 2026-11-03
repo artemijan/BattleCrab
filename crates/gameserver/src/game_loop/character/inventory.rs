@@ -621,6 +621,21 @@ pub(crate) fn destroy_item_by_item_id(
     true
 }
 
+/// `player.addItem(ItemProcessType.REWARD, id, count, player, true)`: the
+/// item, its "You have obtained" line and the `InventoryUpdate`.
+pub(crate) fn give_reward(world: &mut World, client_id: u32, oid: i32, item_id: i32, count: i64) {
+    let Some(changes) = add_inventory_item_changes(world, oid, item_id, count) else {
+        tracing::warn!("item reward: object-id pool exhausted, dropping {item_id}x{count}");
+        return;
+    };
+    crate::game_loop::helpers::send_to_client(
+        world,
+        client_id,
+        crate::network::server_packets::obtained_item_sm(item_id, count),
+    );
+    send_inventory_update(world, oid, changes);
+}
+
 /// Java `Player.destroyItem(…, item, count, …, sendMessage = true)`: its own
 /// `InventoryUpdate`, then the disappear message. Returns the change, or
 /// `None` when nothing was taken (Java's `INCORRECT_ITEM_COUNT_2` branch).

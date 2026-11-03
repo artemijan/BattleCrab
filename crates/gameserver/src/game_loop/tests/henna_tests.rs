@@ -14,6 +14,7 @@ const DYE_ID: i32 = 1;
 
 fn etc_template(item_id: i32, name: &str) -> ItemTemplate {
     ItemTemplate {
+        additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,

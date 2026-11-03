@@ -997,6 +997,17 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
                 world, client_id, ex_body,
             )
         }
+        exop::EX_PET_EQUIP_ITEM => {
+            crate::game_loop::servitor::pet_equip::handle_pet_equip_item(world, client_id, ex_body)
+        }
+        exop::EX_PET_UNEQUIP_ITEM => {
+            crate::game_loop::servitor::pet_equip::handle_pet_unequip_item(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_TRY_PET_EXTRACT_SYSTEM => {
+            crate::game_loop::servitor::essence::handle_try_pet_extract(world, client_id, ex_body)
+        }
         exop::EX_EVOLVE_PET => {
             crate::game_loop::servitor::essence::handle_evolve_pet(world, client_id)
         }

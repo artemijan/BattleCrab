@@ -19,6 +19,7 @@ const RARE_PRODUCT: i32 = 4;
 
 fn etc_template(item_id: i32, name: &str, stackable: bool, handler: ItemHandler) -> ItemTemplate {
     ItemTemplate {
+        additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
         is_oly_restricted: false,

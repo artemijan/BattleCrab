@@ -97,6 +97,9 @@ impl Default for TradeFlags {
 pub struct ItemTemplate {
     pub item_id: i32,
     pub name: String,
+    /// `<item additionalName>` (`getAdditionalName()`), empty when absent.
+    /// The Essence pet equip refuses one containing "event".
+    pub additional_name: String,
     pub kind: ItemKind,
     /// `<set name="crystal_type"/>` — the item's grade, `None` when undeclared.
     /// Drives the expertise/grade penalty (`refresh_expertise_penalty`).

@@ -1,6 +1,7 @@
 //! The Essence pet window (`clientpackets/pet`): the pet's skill list,
-//! learning a skill (`RequestExAcquirePetSkill`) and evolving
-//! (`ExEvolvePet`).
+//! learning a skill (`RequestExAcquirePetSkill`), evolving (`ExEvolvePet`)
+//! and extracting (`ExTryPetExtractSystem`). Equipment is in
+//! [`super::pet_equip`].
 //!
 //! An Essence pet's skills are all learned: the pet NPC templates declare
 //! none, and `PetSkillUse` still casts only `PetData`'s level-gated skills.
@@ -291,5 +292,144 @@ fn name_collar(world: &mut World, player: i32, collar: i32) {
             player,
             vec![crate::model::inventory::ItemChange::Modified(item)],
         );
+    }
+}
+
+/// `ExTryPetExtractSystem` (0xD0:0x1CE): `itemObjId`, a collar in the bag
+/// that is not the one out.
+///
+/// As Java writes it: the pet bag moves to the owner before the extraction
+/// row is even looked up, so a refused extraction still empties it. The
+/// count is `exp / extractExp`; `extractCost` is paid per extract item and
+/// `defaultCost` once, then the collar is destroyed (its `pets` row stays).
+pub(crate) fn handle_try_pet_extract(world: &mut World, client_id: u32, body: &[u8]) {
+    use crate::game_loop::stats::weight;
+    use crate::model::inventory::PetInventory;
+    use crate::network::server_packets::sm_ids;
+    let Some(object_id) = PacketReader::new(body).read_i32() else {
+        return;
+    };
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    let result = |world: &World, success: bool| {
+        send_to_player(
+            world,
+            player,
+            server_packets::result_pet_extract_system(success),
+        );
+    };
+    let Some(item_id) = inventory::item_id_of(world, player, object_id) else {
+        result(world, false);
+        return;
+    };
+    if super::active_pet_collar(world, player) == Some(object_id) {
+        result(world, false);
+        return;
+    }
+    // `getPetDataByItemId(…).getNpcId()`: not a collar is Java's NPE.
+    let Some(template) = world.data.pet_data.by_item_id(item_id).cloned() else {
+        return;
+    };
+    let (bag_weight, bag_size) =
+        world
+            .objects
+            .get_component::<PetInventory>(&player)
+            .map_or((0, 0), |pi| {
+                (
+                    weight::total_load(&pi.0, &world.data),
+                    pi.0.items().len() as i64,
+                )
+            });
+    if !weight::validate_weight(world, player, bag_weight)
+        || !weight::validate_capacity(world, player, bag_size)
+    {
+        helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::CANNOT_BE_SENT_VIA_MAIL_SOLD_AT_A_SHOP_OR_VIA_THE_AUCTION_THE_GUARDIAN_S_INVENTORY_IS_NOT_EMPTY_PLEASE_TAKE_EVERYTHING_FROM_THERE_FIRST,
+        );
+        result(world, false);
+        return;
+    }
+    let bag: Vec<i32> = world
+        .objects
+        .get_component::<PetInventory>(&player)
+        .map(|pi| pi.0.items().iter().map(|i| i.object_id).collect())
+        .unwrap_or_default();
+    for item in bag {
+        super::pet_equip::move_to_owner(world, player, item);
+    }
+    // `Pet.restore`: a saved row keeps its raw level and has its exp raised
+    // to the level's floor; with none, `new Pet` starts at level 1 (the Sin
+    // Eater at its owner's) lifted to the species minimum, with no exp.
+    let row = world
+        .objects
+        .get_component::<PlayerPets>(&player)
+        .and_then(|p| p.0.get(&object_id))
+        .map(|r| (r.level, r.exp));
+    let (level, exp) = match row {
+        Some((level, exp)) => (
+            level,
+            exp.max(template.exp_for_level(level.max(template.min_level()))),
+        ),
+        None => {
+            let sin_eater = world
+                .data
+                .npc_data
+                .get(template.npc_id)
+                .is_some_and(|t| t.display_id == super::SIN_EATER_DISPLAY_ID);
+            let base = if sin_eater {
+                world
+                    .objects
+                    .get_component::<crate::model::Player>(&player)
+                    .map_or(1, |p| p.level)
+            } else {
+                1
+            };
+            (base.max(template.min_level()), 0)
+        }
+    };
+    let Some(row) = world
+        .data
+        .pet_extract
+        .get(template.pet_type, level)
+        .copied()
+    else {
+        result(world, false);
+        return;
+    };
+    let count = i64::from((exp / row.extract_exp.max(1)) as i32);
+    let (extract_cost_id, extract_cost) = (row.extract_cost.0, row.extract_cost.1 * count);
+    let (default_cost_id, default_cost) = row.default_cost;
+    if inventory::count_of(world, player, extract_cost_id) >= extract_cost
+        && inventory::count_of(world, player, default_cost_id) >= default_cost
+    {
+        if inventory::destroy_item_by_item_id(
+            world,
+            client_id,
+            player,
+            extract_cost_id,
+            extract_cost,
+            true,
+        ) && inventory::destroy_item_by_item_id(
+            world,
+            client_id,
+            player,
+            default_cost_id,
+            default_cost,
+            true,
+        ) && inventory::destroy_item_with_message(world, client_id, player, object_id, 1)
+            .is_some()
+        {
+            // `Player.addItem` adds nothing for a count of 0.
+            if count > 0 {
+                inventory::give_reward(world, client_id, player, row.extract_item, count);
+            }
+            result(world, true);
+        }
+    } else {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::INCORRECT_ITEM_COUNT);
+        result(world, false);
     }
 }

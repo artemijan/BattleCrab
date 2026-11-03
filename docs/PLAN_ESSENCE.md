@@ -1610,6 +1610,27 @@ These are the systems EnterWorld or the client UI assume, in order:
      - Java quirk kept: `ItemInfo` reads its owner through
        `item.asPlayer()`, which is always null, so the item packets never
        carry the `PET_EVOLVE` block.
+   - Done (E9.4b, 2026-11-03): pet equipment and extraction.
+     - `ExPetEquipItem` / `ExPetUnequipItem` move an item between the
+       owner's bag and the shared pet bag, keeping the instance. Equip
+       refuses (1518) a part above `hairall`, an enchanted weapon, a shield
+       or sigil, a timed or shadow item, and an `additionalName` with
+       "event" (the new `ItemTemplate.additional_name`). Unequip reads the
+       owner's talisman, brooch, agathion and artifact slots, as Java does,
+       and refuses hand gear while the owner holds the orc fortress flag.
+     - Not ported: the mid-cast and mid-attack equip deferral (the move is
+       immediate); `canManipulateWithItemId` has no inventory-block
+       counterpart; `isItemSlotBlocked` is never set for pets.
+     - `PetExtractData.xml` (`PetExtractData`) and `ExTryPetExtractSystem`
+       → `ResultPetExtractSystem`. Level and exp follow `Pet.restore` (a
+       saved row's raw level, exp raised to its floor; no row: level 1, the
+       Sin Eater at its owner's, no exp). `exp / extractExp` extract items,
+       `extractCost` per item and `defaultCost` once, then the collar is
+       destroyed.
+     - Java quirks kept: the pet bag moves to the owner before the row and
+       the fees are checked, so a refused extraction still empties it; a
+       count of 0 makes the non-adena destroy fail with no result packet.
+     - `ShowPetExtractSystem` has no sender in Java and none here.
 5. Daily missions and mission level.
 6. Timed hunting zones.
 7. Limit shop: L-Coin shop and craft.

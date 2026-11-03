@@ -1,10 +1,10 @@
-//! The Essence pet window: learning skills, evolving, and the evolve row that
-//! picks the species at the next summon.
+//! The Essence pet window: learning skills, evolving, the evolve row that
+//! picks the species at the next summon, equipment and extraction.
 
 use super::*;
-use crate::game_loop::servitor::essence;
+use crate::game_loop::servitor::{essence, pet_equip};
 use crate::model::components::summons::PetSkills;
-use crate::network::server_packets::opcodes;
+use crate::network::server_packets::{opcodes, sm_ids};
 
 /// The Essence wolf collar and its line: `(npc, index, evolve level)`.
 const COLLAR: i32 = 93960;
@@ -283,4 +283,162 @@ fn a_seated_owner_cannot_evolve() {
         .filter_map(|p| system_message_text(p))
         .collect();
     assert_eq!(texts, vec!["You can't evolve in this time.".to_string()]);
+}
+
+const PET_CHEST: i32 = 3891;
+const EVENT_CHEST: i32 = 3892;
+
+fn pet_chest(world: &mut World, item_id: i32, additional_name: &str) {
+    world
+        .data
+        .item_data
+        .insert_for_test(crate::data::item_data::template::ItemTemplate {
+            item_id,
+            kind: crate::data::item_data::kinds::ItemKind::Armor,
+            body_part: crate::data::item_data::SLOT_CHEST,
+            additional_name: additional_name.into(),
+            ..crate::data::item_data::template::ItemTemplate::for_test()
+        });
+}
+
+fn owner_oid_of(world: &World, item_id: i32) -> Option<i32> {
+    world
+        .objects
+        .get_component::<Inventory>(&OWNER)
+        .unwrap()
+        .items()
+        .iter()
+        .find(|i| i.item_id == item_id)
+        .map(|i| i.object_id)
+}
+
+fn pet_bag(world: &World) -> Vec<(i32, i32, bool)> {
+    let pi = &world
+        .objects
+        .get_component::<PetInventory>(&OWNER)
+        .unwrap()
+        .0;
+    pi.items()
+        .iter()
+        .map(|i| {
+            (
+                i.object_id,
+                i.item_id,
+                pi.paperdoll_slot_of(i.object_id).is_some(),
+            )
+        })
+        .collect()
+}
+
+/// `ExPetEquipItem` moves the piece, same instance, onto the pet and wears
+/// it; `ExPetUnequipItem` moves it back.
+#[test]
+fn pet_equip_moves_the_item_both_ways() {
+    let (mut world, mut rx, collar) = essence_world();
+    pet_chest(&mut world, PET_CHEST, "");
+    let _pet = summon(&mut world, collar);
+    give(&mut world, PET_CHEST, 1);
+    let chest = owner_oid_of(&world, PET_CHEST).unwrap();
+    drain(&mut rx);
+
+    pet_equip::handle_pet_equip_item(&mut world, CID, &chest.to_le_bytes());
+    assert_eq!(pet_bag(&world), vec![(chest, PET_CHEST, true)]);
+    assert_eq!(owner_oid_of(&world, PET_CHEST), None);
+    assert!(drain(&mut rx).iter().any(|p| p[0] == opcodes::PET_INFO));
+
+    // Past the UseItem flood window.
+    world.tick += 10;
+    pet_equip::handle_pet_unequip_item(&mut world, CID, &chest.to_le_bytes());
+    assert!(pet_bag(&world).is_empty());
+    assert_eq!(owner_oid_of(&world, PET_CHEST), Some(chest));
+}
+
+/// An "event" additional name is refused with 1518 and stays put.
+#[test]
+fn pet_equip_refuses_event_items() {
+    let (mut world, mut rx, collar) = essence_world();
+    pet_chest(&mut world, EVENT_CHEST, "Event");
+    let _pet = summon(&mut world, collar);
+    give(&mut world, EVENT_CHEST, 1);
+    let chest = owner_oid_of(&world, EVENT_CHEST).unwrap();
+    drain(&mut rx);
+
+    pet_equip::handle_pet_equip_item(&mut world, CID, &chest.to_le_bytes());
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::YOU_DO_NOT_MEET_THE_REQUIRED_CONDITION_TO_EQUIP_THAT_ITEM
+    ));
+    assert!(pet_bag(&world).is_empty());
+    assert_eq!(owner_oid_of(&world, EVENT_CHEST), Some(chest));
+}
+
+/// The real type-12 level-50 row: 120M exp per extract item, 100k adena
+/// each, 20 of 91663 once.
+const EXTRACT_ITEM: i32 = 94480;
+const DEFAULT_FEE: i32 = 91663;
+
+fn extract_world(adena: i64) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
+    let (mut world, rx, collar) = essence_world();
+    world.data.pet_extract =
+        crate::data::pet_extract_data::PetExtractData::load_from(crate::data::DIST_GAME);
+    for item_id in [EXTRACT_ITEM, DEFAULT_FEE, 57] {
+        stackable(&mut world, item_id);
+    }
+    put_saved(&mut world, saved_row(collar, 50, 250_000_000, 100, 300.0));
+    give(&mut world, 57, adena);
+    give(&mut world, DEFAULT_FEE, 20);
+    // Something in the shared pet bag.
+    let World { data, objects, .. } = &mut world;
+    objects
+        .get_component_mut::<PetInventory>(&OWNER)
+        .unwrap()
+        .0
+        .add_item(&data.item_data, 7_600_002, 102030, 3);
+    (world, rx, collar)
+}
+
+fn extract_result(pkts: &[Vec<u8>]) -> Option<i32> {
+    pkts.iter()
+        .find(|p| is_ex(p, opcodes::EX_RESULT_PET_EXTRACT_SYSTEM))
+        .map(|p| i32::from_le_bytes(p[3..7].try_into().unwrap()))
+}
+
+#[test]
+fn pet_extract_trades_exp_for_items() {
+    let (mut world, mut rx, collar) = extract_world(200_000);
+    drain(&mut rx);
+    essence::handle_try_pet_extract(&mut world, CID, &collar.to_le_bytes());
+    assert_eq!(extract_result(&drain(&mut rx)), Some(1));
+    assert_eq!(inventory::count_of(&world, OWNER, EXTRACT_ITEM), 2);
+    assert_eq!(inventory::count_of(&world, OWNER, 57), 0);
+    assert_eq!(inventory::count_of(&world, OWNER, DEFAULT_FEE), 0);
+    assert_eq!(inventory::count_of(&world, OWNER, COLLAR), 0);
+    // The bag came over first.
+    assert!(pet_bag(&world).is_empty());
+    assert_eq!(inventory::count_of(&world, OWNER, 102030), 3);
+}
+
+/// Short on the per-item fee: 347 and false, yet the bag has already moved.
+#[test]
+fn pet_extract_short_fee_still_empties_the_bag() {
+    let (mut world, mut rx, collar) = extract_world(199_999);
+    drain(&mut rx);
+    essence::handle_try_pet_extract(&mut world, CID, &collar.to_le_bytes());
+    let out = drain(&mut rx);
+    assert!(has_sm(&out, sm_ids::INCORRECT_ITEM_COUNT));
+    assert_eq!(extract_result(&out), Some(0));
+    assert_eq!(inventory::count_of(&world, OWNER, COLLAR), 1);
+    assert_eq!(inventory::count_of(&world, OWNER, EXTRACT_ITEM), 0);
+    assert_eq!(inventory::count_of(&world, OWNER, 102030), 3);
+}
+
+/// The collar of the pet that is out is refused outright.
+#[test]
+fn pet_extract_refuses_the_summoned_collar() {
+    let (mut world, mut rx, collar) = extract_world(200_000);
+    let _pet = summon(&mut world, collar);
+    drain(&mut rx);
+    essence::handle_try_pet_extract(&mut world, CID, &collar.to_le_bytes());
+    assert_eq!(extract_result(&drain(&mut rx)), Some(0));
+    assert_eq!(inventory::count_of(&world, OWNER, 102030), 0);
 }

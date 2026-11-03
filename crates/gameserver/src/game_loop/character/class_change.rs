@@ -255,7 +255,7 @@ pub(crate) fn handle_ex_request_class_change(world: &mut World, client_id: u32, 
 
     if !world.cfg.character.disable_tutorial {
         for &(item_id, count) in transfer_rewards(class_id) {
-            give_reward(world, client_id, oid, item_id, count);
+            inventory::give_reward(world, client_id, oid, item_id, count);
         }
         // `ASSASSIN_FEMALE_3` / `ASSASSIN_MALE_3` get one assassination
         // point instead of items.
@@ -284,21 +284,6 @@ pub(crate) fn handle_ex_request_class_change(world: &mut World, client_id: u32, 
     {
         send_alarm(world, oid);
     }
-}
-
-/// `player.addItem(ItemProcessType.REWARD, id, count, player, true)`: the
-/// item, its "You have obtained" line and the `InventoryUpdate`.
-fn give_reward(world: &mut World, client_id: u32, oid: i32, item_id: i32, count: i64) {
-    let Some(changes) = inventory::add_inventory_item_changes(world, oid, item_id, count) else {
-        tracing::warn!("class change reward: object-id pool exhausted, dropping {item_id}x{count}");
-        return;
-    };
-    helpers::send_to_client(
-        world,
-        client_id,
-        server_packets::obtained_item_sm(item_id, count),
-    );
-    inventory::send_inventory_update(world, oid, changes);
 }
 
 /// The 1st-transfer packs `ExRequestClassChange` hard-codes, by the class
