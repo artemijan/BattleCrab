@@ -116,13 +116,18 @@ impl<'w> QuestCtx<'w> {
         self.send(server_packets::ex_change_to_awakened_class(class_id));
     }
 
-    /// `player.sendPacket(new ExSendUIEvent(player, hide, countUp,
-    /// startTime, endTime, npcString))`, times in seconds.
     /// `TimedHuntingZoneExit(zoneId)`: the window's zone timer goes away.
     pub fn send_timed_hunting_zone_exit(&mut self, zone_id: i32) {
         self.send(server_packets::ex_time_restrict_field_user_exit(zone_id));
     }
 
+    /// `player.sendPacket(new ExChangeClientEffectInfo(type, key, value))`.
+    pub fn send_client_effect_info(&mut self, kind: i32, key: i32, value: i32) {
+        self.send(server_packets::ex_client_effect_info(kind, key, value));
+    }
+
+    /// `player.sendPacket(new ExSendUIEvent(player, hide, countUp,
+    /// startTime, endTime, npcString))`, times in seconds.
     pub fn send_ui_event(
         &mut self,
         hide: bool,

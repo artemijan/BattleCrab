@@ -9,10 +9,8 @@
 //!
 //! The instanced zones (`instanceId > 0`) are entered through the
 //! `TimedHunting` script's `ENTER` event, a solo zone by `enterInstance`.
-//! Only the Training Zone (228) is open so far: the Transcendent and
-//! Ironheart re-entries run the script's wave event, and Kelbim's and Pagan
-//! Temple's shared instances are their managers' — those requests are
-//! ignored before anything is charged.
+//! Kelbim's and Pagan Temple's shared instances wait on their managers:
+//! those requests are ignored before anything is charged.
 
 use crate::data::timed_hunting_zone_data::TimedHuntingZone;
 use crate::data::zone_data::ZoneKind;
@@ -155,6 +153,8 @@ fn list_packet(world: &World, oid: i32) -> Vec<u8> {
 
 /// The Training Zone's instance template.
 const TRAINING_ZONE_TEMPLATE: i32 = 228;
+/// Kelbim's and Pagan Temple's shared instances.
+const SHARED_TEMPLATES: [i32; 2] = [1020, 1021];
 /// The Transcendent templates whose cooldowns the other solo zones share.
 const TRANSCENDENT_TEMPLATES: std::ops::RangeInclusive<i32> = 208..=213;
 
@@ -218,7 +218,7 @@ pub(crate) fn handle_enter(world: &mut World, client_id: u32, body: &[u8]) {
         );
         return;
     }
-    if zone.instance_id != 0 && zone.instance_id != TRAINING_ZONE_TEMPLATE {
+    if SHARED_TEMPLATES.contains(&zone.instance_id) {
         return;
     }
 
@@ -299,9 +299,14 @@ pub(crate) fn handle_enter(world: &mut World, client_id: u32, body: &[u8]) {
         let (x, y, z) = zone.enter_location;
         crate::game_loop::death::teleport_player(world, oid, x, y, z);
     } else {
-        // `TimedHunting.onEvent("ENTER")`; its `onEnter` override adds
-        // nothing for the Training Zone.
-        crate::game_loop::space::instances::enter_instance(world, oid, zone.instance_id);
+        crate::game_loop::quests::dispatch::process_quest_event(
+            world,
+            client_id,
+            oid,
+            0,
+            "TimedHunting",
+            &format!("ENTER {zone_id}"),
+        );
     }
     let pkt = sp::ex_time_restrict_field_user_enter(
         zone_id,

@@ -76,7 +76,8 @@ fn resolved_level(world: &World, skill_id: i32, level: i32) -> Option<i32> {
     (max > 0 && level > max && data.get(skill_id, max).is_some()).then_some(max)
 }
 
-fn known_level(world: &World, object_id: i32, skill_id: i32) -> Option<i32> {
+/// `getKnownSkill(skill_id)`'s level, `None` for a skill not in the book.
+pub(crate) fn known_level(world: &World, object_id: i32, skill_id: i32) -> Option<i32> {
     world
         .objects
         .get_component::<SkillBook>(&object_id)
@@ -146,6 +147,35 @@ pub(crate) fn exit(world: &mut World, object_id: i32, effect: &SkillEffect) {
         book.0.insert(existing_id, level);
     }
     remove_replaced_skill(world, object_id, existing_id);
+}
+
+/// A script's own swap (`TimedHunting.replaceNormalSkills`): when the player
+/// knows `original`, `player.addSkill(getSkill(replacement, knownLevel),
+/// false)` then `addReplacedSkill(original, replacement)`.
+pub(crate) fn replace_known(world: &mut World, object_id: i32, original: i32, replacement: i32) {
+    let Some(known) = known_level(world, object_id, original) else {
+        return;
+    };
+    if let Some(level) = resolved_level(world, replacement, known)
+        && let Some(book) = world.objects.get_component_mut::<SkillBook>(&object_id)
+    {
+        book.0.insert(replacement, level);
+    }
+    add_replaced_skill(world, object_id, original, replacement);
+}
+
+/// The mirror (`TimedHunting.onInstanceLeave`): when the player knows
+/// `replacement`, the original comes back at its level and the swap ends.
+pub(crate) fn restore_known(world: &mut World, object_id: i32, original: i32, replacement: i32) {
+    let Some(known) = known_level(world, object_id, replacement) else {
+        return;
+    };
+    if let Some(level) = resolved_level(world, original, known)
+        && let Some(book) = world.objects.get_component_mut::<SkillBook>(&object_id)
+    {
+        book.0.insert(original, level);
+    }
+    remove_replaced_skill(world, object_id, original);
 }
 
 /// Java `Playable.addReplacedSkill`: record the swap, move the auto-use

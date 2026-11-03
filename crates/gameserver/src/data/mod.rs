@@ -13,6 +13,7 @@ pub mod clan_hall_data;
 pub mod clan_level_data;
 pub mod clan_reward_data;
 pub mod class_change_data;
+pub mod class_list_data;
 pub mod collection_data;
 pub mod cubic_data;
 pub mod cursed_weapon_data;
@@ -263,6 +264,8 @@ pub struct GameData {
     pub daily_missions: daily_mission_data::DailyMissionData,
     /// Essence time-limited hunting zones — see [`timed_hunting_zone_data`].
     pub timed_hunting_zones: timed_hunting_zone_data::TimedHuntingZoneData,
+    /// Class display names — see [`class_list_data`].
+    pub class_list: class_list_data::ClassListData,
     /// Per-template AI skill buckets — see [`NpcAiSkillIndex`].
     pub npc_ai_skills: NpcAiSkillIndex,
     pub spawn_data: SpawnData,
@@ -481,6 +484,7 @@ impl GameData {
             timed_hunting_zones: timed_hunting_zone_data::TimedHuntingZoneData::load_from(
                 file_path,
             ),
+            class_list: class_list_data::ClassListData::load_from(file_path),
             npc_ai_skills,
             spawn_data: SpawnData::load_from(file_path),
             hit_condition_bonus: HitConditionBonusData::load_from(file_path),
@@ -577,6 +581,7 @@ impl GameData {
             mission_level: Default::default(),
             daily_missions: Default::default(),
             timed_hunting_zones: Default::default(),
+            class_list: Default::default(),
             npc_ai_skills: NpcAiSkillIndex::default(),
             spawn_data: SpawnData::empty(),
             hit_condition_bonus: HitConditionBonusData::default(),

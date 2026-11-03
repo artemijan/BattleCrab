@@ -22,6 +22,7 @@ fn entered() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, ..) = test_world();
     world.data = dist::game_data_owned();
     world.quests = Arc::new(crate::game_loop::quests::QuestRegistry::new(vec![
+        Arc::new(crate::scripts::timed_hunting::TimedHunting),
         Arc::new(crate::scripts::training_zone::TrainingZone),
     ]));
     let (x, y, z) = GIRAN;

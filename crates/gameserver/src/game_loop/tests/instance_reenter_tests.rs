@@ -183,15 +183,32 @@ fn instancezone_lists_the_live_penalties_and_drops_the_expired() {
 }
 
 #[test]
-fn the_other_instanced_zones_wait_for_their_scripts() {
-    // Ironheart Fortress (35) and Kelbim's Fortress (27): nothing charged.
+fn the_shared_zones_wait_for_their_managers() {
+    // Kelbim's Fortress (27): nothing charged.
     let (mut world, _db, mut rx) = setup();
     set_level_class(&mut world, PLAYER, 90, 0);
     drain(&mut rx);
-    for zone in [35, 27] {
-        enter_zone(&mut world, zone);
-    }
+    enter_zone(&mut world, 27);
     assert_eq!(instance_of(&world, PLAYER), 0);
     assert_eq!(inventory::adena(&world, PLAYER), 1_000_000);
     assert_eq!(player_var(&world, PLAYER, "LAST_HUNTING_ZONE_ID"), None);
+}
+
+#[test]
+fn re_entering_ironheart_finishes_it() {
+    // `startEvent` on a re-entry: no duration, so the finish runs at once.
+    let (mut world, _db, mut rx) = setup();
+    world.cfg.general.instance_finish_time_min = 5;
+    set_level_class(&mut world, PLAYER, 90, 0);
+    drain(&mut rx);
+    enter_zone(&mut world, 35);
+    let inst = instance_of(&world, PLAYER);
+    assert_eq!(world.instances.get(inst).unwrap().template_id, 1032);
+    assert_eq!(instances::remaining_ms(&world, inst), -1);
+    instances::exit(&mut world, PLAYER);
+    handle_appearing(&mut world, 1);
+    enter_zone(&mut world, 35);
+    assert_eq!(instance_of(&world, PLAYER), inst);
+    advance_ticks(&mut world, 1);
+    assert_eq!(instances::remaining_ms(&world, inst), 300_000);
 }

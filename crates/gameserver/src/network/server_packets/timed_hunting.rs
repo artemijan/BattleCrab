@@ -100,3 +100,13 @@ pub fn ex_time_restrict_field_die_limit_time() -> Vec<u8> {
     w.write_i32(600);
     w.into_bytes()
 }
+
+/// `ExChangeClientEffectInfo(type, key, value)`: a zone's client-side look
+/// (the Transcendent zone's backdrops are `(0, 0, 2..=10)`).
+pub fn ex_client_effect_info(kind: i32, key: i32, value: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_CLIENT_EFFECT_INFO);
+    w.write_i32(kind);
+    w.write_i32(key);
+    w.write_i32(value);
+    w.into_bytes()
+}

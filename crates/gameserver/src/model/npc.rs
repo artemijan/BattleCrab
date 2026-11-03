@@ -72,6 +72,9 @@ pub struct Npc {
     /// this way, which is how a bystander tells whose symbol it is.
     /// `None` = use the template.
     pub title_override: Option<String>,
+    /// `Npc.setTitleString(NpcStringId)`: a client-localised title, sent as
+    /// NpcInfo's `TITLE_NPCSTRINGID`.
+    pub title_string: Option<i32>,
     /// `Chest._specialDrop` — set by a successful `OpenChest` (the Unlock
     /// skill). It selects **which drop table the corpse rolls**: a chest that
     /// was merely beaten to death rolls a *different* npc id's list (Java
@@ -357,6 +360,7 @@ impl Npc {
             script_value: 0,
             vars: std::collections::HashMap::new(),
             title_override: None,
+            title_string: None,
             special_drop: false,
             must_reward_exp_sp: true,
             spoiler_object_id: 0,

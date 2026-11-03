@@ -225,9 +225,10 @@ pub use teleport::{
     ex_show_teleport_ui, ex_teleport_favorites_list,
 };
 pub use timed_hunting::{
-    TimedHuntingZoneRow, ex_time_restrict_field_die_limit_time, ex_time_restrict_field_list,
-    ex_time_restrict_field_user_alarm, ex_time_restrict_field_user_charge_result,
-    ex_time_restrict_field_user_enter, ex_time_restrict_field_user_exit,
+    TimedHuntingZoneRow, ex_client_effect_info, ex_time_restrict_field_die_limit_time,
+    ex_time_restrict_field_list, ex_time_restrict_field_user_alarm,
+    ex_time_restrict_field_user_charge_result, ex_time_restrict_field_user_enter,
+    ex_time_restrict_field_user_exit,
 };
 pub use variation::{
     ex_put_commission_result_for_variation_make, ex_put_intensive_result_for_variation_make,

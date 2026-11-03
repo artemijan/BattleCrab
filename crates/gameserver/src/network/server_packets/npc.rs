@@ -283,6 +283,9 @@ pub fn npc_info(
     if t.show_name {
         b.add(T::ShowName);
     }
+    if v.npc.title_string.is_some() {
+        b.add(T::TitleNpcStringId);
+    }
     // Java: `isUsingServerSideTitle() || (isMonster() && (SHOW_NPC_LEVEL ||
     // SHOW_NPC_AGGRESSION)) || npc.isChampion() || npc.isTrap()`. The champion
     // arm is load-bearing on its own: `npc_title` above has already resolved
@@ -414,6 +417,9 @@ pub fn npc_info(
     }
     if b.contains(T::Name) {
         w.write_string(&t.name);
+    }
+    if b.contains(T::TitleNpcStringId) {
+        w.write_i32(v.npc.title_string.unwrap_or(-1));
     }
     if b.contains(T::Clan) {
         // clanId, clanCrest, clanLargeCrest, allyId, allyCrest.

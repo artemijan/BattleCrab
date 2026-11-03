@@ -56,6 +56,7 @@ pub(crate) mod race_quests;
 pub(crate) mod sin_eater;
 mod teleport_to_race_track;
 pub mod teleport_with_charm;
+pub mod timed_hunting;
 mod toma;
 pub mod town_gatekeepers;
 pub mod training_zone;
@@ -84,6 +85,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(teleport_to_race_track::TeleportToRaceTrack),
         Arc::new(antharas_heart::AntharasHeart),
         Arc::new(last_imperial_tomb::LastImperialTomb),
+        Arc::new(timed_hunting::TimedHunting),
         Arc::new(training_zone::TrainingZone),
         Arc::new(baium::Baium),
         Arc::new(castle_chamberlain::CastleChamberlain),

@@ -1799,10 +1799,41 @@ These are the systems EnterWorld or the client UI assume, in order:
          overworld-only, so instance NPCs' speech went nowhere.
        - An effectless continuous skill lands as a buff (Java adds its
          `BuffInfo`), as Training Time needs.
-   - E9.6d: the `TimedHunting` script, for Transcendent 110 → 229 and
-     Ironheart 35 → 1032 (solo by default). Re-entry into either runs
-     `onEnter` → skill replacement and `startEvent`'s waves, guardians and
-     treasures. Until then 35 and 110 are ignored before the fee.
+   - Done (E9.6d, 2026-11-03): the `TimedHunting` script. The window's
+     instanced zones now enter through its `ENTER` event; the solo ones
+     (Training Zone 228, Transcendent 229, Ironheart 1032) go in by
+     `enterInstance`.
+     - Transcendent (229):
+       - A random manager (34120–34126) spawns on the first entry.
+       - The first talk shortens the instance to 10 min and sends a random
+         zone backdrop (`ExChangeClientEffectInfo`). It swaps the 63
+         normal skills for their transcendent versions and starts the
+         event.
+       - Every talk casts the race or class buff: Kamael 45198; Warg
+         52050, at level 2 under Ancient Power; otherwise 45197. The page
+         names the class (`classList.xml`, new `ClassListData`) and the
+         swapped skills.
+       - The event: the `TIME_LEFT` timer, the class's skill banner, and
+         waves by level band from 10 s, every 5 s, while only the manager
+         stands. A wave is treasures, monsters, or a keeper.
+       - The attackables are deleted 30 s before the end, and the instance
+         finishes at the end.
+       - A keeper wears its type's title (NpcInfo `TITLE_NPCSTRINGID`, new
+         `Npc.title_string`) and pays its type once per instance.
+       - `FINISH` stamps the daily re-entry and destroys the instance.
+       - Leaving hides the timer, closes the zone window, strips the three
+         buffs and restores the skills.
+     - Java's thread-pool tasks are script timers keyed by instance and a
+       per-`startEvent` sequence, so a re-entry's second set runs beside
+       the first.
+     - Java quirks kept:
+       - Re-entering Ironheart runs `startEvent` with no duration, which
+         finishes the instance at once. Its skills stay swapped, since
+         the leave hook is 229's only.
+       - Leaving clears `TimedHuntingTaskFinished`, so the waves restart
+         on re-entry.
+       - The window checks 229's cooldown against 208–213, so a repeat
+         entry pays the fee before the `Reenter` condition refuses it.
    - E9.6e: `KelbimFortressManager` / `PaganTempleManager`. Each builds a
      permanent instance (template 1020 / 1021) at load, and the shared
      zones 27 / 28 join it at the zone's entrance. Until then 27 and 28
