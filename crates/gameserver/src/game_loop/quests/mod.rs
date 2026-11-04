@@ -264,6 +264,12 @@ pub trait QuestScript: Send + Sync {
     fn on_quest_accept(&self, ctx: &mut QuestCtx, quest_id: i32) {
         let _ = (ctx, quest_id);
     }
+    /// `ON_PLAYER_QUEST_COMPLETE` (global): the player just finished
+    /// `quest_id` (`QuestState.exitQuest(repeatable, playExitQuest)`), any
+    /// quest. `ctx.npc` is 0.
+    fn on_quest_complete(&self, ctx: &mut QuestCtx, quest_id: i32) {
+        let _ = (ctx, quest_id);
+    }
     /// `ON_PLAYER_PROFESSION_CHANGE` (global): the player's class changed.
     /// `ctx.npc` is 0.
     fn on_profession_change(&self, ctx: &mut QuestCtx) {

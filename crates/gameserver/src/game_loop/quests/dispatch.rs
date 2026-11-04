@@ -796,6 +796,18 @@ pub(crate) fn notify_quest_accept(world: &mut World, player: i32, quest_id: i32)
     }
 }
 
+/// `ON_PLAYER_QUEST_COMPLETE`, from `QuestState.exitQuest(repeatable,
+/// playExitQuest)`. Java notifies asynchronously; here it runs right after
+/// the exit.
+pub(crate) fn notify_quest_complete(world: &mut World, player: i32, quest_id: i32) {
+    let client_id = helpers::client_for_player(world, player).unwrap_or(0);
+    let registry = world.quests.clone();
+    for script in registry.global_event_quests() {
+        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
+        script.on_quest_complete(&mut ctx, quest_id);
+    }
+}
+
 /// `ON_PLAYER_PROFESSION_CHANGE` (`Player.setClassTemplate`).
 pub(crate) fn notify_profession_change(world: &mut World, player: i32) {
     let client_id = helpers::client_for_player(world, player).unwrap_or(0);

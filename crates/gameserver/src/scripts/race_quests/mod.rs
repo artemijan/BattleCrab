@@ -1,8 +1,10 @@
-//! The Essence race lines, `quests/Q10001_SedricksBestPupil` through
-//! `Q10164_ToTheWorld`: the `NewQuestData` quest window's tutorial chains.
+//! The `NewQuestData` quest window's quests: the Essence race lines,
+//! `quests/Q10001_SedricksBestPupil` through `Q10164_ToTheWorld` (the
+//! tutorial chains, `table.rs`), and the hunting and level quests,
+//! `Q10301_MoreExperience` through `Q19911_LevelUpTo90` (`hunting.rs`).
 //!
-//! The 164 Java scripts are copies of a few shapes. Each [`RaceQuest`] field
-//! names one place where a copy departs from the others, and `table.rs` sets
+//! The 311 Java scripts are copies of a few shapes. Each [`RaceQuest`] field
+//! names one place where a copy departs from the others, and the tables set
 //! them per quest as the Java files do.
 //!
 //! Every quest answers the window's three events, `ACCEPT`, `TELEPORT` and
@@ -13,6 +15,7 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::model::quest::{cond_type, dialog_type};
 use crate::network::server_packets::quest_sounds;
 
+mod hunting;
 mod table;
 
 /// What `ACCEPT` does after `startQuest`.
@@ -39,6 +42,10 @@ pub(crate) enum Teleport {
     /// No state: create and start it with no condition check. The quest and
     /// end location trips only teleport (Q10115).
     StartsQuest,
+    /// [`Teleport::Standard`] whose no-state trip takes ACT and sends the
+    /// accept dialog only when the quest location is the start location
+    /// (Q10510).
+    StartIsQuestLocation,
 }
 
 /// The `COMPLETE` event's `ExClassChangeSetAlarm`, for a first-class-group
@@ -67,6 +74,8 @@ pub(crate) enum Next {
     OnDoneFirstStartable(Offer, Offer),
     /// Inside the DONE branch: by the character's sex (Q10127).
     OnDoneBySex { female: Offer, male: Offer },
+    /// No next quest.
+    None,
 }
 
 /// `onFirstTalk`'s shape. Every one ends with `npc.showChatWindow(player)`.
@@ -120,6 +129,9 @@ pub(crate) enum Transfer {
     Above(i32),
     /// `(!isCompleted() && classId > fighter) || classId > mage`.
     AboveEither { fighter: i32, mage: i32 },
+    /// `!isCompleted() && isInCategory(THIRD_CLASS_GROUP)`, at login too
+    /// (Q10304).
+    ThirdClassGroup,
 }
 
 pub(crate) struct RaceQuest {
@@ -141,11 +153,19 @@ pub(crate) struct RaceQuest {
     /// `ON_PLAYER_ITEM_ADD` on this item: the start dialog and `ACCEPT`
     /// (Q10162).
     pub item_add: &'static [i32],
+    /// `ON_PLAYER_QUEST_COMPLETE`: with no state, the accept dialog if
+    /// startable.
+    pub quest_complete_offer: bool,
+    /// The level quests' level: reached at `ACCEPT` or on a level change, it
+    /// fills the goal; a level change with no state offers the quest.
+    pub level: Option<i32>,
 }
 
 /// Every race line quest, for the registry.
 pub(crate) fn all() -> Vec<RaceQuest> {
-    table::race_quests()
+    let mut quests = table::race_quests();
+    quests.extend(hunting::hunting_quests());
+    quests
 }
 
 /// `player.sendPacket(new ExQuestDialog(id, type))` when the player has no
@@ -176,6 +196,11 @@ impl RaceQuest {
             Accept::Reward => ctx.reward_player(),
             Accept::Gift(item_id, count) => ctx.give_items(item_id, count),
         }
+        if let Some(level) = self.level
+            && ctx.player_level() == level
+        {
+            Self::finish_goal(ctx);
+        }
     }
 
     fn teleport(&self, ctx: &mut QuestCtx) {
@@ -193,7 +218,10 @@ impl RaceQuest {
                 ctx.ensure_qs();
                 if location.start_location_id > 0 {
                     let loc = ctx.teleport_list_location(location.start_location_id);
-                    if ctx.teleport_to_quest_location(loc) {
+                    let at_quest_location =
+                        !matches!(self.teleport, Teleport::StartIsQuestLocation)
+                            || location.quest_location_id == location.start_location_id;
+                    if ctx.teleport_to_quest_location(loc) && at_quest_location {
                         ctx.set_cond_step(cond_type::ACT);
                         ctx.send_accept_dialog();
                     }
@@ -208,8 +236,10 @@ impl RaceQuest {
                 // Q10164 also casts Cognition (1048260) here from the null
                 // npc of a window request; its quest and end locations
                 // differ, so the branch never runs.
-                if let Teleport::Standard = self.teleport
-                    && arrived
+                if matches!(
+                    self.teleport,
+                    Teleport::Standard | Teleport::StartIsQuestLocation
+                ) && arrived
                     && location.quest_location_id == location.end_location_id
                 {
                     ctx.set_cond_step(cond_type::DONE);
@@ -264,7 +294,7 @@ impl RaceQuest {
                         .is_some_and(|p| p.is_female);
                     offer(ctx, if is_female { female } else { male });
                 }
-                Next::Always(_) => {}
+                Next::Always(_) | Next::None => {}
             }
         }
         if let Next::Always(o) = &self.next {
@@ -293,6 +323,9 @@ impl RaceQuest {
             Transfer::Above(id) => !ctx.is_completed() && class_id > id,
             Transfer::AboveEither { fighter, mage } => {
                 (!ctx.is_completed() && class_id > fighter) || class_id > mage
+            }
+            Transfer::ThirdClassGroup => {
+                !ctx.is_completed() && ctx.is_in_category("THIRD_CLASS_GROUP")
             }
         }
     }
@@ -342,7 +375,10 @@ impl QuestScript for RaceQuest {
     }
 
     fn handles_global_events(&self) -> bool {
-        !matches!(self.login, Login::None) || self.transfer.is_some()
+        !matches!(self.login, Login::None)
+            || self.transfer.is_some()
+            || self.quest_complete_offer
+            || self.level.is_some()
     }
 
     fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
@@ -456,10 +492,15 @@ impl QuestScript for RaceQuest {
     }
 
     fn on_login(&self, ctx: &mut QuestCtx) {
-        if self.transfer.is_some() {
-            // The login check is `SECOND_CLASS_GROUP` in every transfer
-            // quest, whatever its profession change check says.
-            self.transfer_check(ctx, &Transfer::SecondClassGroup);
+        if let Some(gate) = &self.transfer {
+            // The login check is `SECOND_CLASS_GROUP` in every race line
+            // transfer quest, whatever its profession change check says;
+            // Q10304 checks its own.
+            let gate = match gate {
+                Transfer::ThirdClassGroup => gate,
+                _ => &Transfer::SecondClassGroup,
+            };
+            self.transfer_check(ctx, gate);
             return;
         }
         if matches!(self.login, Login::None) || ctx.world.cfg.character.disable_tutorial {
@@ -495,7 +536,23 @@ impl QuestScript for RaceQuest {
     }
 
     fn on_level_changed(&self, ctx: &mut QuestCtx, _old_level: i32, _new_level: i32) {
-        if self.transfer.is_some() && !ctx.has_qs() && ctx.can_start_quest() {
+        if self.transfer.is_none() && self.level.is_none() {
+            return;
+        }
+        if !ctx.has_qs() && ctx.can_start_quest() {
+            ctx.send_quest_dialog(self.id, dialog_type::ACCEPT);
+        } else if let Some(level) = self.level
+            && ctx.has_qs()
+            && ctx.is_started()
+            && !ctx.is_completed()
+            && ctx.player_level() == level
+        {
+            Self::finish_goal(ctx);
+        }
+    }
+
+    fn on_quest_complete(&self, ctx: &mut QuestCtx, _quest_id: i32) {
+        if self.quest_complete_offer && !ctx.has_qs() && ctx.can_start_quest() {
             ctx.send_quest_dialog(self.id, dialog_type::ACCEPT);
         }
     }

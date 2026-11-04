@@ -25,6 +25,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::Voice("tutorial_voice_001a_A"),
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10002,
@@ -44,6 +46,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10003,
@@ -63,6 +67,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10004,
@@ -84,6 +90,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10005,
@@ -105,6 +113,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10006,
@@ -126,6 +136,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10007,
@@ -147,6 +159,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10008,
@@ -168,6 +182,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10009,
@@ -189,6 +205,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10010,
@@ -208,6 +226,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: Some(Transfer::Above(0)),
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10011,
@@ -229,6 +249,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10012,
@@ -248,6 +270,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::Voice("tutorial_voice_001b_A"),
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10013,
@@ -267,6 +291,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10014,
@@ -286,6 +312,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10015,
@@ -307,6 +335,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10016,
@@ -328,6 +358,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10017,
@@ -349,6 +381,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10018,
@@ -370,6 +404,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10019,
@@ -391,6 +427,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10020,
@@ -412,6 +450,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10021,
@@ -431,6 +471,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: Some(Transfer::Above(10)),
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10022,
@@ -452,6 +494,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10023,
@@ -481,6 +525,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             },
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10024,
@@ -500,6 +546,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10025,
@@ -519,6 +567,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10026,
@@ -538,6 +588,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10027,
@@ -557,6 +609,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10028,
@@ -578,6 +632,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10029,
@@ -599,6 +655,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10030,
@@ -620,6 +678,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10031,
@@ -641,6 +701,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10032,
@@ -662,6 +724,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10033,
@@ -683,6 +747,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10034,
@@ -705,6 +771,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
                 mage: 25,
             }),
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10035,
@@ -726,6 +794,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10036,
@@ -755,6 +825,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             },
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10037,
@@ -781,6 +853,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10038,
@@ -807,6 +881,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10039,
@@ -826,6 +902,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10040,
@@ -845,6 +923,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10041,
@@ -864,6 +944,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10042,
@@ -885,6 +967,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10043,
@@ -906,6 +990,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10044,
@@ -927,6 +1013,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10045,
@@ -948,6 +1036,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10046,
@@ -969,6 +1059,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10047,
@@ -991,6 +1083,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
                 mage: 38,
             }),
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10048,
@@ -1010,6 +1104,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10049,
@@ -1032,6 +1128,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             },
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10050,
@@ -1051,6 +1149,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10051,
@@ -1070,6 +1170,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10052,
@@ -1091,6 +1193,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10053,
@@ -1112,6 +1216,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10054,
@@ -1133,6 +1239,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10055,
@@ -1154,6 +1262,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10056,
@@ -1175,6 +1285,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10057,
@@ -1196,6 +1308,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10058,
@@ -1218,6 +1332,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
                 mage: 49,
             }),
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10059,
@@ -1237,6 +1353,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10060,
@@ -1256,6 +1374,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::Voice("tutorial_voice_064a"),
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10061,
@@ -1275,6 +1395,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10062,
@@ -1294,6 +1416,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10063,
@@ -1315,6 +1439,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10064,
@@ -1336,6 +1462,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10065,
@@ -1357,6 +1485,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10066,
@@ -1378,6 +1508,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10067,
@@ -1399,6 +1531,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10068,
@@ -1420,6 +1554,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10069,
@@ -1439,6 +1575,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: Some(Transfer::Above(217)),
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10070,
@@ -1458,6 +1596,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10071,
@@ -1477,6 +1617,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::Voice("tutorial_voice_001i_A"),
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10072,
@@ -1496,6 +1638,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10073,
@@ -1515,6 +1659,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10074,
@@ -1536,6 +1682,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10075,
@@ -1555,6 +1703,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10076,
@@ -1576,6 +1726,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10077,
@@ -1597,6 +1749,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10078,
@@ -1618,6 +1772,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10079,
@@ -1639,6 +1795,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10080,
@@ -1658,6 +1816,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: Some(Transfer::Above(53)),
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10081,
@@ -1677,6 +1837,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10082,
@@ -1696,6 +1858,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::Voice("tutorial_voice_053a"),
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10083,
@@ -1715,6 +1879,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10084,
@@ -1734,6 +1900,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10085,
@@ -1755,6 +1923,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10086,
@@ -1776,6 +1946,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10087,
@@ -1797,6 +1969,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10088,
@@ -1818,6 +1992,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10089,
@@ -1839,6 +2015,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10090,
@@ -1860,6 +2038,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10091,
@@ -1879,6 +2059,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: Some(Transfer::Above(192)),
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10092,
@@ -1898,6 +2080,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10093,
@@ -1917,6 +2101,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::Voice("tutorial_voice_054a"),
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10094,
@@ -1936,6 +2122,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10095,
@@ -1955,6 +2143,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10096,
@@ -1976,6 +2166,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10097,
@@ -1997,6 +2189,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10098,
@@ -2018,6 +2212,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10099,
@@ -2039,6 +2235,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10100,
@@ -2060,6 +2258,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10101,
@@ -2081,6 +2281,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10102,
@@ -2100,6 +2302,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: Some(Transfer::Above(196)),
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10103,
@@ -2121,6 +2325,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10104,
@@ -2140,6 +2346,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::Voice("tutorial_voice_059a"),
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10105,
@@ -2159,6 +2367,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10106,
@@ -2178,6 +2388,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10107,
@@ -2199,6 +2411,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10108,
@@ -2220,6 +2434,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10109,
@@ -2241,6 +2457,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10110,
@@ -2262,6 +2480,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10111,
@@ -2283,6 +2503,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10112,
@@ -2304,6 +2526,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10113,
@@ -2323,6 +2547,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: Some(Transfer::Above(208)),
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10114,
@@ -2344,6 +2570,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10115,
@@ -2363,6 +2591,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::StartDialog,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10116,
@@ -2382,6 +2612,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10117,
@@ -2401,6 +2633,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10118,
@@ -2422,6 +2656,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10119,
@@ -2443,6 +2679,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10120,
@@ -2464,6 +2702,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10121,
@@ -2485,6 +2725,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10122,
@@ -2506,6 +2748,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10123,
@@ -2527,6 +2771,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10124,
@@ -2546,6 +2792,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: Some(Transfer::Above(221)),
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10125,
@@ -2567,6 +2815,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10126,
@@ -2586,6 +2836,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::StartDialog,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10127,
@@ -2612,6 +2864,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10128,
@@ -2631,6 +2885,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10129,
@@ -2650,6 +2906,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10130,
@@ -2669,6 +2927,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10131,
@@ -2690,6 +2950,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10132,
@@ -2711,6 +2973,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10133,
@@ -2732,6 +2996,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10134,
@@ -2753,6 +3019,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10135,
@@ -2772,6 +3040,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: Some(Transfer::SecondClassGroup),
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10136,
@@ -2793,6 +3063,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10137,
@@ -2812,6 +3084,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::StartDialog,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10138,
@@ -2831,6 +3105,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10139,
@@ -2850,6 +3126,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10140,
@@ -2871,6 +3149,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10141,
@@ -2892,6 +3172,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10142,
@@ -2913,6 +3195,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10143,
@@ -2934,6 +3218,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10144,
@@ -2955,6 +3241,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10145,
@@ -2974,6 +3262,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: Some(Transfer::SecondClassGroup),
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10146,
@@ -2995,6 +3285,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10147,
@@ -3014,6 +3306,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::StartDialog,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10148,
@@ -3033,6 +3327,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10149,
@@ -3052,6 +3348,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10150,
@@ -3073,6 +3371,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10151,
@@ -3094,6 +3394,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10152,
@@ -3115,6 +3417,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10153,
@@ -3136,6 +3440,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10154,
@@ -3157,6 +3463,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10155,
@@ -3176,6 +3484,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: Some(Transfer::SecondClassGroup),
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10156,
@@ -3197,6 +3507,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10157,
@@ -3216,6 +3528,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::StartDialog,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10158,
@@ -3235,6 +3549,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10159,
@@ -3254,6 +3570,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10160,
@@ -3273,6 +3591,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10161,
@@ -3292,6 +3612,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10162,
@@ -3313,6 +3635,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[105436],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10163,
@@ -3332,6 +3656,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: Some(Transfer::Above(261)),
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
         RaceQuest {
             id: 10164,
@@ -3353,6 +3679,8 @@ pub(super) fn race_quests() -> Vec<RaceQuest> {
             login: Login::None,
             transfer: None,
             item_add: &[],
+            quest_complete_offer: false,
+            level: None,
         },
     ]
 }

@@ -276,3 +276,162 @@ fn new_edge_starts_on_its_item() {
     );
     assert!(sound_names(&out).contains(&quest_sounds::ACCEPT.to_string()));
 }
+
+// ---------------------------------------------------------------------------
+// The hunting and level quests (Q10301–Q19911).
+// ---------------------------------------------------------------------------
+
+/// The goal item of Q10306.
+const BURIAL_ITEMS: i32 = 98466;
+
+fn hunting_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
+    let (mut world, rx) = world();
+    world
+        .data
+        .item_data
+        .insert_for_test(crate::data::item_data::template::ItemTemplate {
+            item_id: BURIAL_ITEMS,
+            kind: crate::data::item_data::kinds::ItemKind::Etc,
+            is_stackable: true,
+            ..crate::data::item_data::template::ItemTemplate::for_test()
+        });
+    (world, rx)
+}
+
+#[test]
+fn every_hunting_quest_is_registered_with_its_data() {
+    let (world, _rx) = world();
+    // Java has no Q10401–Q10410.
+    let ids: Vec<i32> = (10301..=10400)
+        .chain(10411..=10446)
+        .chain(10508..=10512)
+        .chain(19906..=19911)
+        .collect();
+    assert_eq!(ids.len(), 147);
+    for id in ids {
+        assert!(world.quests.by_id(id).is_some(), "{id} registered");
+        assert!(
+            world.data.new_quests.get(id).is_some(),
+            "{id} in NewQuestData"
+        );
+    }
+}
+
+/// Q10306: 25 kills each give a Stolen Burial Item; at the goal it is done,
+/// and `COMPLETE` rewards and offers Q10307 whatever the state.
+#[test]
+fn peace_in_the_cemetery_collects_its_goal_items() {
+    let (mut world, mut rx) = hunting_world();
+    set_level_class(&mut world, PLAYER, 45, 0);
+    set_state(&mut world, "Q10305_SporeInfestedPlace", state::COMPLETED, 0);
+    event(&mut world, 10306, "ACCEPT");
+    assert!(
+        qs(&world, "Q10306_PeaceInTheCemetery1")
+            .unwrap()
+            .is_started()
+    );
+    for _ in 0..24 {
+        kill(&mut world, 20666);
+    }
+    let q = qs(&world, "Q10306_PeaceInTheCemetery1").unwrap();
+    assert_eq!((q.cond(), q.count()), (cond_type::STARTED, 24));
+    assert_eq!(inventory::count_of(&world, PLAYER, BURIAL_ITEMS), 24);
+    kill(&mut world, 20666);
+    kill(&mut world, 20666);
+    let q = qs(&world, "Q10306_PeaceInTheCemetery1").unwrap();
+    assert_eq!((q.cond(), q.count()), (cond_type::DONE, 25));
+    assert_eq!(inventory::count_of(&world, PLAYER, BURIAL_ITEMS), 25);
+    drain(&mut rx);
+    event(&mut world, 10306, "COMPLETE");
+    let out = drain(&mut rx);
+    assert!(
+        qs(&world, "Q10306_PeaceInTheCemetery1")
+            .unwrap()
+            .is_completed()
+    );
+    assert_eq!(
+        inventory::count_of(&world, PLAYER, BURIAL_ITEMS),
+        0,
+        "taken at the exit"
+    );
+    assert_eq!(inventory::count_of(&world, PLAYER, 91912), 50, "the reward");
+    assert_eq!(dialogs(&out), vec![(10307, dialog_type::ACCEPT)]);
+}
+
+/// Q10307 offers nothing itself; Q10308's quest-complete listener offers
+/// Q10308 to a class it accepts.
+#[test]
+fn a_finished_quest_lets_the_next_offer_itself() {
+    let (mut world, mut rx) = hunting_world();
+    set_level_class(&mut world, PLAYER, 45, 5);
+    set_state(
+        &mut world,
+        "Q10306_PeaceInTheCemetery1",
+        state::COMPLETED,
+        0,
+    );
+    set_state(
+        &mut world,
+        "Q10307_PeaceInTheCemetery2",
+        state::STARTED,
+        cond_type::DONE,
+    );
+    drain(&mut rx);
+    event(&mut world, 10307, "COMPLETE");
+    let out = drain(&mut rx);
+    let offered = dialogs(&out);
+    assert!(
+        offered.contains(&(10308, dialog_type::ACCEPT)),
+        "{offered:?}"
+    );
+    assert!(
+        !offered.iter().any(|&(id, _)| (10309..=10320).contains(&id)),
+        "the other classes' copies are not startable: {offered:?}"
+    );
+}
+
+/// Q19906: offered on a level change, and reaching 81 fills its goal.
+#[test]
+fn level_up_to_81_finishes_at_the_level() {
+    let (mut world, mut rx) = hunting_world();
+    set_level_class(&mut world, PLAYER, 80, 0);
+    set_state(
+        &mut world,
+        "Q10366_ExploringTheCrumaTowers3rdFloor5",
+        state::COMPLETED,
+        0,
+    );
+    drain(&mut rx);
+    dispatch::notify_level_changed(&mut world, PLAYER, 79, 80);
+    assert!(dialogs(&drain(&mut rx)).contains(&(19906, dialog_type::ACCEPT)));
+    event(&mut world, 19906, "ACCEPT");
+    let q = qs(&world, "Q19906_LevelUpTo81").unwrap();
+    assert_eq!(q.cond(), cond_type::STARTED, "not at 81 yet");
+    set_level_class(&mut world, PLAYER, 81, 0);
+    dispatch::notify_level_changed(&mut world, PLAYER, 80, 81);
+    let q = qs(&world, "Q19906_LevelUpTo81").unwrap();
+    assert_eq!((q.cond(), q.count()), (cond_type::DONE, 1));
+}
+
+/// Q10304: its login and profession change look at the third class group.
+#[test]
+fn a_new_look_finishes_on_the_third_class() {
+    let (mut world, _rx) = hunting_world();
+    let third = world.data.categories.ids("THIRD_CLASS_GROUP")[0];
+    set_state(
+        &mut world,
+        "Q10304_ANewLook",
+        state::STARTED,
+        cond_type::STARTED,
+    );
+    dispatch::notify_login(&mut world, 1, PLAYER);
+    assert_eq!(
+        qs(&world, "Q10304_ANewLook").unwrap().cond(),
+        cond_type::STARTED,
+        "class 0 is not in the group"
+    );
+    set_level_class(&mut world, PLAYER, 45, third);
+    dispatch::notify_login(&mut world, 1, PLAYER);
+    let q = qs(&world, "Q10304_ANewLook").unwrap();
+    assert_eq!((q.cond(), q.count()), (cond_type::DONE, 1));
+}

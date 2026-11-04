@@ -3070,8 +3070,30 @@ order:
        removed at the end.
 
 ### E12 — Quests and content (open-ended)
-- **Quests:** the remaining ~300 quests on the E9 `NewQuestData` engine.
-- **Other content:** the AI scripts, instances and HTML parity.
+The gap at the start of E12, by Java class name against the port (2026-11-04):
+147 quests (`Q10301`–`Q19911`), 14 `village_master` class transfers, the
+`LongTimeEvent` framework and its 19 events, about 80 `ai` scripts (39
+areas, 25 others, 15 bosses), 8 instances (with Dream Dungeon's 15 and Valakas
+Temple's 5 scripts) and 7 custom scripts. The batches, in order:
+
+1. The window quests. Done (E12.1, 2026-11-04): the 147 hunting and level
+   quests, `Q10301_MoreExperience` through `Q19911_LevelUpTo90`, as a second
+   table (`scripts/race_quests/hunting.rs`) on the race lines' `RaceQuest`.
+   - The Java files fall into ten shapes. Four new pieces cover the ones the
+     race lines lacked: no next offer; a quest-complete listener that offers
+     the quest (Q10308–Q10321 and the other class copies); the level quests
+     (Q19906–Q19911: the goal at the level, offered on a level change); and
+     Q10304's third-class-group gate, which its login checks too. Q10510
+     takes ACT only when its quest location is its start location.
+   - `ON_PLAYER_QUEST_COMPLETE` is new: `QuestState.exitQuest(repeatable,
+     playExitQuest)` fires it. That exit now plays its sound and fires the
+     event for a quest that was not started, as Java's does.
+2. The `village_master` class transfers.
+3. The `LongTimeEvent` framework (dates, drops, spawns, the event NPC
+   messages), then its events, the unique gacha's switch among them.
+4. The `ai` scripts: areas, others, bosses.
+5. The instances.
+6. The custom scripts.
 
 ### Cross-cutting
 - **Salvation merges (D3).** After each merge, re-check that removed systems

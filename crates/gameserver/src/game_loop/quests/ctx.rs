@@ -355,9 +355,20 @@ impl<'w> QuestCtx<'w> {
     pub fn exit_quest(&mut self, repeatable: bool, play_exit_quest: bool) {
         // Java guards the whole of `QuestState.exitQuest` with `_simulated`,
         // registered quest items included.
-        if self.simulated || !self.is_started() {
+        if self.simulated {
             return;
         }
+        if self.is_started() {
+            self.exit_started_quest(repeatable);
+        }
+        if play_exit_quest {
+            self.play_sound(quest_sounds::FINISH);
+        }
+        super::dispatch::notify_quest_complete(self.world, self.player, self.quest_id());
+    }
+
+    /// The private `exitQuest(repeatable)` past its not-started return.
+    fn exit_started_quest(&mut self, repeatable: bool) {
         // The `Quest` constructor registers the `NewQuestData` goal item; a
         // script's own `registerQuestItems` replaces it.
         let mut quest_items: Vec<i32> = self.script.quest_items().to_vec();
@@ -396,9 +407,6 @@ impl<'w> QuestCtx<'w> {
         };
         self.send(notification);
         self.send_quest_ui();
-        if play_exit_quest {
-            self.play_sound(quest_sounds::FINISH);
-        }
     }
 
     pub(super) fn send(&self, pkt: Vec<u8>) {
