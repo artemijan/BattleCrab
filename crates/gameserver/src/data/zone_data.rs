@@ -430,9 +430,11 @@ impl ZoneData {
             // `no_drop_item.xml` is uniformly `ConditionZone` carrying
             // `NoItemDrop` — the areas (bascule bridge, Underground Coliseum,
             // …) where `RequestDropItem` must refuse. `no_bookmark.xml` is the
-            // sibling file; its flag has no consumer on Interlude, so it is
-            // deliberately not loaded.
+            // sibling file (1090 zones carrying `NoBookmark`, read by the
+            // revenge teleports); `FrostLordCastleZone` also broadcasts to
+            // one of them by name.
             ("no_drop_item.xml", ZoneKind::Condition),
+            ("no_bookmark.xml", ZoneKind::Condition),
             // Row 10's four kinds, each in a file of its own bar the mother
             // trees. `ssq.xml`'s ten `MotherTreeZone`s are deliberately left
             // out with the rest of that file: they are the Seven Signs main

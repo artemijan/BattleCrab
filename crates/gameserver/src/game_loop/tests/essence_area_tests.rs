@@ -697,3 +697,88 @@ fn elmoreden_turns_mortal_with_her_escort_gone() {
         assert_eq!(invul(&world), i + 1 < pack.len());
     }
 }
+
+const FROST: &str = "Script FrostLordCastleZone ";
+
+fn frost_bypass(world: &mut World, event: &str) {
+    let cmd = format!("{FROST}{event}");
+    handle_request_bypass_to_server(world, 1, &bypass_body(&cmd));
+}
+
+fn adena(world: &World) -> i64 {
+    crate::game_loop::character::inventory::count_of(world, ME, 57)
+}
+
+/// Tuesday 21:30: Reggiesys (or Slicing at 7%) comes; his death calls a
+/// Glakias and the pretorians; his despawn arms the next raid.
+#[test]
+fn reggiesys_comes_on_tuesday_and_calls_glakias() {
+    const TUESDAY: i64 = 1_793_664_000_000;
+    let (mut world, _rx) = setup();
+    world.forced_now_millis = Some(TUESDAY + 21 * HOUR + 30 * 60_000 - 1_000);
+    quests::dispatch::notify_load(&mut world);
+    world.clear_forced_rolls();
+    world.force_roll(50);
+    advance_world(&mut world, 20);
+    let boss = world.npcs_with_id(25942).to_vec();
+    assert_eq!(boss.len(), 1);
+    assert!(!world.script_timers.has_shared("FIRST_RAID_SPAWN"));
+
+    quests::notify_kill(&mut world, ME, boss[0], 25942, false);
+    let glakias = world.npcs_with_id(29136).len() + world.npcs_with_id(29137).len();
+    assert_eq!(glakias, 1);
+    assert!(template_npcs(&world, "glakias_mobs_pretorian") > 0);
+
+    world.forced_now_millis = Some(TUESDAY + 23 * HOUR);
+    game_loop::npc::despawn_npc_by_oid(&mut world, boss[0]);
+    assert!(
+        world.script_timers.has_shared("FIRST_RAID_SPAWN"),
+        "next raid armed"
+    );
+}
+
+/// The agent's passages cost adena, need the agent in range and his page
+/// to offer them; the raid events can't be reached by a bypass.
+#[test]
+fn the_undercover_agent_sells_passages_from_his_page_only() {
+    let (mut world, _rx) = setup();
+    give_item(&mut world, ME, 0x7300_0001, 57, 150_000);
+    let agent = spawn(&mut world, 34230);
+    world.objects.add_components(&ME, LastFolkNpc(agent));
+
+    frost_bypass(&mut world, "The_north_eastern_entrance");
+    assert_eq!(adena(&world), 150_000, "not on this page");
+    frost_bypass(&mut world, "FIRST_RAID_SPAWN");
+    assert_eq!(
+        world.npcs_with_id(25942).len() + world.npcs_with_id(25943).len(),
+        0
+    );
+
+    frost_bypass(&mut world, "Crossroad");
+    assert_eq!(adena(&world), 50_000, "paid once");
+    assert_eq!(at_xy(&world), (145598, 144091));
+
+    // Out of range now: nothing happens.
+    frost_bypass(&mut world, "Northern_Secret_Passage");
+    assert_eq!(adena(&world), 50_000);
+}
+
+/// Short of adena: refused, and (as in Java) both routes say so.
+#[test]
+fn a_short_purse_is_refused_twice() {
+    let (mut world, mut rx) = setup();
+    let agent = spawn(&mut world, 34230);
+    world.objects.add_components(&ME, LastFolkNpc(agent));
+    drain(&mut rx);
+    frost_bypass(&mut world, "Crossroad");
+    assert_eq!(at_xy(&world), (GIRAN.0, GIRAN.1));
+    let refusals = drain(&mut rx)
+        .iter()
+        .filter(|p| {
+            p[0] == server_packets::opcodes::SYSTEM_MESSAGE
+                && i16::from_le_bytes([p[1], p[2]])
+                    == server_packets::sm_ids::NOT_ENOUGH_MONEY_TO_USE_THE_FUNCTION
+        })
+        .count();
+    assert_eq!(refusals, 2);
+}

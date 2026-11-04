@@ -679,6 +679,15 @@ pub(crate) fn notify_spawn(world: &mut World, npc_oid: i32, npc_id: i32) {
     }
 }
 
+/// `ON_NPC_DESPAWN` (`Npc.onDecay`): a registered NPC is leaving the world.
+pub(crate) fn notify_npc_despawn(world: &mut World, npc_oid: i32, npc_id: i32) {
+    let registry = world.quests.clone();
+    for script in registry.despawn_quests(npc_id) {
+        let mut ctx = QuestCtx::new(world, 0, 0, npc_oid, script.clone());
+        script.on_npc_despawn(&mut ctx);
+    }
+}
+
 /// `ON_NPC_MOVE_FINISHED` (`CreatureAI.onActionArrived`): a registered NPC
 /// reached its move-to destination. No player is involved.
 pub(crate) fn notify_move_finished(world: &mut World, npc_oid: i32, npc_id: i32) {

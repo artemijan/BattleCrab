@@ -51,6 +51,7 @@ pub mod feedable_beasts;
 pub mod first_class_transfer_talk;
 mod forge_of_the_gods;
 mod frost_lord_availability;
+mod frost_lord_castle_zone;
 mod frozen_labyrinth;
 pub(crate) mod giran_zone_effect;
 mod hellbound_npcs;
@@ -275,6 +276,8 @@ pub fn build_registry() -> QuestRegistry {
         // E12.4b3: Tower of Insolence drops, Frost Lord days.
         Arc::new(energy_of_insolence::EnergyOfInsolence),
         Arc::new(frost_lord_availability::FrostLordAvailability),
+        // E12.4b4: Frost Lord's Castle.
+        Arc::new(frost_lord_castle_zone::FrostLordCastleZone),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

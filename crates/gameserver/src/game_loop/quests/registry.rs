@@ -29,6 +29,8 @@ pub struct QuestRegistry {
     spell_finished: HashMap<i32, Vec<usize>>,
     creature_see: HashMap<i32, Vec<usize>>,
     move_finished: HashMap<i32, Vec<usize>>,
+    /// NPC id → scripts with it in `despawn_npcs` (`addDespawnId`).
+    despawn: HashMap<i32, Vec<usize>>,
     enter_zone: HashMap<i32, Vec<usize>>,
     exit_zone: HashMap<i32, Vec<usize>>,
     creature_death: HashMap<i32, Vec<usize>>,
@@ -53,6 +55,7 @@ impl QuestRegistry {
         let mut spell_finished: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut creature_see: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut move_finished: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut despawn: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut enter_zone: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut exit_zone: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut creature_death: HashMap<i32, Vec<usize>> = HashMap::new();
@@ -94,6 +97,9 @@ impl QuestRegistry {
             for &id in s.creature_see_npcs() {
                 creature_see.entry(id).or_default().push(idx);
             }
+            for &id in s.despawn_npcs() {
+                despawn.entry(id).or_default().push(idx);
+            }
             for &id in s.move_finished_npcs() {
                 move_finished.entry(id).or_default().push(idx);
             }
@@ -128,6 +134,7 @@ impl QuestRegistry {
             aggro_enter,
             creature_see,
             move_finished,
+            despawn,
             enter_zone,
             exit_zone,
             creature_death,
@@ -288,6 +295,14 @@ impl QuestRegistry {
     /// Scripts listing `npc_id` as a creature-see NPC.
     pub fn creature_see_quests(&self, npc_id: i32) -> Vec<Arc<dyn QuestScript>> {
         self.creature_see
+            .get(&npc_id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
+    /// Scripts listing `npc_id` as a despawn NPC.
+    pub fn despawn_quests(&self, npc_id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.despawn
             .get(&npc_id)
             .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
             .unwrap_or_default()

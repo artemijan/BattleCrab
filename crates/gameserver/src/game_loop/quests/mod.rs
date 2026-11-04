@@ -37,6 +37,10 @@ pub trait QuestScript: Send + Sync {
     fn spawn_npcs(&self) -> &[i32] {
         &[]
     }
+    /// NPCs whose decay or deletion notifies this quest (`addDespawnId`).
+    fn despawn_npcs(&self) -> &[i32] {
+        &[]
+    }
     /// NPCs that notify this quest when a player enters their aggro range
     /// (`addAggroRangeEnterId`).
     fn aggro_enter_npcs(&self) -> &[i32] {
@@ -117,6 +121,12 @@ pub trait QuestScript: Send + Sync {
     /// `ctx.player`/`ctx.client_id` are 0 and the player-touching ctx
     /// methods must not be called.
     fn on_spawn(&self, ctx: &mut QuestCtx) {
+        let _ = ctx;
+    }
+    /// A registered NPC is leaving the world (`onNpcDespawn`, from Java's
+    /// `Npc.onDecay`: a corpse decaying or a `deleteMe`). No player is
+    /// involved; the NPC is still readable.
+    fn on_npc_despawn(&self, ctx: &mut QuestCtx) {
         let _ = ctx;
     }
     fn on_timer(&self, ctx: &mut QuestCtx, name: &str) {

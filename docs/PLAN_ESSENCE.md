@@ -3286,9 +3286,26 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        `AvailableFrostLord`, which the timed hunting zone list reads. Java
        quirk kept: a moment already past at boot slips one day, not seven,
        for as long as the server runs.
-   - Still to do in areas: `SevenSignsDungeons`, `AztacanArea`,
-     `FrostLordCastleZone`, the four Dwelling of Spirits residences,
-     `GardenOfAuthority`, `LandsOfShadow`.
+   - b4. Done (E12.4b4, 2026-11-04): Frost Lord's Castle.
+     - `FrostLordCastleZone` (`scripts/frost_lord_castle_zone.rs`): the
+       Tuesday/Thursday raids, Glakias, the Charged Crystal and the
+       Undercover Agent's paid passages.
+     - New script hook `despawn_npcs` / `on_npc_despawn` (Java
+       `addDespawnId` / `onNpcDespawn`), fired from `npc::despawn_npc`.
+     - `no_bookmark.xml` now loads (1090 `ConditionZone`s; `frost_castle_zone`
+       is one of them, and the revenge teleports read `NoBookmark`).
+     - `QuestCtx::last_folk_npc_in_range`.
+     - Java fires the passage events twice (its global bypass listener, then
+       the `Script` link); both are kept, so a refused passage says so twice.
+       The port has no `validateHtmlAction`, so both routes check that the
+       in-range folk NPC's page offers the button, and the raid spawns are
+       timer-only. Without that, any client could reach the free Glakias
+       teleport or spawn the raid bosses by bypass.
+     - Java quirks kept: Reggiesys/Slicing spawn at x=14859, far from the
+       castle; the two western entrances are one point; the Ancient Ruins
+       Undercover Agent offers the castle passages too.
+   - Still to do in areas: `SevenSignsDungeons`, `AztacanArea`, the four
+     Dwelling of Spirits residences, `GardenOfAuthority`, `LandsOfShadow`.
 5. The instances.
 6. The custom scripts.
 
