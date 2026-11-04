@@ -838,6 +838,8 @@ pub enum ScheduledTask {
     /// reset + the vitality daily/weekly refill (G33). Reschedules itself 24 h
     /// out.
     DailyReset,
+    /// `DailyResetManager.onSave`, every 30 minutes.
+    DailySave,
     /// `RankManager.update`, every 30 minutes.
     CharRankingUpdate,
     /// `RankingPowerManager.cloneTask`'s 10-second round: the leader's

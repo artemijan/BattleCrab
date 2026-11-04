@@ -112,13 +112,18 @@ pub enum DbEvent {
         next_auction_id: i32,
         auctions: Vec<crate::model::item_auction::ItemAuction>,
     },
-    /// The world exchange's rows and the `EXCHANGE` items (Java
-    /// `WorldExchangeManager.firstLoad`), pushed unprompted at boot.
     /// `PrivateStoreHistoryManager.restore`: every private store sale, pushed
     /// unprompted at boot.
     ItemTransactionsLoaded {
         rows: Vec<crate::db::ItemTransactionRow>,
     },
+    /// `RevengeHistoryManager`'s constructor: every revenge entry, by
+    /// character, pushed unprompted at boot.
+    RevengeHistoryLoaded {
+        rows: Vec<(i32, crate::db::RevengeRow)>,
+    },
+    /// The world exchange's rows and the `EXCHANGE` items (Java
+    /// `WorldExchangeManager.firstLoad`), pushed unprompted at boot.
     WorldExchangeLoaded {
         rows: Vec<crate::db::WorldExchangeRow>,
         items: Vec<crate::db::ItemRow>,

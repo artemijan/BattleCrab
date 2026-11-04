@@ -458,3 +458,13 @@ pub const EX_REFRESH_CAPTCHA_IMAGE: u16 = 0x112;
 pub const EX_PRIVATE_STORE_SEARCH_LIST: u16 = 0x216;
 /// `ExRequestPrivateStoreSearchStatistics`.
 pub const EX_PRIVATE_STORE_SEARCH_STATISTICS: u16 = 0x217;
+/// `RequestExPvpBookShareRevengeList`.
+pub const EX_PVPBOOK_SHARE_REVENGE_LIST: u16 = 0x1E5;
+/// `RequestExPvpBookShareRevengeReqShareRevengeInfo`.
+pub const EX_PVPBOOK_SHARE_REVENGE_REQ_SHARE_REVENGEINFO: u16 = 0x1E6;
+/// `RequestExPvpBookShareRevengeKillerLocation`.
+pub const EX_PVPBOOK_SHARE_REVENGE_KILLER_LOCATION: u16 = 0x1E7;
+/// `RequestExPvpBookShareRevengeTeleportToKiller`.
+pub const EX_PVPBOOK_SHARE_REVENGE_TELEPORT_TO_KILLER: u16 = 0x1E8;
+/// `RequestExPvpBookShareRevengeSharedTeleportToKiller`.
+pub const EX_PVPBOOK_SHARE_REVENGE_SHARED_TELEPORT_TO_KILLER: u16 = 0x1E9;

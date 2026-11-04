@@ -893,6 +893,11 @@ pub enum DbCommand {
     },
     /// `PrivateStoreHistoryManager.reset`'s `TRUNCATE`.
     TruncateItemTransactions,
+    /// `RevengeHistoryManager.storeMe`: the table emptied, then every entry
+    /// written, by character.
+    StoreRevengeHistory {
+        rows: Vec<(i32, crate::db::RevengeRow)>,
+    },
     /// Write one item where the world exchange put it (`Item.updateDatabase`
     /// for a listed, cloned or returned item): its `items` row by object id,
     /// and its augmentation and soul crystal rows.

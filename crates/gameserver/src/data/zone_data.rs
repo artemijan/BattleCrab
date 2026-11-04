@@ -109,8 +109,8 @@ pub enum ZoneKind {
     /// Java `ConditionZone` (`no_drop_item.xml`, `no_bookmark.xml`): a zone
     /// whose whole behaviour is a pair of boolean `<stat>`s it latches onto the
     /// players inside — `NoItemDrop` (`ZoneId.NO_ITEM_DROP`, read by
-    /// `RequestDropItem`) and `NoBookmark` (a later-chronicle feature with no
-    /// consumer here). The flags live in [`Zone::condition`]; queried by
+    /// `RequestDropItem`) and `NoBookmark` (`ZoneId.NO_BOOKMARK`, read by the
+    /// revenge teleports). The flags live in [`Zone::condition`]; queried by
     /// geometry (`no_item_drop_at`), never by membership mask — the u8 mask is
     /// full — so it claims no bit.
     Condition,
@@ -254,8 +254,8 @@ pub struct ConditionZoneParams {
     /// `NoItemDrop` → `ZoneId.NO_ITEM_DROP`: `RequestDropItem` refuses the
     /// drop with `THAT_ITEM_CANNOT_BE_DISCARDED` while standing here.
     pub no_item_drop: bool,
-    /// `NoBookmark` → `ZoneId.NO_BOOKMARK`. Parsed for completeness; My
-    /// Teleport bookmarks are a post-Interlude feature, so nothing reads it.
+    /// `NoBookmark` → `ZoneId.NO_BOOKMARK`: the revenge teleports refuse a
+    /// killer standing here (`no_bookmark_at`).
     pub no_bookmark: bool,
 }
 
@@ -683,6 +683,12 @@ impl ZoneData {
     pub fn no_item_drop_at(&self, x: i32, y: i32, z: i32) -> bool {
         self.zones_at(x, y, z)
             .any(|zn| zn.condition.is_some_and(|c| c.no_item_drop))
+    }
+
+    /// `isInsideZone(ZoneId.NO_BOOKMARK)` at a point.
+    pub fn no_bookmark_at(&self, x: i32, y: i32, z: i32) -> bool {
+        self.zones_at(x, y, z)
+            .any(|zn| zn.condition.is_some_and(|c| c.no_bookmark))
     }
 }
 

@@ -3004,7 +3004,23 @@ order:
      - Java quirks kept: listed at the top of the module. Examples: the
        stores and most-sold items come in Java's hash map orders; unknown
        categories find everything; history pages after the first hold 119.
-   - b. Revenge history: to do.
+   - b. Done (E11.9b, 2026-11-04): the revenge history,
+     `game_loop/character/revenge.rs`.
+     - A player's kill (a summon's counts for its owner) gives the victim a
+       six-hour entry on the killer: 5 looks at the killer's location (the
+       first free, then adena) and 5 teleports to them (L-Coins, Hide 922 on
+       the way), behind Java's zone, death and combat checks.
+     - For 100,000 adena the victim asks the clan or the ranking's top 50
+       for help; each gets a shared entry with one teleport (100 L-Coins).
+     - The five requests (0xD0:0x1E5–0x1E9) and the three packets
+       (0x29E–0x2A0).
+     - `character_revenge_history` is loaded at boot and rewritten at
+       shutdown and by a new 30-minute `DailyResetManager.onSave` task,
+       which also runs the world exchange's lazy store.
+     - Java quirks kept: listed at the top of the module. Examples: entries
+       are matched by name case-sensitively; a clan request also gives the
+       victim a shared entry; a victim who asked for help loses their own
+       teleports; expired entries go only at the next kill or save.
 
 ### E12 — Quests and content (open-ended)
 - **Quests:** the remaining ~300 quests on the E9 `NewQuestData` engine.

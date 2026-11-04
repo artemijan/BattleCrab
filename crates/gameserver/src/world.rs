@@ -605,6 +605,9 @@ pub struct World {
     /// `World._allStoreModeBuySellPlayers` and `_nextPrivateStoreUpdate`
     /// (epoch ms): the private store search's cached list of open stores.
     pub store_search_cache: crate::game_loop::commerce::store_review::StoreSearchCache,
+    /// `RevengeHistoryManager.REVENGE_HISTORY`: each character's revenge
+    /// entries.
+    pub revenge_history: HashMap<i32, Vec<crate::db::RevengeRow>>,
     /// Java `HuntPass._dayEnd`, static: the Season Pass's end, epoch seconds,
     /// set whenever a character loads with the pass on.
     pub hunt_pass_day_end: i32,
@@ -801,6 +804,7 @@ impl World {
             captcha: Default::default(),
             store_history: Vec::new(),
             store_search_cache: Default::default(),
+            revenge_history: HashMap::new(),
             hunt_pass_day_end: 0,
             duels: HashMap::new(),
             next_duel_id: 1,

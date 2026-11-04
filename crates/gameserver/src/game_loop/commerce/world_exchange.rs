@@ -95,8 +95,8 @@ fn insert(world: &mut World, id: i64, remove: bool) {
     }
 }
 
-/// `storeMe`, at shutdown: under `DBLazy`, every listing with changes. The
-/// 30-minute `DailyResetManager.onSave` that also calls it has no port yet.
+/// `storeMe`, at shutdown and in the 30-minute `DailyResetManager.onSave`:
+/// under `DBLazy`, every listing with changes.
 pub(crate) fn store_me(world: &World) {
     let cfg = &world.cfg.world_exchange;
     if !cfg.enabled || !cfg.lazy_update {

@@ -554,6 +554,36 @@ pub struct ItemTransactionRow {
     pub count: i64,
 }
 
+/// One side of a revenge entry: the killer or the victim as they were.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct RevengePlayer {
+    pub name: String,
+    /// The clan's name, empty without one.
+    pub clan: String,
+    pub level: i32,
+    pub race: i32,
+    pub class_id: i32,
+}
+
+/// One `character_revenge_history` row without its `charId` (Java
+/// `RevengeHistoryHolder`). Also the in-memory entry,
+/// `World::revenge_history`.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct RevengeRow {
+    /// `RevengeType` ordinal: 0 own help request, 1 revenge, 2 help request.
+    pub kind: i32,
+    pub killer: RevengePlayer,
+    pub victim: RevengePlayer,
+    pub shared: bool,
+    pub show_location_remaining: i32,
+    pub teleport_remaining: i32,
+    pub shared_teleport_remaining: i32,
+    /// Epoch ms.
+    pub kill_time: i64,
+    /// Epoch ms, 0 if never shared.
+    pub share_time: i64,
+}
+
 /// One `world_exchange_items` row (Java `WorldExchangeManager`'s
 /// `REPLACE INTO`).
 #[derive(Debug, Clone, PartialEq, Eq)]

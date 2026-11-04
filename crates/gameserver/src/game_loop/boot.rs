@@ -93,6 +93,8 @@ pub(super) fn shutdown_flush(world: &mut World) {
     ground_items::store_all(world);
     // `ClanTable.shutdown` → each clan's `getVariables().saveNow()`.
     crate::game_loop::clans::reward::store_all_variables(world);
+    // `Shutdown` → `RevengeHistoryManager.storeMe()`.
+    crate::game_loop::character::revenge::store_me(world);
     // `Shutdown` → `WorldExchangeManager.storeMe()`: the lazy listing rows.
     crate::game_loop::commerce::world_exchange::store_me(world);
     // `Shutdown` → `PrisonManager.savePrisoners()`.

@@ -769,6 +769,9 @@ pub(crate) async fn run(
                 commerce::insert_item_transaction(&db, row).await
             }
             DbCommand::TruncateItemTransactions => commerce::truncate_item_transactions(&db).await,
+            DbCommand::StoreRevengeHistory { rows } => {
+                commerce::store_revenge_history(&db, rows).await
+            }
             DbCommand::StoreExchangeItem { owner_id, item } => {
                 commerce::store_exchange_item(&db, owner_id, item).await
             }

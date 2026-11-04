@@ -369,6 +369,39 @@ pub(super) async fn truncate_item_transactions(db: &DatabaseConnection) {
     );
 }
 
+/// `RevengeHistoryManager.storeMe`: `TRUNCATE`, then every entry.
+pub(super) async fn store_revenge_history(
+    db: &DatabaseConnection,
+    rows: Vec<(i32, crate::db::RevengeRow)>,
+) {
+    use entity::character_revenge_history::{ActiveModel, Entity};
+    warn_err(Entity::delete_many().exec(db).await);
+    if rows.is_empty() {
+        return;
+    }
+    let models = rows.into_iter().map(|(char_id, r)| ActiveModel {
+        char_id: Set(char_id),
+        r#type: Set(r.kind),
+        killer_name: Set(Some(r.killer.name)),
+        killer_clan: Set(Some(r.killer.clan)),
+        killer_level: Set(r.killer.level),
+        killer_race: Set(r.killer.race),
+        killer_class: Set(r.killer.class_id),
+        victim_name: Set(Some(r.victim.name)),
+        victim_clan: Set(Some(r.victim.clan)),
+        victim_level: Set(r.victim.level),
+        victim_race: Set(r.victim.race),
+        victim_class: Set(r.victim.class_id),
+        shared: Set(i32::from(r.shared)),
+        show_location_remaining: Set(r.show_location_remaining),
+        teleport_remaining: Set(r.teleport_remaining),
+        shared_teleport_remaining: Set(r.shared_teleport_remaining),
+        kill_time: Set(r.kill_time),
+        share_time: Set(r.share_time),
+    });
+    warn_err(Entity::insert_many(models).exec(db).await);
+}
+
 /// `WorldExchangeManager`'s `REPLACE INTO world_exchange_items`, by
 /// `world_exchange_id`.
 pub(super) async fn store_world_exchange(

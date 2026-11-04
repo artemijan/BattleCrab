@@ -132,6 +132,49 @@ pub(crate) async fn load_item_transactions(
         .collect()
 }
 
+/// `RevengeHistoryManager`'s constructor: every `character_revenge_history`
+/// row, in the table's order. A `type` past the enum is clamped, where Java
+/// throws and stops loading.
+pub(crate) async fn load_revenge_history(
+    db: &DatabaseConnection,
+) -> Vec<(i32, super::super::RevengeRow)> {
+    use super::super::{RevengePlayer, RevengeRow};
+    entity::character_revenge_history::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| {
+            (
+                r.char_id,
+                RevengeRow {
+                    kind: r.r#type.clamp(0, 2),
+                    killer: RevengePlayer {
+                        name: r.killer_name.unwrap_or_default(),
+                        clan: r.killer_clan.unwrap_or_default(),
+                        level: r.killer_level,
+                        race: r.killer_race,
+                        class_id: r.killer_class,
+                    },
+                    victim: RevengePlayer {
+                        name: r.victim_name.unwrap_or_default(),
+                        clan: r.victim_clan.unwrap_or_default(),
+                        level: r.victim_level,
+                        race: r.victim_race,
+                        class_id: r.victim_class,
+                    },
+                    shared: r.shared != 0,
+                    show_location_remaining: r.show_location_remaining,
+                    teleport_remaining: r.teleport_remaining,
+                    shared_teleport_remaining: r.shared_teleport_remaining,
+                    kill_time: r.kill_time,
+                    share_time: r.share_time,
+                },
+            )
+        })
+        .collect()
+}
+
 /// `WorldExchangeManager.firstLoad`: every `world_exchange_items` row and
 /// every `loc = 'EXCHANGE'` item.
 pub(crate) async fn load_world_exchange(

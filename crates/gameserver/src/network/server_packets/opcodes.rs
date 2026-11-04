@@ -605,3 +605,9 @@ pub const EX_PRIVATE_STORE_SEARCH_ITEM: i16 = 0x2D6;
 pub const EX_PRIVATE_STORE_SEARCH_HISTORY: i16 = 0x2D7;
 /// `RequestPrivateStoreSearchStatistics`.
 pub const EX_PRIVATE_STORE_SEARCH_STATISTICS: i16 = 0x2D8;
+/// `ExPvpBookShareRevengeList`.
+pub const EX_PVPBOOK_SHARE_REVENGE_LIST: i16 = 0x29E;
+/// `ExPvpBookShareRevengeKillerLocation`.
+pub const EX_PVPBOOK_SHARE_REVENGE_KILLER_LOCATION: i16 = 0x29F;
+/// `ExPvpBookShareRevengeNewRevengeInfo`.
+pub const EX_PVPBOOK_SHARE_REVENGE_NEW_REVENGEINFO: i16 = 0x2A0;

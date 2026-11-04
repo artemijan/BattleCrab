@@ -205,6 +205,7 @@ mod relic_tests;
 mod resist_tests;
 mod resurrect_by_payment_tests;
 mod resurrection_tests;
+mod revenge_tests;
 mod sayune_tests;
 mod script_hook_tests;
 mod sell_buffs_tests;

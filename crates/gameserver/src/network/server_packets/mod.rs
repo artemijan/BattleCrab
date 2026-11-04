@@ -59,6 +59,7 @@ mod ranking;
 mod recipe;
 mod relics;
 mod residence;
+mod revenge;
 mod shortcut;
 mod siege;
 mod skill;
@@ -280,6 +281,10 @@ pub use relics::{
     ex_relics_update_list, ex_relics_upgrade, relics_prob_list,
 };
 pub use residence::{ex_show_castle_info, ex_show_fortress_info};
+pub use revenge::{
+    ex_pvpbook_share_revenge_killer_location, ex_pvpbook_share_revenge_list,
+    ex_pvpbook_share_revenge_new_revenge_info,
+};
 pub use shortcut::{
     ex_activate_auto_shortcut, ex_auto_play_do_macro, ex_auto_play_setting_send, send_all_macros,
     send_macro_list, shortcut_init, shortcut_register,

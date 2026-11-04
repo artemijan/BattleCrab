@@ -117,6 +117,9 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             );
             world.store_history = rows;
         }
+        DbEvent::RevengeHistoryLoaded { rows } => {
+            crate::game_loop::character::revenge::on_loaded(world, rows);
+        }
         DbEvent::WorldExchangeLoaded { rows, items } => {
             crate::game_loop::commerce::world_exchange::on_loaded(world, rows, items);
         }

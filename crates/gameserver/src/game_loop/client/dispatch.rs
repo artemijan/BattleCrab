@@ -1261,6 +1261,25 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_REFRESH_CAPTCHA_IMAGE => {
             crate::game_loop::character::captcha::handle_refresh(world, client_id, ex_body)
         }
+        exop::EX_PVPBOOK_SHARE_REVENGE_LIST => {
+            crate::game_loop::character::revenge::handle_list(world, client_id, ex_body)
+        }
+        exop::EX_PVPBOOK_SHARE_REVENGE_REQ_SHARE_REVENGEINFO => {
+            crate::game_loop::character::revenge::handle_req_share(world, client_id, ex_body)
+        }
+        exop::EX_PVPBOOK_SHARE_REVENGE_KILLER_LOCATION => {
+            crate::game_loop::character::revenge::handle_killer_location(world, client_id, ex_body)
+        }
+        exop::EX_PVPBOOK_SHARE_REVENGE_TELEPORT_TO_KILLER => {
+            crate::game_loop::character::revenge::handle_teleport_to_killer(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_PVPBOOK_SHARE_REVENGE_SHARED_TELEPORT_TO_KILLER => {
+            crate::game_loop::character::revenge::handle_shared_teleport_to_killer(
+                world, client_id, ex_body,
+            )
+        }
         exop::EX_PRIVATE_STORE_SEARCH_LIST => {
             crate::game_loop::commerce::store_review::handle_search_list(world, client_id, ex_body)
         }

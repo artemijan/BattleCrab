@@ -77,6 +77,9 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
         if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
             p.total_deaths += 1;
         }
+        if killer_oid != player_oid {
+            crate::game_loop::character::revenge::add_new_kill(world, player_oid, killer_oid);
+        }
         crate::game_loop::combat::pvp::on_kill_update_pvp_reputation(world, killer_oid, player_oid);
         // `Player.doDie`'s pvp/pk item reward (`Custom/PvpRewardItem.ini`),
         // paid to the killer and chosen by whether the victim was flagged. Its
