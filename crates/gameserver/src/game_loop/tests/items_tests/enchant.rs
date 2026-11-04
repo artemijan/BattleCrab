@@ -575,6 +575,12 @@ fn a_destroyed_item_earns_its_group_challenge_points() {
     world.force_roll(900_000); // 90 > 20: destroyed
     on_packet(&mut world, 1, do_enchant_packet(ring_oid, 0));
     assert_eq!(challenge(&world, PLAYER).points.get(&1), Some(&4));
+    // `BlackCouponManager.createNewRecord`: kept for the next save.
+    let record = world.black_coupon.to_store.last().expect("recorded").row;
+    assert_eq!(
+        (record.owner_id, record.item_id, record.enchant_level),
+        (PLAYER, CORE_RING, 4)
+    );
     let info = drain(&mut rx)
         .into_iter()
         .rfind(|p| is_ex(p, server_packets::opcodes::EX_ENCHANT_CHALLENGE_POINT_INFO))

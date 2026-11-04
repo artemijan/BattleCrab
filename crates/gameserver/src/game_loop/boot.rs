@@ -58,6 +58,7 @@ pub(super) fn boot(world: &mut World) {
     crate::game_loop::events::keber::init(world, commons::util::now_millis());
     crate::game_loop::events::holiday::init(world, commons::util::now_millis());
     crate::game_loop::events::golden_wheel::init(world);
+    crate::game_loop::events::black_coupon::init(world);
     crate::game_loop::events::balthus::load(world, commons::util::now_millis());
     // `Script.onLoad`: the scripts that build their world at load (the shared
     // hunting zones' permanent instances).
@@ -111,6 +112,8 @@ pub(super) fn shutdown_flush(world: &mut World) {
     crate::game_loop::character::revenge::store_me(world);
     // `Shutdown` → `WorldExchangeManager.storeMe()`: the lazy listing rows.
     crate::game_loop::commerce::world_exchange::store_me(world);
+    // `Shutdown` → `BlackCouponManager.storeMe()`: the destroyed items.
+    crate::game_loop::events::black_coupon::store_me(world);
     // `Shutdown` → `PrisonManager.savePrisoners()`.
     crate::game_loop::character::prison::store_on_shutdown(world);
 }

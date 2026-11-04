@@ -318,6 +318,8 @@ pub enum ItemHandler {
     AddSpiritExp,
     /// `handlers/items/RelicSummonCoupon` — Essence's relic summon coupons.
     RelicSummonCoupon,
+    /// `handlers/items/BlackCoupon` — opens the Black Coupon restore window.
+    BlackCoupon,
 }
 
 impl ItemHandler {

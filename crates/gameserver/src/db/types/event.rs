@@ -124,6 +124,11 @@ pub enum DbEvent {
     /// `LeonasDungeonManager.restoreDungeonRankingFromDatabase` at boot, with
     /// each character's level for the ranking page: `(charId, points, level)`.
     LeonasRankingLoaded { rows: Vec<(i32, i32, i32)> },
+    /// The reply to [`super::command::DbCommand::LoadBlackCoupon`].
+    BlackCouponLoaded {
+        owner_id: i32,
+        rows: Vec<crate::db::BlackCouponRow>,
+    },
     /// The reply to [`super::command::DbCommand::LoadGachaWarehouse`].
     GachaWarehouseLoaded {
         owner_id: i32,

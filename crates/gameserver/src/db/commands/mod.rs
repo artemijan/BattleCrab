@@ -782,6 +782,13 @@ pub(crate) async fn run(
                 let items = super::load_gacha_warehouse(&db, owner_id).await;
                 let _ = event_tx.send(DbEvent::GachaWarehouseLoaded { owner_id, items });
             }
+            DbCommand::LoadBlackCoupon { owner_id } => {
+                let rows = super::load_black_coupon(&db, owner_id).await;
+                let _ = event_tx.send(DbEvent::BlackCouponLoaded { owner_id, rows });
+            }
+            DbCommand::FlushBlackCoupon { delete, store } => {
+                commerce::flush_black_coupon(&db, delete, store).await
+            }
             DbCommand::StoreGachaWarehouse { owner_id, items } => {
                 commerce::store_gacha_warehouse(&db, owner_id, items).await
             }

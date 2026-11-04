@@ -914,6 +914,19 @@ pub enum DbCommand {
     LoadGachaWarehouse {
         owner_id: i32,
     },
+    /// `BlackCouponManager.restorePlayerRecords`' select: the owner's
+    /// destroyed items, by primary key. Replies with
+    /// [`super::event::DbEvent::BlackCouponLoaded`].
+    LoadBlackCoupon {
+        owner_id: i32,
+    },
+    /// `BlackCouponManager`'s writes: the restored rows deleted, then the new
+    /// ones put in (`REPLACE INTO` over a table whose columns are all key,
+    /// so a present row stays as it is).
+    FlushBlackCoupon {
+        delete: Vec<crate::db::BlackCouponRow>,
+        store: Vec<crate::db::BlackCouponRow>,
+    },
     /// The gacha warehouse's item writes: every `loc = 'GACHA'` row of the
     /// owner deleted, then the current set inserted.
     StoreGachaWarehouse {

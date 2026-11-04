@@ -3170,7 +3170,15 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
          nobody wins and the mail branch is not ported. Sibi's supply box
          is in `scripts/long_time_events.rs`.
        - `npc_html_message_sized` carries a window size.
-     - e2. Black Coupon.
+     - e2. Done (E12.3e2, 2026-11-04): Black Coupon
+       (`events/black_coupon.rs`).
+       - An enchant failure that destroys the item records it whatever the
+         dates. The 30-minute save and shutdown write it to `black_coupon`.
+       - In period, a coupon buys a record back at its old level, through
+         `RequestItemRestoreList`/`RequestItemRestore`. Records load at
+         login and flush at logout.
+       - The coupon's item handler opens the window (`ExItemRestoreOpen`).
+       - Multi-enchant is not ported, so its record call is not either.
      - e3. Cross Event.
      - e4. Secret Shop.
 4. The `ai` scripts: areas, others, bosses.

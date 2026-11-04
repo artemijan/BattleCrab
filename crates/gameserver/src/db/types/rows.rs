@@ -568,6 +568,17 @@ pub struct GachaHistoryRow {
     pub receive_time: i64,
 }
 
+/// One `black_coupon` row (Java `ItemRestoreHolder`'s stored half): an item
+/// a failed enchant destroyed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct BlackCouponRow {
+    pub owner_id: i32,
+    pub item_id: i32,
+    pub enchant_level: i32,
+    /// When it was destroyed, epoch millis.
+    pub add_time: i64,
+}
+
 /// One `mable_game` row (Java `MableGamePlayerState`'s stored half), by
 /// account.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

@@ -75,6 +75,9 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
     crate::game_loop::events::unique_gacha::on_logout(world, player_object_id);
     // `GoldenWheel`'s logout listener: the payback progress leaves memory.
     crate::game_loop::events::golden_wheel::on_logout(world, player_object_id);
+    // `BlackCoupon`'s logout listener: the owner's records written and
+    // dropped.
+    crate::game_loop::events::black_coupon::on_logout(world, player_object_id);
     // Gather everything persistence needs before despawn — components drop
     // with the entity (PLAN_ECS_STAGE2 §7 risk 3).
     if let Some(save) = build_save_data(world, player_object_id) {

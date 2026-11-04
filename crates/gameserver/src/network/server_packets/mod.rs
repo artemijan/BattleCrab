@@ -15,6 +15,7 @@ mod aden_lab;
 mod attendance;
 mod balok;
 mod balthus;
+mod black_coupon;
 mod captcha;
 mod char_info;
 mod chat;
@@ -100,6 +101,7 @@ pub use balok::{
     balrog_war_show_ranking, balrog_war_show_ui,
 };
 pub use balthus::{BalthusView, ex_balthus_event};
+pub use black_coupon::{ex_item_restore_open, item_restore_list, item_restore_result};
 pub use captcha::{receive_bot_captcha_image, receive_bot_captcha_result};
 pub use char_info::{CharInfoState, delete_object, ex_char_info, ex_vote_system_info};
 pub use chat::{

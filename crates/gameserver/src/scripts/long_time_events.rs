@@ -834,3 +834,34 @@ impl QuestScript for GoldenWheel {
         crate::game_loop::events::golden_wheel::on_login(ctx.world, ctx.client_id, ctx.player);
     }
 }
+
+/// `events/BlackCoupon`: the restore records' login hook. The manager is
+/// `game_loop/events/black_coupon.rs`; logout is in the save path.
+pub struct BlackCoupon;
+
+impl QuestScript for BlackCoupon {
+    fn id(&self) -> i32 {
+        -1
+    }
+    fn name(&self) -> &'static str {
+        "BlackCoupon"
+    }
+    fn html_dir(&self) -> &'static str {
+        "events/BlackCoupon"
+    }
+    fn start_npcs(&self) -> &[i32] {
+        &[]
+    }
+    fn talk_npcs(&self) -> &[i32] {
+        &[]
+    }
+    fn handles_global_events(&self) -> bool {
+        true
+    }
+    fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
+        None
+    }
+    fn on_login(&self, ctx: &mut QuestCtx) {
+        crate::game_loop::events::black_coupon::on_login(ctx.world, ctx.player);
+    }
+}

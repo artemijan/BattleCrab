@@ -392,6 +392,50 @@ pub(super) async fn store_gacha_history(
     }
 }
 
+/// `BlackCouponManager`'s deletes, then its `REPLACE INTO`s. Every column
+/// is key, so a row already there is left as it is.
+pub(super) async fn flush_black_coupon(
+    db: &DatabaseConnection,
+    delete: Vec<crate::db::BlackCouponRow>,
+    store: Vec<crate::db::BlackCouponRow>,
+) {
+    use entity::black_coupon::{ActiveModel, Column, Entity};
+    use models::sea_orm::{ColumnTrait, QueryFilter};
+    for r in delete {
+        warn_err(
+            Entity::delete_many()
+                .filter(Column::OwnerId.eq(r.owner_id))
+                .filter(Column::ItemId.eq(r.item_id))
+                .filter(Column::EnchantLevel.eq(r.enchant_level))
+                .filter(Column::AddTime.eq(r.add_time))
+                .exec(db)
+                .await,
+        );
+    }
+    for r in store {
+        warn_err(
+            Entity::insert(ActiveModel {
+                owner_id: Set(r.owner_id),
+                item_id: Set(r.item_id),
+                enchant_level: Set(r.enchant_level),
+                add_time: Set(r.add_time),
+            })
+            .on_conflict(
+                OnConflict::columns([
+                    Column::OwnerId,
+                    Column::ItemId,
+                    Column::EnchantLevel,
+                    Column::AddTime,
+                ])
+                .do_nothing()
+                .to_owned(),
+            )
+            .exec_without_returning(db)
+            .await,
+        );
+    }
+}
+
 /// `LongTimeEvent.destroyItemsOnEnd`'s row delete.
 pub(super) async fn delete_items_by_item_id(db: &DatabaseConnection, item_id: i32) {
     warn_err(

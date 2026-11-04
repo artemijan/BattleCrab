@@ -13,6 +13,7 @@
 //! uncomments it — the loader is live either way.
 
 pub(crate) mod balthus;
+pub(crate) mod black_coupon;
 pub(crate) mod golden_wheel;
 pub(crate) mod holiday;
 pub(crate) mod keber;

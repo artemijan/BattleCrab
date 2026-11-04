@@ -504,6 +504,10 @@ pub const EX_START_LUCKY_GAME: u16 = 0xF3;
 pub const EX_BETTING_LUCKY_GAME: u16 = 0xF4;
 /// `RequestEventBalthusToken`.
 pub const EX_REQUEST_BALTHUS_TOKEN: u16 = 0x11D;
+/// `RequestItemRestoreList`.
+pub const EX_ITEM_RESTORE_LIST: u16 = 0x1FA;
+/// `RequestItemRestore`.
+pub const EX_ITEM_RESTORE: u16 = 0x1FB;
 /// `ExPaybackList`.
 pub const EX_PAYBACK_LIST: u16 = 0x177;
 /// `ExPaybackGiveReward`.

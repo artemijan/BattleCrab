@@ -659,6 +659,12 @@ pub const EX_START_LUCKY_GAME: i16 = 0x163;
 pub const EX_BETTING_LUCKY_GAME_RESULT: i16 = 0x164;
 /// `ExBalthusEvent`.
 pub const EX_BALTHUS_EVENT: i16 = 0x1A6;
+/// `ItemRestoreList`.
+pub const EX_ITEM_RESTORE_LIST: i16 = 0x2B6;
+/// `ItemRestoreResult`.
+pub const EX_ITEM_RESTORE: i16 = 0x2B7;
+/// `ExItemRestoreOpen`.
+pub const EX_ITEM_RESTORE_OPEN: i16 = 0x32B;
 /// `PaybackList`.
 pub const EX_PAYBACK_LIST: i16 = 0x21E;
 /// `PaybackGiveReward`.

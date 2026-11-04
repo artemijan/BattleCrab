@@ -123,6 +123,9 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         DbEvent::LeonasRankingLoaded { rows } => {
             crate::game_loop::events::leonas_dungeon::on_ranking_loaded(world, rows);
         }
+        DbEvent::BlackCouponLoaded { owner_id, rows } => {
+            crate::game_loop::events::black_coupon::on_loaded(world, owner_id, rows);
+        }
         DbEvent::GachaWarehouseLoaded { owner_id, items } => {
             crate::game_loop::events::unique_gacha::on_warehouse_loaded(world, owner_id, items);
         }

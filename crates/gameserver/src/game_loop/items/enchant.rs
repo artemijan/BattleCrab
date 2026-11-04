@@ -56,7 +56,6 @@
 //! - The destroy rewards (`ItemCrystallizationData.getRewardItems`): the dist's
 //!   `itemsOnEnchantFailure` rows carry no `targetIds`, so Java loads none and
 //!   every destroy reports its crystals alone.
-//! - `BlackCouponManager`'s record of the destroyed item.
 
 use commons::network::PacketReader;
 use commons::system_messages::SmParam;
@@ -1001,6 +1000,13 @@ fn apply_failure(
     // crystals are those of its enchant level less half the base count.
     add_failure_points(world, player, item_id, current);
     send_challenge_info(world, client_id, player);
+    crate::game_loop::events::black_coupon::create_new_record(
+        world,
+        player,
+        item_id,
+        current,
+        commons::util::now_millis(),
+    );
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
         inv.remove_by_object_id(item_oid, 1);
     }

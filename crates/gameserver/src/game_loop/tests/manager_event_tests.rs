@@ -1,9 +1,9 @@
-//! The passed events with their own managers: Golden Wheel and Balthus
-//! Festival.
+//! The passed events with their own managers: Golden Wheel, Balthus
+//! Festival and Black Coupon.
 
 use super::*;
 use crate::game_loop::character::inventory;
-use crate::game_loop::events::{balthus, golden_wheel, long_time_event as lte};
+use crate::game_loop::events::{balthus, black_coupon, golden_wheel, long_time_event as lte};
 use crate::scheduler::ScheduledTask;
 
 const ME: i32 = 6501;
@@ -303,4 +303,156 @@ fn sibi_gives_one_supply_box() {
             .contains("greed comes before a fall")
     );
     assert_eq!(inventory::count_of(&world, ME, 49782), 1);
+}
+
+/// The flushes among the database commands sent.
+fn coupon_flushes(
+    db_rx: &mut db::CmdRx,
+) -> Vec<(Vec<db::BlackCouponRow>, Vec<db::BlackCouponRow>)> {
+    drain_db(db_rx)
+        .into_iter()
+        .filter_map(|c| match c {
+            db::DbCommand::FlushBlackCoupon { delete, store } => Some((delete, store)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Out of period a destroyed item is still recorded and saved, but kept
+/// for no restore.
+#[test]
+fn a_destroyed_item_is_saved_out_of_period() {
+    let (mut world, mut db_rx, _rx) = setup();
+    black_coupon::init(&mut world);
+    assert!(!world.black_coupon.event_period);
+    black_coupon::create_new_record(&mut world, ME, 92404, 7, NOW);
+    assert!(world.black_coupon.records.is_empty());
+    drain_db(&mut db_rx);
+    black_coupon::store_me(&mut world);
+    let flushes = coupon_flushes(&mut db_rx);
+    assert_eq!(flushes.len(), 1);
+    assert!(flushes[0].0.is_empty());
+    assert_eq!(
+        flushes[0].1,
+        vec![db::BlackCouponRow {
+            owner_id: ME,
+            item_id: 92404,
+            enchant_level: 7,
+            add_time: NOW,
+        }]
+    );
+    assert!(world.black_coupon.to_store.is_empty());
+    // Nothing pending, nothing sent.
+    black_coupon::store_me(&mut world);
+    assert!(coupon_flushes(&mut db_rx).is_empty());
+}
+
+/// The exchange list: a boss weapon comes back sealed, the sealed one as
+/// itself.
+#[test]
+fn black_coupon_loads_its_exchange_list() {
+    let (mut world, _db_rx, _rx) = setup();
+    current_event(&mut world, "BlackCoupon");
+    black_coupon::init(&mut world);
+    let bc = &world.black_coupon;
+    assert!(bc.event_period && bc.restore_id_from_xml);
+    assert_eq!(bc.coupon, Some((98022, 1)));
+    assert_eq!(
+        bc.xml_restore[&92404],
+        (black_coupon::Category::Weapon, 93291)
+    );
+    assert_eq!(
+        bc.xml_restore[&93291],
+        (black_coupon::Category::Weapon, 93291)
+    );
+    assert_eq!(
+        world.data.item_data.get(98022).map(|t| t.handler),
+        Some(crate::data::item_data::kinds::ItemHandler::BlackCoupon)
+    );
+}
+
+/// In period the list shows the record and a coupon buys it back at its
+/// enchant level.
+#[test]
+fn a_coupon_restores_the_destroyed_item() {
+    let (mut world, mut db_rx, mut rx) = setup();
+    current_event(&mut world, "BlackCoupon");
+    black_coupon::init(&mut world);
+    black_coupon::create_new_record(&mut world, ME, 92404, 5, NOW);
+
+    drain(&mut rx);
+    black_coupon::handle_list(&mut world, 1, &[5]);
+    let list = find_ex_opcode(&mut rx, server_packets::opcodes::EX_ITEM_RESTORE_LIST).unwrap();
+    assert_eq!((list[3], i32_at(&list, 4)), (0, 1));
+    assert_eq!(
+        (i32_at(&list, 8), i32_at(&list, 12), list[16]),
+        (92404, 93291, 5)
+    );
+
+    let mut body = 92404i32.to_le_bytes().to_vec();
+    body.push(5);
+    let result = |rx: &mut UnboundedReceiver<bytes::Bytes>| {
+        find_ex_opcode(rx, server_packets::opcodes::EX_ITEM_RESTORE).map(|p| p[3])
+    };
+    black_coupon::handle_restore(&mut world, 1, &body);
+    assert_eq!(result(&mut rx), Some(1), "no coupon");
+
+    inventory::add_inventory_item(&mut world, ME, 98022, 1).unwrap();
+    // Another level answers nothing.
+    let mut wrong = 92404i32.to_le_bytes().to_vec();
+    wrong.push(4);
+    black_coupon::handle_restore(&mut world, 1, &wrong);
+    assert_eq!(result(&mut rx), None);
+
+    black_coupon::handle_restore(&mut world, 1, &body);
+    assert_eq!(result(&mut rx), Some(0));
+    assert_eq!(inventory::count_of(&world, ME, 98022), 0);
+    let inv = world.objects.get_component::<Inventory>(&ME).unwrap();
+    let restored = inv.items().iter().find(|i| i.item_id == 93291).unwrap();
+    assert_eq!(restored.enchant_level, 5);
+    let bc = &world.black_coupon;
+    assert!(bc.records[&ME][0].is_empty());
+    assert!(bc.to_store.is_empty(), "never saved, so nothing to store");
+    assert_eq!(bc.to_delete.len(), 1);
+
+    drain_db(&mut db_rx);
+    black_coupon::on_logout(&mut world, ME);
+    let flushes = coupon_flushes(&mut db_rx);
+    assert_eq!((flushes[0].0.len(), flushes[0].1.len()), (1, 0));
+    assert!(world.black_coupon.records.is_empty());
+}
+
+/// The login load keeps the saved records, less those already restored.
+#[test]
+fn login_loads_the_saved_records() {
+    let (mut world, mut db_rx, _rx) = setup();
+    current_event(&mut world, "BlackCoupon");
+    black_coupon::init(&mut world);
+    drain_db(&mut db_rx);
+    black_coupon::on_login(&mut world, ME);
+    assert!(
+        drain_db(&mut db_rx)
+            .iter()
+            .any(|c| matches!(c, db::DbCommand::LoadBlackCoupon { owner_id: ME }))
+    );
+
+    let row = |item_id, add_time| db::BlackCouponRow {
+        owner_id: ME,
+        item_id,
+        enchant_level: 3,
+        add_time,
+    };
+    world.black_coupon.to_delete.push(black_coupon::Record {
+        row: row(92405, 2),
+        repair_item_id: 93292,
+        need_to_store: false,
+    });
+    black_coupon::on_loaded(
+        &mut world,
+        ME,
+        vec![row(92404, 1), row(92405, 2), row(1, 3)],
+    );
+    let weapons = &world.black_coupon.records[&ME][0];
+    assert_eq!(weapons.len(), 1);
+    assert_eq!(weapons[0].repair_item_id, 93291);
 }

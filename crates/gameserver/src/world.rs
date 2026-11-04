@@ -623,6 +623,8 @@ pub struct World {
     pub lucky_game_plays: i32,
     /// `PaybackManager`, fed by `GoldenWheel`.
     pub golden_wheel: crate::game_loop::events::golden_wheel::GoldenWheel,
+    /// `BlackCouponManager`.
+    pub black_coupon: crate::game_loop::events::black_coupon::BlackCoupon,
     /// `BalthusEventManager`.
     pub balthus: crate::game_loop::events::balthus::Balthus,
     /// `LetterCollectorManager`.
@@ -835,6 +837,7 @@ impl World {
             lucky_game_plays: 0,
             golden_wheel: Default::default(),
             balthus: Default::default(),
+            black_coupon: Default::default(),
             letter_collector: Default::default(),
             balok: Default::default(),
             revenge_history: HashMap::new(),

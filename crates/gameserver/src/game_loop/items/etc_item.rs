@@ -111,6 +111,11 @@ pub(super) fn use_etc_item(world: &mut World, client_id: u32, object_id: i32, it
             object_id,
             item_object_id,
         ),
+        ItemHandler::BlackCoupon => {
+            if let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) {
+                crate::game_loop::events::black_coupon::use_coupon(world, client_id, item_id);
+            }
+        }
         ItemHandler::None => {}
     }
 }

@@ -181,6 +181,31 @@ pub(crate) async fn load_leonas_ranking(db: &DatabaseConnection) -> Vec<(i32, i3
     out
 }
 
+/// `BlackCouponManager.restorePlayerRecords`' select, in key order.
+pub(crate) async fn load_black_coupon(
+    db: &DatabaseConnection,
+    owner_id: i32,
+) -> Vec<super::super::BlackCouponRow> {
+    use entity::black_coupon::{Column, Entity};
+    use models::sea_orm::QueryOrder;
+    Entity::find()
+        .filter(Column::OwnerId.eq(owner_id))
+        .order_by_asc(Column::ItemId)
+        .order_by_asc(Column::EnchantLevel)
+        .order_by_asc(Column::AddTime)
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| super::super::BlackCouponRow {
+            owner_id: r.owner_id,
+            item_id: r.item_id,
+            enchant_level: r.enchant_level,
+            add_time: r.add_time,
+        })
+        .collect()
+}
+
 /// `GachaWarehouse.restore`: the owner's `GACHA` items.
 pub(crate) async fn load_gacha_warehouse(
     db: &DatabaseConnection,
