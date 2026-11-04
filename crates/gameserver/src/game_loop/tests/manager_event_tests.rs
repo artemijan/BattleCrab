@@ -1,10 +1,10 @@
 //! The passed events with their own managers: Golden Wheel, Balthus
-//! Festival, Black Coupon and Cross Event.
+//! Festival, Black Coupon, Cross Event and Secret Shop.
 
 use super::*;
 use crate::game_loop::character::inventory;
 use crate::game_loop::events::{
-    balthus, black_coupon, cross_event, golden_wheel, long_time_event as lte,
+    balthus, black_coupon, cross_event, golden_wheel, long_time_event as lte, secret_shop,
 };
 use crate::scheduler::ScheduledTask;
 
@@ -601,4 +601,215 @@ fn a_cross_reset_clears_the_board() {
         c,
         db::DbCommand::DeleteCharVarForAll { var } if var == cross_event::DAILY_RESET_VAR
     )));
+}
+
+const TICKET: i32 = 94871;
+const NOON: i64 = NOW + 12 * 3_600_000;
+const BM_TOP: i16 = server_packets::opcodes::EX_FESTIVAL_BM_TOP_ITEM_INFO;
+
+/// The shop's Wednesday opening, the top rewards left in file order.
+fn shop_open(world: &mut World) {
+    current_event(world, "SecretShop");
+    world.force_rolls([2, 1]);
+    secret_shop::handle_task(world, ScheduledTask::SecretShopStart { seq: 1 }, NOON);
+}
+
+fn stock(world: &World, id: i32) -> i64 {
+    world
+        .secret_shop
+        .active
+        .as_ref()
+        .unwrap()
+        .iter()
+        .find(|r| r.id == id)
+        .unwrap()
+        .current_amount
+}
+
+/// In period from midnight: the file loads and the shop waits for noon.
+/// Before the first opening the window shows the tickets only and a ticket
+/// draws nothing.
+#[test]
+fn secret_shop_waits_for_noon() {
+    let (mut world, _db_rx, mut rx) = setup();
+    current_event(&mut world, "SecretShop");
+    let ss = &world.secret_shop;
+    assert!(ss.loaded && ss.event_period && !ss.exchange_enabled);
+    assert_eq!(ss.reward_data.len(), 7);
+    assert_eq!(ss.reward_data[&4].len(), 15);
+    assert_eq!((ss.ticket_id, ss.start, ss.end), (TICKET, (12, 0), (13, 0)));
+    assert!(ss.active.is_none());
+
+    inventory::add_inventory_item(&mut world, ME, TICKET, 2).unwrap();
+    drain(&mut rx);
+    secret_shop::show(&mut world, ME, true);
+    let out = drain(&mut rx);
+    assert!(
+        out.iter()
+            .any(|p| is_ex(p, server_packets::opcodes::EX_FESTIVAL_BM_INFO))
+    );
+    assert!(
+        !out.iter()
+            .any(|p| is_ex(p, server_packets::opcodes::EX_FESTIVAL_BM_ALL_ITEM_INFO))
+    );
+    secret_shop::exchange(&mut world, ME, NOW);
+    assert_eq!(inventory::count_of(&world, ME, TICKET), 2);
+
+    // Closed, opening in 12 hours, no top rewards yet.
+    secret_shop::on_login(&world, ME, NOW);
+    let top = find_ex_opcode(&mut rx, BM_TOP).unwrap();
+    assert_eq!((top[3], i32_at(&top, 8), i32_at(&top, 16)), (2, 43_200, 0));
+
+    secret_shop::handle_task(&mut world, ScheduledTask::SecretShopStart { seq: 7 }, NOON);
+    assert!(!world.secret_shop.exchange_enabled, "a cancelled opening");
+}
+
+/// Noon: three top rewards and the rest; tickets are drawn one at a time
+/// through the queue.
+#[test]
+fn a_secret_shop_ticket_draws_a_reward() {
+    let (mut world, _db_rx, mut rx) = setup();
+    drain(&mut rx);
+    shop_open(&mut world);
+    let ss = &world.secret_shop;
+    assert!(ss.exchange_enabled);
+    let active = ss.active.as_ref().unwrap();
+    assert_eq!(active.len(), 15);
+    assert_eq!(
+        active[..3].iter().map(|r| r.id).collect::<Vec<_>>(),
+        [98044, 97797, 98335]
+    );
+    // Open, closing in an hour, the first top reward.
+    let top = find_ex_opcode(&mut rx, BM_TOP).unwrap();
+    assert_eq!(
+        (top[3], i32_at(&top, 8), i32_at(&top, 17)),
+        (1, 3600, 98044)
+    );
+
+    inventory::add_inventory_item(&mut world, ME, TICKET, 2).unwrap();
+    // 0.02 of the 52.95 chance: past the tops, the first two-star.
+    world.force_rolls([20_000, 20_000]);
+    drain(&mut rx);
+    secret_shop::handle_game(&mut world, 1);
+    secret_shop::handle_game(&mut world, 1);
+    let game = find_ex_opcode(&mut rx, server_packets::opcodes::EX_FESTIVAL_BM_GAME).unwrap();
+    assert_eq!(game[3], 1);
+    assert_eq!((i32_at(&game, 4), i32_at(&game, 8)), (TICKET, 1));
+    assert_eq!(
+        (game[20], i32_at(&game, 21), i32_at(&game, 25)),
+        (2, 97641, 100)
+    );
+    assert_eq!(inventory::count_of(&world, ME, TICKET), 1);
+    assert_eq!(world.secret_shop.queues[&ME], 1, "the second waits 100 ms");
+    assert_eq!(world.secret_shop.watchers, vec![ME]);
+
+    secret_shop::handle_task(
+        &mut world,
+        ScheduledTask::SecretShopQueue { player: ME },
+        NOON,
+    );
+    assert_eq!(inventory::count_of(&world, ME, TICKET), 0);
+    assert_eq!(inventory::count_of(&world, ME, 97641), 200);
+    assert_eq!(stock(&world, 97641), 1498);
+    secret_shop::handle_task(
+        &mut world,
+        ScheduledTask::SecretShopQueue { player: ME },
+        NOON,
+    );
+    assert!(world.secret_shop.queues.is_empty());
+
+    // Closing the window stops the refreshes.
+    secret_shop::handle_info(&mut world, 1, &[0]);
+    assert!(world.secret_shop.watchers.is_empty());
+}
+
+/// Each top reward is announced and mails the winner's online clan mates;
+/// the last one closes the shop early, and the close it scheduled at
+/// opening still runs, so the next day opens twice.
+#[test]
+fn the_last_top_reward_closes_the_secret_shop() {
+    const OTHER: i32 = 6502;
+    const OFFLINE: i32 = 6503;
+    const CLAN: i32 = 77;
+    let (mut world, _db_rx, mut rx) = setup();
+    let _other_rx = ingame_player(&mut world, 2, OTHER, 83400, 148600, -3400);
+    let mut clan = test_clan(CLAN, ME);
+    clan.members = [ME, OTHER, OFFLINE].map(clan_member_p).to_vec();
+    world.clans.insert(CLAN, clan);
+    world
+        .objects
+        .get_component_mut::<Player>(&ME)
+        .unwrap()
+        .clan_id = CLAN;
+    shop_open(&mut world);
+    inventory::add_inventory_item(&mut world, ME, TICKET, 3).unwrap();
+    drain(&mut rx);
+
+    world.force_rolls([0]);
+    secret_shop::exchange(&mut world, ME, NOON);
+    let out = drain(&mut rx);
+    let announce = out
+        .iter()
+        .find(|p| is_ex(p, server_packets::opcodes::EX_ITEM_ANNOUNCE))
+        .unwrap();
+    assert_eq!(announce[3], 5);
+    assert_eq!(inventory::count_of(&world, ME, 98044), 1);
+    assert_eq!(stock(&world, 98044), 0);
+    let receivers: Vec<i32> = world
+        .mail
+        .messages
+        .values()
+        .map(|m| m.receiver_id)
+        .collect();
+    assert_eq!(receivers, vec![OTHER]);
+    assert!(world.secret_shop.exchange_enabled);
+
+    // The next two tops, each first in line once the one before is gone.
+    world.force_rolls([0, 0]);
+    secret_shop::exchange(&mut world, ME, NOON);
+    secret_shop::exchange(&mut world, ME, NOON);
+    assert_eq!(world.mail.messages.len(), 3);
+    let ss = &world.secret_shop;
+    assert!(!ss.exchange_enabled);
+    assert!(ss.watchers.is_empty());
+    assert!(
+        ss.active
+            .as_ref()
+            .unwrap()
+            .iter()
+            .all(|r| r.current_amount == 0)
+    );
+
+    // The opening's own close still fires; the closes' openings both run.
+    secret_shop::handle_task(
+        &mut world,
+        ScheduledTask::SecretShopStop,
+        NOW + 13 * 3_600_000,
+    );
+    world.force_rolls([0, 0]);
+    secret_shop::handle_task(
+        &mut world,
+        ScheduledTask::SecretShopStart { seq: 0 },
+        NOON + DAY,
+    );
+    assert!(world.secret_shop.exchange_enabled);
+    assert_eq!(
+        stock(&world, 97641),
+        1500,
+        "a fresh draw of the day's rewards"
+    );
+
+    // Once the event ends no opening runs.
+    secret_shop::handle_task(
+        &mut world,
+        ScheduledTask::SecretShopStop,
+        NOON + DAY + 3_600_000,
+    );
+    secret_shop::on_event_stop(&mut world);
+    secret_shop::handle_task(
+        &mut world,
+        ScheduledTask::SecretShopStart { seq: 0 },
+        NOON + 2 * DAY,
+    );
+    assert!(!world.secret_shop.exchange_enabled);
 }

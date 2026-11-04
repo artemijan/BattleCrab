@@ -629,6 +629,8 @@ pub struct World {
     pub cross_boards: std::collections::HashMap<i32, crate::game_loop::events::cross_event::Board>,
     /// `BlackCouponManager`.
     pub black_coupon: crate::game_loop::events::black_coupon::BlackCoupon,
+    /// `SecretShopEventManager`.
+    pub secret_shop: crate::game_loop::events::secret_shop::SecretShop,
     /// `BalthusEventManager`.
     pub balthus: crate::game_loop::events::balthus::Balthus,
     /// `LetterCollectorManager`.
@@ -842,6 +844,7 @@ impl World {
             golden_wheel: Default::default(),
             balthus: Default::default(),
             black_coupon: Default::default(),
+            secret_shop: Default::default(),
             cross_event: Default::default(),
             cross_boards: Default::default(),
             letter_collector: Default::default(),

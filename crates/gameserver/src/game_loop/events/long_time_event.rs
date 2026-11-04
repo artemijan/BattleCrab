@@ -524,6 +524,10 @@ pub(crate) fn start_event(world: &mut World, idx: usize, now: i64, initialized: 
         end - now,
         ScheduledTask::LongTimeEventEnd { idx },
     );
+    // The scripts that override `startEvent`.
+    if world.long_time_events.events[idx].script == "SecretShop" {
+        crate::game_loop::events::secret_shop::on_event_start(world, now);
+    }
 }
 
 /// `ScheduleStart`.
@@ -552,6 +556,10 @@ pub(crate) fn stop_event(world: &mut World, idx: usize) {
         .long_time_events
         .announcements
         .retain(|a| a.event != idx);
+    // The scripts that override `stopEvent`.
+    if world.long_time_events.events[idx].script == "SecretShop" {
+        crate::game_loop::events::secret_shop::on_event_stop(world);
+    }
 }
 
 /// `destroyItemsOnEnd`: every online holder loses the whole stack, then the

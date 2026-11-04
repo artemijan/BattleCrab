@@ -658,6 +658,16 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                     commons::util::now_millis(),
                 )
             }
+            task @ (ScheduledTask::SecretShopStart { .. }
+            | ScheduledTask::SecretShopStop
+            | ScheduledTask::SecretShopUpdate { .. }
+            | ScheduledTask::SecretShopQueue { .. }) => {
+                crate::game_loop::events::secret_shop::handle_task(
+                    world,
+                    task,
+                    commons::util::now_millis(),
+                )
+            }
             ScheduledTask::BalokStart => crate::game_loop::npc::bosses::balok::handle_start(world),
             ScheduledTask::BalokPreparation10 => {
                 crate::game_loop::npc::bosses::balok::handle_preparation_10(world)

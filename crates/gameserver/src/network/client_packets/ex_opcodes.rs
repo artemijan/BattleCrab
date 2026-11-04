@@ -514,6 +514,10 @@ pub const EX_CROSS_EVENT_NORMAL_REWARD: u16 = 0x29F;
 pub const EX_CROSS_EVENT_RARE_REWARD: u16 = 0x2A0;
 /// `RequestCrossEventReset`.
 pub const EX_CROSS_EVENT_RESET: u16 = 0x2A1;
+/// `ExRequestFestivalBmInfo`.
+pub const EX_FESTIVAL_BM_INFO: u16 = 0x17C;
+/// `ExRequestFestivalBmGame`.
+pub const EX_FESTIVAL_BM_GAME: u16 = 0x17D;
 /// `RequestItemRestoreList`.
 pub const EX_ITEM_RESTORE_LIST: u16 = 0x1FA;
 /// `RequestItemRestore`.

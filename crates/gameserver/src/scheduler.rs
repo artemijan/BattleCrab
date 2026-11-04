@@ -880,6 +880,21 @@ pub enum ScheduledTask {
     BalthusNextRoll {
         seq: u32,
     },
+    /// `SecretShopEventManager.start`. `seq` 0 is a close's opening, which
+    /// nothing cancels; any other is `_startTask`.
+    SecretShopStart {
+        seq: u32,
+    },
+    /// `SecretShopEventManager.stop`, never cancelled.
+    SecretShopStop,
+    /// `_updateTask`, every 5 s while open.
+    SecretShopUpdate {
+        seq: u32,
+    },
+    /// `processPlayerQueue`'s next ticket, 100 ms after a draw.
+    SecretShopQueue {
+        player: i32,
+    },
     /// The Balok battle's daily `startEvent`.
     BalokStart,
     /// `inPreparation10`, 10 minutes into the preparation.

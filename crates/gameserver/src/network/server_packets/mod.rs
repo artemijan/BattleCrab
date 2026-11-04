@@ -68,6 +68,7 @@ mod recipe;
 mod relics;
 mod residence;
 mod revenge;
+mod secret_shop;
 mod shortcut;
 mod siege;
 mod skill;
@@ -207,9 +208,9 @@ pub use hunt_pass::{hunt_pass_info, hunt_pass_sayha_support_info, hunt_pass_simp
 pub use letter_collector::ex_letter_collector_ui;
 pub use limit_shop::{
     BR_REPLY_INVALID_USER_STATE, BR_REPLY_INVENTORY_OVERFLOW, ITEM_ANNOUNCE_ENCHANT,
-    ITEM_ANNOUNCE_RANDOM_CRAFT, ITEM_ANNOUNCE_SPECIAL_CREATION, LimitCraftRow, ex_br_buy_product,
-    ex_item_announce, ex_purchase_limit_craft_item_list, ex_purchase_limit_shop_item_list_new,
-    ex_purchase_limit_shop_item_result,
+    ITEM_ANNOUNCE_EVENT_PARTICIPATE, ITEM_ANNOUNCE_RANDOM_CRAFT, ITEM_ANNOUNCE_SPECIAL_CREATION,
+    LimitCraftRow, ex_br_buy_product, ex_item_announce, ex_purchase_limit_craft_item_list,
+    ex_purchase_limit_shop_item_list_new, ex_purchase_limit_shop_item_result,
 };
 pub use lobby::{
     CharSelectCtx, char_create_fail, char_create_ok, char_delete_fail, char_delete_success,
@@ -312,6 +313,10 @@ pub use residence::{ex_show_castle_info, ex_show_fortress_info};
 pub use revenge::{
     ex_pvpbook_share_revenge_killer_location, ex_pvpbook_share_revenge_list,
     ex_pvpbook_share_revenge_new_revenge_info,
+};
+pub use secret_shop::{
+    FestivalBmItem, ex_festival_bm_all_item_info, ex_festival_bm_game, ex_festival_bm_info,
+    ex_festival_bm_top_item_info,
 };
 pub use shortcut::{
     ex_activate_auto_shortcut, ex_auto_play_do_macro, ex_auto_play_setting_send, send_all_macros,

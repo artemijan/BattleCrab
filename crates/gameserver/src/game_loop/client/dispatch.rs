@@ -1294,6 +1294,12 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_CROSS_EVENT_RESET => {
             crate::game_loop::events::cross_event::handle_reset(world, client_id)
         }
+        exop::EX_FESTIVAL_BM_INFO => {
+            crate::game_loop::events::secret_shop::handle_info(world, client_id, ex_body)
+        }
+        exop::EX_FESTIVAL_BM_GAME => {
+            crate::game_loop::events::secret_shop::handle_game(world, client_id)
+        }
         exop::EX_ITEM_RESTORE_LIST => {
             crate::game_loop::events::black_coupon::handle_list(world, client_id, ex_body)
         }

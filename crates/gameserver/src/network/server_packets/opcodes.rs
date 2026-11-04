@@ -669,6 +669,14 @@ pub const EX_CROSS_EVENT_NORMAL_REWARD: i16 = 0x37B;
 pub const EX_CROSS_EVENT_RARE_REWARD: i16 = 0x37C;
 /// `ExCrossEventReset`.
 pub const EX_CROSS_EVENT_RESET: i16 = 0x37D;
+/// `ExFestivalBmInfo`.
+pub const EX_FESTIVAL_BM_INFO: i16 = 0x225;
+/// `ExFestivalBmAllItemInfo`.
+pub const EX_FESTIVAL_BM_ALL_ITEM_INFO: i16 = 0x226;
+/// `ExFestivalBmTopItemInfo`.
+pub const EX_FESTIVAL_BM_TOP_ITEM_INFO: i16 = 0x227;
+/// `ExFestivalBmGame`.
+pub const EX_FESTIVAL_BM_GAME: i16 = 0x228;
 /// `ItemRestoreList`.
 pub const EX_ITEM_RESTORE_LIST: i16 = 0x2B6;
 /// `ItemRestoreResult`.

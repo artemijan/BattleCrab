@@ -120,6 +120,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(long_time_events::BalthusFestival),
         Arc::new(long_time_events::BlackCoupon),
         Arc::new(long_time_events::CrossEvent),
+        Arc::new(long_time_events::SecretShop),
         Arc::new(long_time_events::GoldenWheel),
         // Squash before Watermelon: both answer Buzz the Cat, and Java's
         // load order lets Watermelon's page land last.

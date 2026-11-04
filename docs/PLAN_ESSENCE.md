@@ -3188,7 +3188,17 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        - Java's rare-reward request pays without checking a reward is owed,
          and a reset goes through without the adena. Both are kept and
          documented; both only pay in period.
-     - e4. Secret Shop.
+     - e4. Done (E12.3e4, 2026-11-04): Secret Shop (`events/secret_shop.rs`).
+       - The daily noon-to-one ticket draw (UTC): three shuffled top rewards
+         plus the day's rest, the 100 ms ticket queue, the window and its
+         5 s refresh, the server announce and the clan mates' reward mail on
+         a top win. Both `ExRequestFestivalBm*` packets and the four
+         replies are ported.
+       - The manager starts and stops with the long-time event, as the
+         script's `startEvent`/`stopEvent` overrides do.
+       - Java's opening schedules a close nothing can cancel, so an early
+         close (all top rewards won) leaves a second opening running every
+         day after. Kept and documented with the other quirks.
 4. The `ai` scripts: areas, others, bosses.
 5. The instances.
 6. The custom scripts.

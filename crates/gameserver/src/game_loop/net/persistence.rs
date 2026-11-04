@@ -79,6 +79,7 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
     // dropped.
     crate::game_loop::events::black_coupon::on_logout(world, player_object_id);
     crate::game_loop::events::cross_event::on_logout(world, player_object_id);
+    crate::game_loop::events::secret_shop::on_logout(world, player_object_id);
     // Gather everything persistence needs before despawn — components drop
     // with the entity (PLAN_ECS_STAGE2 §7 risk 3).
     if let Some(save) = build_save_data(world, player_object_id) {

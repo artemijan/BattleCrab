@@ -98,7 +98,7 @@ pub(crate) fn next_restart_delay_ms(
 
 /// `Calendar.DAY_OF_WEEK` for an epoch-millis instant: Sunday = 1 … Saturday
 /// = 7.
-fn calendar_day_of_week(millis: i64) -> i32 {
+pub(crate) fn calendar_day_of_week(millis: i64) -> i32 {
     let days = millis.div_euclid(MILLIS_PER_DAY);
     ((days + 4).rem_euclid(7) + 1) as i32
 }
