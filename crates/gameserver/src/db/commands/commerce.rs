@@ -369,6 +369,44 @@ pub(super) async fn truncate_item_transactions(db: &DatabaseConnection) {
     );
 }
 
+/// `MableGameData.getPlayerState`'s `INSERT`; an account already stored
+/// hits the primary key and is logged, as in Java.
+pub(super) async fn insert_mable_game(db: &DatabaseConnection, r: crate::db::MableRow) {
+    use entity::mable_game::{ActiveModel, Entity};
+    warn_err(
+        Entity::insert(ActiveModel {
+            account_name: Set(r.account_name),
+            round: Set(r.round),
+            current_cell_id: Set(r.current_cell_id),
+            remain_common_dice: Set(r.remain_common_dice),
+            remain_prison_rolls: Set(r.remain_prison_rolls),
+        })
+        .exec(db)
+        .await,
+    );
+}
+
+/// `MableGameData.save`: each account's row updated; one with no row stays
+/// unwritten.
+pub(super) async fn save_mable_game(db: &DatabaseConnection, rows: Vec<crate::db::MableRow>) {
+    use entity::mable_game::{ActiveModel, Entity};
+    for r in rows {
+        warn_err(
+            Entity::update_many()
+                .set(ActiveModel {
+                    round: Set(r.round),
+                    current_cell_id: Set(r.current_cell_id),
+                    remain_common_dice: Set(r.remain_common_dice),
+                    remain_prison_rolls: Set(r.remain_prison_rolls),
+                    ..Default::default()
+                })
+                .filter(entity::mable_game::Column::AccountName.eq(r.account_name))
+                .exec(db)
+                .await,
+        );
+    }
+}
+
 /// `RevengeHistoryManager.storeMe`: `TRUNCATE`, then every entry.
 pub(super) async fn store_revenge_history(
     db: &DatabaseConnection,

@@ -3021,6 +3021,21 @@ order:
        are matched by name case-sensitively; a clan request also gives the
        victim a shared entry; a victim who asked for help loses their own
        teleports; expired entries go only at the next kill or save.
+10. Events: (a) the mable game, (b) the unique gacha, (c) the Balok battle.
+   - a. Done (E11.10a, 2026-11-04): the mable game,
+     `game_loop/character/mable_game.rs`, with the board in
+     `data/mable_game_data.rs` (`MableGameData.xml`, off in this dist).
+     - The five requests (0xD0:0x1BC–0x1C0) and eight packets
+       (0x26A–0x272), the button at enter-world.
+     - Each colour of cell as Java has it: the growing buff (40205), the
+       move, the boss dice duel, the prison, the item cells and the round
+       reward; the reset into the next round for 10,000 adena.
+     - The states are by account in `mable_game`, created on first use and
+       written by the 30-minute `onSave`.
+     - Java quirks kept: listed at the top of the module. Examples: nothing
+       refills the "daily" rounds or the free dice; there is no save at
+       shutdown; a free roll is spent even without a die; leaving prison
+       moves one cell.
 
 ### E12 — Quests and content (open-ended)
 - **Quests:** the remaining ~300 quests on the E9 `NewQuestData` engine.

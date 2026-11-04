@@ -117,6 +117,9 @@ pub enum DbEvent {
     ItemTransactionsLoaded {
         rows: Vec<crate::db::ItemTransactionRow>,
     },
+    /// `MableGameData.load`'s `SELECT * FROM mable_game`, pushed unprompted
+    /// at boot; the game thread keeps it only with the game on.
+    MableGameLoaded { rows: Vec<crate::db::MableRow> },
     /// `RevengeHistoryManager`'s constructor: every revenge entry, by
     /// character, pushed unprompted at boot.
     RevengeHistoryLoaded {

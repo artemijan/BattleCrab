@@ -148,6 +148,7 @@ mod kelbim_fortress_tests;
 mod limit_shop_tests;
 mod live_gap_tests;
 mod lobby_tests;
+mod mable_game_tests;
 mod magic_lamp_tests;
 mod magic_resist_tests;
 mod mail_tests;
@@ -972,6 +973,7 @@ async fn character_create_inserts_into_real_schema() {
         vip: Default::default(),
         magic_lamp: Default::default(),
         attendance_rewards: Default::default(),
+        mable_game: Default::default(),
         daily_missions: Default::default(),
         timed_hunting_zones: Default::default(),
         class_list: Default::default(),

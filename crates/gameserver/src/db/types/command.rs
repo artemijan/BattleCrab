@@ -893,6 +893,14 @@ pub enum DbCommand {
     },
     /// `PrivateStoreHistoryManager.reset`'s `TRUNCATE`.
     TruncateItemTransactions,
+    /// `MableGameData.getPlayerState`'s `INSERT` of a new account's state.
+    InsertMableGame {
+        row: crate::db::MableRow,
+    },
+    /// `MableGameData.save`: an `UPDATE` per account, by name.
+    SaveMableGame {
+        rows: Vec<crate::db::MableRow>,
+    },
     /// `RevengeHistoryManager.storeMe`: the table emptied, then every entry
     /// written, by character.
     StoreRevengeHistory {

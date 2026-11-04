@@ -48,6 +48,7 @@ pub mod item_cond;
 pub mod item_data;
 pub mod karma_loss_data;
 pub mod limit_shop_data;
+pub mod mable_game_data;
 pub mod magic_lamp_data;
 pub mod manor_data;
 pub mod map_region;
@@ -282,6 +283,8 @@ pub struct GameData {
     pub magic_lamp: magic_lamp_data::MagicLampData,
     /// The attendance check's rewards — see [`attendance_reward_data`].
     pub attendance_rewards: attendance_reward_data::AttendanceRewardData,
+    /// The mable board game — see [`mable_game_data`].
+    pub mable_game: mable_game_data::MableGameData,
     /// Essence daily missions — see [`daily_mission_data`].
     pub daily_missions: daily_mission_data::DailyMissionData,
     /// Essence time-limited hunting zones — see [`timed_hunting_zone_data`].
@@ -528,6 +531,7 @@ impl GameData {
             attendance_enabled,
             &item_data,
         );
+        let mable_game = mable_game_data::MableGameData::load_from(file_path);
         let npc_ai_skills = NpcAiSkillIndex::build(&npc_data, &skill_data);
         // Player templates size their level tables by `ExperienceData.getMaxLevel()`.
         let experience = ExperienceData::load_from_with(file_path, maximum_player_level);
@@ -578,6 +582,7 @@ impl GameData {
             vip,
             magic_lamp,
             attendance_rewards,
+            mable_game,
             timed_hunting_zones: timed_hunting_zone_data::TimedHuntingZoneData::load_from(
                 file_path,
             ),
@@ -690,6 +695,7 @@ impl GameData {
             vip: Default::default(),
             magic_lamp: Default::default(),
             attendance_rewards: Default::default(),
+            mable_game: Default::default(),
             daily_missions: Default::default(),
             timed_hunting_zones: Default::default(),
             class_list: Default::default(),

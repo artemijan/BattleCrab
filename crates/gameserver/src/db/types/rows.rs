@@ -554,6 +554,17 @@ pub struct ItemTransactionRow {
     pub count: i64,
 }
 
+/// One `mable_game` row (Java `MableGamePlayerState`'s stored half), by
+/// account.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct MableRow {
+    pub account_name: String,
+    pub round: i32,
+    pub current_cell_id: i32,
+    pub remain_common_dice: i32,
+    pub remain_prison_rolls: i32,
+}
+
 /// One side of a revenge entry: the killer or the victim as they were.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct RevengePlayer {

@@ -611,3 +611,19 @@ pub const EX_PVPBOOK_SHARE_REVENGE_LIST: i16 = 0x29E;
 pub const EX_PVPBOOK_SHARE_REVENGE_KILLER_LOCATION: i16 = 0x29F;
 /// `ExPvpBookShareRevengeNewRevengeInfo`.
 pub const EX_PVPBOOK_SHARE_REVENGE_NEW_REVENGEINFO: i16 = 0x2A0;
+/// `ExMableGameShowPlayerState`.
+pub const EX_MABLE_GAME_SHOW_PLAYER_STATE: i16 = 0x26A;
+/// `ExMableGameDiceResult`.
+pub const EX_MABLE_GAME_DICE_RESULT: i16 = 0x26B;
+/// `ExMableGameMove`.
+pub const EX_MABLE_GAME_MOVE: i16 = 0x26C;
+/// `ExMableGamePrison`.
+pub const EX_MABLE_GAME_PRISON: i16 = 0x26D;
+/// `ExMableGameRewardItem`.
+pub const EX_MABLE_GAME_REWARD_ITEM: i16 = 0x26E;
+/// `ExMableGameSkillInfo`.
+pub const EX_MABLE_GAME_SKILL_INFO: i16 = 0x26F;
+/// `ExMableGameMinigame`.
+pub const EX_MABLE_GAME_MINIGAME: i16 = 0x270;
+/// `ExMableGameUILauncher`.
+pub const EX_MABLE_GAME_UI_LAUNCHER: i16 = 0x272;

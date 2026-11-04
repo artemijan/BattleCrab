@@ -20,6 +20,7 @@ pub(crate) mod elemental_spirits;
 pub(in crate::game_loop) mod henna;
 pub(crate) mod hunt_pass;
 pub mod inventory;
+pub(crate) mod mable_game;
 pub(crate) mod magic_lamp;
 pub(crate) mod mission_level;
 pub(crate) mod pc_cafe;

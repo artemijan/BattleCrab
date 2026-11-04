@@ -42,7 +42,7 @@ use super::load_residence_functions;
 use super::load_siege_clans;
 use super::load_siege_guards;
 use super::load_world_exchange;
-use super::{load_item_transactions, load_revenge_history};
+use super::{load_item_transactions, load_mable_game, load_revenge_history};
 use models::sea_orm::DatabaseConnection;
 use tracing::info;
 use tracing::warn;
@@ -149,6 +149,8 @@ pub(crate) async fn send_boot_events(
     // `GameServer`'s order.
     let rows = load_item_transactions(db).await;
     let _ = event_tx.send(DbEvent::ItemTransactionsLoaded { rows });
+    let rows = load_mable_game(db).await;
+    let _ = event_tx.send(DbEvent::MableGameLoaded { rows });
     let rows = load_revenge_history(db).await;
     let _ = event_tx.send(DbEvent::RevengeHistoryLoaded { rows });
 

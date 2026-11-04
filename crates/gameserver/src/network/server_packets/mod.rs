@@ -38,6 +38,7 @@ mod henna;
 mod hunt_pass;
 mod limit_shop;
 mod lobby;
+mod mable_game;
 mod magic_lamp;
 mod mail;
 mod manor;
@@ -196,6 +197,11 @@ pub use lobby::{
     char_selected, char_selection_info, ex_is_char_name_creatable, key_packet,
     key_packet_server_type, leave_world, login_fail, login_success, new_character_success,
     restart_response,
+};
+pub use mable_game::{
+    MableMinigame, MableStateView, ex_mable_game_dice_result, ex_mable_game_minigame,
+    ex_mable_game_move, ex_mable_game_prison, ex_mable_game_reward_item,
+    ex_mable_game_show_player_state, ex_mable_game_skill_info, ex_mable_game_ui_launcher,
 };
 pub use magic_lamp::{ex_magic_lamp_info, ex_magic_lamp_result};
 pub use mail::{

@@ -605,6 +605,8 @@ pub struct World {
     /// `World._allStoreModeBuySellPlayers` and `_nextPrivateStoreUpdate`
     /// (epoch ms): the private store search's cached list of open stores.
     pub store_search_cache: crate::game_loop::commerce::store_review::StoreSearchCache,
+    /// `MableGameData._playerStates`: each account's mable game.
+    pub mable_states: HashMap<String, crate::game_loop::character::mable_game::MableState>,
     /// `RevengeHistoryManager.REVENGE_HISTORY`: each character's revenge
     /// entries.
     pub revenge_history: HashMap<i32, Vec<crate::db::RevengeRow>>,
@@ -804,6 +806,7 @@ impl World {
             captcha: Default::default(),
             store_history: Vec::new(),
             store_search_cache: Default::default(),
+            mable_states: HashMap::new(),
             revenge_history: HashMap::new(),
             hunt_pass_day_end: 0,
             duels: HashMap::new(),

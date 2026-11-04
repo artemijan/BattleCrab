@@ -202,13 +202,14 @@ pub(crate) fn schedule_initial_daily_reset(world: &mut World) {
 /// `onSave`'s period: 30 minutes.
 const SAVE_PERIOD_MS: i64 = 1_800_000;
 
-/// `DailyResetManager.onSave`, every 30 minutes: the revenge history and,
-/// under `DBLazy`, the world exchange. The global variables are written as
-/// they change here. Not yet: the black coupons, the olympiad status during
-/// a competition period and the mable game.
+/// `DailyResetManager.onSave`, every 30 minutes: the revenge history, under
+/// `DBLazy` the world exchange, and the mable game. The global variables are
+/// written as they change here. Not yet: the black coupons and the olympiad
+/// status during a competition period.
 pub(crate) fn handle_save(world: &mut World) {
     crate::game_loop::character::revenge::store_me(world);
     crate::game_loop::commerce::world_exchange::store_me(world);
+    crate::game_loop::character::mable_game::save(world);
     world.scheduler.schedule(
         world.tick + ms_to_ticks(SAVE_PERIOD_MS),
         ScheduledTask::DailySave,

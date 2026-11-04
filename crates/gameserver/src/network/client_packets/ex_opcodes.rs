@@ -468,3 +468,13 @@ pub const EX_PVPBOOK_SHARE_REVENGE_KILLER_LOCATION: u16 = 0x1E7;
 pub const EX_PVPBOOK_SHARE_REVENGE_TELEPORT_TO_KILLER: u16 = 0x1E8;
 /// `RequestExPvpBookShareRevengeSharedTeleportToKiller`.
 pub const EX_PVPBOOK_SHARE_REVENGE_SHARED_TELEPORT_TO_KILLER: u16 = 0x1E9;
+/// `ExRequestMableGameOpen`.
+pub const EX_MABLE_GAME_OPEN: u16 = 0x1BC;
+/// `ExRequestMableGameRollDice`.
+pub const EX_MABLE_GAME_ROLL_DICE: u16 = 0x1BD;
+/// `ExRequestMableGamePopupOk`.
+pub const EX_MABLE_GAME_POPUP_OK: u16 = 0x1BE;
+/// `ExRequestMableGameReset`.
+pub const EX_MABLE_GAME_RESET: u16 = 0x1BF;
+/// `ExRequestMableGameClose`.
+pub const EX_MABLE_GAME_CLOSE: u16 = 0x1C0;

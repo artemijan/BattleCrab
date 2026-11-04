@@ -769,6 +769,8 @@ pub(crate) async fn run(
                 commerce::insert_item_transaction(&db, row).await
             }
             DbCommand::TruncateItemTransactions => commerce::truncate_item_transactions(&db).await,
+            DbCommand::InsertMableGame { row } => commerce::insert_mable_game(&db, row).await,
+            DbCommand::SaveMableGame { rows } => commerce::save_mable_game(&db, rows).await,
             DbCommand::StoreRevengeHistory { rows } => {
                 commerce::store_revenge_history(&db, rows).await
             }

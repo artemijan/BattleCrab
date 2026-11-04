@@ -1261,6 +1261,21 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_REFRESH_CAPTCHA_IMAGE => {
             crate::game_loop::character::captcha::handle_refresh(world, client_id, ex_body)
         }
+        exop::EX_MABLE_GAME_OPEN => {
+            crate::game_loop::character::mable_game::handle_open(world, client_id)
+        }
+        exop::EX_MABLE_GAME_ROLL_DICE => {
+            crate::game_loop::character::mable_game::handle_roll_dice(world, client_id, ex_body)
+        }
+        exop::EX_MABLE_GAME_POPUP_OK => {
+            crate::game_loop::character::mable_game::handle_popup_ok(world, client_id, ex_body)
+        }
+        exop::EX_MABLE_GAME_RESET => {
+            crate::game_loop::character::mable_game::handle_reset(world, client_id, ex_body)
+        }
+        exop::EX_MABLE_GAME_CLOSE => {
+            crate::game_loop::character::mable_game::handle_close(world, client_id)
+        }
         exop::EX_PVPBOOK_SHARE_REVENGE_LIST => {
             crate::game_loop::character::revenge::handle_list(world, client_id, ex_body)
         }

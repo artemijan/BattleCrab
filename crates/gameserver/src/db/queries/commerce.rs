@@ -132,6 +132,23 @@ pub(crate) async fn load_item_transactions(
         .collect()
 }
 
+/// `MableGameData.load`: every `mable_game` row.
+pub(crate) async fn load_mable_game(db: &DatabaseConnection) -> Vec<super::super::MableRow> {
+    entity::mable_game::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| super::super::MableRow {
+            account_name: r.account_name,
+            round: r.round,
+            current_cell_id: r.current_cell_id,
+            remain_common_dice: r.remain_common_dice,
+            remain_prison_rolls: r.remain_prison_rolls,
+        })
+        .collect()
+}
+
 /// `RevengeHistoryManager`'s constructor: every `character_revenge_history`
 /// row, in the table's order. A `type` past the enum is clamped, where Java
 /// throws and stops loading.
