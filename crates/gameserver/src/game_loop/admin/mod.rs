@@ -29,7 +29,7 @@ pub(crate) mod debug_draw;
 mod editchar;
 pub(crate) mod effects;
 mod events;
-mod flags;
+pub(crate) mod flags;
 mod geo_editor;
 mod gm_util;
 mod grand_boss;

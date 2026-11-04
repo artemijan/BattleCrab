@@ -382,7 +382,7 @@ fn show_ave_menu(world: &World, client_id: u32, page: i32) {
 /// A `UserInfo` on its own is **not** enough — the abnormal set rides its own
 /// packet — which is why `//para` used to change nothing a player could see
 /// (GitHub #10).
-pub(super) fn push_admin_visuals(world: &mut World, target: i32) {
+pub(crate) fn push_admin_visuals(world: &mut World, target: i32) {
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
     let Some(cid) = helpers::client_for_player(world, target) else {
         return;

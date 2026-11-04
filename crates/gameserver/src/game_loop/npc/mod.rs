@@ -360,6 +360,7 @@ pub(crate) fn spawn_one(
         respawn_random_secs,
         (spawn_idx, group_idx, npc_idx),
         chase_range,
+        0,
     )?;
     // `NpcSpawnTemplate.spawnNpc`: a leader brings its escort. Hooked here
     // rather than in `spawn_npc_entity` so a minion that itself declares
@@ -392,7 +393,34 @@ pub(crate) fn spawn_npc_at(
     z: i32,
     heading: i32,
 ) -> Option<i32> {
-    let oid = spawn_npc_entity(world, npc_id, x, y, z, heading, 0, 0, (0, 0, 0), 0);
+    spawn_npc_at_in(world, npc_id, x, y, z, heading, 0)
+}
+
+/// [`spawn_npc_at`] into instance `instance_id` (0 for the open world). The
+/// NPC is tagged and recorded in the instance before its `onSpawn` runs, as
+/// Java sets the instance before `spawnMe`.
+pub(crate) fn spawn_npc_at_in(
+    world: &mut World,
+    npc_id: i32,
+    x: i32,
+    y: i32,
+    z: i32,
+    heading: i32,
+    instance_id: i32,
+) -> Option<i32> {
+    let oid = spawn_npc_entity(
+        world,
+        npc_id,
+        x,
+        y,
+        z,
+        heading,
+        0,
+        0,
+        (0, 0, 0),
+        0,
+        instance_id,
+    );
     if let Some(oid) = oid {
         announce_boss_spawn(world, oid);
     }
@@ -413,7 +441,7 @@ pub(crate) fn spawn_minion_npc_at(
     z: i32,
     heading: i32,
 ) -> Option<i32> {
-    spawn_npc_entity(world, npc_id, x, y, z, heading, 0, 0, (0, 0, 0), 0)
+    spawn_npc_entity(world, npc_id, x, y, z, heading, 0, 0, (0, 0, 0), 0, 0)
 }
 
 /// `Attackable.onRespawn`'s champion lottery — the whole of Java's guard chain
@@ -466,6 +494,7 @@ fn spawn_npc_entity(
     respawn_random_secs: i32,
     spawn_ref: (usize, usize, usize),
     chase_range: i32,
+    instance_id: i32,
 ) -> Option<i32> {
     let t = world.data.npc_data.get(npc_id)?;
     // `initializeNpc`: monsters snap to the geodata surface unless it's more
@@ -591,6 +620,13 @@ fn spawn_npc_entity(
         ),
     );
     world.npcs_by_id.entry(npc_id).or_default().push(object_id);
+    if instance_id != 0 {
+        world.objects.add_components(
+            &object_id,
+            crate::model::components::space::InstanceId(instance_id),
+        );
+        world.instances.record_npc(instance_id, object_id);
+    }
     // `onSpawn` hook (Java `Quest.notifySpawn` via `addSpawnId`) — fires for
     // the boot pass and every respawn alike. Last, with the NPC fully
     // indexed, so a hook may delete it (Java's listener runs after the
@@ -1345,6 +1381,11 @@ pub(crate) fn is_creature(world: &World, object_id: i32) -> bool {
 
 /// `npc.broadcastInfo()` — a fresh `NpcInfo` to everyone who sees it.
 pub(crate) fn broadcast_npc_info(world: &World, npc_oid: i32) {
+    // `isVisibleFor`: a hidden NPC is not re-described. GM observers, whom
+    // Java would still refresh, wait for their next visibility exchange.
+    if visibility::is_hidden(world, npc_oid) {
+        return;
+    }
     let (Some(region), Some(pkt)) = (
         region_cell_of(world, npc_oid),
         visibility::npc_info_bytes(world, npc_oid),

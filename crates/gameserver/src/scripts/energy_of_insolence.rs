@@ -96,24 +96,8 @@ fn make_talk(ctx: &mut QuestCtx, npc: i32, npc_id: i32, spawning: bool) {
 
 /// `makeInvul` / `makeMortal`: the INVINCIBILITY visual and the flag.
 fn set_invul(ctx: &mut QuestCtx, npc: i32, invul: bool) {
-    use crate::model::components::player::AdminVisuals;
-    let Some(ave) = crate::model::skill::abnormal::abnormal_visual_client_id("INVINCIBILITY")
-    else {
-        return;
-    };
-    let world = &mut *ctx.world;
-    let mut visuals = world
-        .objects
-        .get_component::<AdminVisuals>(&npc)
-        .cloned()
-        .unwrap_or_default();
-    visuals.0.retain(|&v| v != ave);
-    if invul {
-        visuals.0.push(ave);
-    }
-    world.objects.add_components(&npc, visuals);
-    crate::game_loop::helpers::update_admin_flags(world, npc, |f| f.invul = invul);
-    crate::game_loop::npc::broadcast_npc_info(world, npc);
+    crate::game_loop::helpers::update_admin_flags(ctx.world, npc, |f| f.invul = invul);
+    ctx.set_abnormal_visual(npc, "INVINCIBILITY", invul);
 }
 
 /// `killer.getLevel() - npc.getLevel() <= LEVEL_MAX_DIFF && getRandom(100) <= rate`.

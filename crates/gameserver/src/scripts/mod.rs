@@ -88,6 +88,10 @@ mod pytan;
 pub mod quest_common;
 pub(crate) mod race_quests;
 pub(crate) mod ranking_skill_bonuses;
+mod residence_of_king_ignis;
+mod residence_of_king_petram;
+mod residence_of_king_procella;
+mod residence_of_queen_nebula;
 pub mod shared_zone;
 pub(crate) mod sin_eater;
 pub mod squash_events;
@@ -278,6 +282,11 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(frost_lord_availability::FrostLordAvailability),
         // E12.4b4: Frost Lord's Castle.
         Arc::new(frost_lord_castle_zone::FrostLordCastleZone),
+        // E12.4b5: the Dwelling of Spirits residences.
+        Arc::new(residence_of_king_ignis::ResidenceOfKingIgnis),
+        Arc::new(residence_of_queen_nebula::ResidenceOfQueenNebula),
+        Arc::new(residence_of_king_procella::ResidenceOfKingProcella),
+        Arc::new(residence_of_king_petram::ResidenceOfKingPetram),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

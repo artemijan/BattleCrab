@@ -128,15 +128,15 @@ fn spawn_line(
         .npcs
         .get(npc_idx)?
         .clone();
-    let oid = crate::game_loop::npc::spawn_npc_at(
+    let oid = crate::game_loop::npc::spawn_npc_at_in(
         world,
         spawn.npc_id,
         spawn.x,
         spawn.y,
         spawn.z,
         spawn.heading,
+        instance_id,
     )?;
-    world.objects.add_components(&oid, InstanceId(instance_id));
     world.objects.add_components(
         &oid,
         InstanceSpawn {
@@ -145,7 +145,6 @@ fn spawn_line(
             spawn_id,
         },
     );
-    world.instances.record_npc(instance_id, oid);
     // `Spawn.doSpawn` shows the NPC to whoever is already inside.
     crate::game_loop::npc::introduce_npc(world, oid);
     Some(oid)
@@ -515,9 +514,7 @@ pub(crate) fn spawn_npc(
     z: i32,
     heading: i32,
 ) -> Option<i32> {
-    let oid = crate::game_loop::npc::spawn_npc_at(world, npc_id, x, y, z, heading)?;
-    world.objects.add_components(&oid, InstanceId(instance_id));
-    world.instances.record_npc(instance_id, oid);
+    let oid = crate::game_loop::npc::spawn_npc_at_in(world, npc_id, x, y, z, heading, instance_id)?;
     crate::game_loop::npc::introduce_npc(world, oid);
     Some(oid)
 }

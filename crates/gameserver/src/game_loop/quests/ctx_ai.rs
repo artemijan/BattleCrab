@@ -162,6 +162,49 @@ impl QuestCtx<'_> {
         );
     }
 
+    /// `getEffectList().startAbnormalVisualEffect(ave)` (`on`) or
+    /// `stopAbnormalVisualEffect(ave)`, then the visual update: a player's
+    /// own and everyone's view, or the NPC's `NpcInfo`. `name` is Java's
+    /// `AbnormalVisualEffect` constant; an unknown one does nothing.
+    pub fn set_abnormal_visual(&mut self, oid: i32, name: &str, on: bool) {
+        use crate::model::components::player::AdminVisuals;
+        if self.simulated {
+            return;
+        }
+        let Some(ave) = crate::model::skill::abnormal::abnormal_visual_client_id(name) else {
+            return;
+        };
+        let world = &mut *self.world;
+        let mut visuals = world
+            .objects
+            .get_component::<AdminVisuals>(&oid)
+            .cloned()
+            .unwrap_or_default();
+        visuals.0.retain(|&v| v != ave);
+        if on {
+            visuals.0.push(ave);
+        }
+        world.objects.add_components(&oid, visuals);
+        if world.objects.has_component::<crate::model::Player>(&oid) {
+            crate::game_loop::admin::flags::push_admin_visuals(world, oid);
+        } else {
+            crate::game_loop::npc::broadcast_npc_info(world, oid);
+        }
+    }
+
+    /// `object.isInvisible()`.
+    pub fn is_invisible(&self, oid: i32) -> bool {
+        crate::game_loop::space::visibility::is_hidden(self.world, oid)
+    }
+
+    /// `object.setInvisible(invisible)`.
+    pub fn set_invisible(&mut self, oid: i32, invisible: bool) {
+        if self.simulated {
+            return;
+        }
+        crate::game_loop::space::visibility::set_invisible(self.world, oid, invisible);
+    }
+
     /// `getEffectList().getBuffInfoBySkillId(id).getSkill().getLevel()`.
     pub fn buff_level(&self, oid: i32, skill_id: i32) -> Option<i32> {
         self.world

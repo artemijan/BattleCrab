@@ -782,3 +782,181 @@ fn a_short_purse_is_refused_twice() {
         .count();
     assert_eq!(refusals, 2);
 }
+
+// E12.4b5: the Dwelling of Spirits residences.
+
+use crate::game_loop::space::instances;
+use crate::model::components::stats::Vitals;
+
+/// A Dwelling of Spirits instance (template 214) with the player inside at
+/// `at`, and `boss` spawned there.
+fn residence(world: &mut World, boss: i32, at: (i32, i32, i32)) -> (i32, i32) {
+    let id = instances::create_from_template(world, 214, ME).expect("template 214");
+    instances::enter_at(world, ME, id, Some(at));
+    let npc = instances::spawn_npc(world, id, boss, at.0, at.1, at.2, 0).expect("boss");
+    (id, npc)
+}
+
+fn set_hp_ratio(world: &mut World, npc: i32, ratio: f64) {
+    let v = world.objects.get_component_mut::<Vitals>(&npc).unwrap();
+    v.cur_hp = f64::from(v.max_hp) * ratio;
+}
+
+fn casting(world: &World, oid: i32) -> Option<(i32, i32)> {
+    world
+        .objects
+        .get_component::<crate::model::components::combat::Casting>(&oid)
+        .map(|c| (c.0.skill_id, c.0.skill_level))
+}
+
+fn kill(world: &mut World, npc: i32) {
+    world
+        .objects
+        .get_component_mut::<Vitals>(&npc)
+        .unwrap()
+        .dead = true;
+    let npc_id = game_loop::npc::npc_id_of(world, npc).unwrap();
+    quests::notify_kill(world, ME, npc, npc_id, false);
+}
+
+fn alive_in(world: &World, instance: i32, npc_id: i32) -> Vec<i32> {
+    world
+        .instances
+        .get(instance)
+        .map(|i| {
+            i.npcs
+                .iter()
+                .copied()
+                .filter(|&oid| game_loop::npc::npc_id_of(world, oid) == Some(npc_id))
+                .filter(|&oid| !game_loop::helpers::is_dead(world, oid))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn admin_flags(world: &World, oid: i32) -> crate::model::components::player::AdminFlags {
+    world
+        .objects
+        .get_component::<crate::model::components::player::AdminFlags>(&oid)
+        .copied()
+        .unwrap_or_default()
+}
+
+/// A hit leaving Ignis at 60% casts Fire Rage level 2 a second later; under
+/// 10% it is level 10, never 7-9.
+#[test]
+fn ignis_answers_a_hit_with_the_band_s_fire_rage() {
+    let (mut world, _rx) = setup();
+    let ignis = spawn(&mut world, 29105);
+    set_hp_ratio(&mut world, ignis, 0.6);
+    quests::notify_attack(&mut world, ME, ignis, 29105, None, false);
+    assert_eq!(casting(&world, ignis), None, "a second later");
+    advance_world(&mut world, 11);
+    assert_eq!(casting(&world, ignis), Some((50050, 2)));
+
+    let ignis = spawn(&mut world, 29105);
+    set_hp_ratio(&mut world, ignis, 0.05);
+    quests::notify_attack(&mut world, ME, ignis, 29105, None, false);
+    advance_world(&mut world, 11);
+    assert_eq!(casting(&world, ignis), Some((50050, 10)));
+}
+
+/// Five minutes in, Nebula calls 4-6 Water Slimes; a slime kill can step the
+/// killer's Aqua Rage down a level.
+#[test]
+fn nebula_calls_slimes_and_a_slime_kill_eases_aqua_rage() {
+    let (mut world, _rx) = setup();
+    let (id, _nebula) = residence(&mut world, 29106, (222149, 168087, -15485));
+    advance_world(&mut world, 2990);
+    assert!(alive_in(&world, id, 29111).is_empty());
+    advance_world(&mut world, 20);
+    let slimes = alive_in(&world, id, 29111);
+    assert!((4..=6).contains(&slimes.len()), "{} slimes", slimes.len());
+
+    let rage = |world: &World| {
+        world.objects.get_component::<Buffs>(&ME).and_then(|b| {
+            b.0.iter()
+                .find(|e| e.skill_id == 50036)
+                .map(|e| e.skill_level)
+        })
+    };
+    let skill = world.data.skill_data.get(50036, 2).cloned().unwrap();
+    game_loop::skills::effects::apply_skill_effects(&mut world, ME, ME, &skill);
+    assert_eq!(rage(&world), Some(2));
+    world.force_roll(0);
+    kill(&mut world, slimes[0]);
+    assert_eq!(rage(&world), Some(2), "the coin said no");
+    world.force_roll(1);
+    kill(&mut world, slimes[1]);
+    assert_eq!(rage(&world), Some(1));
+    world.force_roll(1);
+    kill(&mut world, slimes[2]);
+    assert_eq!(rage(&world), None);
+}
+
+/// Procella calls a Storm every minute from 5 s in, hides behind his three
+/// Guardians from the first round on, and shows again a second after the
+/// last of them dies.
+#[test]
+fn procella_hides_behind_his_guardians() {
+    let (mut world, _rx) = setup();
+    let (id, procella) = residence(&mut world, 29107, (212884, 178847, -15485));
+    advance_world(&mut world, 60);
+    assert_eq!(alive_in(&world, id, 29115).len(), 1);
+    // Rounds land at 285-315 s; at 320 s the hide has run too.
+    advance_world(&mut world, 3140);
+    assert_eq!(
+        alive_in(&world, id, 29115).len(),
+        6,
+        "5 s, then every minute"
+    );
+    let guardians: Vec<i32> = [29112, 29113, 29114]
+        .iter()
+        .flat_map(|&g| alive_in(&world, id, g))
+        .collect();
+    assert_eq!(guardians.len(), 3);
+    assert!(admin_flags(&world, procella).hidden);
+    for g in guardians {
+        kill(&mut world, g);
+    }
+    assert!(admin_flags(&world, procella).hidden, "a second later");
+    advance_world(&mut world, 11);
+    assert!(!admin_flags(&world, procella).hidden);
+}
+
+/// Under 75% Petram calls 4 Fragments behind a barrier that falls when they
+/// die; a hit from there to 5% skips stage 2's call and brings stage 3's 12
+/// Pieces, whose barrier falls with 6 still standing, and those 6 go.
+#[test]
+fn petram_shields_himself_with_each_stage_s_minions() {
+    let (mut world, _rx) = setup();
+    let (id, petram) = residence(&mut world, 29108, (222081, 190538, -15485));
+    set_hp_ratio(&mut world, petram, 0.7);
+    quests::notify_attack(&mut world, ME, petram, 29108, None, false);
+    advance_world(&mut world, 2);
+    let fragments = alive_in(&world, id, 29117);
+    assert_eq!(fragments.len(), 4);
+    assert!(admin_flags(&world, petram).invul);
+    for f in fragments {
+        kill(&mut world, f);
+    }
+    advance_world(&mut world, 6);
+    assert!(!admin_flags(&world, petram).invul);
+
+    set_hp_ratio(&mut world, petram, 0.05);
+    quests::notify_attack(&mut world, ME, petram, 29108, None, false);
+    advance_world(&mut world, 2);
+    assert!(alive_in(&world, id, 29117).is_empty(), "no stage-2 call");
+    let pieces = alive_in(&world, id, 29116);
+    assert_eq!(pieces.len(), 12);
+    assert!(admin_flags(&world, petram).invul);
+    for &p in &pieces[..5] {
+        kill(&mut world, p);
+    }
+    advance_world(&mut world, 6);
+    assert!(admin_flags(&world, petram).invul, "7 still standing");
+    kill(&mut world, pieces[5]);
+    advance_world(&mut world, 6);
+    assert!(!admin_flags(&world, petram).invul);
+    assert!(alive_in(&world, id, 29116).is_empty(), "the rest removed");
+}

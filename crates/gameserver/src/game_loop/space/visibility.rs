@@ -107,24 +107,10 @@ fn send_char_info_with(
     player_id: i32,
     packet: &bytes::Bytes,
 ) {
-    if world
-        .objects
-        .get_component::<crate::model::components::player::AdminFlags>(&player_id)
-        .is_some_and(|f| f.hidden)
-    {
-        // `isVisibleFor`: `!isInvisible() || player.isGM()` — a hidden player
-        // is still described to a GM observer. `Player`'s override also
-        // admits the hidden player's own party; that arm is not modelled.
-        let sees_all = match observer {
-            ClientSession::InGame(s) => world
-                .objects
-                .get_component::<crate::model::Player>(&s.player_object_id())
-                .is_some_and(|p| p.is_gm(&world.data)),
-            _ => false,
-        };
-        if !sees_all {
-            return;
-        }
+    // `Player`'s `isVisibleFor` override also admits the hidden player's own
+    // party; that arm is not modelled.
+    if !visible_for(world, player_id, observer) {
+        return;
     }
     observer.send(packet.clone());
     // Java `Player.sendInfo` pairs each CharInfo with a RelationChanged, so the
@@ -212,7 +198,34 @@ fn send_summon_info(
     true
 }
 
+/// Java `WorldObject.isVisibleFor(player)`: `!isInvisible() || player.isGM()`
+/// — a hidden object (a `//hide` GM, a script's `npc.setInvisible(true)`) is
+/// still described to a GM observer.
+fn visible_for(world: &World, object_id: i32, observer: &ClientSession) -> bool {
+    if !is_hidden(world, object_id) {
+        return true;
+    }
+    match observer {
+        ClientSession::InGame(s) => world
+            .objects
+            .get_component::<crate::model::Player>(&s.player_object_id())
+            .is_some_and(|p| p.is_gm(&world.data)),
+        _ => false,
+    }
+}
+
+/// `WorldObject.isInvisible()`.
+pub(crate) fn is_hidden(world: &World, object_id: i32) -> bool {
+    world
+        .objects
+        .get_component::<crate::model::components::player::AdminFlags>(&object_id)
+        .is_some_and(|f| f.hidden)
+}
+
 fn send_npc_info(world: &World, session: &ClientSession, npc_id: i32) {
+    if !visible_for(world, npc_id, session) {
+        return;
+    }
     if let Some(pkt) = npc_info_bytes(world, npc_id) {
         session.send(pkt);
     }
@@ -277,10 +290,12 @@ fn player_region(world: &World, object_id: i32) -> Option<(i32, i32)> {
     region_cell_of(world, object_id)
 }
 
-/// Java `WorldObject.setInvisible` for a player — the GM's `//hide` and the
-/// `Hide` effect share the flag. Hiding drops everyone's selection of them
-/// and sends `DeleteObject`; showing re-runs the visibility exchange
-/// (`broadcastInfo`).
+/// Java `WorldObject.setInvisible` — the GM's `//hide` and the `Hide` effect
+/// share the flag on a player, and scripts set it on NPCs. Hiding drops
+/// everyone's selection of them and sends `DeleteObject`; showing re-runs the
+/// visibility exchange (`broadcastInfo`). Java spares GM observers the
+/// `DeleteObject`; here they get it too, and get the object back on their
+/// next visibility exchange.
 pub(crate) fn set_invisible(world: &mut World, object_id: i32, invisible: bool) {
     use crate::model::components::player::AdminFlags;
     let mut flags = world
@@ -299,6 +314,11 @@ pub(crate) fn set_invisible(world: &mut World, object_id: i32, invisible: bool) 
         );
     } else if let Some(client_id) = client_for_player(world, object_id) {
         on_enter_world(world, client_id, object_id);
+    } else if world
+        .objects
+        .has_component::<crate::model::npc::Npc>(&object_id)
+    {
+        crate::game_loop::npc::broadcast_npc_info(world, object_id);
     }
 }
 
@@ -756,7 +776,9 @@ pub(crate) fn update_npc_region(world: &mut World, npc_object_id: i32) {
         .flatten();
     for (cid, player_id, appeared) in deltas {
         if appeared {
-            if let (Some(cs), Some(pkt)) = (world.clients.get(&cid), info.as_ref()) {
+            if let (Some(cs), Some(pkt)) = (world.clients.get(&cid), info.as_ref())
+                && visible_for(world, npc_object_id, cs)
+            {
                 cs.send(pkt.clone());
             }
         } else {

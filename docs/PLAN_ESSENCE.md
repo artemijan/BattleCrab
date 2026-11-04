@@ -3304,8 +3304,32 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
      - Java quirks kept: Reggiesys/Slicing spawn at x=14859, far from the
        castle; the two western entrances are one point; the Ancient Ruins
        Undercover Agent offers the castle passages too.
-   - Still to do in areas: `SevenSignsDungeons`, `AztacanArea`, the four
-     Dwelling of Spirits residences, `GardenOfAuthority`, `LandsOfShadow`.
+   - b5. Done (E12.4b5, 2026-11-04): the Dwelling of Spirits residences.
+     - `ResidenceOfKingIgnis`, `ResidenceOfQueenNebula`,
+       `ResidenceOfKingProcella`, `ResidenceOfKingPetram`
+       (`scripts/residence_of_*.rs`). The four bosses spawn only in the
+       Dwelling of Spirits instance (template 214), which is part of the
+       instances milestone. Until then the tests spawn them into a bare
+       instance of that template.
+     - Instance NPCs now carry their instance before `onSpawn` runs
+       (`npc::spawn_npc_at_in`), as in Java. Before this, an `onSpawn` that
+       read the NPC's instance saw none.
+     - NPC invisibility: a hidden NPC's `NpcInfo` goes only to GMs, and
+       un-hiding it re-broadcasts it. New `QuestCtx::is_invisible` /
+       `set_invisible` / `set_abnormal_visual`. `EnergyOfInsolence` now uses
+       the last one.
+     - Java quirks kept:
+       - Ignis's Fire Rage levels 7-9 are unreachable (the bands compare
+         against 0.7/0.5/0.3, not 0.07/0.05/0.03).
+       - Procella's Storms only cast Hurricane Bolt on a player who has
+         learned it, so they never do.
+       - Procella's and Nebula's kills cancel nothing; their timers end
+         only when the body decays.
+       - Petram's shouts are plain text.
+     - `34414.htm` (Siben) belongs to `AztacanArea`, so it is left for that
+       batch.
+   - Still to do in areas: `SevenSignsDungeons`, `AztacanArea`,
+     `GardenOfAuthority`, `LandsOfShadow`.
 5. The instances.
 6. The custom scripts.
 
