@@ -3259,10 +3259,26 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        The Water Temple instance turns its three water zones on per
        instance (`setEnabled(state, instanceId)`); that and the instance
        check land with the instance.
+   - b2. Done (E12.4b2, 2026-11-04): Hellbound raids and the fairies.
+     - `Satina` and `Ryuminir` (`scripts/hellbound_raids.rs`): Saturday at
+       14:00 / 12:00, an hour each. `hellbound.xml` now loads (the island
+       script zone, the Ivory Tower no-landing and camp no-restart zones).
+       Java quirks kept: killing any NPC of the boss id (both have ordinary
+       spawns too) cancels the scripted one's hour and moves the start to
+       next week; the island zone that hears Satina's banner doesn't reach
+       her spots.
+     - `FairyInvadedLands` (`scripts/fairy_invaded_lands.rs`), state on
+       `World::fairy_invaded_lands`. Java quirks kept: the guardians' own
+       kills count, and the one-second despawn on their death is dropped
+       because the hour-long timer of the same name is pending.
+     - `spawn_template_named` / `despawn_template_named` move into
+       `npc/spawn_scripts.rs` (Dragon Valley had the first).
+     - The Eva's Avatar test forces every roll in its blessing step: the
+       casts can roll before the leaf does, and it failed under load.
    - Still to do in areas: `SevenSignsDungeons`, `AztacanArea`,
-     `FairyInvadedLands`, `FrostLordAvailability`, `FrostLordCastleZone`,
-     `EnergyOfInsolence`, the four Dwelling of Spirits residences, `Satina`,
-     `Ryuminir`, `GardenOfAuthority`, `LandsOfShadow`.
+     `FrostLordAvailability`, `FrostLordCastleZone`, `EnergyOfInsolence`,
+     the four Dwelling of Spirits residences, `GardenOfAuthority`,
+     `LandsOfShadow`.
 5. The instances.
 6. The custom scripts.
 

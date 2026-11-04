@@ -621,6 +621,9 @@ pub struct World {
     pub leonas_dungeon: crate::game_loop::events::leonas_dungeon::LeonasDungeon,
     /// The `BattleWithKeber` script's state.
     pub keber: crate::game_loop::events::keber::Keber,
+    /// `FairyInvadedLands`' statics: the kill tally, the guardians' flags
+    /// and the spawn hours.
+    pub fairy_invaded_lands: crate::scripts::fairy_invaded_lands::FairyInvadedLandsState,
     /// The `HolidayOutOfSchedule` script's state.
     pub holiday: crate::game_loop::events::holiday::Holiday,
     /// `LuckyGameData._serverPlay`: readings played since boot.
@@ -844,6 +847,7 @@ impl World {
             long_time_events: Default::default(),
             leonas_dungeon: Default::default(),
             keber: Default::default(),
+            fairy_invaded_lands: Default::default(),
             holiday: Default::default(),
             lucky_game_plays: 0,
             golden_wheel: Default::default(),

@@ -113,6 +113,42 @@ pub(crate) fn spawn_group(world: &mut World, spawn_idx: usize, group_idx: usize)
     placed
 }
 
+/// `SpawnTemplate.spawnAll` for every template named `name`: each group is
+/// placed and shown, its own respawn restored.
+pub(crate) fn spawn_template_named(world: &mut World, name: &str) {
+    for (spawn_idx, group_idx) in template_groups_named(world, name) {
+        world
+            .spawn_respawn_overrides
+            .remove(&(spawn_idx, group_idx));
+        for oid in spawn_group(world, spawn_idx, group_idx) {
+            crate::game_loop::npc::introduce_npc(world, oid);
+        }
+    }
+}
+
+/// `SpawnTemplate.despawnAll` for every template named `name`: the NPCs go
+/// and the groups' pending respawns are stopped.
+pub(crate) fn despawn_template_named(world: &mut World, name: &str) {
+    for (spawn_idx, group_idx) in template_groups_named(world, name) {
+        world
+            .spawn_respawn_overrides
+            .insert((spawn_idx, group_idx), (0, 0));
+        despawn_group(world, spawn_idx, group_idx);
+    }
+}
+
+fn template_groups_named(world: &World, name: &str) -> Vec<(usize, usize)> {
+    world
+        .data
+        .spawn_data
+        .spawns
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| t.name.as_deref() == Some(name))
+        .flat_map(|(s, t)| (0..t.groups.len()).map(move |g| (s, g)))
+        .collect()
+}
+
 /// `SpawnGroup.despawnAll` — every NPC still standing from this group's lines
 /// goes, including corpses waiting to decay. Their pending respawns are left
 /// to [`respawn_is_in_phase`], which refuses to place an out-of-phase group.

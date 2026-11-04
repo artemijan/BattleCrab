@@ -450,6 +450,10 @@ impl ZoneData {
             ("fortress_siege.xml", ZoneKind::Siege),
             // The seven `TeleportZone`s.
             ("teleportzones.xml", ZoneKind::Teleport),
+            // Hellbound: the island's script zone (`hellboud_island1`), the
+            // Ivory Tower portal no-landing zones and the camp no-restart
+            // zones. Every zone names its own type.
+            ("hellbound.xml", ZoneKind::NoRestart),
         ] {
             let before = zones.len();
             parse_file(

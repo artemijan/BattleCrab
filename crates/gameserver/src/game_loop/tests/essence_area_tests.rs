@@ -351,8 +351,10 @@ fn evas_avatar_blesses_for_a_water() {
     assert!(!html.is_empty());
 
     crate::game_loop::character::inventory::add_inventory_item(&mut world, ME, 100884, 1).unwrap();
-    world.force_roll(99);
+    // The casts before the leaf roll may roll too; make every roll 99.
+    world.force_rolls([99; 16]);
     quests::dispatch::process_quest_event(&mut world, 1, ME, eva, "EvasAvatar", "giveBuff");
+    world.clear_forced_rolls();
     assert_eq!(
         crate::game_loop::character::inventory::count_of(&world, ME, 100884),
         0
@@ -532,4 +534,104 @@ fn giran_shows_its_day_and_night_effects() {
     world.cfg.feature.giran_night_effect = 5;
     crate::scripts::giran_zone_effect::on_day_night_change(&mut world, true);
     assert!(zones::zone_enabled(&world, water));
+}
+
+/// 2026-11-07, a Saturday, 00:00 UTC.
+const SATURDAY: i64 = 1_794_009_600_000;
+const HOUR: i64 = 3_600_000;
+
+/// A second before the hour: the start timer is a few ticks out.
+fn just_before(world: &mut World, hour: i64) {
+    world.forced_now_millis = Some(SATURDAY + hour * HOUR - 1_000);
+    quests::dispatch::notify_load(world);
+    advance_world(world, 20);
+}
+
+/// Saturday 14:00: Satina comes out, the island zone hears about it, and
+/// she leaves after an hour. The zone's circle doesn't reach her spots, so
+/// the listener stands at its centre.
+#[test]
+fn satina_comes_out_on_saturday_for_an_hour() {
+    let (mut world, mut rx) = setup();
+    move_to(&mut world, (-12499, 282346, -2000));
+    drain(&mut rx);
+    just_before(&mut world, 14);
+    assert_eq!(world.npcs_with_id(25934).len(), 1);
+    let banner =
+        server_packets::ex_show_screen_message("Raidboss: Vampire Queen Satina - Spawned", 2, 6000);
+    assert!(drain(&mut rx).iter().any(|p| p[..] == banner[..]));
+    assert!(world.script_timers.has_shared("SATINA_DELETE"));
+
+    // The clock is pinned; move it on so the next start is next week's.
+    world.forced_now_millis = Some(SATURDAY + 15 * HOUR);
+    advance_world(&mut world, 36_050);
+    assert_eq!(world.npcs_with_id(25934).len(), 0, "the hour is up");
+    assert!(
+        world.script_timers.has_shared("SATINA_START"),
+        "next week armed"
+    );
+}
+
+/// Java's static tasks: killing any NPC of Satina's id cancels the scripted
+/// one's hour.
+#[test]
+fn killing_any_satina_cancels_the_hour() {
+    let (mut world, _rx) = setup();
+    just_before(&mut world, 14);
+    let other = spawn(&mut world, 25934);
+    quests::notify_kill(&mut world, ME, other, 25934, false);
+    assert!(!world.script_timers.has_shared("SATINA_DELETE"));
+    assert!(world.script_timers.has_shared("SATINA_START"));
+}
+
+/// Ryuminir at noon, without an announcement.
+#[test]
+fn ryuminir_comes_out_on_saturday_at_noon() {
+    let (mut world, _rx) = setup();
+    just_before(&mut world, 12);
+    assert_eq!(world.npcs_with_id(25936).len(), 1);
+    assert_eq!(world.npcs_with_id(25934).len(), 0);
+}
+
+/// Every kill reports the tally to the killer.
+#[test]
+fn a_fairy_kill_reports_the_tally() {
+    let (mut world, mut rx) = setup();
+    let fairy = spawn(&mut world, 22789);
+    drain(&mut rx);
+    quests::notify_kill(&mut world, ME, fairy, 22789, false);
+    assert_eq!(world.fairy_invaded_lands.kill_counter, 1);
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .filter_map(|p| system_message_text(p))
+            .any(|t| t == "Killer count: 1 /500")
+    );
+}
+
+/// The 500th kill in one of the drawn hours brings out both guardians for an
+/// hour; outside the hours the tally keeps climbing.
+#[test]
+fn the_500th_fairy_kill_calls_the_guardians_in_their_hour() {
+    let (mut world, _rx) = setup();
+    world.forced_now_millis = Some(SATURDAY + 9 * HOUR + 60_000);
+    world.fairy_invaded_lands.spawn_hours = [3, 4, 5];
+    world.fairy_invaded_lands.kill_counter = 499;
+    let fairy = spawn(&mut world, 22789);
+    quests::notify_kill(&mut world, ME, fairy, 22789, false);
+    advance_world(&mut world, 20);
+    assert_eq!(world.npcs_with_id(22800).len(), 0, "not their hour");
+    assert_eq!(world.fairy_invaded_lands.kill_counter, 500);
+
+    world.fairy_invaded_lands.spawn_hours = [3, 9, 5];
+    quests::notify_kill(&mut world, ME, fairy, 22789, false);
+    advance_world(&mut world, 20);
+    assert_eq!(world.npcs_with_id(22800).len(), 1);
+    assert_eq!(world.npcs_with_id(22802).len(), 1);
+    assert_eq!(world.fairy_invaded_lands.kill_counter, 0);
+
+    advance_world(&mut world, 36_050);
+    assert_eq!(world.npcs_with_id(22800).len(), 0, "the hour is up");
+    assert_eq!(world.npcs_with_id(22802).len(), 0);
+    assert!(!world.fairy_invaded_lands.lycaria_spawned);
 }

@@ -45,12 +45,14 @@ pub mod elf_human_change1;
 pub mod elf_human_change2;
 mod elroki_teleporters;
 mod evas_avatar;
+pub(crate) mod fairy_invaded_lands;
 pub mod feedable_beasts;
 pub mod first_class_transfer_talk;
 mod forge_of_the_gods;
 mod frozen_labyrinth;
 pub(crate) mod giran_zone_effect;
 mod hellbound_npcs;
+mod hellbound_raids;
 mod hot_springs;
 mod ivory_tower_teleport_zones;
 pub mod kelbim_fortress_manager;
@@ -264,6 +266,10 @@ pub fn build_registry() -> QuestRegistry {
         // E12.4b1: the zone switches.
         Arc::new(giran_zone_effect::GiranZoneEffect),
         Arc::new(ivory_tower_teleport_zones::IvoryTowerTeleportZones),
+        // E12.4b2: the Hellbound Saturday raids.
+        Arc::new(hellbound_raids::Satina),
+        Arc::new(hellbound_raids::Ryuminir),
+        Arc::new(fairy_invaded_lands::FairyInvadedLands),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(
