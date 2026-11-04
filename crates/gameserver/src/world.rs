@@ -621,6 +621,10 @@ pub struct World {
     pub holiday: crate::game_loop::events::holiday::Holiday,
     /// `LuckyGameData._serverPlay`: readings played since boot.
     pub lucky_game_plays: i32,
+    /// `PaybackManager`, fed by `GoldenWheel`.
+    pub golden_wheel: crate::game_loop::events::golden_wheel::GoldenWheel,
+    /// `BalthusEventManager`.
+    pub balthus: crate::game_loop::events::balthus::Balthus,
     /// `LetterCollectorManager`.
     pub letter_collector: crate::game_loop::events::letter_collector::LetterCollector,
     /// `RevengeHistoryManager.REVENGE_HISTORY`: each character's revenge
@@ -829,6 +833,8 @@ impl World {
             keber: Default::default(),
             holiday: Default::default(),
             lucky_game_plays: 0,
+            golden_wheel: Default::default(),
+            balthus: Default::default(),
             letter_collector: Default::default(),
             balok: Default::default(),
             revenge_history: HashMap::new(),

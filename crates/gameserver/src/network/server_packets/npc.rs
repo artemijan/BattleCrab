@@ -456,13 +456,24 @@ pub fn npc_html_message(npc_object_id: i32, html: &str) -> Vec<u8> {
 /// clicked — Java's `AdminHtml` sends every admin page as
 /// `NpcHtmlMessage(0, 1)` so the GM menu survives its own buttons.
 pub fn npc_html_message_item(npc_object_id: i32, item_id: i32, html: &str) -> Vec<u8> {
+    npc_html_message_sized(npc_object_id, item_id, html, 0)
+}
+
+/// `NpcHtmlMessage(npcObjId, itemId, html, windowSize)`: the dialog with a
+/// window size other than the default 0.
+pub fn npc_html_message_sized(
+    npc_object_id: i32,
+    item_id: i32,
+    html: &str,
+    window_size: u8,
+) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::NPC_HTML_MESSAGE);
     w.write_i32(npc_object_id);
     w.write_string(clip_html(html));
     w.write_i32(item_id);
     w.write_i32(0); // show common board
-    w.write_u8(0); // window size: every R caller uses the default
+    w.write_u8(window_size);
     w.into_bytes()
 }
 

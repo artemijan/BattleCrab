@@ -502,3 +502,9 @@ pub const EX_LETTER_COLLECTOR_TAKE_REWARD: u16 = 0x193;
 pub const EX_START_LUCKY_GAME: u16 = 0xF3;
 /// `RequestLuckyGamePlay`.
 pub const EX_BETTING_LUCKY_GAME: u16 = 0xF4;
+/// `RequestEventBalthusToken`.
+pub const EX_REQUEST_BALTHUS_TOKEN: u16 = 0x11D;
+/// `ExPaybackList`.
+pub const EX_PAYBACK_LIST: u16 = 0x177;
+/// `ExPaybackGiveReward`.
+pub const EX_PAYBACK_GIVE_REWARD: u16 = 0x178;

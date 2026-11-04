@@ -867,6 +867,19 @@ pub enum ScheduledTask {
     HolidaySantaSpawn,
     /// `SANTA_DESPAWN`.
     HolidaySantaDespawn,
+    /// `BalthusEventManager.init`, at the event's start. `seq` is the
+    /// manager's single task slot: a newer one cancels it.
+    BalthusInit {
+        seq: u32,
+    },
+    /// `redeemReward`, a roll of the hour.
+    BalthusRedeem {
+        seq: u32,
+    },
+    /// `initNextRoll` after the hour's last roll.
+    BalthusNextRoll {
+        seq: u32,
+    },
     /// The Balok battle's daily `startEvent`.
     BalokStart,
     /// `inPreparation10`, 10 minutes into the preparation.

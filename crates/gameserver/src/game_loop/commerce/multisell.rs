@@ -636,6 +636,17 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
             .sum();
         crate::game_loop::siege::treasury::handle_tax_payment(world, active.npc_oid, tax_paid);
     }
+
+    // `ON_MULTISELL_BUY_ITEM`, notified async, so after the trade settles:
+    // the entry's own ingredient counts, unscaled.
+    let ingredients: Vec<(i32, i64)> = entry.ingredients.iter().map(|i| (i.id, i.count)).collect();
+    crate::game_loop::events::golden_wheel::on_multisell_buy(
+        world,
+        player,
+        pkt.list_id,
+        pkt.amount,
+        &ingredients,
+    );
 }
 
 /// `PreparedMultisellListHolder.getIngredientCount` — the castle tax rides on

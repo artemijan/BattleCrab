@@ -156,6 +156,7 @@ mod magic_resist_tests;
 mod mail_tests;
 mod mana_drain_tests;
 mod mana_restore_tests;
+mod manager_event_tests;
 mod manor_tests;
 mod melee_variants_tests;
 mod mercenary_tests;

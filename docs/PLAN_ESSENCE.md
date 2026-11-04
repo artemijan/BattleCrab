@@ -3156,8 +3156,23 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        `isHpBlocked` checks `isInvul`.
      - `death::drop_item_to` is split out of the event drop, so a script
        can drop an item at a monster for its killer.
-   - e. The passed events with their own managers or packets: Balthus
-     Festival, Black Coupon, Cross Event, Golden Wheel, Secret Shop.
+   - e. The passed events with their own managers or packets, in four
+     parts:
+     - e1. Done (E12.3e1, 2026-11-04): Golden Wheel and Balthus Festival.
+       - Golden Wheel is `PaybackManager` (`events/golden_wheel.rs`): coins
+         spent in the event multisell count toward a reward ladder.
+         Multisell purchases now notify it (`ON_MULTISELL_BUY_ITEM`).
+         `ExPaybackList`/`ExPaybackGiveReward` and the three payback
+         packets are ported.
+       - Balthus Festival is `BalthusEventManager` (`events/balthus.rs`):
+         the hourly lottery cycle, its window (`ExBalthusEvent`) and
+         `RequestEventBalthusToken`. Java never adds a participant, so
+         nobody wins and the mail branch is not ported. Sibi's supply box
+         is in `scripts/long_time_events.rs`.
+       - `npc_html_message_sized` carries a window size.
+     - e2. Black Coupon.
+     - e3. Cross Event.
+     - e4. Secret Shop.
 4. The `ai` scripts: areas, others, bosses.
 5. The instances.
 6. The custom scripts.

@@ -1278,6 +1278,15 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_BETTING_LUCKY_GAME => {
             crate::game_loop::events::lucky_game::handle_play(world, client_id, ex_body)
         }
+        exop::EX_REQUEST_BALTHUS_TOKEN => {
+            crate::game_loop::events::balthus::handle_token(world, client_id)
+        }
+        exop::EX_PAYBACK_LIST => {
+            crate::game_loop::events::golden_wheel::handle_list(world, client_id, ex_body)
+        }
+        exop::EX_PAYBACK_GIVE_REWARD => {
+            crate::game_loop::events::golden_wheel::handle_give_reward(world, client_id, ex_body)
+        }
         exop::EX_LETTER_COLLECTOR_TAKE_REWARD => {
             crate::game_loop::events::letter_collector::handle_take_reward(
                 world, client_id, ex_body,

@@ -12,6 +12,8 @@
 //! schedule ships commented out**, so nothing auto-starts until an operator
 //! uncomments it — the loader is live either way.
 
+pub(crate) mod balthus;
+pub(crate) mod golden_wheel;
 pub(crate) mod holiday;
 pub(crate) mod keber;
 pub(crate) mod leonas_dungeon;

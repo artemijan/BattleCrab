@@ -417,6 +417,8 @@ pub mod sm_ids {
     pub const YOU_VE_BLOCKED_THE_ATTACK: i16 = 111;
     pub const YOUR_EXCELLENT_SHIELD_DEFENSE_WAS_A_SUCCESS: i16 = 1281;
     pub const NOTHING_HAPPENED: i16 = 61;
+    /// `RequestEventBalthusToken` with no coins banked.
+    pub const NO_SIBI_S_COINS_AVAILABLE: i16 = 3850;
     /// `Clan.addMemberOnlineTime`/`addHuntingPoints` — a clan bonus level
     /// reached.
     pub const YOUR_CLAN_HAS_ACHIEVED_LOGIN_BONUS_LV_S1: i16 = 6826;

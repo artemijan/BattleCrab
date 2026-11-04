@@ -657,3 +657,11 @@ pub const EX_LETTER_COLLECTOR_UI_LAUNCHER: i16 = 0x242;
 pub const EX_START_LUCKY_GAME: i16 = 0x163;
 /// `ExBettingLuckyGameResult`.
 pub const EX_BETTING_LUCKY_GAME_RESULT: i16 = 0x164;
+/// `ExBalthusEvent`.
+pub const EX_BALTHUS_EVENT: i16 = 0x1A6;
+/// `PaybackList`.
+pub const EX_PAYBACK_LIST: i16 = 0x21E;
+/// `PaybackGiveReward`.
+pub const EX_PAYBACK_GIVE_REWARD: i16 = 0x21F;
+/// `PaybackUILauncher`.
+pub const EX_PAYBACK_UI_LAUNCHER: i16 = 0x220;

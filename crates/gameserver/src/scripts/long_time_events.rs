@@ -696,3 +696,141 @@ impl QuestScript for FortuneHunters {
         None
     }
 }
+
+/// Sibi, the Balthus Knights' Supply Officer.
+const SIBI: [i32; 1] = [34262];
+
+/// `events/BalthusFestival`: Sibi's supply box and shop, and the lottery
+/// window at login. The lottery is `game_loop/events/balthus.rs`.
+///
+/// Java quirks kept:
+/// - The script registers whatever the dates, so the supply box answers
+///   whenever Sibi stands.
+/// - The box is taken from level 65 (the lottery's level), not the 20 its
+///   page names, and a fee short is answered with the page that says the
+///   player is no Balthus Knight.
+/// - The next box comes at the next 06:30, however soon that is.
+pub struct BalthusFestival;
+
+impl QuestScript for BalthusFestival {
+    fn id(&self) -> i32 {
+        -1
+    }
+    fn name(&self) -> &'static str {
+        "BalthusFestival"
+    }
+    fn html_dir(&self) -> &'static str {
+        "events/BalthusFestival"
+    }
+    fn start_npcs(&self) -> &[i32] {
+        &SIBI
+    }
+    fn talk_npcs(&self) -> &[i32] {
+        &SIBI
+    }
+    fn first_talk_npcs(&self) -> &[i32] {
+        &SIBI
+    }
+    fn handles_global_events(&self) -> bool {
+        true
+    }
+    fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
+        None
+    }
+    fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
+        let html = ctx.get_htm("34262.htm");
+        let pkt = crate::network::server_packets::npc_html_message_sized(ctx.npc, 0, &html, 1);
+        crate::game_loop::helpers::send_to_client(ctx.world, ctx.client_id, pkt);
+        None
+    }
+    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
+        use crate::game_loop::events::balthus;
+        match event {
+            "34262-1.htm" => {
+                if ctx.world.balthus.daily_supply_item.is_some() {
+                    Some("34262-1.htm".to_string())
+                } else {
+                    Some("34262-1b.htm".to_string())
+                }
+            }
+            "34262-shop.htm" => Some(event.to_string()),
+            "giveSupplyBox" => {
+                let b = &ctx.world.balthus;
+                let Some((item, count)) = b.daily_supply_item else {
+                    return Some("34262-1b.htm".to_string());
+                };
+                let fee = b.daily_supply_fee_item;
+                if ctx.player_level() < b.minimum_level {
+                    return Some("34262-2.htm".to_string());
+                }
+                let now = commons::util::now_millis();
+                if player_var_long(ctx, balthus::BAG_VAR) > now {
+                    return Some("34262-3.htm".to_string());
+                }
+                if let Some((fee_id, fee_count)) = fee {
+                    let inv = crate::game_loop::character::inventory::count_of(
+                        ctx.world, ctx.player, fee_id,
+                    );
+                    if inv < fee_count
+                        || !crate::game_loop::character::inventory::destroy_item_by_item_id(
+                            ctx.world,
+                            ctx.client_id,
+                            ctx.player,
+                            fee_id,
+                            fee_count,
+                            true,
+                        )
+                    {
+                        return Some("34262-2.htm".to_string());
+                    }
+                }
+                ctx.give_items(item, count);
+                let next = commons::cron::SchedulingPattern::parse("30 6 * * *")
+                    .and_then(|p| p.next_after(now))
+                    .unwrap_or(0);
+                crate::game_loop::helpers::set_player_var(
+                    ctx.world,
+                    ctx.player,
+                    balthus::BAG_VAR,
+                    next.to_string(),
+                );
+                None
+            }
+            _ => None,
+        }
+    }
+    fn on_login(&self, ctx: &mut QuestCtx) {
+        crate::game_loop::events::balthus::on_login(ctx.world, ctx.client_id, ctx.player);
+    }
+}
+
+/// `events/GoldenWheel`: the payback event's login hook. The manager and
+/// its other listeners are `game_loop/events/golden_wheel.rs`.
+pub struct GoldenWheel;
+
+impl QuestScript for GoldenWheel {
+    fn id(&self) -> i32 {
+        -1
+    }
+    fn name(&self) -> &'static str {
+        "GoldenWheel"
+    }
+    fn html_dir(&self) -> &'static str {
+        "events/GoldenWheel"
+    }
+    fn start_npcs(&self) -> &[i32] {
+        &[]
+    }
+    fn talk_npcs(&self) -> &[i32] {
+        &[]
+    }
+    fn handles_global_events(&self) -> bool {
+        true
+    }
+    fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
+        None
+    }
+    fn on_login(&self, ctx: &mut QuestCtx) {
+        crate::game_loop::events::golden_wheel::on_login(ctx.world, ctx.client_id, ctx.player);
+    }
+}

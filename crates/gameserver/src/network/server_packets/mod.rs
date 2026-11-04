@@ -14,6 +14,7 @@ mod achievement_box;
 mod aden_lab;
 mod attendance;
 mod balok;
+mod balthus;
 mod captcha;
 mod char_info;
 mod chat;
@@ -52,6 +53,7 @@ mod olympiad;
 mod orc_fortress;
 mod party;
 mod party_room;
+mod payback;
 mod pet_window;
 mod player_trade;
 mod prison;
@@ -97,6 +99,7 @@ pub use balok::{
     BalrogBossInfoView, balrog_war_boss_info, balrog_war_get_reward, balrog_war_hud,
     balrog_war_show_ranking, balrog_war_show_ui,
 };
+pub use balthus::{BalthusView, ex_balthus_event};
 pub use captcha::{receive_bot_captcha_image, receive_bot_captcha_result};
 pub use char_info::{CharInfoState, delete_object, ex_char_info, ex_vote_system_info};
 pub use chat::{
@@ -234,9 +237,10 @@ pub use movement::{
 };
 pub use multisell::{NO_ATTRIBUTES, ex_multi_sell_result, multi_sell_list};
 pub use npc::{
-    nickname_changed, npc_html_message, npc_html_message_item, npc_info, npc_say, npc_say_param,
-    npc_say_param_typed, npc_say_text, npc_say_text_typed, npc_say_typed, npc_title, pet_item_list,
-    set_summon_remain_time, shop_preview_info, special_camera, summon_info,
+    nickname_changed, npc_html_message, npc_html_message_item, npc_html_message_sized, npc_info,
+    npc_say, npc_say_param, npc_say_param_typed, npc_say_text, npc_say_text_typed, npc_say_typed,
+    npc_title, pet_item_list, set_summon_remain_time, shop_preview_info, special_camera,
+    summon_info,
 };
 pub use olympiad::{
     HeroListRow, OlympiadMatchRow, ex_hero_list, ex_olympiad_info, ex_olympiad_match_list,
@@ -254,6 +258,7 @@ pub use party_room::{
     ex_close_party_room, ex_list_party_matching_waiting_room, ex_party_room_member,
     list_party_waiting, party_room_info,
 };
+pub use payback::{PaybackRow, payback_give_reward, payback_list, payback_ui_launcher};
 pub use pet_window::{ex_acquire_pet_skill_result, ex_pet_skill_list, result_pet_extract_system};
 pub use player_trade::{
     TRADE_MASK_GM, send_trade_request, trade_add, trade_done, trade_press_ok, trade_start,
