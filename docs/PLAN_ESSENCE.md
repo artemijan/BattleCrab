@@ -3088,7 +3088,19 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
    - `ON_PLAYER_QUEST_COMPLETE` is new: `QuestState.exitQuest(repeatable,
      playExitQuest)` fires it. That exit now plays its sound and fires the
      event for a quest that was not started, as Java's does.
-2. The `village_master` class transfers.
+2. The `village_master` class transfers. Done (E12.2, 2026-11-04): the 14
+   scripts (`DarkElfChange1/2`, `DwarfBlacksmithChange1/2`,
+   `DwarfWarehouseChange1/2`, `ElfHumanClericChange2`,
+   `ElfHumanFighterChange1/2`, `ElfHumanWizardChange1/2`, `OrcChange1/2`,
+   `FirstClassTransferTalk`) come back from before S8's removal, with their
+   tests.
+   - Essence's Java is Interlude's minus NPCs: the 32092–32098 masters and the
+     313xx/319xx town masters are gone from the lists, and Halaster is 31587. The pages are
+     unchanged. `DarkElfChange2` no longer gives a C-grade coupon, but the port
+     already followed that.
+   - Neither shadow coupon (8869, 8870) has an Essence template, so the
+     masters' `giveItems` hands out nothing; the tests assert that absence.
+     The proof items exist, but nothing in Essence hands them out.
 3. The `LongTimeEvent` framework (dates, drops, spawns, the event NPC
    messages), then its events, the unique gacha's switch among them.
 4. The `ai` scripts: areas, others, bosses.

@@ -2,6 +2,7 @@
 //! blocks; the helpers every block needs live here.
 
 mod alliance_master;
+mod class_transfer;
 mod engine;
 mod fishing;
 mod new_quest;
