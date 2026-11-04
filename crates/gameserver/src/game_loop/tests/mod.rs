@@ -975,6 +975,7 @@ async fn character_create_inserts_into_real_schema() {
         hunt_pass: Default::default(),
         vip: Default::default(),
         magic_lamp: Default::default(),
+        lucky_game: Default::default(),
         attendance_rewards: Default::default(),
         mable_game: Default::default(),
         daily_missions: Default::default(),

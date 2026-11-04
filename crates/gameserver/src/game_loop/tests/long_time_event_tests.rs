@@ -579,3 +579,153 @@ fn santa_visits_and_gives_once_a_day() {
     assert!(!world.holiday.trees.contains(&tree));
     assert!(!world.objects.contains_id(&santa));
 }
+
+fn play(world: &mut World, game_type: i32, reading: i32) {
+    let mut body = Vec::new();
+    body.extend_from_slice(&game_type.to_le_bytes());
+    body.extend_from_slice(&reading.to_le_bytes());
+    crate::game_loop::events::lucky_game::handle_play(world, 1, &body);
+}
+
+/// The dist's two lucky games: the normal one, and the luxury one with its
+/// unique and rare tables.
+#[test]
+fn the_lucky_game_tables_load() {
+    let (world, _db_rx, _rx) = setup();
+    let data = &world.data.lucky_game;
+    assert_eq!(data.len(), 2);
+    let normal = data.get(2).unwrap();
+    assert_eq!(normal.common.len(), 10);
+    assert!(normal.unique.is_empty() && normal.modify.is_empty());
+    let luxury = data.get(102).unwrap();
+    assert_eq!(luxury.unique[0].points, 10000);
+    assert_eq!((luxury.min_modify_game, luxury.max_modify_game), (40, 50));
+    assert_eq!(luxury.modify[0].item_id, 6660);
+}
+
+/// A play spends a ticket per reading and rolls the common table each time;
+/// a roll past the table's tiny total gives nothing.
+#[test]
+fn a_lucky_game_reading_spends_tickets() {
+    use crate::game_loop::events::lucky_game as lg;
+    let (mut world, _db_rx, mut rx) = setup();
+    inventory::add_inventory_item(&mut world, ME, lg::FORTUNE_READING_TICKET, 3).unwrap();
+    drain(&mut rx);
+    play(&mut world, lg::NORMAL, 5);
+    assert!(has_sm(&drain(&mut rx), 6139));
+    assert_eq!(
+        inventory::count_of(&world, ME, lg::FORTUNE_READING_TICKET),
+        3
+    );
+
+    world.force_rolls([0, 999_999]);
+    play(&mut world, lg::NORMAL, 2);
+    assert_eq!(
+        inventory::count_of(&world, ME, lg::FORTUNE_READING_TICKET),
+        1
+    );
+    assert_eq!(inventory::count_of(&world, ME, 29564), 50);
+    assert_eq!(
+        crate::game_loop::helpers::player_var_int(&world, ME, lg::FORTUNE_TELLING_VARIABLE, 0),
+        2
+    );
+    // Type 3 is past the enum and dropped.
+    play(&mut world, 3, 1);
+    assert_eq!(
+        inventory::count_of(&world, ME, lg::FORTUNE_READING_TICKET),
+        1
+    );
+}
+
+/// The 10 000th game server-wide wins the luxury unique; the fiftieth of a
+/// player's run gives a rare outright and restarts the run.
+#[test]
+fn the_luxury_game_pays_its_unique_and_rare() {
+    use crate::game_loop::events::lucky_game as lg;
+    let (mut world, _db_rx, mut rx) = setup();
+    inventory::add_inventory_item(&mut world, ME, lg::LUXURY_FORTUNE_READING_TICKET, 2).unwrap();
+    world.lucky_game_plays = 9_999;
+    world.force_rolls([999_999]);
+    drain(&mut rx);
+    play(&mut world, lg::LUXURY, 1);
+    assert_eq!(inventory::count_of(&world, ME, 6656), 1);
+    assert!(has_sm(&drain(&mut rx), 6142));
+
+    crate::game_loop::helpers::set_player_var_int(&mut world, ME, lg::FORTUNE_TELLING_VARIABLE, 49);
+    // Common misses, the rare roll misses, the fiftieth picks the rare.
+    world.force_rolls([999_999, 999_999, 0]);
+    play(&mut world, lg::LUXURY, 1);
+    assert_eq!(inventory::count_of(&world, ME, 6660), 1);
+    assert_eq!(
+        crate::game_loop::helpers::player_var_int(&world, ME, lg::FORTUNE_TELLING_VARIABLE, -1),
+        0
+    );
+    assert_eq!(
+        crate::game_loop::helpers::player_var(&world, ME, lg::FORTUNE_TELLING_BLACK_CAT_VARIABLE),
+        None,
+        "the fiftieth game leaves the cat unset"
+    );
+}
+
+/// Eve opens the game window with the tickets held.
+#[test]
+fn eve_opens_the_lucky_game() {
+    let (mut world, _db_rx, mut rx) = setup();
+    npc_by_me(&mut world, 31855);
+    inventory::add_inventory_item(&mut world, ME, 23768, 4).unwrap();
+    drain(&mut rx);
+    script(
+        &mut world,
+        "EveTheFortuneTeller",
+        "LuxuryFortuneReadingGame",
+    );
+    let out = drain(&mut rx);
+    let start = out
+        .iter()
+        .find(|p| {
+            p.len() >= 11
+                && p[0] == opcodes::EX
+                && i16::from_le_bytes([p[1], p[2]]) == opcodes::EX_START_LUCKY_GAME
+        })
+        .expect("ExStartLuckyGame");
+    assert_eq!(i32::from_le_bytes(start[3..7].try_into().unwrap()), 2);
+    assert_eq!(i32::from_le_bytes(start[7..11].try_into().unwrap()), 4);
+}
+
+/// Augustina gives level 60 and up one reward per 24 hours.
+#[test]
+fn augustina_rewards_once_a_day() {
+    let (mut world, _db_rx, mut rx) = setup();
+    npc_by_me(&mut world, 34163);
+    world
+        .objects
+        .get_component_mut::<Player>(&ME)
+        .unwrap()
+        .level = 59;
+    drain(&mut rx);
+    script(&mut world, "BlossomFestival", "reward");
+    assert!(served_html(&mut rx).is_some());
+    assert_eq!(inventory::count_of(&world, ME, 94448), 0);
+    world
+        .objects
+        .get_component_mut::<Player>(&ME)
+        .unwrap()
+        .level = 60;
+    script(&mut world, "BlossomFestival", "reward");
+    assert_eq!(inventory::count_of(&world, ME, 94448), 1);
+    script(&mut world, "BlossomFestival", "reward");
+    assert_eq!(inventory::count_of(&world, ME, 94448), 1);
+}
+
+/// Verlin's protection: once, then the wait page.
+#[test]
+fn verlins_protection_waits_a_day() {
+    let (mut world, _db_rx, mut rx) = setup();
+    npc_by_me(&mut world, 9034);
+    drain(&mut rx);
+    script(&mut world, "FortuneHunters", "buff");
+    assert!(served_html(&mut rx).is_none());
+    assert!(crate::game_loop::helpers::player_var(&world, ME, "VERLIN_REWARD_VAR").is_some());
+    script(&mut world, "FortuneHunters", "buff");
+    assert!(served_html(&mut rx).is_some());
+}

@@ -498,3 +498,7 @@ pub const EX_BALROGWAR_SHOW_RANKING: u16 = 0x23E;
 pub const EX_BALROGWAR_GET_REWARD: u16 = 0x23F;
 /// `ExLetterCollectorTakeReward`.
 pub const EX_LETTER_COLLECTOR_TAKE_REWARD: u16 = 0x193;
+/// `RequestLuckyGameStartInfo`: Java reads and does nothing.
+pub const EX_START_LUCKY_GAME: u16 = 0xF3;
+/// `RequestLuckyGamePlay`.
+pub const EX_BETTING_LUCKY_GAME: u16 = 0xF4;

@@ -48,6 +48,7 @@ pub mod item_cond;
 pub mod item_data;
 pub mod karma_loss_data;
 pub mod limit_shop_data;
+pub mod lucky_game_data;
 pub mod mable_game_data;
 pub mod magic_lamp_data;
 pub mod manor_data;
@@ -281,6 +282,8 @@ pub struct GameData {
     pub vip: vip_data::VipData,
     /// The magic lamp rewards — see [`magic_lamp_data`].
     pub magic_lamp: magic_lamp_data::MagicLampData,
+    /// The fortune-reading game's rewards — see [`lucky_game_data`].
+    pub lucky_game: lucky_game_data::LuckyGameData,
     /// The attendance check's rewards — see [`attendance_reward_data`].
     pub attendance_rewards: attendance_reward_data::AttendanceRewardData,
     /// The mable board game — see [`mable_game_data`].
@@ -526,6 +529,7 @@ impl GameData {
             hunt_pass_data::HuntPassData::load_from(file_path, hunt_pass_enabled, &item_data);
         let vip = vip_data::VipData::load_from(file_path, vip_enabled);
         let magic_lamp = magic_lamp_data::MagicLampData::load_from(file_path);
+        let lucky_game = lucky_game_data::LuckyGameData::load_from(file_path);
         let attendance_rewards = attendance_reward_data::AttendanceRewardData::load_from(
             file_path,
             attendance_enabled,
@@ -581,6 +585,7 @@ impl GameData {
             hunt_pass,
             vip,
             magic_lamp,
+            lucky_game,
             attendance_rewards,
             mable_game,
             timed_hunting_zones: timed_hunting_zone_data::TimedHuntingZoneData::load_from(
@@ -694,6 +699,7 @@ impl GameData {
             hunt_pass: Default::default(),
             vip: Default::default(),
             magic_lamp: Default::default(),
+            lucky_game: Default::default(),
             attendance_rewards: Default::default(),
             mable_game: Default::default(),
             daily_missions: Default::default(),

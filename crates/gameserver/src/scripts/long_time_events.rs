@@ -474,3 +474,225 @@ impl QuestScript for HolidayOutOfSchedule {
         None
     }
 }
+
+/// Augustina.
+const AUGUSTINA: [i32; 1] = [34163];
+/// Augustina's daily-reward variable: the time the next reward opens.
+pub(crate) const AUGUSTINA_REWARD_VAR: &str = "AUGUSTINA_REWARD_VAR";
+
+/// A `getVariables().getLong(key, 0)`.
+fn player_var_long(ctx: &QuestCtx, key: &str) -> i64 {
+    crate::game_loop::helpers::player_var(ctx.world, ctx.player, key)
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0)
+}
+
+/// `events/BlossomFestival`: Augustina's daily reward for level 60 and up.
+///
+/// Java quirks kept:
+/// - The script answers whatever the dates; Augustina only stands in them.
+/// - The reward reopens 24 hours after it was taken, not at the daily reset.
+pub struct BlossomFestival;
+
+impl QuestScript for BlossomFestival {
+    fn id(&self) -> i32 {
+        -1
+    }
+    fn name(&self) -> &'static str {
+        "BlossomFestival"
+    }
+    fn html_dir(&self) -> &'static str {
+        "events/BlossomFestival"
+    }
+    fn start_npcs(&self) -> &[i32] {
+        &[]
+    }
+    fn talk_npcs(&self) -> &[i32] {
+        &AUGUSTINA
+    }
+    fn first_talk_npcs(&self) -> &[i32] {
+        &AUGUSTINA
+    }
+    fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
+        None
+    }
+    fn on_first_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
+        Some("34163-01.html".to_string())
+    }
+    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
+        match event {
+            "34163-02.html" | "34163-03.html" => Some(event.to_string()),
+            "reward" => {
+                if ctx.player_level() < 60 {
+                    return Some("34163-04.html".to_string());
+                }
+                let now = commons::util::now_millis();
+                if player_var_long(ctx, AUGUSTINA_REWARD_VAR) >= now {
+                    return Some("34163-05.html".to_string());
+                }
+                crate::game_loop::helpers::set_player_var(
+                    ctx.world,
+                    ctx.player,
+                    AUGUSTINA_REWARD_VAR,
+                    (now + 86_400_000).to_string(),
+                );
+                ctx.give_items(94448, 1);
+                None
+            }
+            _ => None,
+        }
+    }
+}
+
+/// Chef Monkey.
+const CHEF_MONKEY: [i32; 1] = [34292];
+
+/// `events/ChefMonkeyEvent`: Chef Monkey's page; its links are multisells.
+pub struct ChefMonkeyEvent;
+
+impl QuestScript for ChefMonkeyEvent {
+    fn id(&self) -> i32 {
+        -1
+    }
+    fn name(&self) -> &'static str {
+        "ChefMonkeyEvent"
+    }
+    fn html_dir(&self) -> &'static str {
+        "events/ChefMonkeyEvent"
+    }
+    fn start_npcs(&self) -> &[i32] {
+        &CHEF_MONKEY
+    }
+    fn talk_npcs(&self) -> &[i32] {
+        &CHEF_MONKEY
+    }
+    fn first_talk_npcs(&self) -> &[i32] {
+        &CHEF_MONKEY
+    }
+    fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
+        None
+    }
+    fn on_first_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
+        Some("34292-01.htm".to_string())
+    }
+}
+
+/// Eve.
+const EVE: [i32; 1] = [31855];
+
+/// `events/EveTheFortuneTeller`: Eve opens the lucky game
+/// (`game_loop/events/lucky_game.rs`).
+///
+/// Java quirks kept:
+/// - Her pages link to `8542.htm` and `8542-1.htm`, which the script never
+///   answers; only `31855.htm` and `31855-1.htm` echo.
+pub struct EveTheFortuneTeller;
+
+impl QuestScript for EveTheFortuneTeller {
+    fn id(&self) -> i32 {
+        -1
+    }
+    fn name(&self) -> &'static str {
+        "EveTheFortuneTeller"
+    }
+    fn html_dir(&self) -> &'static str {
+        "events/EveTheFortuneTeller"
+    }
+    fn start_npcs(&self) -> &[i32] {
+        &EVE
+    }
+    fn talk_npcs(&self) -> &[i32] {
+        &EVE
+    }
+    fn first_talk_npcs(&self) -> &[i32] {
+        &EVE
+    }
+    fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
+        None
+    }
+    fn on_first_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
+        Some("31855.htm".to_string())
+    }
+    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
+        use crate::game_loop::events::lucky_game;
+        let (game_type, ticket) = match event {
+            "31855.htm" | "31855-1.htm" => return Some(event.to_string()),
+            "FortuneReadingGame" => (lucky_game::NORMAL, lucky_game::FORTUNE_READING_TICKET),
+            "LuxuryFortuneReadingGame" => (
+                lucky_game::LUXURY,
+                lucky_game::LUXURY_FORTUNE_READING_TICKET,
+            ),
+            _ => return None,
+        };
+        let pkt = if crate::game_loop::stats::weight::is_inventory_under_80(ctx.world, ctx.player) {
+            let held =
+                crate::game_loop::character::inventory::count_of(ctx.world, ctx.player, ticket);
+            crate::network::server_packets::ex_start_lucky_game(game_type, held)
+        } else {
+            crate::network::server_packets::system_message_with(
+                crate::network::server_packets::sm_ids::UNABLE_TO_PROCESS_UNTIL_INVENTORY_UNDER_80_PERCENT,
+                &[],
+            )
+        };
+        crate::game_loop::helpers::send_to_client(ctx.world, ctx.client_id, pkt);
+        None
+    }
+}
+
+/// Verlin's Messenger.
+const VERLINS_MESSENGER: [i32; 1] = [9034];
+/// The time Verlin's protection reopens.
+pub(crate) const VERLIN_REWARD_VAR: &str = "VERLIN_REWARD_VAR";
+
+/// `events/FortuneHunters`: Verlin's Messenger's protection buff, once a
+/// day.
+///
+/// Java quirks kept:
+/// - The buff reopens 24 hours after it was taken, not at the daily reset.
+pub struct FortuneHunters;
+
+impl QuestScript for FortuneHunters {
+    fn id(&self) -> i32 {
+        -1
+    }
+    fn name(&self) -> &'static str {
+        "FortuneHunters"
+    }
+    fn html_dir(&self) -> &'static str {
+        "events/FortuneHunters"
+    }
+    fn start_npcs(&self) -> &[i32] {
+        &[]
+    }
+    fn talk_npcs(&self) -> &[i32] {
+        &VERLINS_MESSENGER
+    }
+    fn first_talk_npcs(&self) -> &[i32] {
+        &VERLINS_MESSENGER
+    }
+    fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
+        None
+    }
+    fn on_first_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
+        Some("9034-01.html".to_string())
+    }
+    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
+        if event != "buff" {
+            return None;
+        }
+        let now = commons::util::now_millis();
+        if player_var_long(ctx, VERLIN_REWARD_VAR) - now > 0 {
+            return Some("9034-02.html".to_string());
+        }
+        crate::game_loop::helpers::set_player_var(
+            ctx.world,
+            ctx.player,
+            VERLIN_REWARD_VAR,
+            (now + 86_400_000).to_string(),
+        );
+        if let Some(skill) = crate::game_loop::skills::skill_by_id(ctx.world, 59853, 1) {
+            crate::game_loop::skills::cast::trigger_cast(ctx.world, ctx.npc, ctx.player, skill);
+        }
+        None
+    }
+}

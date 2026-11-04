@@ -17,6 +17,7 @@ pub(crate) mod keber;
 pub(crate) mod leonas_dungeon;
 pub(crate) mod letter_collector;
 pub(crate) mod long_time_event;
+pub(crate) mod lucky_game;
 pub(crate) mod tvt;
 pub(crate) mod unique_gacha;
 

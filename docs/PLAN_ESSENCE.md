@@ -3103,7 +3103,7 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
      The proof items exist, but nothing in Essence hands them out.
 3. The `LongTimeEvent` framework (dates, drops, spawns, the event NPC
    messages), then its events, the unique gacha's switch among them. In
-   four parts:
+   five parts:
    - a. Done (E12.3a, 2026-11-04): the framework and its managers, plus the
      three events current on this dist's dates.
      - Every `events/*/config.xml` loads at boot. A current event starts at
@@ -3138,10 +3138,15 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        Their dates have passed, so both stay inert.
      - `onSpawn` now fires after the NPC is fully indexed, so a hook may
        delete what it spawned (Java's listener runs after the spawn).
-   - c. The NPC-only passed events: Blossom Festival, Chef Monkey, Eve the
-     Fortune Teller, Fortune Hunters, Merry Squashmas, Squash Event,
-     Watermelon Ninja.
-   - d. The passed events with their own managers or packets: Balthus
+   - c. Done (E12.3c, 2026-11-04): four NPC events and the lucky game.
+     - Blossom Festival: Augustina's reward, once per 24 hours from level 60.
+     - Chef Monkey: his page; its links are multisells.
+     - Fortune Hunters: Verlin's Messenger's buff, once per 24 hours.
+     - Eve the Fortune Teller opens the lucky game. The game is ported whole:
+       `LuckyGameData.xml`, `RequestLuckyGamePlay`, `ExStartLuckyGame` and
+       `ExBettingLuckyGameResult`.
+   - d. The squash events: Merry Squashmas, Squash Event, Watermelon Ninja.
+   - e. The passed events with their own managers or packets: Balthus
      Festival, Black Coupon, Cross Event, Golden Wheel, Secret Shop.
 4. The `ai` scripts: areas, others, bosses.
 5. The instances.

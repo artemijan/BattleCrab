@@ -653,3 +653,7 @@ pub const EX_BALROGWAR_HUD: i16 = 0x2FB;
 pub const EX_BALROGWAR_BOSSINFO: i16 = 0x2FC;
 /// `ExLetterCollectorUI` (`EX_LETTER_COLLECTOR_UI_LAUNCHER`).
 pub const EX_LETTER_COLLECTOR_UI_LAUNCHER: i16 = 0x242;
+/// `ExStartLuckyGame`.
+pub const EX_START_LUCKY_GAME: i16 = 0x163;
+/// `ExBettingLuckyGameResult`.
+pub const EX_BETTING_LUCKY_GAME_RESULT: i16 = 0x164;

@@ -40,6 +40,7 @@ mod hunt_pass;
 mod letter_collector;
 mod limit_shop;
 mod lobby;
+mod lucky_game;
 mod mable_game;
 mod magic_lamp;
 mod mail;
@@ -206,6 +207,7 @@ pub use lobby::{
     key_packet_server_type, leave_world, login_fail, login_success, new_character_success,
     restart_response,
 };
+pub use lucky_game::{ex_betting_lucky_game_result, ex_start_lucky_game};
 pub use mable_game::{
     MableMinigame, MableStateView, ex_mable_game_dice_result, ex_mable_game_minigame,
     ex_mable_game_move, ex_mable_game_prison, ex_mable_game_reward_item,

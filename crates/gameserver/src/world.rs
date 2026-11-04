@@ -619,6 +619,8 @@ pub struct World {
     pub keber: crate::game_loop::events::keber::Keber,
     /// The `HolidayOutOfSchedule` script's state.
     pub holiday: crate::game_loop::events::holiday::Holiday,
+    /// `LuckyGameData._serverPlay`: readings played since boot.
+    pub lucky_game_plays: i32,
     /// `LetterCollectorManager`.
     pub letter_collector: crate::game_loop::events::letter_collector::LetterCollector,
     /// `RevengeHistoryManager.REVENGE_HISTORY`: each character's revenge
@@ -826,6 +828,7 @@ impl World {
             leonas_dungeon: Default::default(),
             keber: Default::default(),
             holiday: Default::default(),
+            lucky_game_plays: 0,
             letter_collector: Default::default(),
             balok: Default::default(),
             revenge_history: HashMap::new(),
