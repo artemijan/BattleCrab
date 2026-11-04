@@ -454,3 +454,7 @@ pub const EX_VIP_ATTENDANCE_REWARD: u16 = 0x281;
 pub const EX_CAPTCHA_ANSWER: u16 = 0x111;
 /// `RequestRefreshCaptcha`.
 pub const EX_REFRESH_CAPTCHA_IMAGE: u16 = 0x112;
+/// `ExRequestPrivateStoreSearchList`.
+pub const EX_PRIVATE_STORE_SEARCH_LIST: u16 = 0x216;
+/// `ExRequestPrivateStoreSearchStatistics`.
+pub const EX_PRIVATE_STORE_SEARCH_STATISTICS: u16 = 0x217;

@@ -65,6 +65,7 @@ pub(crate) fn run_reset(world: &mut World, weekly: bool, monthly: bool) {
     if weekly {
         clan_leader_apply(world);
         crate::game_loop::space::timed_hunting::reset(world, true);
+        crate::game_loop::commerce::store_review::reset(world);
         crate::game_loop::commerce::limit_shop::reset(
             world,
             crate::game_loop::commerce::limit_shop::LCOIN_SHOP_PRODUCT_WEEKLY_COUNT,

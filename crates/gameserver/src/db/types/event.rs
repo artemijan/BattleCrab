@@ -114,6 +114,11 @@ pub enum DbEvent {
     },
     /// The world exchange's rows and the `EXCHANGE` items (Java
     /// `WorldExchangeManager.firstLoad`), pushed unprompted at boot.
+    /// `PrivateStoreHistoryManager.restore`: every private store sale, pushed
+    /// unprompted at boot.
+    ItemTransactionsLoaded {
+        rows: Vec<crate::db::ItemTransactionRow>,
+    },
     WorldExchangeLoaded {
         rows: Vec<crate::db::WorldExchangeRow>,
         items: Vec<crate::db::ItemRow>,

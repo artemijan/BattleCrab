@@ -111,6 +111,27 @@ pub(crate) async fn load_buy_list_stock(db: &DatabaseConnection) -> Vec<(i32, i3
         .collect()
 }
 
+/// `PrivateStoreHistoryManager.restore`: every `item_transaction_history`
+/// row, in the table's order.
+pub(crate) async fn load_item_transactions(
+    db: &DatabaseConnection,
+) -> Vec<super::super::ItemTransactionRow> {
+    entity::item_transaction_history::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| super::super::ItemTransactionRow {
+            created_time: r.created_time,
+            item_id: r.item_id,
+            transaction_type: r.transaction_type,
+            enchant_level: r.enchant_level,
+            price: r.price,
+            count: r.count,
+        })
+        .collect()
+}
+
 /// `WorldExchangeManager.firstLoad`: every `world_exchange_items` row and
 /// every `loc = 'EXCHANGE'` item.
 pub(crate) async fn load_world_exchange(

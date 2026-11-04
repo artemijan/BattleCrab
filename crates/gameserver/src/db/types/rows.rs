@@ -538,6 +538,22 @@ pub struct RelicCollectionRow {
     pub index: i32,
 }
 
+/// One `item_transaction_history` row: a private store sale (Java
+/// `PrivateStoreHistoryManager.ItemHistoryTransaction`). Also the in-memory
+/// record, `World::store_history`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ItemTransactionRow {
+    /// Epoch ms; the table's primary key.
+    pub created_time: i64,
+    pub item_id: i32,
+    /// 0 a sell store's sale, 1 a buy store's.
+    pub transaction_type: i32,
+    pub enchant_level: i32,
+    /// The whole sale's price.
+    pub price: i64,
+    pub count: i64,
+}
+
 /// One `world_exchange_items` row (Java `WorldExchangeManager`'s
 /// `REPLACE INTO`).
 #[derive(Debug, Clone, PartialEq, Eq)]

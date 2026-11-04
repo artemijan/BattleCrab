@@ -63,6 +63,7 @@ mod shortcut;
 mod siege;
 mod skill;
 mod status;
+mod store_review;
 mod subjugation;
 mod system_message;
 mod target;
@@ -293,6 +294,10 @@ pub use skill::{
 };
 pub use status::{
     ex_item_score, relation_changed, status_update, status_update_type, status_update_visible,
+};
+pub use store_review::{
+    MAX_ITEM_PER_PAGE, SearchItem, StatLine, ex_private_store_search_history,
+    ex_private_store_search_item, ex_private_store_search_statistics,
 };
 pub use subjugation::{
     ex_subjugation_gacha, ex_subjugation_gacha_ui, ex_subjugation_list, ex_subjugation_ranking,

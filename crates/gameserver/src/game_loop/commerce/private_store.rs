@@ -21,9 +21,9 @@ use crate::network::client_packets as cp;
 use crate::network::server_packets::{self as sp, StoreLine};
 use crate::world::World;
 
-const STORE_TYPE_SELL: u8 = 1;
+pub(crate) const STORE_TYPE_SELL: u8 = 1;
 /// Java `PrivateStoreType.PACKAGE_SELL` — the whole list sells as one lot.
-const STORE_TYPE_PACKAGE_SELL: u8 = 8;
+pub(crate) const STORE_TYPE_PACKAGE_SELL: u8 = 8;
 
 /// Either kind of sell store (the buyer-facing paths accept both, like Java's
 /// `RequestPrivateStoreBuy`).
@@ -283,7 +283,7 @@ pub(crate) fn handle_buy(world: &mut World, client_id: u32, body: &[u8]) {
     }
     // Match each requested line against the live store + verify the seller still
     // holds the item, and total the price.
-    let mut buys: Vec<(i32, i32, i64, i32)> = Vec::new(); // (obj_id, item_id, count, enchant)
+    let mut buys: Vec<(i32, i32, i64, i32, i64)> = Vec::new(); // (obj_id, item_id, count, enchant, price)
     let mut total: i64 = 0;
     for (obj_id, count, price) in &pkt.items {
         let Some(store) = world.objects.get_component::<PrivateStore>(&seller) else {
@@ -311,7 +311,7 @@ pub(crate) fn handle_buy(world: &mut World, client_id: u32, body: &[u8]) {
             continue;
         }
         total = total.saturating_add(line.price * n);
-        buys.push((*obj_id, line.item_id, n, line.enchant));
+        buys.push((*obj_id, line.item_id, n, line.enchant, line.price));
     }
     if buys.is_empty() || inventory::adena(world, buyer) < total {
         send_to_client(
@@ -323,12 +323,21 @@ pub(crate) fn handle_buy(world: &mut World, client_id: u32, body: &[u8]) {
     }
     // Move the items seller → buyer.
     let mut seller_changes = Vec::new();
-    for &(obj_id, item_id, n, enchant) in &buys {
+    for &(obj_id, item_id, n, enchant, price) in &buys {
         if let Some(change) = inventory::remove_inventory_item_change(world, seller, obj_id, n) {
             seller_changes.push(change);
         }
         // Buyer gets a fresh instance preserving enchant.
         inventory::give_transferred_item(world, buyer, item_id, n, enchant);
+        // Java `TradeList.privateStoreBuy`: a package sale too counts as SELL.
+        super::store_review::register_transaction(
+            world,
+            super::store_review::TRANSACTION_SELL,
+            item_id,
+            enchant,
+            n,
+            n * price,
+        );
         // Reduce the store line.
         if let Some(store) = world.objects.get_component_mut::<PrivateStore>(&seller) {
             if let Some(line) = store.items.iter_mut().find(|s| s.object_id == obj_id) {
@@ -453,7 +462,7 @@ pub(crate) fn is_store_owner(world: &World, oid: i32) -> bool {
 use crate::game_loop::space::position::region_cell_of;
 use crate::model::components::commerce::{PrivateBuyStore, WantedItem};
 
-const STORE_TYPE_BUY: u8 = 3;
+pub(crate) const STORE_TYPE_BUY: u8 = 3;
 const STORE_TYPE_BUY_MANAGE: u8 = 4;
 /// `Inventory.MAX_ADENA`.
 const MAX_ADENA: i64 = 99_900_000_000;
@@ -821,7 +830,7 @@ pub(crate) fn handle_store_sell(world: &mut World, client_id: u32, body: &[u8]) 
         return;
     }
 
-    for &(obj_id, item_id, n, _price) in &sales {
+    for &(obj_id, item_id, n, price) in &sales {
         if inventory::remove_inventory_item_change(world, seller, obj_id, n).is_none() {
             continue;
         }
@@ -832,6 +841,14 @@ pub(crate) fn handle_store_sell(world: &mut World, client_id: u32, body: &[u8]) 
             .map(|w| w.enchant)
             .unwrap_or(0);
         inventory::give_transferred_item(world, owner, item_id, n, enchant);
+        super::store_review::register_transaction(
+            world,
+            super::store_review::TRANSACTION_BUY,
+            item_id,
+            enchant,
+            n,
+            n * price,
+        );
         if let Some(store) = world.objects.get_component_mut::<PrivateBuyStore>(&owner) {
             if let Some(w) = store.items.iter_mut().find(|w| w.item_id == item_id) {
                 w.count -= n;

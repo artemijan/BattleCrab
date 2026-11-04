@@ -339,6 +339,36 @@ pub(super) async fn store_offline_warehouse_item(
     );
 }
 
+/// `ItemHistoryTransaction.storeInDB`. A second sale in the same
+/// millisecond hits the primary key and is logged, as in Java.
+pub(super) async fn insert_item_transaction(
+    db: &DatabaseConnection,
+    r: crate::db::ItemTransactionRow,
+) {
+    use entity::item_transaction_history::{ActiveModel, Entity};
+    warn_err(
+        Entity::insert(ActiveModel {
+            created_time: Set(r.created_time),
+            item_id: Set(r.item_id),
+            transaction_type: Set(r.transaction_type),
+            enchant_level: Set(r.enchant_level),
+            price: Set(r.price),
+            count: Set(r.count),
+        })
+        .exec(db)
+        .await,
+    );
+}
+
+/// `PrivateStoreHistoryManager.reset`'s `TRUNCATE TABLE`.
+pub(super) async fn truncate_item_transactions(db: &DatabaseConnection) {
+    warn_err(
+        entity::item_transaction_history::Entity::delete_many()
+            .exec(db)
+            .await,
+    );
+}
+
 /// `WorldExchangeManager`'s `REPLACE INTO world_exchange_items`, by
 /// `world_exchange_id`.
 pub(super) async fn store_world_exchange(

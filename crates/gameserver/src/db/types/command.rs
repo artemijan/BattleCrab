@@ -887,6 +887,12 @@ pub enum DbCommand {
     StoreWorldExchange {
         rows: Vec<crate::db::WorldExchangeRow>,
     },
+    /// `ItemHistoryTransaction.storeInDB`: one private store sale.
+    InsertItemTransaction {
+        row: crate::db::ItemTransactionRow,
+    },
+    /// `PrivateStoreHistoryManager.reset`'s `TRUNCATE`.
+    TruncateItemTransactions,
     /// Write one item where the world exchange put it (`Item.updateDatabase`
     /// for a listed, cloned or returned item): its `items` row by object id,
     /// and its augmentation and soul crystal rows.

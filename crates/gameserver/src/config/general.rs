@@ -620,6 +620,12 @@ pub struct GeneralConfig {
     /// `TeleportShareLocationLcoinCost`: the L-Coins a teleport to a shared
     /// location costs.
     pub teleport_share_location_lcoin_cost: i64,
+    /// `PrivateStoreReviewLimit` (30): the private store search's history
+    /// keeps this many newest sales per item.
+    pub store_review_limit: i32,
+    /// `PrivateStoreReviewCacheTime` (5000): ms the search's list of open
+    /// stores is kept before it is read again.
+    pub store_review_cache_time: i32,
 
     // --- Audit-record gates ------------------------------------------------
     // Which categories the never-dropped audit sink (`commons::audit`) records.
@@ -868,6 +874,8 @@ impl GeneralConfig {
             teleport_share_location_lcoin_cost: i64::from(
                 p.get_int("TeleportShareLocationLcoinCost", 400),
             ),
+            store_review_limit: p.get_int("PrivateStoreReviewLimit", 30),
+            store_review_cache_time: p.get_int("PrivateStoreReviewCacheTime", 5000),
             log_chat: p.get_bool("LogChat", d.log_chat),
             log_items: p.get_bool("LogItems", d.log_items),
             log_items_small_log: p.get_bool("LogItemsSmallLog", d.log_items_small_log),

@@ -599,3 +599,9 @@ pub const EX_VIP_ATTENDANCE_NOTIFY: i16 = 0x352;
 pub const EX_CAPTCHA_IMAGE: i16 = 0x18E;
 /// `ReceiveBotCaptchaResult`.
 pub const EX_CAPTCHA_ANSWER_RESULT: i16 = 0x18F;
+/// `ExPrivateStoreSearchItem`.
+pub const EX_PRIVATE_STORE_SEARCH_ITEM: i16 = 0x2D6;
+/// `ExPrivateStoreSearchHistory`.
+pub const EX_PRIVATE_STORE_SEARCH_HISTORY: i16 = 0x2D7;
+/// `RequestPrivateStoreSearchStatistics`.
+pub const EX_PRIVATE_STORE_SEARCH_STATISTICS: i16 = 0x2D8;

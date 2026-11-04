@@ -599,6 +599,12 @@ pub struct World {
     /// `CaptchaManager` and `CaptchaGenerator`: the kill counts and the
     /// captchas made.
     pub captcha: crate::model::captcha::CaptchaState,
+    /// `PrivateStoreHistoryManager._items`: every private store sale since
+    /// the last weekly reset, oldest first.
+    pub store_history: Vec<crate::db::ItemTransactionRow>,
+    /// `World._allStoreModeBuySellPlayers` and `_nextPrivateStoreUpdate`
+    /// (epoch ms): the private store search's cached list of open stores.
+    pub store_search_cache: crate::game_loop::commerce::store_review::StoreSearchCache,
     /// Java `HuntPass._dayEnd`, static: the Season Pass's end, epoch seconds,
     /// set whenever a character loads with the pass on.
     pub hunt_pass_day_end: i32,
@@ -793,6 +799,8 @@ impl World {
             ranking_power: Default::default(),
             damage_meter: Default::default(),
             captcha: Default::default(),
+            store_history: Vec::new(),
+            store_search_cache: Default::default(),
             hunt_pass_day_end: 0,
             duels: HashMap::new(),
             next_duel_id: 1,

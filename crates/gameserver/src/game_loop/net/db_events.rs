@@ -110,6 +110,13 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         } => {
             crate::game_loop::items::item_auction::on_loaded(world, next_auction_id, auctions);
         }
+        DbEvent::ItemTransactionsLoaded { rows } => {
+            tracing::info!(
+                "PrivateStoreHistoryManager: Loaded {} items history.",
+                rows.len()
+            );
+            world.store_history = rows;
+        }
         DbEvent::WorldExchangeLoaded { rows, items } => {
             crate::game_loop::commerce::world_exchange::on_loaded(world, rows, items);
         }

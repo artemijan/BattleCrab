@@ -398,6 +398,9 @@ pub enum EtcItemType {
     /// `POTION` — `ItemTemplate.isPotion()`, which the auto-play shortcut
     /// pages check.
     Potion,
+    /// `SCROLL` — `ItemTemplate.isScroll()`, read by the private store
+    /// search.
+    Scroll,
     /// `CASTLE_GUARD` — the mercenary posting tickets. The only thing that
     /// reads it is `Product.getPrice`'s `RateSiegeGuardsPrice` multiply.
     CastleGuard,
@@ -436,6 +439,7 @@ impl EtcItemType {
             Some("ELEMENTAL_ORB") => EtcItemType::ElementalOrb,
             Some("CASTLE_GUARD") => EtcItemType::CastleGuard,
             Some("POTION") => EtcItemType::Potion,
+            Some("SCROLL") => EtcItemType::Scroll,
             Some("ENCHT_WP") => EtcItemType::EnchtWp,
             Some("ENCHT_AM") => EtcItemType::EnchtAm,
             Some("BLESS_ENCHT_WP") => EtcItemType::BlessEnchtWp,

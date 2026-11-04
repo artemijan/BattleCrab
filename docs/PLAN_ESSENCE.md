@@ -2987,6 +2987,24 @@ order:
        requests work with the captcha off; a refresh or wrong answer keeps
        the time left; captcha ids are reused; a captcha is drawn and
        discarded when one is already under way.
+9. Store and revenge history.
+   - a. Done (E11.9a, 2026-11-04): the private store search,
+     `game_loop/commerce/store_review.rs`.
+     - Every private store sale (sell or package store as SELL, buy store as
+       BUY) is kept in `item_transaction_history` and on `World`, loaded at
+       boot, and cleared by the Wednesday weekly reset.
+     - `ExRequestPrivateStoreSearchList` (0xD0:0x216): the open stores
+       (cached `PrivateStoreReviewCacheTime` ms), filtered by store kind,
+       name and Java's category tests, paged 120 per
+       `ExPrivateStoreSearchItem` (0x2D6). Then the last
+       `PrivateStoreReviewLimit` sales of each item found, per unit, in
+       `ExPrivateStoreSearchHistory` (0x2D7) pages.
+     - `ExRequestPrivateStoreSearchStatistics` (0x217): the five most sold
+       items and five dearest sales (0x2D8).
+     - Java quirks kept: listed at the top of the module. Examples: the
+       stores and most-sold items come in Java's hash map orders; unknown
+       categories find everything; history pages after the first hold 119.
+   - b. Revenge history: to do.
 
 ### E12 — Quests and content (open-ended)
 - **Quests:** the remaining ~300 quests on the E9 `NewQuestData` engine.

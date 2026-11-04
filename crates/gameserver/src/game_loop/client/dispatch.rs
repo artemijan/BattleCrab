@@ -1261,6 +1261,12 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_REFRESH_CAPTCHA_IMAGE => {
             crate::game_loop::character::captcha::handle_refresh(world, client_id, ex_body)
         }
+        exop::EX_PRIVATE_STORE_SEARCH_LIST => {
+            crate::game_loop::commerce::store_review::handle_search_list(world, client_id, ex_body)
+        }
+        exop::EX_PRIVATE_STORE_SEARCH_STATISTICS => {
+            crate::game_loop::commerce::store_review::handle_statistics(world, client_id, ex_body)
+        }
         exop::EX_VIP_ATTENDANCE_REWARD => {
             crate::game_loop::character::attendance::handle_reward(world, client_id, ex_body)
         }

@@ -25,6 +25,7 @@ use super::load_heroes;
 use super::load_hired_siege_guards;
 use super::load_instance_times;
 use super::load_item_auctions;
+use super::load_item_transactions;
 use super::load_mail;
 use super::load_manor_procure;
 use super::load_manor_production;
@@ -142,6 +143,10 @@ pub(crate) async fn send_boot_events(
     // `WorldExchangeManager.firstLoad` — likewise unprompted, before
     // `ClansLoaded`. Read whatever `EnableWorldExchange` says: the game thread
     // gates on it.
+    // `PrivateStoreHistoryManager.restore`, before the world exchange as in
+    // `GameServer`.
+    let rows = load_item_transactions(db).await;
+    let _ = event_tx.send(DbEvent::ItemTransactionsLoaded { rows });
     let (rows, items) = load_world_exchange(db).await;
     let _ = event_tx.send(DbEvent::WorldExchangeLoaded { rows, items });
 

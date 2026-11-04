@@ -13,6 +13,7 @@ pub(crate) mod offline_trade;
 pub(in crate::game_loop) mod private_store;
 pub(crate) mod sell_buffs;
 pub(crate) mod shop;
+pub(crate) mod store_review;
 pub(in crate::game_loop) mod trade;
 pub(in crate::game_loop) mod warehouse;
 pub(crate) mod world_exchange;
