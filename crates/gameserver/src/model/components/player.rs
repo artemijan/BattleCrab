@@ -93,6 +93,18 @@ pub struct Vip {
     pub tier: i32,
 }
 
+/// The attendance check's transient state (`game_loop::character::attendance`),
+/// set at enter-world with `EnableAttendanceRewards`, never stored.
+#[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Attendance {
+    /// Java `_attendanceDelay`: when the day's reward may be taken (epoch
+    /// ms); 0 for none.
+    pub delay_until: i64,
+    /// The tick of the enter-world that armed the reward-ready notice, so a
+    /// notice from an earlier login of the character does not fire.
+    pub login_tick: u64,
+}
+
 /// Java `HuntPass` (`game_loop::character::hunt_pass`): the account's Season
 /// Pass as this character holds it. Always attached; only read with
 /// `EnabledHuntPass`.

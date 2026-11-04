@@ -738,6 +738,13 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 message,
                 punishment,
             } => punishment::on_illegal_action_punish(world, object_id, &message, punishment),
+            ScheduledTask::AttendanceNotify {
+                object_id,
+                login_tick,
+                day,
+            } => crate::game_loop::character::attendance::on_notify(
+                world, object_id, login_tick, day,
+            ),
         }
     }
 }

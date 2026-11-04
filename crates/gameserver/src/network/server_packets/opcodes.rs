@@ -585,3 +585,13 @@ pub const EX_MAGICLAMP_INFO: i16 = 0x353;
 pub const EX_MAGICLAMP_RESULT: i16 = 0x354;
 /// `ExTrainingZone_Leaving`.
 pub const EX_TRAININGZONE_LEAVING: i16 = 0x166;
+/// `ExVipAttendanceItemList`.
+pub const EX_VIP_ATTENDANCE_ITEMLIST: i16 = 0x181;
+/// `ExVipAttendanceList`.
+pub const EX_VIP_ATTENDANCE_LIST: i16 = 0x34F;
+/// `ExVipAttendanceCheck`.
+pub const EX_VIP_ATTENDANCE_CHECK: i16 = 0x350;
+/// `ExVipAttendanceReward`.
+pub const EX_VIP_ATTENDANCE_REWARD: i16 = 0x351;
+/// `ExVipAttendanceNotify`.
+pub const EX_VIP_ATTENDANCE_NOTIFY: i16 = 0x352;

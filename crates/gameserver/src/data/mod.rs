@@ -6,6 +6,7 @@ pub mod action_data;
 pub mod aden_lab_data;
 pub mod admin_data;
 pub mod armor_set_data;
+pub mod attendance_reward_data;
 pub mod buy_list_data;
 pub mod castle_siege_guards;
 pub mod castle_zone_data;
@@ -279,6 +280,8 @@ pub struct GameData {
     pub vip: vip_data::VipData,
     /// The magic lamp rewards — see [`magic_lamp_data`].
     pub magic_lamp: magic_lamp_data::MagicLampData,
+    /// The attendance check's rewards — see [`attendance_reward_data`].
+    pub attendance_rewards: attendance_reward_data::AttendanceRewardData,
     /// Essence daily missions — see [`daily_mission_data`].
     pub daily_missions: daily_mission_data::DailyMissionData,
     /// Essence time-limited hunting zones — see [`timed_hunting_zone_data`].
@@ -440,6 +443,8 @@ pub struct DataOptions {
     pub hunt_pass_enabled: bool,
     /// `VipEnabled`: the VIP tiers load only with it.
     pub vip_enabled: bool,
+    /// `EnableAttendanceRewards`: the attendance rewards load only with it.
+    pub attendance_enabled: bool,
     /// `DropRandomCraftMaterials`: off, the NPC drop lists lose the random
     /// craft materials.
     pub drop_random_craft_materials: bool,
@@ -463,6 +468,8 @@ impl Default for DataOptions {
             hunt_pass_enabled: true,
             // Off in the dist, but the fixtures want the tiers.
             vip_enabled: true,
+            // Off in the dist, but the fixtures want the rewards.
+            attendance_enabled: true,
             drop_random_craft_materials: true,
         }
     }
@@ -489,6 +496,7 @@ impl GameData {
             aden_lab_enabled,
             hunt_pass_enabled,
             vip_enabled,
+            attendance_enabled,
             drop_random_craft_materials,
         } = opts;
         // Buy lists read item reference prices (`CorrectPrices`), so items
@@ -515,6 +523,11 @@ impl GameData {
             hunt_pass_data::HuntPassData::load_from(file_path, hunt_pass_enabled, &item_data);
         let vip = vip_data::VipData::load_from(file_path, vip_enabled);
         let magic_lamp = magic_lamp_data::MagicLampData::load_from(file_path);
+        let attendance_rewards = attendance_reward_data::AttendanceRewardData::load_from(
+            file_path,
+            attendance_enabled,
+            &item_data,
+        );
         let npc_ai_skills = NpcAiSkillIndex::build(&npc_data, &skill_data);
         // Player templates size their level tables by `ExperienceData.getMaxLevel()`.
         let experience = ExperienceData::load_from_with(file_path, maximum_player_level);
@@ -564,6 +577,7 @@ impl GameData {
             hunt_pass,
             vip,
             magic_lamp,
+            attendance_rewards,
             timed_hunting_zones: timed_hunting_zone_data::TimedHuntingZoneData::load_from(
                 file_path,
             ),
@@ -675,6 +689,7 @@ impl GameData {
             hunt_pass: Default::default(),
             vip: Default::default(),
             magic_lamp: Default::default(),
+            attendance_rewards: Default::default(),
             daily_missions: Default::default(),
             timed_hunting_zones: Default::default(),
             class_list: Default::default(),

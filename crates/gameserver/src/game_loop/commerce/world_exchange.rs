@@ -229,14 +229,18 @@ pub(crate) fn check_player_sell_alarm(world: &World, client_id: u32, player: i32
     }
 }
 
-/// `RequestBRVersion` → `ExBRVersion`, only with the exchange on. The port
-/// has no attendance rewards (`EnableAttendanceRewards`, False here).
+/// `RequestBRVersion` → `ExBRVersion`, only with the exchange on; its flag
+/// is `EnableAttendanceRewards`.
 pub(crate) fn handle_br_version(world: &World, client_id: u32) {
     if !world.cfg.world_exchange.enabled {
         return;
     }
     let server_id = world.login.server_id.unwrap_or_default();
-    send(world, client_id, sp::ex_br_version(false, server_id));
+    send(
+        world,
+        client_id,
+        sp::ex_br_version(world.cfg.attendance.enabled, server_id),
+    );
 }
 
 /// The listings `getPlayerBids` hands the settle list.

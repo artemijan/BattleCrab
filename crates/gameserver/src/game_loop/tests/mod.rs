@@ -60,6 +60,7 @@ mod affect_tests;
 mod antharas_tests;
 mod area_scripts_tests;
 mod armor_set_tests;
+mod attendance_tests;
 mod attribute_tests;
 mod augment_skill_tests;
 mod auth_guard_tests;
@@ -967,6 +968,7 @@ async fn character_create_inserts_into_real_schema() {
         hunt_pass: Default::default(),
         vip: Default::default(),
         magic_lamp: Default::default(),
+        attendance_rewards: Default::default(),
         daily_missions: Default::default(),
         timed_hunting_zones: Default::default(),
         class_list: Default::default(),

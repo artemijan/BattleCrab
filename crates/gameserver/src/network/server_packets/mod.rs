@@ -12,6 +12,7 @@ pub mod opcodes;
 
 mod achievement_box;
 mod aden_lab;
+mod attendance;
 mod char_info;
 mod chat;
 mod clan;
@@ -79,6 +80,10 @@ pub use aden_lab::{
     ex_aden_lab_normal_slot, ex_aden_lab_special_fix, ex_aden_lab_special_play,
     ex_aden_lab_special_prob, ex_aden_lab_special_slot, ex_aden_lab_transcend_announce,
     ex_aden_lab_transcend_enchant, ex_aden_lab_transcend_prob,
+};
+pub use attendance::{
+    AttendanceListState, ex_vip_attendance_check, ex_vip_attendance_item_list,
+    ex_vip_attendance_list, ex_vip_attendance_notify, ex_vip_attendance_reward,
 };
 pub use char_info::{CharInfoState, delete_object, ex_char_info, ex_vote_system_info};
 pub use chat::{

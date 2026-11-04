@@ -1014,6 +1014,14 @@ pub enum ScheduledTask {
         message: String,
         punishment: crate::model::punishment::IllegalActionPunishment,
     },
+    /// `EnterWorld`'s attendance notice, `AttendanceRewardDelay` minutes
+    /// after a login whose reward was available: the day's reward is ready.
+    /// Fires only for the login that armed it (`login_tick`).
+    AttendanceNotify {
+        object_id: i32,
+        login_tick: u64,
+        day: i32,
+    },
 }
 
 struct Entry {

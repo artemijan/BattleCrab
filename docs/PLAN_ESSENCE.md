@@ -2889,7 +2889,7 @@ order:
        until relog; a drop renews the 30 days; with VIP off, a VIP Gain
        Scroll does nothing because Java throws first).
      - Not ported: the prime shop's VIP points (no prime shop) and the VIP
-       attendance packets (E11.7, attendance).
+       attendance packets (E11.7, done).
 5. Magic lamp (`MagicLampManager`, off in this dist's `MagicLamp.ini`).
    - Done (E11.5, 2026-11-04): `game_loop/character/magic_lamp.rs`.
      - `MagicLampConfig` and `MagicLampData` (`data/MagicLampData.xml`, 20
@@ -2932,6 +2932,37 @@ order:
        the account's row counts for every character on it.
      - Not kept: a malformed row reads as none (Java throws); the leaving
        request does not teleport, the port keeping no shared last location.
+7. Attendance (`AttendanceRewards.ini`, off in this dist).
+   - Done (E11.7, 2026-11-04): `game_loop/character/attendance.rs`.
+     - `AttendanceRewardsConfig` (every key) and `AttendanceRewardData`
+       (`data/AttendanceRewards.xml`, 28 days, loaded only with the
+       attendance on, unknown items skipped).
+     - The progress is `ATTENDANCE_INDEX`, `ATTENDANCE_DATE` and
+       `ATTENDANCE_LOOP_RESET`. They are player variables, or account
+       variables with `AttendanceRewardsShareAccount`.
+     - Normal mode: one free day per 06:30. The reward request takes the
+       day asked for and every skipped day before it. The check request
+       only takes 100 L-Coin.
+     - Real-days mode: a monthly cycle from `AttendanceCycleStartDay`. The
+       first day not yet taken is free once a calendar day, after the
+       login delay. Each missed day after it costs 100 L-Coin through the
+       check request.
+     - Enter-world: the delay, the popup list, `ExVipAttendanceItemList`,
+       and the reward-ready notice `AttendanceRewardDelay` minutes later
+       (a scheduled task tied to the login).
+     - With the account shared, every character of the account in the
+       world takes the progress and its list.
+     - The daily reset clears `ATTENDANCE_DATE`, just before the VIP reset.
+       `ExBRVersion` now carries `EnableAttendanceRewards`.
+     - Client requests: 0xD0:0x108/0x27F (list), 0x109/0x280 (check),
+       0x281 (reward).
+     - Server packets: 0x34F–0x352 and 0x181.
+     - Java quirks kept: listed at the top of the module. Examples: the
+       06:30 reset goes back a day only under half past; the stored next
+       06:30 keeps its seconds; the normal check gives nothing; any day can
+       be asked for; the notice reads the progress from login.
+     - Times are UTC, like the daily reset. Offline play is not ported; its
+       dist value makes the account share unconditional.
 
 ### E12 — Quests and content (open-ended)
 - **Quests:** the remaining ~300 quests on the E9 `NewQuestData` engine.

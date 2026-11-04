@@ -8,6 +8,7 @@
 
 pub(crate) mod achievement_box;
 pub(crate) mod aden_lab;
+pub(crate) mod attendance;
 pub(crate) mod class_change;
 pub(crate) mod class_coupon;
 pub(crate) mod class_points;

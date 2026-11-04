@@ -111,6 +111,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             aden_lab_enabled: config.aden_laboratory.enabled,
             hunt_pass_enabled: config.hunt_pass.enabled,
             vip_enabled: config.vip.enabled,
+            attendance_enabled: config.attendance.enabled,
             drop_random_craft_materials: config.random_craft.drop_materials,
         },
     );

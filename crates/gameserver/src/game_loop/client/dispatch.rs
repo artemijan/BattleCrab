@@ -1249,6 +1249,15 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         // Java reads both and does nothing.
         exop::EX_MAGICLAMP_GAME_INFO | exop::EX_MAGICLAMP_GAME_START => {}
         exop::EX_VIP_INFO => crate::game_loop::character::vip::handle_info(world, client_id),
+        exop::EX_REQUEST_VIP_ATTENDANCE_ITEMLIST | exop::EX_VIP_ATTENDANCE_LIST => {
+            crate::game_loop::character::attendance::handle_item_list(world, client_id)
+        }
+        exop::EX_REQUEST_VIP_ATTENDANCE_CHECK | exop::EX_VIP_ATTENDANCE_CHECK => {
+            crate::game_loop::character::attendance::handle_check(world, client_id)
+        }
+        exop::EX_VIP_ATTENDANCE_REWARD => {
+            crate::game_loop::character::attendance::handle_reward(world, client_id, ex_body)
+        }
         exop::EX_REQUEST_LUCKY_GAME_INFO => {
             crate::game_loop::character::vip::handle_lucky_game_info(world, client_id)
         }

@@ -440,3 +440,13 @@ pub const EX_MAGICLAMP_GAME_INFO: u16 = 0x171;
 pub const EX_MAGICLAMP_GAME_START: u16 = 0x172;
 /// `NotifyTrainingRoomEnd`.
 pub const EX_TRAININGZONE_LEAVING: u16 = 0xF5;
+/// `RequestVipAttendanceItemList` (`EX_REQUEST_VIP_ATTENDANCE_ITEMLIST`).
+pub const EX_REQUEST_VIP_ATTENDANCE_ITEMLIST: u16 = 0x108;
+/// `RequestVipAttendanceCheck` (`EX_REQUEST_VIP_ATTENDANCE_CHECK`).
+pub const EX_REQUEST_VIP_ATTENDANCE_CHECK: u16 = 0x109;
+/// `RequestVipAttendanceItemList` again (`EX_VIP_ATTENDANCE_LIST`).
+pub const EX_VIP_ATTENDANCE_LIST: u16 = 0x27F;
+/// `RequestVipAttendanceCheck` again (`EX_VIP_ATTENDANCE_CHECK`).
+pub const EX_VIP_ATTENDANCE_CHECK: u16 = 0x280;
+/// `RequestVipAttendanceItemReward` (`EX_VIP_ATTENDANCE_REWARD`).
+pub const EX_VIP_ATTENDANCE_REWARD: u16 = 0x281;
