@@ -149,6 +149,7 @@ mod kelbim_fortress_tests;
 mod limit_shop_tests;
 mod live_gap_tests;
 mod lobby_tests;
+mod long_time_event_tests;
 mod mable_game_tests;
 mod magic_lamp_tests;
 mod magic_resist_tests;

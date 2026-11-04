@@ -958,11 +958,15 @@ pub fn ex_item_announce_setting(announce_disabled: bool) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `ItemDeletionInfo` (0x27D): scheduled item deletions, then skills.
-/// `ItemDeletionInfoManager` is not ported, so both lists are empty.
-pub fn item_deletion_info() -> Vec<u8> {
+/// `ItemDeletionInfo` (0x27D): `ItemDeletionInfoManager`'s item → epoch
+/// second deletions, then skills (always none).
+pub fn item_deletion_info(items: &std::collections::BTreeMap<i32, i32>) -> Vec<u8> {
     let mut w = ex(0x27D);
-    w.write_i32(0); // items
+    w.write_i32(items.len() as i32);
+    for (&id, &date) in items {
+        w.write_i32(id);
+        w.write_i32(date);
+    }
     w.write_i32(0); // skills
     w.into_bytes()
 }

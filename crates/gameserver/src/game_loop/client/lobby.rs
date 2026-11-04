@@ -925,12 +925,23 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
             &bundle.relics,
         ));
     }
-    session.send(ew::item_deletion_info());
+    session.send(ew::item_deletion_info(
+        &world.long_time_events.item_deletion_dates,
+    ));
     session.send(ew::abnormal_status_update(
         &crate::model::components::skills::Buffs::default(),
         world.tick,
     ));
     session.send(ew::system_message(ew::SM_WELCOME));
+    // `AnnouncementsTable.showAnnouncements`: the event entries (the port has
+    // no normal or critical announcements).
+    for pkt in crate::game_loop::events::long_time_event::login_announcements(
+        world,
+        &player.name,
+        commons::util::now_millis(),
+    ) {
+        session.send(pkt);
+    }
     // `giveAvailableSkills` notice (only the `AutoLearnSkills` path shows it).
     if world.cfg.character.auto_learn_skills && learned > 0 {
         session.send(server_packets::system_message_with(
@@ -1112,6 +1123,9 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     crate::game_loop::events::unique_gacha::on_enter_world(world, object_id);
     // The Balok script's login listener.
     crate::game_loop::npc::bosses::balok::on_enter_world(world, object_id);
+    // The Leona's Dungeon and Letter Collector scripts' login listeners.
+    crate::game_loop::events::leonas_dungeon::on_enter_world(world, object_id);
+    crate::game_loop::events::letter_collector::on_enter_world(world, object_id);
     crate::game_loop::siege::orc_fortress::on_enter_world(
         world,
         object_id,

@@ -626,6 +626,15 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::DailySave => {
                 daily_tasks::handle_save(world);
             }
+            ScheduledTask::LongTimeEventStart { idx } => {
+                crate::game_loop::events::long_time_event::handle_start(world, idx)
+            }
+            ScheduledTask::LongTimeEventEnd { idx } => {
+                crate::game_loop::events::long_time_event::stop_event(world, idx)
+            }
+            ScheduledTask::LeonasMondayReset => {
+                crate::game_loop::events::leonas_dungeon::handle_monday_reset(world)
+            }
             ScheduledTask::BalokStart => crate::game_loop::npc::bosses::balok::handle_start(world),
             ScheduledTask::BalokPreparation10 => {
                 crate::game_loop::npc::bosses::balok::handle_preparation_10(world)

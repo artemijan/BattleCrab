@@ -121,6 +121,9 @@ pub enum DbEvent {
     GachaHistoryLoaded {
         rows: Vec<crate::db::GachaHistoryRow>,
     },
+    /// `LeonasDungeonManager.restoreDungeonRankingFromDatabase` at boot, with
+    /// each character's level for the ranking page: `(charId, points, level)`.
+    LeonasRankingLoaded { rows: Vec<(i32, i32, i32)> },
     /// The reply to [`super::command::DbCommand::LoadGachaWarehouse`].
     GachaWarehouseLoaded {
         owner_id: i32,

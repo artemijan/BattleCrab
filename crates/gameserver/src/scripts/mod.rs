@@ -48,6 +48,7 @@ pub mod kelbim_fortress_manager;
 pub mod kelbim_fortress_npc_action;
 pub mod kelbim_raid;
 pub mod last_imperial_tomb;
+pub mod long_time_events;
 mod mammons;
 mod misc_npcs;
 mod mob_behaviours;
@@ -104,6 +105,9 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(nobless_master::NoblessMaster),
         Arc::new(attribute_master::AttributeMaster),
         Arc::new(npc_location_info::NpcLocationInfo),
+        // Essence E12.3 — the LongTimeEvent scripts' NPCs.
+        Arc::new(long_time_events::LegendOfTheWaterTemple),
+        Arc::new(long_time_events::LeonasDungeonEvent),
         // Essence E12.2 — the race village-master class transfers.
         Arc::new(dark_elf_change1::DarkElfChange1),
         Arc::new(first_class_transfer_talk::FirstClassTransferTalk),

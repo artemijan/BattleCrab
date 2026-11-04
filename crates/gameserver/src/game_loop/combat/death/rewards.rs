@@ -225,6 +225,9 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
         }
     }
 
+    // `EventDropManager.doEventDrop(lastAttacker, this)`.
+    do_event_drop(world, &t, npc_oid, killer_oid, (nx, ny, nz));
+
     if total_damage <= 0.0 {
         return;
     }
@@ -959,6 +962,76 @@ pub(crate) fn premium_drop_mult(
     match which {
         PremiumDropRate::Chance => cfg.rate_drop_chance,
         PremiumDropRate::Amount => cfg.rate_drop_amount,
+    }
+}
+
+/// `EventDropManager.doEventDrop`: every live event drop list, for a player
+/// killer within `EventItemMaxLevelLowestDifference` levels above the
+/// monster. Each entry rolls on its own; a hit goes to the killer's
+/// inventory (through the party) when auto-loot covers it, else to the
+/// ground under their loot protection.
+fn do_event_drop(
+    world: &mut World,
+    t: &NpcTemplate,
+    npc_oid: i32,
+    killer: i32,
+    (nx, ny, nz): (i32, i32, i32),
+) {
+    if world.long_time_events.drops_live.is_empty() {
+        return;
+    }
+    let Some(level) = world
+        .objects
+        .get_component::<Player>(&killer)
+        .map(|p| p.level)
+    else {
+        return;
+    };
+    if level - t.level > world.cfg.rates.event_item_max_level_lowest_difference {
+        return;
+    }
+    for drop in crate::game_loop::events::long_time_event::live_drops(world) {
+        if !drop.monster_ids.is_empty() && !drop.monster_ids.contains(&t.id) {
+            continue;
+        }
+        if t.level < drop.min_level
+            || t.level > drop.max_level
+            || world.roll_f64() * 100.0 >= drop.chance
+        {
+            continue;
+        }
+        let count = drop.min + world.roll_i64(drop.max - drop.min + 1);
+        let cfg = &world.cfg.character;
+        if cfg.auto_loot_item_ids.contains(&drop.item_id) || cfg.auto_loot {
+            match world
+                .objects
+                .get_component::<crate::model::components::social::PartyRef>(&killer)
+                .map(|r| r.0)
+            {
+                Some(pid) => crate::game_loop::party::distribute_item(
+                    world,
+                    pid,
+                    killer,
+                    drop.item_id,
+                    count,
+                    (nx, ny),
+                ),
+                None => give_item(world, killer, drop.item_id, count),
+            }
+        } else {
+            let ground_oid = crate::game_loop::items::ground_items::spawn_ground_item(
+                world,
+                drop.item_id,
+                count,
+                0,
+                nx,
+                ny,
+                nz,
+                npc_oid,
+                crate::game_loop::items::ground_items::DropSource::Npc,
+            );
+            reserve_for(world, ground_oid, killer, 150);
+        }
     }
 }
 

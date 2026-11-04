@@ -611,6 +611,12 @@ pub struct World {
     pub balok: crate::game_loop::npc::bosses::balok::BalokBattle,
     /// `UniqueGachaManager`.
     pub unique_gacha: crate::game_loop::events::unique_gacha::UniqueGacha,
+    /// Every `LongTimeEvent` and the managers they drive.
+    pub long_time_events: crate::game_loop::events::long_time_event::LongTimeEvents,
+    /// `LeonasDungeonManager`.
+    pub leonas_dungeon: crate::game_loop::events::leonas_dungeon::LeonasDungeon,
+    /// `LetterCollectorManager`.
+    pub letter_collector: crate::game_loop::events::letter_collector::LetterCollector,
     /// `RevengeHistoryManager.REVENGE_HISTORY`: each character's revenge
     /// entries.
     pub revenge_history: HashMap<i32, Vec<crate::db::RevengeRow>>,
@@ -812,6 +818,9 @@ impl World {
             store_search_cache: Default::default(),
             mable_states: HashMap::new(),
             unique_gacha: Default::default(),
+            long_time_events: Default::default(),
+            leonas_dungeon: Default::default(),
+            letter_collector: Default::default(),
             balok: Default::default(),
             revenge_history: HashMap::new(),
             hunt_pass_day_end: 0,

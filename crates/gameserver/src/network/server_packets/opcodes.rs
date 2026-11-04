@@ -651,3 +651,5 @@ pub const EX_BALROGWAR_GET_REWARD: i16 = 0x2FA;
 pub const EX_BALROGWAR_HUD: i16 = 0x2FB;
 /// `BalrogWarBossInfo`.
 pub const EX_BALROGWAR_BOSSINFO: i16 = 0x2FC;
+/// `ExLetterCollectorUI` (`EX_LETTER_COLLECTOR_UI_LAUNCHER`).
+pub const EX_LETTER_COLLECTOR_UI_LAUNCHER: i16 = 0x242;

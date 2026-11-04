@@ -1273,6 +1273,11 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_BALROGWAR_GET_REWARD => {
             crate::game_loop::npc::bosses::balok::handle_get_reward(world, client_id)
         }
+        exop::EX_LETTER_COLLECTOR_TAKE_REWARD => {
+            crate::game_loop::events::letter_collector::handle_take_reward(
+                world, client_id, ex_body,
+            )
+        }
         exop::EX_UNIQUE_GACHA_OPEN => {
             crate::game_loop::events::unique_gacha::handle_open(world, client_id, ex_body)
         }

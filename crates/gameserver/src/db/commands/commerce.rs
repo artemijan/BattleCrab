@@ -392,6 +392,25 @@ pub(super) async fn store_gacha_history(
     }
 }
 
+/// `LongTimeEvent.destroyItemsOnEnd`'s row delete.
+pub(super) async fn delete_items_by_item_id(db: &DatabaseConnection, item_id: i32) {
+    warn_err(
+        entity::items::Entity::delete_many()
+            .filter(entity::items::Column::ItemId.eq(item_id))
+            .exec(db)
+            .await,
+    );
+}
+
+/// `LeonasDungeonManager.deleteAllDungeonRankingData`.
+pub(super) async fn clear_leonas_ranking(db: &DatabaseConnection) {
+    warn_err(
+        entity::leonas_dungeon_ranking::Entity::delete_many()
+            .exec(db)
+            .await,
+    );
+}
+
 /// The gacha warehouse flush: the owner's `GACHA` rows replaced.
 pub(super) async fn store_gacha_warehouse(
     db: &DatabaseConnection,

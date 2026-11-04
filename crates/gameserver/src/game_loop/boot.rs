@@ -47,6 +47,14 @@ pub(super) fn boot(world: &mut World) {
     events::schedule_at_boot(world);
     // The Balok script's daily start.
     crate::game_loop::npc::bosses::balok::schedule_at_boot(world, commons::util::now_millis());
+    // `LeonasDungeonManager`'s weekly reset (its table arrives from the DB
+    // boot load).
+    crate::game_loop::events::leonas_dungeon::schedule_at_boot(world, commons::util::now_millis());
+    // Every `LongTimeEvent` script's constructor, then the scripts' own
+    // in-period loads.
+    crate::game_loop::events::long_time_event::init_all(world, commons::util::now_millis());
+    crate::game_loop::events::letter_collector::init(world);
+    crate::game_loop::events::unique_gacha::init(world);
     // `Script.onLoad`: the scripts that build their world at load (the shared
     // hunting zones' permanent instances).
     crate::game_loop::quests::dispatch::notify_load(world);

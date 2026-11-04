@@ -496,3 +496,5 @@ pub const EX_BALROGWAR_SHOW_UI: u16 = 0x23D;
 pub const EX_BALROGWAR_SHOW_RANKING: u16 = 0x23E;
 /// `ExBalrogWarGetReward`.
 pub const EX_BALROGWAR_GET_REWARD: u16 = 0x23F;
+/// `ExLetterCollectorTakeReward`.
+pub const EX_LETTER_COLLECTOR_TAKE_REWARD: u16 = 0x193;

@@ -159,6 +159,28 @@ pub(crate) async fn load_gacha_history(
         .collect()
 }
 
+/// `LeonasDungeonManager.restoreDungeonRankingFromDatabase`, plus each
+/// ranked character's level (`CharInfoTable.getLevelById`; 0 for a deleted
+/// character).
+pub(crate) async fn load_leonas_ranking(db: &DatabaseConnection) -> Vec<(i32, i32, i32)> {
+    let rows = entity::leonas_dungeon_ranking::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default();
+    let mut out = Vec::with_capacity(rows.len());
+    for r in rows {
+        let level = entity::characters::Entity::find_by_id(r.char_id)
+            .one(db)
+            .await
+            .ok()
+            .flatten()
+            .and_then(|c| c.level)
+            .unwrap_or(0);
+        out.push((r.char_id, r.points, level));
+    }
+    out
+}
+
 /// `GachaWarehouse.restore`: the owner's `GACHA` items.
 pub(crate) async fn load_gacha_warehouse(
     db: &DatabaseConnection,

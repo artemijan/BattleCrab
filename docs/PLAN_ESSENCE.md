@@ -3102,7 +3102,34 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
      masters' `giveItems` hands out nothing; the tests assert that absence.
      The proof items exist, but nothing in Essence hands them out.
 3. The `LongTimeEvent` framework (dates, drops, spawns, the event NPC
-   messages), then its events, the unique gacha's switch among them.
+   messages), then its events, the unique gacha's switch among them. In
+   three parts:
+   - a. Done (E12.3a, 2026-11-04): the framework and its managers, plus the
+     three events current on this dist's dates.
+     - Every `events/*/config.xml` loads at boot. A current event starts at
+       once, a future one is scheduled, and a passed one only destroys its
+       `destroyItemsOnEnd` items. Starting registers the drop list, spawns
+       the NPCs until the end date, broadcasts the enter message and keeps
+       it as a login announcement.
+     - Event drops roll after a monster's own drops. `ItemDeletionInfo`
+       carries the destroy dates. The shrine flag is kept but, as in Java,
+       nothing reads it.
+     - Dates are midnight UTC, as the port's other calendars.
+     - The three current events: Legend of the Water Temple (Adela's page);
+       Leona's Dungeon (`LeonasDungeonManager`, its ranking page, the Monday
+       mail rewards and the login destroy of 97508/97509); and the Letter
+       Collector (`LetterCollectorManager`, `ExLetterCollectorUI`,
+       `ExLetterCollectorTakeReward`).
+     - The unique gacha now reads its rewards when its event is current at
+       boot. Its dates ended in 2023, so it stays inactive.
+     - `TimelineManager` is not ported: it feeds a web server the port lacks.
+   - b. The passed events with their own managers or packets: Balthus
+     Festival, Black Coupon, Cross Event, Golden Wheel, Secret Shop,
+     Battle with Keber, Continued Raid, Defeat the Queen, Holiday out of
+     Schedule.
+   - c. The NPC-only passed events: Blossom Festival, Chef Monkey, Eve the
+     Fortune Teller, Fortune Hunters, Merry Squashmas, Squash Event,
+     Watermelon Ninja.
 4. The `ai` scripts: areas, others, bosses.
 5. The instances.
 6. The custom scripts.

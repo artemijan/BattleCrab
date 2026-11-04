@@ -5,10 +5,11 @@
 //! The manager starts as Java's singleton does: on first use, which on this
 //! dist is the first gacha packet. Starting restores the history, arms the
 //! 5-minute history store, and from then on each login gets the sidebar
-//! packet. The script is a `LongTimeEvent` whose dates ended in 2023, so it
-//! never reads the rewards here; the manager stays inactive with no rewards
-//! and no game costs, and every roll fails. [`load_rewards`] is the script's
-//! `parseDocument`, for the event framework (E12) to call in period.
+//! packet. The script is a `LongTimeEvent` ([`init`]) that reads the rewards
+//! only when its event is current at boot; on this dist its dates ended in
+//! 2023, so the manager stays inactive with no rewards and no game costs, and
+//! every roll fails. [`load_rewards`] is the script's `parseDocument`. An
+//! event that starts after boot never reads them, as in Java.
 //!
 //! Java quirks kept:
 //! - The history restore reads the oldest 110 rolls of the whole server, not
@@ -218,8 +219,20 @@ fn store_warehouse(world: &World, oid: i32) {
 
 /// The script's `load()`, run in the event's period: the rewards file read
 /// and parsed.
-#[allow(dead_code)] // called by the LongTimeEvent framework (E12)
-pub(crate) fn load(world: &mut World, active: bool, active_until: i64) {
+/// The script's constructor: in period, read the rewards (its `RELOAD`
+/// event, an admin bypass, is not ported).
+pub(crate) fn init(world: &mut World) {
+    let Some(ev) = world.long_time_events.get("UniqueGacha") else {
+        return;
+    };
+    if !ev.is_event_period() {
+        return;
+    }
+    let end = ev.end.unwrap_or(0);
+    load(world, true, end);
+}
+
+fn load(world: &mut World, active: bool, active_until: i64) {
     let path = format!("{}{REWARDS_FILE}", world.data.root);
     match std::fs::read_to_string(&path) {
         Ok(content) => load_rewards(world, &content, active, active_until),

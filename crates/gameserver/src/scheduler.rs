@@ -845,6 +845,16 @@ pub enum ScheduledTask {
     /// `UniqueGachaManager.storeGachaHistory`, every 5 minutes once the
     /// manager has started.
     GachaHistoryStore,
+    /// A `LongTimeEvent`'s `ScheduleStart`.
+    LongTimeEventStart {
+        idx: usize,
+    },
+    /// A `LongTimeEvent`'s `ScheduleEnd`.
+    LongTimeEventEnd {
+        idx: usize,
+    },
+    /// `LeonasDungeonManager.scheduleMondayReset`'s weekly reward and reset.
+    LeonasMondayReset,
     /// The Balok battle's daily `startEvent`.
     BalokStart,
     /// `inPreparation10`, 10 minutes into the preparation.

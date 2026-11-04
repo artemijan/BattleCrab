@@ -902,6 +902,13 @@ pub enum DbCommand {
     StoreGachaHistory {
         rows: Vec<crate::db::GachaHistoryRow>,
     },
+    /// `LongTimeEvent.destroyItemsOnEnd`'s `DELETE FROM items WHERE
+    /// item_id=?`, whoever holds them.
+    DeleteItemsByItemId {
+        item_id: i32,
+    },
+    /// `LeonasDungeonManager.deleteAllDungeonRankingData`.
+    ClearLeonasRanking,
     /// `GachaWarehouse.restore`: the owner's `loc = 'GACHA'` items. Replies
     /// with [`super::event::DbEvent::GachaWarehouseLoaded`].
     LoadGachaWarehouse {

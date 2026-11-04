@@ -774,6 +774,10 @@ pub(crate) async fn run(
                 let _ = event_tx.send(DbEvent::GachaHistoryLoaded { rows });
             }
             DbCommand::StoreGachaHistory { rows } => commerce::store_gacha_history(&db, rows).await,
+            DbCommand::DeleteItemsByItemId { item_id } => {
+                commerce::delete_items_by_item_id(&db, item_id).await
+            }
+            DbCommand::ClearLeonasRanking => commerce::clear_leonas_ranking(&db).await,
             DbCommand::LoadGachaWarehouse { owner_id } => {
                 let items = super::load_gacha_warehouse(&db, owner_id).await;
                 let _ = event_tx.send(DbEvent::GachaWarehouseLoaded { owner_id, items });
