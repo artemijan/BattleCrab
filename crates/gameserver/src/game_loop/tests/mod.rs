@@ -114,6 +114,7 @@ mod effect_scope_tests;
 mod effect_zone_tests;
 mod elemental_spirit_tests;
 mod ensoul_tests;
+mod essence_area_tests;
 mod essence_skill_tests;
 mod falling_tests;
 mod fear_tests;

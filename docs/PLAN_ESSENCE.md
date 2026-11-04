@@ -3199,7 +3199,25 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        - Java's opening schedules a close nothing can cancel, so an early
          close (all top rewards won) leaves a second opening running every
          day after. Kept and documented with the other quirks.
-4. The `ai` scripts: areas, others, bosses.
+4. The `ai` scripts: areas, others, bosses. The gap by Java class name
+   (2026-11-04): 38 areas, 25 others, 14 bosses. In parts:
+   - a1. Done (E12.4a1, 2026-11-04): twelve small area scripts.
+     - The kill ambushes (`scripts/area_ambushes.rs`): `Cemetery`,
+       `FieldOfMassacre`, `PlainsOfGlory`, `SilentValley`, `WarTornPlains`,
+       `WastelandOasis` and `SelMahumThief`.
+     - The Primeval Isle buffs (`scripts/primeval_buffs.rs`): `SayhaBuff`
+       and `BurningBuff`.
+     - The Lair of Antharas (`scripts/antharas_lair.rs`): `Tarr`, whose bridge
+       teleport shows only in a peace zone, and `Karim`, who appears daily
+       from 18:50 to 19:20 (UTC).
+     - `Tarba` (`scripts/tarba.rs`): a free Orc Barracks teleport once a day.
+   - Still to do in areas: `SevenSignsDungeons`, `BeeHive` (with `Beoro`),
+     `DragonValleySaturdaySpawn`, `Fellow`, `AztacanArea`,
+     `FairyInvadedLands`, `FrostLordAvailability`, `FrostLordCastleZone`,
+     `EnergyOfInsolence`, the four Dwelling of Spirits residences,
+     `IvoryTowerTeleportZones`, `Satina`, `Ryuminir`, `CitadelTeleport`,
+     `HellboundMessenger`, `GardenOfAuthority`, `GiranZoneEffect`,
+     `EvasAvatar`, `EilhalderVonHellmann`, `LandsOfShadow`, `Ateld`, `Kerr`.
 5. The instances.
 6. The custom scripts.
 

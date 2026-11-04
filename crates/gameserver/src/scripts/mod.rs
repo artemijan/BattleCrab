@@ -22,6 +22,8 @@ pub(crate) const VILLAGE_MASTERS: [i32; 60] = [
 pub mod alliance_master;
 pub mod andreas_raid;
 pub mod antharas_heart;
+mod antharas_lair;
+mod area_ambushes;
 pub mod attribute_master;
 pub mod baby_pets;
 pub mod baium;
@@ -67,6 +69,7 @@ pub mod pagan_temple_manager;
 pub mod pagan_temple_monster_guard;
 pub mod pagan_temple_npcs;
 mod plains_of_dion;
+mod primeval_buffs;
 pub mod primeval_isle;
 mod pytan;
 pub mod quest_common;
@@ -75,6 +78,7 @@ pub(crate) mod ranking_skill_bonuses;
 pub mod shared_zone;
 pub(crate) mod sin_eater;
 pub mod squash_events;
+mod tarba;
 mod teleport_to_race_track;
 pub mod teleport_with_charm;
 pub mod timed_hunting;
@@ -225,6 +229,20 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(misc_npcs::ToIVortex),
         Arc::new(misc_npcs::SymbolMaker),
         Arc::new(misc_npcs::RandomWalkingGuards),
+        // ai/areas — the Essence slice (E12.4a1): the kill ambushes, the
+        // Primeval Isle buffs, the Lair of Antharas and Tarba.
+        Arc::new(area_ambushes::Cemetery),
+        Arc::new(area_ambushes::FieldOfMassacre),
+        Arc::new(area_ambushes::PlainsOfGlory),
+        Arc::new(area_ambushes::SilentValley),
+        Arc::new(area_ambushes::WarTornPlains),
+        Arc::new(area_ambushes::WastelandOasis),
+        Arc::new(area_ambushes::SelMahumThief),
+        Arc::new(primeval_buffs::SayhaBuff),
+        Arc::new(primeval_buffs::BurningBuff),
+        Arc::new(antharas_lair::Tarr),
+        Arc::new(antharas_lair::Karim),
+        Arc::new(tarba::Tarba),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(
