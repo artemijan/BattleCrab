@@ -2963,6 +2963,30 @@ order:
        be asked for; the notice reads the progress from login.
      - Times are UTC, like the daily reset. Offline play is not ported; its
        dist value makes the account share unconditional.
+8. Captcha (`Custom/Captcha.ini`, off in this dist).
+   - Done (E11.8, 2026-11-04): `game_loop/character/captcha.rs`, with
+     the image in `model/captcha.rs`.
+     - `CaptchaConfig` (every key). The kill counts, last kill times and
+       captchas made live on `World` (Java's static maps).
+     - A monster kill by a player who isn't auto-playing counts. Past
+       `KillCounter` plus a random extra, the player gets a six-digit
+       captcha (`ReceiveBotCaptchaImage`, 0x18E) and `ValidationTime`
+       minutes to answer.
+     - `RequestCaptchaAnswer` (0xD0:0x111) and `RequestRefreshCaptcha`
+       (0x112). Three wrong answers, or the timeout (a scheduled task
+       tied to the request), cast Bot Report Status (55031, 1h movement
+       block) through `bot_report::punish_bot_due_unsolved_captcha`, with
+       `ReceiveBotCaptchaResult` (0x18F).
+     - The image follows Java: 128×32 black, coloured digits at random
+       heights, 20 dots and 6 lines in Java's random-draw order, and
+       Java's DXT1 encoder (signed end-colour compare included).
+     - Not kept: Java draws the digits with the host's AWT SansSerif bold
+       font, which no two hosts need to agree on. Here they are a built-in
+       5×7 face at double size.
+     - Java quirks kept: listed at the top of the module. Examples: the
+       requests work with the captcha off; a refresh or wrong answer keeps
+       the time left; captcha ids are reused; a captcha is drawn and
+       discarded when one is already under way.
 
 ### E12 — Quests and content (open-ended)
 - **Quests:** the remaining ~300 quests on the E9 `NewQuestData` engine.

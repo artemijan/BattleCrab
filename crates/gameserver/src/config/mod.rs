@@ -10,6 +10,7 @@ pub mod attendance;
 pub mod auto_play;
 pub mod auto_potions;
 pub mod bot_report;
+pub mod captcha;
 pub mod champion;
 pub mod character;
 pub mod chat_filter;
@@ -48,6 +49,7 @@ pub use attendance::AttendanceRewardsConfig;
 pub use auto_play::AutoPlayConfig;
 pub use auto_potions::AutoPotionsConfig;
 pub use bot_report::BotReportConfig;
+pub use captcha::CaptchaConfig;
 pub use champion::ChampionConfig;
 pub use character::CharacterConfig;
 pub use chat_filter::ChatFilterConfig;
@@ -167,6 +169,8 @@ pub struct CombatConfig {
     pub training_camp: TrainingCampConfig,
     /// `AttendanceRewards.ini` — the attendance check.
     pub attendance: AttendanceRewardsConfig,
+    /// `Custom/Captcha.ini` — the anti-bot captcha.
+    pub captcha: CaptchaConfig,
     /// `AdenLaboratory.ini` — the Aden laboratory.
     pub aden_laboratory: AdenLaboratoryConfig,
     /// `RandomCraft.ini` — random craft.
@@ -226,6 +230,7 @@ pub struct Config {
     pub magic_lamp: MagicLampConfig,
     pub training_camp: TrainingCampConfig,
     pub attendance: AttendanceRewardsConfig,
+    pub captcha: CaptchaConfig,
     pub aden_laboratory: AdenLaboratoryConfig,
     pub random_craft: RandomCraftConfig,
     pub achievement_box: AchievementBoxConfig,
@@ -328,6 +333,7 @@ impl Config {
         let magic_lamp = MagicLampConfig::load_from(root);
         let training_camp = TrainingCampConfig::load_from(root);
         let attendance = AttendanceRewardsConfig::load_from(root);
+        let captcha = CaptchaConfig::load_from(root);
         let aden_laboratory = AdenLaboratoryConfig::load_from(root);
         let random_craft = RandomCraftConfig::load_from(root);
         let achievement_box = AchievementBoxConfig::load_from(root);
@@ -377,6 +383,7 @@ impl Config {
             magic_lamp,
             training_camp,
             attendance,
+            captcha,
             aden_laboratory,
             random_craft,
             achievement_box,
@@ -438,6 +445,7 @@ impl Config {
             magic_lamp: self.magic_lamp.clone(),
             training_camp: self.training_camp.clone(),
             attendance: self.attendance.clone(),
+            captcha: self.captcha.clone(),
             aden_laboratory: self.aden_laboratory.clone(),
             random_craft: self.random_craft.clone(),
             achievement_box: self.achievement_box.clone(),

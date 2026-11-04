@@ -4,6 +4,7 @@
 //! full stat pipeline arrive in later milestones.
 
 pub mod boat;
+pub mod captcha;
 pub mod castle;
 pub mod clan;
 pub mod clan_entry;

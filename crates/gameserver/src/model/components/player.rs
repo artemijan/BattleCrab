@@ -93,6 +93,20 @@ pub struct Vip {
     pub tier: i32,
 }
 
+/// Java `CaptchaRequest` (`game_loop::character::captcha`): a captcha the
+/// player must answer, never stored.
+#[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CaptchaRequest {
+    pub captcha_id: i32,
+    pub code: i32,
+    /// `_count`: the wrong answers so far.
+    pub count: i32,
+    /// When the answer is due (epoch ms).
+    pub timeout_at: i64,
+    /// Ties the timeout task to this request.
+    pub token: u64,
+}
+
 /// The attendance check's transient state (`game_loop::character::attendance`),
 /// set at enter-world with `EnableAttendanceRewards`, never stored.
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]

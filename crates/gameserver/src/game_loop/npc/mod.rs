@@ -839,6 +839,7 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
     }
     // Then the killer's `ON_CREATURE_KILLED` listeners.
     crate::game_loop::skills::effects::fire_kill_triggers(world, killer_oid, npc_oid);
+    crate::game_loop::character::captcha::on_kill(world, killer_oid, npc_oid);
     // `Creature.doDie`'s player-killer block (Brutality).
     crate::game_loop::character::class_points::on_kill(world, killer_oid);
     let Some(region) = region_cell_of(world, npc_oid) else {

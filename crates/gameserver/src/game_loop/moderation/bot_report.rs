@@ -383,6 +383,34 @@ fn handle_report(world: &mut World, bot_oid: i32) {
     }
 }
 
+/// `CommonSkill.BOT_REPORT_STATUS`: the captcha's penalty.
+const BOT_REPORT_STATUS: (i32, i32) = (55031, 1);
+
+/// `punishBotDueUnsolvedCaptcha`: Bot Report Status on the player, the
+/// captcha dropped, the penalty line and the failed result.
+pub(crate) fn punish_bot_due_unsolved_captcha(world: &mut World, bot_oid: i32) {
+    if let Some(skill) = skill_by_id(world, BOT_REPORT_STATUS.0, BOT_REPORT_STATUS.1) {
+        crate::game_loop::skills::effects::apply_skill_effects(world, bot_oid, bot_oid, &skill);
+    }
+    world
+        .objects
+        .remove_component::<crate::model::components::player::CaptchaRequest>(&bot_oid);
+    crate::game_loop::helpers::send_sm_to_player(
+        world,
+        bot_oid,
+        sm_ids::IF_A_USER_ENTERS_A_WRONG_AUTHENTICATION_CODE_3_TIMES_IN_A_ROW_OR_DOES_NOT_ENTER_THE_CODE_IN_TIME_THE_SYSTEM_WILL_QUALIFY_HIM_AS_A_RULE_BREAKER_AND_CHARGE_HIS_ACCOUNT_WITH_A_PENALTY_S1,
+        &[SmParam::SkillName {
+            id: BOT_REPORT_STATUS.0,
+            level: BOT_REPORT_STATUS.1,
+        }],
+    );
+    crate::game_loop::helpers::send_to_player(
+        world,
+        bot_oid,
+        crate::network::server_packets::receive_bot_captcha_result(false),
+    );
+}
+
 /// Java `scheduleResetPointTask`: the first reset at the next
 /// `BotReportPointsResetHour`. Called once at game-loop start.
 pub(crate) fn schedule_initial_points_reset(world: &mut World) {

@@ -450,3 +450,7 @@ pub const EX_VIP_ATTENDANCE_LIST: u16 = 0x27F;
 pub const EX_VIP_ATTENDANCE_CHECK: u16 = 0x280;
 /// `RequestVipAttendanceItemReward` (`EX_VIP_ATTENDANCE_REWARD`).
 pub const EX_VIP_ATTENDANCE_REWARD: u16 = 0x281;
+/// `RequestCaptchaAnswer`.
+pub const EX_CAPTCHA_ANSWER: u16 = 0x111;
+/// `RequestRefreshCaptcha`.
+pub const EX_REFRESH_CAPTCHA_IMAGE: u16 = 0x112;

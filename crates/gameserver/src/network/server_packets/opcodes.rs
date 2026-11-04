@@ -595,3 +595,7 @@ pub const EX_VIP_ATTENDANCE_CHECK: i16 = 0x350;
 pub const EX_VIP_ATTENDANCE_REWARD: i16 = 0x351;
 /// `ExVipAttendanceNotify`.
 pub const EX_VIP_ATTENDANCE_NOTIFY: i16 = 0x352;
+/// `ReceiveBotCaptchaImage`.
+pub const EX_CAPTCHA_IMAGE: i16 = 0x18E;
+/// `ReceiveBotCaptchaResult`.
+pub const EX_CAPTCHA_ANSWER_RESULT: i16 = 0x18F;

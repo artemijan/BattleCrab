@@ -1022,6 +1022,13 @@ pub enum ScheduledTask {
         login_tick: u64,
         day: i32,
     },
+    /// `CaptchaRequest`'s timeout, `ValidationTime` minutes after it was
+    /// made: the unanswered captcha's penalty. Fires only for the request
+    /// that armed it (`token`).
+    CaptchaTimeout {
+        object_id: i32,
+        token: u64,
+    },
 }
 
 struct Entry {

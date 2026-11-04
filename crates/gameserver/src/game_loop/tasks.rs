@@ -745,6 +745,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             } => crate::game_loop::character::attendance::on_notify(
                 world, object_id, login_tick, day,
             ),
+            ScheduledTask::CaptchaTimeout { object_id, token } => {
+                crate::game_loop::character::captcha::on_timeout(world, object_id, token)
+            }
         }
     }
 }

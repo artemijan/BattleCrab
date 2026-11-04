@@ -75,6 +75,7 @@ mod boss_respawn_tests;
 mod boss_zone_tests;
 mod bot_report_tests;
 mod bypass_verb_case_tests;
+mod captcha_tests;
 mod castle_treasury_tests;
 mod champion_tests;
 mod character_config_tests;

@@ -1255,6 +1255,12 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_REQUEST_VIP_ATTENDANCE_CHECK | exop::EX_VIP_ATTENDANCE_CHECK => {
             crate::game_loop::character::attendance::handle_check(world, client_id)
         }
+        exop::EX_CAPTCHA_ANSWER => {
+            crate::game_loop::character::captcha::handle_answer(world, client_id, ex_body)
+        }
+        exop::EX_REFRESH_CAPTCHA_IMAGE => {
+            crate::game_loop::character::captcha::handle_refresh(world, client_id, ex_body)
+        }
         exop::EX_VIP_ATTENDANCE_REWARD => {
             crate::game_loop::character::attendance::handle_reward(world, client_id, ex_body)
         }
