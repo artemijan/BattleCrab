@@ -270,6 +270,17 @@ impl QuestCtx<'_> {
         crate::game_loop::skills::cast::trigger_cast(self.world, self.npc, self.player, skill);
     }
 
+    /// `SkillCaster.triggerCast(caster, target, skill)`.
+    pub fn trigger_cast(&mut self, skill_id: i32, level: i32, caster: i32, target: i32) {
+        if self.simulated {
+            return;
+        }
+        let Some(skill) = crate::game_loop::skills::skill_by_id(self.world, skill_id, level) else {
+            return;
+        };
+        crate::game_loop::skills::cast::trigger_cast(self.world, caster, target, skill);
+    }
+
     /// `playMovie(player, movie)`; `movie_id` is the `Movie` client id.
     pub fn play_movie(&mut self, player: i32, movie_id: i32) {
         if self.simulated {

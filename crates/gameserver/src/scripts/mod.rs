@@ -27,6 +27,7 @@ mod area_ambushes;
 pub mod attribute_master;
 pub mod baby_pets;
 pub mod baium;
+mod balthus_knights;
 mod bee_hive;
 pub mod castle_chamberlain;
 mod castle_services;
@@ -43,14 +44,17 @@ pub mod dwarf_change2;
 pub mod elf_human_change1;
 pub mod elf_human_change2;
 mod elroki_teleporters;
+mod evas_avatar;
 pub mod feedable_beasts;
 pub mod first_class_transfer_talk;
 mod forge_of_the_gods;
 mod frozen_labyrinth;
+mod hellbound_npcs;
 mod hot_springs;
 pub mod kelbim_fortress_manager;
 pub mod kelbim_fortress_npc_action;
 pub mod kelbim_raid;
+mod kerr;
 pub mod last_imperial_tomb;
 pub mod long_time_events;
 mod mammons;
@@ -248,7 +252,13 @@ pub fn build_registry() -> QuestRegistry {
         // E12.4a2: Bee Hive and Dragon Valley.
         Arc::new(bee_hive::BeeHive),
         Arc::new(dragon_valley::DragonValleySaturdaySpawn),
-        Arc::new(dragon_valley::Fellow),
+        Arc::new(balthus_knights::Fellow),
+        // E12.4a3: the rest of the small area NPCs.
+        Arc::new(balthus_knights::Ateld),
+        Arc::new(kerr::Kerr),
+        Arc::new(evas_avatar::EvasAvatar),
+        Arc::new(hellbound_npcs::HellboundMessenger),
+        Arc::new(hellbound_npcs::CitadelTeleport),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

@@ -3226,12 +3226,25 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        Java switches the valley once, at boot: its re-run returns while the
        scheduling flag is still set. Kept and documented. Fellow has no
        spawn on this dist.
-   - Still to do in areas: `SevenSignsDungeons`, `Beoro`, `AztacanArea`,
+   - a3. Done (E12.4a3, 2026-11-04): the rest of the small area NPCs.
+     - `Ateld` joins `Fellow` in `scripts/balthus_knights.rs`: the same
+       channel teleport, to Baium's floor. Neither has a spawn on this dist.
+     - `Kerr` (`scripts/kerr.rs`): three Kerrs on fourteen spots, a minute's
+       respawn.
+     - `EvasAvatar` (`scripts/evas_avatar.rs`), with `QuestCtx::trigger_cast`.
+     - `HellboundMessenger` and `CitadelTeleport`
+       (`scripts/hellbound_npcs.rs`).
+     - `EilhalderVonHellmann` was already ported (`game_loop/npc/area.rs`).
+     - `Beoro` moves to the `others` part with `Atingo`, whose pets it
+       spawns.
+     - `PaganKeys` (Salvation's, not in Essence's Java) still drops Pagan
+       Temple keys from 22140, which is Kerr in Essence. Left for the
+       coverage audit.
+   - Still to do in areas: `SevenSignsDungeons`, `AztacanArea`,
      `FairyInvadedLands`, `FrostLordAvailability`, `FrostLordCastleZone`,
      `EnergyOfInsolence`, the four Dwelling of Spirits residences,
-     `IvoryTowerTeleportZones`, `Satina`, `Ryuminir`, `CitadelTeleport`,
-     `HellboundMessenger`, `GardenOfAuthority`, `GiranZoneEffect`,
-     `EvasAvatar`, `EilhalderVonHellmann`, `LandsOfShadow`, `Ateld`, `Kerr`.
+     `IvoryTowerTeleportZones`, `Satina`, `Ryuminir`, `GardenOfAuthority`,
+     `GiranZoneEffect`, `LandsOfShadow`.
 5. The instances.
 6. The custom scripts.
 

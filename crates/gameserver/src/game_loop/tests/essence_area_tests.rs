@@ -1,5 +1,6 @@
 //! The Essence `ai/areas` scripts (E12.4): the kill ambushes, the Primeval
-//! Isle buffs, the Lair of Antharas and Tarba.
+//! Isle buffs, the Lair of Antharas, Tarba, Bee Hive, Dragon Valley and the
+//! small area NPCs.
 
 use super::*;
 use crate::game_loop::quests;
@@ -12,6 +13,7 @@ const GIRAN: (i32, i32, i32) = (83400, 148600, -3400);
 fn setup() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     world.data = dist::game_data_owned();
+    world.id_pool = 0x4800_0000..0x4800_1000;
     let rx = ingame_player(&mut world, 1, ME, GIRAN.0, GIRAN.1, GIRAN.2);
     (world, rx)
 }
@@ -249,4 +251,161 @@ fn a_bee_hive_kill_can_call_a_rusty_once() {
     world.force_roll(0);
     quests::notify_kill(&mut world, ME, bee, 22293, false);
     assert!(world.npcs_with_id(22303).is_empty());
+}
+
+fn set_level(world: &mut World, level: i32) {
+    world
+        .objects
+        .get_component_mut::<Player>(&ME)
+        .unwrap()
+        .level = level;
+}
+
+fn kerr_spots(world: &World) -> Vec<i32> {
+    let mut spots: Vec<i32> = world
+        .npcs_with_id(22140)
+        .iter()
+        .filter(|&&npc| !crate::game_loop::helpers::is_dead(world, npc))
+        .map(|npc| {
+            world
+                .objects
+                .get_component::<crate::model::npc::Npc>(npc)
+                .unwrap()
+                .script_value
+        })
+        .collect();
+    spots.sort_unstable();
+    spots
+}
+
+/// Three Kerrs at three different spots; a killed one holds its spot until
+/// its respawn a minute later, which lands on a spot no live Kerr holds.
+#[test]
+fn kerr_keeps_three_on_distinct_spots() {
+    let (mut world, _rx) = setup();
+    // Spot 4 twice: the second draw is refused, then 9.
+    world.force_rolls([3, 3, 8, 0]);
+    quests::dispatch::notify_load(&mut world);
+    assert_eq!(kerr_spots(&world), vec![1, 4, 9]);
+
+    let first = world
+        .npcs_with_id(22140)
+        .iter()
+        .copied()
+        .find(|&n| {
+            world
+                .objects
+                .get_component::<crate::model::npc::Npc>(&n)
+                .unwrap()
+                .script_value
+                == 4
+        })
+        .unwrap();
+    quests::notify_kill(&mut world, ME, first, 22140, false);
+    let region = world
+        .objects
+        .get_component::<crate::model::components::space::RegionCell>(&first)
+        .unwrap()
+        .0;
+    game_loop::npc::despawn_npc(&mut world, first, region);
+    assert!(world.script_timers.has_shared("KERR_RESPAWN 3"));
+    assert_eq!(kerr_spots(&world), vec![1, 9]);
+    advance_world(&mut world, 700);
+    assert!(!world.script_timers.has_shared("KERR_RESPAWN 3"));
+    let spots = kerr_spots(&world);
+    assert_eq!(spots.len(), 3);
+    assert!(spots.contains(&1) && spots.contains(&9));
+}
+
+/// Ateld turns away a player outside a command channel.
+#[test]
+fn ateld_refuses_a_player_outside_a_channel() {
+    let (mut world, mut rx) = setup();
+    let ateld = spawn(&mut world, 31714);
+    drain(&mut rx);
+    quests::dispatch::process_quest_event(&mut world, 1, ME, ateld, "Ateld", "teleToBaium");
+    let html = drain(&mut rx)
+        .iter()
+        .find_map(|p| decode_npc_html(p))
+        .unwrap();
+    assert!(!html.is_empty());
+    let pos = world.objects.get_component::<Position>(&ME).unwrap();
+    assert_eq!((pos.x, pos.y), (GIRAN.0, GIRAN.1));
+}
+
+/// Eva's Avatar: no water, no blessing; with it, a bystander gets the
+/// day's level (Wednesday, 3) and the water is gone.
+#[test]
+fn evas_avatar_blesses_for_a_water() {
+    const OTHER: i32 = 6602;
+    let (mut world, mut rx) = setup();
+    let _other_rx = ingame_player(&mut world, 2, OTHER, GIRAN.0 + 100, GIRAN.1, GIRAN.2);
+    let eva = spawn(&mut world, 34455);
+    world.forced_now_millis = Some(20_761 * 86_400_000);
+    drain(&mut rx);
+    quests::dispatch::process_quest_event(&mut world, 1, ME, eva, "EvasAvatar", "giveBuff");
+    let html = drain(&mut rx)
+        .iter()
+        .find_map(|p| decode_npc_html(p))
+        .unwrap();
+    assert!(!html.is_empty());
+
+    crate::game_loop::character::inventory::add_inventory_item(&mut world, ME, 100884, 1).unwrap();
+    world.force_roll(99);
+    quests::dispatch::process_quest_event(&mut world, 1, ME, eva, "EvasAvatar", "giveBuff");
+    assert_eq!(
+        crate::game_loop::character::inventory::count_of(&world, ME, 100884),
+        0
+    );
+    let level = world.objects.get_component::<Buffs>(&OTHER).and_then(|b| {
+        b.0.iter()
+            .find(|e| e.skill_id == 48934)
+            .map(|e| e.skill_level)
+    });
+    assert_eq!(level, Some(3));
+    assert_eq!(
+        crate::game_loop::character::inventory::count_of(&world, ME, 100886),
+        0,
+        "no leaf on a 99"
+    );
+}
+
+/// The Hellbound messenger sends level 85 and up to the Ivory Tower.
+#[test]
+fn the_hellbound_messenger_wants_level_85() {
+    let (mut world, mut rx) = setup();
+    let messenger = spawn(&mut world, 34196);
+    set_level(&mut world, 84);
+    drain(&mut rx);
+    quests::dispatch::process_quest_event(
+        &mut world,
+        1,
+        ME,
+        messenger,
+        "HellboundMessenger",
+        "teleport",
+    );
+    assert!(drain(&mut rx).iter().any(|p| decode_npc_html(p).is_some()));
+    set_level(&mut world, 85);
+    quests::dispatch::process_quest_event(
+        &mut world,
+        1,
+        ME,
+        messenger,
+        "HellboundMessenger",
+        "teleport",
+    );
+    let pos = world.objects.get_component::<Position>(&ME).unwrap();
+    assert_eq!((pos.x, pos.y), (86722, 15389));
+}
+
+/// The citadel teleporters send anyone to a random spot.
+#[test]
+fn a_citadel_teleporter_picks_a_spot() {
+    let (mut world, _rx) = setup();
+    let device = spawn(&mut world, 34245);
+    world.force_roll(10);
+    quests::dispatch::process_quest_event(&mut world, 1, ME, device, "CitadelTeleport", "teleport");
+    let pos = world.objects.get_component::<Position>(&ME).unwrap();
+    assert_eq!((pos.x, pos.y), (16679, 244326));
 }
