@@ -53,6 +53,7 @@ mod forge_of_the_gods;
 mod frost_lord_availability;
 mod frost_lord_castle_zone;
 mod frozen_labyrinth;
+pub(crate) mod garden_of_authority;
 pub(crate) mod giran_zone_effect;
 mod hellbound_npcs;
 mod hellbound_raids;
@@ -287,6 +288,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(residence_of_queen_nebula::ResidenceOfQueenNebula),
         Arc::new(residence_of_king_procella::ResidenceOfKingProcella),
         Arc::new(residence_of_king_petram::ResidenceOfKingPetram),
+        // E12.4b6: Radin in the Garden of Authority.
+        Arc::new(garden_of_authority::GardenOfAuthority),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

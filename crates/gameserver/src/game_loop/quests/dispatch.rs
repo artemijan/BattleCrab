@@ -717,7 +717,17 @@ fn ctx_player_of(world: &World, creature: i32) -> (i32, u32) {
 pub(crate) fn notify_enter_zone(world: &mut World, creature: i32, zone_id: i32) {
     let registry = world.quests.clone();
     let (player, client_id) = ctx_player_of(world, creature);
-    for script in registry.enter_zone_quests(zone_id) {
+    let by_name = world
+        .data
+        .zone_data
+        .by_id(zone_id)
+        .map(|z| registry.enter_zone_name_quests(&z.name))
+        .unwrap_or_default();
+    for script in registry
+        .enter_zone_quests(zone_id)
+        .into_iter()
+        .chain(by_name)
+    {
         let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
         script.on_enter_zone(&mut ctx, creature, zone_id);
     }

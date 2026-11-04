@@ -960,3 +960,62 @@ fn petram_shields_himself_with_each_stage_s_minions() {
     assert!(!admin_flags(&world, petram).invul);
     assert!(alive_in(&world, id, 29116).is_empty(), "the rest removed");
 }
+
+// E12.4b6: Radin in the Garden of Authority.
+
+/// Inside `fg_authority_thz`, by Radin's spot.
+const GARDEN: (i32, i32, i32) = (-50500, 83300, -5133);
+
+/// 23:00: Radin comes with the banner and the cubes, a cube sends a player
+/// to the exit point, and her killer gets a scroll; after that the cubes are
+/// off and Phon stands (off the map) for five minutes.
+#[test]
+fn radin_comes_at_23_and_her_killer_gets_a_scroll() {
+    let (mut world, mut rx) = setup();
+    // The garden is a timed hunting zone; a GM may stand in it without a
+    // session.
+    world
+        .objects
+        .get_component_mut::<Player>(&ME)
+        .unwrap()
+        .access_level = 100;
+    move_to(&mut world, GARDEN);
+    assert_eq!(at_xy(&world), (GARDEN.0, GARDEN.1));
+    drain(&mut rx);
+    just_before(&mut world, 23);
+    let radin = world.npcs_with_id(25984).to_vec();
+    assert_eq!(radin.len(), 1);
+    let sent = drain(&mut rx);
+    let banner =
+        server_packets::ex_show_screen_message_npc_string_effect(1_805_082, 2, 17_000, true, &[]);
+    assert!(sent.iter().any(|p| p[..] == banner[..]));
+    let cube_on = crate::network::enter_world::event_trigger(18202104, true);
+    assert!(sent.iter().any(|p| p[..] == cube_on[..]));
+
+    move_to(&mut world, (-57019, 76458, -4100));
+    assert_eq!(at_xy(&world), (-51348, 83629), "a cube sends you out");
+
+    world.clear_forced_rolls();
+    world.force_roll(10);
+    quests::notify_kill(&mut world, ME, radin[0], 25984, false);
+    assert_eq!(
+        crate::game_loop::character::inventory::count_of(&world, ME, 729),
+        1
+    );
+    assert_eq!(world.npcs_with_id(34405).len(), 1);
+    move_to(&mut world, (-60599, 76600, -2000));
+    assert_eq!(at_xy(&world), (-60599, 76600), "the cubes are off");
+}
+
+/// Left alive, Radin goes after the hour and the next day's start stays
+/// armed.
+#[test]
+fn radin_leaves_after_an_hour() {
+    let (mut world, _rx) = setup();
+    just_before(&mut world, 23);
+    assert_eq!(world.npcs_with_id(25984).len(), 1);
+    advance_world(&mut world, 36_050);
+    assert_eq!(world.npcs_with_id(25984).len(), 0);
+    assert!(world.script_timers.has_shared("START"));
+    assert!(!world.garden_of_authority.in_progress);
+}

@@ -3328,8 +3328,27 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        - Petram's shouts are plain text.
      - `34414.htm` (Siben) belongs to `AztacanArea`, so it is left for that
        batch.
+   - b6. Done (E12.4b6, 2026-11-04): `GardenOfAuthority`
+     (`scripts/garden_of_authority.rs`).
+     - Radin comes daily at 23:00 UTC for an hour. While she is out, the
+       five cube zones teleport players to the exit point. Her killer gets
+       an A-grade enchant scroll, and then Phon appears for five minutes.
+     - Zones whose XML gives no id now get Java-style dynamic ids (300001
+       and up, in this loader's order). New `QuestScript::enter_zone_names`
+       lets a script listen on such a zone by name. New
+       `space::zones::players_in_zone_named`, which `FrostLordCastleZone`
+       now uses too.
+     - Phon's teleports need the bypass's NPC to be Phon. This stands in
+       for the missing `validateHtmlAction`.
+     - Java quirks kept:
+       - Phon spawns at y=883279, off the map, so the teleports are
+         unreachable.
+       - The `fg_authority_thz` arrival branch never runs: no listener is
+         registered on that zone. If it ran, every player walking in would
+         spawn another Radin.
+       - The hour is not cancelled by the kill.
    - Still to do in areas: `SevenSignsDungeons`, `AztacanArea`,
-     `GardenOfAuthority`, `LandsOfShadow`.
+     `LandsOfShadow`.
 5. The instances.
 6. The custom scripts.
 

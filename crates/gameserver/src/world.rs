@@ -624,6 +624,8 @@ pub struct World {
     /// `FairyInvadedLands`' statics: the kill tally, the guardians' flags
     /// and the spawn hours.
     pub fairy_invaded_lands: crate::scripts::fairy_invaded_lands::FairyInvadedLandsState,
+    /// `GardenOfAuthority`'s fields: whether Radin is out, and which NPC she is.
+    pub garden_of_authority: crate::scripts::garden_of_authority::GardenOfAuthorityState,
     /// The `HolidayOutOfSchedule` script's state.
     pub holiday: crate::game_loop::events::holiday::Holiday,
     /// `LuckyGameData._serverPlay`: readings played since boot.
@@ -848,6 +850,7 @@ impl World {
             leonas_dungeon: Default::default(),
             keber: Default::default(),
             fairy_invaded_lands: Default::default(),
+            garden_of_authority: Default::default(),
             holiday: Default::default(),
             lucky_game_plays: 0,
             golden_wheel: Default::default(),

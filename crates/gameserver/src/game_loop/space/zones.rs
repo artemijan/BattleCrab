@@ -319,8 +319,9 @@ fn revalidate_script_zones(world: &mut World, object_id: i32, affected: &[usize]
     let registry = world.quests.clone();
     let now: Vec<i32> = affected
         .iter()
-        .map(|&idx| world.data.zone_data.zones[idx].id)
-        .filter(|&id| registry.has_zone_listener(id))
+        .map(|&idx| &world.data.zone_data.zones[idx])
+        .filter(|z| registry.has_zone_listener(z.id) || registry.has_zone_name_listener(&z.name))
+        .map(|z| z.id)
         .collect();
     let before = world
         .objects
@@ -508,6 +509,19 @@ pub(crate) fn is_inside_peace_zone(world: &World, attacker_oid: i32, target_oid:
 /// when the zone isn't in the table (minimal test worlds fall open).
 pub(crate) fn players_in_zone(world: &World, zone_id: i32) -> Vec<i32> {
     let Some(zone) = world.data.zone_data.by_id(zone_id) else {
+        return Vec::new();
+    };
+    world
+        .in_game_player_oids()
+        .filter(|oid| crate::game_loop::helpers::in_zone(world, *oid, zone))
+        .collect()
+}
+
+/// [`players_in_zone`] for a zone found by name
+/// (`ZoneManager.getZoneByName(name).getPlayersInside()`); none for an
+/// unknown name.
+pub(crate) fn players_in_zone_named(world: &World, name: &str) -> Vec<i32> {
+    let Some(zone) = world.data.zone_data.zones.iter().find(|z| z.name == name) else {
         return Vec::new();
     };
     world

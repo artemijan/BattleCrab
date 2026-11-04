@@ -481,6 +481,15 @@ impl ZoneData {
                 zones.extend(kept);
             }
         }
+        // `ZoneManager`: a zone the XML gives no id gets the next of
+        // `_lastDynamicId` (from 300000), so every zone is addressable by id.
+        // The order is this loader's, not Java's, so the numbers differ from
+        // Java's; nothing outside the server names them.
+        let mut next_dynamic_id = 300_000;
+        for zone in zones.iter_mut().filter(|z| z.id == 0) {
+            next_dynamic_id += 1;
+            zone.id = next_dynamic_id;
+        }
         let mut data = Self {
             zones,
             grid: Default::default(),

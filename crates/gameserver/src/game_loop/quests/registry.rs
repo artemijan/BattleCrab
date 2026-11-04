@@ -32,6 +32,8 @@ pub struct QuestRegistry {
     /// NPC id → scripts with it in `despawn_npcs` (`addDespawnId`).
     despawn: HashMap<i32, Vec<usize>>,
     enter_zone: HashMap<i32, Vec<usize>>,
+    /// `enter_zone` for zones named by [`QuestScript::enter_zone_names`].
+    enter_zone_name: HashMap<&'static str, Vec<usize>>,
     exit_zone: HashMap<i32, Vec<usize>>,
     creature_death: HashMap<i32, Vec<usize>>,
     first_talk: HashMap<i32, Vec<usize>>,
@@ -57,6 +59,7 @@ impl QuestRegistry {
         let mut move_finished: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut despawn: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut enter_zone: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut enter_zone_name: HashMap<&'static str, Vec<usize>> = HashMap::new();
         let mut exit_zone: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut creature_death: HashMap<i32, Vec<usize>> = HashMap::new();
         // Java notifies every `ON_NPC_FIRST_TALK` listener; each shows its own
@@ -106,6 +109,9 @@ impl QuestRegistry {
             for &id in s.enter_zone_ids() {
                 enter_zone.entry(id).or_default().push(idx);
             }
+            for &name in s.enter_zone_names() {
+                enter_zone_name.entry(name).or_default().push(idx);
+            }
             for &id in s.exit_zone_ids() {
                 exit_zone.entry(id).or_default().push(idx);
             }
@@ -136,6 +142,7 @@ impl QuestRegistry {
             move_finished,
             despawn,
             enter_zone,
+            enter_zone_name,
             exit_zone,
             creature_death,
             spell_finished,
@@ -324,6 +331,14 @@ impl QuestRegistry {
             .unwrap_or_default()
     }
 
+    /// Scripts listening for entry into the zone named `name`.
+    pub fn enter_zone_name_quests(&self, name: &str) -> Vec<Arc<dyn QuestScript>> {
+        self.enter_zone_name
+            .get(name)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
+    }
+
     /// Scripts listening to instances of template `id`.
     pub fn instance_quests(&self, id: i32) -> Vec<Arc<dyn QuestScript>> {
         self.instance
@@ -351,6 +366,11 @@ impl QuestRegistry {
     /// Whether any script listens for entry into or exit from zone `id`.
     pub fn has_zone_listener(&self, id: i32) -> bool {
         self.enter_zone.contains_key(&id) || self.exit_zone.contains_key(&id)
+    }
+
+    /// Whether any script listens for entry into the zone named `name`.
+    pub fn has_zone_name_listener(&self, name: &str) -> bool {
+        self.enter_zone_name.contains_key(name)
     }
 
     /// Whether any script watches `npc_id` for creatures entering sight.

@@ -151,6 +151,12 @@ pub trait QuestScript: Send + Sync {
     fn enter_zone_ids(&self) -> &[i32] {
         &[]
     }
+    /// Zones by name whose entry fires `on_enter_zone`:
+    /// `addEnterZoneId(ZoneManager.getZoneByName(name).getId())`, for the
+    /// zones whose XML gives no id (their id is assigned at load).
+    fn enter_zone_names(&self) -> &[&'static str] {
+        &[]
+    }
     /// Zones whose exit fires `on_exit_zone` (`addExitZoneId`).
     fn exit_zone_ids(&self) -> &[i32] {
         &[]

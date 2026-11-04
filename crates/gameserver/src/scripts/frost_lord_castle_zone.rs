@@ -205,14 +205,7 @@ fn banner_to_zones(ctx: &mut QuestCtx) {
     );
     let world = &mut *ctx.world;
     for name in ZONES {
-        let Some(zone) = world.data.zone_data.zones.iter().find(|z| z.name == name) else {
-            continue;
-        };
-        let players: Vec<i32> = world
-            .in_game_player_oids()
-            .filter(|&oid| crate::game_loop::helpers::in_zone(world, oid, zone))
-            .collect();
-        for oid in players {
+        for oid in crate::game_loop::space::zones::players_in_zone_named(world, name) {
             crate::game_loop::helpers::send_to_player(world, oid, pkt.clone());
         }
     }
