@@ -323,3 +323,259 @@ fn a_word_turns_into_its_reward() {
     assert_eq!(inventory::count_of(&world, ME, 3880), 0);
     assert_eq!(inventory::count_of(&world, ME, 104478), 10);
 }
+
+/// An event config current on [`NOW`], under `script`'s name.
+fn current_event(world: &mut World, script: &'static str) -> usize {
+    let ev = lte::parse_config(
+        script,
+        r#"<event name="X" active="01 11 2026-30 11 2026"></event>"#,
+        NOW,
+        &|_| true,
+        &|_| true,
+    );
+    lte::init_one(world, ev, NOW)
+}
+
+/// Spawn `npc_id` next to me and make it the bypass origin.
+fn npc_by_me(world: &mut World, npc_id: i32) -> i32 {
+    let oid = crate::game_loop::npc::spawn_npc_at(world, npc_id, 83450, 148600, -3400, 0).unwrap();
+    world.objects.add_components(&ME, LastFolkNpc(oid));
+    oid
+}
+
+fn script(world: &mut World, name: &str, event: &str) {
+    crate::game_loop::client::bypass::handle_request_bypass_to_server(
+        world,
+        1,
+        &bypass_body(&format!("Script {name} {event}")),
+    );
+}
+
+/// Where I stand, x and y (a teleport lands a little above its z).
+fn my_pos(world: &World) -> (i32, i32) {
+    let p = world.objects.get_component::<Position>(&ME).unwrap();
+    (p.x, p.y)
+}
+
+/// Makhi's buff takes the first trial item held, in Java's order; with none
+/// it says so.
+#[test]
+fn makhi_takes_the_first_trial_item() {
+    let (mut world, _db_rx, mut rx) = setup();
+    npc_by_me(&mut world, 34194);
+    inventory::add_inventory_item(&mut world, ME, 97785, 1).unwrap();
+    inventory::add_inventory_item(&mut world, ME, 97786, 1).unwrap();
+    script(&mut world, "ContinuedRaid", "BUFF");
+    assert_eq!(inventory::count_of(&world, ME, 97785), 0);
+    assert_eq!(inventory::count_of(&world, ME, 97786), 1);
+    script(&mut world, "ContinuedRaid", "BUFF");
+    assert_eq!(inventory::count_of(&world, ME, 97786), 0);
+    drain(&mut rx);
+    script(&mut world, "ContinuedRaid", "BUFF");
+    let out = drain(&mut rx);
+    assert!(
+        out.iter()
+            .any(|p| sysmsg_text(p).is_some_and(|t| t.contains("required item")))
+    );
+}
+
+/// The daily flag resets only inside the event period.
+#[test]
+fn the_continued_raid_reset_waits_for_its_period() {
+    let (mut world, mut db_rx, _rx) = setup();
+    drain_db(&mut db_rx);
+    crate::scripts::long_time_events::continued_raid_daily_reset(&mut world);
+    assert!(drain_db(&mut db_rx).is_empty());
+    current_event(&mut world, "ContinuedRaid");
+    drain_db(&mut db_rx);
+    crate::scripts::long_time_events::continued_raid_daily_reset(&mut world);
+    assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
+        c,
+        db::DbCommand::DeleteCharVarForAll { var } if var == "DAILY_CONTINUED_RAID_GET_REWARD"
+    )));
+}
+
+/// Antri's links are dead outside the period; Jio turns the low levels away.
+#[test]
+fn defeat_the_queen_links_need_the_period() {
+    let (mut world, _db_rx, mut rx) = setup();
+    let antri = npc_by_me(&mut world, 34184);
+    let before = my_pos(&world);
+    script(&mut world, "DefeatTheQueen", "TeleportToAntNest");
+    assert_eq!(my_pos(&world), before);
+    current_event(&mut world, "DefeatTheQueen");
+    world.objects.add_components(&ME, LastFolkNpc(antri));
+    script(&mut world, "DefeatTheQueen", "TeleportToAntNest");
+    assert_eq!(my_pos(&world), (-9997, 175533));
+
+    let jio = npc_by_me(&mut world, 34185);
+    world
+        .objects
+        .get_component_mut::<Player>(&ME)
+        .unwrap()
+        .level = 64;
+    drain(&mut rx);
+    crate::game_loop::quests::notify_first_talk(&mut world, 1, ME, jio, 34185);
+    let html = served_html(&mut rx).expect("html");
+    assert!(html.contains("Only level 65 and higher!"), "{html}");
+}
+
+/// The stage times: the next whole hour, then ten and five minutes past the
+/// current minute.
+#[test]
+fn the_keber_stages_fall_on_the_hour_and_minute() {
+    use crate::game_loop::events::keber::stage_delay;
+    let now = NOW + 12 * 60_000 + 34_000;
+    assert_eq!(stage_delay(now, 1), 47 * 60_000 + 26_000);
+    assert_eq!(stage_delay(now, 2), 10 * 60_000 - 34_000);
+    assert_eq!(stage_delay(now, 3), 5 * 60_000 - 34_000);
+}
+
+/// The hourly cycle: the minions fill the fields, a field past 200 kills
+/// respawns elites, the bosses come and the end clears it all.
+#[test]
+fn the_keber_battle_runs_its_hour() {
+    use crate::game_loop::events::keber::{self, KeberStage};
+    let (mut world, _db_rx, _rx) = setup();
+    keber::init(&mut world, NOW);
+    assert!(!world.keber.registered, "out of period, nothing registers");
+    current_event(&mut world, "BattleWithKeber");
+    keber::init(&mut world, NOW);
+    assert!(world.keber.registered);
+    assert_eq!(world.keber.stage, KeberStage::Pending);
+    assert_eq!(world.keber.max_count, vec![100, 120, 80]);
+
+    keber::handle_start(&mut world);
+    assert_eq!(world.keber.stage, KeberStage::Minions);
+    assert_eq!(standing(&mut world, 18539), 100);
+    assert_eq!(standing(&mut world, 18543), 120);
+    assert_eq!(standing(&mut world, 18547), 80);
+
+    // A respawn into a full field is deleted and re-armed.
+    let spawn_idx = world
+        .data
+        .spawn_data
+        .spawns
+        .iter()
+        .position(|s| s.name.as_deref() == Some("KEBER_MINIONS"))
+        .unwrap();
+    crate::game_loop::npc::handle_npc_respawn(&mut world, spawn_idx, 0, 0);
+    assert_eq!(standing(&mut world, 18539), 100);
+    // Past 200 kills a respawn comes back elite.
+    world.keber.kills[0] = 200;
+    let one = world.npcs_by_id[&18539][0];
+    crate::game_loop::npc::despawn_npc_by_oid(&mut world, one);
+    crate::game_loop::npc::handle_npc_respawn(&mut world, spawn_idx, 0, 0);
+    assert_eq!(standing(&mut world, 18539), 99);
+    assert_eq!(standing(&mut world, 18540), 1);
+
+    // Keber, Noma, Keber.
+    world.force_rolls([0, 1, 0]);
+    keber::handle_boss_stage(&mut world);
+    assert_eq!(world.keber.stage, KeberStage::Boss);
+    assert_eq!(standing(&mut world, 18537), 1);
+    assert_eq!(standing(&mut world, 18542), 1);
+    assert_eq!(standing(&mut world, 18553), 1);
+    assert_eq!(
+        world.spawn_respawn_overrides.get(&(spawn_idx, 0)),
+        Some(&(0, 0))
+    );
+
+    keber::handle_end(&mut world);
+    assert_eq!(world.keber.stage, KeberStage::Pending);
+    for id in [18539, 18540, 18543, 18547, 18537, 18542, 18553] {
+        assert_eq!(standing(&mut world, id), 0, "{id}");
+    }
+}
+
+/// A boss kill pays inside the level window (clan XP as an item for a
+/// clanless killer) and clears its field's minions.
+#[test]
+fn a_keber_kill_pays_and_clears_the_field() {
+    use crate::game_loop::events::keber;
+    let (mut world, _db_rx, mut rx) = setup();
+    current_event(&mut world, "BattleWithKeber");
+    keber::init(&mut world, NOW);
+    keber::handle_start(&mut world);
+    let boss =
+        crate::game_loop::npc::spawn_npc_at(&mut world, 18537, 132573, 7865, -4300, 0).unwrap();
+    let level = world.data.npc_data.get(18537).unwrap().level;
+    world
+        .objects
+        .get_component_mut::<Player>(&ME)
+        .unwrap()
+        .level = level;
+    let adena = inventory::adena(&world, ME);
+    drain(&mut rx);
+    keber::on_kill(&mut world, boss, 18537, ME, 1);
+    assert_eq!(inventory::adena(&world, ME) - adena, 525000);
+    assert_eq!(inventory::count_of(&world, ME, 91767), 1);
+    assert_eq!(inventory::count_of(&world, ME, 94481), 150);
+    assert_eq!(standing(&mut world, 18539), 0);
+    assert_eq!(standing(&mut world, 18543), 120, "other fields stay");
+
+    // Past the window, nothing.
+    world
+        .objects
+        .get_component_mut::<Player>(&ME)
+        .unwrap()
+        .level = level + 15;
+    let adena = inventory::adena(&world, ME);
+    keber::on_kill(&mut world, boss, 18537, ME, 1);
+    assert_eq!(inventory::adena(&world, ME), adena);
+}
+
+/// Bonnie checks the fare but never takes it.
+#[test]
+fn bonnie_checks_the_fare_and_keeps_it() {
+    let (mut world, _db_rx, mut rx) = setup();
+    world.keber.registered = true;
+    npc_by_me(&mut world, 34216);
+    let adena = inventory::adena(&world, ME);
+    if adena > 0 {
+        inventory::destroy_item_by_item_id(&mut world, 1, ME, 57, adena, false);
+    }
+    drain(&mut rx);
+    script(&mut world, "BattleWithKeber", "TELEPORT_02");
+    assert!(served_html(&mut rx).is_some());
+    assert_ne!(my_pos(&world), (161658, 21299));
+    inventory::add_inventory_item(&mut world, ME, 57, 2500).unwrap();
+    script(&mut world, "BattleWithKeber", "TELEPORT_02");
+    assert_eq!(my_pos(&world), (161658, 21299));
+    assert_eq!(inventory::adena(&world, ME), 2500);
+}
+
+/// Santa comes with his tree, gives one gift per account per day, and goes.
+#[test]
+fn santa_visits_and_gives_once_a_day() {
+    use crate::game_loop::events::holiday;
+    let (mut world, _db_rx, mut rx) = setup();
+    holiday::init(&mut world, NOW);
+    assert!(!world.holiday.registered);
+    current_event(&mut world, "HolidayOutOfSchedule");
+    holiday::init(&mut world, NOW);
+    assert!(world.holiday.registered);
+
+    world.force_rolls([6]);
+    holiday::handle_santa_spawn(&mut world);
+    assert!(world.holiday.santa_active);
+    assert_eq!(world.holiday.santa_location, Some(6));
+    let santa = world.holiday.santa.unwrap();
+    let tree = world.holiday.santa_tree.unwrap();
+    assert!(world.holiday.trees.contains(&tree));
+
+    let (x, y, z, _) = holiday::SANTA_LOCATIONS[6][0];
+    crate::game_loop::death::teleport_player(&mut world, ME, x + 50, y, z);
+    world.objects.add_components(&ME, LastFolkNpc(santa));
+    script(&mut world, "HolidayOutOfSchedule", "GET_SANTA_GIFT");
+    assert_eq!(inventory::count_of(&world, ME, 94269), 10);
+    drain(&mut rx);
+    script(&mut world, "HolidayOutOfSchedule", "GET_SANTA_GIFT");
+    assert_eq!(inventory::count_of(&world, ME, 94269), 10);
+    assert!(has_sm(&drain(&mut rx), 3289));
+
+    holiday::handle_santa_despawn(&mut world);
+    assert!(!world.holiday.santa_active);
+    assert!(!world.holiday.trees.contains(&tree));
+    assert!(!world.objects.contains_id(&santa));
+}

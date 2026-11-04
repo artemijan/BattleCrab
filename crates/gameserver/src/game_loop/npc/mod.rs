@@ -583,10 +583,12 @@ fn spawn_npc_entity(
             crate::model::components::skills::Buffs::default(),
         ),
     );
-    // `onSpawn` hook (Java `Quest.notifySpawn` via `addSpawnId`) — fires for
-    // the boot pass and every respawn alike.
-    quests::notify_spawn(world, object_id, npc_id);
     world.npcs_by_id.entry(npc_id).or_default().push(object_id);
+    // `onSpawn` hook (Java `Quest.notifySpawn` via `addSpawnId`) — fires for
+    // the boot pass and every respawn alike. Last, with the NPC fully
+    // indexed, so a hook may delete it (Java's listener runs after the
+    // spawn completes).
+    quests::notify_spawn(world, object_id, npc_id);
     Some(object_id)
 }
 

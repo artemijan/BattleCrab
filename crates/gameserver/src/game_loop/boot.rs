@@ -55,6 +55,8 @@ pub(super) fn boot(world: &mut World) {
     crate::game_loop::events::long_time_event::init_all(world, commons::util::now_millis());
     crate::game_loop::events::letter_collector::init(world);
     crate::game_loop::events::unique_gacha::init(world);
+    crate::game_loop::events::keber::init(world, commons::util::now_millis());
+    crate::game_loop::events::holiday::init(world, commons::util::now_millis());
     // `Script.onLoad`: the scripts that build their world at load (the shared
     // hunting zones' permanent instances).
     crate::game_loop::quests::dispatch::notify_load(world);

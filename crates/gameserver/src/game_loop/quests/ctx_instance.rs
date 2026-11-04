@@ -286,29 +286,7 @@ impl QuestCtx<'_> {
     /// players in the 3×3 regions around `oid`, in its instance, within
     /// `range` in 3D.
     pub fn visible_players(&self, oid: i32, range: i32) -> Vec<i32> {
-        let Some(region) = crate::game_loop::space::position::region_cell_of(self.world, oid)
-        else {
-            return Vec::new();
-        };
-        let Some(origin) = crate::game_loop::space::position::maybe_position(self.world, oid)
-        else {
-            return Vec::new();
-        };
-        let instance = instance_of(self.world, oid);
-        self.world
-            .players_visible_from(region)
-            .filter(|&p| p != oid && instance_of(self.world, p) == instance)
-            .filter(|&p| {
-                crate::game_loop::space::position::maybe_position(self.world, p).is_some_and(|q| {
-                    let (dx, dy, dz) = (
-                        f64::from(q.x - origin.x),
-                        f64::from(q.y - origin.y),
-                        f64::from(q.z - origin.z),
-                    );
-                    (dx * dx + dy * dy + dz * dz).sqrt() <= f64::from(range)
-                })
-            })
-            .collect()
+        crate::game_loop::helpers::visible_players_in_range(self.world, oid, range)
     }
 
     /// `getParameters().getIntegerList(key)`.

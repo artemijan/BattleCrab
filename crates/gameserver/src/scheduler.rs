@@ -855,6 +855,18 @@ pub enum ScheduledTask {
     },
     /// `LeonasDungeonManager.scheduleMondayReset`'s weekly reward and reset.
     LeonasMondayReset,
+    /// `BattleWithKeber`'s `KEBER_EVENT_START`, on the hour.
+    KeberStart,
+    /// `KEBER_EVENT_BOSS_STAGE`, ten minutes in.
+    KeberBossStage,
+    /// `KEBER_EVENT_END`, five minutes after the bosses.
+    KeberEnd,
+    /// `HolidayOutOfSchedule`'s `BUFF_AROUND_PLAYERS`, every 7 s.
+    HolidayTreeBuff,
+    /// `SANTA_SPAWN`.
+    HolidaySantaSpawn,
+    /// `SANTA_DESPAWN`.
+    HolidaySantaDespawn,
     /// The Balok battle's daily `startEvent`.
     BalokStart,
     /// `inPreparation10`, 10 minutes into the preparation.

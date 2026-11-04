@@ -108,6 +108,10 @@ pub fn build_registry() -> QuestRegistry {
         // Essence E12.3 — the LongTimeEvent scripts' NPCs.
         Arc::new(long_time_events::LegendOfTheWaterTemple),
         Arc::new(long_time_events::LeonasDungeonEvent),
+        Arc::new(long_time_events::ContinuedRaid),
+        Arc::new(long_time_events::DefeatTheQueen),
+        Arc::new(long_time_events::BattleWithKeber),
+        Arc::new(long_time_events::HolidayOutOfSchedule),
         // Essence E12.2 — the race village-master class transfers.
         Arc::new(dark_elf_change1::DarkElfChange1),
         Arc::new(first_class_transfer_talk::FirstClassTransferTalk),

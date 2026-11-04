@@ -18,6 +18,7 @@ pub(crate) use lookup::{
     player, player_name, player_name_or_empty, player_of, player_race, player_race_or_human,
     player_var, player_var_int, reuses_mut, set_account_var_int, set_player_var,
     set_player_var_int, unset_account_var, unset_player_var, update_admin_flags,
+    visible_players_in_range,
 };
 pub(crate) use send::{
     announce_to_all_online, disconnect_player, kick_client, send_action_failed,

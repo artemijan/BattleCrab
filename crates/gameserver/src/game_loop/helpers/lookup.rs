@@ -382,6 +382,33 @@ pub(crate) fn get_others_in_matching_room(
         .unwrap_or_default()
 }
 
+/// `World.getVisibleObjectsInRange(object, Player.class, range)`: the
+/// players in the 3×3 regions around `oid`, in its instance, within `range`
+/// in 3D.
+pub(crate) fn visible_players_in_range(world: &World, oid: i32, range: i32) -> Vec<i32> {
+    let Some(region) = crate::game_loop::space::position::region_cell_of(world, oid) else {
+        return Vec::new();
+    };
+    let Some(origin) = crate::game_loop::space::position::maybe_position(world, oid) else {
+        return Vec::new();
+    };
+    let instance = instance_of(world, oid);
+    world
+        .players_visible_from(region)
+        .filter(|&p| p != oid && instance_of(world, p) == instance)
+        .filter(|&p| {
+            crate::game_loop::space::position::maybe_position(world, p).is_some_and(|q| {
+                let (dx, dy, dz) = (
+                    f64::from(q.x - origin.x),
+                    f64::from(q.y - origin.y),
+                    f64::from(q.z - origin.z),
+                );
+                (dx * dx + dy * dy + dz * dz).sqrt() <= f64::from(range)
+            })
+        })
+        .collect()
+}
+
 /// Send `packet` to every in-game player that can see `from_object_id`,
 /// excluding the broadcaster — Java `Creature.broadcastPacket(packet)` via
 /// The instance (world partition) an object is in (Java

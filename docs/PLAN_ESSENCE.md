@@ -3103,7 +3103,7 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
      The proof items exist, but nothing in Essence hands them out.
 3. The `LongTimeEvent` framework (dates, drops, spawns, the event NPC
    messages), then its events, the unique gacha's switch among them. In
-   three parts:
+   four parts:
    - a. Done (E12.3a, 2026-11-04): the framework and its managers, plus the
      three events current on this dist's dates.
      - Every `events/*/config.xml` loads at boot. A current event starts at
@@ -3123,13 +3123,26 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
      - The unique gacha now reads its rewards when its event is current at
        boot. Its dates ended in 2023, so it stays inactive.
      - `TimelineManager` is not ported: it feeds a web server the port lacks.
-   - b. The passed events with their own managers or packets: Balthus
-     Festival, Black Coupon, Cross Event, Golden Wheel, Secret Shop,
-     Battle with Keber, Continued Raid, Defeat the Queen, Holiday out of
-     Schedule.
+   - b. Done (E12.3b, 2026-11-04): the four passed events that need no
+     manager.
+     - Continued Raid: Makhi's teleport, the trial-item buffs and the daily
+       reset of `DAILY_CONTINUED_RAID_GET_REWARD`.
+     - Defeat the Queen: Antri's teleport, and Jio's prophecy buff and exit
+       inside the Queen Ant instance.
+     - Battle with Keber: Bonnie's teleports and the hourly battle. Minions
+       fill three fields, past 200 kills a field respawns elites, then the
+       bosses come for five minutes.
+     - Holiday out of Schedule: the trees' buff every 7 s, Santa's visits at
+       11:00 and 21:00, and the daily account gift.
+     - Keber and Holiday register only when current at boot, as in Java.
+       Their dates have passed, so both stay inert.
+     - `onSpawn` now fires after the NPC is fully indexed, so a hook may
+       delete what it spawned (Java's listener runs after the spawn).
    - c. The NPC-only passed events: Blossom Festival, Chef Monkey, Eve the
      Fortune Teller, Fortune Hunters, Merry Squashmas, Squash Event,
      Watermelon Ninja.
+   - d. The passed events with their own managers or packets: Balthus
+     Festival, Black Coupon, Cross Event, Golden Wheel, Secret Shop.
 4. The `ai` scripts: areas, others, bosses.
 5. The instances.
 6. The custom scripts.

@@ -635,6 +635,20 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::LeonasMondayReset => {
                 crate::game_loop::events::leonas_dungeon::handle_monday_reset(world)
             }
+            ScheduledTask::KeberStart => crate::game_loop::events::keber::handle_start(world),
+            ScheduledTask::KeberBossStage => {
+                crate::game_loop::events::keber::handle_boss_stage(world)
+            }
+            ScheduledTask::KeberEnd => crate::game_loop::events::keber::handle_end(world),
+            ScheduledTask::HolidayTreeBuff => {
+                crate::game_loop::events::holiday::handle_tree_buff(world)
+            }
+            ScheduledTask::HolidaySantaSpawn => {
+                crate::game_loop::events::holiday::handle_santa_spawn(world)
+            }
+            ScheduledTask::HolidaySantaDespawn => {
+                crate::game_loop::events::holiday::handle_santa_despawn(world)
+            }
             ScheduledTask::BalokStart => crate::game_loop::npc::bosses::balok::handle_start(world),
             ScheduledTask::BalokPreparation10 => {
                 crate::game_loop::npc::bosses::balok::handle_preparation_10(world)

@@ -615,6 +615,10 @@ pub struct World {
     pub long_time_events: crate::game_loop::events::long_time_event::LongTimeEvents,
     /// `LeonasDungeonManager`.
     pub leonas_dungeon: crate::game_loop::events::leonas_dungeon::LeonasDungeon,
+    /// The `BattleWithKeber` script's state.
+    pub keber: crate::game_loop::events::keber::Keber,
+    /// The `HolidayOutOfSchedule` script's state.
+    pub holiday: crate::game_loop::events::holiday::Holiday,
     /// `LetterCollectorManager`.
     pub letter_collector: crate::game_loop::events::letter_collector::LetterCollector,
     /// `RevengeHistoryManager.REVENGE_HISTORY`: each character's revenge
@@ -820,6 +824,8 @@ impl World {
             unique_gacha: Default::default(),
             long_time_events: Default::default(),
             leonas_dungeon: Default::default(),
+            keber: Default::default(),
+            holiday: Default::default(),
             letter_collector: Default::default(),
             balok: Default::default(),
             revenge_history: HashMap::new(),
