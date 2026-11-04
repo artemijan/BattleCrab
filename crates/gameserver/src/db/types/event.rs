@@ -117,6 +117,15 @@ pub enum DbEvent {
     ItemTransactionsLoaded {
         rows: Vec<crate::db::ItemTransactionRow>,
     },
+    /// The reply to [`super::command::DbCommand::LoadGachaHistory`].
+    GachaHistoryLoaded {
+        rows: Vec<crate::db::GachaHistoryRow>,
+    },
+    /// The reply to [`super::command::DbCommand::LoadGachaWarehouse`].
+    GachaWarehouseLoaded {
+        owner_id: i32,
+        items: Vec<crate::db::ItemRow>,
+    },
     /// `MableGameData.load`'s `SELECT * FROM mable_game`, pushed unprompted
     /// at boot; the game thread keeps it only with the game on.
     MableGameLoaded { rows: Vec<crate::db::MableRow> },

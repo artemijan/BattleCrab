@@ -554,6 +554,20 @@ pub struct ItemTransactionRow {
     pub count: i64,
 }
 
+/// One `character_gacha_history` row (Java `GachaItemTimeStampHolder`'s
+/// stored half): a unique gacha roll's reward.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct GachaHistoryRow {
+    pub char_id: i32,
+    pub item_id: i32,
+    pub count: i64,
+    pub enchant: i32,
+    /// `UniqueGachaRank`'s client id: 1 UR, 2 SR, 3 R.
+    pub rank: i32,
+    /// The roll's second, times 1000, plus the roll's index in its game.
+    pub receive_time: i64,
+}
+
 /// One `mable_game` row (Java `MableGamePlayerState`'s stored half), by
 /// account.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

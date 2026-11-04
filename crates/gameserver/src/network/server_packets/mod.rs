@@ -72,6 +72,7 @@ mod target;
 mod teleport;
 mod timed_hunting;
 mod training_camp;
+mod unique_gacha;
 mod variation;
 mod vehicle;
 mod vip;
@@ -330,6 +331,11 @@ pub use timed_hunting::{
     ex_time_restrict_field_user_exit,
 };
 pub use training_camp::ex_training_zone_leaving;
+pub use unique_gacha::{
+    GachaOpenView, GachaRewardView, unique_gacha_game, unique_gacha_history,
+    unique_gacha_inven_add_item, unique_gacha_inven_get_item, unique_gacha_inven_item_list,
+    unique_gacha_open, unique_gacha_sidebar_info,
+};
 pub use variation::{
     ex_put_commission_result_for_variation_make, ex_put_intensive_result_for_variation_make,
     ex_put_item_result_for_variation_cancel, ex_put_item_result_for_variation_make,

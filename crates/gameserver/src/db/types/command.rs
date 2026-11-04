@@ -893,6 +893,26 @@ pub enum DbCommand {
     },
     /// `PrivateStoreHistoryManager.reset`'s `TRUNCATE`.
     TruncateItemTransactions,
+    /// `UniqueGachaManager.restoreGachaHistory`: the first 110 rows of
+    /// `character_gacha_history` by `receive_time`, across every character.
+    /// Replies with [`super::event::DbEvent::GachaHistoryLoaded`].
+    LoadGachaHistory,
+    /// `UniqueGachaManager.storeGachaHistory`: the entries not stored yet,
+    /// each inserted; one hitting the primary key is logged.
+    StoreGachaHistory {
+        rows: Vec<crate::db::GachaHistoryRow>,
+    },
+    /// `GachaWarehouse.restore`: the owner's `loc = 'GACHA'` items. Replies
+    /// with [`super::event::DbEvent::GachaWarehouseLoaded`].
+    LoadGachaWarehouse {
+        owner_id: i32,
+    },
+    /// The gacha warehouse's item writes: every `loc = 'GACHA'` row of the
+    /// owner deleted, then the current set inserted.
+    StoreGachaWarehouse {
+        owner_id: i32,
+        items: Vec<ItemRow>,
+    },
     /// `MableGameData.getPlayerState`'s `INSERT` of a new account's state.
     InsertMableGame {
         row: crate::db::MableRow,

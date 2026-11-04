@@ -71,6 +71,8 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
     // `Player.deleteMe`: the relics and the relic collections, which no
     // autosave stores.
     crate::game_loop::character::relics::store(world, player_object_id);
+    // `UniqueGachaManager`'s logout listener: the gacha warehouse.
+    crate::game_loop::events::unique_gacha::on_logout(world, player_object_id);
     // Gather everything persistence needs before despawn — components drop
     // with the entity (PLAN_ECS_STAGE2 §7 risk 3).
     if let Some(save) = build_save_data(world, player_object_id) {
@@ -533,6 +535,7 @@ pub(crate) fn save_all_players(world: &mut World) {
         store_player_now(world, oid);
         // The shutdown's `deleteMe`.
         crate::game_loop::character::relics::store(world, oid);
+        crate::game_loop::events::unique_gacha::on_logout(world, oid);
     }
     if count > 0 {
         info!("GameLoop: saved {count} online player(s) on shutdown.");

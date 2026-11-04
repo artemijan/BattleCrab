@@ -117,6 +117,12 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             );
             world.store_history = rows;
         }
+        DbEvent::GachaHistoryLoaded { rows } => {
+            crate::game_loop::events::unique_gacha::on_history_loaded(world, rows);
+        }
+        DbEvent::GachaWarehouseLoaded { owner_id, items } => {
+            crate::game_loop::events::unique_gacha::on_warehouse_loaded(world, owner_id, items);
+        }
         DbEvent::MableGameLoaded { rows } => {
             crate::game_loop::character::mable_game::on_loaded(world, rows);
         }

@@ -842,6 +842,9 @@ pub enum ScheduledTask {
     DailySave,
     /// `RankManager.update`, every 30 minutes.
     CharRankingUpdate,
+    /// `UniqueGachaManager.storeGachaHistory`, every 5 minutes once the
+    /// manager has started.
+    GachaHistoryStore,
     /// `RankingPowerManager.cloneTask`'s 10-second round: the leader's
     /// clone buffs the players beside it.
     RankingPowerTick {

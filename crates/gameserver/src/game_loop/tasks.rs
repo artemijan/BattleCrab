@@ -626,6 +626,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::DailySave => {
                 daily_tasks::handle_save(world);
             }
+            ScheduledTask::GachaHistoryStore => {
+                crate::game_loop::events::unique_gacha::store_history(world);
+            }
             ScheduledTask::CharRankingUpdate => {
                 crate::game_loop::upkeep::ranking::handle_update(world);
             }

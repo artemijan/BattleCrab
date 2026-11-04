@@ -3036,6 +3036,24 @@ order:
        refills the "daily" rounds or the free dice; there is no save at
        shutdown; a free roll is spent even without a die; leaving prison
        moves one cell.
+   - b. Done (E11.10b, 2026-11-04): the unique gacha,
+     `game_loop/events/unique_gacha.rs` (`UniqueGachaManager` and the
+     script's rewards file).
+     - The five requests (0xD0:0x262–0x266) and seven packets
+       (0x32C–0x332).
+     - The manager starts on first use, as Java's singleton does. Starting
+       restores the history, arms the 5-minute history store, and from then
+       on sends the sidebar at login.
+     - Rolls, the guaranteed reward, the temporary warehouse (`items` at
+       `loc = 'GACHA'`, loaded at login while active, written at logout) and
+       withdrawals into the inventory.
+     - The script is a `LongTimeEvent` whose dates ended in 2023, so here it
+       never reads its rewards and the gacha stays off. `unique_gacha::load`
+       is there for E12's event framework to call in period.
+     - Java quirks kept: listed at the top of the module. Examples: the
+       restore reads the server's oldest 110 rolls; a roll on the top of its
+       range costs the currency and sends nothing; a non-stackable withdrawal
+       moves every instance.
 
 ### E12 — Quests and content (open-ended)
 - **Quests:** the remaining ~300 quests on the E9 `NewQuestData` engine.

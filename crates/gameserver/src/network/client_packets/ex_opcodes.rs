@@ -478,3 +478,13 @@ pub const EX_MABLE_GAME_POPUP_OK: u16 = 0x1BE;
 pub const EX_MABLE_GAME_RESET: u16 = 0x1BF;
 /// `ExRequestMableGameClose`.
 pub const EX_MABLE_GAME_CLOSE: u16 = 0x1C0;
+/// `ExUniqueGachaOpen`.
+pub const EX_UNIQUE_GACHA_OPEN: u16 = 0x262;
+/// `ExUniqueGachaGame`.
+pub const EX_UNIQUE_GACHA_GAME: u16 = 0x263;
+/// `ExUniqueGachaInvenItemList`.
+pub const EX_UNIQUE_GACHA_INVEN_ITEM_LIST: u16 = 0x264;
+/// `ExUniqueGachaInvenGetItem`.
+pub const EX_UNIQUE_GACHA_INVEN_GET_ITEM: u16 = 0x265;
+/// `ExUniqueGachaHistory`.
+pub const EX_UNIQUE_GACHA_HISTORY: u16 = 0x266;

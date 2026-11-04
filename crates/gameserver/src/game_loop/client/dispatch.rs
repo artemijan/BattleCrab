@@ -1261,6 +1261,23 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_REFRESH_CAPTCHA_IMAGE => {
             crate::game_loop::character::captcha::handle_refresh(world, client_id, ex_body)
         }
+        exop::EX_UNIQUE_GACHA_OPEN => {
+            crate::game_loop::events::unique_gacha::handle_open(world, client_id, ex_body)
+        }
+        exop::EX_UNIQUE_GACHA_GAME => {
+            crate::game_loop::events::unique_gacha::handle_game(world, client_id, ex_body)
+        }
+        exop::EX_UNIQUE_GACHA_INVEN_ITEM_LIST => {
+            crate::game_loop::events::unique_gacha::handle_inven_item_list(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_UNIQUE_GACHA_INVEN_GET_ITEM => {
+            crate::game_loop::events::unique_gacha::handle_inven_get_item(world, client_id, ex_body)
+        }
+        exop::EX_UNIQUE_GACHA_HISTORY => {
+            crate::game_loop::events::unique_gacha::handle_history(world, client_id, ex_body)
+        }
         exop::EX_MABLE_GAME_OPEN => {
             crate::game_loop::character::mable_game::handle_open(world, client_id)
         }

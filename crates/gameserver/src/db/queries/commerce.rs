@@ -132,6 +132,47 @@ pub(crate) async fn load_item_transactions(
         .collect()
 }
 
+/// `UniqueGachaManager.restoreGachaHistory`: `ORDER BY receive_time ASC
+/// LIMIT 110`, over every character (Java's quirk: the oldest 110 rolls of
+/// the whole server, not each character's latest). A null column reads 0,
+/// as `ResultSet.getInt` does.
+pub(crate) async fn load_gacha_history(
+    db: &DatabaseConnection,
+) -> Vec<super::super::GachaHistoryRow> {
+    use entity::character_gacha_history::{Column, Entity};
+    use models::sea_orm::{QueryOrder, QuerySelect};
+    Entity::find()
+        .order_by_asc(Column::ReceiveTime)
+        .limit(110)
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| super::super::GachaHistoryRow {
+            char_id: r.char_id,
+            item_id: r.item_id.unwrap_or(0),
+            count: r.item_count.unwrap_or(0),
+            enchant: r.item_enchant.unwrap_or(0),
+            rank: r.item_rank.unwrap_or(0),
+            receive_time: r.receive_time,
+        })
+        .collect()
+}
+
+/// `GachaWarehouse.restore`: the owner's `GACHA` items.
+pub(crate) async fn load_gacha_warehouse(
+    db: &DatabaseConnection,
+    owner_id: i32,
+) -> Vec<super::super::ItemRow> {
+    let items = entity::items::Entity::find()
+        .filter(entity::items::Column::OwnerId.eq(owner_id))
+        .filter(entity::items::Column::Loc.eq("GACHA"))
+        .all(db)
+        .await
+        .unwrap_or_default();
+    super::character_load::item_rows(db, items).await
+}
+
 /// `MableGameData.load`: every `mable_game` row.
 pub(crate) async fn load_mable_game(db: &DatabaseConnection) -> Vec<super::super::MableRow> {
     entity::mable_game::Entity::find()

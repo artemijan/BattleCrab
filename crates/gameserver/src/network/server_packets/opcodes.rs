@@ -627,3 +627,17 @@ pub const EX_MABLE_GAME_SKILL_INFO: i16 = 0x26F;
 pub const EX_MABLE_GAME_MINIGAME: i16 = 0x270;
 /// `ExMableGameUILauncher`.
 pub const EX_MABLE_GAME_UI_LAUNCHER: i16 = 0x272;
+/// `UniqueGachaSidebarInfo`.
+pub const EX_UNIQUE_GACHA_SIDEBAR_INFO: i16 = 0x32C;
+/// `UniqueGachaOpen`.
+pub const EX_UNIQUE_GACHA_OPEN: i16 = 0x32D;
+/// `UniqueGachaGame`.
+pub const EX_UNIQUE_GACHA_GAME: i16 = 0x32E;
+/// `UniqueGachaInvenItemList`.
+pub const EX_UNIQUE_GACHA_INVEN_ITEM_LIST: i16 = 0x32F;
+/// `UniqueGachaInvenGetItem`.
+pub const EX_UNIQUE_GACHA_INVEN_GET_ITEM: i16 = 0x330;
+/// `UniqueGachaInvenAddItem`.
+pub const EX_UNIQUE_GACHA_INVEN_ADD_ITEM: i16 = 0x331;
+/// `UniqueGachaHistory`.
+pub const EX_UNIQUE_GACHA_HISTORY: i16 = 0x332;

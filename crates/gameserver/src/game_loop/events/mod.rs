@@ -13,6 +13,7 @@
 //! uncomments it — the loader is live either way.
 
 pub(crate) mod tvt;
+pub(crate) mod unique_gacha;
 
 use crate::world::World;
 

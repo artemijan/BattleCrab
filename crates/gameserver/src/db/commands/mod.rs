@@ -769,6 +769,18 @@ pub(crate) async fn run(
                 commerce::insert_item_transaction(&db, row).await
             }
             DbCommand::TruncateItemTransactions => commerce::truncate_item_transactions(&db).await,
+            DbCommand::LoadGachaHistory => {
+                let rows = super::load_gacha_history(&db).await;
+                let _ = event_tx.send(DbEvent::GachaHistoryLoaded { rows });
+            }
+            DbCommand::StoreGachaHistory { rows } => commerce::store_gacha_history(&db, rows).await,
+            DbCommand::LoadGachaWarehouse { owner_id } => {
+                let items = super::load_gacha_warehouse(&db, owner_id).await;
+                let _ = event_tx.send(DbEvent::GachaWarehouseLoaded { owner_id, items });
+            }
+            DbCommand::StoreGachaWarehouse { owner_id, items } => {
+                commerce::store_gacha_warehouse(&db, owner_id, items).await
+            }
             DbCommand::InsertMableGame { row } => commerce::insert_mable_game(&db, row).await,
             DbCommand::SaveMableGame { rows } => commerce::save_mable_game(&db, rows).await,
             DbCommand::StoreRevengeHistory { rows } => {

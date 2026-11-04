@@ -43,8 +43,9 @@ pub(crate) use queries::clans::{
 };
 pub use queries::commerce::OfflineTraderRow;
 pub(crate) use queries::commerce::{
-    load_buy_list_stock, load_item_auctions, load_item_transactions, load_mable_game,
-    load_offline_traders, load_revenge_history, load_world_exchange,
+    load_buy_list_stock, load_gacha_history, load_gacha_warehouse, load_item_auctions,
+    load_item_transactions, load_mable_game, load_offline_traders, load_revenge_history,
+    load_world_exchange,
 };
 pub(crate) use queries::minigames::{load_mdt_bets, load_mdt_history};
 pub(crate) use queries::olympiad::{load_hero_counts, load_hero_diary, load_heroes, load_olympiad};
@@ -67,11 +68,11 @@ pub use types::event::DbEvent;
 pub use types::rows::{
     AchievementBoxRow, AdenLabRow, BirthdayDay, BirthdayMatch, CharRankRow, ClanHallBidRow,
     ClanHallRow, ClanRankRow, CursedWeaponRow, CustomMailRow, DailyMissionRow, FreightItemRow,
-    GroundItemRow, HeroRankRow, HeroRow, HuntPassRow, ItemTransactionRow, MableRow, MailRow,
-    ManorProcureRow, ManorProductionRow, OlyPlace, OlyRankRow, OlympiadEomRow, OlympiadNobleRow,
-    PetRankRow, PetRow, PrisonerRow, PurgeRow, PvpRankRow, RandomCraftRow, RankingRows,
-    RelicCollectionRow, RelicRow, ResidenceFunctionRow, RevengePlayer, RevengeRow, SiegeClanRow,
-    SkillBuffRow, SkillReuseRow, SpiritRow, SummonRow, WorldExchangeRow,
+    GachaHistoryRow, GroundItemRow, HeroRankRow, HeroRow, HuntPassRow, ItemTransactionRow,
+    MableRow, MailRow, ManorProcureRow, ManorProductionRow, OlyPlace, OlyRankRow, OlympiadEomRow,
+    OlympiadNobleRow, PetRankRow, PetRow, PrisonerRow, PurgeRow, PvpRankRow, RandomCraftRow,
+    RankingRows, RelicCollectionRow, RelicRow, ResidenceFunctionRow, RevengePlayer, RevengeRow,
+    SiegeClanRow, SkillBuffRow, SkillReuseRow, SpiritRow, SummonRow, WorldExchangeRow,
 };
 pub use types::save::{NewCharacter, NewItem, NewShortcut, PlayerSaveData, PlayerSnapshot};
 pub use types::{CmdTx, CreateResult};

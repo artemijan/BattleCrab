@@ -1108,6 +1108,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     crate::game_loop::quests::notify_login(world, client_id, object_id);
     // `VipManager`'s load listener and the login one it adds.
     crate::game_loop::character::vip::on_enter_world(world, object_id);
+    // `UniqueGachaManager`'s login listener, once it has started.
+    crate::game_loop::events::unique_gacha::on_enter_world(world, object_id);
     crate::game_loop::siege::orc_fortress::on_enter_world(
         world,
         object_id,

@@ -369,6 +369,51 @@ pub(super) async fn truncate_item_transactions(db: &DatabaseConnection) {
     );
 }
 
+/// `UniqueGachaManager.storeGachaHistory`'s inserts. Java batches them;
+/// here each row is its own insert, so a duplicate key loses that row alone.
+pub(super) async fn store_gacha_history(
+    db: &DatabaseConnection,
+    rows: Vec<crate::db::GachaHistoryRow>,
+) {
+    use entity::character_gacha_history::{ActiveModel, Entity};
+    for r in rows {
+        warn_err(
+            Entity::insert(ActiveModel {
+                char_id: Set(r.char_id),
+                item_id: Set(Some(r.item_id)),
+                item_count: Set(Some(r.count)),
+                item_enchant: Set(Some(r.enchant)),
+                item_rank: Set(Some(r.rank)),
+                receive_time: Set(r.receive_time),
+            })
+            .exec(db)
+            .await,
+        );
+    }
+}
+
+/// The gacha warehouse flush: the owner's `GACHA` rows replaced.
+pub(super) async fn store_gacha_warehouse(
+    db: &DatabaseConnection,
+    owner_id: i32,
+    items: Vec<ItemRow>,
+) {
+    warn_err(
+        entity::items::Entity::delete_many()
+            .filter(entity::items::Column::OwnerId.eq(owner_id))
+            .filter(entity::items::Column::Loc.eq("GACHA"))
+            .exec(db)
+            .await,
+    );
+    for it in &items {
+        warn_err(
+            entity::items::Entity::insert(item_row_model(owner_id, it, Some(("GACHA", 0))))
+                .exec(db)
+                .await,
+        );
+    }
+}
+
 /// `MableGameData.getPlayerState`'s `INSERT`; an account already stored
 /// hits the primary key and is logged, as in Java.
 pub(super) async fn insert_mable_game(db: &DatabaseConnection, r: crate::db::MableRow) {
