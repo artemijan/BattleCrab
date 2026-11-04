@@ -3145,7 +3145,17 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
      - Eve the Fortune Teller opens the lucky game. The game is ported whole:
        `LuckyGameData.xml`, `RequestLuckyGamePlay`, `ExStartLuckyGame` and
        `ExBettingLuckyGameResult`.
-   - d. The squash events: Merry Squashmas, Squash Event, Watermelon Ninja.
+   - d. Done (E12.3d, 2026-11-04): the squash events, Squash Event, Merry
+     Squashmas and Watermelon Ninja (`scripts/squash_events.rs`).
+     - The plants grow on nectar, take damage only from the weapons their
+       script allows, and drop from their own tables.
+     - `CoreAiDisabled` is a new marker: a monster carrying it keeps its
+       attack intention but never runs its own attack think (Java
+       `disableCoreAI`).
+     - NPC damage is now blocked by the admin invul flag, as Java's
+       `isHpBlocked` checks `isInvul`.
+     - `death::drop_item_to` is split out of the event drop, so a script
+       can drop an item at a monster for its killer.
    - e. The passed events with their own managers or packets: Balthus
      Festival, Black Coupon, Cross Event, Golden Wheel, Secret Shop.
 4. The `ai` scripts: areas, others, bosses.

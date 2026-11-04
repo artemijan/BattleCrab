@@ -717,7 +717,14 @@ pub(crate) fn npc_receive_damage(
     if helpers::is_dead(world, npc_oid) {
         return Some((hp_damage, spirit));
     }
-    let blocked = (!hit.dot && crate::game_loop::abnormal::is_hp_blocked(world, npc_oid))
+    // `isHpBlocked()` is `isInvul() || HP_BLOCK`; a script's `setInvul` is
+    // `AdminFlags.invul` here.
+    let invul = world
+        .objects
+        .get_component::<crate::model::components::player::AdminFlags>(&npc_oid)
+        .is_some_and(|f| f.invul);
+    let blocked = (!hit.dot
+        && (invul || crate::game_loop::abnormal::is_hp_blocked(world, npc_oid)))
         || gm_cannot_give_damage(world, attacker_oid);
     // `if (!isDOT && !isHPConsumption) { if (awake) stopEffectsOnDamage(); …
     // calcStunBreak … calcRealTargetBreak }` — a slept mob wakes on the first

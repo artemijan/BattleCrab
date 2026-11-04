@@ -74,6 +74,7 @@ pub(crate) mod race_quests;
 pub(crate) mod ranking_skill_bonuses;
 pub mod shared_zone;
 pub(crate) mod sin_eater;
+pub mod squash_events;
 mod teleport_to_race_track;
 pub mod teleport_with_charm;
 pub mod timed_hunting;
@@ -116,6 +117,11 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(long_time_events::ChefMonkeyEvent),
         Arc::new(long_time_events::EveTheFortuneTeller),
         Arc::new(long_time_events::FortuneHunters),
+        // Squash before Watermelon: both answer Buzz the Cat, and Java's
+        // load order lets Watermelon's page land last.
+        Arc::new(squash_events::SquashEvent),
+        Arc::new(squash_events::WatermelonNinja),
+        Arc::new(squash_events::MerrySquashmas),
         // Essence E12.2 — the race village-master class transfers.
         Arc::new(dark_elf_change1::DarkElfChange1),
         Arc::new(first_class_transfer_talk::FirstClassTransferTalk),

@@ -155,6 +155,12 @@ pub struct NotLethalable;
 #[derive(Component, Debug, Clone, Copy)]
 pub struct Immobilized;
 
+/// Java `Creature.disableCoreAI(true)`: the attackable AI never fights.
+/// `thinkAttack` returns at once and `onEvtAttacked` sets no attack
+/// intention, so a hit draws no counterattack; the script drives the NPC.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct CoreAiDisabled;
+
 /// An instant `KnockBack` push's hold on its victim (Java's
 /// `ACTIVE_KNOCKBACKS` entry, unlocked after `max(300, delay +
 /// animationSpeed + 200)` ms): no second throw lands before `until_tick`.

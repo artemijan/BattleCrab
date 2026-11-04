@@ -219,6 +219,28 @@ impl<'w> QuestCtx<'w> {
         ));
     }
 
+    /// `player.getTarget() == npc`: the player targets the involved NPC.
+    pub fn player_targets_npc(&self) -> bool {
+        crate::game_loop::combat::target::current(self.world, self.player) == Some(self.npc)
+    }
+
+    /// `npc.asMonster().dropItem(player, id, count)`: to the player's
+    /// inventory under auto-loot, else at the NPC's feet.
+    pub fn monster_drop_item(&mut self, item_id: i32, count: i64) {
+        let Some(pos) = crate::game_loop::space::position::maybe_position(self.world, self.npc)
+        else {
+            return;
+        };
+        crate::game_loop::death::drop_item_to(
+            self.world,
+            self.npc,
+            self.player,
+            item_id,
+            count,
+            (pos.x, pos.y, pos.z),
+        );
+    }
+
     /// The template id of whatever the player currently targets, 0 when
     /// nothing / not an NPC (Java `player.getTarget().getId()`).
     pub fn player_target_npc_id(&self) -> i32 {

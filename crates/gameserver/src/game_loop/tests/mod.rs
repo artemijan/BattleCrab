@@ -228,6 +228,7 @@ mod skills_tests;
 mod snoop_tests;
 mod social_tests;
 mod special_camera_tests;
+mod squash_event_tests;
 mod stealth_tests;
 mod store_review_tests;
 mod subclass_tests;

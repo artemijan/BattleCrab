@@ -1001,37 +1001,51 @@ fn do_event_drop(
             continue;
         }
         let count = drop.min + world.roll_i64(drop.max - drop.min + 1);
-        let cfg = &world.cfg.character;
-        if cfg.auto_loot_item_ids.contains(&drop.item_id) || cfg.auto_loot {
-            match world
-                .objects
-                .get_component::<crate::model::components::social::PartyRef>(&killer)
-                .map(|r| r.0)
-            {
-                Some(pid) => crate::game_loop::party::distribute_item(
-                    world,
-                    pid,
-                    killer,
-                    drop.item_id,
-                    count,
-                    (nx, ny),
-                ),
-                None => give_item(world, killer, drop.item_id, count),
-            }
-        } else {
-            let ground_oid = crate::game_loop::items::ground_items::spawn_ground_item(
+        drop_item_to(world, npc_oid, killer, drop.item_id, count, (nx, ny, nz));
+    }
+}
+
+/// `Attackable.dropItem(player, id, count)`, the non-herb, non-raid case:
+/// to the killer's inventory (through the party) when auto-loot covers the
+/// item, else to the ground at `(nx, ny, nz)` under their loot protection.
+pub(crate) fn drop_item_to(
+    world: &mut World,
+    npc_oid: i32,
+    killer: i32,
+    item_id: i32,
+    count: i64,
+    (nx, ny, nz): (i32, i32, i32),
+) {
+    let cfg = &world.cfg.character;
+    if cfg.auto_loot_item_ids.contains(&item_id) || cfg.auto_loot {
+        match world
+            .objects
+            .get_component::<crate::model::components::social::PartyRef>(&killer)
+            .map(|r| r.0)
+        {
+            Some(pid) => crate::game_loop::party::distribute_item(
                 world,
-                drop.item_id,
+                pid,
+                killer,
+                item_id,
                 count,
-                0,
-                nx,
-                ny,
-                nz,
-                npc_oid,
-                crate::game_loop::items::ground_items::DropSource::Npc,
-            );
-            reserve_for(world, ground_oid, killer, 150);
+                (nx, ny),
+            ),
+            None => give_item(world, killer, item_id, count),
         }
+    } else {
+        let ground_oid = crate::game_loop::items::ground_items::spawn_ground_item(
+            world,
+            item_id,
+            count,
+            0,
+            nx,
+            ny,
+            nz,
+            npc_oid,
+            crate::game_loop::items::ground_items::DropSource::Npc,
+        );
+        reserve_for(world, ground_oid, killer, 150);
     }
 }
 
