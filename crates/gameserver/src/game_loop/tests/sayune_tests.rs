@@ -79,6 +79,8 @@ fn sayune_zone(map_id: i32) -> Zone {
         condition: None,
         mother_tree: None,
         sayune_map_id: map_id,
+        gate: crate::data::zone_data::ZoneGate::default(),
+        teleport: None,
     }
 }
 

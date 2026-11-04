@@ -409,3 +409,127 @@ fn a_citadel_teleporter_picks_a_spot() {
     let pos = world.objects.get_component::<Position>(&ME).unwrap();
     assert_eq!((pos.x, pos.y), (16679, 244326));
 }
+
+const HELLBOUND_TP_1: (i32, i32, i32) = (82809, 14717, -3450);
+const HELLBOUND_OUST_1: (i32, i32) = (6736, 251024);
+
+fn move_to(world: &mut World, (x, y, z): (i32, i32, i32)) {
+    set_position(world, ME, (x, y, z));
+    zones::revalidate_zone(world, ME, true);
+}
+
+fn at_xy(world: &World) -> (i32, i32) {
+    let p = world.objects.get_component::<Position>(&ME).unwrap();
+    (p.x, p.y)
+}
+
+/// A teleport zone sends a player of its level to the oust point, and only
+/// while it is enabled.
+#[test]
+fn an_open_hellbound_gate_sends_a_level_85_player_out() {
+    let (mut world, _rx) = setup();
+    set_level(&mut world, 85);
+    zones::set_zone_enabled_by_name(&mut world, "hellbound_tp_1", false);
+    move_to(&mut world, HELLBOUND_TP_1);
+    assert_eq!(
+        at_xy(&world),
+        (HELLBOUND_TP_1.0, HELLBOUND_TP_1.1),
+        "closed"
+    );
+
+    move_to(&mut world, GIRAN);
+    zones::set_zone_enabled_by_name(&mut world, "hellbound_tp_1", true);
+    move_to(&mut world, HELLBOUND_TP_1);
+    assert_eq!(at_xy(&world), HELLBOUND_OUST_1);
+}
+
+/// Under the zone's `affectedLvlMin` the player stays, and is told why on
+/// each revalidate.
+#[test]
+fn a_hellbound_gate_turns_back_a_low_level_player() {
+    let (mut world, mut rx) = setup();
+    set_level(&mut world, 84);
+    zones::set_zone_enabled_by_name(&mut world, "hellbound_tp_1", true);
+    drain(&mut rx);
+    move_to(&mut world, HELLBOUND_TP_1);
+    assert_eq!(at_xy(&world), (HELLBOUND_TP_1.0, HELLBOUND_TP_1.1));
+    let banner = server_packets::ex_show_screen_message_sm(13768, 2, 10_000);
+    assert_eq!(
+        drain(&mut rx)
+            .iter()
+            .filter(|p| p[..] == banner[..])
+            .count(),
+        1
+    );
+    zones::revalidate_zone(&mut world, ME, true);
+    assert_eq!(
+        drain(&mut rx)
+            .iter()
+            .filter(|p| p[..] == banner[..])
+            .count(),
+        1
+    );
+}
+
+/// Booted on a Saturday afternoon the gates open; on a Monday they close.
+#[test]
+fn ivory_tower_gates_follow_the_boot_day() {
+    // 2026-11-07, a Saturday, 15:00 UTC.
+    const SATURDAY_3PM: i64 = 1_794_009_600_000 + 15 * 3_600_000;
+    let gate = |world: &World| {
+        let idx = world
+            .data
+            .zone_data
+            .zones
+            .iter()
+            .position(|z| z.name == "hellbound_tp_2")
+            .unwrap();
+        zones::zone_enabled(world, idx)
+    };
+    let (mut world, _rx) = setup();
+    world.forced_now_millis = Some(SATURDAY_3PM);
+    quests::dispatch::notify_load(&mut world);
+    assert!(gate(&world));
+
+    let (mut world, _rx) = setup();
+    world.forced_now_millis = Some(SATURDAY_3PM + 2 * 86_400_000);
+    quests::dispatch::notify_load(&mut world);
+    assert!(!gate(&world));
+}
+
+/// The dist's Normal-by-day / Flowers-by-night pair: entering Giran shows the
+/// effect for the hour, a day/night flip resends it, and the square's water
+/// zone stays off. Set night to Water and the zone comes on.
+#[test]
+fn giran_shows_its_day_and_night_effects() {
+    const NIGHT: i64 = 0;
+    const DAY: i64 = 720 * 10_000;
+    let (mut world, mut rx) = setup();
+    // The test config is Java's defaults (Normal / Normal); take the dist's.
+    world.cfg.feature.giran_night_effect = 4;
+    world.forced_now_millis = Some(NIGHT);
+    quests::dispatch::notify_load(&mut world);
+    let water = world
+        .data
+        .zone_data
+        .zones
+        .iter()
+        .position(|z| z.name == "Giran Square Water Zone")
+        .unwrap();
+    assert!(!zones::zone_enabled(&world, water));
+
+    move_to(&mut world, (0, 0, 0));
+    drain(&mut rx);
+    move_to(&mut world, GIRAN);
+    let flowers = server_packets::ex_client_effect_info(0, 0, 4);
+    assert!(drain(&mut rx).iter().any(|p| p[..] == flowers[..]));
+
+    crate::scripts::giran_zone_effect::on_day_night_change(&mut world, false);
+    let normal = server_packets::ex_client_effect_info(0, 0, 1);
+    assert!(drain(&mut rx).iter().any(|p| p[..] == normal[..]));
+
+    world.forced_now_millis = Some(DAY);
+    world.cfg.feature.giran_night_effect = 5;
+    crate::scripts::giran_zone_effect::on_day_night_change(&mut world, true);
+    assert!(zones::zone_enabled(&world, water));
+}

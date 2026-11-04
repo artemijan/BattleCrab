@@ -214,6 +214,10 @@ pub struct World {
     /// Per-effect-zone next-fire tick, keyed by index into
     /// `data.zone_data.zones` — see [`crate::game_loop::space::effect_zones`].
     pub effect_zone_next_tick: HashMap<usize, u64>,
+    /// Java `ZoneType.setEnabled`: runtime overrides of a zone's
+    /// `default_enabled`, keyed by index into `zone_data.zones`. Read through
+    /// `space::zones::zone_enabled`.
+    pub zone_enabled: HashMap<usize, bool>,
     /// The shadow items with a mana beat already in flight, keyed by object id
     /// and valued with the tick that beat is due to fire — Java's per-`Item`
     /// `_consumingMana` flag, which `ItemManaTaskManager.add` consults so one
@@ -740,6 +744,7 @@ impl World {
             npcs_by_id: rustc_hash::FxHashMap::default(),
             player_regions: rustc_hash::FxHashMap::default(),
             effect_zone_next_tick: HashMap::new(),
+            zone_enabled: HashMap::new(),
             item_mana_consuming: HashMap::new(),
             published_items: HashMap::new(),
             world_chat_reuse: HashMap::new(),

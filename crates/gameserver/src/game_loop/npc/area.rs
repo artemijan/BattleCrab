@@ -305,6 +305,8 @@ pub(crate) fn handle_day_night_check(world: &mut World, was_night: bool) {
         // `NightStatModify`'s global `OnDayNightChange` listener: re-pump every
         // bearer's night-gated stat and message the Shadow Sense holders.
         crate::game_loop::stats::night_stats::on_day_night_change(world, night);
+        // `GiranZoneEffect.onDayNightChange`.
+        crate::scripts::giran_zone_effect::on_day_night_change(world, night);
     }
     world.scheduler.schedule(
         world.tick + DAY_NIGHT_CHECK_TICKS,

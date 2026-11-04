@@ -136,6 +136,10 @@ pub enum ZoneKind {
     /// the area of an Essence time-limited hunting zone. Entering without
     /// time on the clock sends the player to town.
     TimedHunting,
+    /// Java `TeleportZone` (`teleportzones.xml`): a player who becomes a member
+    /// is teleported to the zone's oust point ([`Zone::teleport`]). The
+    /// Ivory Tower Hellbound gates and the Garden of Authority exits.
+    Teleport,
 }
 
 impl ZoneKind {
@@ -197,6 +201,8 @@ impl ZoneKind {
             // Queried by geometry (`in_timed_hunting_zone`); the player's
             // `ZoneId.TIMED_HUNTING` flag lives in `ZoneFlags::timed_hunting`.
             ZoneKind::TimedHunting => 0,
+            // Acted on at membership time in `revalidate_zone`; no bit.
+            ZoneKind::Teleport => 0,
         }
     }
 }
@@ -228,6 +234,40 @@ pub struct Zone {
     pub mother_tree: Option<MotherTreeParams>,
     /// `SayuneZone`'s `mapId` (`-1` unset, Java's default).
     pub sayune_map_id: i32,
+    /// The base `ZoneType` membership gate. See [`ZoneGate`].
+    pub gate: ZoneGate,
+    /// `TeleportZone`'s `oustX/Y/Z`; `None` for every other kind.
+    pub teleport: Option<(i32, i32, i32)>,
+}
+
+/// The parts of Java's `ZoneType.isAffected` that apply to a zone of any
+/// kind: the enabled switch and the level bounds.
+///
+/// `check_affected` is Java's `_checkAffected`, set by **any** `<stat>` the
+/// zone carries. A zone without stats skips `isAffected` entirely, so
+/// switching it off at runtime does nothing. That is kept (Java quirk).
+///
+/// `default_enabled` is the load-time value. Scripts flip a zone at runtime
+/// through `World::zone_enabled`, which is checked before this.
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+pub struct ZoneGate {
+    pub check_affected: bool,
+    pub default_enabled: bool,
+    /// `affectedLvlMin` (0 unset).
+    pub min_level: i32,
+    /// `affectedLvlMax` (`0xFF` unset).
+    pub max_level: i32,
+}
+
+impl Default for ZoneGate {
+    fn default() -> Self {
+        Self {
+            check_affected: false,
+            default_enabled: true,
+            min_level: 0,
+            max_level: 0xFF,
+        }
+    }
 }
 
 /// Java `MotherTreeZone`'s four `<stat>`s. The regen pair is what the HP/MP
@@ -408,6 +448,8 @@ impl ZoneData {
             // The fortresses' battlefields; a `fortId` makes each a
             // `FortSiege`.
             ("fortress_siege.xml", ZoneKind::Siege),
+            // The seven `TeleportZone`s.
+            ("teleportzones.xml", ZoneKind::Teleport),
         ] {
             let before = zones.len();
             parse_file(
@@ -725,6 +767,7 @@ fn kind_from_type(ty: &str) -> Option<ZoneKind> {
         "LandingZone" => ZoneKind::Landing,
         "SayuneZone" => ZoneKind::Sayune,
         "TimedHuntingZone" => ZoneKind::TimedHunting,
+        "TeleportZone" => ZoneKind::Teleport,
         _ => return None,
     })
 }
@@ -782,6 +825,8 @@ fn parse_file(
         enter_msg_id: i32,
         leave_msg_id: i32,
         sayune_map_id: i32,
+        gate: ZoneGate,
+        oust: (i32, i32, i32),
     }
     let mut cur: Option<Pending> = None;
 
@@ -862,6 +907,11 @@ fn parse_file(
                         condition,
                         mother_tree,
                         sayune_map_id: p.sayune_map_id,
+                        gate: ZoneGate {
+                            default_enabled: p.enabled,
+                            ..p.gate
+                        },
+                        teleport: (p.kind == ZoneKind::Teleport).then_some(p.oust),
                     });
                 }
                 continue;
@@ -906,6 +956,9 @@ fn parse_file(
                     enter_msg_id: 0,
                     leave_msg_id: 0,
                     sayune_map_id: -1,
+                    gate: ZoneGate::default(),
+                    // `TeleportZone`'s fields start at -1.
+                    oust: (-1, -1, -1),
                 });
                 // A zone whose `type=` names a kind we don't port yet is
                 // skipped outright rather than mis-filed under the fallback.
@@ -941,6 +994,8 @@ fn parse_file(
                     continue;
                 };
                 let val = attr_str(&e, "val").unwrap_or_default();
+                // `ZoneType.setParameter`: any stat turns the gate on.
+                p.gate.check_affected = true;
                 match name.as_str() {
                     "castleId" => p.castle_id = val.parse().unwrap_or(0),
                     "fortId" => p.fort_id = val.parse().unwrap_or(0),
@@ -971,6 +1026,17 @@ fn parse_file(
                     // `ConditionZone.setParameter` compares case-insensitively.
                     "NoItemDrop" => p.no_item_drop = val.eq_ignore_ascii_case("true"),
                     "NoBookmark" => p.no_bookmark = val.eq_ignore_ascii_case("true"),
+                    "affectedLvlMin" => p.gate.min_level = val.parse().unwrap_or(0),
+                    "affectedLvlMax" => p.gate.max_level = val.parse().unwrap_or(0xFF),
+                    "oustX" if p.kind == ZoneKind::Teleport => {
+                        p.oust.0 = val.parse().unwrap_or(-1);
+                    }
+                    "oustY" if p.kind == ZoneKind::Teleport => {
+                        p.oust.1 = val.parse().unwrap_or(-1);
+                    }
+                    "oustZ" if p.kind == ZoneKind::Teleport => {
+                        p.oust.2 = val.parse().unwrap_or(-1);
+                    }
                     "mapId" if p.kind == ZoneKind::Sayune => {
                         p.sayune_map_id = val.parse().unwrap_or(-1);
                     }
@@ -1149,6 +1215,8 @@ mod tests {
             condition: None,
             mother_tree: None,
             sayune_map_id: -1,
+            gate: ZoneGate::default(),
+            teleport: None,
         });
         assert_eq!(data.mask_at(500, 500, 0), ZoneKind::Peace.bit());
         assert_eq!(data.mask_at(1500, 500, 0), 0);
@@ -1234,6 +1302,7 @@ mod effect_zone_tests {
                         | ZoneKind::Tax
                         | ZoneKind::Castle
                         | ZoneKind::Condition
+                        | ZoneKind::Teleport
                 ),
                 "zone {} has an unported kind",
                 z.name

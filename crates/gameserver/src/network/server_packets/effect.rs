@@ -54,6 +54,29 @@ pub fn ex_show_screen_message(text: &str, position: i32, time: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `ExShowScreenMessage(SystemMessageId systemMsg, int position, int time)`:
+/// the banner shows a client system message. Type 2 like the free-text form,
+/// with `npcString = -1`, so Java's `writeString(null)` writes an empty
+/// string as the tail.
+pub fn ex_show_screen_message_sm(sm_id: i32, position: i32, time: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_SHOW_SCREEN_MESSAGE);
+    w.write_i32(2); // type
+    w.write_i32(sm_id);
+    w.write_i32(position);
+    w.write_i32(0); // unk1
+    w.write_i32(0); // size
+    w.write_i32(0); // unk2
+    w.write_i32(0); // unk3
+    w.write_i32(0); // effect
+    w.write_i32(time);
+    w.write_i32(0); // fade
+    w.write_i32(-1); // npcString
+    w.write_string("");
+    w.into_bytes()
+}
+
 /// `ExShowScreenMessage(String text, int position, int time, int size,
 /// boolean fade, boolean showEffect)`: the free-text banner as type 1, with
 /// its size and flags.

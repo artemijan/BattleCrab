@@ -49,8 +49,10 @@ pub mod feedable_beasts;
 pub mod first_class_transfer_talk;
 mod forge_of_the_gods;
 mod frozen_labyrinth;
+pub(crate) mod giran_zone_effect;
 mod hellbound_npcs;
 mod hot_springs;
+mod ivory_tower_teleport_zones;
 pub mod kelbim_fortress_manager;
 pub mod kelbim_fortress_npc_action;
 pub mod kelbim_raid;
@@ -259,6 +261,9 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(evas_avatar::EvasAvatar),
         Arc::new(hellbound_npcs::HellboundMessenger),
         Arc::new(hellbound_npcs::CitadelTeleport),
+        // E12.4b1: the zone switches.
+        Arc::new(giran_zone_effect::GiranZoneEffect),
+        Arc::new(ivory_tower_teleport_zones::IvoryTowerTeleportZones),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

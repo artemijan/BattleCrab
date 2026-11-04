@@ -107,7 +107,29 @@ pub struct FeatureConfig {
     /// `FortressMaximumOwnTime` — hours a clan can hold a fortress; 0 for no
     /// limit.
     pub fortress_max_own_time: i32,
+    /// `GiranDayEffect` / `GiranNightEffect`: the `ExChangeClientEffectInfo`
+    /// value (`0, 0, value`) the Giran town zone shows by day and by night.
+    /// 1 Normal, 2 Petals, 3 Snow, 4 Flowers, 5 Water, 6 Autumn; anything
+    /// else is Normal. Dist: Normal by day, Flowers by night.
+    pub giran_day_effect: i32,
+    pub giran_night_effect: i32,
 }
+
+/// `FeatureConfig`'s `GiranDayEffect` / `GiranNightEffect` switch.
+fn giran_effect(name: &str) -> i32 {
+    match name {
+        "Petals" => 2,
+        "Snow" => 3,
+        "Flowers" => 4,
+        "Water" => 5,
+        "Autumn" => 6,
+        _ => 1,
+    }
+}
+
+/// `ExChangeClientEffectInfo.GIRAN_WATER`'s value. The Giran square water
+/// zone is enabled only while this effect is showing.
+pub const GIRAN_WATER_EFFECT: i32 = 5;
 
 impl Default for FeatureConfig {
     fn default() -> Self {
@@ -154,6 +176,8 @@ impl Default for FeatureConfig {
             level_up_reputation_score: [4, 8, 12, 16, 25, 30, 35, 40, 54, 63, 75, 90, 120, 150],
             level_obtained_reputation_score_multiplier: 1.0,
             clan_war_kill_message: false,
+            giran_day_effect: 1,
+            giran_night_effect: 1,
             fortress_blood_oath_count: 1,
             fortress_update_frequency: 360,
             fortress_max_own_time: 168,
@@ -314,6 +338,8 @@ impl FeatureConfig {
                 d.fortress_update_frequency,
             ),
             fortress_max_own_time: p.get_int("FortressMaximumOwnTime", d.fortress_max_own_time),
+            giran_day_effect: giran_effect(&p.get_string("GiranDayEffect", "")),
+            giran_night_effect: giran_effect(&p.get_string("GiranNightEffect", "")),
         }
     }
 }
@@ -349,6 +375,7 @@ mod row14_tests {
         );
         assert_eq!(f.level_obtained_reputation_score_multiplier, 1.0);
         assert!(!f.clan_war_kill_message);
+        assert_eq!((f.giran_day_effect, f.giran_night_effect), (1, 4));
         assert_eq!(
             (20..=26)
                 .map(|l| f.level_up_reputation(l))

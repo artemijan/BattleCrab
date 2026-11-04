@@ -86,6 +86,8 @@ fn insert_tax_zone(world: &mut World, castle_id: i32) {
         condition: None,
         mother_tree: None,
         sayune_map_id: -1,
+        gate: crate::data::zone_data::ZoneGate::default(),
+        teleport: None,
     });
 }
 
@@ -648,6 +650,8 @@ fn castle_regen_multiplier_keeps_javas_integer_division() {
         condition: None,
         mother_tree: None,
         sayune_map_id: -1,
+        gate: crate::data::zone_data::ZoneGate::default(),
+        teleport: None,
     });
     crate::game_loop::siege::treasury::update_castle_function(
         &mut world,

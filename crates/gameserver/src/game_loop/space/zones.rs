@@ -49,12 +49,11 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
         }
     }
 
-    let new_mask = apply_zone_config(
-        world,
-        object_id,
-        (pos.x, pos.y, pos.z),
-        world.data.zone_data.mask_at(pos.x, pos.y, pos.z),
-    );
+    let affected = affected_zones(world, object_id, (pos.x, pos.y, pos.z));
+    let geometry_mask = affected
+        .iter()
+        .fold(0, |m, &idx| m | world.data.zone_data.zones[idx].kind.bit());
+    let new_mask = apply_zone_config(world, object_id, (pos.x, pos.y, pos.z), geometry_mask);
 
     // Compass indicator (`Player.revalidateZone`'s tail): peace icon vs
     // general, only pushed when the code changes. Siege/PvP/altered codes
@@ -224,20 +223,103 @@ pub(crate) fn revalidate_zone(world: &mut World, object_id: i32, force: bool) {
     // is teleported straight back. Geometry-queried (jail claims no mask bit).
     crate::game_loop::moderation::punishment::enforce_jail_keep_in(world, object_id);
 
-    revalidate_script_zones(world, object_id, (pos.x, pos.y, pos.z));
+    revalidate_script_zones(world, object_id, &affected);
+
+    // `TeleportZone.onEnter`: the player is sent to the oust point. Java
+    // fires it once, when the player joins the zone's list; the teleport
+    // takes them out of the zone, so acting on every revalidate inside one is
+    // the same thing.
+    let oust = affected
+        .iter()
+        .find_map(|&idx| world.data.zone_data.zones[idx].teleport);
+    if let Some((x, y, z)) = oust {
+        crate::game_loop::combat::death::teleport_player(world, object_id, x, y, z);
+    }
+}
+
+/// Java `ZoneType.setEnabled` / `isEnabled` for the zone at `idx` in
+/// `zone_data.zones`: the runtime override if a script set one, else the
+/// zone's `default_enabled`.
+pub(crate) fn zone_enabled(world: &World, idx: usize) -> bool {
+    world
+        .zone_enabled
+        .get(&idx)
+        .copied()
+        .unwrap_or(world.data.zone_data.zones[idx].gate.default_enabled)
+}
+
+/// `ZoneManager.getZoneByName(name).setEnabled(enabled)`. Java's lookup
+/// returns the first zone with that name, and the scripts null-check it, so
+/// a name that isn't loaded does nothing.
+///
+/// Java only flips the flag. A player already listed in the zone stays listed
+/// until they walk out of its shape, because `revalidateInZone` returns early
+/// for an unaffected member instead of removing them. Here membership is
+/// recomputed on the next revalidate, so the change applies to them at once
+/// (Not kept: the stale membership).
+pub(crate) fn set_zone_enabled_by_name(world: &mut World, name: &str, enabled: bool) {
+    if let Some(idx) = world
+        .data
+        .zone_data
+        .zones
+        .iter()
+        .position(|z| z.name == name)
+    {
+        world.zone_enabled.insert(idx, enabled);
+    }
+}
+
+/// The zones containing `pos` that count the player as a member: Java's
+/// `revalidateInZone` = `isInsideZone && (!_checkAffected || isAffected)`.
+///
+/// Of `isAffected` this checks the enabled switch and the level bounds. A
+/// player outside a zone's level range gets the "your level does not meet the
+/// requirements" screen message on **every** revalidate inside it, as in Java
+/// (Java quirk kept). Not kept yet: the instance check (an instanced player is
+/// never a member of a gated zone) and the race/class filters, which no zone
+/// on this dist uses together with a kind the port acts on.
+fn affected_zones(world: &mut World, object_id: i32, pos: (i32, i32, i32)) -> Vec<usize> {
+    let inside: Vec<usize> = world
+        .data
+        .zone_data
+        .zone_indices_at(pos.0, pos.1, pos.2)
+        .collect();
+    let level = crate::game_loop::helpers::level_of(world, object_id).unwrap_or(1);
+    let mut out = Vec::with_capacity(inside.len());
+    for idx in inside {
+        let gate = world.data.zone_data.zones[idx].gate;
+        if gate.check_affected {
+            if !zone_enabled(world, idx) {
+                continue;
+            }
+            if level < gate.min_level || level > gate.max_level {
+                send_to_player(
+                    world,
+                    object_id,
+                    server_packets::ex_show_screen_message_sm(
+                        i32::from(
+                            server_packets::sm_ids::YOU_CANNOT_ENTER_AS_YOUR_LEVEL_DOES_NOT_MEET_THE_REQUIREMENTS,
+                        ),
+                        2, // TOP_CENTER
+                        10_000,
+                    ),
+                );
+                continue;
+            }
+        }
+        out.push(idx);
+    }
+    out
 }
 
 /// `ZoneType.revalidateInZone` for the zones a script listens on: enter
-/// for each newly containing zone, exit for each one left. Geometry only —
-/// none of these zones sets a parameter, so `_checkAffected` stays off and
-/// Java ignores the instance too.
-fn revalidate_script_zones(world: &mut World, object_id: i32, pos: (i32, i32, i32)) {
+/// for each newly containing zone, exit for each one left. Takes the zones
+/// that already passed the membership gate.
+fn revalidate_script_zones(world: &mut World, object_id: i32, affected: &[usize]) {
     let registry = world.quests.clone();
-    let now: Vec<i32> = world
-        .data
-        .zone_data
-        .zones_at(pos.0, pos.1, pos.2)
-        .map(|z| z.id)
+    let now: Vec<i32> = affected
+        .iter()
+        .map(|&idx| world.data.zone_data.zones[idx].id)
         .filter(|&id| registry.has_zone_listener(id))
         .collect();
     let before = world

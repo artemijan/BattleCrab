@@ -2750,6 +2750,8 @@ fn insert_zone(
         condition: None,
         mother_tree: None,
         sayune_map_id: -1,
+        gate: crate::data::zone_data::ZoneGate::default(),
+        teleport: None,
     });
 }
 
@@ -2893,6 +2895,8 @@ fn insert_siege_zone(world: &mut World, castle_id: i32, x1: i32, x2: i32, y1: i3
         condition: None,
         mother_tree: None,
         sayune_map_id: -1,
+        gate: crate::data::zone_data::ZoneGate::default(),
+        teleport: None,
     });
 }
 
@@ -2917,6 +2921,8 @@ fn insert_hq_zone(world: &mut World, castle_id: i32, x1: i32, x2: i32, y1: i32, 
         condition: None,
         mother_tree: None,
         sayune_map_id: -1,
+        gate: crate::data::zone_data::ZoneGate::default(),
+        teleport: None,
     });
 }
 

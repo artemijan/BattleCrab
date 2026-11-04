@@ -581,6 +581,8 @@ pub mod sm_ids {
         i16 = 13748;
     /// "You cannot use this function in the Underground Labyrinth."
     pub const YOU_CANNOT_USE_THIS_FUNCTION_IN_THE_UNDERGROUND_LABYRINTH: i16 = 13749;
+    /// `ZoneType.isAffected`'s level gate, shown as a screen message.
+    pub const YOU_CANNOT_ENTER_AS_YOUR_LEVEL_DOES_NOT_MEET_THE_REQUIREMENTS: i16 = 13768;
     /// "If your reputation reaches $s1 or your PK counter is $s2 or less, you
     /// will be teleported to the Underground Labyrinth."
     pub const IF_YOUR_REPUTATION_REACHES_S1_OR_YOUR_PK_COUNTER_IS_S2_OR_LESS_YOU_WILL_BE_TELEPORTED_TO_THE_UNDERGROUND_LABYRINTH: i16 = 13793;

@@ -3240,11 +3240,29 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
      - `PaganKeys` (Salvation's, not in Essence's Java) still drops Pagan
        Temple keys from 22140, which is Kerr in Essence. Left for the
        coverage audit.
+   - b1. Done (E12.4b1, 2026-11-04): zone switches.
+     - Zones get Java's base membership gate (`ZoneGate`): any `<stat>`
+       turns it on, and then a disabled zone or a player outside
+       `affectedLvlMin/Max` is not a member. The level miss shows the
+       "your level does not meet the requirements" banner on every
+       revalidate, as in Java. Scripts flip zones at runtime through
+       `World::zone_enabled` (`set_zone_enabled_by_name`).
+     - This also turns off the four water zones the dist ships with
+       `default_enabled=false` (three Water Temple zones and the Giran
+       square), which were live before.
+     - `TeleportZone` is a new kind; `teleportzones.xml` loads its seven
+       zones, and entering one sends the player to its oust point.
+     - `GiranZoneEffect` (`scripts/giran_zone_effect.rs`) and
+       `IvoryTowerTeleportZones` (`scripts/ivory_tower_teleport_zones.rs`),
+       which keeps Java's 12-hour `Calendar.HOUR` quirk in UTC.
+     - Not kept yet: the gate's instance check and race/class filters.
+       The Water Temple instance turns its three water zones on per
+       instance (`setEnabled(state, instanceId)`); that and the instance
+       check land with the instance.
    - Still to do in areas: `SevenSignsDungeons`, `AztacanArea`,
      `FairyInvadedLands`, `FrostLordAvailability`, `FrostLordCastleZone`,
-     `EnergyOfInsolence`, the four Dwelling of Spirits residences,
-     `IvoryTowerTeleportZones`, `Satina`, `Ryuminir`, `GardenOfAuthority`,
-     `GiranZoneEffect`, `LandsOfShadow`.
+     `EnergyOfInsolence`, the four Dwelling of Spirits residences, `Satina`,
+     `Ryuminir`, `GardenOfAuthority`, `LandsOfShadow`.
 5. The instances.
 6. The custom scripts.
 

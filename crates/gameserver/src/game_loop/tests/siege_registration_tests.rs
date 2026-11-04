@@ -811,6 +811,8 @@ fn a_headquarters_needs_an_hq_zone() {
             condition: None,
             mother_tree: None,
             sayune_map_id: -1,
+            gate: crate::data::zone_data::ZoneGate::default(),
+            teleport: None,
         }
     }
 

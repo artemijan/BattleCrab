@@ -662,6 +662,8 @@ fn register_hq_zones(world: &mut World) {
             condition: None,
             mother_tree: None,
             sayune_map_id: -1,
+            gate: crate::data::zone_data::ZoneGate::default(),
+            teleport: None,
         });
     }
 }

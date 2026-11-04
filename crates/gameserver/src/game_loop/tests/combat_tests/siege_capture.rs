@@ -433,6 +433,8 @@ fn tax_zone_npc_wears_owner_crest_when_display_is_on() {
         condition: None,
         mother_tree: None,
         sayune_map_id: -1,
+        gate: crate::data::zone_data::ZoneGate::default(),
+        teleport: None,
     };
     world.data.zone_data.insert(tax_zone(3));
     insert_zone(&mut world, ZoneKind::Peace, -500, 500, -500, 500);
