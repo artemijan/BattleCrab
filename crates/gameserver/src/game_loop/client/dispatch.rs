@@ -1261,6 +1261,18 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_REFRESH_CAPTCHA_IMAGE => {
             crate::game_loop::character::captcha::handle_refresh(world, client_id, ex_body)
         }
+        exop::EX_BALROGWAR_TELEPORT => {
+            crate::game_loop::space::teleport_list::handle_balrog_war_teleport(world, client_id)
+        }
+        exop::EX_BALROGWAR_SHOW_UI => {
+            crate::game_loop::npc::bosses::balok::handle_show_ui(world, client_id)
+        }
+        exop::EX_BALROGWAR_SHOW_RANKING => {
+            crate::game_loop::npc::bosses::balok::handle_show_ranking(world, client_id)
+        }
+        exop::EX_BALROGWAR_GET_REWARD => {
+            crate::game_loop::npc::bosses::balok::handle_get_reward(world, client_id)
+        }
         exop::EX_UNIQUE_GACHA_OPEN => {
             crate::game_loop::events::unique_gacha::handle_open(world, client_id, ex_body)
         }

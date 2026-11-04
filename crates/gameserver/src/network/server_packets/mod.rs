@@ -13,6 +13,7 @@ pub mod opcodes;
 mod achievement_box;
 mod aden_lab;
 mod attendance;
+mod balok;
 mod captcha;
 mod char_info;
 mod chat;
@@ -89,6 +90,10 @@ pub use aden_lab::{
 pub use attendance::{
     AttendanceListState, ex_vip_attendance_check, ex_vip_attendance_item_list,
     ex_vip_attendance_list, ex_vip_attendance_notify, ex_vip_attendance_reward,
+};
+pub use balok::{
+    BalrogBossInfoView, balrog_war_boss_info, balrog_war_get_reward, balrog_war_hud,
+    balrog_war_show_ranking, balrog_war_show_ui,
 };
 pub use captcha::{receive_bot_captcha_image, receive_bot_captcha_result};
 pub use char_info::{CharInfoState, delete_object, ex_char_info, ex_vote_system_info};

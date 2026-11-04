@@ -488,3 +488,11 @@ pub const EX_UNIQUE_GACHA_INVEN_ITEM_LIST: u16 = 0x264;
 pub const EX_UNIQUE_GACHA_INVEN_GET_ITEM: u16 = 0x265;
 /// `ExUniqueGachaHistory`.
 pub const EX_UNIQUE_GACHA_HISTORY: u16 = 0x266;
+/// `ExBalrogWarTeleport`.
+pub const EX_BALROGWAR_TELEPORT: u16 = 0x23C;
+/// `ExBalrogWarShowUI`.
+pub const EX_BALROGWAR_SHOW_UI: u16 = 0x23D;
+/// `ExBalrogWarShowRanking`.
+pub const EX_BALROGWAR_SHOW_RANKING: u16 = 0x23E;
+/// `ExBalrogWarGetReward`.
+pub const EX_BALROGWAR_GET_REWARD: u16 = 0x23F;

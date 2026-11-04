@@ -845,6 +845,20 @@ pub enum ScheduledTask {
     /// `UniqueGachaManager.storeGachaHistory`, every 5 minutes once the
     /// manager has started.
     GachaHistoryStore,
+    /// The Balok battle's daily `startEvent`.
+    BalokStart,
+    /// `inPreparation10`, 10 minutes into the preparation.
+    BalokPreparation10,
+    /// `inPreparationSoon`, a minute before the battle.
+    BalokPreparationSoon,
+    /// `startSpawnMobs`: the battle.
+    BalokSpawnMobs,
+    /// `_rewardTask`: the battle's 30-minute end, unless cancelled.
+    BalokFinish {
+        id: u64,
+    },
+    /// `topRankingRewardFinish`, 40 minutes after the end.
+    BalokRankingReward,
     /// `RankingPowerManager.cloneTask`'s 10-second round: the leader's
     /// clone buffs the players beside it.
     RankingPowerTick {

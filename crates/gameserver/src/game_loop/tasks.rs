@@ -626,6 +626,22 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::DailySave => {
                 daily_tasks::handle_save(world);
             }
+            ScheduledTask::BalokStart => crate::game_loop::npc::bosses::balok::handle_start(world),
+            ScheduledTask::BalokPreparation10 => {
+                crate::game_loop::npc::bosses::balok::handle_preparation_10(world)
+            }
+            ScheduledTask::BalokPreparationSoon => {
+                crate::game_loop::npc::bosses::balok::handle_preparation_soon(world)
+            }
+            ScheduledTask::BalokSpawnMobs => {
+                crate::game_loop::npc::bosses::balok::handle_spawn_mobs(world)
+            }
+            ScheduledTask::BalokFinish { id } => {
+                crate::game_loop::npc::bosses::balok::handle_finish(world, id)
+            }
+            ScheduledTask::BalokRankingReward => {
+                crate::game_loop::npc::bosses::balok::handle_ranking_reward(world)
+            }
             ScheduledTask::GachaHistoryStore => {
                 crate::game_loop::events::unique_gacha::store_history(world);
             }

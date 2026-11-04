@@ -641,3 +641,13 @@ pub const EX_UNIQUE_GACHA_INVEN_GET_ITEM: i16 = 0x330;
 pub const EX_UNIQUE_GACHA_INVEN_ADD_ITEM: i16 = 0x331;
 /// `UniqueGachaHistory`.
 pub const EX_UNIQUE_GACHA_HISTORY: i16 = 0x332;
+/// `BalrogWarShowUI`.
+pub const EX_BALROGWAR_SHOW_UI: i16 = 0x2F8;
+/// `BalrogWarShowRanking`.
+pub const EX_BALROGWAR_SHOW_RANKING: i16 = 0x2F9;
+/// `BalrogWarGetReward`.
+pub const EX_BALROGWAR_GET_REWARD: i16 = 0x2FA;
+/// `BalrogWarHud`.
+pub const EX_BALROGWAR_HUD: i16 = 0x2FB;
+/// `BalrogWarBossInfo`.
+pub const EX_BALROGWAR_BOSSINFO: i16 = 0x2FC;

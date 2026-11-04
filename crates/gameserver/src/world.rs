@@ -607,6 +607,8 @@ pub struct World {
     pub store_search_cache: crate::game_loop::commerce::store_review::StoreSearchCache,
     /// `MableGameData._playerStates`: each account's mable game.
     pub mable_states: HashMap<String, crate::game_loop::character::mable_game::MableState>,
+    /// The Balok battle's script and manager.
+    pub balok: crate::game_loop::npc::bosses::balok::BalokBattle,
     /// `UniqueGachaManager`.
     pub unique_gacha: crate::game_loop::events::unique_gacha::UniqueGacha,
     /// `RevengeHistoryManager.REVENGE_HISTORY`: each character's revenge
@@ -810,6 +812,7 @@ impl World {
             store_search_cache: Default::default(),
             mable_states: HashMap::new(),
             unique_gacha: Default::default(),
+            balok: Default::default(),
             revenge_history: HashMap::new(),
             hunt_pass_day_end: 0,
             duels: HashMap::new(),

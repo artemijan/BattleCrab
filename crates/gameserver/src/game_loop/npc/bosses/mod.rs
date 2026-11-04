@@ -9,6 +9,7 @@
 
 pub(crate) mod antharas;
 pub(crate) mod baium;
+pub(crate) mod balok;
 pub(crate) mod boss_respawn;
 pub(crate) mod boss_threat;
 pub(crate) mod combat;

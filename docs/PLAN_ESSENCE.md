@@ -3054,6 +3054,20 @@ order:
        restore reads the server's oldest 110 rolls; a roll on the top of its
        range costs the currency and sends nothing; a non-stackable withdrawal
        moves every instance.
+   - c. Done (E11.10c, 2026-11-04): the Balok battle,
+     `game_loop/npc/bosses/balok.rs` (the `ai/bosses/Balok` script and
+     `BattleWithBalokManager`).
+     - The four requests (0xD0:0x23C–0x23F) and five packets (0x2F8–0x2FC).
+       The teleport to the battlefield costs 50,000 adena.
+     - Every day at `BalokTime` (`GrandBoss.ini`, 20:30): 20 minutes of
+       announcements, then the `BalokBattleground` mobs and a 30-minute
+       battle. Points bring two waves of intermediate bosses, then Balok, or
+       Lord Balok. The end gives the reward claim to players at 1,000 points,
+       and 40 minutes later mails the top 30.
+     - Java quirks kept: listed at the top of the module. Examples: nothing
+       resets between days; the first online player under 1,000 points stops
+       the reward loop, so the ranking mail is never sent; Lord Balok is not
+       removed at the end.
 
 ### E12 — Quests and content (open-ended)
 - **Quests:** the remaining ~300 quests on the E9 `NewQuestData` engine.

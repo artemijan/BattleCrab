@@ -33,6 +33,11 @@ pub struct GrandBossConfig {
     pub core: RespawnWindow,
     pub orfen: RespawnWindow,
     pub queen_ant: RespawnWindow,
+    /// `BalokTime`'s hour and minute: the daily start of the Balok battle.
+    pub balok_hour: i32,
+    pub balok_minute: i32,
+    /// `BalokPointsPerMonster`.
+    pub balok_points_per_monster: i32,
     /// `DisableRaidBossHealFromPlayers` — a player's heal passes over raid
     /// bosses (`SkillCaster.callSkill`).
     pub disable_raidboss_heal_from_players: bool,
@@ -70,6 +75,9 @@ impl Default for GrandBossConfig {
                 interval_hours: 36,
                 random_hours: 17,
             },
+            balok_hour: 20,
+            balok_minute: 30,
+            balok_points_per_monster: 10,
             disable_raidboss_heal_from_players: false,
             disable_raidboss_buff_from_players: false,
         }
@@ -90,6 +98,18 @@ impl GrandBossConfig {
                 .get_int_opt(&format!("RandomOf{name}Spawn"))
                 .unwrap_or(def.random_hours),
         };
+        // `BalokTime`: "HH:MM". Java throws on a malformed value; here the
+        // half that does not parse keeps the default.
+        let balok_time = p.get_string("BalokTime", "20:30");
+        let mut balok = balok_time.trim().split(':');
+        let mut part = |def: i32| {
+            balok
+                .next()
+                .and_then(|v| v.trim().parse().ok())
+                .unwrap_or(def)
+        };
+        let balok_hour = part(d.balok_hour);
+        let balok_minute = part(d.balok_minute);
         Self {
             antharas: w("Antharas", d.antharas),
             antharas_wait_minutes: p.get_int("AntharasWaitTime", d.antharas_wait_minutes),
@@ -97,6 +117,10 @@ impl GrandBossConfig {
             core: w("Core", d.core),
             orfen: w("Orfen", d.orfen),
             queen_ant: w("QueenAnt", d.queen_ant),
+            balok_hour,
+            balok_minute,
+            balok_points_per_monster: p
+                .get_int("BalokPointsPerMonster", d.balok_points_per_monster),
             disable_raidboss_heal_from_players: p.get_bool(
                 "DisableRaidBossHealFromPlayers",
                 d.disable_raidboss_heal_from_players,

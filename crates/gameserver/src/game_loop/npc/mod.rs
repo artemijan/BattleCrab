@@ -928,6 +928,13 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
             quests::notify_kill(world, quest_killer, npc_oid, npc_id, is_summon);
             // The `*Purge` scripts' `onKill`, beside the other kill listeners.
             crate::game_loop::character::subjugation::on_kill(world, quest_killer, npc_id);
+            // The Balok script's `onKill`, for a player's kill.
+            if world
+                .objects
+                .has_component::<crate::model::Player>(&quest_killer)
+            {
+                crate::game_loop::npc::bosses::balok::on_kill(world, quest_killer, npc_id);
+            }
             // The daily missions listen on `Containers.Monsters()`, to the
             // event `doDie` raises only for a player's own kill.
             if world

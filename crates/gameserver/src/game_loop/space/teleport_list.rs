@@ -172,6 +172,49 @@ pub(crate) fn handle_request_teleport(world: &mut World, client_id: u32, body: &
     go(world, client_id, oid, location);
 }
 
+/// `ExBalrogWarTeleport`: to the Balok battlefield for 50,000 adena. The
+/// checks are Java's own list for it: no prison, store, karma or siege gate,
+/// and combat refuses whatever `TeleportWhilePlayerInCombat` says.
+pub(crate) fn handle_balrog_war_teleport(world: &mut World, client_id: u32) {
+    use crate::game_loop::npc::bosses::balok::{TELEPORT_COST, TELEPORT_LOCATION};
+    let Some(oid) = world.player_oid(client_id) else {
+        return;
+    };
+    if helpers::is_dead(world, oid) {
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::DEAD_CHARACTERS_CANNOT_USE_TELEPORTATION,
+        );
+        return;
+    }
+    if in_movie_or_fishing(world, oid) || in_special_place(world, oid) {
+        send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_TELEPORT_RIGHT_NOW);
+        return;
+    }
+    if in_combat(world, oid) || world.objects.has_component::<Casting>(&oid) {
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_CANNOT_TELEPORT_WHILE_IN_COMBAT,
+        );
+        return;
+    }
+    if crate::game_loop::skills::abnormal::cannot_escape(world, oid) {
+        send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_TELEPORT_RIGHT_NOW);
+        return;
+    }
+    if !inventory::destroy_item_by_item_id(world, client_id, oid, ADENA_ID, TELEPORT_COST, true) {
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::NOT_ENOUGH_MONEY_TO_USE_THE_FUNCTION,
+        );
+        return;
+    }
+    go(world, client_id, oid, TELEPORT_LOCATION);
+}
+
 /// The common tail: `abortCast(); stopMove(null); setTeleportLocation(loc);
 /// castTeleportSkill()`.
 fn go(world: &mut World, client_id: u32, oid: i32, location: (i32, i32, i32)) {
