@@ -1,9 +1,11 @@
 //! The passed events with their own managers: Golden Wheel, Balthus
-//! Festival and Black Coupon.
+//! Festival, Black Coupon and Cross Event.
 
 use super::*;
 use crate::game_loop::character::inventory;
-use crate::game_loop::events::{balthus, black_coupon, golden_wheel, long_time_event as lte};
+use crate::game_loop::events::{
+    balthus, black_coupon, cross_event, golden_wheel, long_time_event as lte,
+};
 use crate::scheduler::ScheduledTask;
 
 const ME: i32 = 6501;
@@ -455,4 +457,148 @@ fn login_loads_the_saved_records() {
     let weapons = &world.black_coupon.records[&ME][0];
     assert_eq!(weapons.len(), 1);
     assert_eq!(weapons[0].repair_item_id, 93291);
+}
+
+fn cross_in_period(world: &mut World) {
+    current_event(world, "CrossEvent");
+    cross_event::init(world, NOW);
+    cross_event::on_login(world, 1, ME);
+}
+
+fn var(world: &World, key: &str) -> Option<String> {
+    crate::game_loop::helpers::player_var(world, ME, key).map(str::to_string)
+}
+
+/// The board's table, the advanced rewards and the settings.
+#[test]
+fn cross_event_loads_its_board() {
+    let (mut world, _db_rx, mut rx) = setup();
+    cross_in_period(&mut world);
+    let ce = &world.cross_event;
+    assert_eq!((ce.regular.len(), ce.advanced.len()), (16, 14));
+    assert_eq!(
+        (ce.ticket_id, ce.daily_resets, ce.reset_cost, ce.display_id),
+        (72458, 3, 10_000_000, 1)
+    );
+    assert_eq!(ce.regular[5], (6, 94780, 2));
+    assert_eq!(ce.advanced[0].chance, 10_000);
+    let end = world
+        .long_time_events
+        .get("CrossEvent")
+        .unwrap()
+        .end
+        .unwrap();
+    assert_eq!(ce.end_time, ((end - NOW) / 1000) as i32);
+    // The login window.
+    let out = drain(&mut rx);
+    assert!(
+        out.iter()
+            .any(|p| is_ex(p, server_packets::opcodes::EX_CROSS_EVENT_DATA))
+    );
+    assert!(
+        out.iter()
+            .any(|p| is_ex(p, server_packets::opcodes::EX_CROSS_EVENT_INFO))
+    );
+}
+
+/// Out of period a coupon is taken for nothing.
+#[test]
+fn a_cross_coupon_buys_nothing_out_of_period() {
+    let (mut world, _db_rx, _rx) = setup();
+    cross_event::on_login(&mut world, 1, ME);
+    inventory::add_inventory_item(&mut world, ME, 72458, 2).unwrap();
+    cross_event::handle_normal_reward(&mut world, 1);
+    assert_eq!(inventory::count_of(&world, ME, 72458), 1);
+    assert!(world.cross_boards[&ME].cells.is_empty());
+}
+
+/// A coupon opens a closed cell and pays it; an open one is rolled again.
+#[test]
+fn a_cross_coupon_opens_a_closed_cell() {
+    let (mut world, _db_rx, mut rx) = setup();
+    cross_in_period(&mut world);
+    inventory::add_inventory_item(&mut world, ME, 72458, 2).unwrap();
+    world.force_rolls([5]);
+    drain(&mut rx);
+    cross_event::handle_normal_reward(&mut world, 1);
+    let reward = find_ex_opcode(
+        &mut rx,
+        server_packets::opcodes::EX_CROSS_EVENT_NORMAL_REWARD,
+    )
+    .unwrap();
+    assert_eq!(
+        (i32_at(&reward, 4), i32_at(&reward, 8), i32_at(&reward, 12)),
+        (1, 1, 2)
+    );
+    assert_eq!(inventory::count_of(&world, ME, 94780), 2);
+    world.force_rolls([5, 6]);
+    cross_event::handle_normal_reward(&mut world, 1);
+    assert_eq!(world.cross_boards[&ME].cells, vec![5, 6]);
+    assert_eq!(var(&world, cross_event::CELLS_VAR).as_deref(), Some("5,6"));
+    assert_eq!(inventory::count_of(&world, ME, 72458), 0);
+}
+
+/// A full column earns an advanced reward, kept for the account; the rare
+/// request pays whether one is owed or not.
+#[test]
+fn a_full_line_earns_an_advanced_reward() {
+    let (mut world, _db_rx, _rx) = setup();
+    crate::game_loop::helpers::set_player_var(&mut world, ME, cross_event::CELLS_VAR, "0,4,8");
+    cross_in_period(&mut world);
+    assert_eq!(world.cross_boards[&ME].cells, vec![0, 4, 8]);
+    inventory::add_inventory_item(&mut world, ME, 72458, 1).unwrap();
+    world.force_rolls([12]);
+    cross_event::handle_normal_reward(&mut world, 1);
+    assert_eq!(world.cross_boards[&ME].advanced, 1);
+    assert_eq!(var(&world, cross_event::REWARDS_VAR).as_deref(), Some("1"));
+    assert_eq!(var(&world, cross_event::ADVANCED_VAR).as_deref(), Some("1"));
+
+    // Every reward hits, the first is picked.
+    world.force_rolls([0; 15]);
+    cross_event::handle_rare_reward(&mut world, 1);
+    assert_eq!(inventory::count_of(&world, ME, 94780), 50);
+    world.force_rolls([0; 15]);
+    cross_event::handle_rare_reward(&mut world, 1);
+    assert_eq!(inventory::count_of(&world, ME, 94780), 100);
+    assert_eq!(world.cross_boards[&ME].advanced, -1);
+}
+
+/// A reset clears the board even when the fee cannot be paid; the daily
+/// reset gives the resets back.
+#[test]
+fn a_cross_reset_clears_the_board() {
+    let (mut world, mut db_rx, _rx) = setup();
+    crate::game_loop::helpers::set_player_var(&mut world, ME, cross_event::CELLS_VAR, "1,2");
+    cross_in_period(&mut world);
+    let adena = inventory::adena(&world, ME);
+    if adena > 0 {
+        inventory::destroy_item_by_item_id(&mut world, 1, ME, 57, adena, false);
+    }
+    inventory::add_inventory_item(&mut world, ME, 57, 100).unwrap();
+    cross_event::handle_reset(&mut world, 1);
+    assert!(world.cross_boards[&ME].cells.is_empty());
+    assert_eq!(inventory::adena(&world, ME), 100, "nothing taken");
+    assert_eq!(
+        var(&world, cross_event::DAILY_RESET_VAR).as_deref(),
+        Some("2")
+    );
+    assert_eq!(var(&world, cross_event::CELLS_VAR), None);
+
+    inventory::add_inventory_item(&mut world, ME, 57, 10_000_000).unwrap();
+    cross_event::handle_reset(&mut world, 1);
+    assert_eq!(inventory::adena(&world, ME), 100);
+    cross_event::handle_reset(&mut world, 1);
+    cross_event::handle_reset(&mut world, 1);
+    assert_eq!(
+        var(&world, cross_event::DAILY_RESET_VAR).as_deref(),
+        Some("0")
+    );
+
+    drain_db(&mut db_rx);
+    cross_event::on_daily_reset(&mut world);
+    assert_eq!(var(&world, cross_event::DAILY_RESET_VAR), None);
+    assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
+        c,
+        db::DbCommand::DeleteCharVarForAll { var } if var == cross_event::DAILY_RESET_VAR
+    )));
 }

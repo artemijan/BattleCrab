@@ -504,6 +504,16 @@ pub const EX_START_LUCKY_GAME: u16 = 0xF3;
 pub const EX_BETTING_LUCKY_GAME: u16 = 0xF4;
 /// `RequestEventBalthusToken`.
 pub const EX_REQUEST_BALTHUS_TOKEN: u16 = 0x11D;
+/// `RequestCrossEventData`: Java reads a byte and does nothing.
+pub const EX_CROSS_EVENT_DATA: u16 = 0x29D;
+/// `RequestCrossEventInfo`.
+pub const EX_CROSS_EVENT_INFO: u16 = 0x29E;
+/// `RequestCrossEventNormalReward`.
+pub const EX_CROSS_EVENT_NORMAL_REWARD: u16 = 0x29F;
+/// `RequestCrossEventRareReward`.
+pub const EX_CROSS_EVENT_RARE_REWARD: u16 = 0x2A0;
+/// `RequestCrossEventReset`.
+pub const EX_CROSS_EVENT_RESET: u16 = 0x2A1;
 /// `RequestItemRestoreList`.
 pub const EX_ITEM_RESTORE_LIST: u16 = 0x1FA;
 /// `RequestItemRestore`.

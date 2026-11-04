@@ -623,6 +623,10 @@ pub struct World {
     pub lucky_game_plays: i32,
     /// `PaybackManager`, fed by `GoldenWheel`.
     pub golden_wheel: crate::game_loop::events::golden_wheel::GoldenWheel,
+    /// `CrossEventManager`.
+    pub cross_event: crate::game_loop::events::cross_event::CrossEvent,
+    /// Each character's Cross Event board, while in game.
+    pub cross_boards: std::collections::HashMap<i32, crate::game_loop::events::cross_event::Board>,
     /// `BlackCouponManager`.
     pub black_coupon: crate::game_loop::events::black_coupon::BlackCoupon,
     /// `BalthusEventManager`.
@@ -838,6 +842,8 @@ impl World {
             golden_wheel: Default::default(),
             balthus: Default::default(),
             black_coupon: Default::default(),
+            cross_event: Default::default(),
+            cross_boards: Default::default(),
             letter_collector: Default::default(),
             balok: Default::default(),
             revenge_history: HashMap::new(),

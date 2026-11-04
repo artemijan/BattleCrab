@@ -3179,7 +3179,15 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
          login and flush at logout.
        - The coupon's item handler opens the window (`ExItemRestoreOpen`).
        - Multi-enchant is not ported, so its record call is not either.
-     - e3. Cross Event.
+     - e3. Done (E12.3e3, 2026-11-04): Cross Event (`events/cross_event.rs`).
+       - The 4x4 coupon board: cells, line rewards, the rare reward, resets
+         and the daily reset of the reset count. All five
+         `RequestCrossEvent*` packets and their replies are ported.
+       - The board is restored at login and kept in the player's variables
+         whatever the dates, as Java does.
+       - Java's rare-reward request pays without checking a reward is owed,
+         and a reset goes through without the adena. Both are kept and
+         documented; both only pay in period.
      - e4. Secret Shop.
 4. The `ai` scripts: areas, others, bosses.
 5. The instances.

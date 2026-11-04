@@ -659,6 +659,16 @@ pub const EX_START_LUCKY_GAME: i16 = 0x163;
 pub const EX_BETTING_LUCKY_GAME_RESULT: i16 = 0x164;
 /// `ExBalthusEvent`.
 pub const EX_BALTHUS_EVENT: i16 = 0x1A6;
+/// `ExCrossEventData`.
+pub const EX_CROSS_EVENT_DATA: i16 = 0x379;
+/// `ExCrossEventInfo`.
+pub const EX_CROSS_EVENT_INFO: i16 = 0x37A;
+/// `ExCrossEventNormalReward`.
+pub const EX_CROSS_EVENT_NORMAL_REWARD: i16 = 0x37B;
+/// `ExCrossEventRareReward`.
+pub const EX_CROSS_EVENT_RARE_REWARD: i16 = 0x37C;
+/// `ExCrossEventReset`.
+pub const EX_CROSS_EVENT_RESET: i16 = 0x37D;
 /// `ItemRestoreList`.
 pub const EX_ITEM_RESTORE_LIST: i16 = 0x2B6;
 /// `ItemRestoreResult`.

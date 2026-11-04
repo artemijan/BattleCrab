@@ -25,6 +25,7 @@ mod collection;
 mod combat;
 mod command_channel;
 mod community_board;
+mod cross_event;
 mod daily_mission;
 mod damage_meter;
 mod door;
@@ -149,6 +150,10 @@ pub use command_channel::{
     ex_mpcc_show_party_member_info, ex_multi_party_command_channel_info, ex_open_mpcc,
 };
 pub use community_board::{radar_control, show_board, show_board_hide};
+pub use cross_event::{
+    CrossEventInfo, ex_cross_event_data, ex_cross_event_info, ex_cross_event_normal_reward,
+    ex_cross_event_rare_reward, ex_cross_event_reset,
+};
 pub use daily_mission::{
     MissionLevelInfo, MissionRow, ex_connected_time_and_gettable_reward,
     ex_mission_level_reward_list, ex_one_day_receive_reward_list,

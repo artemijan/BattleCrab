@@ -865,3 +865,34 @@ impl QuestScript for BlackCoupon {
         crate::game_loop::events::black_coupon::on_login(ctx.world, ctx.player);
     }
 }
+
+/// `events/CrossEvent`: the board's restore and, in period, its window at
+/// login. The manager is `game_loop/events/cross_event.rs`.
+pub struct CrossEvent;
+
+impl QuestScript for CrossEvent {
+    fn id(&self) -> i32 {
+        -1
+    }
+    fn name(&self) -> &'static str {
+        "CrossEvent"
+    }
+    fn html_dir(&self) -> &'static str {
+        "events/CrossEvent"
+    }
+    fn start_npcs(&self) -> &[i32] {
+        &[]
+    }
+    fn talk_npcs(&self) -> &[i32] {
+        &[]
+    }
+    fn handles_global_events(&self) -> bool {
+        true
+    }
+    fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
+        None
+    }
+    fn on_login(&self, ctx: &mut QuestCtx) {
+        crate::game_loop::events::cross_event::on_login(ctx.world, ctx.client_id, ctx.player);
+    }
+}
