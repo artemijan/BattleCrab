@@ -147,6 +147,7 @@ fn respawnall_shows_the_new_npcs_to_a_player_standing_there() {
             file: "test/respawnall.xml".to_string(),
             name: Some("test-respawnall".to_string()),
             ai: None,
+            spawn_by_default: true,
             parameters: Default::default(),
             territories: Vec::new(),
             banned_territories: Vec::new(),

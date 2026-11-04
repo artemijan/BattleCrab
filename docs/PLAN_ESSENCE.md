@@ -3211,8 +3211,22 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        teleport shows only in a peace zone, and `Karim`, who appears daily
        from 18:50 to 19:20 (UTC).
      - `Tarba` (`scripts/tarba.rs`): a free Orc Barracks teleport once a day.
-   - Still to do in areas: `SevenSignsDungeons`, `BeeHive` (with `Beoro`),
-     `DragonValleySaturdaySpawn`, `Fellow`, `AztacanArea`,
+   - a2. Done (E12.4a2, 2026-11-04): Bee Hive and Dragon Valley, and the
+     boot pass's template switch.
+     - The boot pass now skips a `<spawn spawnByDefault="false">` template
+       whole, as `SpawnData.init` does; only the group flag was read before,
+       so all 29 such templates stood at boot. Their owners are `ai` scripts
+       still to port (Seven Signs dungeons, Chaotic Bosses, Lands of Shadow,
+       Fairy Invaded Lands, Frost Lord Castle, Aztacan), Balok, Keber and the
+       Orc Fortress siege; until a script lands its areas stay empty, as in
+       Java without it.
+     - `BeeHive` (`scripts/bee_hive.rs`): the Tag and Rusty calls, the pet
+       buffs and the Tag rewards.
+     - `DragonValleySaturdaySpawn` and `Fellow` (`scripts/dragon_valley.rs`).
+       Java switches the valley once, at boot: its re-run returns while the
+       scheduling flag is still set. Kept and documented. Fellow has no
+       spawn on this dist.
+   - Still to do in areas: `SevenSignsDungeons`, `Beoro`, `AztacanArea`,
      `FairyInvadedLands`, `FrostLordAvailability`, `FrostLordCastleZone`,
      `EnergyOfInsolence`, the four Dwelling of Spirits residences,
      `IvoryTowerTeleportZones`, `Satina`, `Ryuminir`, `CitadelTeleport`,

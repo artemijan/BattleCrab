@@ -155,3 +155,98 @@ fn karim_appears_and_leaves_on_his_beats() {
     advance_world(&mut world, 20);
     assert!(world.npcs_with_id(25913).is_empty());
 }
+
+fn template_npcs(world: &World, name: &str) -> usize {
+    let idx: Vec<usize> = world
+        .data
+        .spawn_data
+        .spawns
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| t.name.as_deref() == Some(name))
+        .map(|(i, _)| i)
+        .collect();
+    world
+        .npcs_by_id
+        .values()
+        .flatten()
+        .filter_map(|oid| world.objects.get_component::<crate::model::npc::Npc>(oid))
+        .filter(|npc| idx.contains(&npc.spawn_ref.0))
+        .count()
+}
+
+/// Dragon Valley's halves are both off by default; the load places the
+/// dragons on a Saturday (2026-11-07) and the usual monsters on a Wednesday.
+#[test]
+fn dragon_valley_holds_dragons_only_when_loaded_on_saturday() {
+    const ANTHARAS: &str = "Dragon Valley Antharas";
+    const NO_ANTHARAS: &str = "Dragon Valley No Antharas";
+    let (mut world, _rx) = setup();
+    let off = |world: &World, name: &str| {
+        world
+            .data
+            .spawn_data
+            .spawns
+            .iter()
+            .any(|t| t.name.as_deref() == Some(name) && !t.spawn_by_default)
+    };
+    assert!(off(&world, ANTHARAS) && off(&world, NO_ANTHARAS));
+
+    world.forced_now_millis = Some(20_764 * 86_400_000 + 3_600_000);
+    quests::dispatch::notify_load(&mut world);
+    assert!(template_npcs(&world, ANTHARAS) > 0);
+    assert_eq!(template_npcs(&world, NO_ANTHARAS), 0);
+
+    let (mut world, _rx) = setup();
+    world.forced_now_millis = Some(20_761 * 86_400_000);
+    quests::dispatch::notify_load(&mut world);
+    assert_eq!(template_npcs(&world, ANTHARAS), 0);
+    assert!(template_npcs(&world, NO_ANTHARAS) > 0);
+}
+
+/// Fellow sends a channel of 27 to 300 to Antharas' heart, asked by its
+/// leader; anyone else gets the refusal.
+#[test]
+fn fellow_refuses_a_player_outside_a_channel() {
+    let (mut world, mut rx) = setup();
+    let fellow = spawn(&mut world, 31713);
+    drain(&mut rx);
+    quests::dispatch::process_quest_event(&mut world, 1, ME, fellow, "Fellow", "teleToAntharas");
+    let html = drain(&mut rx)
+        .iter()
+        .find_map(|p| decode_npc_html(p))
+        .unwrap();
+    assert!(!html.is_empty());
+    let pos = world.objects.get_component::<Position>(&ME).unwrap();
+    assert_eq!((pos.x, pos.y), (GIRAN.0, GIRAN.1));
+}
+
+/// Bee Hive: a pet-less kill may call a Rusty on the killer, once while it
+/// is in sight.
+#[test]
+fn a_bee_hive_kill_can_call_a_rusty_once() {
+    let (mut world, _rx) = setup();
+    let bee = spawn(&mut world, 22293);
+    world.force_roll(1);
+    quests::notify_kill(&mut world, ME, bee, 22293, false);
+    let rusty = world.npcs_with_id(22303).to_vec();
+    assert_eq!(rusty.len(), 1);
+    let value = world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&rusty[0])
+        .unwrap()
+        .script_value;
+    assert_eq!(value, ME);
+
+    let bee = spawn(&mut world, 22293);
+    world.force_roll(1);
+    quests::notify_kill(&mut world, ME, bee, 22293, false);
+    assert_eq!(world.npcs_with_id(22303).len(), 1, "one is already out");
+
+    // A roll of 0 is `getRandomBoolean() == false`: nothing comes.
+    let (mut world, _rx) = setup();
+    let bee = spawn(&mut world, 22293);
+    world.force_roll(0);
+    quests::notify_kill(&mut world, ME, bee, 22293, false);
+    assert!(world.npcs_with_id(22303).is_empty());
+}

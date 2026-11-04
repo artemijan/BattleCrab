@@ -446,6 +446,7 @@ fn gm_npc_info_names_the_spawn_file() {
         file: "Other/Filler.xml".to_string(),
         name: None,
         ai: None,
+        spawn_by_default: true,
         parameters: Default::default(),
         territories: Vec::new(),
         banned_territories: Vec::new(),
@@ -456,6 +457,7 @@ fn gm_npc_info_names_the_spawn_file() {
         file: "Giran/Giran.xml".to_string(),
         name: Some("Giran".to_string()),
         ai: None,
+        spawn_by_default: true,
         parameters: Default::default(),
         territories: Vec::new(),
         banned_territories: Vec::new(),
@@ -1131,6 +1133,7 @@ fn spawn_line_template(
         file: "test/lines.xml".to_string(),
         name: None,
         ai: None,
+        spawn_by_default: true,
         parameters: Default::default(),
         territories: Vec::new(),
         banned_territories: Vec::new(),
@@ -1213,4 +1216,28 @@ fn a_territory_spawn_avoids_its_banned_territory() {
         let pos = world.objects.get_component::<Position>(&oid).unwrap();
         assert!(pos.x > 500, "spawned inside the banned half at x={}", pos.x);
     }
+}
+
+/// `SpawnData.init` places only `spawnByDefault` templates: a `<spawn
+/// spawnByDefault="false">` stays empty at boot whatever its groups say.
+#[test]
+fn boot_skips_a_template_that_is_off_by_default() {
+    let (mut world, ..) = admin_world();
+    world.data.spawn_data.spawns.clear();
+    for id in [90311, 90312] {
+        register_npc_kind(&mut world, id, "Folk");
+        let mut def = spawn_line(id);
+        def.loc = Some(crate::data::spawn_data::FixedLoc {
+            x: 100,
+            y: 0,
+            z: 0,
+            heading: 0,
+        });
+        let mut template = spawn_line_template(def);
+        template.spawn_by_default = id == 90311;
+        world.data.spawn_data.spawns.push(template);
+    }
+    game_loop::npc::spawn_all(&mut world);
+    assert_eq!(world.npcs_with_id(90311).len(), 1);
+    assert!(world.npcs_with_id(90312).is_empty());
 }

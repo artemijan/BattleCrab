@@ -278,6 +278,16 @@ impl<'w> QuestCtx<'w> {
         crate::game_loop::party::command_channel::party_id_of(self.world, self.player).is_some()
     }
 
+    /// `player.getCommandChannel()`: its leader and every member, `None`
+    /// outside a channel.
+    pub fn command_channel(&self) -> Option<(i32, Vec<i32>)> {
+        use crate::game_loop::party::command_channel as cc;
+        let party = cc::party_id_of(self.world, self.player)?;
+        let id = cc::cc_id_of_party(self.world, party)?;
+        let leader = self.world.command_channels.get(&id)?.leader;
+        Some((leader, cc::cc_members(self.world, id)))
+    }
+
     /// `AttackStanceTaskManager.hasAttackStanceTask(player)`.
     pub fn has_attack_stance(&self) -> bool {
         crate::game_loop::combat::has_attack_stance(self.world, self.player)

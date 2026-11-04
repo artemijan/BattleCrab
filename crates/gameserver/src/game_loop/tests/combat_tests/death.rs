@@ -383,6 +383,7 @@ fn dead_monster_decays_and_respawns() {
         spawns: vec![crate::data::spawn_data::SpawnTemplate {
             file: "test/combat.xml".to_string(),
             ai: None,
+            spawn_by_default: true,
             parameters: Default::default(),
             name: None,
             territories: vec![],

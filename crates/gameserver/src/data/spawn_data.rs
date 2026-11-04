@@ -28,6 +28,10 @@ pub struct SpawnTemplate {
     /// (`DayNightSpawns`, `NoRandomActivity`, `ClassMaster`). Java resolves it
     /// through `SpawnData`'s script map; here the consumers match on the name.
     pub ai: Option<String>,
+    /// `spawnByDefault` on `<spawn>` (Java `SpawnTemplate.isSpawningByDefault`,
+    /// default true): a `false` template is left out of the boot pass whole,
+    /// whatever its groups say; its script places it by name.
+    pub spawn_by_default: bool,
     /// `<parameters><param name value/>` on the template (Java
     /// `SpawnTemplate.getParameters()`) — only `NoRandomActivity`'s
     /// `disableRandomWalk` / `disableRandomAnimation` are used on this dist.
@@ -373,6 +377,9 @@ fn parse_file(path: &std::path::Path, rel_path: &str, out: &mut Vec<SpawnTemplat
                     name: attr_str(&e, "name"),
                     file: rel_path.to_string(),
                     ai: attr_str(&e, "ai"),
+                    spawn_by_default: attr_str(&e, "spawnByDefault")
+                        .map(|v| v != "false")
+                        .unwrap_or(true),
                     parameters: std::collections::HashMap::new(),
                     territories: Vec::new(),
                     banned_territories: Vec::new(),

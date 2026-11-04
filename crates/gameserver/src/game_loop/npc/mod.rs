@@ -235,6 +235,13 @@ pub fn spawn_all(world: &mut World) -> usize {
     // The data bundle can't be borrowed while `world.objects` is mutated, and the
     // spawn definitions are read-only — walk indices instead of iterators.
     for spawn_idx in 0..world.data.spawn_data.spawns.len() {
+        // Java `SpawnData.init`: only `template.isSpawningByDefault()`
+        // templates are placed. The 29 others (Dragon Valley's two halves,
+        // the Seal of Shillien and catacomb monsters, …) wait for their
+        // scripts, which place them by name.
+        if !world.data.spawn_data.spawns[spawn_idx].spawn_by_default {
+            continue;
+        }
         for group_idx in 0..world.data.spawn_data.spawns[spawn_idx].groups.len() {
             // Java `SpawnTemplate.spawnAll` = `spawn(SpawnGroup::
             // isSpawningByDefault)`: a `spawnByDefault="false"` group waits for

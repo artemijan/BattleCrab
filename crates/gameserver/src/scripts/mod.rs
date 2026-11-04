@@ -27,6 +27,7 @@ mod area_ambushes;
 pub mod attribute_master;
 pub mod baby_pets;
 pub mod baium;
+mod bee_hive;
 pub mod castle_chamberlain;
 mod castle_services;
 mod cave_maiden;
@@ -36,6 +37,7 @@ pub mod clan_hall_manager;
 pub mod clan_master;
 pub mod dark_elf_change1;
 mod den_of_evil;
+mod dragon_valley;
 pub mod dwarf_change1;
 pub mod dwarf_change2;
 pub mod elf_human_change1;
@@ -243,6 +245,10 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(antharas_lair::Tarr),
         Arc::new(antharas_lair::Karim),
         Arc::new(tarba::Tarba),
+        // E12.4a2: Bee Hive and Dragon Valley.
+        Arc::new(bee_hive::BeeHive),
+        Arc::new(dragon_valley::DragonValleySaturdaySpawn),
+        Arc::new(dragon_valley::Fellow),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

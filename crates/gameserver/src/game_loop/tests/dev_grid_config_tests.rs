@@ -129,6 +129,7 @@ fn no_spawns_places_nothing() {
                 file: "test/dev.xml".to_string(),
                 name: None,
                 ai: None,
+                spawn_by_default: true,
                 parameters: Default::default(),
                 territories: vec![],
                 banned_territories: Vec::new(),

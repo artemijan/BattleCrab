@@ -28,6 +28,7 @@ fn boss_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
         .push(crate::data::spawn_data::SpawnTemplate {
             file: "test/boss.xml".to_string(),
             ai: None,
+            spawn_by_default: true,
             parameters: Default::default(),
             groups: vec![crate::data::spawn_data::SpawnGroup {
                 name: None,
