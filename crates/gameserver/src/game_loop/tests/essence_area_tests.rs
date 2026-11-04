@@ -635,3 +635,65 @@ fn the_500th_fairy_kill_calls_the_guardians_in_their_hour() {
     assert_eq!(world.npcs_with_id(22802).len(), 0);
     assert!(!world.fairy_invaded_lands.lycaria_spawned);
 }
+
+fn ground_count(world: &mut World, item_id: i32) -> usize {
+    let mut n = 0;
+    world
+        .objects
+        .for_each_mut::<&crate::model::components::commerce::GroundItem>(|g| {
+            if g.item_id == item_id {
+                n += 1;
+            }
+        });
+    n
+}
+
+/// Gray Keltir (21981, level 1) is on the rock list: a roll of 4 or less
+/// drops one, but only for a killer at most 9 levels above it.
+#[test]
+fn a_gray_keltir_can_drop_an_unidentified_rock() {
+    let (mut world, _rx) = setup();
+    set_level(&mut world, 10);
+    let keltir = spawn(&mut world, 21981);
+    world.force_roll(5);
+    quests::notify_kill(&mut world, ME, keltir, 21981, false);
+    assert_eq!(ground_count(&mut world, 49766), 0);
+    world.force_roll(4);
+    quests::notify_kill(&mut world, ME, keltir, 21981, false);
+    assert_eq!(ground_count(&mut world, 49766), 1);
+
+    set_level(&mut world, 11);
+    world.force_roll(0);
+    quests::notify_kill(&mut world, ME, keltir, 21981, false);
+    assert_eq!(ground_count(&mut world, 49766), 1, "too high");
+}
+
+/// Elmoreden Lady comes in invulnerable and turns mortal when her last
+/// escort dies. Her template's `Privates` is empty on this dist, so the
+/// escort is attached by hand.
+#[test]
+fn elmoreden_turns_mortal_with_her_escort_gone() {
+    let (mut world, _rx) = setup();
+    let lady = spawn(&mut world, 20977);
+    let invul = |world: &World| {
+        world
+            .objects
+            .get_component::<crate::model::components::player::AdminFlags>(&lady)
+            .is_some_and(|f| f.invul)
+    };
+    assert!(invul(&world));
+    assert!(game_loop::npc::minions::add_minion(&mut world, lady, 20978));
+    assert!(game_loop::npc::minions::add_minion(&mut world, lady, 20979));
+    let pack = game_loop::npc::minions::live_pack(&world, lady);
+    assert!(!pack.is_empty(), "she has an escort");
+    for (i, &minion) in pack.iter().enumerate() {
+        world
+            .objects
+            .get_component_mut::<crate::model::components::stats::Vitals>(&minion)
+            .unwrap()
+            .dead = true;
+        let npc_id = game_loop::npc::npc_id_of(&world, minion).unwrap();
+        quests::notify_kill(&mut world, ME, minion, npc_id, false);
+        assert_eq!(invul(&world), i + 1 < pack.len());
+    }
+}

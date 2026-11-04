@@ -44,11 +44,13 @@ pub mod dwarf_change2;
 pub mod elf_human_change1;
 pub mod elf_human_change2;
 mod elroki_teleporters;
+mod energy_of_insolence;
 mod evas_avatar;
 pub(crate) mod fairy_invaded_lands;
 pub mod feedable_beasts;
 pub mod first_class_transfer_talk;
 mod forge_of_the_gods;
+mod frost_lord_availability;
 mod frozen_labyrinth;
 pub(crate) mod giran_zone_effect;
 mod hellbound_npcs;
@@ -270,6 +272,9 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(hellbound_raids::Satina),
         Arc::new(hellbound_raids::Ryuminir),
         Arc::new(fairy_invaded_lands::FairyInvadedLands),
+        // E12.4b3: Tower of Insolence drops, Frost Lord days.
+        Arc::new(energy_of_insolence::EnergyOfInsolence),
+        Arc::new(frost_lord_availability::FrostLordAvailability),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

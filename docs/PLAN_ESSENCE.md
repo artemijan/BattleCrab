@@ -3275,10 +3275,20 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        `npc/spawn_scripts.rs` (Dragon Valley had the first).
      - The Eva's Avatar test forces every roll in its blessing step: the
        casts can roll before the leaf does, and it failed under load.
+   - b3. Done (E12.4b3, 2026-11-04): Tower of Insolence, Frost Lord days.
+     - `EnergyOfInsolence` (`scripts/energy_of_insolence.rs`). Only 21981
+       of its monsters is spawned on this dist, and in Essence that id is
+       Gray Keltir (level 1, 85 spawns): it drops Unidentified Rock at 5%
+       for killers up to level 10. Elmoreden and Amon have no spawns, and
+       Elmoreden's `Privates` is empty, so a GM-spawned one stays
+       invulnerable. Not kept: Java's one static task per guardian id.
+     - `FrostLordAvailability` (`scripts/frost_lord_availability.rs`) sets
+       `AvailableFrostLord`, which the timed hunting zone list reads. Java
+       quirk kept: a moment already past at boot slips one day, not seven,
+       for as long as the server runs.
    - Still to do in areas: `SevenSignsDungeons`, `AztacanArea`,
-     `FrostLordAvailability`, `FrostLordCastleZone`, `EnergyOfInsolence`,
-     the four Dwelling of Spirits residences, `GardenOfAuthority`,
-     `LandsOfShadow`.
+     `FrostLordCastleZone`, the four Dwelling of Spirits residences,
+     `GardenOfAuthority`, `LandsOfShadow`.
 5. The instances.
 6. The custom scripts.
 
