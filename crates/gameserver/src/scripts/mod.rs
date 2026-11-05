@@ -126,6 +126,7 @@ pub mod town_gatekeepers;
 pub mod training_zone;
 pub mod tvt;
 pub(crate) mod underground_labyrinth;
+pub mod valakas_temple;
 pub mod vulcan;
 pub mod water_temple;
 pub mod wyvern_manager;
@@ -355,6 +356,12 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(clan_dungeon::ClanDungeon),
         // E12.4e5:
         Arc::new(dwelling_of_spirits::DwellingOfSpirits),
+        // E12.4e6:
+        Arc::new(valakas_temple::ValakasTemple),
+        Arc::new(valakas_temple::DummyIfrit),
+        Arc::new(valakas_temple::TombStone),
+        Arc::new(valakas_temple::ValakasHermit),
+        Arc::new(valakas_temple::ValakasTempleTeleport),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

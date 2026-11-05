@@ -23,6 +23,11 @@ pub struct TemplateSpawn {
     pub heading: i32,
     /// `respawnTime`, in seconds (0 = no respawn).
     pub respawn_secs: i32,
+    /// `count`: how many NPCs the line spawns, each its own spawn.
+    pub count: i32,
+    /// Whether the line has its own `x`/`y`/`z`; without them it spawns at
+    /// a random point of the group's territories.
+    pub located: bool,
 }
 
 /// A named spawn group (`<group>`); `spawn_by_default` groups populate on
@@ -32,6 +37,8 @@ pub struct SpawnGroup {
     pub name: String,
     pub spawn_by_default: bool,
     pub npcs: Vec<TemplateSpawn>,
+    /// The group's `<territories>`, where its unlocated lines spawn.
+    pub territories: Vec<crate::data::spawn_data::Territory>,
 }
 
 /// Where a party is sent on leaving (`<exit>`).
@@ -274,6 +281,7 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
     let mut in_enter = false;
     let mut in_exit = false;
     let mut in_condition = false;
+    let mut territory = None;
 
     for event in xml::events(content) {
         match event {
@@ -296,6 +304,7 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
                         in_enter: &mut in_enter,
                         in_exit: &mut in_exit,
                         in_condition: &mut in_condition,
+                        territory: &mut territory,
                     },
                 );
             }
@@ -303,6 +312,7 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
                 "condition" => in_condition = false,
                 "enter" => in_enter = false,
                 "exit" => in_exit = false,
+                "territory" => finish_territory(&mut territory, &mut group),
                 "group" => {
                     if let Some(g) = group.take() {
                         groups.push(g);
@@ -346,6 +356,7 @@ struct Parsed<'a> {
     in_enter: &'a mut bool,
     in_exit: &'a mut bool,
     in_condition: &'a mut bool,
+    territory: &'a mut Option<PendingTerritory>,
 }
 
 fn handle_open(e: &BytesStart, p: &mut Parsed) {
@@ -459,6 +470,7 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
                 // Java defaults `spawnByDefault` to true.
                 spawn_by_default: attr_str(e, "spawnByDefault").as_deref() != Some("false"),
                 npcs: Vec::new(),
+                territories: Vec::new(),
             });
         }
         "npc" => {
@@ -472,10 +484,57 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
                     respawn_secs: attr_str(e, "respawnTime")
                         .and_then(|v| crate::data::spawn_data::parse_duration_secs(&v))
                         .unwrap_or(0),
+                    count: attr_i32(e, "count").unwrap_or(1),
+                    located: attr_i32(e, "x").is_some(),
                 });
             }
         }
+        "territory" => {
+            *p.territory = Some(PendingTerritory {
+                shape: attr_str(e, "shape").unwrap_or_else(|| "NPoly".to_string()),
+                min_z: attr_i32(e, "minZ").unwrap_or(0),
+                max_z: attr_i32(e, "maxZ").unwrap_or(0),
+                rad: attr_i32(e, "rad"),
+                xs: Vec::new(),
+                ys: Vec::new(),
+            });
+        }
+        "node" => {
+            if let (Some(t), Some(x), Some(y)) =
+                (p.territory.as_mut(), attr_i32(e, "x"), attr_i32(e, "y"))
+            {
+                t.xs.push(x);
+                t.ys.push(y);
+            }
+        }
         _ => {}
+    }
+}
+
+/// A `<territory>` whose `<node>`s are still being read.
+struct PendingTerritory {
+    shape: String,
+    min_z: i32,
+    max_z: i32,
+    rad: Option<i32>,
+    xs: Vec<i32>,
+    ys: Vec<i32>,
+}
+
+/// `</territory>`: the shape into the open group, dropped when degenerate.
+fn finish_territory(pending: &mut Option<PendingTerritory>, group: &mut Option<SpawnGroup>) {
+    let Some(t) = pending.take() else {
+        return;
+    };
+    let Some(form) = crate::data::spawn_data::build_zone_form(&t.shape, t.xs, t.ys, t.rad) else {
+        return;
+    };
+    if let Some(g) = group.as_mut() {
+        g.territories.push(crate::data::spawn_data::Territory {
+            form,
+            min_z: t.min_z,
+            max_z: t.max_z,
+        });
     }
 }
 

@@ -266,6 +266,11 @@ pub trait QuestScript: Send + Sync {
     fn on_login(&self, ctx: &mut QuestCtx) {
         let _ = ctx;
     }
+    /// `ON_CREATURE_TELEPORTED` for players (a `GLOBAL_PLAYERS` listener):
+    /// the player has arrived where a teleport sent them.
+    fn on_player_teleported(&self, ctx: &mut QuestCtx) {
+        let _ = ctx;
+    }
     /// `ON_PLAYER_PRESS_TUTORIAL_MARK` — the player clicked a shown tutorial
     /// question mark. The mark-id namespace is global across scripts.
     fn on_tutorial_mark(&self, ctx: &mut QuestCtx, mark_id: i32) {

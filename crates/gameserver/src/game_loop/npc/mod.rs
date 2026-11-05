@@ -553,6 +553,7 @@ fn spawn_npc_entity(
         script_value: 0,
         vars: std::collections::HashMap::new(),
         title_override: None,
+        clone_obj_id: 0,
         title_string: None,
         rhand_override: None,
         lhand_override: None,
@@ -693,7 +694,10 @@ fn resolve_location(
 /// `ZoneForm.getRandomPoint`: uniform in the bounding box, rejection-sampled
 /// into the shape (Java caps the NPoly retry at 1000 and returns the last
 /// candidate regardless; same here).
-fn random_point_2d(rng: &mut rand::rngs::StdRng, territory: &Territory) -> Option<(i32, i32)> {
+pub(crate) fn random_point_2d(
+    rng: &mut rand::rngs::StdRng,
+    territory: &Territory,
+) -> Option<(i32, i32)> {
     use rand::RngExt;
     let (min_x, max_x, min_y, max_y) = territory.bounds();
     if min_x > max_x || min_y > max_y {

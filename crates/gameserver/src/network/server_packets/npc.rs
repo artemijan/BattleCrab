@@ -195,7 +195,7 @@ impl<'a> Blocks<'a> {
 
 /// Port of `serverpackets/NpcInfo` (masked, 5 mask bytes / "mask_bits_40").
 /// Component selection follows the Java constructor with the not-yet-modeled
-/// state at its defaults: no summon animation, no water/fly/clone/transform,
+/// state at its defaults: no summon animation, no water/fly/transform,
 /// no clan, reputation 0, pvp flag 0. The localisation
 /// pass (`MULTILANG_ENABLE`) is skipped.
 /// `abnormal_visuals` are the mob's live `AbnormalVisualEffect` client ids
@@ -267,6 +267,9 @@ pub fn npc_info(
     let lhand = npc.lhand_override.unwrap_or(t.lhand);
     if rhand > 0 || lhand > 0 {
         b.add(T::Equipped);
+    }
+    if npc.clone_obj_id > 0 {
+        b.add(T::CloneObj);
     }
     if vitals.max_hp > 0 {
         b.add(T::MaxHp);
@@ -401,6 +404,9 @@ pub fn npc_info(
     }
     if b.contains(T::Enchant) {
         w.write_i32(npc.enchant_effect);
+    }
+    if b.contains(T::CloneObj) {
+        w.write_i32(npc.clone_obj_id); // the player shown
     }
     w.write_i32(0); // PET_EVOLUTION_ID
     if b.contains(T::DisplayEffect) {

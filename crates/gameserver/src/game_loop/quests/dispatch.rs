@@ -518,6 +518,15 @@ pub(crate) fn notify_login(world: &mut World, client_id: u32, player: i32) {
     }
 }
 
+/// `ON_CREATURE_TELEPORTED` for a player (`Creature.onTeleported`).
+pub(crate) fn notify_player_teleported(world: &mut World, client_id: u32, player: i32) {
+    let registry = world.quests.clone();
+    for script in registry.global_event_quests() {
+        let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
+        script.on_player_teleported(&mut ctx);
+    }
+}
+
 /// The `ON_PLAYER_PRESS_TUTORIAL_MARK` notification
 /// (`RequestTutorialQuestionMark` 0x87).
 pub(crate) fn notify_tutorial_mark(world: &mut World, client_id: u32, player: i32, mark_id: i32) {

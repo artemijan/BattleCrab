@@ -515,6 +515,12 @@ fn on_teleported(world: &mut World, client_id: Option<u32>, object_id: i32) {
     if let Some(cid) = client_id {
         crate::game_loop::space::visibility::on_enter_world(world, cid, object_id);
     }
+    // `Creature.onTeleported`'s `ON_CREATURE_TELEPORTED`, after `spawnMe`.
+    crate::game_loop::quests::dispatch::notify_player_teleported(
+        world,
+        client_id.unwrap_or(0),
+        object_id,
+    );
     // Java `onTeleported` → `revalidateZone(true)`. Runs for a detached
     // character too: the destination's zone membership is what later decides
     // whether the shop is still allowed to be there.

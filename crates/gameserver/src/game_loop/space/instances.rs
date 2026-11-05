@@ -56,8 +56,10 @@ fn populate(world: &mut World, instance_id: i32, template_id: i32, creator: i32)
         if !group.spawn_by_default {
             continue;
         }
-        for npc_idx in 0..group.npcs.len() {
-            spawn_template_npc(world, instance_id, group_idx, npc_idx);
+        for (npc_idx, npc) in group.npcs.iter().enumerate() {
+            for _ in 0..npc.count {
+                spawn_template_npc(world, instance_id, group_idx, npc_idx);
+            }
         }
     }
     notify_instance(world, InstanceEvent::Created, instance_id, creator);
@@ -119,24 +121,26 @@ fn spawn_line(
     spawn_id: u64,
 ) -> Option<i32> {
     let template_id = world.instances.get(instance_id)?.template_id;
-    let spawn = world
+    let group = world
         .data
         .instance_templates
         .get(template_id)?
         .groups
-        .get(group_idx)?
-        .npcs
-        .get(npc_idx)?
-        .clone();
-    let oid = crate::game_loop::npc::spawn_npc_at_in(
-        world,
-        spawn.npc_id,
-        spawn.x,
-        spawn.y,
-        spawn.z,
-        spawn.heading,
-        instance_id,
-    )?;
+        .get(group_idx)?;
+    let spawn = group.npcs.get(npc_idx)?.clone();
+    // `NpcSpawnTemplate.getSpawnLocation`: a line without a location takes a
+    // random point of a random group territory, facing anywhere.
+    let (x, y, z, heading) = if !spawn.located && !group.territories.is_empty() {
+        let territories = group.territories.clone();
+        let territory = &territories[commons::util::rnd::get(territories.len() as i32) as usize];
+        let (x, y) =
+            crate::game_loop::npc::random_point_2d(&mut world.rng.borrow_mut(), territory)?;
+        (x, y, world.geo.get_height(x, y, territory.mid_z()), -1)
+    } else {
+        (spawn.x, spawn.y, spawn.z, spawn.heading)
+    };
+    let oid =
+        crate::game_loop::npc::spawn_npc_at_in(world, spawn.npc_id, x, y, z, heading, instance_id)?;
     world.objects.add_components(
         &oid,
         InstanceSpawn {
@@ -496,8 +500,11 @@ pub(crate) fn spawn_group(world: &mut World, instance_id: i32, group_name: &str)
         if !group.name.eq_ignore_ascii_case(group_name) {
             continue;
         }
-        for npc_idx in 0..group.npcs.len() {
-            spawned.extend(spawn_template_npc(world, instance_id, group_idx, npc_idx));
+        // `NpcSpawnTemplate.spawn`: `count` spawns of each line.
+        for (npc_idx, npc) in group.npcs.iter().enumerate() {
+            for _ in 0..npc.count {
+                spawned.extend(spawn_template_npc(world, instance_id, group_idx, npc_idx));
+            }
         }
     }
     spawned
@@ -731,6 +738,27 @@ pub(crate) fn npcs_of_group(world: &World, instance_id: i32, group_name: &str) -
                     .is_some_and(|g| g.name.eq_ignore_ascii_case(group_name))
         })
         .collect()
+}
+
+/// The name of the template group an instance NPC was spawned from
+/// (`npc.getSpawn().getNpcSpawnTemplate().getGroup().getName()`).
+pub(crate) fn group_name_of(world: &World, npc: i32) -> Option<String> {
+    let instance_id = instance_of(world, npc);
+    let template_id = world.instances.get(instance_id)?.template_id;
+    let group_idx = world
+        .objects
+        .get_component::<InstanceSpawn>(&npc)?
+        .group_idx;
+    Some(
+        world
+            .data
+            .instance_templates
+            .get(template_id)?
+            .groups
+            .get(group_idx)?
+            .name
+            .clone(),
+    )
 }
 
 pub(crate) fn despawn_group(world: &mut World, instance_id: i32, group_name: &str) {

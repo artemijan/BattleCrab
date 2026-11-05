@@ -2124,3 +2124,281 @@ fn the_fourth_king_brings_animael() {
     assert_eq!(alive_with_id(&world, ANIMAEL).len(), 1);
     assert!(alive_with_id(&world, RUIP).is_empty());
 }
+
+// ── E12.4e6: the Temple of Valakas ──────────────────────────────────────
+
+const VALAKAS_TEMPLE: i32 = 230;
+const PARME: i32 = 34258;
+const OBSERVATION_DEVICE: i32 = 18730;
+const FLAME_MONSTERS: [i32; 5] = [22490, 22491, 22492, 22493, 22494];
+const SEALED_TOMB_STONE: i32 = 18727;
+const SEAL_DEVICE: i32 = 18728;
+const LAST_IFRIT: i32 = 25966;
+
+fn flame_monsters(world: &World) -> Vec<i32> {
+    FLAME_MONSTERS
+        .iter()
+        .flat_map(|&id| alive_with_id(world, id))
+        .collect()
+}
+
+fn set_hp_percent(world: &mut World, oid: i32, percent: f64) {
+    let v = world
+        .objects
+        .get_component_mut::<crate::model::components::stats::Vitals>(&oid)
+        .unwrap();
+    v.cur_hp = f64::from(v.max_hp) * percent / 100.0;
+}
+
+/// The temple opens on the hermit, one of each Flame monster on him inside
+/// their 300 cylinder, and the tombstone with its device.
+#[test]
+fn the_temple_opens_on_the_hermit_and_its_attackers() {
+    let (mut world, _rx) = setup();
+    let inst = instance_of_template(&mut world, VALAKAS_TEMPLE);
+    assert_eq!(world.instances.status(inst), 1);
+    assert_eq!(world.instances.get_var(inst, "NPC_CENTER_MONSTERS"), 5);
+    let attackers = flame_monsters(&world);
+    assert_eq!(attackers.len(), 5);
+    for &m in &attackers {
+        let (x, y) = xy_of(&world, m);
+        let (dx, dy) = (f64::from(x - 143960), f64::from(y + 148904));
+        assert!((dx * dx + dy * dy).sqrt() <= 300.0, "{x},{y}");
+    }
+    assert_eq!(alive_with_id(&world, SEALED_TOMB_STONE).len(), 1);
+    let device = the_one(&world, SEAL_DEVICE);
+    assert_eq!(
+        world.instances.get_var(inst, "DUMMY_STONE_OID"),
+        device as i64
+    );
+    assert!(
+        world
+            .objects
+            .get_component::<Immobilized>(&device)
+            .is_some()
+    );
+    assert!(
+        world
+            .objects
+            .get_component::<AdminFlags>(&device)
+            .is_some_and(|f| f.untargetable && f.undying)
+    );
+}
+
+/// The hermit's attackers bring the center device; its death the gates'
+/// monsters six seconds later, and the sixth center-gate kill the Ifrit.
+/// The Ifrit's death brings the side devices, any monster's death then the
+/// tomb's device, and that one's death starts the tomb.
+#[test]
+fn the_temple_climbs_from_the_hermit_to_the_tomb() {
+    let (mut world, _rx) = setup();
+    let inst = instance_of_template(&mut world, VALAKAS_TEMPLE);
+    for m in flame_monsters(&world) {
+        kill(&mut world, m);
+    }
+    assert_eq!(world.instances.status(inst), 2);
+    let device = the_one(&world, OBSERVATION_DEVICE);
+    let gates = alive_with_id(&world, 18729)
+        .into_iter()
+        .filter(|&g| crate::game_loop::helpers::instance_of(&world, g) == inst)
+        .count();
+    // Both `gate_of_legion_center` groups, beside the default last gate.
+    assert_eq!(gates, 3);
+    kill(&mut world, device);
+    assert_eq!(world.instances.status(inst), 3);
+    advance_ticks(&mut world, 59);
+    assert!(flame_monsters(&world).is_empty());
+    advance_ticks(&mut world, 2);
+    assert_eq!(flame_monsters(&world).len(), 40);
+
+    let center: Vec<i32> = flame_monsters(&world)
+        .into_iter()
+        .filter(|&m| {
+            crate::game_loop::space::instances::group_name_of(&world, m).as_deref()
+                == Some("monsters_from_gate_center")
+        })
+        .collect();
+    assert_eq!(center.len(), 20);
+    for &m in &center[..5] {
+        kill(&mut world, m);
+    }
+    assert_eq!(world.instances.get_var(inst, "KillCount"), 5);
+    assert_eq!(world.instances.status(inst), 3);
+    kill(&mut world, center[5]);
+    assert_eq!(world.instances.status(inst), 4);
+
+    let ifrit = the_one(&world, 25964);
+    kill(&mut world, ifrit);
+    assert_eq!(world.instances.status(inst), 5);
+    assert_eq!(alive_with_id(&world, OBSERVATION_DEVICE).len(), 2);
+    kill(&mut world, center[6]);
+    assert_eq!(world.instances.status(inst), 6);
+    let devices = alive_with_id(&world, OBSERVATION_DEVICE);
+    assert_eq!(devices.len(), 3);
+    // A side device lets its gate out instead.
+    let left = devices
+        .iter()
+        .copied()
+        .find(|&d| {
+            world
+                .objects
+                .get_component::<crate::model::npc::Npc>(&d)
+                .unwrap()
+                .script_value
+                == 1
+        })
+        .unwrap();
+    kill(&mut world, left);
+    assert_eq!(world.instances.status(inst), 6);
+    assert!(
+        world
+            .script_timers
+            .has_event(&format!("SPAWN monsters_from_gate_left {inst}"))
+    );
+    let tomb = alive_with_id(&world, OBSERVATION_DEVICE)
+        .into_iter()
+        .find(|&d| {
+            world
+                .objects
+                .get_component::<crate::model::npc::Npc>(&d)
+                .unwrap()
+                .script_value
+                == 3
+        })
+        .unwrap();
+    kill(&mut world, tomb);
+    assert_eq!(world.instances.status(inst), 7);
+}
+
+/// The tombstone's chains break at 66% and 33%, its Ifrit comes at 50%, and
+/// its death takes the device and brings the still Ifrit and the hermit.
+#[test]
+fn the_tombstone_breaks_its_chains_and_brings_the_ifrit() {
+    let (mut world, _rx) = setup();
+    let inst = instance_of_template(&mut world, VALAKAS_TEMPLE);
+    let stone = the_one(&world, SEALED_TOMB_STONE);
+    let device = the_one(&world, SEAL_DEVICE);
+    let effect = |world: &World| {
+        world
+            .objects
+            .get_component::<crate::model::npc::Npc>(&device)
+            .unwrap()
+            .display_effect
+    };
+    set_hp_percent(&mut world, stone, 66.5);
+    quests::notify_attack(&mut world, ME, stone, SEALED_TOMB_STONE, None, false);
+    assert_eq!(effect(&world), 0);
+
+    world.instances.set_status(inst, 7);
+    quests::notify_attack(&mut world, ME, stone, SEALED_TOMB_STONE, None, false);
+    assert_eq!(effect(&world), 1);
+    set_hp_percent(&mut world, stone, 50.2);
+    quests::notify_attack(&mut world, ME, stone, SEALED_TOMB_STONE, None, false);
+    assert_eq!(alive_with_id(&world, 25965).len(), 1);
+    set_hp_percent(&mut world, stone, 33.9);
+    quests::notify_attack(&mut world, ME, stone, SEALED_TOMB_STONE, None, false);
+    assert_eq!(effect(&world), 2);
+
+    kill(&mut world, stone);
+    assert!(alive_with_id(&world, SEAL_DEVICE).is_empty());
+    assert_eq!(world.instances.status(inst), 8);
+    let ifrit = the_one(&world, LAST_IFRIT);
+    assert!(world.objects.get_component::<Immobilized>(&ifrit).is_some());
+    assert_eq!(alive_with_id(&world, 34337).len(), 2);
+}
+
+/// A player by the still Ifrit lights the circle; fifteen seconds later
+/// they stand on a clone spot shown by a clone, fifteen more take the Ifrit
+/// away and fifteen more bring the last one, whose death finishes the temple.
+#[test]
+fn the_last_ifrit_comes_through_the_circles() {
+    let (mut world, _rx) = setup();
+    world.cfg.general.instance_finish_time_min = 5;
+    let inst = instance_of_template(&mut world, VALAKAS_TEMPLE);
+    crate::game_loop::combat::death::teleport_player(&mut world, ME, 153100, -148441, -11560);
+    world.instances.set_status(inst, 8);
+    quests::dispatch::notify_instance(
+        &mut world,
+        quests::dispatch::InstanceEvent::StatusChange(8),
+        inst,
+        0,
+    );
+    let still = the_one(&world, LAST_IFRIT);
+    advance_ticks(&mut world, 101);
+    assert_eq!(world.instances.status(inst), 9);
+    advance_ticks(&mut world, 150);
+    assert_eq!(world.instances.status(inst), 10);
+    assert_eq!(xy_of(&world, ME).1 / 1000, -148);
+    let clones = alive_with_id(&world, 18732);
+    assert_eq!(clones.len(), 7);
+    let shown: Vec<i32> = clones
+        .iter()
+        .map(|c| {
+            world
+                .objects
+                .get_component::<crate::model::npc::Npc>(c)
+                .unwrap()
+                .clone_obj_id
+        })
+        .filter(|&id| id > 0)
+        .collect();
+    assert_eq!(shown, vec![ME]);
+
+    advance_ticks(&mut world, 150);
+    assert!(dead(&world, still) || !world.objects.contains_id(&still));
+    assert!(alive_with_id(&world, LAST_IFRIT).is_empty());
+    assert_eq!(world.instances.get_var(inst, "IS_REMOVED_EVENTS"), 1);
+    advance_ticks(&mut world, 150);
+    let last = the_one(&world, LAST_IFRIT);
+    assert!(world.objects.get_component::<Immobilized>(&last).is_none());
+    assert!(
+        world
+            .objects
+            .get_component::<AdminFlags>(&last)
+            .is_some_and(|f| f.undying)
+    );
+    kill(&mut world, last);
+    assert_eq!(world.instances.status(inst), 11);
+    assert!(finished(&world, inst));
+}
+
+/// Parme wants a command channel from a player; a GM goes in alone.
+#[test]
+fn parme_wants_a_command_channel() {
+    let (mut world, mut rx) = setup();
+    let parme = game_loop::npc::spawn_npc_at(&mut world, PARME, 125750, 116850, -3888, 0).unwrap();
+    world
+        .objects
+        .get_component_mut::<Player>(&ME)
+        .unwrap()
+        .access_level = 0;
+    drain(&mut rx);
+    script_bypass(
+        &mut world,
+        parme,
+        "Script ValakasTempleTeleport VALAKAS_TEMPLE_ENTER_TO_INSTANCE",
+    );
+    let sent = drain(&mut rx);
+    assert!(has_sm(
+        &sent,
+        crate::network::server_packets::sm_ids::COMMAND_CHANNEL_INQUIRY
+    ));
+    assert!(html_of(&sent).contains("The batle won't be easy"));
+    assert_eq!(crate::game_loop::helpers::instance_of(&world, ME), 0);
+
+    world
+        .objects
+        .get_component_mut::<Player>(&ME)
+        .unwrap()
+        .access_level = 100;
+    script_bypass(
+        &mut world,
+        parme,
+        "Script ValakasTempleTeleport VALAKAS_TEMPLE_ENTER_TO_INSTANCE",
+    );
+    let inst = crate::game_loop::helpers::instance_of(&world, ME);
+    assert_eq!(
+        world.instances.get(inst).unwrap().template_id,
+        VALAKAS_TEMPLE
+    );
+}

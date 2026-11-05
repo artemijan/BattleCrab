@@ -118,7 +118,10 @@ fn seed_instance_template(world: &mut World, template_id: i32, npc_id: i32) {
                         z: 100,
                         heading: 0,
                         respawn_secs: 0,
+                        count: 1,
+                        located: true,
                     }],
+                    territories: Vec::new(),
                 },
                 SpawnGroup {
                     name: "onDemand".into(),
@@ -130,7 +133,10 @@ fn seed_instance_template(world: &mut World, template_id: i32, npc_id: i32) {
                         z: 100,
                         heading: 0,
                         respawn_secs: 0,
+                        count: 1,
+                        located: true,
                     }],
+                    territories: Vec::new(),
                 },
             ],
         });

@@ -121,7 +121,7 @@ pub struct FixedLoc {
 }
 
 /// Java `SpawnTerritory` wrapping a `ZoneForm`.
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Territory {
     pub form: ZoneForm,
     pub min_z: i32,
@@ -129,7 +129,7 @@ pub struct Territory {
 }
 
 /// The three `ZoneForm` shapes (`ZoneNPoly`/`ZoneCuboid`/`ZoneCylinder`).
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub enum ZoneForm {
     NPoly { xs: Vec<i32>, ys: Vec<i32> },
     Cuboid { x1: i32, x2: i32, y1: i32, y2: i32 },

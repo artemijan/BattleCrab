@@ -3759,6 +3759,22 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
          flag.
        - Animael after the fourth king, finishing the dwelling and sending
          a player out.
+   - e6. Done (E12.4e6, 2026-11-05): `ValakasTemple` and its four helper
+     scripts. Quirks are in the module's docs.
+     - New `scripts/valakas_temple.rs`:
+       - `ValakasTempleTeleport`: Parme's pages, and entry for a command
+         channel of 15 to 100 (a GM brings their party).
+       - `ValakasTemple`: the eleven statuses from saving the hermit to the
+         last Ifrit, with the circles' event triggers and the clone spots.
+       - `DummyIfrit`, `TombStone` and `ValakasHermit`.
+     - Engine additions:
+       - An instance spawn line's `count`.
+       - Group `<territory>` blocks: an unlocated line spawns at a random
+         point in them.
+       - The NPC clone id (`NpcInfo`'s `CloneObj`).
+       - The player-teleported script event.
+       - `instances::group_name_of`.
+     - SM consts 2102 and 13591.
 6. The custom scripts.
 
 ### Cross-cutting

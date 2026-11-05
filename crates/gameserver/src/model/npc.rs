@@ -72,6 +72,9 @@ pub struct Npc {
     /// this way, which is how a bystander tells whose symbol it is.
     /// `None` = use the template.
     pub title_override: Option<String>,
+    /// `Npc.setCloneObjId`: the player this NPC shows as (a decoy), sent as
+    /// NpcInfo's `CLONE`. 0 for none.
+    pub clone_obj_id: i32,
     /// `Npc.setTitleString(NpcStringId)`: a client-localised title, sent as
     /// NpcInfo's `TITLE_NPCSTRINGID`.
     pub title_string: Option<i32>,
@@ -364,6 +367,7 @@ impl Npc {
             script_value: 0,
             vars: std::collections::HashMap::new(),
             title_override: None,
+            clone_obj_id: 0,
             title_string: None,
             rhand_override: None,
             lhand_override: None,
