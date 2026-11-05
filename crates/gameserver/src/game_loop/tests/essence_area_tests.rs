@@ -1019,3 +1019,65 @@ fn radin_leaves_after_an_hour() {
     assert!(world.script_timers.has_shared("START"));
     assert!(!world.garden_of_authority.in_progress);
 }
+
+// E12.4b7: the Lands of Shadow's Mother Trees.
+
+/// Sapling 1's spot.
+const SAPLING_1: (i32, i32, i32) = (13106, 49873, -12816);
+
+/// The game loop's effect-zone sweep, which `advance_world` does not run.
+fn effect_sweeps(world: &mut World, n: u64) {
+    for _ in 0..n {
+        world.tick += game_loop::space::effect_zones::SWEEP_PERIOD;
+        game_loop::space::effect_zones::effect_zone_tick(world);
+    }
+}
+
+fn shadow_kills(world: &mut World, n: usize) {
+    for _ in 0..n {
+        let mob = spawn(world, 22913);
+        quests::notify_kill(world, ME, mob, 22913, false);
+    }
+}
+
+/// Only a High Elf's kills count. The 50th brings the Mother Tree and its
+/// light a second later; half an hour on, the Sapling is back, the light
+/// is off and the count is reset.
+#[test]
+fn fifty_high_elf_kills_bring_the_mother_tree() {
+    let (mut world, _rx) = setup();
+    move_to(&mut world, SAPLING_1);
+    shadow_kills(&mut world, 60);
+    assert_eq!(world.lands_of_shadow.kill_counters[0], 0, "not a High Elf");
+
+    world
+        .objects
+        .get_component_mut::<Player>(&ME)
+        .unwrap()
+        .class_id = 236;
+    shadow_kills(&mut world, 49);
+    assert!(!world.script_timers.has_shared("spawn1"));
+    shadow_kills(&mut world, 2);
+    assert_eq!(world.lands_of_shadow.kill_counters[0], 51);
+    assert!(world.script_timers.has_shared("spawn1"));
+    advance_world(&mut world, 11);
+    assert_eq!(template_npcs(&world, "MotherTree1"), 1);
+    assert_eq!(template_npcs(&world, "Sapling1"), 0);
+    // As in Java, a player standing still is not counted into the zone it
+    // turned on around them until their zones are next revalidated.
+    effect_sweeps(&mut world, 10);
+    assert_eq!(has_buff(&world, 48914), 0);
+    move_to(&mut world, (SAPLING_1.0 + 10, SAPLING_1.1, SAPLING_1.2));
+    // `initialDelay` is 1 s but the first fire waits for the 6 s `reuse`.
+    effect_sweeps(&mut world, 7);
+    assert_eq!(has_buff(&world, 48914), 1, "Mother Tree's Light");
+    shadow_kills(&mut world, 5);
+    assert_eq!(world.lands_of_shadow.kill_counters[0], 51, "not while lit");
+
+    advance_world(&mut world, 18_000);
+    assert_eq!(template_npcs(&world, "MotherTree1"), 0);
+    assert_eq!(template_npcs(&world, "Sapling1"), 1);
+    assert_eq!(world.lands_of_shadow.kill_counters[0], 0);
+    shadow_kills(&mut world, 1);
+    assert_eq!(world.lands_of_shadow.kill_counters[0], 1);
+}

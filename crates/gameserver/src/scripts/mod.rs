@@ -63,6 +63,7 @@ pub mod kelbim_fortress_manager;
 pub mod kelbim_fortress_npc_action;
 pub mod kelbim_raid;
 mod kerr;
+pub(crate) mod lands_of_shadow;
 pub mod last_imperial_tomb;
 pub mod long_time_events;
 mod mammons;
@@ -290,6 +291,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(residence_of_king_petram::ResidenceOfKingPetram),
         // E12.4b6: Radin in the Garden of Authority.
         Arc::new(garden_of_authority::GardenOfAuthority),
+        // E12.4b7: the Lands of Shadow's Mother Trees.
+        Arc::new(lands_of_shadow::LandsOfShadow),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

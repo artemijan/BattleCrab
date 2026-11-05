@@ -37,6 +37,7 @@ fn damage_params(castle_id: i32) -> DamageZoneParams {
 }
 
 fn insert_damage_zone(world: &mut World, p: DamageZoneParams) {
+    let enabled = p.enabled;
     world.data.zone_data.insert(Zone {
         id: 0,
         name: "test_damage".into(),
@@ -51,7 +52,11 @@ fn insert_damage_zone(world: &mut World, p: DamageZoneParams) {
         condition: None,
         mother_tree: None,
         sayune_map_id: -1,
-        gate: crate::data::zone_data::ZoneGate::default(),
+        // The loader sets the switch from the same `default_enabled`.
+        gate: crate::data::zone_data::ZoneGate {
+            default_enabled: enabled,
+            ..Default::default()
+        },
         teleport: None,
     });
     refresh_zone_masks(world);

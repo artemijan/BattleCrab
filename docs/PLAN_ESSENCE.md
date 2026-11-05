@@ -3347,8 +3347,21 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
          registered on that zone. If it ran, every player walking in would
          spawn another Radin.
        - The hour is not cancelled by the kill.
-   - Still to do in areas: `SevenSignsDungeons`, `AztacanArea`,
-     `LandsOfShadow`.
+   - b7. Done (E12.4b7, 2026-11-05): `LandsOfShadow`
+     (`scripts/lands_of_shadow.rs`).
+     - Each of the five Sapling spots counts kills by High Elf players
+       while its light is off. The 50th kill brings the Mother Tree and
+       Mother Tree's Light (48914) for 30 minutes.
+     - Fix: the effect, damage and swamp sweeps read the runtime zone switch
+       (`zones::zone_enabled`) instead of the load-time `default_enabled`.
+       Before this, a zone a script switched on never applied anything.
+       The two disabled-zone test fixtures now set the switch the way the
+       loader does.
+     - As in Java, a player already standing in the zone when it switches
+       on is only counted in after their next zone revalidation.
+     - Java quirk kept: the kill count resets only when the Mother Tree
+       leaves.
+   - Still to do in areas: `SevenSignsDungeons`, `AztacanArea`.
 5. The instances.
 6. The custom scripts.
 

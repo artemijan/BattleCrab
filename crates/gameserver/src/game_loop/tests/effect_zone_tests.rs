@@ -81,6 +81,7 @@ fn params(skills: Vec<(i32, i32)>) -> EffectZoneParams {
 }
 
 fn insert_effect_zone(world: &mut World, p: EffectZoneParams) {
+    let enabled = p.enabled;
     world.data.zone_data.insert(Zone {
         id: 0,
         name: "test_effect_zone".into(),
@@ -95,7 +96,11 @@ fn insert_effect_zone(world: &mut World, p: EffectZoneParams) {
         condition: None,
         mother_tree: None,
         sayune_map_id: -1,
-        gate: crate::data::zone_data::ZoneGate::default(),
+        // The loader sets the switch from the same `default_enabled`.
+        gate: crate::data::zone_data::ZoneGate {
+            default_enabled: enabled,
+            ..Default::default()
+        },
         teleport: None,
     });
     refresh_zone_masks(world);
