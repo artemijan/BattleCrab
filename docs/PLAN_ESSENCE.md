@@ -3377,7 +3377,22 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        skill's cast) and `scripted_teleport_refused`.
      - Not kept: the `TimelineManager` registration (no timeline page in
        the port).
-   - Still to do in areas: `AztacanArea`.
+   - b9. Done (E12.4b9, 2026-11-05): `AztacanArea`
+     (`scripts/aztacan_area.rs`). The areas are complete.
+     - At 00:00, 06:00, 12:00 and 18:00 UTC `Before_Mobs` goes and
+       Aztacan comes for an hour, locked (invulnerable, rooted,
+       unselectable) with four locked Defensive Totems and the four gate
+       keepers (`boss_guardianmobs`, no respawn).
+     - A keeper's death unlocks the totem wearing its name; the fourth
+       totem down unlocks Aztacan. His death or the hour's end clears the
+       ritual, and `Before_Mobs` returns 20 seconds later. Players in zone
+       2922800 see the countdown (`ExSendUIEvent`).
+     - Siben: three gates for 100 000 adena each and buy list 3441401.
+     - Quirks kept: the totem count carries over to the next ritual when
+       one times out; Siben is a Folk, so only a GM can buy from her list.
+     - Not kept: the summon-spawn animation; NpcInfo's targetable bit is
+       still the template's.
+     - `spawn_scripts::template_groups_named` is now `pub(crate)`.
 5. The instances.
 6. The custom scripts.
 

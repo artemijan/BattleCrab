@@ -631,6 +631,8 @@ pub struct World {
     /// `SevenSignsDungeons`' statics: whether the dungeons are open, and the
     /// players with an unanswered teleport offer.
     pub seven_signs_dungeons: crate::scripts::seven_signs_dungeons::SevenSignsDungeonsState,
+    /// `AztacanArea`'s ritual state.
+    pub aztacan: crate::scripts::aztacan_area::AztacanState,
     /// The `HolidayOutOfSchedule` script's state.
     pub holiday: crate::game_loop::events::holiday::Holiday,
     /// `LuckyGameData._serverPlay`: readings played since boot.
@@ -858,6 +860,7 @@ impl World {
             garden_of_authority: Default::default(),
             lands_of_shadow: Default::default(),
             seven_signs_dungeons: Default::default(),
+            aztacan: Default::default(),
             holiday: Default::default(),
             lucky_game_plays: 0,
             golden_wheel: Default::default(),

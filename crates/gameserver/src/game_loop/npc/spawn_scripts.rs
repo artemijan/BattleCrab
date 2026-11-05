@@ -137,7 +137,8 @@ pub(crate) fn despawn_template_named(world: &mut World, name: &str) {
     }
 }
 
-fn template_groups_named(world: &World, name: &str) -> Vec<(usize, usize)> {
+/// Every `(spawn_idx, group_idx)` of the templates named `name`.
+pub(crate) fn template_groups_named(world: &World, name: &str) -> Vec<(usize, usize)> {
     world
         .data
         .spawn_data

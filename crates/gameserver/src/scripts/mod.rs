@@ -25,6 +25,7 @@ pub mod antharas_heart;
 mod antharas_lair;
 mod area_ambushes;
 pub mod attribute_master;
+pub(crate) mod aztacan_area;
 pub mod baby_pets;
 pub mod baium;
 mod balthus_knights;
@@ -296,6 +297,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(lands_of_shadow::LandsOfShadow),
         // E12.4b8: the Seven Signs dungeons.
         Arc::new(seven_signs_dungeons::SevenSignsDungeons),
+        // E12.4b9: Aztacan's ritual and Siben.
+        Arc::new(aztacan_area::AztacanArea),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

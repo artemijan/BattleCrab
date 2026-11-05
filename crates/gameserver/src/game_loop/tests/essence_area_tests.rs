@@ -1161,3 +1161,134 @@ fn the_catacombs_open_at_22_for_two_hours() {
     assert!(drain(&mut rx).iter().any(|p| p[..] == hud_off[..]));
     assert!(world.script_timers.has_shared("ANNOUNCE"));
 }
+
+// E12.4b9: Aztacan's ritual.
+
+const AZTACAN: i32 = 29228;
+const DEFENSIVE_TOTEM: i32 = 18966;
+const TRAZENTA: i32 = 18970;
+/// `TIME_TILL_THE_RITUAL_END`.
+const NS_TIME_TILL_END: i32 = 1_805_140;
+/// `TRAZENTA`.
+const NS_TRAZENTA: i32 = 1_805_135;
+
+fn locked(world: &World, oid: i32) -> bool {
+    let f = admin_flags(world, oid);
+    let rooted = world
+        .objects
+        .has_component::<crate::model::components::combat::Immobilized>(&oid);
+    assert_eq!((f.invul, f.untargetable), (rooted, rooted));
+    rooted
+}
+
+/// At 06:00 Aztacan comes, locked, with four locked totems and the four
+/// keepers. A keeper's death unlocks its totem; four totems down unlock him;
+/// his death ends the ritual and the `Before_Mobs` return 20 seconds later.
+#[test]
+fn aztacan_opens_after_his_four_totems() {
+    use crate::network::server_packets as sp;
+    let (mut world, mut rx) = setup();
+    // The temple is a timed hunting zone; a GM may stand in it without a
+    // session.
+    world
+        .objects
+        .get_component_mut::<Player>(&ME)
+        .unwrap()
+        .access_level = 100;
+    move_to(&mut world, (16793, 215771, -15150));
+    assert_eq!(at_xy(&world), (16793, 215771));
+    world.forced_now_millis = Some(SATURDAY + 6 * HOUR - 1_000);
+    quests::dispatch::notify_load(&mut world);
+    // The clock is pinned: put it on the hour, so the next ritual is 12:00's.
+    world.forced_now_millis = Some(SATURDAY + 6 * HOUR);
+    advance_world(&mut world, 20);
+
+    let boss = world.npcs_with_id(AZTACAN).to_vec();
+    assert_eq!(boss.len(), 1);
+    let boss = boss[0];
+    assert!(locked(&world, boss));
+    let totems = world.npcs_with_id(DEFENSIVE_TOTEM).to_vec();
+    assert_eq!(totems.len(), 4);
+    assert!(totems.iter().all(|&t| locked(&world, t)));
+    assert_eq!(template_npcs(&world, "boss_guardianmobs"), 4);
+    assert_eq!(template_npcs(&world, "Before_Mobs"), 0);
+
+    // The countdown, six seconds after he appears; the clock is pinned.
+    drain(&mut rx);
+    advance_world(&mut world, 60);
+    let countdown = sp::ex_send_ui_event(ME, false, false, 3600, 0, NS_TIME_TILL_END);
+    assert!(drain(&mut rx).iter().any(|p| p[..] == countdown[..]));
+
+    let keeper = world.npcs_with_id(TRAZENTA)[0];
+    kill(&mut world, keeper);
+    let trazenta_totem = totems
+        .iter()
+        .copied()
+        .find(|t| {
+            world
+                .objects
+                .get_component::<crate::model::npc::Npc>(t)
+                .is_some_and(|n| n.title_string == Some(NS_TRAZENTA))
+        })
+        .unwrap();
+    assert!(!locked(&world, trazenta_totem));
+    assert_eq!(totems.iter().filter(|&&t| locked(&world, t)).count(), 3);
+
+    for &totem in &totems[..3] {
+        kill(&mut world, totem);
+    }
+    assert!(locked(&world, boss), "three are not enough");
+    kill(&mut world, totems[3]);
+    assert!(!locked(&world, boss));
+    assert_eq!(world.aztacan.totem_defeat_count, 0);
+
+    kill(&mut world, boss);
+    assert!(!world.aztacan.in_progress);
+    assert_eq!(template_npcs(&world, "boss_guardianmobs"), 0);
+    assert!(world.npcs_with_id(AZTACAN).is_empty());
+    assert!(!world.script_timers.has_shared("DESPAWN"));
+    advance_world(&mut world, 210);
+    assert!(template_npcs(&world, "Before_Mobs") > 0);
+    assert!(world.script_timers.has_shared("RAID"));
+}
+
+/// Unkilled, the ritual ends with the hour, and the totems killed in it
+/// still count towards the next one (Java's).
+#[test]
+fn a_timed_out_ritual_leaves_its_totem_count() {
+    let (mut world, _rx) = setup();
+    world.forced_now_millis = Some(SATURDAY + 12 * HOUR - 1_000);
+    quests::dispatch::notify_load(&mut world);
+    world.forced_now_millis = Some(SATURDAY + 12 * HOUR);
+    advance_world(&mut world, 20);
+    let totems = world.npcs_with_id(DEFENSIVE_TOTEM).to_vec();
+    kill(&mut world, totems[0]);
+    kill(&mut world, totems[1]);
+    advance_world(&mut world, 36_010);
+    assert!(!world.aztacan.in_progress);
+    assert!(world.npcs_with_id(AZTACAN).is_empty());
+    assert_eq!(world.aztacan.totem_defeat_count, 2);
+}
+
+fn aztacan_bypass(world: &mut World, event: &str) {
+    let cmd = format!("Script AztacanArea {event}");
+    handle_request_bypass_to_server(world, 1, &bypass_body(&cmd));
+}
+
+/// Siben's gates cost 100 000 adena; her shop opens buy list 3441401.
+#[test]
+fn siben_sells_the_gates_and_opens_her_shop() {
+    use crate::network::server_packets as sp;
+    let (mut world, mut rx) = setup();
+    give_item(&mut world, ME, 0x7300_0001, 57, 150_000);
+    let siben = spawn(&mut world, 34414);
+    world.objects.add_components(&ME, LastFolkNpc(siben));
+    drain(&mut rx);
+    aztacan_bypass(&mut world, "Mineral_shop");
+    assert!(drain(&mut rx).iter().any(|p| p[0] == sp::opcodes::EX
+        && i16::from_le_bytes([p[1], p[2]]) == crate::network::trade::EX_BUY_SELL_LIST));
+
+    aztacan_bypass(&mut world, "The_Midway_Gate");
+    assert_eq!(adena(&world), 50_000);
+    assert_eq!(at_xy(&world), (16794, 218468));
+}
