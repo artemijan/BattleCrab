@@ -1,9 +1,8 @@
 //! The grand bosses' top-3 threat table (`refreshAiParams` / `manageSkills`).
 //!
-//! Baium and Antharas do **not** use the ordinary aggro list. Each keeps three
-//! slots of `(attacker, threat)` on NPC variables (`c_quest0..2` /
-//! `i_quest0..2`), fed by a damage weighting that shifts as the boss is worn
-//! down:
+//! Baium does **not** use the ordinary aggro list. He keeps three slots of
+//! `(attacker, threat)` on NPC variables (`c_quest0..2` / `i_quest0..2`), fed
+//! by a damage weighting that shifts as the boss is worn down:
 //!
 //! | condition | weight |
 //! |---|---|
@@ -19,11 +18,9 @@
 //! the fight, which is why the table is ported rather than approximated onto
 //! the aggro list.
 //!
-//! **The two scripts' tables are identical, line for line** — same weights,
-//! same jitter, same 9000-unit prune, same 70% decay. They were ported
-//! separately (Baium first) and the duplicate only became visible when
-//! Antharas's turn came, so the machinery lives here and each boss keeps just
-//! its own skill ladder.
+//! Essence's Antharas (`scripts/antharas.rs`) shares only the weighting
+//! ([`weighted_damage`]): his table lives in script statics, so it outlives
+//! the boss, and its slot pick breaks ties differently.
 
 use crate::game_loop::helpers::hp_pair;
 use crate::world::World;

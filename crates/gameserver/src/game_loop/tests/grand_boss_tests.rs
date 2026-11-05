@@ -369,8 +369,8 @@ fn a_simple_boss_roars_on_spawn_and_on_death() {
     );
 }
 
-/// The cinematic bosses do NOT get the stock roar — Antharas spawns DORMANT
-/// and silent; his sounds belong to his own cinematic and death tail.
+/// Only the three simple bosses get the stock roar; Antharas' row is not one
+/// the generic boot spawns at all (his script does).
 #[test]
 fn a_cinematic_boss_spawns_silently() {
     let (mut world, _db, _l) = combat_test_world();
@@ -454,7 +454,10 @@ fn every_configured_boss_id_is_one_the_boss_table_tracks() {
     }
     // Zaken (29022) has no window yet: Essence brings its keys back, and they
     // land with the E2 grand-boss set. Valakas (29028) is gone from Essence.
-    for id in [29001, 29006, 29014, 29020, 29068] {
+    // Antharas (29068) keeps his `GrandBoss.ini` keys, but Essence's script
+    // never reads them: he runs on a weekly Sunday schedule of his own.
+    assert!(cfg.window_for(29068).is_none());
+    for id in [29001, 29006, 29014, 29020] {
         assert!(
             cfg.window_for(id).is_some(),
             "boss {id} is tracked but has no configured window"

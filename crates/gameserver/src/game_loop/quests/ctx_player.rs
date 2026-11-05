@@ -310,6 +310,11 @@ impl<'w> QuestCtx<'w> {
         Some((leader, cc::cc_members(self.world, id)))
     }
 
+    /// `player.getParty().getMembers()`, `None` outside a party.
+    pub fn party_members(&self) -> Option<Vec<i32>> {
+        crate::game_loop::party::party_members(self.world, self.player)
+    }
+
     /// `AttackStanceTaskManager.hasAttackStanceTask(player)`.
     pub fn has_attack_stance(&self) -> bool {
         crate::game_loop::combat::has_attack_stance(self.world, self.player)

@@ -785,17 +785,6 @@ pub(crate) fn npc_receive_damage(
                 true,
             );
         }
-        if npc_id == crate::game_loop::antharas::ANTHARAS {
-            // A physical swing is Java's `skill == null` branch — the ×1000
-            // melee weighting. Same table and same order as Baium's.
-            crate::game_loop::antharas::on_antharas_damage(
-                world,
-                npc_oid,
-                attacker_oid,
-                damage as i32,
-                true,
-            );
-        }
         if npc_id == crate::game_loop::orfen::ORFEN {
             crate::game_loop::orfen::on_orfen_attacked(world, npc_oid, attacker_oid);
         } else if npc_id == crate::game_loop::orfen::RIBA_IREN {

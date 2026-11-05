@@ -400,6 +400,15 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         }
     }
 
+    // `if (!npc.canReturnToSpawnPoint()) return;` — ahead of both idle
+    // branches below.
+    if world
+        .objects
+        .has_component::<components::combat::NoReturnToSpawn>(&npc_oid)
+    {
+        return;
+    }
+
     // No target: either return to the spawn anchor when drifted too far
     // (`Config.MAX_DRIFT_RANGE`), or — while inside that radius — take an
     // occasional random walk (`AttackableAI.thinkActive`'s two idle branches).

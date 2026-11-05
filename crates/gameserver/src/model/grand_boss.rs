@@ -17,8 +17,8 @@ pub struct GrandBoss {
     pub respawn_time: i64,
     pub current_hp: f64,
     pub current_mp: f64,
-    /// Java `_bossStatus`. For Antharas/Valakas/Baium: 0 alive, 1 waiting,
-    /// 2 in-fight, 3 dead. For the others (Queen Ant/Orfen/Core): 0 alive,
-    /// 1 dead. Driven by the (unported, G21) boss AI; static from the DB here.
+    /// Java `_bossStatus`. For Baium: 0 alive, 1 waiting, 2 in-fight,
+    /// 3 dead. For the others (Antharas/Queen Ant/Orfen/Core): 0 alive,
+    /// 1 dead.
     pub status: i32,
 }

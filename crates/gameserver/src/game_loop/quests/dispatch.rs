@@ -791,6 +791,16 @@ pub(crate) fn notify_load(world: &mut World) {
     }
 }
 
+/// Every script's [`QuestScript::on_grand_bosses_loaded`], once the
+/// `grandboss_data` rows are in.
+pub(crate) fn notify_grand_bosses_loaded(world: &mut World) {
+    let registry = world.quests.clone();
+    for script in registry.all() {
+        let mut ctx = QuestCtx::new(world, 0, 0, 0, script.clone());
+        script.on_grand_bosses_loaded(&mut ctx);
+    }
+}
+
 /// `ON_CREATURE_ZONE_EXIT` on a script-listened zone.
 pub(crate) fn notify_exit_zone(world: &mut World, creature: i32, zone_id: i32) {
     let registry = world.quests.clone();

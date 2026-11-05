@@ -486,14 +486,9 @@ fn deferral_markers_match_the_recorded_inventory() {
     // and each was confirmed against the datapack before being written down.
     // `armor-sets` was the one that mattered and is now closed — `ArmorSetData`
     // is ported (`data::armor_set_data` + `game_loop::armor_sets`).
-    // Every gap the bare-marker triage recorded has since been closed, so the
-    // only entry left is one deduplication turned up. A new `TODO(<tag>)` fails
-    // this test until it is listed.
-    //
-    // `antharas-cc` was found by deduplication, not by a sweep: the entry gate's
-    // doc claimed the command channel outranked the party, while the body it
-    // documented only ever read `PartyRef` — byte-identical to sailren's
-    // honestly-party-only twin. The claim was prose, so nothing here saw it.
+    // Every gap the bare-marker triage recorded has since been closed. A new
+    // `TODO(<tag>)` fails this test until it is listed. (`antharas-cc`, the
+    // old lair's party-only entry gate, went with that fight in E12.4d1.)
     //
     // `salvation` marks what the Classic Interlude → Salvation move left inert:
     // a consumer whose Salvation datapack input is gone or reshaped, kept
@@ -502,7 +497,7 @@ fn deferral_markers_match_the_recorded_inventory() {
     // `essence` marks what the Salvation → Essence move left on the Salvation
     // behaviour over Essence data, until the milestone that ports it
     // (docs/PLAN_ESSENCE.md).
-    let expected: &[(&str, usize)] = &[("antharas-cc", 1), ("salvation", 1)];
+    let expected: &[(&str, usize)] = &[("salvation", 1)];
     let actual: Vec<(String, usize)> = counts.into_iter().collect();
     let expected: Vec<(String, usize)> = expected
         .iter()

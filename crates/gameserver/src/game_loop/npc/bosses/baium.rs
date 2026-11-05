@@ -10,14 +10,13 @@
 //! ever exists mid-fight (or when crash-recovery restores one).
 //!
 //! He uses the four-state status ladder (ALIVE 0 / WAITING 1 / IN_FIGHT 2 /
-//! DEAD 3), like Antharas and Valakas.
+//! DEAD 3).
 //!
-//! Baium's cinematic uses **no `SpecialCamera`** (unlike Valakas's 19 and
-//! Antharas's 7) — only social actions and an earthquake — which is why it is
-//! portable before the camera packet is universally wired.
+//! Baium's cinematic uses **no `SpecialCamera`** — only social actions and an
+//! earthquake.
 //!
-//! His threat table is the shared `boss_threat` one — Antharas keeps an
-//! identical copy in Java. Only the skill ladder below is Baium's own.
+//! His threat table is the `boss_threat` one; the skill ladder below is his
+//! own.
 
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::pos_of;

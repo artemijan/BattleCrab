@@ -38,7 +38,6 @@ use crate::game_loop::items::ground_items;
 use crate::game_loop::items::item_auction;
 use crate::game_loop::items::item_mana;
 use crate::game_loop::npc::area;
-use crate::game_loop::npc::bosses::antharas;
 use crate::game_loop::npc::bosses::baium;
 use crate::game_loop::npc::bosses::boss_respawn;
 use crate::game_loop::npc::bosses::core_boss;
@@ -274,21 +273,6 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::BaiumCinematic { step } => baium::handle_cinematic_step(world, step),
             ScheduledTask::BaiumCheckAttack => baium::handle_check_attack(world),
             ScheduledTask::BaiumClearZone => baium::clear_zone(world),
-            ScheduledTask::AntharasSpawn => {
-                antharas::handle_spawn_timer(world);
-            }
-            ScheduledTask::AntharasMinionWave { antharas_oid } => {
-                antharas::handle_wave(world, antharas_oid);
-            }
-            ScheduledTask::AntharasCinematic { antharas_oid, step } => {
-                antharas::handle_cinematic_step(world, antharas_oid, step);
-            }
-            ScheduledTask::AntharasSocial { antharas_oid } => {
-                antharas::handle_social(world, antharas_oid);
-            }
-            ScheduledTask::AntharasClearZone => {
-                antharas::handle_clear_zone(world);
-            }
             ScheduledTask::BuyListRestock { list_id, item_id } => {
                 shop::handle_restock(world, list_id, item_id);
             }
@@ -303,12 +287,6 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             }
             ScheduledTask::ClanHallFunctionExpire { hall_id, func_id } => {
                 clans::hall_function::handle_function_expiry(world, hall_id, func_id);
-            }
-            ScheduledTask::AntharasSetRegen { antharas_oid } => {
-                antharas::handle_set_regen(world, antharas_oid);
-            }
-            ScheduledTask::AntharasCheckAttack { antharas_oid } => {
-                antharas::handle_check_attack(world, antharas_oid);
             }
             ScheduledTask::CoreMinionRespawn { npc_id } => {
                 core_boss::handle_minion_respawn(world, npc_id);

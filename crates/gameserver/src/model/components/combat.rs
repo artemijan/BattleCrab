@@ -161,6 +161,11 @@ pub struct Immobilized;
 #[derive(Component, Debug, Clone, Copy)]
 pub struct CoreAiDisabled;
 
+/// Java `Attackable.setCanReturnToSpawnPoint(false)`: with no target,
+/// `thinkActive` returns before the walk home and the random walk.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct NoReturnToSpawn;
+
 /// Java `Attackable.setSeeThroughSilentMove(true)`: this monster notices a
 /// silent-moving player, as a raid boss does.
 #[derive(Component, Debug, Clone, Copy)]

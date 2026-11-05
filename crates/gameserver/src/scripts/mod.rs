@@ -22,7 +22,7 @@ pub(crate) const VILLAGE_MASTERS: [i32; 60] = [
 mod additional_services_advisor;
 pub mod alliance_master;
 pub mod andreas_raid;
-pub mod antharas_heart;
+pub mod antharas;
 mod antharas_lair;
 mod area_ambushes;
 pub(crate) mod atingo;
@@ -169,7 +169,6 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(orc_dark_elf_change2::Change2::orc()),
         Arc::new(orc_dark_elf_change2::Change2::dark_elf()),
         Arc::new(teleport_to_race_track::TeleportToRaceTrack),
-        Arc::new(antharas_heart::AntharasHeart),
         Arc::new(last_imperial_tomb::LastImperialTomb),
         Arc::new(timed_hunting::TimedHunting),
         Arc::new(kelbim_fortress_manager::KelbimFortressManager),
@@ -297,6 +296,9 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(additional_services_advisor::AdditionalServicesAdvisor),
         // E12.4c7: the Dimensional Merchant.
         Arc::new(game_assistant::GameAssistant),
+        // E12.4d1: the Essence Antharas.
+        Arc::new(antharas::Antharas),
+        Arc::new(antharas::AntharasEntrance),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

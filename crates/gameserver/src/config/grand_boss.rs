@@ -143,7 +143,6 @@ impl GrandBossConfig {
     /// `Antharas.java`'s `ANTHARAS = 29068` and the `grandboss_data` rows.
     pub fn window_for(&self, boss_npc_id: i32) -> Option<RespawnWindow> {
         Some(match boss_npc_id {
-            29068 => self.antharas,
             29020 => self.baium,
             29006 => self.core,
             29014 => self.orfen,

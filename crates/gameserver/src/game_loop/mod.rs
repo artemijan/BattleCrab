@@ -19,8 +19,7 @@ pub mod bench_api;
 // Boss submodules keep their historical `game_loop::<boss>` paths; callers
 // (scripts, death, net, scheduler dispatch) address them through this re-export.
 pub(crate) use npc::bosses::{
-    antharas, baium, boss_respawn, common, core_boss, frintezza, grand_boss, orfen, queen_ant,
-    raid_curse,
+    baium, boss_respawn, common, core_boss, frintezza, grand_boss, orfen, queen_ant, raid_curse,
 };
 mod boot;
 pub(crate) mod character;
@@ -338,6 +337,10 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
             .is_multiple_of(mail::custom::poll_period_ticks(&world))
         {
             timed!("custom_mail", mail::custom::poll(&mut world));
+        }
+        // `GrandBossManager`'s 5-minute `storeMe`.
+        if world.tick > 0 && world.tick.is_multiple_of(grand_boss::STORE_PERIOD_TICKS) {
+            timed!("grand_boss_store", grand_boss::store_me(&mut world));
         }
         if world.tick.is_multiple_of(AUTOSAVE_CHECK_PERIOD) {
             timed!("autosave", net::autosave_tick(&mut world));

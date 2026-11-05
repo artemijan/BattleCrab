@@ -5,8 +5,10 @@
 //! timer to bring the boss back. Java repeats that block in every boss file;
 //! the port keeps it here once, driven by `GrandBoss.ini`.
 //!
-//! What stays per-boss is the interesting part — Queen Ant's nurses, Antharas's
-//! phases, Baium's sleep — not the bookkeeping.
+//! What stays per-boss is the interesting part — Queen Ant's nurses, Baium's
+//! sleep — not the bookkeeping. Antharas runs his own weekly schedule
+//! (`scripts/antharas.rs`) and only uses the status row, `add_boss` and
+//! `store_me` from here.
 
 use crate::game_loop::time::{MILLIS_PER_HOUR, TICKS_PER_SECOND};
 use commons::util::now_millis;
@@ -17,16 +19,15 @@ use crate::game_loop::npc::area::find_by_npc_id;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
-/// Java's `ALIVE`/`DEAD` for the simple bosses (Queen Ant, Orfen, Core).
-/// Antharas/Valakas/Baium use a wider ladder; this slice only drives the
-/// two-state ones.
+/// Java's `ALIVE`/`DEAD` for the simple bosses (Queen Ant, Orfen, Core) and
+/// Essence's Antharas. Baium uses a wider ladder.
 pub const ALIVE: i32 = 0;
 pub const DEAD: i32 = 1;
 
 /// The bosses whose scripts play the stock roars — `BS01_A` on spawn, `BS02_D`
 /// on death: Queen Ant, Core, Orfen. The cinematic bosses voice
-/// themselves (Baium roars `BS01_D` from his death tail, Antharas `BS01_D` and
-/// Valakas `B03_D` from theirs) and spawn silently, DORMANT.
+/// themselves (Baium roars `BS01_D` from his death tail, Antharas `BS01_D`
+/// from his) and spawn silently.
 fn plays_stock_roars(boss_id: i32) -> bool {
     boss_id == crate::game_loop::queen_ant::QUEEN
         || boss_id == crate::game_loop::core_boss::CORE
@@ -45,14 +46,11 @@ fn roar(world: &World, boss_oid: i32, sound: &str) {
 }
 
 /// The stored "dead" status differs by boss family: the simple bosses use the
-/// two-state 0/1 pair, but the four-state bosses (Antharas, Baium —
-/// DORMANT 0, WAITING 1, IN_FIGHT 2, DEAD 3) read **1 as WAITING**, so
-/// writing the generic `DEAD` there would let `try_enter` admit raids into a
-/// dead boss's lair. Latent until the entry flows landed, because nothing
-/// ever set WAITING before.
+/// two-state 0/1 pair, but Baium's four states (DORMANT 0, WAITING 1,
+/// IN_FIGHT 2, DEAD 3) read **1 as WAITING**, so writing the generic `DEAD`
+/// there would let `try_enter` admit raids into a dead boss's lair.
 pub(crate) fn dead_status(boss_id: i32) -> i32 {
-    if boss_id == crate::game_loop::antharas::ANTHARAS || boss_id == crate::game_loop::baium::BAIUM
-    {
+    if boss_id == crate::game_loop::baium::BAIUM {
         3
     } else {
         DEAD
@@ -94,6 +92,7 @@ pub(crate) fn find_alive(world: &World, npc_id: i32) -> Option<i32> {
 
 /// The object id of an NPC with this template id, **alive or dead** — the
 /// corpse-inclusive counterpart of [`find_alive`].
+#[cfg(test)]
 pub(crate) fn find_spawned(world: &World, npc_id: i32) -> Option<i32> {
     world.npcs_with_id(npc_id).first().copied()
 }
@@ -269,11 +268,8 @@ fn spawn_from_record(world: &mut World, boss_id: i32) {
     if boss_id == crate::game_loop::orfen::ORFEN {
         crate::game_loop::orfen::on_orfen_spawned(world, oid);
     }
-    // Antharas spawns DORMANT and stays wherever `grandboss_data` puts it —
-    // the cinematic (and the minion waves its tail starts) fire from
-    // `SPAWN_ANTHARAS`, twenty minutes after the first group enters through
-    // the Heart of Warding (`scripts::antharas_heart`).
-    let _ = crate::game_loop::antharas::ANTHARAS;
+    // `GrandBossManager.addBoss(npc)` in every simple script's `spawnBoss`.
+    add_boss(world, boss_id, oid);
 
     // A stored HP of 0 means "was never wounded" (a fresh respawn), so only a
     // positive value overrides the template's full vitals.
@@ -284,6 +280,43 @@ fn spawn_from_record(world: &mut World, boss_id: i32) {
     {
         v.cur_hp = b.current_hp.min(v.max_hp as f64);
         v.cur_mp = b.current_mp.min(v.max_mp as f64);
+    }
+}
+
+/// `GrandBossManager.addBoss(bossId, boss)`: the live NPC `storeMe` reads the
+/// location and HP from.
+pub(crate) fn add_boss(world: &mut World, boss_id: i32, oid: i32) {
+    world.grand_boss_npcs.insert(boss_id, oid);
+}
+
+/// `GrandBossManager.storeMe`'s period: every 5 minutes.
+pub(crate) const STORE_PERIOD_TICKS: u64 = 5 * 60 * TICKS_PER_SECOND;
+
+/// `GrandBossManager.storeMe` (every 5 minutes and at shutdown): each boss
+/// with a live NPC writes that NPC's location and HP/MP (full when dead);
+/// the rest write their status only.
+pub(crate) fn store_me(world: &mut World) {
+    use crate::model::components::space::Position;
+    use crate::model::components::stats::Vitals;
+    let ids: Vec<i32> = world.grand_bosses.keys().copied().collect();
+    for boss_id in ids {
+        let live = world.grand_boss_npcs.get(&boss_id).and_then(|oid| {
+            let pos = world.objects.get_component::<Position>(oid)?;
+            let v = world.objects.get_component::<Vitals>(oid)?;
+            let (hp, mp) = if v.dead {
+                (f64::from(v.max_hp), f64::from(v.max_mp))
+            } else {
+                (v.cur_hp, v.cur_mp)
+            };
+            Some((pos.x, pos.y, pos.z, pos.heading, hp, mp))
+        });
+        if let Some((x, y, z, heading, hp, mp)) = live
+            && let Some(b) = world.grand_bosses.get_mut(&boss_id)
+        {
+            (b.loc_x, b.loc_y, b.loc_z, b.heading) = (x, y, z, heading);
+            (b.current_hp, b.current_mp) = (hp, mp);
+        }
+        persist(world, boss_id);
     }
 }
 

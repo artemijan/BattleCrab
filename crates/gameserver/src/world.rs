@@ -366,6 +366,9 @@ pub struct World {
     /// (`DbEvent::GrandBossesLoaded`), filtered to bosses with a known NPC
     /// template. Backs the read-only `//grandboss` admin panel.
     pub grand_bosses: HashMap<i32, crate::model::grand_boss::GrandBoss>,
+    /// `GrandBossManager._bosses`: the live NPC object id registered for each
+    /// boss id (`addBoss`), which `storeMe` saves from.
+    pub grand_boss_npcs: HashMap<i32, i32>,
 
     /// The cursed weapons (Java `CursedWeaponsManager._cursedWeapons`), built at
     /// boot from `CursedWeapons.xml` config + the `cursed_weapons` state table
@@ -629,6 +632,8 @@ pub struct World {
     pub siege_guard_lists: crate::scripts::guards::SiegeGuardsState,
     /// `ai/others/ClanStrongholdDevice`'s static maps.
     pub clan_stronghold: crate::scripts::clan_stronghold_device::ClanStrongholdState,
+    /// `ai/bosses/Antharas`' statics.
+    pub antharas: crate::scripts::antharas::AntharasState,
     /// The `HolidayOutOfSchedule` script's state.
     pub holiday: crate::game_loop::events::holiday::Holiday,
     /// `LuckyGameData._serverPlay`: readings played since boot.
@@ -801,6 +806,7 @@ impl World {
             recruit_player_lock: HashMap::new(),
             recruit_clan_lock: HashMap::new(),
             grand_bosses: HashMap::new(),
+            grand_boss_npcs: HashMap::new(),
             cursed_weapons: Vec::new(),
             castles: Vec::new(),
             sieges: HashMap::new(),
@@ -864,6 +870,7 @@ impl World {
             beoro: Default::default(),
             siege_guard_lists: Default::default(),
             clan_stronghold: Default::default(),
+            antharas: Default::default(),
             holiday: Default::default(),
             lucky_game_plays: 0,
             golden_wheel: Default::default(),

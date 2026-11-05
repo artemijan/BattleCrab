@@ -92,6 +92,8 @@ pub(super) fn shutdown_flush(world: &mut World) {
     // `DBSpawnManager.updateDb` — every living raid boss's current HP/MP, so a
     // restart mid-fight resumes at the HP the boss was left on.
     boss_respawn::save_all_bosses(world);
+    // `GrandBossManager.cleanUp` → `storeMe`.
+    crate::game_loop::grand_boss::store_me(world);
     // `Olympiad.saveOlympiadStatus` — the period row + every noble's points.
     olympiad::save_all(world);
     // `Shutdown` → `CursedWeaponsManager.saveData()`: every live weapon's row.

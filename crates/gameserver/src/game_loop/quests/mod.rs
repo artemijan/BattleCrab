@@ -214,6 +214,12 @@ pub trait QuestScript: Send + Sync {
     fn on_load(&self, ctx: &mut QuestCtx) {
         let _ = ctx;
     }
+    /// The part of a grand-boss script's constructor that reads
+    /// `GrandBossManager`: Java loads the boss table before the scripts, the
+    /// port loads it from the DB after them, so it runs once the rows land.
+    fn on_grand_bosses_loaded(&self, ctx: &mut QuestCtx) {
+        let _ = ctx;
+    }
     /// NPCs carrying an `ON_CREATURE_DEATH` listener (`@RegisterType(NPC)`).
     fn creature_death_npcs(&self) -> &[i32] {
         &[]

@@ -1,6 +1,5 @@
 use crate::data::npc_data::NpcTemplate;
 use crate::data::spawn_data::{NpcSpawnDef, SpawnGroup, SpawnTemplate, Territory};
-use crate::game_loop::antharas::ANTHARAS;
 use crate::game_loop::combat::death::calculate_rewards;
 use crate::game_loop::combat::{pvp, target};
 use crate::game_loop::core_boss::CORE;
@@ -9,9 +8,7 @@ use crate::game_loop::items::cursed_weapon;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::{maybe_position, region_cell_of, set_position_heading};
 use crate::game_loop::space::visibility;
-use crate::game_loop::{
-    abnormal, antharas, boss_respawn, core_boss, grand_boss, quests, servitor, siege,
-};
+use crate::game_loop::{abnormal, boss_respawn, core_boss, grand_boss, quests, servitor, siege};
 use crate::model::Player;
 use crate::model::components::space::{Movement, RegionCell};
 use crate::model::components::stats::Vitals;
@@ -905,12 +902,6 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
             core_boss::on_core_killed(world);
         } else if core_boss::is_core_minion(npc_id) {
             core_boss::on_minion_killed(world, npc_id);
-        }
-        // Antharas's `onKill` tail: despawn the adds, drop the exit cube, and
-        // arm the 15-minute lair clear (the respawn window is already set
-        // above). Without it players are stranded in the lair after the kill.
-        if npc_id == ANTHARAS {
-            antharas::on_antharas_killed(world);
         }
     }
 

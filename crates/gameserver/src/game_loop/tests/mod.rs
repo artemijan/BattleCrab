@@ -57,7 +57,6 @@ mod achievement_box_tests;
 mod aden_lab_tests;
 mod admin_tests;
 mod affect_tests;
-mod antharas_tests;
 mod area_scripts_tests;
 mod armor_set_tests;
 mod attendance_tests;
@@ -115,6 +114,7 @@ mod effect_zone_tests;
 mod elemental_spirit_tests;
 mod ensoul_tests;
 mod essence_area_tests;
+mod essence_boss_tests;
 mod essence_others_tests;
 mod essence_skill_tests;
 mod falling_tests;
@@ -514,11 +514,6 @@ fn pcs(world: &World, oid: i32) -> CombatStats {
     *world.objects.get_component::<CombatStats>(&oid).unwrap()
 }
 
-fn register_cube(world: &mut World, cube: i32) {
-    let mut t = crate::data::npc_data::default_template(cube);
-    t.type_name = "Folk".into();
-    world.data.npc_data.insert_for_test(t);
-}
 fn insert_positions_for(world: &mut World, npc_id: i32) -> Vec<(i32, i32, i32)> {
     let mut out = Vec::new();
     world

@@ -5,9 +5,8 @@
 //! helpers in [`common`]).
 //!
 //! Submodules are re-exported from [`crate::game_loop`] (`game_loop`), so callers keep
-//! addressing them as `game_loop::antharas`, `game_loop::baium`, etc.
+//! addressing them as `game_loop::baium`, `game_loop::orfen`, etc.
 
-pub(crate) mod antharas;
 pub(crate) mod baium;
 pub(crate) mod balok;
 pub(crate) mod boss_respawn;

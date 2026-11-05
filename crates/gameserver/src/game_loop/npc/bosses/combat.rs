@@ -1,5 +1,4 @@
-//! Shared grand-boss combat bookkeeping — the pieces Antharas and Baium each
-//! carried a private copy of: the last-hit inactivity clock and
+//! Shared grand-boss combat bookkeeping: the last-hit inactivity clock and
 //! the anti-strider debuff.
 
 use crate::world::World;
@@ -34,20 +33,6 @@ pub(crate) fn idle_ticks(world: &World, boss_oid: i32) -> u64 {
         .get_component::<BossCombat>(&boss_oid)
         .map(|c| world.tick.saturating_sub(c.last_attack_tick))
         .unwrap_or(0)
-}
-
-/// Which quarter of its health the boss is in — 0 (≥ 75 %) … 3 (< 25 %), the
-/// band the escalating self-heal ladders key on.
-pub(crate) fn hp_quarter(cur: f64, max: f64) -> usize {
-    if cur < max * 0.25 {
-        3
-    } else if cur < max * 0.5 {
-        2
-    } else if cur < max * 0.75 {
-        1
-    } else {
-        0
-    }
 }
 
 /// Is the attacker a strider rider not yet hindered? (Java checks

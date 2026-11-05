@@ -3510,6 +3510,29 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
      Sayha cloak exchanges. Like Java, it hears every `Script GameAssistant`
      bypass through the player-bypass listener, so a button pressed beside
      the clicked merchant runs twice. The other quirks are in the module doc.
+   - d1. Done (E12.4d1, 2026-11-05): the bosses part opens with Antharas.
+     - The old lair fight is gone: `npc/bosses/antharas.rs` (cinematic,
+       waves, the Heart of Warding entry), `scripts/antharas_heart.rs`, their
+       scheduler tasks, the damage hook and the tests.
+     - New `scripts/antharas.rs` (`Antharas`, `AntharasEntrance`), as
+       written: the stage boss (29151–29153) spawns every Sunday 20:00 at
+       the arena for an hour, invulnerable behind eight immobile eggs; each
+       egg killed calls the stage's Tarask Dragon onto its killer. On the
+       kill the stage rises and Herphah appears at the body for 20 minutes
+       with item 96350 (1/5/10 by stage, 200 claims) for the killer's
+       channel or party. The static Herphah teleports level 85+ players into
+       the arena while he is up. Entering `giran_2321_001` lights emitter
+       23210002. The quirks kept (the fight runs any day before 21:00 on a
+       boot, zone 70050 is the old lair so minion clean-up and the death
+       sound reach nobody, the script-wide threat table) are in the module
+       doc.
+     - Grand-boss plumbing Java has and the port lacked:
+       `GrandBossManager.addBoss`/`storeMe` (each live boss's location and
+       HP saved every 5 minutes and at shutdown), an
+       `on_grand_bosses_loaded` script hook (the boss row arrives after
+       `on_load`), and `NoReturnToSpawn`
+       (`Attackable.setCanReturnToSpawnPoint(false)`), which stops the idle
+       walk home and the random walk.
 5. The instances.
 6. The custom scripts.
 

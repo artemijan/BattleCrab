@@ -234,16 +234,6 @@ pub(crate) fn group_or_self(world: &World, object_id: i32) -> Vec<i32> {
     party_members(world, object_id).unwrap_or_else(|| vec![object_id])
 }
 
-/// `(leader, members)` of `object_id`'s party, `None` when solo.
-///
-/// The shape the raid-entry gates want: they check the leader carries the
-/// portal item and then admit the whole group.
-pub(crate) fn leader_and_members(world: &World, object_id: i32) -> Option<(i32, Vec<i32>)> {
-    let party_id = world.objects.get_component::<PartyRef>(&object_id)?.0;
-    let party = world.parties.get(&party_id)?;
-    Some((party.leader(), party.members.clone()))
-}
-
 /// Whether `a` and `b` are in the same party (`Player.isInLooterParty` half —
 /// the party-membership test, minus the online/proximity filtering the caller
 /// doesn't need for the spoil-owner check).
