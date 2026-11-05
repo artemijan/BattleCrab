@@ -115,6 +115,8 @@ pub struct NpcTemplate {
     pub base_p_atk_spd: i32,
     pub base_m_atk_spd: i32,
     pub base_atk_range: i32,
+    /// `<attack type=...>`, Java's `baseAtkType` (`FIST` when absent).
+    pub base_attack_type: String,
     pub base_walk_spd: f64,
     pub base_run_spd: f64,
 
@@ -599,6 +601,7 @@ pub fn default_template(id: i32) -> NpcTemplate {
         base_p_atk_spd: 300,
         base_m_atk_spd: 333,
         base_atk_range: 40,
+        base_attack_type: "FIST".to_string(),
         base_walk_spd: 50.0,
         base_run_spd: 120.0,
         collision_radius: 0.0,
@@ -876,6 +879,9 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
                         t.base_p_atk_spd = v as i32;
                     }
                     set_i32(&e, "range", &mut t.base_atk_range);
+                    if let Some(v) = attr_str(&e, "type") {
+                        t.base_attack_type = v.to_string();
+                    }
                     set_i32(&e, "random", &mut t.base_rnd_dam);
                     set_f64(&e, "critical", &mut t.base_crit_rate);
                 }

@@ -272,3 +272,86 @@ fn a_skill_at_beoro_petrifies_the_caster() {
     world.quest_skill_see_targets.clear();
     assert!(has_roar(&world));
 }
+
+// E12.4c3: the guards.
+
+/// A town guard whispers one of its three lines and opens no window; a
+/// guard listed twice in Java's array (30042) whispers twice.
+#[test]
+fn a_talking_guard_whispers_a_line() {
+    use crate::network::server_packets as sp;
+    let (mut world, mut rx) = setup();
+    for (npc_id, whispers) in [(30039, 1), (30042, 2)] {
+        let guard = spawn(&mut world, npc_id);
+        drain(&mut rx);
+        assert!(quests::dispatch::notify_first_talk(
+            &mut world, 1, ME, guard, npc_id
+        ));
+        let sent = drain(&mut rx);
+        let lines: Vec<Vec<u8>> = [40001, 40002, 40003]
+            .iter()
+            .map(|&s| sp::npc_say(guard, npc_id, s))
+            .collect();
+        assert_eq!(
+            sent.iter()
+                .filter(|p| lines.iter().any(|l| p[..] == l[..]))
+                .count(),
+            whispers,
+            "{npc_id}"
+        );
+        assert!(!sent.iter().any(|p| p[0] == sp::opcodes::NPC_HTML_MESSAGE));
+    }
+}
+
+/// A guard stops random walking; only a non-SWORD, non-POLE one is rooted.
+#[test]
+fn siege_guards_root_all_but_swords_and_poles() {
+    use crate::game_loop::npc::spawn_scripts::SpawnActivity;
+    let (mut world, _rx) = setup();
+    for (npc_id, rooted) in [(35064, false), (35069, false), (35067, true)] {
+        let guard = spawn(&mut world, npc_id);
+        assert!(
+            world
+                .objects
+                .get_component::<SpawnActivity>(&guard)
+                .is_some_and(|a| !a.random_walk),
+            "{npc_id} walks"
+        );
+        assert_eq!(
+            world.objects.has_component::<Immobilized>(&guard),
+            rooted,
+            "{npc_id}"
+        );
+    }
+}
+
+/// A defender of another field who hits a guard drops out of its hate.
+#[test]
+fn a_siege_guard_stops_hating_a_stranger_defender() {
+    let (mut world, _rx) = setup();
+    let guard = spawn(&mut world, 35064);
+    world
+        .objects
+        .get_component_mut::<crate::model::npc::Npc>(&guard)
+        .unwrap()
+        .script_value = 1;
+    let set_side = |world: &mut World, state: u8, side: i32| {
+        let p = world.objects.get_component_mut::<Player>(&ME).unwrap();
+        p.siege_state = state;
+        p.siege_side = side;
+    };
+    let hate = |world: &World| {
+        world
+            .objects
+            .get_component::<crate::model::npc::AggroList>(&guard)
+            .and_then(|a| a.0.get(&ME).map(|i| i.hate))
+            .unwrap_or(0.0)
+    };
+    crate::game_loop::npc::minions::add_hate(&mut world, guard, ME, 100.0);
+    set_side(&mut world, 2, 1);
+    quests::notify_attack(&mut world, ME, guard, 35064, None, false);
+    assert_eq!(hate(&world), 100.0, "this field's defender");
+    set_side(&mut world, 2, 3);
+    quests::notify_attack(&mut world, ME, guard, 35064, None, false);
+    assert_eq!(hate(&world), 0.0, "another field's defender");
+}

@@ -58,6 +58,7 @@ mod frost_lord_castle_zone;
 mod frozen_labyrinth;
 pub(crate) mod garden_of_authority;
 pub(crate) mod giran_zone_effect;
+pub(crate) mod guards;
 mod hellbound_npcs;
 mod hellbound_raids;
 mod hot_springs;
@@ -311,6 +312,9 @@ pub fn build_registry() -> QuestRegistry {
         // E12.4c2: Atingo and Beoro.
         Arc::new(atingo::Atingo),
         Arc::new(beoro::Beoro),
+        // E12.4c3: the guards.
+        Arc::new(guards::TalkingGuards),
+        Arc::new(guards::SiegeGuards),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

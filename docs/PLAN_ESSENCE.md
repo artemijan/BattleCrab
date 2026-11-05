@@ -3394,8 +3394,7 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        still the template's.
      - `spawn_scripts::template_groups_named` is now `pub(crate)`.
    - Others, by Java class (2026-11-05): the subjugation purges were
-     already in `character/subjugation.rs`. Left: `SiegeGuards`,
-     `TalkingGuards`, `Proclaimer` (no spawns on this dist),
+     already in `character/subjugation.rs`. Left: `Proclaimer` (no spawns on this dist),
      `AdditionalServicesAdvisor`, `ClanStrongholdDevice`, `Deton`,
      `GameAssistant`, `ProvisionalHalls`.
    - c1. Done (E12.4c1, 2026-11-05): small `others`
@@ -3432,6 +3431,18 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
      - New transient `World` fields for script callbacks:
        `quest_attack_damage` (`onAttack`'s damage) and
        `quest_skill_see_targets` (`onSkillSee`'s targets).
+   - c3. Done (E12.4c3, 2026-11-05): `TalkingGuards` and `SiegeGuards`
+     (`scripts/guards.rs`).
+     - TalkingGuards: about 120 town guards whisper one of three lines and
+       open no window. The six guards Java lists twice whisper twice.
+     - SiegeGuards: guards stop random walking, and those whose template
+       attack (`NpcTemplate.base_attack_type`, new) is neither SWORD nor
+       POLE are rooted. A defender not registered on the guard's field
+       drops out of its hate when they hit it.
+     - Not kept: the 3-second `AggroCheckTask`. `Npc.getFort()` has no
+       distance bound, so with Orc Fortress loaded every guard's field is
+       122, and the task would make castle guards attack their own
+       defenders. The engine's guard scan keeps the castle as the field.
 5. The instances.
 6. The custom scripts.
 
