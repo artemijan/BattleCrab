@@ -424,6 +424,11 @@ impl<'w> QuestCtx<'w> {
             crate::game_loop::npc::introduce_npc(self.world, oid);
             oid
         };
+        // `Spawn.initializeNpc`: a master monster brings its `Privates`.
+        if crate::game_loop::npc::npc_template(self.world, spawned).is_some_and(|t| t.is_monster())
+        {
+            crate::game_loop::npc::minions::spawn_minions(self.world, spawned);
+        }
         if despawn_ms > 0 {
             self.schedule_despawn(spawned, despawn_ms);
         }

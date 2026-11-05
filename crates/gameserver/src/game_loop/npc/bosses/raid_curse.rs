@@ -143,7 +143,7 @@ fn in_combat(world: &World, npc_oid: i32) -> bool {
 /// `curse.getSkill().applyEffects(attackable, player)` — the **boss** is the
 /// caster, so the debuff cannot be resisted as if the victim had cast it on
 /// themselves, and its landing rate reads the boss's level.
-fn apply_curse(world: &mut World, npc_oid: i32, player_oid: i32, skill_id: i32) {
+pub(crate) fn apply_curse(world: &mut World, npc_oid: i32, player_oid: i32, skill_id: i32) {
     let Some(skill) = skill_by_id(world, skill_id, 1) else {
         return;
     };

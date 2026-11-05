@@ -40,11 +40,8 @@ use crate::game_loop::items::item_mana;
 use crate::game_loop::npc::area;
 use crate::game_loop::npc::bosses::baium;
 use crate::game_loop::npc::bosses::boss_respawn;
-use crate::game_loop::npc::bosses::core_boss;
 use crate::game_loop::npc::bosses::frintezza;
 use crate::game_loop::npc::bosses::grand_boss;
-use crate::game_loop::npc::bosses::orfen;
-use crate::game_loop::npc::bosses::queen_ant;
 use crate::game_loop::npc::doors;
 use crate::game_loop::npc::minions;
 use crate::scheduler::ScheduledTask;
@@ -209,9 +206,6 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::GrandBossRespawn { boss_id } => {
                 grand_boss::handle_grand_boss_respawn(world, boss_id);
             }
-            ScheduledTask::QueenAntHeal { queen_oid } => {
-                queen_ant::handle_heal_tick(world, queen_oid);
-            }
             ScheduledTask::TomaRelocate => area::relocate_toma(world),
             ScheduledTask::AuthDeadline { client_id } => {
                 crate::game_loop::net::auth_guard::on_deadline(world, client_id);
@@ -263,12 +257,6 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                         &object_id,
                     );
             }
-            ScheduledTask::QueenAntDistanceCheck { queen_oid } => {
-                queen_ant::handle_distance_check(world, queen_oid);
-            }
-            ScheduledTask::OrfenDistanceCheck { orfen_oid } => {
-                orfen::handle_distance_check(world, orfen_oid);
-            }
             ScheduledTask::BaiumSelectTarget => baium::handle_select_target(world),
             ScheduledTask::BaiumCinematic { step } => baium::handle_cinematic_step(world, step),
             ScheduledTask::BaiumCheckAttack => baium::handle_check_attack(world),
@@ -287,12 +275,6 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             }
             ScheduledTask::ClanHallFunctionExpire { hall_id, func_id } => {
                 clans::hall_function::handle_function_expiry(world, hall_id, func_id);
-            }
-            ScheduledTask::CoreMinionRespawn { npc_id } => {
-                core_boss::handle_minion_respawn(world, npc_id);
-            }
-            ScheduledTask::CoreDespawnMinions => {
-                core_boss::handle_despawn_minions(world);
             }
             ScheduledTask::DespawnNpc { npc_oid } => {
                 npc::despawn_npc_by_oid(world, npc_oid);

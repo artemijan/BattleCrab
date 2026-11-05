@@ -18,9 +18,7 @@ pub(crate) mod automation;
 pub mod bench_api;
 // Boss submodules keep their historical `game_loop::<boss>` paths; callers
 // (scripts, death, net, scheduler dispatch) address them through this re-export.
-pub(crate) use npc::bosses::{
-    baium, boss_respawn, common, core_boss, frintezza, grand_boss, orfen, queen_ant, raid_curse,
-};
+pub(crate) use npc::bosses::{baium, boss_respawn, common, frintezza, grand_boss, raid_curse};
 mod boot;
 pub(crate) mod character;
 pub(crate) mod clans;

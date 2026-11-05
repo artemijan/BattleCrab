@@ -42,6 +42,7 @@ pub mod clan_hall_door_manager;
 pub mod clan_hall_manager;
 pub mod clan_master;
 pub(crate) mod clan_stronghold_device;
+pub mod core_boss;
 pub mod dark_elf_change1;
 mod deton;
 mod dragon_valley;
@@ -80,6 +81,7 @@ mod oly_manager;
 pub mod orc_change1;
 pub mod orc_dark_elf_change2;
 pub(crate) mod orc_fortress;
+mod orfen;
 pub(crate) mod others_small;
 pub mod pagan_temple_manager;
 pub mod pagan_temple_monster_guard;
@@ -90,6 +92,7 @@ mod primeval_buffs;
 mod proclaimer;
 mod provisional_halls;
 mod pytan;
+pub mod queen_ant;
 pub mod quest_common;
 pub(crate) mod race_quests;
 pub(crate) mod ranking_skill_bonuses;
@@ -112,6 +115,7 @@ pub mod tvt;
 pub(crate) mod underground_labyrinth;
 pub mod wyvern_manager;
 pub(crate) mod yand;
+mod zaken;
 
 use std::sync::Arc;
 
@@ -299,6 +303,11 @@ pub fn build_registry() -> QuestRegistry {
         // E12.4d1: the Essence Antharas.
         Arc::new(antharas::Antharas),
         Arc::new(antharas::AntharasEntrance),
+        // E12.4d2: the simple grand bosses.
+        Arc::new(core_boss::Core),
+        Arc::new(orfen::Orfen),
+        Arc::new(queen_ant::QueenAnt),
+        Arc::new(zaken::Zaken),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

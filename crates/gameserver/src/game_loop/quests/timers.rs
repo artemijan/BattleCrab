@@ -182,6 +182,39 @@ impl QuestCtx<'_> {
             .remove(&(self.script.name(), event.to_string(), npc, player));
     }
 
+    /// `startQuestTimer(event, time, npc, player[, repeating])`: unlike
+    /// `addTimer`, a no-op while a same-key timer is pending.
+    pub fn start_quest_timer_for(
+        &mut self,
+        event: &str,
+        delay_ms: u64,
+        npc: i32,
+        player: i32,
+        repeating: bool,
+    ) {
+        if self.has_timer(event, npc, player) {
+            return;
+        }
+        if repeating {
+            self.add_repeating_timer(event, delay_ms, npc, player);
+        } else {
+            self.add_timer(event, delay_ms, npc, player);
+        }
+    }
+
+    /// `cancelQuestTimers(event)`: every `event` timer this script holds,
+    /// whatever its NPC and player.
+    pub fn cancel_quest_timers(&mut self, event: &str) {
+        if self.simulated {
+            return;
+        }
+        let script = self.script.name();
+        self.world
+            .script_timers
+            .0
+            .retain(|(s, e, _, _), _| !(*s == script && e == event));
+    }
+
     /// `getTimers().hasTimer(event, npc, player)`.
     pub fn has_timer(&self, event: &str, npc: i32, player: i32) -> bool {
         self.world.script_timers.0.contains_key(&(

@@ -3533,6 +3533,33 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        `on_load`), and `NoReturnToSpawn`
        (`Attackable.setCanReturnToSpawnPoint(false)`), which stops the idle
        walk home and the random walk.
+   - d2. Done (E12.4d2, 2026-11-05): the simple grand bosses run on their
+     Essence scripts, and the old generic lifecycle now covers Baium only.
+     - Gone: `npc/bosses/{core_boss,orfen,queen_ant}.rs`, their scheduler
+       tasks, the damage and kill hooks, the faction-call test hook and
+       their tests.
+     - New `scripts/core_boss.rs`: 19 script minions that come back a
+       minute after dying, at the spot where they fell. On Core's death,
+       two exit cubes for 15 minutes and the minions cleared 20 s later.
+     - New `scripts/orfen.rs`: an attacker 300–1000 away, or a nearby
+       buffer, can be taunted, dragged onto her and paralysed. There is a
+       10000 leash back to her fixed point, and no half-HP relocation.
+     - New `scripts/queen_ant.rs`: she spawns at the Essence nest with the
+       larva and her Privates. Nurses heal the larva, else the queen.
+       Over-levelled players who come into range are cursed. Royal guards
+       return after 280–320 s and nurses after 10 s.
+     - New `scripts/zaken.rs`: always at his fixed point, on the new
+       168 h ± 48 h window.
+     - All four roll the respawn spread in milliseconds.
+     - The quirks kept are in the module docs: the Interlude nest
+       coordinates in Queen Ant, and the 17 template Privates Core brings
+       on top of his 19 script minions.
+     - Plumbing:
+       - a script `addSpawn` of a master monster spawns its Privates;
+       - `startQuestTimer` no-ops while a timer of the same name is
+         pending, and `cancelQuestTimers(name)`;
+       - `RaidMinion`, plus a custom minion respawn delay;
+       - `//respawnall` re-runs the boss scripts' boot hooks.
 5. The instances.
 6. The custom scripts.
 

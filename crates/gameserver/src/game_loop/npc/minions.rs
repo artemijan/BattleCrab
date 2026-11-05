@@ -461,6 +461,37 @@ pub struct Minions(pub Vec<i32>);
 #[derive(Clone, bevy_ecs::component::Component)]
 pub struct SpawnLineMinions(pub Vec<crate::data::spawn_data::SpawnMinion>);
 
+/// `Attackable.setIsRaidMinion(true)` from a script, on an NPC that has no
+/// master (Core's guards).
+#[derive(Debug, Clone, Copy, bevy_ecs::component::Component)]
+pub struct RaidMinion;
+
+/// `leader.getMinionList().onMinionDie(minion, respawnTime)` called by a
+/// script with its own delay, on top of the generic call from `doDie`. The
+/// respawn re-counts, so the earlier of the two brings the minion back.
+pub(crate) fn schedule_minion_respawn(world: &mut World, minion_oid: i32, delay_ms: i64) {
+    let Some(master_oid) = world
+        .objects
+        .get_component::<MinionOf>(&minion_oid)
+        .map(|m| m.0)
+    else {
+        return;
+    };
+    let Some(minion_npc_id) = npc_id_of(world, minion_oid) else {
+        return;
+    };
+    if delay_ms <= 0 || is_dead(world, master_oid) {
+        return;
+    }
+    world.scheduler.schedule(
+        world.tick + ms_to_ticks(delay_ms).max(1),
+        ScheduledTask::MinionRespawn {
+            master_object_id: master_oid,
+            minion_npc_id,
+        },
+    );
+}
+
 /// Java `Attackable.isRaidMinion()` — set by `Monster.onSpawn` as
 /// `setIsRaidMinion(_master.isRaid())`, so it is simply "my master is a raid".
 ///
@@ -468,6 +499,9 @@ pub struct SpawnLineMinions(pub Vec<crate::data::spawn_data::SpawnMinion>);
 /// component written when the master spawns its group, which is why this is a
 /// lookup rather than a template flag.
 pub(crate) fn is_raid_minion(world: &World, npc_oid: i32) -> bool {
+    if world.objects.has_component::<RaidMinion>(&npc_oid) {
+        return true;
+    }
     let Some(MinionOf(master)) = world.objects.get_component::<MinionOf>(&npc_oid).copied() else {
         return false;
     };

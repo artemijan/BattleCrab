@@ -53,16 +53,22 @@ fn kill(world: &mut World, oid: i32) {
     quests::notify_kill(world, ME, oid, npc_id, false);
 }
 
-/// The grand-boss row as the DB hands it over, then the boot hook.
-fn boot_antharas(world: &mut World, now: i64, status: i32, respawn_time: i64, hp: f64) {
-    world.forced_now_millis = Some(now);
+/// A grand-boss row as the DB hands it over.
+fn boss_row(
+    world: &mut World,
+    boss_id: i32,
+    status: i32,
+    respawn_time: i64,
+    loc: (i32, i32, i32),
+    hp: f64,
+) {
     world.grand_bosses.insert(
-        29068,
+        boss_id,
         GrandBoss {
-            boss_id: 29068,
-            loc_x: 0,
-            loc_y: 0,
-            loc_z: 0,
+            boss_id,
+            loc_x: loc.0,
+            loc_y: loc.1,
+            loc_z: loc.2,
             heading: 0,
             respawn_time,
             current_hp: hp,
@@ -70,7 +76,42 @@ fn boot_antharas(world: &mut World, now: i64, status: i32, respawn_time: i64, hp
             status,
         },
     );
+}
+
+/// The Antharas row, then the boot hook.
+fn boot_antharas(world: &mut World, now: i64, status: i32, respawn_time: i64, hp: f64) {
+    world.forced_now_millis = Some(now);
+    boss_row(world, 29068, status, respawn_time, (0, 0, 0), hp);
     quests::dispatch::notify_grand_bosses_loaded(world);
+}
+
+/// One simple boss's row at `now`, then the boot hook.
+fn boot_boss(
+    world: &mut World,
+    boss_id: i32,
+    status: i32,
+    respawn_time: i64,
+    loc: (i32, i32, i32),
+) {
+    world.forced_now_millis = Some(SUNDAY);
+    boss_row(world, boss_id, status, respawn_time, loc, 0.0);
+    quests::dispatch::notify_grand_bosses_loaded(world);
+}
+
+fn the_one(world: &World, npc_id: i32) -> i32 {
+    let all = world.npcs_with_id(npc_id).to_vec();
+    assert_eq!(all.len(), 1, "one {npc_id}");
+    all[0]
+}
+
+fn xy_of(world: &World, oid: i32) -> (i32, i32) {
+    let p = crate::game_loop::space::position::pos_of(world, oid).unwrap();
+    (p.0, p.1)
+}
+
+fn hours_until(world: &World, boss_id: i32) -> f64 {
+    let row = world.grand_bosses.get(&boss_id).unwrap();
+    (row.respawn_time - SUNDAY) as f64 / HOUR as f64
 }
 
 fn antharas(world: &World) -> i32 {
@@ -263,4 +304,249 @@ fn a_melee_hit_goes_on_the_threat_table() {
         .copied()
         .expect("on the table");
     assert!((10_000..13_000).contains(&slot.1), "{}", slot.1);
+}
+
+const CORE: i32 = 29006;
+const CORE_MINIONS: [i32; 3] = [29007, 29008, 29011];
+
+fn core_minions(world: &World) -> usize {
+    CORE_MINIONS
+        .iter()
+        .map(|&id| world.npcs_with_id(id).len())
+        .sum()
+}
+
+/// Core comes up rooted at his stored spot with nineteen script minions, plus
+/// the seventeen `Privates` of his template.
+#[test]
+fn core_comes_up_with_nineteen_minions() {
+    let (mut world, _rx) = setup();
+    boot_boss(&mut world, CORE, 0, 0, (17726, 108915, -6480));
+    let core = the_one(&world, CORE);
+    assert_eq!(xy_of(&world, core), (17726, 108915));
+    assert!(world.objects.has_component::<Immobilized>(&core));
+    assert_eq!(world.grand_boss_npcs.get(&CORE), Some(&core));
+    assert_eq!(core_minions(&world), 19 + 17);
+    assert_eq!(world.core.minions.len(), 19);
+    for m in &world.core.minions {
+        assert!(
+            world
+                .objects
+                .has_component::<game_loop::npc::minions::RaidMinion>(m)
+        );
+    }
+}
+
+/// A minion killed while Core lives comes back a minute later where it fell.
+#[test]
+fn a_core_minion_returns_where_it_fell() {
+    let (mut world, _rx) = setup();
+    boot_boss(&mut world, CORE, 0, 0, (17726, 108915, -6480));
+    let victim = world.core.minions[0];
+    let victim_id = npc_id_of(&world, victim);
+    set_position(&mut world, victim, (17800, 109000, -6480));
+    kill(&mut world, victim);
+    assert_eq!(world.core.minions.len(), 18);
+    advance_ticks(&mut world, 599);
+    assert_eq!(world.core.minions.len(), 18, "not before the minute");
+    advance_ticks(&mut world, 2);
+    assert_eq!(world.core.minions.len(), 19);
+    let back = *world.core.minions.last().unwrap();
+    assert_eq!(npc_id_of(&world, back), victim_id);
+    assert_eq!(xy_of(&world, back), (17800, 109000));
+}
+
+/// Core's death: two exit cubes, the 60 h ± 24 h window, and his minions gone
+/// 20 s later.
+#[test]
+fn killing_core_opens_the_cubes_and_clears_the_minions() {
+    let (mut world, _rx) = setup();
+    boot_boss(&mut world, CORE, 0, 0, (17726, 108915, -6480));
+    let core = the_one(&world, CORE);
+    let minions = world.core.minions.clone();
+    kill(&mut world, core);
+    assert_eq!(world.npcs_with_id(899099).len(), 2);
+    assert_eq!(world.grand_bosses.get(&CORE).unwrap().status, 1);
+    let w = world.cfg.grand_boss.core;
+    let h = hours_until(&world, CORE);
+    let (lo, hi) = (
+        f64::from(w.interval_hours - w.random_hours),
+        f64::from(w.interval_hours + w.random_hours),
+    );
+    assert!((lo..=hi).contains(&h), "{h} h");
+    assert!(world.script_timers.has_shared("core_unlock"));
+    advance_ticks(&mut world, 199);
+    assert!(
+        world
+            .objects
+            .has_component::<crate::model::npc::Npc>(&minions[0])
+    );
+    advance_ticks(&mut world, 2);
+    for m in minions {
+        assert!(!world.objects.has_component::<crate::model::npc::Npc>(&m));
+    }
+    assert!(world.core.minions.is_empty());
+}
+
+const ZAKEN: i32 = 29022;
+
+/// Zaken always comes up at his fixed point, whatever the row says; a window
+/// still running waits, an elapsed one spawns him.
+#[test]
+fn zaken_spawns_at_his_point_or_waits_out_his_window() {
+    let (mut world, _rx) = setup();
+    boot_boss(&mut world, ZAKEN, 0, 0, (10, 20, 30));
+    assert_eq!(xy_of(&world, the_one(&world, ZAKEN)), (42675, 207567));
+
+    let (mut world, _rx) = setup();
+    boot_boss(&mut world, ZAKEN, 1, SUNDAY + HOUR, (0, 0, 0));
+    assert!(world.npcs_with_id(ZAKEN).is_empty());
+    assert!(world.script_timers.has_shared("zaken_unlock"));
+
+    let (mut world, _rx) = setup();
+    boot_boss(&mut world, ZAKEN, 1, SUNDAY - 1, (0, 0, 0));
+    the_one(&world, ZAKEN);
+    assert_eq!(world.grand_bosses.get(&ZAKEN).unwrap().status, 0);
+
+    let zaken = the_one(&world, ZAKEN);
+    kill(&mut world, zaken);
+    let h = hours_until(&world, ZAKEN);
+    assert!((120.0..=216.0).contains(&h), "{h} h");
+}
+
+const ORFEN: i32 = 29014;
+
+/// An attacker 300–1000 away can be dragged onto Orfen and paralysed.
+#[test]
+fn orfen_drags_a_distant_attacker() {
+    let (mut world, _rx) = setup();
+    boot_boss(&mut world, ORFEN, 0, 0, (55024, 17368, -5412));
+    let orfen = the_one(&world, ORFEN);
+    crate::game_loop::combat::death::teleport_player(&mut world, ME, 55524, 17368, -5412);
+    world.forced_rolls.borrow_mut().extend([0, 0]);
+    quests::notify_attack(&mut world, ME, orfen, ORFEN, None, false);
+    let (x, y) = my_xy(&world);
+    assert!(
+        (x - 55024).abs() <= 150 && (y - 17368).abs() <= 150,
+        "dragged to {x},{y}"
+    );
+}
+
+/// A beneficial cast near her gets the same treatment.
+#[test]
+fn orfen_drags_a_nearby_buffer() {
+    let (mut world, _rx) = setup();
+    boot_boss(&mut world, ORFEN, 0, 0, (55024, 17368, -5412));
+    let orfen = the_one(&world, ORFEN);
+    let skill = crate::game_loop::skills::skill_by_id(&world, 8, 1).unwrap();
+    assert!(skill.effect_point > 0);
+    crate::game_loop::combat::death::teleport_player(&mut world, ME, 55824, 17368, -5412);
+    world.forced_rolls.borrow_mut().extend([0, 3]);
+    quests::dispatch::notify_skill_see(&mut world, ME, orfen, ORFEN, 8);
+    let (x, y) = my_xy(&world);
+    assert!(
+        (x - 55024).abs() <= 150 && (y - 17368).abs() <= 150,
+        "dragged to {x},{y}"
+    );
+}
+
+const QUEEN_ANT: i32 = 29001;
+
+/// A row the DB hands over brings the Queen up at her nest, whatever the
+/// stored location (zone 12012 is the Interlude nest), with her nurses, her
+/// guards and the larva.
+#[test]
+fn the_queen_comes_up_at_her_nest_with_her_brood() {
+    let (mut world, _rx) = setup();
+    world.forced_now_millis = Some(SUNDAY);
+    handle_db_event(
+        &mut world,
+        DbEvent::GrandBossesLoaded {
+            bosses: vec![GrandBoss {
+                boss_id: QUEEN_ANT,
+                loc_x: 93000,
+                loc_y: 9000,
+                loc_z: -3904,
+                heading: 0,
+                respawn_time: 0,
+                current_hp: 0.0,
+                current_mp: 0.0,
+                status: 0,
+            }],
+        },
+    );
+    let queen = the_one(&world, QUEEN_ANT);
+    assert_eq!(xy_of(&world, queen), (93069, 8925));
+    assert_eq!(world.queen_ant.queen, Some(queen));
+    let larva = the_one(&world, 29002);
+    assert_eq!(xy_of(&world, larva), (-21600, 179482));
+    assert!(world.objects.has_component::<Immobilized>(&larva));
+    assert_eq!(world.queen_ant.nurses.len(), 6);
+    assert_eq!(world.npcs_with_id(29005).len(), 8);
+    for n in &world.queen_ant.nurses {
+        assert!(world.objects.has_component::<CoreAiDisabled>(n));
+    }
+    assert!(world.script_timers.has_shared("heal"));
+}
+
+/// Her death takes the larva and arms the 36 h ± 17 h window.
+#[test]
+fn killing_the_queen_takes_the_larva() {
+    let (mut world, _rx) = setup();
+    boot_boss(&mut world, QUEEN_ANT, 0, 0, (93069, 8925, -3904));
+    let queen = the_one(&world, QUEEN_ANT);
+    kill(&mut world, queen);
+    assert!(world.npcs_with_id(29002).is_empty());
+    assert!(world.queen_ant.queen.is_none());
+    assert!(world.queen_ant.nurses.is_empty());
+    assert!(world.script_timers.has_shared("queen_unlock"));
+    assert!(!world.script_timers.has_shared("heal"));
+    let h = hours_until(&world, QUEEN_ANT);
+    assert!((19.0..=53.0).contains(&h), "{h} h");
+}
+
+/// A nurse killed while the Queen lives is back ten seconds later.
+#[test]
+fn a_dead_nurse_returns_in_ten_seconds() {
+    let (mut world, _rx) = setup();
+    boot_boss(&mut world, QUEEN_ANT, 0, 0, (93069, 8925, -3904));
+    let nurse = world.queen_ant.nurses[0];
+    kill(&mut world, nurse);
+    assert_eq!(world.queen_ant.nurses.len(), 5);
+    advance_ticks(&mut world, 101);
+    assert_eq!(world.queen_ant.nurses.len(), 6);
+}
+
+/// `//respawnall` re-runs the boss scripts, so their bosses come back.
+#[test]
+fn respawnall_brings_the_script_bosses_back() {
+    let (mut world, _rx) = setup();
+    boot_boss(&mut world, ZAKEN, 0, 0, (0, 0, 0));
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    let mut gm_rx = ingame_player_access(&mut world, 2, 7207, 100);
+    drain(&mut gm_rx);
+    on_packet(
+        &mut world,
+        2,
+        [
+            vec![cop::SEND_BYPASS_BUILD_CMD],
+            build_cmd_body("respawnall"),
+        ]
+        .concat(),
+    );
+    on_packet(
+        &mut world,
+        2,
+        [
+            vec![cop::DLG_ANSWER],
+            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
+        ]
+        .concat(),
+    );
+    let texts: Vec<String> = drain(&mut gm_rx)
+        .iter()
+        .filter_map(|p| system_message_text(p))
+        .collect();
+    assert!(texts.iter().any(|t| t.contains("respawned")), "{texts:?}");
+    the_one(&world, ZAKEN);
 }

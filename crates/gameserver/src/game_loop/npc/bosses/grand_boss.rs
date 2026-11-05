@@ -1,42 +1,26 @@
-//! The grand-boss respawn lifecycle — the part every `ai/bosses` script shares.
+//! `GrandBossManager`: the status rows, `addBoss`/`storeMe`, and the pieces
+//! the `ai/bosses` scripts share (the respawn roll, the stored HP restore,
+//! the roars).
 //!
-//! Each script's `onKill` does the same four things: mark the boss **dead**,
-//! roll a respawn window, **persist** it so a restart doesn't forget, and arm a
-//! timer to bring the boss back. Java repeats that block in every boss file;
-//! the port keeps it here once, driven by `GrandBoss.ini`.
-//!
-//! What stays per-boss is the interesting part — Queen Ant's nurses, Baium's
-//! sleep — not the bookkeeping. Antharas runs his own weekly schedule
-//! (`scripts/antharas.rs`) and only uses the status row, `add_boss` and
-//! `store_me` from here.
+//! Baium still runs the generic lifecycle below (boot resolution, the
+//! respawn timer); Antharas, Core, Orfen, Queen Ant and Zaken are scripts
+//! (`scripts/`) that drive their own, as in Java.
 
 use crate::game_loop::time::{MILLIS_PER_HOUR, TICKS_PER_SECOND};
 use commons::util::now_millis;
 
 use crate::db::DbCommand;
 use crate::game_loop::net::broadcast;
-use crate::game_loop::npc::area::find_by_npc_id;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
-/// Java's `ALIVE`/`DEAD` for the simple bosses (Queen Ant, Orfen, Core) and
-/// Essence's Antharas. Baium uses a wider ladder.
+/// Java's `ALIVE`/`DEAD` for every boss but Baium, who uses a wider ladder.
 pub const ALIVE: i32 = 0;
 pub const DEAD: i32 = 1;
 
-/// The bosses whose scripts play the stock roars — `BS01_A` on spawn, `BS02_D`
-/// on death: Queen Ant, Core, Orfen. The cinematic bosses voice
-/// themselves (Baium roars `BS01_D` from his death tail, Antharas `BS01_D`
-/// from his) and spawn silently.
-fn plays_stock_roars(boss_id: i32) -> bool {
-    boss_id == crate::game_loop::queen_ant::QUEEN
-        || boss_id == crate::game_loop::core_boss::CORE
-        || boss_id == crate::game_loop::orfen::ORFEN
-}
-
 /// `npc.broadcastPacket(new PlaySound(1, sound, 1, oid, x, y, z))` — the roar,
 /// anchored to the boss and sent to everyone near its region.
-fn roar(world: &World, boss_oid: i32, sound: &str) {
+pub(crate) fn roar(world: &World, boss_oid: i32, sound: &str) {
     use crate::model::components::space::Position;
     let Some(pos) = world.objects.get_component::<Position>(&boss_oid) else {
         return;
@@ -97,42 +81,6 @@ pub(crate) fn find_spawned(world: &World, npc_id: i32) -> Option<i32> {
     world.npcs_with_id(npc_id).first().copied()
 }
 
-/// The body of Java's `DISTANCE_CHECK` timer, shared by the scripts that arm
-/// one (Queen Ant, Orfen): a boss dragged more than `leash` from `home` drops
-/// its hate and walks back — the anti-drag rule.
-///
-/// Returns whether the timer should keep beating: `false` once the boss is
-/// dead, matching Java's `cancelQuestTimer` on death. A boss with no
-/// [`Position`] is *not* treated as far away — it has left the world, and
-/// leashing a ghost would only queue a move for an object that cannot receive
-/// it.
-pub(crate) fn leash_to_home(
-    world: &mut World,
-    boss_oid: i32,
-    home: (i32, i32, i32),
-    leash: f64,
-) -> bool {
-    use crate::model::components::space::Position;
-    use crate::model::components::stats::Vitals;
-
-    let alive = world
-        .objects
-        .get_component::<Vitals>(&boss_oid)
-        .is_some_and(|v| !v.dead);
-    if !alive {
-        return false;
-    }
-    let far = world
-        .objects
-        .get_component::<Position>(&boss_oid)
-        .is_some_and(|p| crate::geo::distance::distance_2d_xy(p.x, p.y, home.0, home.1) > leash);
-    if far {
-        crate::game_loop::ai::clear_aggro(world, boss_oid);
-        crate::game_loop::ai::move_npc_to(world, boss_oid, home.0, home.1, home.2);
-    }
-    true
-}
-
 /// A grand boss died: mark it dead, roll the respawn window, persist, and arm
 /// the timer.
 ///
@@ -142,12 +90,6 @@ pub(crate) fn on_grand_boss_killed(world: &mut World, boss_id: i32) {
     let Some(window) = world.cfg.grand_boss.window_for(boss_id) else {
         return;
     };
-    // The stock death roar, first thing in every simple script's `onKill`.
-    if plays_stock_roars(boss_id)
-        && let Some(oid) = find_by_npc_id(world, boss_id)
-    {
-        roar(world, oid, "BS02_D");
-    }
     // `getRandom(-r, r)` is inclusive on both ends.
     let spread = if window.random_hours > 0 {
         world.roll(window.random_hours * 2 + 1) - window.random_hours
@@ -168,11 +110,7 @@ pub(crate) fn on_grand_boss_killed(world: &mut World, boss_id: i32) {
     }
     persist(world, boss_id);
 
-    // Per-boss death tails. Queen Ant removes her immortal larva; Baium drops
-    // the exit cube and roars.
-    if boss_id == crate::game_loop::queen_ant::QUEEN {
-        crate::game_loop::queen_ant::on_queen_killed(world);
-    }
+    // Baium drops the exit cube and roars.
     if boss_id == crate::game_loop::baium::BAIUM {
         crate::game_loop::baium::on_baium_killed(world);
     }
@@ -253,21 +191,6 @@ fn spawn_from_record(world: &mut World, boss_id: i32) {
     else {
         return;
     };
-    // The stock spawn roar, common to the four simple scripts' `spawnBoss`.
-    if plays_stock_roars(boss_id) {
-        roar(world, oid, "BS01_A");
-    }
-    // Per-boss script hooks. Queen Ant brings out her larva and starts the
-    // nurse rotation.
-    if boss_id == crate::game_loop::queen_ant::QUEEN {
-        crate::game_loop::queen_ant::on_queen_spawned(world, oid);
-    }
-    if boss_id == crate::game_loop::core_boss::CORE {
-        crate::game_loop::core_boss::on_core_spawned(world, oid);
-    }
-    if boss_id == crate::game_loop::orfen::ORFEN {
-        crate::game_loop::orfen::on_orfen_spawned(world, oid);
-    }
     // `GrandBossManager.addBoss(npc)` in every simple script's `spawnBoss`.
     add_boss(world, boss_id, oid);
 
@@ -280,6 +203,48 @@ fn spawn_from_record(world: &mut World, boss_id: i32) {
     {
         v.cur_hp = b.current_hp.min(v.max_hp as f64);
         v.cur_mp = b.current_mp.min(v.max_mp as f64);
+    }
+}
+
+/// The simple scripts' `onKill` roll: `interval * 3600000 +
+/// getRandom(-random * 3600000, random * 3600000)` milliseconds.
+pub(crate) fn respawn_delay_ms(
+    world: &mut World,
+    window: crate::config::grand_boss::RespawnWindow,
+) -> i64 {
+    let range = i64::from(window.random_hours) * MILLIS_PER_HOUR;
+    let spread = if range > 0 {
+        world.roll_i64(range * 2 + 1) - range
+    } else {
+        0
+    };
+    i64::from(window.interval_hours) * MILLIS_PER_HOUR + spread
+}
+
+/// `info.set("respawn_time", now + delay); setStatSet(...)`.
+pub(crate) fn set_respawn_time(world: &mut World, boss_id: i32, at_millis: i64) {
+    if let Some(b) = world.grand_bosses.get_mut(&boss_id) {
+        b.respawn_time = at_millis;
+    }
+    persist(world, boss_id);
+}
+
+/// `setCurrentHpMp(info.getDouble("currentHP"), info.getDouble("currentMP"))`
+/// from the boss's row, capped at the maximums as Java's setters cap them.
+pub(crate) fn restore_hp_mp(world: &mut World, boss_id: i32, oid: i32) {
+    let Some((hp, mp)) = world
+        .grand_bosses
+        .get(&boss_id)
+        .map(|b| (b.current_hp, b.current_mp))
+    else {
+        return;
+    };
+    if let Some(v) = world
+        .objects
+        .get_component_mut::<crate::model::components::stats::Vitals>(&oid)
+    {
+        v.cur_hp = hp.clamp(0.0, f64::from(v.max_hp));
+        v.cur_mp = mp.clamp(0.0, f64::from(v.max_mp));
     }
 }
 

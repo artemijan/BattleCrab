@@ -104,18 +104,6 @@ pub enum ScheduledTask {
     GrandBossRespawn {
         boss_id: i32,
     },
-    /// Queen Ant's 1 s nurse-heal beat.
-    QueenAntHeal {
-        queen_oid: i32,
-    },
-    /// Queen Ant's 5 s leash check — drag her too far and she returns home.
-    QueenAntDistanceCheck {
-        queen_oid: i32,
-    },
-    /// Orfen's 5 s leash check — dragged past 10000 from her spawn, she resets.
-    OrfenDistanceCheck {
-        orfen_oid: i32,
-    },
     /// Baium's archangels re-pick a target every 5 s (engage a nearby player, or
     /// regroup on Baium); they despawn once he falls.
     BaiumSelectTarget,
@@ -155,12 +143,6 @@ pub enum ScheduledTask {
         hall_id: i32,
         func_id: i32,
     },
-    /// A Core minion's 60 s respawn.
-    CoreMinionRespawn {
-        npc_id: i32,
-    },
-    /// Clearing Core's minions 20 s after it dies.
-    CoreDespawnMinions,
     /// A one-shot "delete this NPC after N ms" — Java's
     /// `startQuestTimer("DESPAWN…", delay, npc, null)` / `deleteMe` pattern for
     /// quest-spawned actors on a lifespan (quest 421's Soul of Tree Guardian

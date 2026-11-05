@@ -33,6 +33,7 @@ pub struct GrandBossConfig {
     pub core: RespawnWindow,
     pub orfen: RespawnWindow,
     pub queen_ant: RespawnWindow,
+    pub zaken: RespawnWindow,
     /// `BalokTime`'s hour and minute: the daily start of the Balok battle.
     pub balok_hour: i32,
     pub balok_minute: i32,
@@ -74,6 +75,10 @@ impl Default for GrandBossConfig {
             queen_ant: RespawnWindow {
                 interval_hours: 36,
                 random_hours: 17,
+            },
+            zaken: RespawnWindow {
+                interval_hours: 168,
+                random_hours: 48,
             },
             balok_hour: 20,
             balok_minute: 30,
@@ -117,6 +122,7 @@ impl GrandBossConfig {
             core: w("Core", d.core),
             orfen: w("Orfen", d.orfen),
             queen_ant: w("QueenAnt", d.queen_ant),
+            zaken: w("Zaken", d.zaken),
             balok_hour,
             balok_minute,
             balok_points_per_monster: p
@@ -132,21 +138,12 @@ impl GrandBossConfig {
         }
     }
 
-    /// The window for a boss NPC id, or `None` for an id with no configured
-    /// window — which is how a non-grand-boss reaches this by mistake.
-    ///
-    /// **The ids here are the ones `grandboss_data` tracks, which are not
-    /// always the obvious ones.** Antharas is **29068** (the "strong" variant
-    /// the script actually uses), not 29019 — that id exists as an NPC
-    /// template but has no boss row, so keying off it meant Antharas's respawn
-    /// window never resolved at all. Verified against both
-    /// `Antharas.java`'s `ANTHARAS = 29068` and the `grandboss_data` rows.
+    /// The window for a boss driven by the generic lifecycle in
+    /// `grand_boss.rs` (Baium), `None` for the rest. The scripted bosses read
+    /// their own field.
     pub fn window_for(&self, boss_npc_id: i32) -> Option<RespawnWindow> {
         Some(match boss_npc_id {
             29020 => self.baium,
-            29006 => self.core,
-            29014 => self.orfen,
-            29001 => self.queen_ant,
             _ => return None,
         })
     }

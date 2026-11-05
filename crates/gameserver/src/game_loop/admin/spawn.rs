@@ -772,6 +772,12 @@ pub(super) fn admin_respawnall(world: &mut World, client_id: u32) {
     // is what made Orfen and Queen Ant vanish (GitHub #19).
     crate::game_loop::boss_respawn::resolve_boot(world, Vec::new());
     crate::game_loop::grand_boss::resolve_at_boot(world);
+    // `ScriptManager.reloadAllScripts()`: the boss scripts start over, and
+    // their constructors put the grand bosses back.
+    world.antharas = Default::default();
+    world.core = Default::default();
+    world.queen_ant = Default::default();
+    crate::game_loop::quests::dispatch::notify_grand_bosses_loaded(world);
     for oid in npc_object_ids(world) {
         npc::introduce_npc(world, oid);
     }

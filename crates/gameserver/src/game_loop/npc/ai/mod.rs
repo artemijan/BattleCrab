@@ -24,7 +24,7 @@
 //! `Summon` leg never applies to an `Attackable` recruit), run the
 //! `setRunning()` that event carries, and dispatch the
 //! `OnAttackableFactionCall` script event's two listeners on this dist —
-//! Queen Ant's nurses and Orfen's minions — via `on_faction_call_script`.
+//! Queen Ant's nurses — via `on_faction_call_script`.
 
 use crate::game_loop::time::TICKS_PER_SECOND;
 use std::collections::HashSet;
@@ -306,8 +306,6 @@ mod think;
 use crate::game_loop::net::broadcast::broadcast_near_region_in;
 use faction::faction_call;
 pub(crate) use faction::faction_call_on_kill;
-#[cfg(test)]
-pub(crate) use faction::on_faction_call_script_for_test;
 use hate::check_hate;
 pub(crate) use hate::{clear_aggro, go_calm, on_forget_object, stop_npc};
 pub(crate) use intentions::{

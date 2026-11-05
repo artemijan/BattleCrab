@@ -634,6 +634,10 @@ pub struct World {
     pub clan_stronghold: crate::scripts::clan_stronghold_device::ClanStrongholdState,
     /// `ai/bosses/Antharas`' statics.
     pub antharas: crate::scripts::antharas::AntharasState,
+    /// `ai/bosses/Core`.
+    pub core: crate::scripts::core_boss::CoreState,
+    /// `ai/bosses/QueenAnt`.
+    pub queen_ant: crate::scripts::queen_ant::QueenAntState,
     /// The `HolidayOutOfSchedule` script's state.
     pub holiday: crate::game_loop::events::holiday::Holiday,
     /// `LuckyGameData._serverPlay`: readings played since boot.
@@ -871,6 +875,8 @@ impl World {
             siege_guard_lists: Default::default(),
             clan_stronghold: Default::default(),
             antharas: Default::default(),
+            core: Default::default(),
+            queen_ant: Default::default(),
             holiday: Default::default(),
             lucky_game_plays: 0,
             golden_wheel: Default::default(),
