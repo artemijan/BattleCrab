@@ -97,6 +97,7 @@ pub mod sm_ids {
     /// `That character does not exist.` — the freight send with no other
     /// character on the account.
     pub const THAT_CHARACTER_DOES_NOT_EXIST: i16 = 873;
+    pub const YOU_HAVE_NOT_DEPOSITED_ANY_ITEMS_IN_YOUR_WAREHOUSE: i16 = 282;
     // Augment window confirm steps (row 11).
     /// `This is not a suitable item.`
     pub const THIS_IS_NOT_A_SUITABLE_ITEM: i16 = 1960;

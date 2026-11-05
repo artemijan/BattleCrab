@@ -55,6 +55,7 @@ pub(crate) mod fairy_invaded_lands;
 pub mod first_class_transfer_talk;
 mod frost_lord_availability;
 mod frost_lord_castle_zone;
+mod game_assistant;
 pub(crate) mod garden_of_authority;
 pub(crate) mod giran_zone_effect;
 pub(crate) mod guards;
@@ -294,6 +295,8 @@ pub fn build_registry() -> QuestRegistry {
         // E12.4c6: the castle proclaimers and the class-change advisors.
         Arc::new(proclaimer::Proclaimer),
         Arc::new(additional_services_advisor::AdditionalServicesAdvisor),
+        // E12.4c7: the Dimensional Merchant.
+        Arc::new(game_assistant::GameAssistant),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

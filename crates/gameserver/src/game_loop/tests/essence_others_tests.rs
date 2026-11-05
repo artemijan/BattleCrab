@@ -791,3 +791,129 @@ fn hermin_turns_a_duelist_into_an_archmage() {
     assert_eq!(count(90038), 1, "Mount Golden Lion");
     assert_eq!(count(96780), 1, "Dragon Slayer book back");
 }
+
+// --- E12.4c7 -----------------------------------------------------------------
+
+/// The premium-window pages in `sent`.
+fn premium_pages(sent: &[Vec<u8>]) -> Vec<String> {
+    sent.iter()
+        .filter(|p| {
+            p.len() > 3
+                && p[0] == crate::network::server_packets::opcodes::EX
+                && i16::from_le_bytes([p[1], p[2]])
+                    == crate::network::server_packets::opcodes::EX_PREMIUM_MANAGER_SHOW_HTML
+        })
+        .filter_map(|p| {
+            let mut r = commons::network::PacketReader::new(&p[3..]);
+            r.read_i32()?;
+            r.read_string()
+        })
+        .collect()
+}
+
+fn bypass(world: &mut World, cmd: &str) {
+    handle_request_bypass_to_server(world, 1, &bypass_body(cmd));
+}
+
+fn my_count(world: &World, item_id: i32) -> i64 {
+    world
+        .objects
+        .get_component::<Inventory>(&ME)
+        .map_or(0, |i| i.count_of(item_id))
+}
+
+/// The merchant opens the premium window; its buttons work with no npc, and
+/// run twice with the merchant clicked and in range.
+#[test]
+fn the_dimensional_merchant_answers_from_the_premium_window() {
+    let (mut world, mut rx) = setup();
+    let merchant = spawn(&mut world, 32478);
+    drain(&mut rx);
+    quests::dispatch::notify_first_talk(&mut world, 1, ME, merchant, 32478);
+    let pages = premium_pages(&drain(&mut rx));
+    assert_eq!(pages.len(), 1);
+    assert!(pages[0].contains("Script GameAssistant"));
+
+    bypass(&mut world, "Script GameAssistant Chat_Weapons");
+    assert_eq!(
+        premium_pages(&drain(&mut rx)).len(),
+        1,
+        "no npc: the listener"
+    );
+
+    script_bypass(&mut world, merchant, "Script GameAssistant Chat_Weapons");
+    assert_eq!(
+        premium_pages(&drain(&mut rx)).len(),
+        2,
+        "listener and Script link"
+    );
+
+    bypass(&mut world, "Script GameAssistant package_withdraw");
+    let sm = crate::network::server_packets::system_message_with(
+        crate::network::server_packets::sm_ids::YOU_HAVE_NOT_DEPOSITED_ANY_ITEMS_IN_YOUR_WAREHOUSE,
+        &[],
+    );
+    assert!(drain(&mut rx).iter().any(|p| p[..] == sm[..]));
+}
+
+/// The first press gives all five marks; the next stops at the first one held.
+#[test]
+fn the_adventurers_marks_come_all_at_once() {
+    let (mut world, mut rx) = setup();
+    bypass(&mut world, "Script GameAssistant Take_Adventures_Mark");
+    for mark in [91654, 91655, 91656, 91657, 91931] {
+        assert_eq!(my_count(&world, mark), 1, "mark {mark}");
+    }
+    drain(&mut rx);
+    bypass(&mut world, "Script GameAssistant Take_Adventures_Mark");
+    let sent = drain(&mut rx);
+    assert!(!html_of(&sent).is_empty(), "check your inventory");
+    assert_eq!(my_count(&world, 91654), 1);
+}
+
+/// A coupon buys a cloak; `_2` trades the +2 cloak and two packages for a
+/// fresh +2 cloak.
+#[test]
+fn a_sayha_cloak_trade_keeps_its_enchant() {
+    let (mut world, mut rx) = setup();
+    bypass(&mut world, "Script GameAssistant exc_white_sayha_cloak");
+    assert!(
+        premium_pages(&drain(&mut rx))[0].contains("<html"),
+        "no coupon"
+    );
+    give_item(&mut world, ME, 0x7300_0001, 91227, 1);
+    bypass(&mut world, "Script GameAssistant exc_white_sayha_cloak");
+    assert_eq!(my_count(&world, 91211), 1);
+    assert_eq!(my_count(&world, 91227), 0);
+
+    let cloak = world
+        .objects
+        .get_component::<Inventory>(&ME)
+        .unwrap()
+        .items()
+        .iter()
+        .find(|i| i.item_id == 91211)
+        .unwrap()
+        .object_id;
+    world
+        .objects
+        .get_component_mut::<Inventory>(&ME)
+        .unwrap()
+        .set_enchant_level(cloak, 2);
+    give_item(&mut world, ME, 0x7300_0002, 93303, 1);
+    drain(&mut rx);
+    bypass(&mut world, "Script GameAssistant exc_white_sayha_cloak_2");
+    assert!(
+        !premium_pages(&drain(&mut rx)).is_empty(),
+        "one package short"
+    );
+
+    give_item(&mut world, ME, 0x7300_0003, 93303, 1);
+    bypass(&mut world, "Script GameAssistant exc_white_sayha_cloak_2");
+    let inv = world.objects.get_component::<Inventory>(&ME).unwrap();
+    let cloaks: Vec<_> = inv.items().iter().filter(|i| i.item_id == 91211).collect();
+    assert_eq!(cloaks.len(), 1);
+    assert_ne!(cloaks[0].object_id, cloak, "a fresh cloak");
+    assert_eq!(cloaks[0].enchant_level, 2);
+    assert_eq!(inv.count_of(93303), 0);
+}

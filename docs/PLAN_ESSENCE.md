@@ -3393,8 +3393,7 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        still the template's.
      - `spawn_scripts::template_groups_named` is now `pub(crate)`.
    - Others, by Java class (2026-11-05): the subjugation purges were
-     already in `character/subjugation.rs`. Left after c6:
-     `GameAssistant`.
+     already in `character/subjugation.rs`. All ported as of c7.
    - c1. Done (E12.4c1, 2026-11-05): small `others`
      (`scripts/others_small.rs`, `scripts/phantom_mask_effect.rs`).
      - `SeeThroughSilentMove`: seven monsters notice silent-moving players
@@ -3503,6 +3502,14 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
      - New `DbCommand::RemoveNobleStats` (`Olympiad.removeNobleStats`),
        `instances::exit_to` (`teleToLocation(loc, null)` from inside an
        instance), and `ex_subjob_info` now takes the `SubclassInfoType`.
+   - c7. Done (E12.4c7, 2026-11-05): `GameAssistant`
+     (`scripts/game_assistant.rs`), the Dimensional Merchant. Its pages
+     open in the premium window (new `ExPremiumManagerShowHtml`, 0xFE
+     0x21C); the buttons send the freight windows, the augment-cancel and
+     soul crystal windows, 31 multisells, the Adventurer's Marks and the
+     Sayha cloak exchanges. Like Java, it hears every `Script GameAssistant`
+     bypass through the player-bypass listener, so a button pressed beside
+     the clicked merchant runs twice. The other quirks are in the module doc.
 5. The instances.
 6. The custom scripts.
 

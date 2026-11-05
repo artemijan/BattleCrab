@@ -477,6 +477,19 @@ pub fn npc_html_message_sized(
     w.into_bytes()
 }
 
+/// `ExPremiumManagerShowHtml(html)`: an html page in the premium manager
+/// window. Java builds it without an npc, so the object id is 0.
+pub fn ex_premium_manager_show_html(html: &str) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_PREMIUM_MANAGER_SHOW_HTML);
+    w.write_i32(0);
+    w.write_string(clip_html(html));
+    w.write_i32(-1);
+    w.write_i32(0);
+    w.into_bytes()
+}
+
 /// `AbstractHtmlPacket.setHtml`'s length guard: the client *crashes* on an
 /// oversized dialog, so Java clips anything past 17 200 chars with a warning.
 /// Counted in chars like Java's `substring` (never mid-UTF-8).
