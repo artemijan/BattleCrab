@@ -1,22 +1,23 @@
-//! `ai/others` slice 1 — the `multisell` NPC bypass and the three wandering
-//! Mammon merchants.
+//! `ai/others` — the `multisell` NPC bypass, the castle staff and the other
+//! small `ai/others` NPCs.
 
 use super::*;
 use crate::game_loop::character::inventory;
 
 use crate::data::zone_data::ZoneData;
-use crate::game_loop::npc::area::{
-    self, BLACKSMITH_OF_MAMMON, MERCHANT_OF_MAMMON, PRIEST_OF_MAMMON,
-};
+use crate::game_loop::npc::area;
 use crate::model::components::commerce::ActiveMultisell;
 
 const DIST: &str = crate::data::DIST_GAME;
 
-/// The Blacksmith of Mammon's first exchange list — `<npcs><npc>31126</npc>`,
-/// i.e. openable *only* from him.
-const BLACKSMITH_LIST: i32 = 31126001;
+/// The Fishing Guildsman's coupon exchange — `<npcs><npc>30012</npc>`, i.e.
+/// openable *only* from him.
+const GUILDSMAN_LIST: i32 = 3001202;
+const FISHING_GUILDSMAN: i32 = 30012;
+/// Pierre, a Folk who is not on the list's `<npcs>`.
+const PIERRE: i32 = 30013;
 
-/// `bypass -h npc_<oid>_multisell 31126001` on the Blacksmith of Mammon opens
+/// `bypass -h npc_<oid>_multisell 3001202` on the Fishing Guildsman opens
 /// the window: the list is npc-restricted, so this only works because the
 /// bypass passes the NPC through to `separateAndSend`.
 #[test]
@@ -26,8 +27,8 @@ fn multisell_bypass_opens_an_npc_restricted_list() {
     add_test_npc(
         &mut world,
         NPC_OID,
-        BLACKSMITH_OF_MAMMON,
-        "Merchant",
+        FISHING_GUILDSMAN,
+        "Fisherman",
         70,
         100,
         0,
@@ -39,7 +40,7 @@ fn multisell_bypass_opens_an_npc_restricted_list() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_multisell {BLACKSMITH_LIST}")),
+        &bypass_body(&format!("npc_{NPC_OID}_multisell {GUILDSMAN_LIST}")),
     );
 
     let pkts = drain(&mut rx);
@@ -53,7 +54,7 @@ fn multisell_bypass_opens_an_npc_restricted_list() {
             .objects
             .get_component::<ActiveMultisell>(&8801)
             .map(|a| a.list_id),
-        Some(BLACKSMITH_LIST),
+        Some(GUILDSMAN_LIST),
         "the open list is recorded for the follow-up MultiSellChoose"
     );
 }
@@ -73,7 +74,7 @@ fn npc_restricted_list_is_refused_without_an_npc() {
         1,
         8802,
         None,
-        BLACKSMITH_LIST,
+        GUILDSMAN_LIST,
         false,
     );
 
@@ -98,165 +99,22 @@ fn npc_restricted_list_is_refused_without_an_npc() {
 fn multisell_bypass_refuses_a_foreign_npc() {
     let (mut world, ..) = test_world();
     load_real_multisell_data(&mut world, DIST);
-    // The Merchant of Mammon is not on 31126001's allow-list.
-    add_test_npc(
-        &mut world,
-        NPC_OID,
-        MERCHANT_OF_MAMMON,
-        "Merchant",
-        70,
-        100,
-        0,
-        0,
-    );
+    // Pierre is not on 3001202's allow-list.
+    add_test_npc(&mut world, NPC_OID, PIERRE, "Folk", 70, 100, 0, 0);
     let mut rx = ingame_player(&mut world, 1, 8803, 60, 0, 0);
     drain(&mut rx);
 
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_multisell {BLACKSMITH_LIST}")),
+        &bypass_body(&format!("npc_{NPC_OID}_multisell {GUILDSMAN_LIST}")),
     );
 
     assert!(
         !drain(&mut rx)
             .iter()
             .any(|p| p[0] == server_packets::opcodes::MULTI_SELL_LIST),
-        "the Blacksmith's list does not open from the Merchant"
-    );
-}
-
-fn register_mammon_templates(world: &mut World) {
-    for npc_id in [MERCHANT_OF_MAMMON, BLACKSMITH_OF_MAMMON, PRIEST_OF_MAMMON] {
-        register_npc_kind(world, npc_id, "Merchant");
-    }
-}
-
-/// Boot places exactly one of each Mammon, and the 30-minute beat moves them
-/// instead of piling up copies (Java deletes `_lastSpawn` first).
-#[test]
-fn mammons_spawn_at_boot_and_relocate_without_duplicating() {
-    let (mut world, _db, _l) = combat_test_world();
-    register_mammon_templates(&mut world);
-
-    area::spawn_at_boot(&mut world);
-    for npc_id in [MERCHANT_OF_MAMMON, BLACKSMITH_OF_MAMMON, PRIEST_OF_MAMMON] {
-        assert_eq!(
-            insert_positions_for(&mut world, npc_id).len(),
-            1,
-            "exactly one {npc_id} after boot"
-        );
-    }
-
-    for _ in 0..5 {
-        area::relocate_mammon(&mut world, MERCHANT_OF_MAMMON);
-        assert_eq!(
-            insert_positions_for(&mut world, MERCHANT_OF_MAMMON).len(),
-            1,
-            "relocation never duplicates the Merchant"
-        );
-    }
-}
-
-/// The Priest of Mammon (33511) also has seven *static* spawns in the dist.
-/// The script must delete the copy it placed — tracked in `World.mammon_spawns`
-/// — not whichever 33511 it finds, or every relocation would eat a town NPC.
-#[test]
-fn relocating_the_priest_leaves_static_spawns_alone() {
-    let (mut world, _db, _l) = combat_test_world();
-    register_mammon_templates(&mut world);
-    // A "static" Priest, as the spawn data would place him.
-    add_test_npc(
-        &mut world,
-        NPC_OID,
-        PRIEST_OF_MAMMON,
-        "Merchant",
-        70,
-        111_385,
-        220_888,
-        -3536,
-    );
-
-    area::spawn_at_boot(&mut world);
-    assert_eq!(
-        insert_positions_for(&mut world, PRIEST_OF_MAMMON).len(),
-        2,
-        "the static Priest plus the script's own"
-    );
-
-    for _ in 0..3 {
-        area::relocate_mammon(&mut world, PRIEST_OF_MAMMON);
-        assert_eq!(
-            insert_positions_for(&mut world, PRIEST_OF_MAMMON).len(),
-            2,
-            "still the static Priest plus exactly one script copy"
-        );
-    }
-    assert!(
-        world
-            .objects
-            .get_component::<model::npc::Npc>(&NPC_OID)
-            .is_some(),
-        "the static Priest is never the one deleted"
-    );
-}
-
-/// `findNearestCastle` over the real siege zones: each Priest haunt names the
-/// town it stands in.
-#[test]
-fn nearest_castle_resolves_the_mammon_haunts() {
-    let zones = ZoneData::load_from(DIST);
-    for (x, y, z, expected) in [
-        (146882, 29665, -2264, 5), // Aden
-        (81284, 150155, -3528, 3), // Giran
-        (42784, -41236, -2192, 8), // Rune
-    ] {
-        assert_eq!(
-            zones.nearest_castle_at(x, y, z),
-            Some(expected),
-            "({x}, {y}) belongs to castle {expected}"
-        );
-    }
-}
-
-/// With `AnnounceMammonSpawn` on, each relocation shouts the merchant's line
-/// naming the castle it landed near. The roll is forced onto the Giran haunt.
-#[test]
-fn mammon_spawn_announces_the_nearest_castle() {
-    let (mut world, _db, _l) = combat_test_world();
-    register_mammon_templates(&mut world);
-    world.data.zone_data = ZoneData::load_from(DIST);
-    world.castles = vec![castle_row(3, "Giran"), castle_row(5, "Aden")];
-    world.cfg.npc.announce_mammon_spawn = true;
-    let mut rx = ingame_player(&mut world, 1, 8804, 0, 0, 0);
-    drain(&mut rx);
-
-    // Haunt index 1 = Giran.
-    world.force_roll(1);
-    area::relocate_mammon(&mut world, PRIEST_OF_MAMMON);
-
-    let said: Vec<Vec<u8>> = drain(&mut rx)
-        .into_iter()
-        .filter(|p| p[0] == server_packets::opcodes::SAY2)
-        .collect();
-    assert_eq!(said.len(), 1, "one announcement per relocation");
-    assert!(
-        contains_utf16(
-            &said[0],
-            "Priest of Mammon has been spawned in Town of Giran."
-        ),
-        "the line names the castle nearest the haunt he picked"
-    );
-
-    // And with the config off, nothing is said.
-    world.cfg.npc.announce_mammon_spawn = false;
-    world.force_roll(1);
-    area::relocate_mammon(&mut world, PRIEST_OF_MAMMON);
-    assert!(
-        !drain(&mut rx)
-            .iter()
-            .any(|p| p[0] == server_packets::opcodes::SAY2),
-        "AnnounceMammonSpawn=False keeps the relocation quiet"
+        "the Guildsman's list does not open from Pierre"
     );
 }
 
@@ -1230,84 +1088,6 @@ fn arena_manager_sells_the_buff_package() {
     assert!(casts >= 6, "all six buffs are cast, saw {casts}");
 }
 
-/// The Tower of Insolence vortex eats one dimension stone per ride, and turns
-/// the rider away when they have none.
-#[test]
-fn toi_vortex_trades_a_stone_for_a_ride() {
-    const VORTEX: i32 = 30952;
-    const GREEN_STONE: i32 = 4404;
-    let (mut world, _db, _l) = quest_test_world();
-    add_test_npc(&mut world, NPC_OID, VORTEX, "Folk", 70, 100, 0, 0);
-    let mut rx = ingame_player(&mut world, 1, 8852, 60, 0, 0);
-    world.data.item_data = dist::items_owned();
-    drain(&mut rx);
-
-    // No stone: the refusal page, and no teleport.
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script ToIVortex 1")),
-    );
-    let html = drain(&mut rx)
-        .iter()
-        .find_map(|p| decode_npc_html(p))
-        .unwrap_or_default();
-    assert!(!html.is_empty(), "the no-stones page is served");
-    let pos = *world.objects.get_component::<Position>(&8852).unwrap();
-    assert_eq!((pos.x, pos.y), (60, 0), "still standing at the vortex");
-
-    // With a stone: it is spent and the rider lands on floor 1.
-    give_test_item(&mut world, 8852, GREEN_STONE, 1);
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script ToIVortex 1")),
-    );
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&8852)
-            .map(|i| i.count_of(GREEN_STONE))
-            .unwrap_or(0),
-        0,
-        "the stone is spent"
-    );
-    let pos = *world.objects.get_component::<Position>(&8852).unwrap();
-    assert_eq!(
-        (pos.x, pos.y),
-        (114356, 13423),
-        "teleported to the first floor"
-    );
-}
-
-/// The stone counter sells one green stone for 100k adena.
-#[test]
-fn toi_vortex_sells_dimension_stones() {
-    const KEPLON: i32 = 30949;
-    const GREEN_STONE: i32 = 4404;
-    let (mut world, _db, _l) = quest_test_world();
-    add_test_npc(&mut world, NPC_OID, KEPLON, "Folk", 70, 100, 0, 0);
-    let mut rx = ingame_player(&mut world, 1, 8853, 60, 0, 0);
-    give_adena(&mut world, 8853, 150_000);
-    drain(&mut rx);
-
-    handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body(&format!("npc_{NPC_OID}_Script ToIVortex GREEN")),
-    );
-    assert_eq!(adena_of(&mut world, 8853), 50_000, "100k for a stone");
-    assert_eq!(
-        world
-            .objects
-            .get_component::<Inventory>(&8853)
-            .map(|i| i.count_of(GREEN_STONE))
-            .unwrap_or(0),
-        1,
-        "and the stone is handed over"
-    );
-}
-
 /// The dye NPC's window opens at all — its `Draw`/`Remove` buttons were wired
 /// long ago, but nothing served the page that carries them.
 #[test]
@@ -1362,10 +1142,20 @@ fn village_guards_stroll_around_their_post() {
     assert_eq!(armed, 2, "the stroll beat keeps going");
 }
 
-// --- The Mammon economy: inventory-only (`exc_multisell`) exchange windows ---
+// --- Inventory-only (`exc_multisell`) exchange windows: Pinter's unsealing ---
 
 use crate::game_loop::commerce::multisell::handle_multi_sell_choose;
 use crate::model::inventory::Inventory;
+
+/// Pinter (30298), one of the town blacksmiths on the unseal lists' `<npcs>`.
+const PINTER: i32 = 30298;
+/// The armor unsealing list (`maintainEnchantment="true"`): each sealed piece
+/// plus adena becomes its heavy, light or robe version. Its first three
+/// entries take a Sealed Zubei's Helm (503) and 77,800 adena.
+const PINTER_LIST: i32 = 3084602;
+const SEALED_ZUBEIS_HELM: i32 = 503;
+/// The first entry's product, Zubei's Helm - Heavy Armor.
+const ZUBEIS_HELM_HEAVY: i32 = 90458;
 
 /// `MultiSellChoose` body, with the enchant level the client echoes back for an
 /// item-paired row.
@@ -1387,23 +1177,15 @@ fn choose_body(list_id: i32, entry_id: i32, amount: i64, enchant: i16) -> Vec<u8
     w.into_bytes()
 }
 
-/// A world with the real catalogue and the Blacksmith of Mammon in front of
-/// player 8801.
-fn mammon_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
+/// A world with the real catalogue and Pinter in front of player 8801, who
+/// carries enough adena for any unsealing.
+fn pinter_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     load_real_multisell_data(&mut world, DIST);
-    add_test_npc(
-        &mut world,
-        NPC_OID,
-        BLACKSMITH_OF_MAMMON,
-        "Merchant",
-        70,
-        100,
-        0,
-        0,
-    );
+    add_test_npc(&mut world, NPC_OID, PINTER, "Merchant", 70, 100, 0, 0);
     world.id_pool = 0x7000_0000..0x7000_1000;
     let rx = ingame_player(&mut world, 1, 8801, 60, 0, 0);
+    inventory::add_inventory_item(&mut world, 8801, 57, 10_000_000).expect("adena");
     (world, rx)
 }
 
@@ -1416,14 +1198,15 @@ fn rows_of(world: &World, player: i32) -> Vec<model::components::commerce::Prepa
 }
 
 /// **An `exc_multisell` window shows only what the player is carrying.** The
-/// Blacksmith's SA-removal list has hundreds of entries; a player holding one
-/// SA weapon (Stormbringer — Critical Anger, 4681) sees exactly the row for it,
-/// carrying that instance's enchant level. The plain `multisell` verb still
+/// unseal list has 36 entries; a player holding one Sealed Zubei's Helm sees
+/// just the three entries that take it (heavy, light, robe), each paired with that
+/// helm and carrying its enchant level. The plain `multisell` verb still
 /// opens the whole list.
 #[test]
 fn an_exchange_window_lists_only_the_players_own_items() {
-    let (mut world, mut rx) = mammon_world();
-    let oids = inventory::add_inventory_item(&mut world, 8801, 4681, 1).expect("SA weapon");
+    let (mut world, mut rx) = pinter_world();
+    let oids =
+        inventory::add_inventory_item(&mut world, 8801, SEALED_ZUBEIS_HELM, 1).expect("helm");
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&8801) {
         inv.set_item_enchant(oids[0], 5);
     }
@@ -1432,33 +1215,37 @@ fn an_exchange_window_lists_only_the_players_own_items() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {BLACKSMITH_LIST}")),
+        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {PINTER_LIST}")),
     );
 
     let rows = rows_of(&world, 8801);
-    assert_eq!(rows.len(), 1, "only the held weapon's row is shown");
-    assert_eq!(rows[0].item_object_id, oids[0], "paired to that instance");
-    assert_eq!(rows[0].enchant_level, 5, "with its enchant level");
+    assert_eq!(rows.len(), 3, "only the held helm's three rows are shown");
+    assert!(
+        rows.iter().all(|r| r.item_object_id == oids[0]),
+        "paired to that instance"
+    );
+    assert!(
+        rows.iter().all(|r| r.enchant_level == 5),
+        "with its enchant level"
+    );
 
     // The unfiltered verb still opens everything.
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_multisell {BLACKSMITH_LIST}")),
+        &bypass_body(&format!("npc_{NPC_OID}_multisell {PINTER_LIST}")),
     );
-    assert!(
-        rows_of(&world, 8801).len() > 100,
-        "`multisell` is unfiltered"
-    );
+    assert_eq!(rows_of(&world, 8801).len(), 36, "`multisell` is unfiltered");
 }
 
 /// **An equipped item is not offered for exchange** (Java skips
-/// `item.isEquipped()`), so a player wearing their only SA weapon sees an empty
-/// window.
+/// `item.isEquipped()`), so a player wearing their only sealed helm sees an
+/// empty window.
 #[test]
 fn an_equipped_item_is_not_offered() {
-    let (mut world, mut rx) = mammon_world();
-    let oids = inventory::add_inventory_item(&mut world, 8801, 4681, 1).expect("SA weapon");
+    let (mut world, mut rx) = pinter_world();
+    let oids =
+        inventory::add_inventory_item(&mut world, 8801, SEALED_ZUBEIS_HELM, 1).expect("helm");
     {
         let World { objects, data, .. } = &mut world;
         let inv = objects.get_component_mut::<Inventory>(&8801).unwrap();
@@ -1473,24 +1260,26 @@ fn an_equipped_item_is_not_offered() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {BLACKSMITH_LIST}")),
+        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {PINTER_LIST}")),
     );
 
     assert!(
         rows_of(&world, 8801).is_empty(),
-        "an equipped weapon is not exchangeable"
+        "an equipped helm is not exchangeable"
     );
 }
 
 /// **The exchange consumes the exact instance the row was paired with.** With
-/// two Stormbringers of different enchant in the bag, taking the row for the +0
-/// one leaves the +5 alone — the case that fails if the ingredient is taken by
-/// item id.
+/// two sealed helms of different enchant in the bag, taking a row for the +0
+/// one leaves the +5 alone. This is the case that fails if the ingredient is
+/// taken by item id.
 #[test]
 fn the_exchange_consumes_the_paired_instance() {
-    let (mut world, mut rx) = mammon_world();
-    let plain = inventory::add_inventory_item(&mut world, 8801, 4681, 1).expect("first")[0];
-    let enchanted = inventory::add_inventory_item(&mut world, 8801, 4681, 1).expect("second")[0];
+    let (mut world, mut rx) = pinter_world();
+    let plain =
+        inventory::add_inventory_item(&mut world, 8801, SEALED_ZUBEIS_HELM, 1).expect("first")[0];
+    let enchanted =
+        inventory::add_inventory_item(&mut world, 8801, SEALED_ZUBEIS_HELM, 1).expect("second")[0];
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&8801) {
         inv.set_item_enchant(enchanted, 5);
     }
@@ -1499,16 +1288,16 @@ fn the_exchange_consumes_the_paired_instance() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {BLACKSMITH_LIST}")),
+        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {PINTER_LIST}")),
     );
     let rows = rows_of(&world, 8801);
-    assert_eq!(rows.len(), 2, "one row per instance");
+    assert_eq!(rows.len(), 6, "three rows per instance");
     let plain_row = rows.iter().position(|r| r.item_object_id == plain).unwrap();
 
     handle_multi_sell_choose(
         &mut world,
         1,
-        &choose_body(BLACKSMITH_LIST, plain_row as i32 + 1, 1, 0),
+        &choose_body(PINTER_LIST, plain_row as i32 + 1, 1, 0),
     );
 
     let inv = world.objects.get_component::<Inventory>(&8801).unwrap();
@@ -1520,7 +1309,11 @@ fn the_exchange_consumes_the_paired_instance() {
         inv.item_by_object_id(enchanted).is_some(),
         "the other one is untouched"
     );
-    assert_eq!(inv.count_of(72), 1, "and the plain Stormbringer arrived");
+    assert_eq!(
+        inv.count_of(ZUBEIS_HELM_HEAVY),
+        1,
+        "and the unsealed helm arrived"
+    );
 }
 
 /// **A forged choose on an item-paired row is refused.** Java compares the
@@ -1528,17 +1321,18 @@ fn the_exchange_consumes_the_paired_instance() {
 /// above 1 is refused the same way. Neither takes anything.
 #[test]
 fn a_mismatched_echo_is_refused() {
-    let (mut world, mut rx) = mammon_world();
-    let oid = inventory::add_inventory_item(&mut world, 8801, 4681, 1).expect("SA weapon")[0];
+    let (mut world, mut rx) = pinter_world();
+    let oid =
+        inventory::add_inventory_item(&mut world, 8801, SEALED_ZUBEIS_HELM, 1).expect("helm")[0];
     drain(&mut rx);
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {BLACKSMITH_LIST}")),
+        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {PINTER_LIST}")),
     );
 
     // The row's item is +0; claim +9.
-    handle_multi_sell_choose(&mut world, 1, &choose_body(BLACKSMITH_LIST, 1, 1, 9));
+    handle_multi_sell_choose(&mut world, 1, &choose_body(PINTER_LIST, 1, 1, 9));
     assert!(
         world
             .objects
@@ -1557,63 +1351,41 @@ fn a_mismatched_echo_is_refused() {
     );
 }
 
-/// **`maintainEnchantment` carries the enchant onto the new item.** List 1005
-/// (the town blacksmiths' weapon-SA exchange) declares it, so a +7 Bow of
-/// Peril comes back out as a +7 SA version.
+/// **`maintainEnchantment` carries the enchant onto the new item.** The unseal
+/// list declares it, so a +7 Sealed Zubei's Helm comes back out as a +7
+/// Zubei's Helm.
 #[test]
 fn maintain_enchantment_carries_the_enchant_over() {
-    let (mut world, ..) = test_world();
-    load_real_multisell_data(&mut world, DIST);
-    // Pinter (30298) is on list 1005's `<npcs>` allow-list.
-    add_test_npc(&mut world, NPC_OID, 30298, "Merchant", 70, 100, 0, 0);
-    world.id_pool = 0x7000_0000..0x7000_1000;
-    let mut rx2 = ingame_player(&mut world, 1, 8802, 60, 0, 0);
-
-    // The list's first entry: find an ingredient the player can hold.
-    let (ingredient_id, product_id) = {
-        let list = world.data.multisells.get(1005).expect("list 1005");
-        let entry = &list.entries[0];
-        (entry.ingredients[0].id, entry.products[0].id)
-    };
+    let (mut world, mut rx) = pinter_world();
     let oid =
-        inventory::add_inventory_item(&mut world, 8802, ingredient_id, 1).expect("ingredient")[0];
-    // Everything else the entry wants (adena and the like).
-    let extras: Vec<(i32, i64)> = {
-        let list = world.data.multisells.get(1005).expect("list 1005");
-        list.entries[0]
-            .ingredients
-            .iter()
-            .skip(1)
-            .map(|i| (i.id, i.count * 10))
-            .collect()
-    };
-    for (id, count) in extras {
-        inventory::add_inventory_item(&mut world, 8802, id, count);
-    }
-    if let Some(inv) = world.objects.get_component_mut::<Inventory>(&8802) {
+        inventory::add_inventory_item(&mut world, 8801, SEALED_ZUBEIS_HELM, 1).expect("helm")[0];
+    if let Some(inv) = world.objects.get_component_mut::<Inventory>(&8801) {
         inv.set_item_enchant(oid, 7);
     }
-    drain(&mut rx2);
+    drain(&mut rx);
 
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell 1005")),
+        &bypass_body(&format!("npc_{NPC_OID}_exc_multisell {PINTER_LIST}")),
     );
-    let rows = rows_of(&world, 8802);
-    let row = rows
+    let row = rows_of(&world, 8801)
         .iter()
         .position(|r| r.item_object_id == oid)
-        .expect("the held weapon has a row");
+        .expect("the held helm has a row");
 
-    handle_multi_sell_choose(&mut world, 1, &choose_body(1005, row as i32 + 1, 1, 7));
+    handle_multi_sell_choose(
+        &mut world,
+        1,
+        &choose_body(PINTER_LIST, row as i32 + 1, 1, 7),
+    );
 
-    let inv = world.objects.get_component::<Inventory>(&8802).unwrap();
+    let inv = world.objects.get_component::<Inventory>(&8801).unwrap();
     let produced = inv
         .items()
         .iter()
-        .find(|i| i.item_id == product_id)
-        .expect("the exchanged weapon");
+        .find(|i| i.item_id == ZUBEIS_HELM_HEAVY)
+        .expect("the unsealed helm");
     assert_eq!(
         produced.enchant_level, 7,
         "the enchant level came along (maintainEnchantment)"

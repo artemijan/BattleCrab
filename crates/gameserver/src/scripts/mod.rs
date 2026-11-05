@@ -40,28 +40,22 @@ pub mod clan_hall_door_manager;
 pub mod clan_hall_manager;
 pub mod clan_master;
 pub mod dark_elf_change1;
-mod den_of_evil;
 mod dragon_valley;
 pub mod dwarf_change1;
 pub mod dwarf_change2;
 pub mod elf_human_change1;
 pub mod elf_human_change2;
-mod elroki_teleporters;
 mod energy_of_insolence;
 mod evas_avatar;
 pub(crate) mod fairy_invaded_lands;
-pub mod feedable_beasts;
 pub mod first_class_transfer_talk;
-mod forge_of_the_gods;
 mod frost_lord_availability;
 mod frost_lord_castle_zone;
-mod frozen_labyrinth;
 pub(crate) mod garden_of_authority;
 pub(crate) mod giran_zone_effect;
 pub(crate) mod guards;
 mod hellbound_npcs;
 mod hellbound_raids;
-mod hot_springs;
 mod ivory_tower_teleport_zones;
 pub mod kelbim_fortress_manager;
 pub mod kelbim_fortress_npc_action;
@@ -70,7 +64,6 @@ mod kerr;
 pub(crate) mod lands_of_shadow;
 pub mod last_imperial_tomb;
 pub mod long_time_events;
-mod mammons;
 mod misc_npcs;
 mod mob_behaviours;
 pub mod monument_of_heroes;
@@ -83,15 +76,12 @@ pub mod orc_change1;
 pub mod orc_dark_elf_change2;
 pub(crate) mod orc_fortress;
 pub(crate) mod others_small;
-mod pagan_keys;
-mod pagan_teleporters;
 pub mod pagan_temple_manager;
 pub mod pagan_temple_monster_guard;
 pub mod pagan_temple_npcs;
 pub(crate) mod phantom_mask_effect;
 mod plains_of_dion;
 mod primeval_buffs;
-pub mod primeval_isle;
 mod pytan;
 pub mod quest_common;
 pub(crate) mod race_quests;
@@ -111,7 +101,6 @@ pub mod timed_hunting;
 mod toma;
 pub mod town_gatekeepers;
 pub mod training_zone;
-mod tunatun;
 pub mod tvt;
 pub(crate) mod underground_labyrinth;
 pub mod wyvern_manager;
@@ -198,9 +187,6 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(tvt::Tvt),
         // ai/areas — slice 1: talk/teleporter NPCs.
         Arc::new(toma::Toma),
-        Arc::new(elroki_teleporters::ElrokiTeleporters),
-        Arc::new(pagan_teleporters::PaganTeleporters),
-        Arc::new(tunatun::Tunatun),
         Arc::new(yand::Yand),
         Arc::new(underground_labyrinth::UndergroundLabyrinthGuide),
         Arc::new(underground_labyrinth::UndergroundLabyrinthMonsters),
@@ -213,28 +199,7 @@ pub fn build_registry() -> QuestRegistry {
         // ai/areas — slice 2: the small combat scripts.
         Arc::new(cave_maiden::CaveMaiden),
         Arc::new(pytan::Pytan),
-        Arc::new(frozen_labyrinth::FrozenLabyrinth),
-        Arc::new(pagan_keys::PaganKeys),
-        Arc::new(hot_springs::HotSprings),
         Arc::new(plains_of_dion::PlainsOfDion),
-        // ai/areas — slice 3: Den of Evil's Ragna Orcs (the zone's own
-        // Kasha-eye script is @Disabled on this dist with no eye spawns).
-        Arc::new(den_of_evil::RagnaOrcLeaders),
-        Arc::new(den_of_evil::FrightenedRagnaOrc),
-        // ai/areas — slice 4: the allied-tribe service NPCs (mirror pair).
-        // ai/areas — slice 5.
-        Arc::new(forge_of_the_gods::ForgeOfTheGods),
-        // ai/areas — slice 6: the Beast Farm feeding chain (BeastFarm.java's
-        // Gracia revamp NPCs never spawn on this dist — dead content).
-        Arc::new(feedable_beasts::FeedableBeasts),
-        // ai/areas — slice 7: Primeval Isle (MonasteryOfSilence.java is dead
-        // content on this dist — none of its Gracia-era NPCs spawn).
-        Arc::new(primeval_isle::PrimevalIsle),
-        // ai/others — slice 1: the three wandering Mammon merchants (their
-        // 30-minute relocation beat lives in `game_loop::area_npcs`).
-        Arc::new(mammons::MerchantOfMammon),
-        Arc::new(mammons::BlacksmithOfMammon),
-        Arc::new(mammons::PriestOfMammon),
         // ai/others — slice 2: the castle staff (CastleSideEffect is skipped —
         // it pushes the later-chronicle `ExCastleState`).
         Arc::new(castle_services::CastleBlacksmith),
@@ -252,7 +217,6 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(mob_behaviours::NonLethalableNpcs),
         // ai/others — slice 5: the talk/utility tail.
         Arc::new(misc_npcs::ArenaManager),
-        Arc::new(misc_npcs::ToIVortex),
         Arc::new(misc_npcs::SymbolMaker),
         Arc::new(misc_npcs::RandomWalkingGuards),
         // ai/areas — the Essence slice (E12.4a1): the kill ambushes, the

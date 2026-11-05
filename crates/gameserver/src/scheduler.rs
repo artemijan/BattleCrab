@@ -722,12 +722,6 @@ pub enum ScheduledTask {
     AuthDeadline {
         client_id: u32,
     },
-    /// `ai/others/Mammons`: the 30-minute `RESPAWN_MERCHANT` / `_BLACKSMITH` /
-    /// `_PRIEST` beat — delete the script's copy of that Mammon and place it at
-    /// another haunt. Reschedules itself; `npc_id` says which merchant.
-    MammonRelocate {
-        npc_id: i32,
-    },
     /// `ai/others/CastleTeleporter`: the mass gatekeeper's armed
     /// `MASS_TELEPORT` — pull everyone in the castle's owner-restart territory
     /// back inside and re-arm the gatekeeper. One-shot per arming.
@@ -752,19 +746,6 @@ pub enum ScheduledTask {
     /// Eilhalder von Hellmann's daybreak despawn retry — he only vanishes
     /// once out of combat (Java's 30 s `"despawn"` timer).
     EilhalderDespawnRetry,
-    /// Forge of the Gods: the 15 s `"refresh"` beat that resets the
-    /// Lavasaurus escalation counter; reschedules itself.
-    FogRefresh,
-    /// A tamed beast's 60 s spice clock (Java `CheckDuration`): consume the
-    /// owner's spice to stay, starve out otherwise. Reschedules itself.
-    TamedBeastDuration {
-        beast_oid: i32,
-    },
-    /// A tamed beast's 1 s follow beat — trot after the tamer, vanish if
-    /// they are gone. Reschedules itself.
-    TamedBeastFollow {
-        beast_oid: i32,
-    },
     /// Java `Player._broadcastCharInfoTask` firing: the 50 ms-coalesced
     /// `CharInfo` broadcast to onlookers.
     BroadcastCharInfo {
@@ -783,29 +764,6 @@ pub enum ScheduledTask {
     /// Java's `ThreadPool.schedule(enableAllSkills, 3000)`.
     SkillsReenable {
         object_id: i32,
-    },
-    /// A tamed beast's 5 s `CheckOwnerBuffs` beat — when the tamer is
-    /// missing more than a third of the beast's template buffs, sit-cast a
-    /// random one on them. Reschedules itself.
-    TamedBeastBuffCheck {
-        beast_oid: i32,
-    },
-    /// Beast Farm: a "mad cow" reverts to the plain top-stage animal 10 s
-    /// after emerging, keeping its grudge against the feeder.
-    MadCowPolymorph {
-        cow_oid: i32,
-        feeder_oid: i32,
-    },
-    /// A Primeval Isle Sprigant's 15 s trap cast (Anesthesia / Deadly
-    /// Poison); reschedules itself while the plant lives.
-    SprigantTrap {
-        npc_oid: i32,
-    },
-    /// The Tyrannosaurus finished sizing a wanderer up (Java `TREX_ATTACK`,
-    /// 6 s after `onAggroRangeEnter`): still close → stun + charge.
-    TrexAttack {
-        trex_oid: i32,
-        player_oid: i32,
     },
     /// `Door.AutoClose`: a script-opened door's `closeTime` elapsed. Stale
     /// (superseded by a newer open/close → `auto_close_seq` mismatch) = no-op.

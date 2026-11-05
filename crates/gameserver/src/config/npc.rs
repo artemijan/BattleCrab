@@ -133,9 +133,9 @@ pub struct NpcConfig {
     /// are deliberately not modelled here.
     pub min_npc_level_for_dmg_penalty: i32,
     pub skill_dmg_penalty_for_lvl_differences: Vec<f64>,
-    /// `AnnounceMammonSpawn` — shout a server-wide line naming the nearest
-    /// castle each time one of the three Mammon merchants relocates
-    /// (`ai/others/Mammons/*`). **True** on this dist; Java defaults it false.
+    /// `AnnounceMammonSpawn`. Essence's `NpcConfig` still loads it, but no
+    /// Essence script reads it: the Mammon merchants are not in this
+    /// chronicle. Kept so the key parses as Java's does.
     pub announce_mammon_spawn: bool,
 
     // --- NPC.ini's remaining live keys (row 14) ---------------------------

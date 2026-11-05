@@ -23,7 +23,6 @@ use super::olympiad;
 use super::party;
 use super::quests;
 use super::servitor;
-use super::servitor::tamed_beast;
 use super::siege;
 use super::siege::treasury;
 use super::skills;
@@ -218,9 +217,6 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::AuthDeadline { client_id } => {
                 crate::game_loop::net::auth_guard::on_deadline(world, client_id);
             }
-            ScheduledTask::MammonRelocate { npc_id } => {
-                area::relocate_mammon(world, npc_id);
-            }
             ScheduledTask::SinEaterTalk { pet_oid } => {
                 crate::scripts::sin_eater::handle_talk_beat(world, pet_oid);
             }
@@ -235,13 +231,6 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             }
             ScheduledTask::EilhalderDespawnRetry => {
                 area::handle_eilhalder_despawn_retry(world);
-            }
-            ScheduledTask::FogRefresh => area::handle_fog_refresh(world),
-            ScheduledTask::TamedBeastDuration { beast_oid } => {
-                tamed_beast::handle_duration(world, beast_oid);
-            }
-            ScheduledTask::TamedBeastFollow { beast_oid } => {
-                tamed_beast::handle_follow(world, beast_oid);
             }
             ScheduledTask::BroadcastCharInfo { object_id } => {
                 player_info::broadcast_char_info_now(world, object_id);
@@ -274,24 +263,6 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                     .remove_component::<crate::model::components::combat::SkillsDisabled>(
                         &object_id,
                     );
-            }
-            ScheduledTask::TamedBeastBuffCheck { beast_oid } => {
-                tamed_beast::handle_buff_check(world, beast_oid);
-            }
-            ScheduledTask::MadCowPolymorph {
-                cow_oid,
-                feeder_oid,
-            } => {
-                tamed_beast::handle_mad_cow_polymorph(world, cow_oid, feeder_oid);
-            }
-            ScheduledTask::SprigantTrap { npc_oid } => {
-                crate::scripts::primeval_isle::handle_sprigant_trap(world, npc_oid);
-            }
-            ScheduledTask::TrexAttack {
-                trex_oid,
-                player_oid,
-            } => {
-                crate::scripts::primeval_isle::handle_trex_attack(world, trex_oid, player_oid);
             }
             ScheduledTask::QueenAntDistanceCheck { queen_oid } => {
                 queen_ant::handle_distance_check(world, queen_oid);

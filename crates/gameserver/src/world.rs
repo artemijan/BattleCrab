@@ -252,16 +252,6 @@ pub struct World {
     pub trigger_casts:
         HashMap<i32, std::collections::VecDeque<(i32, crate::model::skill::Skill, bool)>>,
     pub minions_placed: usize,
-    /// Forge of the Gods: kills since the last 15 s `FogRefresh` reset — the
-    /// escalation counter behind the Lavasaurus ambush tiers (Java's static
-    /// `_npcCount`).
-    pub fog_kill_count: i32,
-    /// The Mammon merchants' script-owned spawns (`ai/others/Mammons/*`):
-    /// npc id → the object id of the copy this script placed, i.e. Java's
-    /// `_lastSpawn`. Tracked rather than looked up by npc id because the
-    /// Priest of Mammon (33511) also has seven *static* spawns in the dist —
-    /// searching by id would relocate one of those instead.
-    pub mammon_spawns: HashMap<i32, i32>,
     pub pending_boss_spawns: Vec<(usize, usize, usize)>,
     /// npc id → its `dbSave` spawn definition, for the death/respawn writes
     /// (Java's `DBSpawnManager._spawns`).
@@ -771,8 +761,6 @@ impl World {
             shared_teleports: Default::default(),
             trigger_casts: HashMap::new(),
             minions_placed: 0,
-            fog_kill_count: 0,
-            mammon_spawns: HashMap::new(),
             pending_boss_spawns: Vec::new(),
             boss_spawn_refs: HashMap::new(),
             door_regions: HashMap::new(),

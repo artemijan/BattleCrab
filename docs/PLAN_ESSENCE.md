@@ -3237,9 +3237,8 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
      - `EilhalderVonHellmann` was already ported (`game_loop/npc/area.rs`).
      - `Beoro` moves to the `others` part with `Atingo`, whose pets it
        spawns.
-     - `PaganKeys` (Salvation's, not in Essence's Java) still drops Pagan
-       Temple keys from 22140, which is Kerr in Essence. Left for the
-       coverage audit.
+     - `PaganKeys` (Salvation's, not in Essence's Java) still dropped Pagan
+       Temple keys from 22140, which is Kerr in Essence. Removed in c4.
    - b1. Done (E12.4b1, 2026-11-04): zone switches.
      - Zones get Java's base membership gate (`ZoneGate`): any `<stat>`
        turns it on, and then a disabled zone or a player outside
@@ -3443,6 +3442,28 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        distance bound, so with Orc Fortress loaded every guard's field is
        122, and the task would make castle guards attack their own
        defenders. The engine's guard scan keeps the castle as the field.
+   - c4. Done (E12.4c4, 2026-11-05): off-chronicle scripts dropped. The
+     user wants 100% coverage of the Essence Java and nothing from other
+     chronicles (2026-11-05), so every registered script was checked by
+     class name against the Essence `dist/game/data/scripts` tree.
+     - Removed, with their tests and state: `ElrokiTeleporters`,
+       `FeedableBeasts` (with the tamed beast: no Essence script spawns a
+       `TamedBeast`), `ForgeOfTheGods`, Den of Evil's `RagnaOrcLeaders` and
+       `FrightenedRagnaOrc`, `FrozenLabyrinth`, `HotSprings`, `PaganKeys`,
+       `PaganTeleporters`, `PrimevalIsle` (`SayhaBuff`/`BurningBuff` stay),
+       `Tunatun`, `ToIVortex` and the three Mammons. `AnnounceMammonSpawn`
+       stays, as Java's `NpcConfig` keeps it with no reader.
+     - The multisell tests move from the Mammon lists to Essence's: the
+       Fishing Guildsman's 3001202 for the `<npcs>` gate, Pinter's armor
+       unsealing 3084602 for `exc_multisell` and `maintainEnchantment`.
+     - Left for the bosses part: `AntharasHeart` (Heart of Warding 13001)
+       and the Antharas fight it enters. Essence's `Antharas.java` is a
+       different script (Herphah 34241, eggs, a weekly Sunday 20:00
+       respawn), so the boss is rewritten there and the heart goes with
+       the old fight. The other boss modules get the same check.
+     - Strict parity also reopens two earlier choices: c3's
+       `AggroCheckTask` gets ported as written, and `CastleSideEffect`
+       (skipped in Interlude for `ExCastleState`) is an Essence script.
 5. The instances.
 6. The custom scripts.
 

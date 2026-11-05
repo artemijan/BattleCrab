@@ -23,7 +23,6 @@ pub(crate) mod pet_equip;
 mod restore;
 mod shots;
 mod stats;
-pub(crate) mod tamed_beast;
 
 use crate::game_loop::helpers::restore_hp_mp;
 use crate::game_loop::helpers::send_to_player;
