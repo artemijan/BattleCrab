@@ -3624,6 +3624,28 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        there is nothing to port.
      - `TimeUtil.getNextTime` is now `game_loop::time::delay_to_next`,
        shared with `Karim`.
+   - d6. Done (E12.4d6, 2026-11-05): the Tower of Insolence bosses and
+     Vulcan; quirks in each module's docs.
+     - New `scripts/tower_of_insolence_bosses.rs`:
+       - `Anais`, `Galaxia`, `Juriel` and `Phiriel` are one `WeeklyBoss`
+         with four constructors. Each comes at 22:30 on its weekday
+         (Monday to Thursday) on the rooftop and leaves a minute before the
+         next one.
+       - `RamdalGroup`: Ramdal comes at 16:30 and 21:30, and each kill
+         brings the next of the twelve climb bosses one floor up.
+       - Java quirk kept: only a kill starts the next wait, so an unkilled
+         boss is gone until a restart.
+     - New `scripts/vulcan.rs`:
+       - `FireSpirit`: the paid furnace passages, the lair in and out, and
+         Vulcan (1 in 10 enraged) on Valation's death. A spirit is left at
+         each Valation or Vulcan body.
+       - `Vulcan`: the soul waves on the first hit and at half HP, and the
+         lava, ranged and fire attacks.
+       - `VulcanLair`: the lair's emitter.
+       - Java quirks kept: the soul flags never reset. Surveillance and the
+         lava have no effects in the datapack.
+     - `npc::cast::check_use_conditions` is now crate-visible (its test
+       hook is gone). New `sm_ids::NOT_ENOUGH_ADENA_2` (4157).
 5. The instances.
 6. The custom scripts.
 

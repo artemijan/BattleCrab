@@ -111,10 +111,12 @@ mod teleport_to_race_track;
 pub mod teleport_with_charm;
 pub mod timed_hunting;
 mod toma;
+pub mod tower_of_insolence_bosses;
 pub mod town_gatekeepers;
 pub mod training_zone;
 pub mod tvt;
 pub(crate) mod underground_labyrinth;
+pub mod vulcan;
 pub mod wyvern_manager;
 pub(crate) mod yand;
 mod zaken;
@@ -314,6 +316,16 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(scarlet_van_halisha::ScarletVanHalisha),
         // E12.4d5: the Seal of Shillien's daily boss.
         Arc::new(chaotic_bosses::ChaoticBosses),
+        // E12.4d6: the Tower of Insolence bosses.
+        Arc::new(tower_of_insolence_bosses::WeeklyBoss::anais()),
+        Arc::new(tower_of_insolence_bosses::WeeklyBoss::galaxia()),
+        Arc::new(tower_of_insolence_bosses::WeeklyBoss::juriel()),
+        Arc::new(tower_of_insolence_bosses::WeeklyBoss::phiriel()),
+        Arc::new(tower_of_insolence_bosses::RamdalGroup),
+        // E12.4d6: Vulcan.
+        Arc::new(vulcan::VulcanLair),
+        Arc::new(vulcan::Vulcan),
+        Arc::new(vulcan::FireSpirit),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

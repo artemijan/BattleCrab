@@ -1124,3 +1124,165 @@ fn entering_the_seal_shows_its_look() {
     let look = crate::network::server_packets::ex_client_effect_info(0, 0, 4);
     assert!(drain(&mut rx).iter().any(|p| p[..] == look[..]));
 }
+
+// ── E12.4d6: the Tower of Insolence bosses ─────────────────────────────
+
+const ANAIS: i32 = 29207;
+const RAMDAL: i32 = 25444;
+const MINUTE: i64 = 60_000;
+
+/// Anais comes Monday 22:30 on the rooftop, and a kill waits for next
+/// Monday.
+#[test]
+fn anais_comes_on_monday_night_and_a_kill_waits_a_week() {
+    let (mut world, _rx) = setup();
+    world.forced_now_millis = Some(SUNDAY + DAY + 22 * HOUR + 29 * MINUTE);
+    quests::dispatch::notify_load(&mut world);
+    assert!(world.npcs_with_id(ANAIS).is_empty());
+    assert!(world.script_timers.has_shared("respawn_anais"));
+    advance_ticks(&mut world, 601);
+    let anais = the_one(&world, ANAIS);
+    assert_eq!(xy_of(&world, anais), (115213, 16623));
+    assert!(world.npcs_with_id(29208).is_empty(), "Galaxia is Tuesday");
+
+    kill(&mut world, anais);
+    assert!(world.script_timers.has_shared("respawn_anais"));
+}
+
+/// Nobody kills her: she leaves a minute before next Monday 22:30 and
+/// nothing brings her back.
+#[test]
+fn an_unkilled_anais_leaves_and_stays_gone() {
+    let (mut world, _rx) = setup();
+    world.forced_now_millis = Some(SUNDAY + DAY + 22 * HOUR + 29 * MINUTE);
+    quests::dispatch::notify_load(&mut world);
+    world.forced_now_millis = Some(SUNDAY + DAY + 22 * HOUR + 30 * MINUTE + 1000);
+    advance_ticks(&mut world, 601);
+    the_one(&world, ANAIS);
+    world.forced_now_millis = Some(SUNDAY + 8 * DAY + 22 * HOUR + 30 * MINUTE);
+    advance_ticks(&mut world, 7 * 864_000);
+    assert!(alive_with_id(&world, ANAIS).is_empty());
+    assert!(!world.script_timers.has_shared("respawn_anais"));
+}
+
+/// Ramdal at 16:30; each climb boss's death brings the next one floor up,
+/// and Galaxia at the top brings nothing.
+#[test]
+fn the_ramdal_climb_goes_floor_by_floor() {
+    let (mut world, _rx) = setup();
+    world.forced_now_millis = Some(SUNDAY + 16 * HOUR + 29 * MINUTE);
+    quests::dispatch::notify_load(&mut world);
+    advance_ticks(&mut world, 601);
+    let ramdal = the_one(&world, RAMDAL);
+    assert_eq!(xy_of(&world, ramdal), (112565, 16055));
+    kill(&mut world, ramdal);
+    assert!(world.script_timers.has_shared("respawn_randal"));
+    let hallate = the_one(&world, 25220);
+    assert_eq!(xy_of(&world, hallate), (114635, 18179));
+    let climb = [
+        25220, 25968, 25447, 25970, 25092, 25973, 25054, 25976, 25126, 25979, 25143,
+    ];
+    for (i, &id) in climb.iter().enumerate() {
+        let boss = the_one(&world, id);
+        kill(&mut world, boss);
+        let next = climb.get(i + 1).copied().unwrap_or(25450);
+        assert_eq!(alive_with_id(&world, next).len(), 1, "after {id}");
+    }
+    let galaxia = the_one(&world, 25450);
+    assert_eq!(xy_of(&world, galaxia), (113430, 14836));
+    let before = world.npcs_by_id.values().map(Vec::len).sum::<usize>();
+    kill(&mut world, galaxia);
+    assert_eq!(
+        world.npcs_by_id.values().map(Vec::len).sum::<usize>(),
+        before
+    );
+}
+
+// ── E12.4d6: Vulcan ─────────────────────────────────────────────────────
+
+const VALATION: i32 = 29246;
+const VULCAN: i32 = 29247;
+const FIRE_SPIRIT: i32 = 34445;
+const ENTRANCE: (i32, i32, i32) = (80251, 233769, -12601);
+
+/// Valation's death brings Vulcan to his lair (unless one is already there)
+/// and a Fire Spirit to the body.
+#[test]
+fn valation_brings_vulcan_and_a_fire_spirit() {
+    let (mut world, _rx) = setup();
+    let valation =
+        game_loop::npc::spawn_npc_at(&mut world, VALATION, 215935, -83962, -14861, 0).unwrap();
+    world.forced_rolls.borrow_mut().extend([50]);
+    kill(&mut world, valation);
+    let vulcan = the_one(&world, VULCAN);
+    assert_eq!(xy_of(&world, vulcan), (212586, -115234));
+    let spirit = the_one(&world, FIRE_SPIRIT);
+    let (x, y) = xy_of(&world, spirit);
+    assert!((x - 215935).abs() <= 100 && (y + 83962).abs() <= 100);
+
+    let second =
+        game_loop::npc::spawn_npc_at(&mut world, VALATION, 215935, -83962, -14861, 0).unwrap();
+    kill(&mut world, second);
+    assert_eq!(world.npcs_with_id(VULCAN).len(), 1);
+    assert!(world.npcs_with_id(29252).is_empty());
+    assert_eq!(world.npcs_with_id(FIRE_SPIRIT).len(), 2);
+}
+
+/// At the entrance the spirit offers the furnace; without 50,000 adena it
+/// refuses with "Not enough adena", with it the fee goes and the player
+/// lands in the furnace.
+#[test]
+fn the_fire_spirit_sells_the_furnace_passage() {
+    let (mut world, mut rx) = setup();
+    set_position(&mut world, ME, ENTRANCE);
+    let spirit = game_loop::npc::spawn_npc_at(
+        &mut world,
+        FIRE_SPIRIT,
+        ENTRANCE.0 + 50,
+        ENTRANCE.1,
+        ENTRANCE.2,
+        0,
+    )
+    .unwrap();
+    drain(&mut rx);
+    script_bypass(&mut world, spirit, "Script FireSpirit ENTER_FURNACE");
+    assert!(has_sm(
+        &drain(&mut rx),
+        crate::network::server_packets::sm_ids::NOT_ENOUGH_ADENA_2
+    ));
+    assert_eq!(my_xy(&world), (ENTRANCE.0, ENTRANCE.1));
+
+    give_item(&mut world, ME, 0x4800_0F00, 57, 60_000);
+    script_bypass(&mut world, spirit, "Script FireSpirit ENTER_FURNACE");
+    assert_eq!(my_count(&world, 57), 10_000);
+    assert_eq!(my_xy(&world), (216686, -75268));
+}
+
+/// Vulcan's first hit summons six souls a second later; the flags stay set
+/// for good.
+#[test]
+fn vulcans_first_hit_summons_the_souls() {
+    let (mut world, _rx) = setup();
+    // Placed without a zone pass: the lair is a timed hunting zone, which
+    // sends a player without a session back out.
+    set_position(&mut world, ME, (212586, -115234, -6631));
+    let vulcan =
+        game_loop::npc::spawn_npc_at(&mut world, VULCAN, 212586, -115234, -6631, 0).unwrap();
+    world.forced_rolls.borrow_mut().extend([50, 50]);
+    quests::notify_attack(&mut world, ME, vulcan, VULCAN, None, false);
+    assert!(world.vulcan.first_soul);
+    advance_ticks(&mut world, 11);
+    assert_eq!(world.npcs_with_id(34446).len(), 6);
+    // The two souls 275 north and south are within 300, but Surveillance
+    // has no effects on this datapack, so nothing lands (as in Java).
+    let surveil = world
+        .objects
+        .get_component::<crate::model::components::skills::Buffs>(&ME)
+        .and_then(|b| {
+            b.0.iter()
+                .find(|e| e.skill_id == 48989)
+                .map(|e| e.skill_level)
+        });
+    assert_eq!(surveil, None);
+    assert!(world.vulcan.first_soul && !world.vulcan.second_soul);
+}
