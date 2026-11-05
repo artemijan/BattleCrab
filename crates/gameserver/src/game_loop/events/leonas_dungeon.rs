@@ -29,7 +29,6 @@
 use std::collections::HashMap;
 
 use crate::db::DbCommand;
-use crate::game_loop::time::MILLIS_PER_DAY;
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
@@ -72,22 +71,11 @@ pub(crate) fn add_points_for_player(world: &mut World, player: i32, points: i32)
     let _ = world.db.send(DbCommand::SaveLeonasRanking { rows });
 }
 
-/// The next Monday 00:00 UTC after `now` (`scheduleMondayReset`'s calendar).
-/// 1970-01-01 was a Thursday, so Monday is epoch day 4 mod 7.
-pub(crate) fn next_monday(now: i64) -> i64 {
-    let day = now.div_euclid(MILLIS_PER_DAY);
-    let mut monday = day - (day - 4).rem_euclid(7);
-    if monday * MILLIS_PER_DAY < now {
-        monday += 7;
-    }
-    monday * MILLIS_PER_DAY
-}
-
 /// The manager's constructor, at boot: arm the weekly reset.
 pub(crate) fn schedule_at_boot(world: &mut World, now: i64) {
     crate::game_loop::time::schedule_in_ms(
         world,
-        next_monday(now) - now,
+        crate::game_loop::time::next_monday_utc(now) - now,
         ScheduledTask::LeonasMondayReset,
     );
 }

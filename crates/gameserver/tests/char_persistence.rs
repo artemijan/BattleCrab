@@ -136,6 +136,7 @@ fn recv(rx: &std::sync::mpsc::Receiver<gameserver::events::GameEvent>) -> DbEven
             | DbEvent::RevengeHistoryLoaded { .. }
             | DbEvent::MableGameLoaded { .. }
             | DbEvent::LeonasRankingLoaded { .. }
+            | DbEvent::ClanDungeonRankingLoaded { .. }
             | DbEvent::PunishmentsLoaded { .. }
             | DbEvent::BotReportsLoaded { .. }
             | DbEvent::BufferSchemesLoaded { .. }

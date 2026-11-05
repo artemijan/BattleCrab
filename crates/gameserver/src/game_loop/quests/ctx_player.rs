@@ -310,6 +310,18 @@ impl<'w> QuestCtx<'w> {
         Some((leader, cc::cc_members(self.world, id)))
     }
 
+    /// `player.getCommandChannel().getLeader()`, else
+    /// `player.getParty().getLeader()`, for any player; `None` outside a
+    /// party.
+    pub fn group_leader_of(&self, player: i32) -> Option<i32> {
+        use crate::game_loop::party::command_channel as cc;
+        let party = cc::party_id_of(self.world, player)?;
+        if let Some(channel) = cc::cc_id_of_party(self.world, party) {
+            return self.world.command_channels.get(&channel).map(|c| c.leader);
+        }
+        self.world.parties.get(&party).map(|p| p.leader())
+    }
+
     /// `player.getParty().getMembers()`, `None` outside a party.
     pub fn party_members(&self) -> Option<Vec<i32>> {
         crate::game_loop::party::party_members(self.world, self.player)

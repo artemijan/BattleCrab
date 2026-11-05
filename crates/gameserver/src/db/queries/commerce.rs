@@ -181,6 +181,34 @@ pub(crate) async fn load_leonas_ranking(db: &DatabaseConnection) -> Vec<(i32, i3
     out
 }
 
+/// `ClanDungeonRankingManager.restoreDungeonRankingFromDatabase`, plus each
+/// ranked character's class, race, level and clan for the ranking list.
+pub(crate) async fn load_clan_dungeon_ranking(
+    db: &DatabaseConnection,
+) -> Vec<crate::db::ClanDungeonRankingRow> {
+    let rows = entity::clan_dungeon_ranking::Entity::find()
+        .all(db)
+        .await
+        .unwrap_or_default();
+    let mut out = Vec::with_capacity(rows.len());
+    for r in rows {
+        let c = entity::characters::Entity::find_by_id(r.char_id)
+            .one(db)
+            .await
+            .ok()
+            .flatten();
+        out.push(crate::db::ClanDungeonRankingRow {
+            char_id: r.char_id,
+            points: r.points,
+            class_id: c.as_ref().and_then(|c| c.classid).unwrap_or(0),
+            race: c.as_ref().and_then(|c| c.race).unwrap_or(0),
+            level: c.as_ref().and_then(|c| c.level).unwrap_or(0),
+            clan_id: c.as_ref().and_then(|c| c.clanid).unwrap_or(0),
+        });
+    }
+    out
+}
+
 /// `BlackCouponManager.restorePlayerRecords`' select, in key order.
 pub(crate) async fn load_black_coupon(
     db: &DatabaseConnection,

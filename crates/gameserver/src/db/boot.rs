@@ -42,7 +42,10 @@ use super::load_residence_functions;
 use super::load_siege_clans;
 use super::load_siege_guards;
 use super::load_world_exchange;
-use super::{load_item_transactions, load_leonas_ranking, load_mable_game, load_revenge_history};
+use super::{
+    load_clan_dungeon_ranking, load_item_transactions, load_leonas_ranking, load_mable_game,
+    load_revenge_history,
+};
 use models::sea_orm::DatabaseConnection;
 use tracing::info;
 use tracing::warn;
@@ -155,6 +158,8 @@ pub(crate) async fn send_boot_events(
     let _ = event_tx.send(DbEvent::RevengeHistoryLoaded { rows });
     let rows = load_leonas_ranking(db).await;
     let _ = event_tx.send(DbEvent::LeonasRankingLoaded { rows });
+    let rows = load_clan_dungeon_ranking(db).await;
+    let _ = event_tx.send(DbEvent::ClanDungeonRankingLoaded { rows });
 
     // Mail + attachments + the offline name->id table (Java `MailManager.load`
     // and `CharInfoTable`, G30) — likewise unprompted, before `ClansLoaded`.

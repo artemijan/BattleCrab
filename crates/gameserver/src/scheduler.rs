@@ -715,6 +715,9 @@ pub enum ScheduledTask {
     },
     /// `LeonasDungeonManager.scheduleMondayReset`'s weekly reward and reset.
     LeonasMondayReset,
+    /// `ClanDungeonRankingManager.scheduleMondayReset`'s weekly reward and
+    /// reset.
+    ClanDungeonMondayReset,
     /// `BattleWithKeber`'s `KEBER_EVENT_START`, on the hour.
     KeberStart,
     /// `KEBER_EVENT_BOSS_STAGE`, ten minutes in.

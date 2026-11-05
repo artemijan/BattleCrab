@@ -207,16 +207,24 @@ pub struct PetData {
     order: Vec<i32>,
 }
 
-/// `HashMap<Integer, V>` iteration order for `ids`: by bucket (`id & (n - 1)`,
-/// `n` the table size `n` entries grow it to), ties by id. Within a bucket
-/// Java keeps insertion (file) order; ascending id stands in for it.
+/// `HashMap<Integer, V>` iteration order for `ids`: by bucket, ties by id.
+/// Within a bucket Java keeps insertion (file) order; ascending id stands in
+/// for it.
 pub(crate) fn java_hash_order(mut ids: Vec<i32>) -> Vec<i32> {
+    ids.sort_unstable();
+    java_hash_insertion_order(ids)
+}
+
+/// `HashMap<Integer, V>` iteration order for keys put in the order given:
+/// by bucket (`HashMap.hash` — the id with its high half folded into the low
+/// — masked to the table size the entries grow it to), then insertion order.
+pub(crate) fn java_hash_insertion_order(mut ids: Vec<i32>) -> Vec<i32> {
     let mut cap = 16usize;
     while ids.len() * 4 > cap * 3 {
         cap *= 2;
     }
     let mask = cap as i32 - 1;
-    ids.sort_by_key(|&id| (id & mask, id));
+    ids.sort_by_key(|&id| (id ^ ((id as u32) >> 16) as i32) & mask);
     ids
 }
 

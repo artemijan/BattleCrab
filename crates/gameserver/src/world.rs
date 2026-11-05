@@ -615,6 +615,7 @@ pub struct World {
     pub long_time_events: crate::game_loop::events::long_time_event::LongTimeEvents,
     /// `LeonasDungeonManager`.
     pub leonas_dungeon: crate::game_loop::events::leonas_dungeon::LeonasDungeon,
+    pub clan_dungeon: crate::game_loop::events::clan_dungeon::ClanDungeonRanking,
     /// The `BattleWithKeber` script's state.
     pub keber: crate::game_loop::events::keber::Keber,
     /// `FairyInvadedLands`' statics: the kill tally, the guardians' flags
@@ -881,6 +882,7 @@ impl World {
             unique_gacha: Default::default(),
             long_time_events: Default::default(),
             leonas_dungeon: Default::default(),
+            clan_dungeon: Default::default(),
             keber: Default::default(),
             fairy_invaded_lands: Default::default(),
             garden_of_authority: Default::default(),

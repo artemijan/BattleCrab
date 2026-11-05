@@ -38,6 +38,7 @@ mod castle_services;
 mod castle_side_effect;
 mod cave_maiden;
 pub mod chaotic_bosses;
+pub mod clan_dungeon;
 pub mod clan_hall_auctioneer;
 pub mod clan_hall_door_manager;
 pub mod clan_hall_manager;
@@ -349,6 +350,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(water_temple::WaterTemple),
         // E12.4e3:
         Arc::new(continued_raid_battle::ContinuedRaidBattle),
+        // E12.4e4:
+        Arc::new(clan_dungeon::ClanDungeon),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

@@ -1306,6 +1306,12 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_ITEM_RESTORE => {
             crate::game_loop::events::black_coupon::handle_restore(world, client_id, ex_body)
         }
+        exop::EX_INZONE_RANKING_MY_INFO => {
+            crate::game_loop::events::clan_dungeon::handle_my_info(world, client_id, ex_body)
+        }
+        exop::EX_INZONE_RANKING_LIST => {
+            crate::game_loop::events::clan_dungeon::handle_list(world, client_id, ex_body)
+        }
         exop::EX_PAYBACK_LIST => {
             crate::game_loop::events::golden_wheel::handle_list(world, client_id, ex_body)
         }

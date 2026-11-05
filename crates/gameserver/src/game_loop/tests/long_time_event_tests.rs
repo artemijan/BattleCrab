@@ -228,8 +228,14 @@ fn a_kill_rolls_the_live_event_drops() {
 #[test]
 fn the_leona_reset_is_next_monday() {
     // 2026-11-04 is a Wednesday; the next Monday is the 9th.
-    assert_eq!(leonas_dungeon::next_monday(NOW + 1), 20_766 * DAY);
-    assert_eq!(leonas_dungeon::next_monday(20_766 * DAY), 20_766 * DAY);
+    assert_eq!(
+        crate::game_loop::time::next_monday_utc(NOW + 1),
+        20_766 * DAY
+    );
+    assert_eq!(
+        crate::game_loop::time::next_monday_utc(20_766 * DAY),
+        20_766 * DAY
+    );
 }
 
 /// The reset mails the ranking its packs, first place ten, and wipes it.

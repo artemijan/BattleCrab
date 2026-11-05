@@ -29,3 +29,15 @@ pub(crate) fn delay_to_next(now: i64, hour: i64, minute: i64) -> u64 {
     }
     (at - now).max(0) as u64
 }
+
+/// The next Monday 00:00 UTC at or after `now` (the weekly ranking managers'
+/// `scheduleMondayReset` calendar).
+/// 1970-01-01 was a Thursday, so Monday is epoch day 4 mod 7.
+pub(crate) fn next_monday_utc(now: i64) -> i64 {
+    let day = now.div_euclid(MILLIS_PER_DAY);
+    let mut monday = day - (day - 4).rem_euclid(7);
+    if monday * MILLIS_PER_DAY < now {
+        monday += 7;
+    }
+    monday * MILLIS_PER_DAY
+}

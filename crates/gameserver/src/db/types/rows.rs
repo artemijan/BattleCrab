@@ -579,6 +579,18 @@ pub struct BlackCouponRow {
     pub add_time: i64,
 }
 
+/// One `clan_dungeon_ranking` row with what `CharInfoTable` would tell
+/// about its character (0s for a deleted one).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ClanDungeonRankingRow {
+    pub char_id: i32,
+    pub points: i32,
+    pub class_id: i32,
+    pub race: i32,
+    pub level: i32,
+    pub clan_id: i32,
+}
+
 /// One `mable_game` row (Java `MableGamePlayerState`'s stored half), by
 /// account.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

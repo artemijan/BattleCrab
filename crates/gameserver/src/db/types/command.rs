@@ -919,6 +919,13 @@ pub enum DbCommand {
     SaveLeonasRanking {
         rows: Vec<(i32, i32)>,
     },
+    /// `ClanDungeonRankingManager.deleteAllDungeonRankingData`.
+    ClearClanDungeonRanking,
+    /// `ClanDungeonRankingManager.saveDungeonRankingToDatabase`: (char id,
+    /// points) for every held entry.
+    SaveClanDungeonRanking {
+        rows: Vec<(i32, i32)>,
+    },
     /// `GachaWarehouse.restore`: the owner's `loc = 'GACHA'` items. Replies
     /// with [`super::event::DbEvent::GachaWarehouseLoaded`].
     LoadGachaWarehouse {

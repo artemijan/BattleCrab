@@ -14,6 +14,7 @@
 
 pub(crate) mod balthus;
 pub(crate) mod black_coupon;
+pub(crate) mod clan_dungeon;
 pub(crate) mod cross_event;
 pub(crate) mod golden_wheel;
 pub(crate) mod holiday;

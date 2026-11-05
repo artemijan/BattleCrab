@@ -538,6 +538,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::LeonasMondayReset => {
                 crate::game_loop::events::leonas_dungeon::handle_monday_reset(world)
             }
+            ScheduledTask::ClanDungeonMondayReset => {
+                crate::game_loop::events::clan_dungeon::handle_monday_reset(world)
+            }
             ScheduledTask::KeberStart => crate::game_loop::events::keber::handle_start(world),
             ScheduledTask::KeberBossStage => {
                 crate::game_loop::events::keber::handle_boss_stage(world)

@@ -522,6 +522,10 @@ pub const EX_FESTIVAL_BM_GAME: u16 = 0x17D;
 pub const EX_ITEM_RESTORE_LIST: u16 = 0x1FA;
 /// `RequestItemRestore`.
 pub const EX_ITEM_RESTORE: u16 = 0x1FB;
+/// `RequestDungeonRankingMyInfo` (`d rankingId`).
+pub const EX_INZONE_RANKING_MY_INFO: u16 = 0x284;
+/// `RequestDungeonRankingList` (`d rankingId, c scope, c season`).
+pub const EX_INZONE_RANKING_LIST: u16 = 0x285;
 /// `ExPaybackList`.
 pub const EX_PAYBACK_LIST: u16 = 0x177;
 /// `ExPaybackGiveReward`.

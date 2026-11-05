@@ -3727,6 +3727,27 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        (Java's strict `isInsideRadius3D`) and `QuestCtx::enter_instance_of`.
        `SevenSignsRBs` now uses the strict range, as Java does; it used to
        let a player standing exactly at 1000 in.
+   - e4. Done (E12.4e4, 2026-11-05): `ClanDungeon` and
+     `ClanDungeonRankingManager`. Quirks are in each module's docs.
+     - New `scripts/clan_dungeon.rs`:
+       - Koldrut Jay's entry for a level-3 clan leader's channel.
+       - Langdre's countdown, the bandit waves every 30 kills, the boss
+         after ten minutes.
+       - Andish's bonus bosses for 5 or 10 ranking rewards.
+       - 60 ranking points a minute to the group's leader.
+     - New `game_loop/events/clan_dungeon.rs`: the ranking restored at
+       boot, saved on each add, mailed to the top ten and wiped each Monday
+       (`DbCommand::SaveClanDungeonRanking`, `ClearClanDungeonRanking`).
+       It also answers the ranking window: `RequestDungeonRankingMyInfo` and
+       `RequestDungeonRankingList` (`ExDungeonRankingMyInfo`,
+       `ExDungeonRankingList`). Java's ranks follow its `HashMap` order, not
+       the points, and the port keeps that.
+     - `java_hash_order` now folds the id's high half into the bucket as
+       `HashMap.hash` does. This matters only for ids of 65536 and up.
+       `java_hash_insertion_order` keeps insertion order within a bucket.
+     - `next_monday` moved to `time::next_monday_utc`, shared by both
+       ranking managers. `QuestCtx::group_leader_of` gives any player's
+       channel or party leader.
 6. The custom scripts.
 
 ### Cross-cutting

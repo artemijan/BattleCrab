@@ -1820,3 +1820,207 @@ fn a_slow_continued_raid_is_finished_after_ten_minutes() {
     advance_ticks(&mut world, 20);
     assert!(finished(&world, inst));
 }
+
+// ── E12.4e4: the Clan Dungeon ───────────────────────────────────────────
+
+const CLAN_DUNGEON: i32 = 235;
+const LANGDRE: i32 = 34219;
+const ANDISH: i32 = 34423;
+const BANDIT: i32 = 26078;
+const RANKING_REWARD: i32 = 99886;
+
+/// Koldrut turns a level-2 clan's leader away from the dungeon.
+#[test]
+fn the_clan_dungeon_wants_a_level_3_clan() {
+    let (mut world, mut rx) = setup();
+    let koldrut = arena_leader(&mut world, 2);
+    world
+        .objects
+        .get_component_mut::<Player>(&ME)
+        .unwrap()
+        .access_level = 0;
+    drain(&mut rx);
+    script_bypass(&mut world, koldrut, "Script ClanDungeon ENTER");
+    assert!(html_of(&drain(&mut rx)).contains("command channel"));
+    assert_eq!(crate::game_loop::helpers::instance_of(&world, ME), 0);
+}
+
+/// `ME`, leading a one-party channel, in a fresh dungeon by the first
+/// dungeon's Langdre.
+fn clan_dungeon(world: &mut World) -> (i32, i32) {
+    let inst = instance_of_template(world, CLAN_DUNGEON);
+    let party = make_party(world, &[ME], crate::model::party::LootRule::FindersKeepers);
+    world.command_channels.insert(
+        1,
+        crate::model::command_channel::CommandChannel {
+            leader: ME,
+            parties: vec![party],
+            level: 40,
+        },
+    );
+    set_position(world, ME, (82937, -16250, -1897));
+    let langdre = alive_with_id(world, LANGDRE)
+        .into_iter()
+        .find(|&n| xy_of(world, n) == (82937, -16303))
+        .unwrap();
+    (inst, langdre)
+}
+
+/// The first talk to Langdre starts the run: the stage two seconds later,
+/// the bandits four after, a ranking point a second for the leader and,
+/// ten minutes in, the boss in the bandits' place.
+#[test]
+fn langdres_first_talk_starts_the_bandit_run() {
+    let (mut world, _rx) = setup();
+    let (inst, langdre) = clan_dungeon(&mut world);
+    quests::dispatch::notify_first_talk(&mut world, 1, ME, langdre, LANGDRE);
+    assert_eq!(world.instances.get_var(inst, "SELECTED_ZONE_VAR"), 1);
+    advance_ticks(&mut world, 21);
+    assert_eq!(world.instances.get_var(inst, "clan_dungeon_stage"), 1);
+    assert!(alive_with_id(&world, BANDIT).is_empty());
+    advance_ticks(&mut world, 40);
+    assert_eq!(alive_with_id(&world, BANDIT).len(), 31);
+    advance_ticks(&mut world, 600);
+    assert_eq!(world.clan_dungeon.points.get(&ME), Some(&60));
+    advance_ticks(&mut world, 5400);
+    assert!(alive_with_id(&world, BANDIT).is_empty());
+    assert_eq!(alive_with_id(&world, 18558).len(), 1);
+}
+
+/// Every thirtieth bandit brings the dungeon back.
+#[test]
+fn thirty_bandits_bring_the_dungeon_back() {
+    let (mut world, _rx) = setup();
+    let (inst, langdre) = clan_dungeon(&mut world);
+    quests::dispatch::notify_first_talk(&mut world, 1, ME, langdre, LANGDRE);
+    advance_ticks(&mut world, 61);
+    for bandit in alive_with_id(&world, BANDIT).into_iter().take(29) {
+        kill(&mut world, bandit);
+    }
+    assert_eq!(world.instances.get_var(inst, "BANDIT_KILL_COUNT"), 29);
+    assert_eq!(alive_with_id(&world, BANDIT).len(), 2);
+    let bandit = alive_with_id(&world, BANDIT)[0];
+    kill(&mut world, bandit);
+    assert_eq!(world.instances.get_var(inst, "BANDIT_KILL_COUNT"), 0);
+    assert_eq!(alive_with_id(&world, BANDIT).len(), 32);
+}
+
+/// Without a ranking reward the boss's death finishes the dungeon.
+#[test]
+fn the_dungeon_boss_without_a_reward_finishes_it() {
+    let (mut world, _rx) = setup();
+    world.cfg.general.instance_finish_time_min = 5;
+    let (inst, _) = clan_dungeon(&mut world);
+    world.instances.set_var(inst, "SELECTED_ZONE_VAR", 1);
+    crate::game_loop::space::instances::spawn_group(&mut world, inst, "DUNGEON_1_BOSS");
+    let boss = the_one(&world, 18558);
+    kill(&mut world, boss);
+    assert_eq!(world.instances.get_var(inst, "clan_dungeon_stage"), 3);
+    assert!(crate::game_loop::space::instances::remaining_ms(&world, inst) <= 300_000);
+    assert!(alive_with_id(&world, ANDISH).is_empty());
+}
+
+/// With rewards in the leader's bag the boss brings Andish, who takes ten
+/// for a chaotic boss; its death finishes the dungeon.
+#[test]
+fn andish_trades_rewards_for_a_bonus_boss() {
+    let (mut world, mut rx) = setup();
+    world.cfg.general.instance_finish_time_min = 5;
+    let (inst, _) = clan_dungeon(&mut world);
+    give_item(&mut world, ME, 0x4800_0F00, RANKING_REWARD, 12);
+    world.instances.set_var(inst, "SELECTED_ZONE_VAR", 1);
+    crate::game_loop::space::instances::spawn_group(&mut world, inst, "DUNGEON_1_BOSS");
+    let boss = the_one(&world, 18558);
+    kill(&mut world, boss);
+    assert_eq!(world.instances.get_var(inst, "clan_dungeon_stage"), 4);
+    let andish = the_one(&world, ANDISH);
+    assert!(
+        alive_with_id(&world, LANGDRE)
+            .iter()
+            .all(|&n| xy_of(&world, n) != (82937, -16303))
+    );
+
+    drain(&mut rx);
+    quests::dispatch::notify_first_talk(&mut world, 1, ME, andish, ANDISH);
+    assert!(html_of(&drain(&mut rx)).contains("ClanDungeon BONUS"));
+    script_bypass(
+        &mut world,
+        andish,
+        "Script ClanDungeon BONUS_FINALBOSS_SPECIAL",
+    );
+    assert_eq!(my_count(&world, RANKING_REWARD), 2);
+    let bonus: Vec<i32> = [29235, 29172]
+        .iter()
+        .flat_map(|&id| alive_with_id(&world, id))
+        .collect();
+    assert_eq!(bonus.len(), 1);
+    script_bypass(
+        &mut world,
+        andish,
+        "Script ClanDungeon BONUS_FINALBOSS_REGULAR",
+    );
+    assert_eq!(my_count(&world, RANKING_REWARD), 2);
+
+    assert!(crate::game_loop::space::instances::remaining_ms(&world, inst) > 300_000);
+    kill(&mut world, bonus[0]);
+    assert!(crate::game_loop::space::instances::remaining_ms(&world, inst) <= 300_000);
+}
+
+/// The ranking's top list follows Java's `HashMap` order of the ids, and
+/// the weekly reset mails the rewards by that order and empties it.
+#[test]
+fn the_clan_dungeon_ranking_ranks_in_hash_order() {
+    use crate::game_loop::events::clan_dungeon;
+    let (mut world, mut rx) = setup();
+    // 0x1000_0001 folds to bucket 1 ^ 0x1000 & 15 = 1; 0x1000_0010 to 0.
+    let (a, b, c) = (0x1000_0001, 0x1000_0010, 0x1000_0002);
+    clan_dungeon::on_ranking_loaded(
+        &mut world,
+        vec![
+            db::ClanDungeonRankingRow {
+                char_id: a,
+                points: 300,
+                ..Default::default()
+            },
+            db::ClanDungeonRankingRow {
+                char_id: b,
+                points: 100,
+                ..Default::default()
+            },
+            db::ClanDungeonRankingRow {
+                char_id: c,
+                points: 200,
+                ..Default::default()
+            },
+        ],
+    );
+    assert_eq!(
+        clan_dungeon::top_players(&world, 10),
+        vec![(b, 100), (a, 300), (c, 200)]
+    );
+    assert_eq!(
+        clan_dungeon::top_players(&world, 2),
+        vec![(a, 300), (c, 200)]
+    );
+    assert_eq!(clan_dungeon::player_rank(&world, c), 2);
+    assert_eq!(clan_dungeon::reward_for_rank(1), 10);
+
+    // `ME` unranked: "my info" echoes the id with zeros; the list holds
+    // all three, `b` first.
+    drain(&mut rx);
+    clan_dungeon::handle_my_info(&mut world, 1, &7i32.to_le_bytes());
+    let mut want = vec![0xFE, 0x56, 0x03];
+    want.extend(7i32.to_le_bytes());
+    want.extend(0i64.to_le_bytes());
+    want.extend([0u8; 8]);
+    assert!(drain(&mut rx).contains(&want));
+    clan_dungeon::handle_list(&mut world, 1, &[7, 0, 0, 0, 1, 2]);
+    let list = drain(&mut rx)
+        .into_iter()
+        .find(|p| p.starts_with(&[0xFE, 0x57, 0x03]))
+        .unwrap();
+    assert_eq!(&list[3..13], &[7, 0, 0, 0, 1, 2, 3, 0, 0, 0]);
+
+    clan_dungeon::handle_monday_reset(&mut world);
+    assert!(world.clan_dungeon.points.is_empty());
+}

@@ -477,6 +477,37 @@ pub(super) async fn save_leonas_ranking(db: &DatabaseConnection, rows: Vec<(i32,
     }
 }
 
+/// `ClanDungeonRankingManager.deleteAllDungeonRankingData`.
+pub(super) async fn clear_clan_dungeon_ranking(db: &DatabaseConnection) {
+    warn_err(
+        entity::clan_dungeon_ranking::Entity::delete_many()
+            .exec(db)
+            .await,
+    );
+}
+
+/// `ClanDungeonRankingManager.saveDungeonRankingToDatabase`: every held
+/// entry `REPLACE`d.
+pub(super) async fn save_clan_dungeon_ranking(db: &DatabaseConnection, rows: Vec<(i32, i32)>) {
+    for (char_id, points) in rows {
+        warn_err(
+            entity::clan_dungeon_ranking::Entity::insert(
+                entity::clan_dungeon_ranking::ActiveModel {
+                    char_id: Set(char_id),
+                    points: Set(points),
+                },
+            )
+            .on_conflict(
+                OnConflict::column(entity::clan_dungeon_ranking::Column::CharId)
+                    .update_column(entity::clan_dungeon_ranking::Column::Points)
+                    .to_owned(),
+            )
+            .exec(db)
+            .await,
+        );
+    }
+}
+
 /// The gacha warehouse flush: the owner's `GACHA` rows replaced.
 pub(super) async fn store_gacha_warehouse(
     db: &DatabaseConnection,

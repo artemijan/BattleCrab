@@ -50,6 +50,8 @@ pub(super) fn boot(world: &mut World) {
     // `LeonasDungeonManager`'s weekly reset (its table arrives from the DB
     // boot load).
     crate::game_loop::events::leonas_dungeon::schedule_at_boot(world, commons::util::now_millis());
+    // `ClanDungeonRankingManager`'s, likewise.
+    crate::game_loop::events::clan_dungeon::schedule_at_boot(world, commons::util::now_millis());
     // Every `LongTimeEvent` script's constructor, then the scripts' own
     // in-period loads.
     crate::game_loop::events::long_time_event::init_all(world, commons::util::now_millis());

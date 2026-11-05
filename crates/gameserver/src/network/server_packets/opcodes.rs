@@ -404,6 +404,10 @@ pub const EX_NEW_HENNA_COMPOSE: i16 = 0x2DE;
 pub const EX_NEW_HENNA_COMPOSE_PROB_LIST: i16 = 0x398;
 /// `NewHennaPotenEnchantReset` — the daily count refilled.
 pub const EX_NEW_HENNA_POTEN_ENCHANT_RESET: i16 = 0x355;
+/// `ExDungeonRankingMyInfo` — the clan dungeon ranking's own row.
+pub const EX_INZONE_RANKING_MY_INFO: i16 = 0x356;
+/// `ExDungeonRankingList` — the clan dungeon ranking.
+pub const EX_INZONE_RANKING_LIST: i16 = 0x357;
 /// `NewHennaPotenOpenslotProbInfo` — the next step's unlock chance and fee.
 pub const EX_NEW_HENNA_POTEN_OPENSLOT_PROB_INFO: i16 = 0x39D;
 /// `NewHennaPotenOpenslot` — a step unlock's result.
