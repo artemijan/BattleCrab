@@ -3881,6 +3881,19 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        click, the `RealDamage` effect, `SkillCaster`'s "no buff on a monster
        without Ctrl", `admin_spawn_misc`, a monster's own template soulshots,
        and the camera admin commands.
+   - f6. Done (E12.4f6, 2026-11-06): `Elpies`, `Rabbits` and `Race`.
+     Quirks are in `game_loop/events/{elpies,rabbits,race}.rs`.
+     - Java's `Event` on `QuestScript` (`is_event`, `event_start`,
+       `event_stop`, `event_bypass`). `AdminEvents` is ported as written:
+       `//event_menu`, `//event_start`/`//event_stop` (and their `_menu`
+       forms) and `//event_bypass` reach any event script by name. TvT joins
+       it.
+     - Every event's `config.xml` schedule is loaded at boot, with Java's
+       +5 s. `addSpawn` is now one shared function. `ChatType.MPCC_ROOM` (21)
+       is added.
+     - Not playable on this dist, as in Java: the Rabbits transformation
+       (2428), Magic Eye (629) and the Race's Frog (6201) are missing from
+       the Essence skill data.
 
 ### Cross-cutting
 - **Salvation merges (D3).** After each merge, re-check that removed systems

@@ -1080,3 +1080,235 @@ fn fakechat_whispers_as_the_fake_player() {
     game_loop::npc::fake_player::admin_fakechat(&mut world, 1, &[&me, "nobody", "x"]);
     assert!(texts(&drain(&mut rx)).contains(&"Fake player not found.".to_string()));
 }
+
+/// Every announcement line in `sent`.
+fn announcements(sent: &[Vec<u8>]) -> Vec<String> {
+    sent.iter()
+        .filter(|p| p.first() == Some(&server_packets::opcodes::SAY2))
+        .map(|p| parse_creature_say(p))
+        .filter(|s| s.1 == crate::enums::ChatType::Announcement.client_id())
+        .map(|s| s.3)
+        .collect()
+}
+
+fn ground_items_of(world: &World, owner: i32) -> Vec<i32> {
+    world
+        .ground_item_regions
+        .values()
+        .flatten()
+        .copied()
+        .filter(|oid| {
+            world
+                .objects
+                .get_component::<crate::model::components::commerce::GroundItem>(oid)
+                .is_some_and(|g| g.owner_id == owner)
+        })
+        .collect()
+}
+
+fn gm(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, command: &str) -> Vec<Vec<u8>> {
+    on_packet(
+        world,
+        1,
+        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body(command)].concat(),
+    );
+    drain(rx)
+}
+
+fn make_me_gm(world: &mut World) {
+    world.data.admin = crate::data::AdminData::load_from(crate::data::DIST_GAME);
+    world
+        .objects
+        .get_component_mut::<Player>(&ME)
+        .unwrap()
+        .access_level = 100;
+}
+
+/// `//event_menu` lists every event script; `//event_start`/`//event_stop`
+/// answer as Java's `AdminEvents` does.
+#[test]
+fn the_event_commands_drive_every_event() {
+    let (mut world, mut rx) = setup();
+    make_me_gm(&mut world);
+    world.cfg.general.custom_npc_data = true;
+    let menu = gm(&mut world, &mut rx, "event_menu");
+    let html = menu
+        .iter()
+        .find_map(|p| decode_npc_html(p))
+        .expect("the menu");
+    for name in ["TvT", "Elpies", "Rabbits", "Race"] {
+        assert!(
+            html.contains(&format!("admin_event_start_menu {name}")),
+            "{name}"
+        );
+    }
+    let sent = gm(&mut world, &mut rx, "event_start Elpies");
+    assert!(texts(&sent).contains(&"Event Elpies started.".to_string()));
+    let sent = gm(&mut world, &mut rx, "event_start Elpies");
+    assert!(texts(&sent).contains(&"There is problem starting Elpies event.".to_string()));
+    let sent = gm(&mut world, &mut rx, "event_stop Elpies");
+    assert!(texts(&sent).contains(&"Event Elpies stopped.".to_string()));
+    assert!(announcements(&sent).contains(&"Elpy Event finished!".to_string()));
+}
+
+/// A hundred Elpies invade a town; a kill drops two stacks the killer owns
+/// and counts down; after two minutes the event ends and the Elpies leave.
+#[test]
+fn elpies_invade_and_drop_for_their_killer() {
+    use game_loop::events::elpies;
+    let (mut world, mut rx) = setup();
+    world.cfg.general.custom_npc_data = true;
+    drain(&mut rx);
+    assert!(elpies::event_start(&mut world, ME));
+    let elpies_out = world.npcs_with_id(elpies::ELPY).to_vec();
+    assert_eq!(elpies_out.len(), 100);
+    let said = announcements(&drain(&mut rx));
+    assert_eq!(said[0], "*Squeak Squeak*");
+    assert!(said[1].starts_with("Elpy invasion in "));
+    assert_eq!(said[3], "You have 2 minutes!");
+
+    game_loop::npc::npc_do_die(&mut world, elpies_out[0], ME);
+    assert_eq!(world.events.elpies.count, 99);
+    assert_eq!(
+        ground_items_of(&world, ME).len(),
+        2,
+        "a consumable and a crystal"
+    );
+
+    advance_ticks(&mut world, 1201);
+    let said = announcements(&drain(&mut rx));
+    assert!(said.contains(&"Time is up!".to_string()));
+    assert!(said.contains(&"Elpy Event finished!".to_string()));
+    assert!(!world.events.elpies.active);
+    assert!(
+        world.npcs_with_id(elpies::ELPY).is_empty(),
+        "their own despawn"
+    );
+
+    // With the custom NPC table off it refuses, telling the GM.
+    world.cfg.general.custom_npc_data = false;
+    assert!(!elpies::event_start(&mut world, ME));
+    assert!(texts(&drain(&mut rx)).contains(
+        &"Event Elpies can't be started because custom NPC table is disabled!".to_string()
+    ));
+}
+
+/// The manager and 76 hidden chests, all on one line; hitting a chest
+/// curses the attacker; the stop clears them.
+#[test]
+fn rabbits_hide_chests_on_fantasy_isle() {
+    use game_loop::events::rabbits;
+    let (mut world, mut rx) = setup();
+    world.cfg.general.custom_npc_data = true;
+    assert!(rabbits::event_start(&mut world, ME));
+    let chests = world.npcs_with_id(rabbits::CHEST).to_vec();
+    assert_eq!(chests.len(), 76);
+    assert_eq!(world.npcs_with_id(rabbits::NPC_MANAGER).len(), 1);
+    for &chest in &chests {
+        assert!(game_loop::space::visibility::is_hidden(&world, chest));
+        let pos = game_loop::space::position::position(&world, chest);
+        assert_eq!(pos.y, -55830);
+    }
+    drain(&mut rx);
+    assert!(!rabbits::event_start(&mut world, ME));
+    assert!(texts(&drain(&mut rx)).contains(&"Event Rabbits is already started!".to_string()));
+
+    rabbits::on_attack(&mut world, chests[0], ME, None);
+    assert!(
+        world
+            .objects
+            .get_component::<crate::model::components::skills::Buffs>(&ME)
+            .is_some_and(|b| b.0.iter().any(|e| e.skill_id == rabbits::RAID_CURSE))
+    );
+
+    assert!(rabbits::event_stop(&mut world));
+    assert!(world.npcs_with_id(rabbits::CHEST).is_empty());
+    assert!(world.npcs_with_id(rabbits::NPC_MANAGER).is_empty());
+}
+
+/// Sign up, start beside the manager, reach Finish under the race skill:
+/// the winner is paid and everyone goes back to the start. A racer who
+/// wandered off is dropped. With the shipped Frog skill missing, the start
+/// stops at the first racer.
+#[test]
+fn a_race_from_dion_to_the_finish() {
+    use game_loop::events::race;
+    let (mut world, mut rx) = setup();
+    world.cfg.general.custom_npc_data = true;
+    assert!(race::event_start(&mut world, ME));
+    let start = world.events.race.start_npc;
+    assert_eq!(
+        race::on_first_talk(&world, ME, race::START_NPC),
+        "900103-0.htm"
+    );
+    assert_eq!(
+        race::on_event(&mut world, ME, "signup").as_deref(),
+        Some("900103-signup.htm")
+    );
+    assert_eq!(
+        race::on_event(&mut world, ME, "signup").as_deref(),
+        Some("900103-onlist.htm")
+    );
+    assert_eq!(
+        race::on_first_talk(&world, ME, race::START_NPC),
+        "900103-1.htm"
+    );
+
+    // Frog (6201) is not in the Essence data: the start stops at the racer.
+    game_loop::combat::death::teleport_player(&mut world, ME, 18429, 145861, -3090);
+    drain(&mut rx);
+    advance_ticks(&mut world, 3001);
+    assert!(world.events.race.started);
+    let armed = world.scheduler.pending_tasks_for_test().iter().any(|t| {
+        matches!(
+            t,
+            crate::scheduler::ScheduledTask::EventTimer {
+                timer: "timeUp",
+                ..
+            }
+        )
+    });
+    assert!(!armed, "no time-up after the throw");
+    assert!(race::event_stop(&mut world));
+    assert!(world.npcs_with_id(race::STOP_NPC).is_empty());
+    assert!(world.npcs_with_id(race::START_NPC).is_empty());
+    assert!(
+        !world
+            .objects
+            .has_component::<crate::model::npc::Npc>(&start)
+    );
+
+    // With a skill that exists, the race runs to a winner.
+    world.events.race.skill = 1204; // Wind Walk
+    assert!(race::event_start(&mut world, ME));
+    race::on_event(&mut world, ME, "signup");
+    game_loop::combat::death::teleport_player(&mut world, ME, 18429, 145861, -3090);
+    advance_ticks(&mut world, 3001);
+    assert!(world.events.race.started);
+    assert_eq!(
+        race::on_first_talk(&world, ME, race::STOP_NPC),
+        "900104-1.htm"
+    );
+    let codex_before: i64 = [
+        6622, 9625, 9626, 9627, 9546, 9547, 9548, 9549, 9550, 9551, 9574, 9575, 9576,
+    ]
+    .iter()
+    .map(|&id| my_count(&world, id))
+    .sum();
+    drain(&mut rx);
+    assert_eq!(
+        race::on_event(&mut world, ME, "finish").as_deref(),
+        Some("900104-winner.htm")
+    );
+    let after: i64 = [
+        6622, 9625, 9626, 9627, 9546, 9547, 9548, 9549, 9550, 9551, 9574, 9575, 9576,
+    ]
+    .iter()
+    .map(|&id| my_count(&world, id))
+    .sum();
+    assert!(after > codex_before, "a reward, never the Revita Pop");
+    let said = announcements(&drain(&mut rx));
+    assert!(said.iter().any(|s| s.ends_with(" is a winner!")));
+    assert!(said.contains(&"* Race Event finished *".to_string()));
+    assert!(!world.events.race.active);
+}

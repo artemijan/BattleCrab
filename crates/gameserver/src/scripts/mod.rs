@@ -57,6 +57,7 @@ pub mod dwarf_change2;
 pub mod dwelling_of_spirits;
 pub mod elf_human_change1;
 pub mod elf_human_change2;
+mod elpies;
 mod energy_of_insolence;
 mod evas_avatar;
 mod faction_system;
@@ -108,6 +109,8 @@ mod pytan;
 pub mod queen_ant;
 pub mod queen_ant_lair;
 pub mod quest_common;
+mod rabbits;
+mod race;
 pub(crate) mod race_quests;
 pub(crate) mod ranking_skill_bonuses;
 mod residence_of_king_ignis;
@@ -223,6 +226,9 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(clan_hall_manager::ClanHallManager),
         Arc::new(teleport_with_charm::TeleportWithCharm),
         Arc::new(tvt::Tvt),
+        Arc::new(elpies::Elpies),
+        Arc::new(rabbits::Rabbits),
+        Arc::new(race::Race),
         // ai/areas — slice 1: talk/teleporter NPCs.
         Arc::new(toma::Toma),
         Arc::new(yand::Yand),

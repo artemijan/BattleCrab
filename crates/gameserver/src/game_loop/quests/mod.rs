@@ -334,6 +334,27 @@ pub trait QuestScript: Send + Sync {
         let _ = ctx;
         Vec::new()
     }
+    /// Java `instanceof Event`: the script is an event the `//event_*`
+    /// commands and its `config.xml` schedule drive.
+    fn is_event(&self) -> bool {
+        false
+    }
+    /// `Event.eventStart(eventMaker)`. `ctx.player` is the GM who started it,
+    /// 0 for a schedule firing; `ctx.npc` is 0.
+    fn event_start(&self, ctx: &mut QuestCtx) -> bool {
+        let _ = ctx;
+        false
+    }
+    /// `Event.eventStop()`. `ctx.player` is the GM, 0 otherwise.
+    fn event_stop(&self, ctx: &mut QuestCtx) -> bool {
+        let _ = ctx;
+        false
+    }
+    /// `Event.eventBypass(player, bypass)` — `//event_bypass <name> <bypass>`.
+    fn event_bypass(&self, ctx: &mut QuestCtx, bypass: &str) -> bool {
+        let _ = (ctx, bypass);
+        false
+    }
 }
 
 mod ctx;
@@ -351,6 +372,7 @@ mod render;
 pub(crate) mod timers;
 
 pub(crate) use ctx::{QuestCtx, add_quest_exp_and_sp};
+pub(crate) use ctx_npc::add_spawn;
 pub(crate) use dispatch::{
     handle_creature_see_sweep, handle_quest_timer, handle_request_quest_abort,
     handle_request_quest_list, handle_tutorial_bypass, notify_aggro_range_enter, notify_attack,

@@ -668,8 +668,15 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::TvtResurrect { player } => {
                 events::tvt::resurrect_player(world, player);
             }
-            ScheduledTask::EventSchedule { index, pattern } => {
-                events::on_schedule_fired(world, index, pattern);
+            ScheduledTask::EventTimer { event, timer, seq } => {
+                events::on_event_timer(world, event, timer, seq);
+            }
+            ScheduledTask::EventSchedule {
+                event,
+                index,
+                pattern,
+            } => {
+                events::on_schedule_fired(world, event, index, pattern);
             }
             ScheduledTask::TvtInactivity {
                 player,

@@ -495,23 +495,6 @@ pub(super) fn admin_play_sounds(world: &World, client_id: u32, args: &[&str]) {
     super::menu::show_admin_html(world, client_id, &file);
 }
 
-/// `//event_menu` (and the start/stop menu aliases) — `gm_events.htm` with
-/// `%LIST%` filled from the registered event engines (G28), each with
-/// Start/Stop buttons routing to the wired `//event_start`/`//event_stop`.
-pub(super) fn admin_event_menu(world: &World, client_id: u32) {
-    let mut list = String::new();
-    for name in crate::game_loop::events::EVENT_NAMES {
-        list.push_str(&format!(
-            "<tr><td>{name}</td>\
-             <td><button value=\"Start\" action=\"bypass -h admin_event_start {name}\" \
-             width=65 height=21 back=\"L2UI_CT1.Button_DF_Down\" fore=\"L2UI_CT1.Button_DF\"></td>\
-             <td><button value=\"Stop\" action=\"bypass -h admin_event_stop {name}\" \
-             width=65 height=21 back=\"L2UI_CT1.Button_DF_Down\" fore=\"L2UI_CT1.Button_DF\"></td></tr>"
-        ));
-    }
-    super::menu::show_admin_html_replace(world, client_id, "gm_events.htm", &[("LIST", list)]);
-}
-
 /// `//bbs` — open the community board home for the GM (Java routes it into
 /// the CB parse loop).
 pub(super) fn admin_bbs(world: &mut World, client_id: u32, object_id: i32) {

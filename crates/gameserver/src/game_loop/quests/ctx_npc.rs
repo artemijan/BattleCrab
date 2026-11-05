@@ -394,7 +394,7 @@ impl<'w> QuestCtx<'w> {
     pub fn add_spawn(
         &mut self,
         npc_id: i32,
-        (mut x, mut y, z, heading): (i32, i32, i32, i32),
+        loc: (i32, i32, i32, i32),
         random_offset: bool,
         despawn_ms: u64,
         instance_id: i32,
@@ -402,37 +402,14 @@ impl<'w> QuestCtx<'w> {
         if self.simulated {
             return None;
         }
-        if random_offset {
-            for axis in [&mut x, &mut y] {
-                let offset = self.world.roll(51) + 50; // Rnd.get(50, 100)
-                let sign = if self.world.roll(2) == 0 { -1 } else { 1 };
-                *axis += offset * sign;
-            }
-        }
-        let spawned = if instance_id > 0 {
-            crate::game_loop::space::instances::spawn_npc(
-                self.world,
-                instance_id,
-                npc_id,
-                x,
-                y,
-                z,
-                heading,
-            )?
-        } else {
-            let oid = crate::game_loop::npc::spawn_npc_at(self.world, npc_id, x, y, z, heading)?;
-            crate::game_loop::npc::introduce_npc(self.world, oid);
-            oid
-        };
-        // `Spawn.initializeNpc`: a master monster brings its `Privates`.
-        if crate::game_loop::npc::npc_template(self.world, spawned).is_some_and(|t| t.is_monster())
-        {
-            crate::game_loop::npc::minions::spawn_minions(self.world, spawned);
-        }
-        if despawn_ms > 0 {
-            self.schedule_despawn(spawned, despawn_ms);
-        }
-        Some(spawned)
+        add_spawn(
+            self.world,
+            npc_id,
+            loc,
+            random_offset,
+            despawn_ms,
+            instance_id,
+        )
     }
 
     /// An NPC's `Location` (x, y, z, heading), `None` once it has left the
@@ -792,4 +769,42 @@ impl<'w> QuestCtx<'w> {
             t.0.insert((self.script.name(), name.to_string()), seq);
         }
     }
+}
+
+/// `AbstractScript.addSpawn(npcId, x, y, z, heading, randomOffset,
+/// despawnDelay, false, instanceId)`: the offset is ±50..100 per axis, a
+/// delay of 0 never despawns, and instance 0 is the open world.
+pub(crate) fn add_spawn(
+    world: &mut World,
+    npc_id: i32,
+    (mut x, mut y, z, heading): (i32, i32, i32, i32),
+    random_offset: bool,
+    despawn_ms: u64,
+    instance_id: i32,
+) -> Option<i32> {
+    if random_offset {
+        for axis in [&mut x, &mut y] {
+            let offset = world.roll(51) + 50; // Rnd.get(50, 100)
+            let sign = if world.roll(2) == 0 { -1 } else { 1 };
+            *axis += offset * sign;
+        }
+    }
+    let spawned = if instance_id > 0 {
+        crate::game_loop::space::instances::spawn_npc(world, instance_id, npc_id, x, y, z, heading)?
+    } else {
+        let oid = crate::game_loop::npc::spawn_npc_at(world, npc_id, x, y, z, heading)?;
+        crate::game_loop::npc::introduce_npc(world, oid);
+        oid
+    };
+    // `Spawn.initializeNpc`: a master monster brings its `Privates`.
+    if crate::game_loop::npc::npc_template(world, spawned).is_some_and(|t| t.is_monster()) {
+        crate::game_loop::npc::minions::spawn_minions(world, spawned);
+    }
+    if despawn_ms > 0 {
+        world.scheduler.schedule(
+            world.tick + ms_to_ticks(despawn_ms),
+            ScheduledTask::DespawnNpc { npc_oid: spawned },
+        );
+    }
+    Some(spawned)
 }

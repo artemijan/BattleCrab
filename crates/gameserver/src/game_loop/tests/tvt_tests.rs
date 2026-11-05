@@ -761,12 +761,13 @@ fn a_cron_schedule_starts_the_event_and_re_arms() {
     // The dist's own config: every schedule line is commented out.
     let dist = crate::data::DIST_GAME;
     assert!(
-        tvt::load_schedule(dist).is_empty(),
+        crate::game_loop::events::load_schedule(dist, "custom/events/TeamVsTeam").is_empty(),
         "this dist ships no active TvT schedule"
     );
 
     // Arm a slot by hand and fire it: the event opens and the slot re-arms.
-    crate::game_loop::events::arm_schedule(&mut world, 0, "0 20 * * *");
+    world.quests = std::sync::Arc::new(crate::scripts::build_registry());
+    crate::game_loop::events::arm_schedule(&mut world, tvt::NAME, 0, "0 20 * * *");
     let armed = |world: &World| {
         world
             .scheduler
@@ -777,7 +778,12 @@ fn a_cron_schedule_starts_the_event_and_re_arms() {
     };
     assert_eq!(armed(&world), 1, "the slot is armed");
 
-    crate::game_loop::events::on_schedule_fired(&mut world, 0, "0 20 * * *".to_string());
+    crate::game_loop::events::on_schedule_fired(
+        &mut world,
+        tvt::NAME.to_string(),
+        0,
+        "0 20 * * *".to_string(),
+    );
     assert_eq!(world.events.active, Some(tvt::NAME), "the event started");
     assert_eq!(armed(&world), 2, "…and the slot re-armed for tomorrow");
 }

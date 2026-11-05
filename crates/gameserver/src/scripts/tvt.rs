@@ -47,4 +47,16 @@ impl QuestScript for Tvt {
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         tvt::on_manager_event(ctx.world, ctx.client_id, ctx.player, event)
     }
+
+    fn is_event(&self) -> bool {
+        true
+    }
+
+    fn event_start(&self, ctx: &mut QuestCtx) -> bool {
+        tvt::event_start(ctx.world)
+    }
+
+    fn event_stop(&self, ctx: &mut QuestCtx) -> bool {
+        tvt::event_stop(ctx.world)
+    }
 }

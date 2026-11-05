@@ -466,6 +466,9 @@ pub enum ChatType {
     /// expected to reach this. Ported because the dist ships it enabled and
     /// the server half is chronicle-agnostic; the reachable consumer today is
     /// `BanChatChannels`, which names `WORLD` and could not parse without it.
+    /// `ChatType.MPCC_ROOM` — server-sent only here: the Race event's
+    /// manager talks to the racers on it.
+    MpccRoom = 21,
     World = 25,
 }
 
@@ -554,6 +557,7 @@ mod tests {
             (ChatType::PartyroomCommander, 15),
             (ChatType::PartyroomAll, 16),
             (ChatType::HeroVoice, 17),
+            (ChatType::MpccRoom, 21),
             (ChatType::World, 25),
         ];
         for (channel, id) in expected {

@@ -71,15 +71,76 @@ impl TvtState {
     }
 }
 
-/// The event lifecycle manager. Java has no single "EventManager" class — each
-/// `Event` script drives itself off its schedule — so this is the port's thin
-/// adaptor: it names the running event (for the re-entry guard and the admin
-/// panel) and owns its runtime state. `game_loop/events::{start,stop}` dispatch
-/// by name.
+/// `custom/events/Elpies`' statics.
+#[derive(Debug, Default)]
+pub struct ElpiesState {
+    /// `EVENT_ACTIVE`.
+    pub active: bool,
+    /// `CURRENT_ELPY_COUNT`.
+    pub count: i32,
+    /// `_eventTask`: the time-up task's token.
+    pub task_seq: u64,
+}
+
+/// `custom/events/Rabbits`' fields.
+#[derive(Debug, Default)]
+pub struct RabbitsState {
+    /// `_isActive`.
+    pub active: bool,
+    /// `_npcs`: the manager and the chests.
+    pub npcs: Vec<i32>,
+    /// `_players`: who asked to transform.
+    pub players: Vec<i32>,
+    /// `END_RABBITS_EVENT`'s token.
+    pub end_seq: u64,
+}
+
+/// `custom/events/Race`' fields.
+#[derive(Debug)]
+pub struct RaceState {
+    /// `_isactive`.
+    pub active: bool,
+    /// `_isRaceStarted`.
+    pub started: bool,
+    /// `_npc`: the start manager.
+    pub start_npc: i32,
+    /// `_npclist`.
+    pub npcs: Vec<i32>,
+    /// `_players`.
+    pub players: Vec<i32>,
+    /// `_skill`: the transformation skill (Frog, 6201, by default — a static
+    /// in Java, so a GM's choice outlives the event).
+    pub skill: i32,
+    /// `_randspawn`: the finish line, kept for the radar (static too).
+    pub finish: Option<(i32, i32, i32, i32)>,
+    /// `_eventTask`'s token (`StartRace`, then `timeUp`).
+    pub task_seq: u64,
+}
+
+impl Default for RaceState {
+    fn default() -> Self {
+        Self {
+            active: false,
+            started: false,
+            start_npc: 0,
+            npcs: Vec::new(),
+            players: Vec::new(),
+            skill: 6201,
+            finish: None,
+            task_seq: 0,
+        }
+    }
+}
+
+/// The events' runtime state. Java keeps it in each `Event` script; the
+/// port's scripts are shared and stateless, so it lives here.
 #[derive(Debug, Default)]
 pub struct EventManager {
-    /// Name of the running event, `None` when idle (mirrors Java `EVENT_ACTIVE`
+    /// Name of the running TvT, `None` when idle (mirrors Java `EVENT_ACTIVE`
     /// but carries identity).
     pub active: Option<&'static str>,
     pub tvt: TvtState,
+    pub elpies: ElpiesState,
+    pub rabbits: RabbitsState,
+    pub race: RaceState,
 }

@@ -984,3 +984,29 @@ pub(crate) fn handle_request_quest_abort(world: &mut World, client_id: u32, body
     ctx.send_quest_list();
     script.on_quest_aborted(&mut ctx);
 }
+
+/// Which `Event` lifecycle call [`notify_event`] makes.
+pub(crate) enum EventCall<'a> {
+    Start,
+    Stop,
+    Bypass(&'a str),
+}
+
+/// `((Event) ScriptManager.getScript(name)).eventStart/eventStop/eventBypass`.
+/// `None` when no event script has that name.
+pub(crate) fn notify_event(
+    world: &mut World,
+    client_id: u32,
+    player: i32,
+    name: &str,
+    call: EventCall,
+) -> Option<bool> {
+    let registry = world.quests.clone();
+    let script = registry.by_name(name).filter(|s| s.is_event())?;
+    let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
+    Some(match call {
+        EventCall::Start => script.event_start(&mut ctx),
+        EventCall::Stop => script.event_stop(&mut ctx),
+        EventCall::Bypass(bypass) => script.event_bypass(&mut ctx, bypass),
+    })
+}

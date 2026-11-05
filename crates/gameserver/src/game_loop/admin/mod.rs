@@ -306,8 +306,12 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_instancecreate" => admin_instance_create(world, client_id, object_id, &args),
         "admin_instanceteleport" => admin_instance_teleport(world, client_id, object_id, &args),
         "admin_instancedestroy" => admin_instance_destroy(world, client_id, &args),
-        "admin_event_start" => events::admin_event_start(world, client_id, &args),
-        "admin_event_stop" => events::admin_event_stop(world, client_id, &args),
+        "admin_event_menu"
+        | "admin_event_start"
+        | "admin_event_start_menu"
+        | "admin_event_stop"
+        | "admin_event_stop_menu"
+        | "admin_event_bypass" => events::admin_event(world, client_id, object_id, command, &args),
         "admin_heal" => admin_heal(world, client_id, object_id, &args),
         "admin_kill" => admin_kill(world, client_id, object_id, &args, false),
         "admin_kill_monster" => admin_kill(world, client_id, object_id, &args, true),
@@ -928,9 +932,6 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_clan_changeleader" => admin_clan_changeleader(world, client_id, object_id, &args),
         "admin_add_clan_skill" => admin_add_clan_skill(world, client_id, object_id, &args),
         "admin_play_sounds" => admin_play_sounds(world, client_id, &args),
-        "admin_event_menu" | "admin_event_start_menu" | "admin_event_stop_menu" => {
-            admin_event_menu(world, client_id)
-        }
         "admin_bbs" => admin_bbs(world, client_id, object_id),
         "admin_viewblockedeffects" => admin_viewblockedeffects(world, client_id, object_id),
 

@@ -868,7 +868,17 @@ pub enum ScheduledTask {
     /// A cron schedule slot fired (Java's `Schedule<n>` event timer): start the
     /// event and re-arm the slot for its next occurrence. The pattern rides the
     /// task so the re-arm needs no registry lookup.
+    /// A `custom/events` script's own timer
+    /// ([`crate::game_loop::events::schedule_timer`]); `seq` is the token the
+    /// event keeps, so a stopped event's timer no-ops.
+    EventTimer {
+        event: &'static str,
+        timer: &'static str,
+        seq: u64,
+    },
     EventSchedule {
+        /// The event script's name.
+        event: String,
         index: usize,
         pattern: String,
     },
