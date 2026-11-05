@@ -234,6 +234,7 @@ pub(crate) fn show_buy_window_taxed(
             &world.data,
             false,
             crate::game_loop::servitor::active_pet_collar(world, player),
+            world.cfg.transmog.enabled,
         ),
     );
     // Java `Merchant.showBuyWindow` calls `setInventoryBlockingStatus(true)`
@@ -487,6 +488,7 @@ pub(crate) fn handle_request_buy_item(world: &mut World, client_id: u32, body: &
                 &world.data,
                 true,
                 crate::game_loop::servitor::active_pet_collar(world, player),
+                world.cfg.transmog.enabled,
             ),
         );
         helpers::send_to_client(
@@ -539,7 +541,8 @@ pub(crate) fn handle_request_sell_item(world: &mut World, client_id: u32, body: 
         let unit_price = t.map(|t| t.sell_price()).unwrap_or(0);
         let quest = t.map(|t| t.is_quest_item).unwrap_or(false);
         let sellable = t.map(|t| t.is_sellable).unwrap_or(false);
-        if equipped || quest || !sellable || inst.is_augmented() {
+        let transmog = t.is_some_and(|t| inst.transmog_locked(t, world.cfg.transmog.enabled));
+        if equipped || quest || !sellable || transmog || inst.is_augmented() {
             continue;
         }
         let sell = count.min(inst.count);
@@ -631,6 +634,7 @@ fn send_sell_list_refresh(
             &world.data,
             true,
             collar,
+            world.cfg.transmog.enabled,
         ));
     }
 }

@@ -106,6 +106,8 @@ pub struct CharInfoState {
     /// `GeneralConfig::team_abnormal_effects`: with both set, the team is sent
     /// (byte and abnormal visual effect); without them, team NONE.
     pub team_aves: Option<[i16; 2]>,
+    /// `TransmogConfig.ENABLE_TRANSMOG`: the paperdoll shows transmog looks.
+    pub transmog: bool,
 }
 
 /// Port of `serverpackets/ExCharInfo` — how this player appears on *other*
@@ -163,8 +165,9 @@ pub fn ex_char_info(
     w.write_i32(crate::model::class_names::root(p.base_class_id));
 
     w.write_i16(50); // (12 * 4) + 2
+    // `getPaperdollItemDisplayId`, the transmog look first.
     for slot in PAPERDOLL_ITEM_SLOTS {
-        w.write_i32(inventory.paperdoll_item_id(slot));
+        w.write_i32(inventory.paperdoll_display_id(slot, state.transmog));
     }
     for slot in PAPERDOLL_VARIATION_SLOTS {
         w.write_i16(14); // (3 * 4) + 2

@@ -103,6 +103,7 @@ pub fn ex_buy_sell_list_sell(
     data: &GameData,
     done: bool,
     active_pet_collar: Option<i32>,
+    transmog: bool,
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(EX);
@@ -115,7 +116,7 @@ pub fn ex_buy_sell_list_sell(
         .filter(|i| inventory.paperdoll_slot_of(i.object_id).is_none() && !i.is_augmented())
         .filter(|i| Some(i.object_id) != active_pet_collar)
         .filter_map(|i| data.item_data.get(i.item_id).map(|t| (i, t)))
-        .filter(|(_, t)| t.is_sellable && !t.is_quest_item)
+        .filter(|(i, t)| t.is_sellable && !i.transmog_locked(t, transmog) && !t.is_quest_item)
         .collect();
     w.write_i16(sellable.len() as i16);
     for (item, t) in sellable {

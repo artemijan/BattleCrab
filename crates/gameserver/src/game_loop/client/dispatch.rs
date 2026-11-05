@@ -1831,6 +1831,7 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
                         olympiad: &world.olympiad,
                         rate_vitality_exp_multiplier: world.cfg.rates.rate_vitality_exp_multiplier,
                         server_id: world.login.server_id.unwrap_or_default(),
+                        transmog: world.cfg.transmog.enabled,
                     },
                 );
                 session.send(body);

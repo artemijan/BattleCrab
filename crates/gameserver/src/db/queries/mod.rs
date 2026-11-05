@@ -46,6 +46,10 @@ pub(crate) fn warn_err<T>(res: Result<T, DbErr>) {
         warn!("DB thread: query failed: {e}");
     }
 }
+/// `ItemVariables.TRANSMOG_ID`: the `item_variables` row the Transmog NPC
+/// writes, the one item variable the port keeps.
+pub(crate) const TRANSMOG_VAR: &str = "transmogId";
+
 /// The `items` locations a character's load reads and its save rewrites:
 /// the inventory, the warehouse, freight and the pet's bag. Java restores
 /// each container by its own location; rows a character owns elsewhere

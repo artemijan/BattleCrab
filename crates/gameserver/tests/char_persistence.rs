@@ -553,6 +553,23 @@ async fn shortcuts_and_macros_persist() {
     save.base.title = "Good".to_string();
     save.base.title_color = 0x00FF00;
     save.base.faction = 1;
+    // The item's transmog look rides `item_variables`; the collection is
+    // written by owner, the character's and the account's.
+    save.items[0].transmog_id = 2;
+    for (owner, item_ids) in [
+        (loaded.object_id.to_string(), vec![4, 2]),
+        ("acc".into(), vec![6]),
+    ] {
+        cmd_tx
+            .send(DbCommand::StoreTransmogs { owner, item_ids })
+            .unwrap();
+    }
+    cmd_tx
+        .send(DbCommand::StoreTransmogs {
+            owner: loaded.object_id.to_string(),
+            item_ids: vec![2],
+        })
+        .unwrap();
     // Raid points ride the same `characters` row (G23).
     save.base.raidboss_points = 137;
     for sc in save
@@ -617,6 +634,12 @@ async fn shortcuts_and_macros_persist() {
                 "title, its color and the faction persisted"
             );
             assert_eq!(c.raidboss_points, 137, "raid points persisted");
+            assert_eq!(c.items[0].transmog_id, 2, "the transmog look persisted");
+            assert_eq!(
+                c.transmogs,
+                vec![(false, 2), (false, 4), (true, 6)],
+                "both owners' looks, by item id, the repeat kept once"
+            );
         }
         _ => panic!("expected CharactersLoaded"),
     }
@@ -1797,6 +1820,7 @@ async fn mail_attachments_stay_out_of_the_senders_items() {
         augment_option3: 0,
         ensoul_options: [0; 2],
         ensoul_special_option: 0,
+        transmog_id: 0,
     };
     cmd_tx
         .send(DbCommand::StoreMailItems {
@@ -1871,6 +1895,7 @@ async fn world_exchange_rows_survive_a_restart() {
         augment_option3: 0,
         ensoul_options: [0; 2],
         ensoul_special_option: 0,
+        transmog_id: 0,
     };
     let row = |status: i32| db::WorldExchangeRow {
         world_exchange_id: 3,

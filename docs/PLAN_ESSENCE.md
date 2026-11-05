@@ -3835,6 +3835,19 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        capture.
      - `Custom/StartingLocation.ini` and `Custom/StartingTitle.ini` are
        loaded; a new character starts at a random creation point.
+   - f3. Done (E12.4f3, 2026-11-05): `Transmog`. Quirks are in
+     `scripts/transmog.rs` and `game_loop/character/transmog.rs`.
+     - `Custom/Transmog.ini`; Zumzi (900009) with the board pages; the
+       appearance collection (`character_transmogs`, by character or by
+       account), filled as weapons and armor arrive.
+     - An item's look is `item_variables` "transmogId", the first item
+       variable the port reads and writes; `Item.removeFromDb` now deletes
+       the item's variables.
+     - The look replaces the item id in `ExUserInfoEquipSlot`, `ExCharInfo`,
+       `GMViewCharacterInfo` and `CharSelectionInfo`. A transmogged
+       equipable item is not tradeable, sellable or droppable.
+     - Not ported, for the coverage audit: appearance stones
+       (`ItemVariables.VISUAL_ID`) and the other item variables.
 
 ### Cross-cutting
 - **Salvation merges (D3).** After each merge, re-check that removed systems

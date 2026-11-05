@@ -683,6 +683,7 @@ pub(super) async fn store_exchange_item(db: &DatabaseConnection, owner_id: i32, 
             .await,
         );
     }
+    set_item_transmog(db, it.object_id, it.transmog_id).await;
     warn_err(
         entity::item_special_abilities::Entity::delete_many()
             .filter(entity::item_special_abilities::Column::ObjectId.eq(it.object_id))
@@ -705,11 +706,61 @@ pub(super) async fn store_exchange_item(db: &DatabaseConnection, owner_id: i32, 
     }
 }
 
-/// Java `Item.removeFromDb`, less `item_variables`, which the port never
-/// writes.
+/// `Item.setTransmogId` / `removeTransmog` (`0`): the item's
+/// `ItemVariables.TRANSMOG_ID` row rewritten (`storeMe`), at once.
+pub(super) async fn set_item_transmog(db: &DatabaseConnection, object_id: i32, transmog_id: i32) {
+    warn_err(
+        entity::item_variables::Entity::delete_many()
+            .filter(entity::item_variables::Column::Id.eq(object_id))
+            .filter(entity::item_variables::Column::Var.eq(crate::db::queries::TRANSMOG_VAR))
+            .exec(db)
+            .await,
+    );
+    if transmog_id != 0 {
+        warn_err(
+            entity::item_variables::Entity::insert(
+                crate::db::queries::character_store::transmog_var_model(object_id, transmog_id),
+            )
+            .exec(db)
+            .await,
+        );
+    }
+}
+
+/// `Transmog.onPlayerLogout`: the collection written by `REPLACE INTO
+/// character_transmogs (owner,itemId)`, rows already there kept.
+pub(super) async fn store_transmogs(db: &DatabaseConnection, owner: String, item_ids: Vec<i32>) {
+    for item_id in item_ids {
+        warn_err(
+            entity::character_transmogs::Entity::insert(entity::character_transmogs::ActiveModel {
+                owner: Set(owner.clone()),
+                item_id: Set(item_id),
+            })
+            .on_conflict(
+                OnConflict::columns([
+                    entity::character_transmogs::Column::Owner,
+                    entity::character_transmogs::Column::ItemId,
+                ])
+                .do_nothing()
+                .to_owned(),
+            )
+            .exec_without_returning(db)
+            .await,
+        );
+    }
+}
+
+/// Java `Item.removeFromDb`: the `items` row, its attribute rows and its
+/// `item_variables`.
 pub(super) async fn delete_item_row(db: &DatabaseConnection, object_id: i32) {
     warn_err(
         entity::items::Entity::delete_by_id(object_id)
+            .exec(db)
+            .await,
+    );
+    warn_err(
+        entity::item_variables::Entity::delete_many()
+            .filter(entity::item_variables::Column::Id.eq(object_id))
             .exec(db)
             .await,
     );

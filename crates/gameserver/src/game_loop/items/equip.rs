@@ -480,7 +480,11 @@ pub(crate) fn refresh_equip_state(world: &mut World, client_id: u32, object_id: 
     send_to_client(
         world,
         client_id,
-        crate::network::enter_world::ex_user_info_equip_slot(object_id, inventory),
+        crate::network::enter_world::ex_user_info_equip_slot(
+            object_id,
+            inventory,
+            world.cfg.transmog.enabled,
+        ),
     );
     crate::game_loop::character::player_info::send_user_info(world, object_id);
 }

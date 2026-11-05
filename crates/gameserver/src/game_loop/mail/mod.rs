@@ -250,7 +250,10 @@ pub(crate) fn handle_post_item_list(world: &mut World, client_id: u32) {
         .map(|inv| {
             inv.unequipped_with_templates(&world.data.item_data)
                 .filter(|(it, t)| {
-                    !t.is_quest_item && t.is_tradable() && collar != Some(it.object_id)
+                    !t.is_quest_item
+                        && t.is_tradable()
+                        && !it.transmog_locked(t, world.cfg.transmog.enabled)
+                        && collar != Some(it.object_id)
                 })
                 .collect()
         })

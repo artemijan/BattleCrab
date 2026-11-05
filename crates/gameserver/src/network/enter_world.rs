@@ -892,6 +892,7 @@ pub fn ex_adena_inven_count(inventory: &crate::model::inventory::Inventory) -> V
 pub fn ex_user_info_equip_slot(
     object_id: i32,
     inventory: &crate::model::inventory::Inventory,
+    transmog: bool,
 ) -> Vec<u8> {
     let mut w = ex(0x159);
     w.write_i32(object_id);
@@ -908,7 +909,8 @@ pub fn ex_user_info_equip_slot(
         let pd = slot.slot();
         let augment = inventory.paperdoll_augmentation(pd);
         let object_id_val = inventory.paperdoll_object_id(pd);
-        let item_id = inventory.paperdoll_item_id(pd);
+        // `getPaperdollItemId`, the transmog look first.
+        let item_id = inventory.paperdoll_display_id(pd, transmog);
         let visual_id = inventory.paperdoll_visual_id(pd);
         w.write_i16(26); // block length, itself included: 2 + 4 * 6
         w.write_i32(object_id_val);
@@ -1035,7 +1037,7 @@ mod tests {
             crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
         );
 
-        let bytes = ex_user_info_equip_slot(3001, &inv);
+        let bytes = ex_user_info_equip_slot(3001, &inv, false);
         // ex(0x159): 1 (EX) + 2 (sub) = 3; + 4 (object id) + 2 (slot count) + 8 (mask) = 17.
         let mut offset = 17usize;
         let mut found_rear = None;
@@ -1226,6 +1228,7 @@ mod tests {
             augment_option3: 0,
             ensoul_options: [0; 2],
             ensoul_special_option: 0,
+            transmog_id: 0,
         }
     }
 
@@ -1258,7 +1261,7 @@ mod tests {
             .collect();
         let inv = Inventory::from_rows(&rows);
 
-        let bytes = ex_user_info_equip_slot(3001, &inv);
+        let bytes = ex_user_info_equip_slot(3001, &inv, false);
 
         // Header: 1 (EX) + 2 (sub) + 4 (object id) + 2 (component count).
         assert_eq!(

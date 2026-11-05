@@ -242,6 +242,7 @@ fn bench_char(object_id: i32, name: &str) -> CharData {
         title: String::new(),
         title_color: crate::model::DEFAULT_TITLE_COLOR,
         faction: 0,
+        transmogs: vec![],
         prime_points: 0,
         account_vars: vec![],
         collections: vec![],

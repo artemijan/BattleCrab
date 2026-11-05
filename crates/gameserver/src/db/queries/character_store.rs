@@ -435,6 +435,18 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         .await?;
     }
 
+    // `ItemVariables.TRANSMOG_ID`, the same way (Java `ItemVariables.storeMe`).
+    entity::item_variables::Entity::delete_many()
+        .filter(entity::item_variables::Column::Id.is_in(s.items.iter().map(|it| it.object_id)))
+        .filter(entity::item_variables::Column::Var.eq(super::TRANSMOG_VAR))
+        .exec(&tx)
+        .await?;
+    for it in s.items.iter().filter(|it| it.transmog_id != 0) {
+        entity::item_variables::Entity::insert(transmog_var_model(it.object_id, it.transmog_id))
+            .exec(&tx)
+            .await?;
+    }
+
     // Soul crystal options, the same way (Java `Item.updateSpecialAbilities`).
     entity::item_special_abilities::Entity::delete_many()
         .filter(
@@ -1085,5 +1097,17 @@ pub(crate) async fn delete_char(db: &DatabaseConnection, char_id: i32) {
         .await
     {
         warn!("DB thread: delete_char failed: {e}");
+    }
+}
+
+/// The `item_variables` row of an item's transmog look.
+pub(crate) fn transmog_var_model(
+    object_id: i32,
+    transmog_id: i32,
+) -> entity::item_variables::ActiveModel {
+    entity::item_variables::ActiveModel {
+        id: Set(object_id),
+        var: Set(super::TRANSMOG_VAR.to_string()),
+        val: Set(transmog_id.to_string()),
     }
 }

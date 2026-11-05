@@ -789,6 +789,10 @@ pub struct PlayerData {
     /// [`PlayerData::spawn_into`] and hands them to
     /// `skills::effects::restore_persisted_buffs` once the entity exists.
     pub pending_buffs: Vec<crate::db::SkillBuffRow>,
+    /// The `character_transmogs` rows the select path loaded, waiting for
+    /// enter-world (`Transmog.onPlayerLogin`), which keeps the owner side
+    /// the config names.
+    pub pending_transmogs: Vec<(bool, i32)>,
     /// `character_skills` rows this character was not entitled to — Java's
     /// `restoreSkills` skill check (`SkillCheckEnable`).
     ///

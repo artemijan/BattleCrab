@@ -397,3 +397,246 @@ fn a_side_has_a_base_a_color_and_a_welcome() {
             .contains(&"You cannot use this function while you are neutral.".to_string())
     );
 }
+
+// --- Transmog -------------------------------------------------------------
+
+const ZUMZI: i32 = 900009;
+const SHORT_SWORD: i32 = 1;
+const LONG_SWORD: i32 = 2;
+const CLUB: i32 = 4;
+const PARTY_MASK: i32 = 5808;
+
+/// [`setup`] with the DB commands kept.
+fn setup_db() -> (World, UnboundedReceiver<bytes::Bytes>, db::CmdRx) {
+    let (mut world, _, db_rx, _) = test_world();
+    world.data = dist::game_data_owned();
+    world.quests = std::sync::Arc::new(crate::scripts::build_registry());
+    world.id_pool = 0x4800_0000..0x4800_1000;
+    let rx = ingame_player(&mut world, 1, ME, GIRAN.0, GIRAN.1, GIRAN.2);
+    (world, rx, db_rx)
+}
+
+/// The whispers sent, as (sender name, text): `CreatureSay` from no one
+/// carries no whisper tail.
+fn whispers(sent: &[Vec<u8>]) -> Vec<(String, String)> {
+    sent.iter()
+        .filter(|p| p[0] == server_packets::opcodes::SAY2)
+        .filter_map(|p| {
+            let mut r = commons::network::PacketReader::new(&p[1..]);
+            r.read_i32()?;
+            (r.read_i32()? == crate::enums::ChatType::Whisper.client_id()).then_some(())?;
+            let name = r.read_string()?;
+            r.read_i32()?;
+            Some((name, r.read_string()?))
+        })
+        .collect()
+}
+
+fn transmog(world: &mut World, zumzi: i32, event: &str) {
+    world
+        .objects
+        .add_components(&ME, crate::model::components::player::LastFolkNpc(zumzi));
+    handle_request_bypass_to_server(world, 1, &bypass_body(&format!("Script Transmog {event}")));
+}
+
+fn worn(
+    world: &World,
+    slot: crate::model::inventory::PaperdollSlot,
+) -> Option<crate::model::inventory::ItemInstance> {
+    world
+        .objects
+        .get_component::<Inventory>(&ME)
+        .and_then(|inv| inv.paperdoll_item(slot).copied())
+}
+
+/// Off, nothing is collected; on, a weapon or armor joins the collection
+/// under its body part once, whispered by "[Transmog]", and adena or a
+/// banned id does not.
+#[test]
+fn weapons_and_armor_join_the_collection_once() {
+    let (mut world, mut rx) = setup();
+    inventory::add_inventory_item(&mut world, ME, LONG_SWORD, 1);
+    assert!(world.transmogs.is_empty(), "off on this dist");
+    drain(&mut rx);
+
+    world.cfg.transmog.enabled = true;
+    world.cfg.transmog.banned_item_ids.insert(CLUB);
+    inventory::add_inventory_item(&mut world, ME, LONG_SWORD, 1);
+    assert_eq!(
+        whispers(&drain(&mut rx)),
+        [(
+            "[Transmog]".to_string(),
+            "Long Sword has been added to your appearance collection.".to_string()
+        )]
+    );
+    for id in [LONG_SWORD, ADENA_ID, CLUB] {
+        inventory::add_inventory_item(&mut world, ME, id, 1);
+    }
+    assert!(whispers(&drain(&mut rx)).is_empty());
+    assert_eq!(
+        game_loop::character::transmog::collection(&world, ME, crate::data::item_data::SLOT_R_HAND),
+        [LONG_SWORD]
+    );
+    assert_eq!(world.transmogs[&ME].len(), 1);
+}
+
+/// The collection comes from the owner the config names and goes back under
+/// it at logout.
+#[test]
+fn the_collection_is_loaded_and_saved_by_owner() {
+    let (mut world, _rx, mut db_rx) = setup_db();
+    world.cfg.transmog.enabled = true;
+    let rows = [(false, LONG_SWORD), (true, CLUB), (false, PARTY_MASK)];
+    game_loop::character::transmog::on_enter_world(&mut world, ME, &rows);
+    assert_eq!(world.transmogs[&ME].len(), 2, "the hand and the hair");
+    drain_db(&mut db_rx);
+    game_loop::character::transmog::on_leave_world(&mut world, ME);
+    assert!(!world.transmogs.contains_key(&ME));
+    let stored: Vec<_> = drain_db(&mut db_rx)
+        .into_iter()
+        .filter_map(|c| match c {
+            db::DbCommand::StoreTransmogs { owner, item_ids } => Some((owner, item_ids)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(stored, [(ME.to_string(), vec![LONG_SWORD, PARTY_MASK])]);
+
+    world.cfg.transmog.share_account = true;
+    game_loop::character::transmog::on_enter_world(&mut world, ME, &rows);
+    assert_eq!(
+        game_loop::character::transmog::collection(&world, ME, crate::data::item_data::SLOT_R_HAND),
+        [CLUB]
+    );
+}
+
+/// Zumzi lists the slot's looks on the board, sets one on the worn weapon
+/// for the apply cost, and takes it off for the remove cost; short of
+/// adena, nothing changes. The look shows in the paperdoll packets and
+/// keeps the weapon from being traded, sold or dropped.
+#[test]
+fn zumzi_puts_a_collected_look_on_the_worn_weapon() {
+    use crate::model::inventory::PaperdollSlot;
+    let (mut world, mut rx, mut db_rx) = setup_db();
+    world.cfg.transmog.enabled = true;
+    world.cfg.transmog.apply_cost = 1000;
+    world.cfg.transmog.remove_cost = 500;
+    let zumzi = game_loop::npc::spawn_npc_at(&mut world, ZUMZI, GIRAN.0 + 50, GIRAN.1, GIRAN.2, 0)
+        .expect("Zumzi's template ships in stats/npcs/custom");
+    quests::dispatch::notify_first_talk(&mut world, 1, ME, zumzi, ZUMZI);
+    let page: String = drain(&mut rx)
+        .iter()
+        .filter_map(|p| decode_npc_html(p))
+        .collect();
+    assert!(page.contains("Script Transmog menu"));
+
+    let sword = grant_and_equip(&mut world, ME, 1, SHORT_SWORD);
+    inventory::add_inventory_item(&mut world, ME, LONG_SWORD, 1);
+    drain(&mut rx);
+    transmog(&mut world, zumzi, "R_HAND");
+    let board = board_html(&drain(&mut rx));
+    assert!(board.contains("Transmog (1 of 1)"));
+    assert!(board.contains("set!R_HAND!1!2\">Long Sword</a>"));
+    assert!(board.contains("set!R_HAND!1!1\">Short Sword</a>"));
+
+    transmog(&mut world, zumzi, "set!R_HAND!1!2");
+    let sent = drain(&mut rx);
+    assert!(has_system_message(
+        &sent,
+        server_packets::sm_ids::NOT_ENOUGH_ADENA_2
+    ));
+    assert!(
+        board_html(&sent).contains("Transmog (1 of 1)"),
+        "the page again"
+    );
+    assert_eq!(worn(&world, PaperdollSlot::RHand).unwrap().transmog_id, 0);
+
+    inventory::add_inventory_item(&mut world, ME, ADENA_ID, 5000);
+    drain_db(&mut db_rx);
+    transmog(&mut world, zumzi, "set!R_HAND!1!2");
+    let sent = drain(&mut rx);
+    assert!(texts(&sent).contains(&"You have set your item transmog to Long Sword.".to_string()));
+    assert_eq!(my_count(&world, ADENA_ID), 4000);
+    let item = worn(&world, PaperdollSlot::RHand).unwrap();
+    assert_eq!((item.object_id, item.transmog_id), (sword, LONG_SWORD));
+    assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
+        c,
+        db::DbCommand::SetItemTransmog { object_id, transmog_id: LONG_SWORD } if *object_id == sword
+    )));
+
+    // The look in the paperdoll, and the locks, only while switched on.
+    let inv = world.objects.get_component::<Inventory>(&ME).unwrap();
+    assert_eq!(
+        inv.paperdoll_display_id(PaperdollSlot::RHand, true),
+        LONG_SWORD
+    );
+    assert_eq!(
+        inv.paperdoll_display_id(PaperdollSlot::RHand, false),
+        SHORT_SWORD
+    );
+    let t = world.data.item_data.get(SHORT_SWORD).unwrap();
+    assert!(item.transmog_locked(t, true));
+    assert!(!item.transmog_locked(t, false));
+
+    // A look not collected is refused without a word or a fee.
+    transmog(&mut world, zumzi, "set!R_HAND!1!4");
+    assert_eq!(my_count(&world, ADENA_ID), 4000);
+    assert_eq!(
+        worn(&world, PaperdollSlot::RHand).unwrap().transmog_id,
+        LONG_SWORD
+    );
+    drain(&mut rx);
+
+    transmog(&mut world, zumzi, "rem!R_HAND!1");
+    let sent = drain(&mut rx);
+    assert!(texts(&sent).contains(&"You have removed your Long Sword transmog.".to_string()));
+    assert_eq!(my_count(&world, ADENA_ID), 3500);
+    assert_eq!(worn(&world, PaperdollSlot::RHand).unwrap().transmog_id, 0);
+}
+
+/// Java quirks: the hair-all slot takes the hair item off and finds nothing
+/// worn, and page 2 starts on page 1's last look.
+#[test]
+fn hair_all_strips_the_hair_and_pages_overlap() {
+    use crate::model::inventory::PaperdollSlot;
+    let (mut world, mut rx) = setup();
+    world.cfg.transmog.enabled = true;
+    let zumzi =
+        game_loop::npc::spawn_npc_at(&mut world, ZUMZI, GIRAN.0 + 50, GIRAN.1, GIRAN.2, 0).unwrap();
+    grant_and_equip(&mut world, ME, 1, PARTY_MASK);
+    assert!(worn(&world, PaperdollSlot::Hair).is_some());
+    drain(&mut rx);
+    transmog(&mut world, zumzi, "rem!HAIRALL!1");
+    assert!(texts(&drain(&mut rx)).contains(&"No item equipped in this slot.".to_string()));
+    assert!(worn(&world, PaperdollSlot::Hair).is_none(), "off for good");
+
+    // Seventeen right-hand looks.
+    let mut ids: Vec<i32> = world
+        .data
+        .item_data
+        .all()
+        .filter(|t| t.body_part == crate::data::item_data::SLOT_R_HAND && t.item_id < 300)
+        .map(|t| t.item_id)
+        .collect();
+    ids.sort_unstable();
+    ids.truncate(17);
+    assert_eq!(ids.len(), 17);
+    world.transmogs.insert(
+        ME,
+        [(
+            crate::data::item_data::SLOT_R_HAND,
+            ids.iter().copied().collect(),
+        )]
+        .into(),
+    );
+    let link = |id: i32, page: i32| format!("set!R_HAND!{page}!{id}\"");
+    transmog(&mut world, zumzi, "R_HAND!1");
+    let page1 = board_html(&drain(&mut rx));
+    assert!(page1.contains("Transmog (1 of 2)"));
+    assert!(page1.contains(&link(ids[15], 1)) && !page1.contains(&link(ids[16], 1)));
+    transmog(&mut world, zumzi, "R_HAND!2");
+    let page2 = board_html(&drain(&mut rx));
+    assert!(page2.contains("Transmog (2 of 2)"));
+    assert!(page2.contains(&link(ids[15], 2)), "the 16th again");
+    assert!(page2.contains(&link(ids[16], 2)));
+    assert!(page2.contains("R_HAND!2\">Next</a>"));
+}

@@ -785,6 +785,7 @@ impl Player {
             reuses: Reuses::default(),
             // Likewise filled by the select path, via `restore_buffs`.
             pending_buffs: Vec::new(),
+            pending_transmogs: c.transmogs.clone(),
             illegal_skills,
         }
     }

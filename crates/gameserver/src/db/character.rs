@@ -29,6 +29,8 @@ pub struct ItemRow {
     /// slots (`type` 1) and the special slot (`type` 2), `0` when empty.
     pub ensoul_options: [i32; 2],
     pub ensoul_special_option: i32,
+    /// `item_variables` "transmogId", `0` when unset.
+    pub transmog_id: i32,
 }
 
 /// One `character_friends` row joined with the friend's character row
@@ -118,6 +120,10 @@ pub struct CharData {
     pub title_color: i32,
     /// `characters.faction`: 1 Good, 2 Evil, else neither.
     pub faction: i32,
+    /// `character_transmogs` rows by item id: `true` for the account's rows,
+    /// `false` for the character's; enter-world keeps the side
+    /// `TransmogShareAccount` names.
+    pub transmogs: Vec<(bool, i32)>,
     /// Account-scoped `account_gsdata` "PRIME_POINTS" (NCoin balance). Loaded at
     /// selection alongside the character row; not a `characters` column.
     pub prime_points: i32,

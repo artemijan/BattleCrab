@@ -20,6 +20,35 @@ pub const SAYUNE_FOR_ALL_CONFIG_FILE: &str = "config/Custom/SayuneForAll.ini";
 pub const CLIENT_UI_FEATURES_CONFIG_FILE: &str = "config/Custom/ClientUiFeatures.ini";
 pub const STARTING_LOCATION_CONFIG_FILE: &str = "config/Custom/StartingLocation.ini";
 pub const STARTING_TITLE_CONFIG_FILE: &str = "config/Custom/StartingTitle.ini";
+pub const TRANSMOG_CONFIG_FILE: &str = "config/Custom/Transmog.ini";
+
+/// `Custom/Transmog.ini` — the Transmog NPC and the appearance collection
+/// (off here).
+#[derive(Debug, Clone, Default)]
+pub struct TransmogConfig {
+    /// `TransmogEnabled`.
+    pub enabled: bool,
+    /// `TransmogShareAccount` — the collection belongs to the account.
+    pub share_account: bool,
+    /// `TransmogApplyCost` / `TransmogRemoveCost` — adena.
+    pub apply_cost: i64,
+    pub remove_cost: i64,
+    /// `TransmogBannedItemIds`.
+    pub banned_item_ids: std::collections::HashSet<i32>,
+}
+
+impl TransmogConfig {
+    pub fn load_from(root: &str) -> Self {
+        let p = PropertiesParser::load_rel(root, TRANSMOG_CONFIG_FILE);
+        Self {
+            enabled: p.get_bool("TransmogEnabled", false),
+            share_account: p.get_bool("TransmogShareAccount", false),
+            apply_cost: p.get_int("TransmogApplyCost", 0) as i64,
+            remove_cost: p.get_int("TransmogRemoveCost", 0) as i64,
+            banned_item_ids: ids(&p, "TransmogBannedItemIds"),
+        }
+    }
+}
 
 /// `Custom/StartingLocation.ini` and `Custom/StartingTitle.ini` — where a new
 /// character is created and the title it starts with (both off here).

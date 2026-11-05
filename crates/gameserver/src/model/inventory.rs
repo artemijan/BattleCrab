@@ -238,6 +238,11 @@ pub struct ItemInstance {
     /// [`crate::game_loop::items::ensoul`].
     pub ensoul_options: [i32; 2],
     pub ensoul_special_option: i32,
+    /// `ItemVariables.TRANSMOG_ID` (`item_variables` "transmogId"): the
+    /// look the Transmog NPC put on the item, `0` for none. Kept as stored;
+    /// `Item.getTransmogId` reads it only with `TransmogEnabled`, which the
+    /// readers here take as a parameter.
+    pub transmog_id: i32,
 }
 
 impl ItemInstance {
@@ -257,6 +262,7 @@ impl ItemInstance {
             augment_option3: 0,
             ensoul_options: [0; 2],
             ensoul_special_option: 0,
+            transmog_id: 0,
         }
     }
 
@@ -289,6 +295,7 @@ impl ItemInstance {
             augment_option3: r.augment_option3,
             ensoul_options: r.ensoul_options,
             ensoul_special_option: r.ensoul_special_option,
+            transmog_id: r.transmog_id,
         }
     }
 
@@ -311,7 +318,19 @@ impl ItemInstance {
             augment_option3: self.augment_option3,
             ensoul_options: self.ensoul_options,
             ensoul_special_option: self.ensoul_special_option,
+            transmog_id: self.transmog_id,
         }
+    }
+
+    /// The transmog leg of `Item.isDropable`, `isTradeable` and
+    /// `isSellable`: `isEquipable() && getTransmogId() > 0`, where the look
+    /// counts only with `TransmogEnabled` (`transmog`).
+    pub fn transmog_locked(
+        &self,
+        template: &item_data::template::ItemTemplate,
+        transmog: bool,
+    ) -> bool {
+        transmog && template.is_equipable() && self.transmog_id > 0
     }
 
     /// Java `Item.isAugmented` — has a variation attached.
@@ -1181,6 +1200,27 @@ impl Inventory {
     /// `getPaperdollItemId` — 0 when the slot is empty.
     pub fn paperdoll_item_id(&self, slot: PaperdollSlot) -> i32 {
         self.paperdoll_item(slot).map_or(0, |i| i.item_id)
+    }
+
+    /// `getPaperdollItemId` / `getPaperdollItemDisplayId` as the packets
+    /// read them: the transmog look when `transmog` (`TransmogEnabled`) and
+    /// the item has one, else the item's id. 0 when the slot is empty.
+    pub fn paperdoll_display_id(&self, slot: PaperdollSlot, transmog: bool) -> i32 {
+        self.paperdoll_item(slot).map_or(0, |i| {
+            if transmog && i.transmog_id > 0 {
+                i.transmog_id
+            } else {
+                i.item_id
+            }
+        })
+    }
+
+    /// `Item.setTransmogId` / `removeTransmog` (`0`) on the instance
+    /// `object_id`.
+    pub fn set_transmog(&mut self, object_id: i32, transmog_id: i32) {
+        if let Some(item) = self.items.iter_mut().find(|i| i.object_id == object_id) {
+            item.transmog_id = transmog_id;
+        }
     }
 
     /// `getPaperdollItemVisualId` — always 0 (appearance stones are a later

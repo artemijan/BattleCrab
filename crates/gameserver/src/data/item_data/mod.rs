@@ -218,6 +218,12 @@ impl ItemData {
             .unwrap_or("icon.etc_question_mark_i00")
     }
 
+    /// `ItemTemplate.getIcon()` as Java returns it: `None` (Java `null`) when
+    /// the item sets no icon.
+    pub fn template_icon(&self, item_id: i32) -> Option<&str> {
+        self.icons.get(&item_id).map(String::as_str)
+    }
+
     /// Every loaded template (Java `ItemData.getAllItems`), unordered.
     pub fn all(&self) -> impl Iterator<Item = &ItemTemplate> {
         self.by_id.values()

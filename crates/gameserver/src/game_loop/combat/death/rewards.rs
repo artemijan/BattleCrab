@@ -1255,7 +1255,7 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
     // rides along because `isShadowItem()` is a property of the **instance**
     // (Java `Item._mana >= 0`), not of the template — two copies of the same
     // item id can differ.
-    let candidates: Vec<(i32, i32, i64, i32, i32)> = world
+    let candidates: Vec<(i32, i32, i64, i32, i32, bool)> = world
         .objects
         .get_component::<crate::model::inventory::Inventory>(&victim_oid)
         .map(|inv| {
@@ -1268,6 +1268,12 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
                         i.count,
                         i.enchant_level,
                         i.mana_left,
+                        // `isDropable`'s transmog leg, per instance.
+                        world
+                            .data
+                            .item_data
+                            .get(i.item_id)
+                            .is_some_and(|t| i.transmog_locked(t, world.cfg.transmog.enabled)),
                     )
                 })
                 .collect()
@@ -1279,7 +1285,7 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
 
     let mut dropped = 0;
     let mut dropped_equipped = false;
-    for (obj_id, item_id, count, enchant, mana_left) in candidates {
+    for (obj_id, item_id, count, enchant, mana_left, transmog_locked) in candidates {
         if limit > 0 && dropped >= limit {
             break;
         }
@@ -1302,6 +1308,7 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
             || t.is_quest_item
             || t.type2 == item_data::TYPE2_QUEST
             || !t.is_dropable()
+            || transmog_locked
             || t.is_time_limited()
             || crate::game_loop::items::item_mana::is_shadow_item(mana_left)
             // `PVP.ini`'s two lists (`KARMA_LIST_NONDROPPABLE_ITEMS` and its

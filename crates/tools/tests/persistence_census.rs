@@ -65,7 +65,6 @@ const UNWRITTEN_TABLES: &[(&str, &str)] = &[
         "forums",
         "the BBS forum tables; this dist's board is the custom one",
     ),
-    ("item_variables", "the port has no per-item variable store"),
     ("mods_wedding", "the wedding mod is custom content"),
     (
         "olympiad_fights",

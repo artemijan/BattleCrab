@@ -25,7 +25,7 @@ pub(crate) mod clans;
 pub(crate) mod client;
 pub(crate) mod combat;
 pub(crate) mod commerce;
-mod community_board;
+pub(crate) mod community_board;
 pub(crate) mod events;
 pub(crate) mod helpers;
 pub(crate) mod items;

@@ -191,7 +191,12 @@ fn open_window(world: &World, viewer: i32, partner: i32) {
                 // Java `TradeList.addItem` refuses untradable items, so the
                 // window never lists them either — unless the viewer is exempt,
                 // in which case Java lists them and `addItem` still decides.
-                .filter(|(_, t)| lists_bound_items || (!t.is_quest_item && t.is_tradable()))
+                .filter(|(it, t)| {
+                    lists_bound_items
+                        || (!t.is_quest_item
+                            && t.is_tradable()
+                            && !it.transmog_locked(t, world.cfg.transmog.enabled))
+                })
                 .map(|(it, t)| (*it, t))
                 .collect()
         })
@@ -218,18 +223,17 @@ pub(crate) fn handle_add_item(world: &mut World, client_id: u32, body: &[u8]) {
     };
     // Validate the instance: in inventory, not equipped/quest, count in range,
     // and not the full amount already offered.
-    let Some((item_id, held, enchant)) =
-        world
-            .objects
-            .get_component::<Inventory>(&me)
-            .and_then(|inv| {
-                (inv.paperdoll_slot_of(pkt.object_id).is_none())
-                    .then(|| {
-                        inv.by_object_id(pkt.object_id)
-                            .map(|it| (it.item_id, it.count, it.enchant_level))
-                    })
-                    .flatten()
-            })
+    let Some((item_id, held, enchant, transmog_id)) = world
+        .objects
+        .get_component::<Inventory>(&me)
+        .and_then(|inv| {
+            (inv.paperdoll_slot_of(pkt.object_id).is_none())
+                .then(|| {
+                    inv.by_object_id(pkt.object_id)
+                        .map(|it| (it.item_id, it.count, it.enchant_level, it.transmog_id))
+                })
+                .flatten()
+        })
     else {
         return;
     };
@@ -243,12 +247,11 @@ pub(crate) fn handle_add_item(world: &mut World, client_id: u32, body: &[u8]) {
     // GM. Hence a separate name: the window may list an item this refuses.
     let may_offer_untradeable =
         world.cfg.general.gm_trade_restricted_items && crate::game_loop::helpers::is_gm(world, me);
-    if world
-        .data
-        .item_data
-        .get(item_id)
-        .is_some_and(|t| t.is_quest_item || (!t.is_tradable() && !may_offer_untradeable))
-    {
+    if world.data.item_data.get(item_id).is_some_and(|t| {
+        let tradeable =
+            t.is_tradable() && !(world.cfg.transmog.enabled && t.is_equipable() && transmog_id > 0);
+        t.is_quest_item || (!tradeable && !may_offer_untradeable)
+    }) {
         crate::game_loop::helpers::send_sm_and_action_failed(
             world,
             client_id,

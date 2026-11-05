@@ -375,19 +375,17 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     let Some((item_id, held, enchant, is_stackable, is_quest, dropable)) = world
         .objects
         .get_component::<Inventory>(&player_oid)
-        .and_then(|inv| {
-            inv.by_object_id(pkt.object_id)
-                .map(|it| (it.item_id, it.count, it.enchant_level))
-        })
-        .map(|(id, cnt, ench)| {
-            let t = world.data.item_data.get(id);
+        .and_then(|inv| inv.by_object_id(pkt.object_id).copied())
+        .map(|it| {
+            let t = world.data.item_data.get(it.item_id);
             (
-                id,
-                cnt,
-                ench,
+                it.item_id,
+                it.count,
+                it.enchant_level,
                 t.map(|t| t.is_stackable).unwrap_or(false),
                 t.map(|t| t.is_quest_item).unwrap_or(false),
-                t.map(|t| t.is_dropable()).unwrap_or(false),
+                t.map(|t| t.is_dropable() && !it.transmog_locked(t, world.cfg.transmog.enabled))
+                    .unwrap_or(false),
             )
         })
     else {

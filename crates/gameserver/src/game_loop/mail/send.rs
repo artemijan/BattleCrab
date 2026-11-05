@@ -226,19 +226,17 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
             .get_component::<Inventory>(&player)
             .is_some_and(|inv| {
                 inv.paperdoll_slot_of(*object_id).is_none()
-                    && inv
-                        .item_by_object_id(*object_id)
-                        .is_some_and(|(item_id, have)| {
-                            have >= *count
+                    && inv.by_object_id(*object_id).is_some_and(|it| {
+                        it.count >= *count
                                 && *count > 0
                                 // Java `RequestSendPost`: `!item.isTradeable()
                                 // || item.isEquipped()` refuses the whole mail.
-                                && world
-                                    .data
-                                    .item_data
-                                    .get(item_id)
-                                    .is_some_and(|t| !t.is_quest_item && t.is_tradable())
-                        })
+                                && world.data.item_data.get(it.item_id).is_some_and(|t| {
+                                    !t.is_quest_item
+                                        && t.is_tradable()
+                                        && !it.transmog_locked(t, world.cfg.transmog.enabled)
+                                })
+                    })
             });
         if !ok {
             send_sm_to_player(

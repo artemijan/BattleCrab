@@ -128,6 +128,7 @@ mod toma;
 pub mod tower_of_insolence_bosses;
 pub mod town_gatekeepers;
 pub mod training_zone;
+mod transmog;
 pub mod tvt;
 pub(crate) mod underground_labyrinth;
 pub mod valakas_temple;
@@ -158,6 +159,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(banking_auto_convert::BankingAutoConvert),
         Arc::new(delevel_manager::DelevelManager),
         Arc::new(faction_system::FactionSystem),
+        Arc::new(transmog::Transmog),
         Arc::new(attribute_master::AttributeMaster),
         Arc::new(npc_location_info::NpcLocationInfo),
         // Essence E12.3 — the LongTimeEvent scripts' NPCs.

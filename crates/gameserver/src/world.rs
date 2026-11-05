@@ -6,7 +6,7 @@
 //! sessions, and the login-link bookkeeping. Object registries, the region grid,
 //! and managers land in the world/enter-world milestones (G3–G5).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::data::GameData;
 use crate::db;
@@ -714,6 +714,10 @@ pub struct World {
     /// system); see `game_loop::character::faction`.
     pub faction_good_players: HashSet<i32>,
     pub faction_evil_players: HashSet<i32>,
+    /// `Transmog.PLAYER_TRANSMOGS`: each online player's appearance
+    /// collection, body-part mask → display ids; see
+    /// `game_loop::character::transmog`.
+    pub transmogs: HashMap<i32, BTreeMap<i64, BTreeSet<i32>>>,
     /// Java `AutoUseTaskManager.POOLS` — who has something switched on for
     /// auto use. Auto play's pool is `AutoPlaySettings.active`.
     pub auto_use_players: std::collections::HashSet<i32>,
@@ -929,6 +933,7 @@ impl World {
             auto_potion_players: std::collections::HashSet::new(),
             faction_good_players: HashSet::new(),
             faction_evil_players: HashSet::new(),
+            transmogs: HashMap::new(),
             auto_use_players: std::collections::HashSet::new(),
             auto_play_idle: HashMap::new(),
             rng: std::cell::RefCell::new(rand::make_rng()),

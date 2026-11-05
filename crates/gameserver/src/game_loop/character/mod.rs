@@ -35,5 +35,6 @@ pub(in crate::game_loop) mod sit_stand;
 pub(crate) mod subclass;
 pub(crate) mod subjugation;
 pub(crate) mod training_camp;
+pub(crate) mod transmog;
 pub(crate) mod vip;
 pub(crate) mod vitality;

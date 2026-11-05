@@ -64,7 +64,12 @@ fn open_manage_kind(world: &mut World, client_id: u32, packaged: bool) {
         .unequipped_with_templates(&world.data.item_data)
         // Java `TradeList.addItem` (behind `PrivateStoreManageListSell`)
         // refuses untradable items — bound items never reach the window.
-        .filter(|(_, t)| !t.is_quest_item && t.is_tradable() && t.price > 0)
+        .filter(|(it, t)| {
+            !t.is_quest_item
+                && t.is_tradable()
+                && !it.transmog_locked(t, world.cfg.transmog.enabled)
+                && t.price > 0
+        })
         .map(|(it, t)| StoreLine {
             item: *it,
             template: t,
@@ -167,11 +172,11 @@ pub(crate) fn handle_set_list(world: &mut World, client_id: u32, body: &[u8]) {
         };
         // Can't sell equipped/quest/untradable items, or more than held.
         if inv.paperdoll_slot_of(obj_id).is_some()
-            || world
-                .data
-                .item_data
-                .get(inst.item_id)
-                .is_some_and(|t| t.is_quest_item || !t.is_tradable())
+            || world.data.item_data.get(inst.item_id).is_some_and(|t| {
+                t.is_quest_item
+                    || !t.is_tradable()
+                    || inst.transmog_locked(t, world.cfg.transmog.enabled)
+            })
         {
             continue;
         }
@@ -515,6 +520,7 @@ fn send_manage_buy_window(world: &mut World, client_id: u32) {
                 it.item_id != crate::data::item_data::ADENA_ID
                     && !t.is_quest_item
                     && t.is_tradable()
+                    && !it.transmog_locked(t, world.cfg.transmog.enabled)
                     && collar != Some(it.object_id)
             })
             // The duplicate check runs on what was kept, so an equipped first
@@ -811,6 +817,14 @@ pub(crate) fn handle_store_sell(world: &mut World, client_id: u32, body: &[u8]) 
                     .iter()
                     .find(|it| it.object_id == line.object_id && it.item_id == line.item_id)
                     .filter(|it| inv.paperdoll_slot_of(it.object_id).is_none())
+                    // `isTradeable`'s transmog leg, per instance.
+                    .filter(|it| {
+                        world
+                            .data
+                            .item_data
+                            .get(it.item_id)
+                            .is_none_or(|t| !it.transmog_locked(t, world.cfg.transmog.enabled))
+                    })
                     .map(|it| it.count)
             })
             .unwrap_or(0);

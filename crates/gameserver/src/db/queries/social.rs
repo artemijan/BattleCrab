@@ -69,6 +69,7 @@ pub(crate) async fn load_mail(
             augment_option3: 0,
             ensoul_options: [0; 2],
             ensoul_special_option: 0,
+            transmog_id: 0,
         });
     }
     (messages, by_message.into_iter().collect())

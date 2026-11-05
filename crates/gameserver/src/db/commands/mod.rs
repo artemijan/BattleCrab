@@ -808,6 +808,13 @@ pub(crate) async fn run(
             DbCommand::StoreExchangeItem { owner_id, item } => {
                 commerce::store_exchange_item(&db, owner_id, item).await
             }
+            DbCommand::SetItemTransmog {
+                object_id,
+                transmog_id,
+            } => commerce::set_item_transmog(&db, object_id, transmog_id).await,
+            DbCommand::StoreTransmogs { owner, item_ids } => {
+                commerce::store_transmogs(&db, owner, item_ids).await
+            }
             DbCommand::DeleteItemRow { object_id } => {
                 commerce::delete_item_row(&db, object_id).await
             }

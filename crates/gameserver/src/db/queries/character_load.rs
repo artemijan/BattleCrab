@@ -11,6 +11,7 @@ use super::super::PetRow;
 use super::super::SkillBuffRow;
 use super::super::SkillReuseRow;
 use super::super::SummonRow;
+use super::TRANSMOG_VAR;
 use super::account::{
     load_account_var, load_account_vars, load_collection_favorites, load_collections,
     load_relic_collections, load_relics,
@@ -141,6 +142,7 @@ async fn char_data_of(
         let collection_favorites = load_collection_favorites(db, account).await;
         let relics = load_relics(db, account).await;
         let relic_collections = load_relic_collections(db, account).await;
+        let transmogs = load_transmogs(db, object_id, account).await;
         let recipe_book = load_recipe_book(db, object_id).await;
         let variables = load_variables(db, object_id).await;
         let pets = load_pets(db, object_id).await;
@@ -209,6 +211,7 @@ async fn char_data_of(
             title: row.title.clone().unwrap_or_default(),
             title_color: row.title_color,
             faction: row.faction,
+            transmogs,
             // `characters.expBeforeDeath` → the live delta. Java's `restoreExp`
             // computes `(_expBeforeDeath - getExp())` at restore time, so the
             // subtraction belongs here rather than at the write.
@@ -332,6 +335,24 @@ async fn load_hennas(
 /// as recipe-*list* ids. The dwarven/common split (the `type` column) is
 /// re-derived from `RecipeData` on the game thread, so the DB layer just
 /// returns the ids. `classIndex = 0` — no subclasses on this dist.
+/// `Transmog.LOAD_SQL` for both owners the config can name: the rows under
+/// the character id (`false`) and under the account (`true`), by item id.
+async fn load_transmogs(db: &DatabaseConnection, char_id: i32, account: &str) -> Vec<(bool, i32)> {
+    let char_owner = char_id.to_string();
+    entity::character_transmogs::Entity::find()
+        .filter(
+            entity::character_transmogs::Column::Owner
+                .is_in([char_owner.clone(), account.to_string()]),
+        )
+        .order_by_asc(entity::character_transmogs::Column::ItemId)
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| (r.owner != char_owner, r.item_id))
+        .collect()
+}
+
 async fn load_recipe_book(db: &DatabaseConnection, owner_id: i32) -> Vec<i32> {
     entity::character_recipebook::Entity::find()
         .filter(entity::character_recipebook::Column::CharId.eq(owner_id))
@@ -969,6 +990,16 @@ pub(super) async fn item_rows(
             _ => {}
         }
     }
+    // `ItemVariables.TRANSMOG_ID`, the one item variable the port reads.
+    let transmogs: std::collections::HashMap<i32, i32> = entity::item_variables::Entity::find()
+        .filter(entity::item_variables::Column::Id.is_in(rows.iter().map(|r| r.object_id)))
+        .filter(entity::item_variables::Column::Var.eq(TRANSMOG_VAR))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|v| v.val.trim().parse().ok().map(|t| (v.id, t)))
+        .collect();
     rows.into_iter()
         .map(|r| {
             let (augment_mineral, augment_option1, augment_option2, augment_option3) = variations
@@ -994,6 +1025,7 @@ pub(super) async fn item_rows(
                 augment_option3,
                 ensoul_options,
                 ensoul_special_option,
+                transmog_id: transmogs.get(&r.object_id).copied().unwrap_or(0),
             }
         })
         .collect()

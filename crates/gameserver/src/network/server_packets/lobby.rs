@@ -112,6 +112,9 @@ pub struct CharSelectCtx<'a> {
     pub rate_vitality_exp_multiplier: f64,
     /// `ServerConfig.SERVER_ID`, the id the login server registered.
     pub server_id: i32,
+    /// `TransmogConfig.ENABLE_TRANSMOG`: `restoreVisibleInventory` reads the
+    /// items' transmog looks.
+    pub transmog: bool,
 }
 
 /// `AbstractVariables.getBoolean`: `Boolean.parseBoolean` of the stored value.
@@ -189,12 +192,17 @@ pub fn char_selection_info(
         // Per-character paperdoll (Java `CharacterInfoHolder`), read from the
         // `items` rows loaded alongside the character.
         let inv = crate::model::inventory::Inventory::from_rows(&c.items);
+        // `restoreVisibleInventory`: a transmog look replaces the item id
+        // and is the visual id.
         for slot in super::PAPERDOLL_ITEM_SLOTS {
-            let item_id = inv.paperdoll_item_id(slot);
+            let item_id = inv.paperdoll_display_id(slot, ctx.transmog);
             w.write_i32(item_id);
         }
         for slot in CHAR_SELECT_PAPERDOLL_VISUAL_ORDER {
-            let visual_id = inv.paperdoll_visual_id(slot); // always 0 (appearance: later milestone)
+            let visual_id = inv
+                .paperdoll_item(slot)
+                .filter(|i| ctx.transmog && i.transmog_id > 0)
+                .map_or(0, |i| i.transmog_id);
             w.write_i32(visual_id);
         }
         for slot in CHAR_SELECT_ENCHANT_ORDER {
@@ -490,6 +498,7 @@ mod tests {
             olympiad: &olympiad,
             rate_vitality_exp_multiplier: 2.5,
             server_id: 1,
+            transmog: false,
         };
         let pkt = super::char_selection_info("acct", 9, &[banned_hero], -1, &ctx);
 

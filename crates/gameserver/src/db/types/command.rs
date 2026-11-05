@@ -970,6 +970,18 @@ pub enum DbCommand {
         owner_id: i32,
         item: ItemRow,
     },
+    /// `Item.setTransmogId` / `removeTransmog` (`0`): the item's
+    /// `transmogId` variable rewritten at once.
+    SetItemTransmog {
+        object_id: i32,
+        transmog_id: i32,
+    },
+    /// `Transmog.onPlayerLogout`: the appearance collection, by owner (the
+    /// character id, or the account with `TransmogShareAccount`).
+    StoreTransmogs {
+        owner: String,
+        item_ids: Vec<i32>,
+    },
     /// Java `Item.removeFromDb`: the `items` row and the item's attribute
     /// rows.
     DeleteItemRow {

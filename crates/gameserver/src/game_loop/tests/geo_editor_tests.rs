@@ -42,26 +42,6 @@ fn geo_world(heading: i32) -> (World, UnboundedReceiver<bytes::Bytes>, (i32, i32
     (world, rx, cell)
 }
 
-/// The reassembled html of a `sendCBHtml` batch: each `ShowBoard` carries
-/// `"<chunk id>\u{8}<part>"` after the eight nav strings, and the client
-/// concatenates the parts in 101/102/103 order (`"null"` = unused chunk).
-fn board_html(pkts: &[Vec<u8>]) -> String {
-    pkts.iter()
-        .filter(|p| p[0] == server_packets::opcodes::SHOW_BOARD)
-        .filter_map(|p| {
-            let mut r = commons::network::PacketReader::new(&p[2..]);
-            for _ in 0..8 {
-                r.read_string().unwrap();
-            }
-            let content = r.read_string().unwrap_or_default();
-            let part = content
-                .split_once('\u{8}')
-                .map(|(_, part)| part.to_string());
-            part.filter(|part| part != "null")
-        })
-        .collect()
-}
-
 /// **`//geoedit` resolves every button to a real geo cell.** Java replaces the
 /// `xy_dx_dy` / `bg_dx_dy` tokens of `geoedit.htm` in place, so a leftover
 /// token means that button would edit nothing.

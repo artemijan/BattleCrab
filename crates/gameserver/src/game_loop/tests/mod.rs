@@ -593,6 +593,7 @@ fn item_row_at(
         augment_option3: 0,
         ensoul_options: [0; 2],
         ensoul_special_option: 0,
+        transmog_id: 0,
     }
 }
 
@@ -837,6 +838,7 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         title: String::new(),
         title_color: crate::model::DEFAULT_TITLE_COLOR,
         faction: 0,
+        transmogs: vec![],
         prime_points: 0,
         account_vars: vec![],
         collections: vec![],
@@ -3284,6 +3286,26 @@ fn shot_weapon(
         .data
         .item_data
         .set_weapon_shots_for_test(item_id, ss, sps);
+}
+
+/// The reassembled html of a `sendCBHtml` batch: each `ShowBoard` carries
+/// `"<chunk id>\u{8}<part>"` after the eight nav strings, and the client
+/// concatenates the parts in 101/102/103 order (`"null"` = unused chunk).
+fn board_html(pkts: &[Vec<u8>]) -> String {
+    pkts.iter()
+        .filter(|p| p[0] == server_packets::opcodes::SHOW_BOARD)
+        .filter_map(|p| {
+            let mut r = commons::network::PacketReader::new(&p[2..]);
+            for _ in 0..8 {
+                r.read_string().unwrap();
+            }
+            let content = r.read_string().unwrap_or_default();
+            let part = content
+                .split_once('\u{8}')
+                .map(|(_, part)| part.to_string());
+            part.filter(|part| part != "null")
+        })
+        .collect()
 }
 
 /// Equip a freshly granted item and return its object id.

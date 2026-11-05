@@ -30,6 +30,7 @@ pub fn gm_view_character_info(
     load: (i64, i32),
     is_gm: bool,
     open_slots: crate::model::inventory::OpenSlots,
+    transmog: bool,
 ) -> Vec<u8> {
     let PlayerView {
         p,
@@ -77,8 +78,9 @@ pub fn gm_view_character_info(
     for slot in PAPERDOLL_ITEM_SLOTS {
         w.write_i32(inventory.paperdoll_object_id(slot));
     }
+    // `getPaperdollItemDisplayId`, the transmog look first.
     for slot in PAPERDOLL_ITEM_SLOTS {
-        w.write_i32(inventory.paperdoll_item_id(slot));
+        w.write_i32(inventory.paperdoll_display_id(slot, transmog));
     }
     // `getPaperdollAugmentation(slot)` for the raw paperdoll indices 0–10
     // (Under … Gloves), two option ids each; Java comments the third out.

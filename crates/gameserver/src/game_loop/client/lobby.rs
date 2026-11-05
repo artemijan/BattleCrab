@@ -903,6 +903,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     session.send(ew::ex_user_info_equip_slot(
         player.object_id,
         &bundle.inventory,
+        world.cfg.transmog.enabled,
     ));
     // Essence `EnterWorld` sends no `QuestList`: its `sendQuestList` is the
     // new-quest notification, which comes with the quest milestone.
@@ -1011,6 +1012,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // re-applied below, once the entity exists.
     let pending_buffs = std::mem::take(&mut bundle.pending_buffs);
     let illegal_skills = std::mem::take(&mut bundle.illegal_skills);
+    let pending_transmogs = std::mem::take(&mut bundle.pending_transmogs);
     bundle.spawn_into(world);
     info!(
         "GameLoop: '{name}' entered the world ({} online).",
@@ -1170,6 +1172,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     crate::game_loop::mail::on_enter_world(world, object_id);
     // The faction's map, colors and welcome.
     crate::game_loop::character::faction::on_enter_world(world, object_id);
+    // The Transmog script's login listener.
+    crate::game_loop::character::transmog::on_enter_world(world, object_id, &pending_transmogs);
     // Java `Player.onPlayerEnter` → `ON_PLAYER_LOGIN` listeners.
     crate::game_loop::quests::notify_login(world, client_id, object_id);
     // `VipManager`'s load listener and the login one it adds.
