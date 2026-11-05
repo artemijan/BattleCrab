@@ -133,6 +133,9 @@ pub struct CharacterConfig {
     /// dist). Java gates `PlayerStat.updateVitalityPoints` and the daily/weekly
     /// resets on it.
     pub enable_vitality: bool,
+    /// `EnableFirstLoginBuffs`: a new character gets the `FirstLoginBuffs`
+    /// buffs on its first login (True on this dist and in Java's default).
+    pub enable_first_login_buffs: bool,
     /// `StartingVitalityPoints`: vitality a freshly created character gets
     /// (0 on this dist; Java's default is `MAX_VITALITY_POINTS`).
     pub starting_vitality_points: i32,
@@ -731,6 +734,7 @@ impl Default for CharacterConfig {
             // Java `Config` defaults: vitality off, but full points when it is
             // switched on.
             enable_vitality: false,
+            enable_first_login_buffs: true,
             starting_vitality_points: MAX_VITALITY_POINTS,
             petitioning_allowed: true,
             max_petitions_per_player: 5,
@@ -1037,6 +1041,8 @@ impl CharacterConfig {
                 .get_int("MaxPetitionsPerPlayer", d.max_petitions_per_player),
             max_petitions_pending: p.get_int("MaxPetitionsPending", d.max_petitions_pending),
             enable_vitality: p.get_bool("EnableVitality", d.enable_vitality),
+            enable_first_login_buffs: p
+                .get_bool("EnableFirstLoginBuffs", d.enable_first_login_buffs),
             starting_vitality_points: p
                 .get_int("StartingVitalityPoints", d.starting_vitality_points)
                 .clamp(0, MAX_VITALITY_POINTS),

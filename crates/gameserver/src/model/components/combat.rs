@@ -161,6 +161,11 @@ pub struct Immobilized;
 #[derive(Component, Debug, Clone, Copy)]
 pub struct CoreAiDisabled;
 
+/// Java `Attackable.setSeeThroughSilentMove(true)`: this monster notices a
+/// silent-moving player, as a raid boss does.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct SeesThroughSilentMove;
+
 /// An instant `KnockBack` push's hold on its victim (Java's
 /// `ACTIVE_KNOCKBACKS` entry, unlocked after `max(300, delay +
 /// animationSpeed + 200)` ms): no second throw lands before `until_tick`.

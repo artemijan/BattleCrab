@@ -79,11 +79,13 @@ mod oly_manager;
 pub mod orc_change1;
 pub mod orc_dark_elf_change2;
 pub(crate) mod orc_fortress;
+pub(crate) mod others_small;
 mod pagan_keys;
 mod pagan_teleporters;
 pub mod pagan_temple_manager;
 pub mod pagan_temple_monster_guard;
 pub mod pagan_temple_npcs;
+pub(crate) mod phantom_mask_effect;
 mod plains_of_dion;
 mod primeval_buffs;
 pub mod primeval_isle;
@@ -299,6 +301,11 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(seven_signs_dungeons::SevenSignsDungeons),
         // E12.4b9: Aztacan's ritual and Siben.
         Arc::new(aztacan_area::AztacanArea),
+        // E12.4c1: small `ai/others`.
+        Arc::new(others_small::SeeThroughSilentMove),
+        Arc::new(others_small::TrainingDummy),
+        Arc::new(others_small::DivineBeast),
+        Arc::new(others_small::FirstLoginBuffs),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

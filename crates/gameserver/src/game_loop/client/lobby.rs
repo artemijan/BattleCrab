@@ -183,6 +183,15 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
         } else {
             0
         },
+        // `if (ENABLE_FIRST_LOGIN_BUFFS) set(FIRST_LOGIN_BUFF, true)`.
+        variables: if world.cfg.character.enable_first_login_buffs {
+            vec![(
+                crate::scripts::others_small::FIRST_LOGIN_BUFF.to_string(),
+                "true".to_string(),
+            )]
+        } else {
+            Vec::new()
+        },
     };
     let _ = world
         .db

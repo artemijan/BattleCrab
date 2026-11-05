@@ -3393,6 +3393,31 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
      - Not kept: the summon-spawn animation; NpcInfo's targetable bit is
        still the template's.
      - `spawn_scripts::template_groups_named` is now `pub(crate)`.
+   - Others, by Java class (2026-11-05): the subjugation purges were
+     already in `character/subjugation.rs`. Left: `Atingo`, `SiegeGuards`,
+     `TalkingGuards`, `Proclaimer` (no spawns on this dist),
+     `AdditionalServicesAdvisor`, `ClanStrongholdDevice`, `Deton`,
+     `GameAssistant`, `ProvisionalHalls`.
+   - c1. Done (E12.4c1, 2026-11-05): small `others`
+     (`scripts/others_small.rs`, `scripts/phantom_mask_effect.rs`).
+     - `SeeThroughSilentMove`: seven monsters notice silent-moving players
+       (`SeesThroughSilentMove`, read by the aggro gate next to the raid
+       exemption).
+     - `TrainingDummy`: the three dummies get `CoreAiDisabled` and
+       `Immobilized`.
+     - `DivineBeast`, through a new `addSummonSpawnId` hook
+       (`summon_spawn_npcs` / `on_summon_spawn`, fired for servitors and
+       pets). Transformation 258 does not exist, so the beast is sent back
+       at the first check.
+     - `FirstLoginBuffs`: `EnableFirstLoginBuffs` (Player.ini, on) stores
+       `FIRST_LOGIN_BUFF` at creation (`NewCharacter.variables`); the first
+       login applies the five buffs, or the four samurai stances to an
+       Ashigaru.
+     - `PhantomMaskEffect`: called from `notify_attack`/`notify_kill`, its
+       filter tested on the template. Quirk kept: the spawn chance is 1000
+       out of 1000, so every marked kill calls a Ghost Knight.
+     - Not ported, never firing on this dist: `Incarnation` and
+       `Servitors/TreeOfLife` (no templates for their NPCs).
 5. The instances.
 6. The custom scripts.
 

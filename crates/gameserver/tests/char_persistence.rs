@@ -37,6 +37,7 @@ fn new_char(name: &str) -> NewCharacter {
         shortcuts: vec![],
         macros: vec![],
         vitality_points: 0,
+        variables: Vec::new(),
     }
 }
 
@@ -186,11 +187,13 @@ async fn create_persist_delete_restore() {
         db::EventTx(event_tx),
     );
 
-    // Create a character.
+    // Create a character, with the first-login variable.
+    let mut hero = new_char("Hero");
+    hero.variables = vec![("FIRST_LOGIN_BUFF".into(), "true".into())];
     cmd_tx
         .send(DbCommand::CreateCharacter {
             client_id: 1,
-            data: new_char("Hero"),
+            data: hero,
         })
         .unwrap();
     match recv(&event_rx) {
@@ -204,6 +207,10 @@ async fn create_persist_delete_restore() {
             assert_eq!(chars[0].x, -71338);
             assert_eq!(chars[0].max_hp, 80);
             assert!(chars[0].object_id >= 0x10000000);
+            assert_eq!(
+                chars[0].variables,
+                vec![("FIRST_LOGIN_BUFF".to_string(), "true".to_string())]
+            );
             chars[0].object_id
         }
         _ => panic!("expected CharactersLoaded"),

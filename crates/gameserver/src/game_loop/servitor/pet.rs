@@ -312,6 +312,9 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
     // `ai/areas/BeastFarm/BabyPets.onSummonSpawn` — the three baby pets heal
     // their owner on a 5 s timer. A no-op for every other species.
     crate::scripts::baby_pets::on_summon_spawn(world, pet_oid);
+    if let Some(npc_id) = crate::game_loop::npc::npc_id_of(world, pet_oid) {
+        crate::game_loop::quests::dispatch::notify_summon_spawn(world, owner_oid, pet_oid, npc_id);
+    }
     Some(pet_oid)
 }
 

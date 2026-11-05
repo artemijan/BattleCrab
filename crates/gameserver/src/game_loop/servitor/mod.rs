@@ -274,6 +274,7 @@ pub(crate) fn summon_servitor(
     // Everyone else nearby gets `SummonInfo` with the spawn animation — Java's
     // `setShowSummonAnimation(true)` before `spawnMe()`.
     broadcast_summon_info(world, servitor_oid, true);
+    crate::game_loop::quests::dispatch::notify_summon_spawn(world, owner_oid, servitor_oid, npc_id);
     Some(servitor_oid)
 }
 

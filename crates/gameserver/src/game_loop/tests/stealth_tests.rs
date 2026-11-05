@@ -317,3 +317,20 @@ fn real_dist_silent_move_skills_contribute_the_flag() {
         );
     }
 }
+
+/// `SeeThroughSilentMove` (Essence): a monster the script marks notices a
+/// silent-moving player, as a raid boss does.
+#[test]
+fn a_marked_monster_sees_through_silent_move() {
+    let (mut world, _db, _l) = stealth_world();
+    let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
+    add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 20, 300, 0, 0);
+    world.objects.add_components(
+        &MOB_OID,
+        crate::model::components::combat::SeesThroughSilentMove,
+    );
+    give_flag_buff(&mut world, PLAYER, 221, effect_flag::SILENT_MOVE);
+
+    advance_world(&mut world, AGGRO_WARMUP);
+    assert!(hate_on(&world, MOB_OID, PLAYER) > 0.0);
+}

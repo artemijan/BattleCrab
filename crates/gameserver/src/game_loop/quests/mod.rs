@@ -37,6 +37,11 @@ pub trait QuestScript: Send + Sync {
     fn spawn_npcs(&self) -> &[i32] {
         &[]
     }
+    /// Servitors and pets whose summoning notifies this quest
+    /// (`addSummonSpawnId`).
+    fn summon_spawn_npcs(&self) -> &[i32] {
+        &[]
+    }
     /// NPCs whose decay or deletion notifies this quest (`addDespawnId`).
     fn despawn_npcs(&self) -> &[i32] {
         &[]
@@ -121,6 +126,11 @@ pub trait QuestScript: Send + Sync {
     /// `ctx.player`/`ctx.client_id` are 0 and the player-touching ctx
     /// methods must not be called.
     fn on_spawn(&self, ctx: &mut QuestCtx) {
+        let _ = ctx;
+    }
+    /// A registered summon came out (`onSummonSpawn`): `ctx.npc` is the
+    /// summon, `ctx.player` its owner.
+    fn on_summon_spawn(&self, ctx: &mut QuestCtx) {
         let _ = ctx;
     }
     /// A registered NPC is leaving the world (`onNpcDespawn`, from Java's

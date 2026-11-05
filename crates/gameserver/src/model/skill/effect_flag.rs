@@ -70,9 +70,8 @@ pub const FEAR: u32 = 1 << 9;
 /// 366, and the `SilentMove` half of Fake Death 60). Read by
 /// `AttackableAI.isAggressiveTowards`: an aggressive monster simply does
 /// not notice a silent-moving playable. **Raid bosses see through it**, and
-/// so would an NPC with `canSeeThroughSilentMove()` — except
-/// `setSeeThroughSilentMove` has no callers anywhere in the Java tree, so
-/// that flag is always false (the `MP_BLOCK`/`MAX_MOMENTUM` pattern again).
+/// so do the seven monsters `ai/others/SeeThroughSilentMove` marks with
+/// `canSeeThroughSilentMove()`.
 pub const SILENT_MOVE: u32 = 1 << 10;
 /// `FAKE_DEATH` — feign death (Fake Death 60). Folds into
 /// `Player.isAlikeDead()`, which is what takes the player out of every

@@ -203,6 +203,18 @@ pub(crate) async fn create_character(
     )
     .await;
 
+    for (var, val) in &data.variables {
+        insert_or_warn(
+            db,
+            entity::character_variables::Entity::insert(entity::character_variables::ActiveModel {
+                char_id: Set(char_id as i32),
+                var: Set(var.clone()),
+                val: Set(val.clone()),
+            }),
+        )
+        .await;
+    }
+
     // Initial skills (character_skills).
     for (skill_id, skill_level) in &data.skills {
         insert_or_warn(

@@ -24,6 +24,9 @@ pub struct QuestRegistry {
     kill: HashMap<i32, Vec<usize>>,
     attack: HashMap<i32, Vec<usize>>,
     spawn: HashMap<i32, Vec<usize>>,
+    /// Summon NPC id → scripts with it in `summon_spawn_npcs`
+    /// (`addSummonSpawnId`).
+    summon_spawn: HashMap<i32, Vec<usize>>,
     skill_see: HashMap<i32, Vec<usize>>,
     aggro_enter: HashMap<i32, Vec<usize>>,
     spell_finished: HashMap<i32, Vec<usize>>,
@@ -52,6 +55,7 @@ impl QuestRegistry {
         let mut kill: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut attack: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut spawn: HashMap<i32, Vec<usize>> = HashMap::new();
+        let mut summon_spawn: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut skill_see: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut aggro_enter: HashMap<i32, Vec<usize>> = HashMap::new();
         let mut spell_finished: HashMap<i32, Vec<usize>> = HashMap::new();
@@ -87,6 +91,9 @@ impl QuestRegistry {
             }
             for &id in s.spawn_npcs() {
                 spawn.entry(id).or_default().push(idx);
+            }
+            for &id in s.summon_spawn_npcs() {
+                summon_spawn.entry(id).or_default().push(idx);
             }
             for &id in s.skill_see_npcs() {
                 skill_see.entry(id).or_default().push(idx);
@@ -136,6 +143,7 @@ impl QuestRegistry {
             kill,
             attack,
             spawn,
+            summon_spawn,
             skill_see,
             aggro_enter,
             creature_see,
@@ -376,6 +384,14 @@ impl QuestRegistry {
     /// Whether any script watches `npc_id` for creatures entering sight.
     pub fn has_creature_see(&self, npc_id: i32) -> bool {
         self.creature_see.contains_key(&npc_id)
+    }
+
+    /// Scripts listing `npc_id` as a summon spawn NPC.
+    pub fn summon_spawn_quests(&self, npc_id: i32) -> Vec<Arc<dyn QuestScript>> {
+        self.summon_spawn
+            .get(&npc_id)
+            .map(|v| v.iter().map(|&i| self.scripts[i].clone()).collect())
+            .unwrap_or_default()
     }
 
     /// Scripts listing `npc_id` as a spawn NPC.

@@ -424,6 +424,7 @@ pub(crate) fn notify_kill(
     npc_id: i32,
     is_summon: bool,
 ) {
+    crate::scripts::phantom_mask_effect::on_kill(world, killer_oid, npc_oid, is_summon);
     let registry = world.quests.clone();
     let scripts = registry.kill_quests(npc_id);
     if scripts.is_empty() {
@@ -466,6 +467,7 @@ pub(crate) fn notify_attack(
     skill_id: Option<i32>,
     is_summon: bool,
 ) {
+    crate::scripts::phantom_mask_effect::on_attack(world, player_oid, npc_oid);
     let registry = world.quests.clone();
     let scripts = registry.attack_quests(npc_id);
     if scripts.is_empty() {
@@ -676,6 +678,17 @@ pub(crate) fn notify_spawn(world: &mut World, npc_oid: i32, npc_id: i32) {
     for script in scripts {
         let mut ctx = QuestCtx::new(world, 0, 0, npc_oid, script.clone());
         script.on_spawn(&mut ctx);
+    }
+}
+
+/// `ON_SUMMON_SPAWN` (`Summon.onSpawn`): a registered servitor or pet came
+/// out for `owner`.
+pub(crate) fn notify_summon_spawn(world: &mut World, owner: i32, summon_oid: i32, npc_id: i32) {
+    let registry = world.quests.clone();
+    let client_id = crate::game_loop::helpers::client_for_player(world, owner).unwrap_or(0);
+    for script in registry.summon_spawn_quests(npc_id) {
+        let mut ctx = QuestCtx::new(world, client_id, owner, summon_oid, script.clone());
+        script.on_summon_spawn(&mut ctx);
     }
 }
 
