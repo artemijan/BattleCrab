@@ -323,21 +323,59 @@ pub(crate) fn calculate_karma_lost(world: &World, level: i32, final_exp: f64) ->
     ((scaled / mul) / 30.0) as i32
 }
 
-/// Java `Player.removeExpAndSp` — subtract exp/sp (each floored at 0) and
-/// delevel if the exp total now falls under the current level's threshold. The
-/// mirror of [`add_exp_and_sp`]; used by the `//remove_exp_sp` admin command.
+/// Java `Player.removeExpAndSp` → `PlayerStat.removeExpAndSp(exp, sp, true)`,
+/// used by `//remove_exp_sp`, `//set_level` downwards and the Delevel Manager.
+///
+/// `PlayableStat.removeExp` (only for a positive `exp`): when the loss would
+/// cross under the current level's threshold and delevelling is off or the
+/// level is at or under `DelevelMinimum`, the loss is cut to the threshold;
+/// it never leaves the total under 1. `removeSp` floors at 0. Either part
+/// done, the player hears "Your XP has decreased by" and "Your SP has
+/// decreased by" with the amounts *asked*, not the ones taken (Java's
+/// `addLong(addToExp)`); a dropped level's `broadcastStatusUpdate` is the one
+/// [`add_level`] already sends.
 pub(crate) fn remove_exp_and_sp(world: &mut World, player_oid: i32, exp: i64, sp: i64) {
     let max_level = world.data.experience.max_level as i32;
-    let (old_level, new_exp) = {
-        let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
-            return;
-        };
-        p.exp = (p.exp - exp.max(0)).max(0);
-        p.sp = (p.sp - sp.max(0)).max(0);
-        (p.level, p.exp)
+    let (delevel, delevel_minimum) = (
+        world.cfg.character.player_delevel,
+        world.cfg.character.delevel_minimum,
+    );
+    let Some((old_level, cur_exp)) = world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .map(|p| (p.level, p.exp))
+    else {
+        return;
     };
+    let floor = world.data.experience.exp_for_level(old_level);
+    let mut new_exp = cur_exp;
+    if exp > 0 {
+        let mut value = exp;
+        if cur_exp - value < floor && (!delevel || old_level <= delevel_minimum) {
+            value = cur_exp - floor;
+        }
+        if cur_exp - value < 0 {
+            value = cur_exp - 1;
+        }
+        new_exp = cur_exp - value;
+    }
+    if exp <= 0 && sp <= 0 {
+        return;
+    }
+    if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
+        p.exp = new_exp;
+        if sp > 0 {
+            p.sp -= p.sp.min(sp);
+        }
+    }
     let new_level = level_for_exp(world, new_exp, max_level);
     apply_level_change(world, player_oid, old_level, new_level);
+    for (id, amount) in [
+        (sm_ids::YOUR_XP_HAS_DECREASED_BY_S1, exp),
+        (sm_ids::YOUR_SP_HAS_DECREASED_BY_S1, sp),
+    ] {
+        helpers::send_sm_to_player(world, player_oid, id, &[SmParam::Long(amount)]);
+    }
 }
 
 /// Land an exp change: relevel if the threshold moved, otherwise just refresh

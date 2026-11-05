@@ -13,6 +13,7 @@ pub const PVP_TITLE_COLOR_CONFIG_FILE: &str = "config/Custom/PvpTitleColor.ini";
 pub const RANDOM_SPAWNS_CONFIG_FILE: &str = "config/Custom/RandomSpawns.ini";
 pub const CHAT_MODERATION_CONFIG_FILE: &str = "config/Custom/ChatModeration.ini";
 pub const NOBLESS_MASTER_CONFIG_FILE: &str = "config/Custom/NoblessMaster.ini";
+pub const DELEVEL_MANAGER_CONFIG_FILE: &str = "config/Custom/DelevelManager.ini";
 
 /// `Custom/PvpRewardItem.ini` — an item paid to the killer on a PvP or PK kill.
 /// **300 000 adena per PvP kill** on this dist; the PK arm ships off.
@@ -172,7 +173,8 @@ impl RandomSpawnsConfig {
     }
 }
 
-/// `Custom/ChatModeration.ini` + `Custom/NoblessMaster.ini`.
+/// `Custom/ChatModeration.ini` + `Custom/NoblessMaster.ini` +
+/// `Custom/DelevelManager.ini`.
 #[derive(Debug, Clone)]
 pub struct CustomNpcConfig {
     /// `ChatAdmin` (True here) — the `.banchat`/`.unbanchat` voiced commands,
@@ -190,6 +192,16 @@ pub struct CustomNpcConfig {
     pub nobless_master_level: i32,
     /// `RewardTiara` — also hand over the Noblesse Tiara (7694).
     pub nobless_master_tiara: bool,
+    /// `Enabled` — the Delevel Manager NPC takes a level for items (False
+    /// here). Like the Noblesse Master, its template (1002000 "Jeadin")
+    /// ships but nothing spawns it.
+    pub delevel_manager_enabled: bool,
+    pub delevel_manager_npc_id: i32,
+    /// `RequiredItemId` / `RequiredItemCount` — the fee per level.
+    pub delevel_manager_item_id: i32,
+    pub delevel_manager_item_count: i64,
+    /// `MimimumDelevel` (Java's spelling) — the level it will not go under.
+    pub delevel_manager_minimum: i32,
 }
 
 impl Default for CustomNpcConfig {
@@ -200,6 +212,11 @@ impl Default for CustomNpcConfig {
             nobless_master_npc_id: 1003000,
             nobless_master_level: 80,
             nobless_master_tiara: true,
+            delevel_manager_enabled: false,
+            delevel_manager_npc_id: 1002000,
+            delevel_manager_item_id: 4356,
+            delevel_manager_item_count: 2,
+            delevel_manager_minimum: 20,
         }
     }
 }
@@ -209,12 +226,19 @@ impl CustomNpcConfig {
         let d = Self::default();
         let chat = PropertiesParser::load_rel(root, CHAT_MODERATION_CONFIG_FILE);
         let nobless = PropertiesParser::load_rel(root, NOBLESS_MASTER_CONFIG_FILE);
+        let delevel = PropertiesParser::load_rel(root, DELEVEL_MANAGER_CONFIG_FILE);
         Self {
             chat_admin: chat.get_bool("ChatAdmin", d.chat_admin),
             nobless_master_enabled: nobless.get_bool("Enabled", d.nobless_master_enabled),
             nobless_master_npc_id: nobless.get_int("NpcId", d.nobless_master_npc_id),
             nobless_master_level: nobless.get_int("LevelRequirement", d.nobless_master_level),
             nobless_master_tiara: nobless.get_bool("RewardTiara", d.nobless_master_tiara),
+            delevel_manager_enabled: delevel.get_bool("Enabled", d.delevel_manager_enabled),
+            delevel_manager_npc_id: delevel.get_int("NpcId", d.delevel_manager_npc_id),
+            delevel_manager_item_id: delevel.get_int("RequiredItemId", d.delevel_manager_item_id),
+            delevel_manager_item_count: delevel
+                .get_long("RequiredItemCount", d.delevel_manager_item_count),
+            delevel_manager_minimum: delevel.get_int("MimimumDelevel", d.delevel_manager_minimum),
         }
     }
 }
@@ -236,6 +260,16 @@ mod tests {
         let npc = CustomNpcConfig::load_from(DIST);
         assert!(npc.chat_admin && !npc.nobless_master_enabled);
         assert_eq!(npc.nobless_master_level, 80);
+        assert!(!npc.delevel_manager_enabled);
+        assert_eq!(
+            (
+                npc.delevel_manager_npc_id,
+                npc.delevel_manager_item_id,
+                npc.delevel_manager_item_count,
+                npc.delevel_manager_minimum
+            ),
+            (1002000, 4356, 2, 20)
+        );
 
         let spawns = RandomSpawnsConfig::load_from(DIST);
         assert!(spawns.enabled);

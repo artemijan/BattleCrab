@@ -167,6 +167,11 @@ pub struct BankingConfig {
     pub goldbars: i64,
     /// `BankingAdenaCount` — adena one deposit costs (1 000 000 000 here).
     pub adena: i64,
+    /// `BankingAutoConvert` — `custom/BankingAutoConvert` turns adena over
+    /// the limit into goldbars as it arrives (False here).
+    pub auto_convert: bool,
+    /// `BankingAutoConvertAdenaLimit` (51 000 000 000 here).
+    pub auto_convert_adena_limit: i64,
 }
 
 impl Default for BankingConfig {
@@ -176,6 +181,8 @@ impl Default for BankingConfig {
             enabled: false,
             goldbars: 1,
             adena: 500_000_000,
+            auto_convert: false,
+            auto_convert_adena_limit: 51_000_000_000,
         }
     }
 }
@@ -191,6 +198,9 @@ impl BankingConfig {
             enabled: p.get_bool("BankingEnabled", d.enabled),
             goldbars: p.get_long("BankingGoldbarCount", d.goldbars),
             adena: p.get_long("BankingAdenaCount", d.adena),
+            auto_convert: p.get_bool("BankingAutoConvert", d.auto_convert),
+            auto_convert_adena_limit: p
+                .get_long("BankingAutoConvertAdenaLimit", d.auto_convert_adena_limit),
         }
     }
 }

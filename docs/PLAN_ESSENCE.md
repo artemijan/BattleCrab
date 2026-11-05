@@ -3806,7 +3806,19 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
      - The shared pieces in `dream_dungeon/mod.rs`: the Dream Watcher count
        with each dungeon's death lines, the delayed opening line, and the
        give-up when a dungeon has no monsters to mark.
-6. The custom scripts.
+6. The custom scripts. Batches: banking and delevel; `FactionSystem`;
+   `Transmog`; `Wedding`; `FakePlayers` with `PvpFlaggingStopTask`; then the
+   events `Elpies`, `Rabbits`, `Race`, `Deathmatch` and `CtF`.
+   `NoblessMaster`, `NpcLocationInfo`, `SellBuff` and `TvT` were ported
+   earlier. `listeners/ListenerTest` is skipped: it is `@Disabled` in Java.
+   - f1. Done (E12.4f1, 2026-11-05): `BankingAutoConvert` and
+     `DelevelManager`. Quirks are in the modules' docs.
+     - `Custom/Banking.ini` gains `BankingAutoConvert` and
+       `BankingAutoConvertAdenaLimit`; `Custom/DelevelManager.ini` is loaded.
+     - `remove_exp_and_sp` now follows `PlayerStat.removeExpAndSp`: the
+       `Delevel`/`DelevelMinimum` stop at the level's threshold, the 1-exp
+       floor, and the "Your XP/SP has decreased" messages. `//remove_exp_sp`
+       shares it.
 
 ### Cross-cutting
 - **Salvation merges (D3).** After each merge, re-check that removed systems

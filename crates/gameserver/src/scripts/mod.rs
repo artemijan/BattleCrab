@@ -31,6 +31,7 @@ pub(crate) mod aztacan_area;
 pub mod baby_pets;
 pub mod baium;
 mod balthus_knights;
+mod banking_auto_convert;
 mod bee_hive;
 pub(crate) mod beoro;
 pub mod castle_chamberlain;
@@ -47,6 +48,7 @@ pub(crate) mod clan_stronghold_device;
 pub mod continued_raid_battle;
 pub mod core_boss;
 pub mod dark_elf_change1;
+mod delevel_manager;
 mod deton;
 mod dragon_valley;
 pub(crate) mod dream_dungeon;
@@ -151,6 +153,9 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(oly_manager::OlyManager),
         Arc::new(monument_of_heroes::MonumentOfHeroes),
         Arc::new(nobless_master::NoblessMaster),
+        // Essence milestone 6 — the custom scripts.
+        Arc::new(banking_auto_convert::BankingAutoConvert),
+        Arc::new(delevel_manager::DelevelManager),
         Arc::new(attribute_master::AttributeMaster),
         Arc::new(npc_location_info::NpcLocationInfo),
         // Essence E12.3 — the LongTimeEvent scripts' NPCs.
