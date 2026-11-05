@@ -98,6 +98,18 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
             .objects
             .has_component::<components::summons::PetOf>(&attacker_oid);
 
+    // `Guard.isAutoAttackable`'s faction arm: a playable of the other side.
+    if helpers::is_playable(world, attacker_oid)
+        && npc_template(world, target_oid).is_some_and(|t| t.is_guard())
+        && crate::game_loop::character::faction::guard_is_enemy(
+            world,
+            target_oid,
+            pvp::acting_player(world, attacker_oid),
+        )
+    {
+        return true;
+    }
+
     (!attacker_is_wild_monster
         && npc_template(world, target_oid).is_some_and(|t| t.is_auto_attackable()))
         || crate::game_loop::siege::attackable_siege_tower(world, target_oid)
@@ -389,9 +401,25 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
                 // `Action`'s own `obj.onAction(player, false)` — select only,
                 // never an attack. So shift is not "an attack that refuses to
                 // move"; it is not an attack at all.
+                // `Guard.onAction`'s faction arm: a guard of the other side
+                // is attacked on any click, the first one included.
+                let enemy_guard = npc_template(world, pkt.object_id).is_some_and(|t| t.is_guard())
+                    && crate::game_loop::character::faction::guard_is_enemy(
+                        world,
+                        pkt.object_id,
+                        object_id,
+                    );
+                if enemy_guard {
+                    crate::game_loop::combat::start_attack_intent(
+                        world,
+                        client_id,
+                        object_id,
+                        pkt.object_id,
+                    );
+                }
                 if !already_targeted {
                     set_target(world, client_id, object_id, Some(pkt.object_id));
-                } else if !shift {
+                } else if !shift && !enemy_guard {
                     interact_with_npc(world, client_id, object_id, pkt.object_id);
                 }
             }

@@ -137,9 +137,21 @@ fn loc(world: &World, client_id: u32, object_id: i32) {
 
 /// Port of `usercommandhandlers/Unstuck.java`: cast the escape skill and let
 /// its `Escape TOWN` effect do the teleport on landing. Skipped guards
-/// (systems don't exist): jail, faction, olympiad, mute, observer, combat
-/// flag, `isMovementDisabled` beyond death.
+/// (systems don't exist): jail, olympiad, mute, observer, combat flag,
+/// `isMovementDisabled` beyond death.
 fn unstuck(world: &mut World, client_id: u32, object_id: i32) {
+    // The faction system's: a player of no side stays put.
+    if world.cfg.faction.enabled
+        && !crate::game_loop::character::faction::is_good(world, object_id)
+        && !crate::game_loop::character::faction::is_evil(world, object_id)
+    {
+        send_message(
+            world,
+            client_id,
+            "You cannot use this function while you are neutral.",
+        );
+        return;
+    }
     // `isCastingNow || isAlikeDead || isCombatFlagEquipped` → refuse silently
     // (Java returns false).
     if world.objects.has_component::<Casting>(&object_id)

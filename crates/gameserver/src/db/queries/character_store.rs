@@ -175,7 +175,7 @@ pub(crate) async fn create_character(
         classid: Set(Some(data.class_id)),
         base_class: Set(data.class_id),
         deletetime: Set(0),
-        title: Set(Some(String::new())),
+        title: Set(Some(data.title.clone())),
         accesslevel: Set(Some(0)),
         online: Set(Some(0)),
         char_slot: Set(Some(count as i32)),
@@ -364,6 +364,9 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         pccafe_points: Set(b.pccafe_points),
         exp_before_death: Set(Some(b.exp_before_death)),
         nobless: Set(if b.noble { 1 } else { 0 }),
+        title: Set(Some(b.title.clone())),
+        title_color: Set(b.title_color),
+        faction: Set(b.faction),
         online: Set(Some(0)),
         last_access: Set(now_millis()),
         ..Default::default()

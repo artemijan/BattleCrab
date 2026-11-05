@@ -42,6 +42,8 @@ pub struct NewCharacter {
     pub x: i32,
     pub y: i32,
     pub z: i32,
+    /// `setTitle(StartingTitle or "")`.
+    pub title: String,
     pub max_hp: i32,
     pub max_mp: i32,
     /// Initial `(skill_id, skill_level)` from the class skill tree.
@@ -63,7 +65,7 @@ pub struct NewCharacter {
 /// The persistable slice of a `Player`, snapshotted on the game thread when the
 /// character leaves the world (restart / logout / disconnect) — Java
 /// `Disconnection.storeMe().deleteMe()`. Covers the `storeCharBase` columns the
-/// Rust `Player` actually tracks; the rest (clan, title, online time, faction,
+/// Rust `Player` actually tracks; the rest (clan, online time,
 /// …) keep their stored values. Java's companion stores — `storeCharSub`,
 /// `storeEffect` (`character_skills_save`), item reuse — write through their
 /// own paths rather than this one: subclasses landed with G17
@@ -116,6 +118,11 @@ pub struct PlayerSnapshot {
     pub exp_before_death: i64,
     /// `characters.nobless` — Olympiad nobless, toggled by `//setnoble`.
     pub noble: bool,
+    /// `characters.title`, `title_color` and `faction` (Java
+    /// `storeCharBase`).
+    pub title: String,
+    pub title_color: i32,
+    pub faction: i32,
 }
 
 impl PlayerSnapshot {
@@ -167,6 +174,9 @@ impl PlayerSnapshot {
                 0
             },
             noble: p.is_noble,
+            title: p.title.clone(),
+            title_color: p.title_color,
+            faction: p.faction,
         }
     }
 }

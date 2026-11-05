@@ -206,6 +206,9 @@ async fn char_data_of(
             last_access: row.last_access,
             vitality_points: row.vitality_points,
             pccafe_points: row.pccafe_points,
+            title: row.title.clone().unwrap_or_default(),
+            title_color: row.title_color,
+            faction: row.faction,
             // `characters.expBeforeDeath` → the live delta. Java's `restoreExp`
             // computes `(_expBeforeDeath - getExp())` at restore time, so the
             // subtraction belongs here rather than at the write.

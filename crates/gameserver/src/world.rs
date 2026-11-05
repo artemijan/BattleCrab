@@ -710,6 +710,10 @@ pub struct World {
     /// Java `AutoPotionTaskManager.PLAYERS` — who has `.apon` switched on.
     /// Transient: a relog needs the command again, as it does in Java.
     pub auto_potion_players: std::collections::HashSet<i32>,
+    /// Java `World._allGoodPlayers` / `_allEvilPlayers` (the faction
+    /// system); see `game_loop::character::faction`.
+    pub faction_good_players: HashSet<i32>,
+    pub faction_evil_players: HashSet<i32>,
     /// Java `AutoUseTaskManager.POOLS` — who has something switched on for
     /// auto use. Auto play's pool is `AutoPlaySettings.active`.
     pub auto_use_players: std::collections::HashSet<i32>,
@@ -923,6 +927,8 @@ impl World {
             player_autosave_due: HashMap::new(),
             teleport_watchdog_due: HashMap::new(),
             auto_potion_players: std::collections::HashSet::new(),
+            faction_good_players: HashSet::new(),
+            faction_evil_players: HashSet::new(),
             auto_use_players: std::collections::HashSet::new(),
             auto_play_idle: HashMap::new(),
             rng: std::cell::RefCell::new(rand::make_rng()),

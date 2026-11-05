@@ -27,6 +27,8 @@ pub(crate) fn store_and_remove_player(world: &mut World, player_object_id: i32) 
     // instances, so their chat links stop resolving (Java: the objects leave
     // the world with them).
     crate::game_loop::social::chat::on_player_leave_world(world, player_object_id);
+    // `World.removeObject`: out of the faction's player map.
+    crate::game_loop::character::faction::on_leave_world(world, player_object_id);
     // A servitor does not outlive its owner's session. Java stores it in
     // `CharSummonTable` for `RestoreServitorOnReconnect`; persistence is a
     // later slice, so for now it simply goes away with them — which is at

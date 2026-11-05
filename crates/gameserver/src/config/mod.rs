@@ -56,9 +56,11 @@ pub use chat_filter::ChatFilterConfig;
 pub use community_board::CommunityBoardConfig;
 pub use custom_misc::{
     AllowedRacesConfig, BankingConfig, BossAnnouncementsConfig, ClientUiFeaturesConfig,
-    CustomMailConfig, CustomMiscConfig,
+    CustomMailConfig, CustomMiscConfig, StartingConfig,
 };
-pub use custom_pvp::{CustomNpcConfig, PvpRewardConfig, PvpTitleColorConfig, RandomSpawnsConfig};
+pub use custom_pvp::{
+    CustomNpcConfig, FactionSystemConfig, PvpRewardConfig, PvpTitleColorConfig, RandomSpawnsConfig,
+};
 pub use dualbox::DualboxConfig;
 pub use feature::FeatureConfig;
 pub use flood_protector::FloodProtectorsConfig;
@@ -128,6 +130,10 @@ pub struct CombatConfig {
     pub champion: ChampionConfig,
     /// `Custom/Banking.ini` — the adena ↔ goldbar voiced commands.
     pub banking: BankingConfig,
+    /// `Custom/FactionSystem.ini` — Good against Evil.
+    pub faction: FactionSystemConfig,
+    /// `Custom/StartingLocation.ini` + `Custom/StartingTitle.ini`.
+    pub starting: StartingConfig,
     /// `Custom/BossAnnouncements.ini` — the server-wide boss spawn lines.
     pub boss_announcements: BossAnnouncementsConfig,
     /// `Custom/OnlineInfo.ini` + `PrivateStoreRange.ini` + `WalkerBotProtection.ini`.
@@ -210,6 +216,8 @@ pub struct Config {
     pub dualbox: DualboxConfig,
     pub champion: ChampionConfig,
     pub banking: BankingConfig,
+    pub faction: FactionSystemConfig,
+    pub starting: StartingConfig,
     pub boss_announcements: BossAnnouncementsConfig,
     pub custom_misc: CustomMiscConfig,
     pub allowed_races: AllowedRacesConfig,
@@ -313,6 +321,8 @@ impl Config {
         let dualbox = DualboxConfig::load_from(root);
         let champion = ChampionConfig::load_from(root);
         let banking = BankingConfig::load_from(root);
+        let faction = FactionSystemConfig::load_from(root);
+        let starting = StartingConfig::load_from(root);
         let boss_announcements = BossAnnouncementsConfig::load_from(root);
         let custom_misc = CustomMiscConfig::load_from(root);
         let allowed_races = AllowedRacesConfig::load_from(root);
@@ -363,6 +373,8 @@ impl Config {
             dualbox,
             champion,
             banking,
+            faction,
+            starting,
             boss_announcements,
             custom_misc,
             allowed_races,
@@ -425,6 +437,8 @@ impl Config {
             dualbox: self.dualbox.clone(),
             champion: self.champion.clone(),
             banking: self.banking.clone(),
+            faction: self.faction.clone(),
+            starting: self.starting.clone(),
             boss_announcements: self.boss_announcements.clone(),
             custom_misc: self.custom_misc.clone(),
             allowed_races: self.allowed_races.clone(),

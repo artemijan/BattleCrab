@@ -15,6 +15,7 @@
 //! `game_loop::block_list` for why `isBlocked` must never be read in halves.
 
 use crate::enums::ChatType;
+use crate::game_loop::character::faction;
 use crate::game_loop::character::inventory;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers;
@@ -387,7 +388,28 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                     listeners.push(other_oid);
                 }
             }
-            send_line(world, sender_oid, &say, share, &listeners);
+            // `FACTION_SPECIFIC_CHAT`: the other side hears the line
+            // scrambled (`ChatRandomizer`), the speaker never does.
+            let (heard, scrambled): (Vec<i32>, Vec<i32>) = if faction_chat(world) {
+                listeners.into_iter().partition(|&oid| {
+                    oid == sender_oid || !faction::opposed(world, sender_oid, oid)
+                })
+            } else {
+                (listeners, Vec::new())
+            };
+            if !scrambled.is_empty() {
+                let text = randomize(world, &pkt.text);
+                let say_random = server_packets::creature_say(
+                    sender_oid,
+                    chat_type,
+                    &sender_name,
+                    &text,
+                    None,
+                    say_tail(world, sender_oid, chat_type, share),
+                );
+                send_line(world, sender_oid, &say_random, share, &scrambled);
+            }
+            send_line(world, sender_oid, &say, share, &heard);
         }
         ChatType::Shout | ChatType::Trade => {
             // `ChatTrade` alone has a **hard-coded** level gate before its
@@ -479,6 +501,11 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                     .map_region
                     .region_at(other_pos.x, other_pos.y)
                     .map(|r| r.name.clone());
+                // `FACTION_SPECIFIC_CHAT`: only the speaker's own side, and so
+                // nobody for a speaker of no side (themselves included).
+                if faction_chat(world) && !faction::same_side(world, sender_oid, other_oid) {
+                    continue;
+                }
                 if server_wide || from_region == other_region {
                     listeners.push(other_oid);
                 }
@@ -511,6 +538,10 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
             // all this used to check) *and* the receiver having the sender on
             // their ignore list. Java answers with the same message either way,
             // so a blocked sender cannot tell which it was.
+            if faction_chat(world) && faction::opposed(world, sender_oid, receiver_oid) {
+                helpers::send_message(world, client_id, "Player belongs to the opposing faction.");
+                return;
+            }
             if block_list::is_blocked(world, receiver_oid, sender_oid) {
                 helpers::send_sm_bare_to_client(
                     world,
@@ -621,11 +652,14 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                 say_tail(world, sender_oid, chat_type, share),
             );
             if let Some(room_id) = world.matching_rooms.room_id_of(sender_oid) {
-                let members = world
+                let mut members = world
                     .matching_rooms
                     .get(room_id)
                     .map(|r| r.all_members())
                     .unwrap_or_default();
+                if faction_chat(world) {
+                    members.retain(|&oid| faction::same_side(world, sender_oid, oid));
+                }
                 send_line(world, sender_oid, &say, share, &members);
             }
         }
@@ -710,10 +744,9 @@ pub(crate) fn world_chat_points_left(world: &World, player_oid: i32) -> i32 {
 ///   speaker long before dispatching to any handler, which is exactly what
 ///   this port does above. Porting it would be unreachable code that reads
 ///   like a live rule.
-/// * Its `FACTION_SYSTEM_ENABLED && FACTION_SPECIFIC_CHAT` split (broadcast to
-///   good or evil players only) is unreachable on this dist:
-///   `Custom/FactionSystem.ini` ships `EnableFactionSystem = False`, so Java
-///   takes the `else` — every online player — which is what runs here.
+///
+/// With `FACTION_SPECIFIC_CHAT`, the line goes to the speaker's side's player
+/// map only: nobody hears a speaker of no side.
 fn world_chat(
     world: &mut World,
     client_id: u32,
@@ -813,13 +846,27 @@ fn world_chat(
         None,
         say_tail(world, sender_oid, ChatType::World, share),
     );
-    let listeners: Vec<i32> = world
-        .clients
-        .values()
-        .filter_map(|cs| match cs {
-            ClientSession::InGame(s) => Some(s.player_object_id()),
-            _ => None,
-        })
+    let audience: Vec<i32> = if faction_chat(world) {
+        let mut side = Vec::new();
+        if faction::is_good(world, sender_oid) {
+            side.extend(world.faction_good_players.iter().copied());
+        }
+        if faction::is_evil(world, sender_oid) {
+            side.extend(world.faction_evil_players.iter().copied());
+        }
+        side
+    } else {
+        world
+            .clients
+            .values()
+            .filter_map(|cs| match cs {
+                ClientSession::InGame(s) => Some(s.player_object_id()),
+                _ => None,
+            })
+            .collect()
+    };
+    let listeners: Vec<i32> = audience
+        .into_iter()
         .filter(|&oid| block_list::is_not_blocked(world, oid, sender_oid))
         .collect();
     send_line(world, sender_oid, &say, share, &listeners);
@@ -849,8 +896,8 @@ fn world_chat(
 /// reason as `world_chat`'s chat-ban branch: both are dead code upstream.
 /// `Say2` returns for a chat-banned speaker before dispatching to any handler,
 /// and its `JailDisableChat` gate already covers `HeroVoice` (see the note in
-/// `handle_say2`). The faction split is unreachable on this dist
-/// (`EnableFactionSystem = False`), so the broadcast is unconditional.
+/// `handle_say2`). With `FACTION_SPECIFIC_CHAT` only the speaker's own side
+/// hears it.
 fn hero_voice(
     world: &mut World,
     client_id: u32,
@@ -907,8 +954,32 @@ fn hero_voice(
             _ => None,
         })
         .filter(|&oid| !block_list::is_blocked(world, oid, sender_oid))
+        .filter(|&oid| !faction_chat(world) || faction::same_side(world, sender_oid, oid))
         .collect();
     send_line(world, sender_oid, &say, share, &listeners);
+}
+
+/// `FACTION_SYSTEM_ENABLED && FACTION_SPECIFIC_CHAT`.
+fn faction_chat(world: &World) -> bool {
+    world.cfg.faction.enabled && world.cfg.faction.specific_chat
+}
+
+/// `ChatRandomizer.randomize`: a line the other side hears. Letters become
+/// random letters, space, comma and dot stay, anything else becomes a digit
+/// or `/:;<=>?@`. Java's `Rnd.get(96, 123)` and `Rnd.get(64, 91)` are
+/// inclusive, so `` ` ``, `{`, `@` and `[` turn up among the letters.
+fn randomize(world: &mut World, text: &str) -> String {
+    let pick = |lo: u32, hi: u32| {
+        char::from_u32(lo + world.roll((hi - lo + 1) as i32) as u32).unwrap_or(' ')
+    };
+    text.chars()
+        .map(|c| match c as u32 {
+            97..=122 => pick(96, 123),
+            65..=90 => pick(64, 91),
+            32 | 44 | 46 => c,
+            _ => pick(47, 64),
+        })
+        .collect()
 }
 
 /// Port of `handlers/chat/channels/ChatAlliance` — every online member of

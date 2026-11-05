@@ -304,6 +304,12 @@ impl NpcTemplate {
         self.clans.iter().any(|c| other.clans.contains(c))
     }
 
+    /// Java `NpcTemplate.isClan(String clanName)` — is the NPC of this clan?
+    /// `ALL` matches any name.
+    pub fn is_clan(&self, name: &str) -> bool {
+        self.clans.iter().any(|c| c == "ALL" || c == name)
+    }
+
     /// Membership in Java's `Attackable` subtree (`Creature.isAttackable()`
     /// override) — what `NpcInfo`'s ATTACKABLE byte and the HP status-bar on
     /// target derive from.

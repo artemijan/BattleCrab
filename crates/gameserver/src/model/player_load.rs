@@ -14,7 +14,7 @@ use super::components::stats::{CombatStats, PlayerVitals, Speeds, StatModifiers,
 use super::equip_conditions::conditioned_passive_buffs;
 use super::inventory::{self, Inventory};
 use super::max_vitals::{calc_max_cp, calc_max_hp, calc_max_mp, hp_percent_of};
-use super::{DEFAULT_NAME_COLOR, DEFAULT_TITLE_COLOR, Player, PlayerData, SkillReuse};
+use super::{DEFAULT_TITLE_COLOR, Player, PlayerData, SkillReuse};
 use super::{components, shortcut};
 
 /// `HuntPass.restoreHuntPass`: the row through the setters, which clamp the
@@ -335,13 +335,14 @@ impl Player {
         let (radius, height) = t.collision(c.sex != 0);
         let collision = Collision { radius, height };
         // Java `setAccessLevel` folds the tier's name/title color into the
-        // appearance; a level-0 player keeps the client defaults (see
-        // `Player::name_color`).
+        // appearance, then `restore` lays a stored title color over it unless
+        // it is the default.
         let access = data.admin.access_level(c.access_level);
-        let (name_color, title_color) = if c.access_level != 0 {
-            (access.name_color, access.title_color)
+        let name_color = access.name_color;
+        let title_color = if c.title_color != DEFAULT_TITLE_COLOR {
+            c.title_color
         } else {
-            (DEFAULT_NAME_COLOR, DEFAULT_TITLE_COLOR)
+            access.title_color
         };
         // Java `CharInfo`/`UserInfo`: hero glow = `isHero() || (isGM() &&
         // GM_HERO_AURA)`. `isHero()` is set by the olympiad's crowning (G25)
@@ -351,7 +352,7 @@ impl Player {
             object_id: c.object_id,
             name: c.name.clone(),
             account: c.account_name.clone(),
-            title: String::new(),
+            title: c.title.clone(),
             access_level,
             name_color,
             title_color,
@@ -403,6 +404,7 @@ impl Player {
             souls_seq: 0,
             vitality_points: c.vitality_points,
             pccafe_points: c.pccafe_points,
+            faction: c.faction,
             prime_points: c.prime_points,
             fame: 0,
             // `character_reco_bonus` row (Java `Player.loadRecommendations`).

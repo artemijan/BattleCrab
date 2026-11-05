@@ -49,7 +49,13 @@ use crate::data::admin_data::AccessLevel;
 /// Client-default name/title colors for a normal (level-0) player, matching a
 /// real UserInfo capture. See [`Player::name_color`].
 pub const DEFAULT_NAME_COLOR: i32 = 0x00FF_FFFF;
-pub const DEFAULT_TITLE_COLOR: i32 = 0x00FF_FF77;
+/// Java `PlayerAppearance.DEFAULT_TITLE_COLOR`.
+pub const DEFAULT_TITLE_COLOR: i32 = 0x00EC_F9A2;
+
+/// `characters.faction` for a Good player (Java `setGood`).
+pub const FACTION_GOOD: i32 = 1;
+/// `characters.faction` for an Evil player (Java `setEvil`).
+pub const FACTION_EVIL: i32 = 2;
 
 /// `PlayerStat.MAX_VITALITY_POINTS` / `MIN_VITALITY_POINTS` — the bounds every
 /// vitality read and write clamps to. Lives here (rather than in
@@ -203,10 +209,8 @@ pub struct Player {
     /// the name/title colors below.
     pub access_level: i32,
     /// Name/title colors resolved from the access level at load (Java sets
-    /// these on `_appearance` in `setAccessLevel`). A level-0 player keeps the
-    /// client defaults ([`DEFAULT_NAME_COLOR`]/[`DEFAULT_TITLE_COLOR`]) — the
-    /// datapack's `User` row (`ECF9A2` title) is a Mobius quirk the retail
-    /// client does not send, and a real UserInfo capture uses the defaults.
+    /// these on `_appearance` in `setAccessLevel`), the stored title color
+    /// over them when it is not [`DEFAULT_TITLE_COLOR`].
     pub name_color: i32,
     pub title_color: i32,
     /// Hero glow shown in CharInfo/UserInfo: `isHero() || (isGM() &&
@@ -345,6 +349,9 @@ pub struct Player {
     pub vitality_points: i32,
     /// `characters.pccafe_points` — PC-cafe loyalty points (`//pccafepoints`).
     pub pccafe_points: i32,
+    /// Java `Player._isGood` / `_isEvil` as the `characters.faction` value:
+    /// [`FACTION_GOOD`], [`FACTION_EVIL`], or 0 for neither.
+    pub faction: i32,
     /// Account-scoped NCoin balance (`account_gsdata` "PRIME_POINTS",
     /// `//primepoints`). Mirror of the account var, loaded at enter-world.
     pub prime_points: i32,

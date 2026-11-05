@@ -100,6 +100,7 @@ pub(crate) fn handle_request_restart_point(world: &mut World, client_id: u32, bo
         .or(paid_spawn)
         .or(clanhall_spawn)
         .or(siege_spawn)
+        .or_else(|| crate::game_loop::character::faction::base_location(world, object_id))
         .or_else(|| world.data.map_region.town_respawn(px, py, pz, race, pick))
     else {
         return;
@@ -365,6 +366,12 @@ pub(crate) fn teleport_to_town(world: &mut World, player_oid: i32, pick: usize) 
     let Some(pos) = maybe_position(world, player_oid) else {
         return;
     };
+    // The faction system's base, ahead of the town.
+    if let Some((x, y, z)) = crate::game_loop::character::faction::base_location(world, player_oid)
+    {
+        teleport_player(world, player_oid, x, y, z);
+        return;
+    }
     let race = helpers::player_race_or_human(world, player_oid);
     let Some((x, y, z)) = world
         .data

@@ -154,14 +154,7 @@ pub(super) fn admin_gm(world: &mut World, client_id: u32, object_id: i32) {
 fn set_access(world: &mut World, target: i32, level: i32, persist: bool) {
     let (name_color, title_color) = {
         let al = world.data.admin.access_level(level);
-        if level != 0 {
-            (al.name_color, al.title_color)
-        } else {
-            (
-                crate::model::DEFAULT_NAME_COLOR,
-                crate::model::DEFAULT_TITLE_COLOR,
-            )
-        }
+        (al.name_color, al.title_color)
     };
     if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
         p.access_level = level;

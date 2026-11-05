@@ -112,6 +112,12 @@ pub struct CharData {
     /// `characters.pccafe_points` (PC bang loyalty points; capped by
     /// `PC_CAFE_MAX_POINTS`). Character-scoped like vitality.
     pub pccafe_points: i32,
+    /// `characters.title` and `title_color` (Java `restore`: the title, and the
+    /// color when it is not `PlayerAppearance.DEFAULT_TITLE_COLOR`).
+    pub title: String,
+    pub title_color: i32,
+    /// `characters.faction`: 1 Good, 2 Evil, else neither.
+    pub faction: i32,
     /// Account-scoped `account_gsdata` "PRIME_POINTS" (NCoin balance). Loaded at
     /// selection alongside the character row; not a `characters` column.
     pub prime_points: i32,

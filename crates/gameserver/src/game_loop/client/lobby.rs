@@ -130,11 +130,27 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     if !creation_allowed(world, race, &pkt) {
         return send(world, fail(0));
     }
-    let spawn = template
-        .creation_points
-        .first()
-        .copied()
-        .unwrap_or((0, 0, 0));
+    // `CharacterCreate`: the custom starting location, else the faction
+    // system's, else one of the template's creation points at random
+    // (`getCreationPoint`).
+    let spawn = if world.cfg.starting.custom_location {
+        world.cfg.starting.location
+    } else if world.cfg.faction.enabled {
+        world.cfg.faction.starting_location
+    } else {
+        let points = &template.creation_points;
+        let pick = if points.is_empty() {
+            0
+        } else {
+            world.roll(points.len() as i32) as usize
+        };
+        points.get(pick).copied().unwrap_or((0, 0, 0))
+    };
+    let title = if world.cfg.starting.custom_title {
+        world.cfg.starting.title.clone()
+    } else {
+        String::new()
+    };
     let account = match world.clients.get(&client_id) {
         Some(ClientSession::InLobby(s)) => s.account().to_string(),
         _ => return,
@@ -166,6 +182,7 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
         x: spawn.0,
         y: spawn.1,
         z: spawn.2,
+        title,
         max_hp,
         max_mp,
         skills,
@@ -442,6 +459,33 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
                     .to_string()
             })
             .replace("%max%", &limit.to_string());
+            send_to_client(world, client_id, server_packets::npc_html_message(0, &html));
+            return;
+        }
+    }
+    // The faction system's balance: a character of the side already
+    // `BalancePlayerExceedLimit` ahead stays at the character list.
+    if world.cfg.faction.enabled && world.cfg.faction.balance_online_players {
+        let cfg = &world.cfg.faction;
+        let (good, evil) = crate::game_loop::character::faction::counts(world);
+        let limit = cfg.balance_player_exceed_limit.max(0) as usize;
+        let sides = match chr.faction {
+            crate::model::FACTION_GOOD if good >= evil + limit => {
+                Some((cfg.good_team_name.clone(), cfg.evil_team_name.clone()))
+            }
+            crate::model::FACTION_EVIL if evil >= good + limit => {
+                Some((cfg.evil_team_name.clone(), cfg.good_team_name.clone()))
+            }
+            _ => None,
+        };
+        if let Some((more, less)) = sides {
+            let html = crate::data::htm_cache::read_htm(format!(
+                "{}data/html/mods/Faction/ExceededOnlineLimit.htm",
+                world.data.root
+            ))
+            .unwrap_or_default()
+            .replace("%more%", &more)
+            .replace("%less%", &less);
             send_to_client(world, client_id, server_packets::npc_html_message(0, &html));
             return;
         }
@@ -1124,6 +1168,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     crate::game_loop::moderation::punishment::on_enter_world(world, client_id, object_id);
     // Unread-mail badge + the "you have mail" notice (G30).
     crate::game_loop::mail::on_enter_world(world, object_id);
+    // The faction's map, colors and welcome.
+    crate::game_loop::character::faction::on_enter_world(world, object_id);
     // Java `Player.onPlayerEnter` → `ON_PLAYER_LOGIN` listeners.
     crate::game_loop::quests::notify_login(world, client_id, object_id);
     // `VipManager`'s load listener and the login one it adds.

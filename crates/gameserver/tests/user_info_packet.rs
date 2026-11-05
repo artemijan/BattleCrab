@@ -73,6 +73,7 @@ async fn user_info_test() {
         souls_seq: 0,
         vitality_points: 0,
         pccafe_points: 0,
+        faction: 0,
         pc_cafe_seq: 0,
         online_time_seq: 0,
         prime_points: 0,
@@ -254,7 +255,7 @@ async fn user_info_test() {
     e.i16(19).i32(0).u8(0).i32(0).i32(0).u8(0).i16(0).u8(0); // VITA_FAME
     e.i16(16).bytes(&[0; 3]).i32(0).bytes(&[0; 3]).i32(0); // SLOTS
     e.i16(4).u8(0).u8(1); // MOVEMENTS
-    e.i16(10).i32(0xFF_FFFF).i32(0xFF_FF77); // COLOR
+    e.i16(10).i32(0xFF_FFFF).i32(0xEC_F9A2); // COLOR
     e.i16(17).i16(0).i32(80).u8(0).i32(0).i32(0); // INVENTORY_LIMIT
     e.i16(9).i32(0).i16(0).u8(0); // TRUE_HERO
     e.i16(34).bytes(&[0; 32]); // ATT_SPIRITS

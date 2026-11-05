@@ -18,6 +18,51 @@ pub const CUSTOM_MAIL_MANAGER_CONFIG_FILE: &str = "config/Custom/CustomMailManag
 pub const SCHEME_BUFFER_CONFIG_FILE: &str = "config/Custom/SchemeBuffer.ini";
 pub const SAYUNE_FOR_ALL_CONFIG_FILE: &str = "config/Custom/SayuneForAll.ini";
 pub const CLIENT_UI_FEATURES_CONFIG_FILE: &str = "config/Custom/ClientUiFeatures.ini";
+pub const STARTING_LOCATION_CONFIG_FILE: &str = "config/Custom/StartingLocation.ini";
+pub const STARTING_TITLE_CONFIG_FILE: &str = "config/Custom/StartingTitle.ini";
+
+/// `Custom/StartingLocation.ini` and `Custom/StartingTitle.ini` — where a new
+/// character is created and the title it starts with (both off here).
+#[derive(Debug, Clone)]
+pub struct StartingConfig {
+    /// `CustomStartingLocation`.
+    pub custom_location: bool,
+    /// `CustomStartingLocX` / `Y` / `Z`.
+    pub location: (i32, i32, i32),
+    /// `EnableStartingTitle`.
+    pub custom_title: bool,
+    /// `StartingTitle`.
+    pub title: String,
+}
+
+impl Default for StartingConfig {
+    fn default() -> Self {
+        Self {
+            custom_location: false,
+            location: (50821, 186527, -3625),
+            custom_title: false,
+            title: "Newbie".to_string(),
+        }
+    }
+}
+
+impl StartingConfig {
+    pub fn load_from(root: &str) -> Self {
+        let loc = PropertiesParser::load_rel(root, STARTING_LOCATION_CONFIG_FILE);
+        let title = PropertiesParser::load_rel(root, STARTING_TITLE_CONFIG_FILE);
+        let d = Self::default();
+        Self {
+            custom_location: loc.get_bool("CustomStartingLocation", d.custom_location),
+            location: (
+                loc.get_int("CustomStartingLocX", d.location.0),
+                loc.get_int("CustomStartingLocY", d.location.1),
+                loc.get_int("CustomStartingLocZ", d.location.2),
+            ),
+            custom_title: title.get_bool("EnableStartingTitle", d.custom_title),
+            title: title.get_string("StartingTitle", &d.title),
+        }
+    }
+}
 
 /// `Custom/ClientUiFeatures.ini` (Java `ClientUiFeaturesConfig`) — the optional
 /// client windows `EnterWorld` unlocks with `ExUiFeatures`. This dist sets the

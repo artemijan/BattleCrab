@@ -91,11 +91,6 @@ const UNWRITTEN_COLUMNS: &[(&str, &str, &str)] = &[
         "cancraft",
         "dead in Java too: written by the UPDATE, read by nothing",
     ),
-    (
-        "characters",
-        "faction",
-        "the faction system is post-Interlude",
-    ),
     ("characters", "fame", "fame points arrive after Interlude"),
     (
         "characters",
@@ -107,12 +102,6 @@ const UNWRITTEN_COLUMNS: &[(&str, &str, &str)] = &[
         "onlinetime",
         "Essence writes it and reads it only back into Player; the clan bonus \
          counts its own in-memory minutes on the roster",
-    ),
-    (
-        "characters",
-        "title_color",
-        "recomputed at login from the access level and the PvP title ladder \
-         rather than stored",
     ),
     (
         "characters",

@@ -38,6 +38,7 @@ fn new_char(name: &str) -> NewCharacter {
         macros: vec![],
         vitality_points: 0,
         variables: Vec::new(),
+        title: String::new(),
     }
 }
 
@@ -84,6 +85,9 @@ fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
             vitality_points: c.vitality_points,
             pccafe_points: c.pccafe_points,
             noble: false,
+            title: c.title.clone(),
+            title_color: c.title_color,
+            faction: c.faction,
         },
         items: c.items.clone(),
         skills: c.skills.clone(),
@@ -546,6 +550,9 @@ async fn shortcuts_and_macros_persist() {
     let mut save = save_from(&loaded);
     // A base `characters` column (pccafe_points) round-trips through the flush.
     save.base.pccafe_points = 4200;
+    save.base.title = "Good".to_string();
+    save.base.title_color = 0x00FF00;
+    save.base.faction = 1;
     // Raid points ride the same `characters` row (G23).
     save.base.raidboss_points = 137;
     for sc in save
@@ -604,6 +611,11 @@ async fn shortcuts_and_macros_persist() {
                 "skill preserved"
             );
             assert_eq!(c.pccafe_points, 4200, "pccafe points persisted");
+            assert_eq!(
+                (c.title.as_str(), c.title_color, c.faction),
+                ("Good", 0x00FF00, 1),
+                "title, its color and the faction persisted"
+            );
             assert_eq!(c.raidboss_points, 137, "raid points persisted");
         }
         _ => panic!("expected CharactersLoaded"),

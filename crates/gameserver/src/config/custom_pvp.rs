@@ -14,6 +14,7 @@ pub const RANDOM_SPAWNS_CONFIG_FILE: &str = "config/Custom/RandomSpawns.ini";
 pub const CHAT_MODERATION_CONFIG_FILE: &str = "config/Custom/ChatModeration.ini";
 pub const NOBLESS_MASTER_CONFIG_FILE: &str = "config/Custom/NoblessMaster.ini";
 pub const DELEVEL_MANAGER_CONFIG_FILE: &str = "config/Custom/DelevelManager.ini";
+pub const FACTION_SYSTEM_CONFIG_FILE: &str = "config/Custom/FactionSystem.ini";
 
 /// `Custom/PvpRewardItem.ini` — an item paid to the killer on a PvP or PK kill.
 /// **300 000 adena per PvP kill** on this dist; the PK arm ships off.
@@ -243,6 +244,110 @@ impl CustomNpcConfig {
     }
 }
 
+/// `Custom/FactionSystem.ini` — Good against Evil: the faction manager, the
+/// faction guards, the faction bases and chat (off on this dist).
+#[derive(Debug, Clone)]
+pub struct FactionSystemConfig {
+    /// `EnableFactionSystem`.
+    pub enabled: bool,
+    /// `StartingLocation` — where a new character is created.
+    pub starting_location: (i32, i32, i32),
+    /// `ManagerSpawnLocation` — x, y, z, heading of the Faction Manager (500).
+    pub manager_location: (i32, i32, i32, i32),
+    /// `GoodBaseLocation` / `EvilBaseLocation` — each side's respawn point.
+    pub good_base_location: (i32, i32, i32),
+    pub evil_base_location: (i32, i32, i32),
+    /// `GoodTeamName` / `EvilTeamName` — also the guards' `clanList` names.
+    pub good_team_name: String,
+    pub evil_team_name: String,
+    /// `GoodNameColor` / `EvilNameColor`, read as Java's
+    /// `Integer.decode("0x" + value)`.
+    pub good_name_color: i32,
+    pub evil_name_color: i32,
+    /// `EnableFactionGuards` — guards of the other side's clan fight.
+    pub guards_enabled: bool,
+    /// `RespawnAtFactionBase`.
+    pub respawn_at_base: bool,
+    /// `FactionAutoNobless` — choosing a side makes the player noble.
+    pub auto_nobless: bool,
+    /// `EnableFactionChat` — the chat channels keep to a side.
+    pub specific_chat: bool,
+    /// `BalanceOnlinePlayers` / `BalancePlayerExceedLimit`.
+    pub balance_online_players: bool,
+    pub balance_player_exceed_limit: i32,
+}
+
+impl Default for FactionSystemConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            starting_location: (85332, 16199, -1252),
+            manager_location: (85712, 15974, -1260, 26808),
+            good_base_location: (45306, 48878, -3058),
+            evil_base_location: (-44037, -113283, -237),
+            good_team_name: "Good".to_string(),
+            evil_team_name: "Evil".to_string(),
+            good_name_color: 0x00FF00,
+            evil_name_color: 0x0000FF,
+            guards_enabled: true,
+            respawn_at_base: true,
+            auto_nobless: false,
+            specific_chat: true,
+            balance_online_players: true,
+            balance_player_exceed_limit: 20,
+        }
+    }
+}
+
+/// A comma-separated coordinate list, the default's values where one is
+/// missing or not a number.
+fn coords<const N: usize>(p: &PropertiesParser, key: &str, default: [i32; N]) -> [i32; N] {
+    let raw = p.get_string(key, "");
+    let mut out = default;
+    for (slot, v) in out.iter_mut().zip(raw.split(',')) {
+        if let Ok(v) = v.trim().parse() {
+            *slot = v;
+        }
+    }
+    out
+}
+
+/// Java `Integer.decode("0x" + value)`, the default when it isn't hex.
+fn hex_color(p: &PropertiesParser, key: &str, default: i32) -> i32 {
+    i32::from_str_radix(p.get_string(key, "").trim(), 16).unwrap_or(default)
+}
+
+impl FactionSystemConfig {
+    pub fn load_from(root: &str) -> Self {
+        let p = PropertiesParser::load_rel(root, FACTION_SYSTEM_CONFIG_FILE);
+        let d = Self::default();
+        let tri = |t: (i32, i32, i32)| [t.0, t.1, t.2];
+        let [sx, sy, sz] = coords(&p, "StartingLocation", tri(d.starting_location));
+        let m = d.manager_location;
+        let [mx, my, mz, mh] = coords(&p, "ManagerSpawnLocation", [m.0, m.1, m.2, m.3]);
+        let [gx, gy, gz] = coords(&p, "GoodBaseLocation", tri(d.good_base_location));
+        let [ex, ey, ez] = coords(&p, "EvilBaseLocation", tri(d.evil_base_location));
+        Self {
+            enabled: p.get_bool("EnableFactionSystem", d.enabled),
+            starting_location: (sx, sy, sz),
+            manager_location: (mx, my, mz, mh),
+            good_base_location: (gx, gy, gz),
+            evil_base_location: (ex, ey, ez),
+            good_team_name: p.get_string("GoodTeamName", &d.good_team_name),
+            evil_team_name: p.get_string("EvilTeamName", &d.evil_team_name),
+            good_name_color: hex_color(&p, "GoodNameColor", d.good_name_color),
+            evil_name_color: hex_color(&p, "EvilNameColor", d.evil_name_color),
+            guards_enabled: p.get_bool("EnableFactionGuards", d.guards_enabled),
+            respawn_at_base: p.get_bool("RespawnAtFactionBase", d.respawn_at_base),
+            auto_nobless: p.get_bool("FactionAutoNobless", d.auto_nobless),
+            specific_chat: p.get_bool("EnableFactionChat", d.specific_chat),
+            balance_online_players: p.get_bool("BalanceOnlinePlayers", d.balance_online_players),
+            balance_player_exceed_limit: p
+                .get_int("BalancePlayerExceedLimit", d.balance_player_exceed_limit),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -261,6 +366,16 @@ mod tests {
         assert!(npc.chat_admin && !npc.nobless_master_enabled);
         assert_eq!(npc.nobless_master_level, 80);
         assert!(!npc.delevel_manager_enabled);
+
+        let faction = FactionSystemConfig::load_from(DIST);
+        assert!(!faction.enabled);
+        assert_eq!(faction.manager_location, (85712, 15974, -1260, 26808));
+        assert_eq!(faction.evil_base_location, (-44037, -113283, -237));
+        assert_eq!(
+            (faction.good_name_color, faction.evil_name_color),
+            (0x00FF00, 0x0000FF)
+        );
+        assert_eq!(faction.balance_player_exceed_limit, 20);
         assert_eq!(
             (
                 npc.delevel_manager_npc_id,

@@ -95,8 +95,8 @@ fn admin_unknown_vs_unimplemented() {
     );
 }
 
-/// A GM's name/title color comes from the access-level table; a normal player
-/// keeps the client defaults.
+/// A GM's name/title color comes from the access-level table, and so does a
+/// normal player's (`User`: `FFFFFF` / `ECF9A2`).
 #[test]
 fn access_level_colors_applied() {
     let (world, ..) = admin_world();
@@ -107,7 +107,7 @@ fn access_level_colors_applied() {
     assert_eq!(gm.player.name_color, 0x0F_F000);
     assert_eq!(gm.player.title_color, 0x0F_F000);
 
-    // Level 0 keeps the client defaults (real-capture parity).
+    // Level 0 takes the `User` row.
     let user = Player::from_char(&world.data, &dummy_char(6002, "Joe"));
     assert_eq!(user.player.name_color, model::DEFAULT_NAME_COLOR);
     assert_eq!(user.player.title_color, model::DEFAULT_TITLE_COLOR);

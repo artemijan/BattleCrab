@@ -59,6 +59,7 @@ pub mod elf_human_change1;
 pub mod elf_human_change2;
 mod energy_of_insolence;
 mod evas_avatar;
+mod faction_system;
 pub(crate) mod fairy_invaded_lands;
 pub mod first_class_transfer_talk;
 mod frost_lord_availability;
@@ -156,6 +157,7 @@ pub fn build_registry() -> QuestRegistry {
         // Essence milestone 6 — the custom scripts.
         Arc::new(banking_auto_convert::BankingAutoConvert),
         Arc::new(delevel_manager::DelevelManager),
+        Arc::new(faction_system::FactionSystem),
         Arc::new(attribute_master::AttributeMaster),
         Arc::new(npc_location_info::NpcLocationInfo),
         // Essence E12.3 — the LongTimeEvent scripts' NPCs.

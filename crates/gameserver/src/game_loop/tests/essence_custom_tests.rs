@@ -165,3 +165,235 @@ fn jeadin_takes_a_level_for_two_gold_einhasad() {
         .collect();
     assert!(page.contains("You are too young"));
 }
+
+const ENEMY: i32 = 6602;
+const MANAGER: i32 = 500;
+const SENTINEL: i32 = 501;
+const CENTURION: i32 = 502;
+
+fn faction_on(world: &mut World) {
+    world.cfg.faction.enabled = true;
+}
+
+fn choose(world: &mut World, manager: i32, event: &str) {
+    world
+        .objects
+        .add_components(&ME, crate::model::components::player::LastFolkNpc(manager));
+    handle_request_bypass_to_server(
+        world,
+        1,
+        &bypass_body(&format!("Script FactionSystem {event}")),
+    );
+}
+
+/// The manager names both sides; choosing Good colors the player, titles
+/// them, sends them to the Good base and counts them, and a side
+/// `BalancePlayerExceedLimit` ahead turns the next chooser away.
+#[test]
+fn the_faction_manager_signs_a_player_up_for_a_side() {
+    let (mut world, mut rx) = setup();
+    faction_on(&mut world);
+    let manager =
+        game_loop::npc::spawn_npc_at(&mut world, MANAGER, GIRAN.0 + 50, GIRAN.1, GIRAN.2, 0)
+            .expect("the manager's template ships in stats/npcs/custom");
+    quests::dispatch::notify_first_talk(&mut world, 1, ME, manager, MANAGER);
+    let page: String = drain(&mut rx)
+        .iter()
+        .filter_map(|p| decode_npc_html(p))
+        .collect();
+    assert!(page.contains("Will you choose to be Good? ...or maybe Evil?"));
+    assert!(page.contains("Script FactionSystem selectGoodFaction"));
+
+    choose(&mut world, manager, "selectGoodFaction");
+    let p = world.objects.get_component::<Player>(&ME).unwrap();
+    assert_eq!(p.faction, crate::model::FACTION_GOOD);
+    assert_eq!(
+        (p.title.as_str(), p.name_color, p.title_color),
+        ("Good", 0x00FF00, 0x00FF00)
+    );
+    let pos = crate::game_loop::space::position::pos_of(&world, ME).unwrap();
+    assert_eq!((pos.0, pos.1), (45306, 48878), "at the Good base");
+    assert!(world.faction_good_players.contains(&ME));
+    assert!(
+        texts(&drain(&mut rx)).contains(&"You are now fighting for the Good faction.".to_string())
+    );
+
+    // One Good, no Evil: with a limit of 1, Good is full.
+    world.cfg.faction.balance_player_exceed_limit = 1;
+    crate::game_loop::combat::death::teleport_player(&mut world, ME, GIRAN.0, GIRAN.1, GIRAN.2);
+    choose(&mut world, manager, "selectGoodFaction");
+    let page: String = drain(&mut rx)
+        .iter()
+        .filter_map(|p| decode_npc_html(p))
+        .collect();
+    assert!(
+        page.contains("more Good than Evil players online"),
+        "{page}"
+    );
+}
+
+fn two_sides(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
+    faction_on(world);
+    let rx = ingame_player(world, 2, ENEMY, GIRAN.0 + 100, GIRAN.1, GIRAN.2);
+    world
+        .objects
+        .get_component_mut::<Player>(&ME)
+        .unwrap()
+        .faction = crate::model::FACTION_GOOD;
+    world
+        .objects
+        .get_component_mut::<Player>(&ENEMY)
+        .unwrap()
+        .faction = crate::model::FACTION_EVIL;
+    for oid in [ME, ENEMY] {
+        world
+            .objects
+            .get_component_mut::<Player>(&oid)
+            .unwrap()
+            .level = 40;
+        crate::game_loop::character::faction::add_to_world(world, oid);
+    }
+    rx
+}
+
+fn said(sent: &[Vec<u8>]) -> Vec<String> {
+    sent.iter()
+        .filter(|p| p[0] == server_packets::opcodes::SAY2)
+        .map(|p| parse_creature_say(p).3)
+        .collect()
+}
+
+/// With faction chat, the other side hears General scrambled and Shout not
+/// at all, and a whisper across is refused.
+#[test]
+fn the_other_side_hears_nothing_plain() {
+    let (mut world, mut rx) = setup();
+    let mut enemy_rx = two_sides(&mut world);
+    drain(&mut rx);
+
+    game_loop::social::chat::handle_say2(&mut world, 1, &say2_body("hello there", 0, None));
+    let heard = said(&drain(&mut enemy_rx));
+    assert_eq!(heard.len(), 1);
+    assert_ne!(heard[0], "hello there");
+    assert_eq!(heard[0].len(), "hello there".len());
+    assert_eq!(heard[0].chars().nth(5), Some(' '), "spaces stay");
+    assert_eq!(said(&drain(&mut rx)), vec!["hello there".to_string()]);
+
+    game_loop::social::chat::handle_say2(&mut world, 1, &say2_body("shout", 1, None));
+    assert!(said(&drain(&mut enemy_rx)).is_empty());
+    assert_eq!(said(&drain(&mut rx)), vec!["shout".to_string()]);
+
+    let name = world
+        .objects
+        .get_component::<Player>(&ENEMY)
+        .unwrap()
+        .name
+        .clone();
+    game_loop::social::chat::handle_say2(&mut world, 1, &say2_body("psst", 2, Some(&name)));
+    assert!(said(&drain(&mut enemy_rx)).is_empty());
+    assert!(
+        texts(&drain(&mut rx)).contains(&"Player belongs to the opposing faction.".to_string())
+    );
+}
+
+/// The two sides fight without flags or karma, and each side's guards take
+/// the other side for an enemy.
+#[test]
+fn the_sides_and_their_guards_are_enemies() {
+    let (mut world, _rx) = setup();
+    let _enemy_rx = two_sides(&mut world);
+    // Out of Giran's peace zone, on the road south.
+    for oid in [ME, ENEMY] {
+        crate::game_loop::combat::death::teleport_player(&mut world, oid, 83400, 175000, -3400);
+    }
+    assert!(game_loop::combat::pvp::is_player_auto_attackable(
+        &world, ME, ENEMY
+    ));
+
+    game_loop::combat::pvp::update_pvp_status_target(&mut world, ME, ENEMY);
+    assert!(
+        !world
+            .objects
+            .has_component::<crate::model::components::combat::PvpState>(&ME)
+            || world
+                .objects
+                .get_component::<crate::model::components::combat::PvpState>(&ME)
+                .unwrap()
+                .flag
+                == 0
+    );
+
+    game_loop::combat::pvp::on_kill_update_pvp_reputation(&mut world, ME, ENEMY);
+    let p = world.objects.get_component::<Player>(&ME).unwrap();
+    assert_eq!((p.reputation, p.pk_kills, p.total_kills), (0, 0, 0));
+
+    let centurion =
+        game_loop::npc::spawn_npc_at(&mut world, CENTURION, GIRAN.0 - 100, GIRAN.1, GIRAN.2, 0)
+            .unwrap();
+    let sentinel =
+        game_loop::npc::spawn_npc_at(&mut world, SENTINEL, GIRAN.0 - 100, GIRAN.1, GIRAN.2, 0)
+            .unwrap();
+    let faction = |w: &World, guard, player| {
+        crate::game_loop::character::faction::guard_is_enemy(w, guard, player)
+    };
+    assert!(
+        faction(&world, centurion, ME),
+        "the Evil guard is Good's enemy"
+    );
+    assert!(!faction(&world, sentinel, ME));
+    assert!(faction(&world, sentinel, ENEMY));
+    assert!(game_loop::combat::target::is_auto_attackable(
+        &world, ME, centurion
+    ));
+    assert!(!game_loop::combat::target::is_auto_attackable(
+        &world, ME, sentinel
+    ));
+
+    world.cfg.faction.enabled = false;
+    assert!(
+        !faction(&world, centurion, ME),
+        "nothing with the system off"
+    );
+}
+
+/// A sided player respawns at their base; a player of no side may not use
+/// `/unstuck`; the login greets the side in its color.
+#[test]
+fn a_side_has_a_base_a_color_and_a_welcome() {
+    let (mut world, mut rx) = setup();
+    let _enemy_rx = two_sides(&mut world);
+    assert_eq!(
+        crate::game_loop::character::faction::base_location(&world, ENEMY),
+        Some((-44037, -113283, -237))
+    );
+    world
+        .objects
+        .get_component_mut::<Player>(&ENEMY)
+        .unwrap()
+        .reputation = -10;
+    assert_eq!(
+        crate::game_loop::character::faction::base_location(&world, ENEMY),
+        None,
+        "the karma respawn comes first"
+    );
+
+    drain(&mut rx);
+    crate::game_loop::character::faction::on_enter_world(&mut world, ME);
+    let p = world.objects.get_component::<Player>(&ME).unwrap();
+    assert_eq!(p.name_color, 0x00FF00);
+    let name = p.name.clone();
+    assert!(texts(&drain(&mut rx)).contains(&format!(
+        "Welcome {name}, you are fighting for the Good faction."
+    )));
+
+    world
+        .objects
+        .get_component_mut::<Player>(&ME)
+        .unwrap()
+        .faction = 0;
+    game_loop::client::user_commands::handle_bypass_user_cmd(&mut world, 1, &52i32.to_le_bytes());
+    assert!(
+        texts(&drain(&mut rx))
+            .contains(&"You cannot use this function while you are neutral.".to_string())
+    );
+}

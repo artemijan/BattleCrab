@@ -1,10 +1,8 @@
 //! PvP flagging — the ported subset of `Player.updatePvPStatus` /
 //! `updatePvPFlag` / `isAutoAttackable` plus the `PvpFlagTaskManager` sweep.
 //!
-//! Systems that don't exist yet (clans, parties, duels, olympiad, sieges,
-//! faction, dark-side) are dropped from the ported checks, so the relations
-//! reduce to karma (`Player.reputation`) + the runtime flag. PVP-zone (arena)
-//! exemptions land with Phase 2, when those zones are loaded.
+//! The relations are karma (`Player.reputation`), the runtime flag, the
+//! zones, sieges, clan wars and the faction system's sides.
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::clans::clan_of_or_zero;
@@ -244,6 +242,21 @@ pub(crate) fn is_player_auto_attackable(world: &World, attacker_oid: i32, target
     if clans::mutual_war_between(world, attacker_clan, target_clan) {
         return true;
     }
+    // The faction arm, after Java's same-clan and same-ally refusals: the
+    // other side is always fair game.
+    if world.cfg.faction.enabled
+        && crate::game_loop::character::faction::opposed(world, target_oid, attacker_oid)
+    {
+        let ally = |oid: i32| {
+            world
+                .objects
+                .get_component::<Player>(&oid)
+                .map_or(0, |p| p.ally_id)
+        };
+        let same_clan = target_clan != 0 && target_clan == attacker_clan;
+        let same_ally = ally(attacker_oid) != 0 && ally(attacker_oid) == ally(target_oid);
+        return !same_clan && !same_ally;
+    }
     is_pk(world, target_oid) || flag_of(world, target_oid) > 0
 }
 
@@ -339,6 +352,12 @@ pub(crate) fn update_pvp_status_target(world: &mut World, object_id: i32, target
 
     // The target must resolve to a player, and can't be the actor itself.
     if object_id == target_oid || !world.objects.has_component::<Player>(&target_oid) {
+        return;
+    }
+    // The other faction is fought without a flag.
+    if world.cfg.faction.enabled
+        && crate::game_loop::character::faction::opposed(world, object_id, target_oid)
+    {
         return;
     }
     // `(!isInsideZone(PVP) || !target.isInsideZone(PVP)) && target.reputation >= 0`:
@@ -702,8 +721,12 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
         world.cfg.pvp.reputation_increase,
         world.cfg.pvp.max_reputation,
     );
-    // The karma branch, the one the prison follows.
-    let karma_gain = !legitimate && !(killer_rep > 0 && killer_pk == 0);
+    // The karma branch. With the faction system on, only a kill on one's own
+    // side is a PK, and the prison never follows.
+    let karma_branch = !legitimate && !(killer_rep > 0 && killer_pk == 0);
+    let faction_on = world.cfg.faction.enabled;
+    let same_side = crate::game_loop::character::faction::same_side(world, killer_oid, victim_oid);
+    let karma_gain = karma_branch && !faction_on;
     if let Some(p) = world.objects.get_component_mut::<Player>(&killer_oid) {
         if legitimate {
             // Killing a PK within ±10 levels earns reputation back.
@@ -711,22 +734,24 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
                 p.reputation = (killer_rep + reputation_increase).min(max_reputation);
             }
             p.pvp_kills += 1;
+            p.total_kills += 1;
         } else if killer_rep > 0 && killer_pk == 0 {
             // First offence with positive reputation: reset rather than punish.
             p.reputation = 0;
             p.pk_kills += 1;
-        } else {
+            p.total_kills += 1;
+        } else if !faction_on || same_side {
             p.reputation = killer_rep - calculate_karma_gain(killer_pk);
             p.pk_kills += 1;
+            p.total_kills += 1;
         }
-        p.total_kills += 1;
     }
 
-    // `updatePvpTitleAndColor(true)` — the `Custom/PvpTitleColor.ini` ladder,
-    // applied right after the counter moves so a player crossing a threshold
-    // is renamed on the spot.
-    update_pvp_title_and_color(world, killer_oid, false);
     if legitimate {
+        // `updatePvpTitleAndColor(true)` — the `Custom/PvpTitleColor.ini`
+        // ladder, applied right after the counter moves so a player crossing a
+        // threshold is renamed on the spot.
+        update_pvp_title_and_color(world, killer_oid, false);
         crate::game_loop::character::achievement_box::add_pvp_points(world, killer_oid, 1);
     }
     if karma_gain {
@@ -751,6 +776,10 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
 /// `broadcast` mirrors Java's parameter: the kill path broadcasts through its
 /// own `broadcastUserInfo` a line later, the enter-world path does not.
 pub(crate) fn update_pvp_title_and_color(world: &mut World, player_oid: i32, broadcast: bool) {
+    // "Faction system uses title colors."
+    if world.cfg.faction.enabled {
+        return;
+    }
     let Some(kills) = world
         .objects
         .get_component::<Player>(&player_oid)

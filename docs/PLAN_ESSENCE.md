@@ -3819,6 +3819,22 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        `Delevel`/`DelevelMinimum` stop at the level's threshold, the 1-exp
        floor, and the "Your XP/SP has decreased" messages. `//remove_exp_sp`
        shares it.
+   - f2. Done (E12.4f2, 2026-11-05): `FactionSystem` and its core arms.
+     Quirks are in `scripts/faction_system.rs` and
+     `game_loop/character/faction.rs`.
+     - `Custom/FactionSystem.ini`; the Faction Manager (500); the side in
+       `characters.faction`; Java's good/evil player maps.
+     - The arms: the login greeting and colors, the create location, the
+       select balance check, General/Shout/Trade/Whisper/PartyMatchRoom/
+       World/HeroVoice chat (with `ChatRandomizer`), `/unstuck`, the faction
+       guards (aggro, auto-attack, click), PvP (no flag, karma only within a
+       side, no prison), the base respawn, and the PvP title ladder's gate.
+     - `characters.title` and `title_color` are saved and restored. A
+       level-0 player's colors come from the `User` access row (title
+       `ECF9A2`, Java's `DEFAULT_TITLE_COLOR`) instead of the old Interlude
+       capture.
+     - `Custom/StartingLocation.ini` and `Custom/StartingTitle.ini` are
+       loaded; a new character starts at a random creation point.
 
 ### Cross-cutting
 - **Salvation merges (D3).** After each merge, re-check that removed systems
