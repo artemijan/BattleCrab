@@ -378,6 +378,8 @@ pub(crate) fn end_siege(world: &mut World, castle_id: i32) {
     despawn_siege_npcs(world, castle_id);
     // Java `saveCastleSiege()` — reopen the owner's hour-picking window.
     reopen_time_registration(world, castle_id);
+    // `ON_CASTLE_SIEGE_FINISH` (`SiegeGuards`).
+    crate::scripts::guards::on_castle_siege_finish(world, castle_id);
 }
 
 /// The clan id owning `castle_id` (0 = NPC/none).

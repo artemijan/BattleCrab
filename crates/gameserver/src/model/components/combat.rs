@@ -166,6 +166,11 @@ pub struct CoreAiDisabled;
 #[derive(Component, Debug, Clone, Copy)]
 pub struct SeesThroughSilentMove;
 
+/// Java `Npc.setAutoAttackable(false)` on an NPC whose class would be
+/// auto-attackable (a `Monster`): a player has to force the attack.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct NotAutoAttackable;
+
 /// An instant `KnockBack` push's hold on its victim (Java's
 /// `ACTIVE_KNOCKBACKS` entry, unlocked after `max(300, delay +
 /// animationSpeed + 200)` ms): no second throw lands before `until_tick`.

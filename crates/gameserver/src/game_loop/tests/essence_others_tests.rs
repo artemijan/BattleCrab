@@ -355,3 +355,219 @@ fn a_siege_guard_stops_hating_a_stranger_defender() {
     quests::notify_attack(&mut world, ME, guard, 35064, None, false);
     assert_eq!(hate(&world), 0.0, "another field's defender");
 }
+
+// --- E12.4c5 -----------------------------------------------------------------
+
+fn script_bypass(world: &mut World, npc: i32, cmd: &str) {
+    world
+        .objects
+        .add_components(&ME, crate::model::components::player::LastFolkNpc(npc));
+    handle_request_bypass_to_server(world, 1, &bypass_body(cmd));
+}
+
+fn html_of(sent: &[Vec<u8>]) -> String {
+    sent.iter().filter_map(|p| decode_npc_html(p)).collect()
+}
+
+fn my_xy(world: &World) -> (i32, i32) {
+    let p = crate::game_loop::space::position::pos_of(world, ME).unwrap();
+    (p.0, p.1)
+}
+
+fn found_clan(world: &mut World, id: i32) {
+    world.clans.insert(id, test_clan(id, ME));
+    world
+        .objects
+        .get_component_mut::<Player>(&ME)
+        .unwrap()
+        .clan_id = id;
+}
+
+/// Deton at his Field of Massacre post opens that field's page and sends a
+/// player to the field; anywhere else he opens nothing.
+#[test]
+fn deton_ferries_from_his_post_and_says_nothing_elsewhere() {
+    let (mut world, mut rx) = setup();
+    let post = (183568, -16014, -2700);
+    let deton = game_loop::npc::spawn_npc_at(&mut world, 34143, post.0, post.1, post.2, 0).unwrap();
+    set_position(&mut world, ME, (post.0 + 50, post.1, post.2));
+    drain(&mut rx);
+    assert!(quests::dispatch::notify_first_talk(
+        &mut world, 1, ME, deton, 34143
+    ));
+    assert!(html_of(&drain(&mut rx)).contains("toMassacreSouth"));
+    script_bypass(&mut world, deton, "Script Deton toMassacreNorth");
+    assert_eq!(my_xy(&world), (188337, -25395));
+
+    let elsewhere = spawn(&mut world, 34143);
+    set_position(&mut world, ME, GIRAN);
+    drain(&mut rx);
+    quests::dispatch::notify_first_talk(&mut world, 1, ME, elsewhere, 34143);
+    assert_eq!(html_of(&drain(&mut rx)), "");
+}
+
+/// A device stands locked until a clan takes it; then its clan's kills of
+/// Cruma monsters give the Clan Stronghold Effect, a hit is announced once
+/// per 5 s, and its death frees the clan.
+#[test]
+fn a_clan_takes_the_stronghold_device_and_its_kills_pay() {
+    use crate::model::components::combat::NotAutoAttackable;
+    let (mut world, mut rx) = setup();
+    let device = spawn(&mut world, 34156);
+    assert!(invul(&world, device));
+    assert!(world.objects.has_component::<NotAutoAttackable>(&device));
+    assert!(world.objects.has_component::<Immobilized>(&device));
+    assert!(!game_loop::combat::target::is_auto_attackable(
+        &world, ME, device
+    ));
+    world.forced_now_millis = Some(1_000_000);
+
+    drain(&mut rx);
+    script_bypass(&mut world, device, "Script ClanStrongholdDevice capture");
+    assert!(html_of(&drain(&mut rx)).contains("join a clan"));
+
+    found_clan(&mut world, 77);
+    script_bypass(&mut world, device, "Script ClanStrongholdDevice capture");
+    assert!(html_of(&drain(&mut rx)).contains("fight local monsters"));
+    let npc = world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&device)
+        .unwrap();
+    assert_eq!((npc.script_value, npc.crest_clan_id), (77, 77));
+    assert_eq!(npc.title_override.as_deref(), Some("Clan77"));
+    assert!(!invul(&world, device), "open to a forced attack");
+    script_bypass(&mut world, device, "Script ClanStrongholdDevice capture");
+    assert!(html_of(&drain(&mut rx)).contains("has been captured"));
+
+    let porta = spawn(&mut world, 22200);
+    quests::notify_kill(&mut world, ME, porta, 22200, false);
+    assert!(buff_ids(&world).contains(&48078));
+
+    let name = world
+        .objects
+        .get_component::<Player>(&ME)
+        .unwrap()
+        .name
+        .clone();
+    let shout = crate::network::server_packets::npc_say_param(device, 34156, 1_804_035, &name);
+    let shouts = |sent: &[Vec<u8>]| sent.iter().filter(|p| p[..] == shout[..]).count();
+    drain(&mut rx);
+    quests::notify_attack(&mut world, ME, device, 34156, None, false);
+    assert_eq!(shouts(&drain(&mut rx)), 1, "announced");
+    quests::notify_attack(&mut world, ME, device, 34156, None, false);
+    assert_eq!(shouts(&drain(&mut rx)), 0, "once per 5 s");
+    world.forced_now_millis = Some(1_006_000);
+    quests::notify_attack(&mut world, ME, device, 34156, None, false);
+    assert_eq!(shouts(&drain(&mut rx)), 1);
+
+    quests::notify_kill(&mut world, ME, device, 34156, false);
+    assert!(!world.clan_stronghold.current_clan_id.contains_key(&77));
+}
+
+const SATURDAY_NOON: i64 = 1_762_603_200_000; // 2025-11-08 12:00 UTC
+const TUESDAY_NOON: i64 = SATURDAY_NOON - 4 * 86_400_000;
+
+/// Kerry sells a hall only at the weekend, sends its clan in, and the reset
+/// frees it after two weeks.
+#[test]
+fn kerry_sells_a_provisional_hall_at_the_weekend() {
+    use crate::game_loop::upkeep::global_vars;
+    let (mut world, mut rx) = setup();
+    world.clan_halls.insert(187, hall(187, 0, (0, 0, 0)));
+    found_clan(&mut world, 77);
+    give_item(&mut world, ME, 0x7300_0001, 57, 60_000_000);
+    let kerry = spawn(&mut world, 33359);
+
+    world.forced_now_millis = Some(TUESDAY_NOON);
+    drain(&mut rx);
+    script_bypass(&mut world, kerry, "Script ProvisionalHalls buy");
+    assert!(html_of(&drain(&mut rx)).contains("didn't win"));
+
+    world.forced_now_millis = Some(SATURDAY_NOON);
+    script_bypass(&mut world, kerry, "Script ProvisionalHalls buy");
+    assert_eq!(global_vars::get_i64(&world, "PCH_OWNER_187", 0), 77);
+    assert_eq!(
+        global_vars::get_i64(&world, "PCH_TIME_187", 0),
+        SATURDAY_NOON - 12 * 3_600_000 + 60_000,
+        "00:01 that Saturday"
+    );
+    assert_eq!(world.clan_halls[&187].owner_id, 77);
+    let adena = world
+        .objects
+        .get_component::<Inventory>(&ME)
+        .map_or(0, |i| i.count_of(57));
+    assert_eq!(adena, 10_000_000);
+
+    script_bypass(&mut world, kerry, "Script ProvisionalHalls enter");
+    assert_eq!(my_xy(&world), (-122200, -116552));
+    assert!(game_loop::helpers::player_var(&world, ME, "PCH_RETURN").is_some());
+
+    set_position(&mut world, ME, GIRAN);
+    script_bypass(&mut world, kerry, "Script ProvisionalHalls PCH_RESET_187");
+    assert_eq!(world.clan_halls[&187].owner_id, 77, "not yet");
+    world.forced_now_millis = Some(SATURDAY_NOON + 14 * 86_400_000);
+    script_bypass(&mut world, kerry, "Script ProvisionalHalls PCH_RESET_187");
+    assert_eq!(world.clan_halls[&187].owner_id, 0);
+    assert_eq!(global_vars::get_i64(&world, "PCH_OWNER_187", 0), 0);
+}
+
+/// Entering Giran's town zone sends one `ExCastleState` per castle.
+#[test]
+fn a_castle_town_shows_every_castle_s_side() {
+    let (mut world, mut rx) = setup();
+    use crate::model::castle::{Castle, CastleSide};
+    world.castles = vec![
+        Castle {
+            side: CastleSide::Light,
+            ..castle_row(1, "Gludio")
+        },
+        Castle {
+            side: CastleSide::Dark,
+            ..castle_row(2, "Dion")
+        },
+        castle_row(3, "Giran"),
+    ];
+    drain(&mut rx);
+    quests::dispatch::notify_enter_zone(&mut world, ME, 11020);
+    let sent = drain(&mut rx);
+    for c in &world.castles {
+        let pkt = crate::network::server_packets::ex_castle_state(c.id, c.side);
+        assert!(sent.iter().any(|p| p[..] == pkt[..]), "castle {}", c.id);
+    }
+}
+
+/// The sweep hands an idle guard 999 hate on a player in range, but not on
+/// a defender of its own field.
+#[test]
+fn an_idle_siege_guard_picks_up_a_player_in_range() {
+    let (mut world, _rx) = setup();
+    quests::dispatch::notify_load(&mut world);
+    let guard = spawn(&mut world, 35064);
+    let field = world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&guard)
+        .unwrap()
+        .script_value;
+    let hate = |world: &World| {
+        world
+            .objects
+            .get_component::<crate::model::npc::AggroList>(&guard)
+            .and_then(|a| a.0.get(&ME).map(|i| i.hate))
+            .unwrap_or(0.0)
+    };
+    {
+        let p = world.objects.get_component_mut::<Player>(&ME).unwrap();
+        p.siege_state = 2;
+        p.siege_side = field;
+    }
+    advance_world(&mut world, 40);
+    assert_eq!(hate(&world), 0.0, "its own field's defender");
+
+    world
+        .objects
+        .get_component_mut::<Player>(&ME)
+        .unwrap()
+        .siege_state = 0;
+    advance_world(&mut world, 31);
+    assert_eq!(hate(&world), 999.0);
+}

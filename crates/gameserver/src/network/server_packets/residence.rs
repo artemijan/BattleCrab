@@ -76,3 +76,14 @@ pub fn ex_show_fortress_info() -> Vec<u8> {
     }
     w.into_bytes()
 }
+
+/// Port of `serverpackets/ExCastleState` — one castle's id and the ordinal of
+/// its side (NEUTRAL 0, LIGHT 1, DARK 2).
+pub fn ex_castle_state(castle_id: i32, side: crate::model::castle::CastleSide) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_CASTLE_STATE);
+    w.write_i32(castle_id);
+    w.write_i32(side as i32);
+    w.into_bytes()
+}

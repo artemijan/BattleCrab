@@ -13,17 +13,29 @@
 //!   with the Orc Fortress (122) loaded every guard gets 122.
 //! - A hit from a player on a siege's defending side who is not registered
 //!   on that residence's field makes the guard stop hating them.
+//! - The 3-second `AggroCheckTask`, one per residence list (0 for guards
+//!   with no residence list, then each castle, started `id * 100` ms
+//!   apart): a living guard that is not in combat and has no live,
+//!   visible, vulnerable target inside its aggro range takes 999 hate on
+//!   the first living, visible, vulnerable playable in range that it can
+//!   see, unless that playable's player defends the guard's field.
+//! - The per-residence lists: a guard joins its residence's list, or list 0
+//!   when the residence has none. A castle siege's end deletes the guards
+//!   on that castle's list and clears it; a death takes a guard off list 0.
 //!
-//! Not kept from `SiegeGuards`:
-//! - The 3-second `AggroCheckTask`, which hands a guard 999 hate on the
-//!   first visible, living, visible-to-geodata, not-invulnerable playable
-//!   in its aggro range unless that player defends the guard's field. The
-//!   engine's guard scan (`npc::ai`, `siege::attackable_siege_guard`) does
-//!   this job with the castle as the field. Ported as written, the residence
-//!   quirk above (122 for every guard) would turn the castle's own defenders
-//!   into targets.
-//! - The per-residence guard lists and the siege-end clean-up: the siege
-//!   already removes its guards when it ends.
+//! Java quirks kept:
+//! - With Orc Fortress loaded every guard's residence is 122, which has no
+//!   list, so every guard sits on list 0 and the castle lists stay empty.
+//!   The sweep then checks registration against field 122: a castle's own
+//!   defenders are not registered there and get attacked.
+//! - A player who is not in the siege is not a defender, so a guard takes
+//!   them as a target too.
+//!
+//! Here `guard.getTarget()` is the guard's most hated living creature: the
+//! monster AI picks its victim from the hate list. Java's `RESIDENCE_WORKING`
+//! guard has nothing to guard on one thread and is left out. Siege guards
+//! here come from the siege, not from respawning spawns, so the siege-end
+//! clean-up deletes them without a respawn to stop.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -118,6 +130,124 @@ const SIEGE_GUARDS: &[i32] = &[
 
 /// A defender's `siegeState`.
 const SIEGE_STATE_DEFENDER: u8 = 2;
+/// `AggroCheckTask`'s period.
+const AGGRO_CHECK_MS: u64 = 3000;
+const AGGRO_START: &str = "AGGRO_START_";
+const AGGRO_CHECK: &str = "AGGRO_CHECK_";
+/// The guard-hate `addDamageHate(nearby, 0, 999)` gives.
+const AGGRO_HATE: f64 = 999.0;
+
+/// `RESIDENCE_GUARD_MAP`: residence id → its guards. Key 0 and each castle
+/// have a list; any other residence (Orc Fortress's 122) has none.
+#[derive(Default)]
+pub struct SiegeGuardsState {
+    lists: std::collections::HashMap<i32, Vec<i32>>,
+}
+
+/// One `AggroCheckTask` run over a residence's list.
+fn aggro_check(ctx: &mut QuestCtx, residence: i32) {
+    use crate::game_loop::helpers::is_dead;
+    let world = &*ctx.world;
+    let Some(guards) = world.siege_guard_lists.lists.get(&residence).cloned() else {
+        return;
+    };
+    for guard in guards {
+        let world = &*ctx.world;
+        if !world
+            .objects
+            .has_component::<crate::model::npc::Npc>(&guard)
+            || is_dead(world, guard)
+            || crate::game_loop::combat::has_attack_stance(world, guard)
+        {
+            continue;
+        }
+        let range = crate::game_loop::npc::npc_template(world, guard).map_or(0, |t| t.aggro_range);
+        let target = world
+            .objects
+            .get_component::<crate::model::npc::AggroList>(&guard)
+            .and_then(|a| {
+                a.0.iter()
+                    .filter(|(oid, info)| info.hate > 0.0 && !is_dead(world, **oid))
+                    .max_by(|a, b| a.1.hate.total_cmp(&b.1.hate))
+                    .map(|(&oid, _)| oid)
+            });
+        if let Some(t) = target
+            && usable(world, t)
+            && distance(world, guard, t, false).is_some_and(|d| d < f64::from(range))
+        {
+            continue;
+        }
+        let field = ctx.npc_script_value_of(guard);
+        let candidates = ctx.visible_creatures(guard);
+        let world = &*ctx.world;
+        let found = candidates.into_iter().find(|&oid| {
+            crate::game_loop::helpers::is_playable(world, oid)
+                && distance(world, guard, oid, true).is_some_and(|d| d <= f64::from(range))
+                && usable(world, oid)
+                && can_see(world, guard, oid)
+                && !defends_field(world, oid, field)
+        });
+        if let Some(nearby) = found {
+            crate::game_loop::npc::minions::add_hate(ctx.world, guard, nearby, AGGRO_HATE);
+        }
+    }
+}
+
+/// Not dead, not invisible, not invulnerable.
+fn usable(world: &crate::world::World, oid: i32) -> bool {
+    !crate::game_loop::helpers::is_dead(world, oid)
+        && !world
+            .objects
+            .get_component::<crate::model::components::player::AdminFlags>(&oid)
+            .is_some_and(|f| f.hidden)
+        && !crate::game_loop::combat::damage_message::is_invul(world, oid)
+}
+
+/// `calculateDistance2D`, or the 3D distance `forFirstVisibleObjectInRange`
+/// measures.
+fn distance(world: &crate::world::World, a: i32, b: i32, three_d: bool) -> Option<f64> {
+    let pos = |oid| crate::game_loop::space::position::pos_of(world, oid);
+    let ((x, y, z), (tx, ty, tz)) = (pos(a)?, pos(b)?);
+    let (dx, dy) = (f64::from(x - tx), f64::from(y - ty));
+    let dz = if three_d { f64::from(z - tz) } else { 0.0 };
+    Some((dx * dx + dy * dy + dz * dz).sqrt())
+}
+
+fn can_see(world: &crate::world::World, a: i32, b: i32) -> bool {
+    let pos = |oid| crate::game_loop::space::position::pos_of(world, oid);
+    let (Some((x, y, z)), Some((tx, ty, tz))) = (pos(a), pos(b)) else {
+        return false;
+    };
+    world.geo.can_see_target(x, y, z, tx, ty, tz)
+}
+
+/// `player.getSiegeState() == 2 && player.isRegisteredOnThisSiegeField(field)`
+/// for the playable's player.
+fn defends_field(world: &crate::world::World, playable: i32, field: i32) -> bool {
+    let player = crate::game_loop::combat::pvp::acting_player(world, playable);
+    world
+        .objects
+        .get_component::<crate::model::Player>(&player)
+        .is_some_and(|p| {
+            p.siege_state == SIEGE_STATE_DEFENDER && registered_on_field(p.siege_side, field)
+        })
+}
+
+/// The `ON_CASTLE_SIEGE_FINISH` listener: delete the guards on the castle's
+/// list and clear it.
+pub(crate) fn on_castle_siege_finish(world: &mut crate::world::World, castle_id: i32) {
+    let Some(list) = world.siege_guard_lists.lists.get_mut(&castle_id) else {
+        return;
+    };
+    for guard in std::mem::take(list) {
+        if world
+            .objects
+            .has_component::<crate::model::npc::Npc>(&guard)
+        {
+            crate::game_loop::npc::despawn_npc_by_oid(world, guard);
+        }
+    }
+}
 
 /// `Player.isRegisteredOnThisSiegeField(value)`.
 fn registered_on_field(siege_side: i32, field: i32) -> bool {
@@ -179,6 +309,50 @@ impl QuestScript for SiegeGuards {
                 .unwrap_or(0),
         };
         ctx.set_npc_script_value(residence);
+        let lists = &mut ctx.world.siege_guard_lists.lists;
+        match lists.get_mut(&residence) {
+            Some(list) if residence > 0 => {
+                if !list.contains(&npc) {
+                    list.push(npc);
+                }
+            }
+            _ => lists.entry(0).or_default().push(npc),
+        }
+    }
+    fn kill_npcs(&self) -> &[i32] {
+        SIEGE_GUARDS
+    }
+    fn on_kill(&self, ctx: &mut QuestCtx) {
+        if ctx.npc_script_value() != 0 {
+            return;
+        }
+        let npc = ctx.npc;
+        if let Some(list) = ctx.world.siege_guard_lists.lists.get_mut(&0)
+            && let Some(i) = list.iter().position(|&g| g == npc)
+        {
+            list.remove(i);
+        }
+    }
+    fn on_load(&self, ctx: &mut QuestCtx) {
+        let castles: Vec<i32> = ctx.world.castles.iter().map(|c| c.id).collect();
+        ctx.world.siege_guard_lists.lists.insert(0, Vec::new());
+        ctx.add_timer(&format!("{AGGRO_START}0"), 0, 0, 0);
+        for id in castles {
+            ctx.world.siege_guard_lists.lists.insert(id, Vec::new());
+            ctx.add_timer(&format!("{AGGRO_START}{id}"), id as u64 * 100, 0, 0);
+        }
+    }
+    fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
+        if let Some(id) = event.strip_prefix(AGGRO_START) {
+            if let Ok(id) = id.parse::<i32>() {
+                aggro_check(ctx, id);
+            }
+            ctx.add_repeating_timer(&format!("{AGGRO_CHECK}{id}"), AGGRO_CHECK_MS, 0, 0);
+        } else if let Some(id) = event.strip_prefix(AGGRO_CHECK)
+            && let Ok(id) = id.parse::<i32>()
+        {
+            aggro_check(ctx, id);
+        }
     }
     /// `stopHating(attacker)`.
     fn on_attack(&self, ctx: &mut QuestCtx) {

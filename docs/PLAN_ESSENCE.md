@@ -3393,9 +3393,9 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        still the template's.
      - `spawn_scripts::template_groups_named` is now `pub(crate)`.
    - Others, by Java class (2026-11-05): the subjugation purges were
-     already in `character/subjugation.rs`. Left: `Proclaimer` (no spawns on this dist),
-     `AdditionalServicesAdvisor`, `ClanStrongholdDevice`, `Deton`,
-     `GameAssistant`, `ProvisionalHalls`.
+     already in `character/subjugation.rs`. Left after c5: `Proclaimer`
+     (no spawns on this dist), `AdditionalServicesAdvisor`,
+     `GameAssistant`.
    - c1. Done (E12.4c1, 2026-11-05): small `others`
      (`scripts/others_small.rs`, `scripts/phantom_mask_effect.rs`).
      - `SeeThroughSilentMove`: seven monsters notice silent-moving players
@@ -3464,6 +3464,30 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
      - Strict parity also reopens two earlier choices: c3's
        `AggroCheckTask` gets ported as written, and `CastleSideEffect`
        (skipped in Interlude for `ExCastleState`) is an Essence script.
+   - c5. Done (E12.4c5, 2026-11-05): `Deton`, `ClanStrongholdDevice`,
+     `ProvisionalHalls`, `CastleSideEffect`, and `SiegeGuards`' aggro task.
+     - `Deton` (`scripts/deton.rs`): free teleports into Field of Massacre,
+       Plains of Glory and War-Torn Plains, the page picked by his post.
+       Elsewhere he opens nothing, as Java's null first talk does.
+     - `ClanStrongholdDevice` (`scripts/clan_stronghold_device.rs`): the
+       seven Cruma devices. A clan member captures one; the clan's kills of
+       the Cruma monsters then give the Clan Stronghold Effect (48078) to the
+       killer, and clan mates near the device cast it. New
+       `NotAutoAttackable` (Java `setAutoAttackable(false)`) on the
+       `is_auto_attackable` player path, and `NpcInfo`'s clan block now
+       shows on the device and on Doppelgangers anywhere.
+     - `ProvisionalHalls` (`scripts/provisional_halls.rs`): Kerry sells the
+       nine Talking Island halls (186–194) on weekends for 50M adena, held
+       two weeks in global variables. Kerry and the Maid have no spawns on
+       this dist.
+     - `CastleSideEffect` (`scripts/castle_side_effect.rs`): entering a
+       castle town zone sends `ExCastleState` (new packet, 0xFE 0x130) for
+       every castle.
+     - `SiegeGuards`: the 3-second `AggroCheckTask` and the residence guard
+       lists, as written, with the siege-end clean-up called from
+       `siege::end_siege`. With Orc Fortress loaded every guard sits on
+       list 0 with field 122, so castle defenders are targets: Java's
+       behaviour, documented in `scripts/guards.rs`.
 5. The instances.
 6. The custom scripts.
 

@@ -57,6 +57,16 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     if friendly(target_oid) {
         return !helpers::is_playable(world, attacker_oid) && !friendly(attacker_oid);
     }
+    // `Npc.setAutoAttackable(false)`: the `_isAutoAttackable` answer a
+    // player gets (summons, guardians, shadows and attackables take the
+    // branches before it in Java and are not affected).
+    if world
+        .objects
+        .has_component::<components::combat::NotAutoAttackable>(&target_oid)
+        && world.objects.has_component::<model::Player>(&attacker_oid)
+    {
+        return false;
+    }
     // `Npc.isAutoAttackable`: a guardian or a shadow may attack any NPC.
     if (world
         .objects

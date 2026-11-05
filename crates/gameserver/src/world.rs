@@ -625,6 +625,10 @@ pub struct World {
     pub aztacan: crate::scripts::aztacan_area::AztacanState,
     /// `Beoro`'s script-wide flags.
     pub beoro: crate::scripts::beoro::BeoroState,
+    /// `SiegeGuards`' residence guard lists.
+    pub siege_guard_lists: crate::scripts::guards::SiegeGuardsState,
+    /// `ai/others/ClanStrongholdDevice`'s static maps.
+    pub clan_stronghold: crate::scripts::clan_stronghold_device::ClanStrongholdState,
     /// The `HolidayOutOfSchedule` script's state.
     pub holiday: crate::game_loop::events::holiday::Holiday,
     /// `LuckyGameData._serverPlay`: readings played since boot.
@@ -858,6 +862,8 @@ impl World {
             seven_signs_dungeons: Default::default(),
             aztacan: Default::default(),
             beoro: Default::default(),
+            siege_guard_lists: Default::default(),
+            clan_stronghold: Default::default(),
             holiday: Default::default(),
             lucky_game_plays: 0,
             golden_wheel: Default::default(),

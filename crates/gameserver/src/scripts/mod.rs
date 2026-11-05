@@ -34,12 +34,15 @@ mod bee_hive;
 pub(crate) mod beoro;
 pub mod castle_chamberlain;
 mod castle_services;
+mod castle_side_effect;
 mod cave_maiden;
 pub mod clan_hall_auctioneer;
 pub mod clan_hall_door_manager;
 pub mod clan_hall_manager;
 pub mod clan_master;
+pub(crate) mod clan_stronghold_device;
 pub mod dark_elf_change1;
+mod deton;
 mod dragon_valley;
 pub mod dwarf_change1;
 pub mod dwarf_change2;
@@ -82,6 +85,7 @@ pub mod pagan_temple_npcs;
 pub(crate) mod phantom_mask_effect;
 mod plains_of_dion;
 mod primeval_buffs;
+mod provisional_halls;
 mod pytan;
 pub mod quest_common;
 pub(crate) mod race_quests;
@@ -279,6 +283,12 @@ pub fn build_registry() -> QuestRegistry {
         // E12.4c3: the guards.
         Arc::new(guards::TalkingGuards),
         Arc::new(guards::SiegeGuards),
+        // E12.4c5: Deton, the Clan Stronghold Device, the provisional halls
+        // and the castle side greeting.
+        Arc::new(deton::Deton),
+        Arc::new(clan_stronghold_device::ClanStrongholdDevice),
+        Arc::new(provisional_halls::ProvisionalHalls),
+        Arc::new(castle_side_effect::CastleSideEffect),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(
