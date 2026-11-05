@@ -818,6 +818,11 @@ pub(crate) async fn run(
             DbCommand::DeleteItemRow { object_id } => {
                 commerce::delete_item_row(&db, object_id).await
             }
+            DbCommand::InsertCouple { couple } => social::insert_couple(&db, couple).await,
+            DbCommand::MarryCouple { id, wedding_date } => {
+                social::marry_couple(&db, id, wedding_date).await
+            }
+            DbCommand::DeleteCouple { id } => social::delete_couple(&db, id).await,
             DbCommand::StoreBotReports { rows } => social::store_bot_reports(&db, rows).await,
             DbCommand::StorePunishment {
                 id,

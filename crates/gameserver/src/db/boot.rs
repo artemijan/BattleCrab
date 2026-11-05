@@ -184,6 +184,11 @@ pub(crate) async fn send_boot_events(
         rows: load_bot_reports(db).await,
     });
 
+    // `CoupleManager`'s constructor load — likewise unprompted.
+    let _ = event_tx.send(DbEvent::CouplesLoaded {
+        couples: super::queries::social::load_couples(db).await,
+    });
+
     // `FavoriteBoard` favorites cache — likewise unprompted, before `ClansLoaded`.
     let _ = event_tx.send(DbEvent::FavoritesLoaded {
         entries: load_favorites(db).await,

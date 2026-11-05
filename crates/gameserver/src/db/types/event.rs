@@ -176,6 +176,11 @@ pub enum DbEvent {
     /// `BotReportTable.loadReportedCharData`), pushed unprompted at boot as
     /// `(bot_id, reporter_id, report_date)`.
     BotReportsLoaded { rows: Vec<(i32, i32, i64)> },
+    /// `CoupleManager.load`: the `mods_wedding` rows by id, pushed unprompted
+    /// at boot; the game thread keeps them only with `AllowWedding`.
+    CouplesLoaded {
+        couples: Vec<crate::model::wedding::Couple>,
+    },
     /// The whole `buffer_schemes` table (Java `SchemeBufferTable.load`), pushed
     /// unprompted at boot. `(object_id, scheme_name, skill_ids)`; skills not in
     /// the available-buff table are filtered on the game thread.

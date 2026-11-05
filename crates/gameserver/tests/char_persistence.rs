@@ -143,6 +143,7 @@ fn recv(rx: &std::sync::mpsc::Receiver<gameserver::events::GameEvent>) -> DbEven
             | DbEvent::ClanDungeonRankingLoaded { .. }
             | DbEvent::PunishmentsLoaded { .. }
             | DbEvent::BotReportsLoaded { .. }
+            | DbEvent::CouplesLoaded { .. }
             | DbEvent::BufferSchemesLoaded { .. }
             | DbEvent::FavoritesLoaded { .. }
             | DbEvent::GrandBossesLoaded { .. }
@@ -2372,6 +2373,67 @@ async fn the_olympiad_hero_and_pet_rankings() {
     assert_eq!(pets, vec![(0x7100_0001, 93_000, ana, Some("Swift Kitty"))]);
 
     conn.close().await.unwrap();
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+    test_db.remove().await;
+}
+
+/// The wedding mod's rows: a couple inserted, a second one married and a
+/// third deleted come back at the next boot — the married one engaged only,
+/// since `married` is stored `"1"` and read with `Boolean.parseBoolean`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn couples_survive_a_restart_unmarried() {
+    use gameserver::model::wedding::Couple;
+    let test_db = commons::db::testing::TestDb::new("couples").await;
+    let url = test_db.url.clone();
+    migrate(&url).await;
+    let couple = |id: i32| Couple {
+        id,
+        player1_id: 100 + id,
+        player2_id: 200 + id,
+        married: false,
+        affianced_date: 5,
+        wedding_date: 5,
+    };
+    let (cmd_tx, _event_rx, handle, _) = boot_db_thread(&url);
+    for id in [1, 2, 3] {
+        cmd_tx
+            .send(DbCommand::InsertCouple { couple: couple(id) })
+            .unwrap();
+    }
+    cmd_tx
+        .send(DbCommand::MarryCouple {
+            id: 2,
+            wedding_date: 9,
+        })
+        .unwrap();
+    cmd_tx.send(DbCommand::DeleteCouple { id: 3 }).unwrap();
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+
+    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
+    let couples = loop {
+        let gameserver::events::GameEvent::Db(event) = event_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("db event")
+        else {
+            unreachable!("the DB thread only sends DB events");
+        };
+        if let DbEvent::CouplesLoaded { couples } = event {
+            break couples;
+        }
+    };
+    let married = Couple {
+        wedding_date: 9,
+        ..couple(2)
+    };
+    assert_eq!(couples, [couple(1), married]);
     cmd_tx.send(DbCommand::Shutdown).unwrap();
     tokio::task::spawn_blocking(move || handle.join())
         .await

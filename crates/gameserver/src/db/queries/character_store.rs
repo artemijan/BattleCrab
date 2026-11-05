@@ -1098,6 +1098,19 @@ pub(crate) async fn delete_char(db: &DatabaseConnection, char_id: i32) {
     {
         warn!("DB thread: delete_char failed: {e}");
     }
+    // `DELETE FROM mods_wedding WHERE player1Id = ? OR player2Id = ?`.
+    if crate::db::DELETE_COUPLES_WITH_CHARACTER.load(std::sync::atomic::Ordering::Relaxed)
+        && let Err(e) = entity::mods_wedding::Entity::delete_many()
+            .filter(
+                entity::mods_wedding::Column::Player1Id
+                    .eq(char_id)
+                    .or(entity::mods_wedding::Column::Player2Id.eq(char_id)),
+            )
+            .exec(db)
+            .await
+    {
+        warn!("DB thread: delete_char couples failed: {e}");
+    }
 }
 
 /// The `item_variables` row of an item's transmog look.

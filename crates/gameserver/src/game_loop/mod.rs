@@ -208,6 +208,10 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
     world.path_cfg = path_cfg;
     world.geoedit_path = geoedit_path;
     world.cfg = cfg;
+    crate::db::DELETE_COUPLES_WITH_CHARACTER.store(
+        world.cfg.wedding.enabled,
+        std::sync::atomic::Ordering::Relaxed,
+    );
     world.auth_guard.cfg = security;
     // Java seeds `LoginServerThread._maxPlayer` from `MaximumOnlineUsers` when
     // the thread is built; `//server_login`'s page prints it back, and

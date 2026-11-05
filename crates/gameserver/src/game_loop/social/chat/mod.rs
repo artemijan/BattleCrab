@@ -308,6 +308,14 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                 super::super::commerce::sell_buffs::send_sell_menu(world, client_id, sender_oid);
                 return;
             }
+            // `handlers/chat/commands/voiced/Wedding`, registered with
+            // `AllowWedding`.
+            "engage" | "divorce" | "gotolove" if world.cfg.wedding.enabled => {
+                super::super::character::wedding::handle_voiced(
+                    world, client_id, sender_oid, command,
+                );
+                return;
+            }
             "banchat" | "chatban" | "unbanchat" | "chatunban"
                 if world.cfg.custom_npc.chat_admin =>
             {

@@ -962,6 +962,14 @@ pub enum ScheduledTask {
         object_id: i32,
         token: u64,
     },
+    /// `.gotolove`'s `EscapeFinalizer`, `WeddingTeleportDuration` seconds on:
+    /// to where the partner stood. Fires only for the command that armed it
+    /// (`token`).
+    WeddingTeleport {
+        object_id: i32,
+        token: u64,
+        to: (i32, i32, i32),
+    },
 }
 
 struct Entry {

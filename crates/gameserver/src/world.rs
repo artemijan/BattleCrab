@@ -718,6 +718,11 @@ pub struct World {
     /// collection, body-part mask → display ids; see
     /// `game_loop::character::transmog`.
     pub transmogs: HashMap<i32, BTreeMap<i64, BTreeSet<i32>>>,
+    /// `CoupleManager._couples` (empty unless `AllowWedding`); see
+    /// `game_loop::character::wedding`.
+    pub couples: Vec<crate::model::wedding::Couple>,
+    /// The online players' `Player` wedding fields.
+    pub wedding: HashMap<i32, crate::model::wedding::WeddingState>,
     /// Java `AutoUseTaskManager.POOLS` — who has something switched on for
     /// auto use. Auto play's pool is `AutoPlaySettings.active`.
     pub auto_use_players: std::collections::HashSet<i32>,
@@ -934,6 +939,8 @@ impl World {
             faction_good_players: HashSet::new(),
             faction_evil_players: HashSet::new(),
             transmogs: HashMap::new(),
+            couples: Vec::new(),
+            wedding: HashMap::new(),
             auto_use_players: std::collections::HashSet::new(),
             auto_play_idle: HashMap::new(),
             rng: std::cell::RefCell::new(rand::make_rng()),

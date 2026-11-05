@@ -1172,6 +1172,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     crate::game_loop::mail::on_enter_world(world, object_id);
     // The faction's map, colors and welcome.
     crate::game_loop::character::faction::on_enter_world(world, object_id);
+    // `EnterWorld`'s wedding checks.
+    crate::game_loop::character::wedding::on_enter_world(world, object_id);
     // The Transmog script's login listener.
     crate::game_loop::character::transmog::on_enter_world(world, object_id, &pending_transmogs);
     // Java `Player.onPlayerEnter` → `ON_PLAYER_LOGIN` listeners.

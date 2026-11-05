@@ -50,6 +50,66 @@ impl TransmogConfig {
     }
 }
 
+pub const WEDDING_CONFIG_FILE: &str = "config/Custom/Wedding.ini";
+
+/// `Custom/Wedding.ini` (Java `WeddingConfig`) — engagement, the Wedding
+/// Manager and the voiced `.engage`/`.divorce`/`.gotolove` (off here).
+#[derive(Debug, Clone)]
+pub struct WeddingConfig {
+    /// `AllowWedding`.
+    pub enabled: bool,
+    /// `WeddingPrice` — adena, from each partner.
+    pub price: i64,
+    /// `WeddingPunishInfidelity`.
+    pub punish_infidelity: bool,
+    /// `WeddingTeleport` — `.gotolove`.
+    pub teleport: bool,
+    /// `WeddingTeleportPrice` — adena.
+    pub teleport_price: i64,
+    /// `WeddingTeleportDuration` — seconds.
+    pub teleport_duration: i32,
+    /// `WeddingAllowSameSex`.
+    pub same_sex: bool,
+    /// `WeddingFormalWear`.
+    pub formal_wear: bool,
+    /// `WeddingDivorceCosts` — percent of the divorcer's adena.
+    pub divorce_costs: i64,
+}
+
+impl Default for WeddingConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            price: 250_000_000,
+            punish_infidelity: true,
+            teleport: true,
+            teleport_price: 50_000,
+            teleport_duration: 60,
+            same_sex: false,
+            formal_wear: true,
+            divorce_costs: 20,
+        }
+    }
+}
+
+impl WeddingConfig {
+    pub fn load_from(root: &str) -> Self {
+        let p = PropertiesParser::load_rel(root, WEDDING_CONFIG_FILE);
+        let d = Self::default();
+        Self {
+            enabled: p.get_bool("AllowWedding", d.enabled),
+            price: p.get_int("WeddingPrice", d.price as i32) as i64,
+            punish_infidelity: p.get_bool("WeddingPunishInfidelity", d.punish_infidelity),
+            teleport: p.get_bool("WeddingTeleport", d.teleport),
+            teleport_price: p.get_int("WeddingTeleportPrice", d.teleport_price as i32) as i64,
+            teleport_duration: p.get_int("WeddingTeleportDuration", d.teleport_duration),
+            same_sex: p.get_bool("WeddingAllowSameSex", d.same_sex),
+            formal_wear: p.get_bool("WeddingFormalWear", d.formal_wear),
+            divorce_costs: p.get_int("WeddingDivorceCosts", d.divorce_costs as i32) as i64,
+        }
+    }
+}
+
 /// `Custom/StartingLocation.ini` and `Custom/StartingTitle.ini` — where a new
 /// character is created and the title it starts with (both off here).
 #[derive(Debug, Clone)]

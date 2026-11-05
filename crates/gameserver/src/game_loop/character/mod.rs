@@ -38,3 +38,4 @@ pub(crate) mod training_camp;
 pub(crate) mod transmog;
 pub(crate) mod vip;
 pub(crate) mod vitality;
+pub(crate) mod wedding;

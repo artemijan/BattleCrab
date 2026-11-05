@@ -640,3 +640,278 @@ fn hair_all_strips_the_hair_and_pages_overlap() {
     assert!(page2.contains(&link(ids[16], 2)));
     assert!(page2.contains("R_HAND!2\">Next</a>"));
 }
+
+// --- Wedding --------------------------------------------------------------
+
+const ANDROMEDA: i32 = 50007;
+const FORMAL_WEAR: i32 = 6408;
+
+fn say(world: &mut World, client_id: u32, text: &str) {
+    game_loop::social::chat::handle_say2(world, client_id, &say2_body(text, 0, None));
+}
+
+/// ME (male) and ENEMY (female) side by side, wedding on, ME on ENEMY's
+/// friends list.
+fn sweethearts(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
+    world.cfg.wedding.enabled = true;
+    let rx = ingame_player(world, 2, ENEMY, GIRAN.0 + 100, GIRAN.1, GIRAN.2);
+    world
+        .objects
+        .get_component_mut::<Player>(&ME)
+        .unwrap()
+        .is_female = false;
+    world
+        .objects
+        .get_component_mut::<Player>(&ENEMY)
+        .unwrap()
+        .is_female = true;
+    rx
+}
+
+fn befriend(world: &mut World) {
+    world.objects.add_components(
+        &ENEMY,
+        crate::model::components::social::Friends(vec![crate::db::FriendInfo {
+            char_id: ME,
+            name: "me".into(),
+            level: 1,
+            class_id: 0,
+        }]),
+    );
+}
+
+/// ME targets ENEMY and asks; ENEMY answers the dialog.
+fn engage(world: &mut World, answer: i32) {
+    game_loop::combat::target::set_target(world, 1, ME, Some(ENEMY));
+    say(world, 1, ".engage");
+    on_packet(
+        world,
+        2,
+        [
+            vec![cop::DLG_ANSWER],
+            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, answer, 0),
+        ]
+        .concat(),
+    );
+}
+
+/// `.engage` needs a target on whose friends list the asker is; the
+/// accepted dialog makes the couple, a refused one does not, and asking
+/// again while engaged is punished.
+#[test]
+fn engage_asks_a_friend_and_makes_a_couple() {
+    let (mut world, mut rx, mut db_rx) = setup_db();
+    let mut her_rx = sweethearts(&mut world);
+    drain(&mut rx);
+    game_loop::combat::target::set_target(&mut world, 1, ME, Some(ENEMY));
+    say(&mut world, 1, ".engage");
+    assert!(
+        texts(&drain(&mut rx))
+            .iter()
+            .any(|t| t.starts_with("The player you want to ask is not on your friends list"))
+    );
+    assert!(
+        drain(&mut her_rx)
+            .iter()
+            .all(|p| p[0] != server_packets::opcodes::CONFIRM_DLG)
+    );
+
+    befriend(&mut world);
+    engage(&mut world, 0);
+    assert!(
+        drain(&mut her_rx)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::CONFIRM_DLG)
+    );
+    assert!(texts(&drain(&mut rx)).contains(&"Request to Engage has been >DENIED<!".to_string()));
+    assert!(world.couples.is_empty());
+
+    drain_db(&mut db_rx);
+    engage(&mut world, 1);
+    assert!(texts(&drain(&mut rx)).contains(&"Request to Engage has been >ACCEPTED<".to_string()));
+    assert_eq!(world.couples.len(), 1);
+    let couple = world.couples[0].clone();
+    assert_eq!(
+        (couple.player1_id, couple.player2_id, couple.married),
+        (ME, ENEMY, false)
+    );
+    let (me, her) = (
+        game_loop::character::wedding::state(&world, ME),
+        game_loop::character::wedding::state(&world, ENEMY),
+    );
+    assert_eq!((me.partner_id, me.couple_id), (ENEMY, couple.id));
+    assert_eq!((her.partner_id, her.couple_id), (ME, couple.id));
+    assert!(
+        drain_db(&mut db_rx)
+            .iter()
+            .any(|c| matches!(c, db::DbCommand::InsertCouple { couple: c } if *c == couple))
+    );
+
+    say(&mut world, 1, ".engage");
+    assert!(texts(&drain(&mut rx)).contains(&"You are already engaged.".to_string()));
+    assert!(
+        game_loop::skills::abnormal::has_buff(&world, ME, 4361),
+        "the fighter's debuff"
+    );
+}
+
+/// Andromeda wants both in formal wear and the fee from both; the asked
+/// partner's first click only re-asks; the second marries them.
+#[test]
+fn andromeda_marries_an_engaged_couple() {
+    let (mut world, mut rx, mut db_rx) = setup_db();
+    let mut her_rx = sweethearts(&mut world);
+    befriend(&mut world);
+    engage(&mut world, 1);
+    world.cfg.wedding.price = 1000;
+    let andromeda =
+        game_loop::npc::spawn_npc_at(&mut world, ANDROMEDA, GIRAN.0 + 50, GIRAN.1, GIRAN.2, 0)
+            .expect("Andromeda's template ships in stats/npcs/custom");
+    for oid in [ME, ENEMY] {
+        world.objects.add_components(
+            &oid,
+            crate::model::components::player::LastFolkNpc(andromeda),
+        );
+    }
+    let event = |world: &mut World, client_id: u32, event: &str| {
+        handle_request_bypass_to_server(
+            world,
+            client_id,
+            &bypass_body(&format!("Script Wedding {event}")),
+        );
+    };
+    let pages = |rx: &mut UnboundedReceiver<bytes::Bytes>| -> String {
+        drain(rx)
+            .iter()
+            .filter_map(|p| decode_npc_html(p))
+            .collect()
+    };
+    drain(&mut rx);
+    drain(&mut her_rx);
+
+    event(&mut world, 1, "ask");
+    assert!(pages(&mut rx).contains("not wearing formal wear"));
+    assert!(pages(&mut her_rx).contains("not wearing formal wear"));
+
+    grant_and_equip(&mut world, ME, 1, FORMAL_WEAR);
+    grant_and_equip(&mut world, ENEMY, 2, FORMAL_WEAR);
+    drain(&mut rx);
+    drain(&mut her_rx);
+    event(&mut world, 1, "ask");
+    assert!(pages(&mut rx).contains("You requested"));
+    assert!(pages(&mut her_rx).contains("asked to marry you"));
+    event(&mut world, 1, "ask");
+    assert!(pages(&mut rx).contains("wait till your partner"));
+
+    event(&mut world, 2, "accept");
+    assert!(
+        pages(&mut her_rx).contains("asked to marry you"),
+        "asked again"
+    );
+    event(&mut world, 2, "accept");
+    assert!(pages(&mut her_rx).contains("You need 1000 Adena."));
+    for oid in [ME, ENEMY] {
+        inventory::add_inventory_item(&mut world, oid, ADENA_ID, 1500);
+    }
+    drain(&mut rx);
+    drain_db(&mut db_rx);
+    event(&mut world, 2, "accept");
+    let mine = drain(&mut rx);
+    assert!(texts(&mine).contains(&"Congratulations you are married!".to_string()));
+    assert!(pages(&mut her_rx).contains("Congratulations you are married"));
+    let announced = mine
+        .iter()
+        .filter(|p| p[0] == server_packets::opcodes::SAY2)
+        .any(|p| {
+            let mut r = commons::network::PacketReader::new(&p[1..]);
+            r.read_i32();
+            r.read_i32();
+            r.read_string();
+            r.read_i32();
+            r.read_string()
+                .is_some_and(|t| t.ends_with("They have been married."))
+        });
+    assert!(announced);
+    for oid in [ME, ENEMY] {
+        assert!(game_loop::character::wedding::state(&world, oid).married);
+        assert_eq!(inventory::count_of(&world, oid, ADENA_ID), 500);
+    }
+    assert!(world.couples[0].married);
+    assert!(
+        drain_db(&mut db_rx)
+            .iter()
+            .any(|c| matches!(c, db::DbCommand::MarryCouple { .. }))
+    );
+}
+
+/// Married, `.gotolove` takes the fee, locks the skills and lands on the
+/// partner when the timer runs out; `.divorce` hands the partner a fifth of
+/// the divorcer's adena and ends the couple.
+#[test]
+fn the_married_go_to_love_and_divorce() {
+    let (mut world, mut rx, mut db_rx) = setup_db();
+    let _her_rx = sweethearts(&mut world);
+    befriend(&mut world);
+    engage(&mut world, 1);
+    let couple_id = world.couples[0].id;
+    for oid in [ME, ENEMY] {
+        game_loop::character::wedding::state_mut(&mut world, oid).married = true;
+    }
+    drain(&mut rx);
+    say(&mut world, 1, ".gotolove");
+    assert!(has_system_message(
+        &drain(&mut rx),
+        server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA
+    ));
+    assert!(
+        !world
+            .objects
+            .has_component::<crate::model::components::combat::SkillsDisabled>(&ME)
+    );
+
+    inventory::add_inventory_item(&mut world, ME, ADENA_ID, 51_000);
+    drain(&mut rx);
+    say(&mut world, 1, ".gotolove");
+    assert!(
+        texts(&drain(&mut rx))
+            .contains(&"You will be teleported to your partner in 1 minute.".to_string())
+    );
+    assert_eq!(my_count(&world, ADENA_ID), 1000);
+    assert!(
+        world
+            .objects
+            .has_component::<crate::model::components::combat::SkillsDisabled>(&ME)
+    );
+    let token = game_loop::character::wedding::state(&world, ME).teleport_token;
+    let to = (GIRAN.0 + 100, GIRAN.1, GIRAN.2);
+    game_loop::character::wedding::on_teleport(&mut world, ME, token, to);
+    let pos = *world
+        .objects
+        .get_component::<crate::model::components::space::Position>(&ME)
+        .unwrap();
+    assert_eq!((pos.x, pos.y), (to.0, to.1));
+    assert!(
+        !world
+            .objects
+            .has_component::<crate::model::components::combat::SkillsDisabled>(&ME)
+    );
+
+    drain(&mut rx);
+    drain_db(&mut db_rx);
+    say(&mut world, 1, ".divorce");
+    assert!(texts(&drain(&mut rx)).contains(&"You are now divorced.".to_string()));
+    assert_eq!(my_count(&world, ADENA_ID), 800);
+    assert_eq!(inventory::count_of(&world, ENEMY, ADENA_ID), 200);
+    assert!(world.couples.is_empty());
+    for oid in [ME, ENEMY] {
+        assert_eq!(
+            game_loop::character::wedding::state(&world, oid).partner_id,
+            0
+        );
+    }
+    assert!(
+        drain_db(&mut db_rx)
+            .iter()
+            .any(|c| matches!(c, db::DbCommand::DeleteCouple { id } if *id == couple_id))
+    );
+}

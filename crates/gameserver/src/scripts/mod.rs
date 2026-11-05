@@ -134,6 +134,7 @@ pub(crate) mod underground_labyrinth;
 pub mod valakas_temple;
 pub mod vulcan;
 pub mod water_temple;
+mod wedding;
 pub mod wyvern_manager;
 pub(crate) mod yand;
 mod zaken;
@@ -160,6 +161,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(delevel_manager::DelevelManager),
         Arc::new(faction_system::FactionSystem),
         Arc::new(transmog::Transmog),
+        Arc::new(wedding::Wedding),
         Arc::new(attribute_master::AttributeMaster),
         Arc::new(npc_location_info::NpcLocationInfo),
         // Essence E12.3 — the LongTimeEvent scripts' NPCs.

@@ -153,3 +153,23 @@ pub(crate) async fn load_all_block_lists(
     }
     out.into_iter().collect()
 }
+
+/// `CoupleManager.load`: every `mods_wedding` row by id. `married` is read
+/// as `Boolean.parseBoolean` reads it.
+pub(crate) async fn load_couples(db: &DatabaseConnection) -> Vec<crate::model::wedding::Couple> {
+    entity::mods_wedding::Entity::find()
+        .order_by_asc(entity::mods_wedding::Column::Id)
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| crate::model::wedding::Couple {
+            id: r.id,
+            player1_id: r.player1_id,
+            player2_id: r.player2_id,
+            married: r.married.is_some_and(|m| m.eq_ignore_ascii_case("true")),
+            affianced_date: r.affiance_date.unwrap_or(0),
+            wedding_date: r.wedding_date.unwrap_or(0),
+        })
+        .collect()
+}

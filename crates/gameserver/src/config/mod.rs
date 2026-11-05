@@ -56,7 +56,7 @@ pub use chat_filter::ChatFilterConfig;
 pub use community_board::CommunityBoardConfig;
 pub use custom_misc::{
     AllowedRacesConfig, BankingConfig, BossAnnouncementsConfig, ClientUiFeaturesConfig,
-    CustomMailConfig, CustomMiscConfig, StartingConfig, TransmogConfig,
+    CustomMailConfig, CustomMiscConfig, StartingConfig, TransmogConfig, WeddingConfig,
 };
 pub use custom_pvp::{
     CustomNpcConfig, FactionSystemConfig, PvpRewardConfig, PvpTitleColorConfig, RandomSpawnsConfig,
@@ -136,6 +136,8 @@ pub struct CombatConfig {
     pub starting: StartingConfig,
     /// `Custom/Transmog.ini`.
     pub transmog: TransmogConfig,
+    /// `Custom/Wedding.ini`.
+    pub wedding: WeddingConfig,
     /// `Custom/BossAnnouncements.ini` — the server-wide boss spawn lines.
     pub boss_announcements: BossAnnouncementsConfig,
     /// `Custom/OnlineInfo.ini` + `PrivateStoreRange.ini` + `WalkerBotProtection.ini`.
@@ -221,6 +223,7 @@ pub struct Config {
     pub faction: FactionSystemConfig,
     pub starting: StartingConfig,
     pub transmog: TransmogConfig,
+    pub wedding: WeddingConfig,
     pub boss_announcements: BossAnnouncementsConfig,
     pub custom_misc: CustomMiscConfig,
     pub allowed_races: AllowedRacesConfig,
@@ -327,6 +330,7 @@ impl Config {
         let faction = FactionSystemConfig::load_from(root);
         let starting = StartingConfig::load_from(root);
         let transmog = TransmogConfig::load_from(root);
+        let wedding = WeddingConfig::load_from(root);
         let boss_announcements = BossAnnouncementsConfig::load_from(root);
         let custom_misc = CustomMiscConfig::load_from(root);
         let allowed_races = AllowedRacesConfig::load_from(root);
@@ -380,6 +384,7 @@ impl Config {
             faction,
             starting,
             transmog,
+            wedding,
             boss_announcements,
             custom_misc,
             allowed_races,
@@ -445,6 +450,7 @@ impl Config {
             faction: self.faction.clone(),
             starting: self.starting.clone(),
             transmog: self.transmog.clone(),
+            wedding: self.wedding.clone(),
             boss_announcements: self.boss_announcements.clone(),
             custom_misc: self.custom_misc.clone(),
             allowed_races: self.allowed_races.clone(),

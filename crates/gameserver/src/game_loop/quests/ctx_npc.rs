@@ -718,6 +718,11 @@ impl<'w> QuestCtx<'w> {
         load_quest_html(self.world, self.player, &self.script, filename).unwrap_or_default()
     }
 
+    /// `getHtm(viewer, filename)` for another player than the talker.
+    pub fn get_htm_for(&self, viewer: i32, filename: &str) -> String {
+        load_quest_html(self.world, viewer, &self.script, filename).unwrap_or_default()
+    }
+
     /// `ItemData.getInstance().getTemplate(id).getName()` — an item's display
     /// name, empty if the id is unknown.
     pub fn item_name(&self, item_id: i32) -> String {

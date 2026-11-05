@@ -724,6 +724,11 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::CaptchaTimeout { object_id, token } => {
                 crate::game_loop::character::captcha::on_timeout(world, object_id, token)
             }
+            ScheduledTask::WeddingTeleport {
+                object_id,
+                token,
+                to,
+            } => crate::game_loop::character::wedding::on_teleport(world, object_id, token, to),
         }
     }
 }

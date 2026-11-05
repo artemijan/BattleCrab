@@ -102,6 +102,12 @@ impl IdManagerBoot {
     }
 }
 
+/// `WeddingConfig.ALLOW_WEDDING` as `GameClient.deleteCharByObjId` reads
+/// it: set by the game thread once its config is in place, since the
+/// character deletes run here (some inside a character-list load).
+pub(crate) static DELETE_COUPLES_WITH_CHARACTER: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
 /// How many object ids each `IdBlock` reservation hands the game thread.
 pub const ID_BLOCK_SIZE: i64 = 5000;
 

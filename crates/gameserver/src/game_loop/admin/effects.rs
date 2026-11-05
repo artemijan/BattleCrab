@@ -416,7 +416,7 @@ pub(super) fn admin_bighead(world: &mut World, client_id: u32, object_id: i32, o
 }
 
 /// Pin/unpin one GM abnormal visual (the `//ave_abnormal` storage).
-fn set_admin_visual(world: &mut World, target: i32, ave: i16, on: bool) {
+pub(crate) fn set_admin_visual(world: &mut World, target: i32, ave: i16, on: bool) {
     use crate::model::components::player::AdminVisuals;
     match world.objects.get_component_mut::<AdminVisuals>(&target) {
         Some(v) => {

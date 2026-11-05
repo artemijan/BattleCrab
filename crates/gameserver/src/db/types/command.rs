@@ -982,6 +982,19 @@ pub enum DbCommand {
         owner: String,
         item_ids: Vec<i32>,
     },
+    /// `new Couple(player1, player2)`: the `mods_wedding` insert.
+    InsertCouple {
+        couple: crate::model::wedding::Couple,
+    },
+    /// `Couple.marry`.
+    MarryCouple {
+        id: i32,
+        wedding_date: i64,
+    },
+    /// `Couple.divorce`.
+    DeleteCouple {
+        id: i32,
+    },
     /// Java `Item.removeFromDb`: the `items` row and the item's attribute
     /// rows.
     DeleteItemRow {

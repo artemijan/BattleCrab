@@ -41,6 +41,7 @@ pub mod siege;
 pub mod skill;
 pub mod static_object;
 pub mod stats;
+pub mod wedding;
 pub mod world_exchange;
 
 use crate::data::GameData;

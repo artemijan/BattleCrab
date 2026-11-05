@@ -3848,6 +3848,16 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        equipable item is not tradeable, sellable or droppable.
      - Not ported, for the coverage audit: appearance stones
        (`ItemVariables.VISUAL_ID`) and the other item variables.
+   - f4. Done (E12.4f4, 2026-11-05): `Wedding`. Quirks are in
+     `scripts/wedding.rs` and `game_loop/character/wedding.rs`.
+     - `Custom/Wedding.ini`; `CoupleManager` over `mods_wedding` (loaded at
+       boot, kept with `AllowWedding`); the `Player` wedding fields and the
+       `EnterWorld` couple lookup.
+     - The voiced `.engage` (with the `USER_ENGAGE` confirm dialog and the
+       infidelity punishment), `.divorce` and `.gotolove` (its checks, the
+       escape animation and the delayed teleport).
+     - Andromeda (50007), the Wedding Manager. A deleted character's couple
+       rows go with it while `AllowWedding` is on.
 
 ### Cross-cutting
 - **Salvation merges (D3).** After each merge, re-check that removed systems

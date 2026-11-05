@@ -147,6 +147,9 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         } => {
             crate::game_loop::moderation::punishment::on_loaded(world, next_id, punishments);
         }
+        DbEvent::CouplesLoaded { couples } => {
+            crate::game_loop::character::wedding::on_loaded(world, couples);
+        }
         DbEvent::BotReportsLoaded { rows } => {
             let last_reset = crate::game_loop::moderation::bot_report::last_reset_millis(
                 &world.cfg.bot_report,

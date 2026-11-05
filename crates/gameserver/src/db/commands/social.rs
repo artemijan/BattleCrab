@@ -354,3 +354,47 @@ pub(super) async fn store_petition_feedback(
         .await,
     );
 }
+
+/// `new Couple(player1, player2)`'s insert: not married, both dates now.
+/// MySQL's `setBoolean` writes the flag as `"0"`/`"1"`.
+pub(super) async fn insert_couple(db: &DatabaseConnection, couple: crate::model::wedding::Couple) {
+    warn_err(
+        entity::mods_wedding::Entity::insert(entity::mods_wedding::ActiveModel {
+            id: Set(couple.id),
+            player1_id: Set(couple.player1_id),
+            player2_id: Set(couple.player2_id),
+            married: Set(Some(if couple.married { "1" } else { "0" }.to_string())),
+            affiance_date: Set(Some(couple.affianced_date)),
+            wedding_date: Set(Some(couple.wedding_date)),
+        })
+        .exec_without_returning(db)
+        .await,
+    );
+}
+
+/// `Couple.marry`: `married = true` (stored `"1"`) and the wedding date.
+pub(super) async fn marry_couple(db: &DatabaseConnection, id: i32, wedding_date: i64) {
+    warn_err(
+        entity::mods_wedding::Entity::update_many()
+            .col_expr(
+                entity::mods_wedding::Column::Married,
+                models::sea_orm::sea_query::Expr::value("1"),
+            )
+            .col_expr(
+                entity::mods_wedding::Column::WeddingDate,
+                models::sea_orm::sea_query::Expr::value(wedding_date),
+            )
+            .filter(entity::mods_wedding::Column::Id.eq(id))
+            .exec(db)
+            .await,
+    );
+}
+
+/// `Couple.divorce`: the row deleted.
+pub(super) async fn delete_couple(db: &DatabaseConnection, id: i32) {
+    warn_err(
+        entity::mods_wedding::Entity::delete_by_id(id)
+            .exec(db)
+            .await,
+    );
+}
