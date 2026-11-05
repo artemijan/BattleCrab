@@ -3748,6 +3748,17 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
      - `next_monday` moved to `time::next_monday_utc`, shared by both
        ranking managers. `QuestCtx::group_leader_of` gives any player's
        channel or party leader.
+   - e5. Done (E12.4e5, 2026-11-05): `DwellingOfSpirits`. Quirks are in
+     the module's docs.
+     - New `scripts/dwelling_of_spirits.rs`:
+       - Entry from npc 34258's page.
+       - The Seal Stone's 30-minute start with the Ruips and spirits.
+       - The 41% door rolls, each bringing its Spirit King and event
+         triggers, one door beyond the kings killed.
+       - The door and return zones, with the dwelling-wide "inside the hall"
+         flag.
+       - Animael after the fourth king, finishing the dwelling and sending
+         a player out.
 6. The custom scripts.
 
 ### Cross-cutting

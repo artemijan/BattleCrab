@@ -51,6 +51,7 @@ mod deton;
 mod dragon_valley;
 pub mod dwarf_change1;
 pub mod dwarf_change2;
+pub mod dwelling_of_spirits;
 pub mod elf_human_change1;
 pub mod elf_human_change2;
 mod energy_of_insolence;
@@ -352,6 +353,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(continued_raid_battle::ContinuedRaidBattle),
         // E12.4e4:
         Arc::new(clan_dungeon::ClanDungeon),
+        // E12.4e5:
+        Arc::new(dwelling_of_spirits::DwellingOfSpirits),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

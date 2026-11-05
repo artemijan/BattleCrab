@@ -2024,3 +2024,103 @@ fn the_clan_dungeon_ranking_ranks_in_hash_order() {
     clan_dungeon::handle_monday_reset(&mut world);
     assert!(world.clan_dungeon.points.is_empty());
 }
+
+// ── E12.4e5: the Dwelling of Spirits ────────────────────────────────────
+
+const DWELLING: i32 = 214;
+const SEALSTONE: i32 = 34178;
+const ANIMAEL: i32 = 34176;
+const RUIP: i32 = 22273;
+const SPIRIT_KINGS: [i32; 4] = [29108, 29105, 29106, 29107];
+
+/// `ME` in a dwelling whose Seal Stone has been talked to.
+fn started_dwelling(world: &mut World) -> i32 {
+    let inst = instance_of_template(world, DWELLING);
+    let stone = the_one(world, SEALSTONE);
+    quests::dispatch::notify_first_talk(world, 1, ME, stone, SEALSTONE);
+    inst
+}
+
+/// The Seal Stone's first talk sets 30 minutes, takes the stone away and
+/// brings the Ruips.
+#[test]
+fn the_seal_stone_starts_the_dwelling() {
+    let (mut world, _rx) = setup();
+    let inst = instance_of_template(&mut world, DWELLING);
+    assert!(alive_with_id(&world, RUIP).is_empty());
+    let stone = the_one(&world, SEALSTONE);
+    quests::dispatch::notify_first_talk(&mut world, 1, ME, stone, SEALSTONE);
+    assert!(alive_with_id(&world, SEALSTONE).is_empty());
+    assert!(!alive_with_id(&world, RUIP).is_empty());
+    assert_eq!(world.instances.get_var(inst, "Running"), 1);
+    let left = crate::game_loop::space::instances::remaining_ms(&world, inst);
+    assert!(left > 29 * 60_000 && left <= 30 * 60_000);
+}
+
+/// Kills open one door at a time; from the central hall its zone takes a
+/// player to the king, and the king's death opens the way back.
+#[test]
+fn a_ruip_kill_opens_a_door_to_its_king() {
+    let (mut world, _rx) = setup();
+    let inst = started_dwelling(&mut world);
+    for ruip in alive_with_id(&world, RUIP) {
+        kill(&mut world, ruip);
+        if world.instances.status(inst) > 0 {
+            break;
+        }
+    }
+    assert_eq!(world.instances.status(inst), 1);
+    let door = (0..4)
+        .find(|d| world.instances.get_var(inst, &format!("portal{d}Opened")) == 1)
+        .unwrap();
+    let zones = [
+        (202202, 202206),
+        (202201, 202205),
+        (202203, 202207),
+        (202204, 202208),
+    ];
+    let to_king = [
+        (222081, 190538),
+        (202374, 168153),
+        (222149, 168087),
+        (212884, 178847),
+    ];
+    let king = alive_with_id(&world, SPIRIT_KINGS[door])[0];
+    // Only one door beyond the kings killed.
+    for ruip in alive_with_id(&world, RUIP) {
+        kill(&mut world, ruip);
+    }
+    assert_eq!(world.instances.status(inst), 1);
+
+    // Not from outside the hall.
+    quests::dispatch::notify_enter_zone(&mut world, ME, zones[door].0);
+    assert_ne!(xy_of(&world, ME), to_king[door]);
+    quests::dispatch::notify_enter_zone(&mut world, ME, 21400000);
+    quests::dispatch::notify_enter_zone(&mut world, ME, zones[door].0);
+    assert_eq!(xy_of(&world, ME), to_king[door]);
+
+    kill(&mut world, king);
+    assert_eq!(world.instances.get_var(inst, "totalBossDefeatCount"), 1);
+    quests::dispatch::notify_enter_zone(&mut world, ME, zones[door].1);
+    assert_eq!(xy_of(&world, ME).1, -77262);
+}
+
+/// The fourth king's death brings Animael and clears the dwelling.
+#[test]
+fn the_fourth_king_brings_animael() {
+    let (mut world, _rx) = setup();
+    let inst = started_dwelling(&mut world);
+    for d in 0..3 {
+        world
+            .instances
+            .set_var(inst, &format!("bossOfPortal_{d}_defeat_count"), 1);
+    }
+    let wind = crate::game_loop::space::instances::spawn_npc(
+        &mut world, inst, 29107, 212862, 179828, -15489, 0,
+    )
+    .unwrap();
+    kill(&mut world, wind);
+    assert_eq!(world.instances.get_var(inst, "totalBossDefeatCount"), 4);
+    assert_eq!(alive_with_id(&world, ANIMAEL).len(), 1);
+    assert!(alive_with_id(&world, RUIP).is_empty());
+}
