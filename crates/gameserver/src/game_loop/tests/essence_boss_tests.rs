@@ -1286,3 +1286,126 @@ fn vulcans_first_hit_summons_the_souls() {
     assert_eq!(surveil, None);
     assert!(world.vulcan.first_soul && !world.vulcan.second_soul);
 }
+
+// ── E12.4d7: Kuka, the Seven Signs raid bosses and Glakias ──────────────
+
+const KUKA: i32 = 25926;
+const JISRA: i32 = 25925;
+const KHAMIN: i32 = 34173;
+
+/// Booted at 01:30: Kuka comes at 02:50, and the despawn beat set off at
+/// 02:00 takes him at 04:00, an hour and ten minutes later.
+#[test]
+fn kuka_comes_at_ten_to_and_leaves_on_the_boot_beat() {
+    let (mut world, _rx) = setup();
+    world.forced_now_millis = Some(SUNDAY + HOUR + 30 * MINUTE);
+    quests::dispatch::notify_load(&mut world);
+    advance_ticks(&mut world, 48_001);
+    let kuka = the_one(&world, KUKA);
+    assert_eq!(xy_of(&world, kuka), (-58974, 135294));
+    advance_ticks(&mut world, 41_000);
+    the_one(&world, KUKA);
+    advance_ticks(&mut world, 1_000);
+    assert!(world.npcs_with_id(KUKA).is_empty());
+}
+
+/// Kuka's death: the proof for the killer, Jisra set on them, and Kuka due
+/// back at the next even :50. Jisra's body goes at once.
+#[test]
+fn killing_kuka_brings_jisra() {
+    let (mut world, _rx) = setup();
+    world.forced_now_millis = Some(SUNDAY + 2 * HOUR + 49 * MINUTE);
+    quests::dispatch::notify_load(&mut world);
+    advance_ticks(&mut world, 601);
+    let kuka = the_one(&world, KUKA);
+    kill(&mut world, kuka);
+    assert!(
+        world
+            .objects
+            .get_component::<crate::model::components::skills::Buffs>(&ME)
+            .is_some_and(|b| b.0.iter().any(|e| e.skill_id == 48185))
+    );
+    let jisra = the_one(&world, JISRA);
+    assert_eq!(xy_of(&world, jisra), (-60496, 137347));
+    assert!(world.script_timers.has_shared("RESPAWN_KUKA"));
+    kill(&mut world, jisra);
+    assert!(world.npcs_with_id(JISRA).is_empty());
+}
+
+/// Khamin opens the pathway while Kuka is up, and refuses it outside the
+/// window with nobody up and no proof.
+#[test]
+fn khamin_opens_the_pathway_only_in_its_window() {
+    let (mut world, mut rx) = setup();
+    world.forced_now_millis = Some(SUNDAY + HOUR + 10 * MINUTE);
+    set_position(&mut world, ME, (-48564, 140535, -2912));
+    let khamin =
+        game_loop::npc::spawn_npc_at(&mut world, KHAMIN, -48564, 140585, -2912, 0).unwrap();
+    drain(&mut rx);
+    script_bypass(&mut world, khamin, "Script Kuka teleport");
+    assert!(html_of(&drain(&mut rx)).contains("Nobody can go through the secret pathway now."));
+    assert_eq!(my_xy(&world), (-48564, 140535));
+
+    let kuka = game_loop::npc::spawn_npc_at(&mut world, KUKA, -58974, 135294, -2392, 0).unwrap();
+    world.kuka.kuka = Some(kuka);
+    script_bypass(&mut world, khamin, "Script Kuka teleport");
+    assert_eq!(my_xy(&world), (-57406, 136429));
+}
+
+const ANAKIM: i32 = 25286;
+const LILITH: i32 = 25283;
+
+/// Anakim's spirit lets a lone player in while Anakim is up; Lilith's spirit
+/// does not run Anakim's event.
+#[test]
+fn the_anakim_spirit_lets_a_player_in_while_she_is_up() {
+    let (mut world, _rx) = setup();
+    let spirit = game_loop::npc::spawn_npc_at(&mut world, 31089, 125700, 116900, -3888, 0).unwrap();
+    script_bypass(&mut world, spirit, "Script SevenSignsRBs ANAKIM_ENTER");
+    assert_eq!(my_xy(&world), (125700, 116850), "Anakim is not up");
+
+    game_loop::npc::spawn_npc_at(&mut world, ANAKIM, -6675, 18505, -5488, 0).unwrap();
+    let wrong = game_loop::npc::spawn_npc_at(&mut world, 31087, 125700, 116800, -3888, 0).unwrap();
+    script_bypass(&mut world, wrong, "Script SevenSignsRBs ANAKIM_ENTER");
+    assert_eq!(my_xy(&world), (125700, 116850), "not this spirit's page");
+
+    script_bypass(&mut world, spirit, "Script SevenSignsRBs ANAKIM_ENTER");
+    assert_eq!(my_xy(&world), (-7283, 19086));
+}
+
+/// Anakim's death: an exit spirit at her body for ten minutes and, a second
+/// later, Lilith invulnerable for five.
+#[test]
+fn anakims_death_shields_lilith() {
+    let (mut world, _rx) = setup();
+    let anakim = game_loop::npc::spawn_npc_at(&mut world, ANAKIM, -6675, 18505, -5488, 0).unwrap();
+    let lilith = game_loop::npc::spawn_npc_at(&mut world, LILITH, 185059, -9610, -5488, 0).unwrap();
+    kill(&mut world, anakim);
+    assert_eq!(xy_of(&world, the_one(&world, 31088)), (-6664, 18501));
+    advance_ticks(&mut world, 11);
+    assert!(invul(&world, lilith));
+    advance_ticks(&mut world, 3000);
+    assert!(!invul(&world, lilith));
+}
+
+/// Slicing's Glakias in combat: the "below 45" table from the first hit (the
+/// fraction is never above 45), slot 0 is Ice Storm Lv. 2.
+#[test]
+fn glakias_casts_from_the_low_table_at_full_hp() {
+    let (mut world, _rx) = setup();
+    let glakias =
+        game_loop::npc::spawn_npc_at(&mut world, 29138, 125700, 116900, -3888, 0).unwrap();
+    let tick = world.tick;
+    world
+        .objects
+        .get_component_mut::<crate::model::components::combat::AttackState>(&glakias)
+        .unwrap()
+        .stance_until_tick = tick + 150;
+    world.forced_rolls.borrow_mut().extend([0, 0]);
+    quests::notify_attack(&mut world, ME, glakias, 29138, None, false);
+    let casting = world
+        .objects
+        .get_component::<crate::model::components::combat::Casting>(&glakias)
+        .map(|c| (c.0.skill_id, c.0.skill_level));
+    assert_eq!(casting, Some((48381, 2)));
+}

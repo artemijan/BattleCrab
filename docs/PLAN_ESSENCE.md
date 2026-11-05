@@ -3646,6 +3646,30 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
          lava have no effects in the datapack.
      - `npc::cast::check_use_conditions` is now crate-visible (its test
        hook is gone). New `sm_ids::NOT_ENOUGH_ADENA_2` (4157).
+   - d7. Done (E12.4d7, 2026-11-05): `Kuka`, `SevenSignsRBs` and Glakias.
+     With this, every `ai/bosses` script is ported. Quirks are in each
+     module's docs.
+     - New `scripts/kuka.rs`:
+       - Kuka comes at :50 of even hours and returns on that pattern after a
+         kill.
+       - Khamin's pathway is open from :30 to :50 of even hours, while Kuka
+         stands, or with Proof of Courage.
+       - The camp sends everyone else out.
+       - Kuka's death gives the killer the proof and brings Jisra onto
+         them.
+       - Java quirk kept: the despawn tasks repeat every two hours from the
+         first hourly match after boot, so their phase depends on the boot
+         time.
+     - New `scripts/seven_signs_rbs.rs`:
+       - The Gatekeeper Spirits take a party, command channel, GM or lone
+         player into Anakim's or Lilith's sanctum while the boss is up, with
+         the 300-player cap and the 1000 range.
+       - A death leaves the exit spirit and shields the other boss for five
+         minutes.
+       - The events are checked against the spirit whose page offers them.
+     - New `scripts/glakias.rs`: `GlakiasEasy` and `GlakiasHard` are one
+       `Glakias`. Java quirk kept: the HP fraction is compared with 45, so
+       the low-HP table runs from the first hit.
 5. The instances.
 6. The custom scripts.
 

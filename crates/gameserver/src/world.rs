@@ -646,6 +646,8 @@ pub struct World {
     pub chaotic_bosses: crate::scripts::chaotic_bosses::ChaoticBossesState,
     /// `ai/bosses/Vulcan/Vulcan`'s static soul flags.
     pub vulcan: crate::scripts::vulcan::VulcanState,
+    /// `ai/bosses/Kuka`'s spawns.
+    pub kuka: crate::scripts::kuka::KukaState,
     /// The `HolidayOutOfSchedule` script's state.
     pub holiday: crate::game_loop::events::holiday::Holiday,
     /// `LuckyGameData._serverPlay`: readings played since boot.
@@ -889,6 +891,7 @@ impl World {
             scarlet_van_halisha: Default::default(),
             chaotic_bosses: Default::default(),
             vulcan: Default::default(),
+            kuka: Default::default(),
             holiday: Default::default(),
             lucky_game_plays: 0,
             golden_wheel: Default::default(),

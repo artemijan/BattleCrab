@@ -60,6 +60,7 @@ mod frost_lord_castle_zone;
 mod game_assistant;
 pub(crate) mod garden_of_authority;
 pub(crate) mod giran_zone_effect;
+pub mod glakias;
 pub(crate) mod guards;
 mod hellbound_npcs;
 mod hellbound_raids;
@@ -68,6 +69,7 @@ pub mod kelbim_fortress_manager;
 pub mod kelbim_fortress_npc_action;
 pub mod kelbim_raid;
 mod kerr;
+pub mod kuka;
 pub(crate) mod lands_of_shadow;
 pub mod last_imperial_tomb;
 pub mod long_time_events;
@@ -103,6 +105,7 @@ mod residence_of_king_procella;
 mod residence_of_queen_nebula;
 pub mod scarlet_van_halisha;
 pub(crate) mod seven_signs_dungeons;
+pub mod seven_signs_rbs;
 pub mod shared_zone;
 pub(crate) mod sin_eater;
 pub mod squash_events;
@@ -326,6 +329,11 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(vulcan::VulcanLair),
         Arc::new(vulcan::Vulcan),
         Arc::new(vulcan::FireSpirit),
+        // E12.4d7: Kuka, the Seven Signs raid bosses and Glakias.
+        Arc::new(kuka::Kuka),
+        Arc::new(seven_signs_rbs::SevenSignsRBs),
+        Arc::new(glakias::Glakias::easy()),
+        Arc::new(glakias::Glakias::hard()),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(
