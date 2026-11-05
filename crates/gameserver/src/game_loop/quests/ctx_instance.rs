@@ -48,6 +48,15 @@ impl QuestCtx<'_> {
         instances::enter_instance(self.world, self.player, template_id)
     }
 
+    /// `InstanceScript.enterInstance(member, npc, templateId)` for any
+    /// player, the script's own or another group member.
+    pub fn enter_instance_of(&mut self, member: i32, template_id: i32) -> Option<i32> {
+        if self.simulated {
+            return None;
+        }
+        instances::enter_instance(self.world, member, template_id)
+    }
+
     /// `Instance.getStatus`.
     pub fn instance_status(&self, instance_id: i32) -> i32 {
         self.world.instances.status(instance_id)

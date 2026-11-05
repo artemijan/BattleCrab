@@ -86,6 +86,13 @@ pub(crate) fn send_message(world: &World, client_id: u32, text: &str) {
     );
 }
 
+/// [`send_message`] to a player by object id; nothing when they are offline.
+pub(crate) fn send_message_to_player(world: &World, player_object_id: i32, text: &str) {
+    if let Some(client) = super::client_for_player(world, player_object_id) {
+        send_message(world, client, text);
+    }
+}
+
 /// Java `Broadcast.toAllOnlinePlayers(text, false)` — a yellow announcement
 /// line to every player in the world.
 pub(crate) fn announce_to_all_online(world: &World, text: &str) {

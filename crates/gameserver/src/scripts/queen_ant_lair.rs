@@ -48,57 +48,41 @@ const NURSE_PARAMS: [&str; 6] = [
     "minion1", "minion2", "minion3", "minion4", "minion5", "minion6",
 ];
 
-fn message(ctx: &QuestCtx, player: i32, text: &str) {
-    if let Some(client) = crate::game_loop::helpers::client_for_player(ctx.world, player) {
-        crate::game_loop::helpers::send_message(ctx.world, client, text);
-    }
-}
-
-/// `isInsideRadius3D(npc, 1000)`.
-fn within_1000(ctx: &QuestCtx, player: i32, npc: i32) -> bool {
-    crate::geo::distance::distance_3d(ctx.world, player, npc).is_some_and(|d| d < 1000.0)
-}
-
-/// `enterInstance(member, npc, TEMPLATE_ID)`.
-fn enter_instance(ctx: &mut QuestCtx, member: i32) {
-    if member == ctx.player {
-        ctx.enter_instance(TEMPLATE_ID);
-    } else {
-        crate::game_loop::space::instances::enter_instance(ctx.world, member, TEMPLATE_ID);
-    }
-}
-
 /// `ENTER`.
 fn enter(ctx: &mut QuestCtx) {
     let (player, npc) = (ctx.player, ctx.npc);
     if let Some(party_members) = ctx.party_members() {
         let members = ctx.command_channel().map_or(party_members, |(_, cc)| cc);
         for member in members {
-            if !within_1000(ctx, member, npc) {
+            if !crate::geo::distance::inside_radius_3d(ctx.world, member, npc, 1000.0) {
                 let name =
                     crate::game_loop::helpers::player_name(ctx.world, member).unwrap_or_default();
-                message(
-                    ctx,
+                crate::game_loop::helpers::send_message_to_player(
+                    ctx.world,
                     player,
                     &format!("Player {name} must go closer to Jio."),
                 );
                 break;
             }
-            enter_instance(ctx, member);
+            ctx.enter_instance_of(member, TEMPLATE_ID);
         }
     } else if crate::game_loop::helpers::is_gm(ctx.world, player) {
-        enter_instance(ctx, player);
-        message(
-            ctx,
+        ctx.enter_instance_of(player, TEMPLATE_ID);
+        crate::game_loop::helpers::send_message_to_player(
+            ctx.world,
             player,
             "SYS: You have entered as GM/Admin to Queen Ant's Lair.",
         );
     } else {
-        if !within_1000(ctx, player, npc) {
-            message(ctx, player, "You must go closer to Jio.");
+        if !crate::geo::distance::inside_radius_3d(ctx.world, player, npc, 1000.0) {
+            crate::game_loop::helpers::send_message_to_player(
+                ctx.world,
+                player,
+                "You must go closer to Jio.",
+            );
             return;
         }
-        enter_instance(ctx, player);
+        ctx.enter_instance_of(player, TEMPLATE_ID);
     }
 }
 

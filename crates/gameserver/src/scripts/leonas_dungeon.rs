@@ -70,12 +70,6 @@ const RUNNING: &str = "Leona_Running";
 /// The `RankingPointTask` fixed-rate task.
 const RANKING_POINTS: &str = "RANKING_POINTS";
 
-fn message(ctx: &QuestCtx, player: i32, text: &str) {
-    if let Some(client) = crate::game_loop::helpers::client_for_player(ctx.world, player) {
-        crate::game_loop::helpers::send_message(ctx.world, client, text);
-    }
-}
-
 fn holds(ctx: &QuestCtx, item_id: i32) -> bool {
     crate::game_loop::character::inventory::count_of(ctx.world, ctx.player, item_id) > 0
 }
@@ -102,28 +96,30 @@ fn enter(ctx: &mut QuestCtx) {
     let (player, npc) = (ctx.player, ctx.npc);
     if let Some(members) = ctx.party_members() {
         for member in members {
-            let near = crate::geo::distance::distance_3d(ctx.world, member, npc)
-                .is_some_and(|d| d < 1000.0);
-            if !near {
+            if !crate::geo::distance::inside_radius_3d(ctx.world, member, npc, 1000.0) {
                 let name =
                     crate::game_loop::helpers::player_name(ctx.world, member).unwrap_or_default();
-                message(ctx, player, &format!("Player {name} must go closer."));
+                crate::game_loop::helpers::send_message_to_player(
+                    ctx.world,
+                    player,
+                    &format!("Player {name} must go closer."),
+                );
             }
-            if member == player {
-                ctx.enter_instance(TEMPLATE_ID);
-            } else {
-                crate::game_loop::space::instances::enter_instance(ctx.world, member, TEMPLATE_ID);
-            }
+            ctx.enter_instance_of(member, TEMPLATE_ID);
         }
     } else if crate::game_loop::helpers::is_gm(ctx.world, player) {
         ctx.enter_instance(TEMPLATE_ID);
-        message(
-            ctx,
+        crate::game_loop::helpers::send_message_to_player(
+            ctx.world,
             player,
             "SYS: You have entered as GM/Admin to Leona Dungeon.",
         );
     } else {
-        message(ctx, player, "You must come with a party.");
+        crate::game_loop::helpers::send_message_to_player(
+            ctx.world,
+            player,
+            "You must come with a party.",
+        );
     }
 }
 
@@ -160,7 +156,11 @@ fn get_buff(ctx: &mut QuestCtx) {
     let (player, npc) = (ctx.player, ctx.npc);
     let adena = crate::game_loop::character::inventory::count_of(ctx.world, player, ADENA);
     if adena < BUFF_PRICE {
-        message(ctx, player, "You have not enough adena.");
+        crate::game_loop::helpers::send_message_to_player(
+            ctx.world,
+            player,
+            "You have not enough adena.",
+        );
         return;
     }
     let Some(client) = crate::game_loop::helpers::client_for_player(ctx.world, player) else {

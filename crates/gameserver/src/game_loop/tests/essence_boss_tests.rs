@@ -1736,3 +1736,87 @@ fn a_first_floor_kill_floods_the_temple() {
     crate::game_loop::space::zones::revalidate_zone(&mut world, ME, true);
     assert!(!swimming(&world));
 }
+
+// ── E12.4e3: the Continued Raid ─────────────────────────────────────────
+
+const CONTINUED_RAID: i32 = 2000;
+const RAID_PORTAL: i32 = 15987;
+const BEIRON: i32 = 34195;
+
+/// Whether the instance was finished: its clock cut to the 5-minute finish
+/// time (it starts at 20).
+fn finished(world: &World, inst: i32) -> bool {
+    crate::game_loop::space::instances::remaining_ms(world, inst) <= 300_000
+}
+
+/// Each lair boss's death raises the stage and opens its portal, whose zone
+/// takes a player to the next lair.
+#[test]
+fn the_continued_raid_climbs_by_the_portals() {
+    let (mut world, _rx) = setup();
+    let inst = instance_of_template(&mut world, CONTINUED_RAID);
+    assert_eq!(world.instances.get_var(inst, "continued_raid_stage"), 0);
+    assert!(alive_with_id(&world, RAID_PORTAL).is_empty());
+    let zaken = the_one(&world, 18909);
+    kill(&mut world, zaken);
+    assert_eq!(world.instances.get_var(inst, "continued_raid_stage"), 1);
+    assert_eq!(alive_with_id(&world, RAID_PORTAL).len(), 1);
+
+    set_position(&mut world, ME, (42325, 207883, -3759));
+    crate::game_loop::space::zones::revalidate_zone(&mut world, ME, true);
+    assert_eq!(xy_of(&world, ME), (-21612, 183106));
+    assert_eq!(crate::game_loop::helpers::instance_of(&world, ME), inst);
+}
+
+/// Core's death brings the final boss a second later, the core portal
+/// leads to it, and its death brings Beiron with the day's trial item.
+#[test]
+fn the_final_boss_leads_to_beirons_reward() {
+    let (mut world, mut rx) = setup();
+    world.cfg.general.instance_finish_time_min = 5;
+    let inst = instance_of_template(&mut world, CONTINUED_RAID);
+    for boss in [18909, 18910, 18911, 18912] {
+        let boss = the_one(&world, boss);
+        kill(&mut world, boss);
+    }
+    advance_ticks(&mut world, 11);
+    let (boss, spot, trial) = match world.instances.get_var(inst, "finalLoc") {
+        1 => (18913, (115432, 16396), 97784),
+        2 => (18827, (114715, -114123), 97786),
+        other => panic!("no final boss: finalLoc {other}"),
+    };
+    let final_boss = alive_with_id(&world, boss)[0];
+    set_position(&mut world, ME, (18367, 109134, -6490));
+    crate::game_loop::space::zones::revalidate_zone(&mut world, ME, true);
+    assert_eq!(xy_of(&world, ME), spot);
+
+    assert!(!finished(&world, inst));
+    kill(&mut world, final_boss);
+    assert_eq!(world.instances.get_var(inst, "continued_raid_stage"), 5);
+    assert!(finished(&world, inst));
+    let beiron = the_one(&world, BEIRON);
+    assert_eq!(crate::game_loop::helpers::instance_of(&world, beiron), inst);
+
+    let (x, y) = xy_of(&world, beiron);
+    let z = crate::geo::distance::position_of(&world, beiron).unwrap().2;
+    set_position(&mut world, ME, (x + 50, y, z));
+    drain(&mut rx);
+    quests::dispatch::notify_first_talk(&mut world, 1, ME, beiron, BEIRON);
+    assert!(html_of(&drain(&mut rx)).contains("ContinuedRaidBattle REWARD"));
+    script_bypass(&mut world, beiron, "Script ContinuedRaidBattle REWARD");
+    script_bypass(&mut world, beiron, "Script ContinuedRaidBattle REWARD");
+    assert_eq!(my_count(&world, trial), 1);
+}
+
+/// Ten minutes after Zaken appears, a run still short of the final boss is
+/// finished.
+#[test]
+fn a_slow_continued_raid_is_finished_after_ten_minutes() {
+    let (mut world, _rx) = setup();
+    world.cfg.general.instance_finish_time_min = 5;
+    let inst = instance_of_template(&mut world, CONTINUED_RAID);
+    advance_ticks(&mut world, 5990);
+    assert!(!finished(&world, inst));
+    advance_ticks(&mut world, 20);
+    assert!(finished(&world, inst));
+}

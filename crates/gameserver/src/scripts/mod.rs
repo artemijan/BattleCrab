@@ -43,6 +43,7 @@ pub mod clan_hall_door_manager;
 pub mod clan_hall_manager;
 pub mod clan_master;
 pub(crate) mod clan_stronghold_device;
+pub mod continued_raid_battle;
 pub mod core_boss;
 pub mod dark_elf_change1;
 mod deton;
@@ -346,6 +347,8 @@ pub fn build_registry() -> QuestRegistry {
         // E12.4e2: the Monster Arena and the Water Temple.
         Arc::new(monster_arena::MonsterArena),
         Arc::new(water_temple::WaterTemple),
+        // E12.4e3:
+        Arc::new(continued_raid_battle::ContinuedRaidBattle),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

@@ -69,18 +69,8 @@ fn alive(ctx: &QuestCtx, id: i32) -> bool {
     boss_npc(ctx, id).is_some_and(|o| !ctx.is_oid_dead(o))
 }
 
-fn message(ctx: &QuestCtx, player: i32, text: &str) {
-    if let Some(client) = crate::game_loop::helpers::client_for_player(ctx.world, player) {
-        crate::game_loop::helpers::send_message(ctx.world, client, text);
-    }
-}
-
 fn teleport(ctx: &mut QuestCtx, player: i32, (x, y, z): (i32, i32, i32)) {
     crate::game_loop::combat::death::teleport_player(ctx.world, player, x, y, z);
-}
-
-fn within_1000(ctx: &QuestCtx, player: i32, npc: i32) -> bool {
-    crate::geo::distance::distance_3d(ctx.world, player, npc).is_some_and(|d| d <= 1000.0)
 }
 
 fn zone_has(ctx: &QuestCtx, zone_id: i32, oid: i32) -> bool {
@@ -100,26 +90,26 @@ fn enter(ctx: &mut QuestCtx, boss: i32, zone: i32, to: (i32, i32, i32)) {
         ("Lilith is not present at the moment", "Lilith Sanctum")
     };
     if !alive(ctx, boss) {
-        message(ctx, player, absent);
+        crate::game_loop::helpers::send_message_to_player(ctx.world, player, absent);
         return;
     }
     if let Some(party_members) = ctx.party_members() {
         let members = ctx.command_channel().map_or(party_members, |(_, cc)| cc);
         let inside = crate::game_loop::space::zones::players_in_zone(ctx.world, zone).len();
         if members.len() > MAX_PLAYERS_IN_ZONE.saturating_sub(inside) {
-            message(
-                ctx,
+            crate::game_loop::helpers::send_message_to_player(
+                ctx.world,
                 player,
                 &format!("{full} reached {MAX_PLAYERS_IN_ZONE} players. You cannot enter now."),
             );
             return;
         }
         for member in members {
-            if !within_1000(ctx, member, npc) {
+            if !crate::geo::distance::inside_radius_3d(ctx.world, member, npc, 1000.0) {
                 let name =
                     crate::game_loop::helpers::player_name(ctx.world, member).unwrap_or_default();
-                message(
-                    ctx,
+                crate::game_loop::helpers::send_message_to_player(
+                    ctx.world,
                     player,
                     &format!("Player {name} must go closer to Gatekeeper Spirit."),
                 );
@@ -129,14 +119,18 @@ fn enter(ctx: &mut QuestCtx, boss: i32, zone: i32, to: (i32, i32, i32)) {
         }
     } else if crate::game_loop::helpers::is_gm(ctx.world, player) {
         teleport(ctx, player, to);
-        message(
-            ctx,
+        crate::game_loop::helpers::send_message_to_player(
+            ctx.world,
             player,
             "SYS: You have entered as GM/Admin to Anakim Instance",
         );
     } else {
-        if !within_1000(ctx, player, npc) {
-            message(ctx, player, "You must go closer to Gatekeeper Spirit.");
+        if !crate::geo::distance::inside_radius_3d(ctx.world, player, npc, 1000.0) {
+            crate::game_loop::helpers::send_message_to_player(
+                ctx.world,
+                player,
+                "You must go closer to Gatekeeper Spirit.",
+            );
             return;
         }
         teleport(ctx, player, to);

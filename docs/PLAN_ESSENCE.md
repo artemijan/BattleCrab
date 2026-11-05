@@ -3712,6 +3712,21 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
      - `add_unstored_skill` and `remove_unstored_or_known_skill` moved from
        the ranking module to `game_loop::skills` so both callers share them.
        `MONSTER_ARENA_VARIABLE` moved to `global_vars`.
+   - e3. Done (E12.4e3, 2026-11-05): `ContinuedRaidBattle`. Quirks are in
+     the module's docs.
+     - New `scripts/continued_raid_battle.rs`:
+       - Beiron's party, command channel, GM or lone-player entry.
+       - Zaken, Queen Ant, Orfen and Core, each death opening the portal
+         zone to the next lair.
+       - Glakias or Baium a second after Core, then Beiron with the day's
+         trial item (the `DAILY_CONTINUED_RAID_GET_REWARD` flag the event's
+         daily reset clears).
+       - The ten-minute check after Zaken and the "Time left" window.
+     - The scripts' shared bits moved out of their copies:
+       `helpers::send_message_to_player`, `geo::distance::inside_radius_3d`
+       (Java's strict `isInsideRadius3D`) and `QuestCtx::enter_instance_of`.
+       `SevenSignsRBs` now uses the strict range, as Java does; it used to
+       let a player standing exactly at 1000 in.
 6. The custom scripts.
 
 ### Cross-cutting
