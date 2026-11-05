@@ -116,7 +116,12 @@ pub(crate) fn on_skill_cast_near_raid(
             .objects
             .get_component::<crate::model::npc::Npc>(&npc_oid)
             .is_some_and(|n| is_raid_template(world, n.npc_id));
-        if !is_raid || !in_combat(world, npc_oid) || !should_curse(world, npc_oid, caster_oid) {
+        // `npc.isAttackable() && !npc.isFakePlayer()`.
+        if !is_raid
+            || crate::game_loop::npc::fake_player::is_fake_player(world, npc_oid)
+            || !in_combat(world, npc_oid)
+            || !should_curse(world, npc_oid, caster_oid)
+        {
             continue;
         }
         let curse = if skill.is_bad() {

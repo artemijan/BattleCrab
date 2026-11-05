@@ -79,8 +79,16 @@ pub(crate) fn send_npc_info(
     let replacements: Vec<(&str, String)> = vec![
         ("objid", npc_object_id.to_string()),
         // Java prints the runtime class simple name; the template `type` *is*
-        // that class name (`Monster`, `Folk`, …).
-        ("class", t.type_name.clone()),
+        // that class name (`Monster`, `Folk`, …), after `Fake Player - ` for
+        // a fake player.
+        (
+            "class",
+            if t.fake_player.is_some() {
+                format!("Fake Player - {}", t.type_name)
+            } else {
+                t.type_name.clone()
+            },
+        ),
         ("race", race_name(t).to_string()),
         ("id", t.id.to_string()),
         ("tmplid", t.id.to_string()),

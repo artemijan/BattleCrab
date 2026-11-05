@@ -539,11 +539,19 @@ pub(crate) fn is_inside_peace_zone(world: &World, attacker_oid: i32, target_oid:
     let target_player = world
         .objects
         .has_component::<crate::model::Player>(&target_oid);
-    if !attacker_player || !target_player {
+    // A fake player counts as a playable target here; it carries no zone
+    // flags, so its peace zone is read off its position.
+    let target_fake = crate::game_loop::npc::fake_player::is_fake_player(world, target_oid);
+    if !attacker_player || !(target_player || target_fake) {
         return false;
     }
     let in_peace = |oid: i32| has_zone_flag(world, oid, ZoneKind::Peace);
-    in_peace(attacker_oid) || in_peace(target_oid)
+    in_peace(attacker_oid)
+        || if target_fake {
+            in_zone(world, target_oid, ZoneKind::Peace)
+        } else {
+            in_peace(target_oid)
+        }
 }
 
 /// Object ids of the in-game players standing inside zone `zone_id`. Empty

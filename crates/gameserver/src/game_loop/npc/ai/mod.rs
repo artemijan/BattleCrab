@@ -363,6 +363,11 @@ pub(crate) fn set_active(world: &mut World, npc_oid: i32) {
             return;
         };
         ai.intention = NpcIntention::Active;
+        // Every `setWalking` beside Java's `setIntentionActive` is skipped for
+        // a fake player, which keeps running.
+        if crate::game_loop::npc::fake_player::is_fake_player(world, npc_oid) {
+            return;
+        }
         let Some(speeds) = world.objects.get_component_mut::<Speeds>(&npc_oid) else {
             return;
         };

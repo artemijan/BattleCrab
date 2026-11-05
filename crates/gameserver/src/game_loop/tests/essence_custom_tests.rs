@@ -915,3 +915,168 @@ fn the_married_go_to_love_and_divorce() {
             .any(|c| matches!(c, db::DbCommand::DeleteCouple { id } if *id == couple_id))
     );
 }
+
+const EVI: i32 = 80000;
+
+/// Fake players on, Evi beside ME.
+fn evi_beside_me(world: &mut World) -> i32 {
+    world.cfg.fake_players.enabled = true;
+    world.cfg.fake_players.chat = true;
+    game_loop::npc::spawn_npc_at(world, EVI, GIRAN.0 + 50, GIRAN.1, GIRAN.2, 0).unwrap()
+}
+
+fn fpc_whispers(sent: &[Vec<u8>]) -> Vec<(i32, String, String)> {
+    sent.iter()
+        .filter(|p| p.first() == Some(&server_packets::opcodes::SAY2))
+        .map(|p| parse_creature_say(p))
+        .filter(|s| s.1 == crate::enums::ChatType::Whisper.client_id())
+        .map(|(oid, _, name, text, _)| (oid, name, text))
+        .collect()
+}
+
+/// A fake player is drawn with `ExCharInfo`, as a player is.
+#[test]
+fn a_fake_player_is_drawn_as_a_player() {
+    let (mut world, mut rx) = setup();
+    drain(&mut rx);
+    let evi = evi_beside_me(&mut world);
+    game_loop::npc::introduce_npc(&mut world, evi);
+    let sent = drain(&mut rx);
+    assert!(
+        sent.iter()
+            .any(|p| is_char_info(p) && p.get(5..9) == Some(&evi.to_le_bytes()[..])),
+        "Evi comes as ExCharInfo"
+    );
+    assert!(game_loop::npc::fake_player::is_fake_player(&world, evi));
+}
+
+/// A whisper to a fake player echoes like one to a player, and the chat
+/// data answers it 5–15 s later; "can you see me" gets the tricky answer.
+#[test]
+fn a_fake_player_answers_a_whisper() {
+    let (mut world, mut rx) = setup();
+    let evi = evi_beside_me(&mut world);
+    drain(&mut rx);
+    game_loop::social::chat::handle_say2(&mut world, 1, &say2_body("hi", 2, Some("evi")));
+    let echo = fpc_whispers(&drain(&mut rx));
+    assert_eq!(echo.len(), 1);
+    assert_eq!(echo[0].1, "->Evi");
+    assert_eq!(echo[0].2, "hi");
+
+    advance_ticks(&mut world, 151);
+    let answer = fpc_whispers(&drain(&mut rx));
+    assert_eq!(answer.len(), 1, "one matching line");
+    assert_eq!((answer[0].0, answer[0].1.as_str()), (evi, "Evi"));
+    assert!(["hello", "hi", "hi there", "hello there"].contains(&answer[0].2.as_str()));
+
+    game_loop::npc::fake_player::on_chat_task(&mut world, ME, "Evi", "Can you see me?");
+    let tricky = fpc_whispers(&drain(&mut rx));
+    assert!(["i am not blind", "of course i can", "yes"].contains(&tricky[0].2.as_str()));
+}
+
+/// A party invitation to a fake player is shown as sent, then turned down
+/// 10 s later; a second request while it is pending waits.
+#[test]
+fn a_fake_player_turns_a_party_invitation_down() {
+    let (mut world, mut rx) = setup();
+    evi_beside_me(&mut world);
+    drain(&mut rx);
+    on_packet(
+        &mut world,
+        1,
+        [vec![cop::REQUEST_JOIN_PARTY], join_party_body("Evi", 1)].concat(),
+    );
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::C1_HAS_BEEN_INVITED_TO_THE_PARTY
+    ));
+    on_packet(
+        &mut world,
+        1,
+        [vec![cop::REQUEST_JOIN_PARTY], join_party_body("Evi", 1)].concat(),
+    );
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::WAITING_FOR_ANOTHER_REPLY
+    ));
+    advance_ticks(&mut world, 101);
+    assert!(has_sm(
+        &drain(&mut rx),
+        server_packets::sm_ids::THE_PARTY_HAS_DISPERSED
+    ));
+}
+
+/// No one may create a character under a fake player's name.
+#[test]
+fn a_fake_players_name_is_taken() {
+    let (mut world, _rx) = setup();
+    world.cfg.fake_players.enabled = true;
+    assert_eq!(
+        game_loop::npc::fake_player::proper_name(&world, "eVI").as_deref(),
+        Some("Evi")
+    );
+    world.cfg.fake_players.enabled = false;
+    assert_eq!(
+        game_loop::npc::fake_player::proper_name(&world, "Evi"),
+        None
+    );
+}
+
+/// Striking a player flags the fake player; with no player left as its
+/// target the flag blinks `PvpFlagTime - 20 s` later and is gone 20 s after.
+#[test]
+fn a_fake_players_flag_blinks_then_clears() {
+    let (mut world, mut rx) = setup();
+    let evi = evi_beside_me(&mut world);
+    world.cfg.pvp.pvp_normal_time_ms = 40_000;
+    let script_value = |world: &World| {
+        world
+            .objects
+            .get_component::<crate::model::npc::Npc>(&evi)
+            .unwrap()
+            .script_value
+    };
+    world
+        .objects
+        .get_component_mut::<crate::model::npc::NpcAi>(&evi)
+        .unwrap()
+        .target = ME;
+    game_loop::npc::fake_player::on_attack(&mut world, evi, ME);
+    assert_eq!(script_value(&world), 1);
+    assert!(
+        drain(&mut rx).iter().any(|p| is_char_info(p)),
+        "redrawn flagged"
+    );
+
+    // While ME stays its target, the 5 s check keeps the flag up.
+    advance_ticks(&mut world, 250);
+    assert_eq!(script_value(&world), 1);
+    world
+        .objects
+        .get_component_mut::<crate::model::npc::NpcAi>(&evi)
+        .unwrap()
+        .target = 0;
+    advance_ticks(&mut world, 201);
+    assert_eq!(script_value(&world), 2, "blinking");
+    advance_ticks(&mut world, 200);
+    assert_eq!(script_value(&world), 0, "cleared");
+}
+
+/// `//fakechat` whispers a player as the fake player.
+#[test]
+fn fakechat_whispers_as_the_fake_player() {
+    let (mut world, mut rx) = setup();
+    let evi = evi_beside_me(&mut world);
+    let me = crate::game_loop::helpers::object_name(&world, ME);
+    drain(&mut rx);
+    game_loop::npc::fake_player::admin_fakechat(&mut world, 1, &[&me, "evi", "hello", "there"]);
+    let sent = drain(&mut rx);
+    let w = fpc_whispers(&sent);
+    assert_eq!(
+        w,
+        vec![(evi, "Evi".to_string(), "hello there ".to_string())]
+    );
+    assert!(texts(&sent).contains(&"Your message has been sent.".to_string()));
+    game_loop::npc::fake_player::admin_fakechat(&mut world, 1, &[&me, "nobody", "x"]);
+    assert!(texts(&drain(&mut rx)).contains(&"Fake player not found.".to_string()));
+}

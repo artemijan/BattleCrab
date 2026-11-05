@@ -196,6 +196,13 @@ pub(super) fn apply_cast_consequences(
             {
                 aggro.0.entry(player_object_id).or_default().hate += hate;
             }
+            // A bad skill on a fake player flags the caster (Java spares a
+            // cast on one's own servitor, which no fake player is).
+            if !world.cfg.fake_players.auto_attackable
+                && crate::game_loop::npc::fake_player::is_fake_player(world, target_oid)
+            {
+                crate::game_loop::combat::pvp::update_pvp_status(world, player_object_id);
+            }
         }
     } else if target_oid != player_object_id {
         // Good/support skill (not self-cast): "supporting monsters or players
@@ -209,8 +216,19 @@ pub(super) fn apply_cast_consequences(
                 .objects
                 .get_component::<Player>(&target_oid)
                 .is_some_and(|p| p.reputation < 0);
-        let flag_self = (skill.effect_point > 0 && target_is_monster)
-            || (target_is_player && target_is_flagged);
+        // Supporting a fake player flags only while it is flagged itself
+        // (script value) or chaotic — and never with it auto-attackable.
+        let fake_flagged = match world
+            .objects
+            .get_component::<crate::model::npc::Npc>(&target_oid)
+            .filter(|_| crate::game_loop::npc::fake_player::is_fake_player(world, target_oid))
+        {
+            Some(npc) => !world.cfg.fake_players.auto_attackable && npc.script_value != 0,
+            None => true,
+        };
+        let flag_self = ((skill.effect_point > 0 && target_is_monster)
+            || (target_is_player && target_is_flagged))
+            && fake_flagged;
         if flag_self {
             crate::game_loop::combat::pvp::update_pvp_status(world, player_object_id);
         }

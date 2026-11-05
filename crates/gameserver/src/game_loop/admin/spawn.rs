@@ -18,6 +18,7 @@ use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, npc};
 use crate::model::components::space::Position;
 use crate::model::npc::Npc;
+use crate::network::server_packets::sm_ids;
 use crate::world::World;
 
 /// `AdminSpawn`'s `//spawn` / `//spawn_monster` / `//spawn_once
@@ -42,6 +43,10 @@ pub(super) fn admin_spawn(world: &mut World, client_id: u32, object_id: i32, arg
         send_message(world, client_id, &format!("NPC {token} doesnt exist"));
         return;
     };
+    if disabled_fake_player(world, npc_id) {
+        send_sm_bare_to_client(world, client_id, sm_ids::YOUR_TARGET_CANNOT_BE_FOUND);
+        return;
+    }
     let template_name = npc::npc_template_name(world, npc_id);
     let count = helpers::nth_arg::<i32>(args, 1).unwrap_or(1);
     // Anchor object = current target (any object) or the GM (Java
@@ -96,6 +101,10 @@ pub(super) fn admin_spawnat(world: &mut World, client_id: u32, object_id: i32, a
         );
         return;
     }
+    if disabled_fake_player(world, npc_id) {
+        send_sm_bare_to_client(world, client_id, sm_ids::YOUR_TARGET_CANNOT_BE_FOUND);
+        return;
+    }
     let heading = helpers::nth_arg::<i32>(args, 4).unwrap_or_else(|| {
         world
             .objects
@@ -110,6 +119,18 @@ pub(super) fn admin_spawnat(world: &mut World, client_id: u32, object_id: i32, a
             &format!("Spawned NPC {npc_id} at {x},{y},{z}."),
         );
     }
+}
+
+/// `AdminSpawn`'s `!FAKE_PLAYERS_ENABLED && template.isFakePlayer()` refusal.
+/// The template only exists with them off when the NPC data was loaded with
+/// them on (a `//reload config` since boot).
+fn disabled_fake_player(world: &World, npc_id: i32) -> bool {
+    !world.cfg.fake_players.enabled
+        && world
+            .data
+            .npc_data
+            .get(npc_id)
+            .is_some_and(|t| t.fake_player.is_some())
 }
 
 /// `AdminSpawn`'s static HTML menu commands (`//show_spawns`, `//show_npcs`,

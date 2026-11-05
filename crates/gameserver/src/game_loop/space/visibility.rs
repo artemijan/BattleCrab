@@ -232,8 +232,12 @@ fn send_npc_info(world: &World, session: &ClientSession, npc_id: i32) {
 }
 
 /// One `NpcInfo` payload as refcountable `Bytes` — build once, send to any
-/// number of observers.
+/// number of observers. A fake player is described by `FakePlayerInfo`
+/// instead (Java `Npc.sendInfo`/`broadcastInfo`'s `_isFakePlayer` branch).
 pub(crate) fn npc_info_bytes(world: &World, npc_id: i32) -> Option<bytes::Bytes> {
+    if let Some(pkt) = crate::game_loop::npc::fake_player::info_packet(world, npc_id) {
+        return Some(bytes::Bytes::from(pkt));
+    }
     let v = crate::model::npc::NpcView::of(&world.objects, npc_id)?;
     let t = v.npc.template(world)?;
     let visuals = crate::game_loop::abnormal::visual_effects(world, npc_id);

@@ -859,3 +859,23 @@ pub(crate) fn pay_kill_reward(world: &mut World, killer_oid: i32, victim_oid: i3
         );
     }
 }
+
+/// The `Custom/PvpAnnounce.ini` line shared by `Player.doDie` and the fake
+/// player's `Npc.doDie`: `$killer`/`$target` filled in, then the `S1_3` system
+/// message to everyone (`AnnouncePkPvPNormalMessage`) or a yellow
+/// announcement. The callers check `AnnouncePkPvP` and the GM exemption.
+pub(crate) fn announce_kill(world: &World, pk: bool, killer_name: &str, target_name: &str) {
+    let cfg = &world.cfg.pvp_announce;
+    let template = if pk { &cfg.pk_msg } else { &cfg.pvp_msg };
+    let msg = template
+        .replace("$killer", killer_name)
+        .replace("$target", target_name);
+    if cfg.normal_message {
+        world.broadcast_to_all_online(&server_packets::system_message_with(
+            server_packets::S1_3_MESSAGE_ID as i16,
+            &[server_packets::SmParam::Text(msg)],
+        ));
+    } else {
+        crate::game_loop::helpers::announce_to_all_online(world, &msg);
+    }
+}

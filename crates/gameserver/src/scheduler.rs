@@ -970,6 +970,25 @@ pub enum ScheduledTask {
         token: u64,
         to: (i32, i32, i32),
     },
+    /// A fake player's `scheduleDeny`, 10 s after the request; clears the
+    /// `blockRequest` armed with `seq`.
+    FakePlayerDeny {
+        object_id: i32,
+        seq: u64,
+        request: crate::model::components::social::FakePlayerRequest,
+    },
+    /// A `PvpFlaggingStopTask` quest timer on a fake player.
+    FakePlayerFlag {
+        npc_oid: i32,
+        event: crate::model::components::combat::FakePlayerFlagEvent,
+        seq: u64,
+    },
+    /// `FakePlayerChatManager.manageChat`'s delayed answer to a whisper.
+    FakePlayerChat {
+        player_oid: i32,
+        fpc_name: String,
+        message: String,
+    },
 }
 
 struct Entry {

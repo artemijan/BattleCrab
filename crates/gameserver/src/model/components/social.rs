@@ -32,6 +32,27 @@ pub enum RequestKind {
     /// accept if the requestor's party isn't in one yet — Java re-derives
     /// everything from the requestor, so no channel id rides along).
     CommandChannelInvite,
+    /// Java `Player.blockRequest()`: a request to a talkable fake player,
+    /// which no one will answer. `other` is 0; the `FakePlayerDeny` task
+    /// clears it.
+    FakePlayer,
+}
+
+/// Which request a fake player turns down, for its deny message
+/// (`scheduleDeny` in each Java packet).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FakePlayerRequest {
+    Party,
+    Trade {
+        name: String,
+    },
+    Duel {
+        name: String,
+    },
+    Friend,
+    /// Java names whatever the inviter targets when the denial fires.
+    Clan,
+    CoupleAction,
 }
 
 /// Display mirror of "this player is in a party matching room" (G30), for the

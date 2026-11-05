@@ -134,6 +134,27 @@ pub(crate) fn handle_request_join_party(world: &mut World, client_id: u32, body:
         return;
     };
 
+    // A talkable fake player is "invited", and declines 10 s later.
+    if let Some(name) = crate::game_loop::npc::fake_player::talkable_name(world, &pkt.name) {
+        use crate::game_loop::npc::fake_player;
+        send_sm_to_player(
+            world,
+            requestor,
+            sm_ids::C1_HAS_BEEN_INVITED_TO_THE_PARTY,
+            &[SmParam::Text(name)],
+        );
+        if fake_player::is_processing_request(world, requestor) {
+            send_sm_to_player(world, requestor, sm_ids::WAITING_FOR_ANOTHER_REPLY, &[]);
+        } else {
+            fake_player::block_request_and_deny(
+                world,
+                requestor,
+                crate::model::components::social::FakePlayerRequest::Party,
+            );
+        }
+        return;
+    }
+
     let Some((_, target)) = find_player_by_name(world, &pkt.name) else {
         send_sm_to_player(
             world,

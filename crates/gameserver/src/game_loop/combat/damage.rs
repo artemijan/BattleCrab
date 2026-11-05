@@ -190,6 +190,14 @@ pub(crate) fn apply_attack_damage(
     skill_physical: bool,
     cast_range: i32,
 ) {
+    // `Creature.doAttack`: fake players spare each other without
+    // `FakePlayerAggroFPC`.
+    if !world.cfg.fake_players.aggro_fpc
+        && crate::game_loop::npc::fake_player::is_fake_player(world, attacker)
+        && crate::game_loop::npc::fake_player::is_fake_player(world, target)
+    {
+        return;
+    }
     let hit = DamageHit {
         dot: is_dot,
         skill: skill_magic.is_some(),
@@ -242,7 +250,9 @@ fn absorb_damage_to_hp(
         return;
     }
     // `isPvP` here is Java's narrow one: a *playable* hitting a *playable*.
-    let is_pvp = !is_npc_oid(attacker) && !is_npc_oid(target);
+    let is_pvp = !is_npc_oid(attacker)
+        && (!is_npc_oid(target)
+            || crate::game_loop::npc::fake_player::is_fake_player(world, target));
     if is_pvp && !world.cfg.character.vampiric_attack_affects_pvp {
         return;
     }
@@ -336,7 +346,9 @@ fn absorb_damage_to_mp(
     if skill_magic.is_none() && !world.cfg.character.mp_vampiric_attack_work_with_melee {
         return;
     }
-    let is_pvp = !is_npc_oid(attacker) && !is_npc_oid(target);
+    let is_pvp = !is_npc_oid(attacker)
+        && (!is_npc_oid(target)
+            || crate::game_loop::npc::fake_player::is_fake_player(world, target));
     if is_pvp && !world.cfg.character.mp_vampiric_attack_affects_pvp {
         return;
     }
@@ -1059,7 +1071,8 @@ fn send_transfer_share(
     split: i32,
 ) -> bool {
     let mut hp_damage = transfer;
-    if !is_npc_oid(attacker_oid)
+    if (!is_npc_oid(attacker_oid)
+        || crate::game_loop::npc::fake_player::is_fake_player(world, attacker_oid))
         && let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&caster)
         && pv.cur_cp > 0.0
     {
@@ -1224,7 +1237,9 @@ pub(crate) fn player_receive_damage_ex(
     if attacker_oid != player_oid && gm_cannot_give_damage(world, attacker_oid) {
         return;
     }
-    let attacker_is_playable = !is_npc_oid(attacker_oid);
+    // A fake player's hits soak CP like a playable's.
+    let attacker_is_playable = !is_npc_oid(attacker_oid)
+        || crate::game_loop::npc::fake_player::is_fake_player(world, attacker_oid);
     let attacker_is_guardian = world
         .objects
         .has_component::<crate::model::components::summons::Guardian>(&attacker_oid);

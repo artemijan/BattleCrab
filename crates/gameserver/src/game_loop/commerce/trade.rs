@@ -31,6 +31,9 @@ pub(crate) fn handle_request(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(target) = PacketReader::new(body).read_i32() else {
         return;
     };
+    if target != from && trade_fake_player(world, from, target) {
+        return;
+    }
     if target == from
         || !world.objects.has_component::<crate::model::Player>(&target)
         || busy(world, target)
@@ -91,6 +94,54 @@ pub(crate) fn handle_request(world: &mut World, client_id: u32, body: &[u8]) {
     world.objects.add_components(&target, PendingTrade { from });
     let level = crate::game_loop::helpers::level_of(world, from).unwrap_or(0);
     send(world, target, sp::send_trade_request(from, level));
+}
+
+/// `TradeRequest`'s fake player branch: a talkable fake player within 150 is
+/// asked, and turns it down 10 s later. `false` when `target` is no talkable
+/// fake player.
+fn trade_fake_player(world: &mut World, from: i32, target: i32) -> bool {
+    use crate::game_loop::npc::fake_player;
+    let Some(target_name) = world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&target)
+        .and_then(|n| n.template(world))
+        .map(|t| t.name.clone())
+    else {
+        return false;
+    };
+    let Some(name) = fake_player::talkable_name(world, &target_name) else {
+        return false;
+    };
+    if !fake_player::named_npc_in_range(world, from, &name, 150) {
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            from,
+            sp::sm_ids::YOUR_TARGET_IS_OUT_OF_RANGE,
+            &[],
+        );
+        return true;
+    }
+    if fake_player::is_processing_request(world, from) {
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            from,
+            sp::sm_ids::YOU_ARE_ALREADY_TRADING_WITH_SOMEONE,
+            &[],
+        );
+    } else {
+        crate::game_loop::helpers::send_sm_to_player(
+            world,
+            from,
+            sp::sm_ids::YOU_HAVE_REQUESTED_A_TRADE_WITH_C1,
+            &[sp::SmParam::Text(name.clone())],
+        );
+        fake_player::block_request_and_deny(
+            world,
+            from,
+            crate::model::components::social::FakePlayerRequest::Trade { name },
+        );
+    }
+    true
 }
 
 /// `AnswerTradeRequest` (0x55): accept (1) or decline the pending request.

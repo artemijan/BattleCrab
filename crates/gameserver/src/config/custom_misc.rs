@@ -110,6 +110,55 @@ impl WeddingConfig {
     }
 }
 
+pub const FAKE_PLAYERS_CONFIG_FILE: &str = "config/Custom/FakePlayers.ini";
+
+/// `Custom/FakePlayers.ini` (Java `FakePlayersConfig`) — NPCs drawn and
+/// answering as players (off here). Every key defaults to `false` in Java.
+#[derive(Debug, Clone, Default)]
+pub struct FakePlayersConfig {
+    /// `EnableFakePlayers`.
+    pub enabled: bool,
+    /// `FakePlayerChat` — whispers get answers.
+    pub chat: bool,
+    /// `FakePlayerUseShots`.
+    pub use_shots: bool,
+    /// `FakePlayerKillsRewardPvP`.
+    pub kill_pvp: bool,
+    /// `FakePlayerUnflaggedKillsKarma`.
+    pub kill_karma: bool,
+    /// `FakePlayerAutoAttackable`.
+    pub auto_attackable: bool,
+    /// `FakePlayerAggroMonsters`.
+    pub aggro_monsters: bool,
+    /// `FakePlayerAggroPlayers`.
+    pub aggro_players: bool,
+    /// `FakePlayerAggroFPC`.
+    pub aggro_fpc: bool,
+    /// `FakePlayerCanDropItems`.
+    pub can_drop_items: bool,
+    /// `FakePlayerCanPickup`.
+    pub can_pickup: bool,
+}
+
+impl FakePlayersConfig {
+    pub fn load_from(root: &str) -> Self {
+        let p = PropertiesParser::load_rel(root, FAKE_PLAYERS_CONFIG_FILE);
+        Self {
+            enabled: p.get_bool("EnableFakePlayers", false),
+            chat: p.get_bool("FakePlayerChat", false),
+            use_shots: p.get_bool("FakePlayerUseShots", false),
+            kill_pvp: p.get_bool("FakePlayerKillsRewardPvP", false),
+            kill_karma: p.get_bool("FakePlayerUnflaggedKillsKarma", false),
+            auto_attackable: p.get_bool("FakePlayerAutoAttackable", false),
+            aggro_monsters: p.get_bool("FakePlayerAggroMonsters", false),
+            aggro_players: p.get_bool("FakePlayerAggroPlayers", false),
+            aggro_fpc: p.get_bool("FakePlayerAggroFPC", false),
+            can_drop_items: p.get_bool("FakePlayerCanDropItems", false),
+            can_pickup: p.get_bool("FakePlayerCanPickup", false),
+        }
+    }
+}
+
 /// `Custom/StartingLocation.ini` and `Custom/StartingTitle.ini` — where a new
 /// character is created and the title it starts with (both off here).
 #[derive(Debug, Clone)]

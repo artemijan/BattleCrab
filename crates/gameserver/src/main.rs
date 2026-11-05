@@ -113,6 +113,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             vip_enabled: config.vip.enabled,
             attendance_enabled: config.attendance.enabled,
             drop_random_craft_materials: config.random_craft.drop_materials,
+            fake_players_enabled: config.fake_players.enabled,
+            fake_player_chat: config.fake_players.chat,
         },
     );
     // Stat ceilings + run-speed boost live in Player.ini; fold them into the

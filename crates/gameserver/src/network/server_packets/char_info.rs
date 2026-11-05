@@ -319,3 +319,186 @@ pub fn ex_char_info(
     w.write_i32(0); // nEnemyKillCount
     w.into_bytes()
 }
+
+/// What `FakePlayerInfo` reads off the NPC beyond its template — the live
+/// state the caller resolves (`game_loop::npc::fake_player::info_packet`).
+pub struct FakePlayerInfoState<'a> {
+    pub object_id: i32,
+    /// `x, y, z, heading`.
+    pub pos: (i32, i32, i32, i32),
+    pub m_atk_spd: i32,
+    pub p_atk_spd: i32,
+    pub speeds: &'a crate::model::components::stats::Speeds,
+    pub atk_speed_multiplier: f64,
+    pub collision: (f64, f64),
+    /// `npc.getRace().ordinal()`.
+    pub race: i32,
+    pub is_female: bool,
+    pub holder: &'a crate::data::fake_player_data::FakePlayerHolder,
+    /// The live abnormal visuals, then Java's additional ones (stealth, the
+    /// team's effect).
+    pub visuals: &'a [i16],
+    pub additional_visuals: &'a [i16],
+    /// The holder's clan: `[id, crest, ally, ally crest, large crest]`.
+    pub clan: Option<[i32; 5]>,
+    pub name: &'a str,
+    pub title: &'a str,
+    /// `npc.getScriptValue()`, written as the pvp flag byte.
+    pub script_value: i32,
+    pub reputation: i32,
+    pub in_combat: bool,
+    pub in_water: bool,
+    pub team: u8,
+    pub cur_hp: f64,
+    pub max_hp: i32,
+    pub cur_mp: f64,
+    pub max_mp: i32,
+    pub alike_dead: bool,
+    pub server_id: i32,
+}
+
+/// Port of `serverpackets/FakePlayerInfo` — an NPC drawn as a player, in
+/// `ExCharInfo`'s layout with the look from the template's `<fakePlayer>`.
+pub fn fake_player_info(s: &FakePlayerInfoState) -> Vec<u8> {
+    let f = s.holder;
+    let ave_count = s.visuals.len() + s.additional_visuals.len();
+    let mut w = PacketWriter::with_capacity(512);
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_CHAR_INFO);
+
+    w.write_i16((417 + s.title.encode_utf16().count() * 2 + ave_count * 2) as i16);
+    w.write_i32(s.object_id);
+    w.write_i16(s.race as i16);
+    w.write_u8(s.is_female as u8);
+    w.write_i32(crate::model::class_names::root(f.class_id));
+
+    w.write_i16(50); // (12 * 4) + 2
+    for id in [
+        0, // PAPERDOLL_UNDER
+        f.equip_head,
+        f.equip_rhand,
+        f.equip_lhand,
+        f.equip_gloves,
+        f.equip_chest,
+        f.equip_legs,
+        f.equip_feet,
+        f.equip_cloak,
+        f.equip_rhand, // dual hand
+        f.equip_hair,
+        f.equip_hair2,
+    ] {
+        w.write_i32(id);
+    }
+    for _ in 0..6 {
+        w.write_i16(14); // (3 * 4) + 2
+        w.write_i32(0);
+        w.write_i32(0);
+        w.write_i32(0);
+    }
+    w.write_u8(f.armor_enchant_level as u8);
+    w.write_i16(42); // (10 * 4) + 2
+    for _ in 0..10 {
+        w.write_i32(0);
+    }
+
+    w.write_u8(s.script_value as u8); // getPvpFlag()
+    w.write_i32(s.reputation);
+    w.write_i32(s.m_atk_spd);
+    w.write_i32(s.p_atk_spd);
+    let client_speeds = s.speeds.client_speed_fields();
+    for spd in client_speeds {
+        w.write_i32(spd as i32);
+    }
+    // `isFlying()`: no fake player template flies — the fly slots are 0.
+    for _ in 0..4 {
+        w.write_i32(0);
+    }
+    w.write_f32(s.speeds.client_move_multiplier() as f32);
+    w.write_f32(s.atk_speed_multiplier as f32);
+    w.write_f32(s.collision.0 as f32);
+    w.write_f32(s.collision.1 as f32);
+    // Java's order, with its own doubts: hair, hair colour, face.
+    w.write_i32(f.hair);
+    w.write_i32(f.hair_color);
+    w.write_i32(f.face);
+    w.write_sized_string(s.title);
+    let [clan_id, crest, ally, ally_crest, large_crest] = s.clan.unwrap_or_default();
+    w.write_i32(clan_id);
+    w.write_i32(crest);
+    w.write_i32(ally);
+    w.write_i32(ally_crest);
+
+    w.write_u8(!f.sitting as u8);
+    w.write_u8(s.speeds.running as u8);
+    w.write_u8(s.in_combat as u8);
+    w.write_u8(0); // no mount
+    w.write_u8(f.private_store_type as u8);
+    w.write_i32(0); // cubics
+    w.write_u8(0); // isInMatchingRoom
+    w.write_u8(s.in_water as u8);
+    w.write_i16(f.recommends as i16);
+    w.write_i32(0); // mount npc id
+    w.write_i32(f.class_id);
+    w.write_i32(0); // nFootEffect
+    w.write_u8(f.weapon_enchant_level as u8);
+    w.write_u8(0); // cBackEnchant
+    w.write_u8(0); // cHairEnchant
+    w.write_u8(0); // cHair2Enchant
+    w.write_u8(s.team);
+    w.write_i32(large_crest);
+    w.write_u8(f.noble_level as u8);
+    w.write_u8(if f.hero { 2 } else { 0 });
+
+    w.write_u8(f.fishing as u8);
+    w.write_i32(f.bait_location.0);
+    w.write_i32(f.bait_location.1);
+    w.write_i32(f.bait_location.2);
+
+    w.write_i32(f.name_color);
+    w.write_i32(s.pos.3);
+    w.write_u8(f.pledge_status as u8);
+    w.write_i16(0); // pledge type
+    w.write_i32(f.title_color);
+    w.write_u8(0); // isCursedWeaponEquipped
+    w.write_i32(0); // clan reputation
+    w.write_i32(0); // transformation display id
+    w.write_i32(f.agathion_id);
+    w.write_u8(0); // nPvPRestrainStatus
+    w.write_i32(0); // current cp
+    w.write_i32(s.cur_hp.round() as i32);
+    w.write_i32(s.max_hp);
+    w.write_i32(s.cur_mp.round() as i32);
+    w.write_i32(s.max_mp);
+    w.write_u8(0); // cBRLectureMark
+
+    w.write_i32(ave_count as i32);
+    for &id in s.visuals.iter().chain(s.additional_visuals) {
+        w.write_i16(id);
+    }
+
+    w.write_u8(0); // isTrueHero
+    w.write_u8(u8::from(f.hair > 0 || f.equip_hair2 > 0));
+    w.write_u8(0); // used ability points
+    w.write_i32(0); // nCursedWeaponClassId
+    w.write_i32(0); // AFK animation
+    w.write_i32(0); // rank
+    w.write_i16(0); // fame
+    w.write_i32(f.class_id);
+    w.write_i32(f.hair_color + 1); // 338 - DK colour
+    w.write_i32(s.server_id);
+    w.write_i32(0); // subAgathionList
+
+    w.write_i16((32 + s.name.encode_utf16().count() * 2) as i16);
+    w.write_u8(0); // cCreateOrUpdate
+    w.write_u8(0); // cShowSpawnEvent
+    w.write_i32(s.pos.0);
+    w.write_i32(s.pos.1);
+    w.write_i32(s.pos.2);
+    w.write_i32(0); // vehicle id
+    w.write_sized_string(s.name);
+    w.write_u8(s.alike_dead as u8);
+    w.write_u8((crate::model::class_names::level(f.class_id) + 1) as u8);
+    w.write_i32(0); // nlastDeadStatus
+    w.write_i32(0); // nEnemyKillCount
+    w.into_bytes()
+}

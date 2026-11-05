@@ -60,6 +60,12 @@ pub struct Npc {
     /// Java `Npc._scriptValue` — per-instance scratch slot for scripts
     /// (fresh instance on respawn resets it, like Java).
     pub script_value: i32,
+    /// Java `Creature._reputation` on an NPC: only a fake player's moves, when
+    /// it kills a lawful player under `FakePlayerKillKarma` (−150 a kill).
+    pub reputation: i32,
+    /// Java `Creature.getFakePlayerDrops()`: the ground items a fake player's
+    /// kills dropped under `FakePlayerCanPickup`, picked up last-first.
+    pub fake_player_drops: Vec<i32>,
     /// Java `Npc.getVariables()` — the per-instance string-keyed scratch map
     /// quest scripts use alongside `script_value` (11 Interlude quests do,
     /// under 6 distinct keys such as `lastAttacker`). Empty by default and a
@@ -365,6 +371,8 @@ impl Npc {
             spawn_ref: (0, 0, 0),
             chase_range: 0,
             script_value: 0,
+            reputation: 0,
+            fake_player_drops: Vec::new(),
             vars: std::collections::HashMap::new(),
             title_override: None,
             clone_obj_id: 0,

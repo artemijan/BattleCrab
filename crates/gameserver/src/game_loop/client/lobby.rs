@@ -43,6 +43,16 @@ pub(crate) fn handle_request_character_name_creatable(
         );
         return;
     }
+    // A fake player's name already exists. Java checks it after the
+    // database, with the same answer, and before the length.
+    if crate::game_loop::npc::fake_player::proper_name(world, &name).is_some() {
+        send_to_client(
+            world,
+            client_id,
+            server_packets::ex_is_char_name_creatable(2),
+        );
+        return;
+    }
     let _ = world
         .db
         .send(db::DbCommand::CheckNameCreatable { client_id, name });
@@ -105,7 +115,8 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     if pkt.name.chars().count() < 1 || pkt.name.chars().count() > 16 {
         return send(world, fail(3));
     }
-    if !name_ok {
+    // A fake player's name is taken (`FakePlayerData.getProperName`).
+    if !name_ok || crate::game_loop::npc::fake_player::proper_name(world, &pkt.name).is_some() {
         return send(world, fail(4));
     }
     if !(0..=4).contains(&pkt.face)

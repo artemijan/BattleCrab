@@ -147,6 +147,48 @@ fn check_clan_join_condition(
 /// `RequestJoinPledge` (0x26): a clan member invites the target player. Guards,
 /// then parks the invite in the `PendingRequest` slot and puts `AskJoinPledge`
 /// on the target's screen.
+/// `RequestJoinPledge`'s fake player branch, read off the inviter's *target*
+/// rather than the packet: a talkable fake player in a clan refuses at once;
+/// one without lets the invitation lapse 10 s later. `false` when the target
+/// is no talkable fake player.
+fn invite_fake_player(world: &mut World, player: i32) -> bool {
+    use crate::game_loop::npc::fake_player;
+    let Some(target) = crate::game_loop::combat::target::current(world, player) else {
+        return false;
+    };
+    let Some(holder) = fake_player::holder(world, target) else {
+        return false;
+    };
+    let clan_id = holder.clan_id;
+    let Some(name) = crate::game_loop::helpers::maybe_object_name(world, target)
+        .and_then(|n| fake_player::talkable_name(world, &n))
+    else {
+        return false;
+    };
+    if clan_id > 0 {
+        send_sm_with(
+            world,
+            player,
+            sm_ids::THIS_CHARACTER_IS_A_MEMBER_OF_ANOTHER_CLAN,
+            &[],
+        );
+    } else if fake_player::is_processing_request(world, player) {
+        send_sm_with(
+            world,
+            player,
+            sm_ids::C1_IS_ON_ANOTHER_TASK_PLEASE_TRY_AGAIN_LATER,
+            &[crate::network::server_packets::SmParam::Text(name)],
+        );
+    } else {
+        fake_player::block_request_and_deny(
+            world,
+            player,
+            crate::model::components::social::FakePlayerRequest::Clan,
+        );
+    }
+    true
+}
+
 pub(crate) fn handle_request_join_pledge(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -162,6 +204,9 @@ pub(crate) fn handle_request_join_pledge(world: &mut World, client_id: u32, body
     let clan_id = clan_of_or_zero(world, player);
     if clan_id == 0 {
         return; // Java: getClan() == null → silent
+    }
+    if invite_fake_player(world, player) {
+        return;
     }
     // Java resolves the target through `World.getPlayer(objectId)` (online only).
     if client_for_player(world, target_oid).is_none() {

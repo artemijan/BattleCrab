@@ -456,7 +456,16 @@ pub(crate) fn start_cast(world: &mut World, npc_oid: i32, target_oid: i32, skill
     // charges its magic shot before casting, the mirror of the soulshot charge
     // the attack loop does before swinging. No-op for a plain monster.
     if skill.magic_type == 1 {
-        servitor::recharge_spiritshots(world, npc_oid);
+        let charged = world
+            .objects
+            .get_component::<crate::model::components::combat::ChargedShots>(&npc_oid)
+            .is_some_and(|c| c.spiritshot);
+        // A fake player under `FakePlayerUseShots` charges for free.
+        if charged
+            || !crate::game_loop::npc::fake_player::recharge_shots(world, npc_oid, false, true)
+        {
+            servitor::recharge_spiritshots(world, npc_oid);
+        }
     }
     let Some((tx, ty, tz)) = position_of(world, target_oid) else {
         return;

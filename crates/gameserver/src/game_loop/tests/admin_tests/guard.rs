@@ -78,15 +78,14 @@ fn admin_unknown_vs_unimplemented() {
         "does-not-exist line"
     );
 
-    // In AdminCommands.xml (admin_fakechat, level 100) but no body: it drives
-    // the FakePlayers subsystem, which this dist disables outright → the
-    // not-implemented path, which must answer rather than crash. (The command
-    // has to be one **without** `confirmDlg`, or the reply is a ConfirmDlg
-    // rather than a system message.)
+    // In AdminCommands.xml (admin_cam3, level 100) but no body: the camera
+    // commands are not ported → the not-implemented path, which must answer
+    // rather than crash. (The command has to be one **without** `confirmDlg`,
+    // or the reply is a ConfirmDlg rather than a system message.)
     on_packet(
         &mut world,
         1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("fakechat")].concat(),
+        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("cam3")].concat(),
     );
     assert_eq!(
         count_system_messages(&drain(&mut rx)),

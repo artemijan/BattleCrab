@@ -223,20 +223,29 @@ pub(crate) fn calculate_rewards(world: &mut World, npc_oid: i32, killer_oid: i32
                 None => give_item(world, looter, item_id, count),
             }
         }
+    } else if world.cfg.fake_players.can_drop_items
+        && crate::game_loop::npc::fake_player::is_fake_player(world, killer_oid)
+    {
+        fake_player_item_drop(world, &t, npc_oid, killer_oid, is_champion, (nx, ny, nz));
     }
 
-    // `EventDropManager.doEventDrop(lastAttacker, this)`.
-    do_event_drop(world, &t, npc_oid, killer_oid, (nx, ny, nz));
+    // `EventDropManager.doEventDrop(lastAttacker, this)`; a fake player's
+    // corpse rolls none.
+    if !crate::game_loop::npc::fake_player::is_fake_player(world, npc_oid) {
+        do_event_drop(world, &t, npc_oid, killer_oid, (nx, ny, nz));
+    }
 
     if total_damage <= 0.0 {
         return;
     }
     // `Attackable.calculateRewards`: `if (!_mustRewardExpSp) return;` — an
     // unlocked chest hands out its loot but pays no exp or sp.
+    // `getMustRewardExpSP()` is also false for a fake player.
     if world
         .objects
         .get_component::<crate::model::npc::Npc>(&npc_oid)
         .is_some_and(|n| !n.must_reward_exp_sp)
+        || crate::game_loop::npc::fake_player::is_fake_player(world, npc_oid)
     {
         return;
     }
@@ -872,10 +881,16 @@ fn drop_ctx(
     killer_oid: i32,
     champion: bool,
 ) -> Option<DropCtx> {
+    // A fake player rolls at its own level (`FakePlayerCanDropItems`).
     let killer_level = world
         .objects
         .get_component::<Player>(&killer_oid)
-        .map(|p| p.level)?;
+        .map(|p| p.level)
+        .or_else(|| {
+            crate::game_loop::npc::fake_player::is_fake_player(world, killer_oid)
+                .then(|| crate::game_loop::helpers::level_of(world, killer_oid))
+                .flatten()
+        })?;
     let r = &world.cfg.rates;
     let is_raid = t.is_raid();
     let ctx = DropCtx {
@@ -962,6 +977,69 @@ pub(crate) fn premium_drop_mult(
     match which {
         PremiumDropRate::Chance => cfg.rate_drop_chance,
         PremiumDropRate::Amount => cfg.rate_drop_amount,
+    }
+}
+
+/// `Attackable.doItemDrop`'s fake-player arm (`FakePlayerCanDropItems`): a
+/// fake player that dealt the most damage (no player did) rolls the death
+/// drops at its own level. What auto-loot would take is lost; a herb under
+/// `AutoLootHerbs` fires its skills on the fake; the rest falls to the ground
+/// under the fake's loot protection, listed for it to pick up under
+/// `FakePlayerCanPickup`.
+///
+/// Java quirk kept: with `AutoLoot` on (this dist) only herbs reach the ground
+/// — every other drop takes the "do nothing" arm.
+fn fake_player_item_drop(
+    world: &mut World,
+    t: &NpcTemplate,
+    npc_oid: i32,
+    fake_oid: i32,
+    is_champion: bool,
+    (nx, ny, nz): (i32, i32, i32),
+) {
+    let drops = roll_drops(world, t, fake_oid, is_champion);
+    let is_raid = crate::game_loop::raid_curse::gives_raid_curse(world, npc_oid);
+    for (item_id, count) in drops {
+        if auto_loots(world, item_id, is_raid) {
+            if !is_herb(world, item_id) || world.cfg.character.auto_loot_item_ids.contains(&item_id)
+            {
+                continue;
+            }
+            let skills = world
+                .data
+                .item_data
+                .get(item_id)
+                .map(|i| i.item_skills.clone())
+                .unwrap_or_default();
+            for (skill_id, level) in skills {
+                if let Some(skill) = crate::game_loop::skills::skill_by_id(world, skill_id, level) {
+                    crate::game_loop::skills::cast::trigger_cast_at_own_target(
+                        world, fake_oid, fake_oid, skill,
+                    );
+                }
+            }
+            crate::game_loop::npc::broadcast_npc_info(world, fake_oid);
+            continue;
+        }
+        let ground_oid = crate::game_loop::items::ground_items::spawn_ground_item(
+            world,
+            item_id,
+            count,
+            0,
+            nx,
+            ny,
+            nz,
+            npc_oid,
+            crate::game_loop::items::ground_items::DropSource::Npc,
+        );
+        reserve_for(world, ground_oid, fake_oid, 150);
+        if world.cfg.fake_players.can_pickup
+            && let Some(npc) = world
+                .objects
+                .get_component_mut::<crate::model::npc::Npc>(&fake_oid)
+        {
+            npc.fake_player_drops.push(ground_oid);
+        }
     }
 }
 

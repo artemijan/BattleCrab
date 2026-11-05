@@ -9,6 +9,7 @@ use std::collections::HashSet;
 use commons::config::PropertiesParser;
 
 pub const PVP_REWARD_ITEM_CONFIG_FILE: &str = "config/Custom/PvpRewardItem.ini";
+pub const PVP_ANNOUNCE_CONFIG_FILE: &str = "config/Custom/PvpAnnounce.ini";
 pub const PVP_TITLE_COLOR_CONFIG_FILE: &str = "config/Custom/PvpTitleColor.ini";
 pub const RANDOM_SPAWNS_CONFIG_FILE: &str = "config/Custom/RandomSpawns.ini";
 pub const CHAT_MODERATION_CONFIG_FILE: &str = "config/Custom/ChatModeration.ini";
@@ -90,6 +91,48 @@ pub struct PvpRank {
     /// the client's byte order, not RGB.
     pub color: i32,
     pub title: String,
+}
+
+/// `Custom/PvpAnnounce.ini` — a world announcement on a PvP or PK kill (off
+/// on this dist).
+#[derive(Debug, Clone)]
+pub struct PvpAnnounceConfig {
+    /// `AnnouncePkPvP`.
+    pub enabled: bool,
+    /// `AnnouncePkPvPNormalMessage`: the `S1_3` system message; off, a yellow
+    /// announcement.
+    pub normal_message: bool,
+    /// `AnnouncePkMsg`, with `$killer` and `$target`.
+    pub pk_msg: String,
+    /// `AnnouncePvpMsg`.
+    pub pvp_msg: String,
+}
+
+impl Default for PvpAnnounceConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            normal_message: true,
+            pk_msg: "$killer has slaughtered $target".to_string(),
+            pvp_msg: "$killer has defeated $target".to_string(),
+        }
+    }
+}
+
+impl PvpAnnounceConfig {
+    pub fn load_from(root: &str) -> Self {
+        Self::from_parser(&PropertiesParser::load_rel(root, PVP_ANNOUNCE_CONFIG_FILE))
+    }
+
+    pub fn from_parser(p: &PropertiesParser) -> Self {
+        let d = Self::default();
+        Self {
+            enabled: p.get_bool("AnnouncePkPvP", d.enabled),
+            normal_message: p.get_bool("AnnouncePkPvPNormalMessage", d.normal_message),
+            pk_msg: p.get_string("AnnouncePkMsg", &d.pk_msg),
+            pvp_msg: p.get_string("AnnouncePvpMsg", &d.pvp_msg),
+        }
+    }
 }
 
 /// `Custom/PvpTitleColor.ini` — a five-rung ladder that renames and recolours a

@@ -255,4 +255,46 @@ pub(super) fn guard_aggro_scan(world: &mut World, npc_oid: i32, region: (i32, i3
     // Attackable`), so stealth and fake death hide a PK from them too.
     pks.retain(|&pid| notices_target(world, npc_oid, pid));
     set_hate_for(world, npc_oid, pks);
+    fake_players_aggro_scan(world, npc_oid, region, GUARD_AGGRO_RANGE);
+}
+
+/// `AttackableAI.thinkActive`'s `t.isFakePlayer()` arm of the aggro scan: a
+/// visible fake player in `range` that clears `isAggressiveTowards` (alive,
+/// line of sight, `isAutoAttackable(me)`) gets first-sight hate. The scanning
+/// NPC is never a fake one here: an aggressive fake runs its own pick.
+pub(super) fn fake_players_aggro_scan(
+    world: &mut World,
+    npc_oid: i32,
+    region: (i32, i32),
+    range: f64,
+) {
+    let Some(me) = maybe_position(world, npc_oid) else {
+        return;
+    };
+    let range_sq = range * range;
+    let fakes: Vec<i32> = world
+        .npcs_visible_from(region)
+        .into_iter()
+        .filter(|&oid| {
+            oid != npc_oid && crate::game_loop::npc::fake_player::is_fake_player(world, oid)
+        })
+        .filter(|&oid| {
+            let (Some(pos), Some(v)) = (
+                world.objects.get_component::<Position>(&oid),
+                world.objects.get_component::<Vitals>(&oid),
+            ) else {
+                return false;
+            };
+            !v.dead
+                && ((pos.x - me.x) as f64).powi(2)
+                    + ((pos.y - me.y) as f64).powi(2)
+                    + ((pos.z - me.z) as f64).powi(2)
+                    <= range_sq
+                && crate::game_loop::combat::target::is_auto_attackable(world, npc_oid, oid)
+                && world
+                    .geo
+                    .can_see_target(me.x, me.y, me.z, pos.x, pos.y, pos.z)
+        })
+        .collect();
+    set_hate_for(world, npc_oid, fakes);
 }

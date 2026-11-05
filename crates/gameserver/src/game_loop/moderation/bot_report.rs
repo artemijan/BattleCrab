@@ -14,11 +14,9 @@
 //! shipped in `dist/game/data/scripts/handlers/playeractions/`. Grepping only
 //! the Java source tree makes this feature look dead.
 //!
-//! Not modelled: **fake players** as report targets (Java accepts an
-//! `isFakePlayer()` NPC whose template is `fakePlayerTalkable`, and merely
-//! counts the report without punishing since the punish path needs a `Player`).
+//! A talkable **fake player** may be reported too: the report is counted (and
+//! stored) like any other, but only a player is punished.
 
-use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::skills::skill_by_id;
 use std::collections::HashMap;
 
@@ -166,7 +164,8 @@ pub(crate) fn report_bot(world: &mut World, client_id: u32, reporter_oid: i32) -
         rep.points
     };
 
-    let bot_name = player_name_or_empty(world, target_oid);
+    let bot_name =
+        crate::game_loop::helpers::maybe_object_name(world, target_oid).unwrap_or_default();
     crate::game_loop::helpers::send_sm_to_player(
         world,
         reporter_oid,
@@ -180,7 +179,9 @@ pub(crate) fn report_bot(world: &mut World, client_id: u32, reporter_oid: i32) -
         &[SmParam::Text(bot_name), SmParam::Int(points_left as i32)],
     );
 
-    handle_report(world, target_oid);
+    if world.objects.has_component::<Player>(&target_oid) {
+        handle_report(world, target_oid);
+    }
     let _ = client_id;
     true
 }
@@ -190,7 +191,10 @@ pub(crate) fn report_bot(world: &mut World, client_id: u32, reporter_oid: i32) -
 fn check_report(world: &World, reporter_oid: i32, target_oid: i32) -> Result<(), Refusal> {
     // Java: the target must be a player (or a talkable fake player) and not
     // the reporter themselves.
-    if target_oid == reporter_oid || world.objects.get_component::<Player>(&target_oid).is_none() {
+    let reportable = world.objects.has_component::<Player>(&target_oid)
+        || crate::game_loop::npc::fake_player::holder(world, target_oid)
+            .is_some_and(|f| f.talkable);
+    if target_oid == reporter_oid || !reportable {
         return Err(Refusal::Silent);
     }
 

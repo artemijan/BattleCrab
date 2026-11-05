@@ -83,6 +83,22 @@ pub(crate) fn handle_request_block(world: &mut World, client_id: u32, body: &[u8
             let Some(name) = r.read_string() else {
                 return;
             };
+            // A talkable fake player is "added" or "removed" without a list
+            // entry (Java: "TODO: Save in database? :P").
+            if let Some(proper) = crate::game_loop::npc::fake_player::talkable_name(world, &name) {
+                let id = if kind == BLOCK {
+                    sm_ids::S1_HAS_BEEN_ADDED_TO_YOUR_IGNORE_LIST
+                } else {
+                    sm_ids::S1_HAS_BEEN_REMOVED_FROM_YOUR_IGNORE_LIST
+                };
+                crate::game_loop::helpers::send_sm_to_player(
+                    world,
+                    player_oid,
+                    id,
+                    &[crate::network::server_packets::SmParam::Text(proper)],
+                );
+                return;
+            }
             if kind == BLOCK {
                 add_to_block_list(world, client_id, player_oid, &name);
             } else {

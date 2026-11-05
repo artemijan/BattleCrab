@@ -729,6 +729,23 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 token,
                 to,
             } => crate::game_loop::character::wedding::on_teleport(world, object_id, token, to),
+            ScheduledTask::FakePlayerDeny {
+                object_id,
+                seq,
+                request,
+            } => crate::game_loop::npc::fake_player::on_deny(world, object_id, seq, request),
+            ScheduledTask::FakePlayerFlag {
+                npc_oid,
+                event,
+                seq,
+            } => crate::game_loop::npc::fake_player::on_flag_timer(world, npc_oid, event, seq),
+            ScheduledTask::FakePlayerChat {
+                player_oid,
+                fpc_name,
+                message,
+            } => crate::game_loop::npc::fake_player::on_chat_task(
+                world, player_oid, &fpc_name, &message,
+            ),
         }
     }
 }

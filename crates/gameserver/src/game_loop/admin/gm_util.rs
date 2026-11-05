@@ -761,7 +761,11 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, args: &[&str]) {
             "Access levels reloaded."
         }
         "npc" => {
-            world.data.npc_data = crate::data::NpcData::load_from(&root);
+            world.data.npc_data = crate::data::NpcData::load_from_with(
+                &root,
+                world.cfg.general.custom_npc_data,
+                world.cfg.fake_players.enabled,
+            );
             "NPC templates reloaded (respawn with //respawnall to apply)."
         }
         "skill" => {
@@ -797,6 +801,16 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, args: &[&str]) {
         "fishing" => {
             world.data.fishing_data = crate::data::FishingData::load_from(&root);
             "Fishing data reloaded."
+        }
+        // `FakePlayerChatManager.load()`: re-read only with the fake players
+        // and their chat on.
+        "fakeplayerchat" => {
+            world.data.fake_player_chat =
+                crate::data::fake_player_data::FakePlayerChatData::load_from(
+                    &root,
+                    world.cfg.fake_players.enabled && world.cfg.fake_players.chat,
+                );
+            "Reloaded Fake Player Chat data."
         }
         "quest" | "script" => "Scripts are compiled in — rebuild and restart to change them.",
         "htm" | "html" => {

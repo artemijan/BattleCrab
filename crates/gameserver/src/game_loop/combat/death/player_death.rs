@@ -87,6 +87,48 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
         // the reputation block above bails out.
         crate::game_loop::combat::pvp::pay_kill_reward(world, killer_oid, player_oid);
     }
+    // `Player.doDie`'s announce (`Custom/PvpAnnounce.ini`): a non-GM player
+    // killer, or a fake player. The PK line names the acting player, the PvP
+    // line the raw killer (a summon's own name), as Java does.
+    let fpc_kill = crate::game_loop::npc::fake_player::is_fake_player(world, raw_killer_oid);
+    let pk = world.objects.has_component::<Player>(&killer_oid);
+    if world.cfg.pvp_announce.enabled
+        && ((pk && !crate::game_loop::helpers::is_gm(world, killer_oid)) || fpc_kill)
+    {
+        let victim_name = crate::game_loop::helpers::object_name(world, player_oid);
+        let flagged = world
+            .objects
+            .get_component::<crate::model::components::combat::PvpState>(&player_oid)
+            .is_some_and(|f| f.flag != 0);
+        let killer_name = if flagged {
+            crate::game_loop::helpers::object_name(world, raw_killer_oid)
+        } else {
+            crate::game_loop::helpers::object_name(
+                world,
+                if pk { killer_oid } else { raw_killer_oid },
+            )
+        };
+        crate::game_loop::combat::pvp::announce_kill(world, !flagged, &killer_name, &victim_name);
+    }
+    // `fpcKill && FAKE_PLAYER_KILL_KARMA && _pvpFlag == 0 && getReputation() >= 0`:
+    // the fake player that killed a lawful, unflagged player turns red.
+    if fpc_kill && world.cfg.fake_players.kill_karma {
+        let lawful_unflagged = world
+            .objects
+            .get_component::<crate::model::components::combat::PvpState>(&player_oid)
+            .is_none_or(|f| f.flag == 0)
+            && world
+                .objects
+                .get_component::<Player>(&player_oid)
+                .is_some_and(|p| p.reputation >= 0);
+        if lawful_unflagged
+            && let Some(npc) = world
+                .objects
+                .get_component_mut::<crate::model::npc::Npc>(&raw_killer_oid)
+        {
+            npc.reputation -= 150;
+        }
+    }
 
     // Java `Player.doDie`: losing a cursed weapon on death is an if/else-if
     // chain with the ordinary item drop — a cursed wielder drops *the weapon*

@@ -200,3 +200,25 @@ pub struct SkillsDisabled;
 /// scheduled clear, exactly like `Casting`/`Movement`.
 #[derive(Component, Debug, Clone, Copy)]
 pub struct SitBlock;
+
+/// `PvpFlaggingStopTask`'s three quest timers on one fake player — the seq of
+/// the pending one, `None` with none pending. Java's `startQuestTimer`
+/// ignores a start while a timer of that name already waits, and drops a
+/// timer as it fires.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct FakePlayerFlagTimers {
+    pub check: Option<u64>,
+    pub finish: Option<u64>,
+    pub remove: Option<u64>,
+}
+
+/// One of the [`FakePlayerFlagTimers`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FakePlayerFlagEvent {
+    /// `FLAG_CHECK`: still fighting a playable? Keep the flag.
+    Check,
+    /// `FINISH_FLAG`: start blinking.
+    Finish,
+    /// `REMOVE_FLAG`: clear it.
+    Remove,
+}

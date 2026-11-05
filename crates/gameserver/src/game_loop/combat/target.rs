@@ -67,6 +67,18 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
     {
         return false;
     }
+    // `Monster.isAutoAttackable`'s fake player arm: a fake monster is fair
+    // game only with `FakePlayerAutoAttackable`, while it fights, to another
+    // monster, or while flagged (its script value).
+    if npc_template(world, target_oid).is_some_and(|t| t.is_monster())
+        && let Some(npc) = world.objects.get_component::<npc::Npc>(&target_oid)
+        && crate::game_loop::npc::fake_player::is_fake_player(world, target_oid)
+    {
+        return world.cfg.fake_players.auto_attackable
+            || crate::game_loop::combat::has_attack_stance(world, target_oid)
+            || npc_template(world, attacker_oid).is_some_and(|t| t.is_monster())
+            || npc.script_value > 0;
+    }
     // `Npc.isAutoAttackable`: a guardian or a shadow may attack any NPC.
     if (world
         .objects
@@ -77,7 +89,8 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
         return true;
     }
     // `Monster.isAutoAttackable`: `if (attacker.isMonster()) return
-    // attacker.isFakePlayer();` — for a plain monster attacker that is `false`.
+    // attacker.isFakePlayer();` — for a plain monster attacker that is `false`,
+    // and a fake one is no wild monster.
     // Only ever consulted for an NPC attacker, so no player path changes.
     //
     // This became reachable when NPC casts started resolving through the
@@ -96,7 +109,8 @@ pub(crate) fn is_auto_attackable(world: &World, attacker_oid: i32, target_oid: i
             .has_component::<components::summons::ServitorOf>(&attacker_oid)
         && !world
             .objects
-            .has_component::<components::summons::PetOf>(&attacker_oid);
+            .has_component::<components::summons::PetOf>(&attacker_oid)
+        && !crate::game_loop::npc::fake_player::is_fake_player(world, attacker_oid);
 
     // `Guard.isAutoAttackable`'s faction arm: a playable of the other side.
     if helpers::is_playable(world, attacker_oid)
@@ -388,7 +402,12 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
                     object_id,
                     pkt.object_id,
                 );
-            } else if shift && world.cfg.npc.alt_game_view_npc {
+            } else if shift
+                && world.cfg.npc.alt_game_view_npc
+                && !crate::game_loop::npc::fake_player::is_fake_player(world, pkt.object_id)
+            {
+                // A fake player is never viewed: `Action` sends its shift-click
+                // to `onAction` instead.
                 // `NpcActionShift`: set the target, then open the info window.
                 set_target(world, client_id, object_id, Some(pkt.object_id));
                 view::send_npc_view(world, client_id, pkt.object_id);
@@ -402,13 +421,20 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
                 // never an attack. So shift is not "an attack that refuses to
                 // move"; it is not an attack at all.
                 // `Guard.onAction`'s faction arm: a guard of the other side
-                // is attacked on any click, the first one included.
+                // is attacked on any click, the first one included. So is a
+                // fake-player guard in combat.
                 let enemy_guard = npc_template(world, pkt.object_id).is_some_and(|t| t.is_guard())
-                    && crate::game_loop::character::faction::guard_is_enemy(
+                    && (crate::game_loop::character::faction::guard_is_enemy(
                         world,
                         pkt.object_id,
                         object_id,
-                    );
+                    ) || (crate::game_loop::npc::fake_player::is_fake_player(
+                        world,
+                        pkt.object_id,
+                    ) && crate::game_loop::client::user_commands::in_combat(
+                        world,
+                        pkt.object_id,
+                    )));
                 if enemy_guard {
                     crate::game_loop::combat::start_attack_intent(
                         world,

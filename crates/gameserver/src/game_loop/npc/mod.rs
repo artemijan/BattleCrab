@@ -7,7 +7,7 @@ use crate::game_loop::items::cursed_weapon;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::{maybe_position, region_cell_of, set_position_heading};
 use crate::game_loop::space::visibility;
-use crate::game_loop::{abnormal, boss_respawn, quests, servitor, siege};
+use crate::game_loop::{boss_respawn, quests, servitor, siege};
 use crate::model::Player;
 use crate::model::components::space::{Movement, RegionCell};
 use crate::model::components::stats::Vitals;
@@ -22,6 +22,7 @@ pub(crate) mod area;
 pub(crate) mod bosses;
 pub(crate) mod cast;
 pub(crate) mod doors;
+pub(crate) mod fake_player;
 pub(crate) mod minions;
 pub(crate) mod say;
 pub(crate) mod spawn_scripts;
@@ -303,6 +304,10 @@ fn spawnable(world: &World, def: &NpcSpawnDef) -> bool {
     ) {
         return false;
     }
+    // `SpawnData.parseNpc`: `!FAKE_PLAYERS_ENABLED && template.isFakePlayer()`.
+    if t.fake_player.is_some() && !world.cfg.fake_players.enabled {
+        return false;
+    }
     SPAWNABLE_TYPES.contains(&t.type_name.as_str())
 }
 
@@ -514,12 +519,16 @@ fn spawn_npc_entity(
     // Finalize combat/speed/vitals from template base + passive template skills
     // (Java's `Creature` ctor copies `template.getSkills()` — HP Increase, Strong
     // P.Atk, …). Spawns at full HP/MP. No player buffs yet, so pass empty.
-    let (combat, speeds, max_hp, max_mp) = crate::model::npc_stats::npc_finalized_stats(
+    let (combat, mut speeds, max_hp, max_mp) = crate::model::npc_stats::npc_finalized_stats(
         &world.data,
         t,
         &crate::model::components::skills::Buffs::default(),
         crate::model::npc_stats::NpcStatMods::of(&world.cfg, champion, t.is_raid()),
     );
+    // `Attackable.onSpawn`: a fake attackable runs ("don't walk"); its drops
+    // list, reputation and flag start fresh with the new instance. A fake
+    // `Folk` is not an `Attackable` and spawns walking.
+    speeds.running = t.fake_player.is_some() && t.is_attackable_class();
 
     // `Npc.onSpawn`: an NPC standing in a castle's TAX zone wears the owner
     // clan's crest when `ShowCrestWithoutQuest` or the castle's own
@@ -551,6 +560,8 @@ fn spawn_npc_entity(
         spawn_ref,
         chase_range,
         script_value: 0,
+        reputation: 0,
+        fake_player_drops: Vec::new(),
         vars: std::collections::HashMap::new(),
         title_override: None,
         clone_obj_id: 0,
@@ -907,6 +918,8 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
     siege::killed_siege_flag(world, npc_oid);
 
     calculate_rewards(world, npc_oid, killer_oid);
+    // `Npc.doDie`'s fake-player karma/PvP block.
+    fake_player::on_killed(world, npc_oid, killer_oid);
 
     // `Creature.doDie`'s "Clan help range aggro on kill": the dying monster
     // calls its faction onto the killer. Java's *other* faction call runs from
@@ -1255,26 +1268,12 @@ pub(crate) fn relocate_npc(world: &mut World, npc_oid: i32, x: i32, y: i32, z: i
 }
 
 pub(crate) fn introduce_npc(world: &mut World, object_id: i32) {
-    let Some(v) = crate::model::npc::NpcView::of(&world.objects, object_id) else {
-        return;
-    };
     let Some(region) = region_cell_of(world, object_id) else {
         return;
     };
-    let Some(t) = v.npc.template(world) else {
+    let Some(pkt) = visibility::npc_info_bytes(world, object_id) else {
         return;
     };
-    let visuals = abnormal::visual_effects(world, object_id);
-    let clan = visibility::npc_clan_block(world, object_id);
-    let pkt = server_packets::npc_info(
-        &v,
-        t,
-        &world.cfg.npc,
-        &world.cfg.champion,
-        &visuals,
-        clan,
-        world.cfg.general.team_abnormal_effects(),
-    );
     broadcast::broadcast_near_region_in(world, region, instance_of(world, object_id), &pkt);
 }
 
@@ -1375,6 +1374,10 @@ pub(crate) fn broadcast_npc_info(world: &World, npc_oid: i32) {
     };
     let instance = instance_of(world, npc_oid);
     broadcast::broadcast_near_region_in(world, region, instance, &pkt);
+    // A fake player's store sign rides along.
+    if let Some(sign) = fake_player::store_message_packet(world, npc_oid) {
+        broadcast::broadcast_near_region_in(world, region, instance, &sign);
+    }
 }
 
 /// An NPC's template name, empty when the object is gone or has no template.

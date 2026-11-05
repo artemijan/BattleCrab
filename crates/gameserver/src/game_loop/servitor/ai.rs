@@ -107,6 +107,13 @@ pub(crate) fn summon_set_attack(world: &mut World, summon_oid: i32, target_oid: 
         l.following = false;
     }
     force_attack_target(world, summon_oid, target_oid);
+    // Ordering an attack on a fake player flags the owner.
+    if !world.cfg.fake_players.auto_attackable
+        && crate::game_loop::npc::fake_player::is_fake_player(world, target_oid)
+        && let Some(owner) = super::owner_of(world, summon_oid)
+    {
+        crate::game_loop::combat::pvp::update_pvp_status(world, owner);
+    }
 }
 
 /// `Summon.cancelAction()`: drop the target, stop moving, and go back to

@@ -174,6 +174,64 @@ pub(crate) fn are_dueling(world: &World, a: i32, b: i32) -> bool {
 // ---------------------------------------------------------------------------
 
 /// `RequestDuelStart` — challenge the named player.
+/// `RequestDuelStart`'s fake player branch, ahead of the party-duel split: a
+/// talkable fake player outside a pvp, peace or siege zone and within 250
+/// takes the challenge, and declines 10 s later. `false` when `name` is no
+/// talkable fake player.
+fn duel_fake_player(world: &mut World, challenger: i32, name: &str) -> bool {
+    use crate::data::zone_data::ZoneKind;
+    use crate::game_loop::npc::fake_player;
+    let Some(name) = fake_player::talkable_name(world, name) else {
+        return false;
+    };
+    let text = [crate::network::server_packets::SmParam::Text(name.clone())];
+    let in_no_duel_zone = world
+        .objects
+        .get_component::<crate::model::components::space::ZoneFlags>(&challenger)
+        .is_some_and(|z| {
+            z.contains(ZoneKind::Pvp) || z.contains(ZoneKind::Peace) || z.contains(ZoneKind::Siege)
+        });
+    if in_no_duel_zone {
+        helpers::send_sm_to_player(
+            world,
+            challenger,
+            sm_ids::C1_IS_IN_AN_AREA_WHERE_DUEL_IS_NOT_ALLOWED_AND_YOU_CANNOT_APPLY_FOR_A_DUEL,
+            &text,
+        );
+        return true;
+    }
+    if !fake_player::named_npc_in_range(world, challenger, &name, 250) {
+        helpers::send_sm_to_player(
+            world,
+            challenger,
+            sm_ids::C1_IS_TOO_FAR_AWAY_TO_RECEIVE_A_DUEL_CHALLENGE,
+            &text,
+        );
+        return true;
+    }
+    if fake_player::is_processing_request(world, challenger) {
+        helpers::send_sm_to_player(
+            world,
+            challenger,
+            sm_ids::C1_IS_ON_ANOTHER_TASK_PLEASE_TRY_AGAIN_LATER,
+            &text,
+        );
+        return true;
+    }
+    helpers::send_sm_to_player(
+        world,
+        challenger,
+        sm_ids::C1_HAS_BEEN_CHALLENGED_TO_A_DUEL,
+        &text,
+    );
+    fake_player::block_request_and_deny(
+        world,
+        challenger,
+        crate::model::components::social::FakePlayerRequest::Duel { name },
+    );
+    true
+}
+
 pub(crate) fn handle_request_duel_start(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((name, party_duel)) = crate::network::client_packets::combat::read_duel_start(body)
     else {
@@ -182,6 +240,10 @@ pub(crate) fn handle_request_duel_start(world: &mut World, client_id: u32, body:
     let Some(challenger) = world.player_oid(client_id) else {
         return;
     };
+
+    if duel_fake_player(world, challenger, &name) {
+        return;
+    }
 
     if party_duel != 0 {
         handle_party_duel_start(world, client_id, challenger, &name);

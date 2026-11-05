@@ -33,6 +33,7 @@ pub mod enchant_skill_groups;
 pub mod ensoul_data;
 pub mod experience;
 pub mod experience_loss_data;
+pub mod fake_player_data;
 pub mod fishing_data;
 pub mod henna_combination_data;
 pub mod henna_data;
@@ -332,6 +333,9 @@ pub struct GameData {
     pub routes: RouteData,
     /// `SayuneData.xml` — the Sayune jump maps, see [`sayune_data::SayuneData`].
     pub sayune: sayune_data::SayuneData,
+    /// `FakePlayerChatManager.MESSAGES` — empty unless `EnableFakePlayers`
+    /// and `FakePlayerChat`.
+    pub fake_player_chat: fake_player_data::FakePlayerChatData,
     pub categories: CategoryData,
     /// `ai/others/ClassChange/config.xml` — the class-change coupon ids.
     pub class_change: class_change_data::ClassChangeData,
@@ -454,6 +458,11 @@ pub struct DataOptions {
     /// `DropRandomCraftMaterials`: off, the NPC drop lists lose the random
     /// craft materials.
     pub drop_random_craft_materials: bool,
+    /// `EnableFakePlayers`: off, the `<fakePlayer>` templates do not load.
+    pub fake_players_enabled: bool,
+    /// `FakePlayerChat`: the whisper answers load only with it (and the
+    /// above).
+    pub fake_player_chat: bool,
 }
 
 impl Default for DataOptions {
@@ -477,6 +486,9 @@ impl Default for DataOptions {
             // Off in the dist, but the fixtures want the rewards.
             attendance_enabled: true,
             drop_random_craft_materials: true,
+            // Off in the dist, but the fixtures want Evi and her answers.
+            fake_players_enabled: true,
+            fake_player_chat: true,
         }
     }
 }
@@ -504,6 +516,8 @@ impl GameData {
             vip_enabled,
             attendance_enabled,
             drop_random_craft_materials,
+            fake_players_enabled,
+            fake_player_chat,
         } = opts;
         // Buy lists read item reference prices (`CorrectPrices`), so items
         // load first.
@@ -518,7 +532,8 @@ impl GameData {
         // what the AI would use them for, so it needs both loaders done first
         // (Java does the same bucketing inline at the end of `NpcData.parse`).
         let skill_data = SkillData::load_from_with(file_path, custom_skills_load);
-        let mut npc_data = NpcData::load_from_with(file_path, custom_npc_data);
+        let mut npc_data =
+            NpcData::load_from_with(file_path, custom_npc_data, fake_players_enabled);
         if !drop_random_craft_materials {
             npc_data.remove_random_craft_materials();
         }
@@ -614,6 +629,10 @@ impl GameData {
             recipes: RecipeData::load_from(file_path),
             routes: RouteData::load_from(file_path),
             sayune: sayune_data::SayuneData::load_from(file_path),
+            fake_player_chat: fake_player_data::FakePlayerChatData::load_from(
+                file_path,
+                fake_players_enabled && fake_player_chat,
+            ),
             categories: CategoryData::load_from(file_path),
             class_change: class_change_data::ClassChangeData::load_from(file_path),
             clan_levels: clan_level_data::ClanLevelData::load_from(file_path),
@@ -727,6 +746,7 @@ impl GameData {
             recipes: RecipeData::empty(),
             routes: RouteData::default(),
             sayune: sayune_data::SayuneData::default(),
+            fake_player_chat: Default::default(),
             categories: CategoryData::empty(),
             class_change: class_change_data::ClassChangeData::default(),
             // Twelve lines of XML; clan exp means nothing without them.

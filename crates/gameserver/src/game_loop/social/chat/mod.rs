@@ -522,6 +522,9 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
         }
         ChatType::Whisper => {
             let target_name = pkt.target.as_deref().unwrap_or_default();
+            if whisper_fake_player(world, client_id, sender_oid, target_name, &pkt.text) {
+                return;
+            }
             // World.getPlayer(name) — case-insensitive, so the reply must echo
             // the name as stored, not as the sender typed it.
             let receiver = super::super::party::find_player_by_name(world, target_name).and_then(
@@ -1150,6 +1153,56 @@ pub(crate) fn player_say_tail(
         castle_id: clan.map_or(0, |c| c.castle_id as u8),
         ..Default::default()
     })
+}
+
+/// `ChatWhisper`'s fake player branch: a whisper to a fake player's name is
+/// answered by the chat manager (`FakePlayerChat`), refused (`FakePlayerChat`
+/// off) or reported offline (not talkable). `false` when the name is no fake
+/// player's.
+fn whisper_fake_player(
+    world: &mut World,
+    client_id: u32,
+    sender_oid: i32,
+    target_name: &str,
+    text: &str,
+) -> bool {
+    use crate::game_loop::npc::fake_player;
+    let Some(name) = fake_player::proper_name(world, target_name) else {
+        return false;
+    };
+    if fake_player::talkable_name(world, target_name).is_none() {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::THAT_PLAYER_IS_NOT_ONLINE);
+        return true;
+    }
+    if !world.cfg.fake_players.chat {
+        helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::THAT_PERSON_IS_IN_MESSAGE_REFUSAL_MODE,
+        );
+        return true;
+    }
+    // `new CreatureSay(activeChar, null, "->" + name, …)`: no receiver, so
+    // the relation mask is only the GM bit.
+    let (gm, level) = world
+        .objects
+        .get_component::<Player>(&sender_oid)
+        .map_or((false, 0), |p| (p.is_gm(&world.data), p.level));
+    let mask = if gm { 0x10 } else { 0 };
+    helpers::send_to_client(
+        world,
+        client_id,
+        server_packets::creature_say(
+            sender_oid,
+            ChatType::Whisper,
+            &format!("->{name}"),
+            text,
+            Some((mask, level)),
+            player_say_tail(world, sender_oid, ChatType::Whisper),
+        ),
+    );
+    fake_player::manage_chat(world, sender_oid, &name, text);
+    true
 }
 
 fn whisper_relation_mask(world: &World, sender_oid: i32, receiver_oid: i32) -> u8 {

@@ -106,7 +106,10 @@ pub use balok::{
 pub use balthus::{BalthusView, ex_balthus_event};
 pub use black_coupon::{ex_item_restore_open, item_restore_list, item_restore_result};
 pub use captcha::{receive_bot_captcha_image, receive_bot_captcha_result};
-pub use char_info::{CharInfoState, delete_object, ex_char_info, ex_vote_system_info};
+pub use char_info::{
+    CharInfoState, FakePlayerInfoState, delete_object, ex_char_info, ex_vote_system_info,
+    fake_player_info,
+};
 pub use chat::{
     PlayerSayTail, creature_say, creature_say_system, ex_world_chat_cnt, petition_vote, snoop,
     stamp_shared_location,

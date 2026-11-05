@@ -106,10 +106,14 @@ pub(crate) fn check_cast(
     skill: &skill::Skill,
     target_oid: i32,
 ) -> Result<(), Refusal> {
-    // Java: `creature.isGM() && !Config.GM_SKILL_RESTRICTION`.
+    // Java: `creature.isFakePlayer() || (creature.isGM() &&
+    // !Config.GM_SKILL_RESTRICTION)`.
     //
     // `GM_SKILL_RESTRICTION` is **True** in this dist's `General.ini`, which is
     // precisely the value that *stops* a GM being exempt.
+    if crate::game_loop::npc::fake_player::is_fake_player(world, caster_oid) {
+        return Ok(());
+    }
     if world
         .objects
         .get_component::<Player>(&caster_oid)

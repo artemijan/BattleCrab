@@ -957,6 +957,7 @@ async fn character_create_inserts_into_real_schema() {
         player_templates: crate::data::PlayerTemplateData::from_vec(vec![human_fighter_template()]),
         skill_trees: crate::data::SkillTreeData::empty(),
         sell_buff_data: crate::data::sell_buff_data::SellBuffData::default(),
+        fake_player_chat: Default::default(),
         pledge_skill_trees: crate::data::PledgeSkillTreeData::empty(),
         stat_bonus: crate::data::StatBonus::empty(),
         action_data: crate::data::ActionData::empty(),

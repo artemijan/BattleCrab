@@ -110,6 +110,33 @@ pub(crate) fn handle_request_friend_invite(world: &mut World, client_id: u32, bo
         return;
     };
 
+    // A talkable fake player: asked, and the add fails 10 s later. Java
+    // names it as typed, not by its proper name.
+    if crate::game_loop::npc::fake_player::talkable_name(world, &name).is_some() {
+        use crate::game_loop::npc::fake_player;
+        if fake_player::is_processing_request(world, player) {
+            send_sm_to_player(
+                world,
+                player,
+                sm_ids::C1_IS_ON_ANOTHER_TASK_PLEASE_TRY_AGAIN_LATER,
+                &[SmParam::Text(name)],
+            );
+        } else {
+            send_sm_to_player(
+                world,
+                player,
+                sm_ids::YOU_VE_REQUESTED_C1_TO_BE_ON_YOUR_FRIENDS_LIST,
+                &[SmParam::Text(name)],
+            );
+            fake_player::block_request_and_deny(
+                world,
+                player,
+                crate::model::components::social::FakePlayerRequest::Friend,
+            );
+        }
+        return;
+    }
+
     let Some((_, friend)) = find_player_by_name(world, &name) else {
         send_sm_to_player(world, player, sm_ids::FRIEND_INVITE_TARGET_NOT_FOUND, &[]);
         return;

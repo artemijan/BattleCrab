@@ -14,6 +14,7 @@ use super::guard_aggro_scan;
 use super::move_npc_to;
 use super::notices_target;
 use super::npc_leash_return_home;
+use super::perception::fake_players_aggro_scan;
 use super::players_in_range_los;
 use super::raid_target_chaos;
 use super::set_active;
@@ -289,13 +290,26 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         .map(|ai| ai.global_aggro)
         .unwrap_or(0);
 
+    // `if (npc.isFakePlayer() && npc.isAggressive())`: a fake player's own
+    // target pick and pickup replace the scans below.
+    let fake_aggressive = game_loop::npc::fake_player::is_fake_player(world, npc_oid)
+        && world
+            .data
+            .npc_data
+            .get(npc::npc_id_of(world, npc_oid).unwrap_or(0))
+            .is_some_and(|t| t.is_aggressive);
+    if fake_aggressive && global_aggro >= 0 {
+        game_loop::npc::fake_player::think_active(world, npc_oid, aggro_range);
+    }
+
     // Aggro-range scan (`isAggressiveTowards` narrowed: alive, in range,
     // geodata-visible; invisibility/silent-move/GM states don't exist).
-    if aggressive && global_aggro >= 0 {
+    if aggressive && !fake_aggressive && global_aggro >= 0 {
         let (nx, ny, nz) = {
             let pos = position::position(world, npc_oid);
             (pos.x, pos.y, pos.z)
         };
+        fake_players_aggro_scan(world, npc_oid, region, aggro_range as f64);
         let mut in_range = players_in_range_los(world, region, nx, ny, nz, aggro_range as f64);
         // Stealth / fake death (`isAggressiveTowards`).
         in_range.retain(|&pid| notices_target(world, npc_oid, pid));
@@ -328,10 +342,11 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     // this a PK-hunting rule rather than general aggression — and it is the
     // *only* way a guard aggros a player, since the generic scan above is
     // monster-only (see the `is_monster()` note there).
-    if world
-        .objects
-        .get_component::<npc::Npc>(&npc_oid)
-        .is_some_and(|n| n.is_guard(world))
+    if !fake_aggressive
+        && world
+            .objects
+            .get_component::<npc::Npc>(&npc_oid)
+            .is_some_and(|n| n.is_guard(world))
     {
         guard_aggro_scan(world, npc_oid, region);
     }

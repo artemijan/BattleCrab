@@ -41,7 +41,7 @@ fn the_custom_npc_directory_is_loaded() {
 /// overlay — the two halves are separate directories, not a merged read.
 #[test]
 fn custom_npc_data_off_drops_only_the_overlay() {
-    let off = crate::data::NpcData::load_from_with(crate::data::DIST_GAME, false);
+    let off = crate::data::NpcData::load_from_with(crate::data::DIST_GAME, false, true);
     assert!(
         off.get(TVT_MANAGER).is_none(),
         "the overlay is gone with the key off"

@@ -56,10 +56,12 @@ pub use chat_filter::ChatFilterConfig;
 pub use community_board::CommunityBoardConfig;
 pub use custom_misc::{
     AllowedRacesConfig, BankingConfig, BossAnnouncementsConfig, ClientUiFeaturesConfig,
-    CustomMailConfig, CustomMiscConfig, StartingConfig, TransmogConfig, WeddingConfig,
+    CustomMailConfig, CustomMiscConfig, FakePlayersConfig, StartingConfig, TransmogConfig,
+    WeddingConfig,
 };
 pub use custom_pvp::{
-    CustomNpcConfig, FactionSystemConfig, PvpRewardConfig, PvpTitleColorConfig, RandomSpawnsConfig,
+    CustomNpcConfig, FactionSystemConfig, PvpAnnounceConfig, PvpRewardConfig, PvpTitleColorConfig,
+    RandomSpawnsConfig,
 };
 pub use dualbox::DualboxConfig;
 pub use feature::FeatureConfig;
@@ -138,6 +140,8 @@ pub struct CombatConfig {
     pub transmog: TransmogConfig,
     /// `Custom/Wedding.ini`.
     pub wedding: WeddingConfig,
+    /// `Custom/FakePlayers.ini`.
+    pub fake_players: FakePlayersConfig,
     /// `Custom/BossAnnouncements.ini` — the server-wide boss spawn lines.
     pub boss_announcements: BossAnnouncementsConfig,
     /// `Custom/OnlineInfo.ini` + `PrivateStoreRange.ini` + `WalkerBotProtection.ini`.
@@ -147,6 +151,7 @@ pub struct CombatConfig {
     pub allowed_races: AllowedRacesConfig,
     /// `Custom/PvpRewardItem.ini` — the per-kill item payout.
     pub pvp_reward: PvpRewardConfig,
+    pub pvp_announce: PvpAnnounceConfig,
     /// `Custom/PvpTitleColor.ini` — the PvP-count title/colour ladder.
     pub pvp_title_color: PvpTitleColorConfig,
     /// `Custom/RandomSpawns.ini` — the monster spawn-point jitter.
@@ -224,10 +229,12 @@ pub struct Config {
     pub starting: StartingConfig,
     pub transmog: TransmogConfig,
     pub wedding: WeddingConfig,
+    pub fake_players: FakePlayersConfig,
     pub boss_announcements: BossAnnouncementsConfig,
     pub custom_misc: CustomMiscConfig,
     pub allowed_races: AllowedRacesConfig,
     pub pvp_reward: PvpRewardConfig,
+    pub pvp_announce: PvpAnnounceConfig,
     pub pvp_title_color: PvpTitleColorConfig,
     pub random_spawns: RandomSpawnsConfig,
     pub custom_npc: CustomNpcConfig,
@@ -331,10 +338,12 @@ impl Config {
         let starting = StartingConfig::load_from(root);
         let transmog = TransmogConfig::load_from(root);
         let wedding = WeddingConfig::load_from(root);
+        let fake_players = FakePlayersConfig::load_from(root);
         let boss_announcements = BossAnnouncementsConfig::load_from(root);
         let custom_misc = CustomMiscConfig::load_from(root);
         let allowed_races = AllowedRacesConfig::load_from(root);
         let pvp_reward = PvpRewardConfig::load_from(root);
+        let pvp_announce = PvpAnnounceConfig::load_from(root);
         let pvp_title_color = PvpTitleColorConfig::load_from(root);
         let random_spawns = RandomSpawnsConfig::load_from(root);
         let custom_npc = CustomNpcConfig::load_from(root);
@@ -385,10 +394,12 @@ impl Config {
             starting,
             transmog,
             wedding,
+            fake_players,
             boss_announcements,
             custom_misc,
             allowed_races,
             pvp_reward,
+            pvp_announce,
             pvp_title_color,
             random_spawns,
             custom_npc,
@@ -451,10 +462,12 @@ impl Config {
             starting: self.starting.clone(),
             transmog: self.transmog.clone(),
             wedding: self.wedding.clone(),
+            fake_players: self.fake_players.clone(),
             boss_announcements: self.boss_announcements.clone(),
             custom_misc: self.custom_misc.clone(),
             allowed_races: self.allowed_races.clone(),
             pvp_reward: self.pvp_reward.clone(),
+            pvp_announce: self.pvp_announce.clone(),
             pvp_title_color: self.pvp_title_color.clone(),
             random_spawns: self.random_spawns.clone(),
             custom_npc: self.custom_npc.clone(),

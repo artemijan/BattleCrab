@@ -246,6 +246,12 @@ pub struct NpcTemplate {
     /// `<attribute><attack type value/>` — the template's attack element
     /// (`Stat.*_POWER` base). `None` when the tag is absent or `NONE`.
     pub base_attack_element: Option<(crate::model::stats::Element, i32)>,
+    /// `<sex>` — Java `NpcTemplate.getSex()` is `FEMALE` (`FakePlayerInfo`'s
+    /// sex byte).
+    pub is_female: bool,
+    /// `<fakePlayer …/>` — Java `isFakePlayer()` / `getFakePlayerInfo()`. With
+    /// `EnableFakePlayers` off such a template never loads at all.
+    pub fake_player: Option<Box<crate::data::fake_player_data::FakePlayerHolder>>,
 }
 
 impl NpcTemplate {
@@ -399,7 +405,7 @@ impl NpcData {
     }
 
     pub fn load_from(file_path: &str) -> Self {
-        Self::load_from_with(file_path, true)
+        Self::load_from_with(file_path, true, true)
     }
 
     /// `NpcData.load()`, with Java's `Config.CUSTOM_NPC_DATA` branch: after the
@@ -416,16 +422,19 @@ impl NpcData {
     /// Java parses the custom directory **second**, so a custom file redefining
     /// an id wins. `parse_file` inserts into the same map, which reproduces
     /// that.
-    pub fn load_from_with(file_path: &str, custom: bool) -> Self {
+    ///
+    /// `fake_players` is `EnableFakePlayers`: off, a template carrying
+    /// `<fakePlayer>` is skipped (`NpcData.parseDocument`'s `continue`).
+    pub fn load_from_with(file_path: &str, custom: bool, fake_players: bool) -> Self {
         let mut by_id = HashMap::new();
         let dir = format!("{file_path}{NPCS_DIR}");
         {
             for path in xml::xml_files_in(&dir) {
-                parse_file(&path, &mut by_id);
+                parse_file(&path, &mut by_id, fake_players);
             }
             if custom {
                 for path in xml::xml_files_in(format!("{dir}/custom")) {
-                    parse_file(&path, &mut by_id);
+                    parse_file(&path, &mut by_id, fake_players);
                 }
             }
         }
@@ -438,6 +447,30 @@ impl NpcData {
 
     pub fn get(&self, npc_id: i32) -> Option<&NpcTemplate> {
         self.by_id.get(&npc_id)
+    }
+
+    /// Java `FakePlayerData.getProperName`: the fake player template whose
+    /// name matches `name` case-insensitively. Java keys a map by the lower
+    /// case name, so of two such templates the one parsed last wins; here the
+    /// lowest id does — the dist has one fake player.
+    pub fn fake_player_by_name(&self, name: &str) -> Option<&NpcTemplate> {
+        let lower = name.to_lowercase();
+        self.by_id
+            .values()
+            .filter(|t| t.fake_player.is_some() && t.name.to_lowercase() == lower)
+            .min_by_key(|t| t.id)
+    }
+
+    /// `FakePlayerData.getProperName`.
+    pub fn fake_player_proper_name(&self, name: &str) -> Option<&str> {
+        self.fake_player_by_name(name).map(|t| t.name.as_str())
+    }
+
+    /// `FakePlayerData.isTalkable`.
+    pub fn is_talkable_fake_player(&self, name: &str) -> bool {
+        self.fake_player_by_name(name)
+            .and_then(|t| t.fake_player.as_ref())
+            .is_some_and(|f| f.talkable)
     }
 
     /// `DropRandomCraftMaterials` off: Java's parse skips the random craft
@@ -653,10 +686,12 @@ pub fn default_template(id: i32) -> NpcTemplate {
         ai_skill_params: HashMap::new(),
         base_element_res: [0; 6],
         base_attack_element: None,
+        is_female: false,
+        fake_player: None,
     }
 }
 
-fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
+fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>, fake_players: bool) {
     let Ok(content) = std::fs::read_to_string(path) else {
         return;
     };
@@ -698,6 +733,7 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
     let mut minion_group = String::new();
     // `<race>` text scope (Java `NpcTemplate.setRace`).
     let mut in_race = false;
+    let mut in_sex = false;
 
     for event in xml::events(&content) {
         let (e, self_closing) = match event {
@@ -729,6 +765,8 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
                     }
                 } else if in_race && let Some(t) = cur.as_mut() {
                     t.race = parse_race(text.trim());
+                } else if in_sex && let Some(t) = cur.as_mut() {
+                    t.is_female = text.trim() == "FEMALE";
                 }
                 continue;
             }
@@ -741,13 +779,14 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
                     // the parent template.
                     "npc" if !in_parameters => {
                         if let Some(t) = cur.take() {
-                            finish_template(t, out);
+                            finish_template(t, out, fake_players);
                         }
                     }
                     "attribute" => in_attribute = false,
                     "corpsetime" => in_corpse_time = false,
                     "excrteffect" => in_ex_crt_effect = false,
                     "race" => in_race = false,
+                    "sex" => in_sex = false,
                     "clan" => in_clan = false,
                     "ignorenpcid" => in_ignore_npc_id = false,
                     "drop" | "spoil" | "fortune" => drop_scope = DropScope::None,
@@ -970,6 +1009,14 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
             "corpsetime" => in_corpse_time = !self_closing,
             "excrteffect" => in_ex_crt_effect = !self_closing,
             "race" => in_race = !self_closing,
+            "sex" => in_sex = !self_closing,
+            "fakeplayer" => {
+                if let Some(t) = cur.as_mut() {
+                    t.fake_player = Some(Box::new(
+                        crate::data::fake_player_data::FakePlayerHolder::parse(&e),
+                    ));
+                }
+            }
             "minions" => {
                 in_minions = !self_closing;
                 if in_minions {
@@ -1027,12 +1074,15 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>) {
             && name.as_str() == "npc"
             && let Some(t) = cur.take()
         {
-            finish_template(t, out);
+            finish_template(t, out, fake_players);
         }
     }
 }
 
-fn finish_template(mut t: NpcTemplate, out: &mut HashMap<i32, NpcTemplate>) {
+fn finish_template(mut t: NpcTemplate, out: &mut HashMap<i32, NpcTemplate>, fake_players: bool) {
+    if !fake_players && t.fake_player.is_some() {
+        return;
+    }
     // NpcTemplate.set: `_canMove = baseWalkSpd <= 0.1 || canMove` — the 0.1
     // walk-speed sentinel (see the `<walk>` branch) means "pinned in place",
     // but Java ORs it, so it *enables* movement. Kept faithfully.

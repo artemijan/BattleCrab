@@ -133,6 +133,17 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
         }
     }
 
+    // A talkable fake player "has blocked you".
+    if let Some(name) = crate::game_loop::npc::fake_player::talkable_name(world, &pkt.receiver) {
+        send_sm_to_player(
+            world,
+            player,
+            sm_ids::C1_HAS_BLOCKED_YOU_YOU_CANNOT_SEND_MAIL_TO_C1,
+            &[SmParam::Text(name)],
+        );
+        return;
+    }
+
     let Some(receiver_id) = char_id_by_name(world, &pkt.receiver) else {
         send_sm_to_player(
             world,

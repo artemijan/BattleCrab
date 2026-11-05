@@ -30,7 +30,23 @@ use crate::world::World;
 /// Port of `Creature.doAutoAttack` + `generateAttackTargetData`/`generateHit`
 /// for the melee single-hit case, shared by players and NPCs: roll the hit
 /// now, broadcast `Attack`, land it at `timeToHit` via the scheduler.
+///
+/// `Player.doAutoAttack` adds, whatever the swing did: striking a fake player
+/// with `FakePlayerAutoAttackable` off flags the player.
 pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i32) {
+    swing(world, attacker_oid, target_oid);
+    if world
+        .objects
+        .has_component::<crate::model::Player>(&attacker_oid)
+        && !world.cfg.fake_players.auto_attackable
+        && crate::game_loop::npc::fake_player::is_fake_player(world, target_oid)
+    {
+        crate::game_loop::combat::pvp::update_pvp_status(world, attacker_oid);
+    }
+}
+
+/// `Creature.doAutoAttack` itself.
+fn swing(world: &mut World, attacker_oid: i32, target_oid: i32) {
     let Some(attacker) = combatant(world, attacker_oid) else {
         return;
     };
@@ -94,7 +110,16 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
     if is_npc_oid(attacker_oid) {
         // A **summon** charges from its owner's Beast shots (Java
         // `Summon.rechargeShots`); a plain monster has no owner and no-ops.
-        crate::game_loop::servitor::recharge_shots(world, attacker_oid, true);
+        // A fake player under `FakePlayerUseShots` charges for free.
+        let charged = world
+            .objects
+            .get_component::<crate::model::components::combat::ChargedShots>(&attacker_oid)
+            .is_some_and(|c| c.soulshot);
+        if charged
+            || !crate::game_loop::npc::fake_player::recharge_shots(world, attacker_oid, true, false)
+        {
+            crate::game_loop::servitor::recharge_shots(world, attacker_oid, true);
+        }
     } else if !world
         .objects
         .get_component::<crate::model::Player>(&attacker_oid)
@@ -408,6 +433,7 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
             }
         }
     }
+    crate::game_loop::npc::fake_player::on_attack(world, attacker_oid, target_oid);
 }
 
 /// The polearm sweep's extra targets — Java's `ATTACK_COUNT_MAX` loop in

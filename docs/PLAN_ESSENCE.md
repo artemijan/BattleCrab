@@ -3858,6 +3858,29 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        escape animation and the delayed teleport).
      - Andromeda (50007), the Wedding Manager. A deleted character's couple
        rows go with it while `AllowWedding` is on.
+   - f5. Done (E12.4f5, 2026-11-06): `FakePlayers` with
+     `PvpFlaggingStopTask`. Quirks are in `game_loop/npc/fake_player.rs`
+     and `data/fake_player_data.rs`.
+     - `Custom/FakePlayers.ini`; the `<fakePlayer>` template block (no fake
+       template loads or spawns with `EnableFakePlayers` off);
+       `FakePlayerChatData.xml` with `//reload fakeplayerchat`.
+     - `FakePlayerInfo` (the `ExCharInfo` layout) in place of `NpcInfo`, with
+       the store sign; `Custom/PvpAnnounce.ini`, also used by the player kill.
+     - Whispers and the chat answers (`FakePlayerChatManager`), `//fakechat`.
+       Names are taken for create, friends, block list, mail, recommend and
+       bot report. Party, trade, duel, friend, clan and couple-social requests
+       are declined after 10 s.
+     - Combat: the flag (`PvpFlaggingStopTask`, script value 1/2/0), PvP
+       status for a player that hits or debuffs a fake, the
+       auto-attackable rules, fake vs fake aggro, the karma/PvP kill on both
+       sides, no exp/sp or event drop from a fake, the fake's own drops and
+       pickup, its aggro pick, free shots, guard click, and the skill-see and
+       raid-curse exemptions.
+     - Not ported, for the coverage audit: the couple-social negotiation
+       (`ExAskCoupleAction`), Say2's `SHOWDROPLIST`, following a fake on
+       click, the `RealDamage` effect, `SkillCaster`'s "no buff on a monster
+       without Ctrl", `admin_spawn_misc`, a monster's own template soulshots,
+       and the camera admin commands.
 
 ### Cross-cutting
 - **Salvation merges (D3).** After each merge, re-check that removed systems
