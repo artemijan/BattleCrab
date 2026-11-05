@@ -3691,6 +3691,27 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
      - The ranking now gets points: `add_points_for_player` gives 60 a
        minute to everyone in a running dungeon. Each add saves the whole
        table through the new `DbCommand::SaveLeonasRanking`.
+   - e2. Done (E12.4e2, 2026-11-05): `MonsterArena` and `WaterTemple`.
+     Quirks are in each module's docs.
+     - New `scripts/monster_arena.rs`:
+       - Koldrut Jay's clan entry, and the way back in for members of the
+         same command channel.
+       - The clan's boss each minute by its stored progress.
+       - The supply boxes.
+       - Clan Exuberance: given unstored at login, taken away when a member
+         leaves the clan (hooked into `remove_clan_member`).
+     - New `scripts/water_temple.rs`:
+       - Aos's opening.
+       - The 5% floods floor by floor.
+       - Elle or Aber, with rewards for whoever hit them.
+       - The Erosion Priests.
+     - Zones now do Java's instance check. A zone tagged with `instanceId`
+       counts only inside that template's instances, and nothing else counts
+       inside an instance. Zones can also be switched per instance
+       (`set_zone_enabled_in_instance_by_name`).
+     - `add_unstored_skill` and `remove_unstored_or_known_skill` moved from
+       the ranking module to `game_loop::skills` so both callers share them.
+       `MONSTER_ARENA_VARIABLE` moved to `global_vars`.
 6. The custom scripts.
 
 ### Cross-cutting

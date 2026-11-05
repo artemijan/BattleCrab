@@ -500,6 +500,8 @@ pub(crate) fn remove_clan_member(
         // clan fields zeroed, join penalty stamped, window closed.
         remove_clan_advent(world, member_oid);
         remove_clan_skills_from_member(world, member_oid);
+        // `MonsterArena`'s `ON_PLAYER_CLAN_LEFT` listener.
+        crate::scripts::monster_arena::on_player_clan_left(world, member_oid);
         if let Some(p) = world.objects.get_component_mut::<Player>(&member_oid) {
             if !p.is_noble {
                 p.title.clear();

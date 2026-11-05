@@ -77,6 +77,7 @@ pub mod leonas_dungeon;
 pub mod long_time_events;
 mod misc_npcs;
 mod mob_behaviours;
+pub mod monster_arena;
 pub mod monument_of_heroes;
 pub mod newbie_guide;
 pub mod nobless_master;
@@ -123,6 +124,7 @@ pub mod training_zone;
 pub mod tvt;
 pub(crate) mod underground_labyrinth;
 pub mod vulcan;
+pub mod water_temple;
 pub mod wyvern_manager;
 pub(crate) mod yand;
 mod zaken;
@@ -341,6 +343,9 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(golberg_room::GolbergRoom),
         Arc::new(queen_ant_lair::QueenAntLair),
         Arc::new(leonas_dungeon::LeonasDungeon),
+        // E12.4e2: the Monster Arena and the Water Temple.
+        Arc::new(monster_arena::MonsterArena),
+        Arc::new(water_temple::WaterTemple),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

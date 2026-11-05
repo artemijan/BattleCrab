@@ -218,6 +218,9 @@ pub struct World {
     /// `default_enabled`, keyed by index into `zone_data.zones`. Read through
     /// `space::zones::zone_enabled`.
     pub zone_enabled: HashMap<usize, bool>,
+    /// `ZoneType._enabledInInstance`: (zone index, instance id) → enabled,
+    /// read by `space::zones::zone_enabled_in`.
+    pub zone_enabled_in_instance: HashMap<(usize, i32), bool>,
     /// The shadow items with a mana beat already in flight, keyed by object id
     /// and valued with the tick that beat is due to fire — Java's per-`Item`
     /// `_consumingMana` flag, which `ItemManaTaskManager.add` consults so one
@@ -648,6 +651,8 @@ pub struct World {
     pub vulcan: crate::scripts::vulcan::VulcanState,
     /// `ai/bosses/Kuka`'s spawns.
     pub kuka: crate::scripts::kuka::KukaState,
+    /// `instances/MonsterArena`'s opened-a-box minutes.
+    pub monster_arena: crate::scripts::monster_arena::MonsterArenaState,
     /// The `HolidayOutOfSchedule` script's state.
     pub holiday: crate::game_loop::events::holiday::Holiday,
     /// `LuckyGameData._serverPlay`: readings played since boot.
@@ -778,6 +783,7 @@ impl World {
             player_regions: rustc_hash::FxHashMap::default(),
             effect_zone_next_tick: HashMap::new(),
             zone_enabled: HashMap::new(),
+            zone_enabled_in_instance: HashMap::new(),
             item_mana_consuming: HashMap::new(),
             published_items: HashMap::new(),
             world_chat_reuse: HashMap::new(),
@@ -892,6 +898,7 @@ impl World {
             chaotic_bosses: Default::default(),
             vulcan: Default::default(),
             kuka: Default::default(),
+            monster_arena: Default::default(),
             holiday: Default::default(),
             lucky_game_plays: 0,
             golden_wheel: Default::default(),

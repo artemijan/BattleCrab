@@ -46,6 +46,44 @@ pub(crate) fn handle_request_magic_skill_list(world: &mut World, client_id: u32,
     refresh_skill_list(world, object_id);
 }
 
+/// `addSkill(skill, false)`: held in [`OptionSkills`], never stored. A
+/// level the datapack lacks adds nothing. A passive's stats wait for the
+/// caller's `recompute_conditioned_passives`.
+///
+/// [`OptionSkills`]: crate::model::components::skills::OptionSkills
+pub(crate) fn add_unstored_skill(world: &mut World, oid: i32, skill_id: i32, level: i32) {
+    if world.data.skill_data.get(skill_id, level).is_none() {
+        return;
+    }
+    if let Some(o) = world
+        .objects
+        .get_component_mut::<crate::model::components::skills::OptionSkills>(&oid)
+    {
+        o.0.insert(skill_id, level);
+    }
+}
+
+/// `removeSkill(skill)` for a skill held either unstored or in the book,
+/// with its passive's stats.
+pub(crate) fn remove_unstored_or_known_skill(world: &mut World, oid: i32, skill_id: i32) {
+    let mut removed = false;
+    if let Some(o) = world
+        .objects
+        .get_component_mut::<crate::model::components::skills::OptionSkills>(&oid)
+    {
+        removed |= o.0.remove(&skill_id).is_some();
+    }
+    if let Some(b) = world
+        .objects
+        .get_component_mut::<crate::model::components::skills::SkillBook>(&oid)
+    {
+        removed |= b.0.remove(&skill_id).is_some();
+    }
+    if removed {
+        crate::game_loop::stats::context::with_stat_ctx(world, oid, |ctx| ctx.remove(skill_id));
+    }
+}
+
 /// Java `Player.removeSkill(id)` — take the skill out of the book **and** stop
 /// what it landed (`Creature.removeSkill` → `EffectList.stopSkillEffects`).
 ///

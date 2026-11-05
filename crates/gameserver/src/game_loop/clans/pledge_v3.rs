@@ -28,9 +28,6 @@ const RANK_UPDATE_DELAY_MS: u64 = 1_000;
 /// `Clan.MAX_NOTICE_LENGTH`.
 const MAX_NOTICE_LENGTH: usize = 8192;
 
-/// `GlobalVariablesManager.MONSTER_ARENA_VARIABLE`, suffixed with the clan id.
-const MONSTER_ARENA_VARIABLE: &str = "MA_C";
-
 /// `ClanVariables.CONTRIBUTION`/`CONTRIBUTION_WEEKLY`, suffixed with the
 /// member's object id.
 pub(crate) const CONTRIBUTION: &str = "CONTRIBUTION_";
@@ -255,7 +252,10 @@ fn classic_raid_info(world: &World, clan_id: Option<i32>) -> Vec<u8> {
     let stage = clan_id.map(|id| {
         crate::game_loop::upkeep::global_vars::get_i64(
             world,
-            &format!("{MONSTER_ARENA_VARIABLE}{id}"),
+            &format!(
+                "{}{id}",
+                crate::game_loop::upkeep::global_vars::MONSTER_ARENA_VARIABLE
+            ),
             0,
         ) as i32
     });

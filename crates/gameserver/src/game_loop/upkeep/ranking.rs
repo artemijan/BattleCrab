@@ -37,7 +37,8 @@
 //! [`apply_skill_bonuses`]: the server's top 100 get a buff by tier and one
 //! to three bonus passives, a race's first its race's buff and the race
 //! passive, a race's first three its race's Worthy Warrior transformation.
-//! The skills are added unstored, into [`OptionSkills`].
+//! The skills are added unstored, into
+//! [`OptionSkills`](crate::model::components::skills::OptionSkills).
 //!
 //! Java quirks kept:
 //! - The login takes off every ranking buff it may give but the Sylphs' and
@@ -55,7 +56,6 @@ use crate::enums::Race;
 use crate::game_loop::character::class_change::{ClassKind, class_kind};
 use crate::game_loop::helpers;
 use crate::model::Player;
-use crate::model::components::skills::{OptionSkills, SkillBook};
 use crate::model::ranking::{
     HeroRanked, OlyRanked, PetRanked, PvpRanked, RankedChar, RankedClan, RankingHistoryCache,
 };
@@ -133,30 +133,6 @@ fn apply_buff(world: &mut World, oid: i32, skill_id: i32) {
     crate::game_loop::skills::effects::apply_skill_effects(world, oid, oid, &skill);
 }
 
-/// `addSkill(skill, false)`: held, never stored.
-fn add_unstored_skill(world: &mut World, oid: i32, skill_id: i32) {
-    if world.data.skill_data.get(skill_id, 1).is_none() {
-        return;
-    }
-    if let Some(o) = world.objects.get_component_mut::<OptionSkills>(&oid) {
-        o.0.insert(skill_id, 1);
-    }
-}
-
-/// `removeSkill(skill)`, from either map, with its passive's stats.
-fn remove_skill(world: &mut World, oid: i32, skill_id: i32) {
-    let mut removed = false;
-    if let Some(o) = world.objects.get_component_mut::<OptionSkills>(&oid) {
-        removed |= o.0.remove(&skill_id).is_some();
-    }
-    if let Some(b) = world.objects.get_component_mut::<SkillBook>(&oid) {
-        removed |= b.0.remove(&skill_id).is_some();
-    }
-    if removed {
-        crate::game_loop::stats::context::with_stat_ctx(world, oid, |ctx| ctx.remove(skill_id));
-    }
-}
-
 /// `RankingSkillBonuses.onPlayerLogin`.
 pub(crate) fn apply_skill_bonuses(world: &mut World, client_id: u32, oid: i32) {
     use crate::game_loop::skills::effects::handle_buff_expire;
@@ -168,7 +144,7 @@ pub(crate) fn apply_skill_bonuses(world: &mut World, client_id: u32, oid: i32) {
         handle_buff_expire(world, oid, skill_id);
     }
     for skill_id in SERVER_BENEFITS.into_iter().chain([RACE_BENEFIT]) {
-        remove_skill(world, oid, skill_id);
+        crate::game_loop::skills::remove_unstored_or_known_skill(world, oid, skill_id);
     }
     let rank = world.char_ranking.global_rank(oid);
     let tier = match rank {
@@ -191,7 +167,7 @@ pub(crate) fn apply_skill_bonuses(world: &mut World, client_id: u32, oid: i32) {
         }
         apply_buff(world, oid, SERVER_BUFFS[tier]);
         for &skill_id in &SERVER_BENEFITS[..3 - tier] {
-            add_unstored_skill(world, oid, skill_id);
+            crate::game_loop::skills::add_unstored_skill(world, oid, skill_id, 1);
         }
     }
     let Some((race, female)) = world
@@ -206,12 +182,12 @@ pub(crate) fn apply_skill_bonuses(world: &mut World, client_id: u32, oid: i32) {
         if let Some(buff) = race.and_then(race_buff) {
             apply_buff(world, oid, buff);
         }
-        add_unstored_skill(world, oid, RACE_BENEFIT);
+        crate::game_loop::skills::add_unstored_skill(world, oid, RACE_BENEFIT, 1);
     }
     if (1..=3).contains(&race_rank) {
         let kind = class_kind(world, oid);
         if let Some(skill_id) = race.and_then(|r| race_transform(r, kind, female)) {
-            add_unstored_skill(world, oid, skill_id);
+            crate::game_loop::skills::add_unstored_skill(world, oid, skill_id, 1);
         }
     }
     // `addSkill` starts a passive's stats at once.

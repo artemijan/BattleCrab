@@ -1583,3 +1583,156 @@ fn leona_lends_her_weapon_and_sells_her_blessings() {
     assert_eq!(level(48640), Some(4));
     assert!(level(48836).is_some_and(|l| (1..=4).contains(&l)));
 }
+
+// ── E12.4e2: the Monster Arena and the Water Temple ─────────────────────
+
+const KOLDRUT_JAY: i32 = 34169;
+const ARENA_SUPPLIES: i32 = 30204;
+const ARENA_CLAN: i32 = 77;
+
+/// `ME` (a GM, level 40) leading clan 77 at `level` and a command channel
+/// of one party, beside Koldrut Jay.
+fn arena_leader(world: &mut World, level: i32) -> i32 {
+    let mut clan = test_clan(ARENA_CLAN, ME);
+    clan.level = level;
+    clan.members.push(clan_member(ME, "M"));
+    world.clans.insert(ARENA_CLAN, clan);
+    {
+        let p = world.objects.get_component_mut::<Player>(&ME).unwrap();
+        p.clan_id = ARENA_CLAN;
+        p.access_level = 100;
+        p.level = 40;
+    }
+    let party = make_party(world, &[ME], crate::model::party::LootRule::FindersKeepers);
+    world.command_channels.insert(
+        1,
+        crate::model::command_channel::CommandChannel {
+            leader: ME,
+            parties: vec![party],
+            level: 40,
+        },
+    );
+    game_loop::npc::spawn_npc_at(world, KOLDRUT_JAY, 125750, 116850, -3888, 0).unwrap()
+}
+
+/// Koldrut turns away a clan under level 3.
+#[test]
+fn koldrut_wants_a_level_3_clan() {
+    let (mut world, _rx) = setup();
+    let koldrut = arena_leader(&mut world, 2);
+    script_bypass(
+        &mut world,
+        koldrut,
+        "Script MonsterArena enter_monster_arena",
+    );
+    assert_eq!(crate::game_loop::helpers::instance_of(&world, ME), 0);
+}
+
+/// In the arena the clan's first boss comes after a minute; its death
+/// raises the clan's progress and lays out the supplies, one box a minute
+/// per player.
+#[test]
+fn the_arena_brings_the_clans_boss_and_its_supplies() {
+    let (mut world, _rx) = setup();
+    let koldrut = arena_leader(&mut world, 3);
+    script_bypass(
+        &mut world,
+        koldrut,
+        "Script MonsterArena enter_monster_arena",
+    );
+    let inst = crate::game_loop::helpers::instance_of(&world, ME);
+    assert_ne!(inst, 0);
+    assert_eq!(
+        crate::game_loop::upkeep::global_vars::get_i64(&world, "MA_C77", 0),
+        1
+    );
+    advance_ticks(&mut world, 601);
+    assert_eq!(world.instances.status(inst), 1);
+    let kutis = the_one(&world, 25794);
+    kill(&mut world, kutis);
+    assert_eq!(world.instances.status(inst), 2);
+    assert_eq!(
+        crate::game_loop::upkeep::global_vars::get_i64(&world, "MA_C77", 0),
+        2
+    );
+    let boxes = alive_with_id(&world, ARENA_SUPPLIES);
+    assert!(boxes.len() > 1);
+    let (x, y) = xy_of(&world, boxes[0]);
+    set_position(&mut world, ME, (x + 20, y, -3717));
+    script_bypass(&mut world, boxes[0], "Script MonsterArena supply_reward");
+    assert_eq!(my_count(&world, 90913), 1);
+    assert!(dead(&world, boxes[0]));
+    let (x, y) = xy_of(&world, boxes[1]);
+    set_position(&mut world, ME, (x + 20, y, -3717));
+    script_bypass(&mut world, boxes[1], "Script MonsterArena supply_reward");
+    assert_eq!(my_count(&world, 90913), 1);
+    assert!(!dead(&world, boxes[1]));
+}
+
+/// A clan past stage 4 lights Clan Exuberance at login at stage / 5;
+/// leaving the clan takes it away.
+#[test]
+fn an_arena_clan_logs_in_with_clan_exuberance() {
+    let (mut world, _rx) = setup();
+    arena_leader(&mut world, 3);
+    crate::game_loop::upkeep::global_vars::set(&mut world, "MA_C77", 10);
+    quests::notify_login(&mut world, 1, ME);
+    let held = |world: &World| {
+        world
+            .objects
+            .get_component::<crate::model::components::skills::OptionSkills>(&ME)
+            .and_then(|o| o.0.get(&1867).copied())
+    };
+    assert_eq!(held(&world), Some(2));
+    crate::game_loop::clans::remove_clan_member(&mut world, ARENA_CLAN, ME, 0);
+    assert_eq!(held(&world), None);
+}
+
+const AOS: i32 = 34464;
+const WATER_SLIME: i32 = 19109;
+
+/// The temple opens with Aos, and ten seconds later the first floor's
+/// monsters replace her.
+#[test]
+fn the_water_temple_opens_with_aos() {
+    let (mut world, _rx) = setup();
+    let inst = instance_of_template(&mut world, 2008);
+    assert_eq!(world.instances.get_var(inst, "stage"), 1);
+    assert_eq!(alive_with_id(&world, AOS).len(), 1);
+    advance_ticks(&mut world, 101);
+    assert!(alive_with_id(&world, AOS).is_empty());
+    assert!(!alive_with_id(&world, WATER_SLIME).is_empty());
+}
+
+fn swimming(world: &World) -> bool {
+    world
+        .objects
+        .get_component::<crate::model::components::stats::Speeds>(&ME)
+        .is_some_and(|s| s.swimming)
+}
+
+/// A first-floor kill floods the floor on a 5% roll, and switches the
+/// floor's water on for this temple only.
+#[test]
+fn a_first_floor_kill_floods_the_temple() {
+    let (mut world, _rx) = setup();
+    let inst = instance_of_template(&mut world, 2008);
+    advance_ticks(&mut world, 101);
+    set_position(&mut world, ME, (71101, 242498, -8800));
+    crate::game_loop::space::zones::revalidate_zone(&mut world, ME, true);
+    assert!(!swimming(&world));
+
+    let slime = alive_with_id(&world, WATER_SLIME)[0];
+    world.forced_rolls.borrow_mut().extend([0]);
+    kill(&mut world, slime);
+    assert_eq!(world.instances.get_var(inst, "stage"), 2);
+    assert!(alive_with_id(&world, WATER_SLIME).is_empty());
+    crate::game_loop::space::zones::revalidate_zone(&mut world, ME, true);
+    assert!(swimming(&world));
+
+    // The same spot outside any instance is dry: the zone is the temple's.
+    crate::game_loop::space::instances::exit(&mut world, ME);
+    set_position(&mut world, ME, (71101, 242498, -8800));
+    crate::game_loop::space::zones::revalidate_zone(&mut world, ME, true);
+    assert!(!swimming(&world));
+}

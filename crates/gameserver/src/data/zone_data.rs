@@ -257,6 +257,9 @@ pub struct ZoneGate {
     pub min_level: i32,
     /// `affectedLvlMax` (`0xFF` unset).
     pub max_level: i32,
+    /// `instanceId`: the instance template whose worlds the zone affects
+    /// (0 for the overworld only).
+    pub instance_template_id: i32,
 }
 
 impl Default for ZoneGate {
@@ -266,6 +269,7 @@ impl Default for ZoneGate {
             default_enabled: true,
             min_level: 0,
             max_level: 0xFF,
+            instance_template_id: 0,
         }
     }
 }
@@ -1043,6 +1047,7 @@ fn parse_file(
                     "NoBookmark" => p.no_bookmark = val.eq_ignore_ascii_case("true"),
                     "affectedLvlMin" => p.gate.min_level = val.parse().unwrap_or(0),
                     "affectedLvlMax" => p.gate.max_level = val.parse().unwrap_or(0xFF),
+                    "instanceId" => p.gate.instance_template_id = val.parse().unwrap_or(0),
                     "oustX" if p.kind == ZoneKind::Teleport => {
                         p.oust.0 = val.parse().unwrap_or(-1);
                     }

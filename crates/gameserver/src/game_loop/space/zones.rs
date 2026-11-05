@@ -248,6 +248,37 @@ pub(crate) fn zone_enabled(world: &World, idx: usize) -> bool {
         .unwrap_or(world.data.zone_data.zones[idx].gate.default_enabled)
 }
 
+/// `ZoneType.isEnabled(instanceId)`: the instance's own switch if a script
+/// set one, else the zone's.
+pub(crate) fn zone_enabled_in(world: &World, idx: usize, instance_id: i32) -> bool {
+    world
+        .zone_enabled_in_instance
+        .get(&(idx, instance_id))
+        .copied()
+        .unwrap_or_else(|| zone_enabled(world, idx))
+}
+
+/// `ZoneManager.getZoneByName(name).setEnabled(enabled, instanceId)`; a
+/// name that isn't loaded does nothing.
+pub(crate) fn set_zone_enabled_in_instance_by_name(
+    world: &mut World,
+    name: &str,
+    enabled: bool,
+    instance_id: i32,
+) {
+    if let Some(idx) = world
+        .data
+        .zone_data
+        .zones
+        .iter()
+        .position(|z| z.name == name)
+    {
+        world
+            .zone_enabled_in_instance
+            .insert((idx, instance_id), enabled);
+    }
+}
+
 /// `ZoneManager.getZoneByName(name).setEnabled(enabled)`. Java's lookup
 /// returns the first zone with that name, and the scripts null-check it, so
 /// a name that isn't loaded does nothing.
@@ -272,12 +303,14 @@ pub(crate) fn set_zone_enabled_by_name(world: &mut World, name: &str, enabled: b
 /// The zones containing `pos` that count the player as a member: Java's
 /// `revalidateInZone` = `isInsideZone && (!_checkAffected || isAffected)`.
 ///
-/// Of `isAffected` this checks the enabled switch and the level bounds. A
-/// player outside a zone's level range gets the "your level does not meet the
-/// requirements" screen message on **every** revalidate inside it, as in Java
-/// (Java quirk kept). Not kept yet: the instance check (an instanced player is
-/// never a member of a gated zone) and the race/class filters, which no zone
-/// on this dist uses together with a kind the port acts on.
+/// Of `isAffected` this checks the instance, the enabled switch and the
+/// level bounds. Inside an instance only a zone of that instance's template
+/// counts, by its switch for that instance; outside, a zone tied to a
+/// template never counts. A player outside a zone's level range gets the
+/// "your level does not meet the requirements" screen message on **every**
+/// revalidate inside it, as in Java (Java quirk kept). Not kept yet: the
+/// race/class filters, which no zone on this dist uses together with a kind
+/// the port acts on.
 fn affected_zones(world: &mut World, object_id: i32, pos: (i32, i32, i32)) -> Vec<usize> {
     let inside: Vec<usize> = world
         .data
@@ -289,7 +322,15 @@ fn affected_zones(world: &mut World, object_id: i32, pos: (i32, i32, i32)) -> Ve
     for idx in inside {
         let gate = world.data.zone_data.zones[idx].gate;
         if gate.check_affected {
-            if !zone_enabled(world, idx) {
+            let instance_id = crate::game_loop::helpers::instance_of(world, object_id);
+            let enabled = match world.instances.get(instance_id) {
+                Some(inst) => {
+                    inst.template_id == gate.instance_template_id
+                        && zone_enabled_in(world, idx, instance_id)
+                }
+                None => gate.instance_template_id == 0 && zone_enabled(world, idx),
+            };
+            if !enabled {
                 continue;
             }
             if level < gate.min_level || level > gate.max_level {

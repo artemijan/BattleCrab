@@ -16,6 +16,10 @@ use crate::world::World;
 /// Java `GlobalVariablesManager.DAILY_TASK_RESET`.
 pub(crate) const DAILY_TASK_RESET: &str = "DAILY_TASK_RESET";
 
+/// Java `GlobalVariablesManager.MONSTER_ARENA_VARIABLE`, suffixed with a
+/// clan id: the clan's Monster Arena progress.
+pub(crate) const MONSTER_ARENA_VARIABLE: &str = "MA_C";
+
 /// `getLong(name, default)`.
 pub(crate) fn get_i64(world: &World, name: &str, default: i64) -> i64 {
     world
