@@ -31,8 +31,11 @@
 //! - Every dungeon has its status set to 0 when created, which tells its
 //!   listeners nothing.
 
+pub(crate) mod benedicts_monastery;
 pub(crate) mod cat_guilds_lair;
+pub(crate) mod draconid_fortress;
 pub(crate) mod gustavs_manor;
+pub(crate) mod ventus_temple;
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::network::server_packets::{SmParam, sm_ids};
@@ -56,8 +59,13 @@ const TOP_CENTER: i32 = 2;
 const BOTTOM_RIGHT: i32 = 8;
 /// `NpcStringId.DREAM_WATCHER`, the title of the monsters counted.
 pub(crate) const DREAM_WATCHER: i32 = 1804448;
-/// `NpcStringId.DREAM_WATCHER_S_DEATH_1_4` to `_3_4`.
-const DREAM_WATCHER_DEATHS: [i32; 3] = [1804399, 1804400, 1804401];
+/// `NpcStringId.DREAM_WATCHER_S_DEATH_1_4` to `_3_4` (the manor and the
+/// lair).
+pub(crate) const DREAM_WATCHER_DEATHS: [i32; 3] = [1804399, 1804400, 1804401];
+/// `DREAM_WATCHER_S_DEATH_1_4_2` to `_3_4_2` (the monastery and the temple).
+pub(crate) const DREAM_WATCHER_DEATHS_2: [i32; 3] = [1804407, 1804408, 1804409];
+/// `DREAM_WATCHER_S_DEATH_1_4_4` to `_3_4_4` (the fortress).
+pub(crate) const DREAM_WATCHER_DEATHS_4: [i32; 3] = [1804430, 1804431, 1804432];
 pub(crate) const DREAM_WATCHER_COUNTER: &str = "DREAM_WATCHER_COUNTER";
 
 /// `player.getInstanceWorld()` when its template is one of `templates`, else 0.
@@ -83,6 +91,57 @@ pub(crate) fn stop_respawns(world: &mut World, npcs: &[i32]) {
     }
 }
 
+/// `instance.spawnGroup(name).forEach(n -> n.getSpawn().stopRespawn())`.
+pub(crate) fn spawn_once(ctx: &mut QuestCtx, instance: i32, group: &str) -> Vec<i32> {
+    let npcs = ctx.spawn_instance_group(instance, group);
+    stop_respawns(ctx.world, &npcs);
+    npcs
+}
+
+/// Whether `npc` came from the instance group `group` (any case).
+pub(crate) fn is_of_group(world: &World, npc: i32, group: &str) -> bool {
+    crate::game_loop::space::instances::group_name_of(world, npc)
+        .is_some_and(|g| g.eq_ignore_ascii_case(group))
+}
+
+/// `Collections.shuffle` on the world's rolls.
+pub(crate) fn shuffle(world: &World, list: &mut [i32]) {
+    for i in (1..list.len()).rev() {
+        let j = world.roll(i as i32 + 1) as usize;
+        list.swap(i, j);
+    }
+}
+
+/// The dungeon's group of monsters came up empty: every player's re-entry
+/// penalty for `template` is lifted and the instance destroyed.
+pub(crate) fn give_up(ctx: &mut QuestCtx, instance: i32, template: i32) {
+    for player in ctx.instance_players(instance) {
+        crate::game_loop::space::instances::delete_instance_time(ctx.world, player, template);
+    }
+    crate::game_loop::space::instances::destroy(ctx.world, instance);
+}
+
+const FIRST_STRING_TIMER: &str = "FIRST_STRING_TIMER";
+
+/// Status 0's delayed opening line (`ThreadPool.schedule` kept in the
+/// `FIRST_STRING_TIMER` parameter), as the timer event `FIRST_STRING <id>`.
+pub(crate) fn schedule_first_string(ctx: &mut QuestCtx, instance: i32, ms: u64) {
+    ctx.add_timer(&format!("FIRST_STRING {instance}"), ms, 0, 0);
+    ctx.set_instance_param(instance, FIRST_STRING_TIMER, 1);
+}
+
+/// `getScheduleMessageAndMakeAction`: a line not yet shown (no timer, or
+/// one still pending, which is cancelled) is shown now as `line`.
+pub(crate) fn first_string_or_now(ctx: &mut QuestCtx, instance: i32, line: i32) {
+    let event = format!("FIRST_STRING {instance}");
+    let scheduled = ctx.instance_param(instance, FIRST_STRING_TIMER) != 0;
+    if !scheduled || ctx.has_timer(&event, 0, 0) {
+        ctx.cancel_timer(&event, 0, 0);
+        screen(ctx, instance, line);
+    }
+    ctx.set_instance_param(instance, FIRST_STRING_TIMER, 0);
+}
+
 /// `npc.setTitleString(DREAM_WATCHER); npc.broadcastInfo()`.
 pub(crate) fn make_dream_watcher(ctx: &mut QuestCtx, npc: i32) {
     if let Some(n) = ctx
@@ -101,6 +160,7 @@ pub(crate) fn dream_watcher_killed(
     ctx: &mut QuestCtx,
     instance: i32,
     monsters: &[i32],
+    deaths: &[i32; 3],
     next_status: i32,
 ) {
     if monsters
@@ -123,7 +183,7 @@ pub(crate) fn dream_watcher_killed(
     match count {
         1..=3 => ctx.instance_screen_message_npc_string(
             instance,
-            DREAM_WATCHER_DEATHS[count as usize - 1],
+            deaths[count as usize - 1],
             BOTTOM_RIGHT,
             10_000,
             false,

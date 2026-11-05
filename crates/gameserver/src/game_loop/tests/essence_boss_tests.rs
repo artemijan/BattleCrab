@@ -2698,3 +2698,214 @@ fn the_group_and_distance_conditions_gate_entry() {
     let near = game_loop::npc::spawn_npc_at(&mut world, 34258, 125750, 116850, -3888, 0).unwrap();
     assert!(enter_instance(&mut world, ME, near, 236, &mut None).is_some());
 }
+
+// ── E12.4e8: Benedict's Monastery, Ventus' Temple and Draconid Fortress ──
+
+fn instance_door_open(world: &World, inst: i32, door_id: i32) -> bool {
+    let oid = *world
+        .instances
+        .get(inst)
+        .unwrap()
+        .doors
+        .iter()
+        .find(|&&oid| {
+            world
+                .objects
+                .get_component::<crate::model::door::Door>(&oid)
+                .unwrap()
+                .door_id
+                == door_id
+        })
+        .unwrap();
+    world
+        .objects
+        .get_component::<crate::model::components::space::InstanceDoorOpen>(&oid)
+        .unwrap()
+        .0
+}
+
+/// The dungeon's boss dies without opening the lair (a roll of 25).
+fn kill_boss_finishing(world: &mut World, boss: i32) {
+    world.forced_rolls.borrow_mut().push_back(25);
+    kill(world, boss);
+}
+
+/// The monastery moves to the raider at once; his talk brings the
+/// guardians with seven Dream Watchers, four of which bring him back to the
+/// doors, the grail, and Gabrielle or her minion.
+#[test]
+fn benedicts_monastery_runs_from_the_raider_to_gabrielle() {
+    const GUARDIANS: [i32; 4] = [22395, 22396, 22397, 22398];
+    let (mut world, _rx) = setup();
+    world.cfg.general.instance_finish_time_min = 5;
+    let inst = instance_of_template(&mut world, 222);
+    assert_eq!(world.instances.status(inst), 1);
+    assert!(
+        world
+            .script_timers
+            .has_event(&format!("FIRST_STRING {inst}"))
+    );
+
+    let raider = alive_in(&world, inst, &[34313])[0];
+    first_talk(&mut world, raider);
+    assert_eq!(world.instances.status(inst), 2);
+    // The opening line comes now instead.
+    assert!(
+        !world
+            .script_timers
+            .has_event(&format!("FIRST_STRING {inst}"))
+    );
+    assert!(alive_in(&world, inst, &[34313]).is_empty());
+    assert_eq!(alive_in(&world, inst, &GUARDIANS).len(), 93);
+    let watchers = dream_watchers(&world, inst, &GUARDIANS);
+    assert_eq!(watchers.len(), 7);
+    for &w in &watchers[..4] {
+        kill(&mut world, w);
+    }
+    assert_eq!(world.instances.status(inst), 3);
+
+    let raider = alive_in(&world, inst, &[34313])[0];
+    first_talk(&mut world, raider);
+    assert_eq!(world.instances.status(inst), 4);
+    assert!(instance_door_open(&world, inst, 23150003));
+    let grail = alive_in(&world, inst, &[18674])[0];
+    first_talk(&mut world, grail);
+    assert_eq!(world.instances.status(inst), 5);
+    assert!(alive_in(&world, inst, &[18674]).is_empty());
+    let boss = alive_in(&world, inst, &[18680, 18681])[0];
+    kill_boss_finishing(&mut world, boss);
+    assert_eq!(world.instances.status(inst), 6);
+    assert!(finished(&world, inst));
+    first_talk(&mut world, raider);
+    assert!(world.instances.get(inst).is_none());
+}
+
+/// The temple's maid brings the monsters and four captain Dream Watchers;
+/// those bring her to Ventus' room, where being seen sets the room on her,
+/// and the room's death the ballista, whose talk brings the boss.
+#[test]
+fn ventus_temple_runs_from_the_maid_to_the_ballista() {
+    const ANCIENTS: [i32; 4] = [22399, 22400, 22401, 22402];
+    let (mut world, _rx) = setup();
+    world.cfg.general.instance_finish_time_min = 5;
+    let inst = instance_of_template(&mut world, 223);
+    assert_eq!(world.instances.status(inst), 1);
+    let maid = alive_in(&world, inst, &[34314])[0];
+    first_talk(&mut world, maid);
+    assert_eq!(world.instances.status(inst), 2);
+    assert!(dream_watchers(&world, inst, &ANCIENTS).is_empty());
+    // 7 captains with the monsters and 22 in the first dream pack: the XML
+    // comments out the other packs' headers.
+    assert_eq!(alive_in(&world, inst, &[22402]).len(), 29);
+    advance_ticks(&mut world, 6);
+    let watchers = dream_watchers(&world, inst, &ANCIENTS);
+    assert!((4..=7).contains(&watchers.len()), "{}", watchers.len());
+    for &w in &watchers[..4] {
+        kill(&mut world, w);
+    }
+    assert_eq!(world.instances.status(inst), 3);
+
+    let maid = alive_in(&world, inst, &[34314])[0];
+    let room: Vec<i32> = alive_in(&world, inst, &ANCIENTS)
+        .into_iter()
+        .filter(|&m| {
+            crate::game_loop::space::instances::group_name_of(&world, m).as_deref()
+                == Some("VentusMonsters_2")
+        })
+        .collect();
+    assert_eq!(room.len(), 8);
+    let (mx, my) = xy_of(&world, maid);
+    let mz = crate::game_loop::space::position::maybe_position(&world, maid)
+        .unwrap()
+        .z;
+    crate::game_loop::combat::death::teleport_player(&mut world, ME, mx + 50, my, mz);
+    quests::dispatch::handle_creature_see_sweep(&mut world);
+    assert_eq!(world.instances.status(inst), 4);
+    assert!(
+        world
+            .objects
+            .get_component::<AdminFlags>(&maid)
+            .is_some_and(|f| f.undying)
+    );
+    assert_eq!(
+        world
+            .instances
+            .get_var(inst, "MONSTERS_ATTACK_MAID_COUNTER"),
+        -8
+    );
+    for m in room {
+        kill(&mut world, m);
+    }
+    assert_eq!(world.instances.status(inst), 5);
+
+    first_talk(&mut world, maid);
+    assert_eq!(world.instances.status(inst), 6);
+    let ballista = alive_in(&world, inst, &[18675])[0];
+    first_talk(&mut world, ballista);
+    assert_eq!(world.instances.status(inst), 7);
+    assert!(
+        world
+            .objects
+            .get_component::<AdminFlags>(&ballista)
+            .is_some_and(|f| f.untargetable)
+    );
+    advance_ticks(&mut world, 26);
+    assert!(alive_in(&world, inst, &[18675]).is_empty());
+    let boss = alive_in(&world, inst, &[18682, 18683])[0];
+    kill_boss_finishing(&mut world, boss);
+    assert_eq!(world.instances.status(inst), 8);
+    let maid = alive_in(&world, inst, &[34314])[0];
+    first_talk(&mut world, maid);
+    assert!(world.instances.get(inst).is_none());
+}
+
+/// The fortress opens shut; the traitor's talks lead through two packs of
+/// Dream Watchers and both doors to the follower, whose death brings the
+/// boss.
+#[test]
+fn draconid_fortress_runs_from_the_traitor_to_the_follower() {
+    const DRACONIDS: [i32; 4] = [22403, 22404, 22405, 22406];
+    let (mut world, _rx) = setup();
+    world.cfg.general.instance_finish_time_min = 5;
+    let inst = instance_of_template(&mut world, 224);
+    for door in [12240028, 12240029, 12240030, 12240031] {
+        assert!(!instance_door_open(&world, inst, door));
+    }
+    let traitor = alive_in(&world, inst, &[34315])[0];
+    first_talk(&mut world, traitor);
+    assert_eq!(world.instances.status(inst), 1);
+    assert_eq!(alive_in(&world, inst, &DRACONIDS).len(), 40);
+    let watchers = dream_watchers(&world, inst, &DRACONIDS);
+    assert_eq!(watchers.len(), 4);
+    for &w in &watchers[..3] {
+        kill(&mut world, w);
+    }
+    assert_eq!(world.instances.get_var(inst, "DREAM_WATCHER_COUNTER"), 3);
+    kill(&mut world, watchers[3]);
+    assert_eq!(world.instances.status(inst), 2);
+
+    let traitor = alive_in(&world, inst, &[34315])[0];
+    first_talk(&mut world, traitor);
+    assert_eq!(world.instances.status(inst), 3);
+    assert!(instance_door_open(&world, inst, 12240030));
+    let traitor = alive_in(&world, inst, &[34315])[0];
+    first_talk(&mut world, traitor);
+    assert_eq!(world.instances.status(inst), 4);
+    assert!(instance_door_open(&world, inst, 12240031));
+    let watchers = dream_watchers(&world, inst, &DRACONIDS);
+    assert_eq!(watchers.len(), 4);
+    for w in watchers {
+        kill(&mut world, w);
+    }
+    assert_eq!(world.instances.status(inst), 5);
+    let follower = alive_in(&world, inst, &[18676])[0];
+    kill(&mut world, follower);
+    assert_eq!(world.instances.status(inst), 6);
+    let boss = alive_in(&world, inst, &[18684, 18685])[0];
+    kill_boss_finishing(&mut world, boss);
+    assert_eq!(world.instances.status(inst), 7);
+    assert!(finished(&world, inst));
+    let traitor = alive_in(&world, inst, &[34315])[0];
+    first_talk(&mut world, traitor);
+    assert!(world.instances.get(inst).is_none());
+}

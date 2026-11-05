@@ -371,6 +371,15 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(dream_dungeon::gustavs_manor::GustavsManor),
         Arc::new(dream_dungeon::gustavs_manor::Rascal),
         Arc::new(dream_dungeon::gustavs_manor::WoodHorse),
+        // E12.4e8:
+        Arc::new(dream_dungeon::benedicts_monastery::BenedictsMonastery),
+        Arc::new(dream_dungeon::benedicts_monastery::HolyGrailsRaider),
+        Arc::new(dream_dungeon::benedicts_monastery::HolyGrail),
+        Arc::new(dream_dungeon::draconid_fortress::DraconidFortress),
+        Arc::new(dream_dungeon::draconid_fortress::RedDraconidTraitor),
+        Arc::new(dream_dungeon::ventus_temple::VentusTemple),
+        Arc::new(dream_dungeon::ventus_temple::VentusMaid),
+        Arc::new(dream_dungeon::ventus_temple::BrokenBallista),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

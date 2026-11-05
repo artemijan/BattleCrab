@@ -19,7 +19,7 @@
 //! - A kill at status 1 ends the stage on the first Cursed Girl.
 //! - Rascal and the horse show no page: their first talk returns nothing.
 
-use super::{instance_in, screen, stop_respawns};
+use super::{instance_in, screen, spawn_once};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const CREATED: i32 = 0;
@@ -46,12 +46,6 @@ const THE_HORSIE_IS_IN_THE_MANOR: i32 = 1804398;
 
 const RASCAL: i32 = 34312;
 const WOOD_HORSE: i32 = 18673;
-
-/// `instance.spawnGroup(name).forEach(n -> n.getSpawn().stopRespawn())`.
-fn spawn_once(ctx: &mut QuestCtx, instance: i32, group: &str) {
-    let npcs = ctx.spawn_instance_group(instance, group);
-    stop_respawns(ctx.world, &npcs);
-}
 
 /// `instances/DreamDungeon/GustavsManor/GustavsManor`.
 pub struct GustavsManor;
@@ -174,7 +168,7 @@ impl QuestScript for GustavsManor {
         }
         for id in MONSTERS {
             for npc in ctx.instance_npcs(instance, id) {
-                crate::game_loop::space::instances::stop_respawn(ctx.world, npc);
+                super::stop_respawns(ctx.world, &[npc]);
                 ctx.npc_do_die(npc, 0);
             }
         }
@@ -199,7 +193,13 @@ impl QuestScript for GustavsManor {
                 }
             }
             KILL_FOUR_DREAM_WATCHERS_INSIDE => {
-                super::dream_watcher_killed(ctx, instance, &MONSTERS, TALK_WITH_HORSIE_IN_MANOR);
+                super::dream_watcher_killed(
+                    ctx,
+                    instance,
+                    &MONSTERS,
+                    &super::DREAM_WATCHER_DEATHS,
+                    TALK_WITH_HORSIE_IN_MANOR,
+                );
             }
             BOSS_FIGHT
                 if (ctx.npc_id == GUSTAV || ctx.npc_id == GUSTAV_STEWARD)

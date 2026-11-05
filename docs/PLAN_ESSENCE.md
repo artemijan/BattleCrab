@@ -3797,8 +3797,15 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        - `enter_instance` takes the NPC the entry came through, and a failed
          condition's page is shown from the calling script.
      - SM consts 2096, 2101, 2103, 2104, 2185 and 2793.
-   - e8. Next: `BenedictsMonastery`, `VentusTemple` and `DraconidFortress`
-     with their helpers.
+   - e8. Done (E12.4e8, 2026-11-05): the rest of the Dream Dungeon.
+     Quirks are in the modules' docs.
+     - `BenedictsMonastery` with `HolyGrailsRaider` and `HolyGrail`.
+     - `VentusTemple` with `VentusMaid` (the room rescue on her sight) and
+       `BrokenBallista`.
+     - `DraconidFortress` with `RedDraconidTraitor`.
+     - The shared pieces in `dream_dungeon/mod.rs`: the Dream Watcher count
+       with each dungeon's death lines, the delayed opening line, and the
+       give-up when a dungeon has no monsters to mark.
 6. The custom scripts.
 
 ### Cross-cutting

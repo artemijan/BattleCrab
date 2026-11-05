@@ -75,11 +75,6 @@ fn to_start(ctx: &mut QuestCtx, player: i32) {
     }
 }
 
-fn is_of_group(ctx: &QuestCtx, npc: i32, group: &str) -> bool {
-    crate::game_loop::space::instances::group_name_of(ctx.world, npc)
-        .is_some_and(|g| g.eq_ignore_ascii_case(group))
-}
-
 /// `setRandomTitles`.
 fn set_random_titles(ctx: &mut QuestCtx, instance: i32, additional_wave: bool) {
     let mut cats: Vec<i32> = MONSTERS
@@ -88,14 +83,10 @@ fn set_random_titles(ctx: &mut QuestCtx, instance: i32, additional_wave: bool) {
         .collect();
     let selected: Vec<i32> = if additional_wave {
         cats.into_iter()
-            .filter(|&n| is_of_group(ctx, n, "CatLair_Monsters_03"))
+            .filter(|&n| super::is_of_group(ctx.world, n, "CatLair_Monsters_03"))
             .collect()
     } else {
-        // `Collections.shuffle`.
-        for i in (1..cats.len()).rev() {
-            let j = ctx.world.roll(i as i32 + 1) as usize;
-            cats.swap(i, j);
-        }
+        super::shuffle(ctx.world, &mut cats);
         [
             "CatLair_Monsters_01",
             "CatLair_Monsters_02",
@@ -105,7 +96,7 @@ fn set_random_titles(ctx: &mut QuestCtx, instance: i32, additional_wave: bool) {
         .flat_map(|group| {
             cats.iter()
                 .copied()
-                .filter(|&n| is_of_group(ctx, n, group))
+                .filter(|&n| super::is_of_group(ctx.world, n, group))
                 .take(2)
                 .collect::<Vec<_>>()
         })
@@ -255,7 +246,13 @@ impl QuestScript for CatGuildsLair {
         }
         match ctx.instance_status(instance) {
             KILL_FOUR_DREAM_WATCHERS_INSIDE => {
-                super::dream_watcher_killed(ctx, instance, &MONSTERS, TALK_WITH_ELVEN_ELDER_CAT);
+                super::dream_watcher_killed(
+                    ctx,
+                    instance,
+                    &MONSTERS,
+                    &super::DREAM_WATCHER_DEATHS,
+                    TALK_WITH_ELVEN_ELDER_CAT,
+                );
             }
             BOSS_FIGHT if ctx.npc_id == FELINE_KING || ctx.npc_id == FELINE_QUEEN => {
                 ctx.set_instance_status(instance, FINISH_INSTANCE);
