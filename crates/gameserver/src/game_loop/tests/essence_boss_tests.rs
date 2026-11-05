@@ -2402,3 +2402,299 @@ fn parme_wants_a_command_channel() {
         VALAKAS_TEMPLE
     );
 }
+
+// ── E12.4e7: the Dream Dungeon, Gustav's Manor and the Cat Guild's Lair ──
+
+const DREAM_PRIESTESS: i32 = 34304;
+const GUSTAVS_MANOR: i32 = 221;
+const RASCAL: i32 = 34312;
+const WOOD_HORSE: i32 = 18673;
+const TELEPORTER_CAT: i32 = 34316;
+const ELVEN_ELDER_CAT: i32 = 18677;
+const MANOR_MONSTERS: [i32; 4] = [22391, 22392, 22393, 22394];
+const CATS: [i32; 4] = [22407, 22408, 22409, 22410];
+
+fn first_talk(world: &mut World, npc: i32) {
+    let id = npc_id_of(world, npc);
+    quests::dispatch::notify_first_talk(world, 1, ME, npc, id);
+}
+
+fn alive_in(world: &World, inst: i32, ids: &[i32]) -> Vec<i32> {
+    ids.iter()
+        .flat_map(|&id| alive_with_id(world, id))
+        .filter(|&n| crate::game_loop::helpers::instance_of(world, n) == inst)
+        .collect()
+}
+
+fn dream_watchers(world: &World, inst: i32, ids: &[i32]) -> Vec<i32> {
+    alive_in(world, inst, ids)
+        .into_iter()
+        .filter(|n| {
+            world
+                .objects
+                .get_component::<crate::model::npc::Npc>(n)
+                .unwrap()
+                .title_string
+                == Some(1804448)
+        })
+        .collect()
+}
+
+fn not_gm(world: &mut World) {
+    world
+        .objects
+        .get_component_mut::<Player>(&ME)
+        .unwrap()
+        .access_level = 0;
+}
+
+/// A player alone is turned away; a party outside a channel is shown the
+/// party page first, and its confirmation takes both into one dungeon.
+#[test]
+fn the_priestess_sends_a_confirmed_party_into_a_dream() {
+    let (mut world, mut rx) = setup();
+    not_gm(&mut world);
+    set_level(&mut world, ME, 80);
+    let priestess =
+        game_loop::npc::spawn_npc_at(&mut world, DREAM_PRIESTESS, 125750, 116850, -3888, 0)
+            .unwrap();
+    drain(&mut rx);
+    script_bypass(
+        &mut world,
+        priestess,
+        "Script DreamPriestess enter_dream_dungeon",
+    );
+    assert!(html_of(&drain(&mut rx)).contains("you won't be able to navigate it alone"));
+
+    let _rx2 = ingame_player(&mut world, 2, 6602, 125700, 116900, -3888);
+    set_level(&mut world, 6602, 80);
+    put_in_party(&mut world, ME, 6602);
+    script_bypass(
+        &mut world,
+        priestess,
+        "Script DreamPriestess enter_dream_dungeon",
+    );
+    assert!(html_of(&drain(&mut rx)).contains("not a command channel"));
+    assert_eq!(crate::game_loop::helpers::instance_of(&world, ME), 0);
+
+    script_bypass(
+        &mut world,
+        priestess,
+        "Script DreamPriestess enter_dream_dungeon party_confirm",
+    );
+    let inst = crate::game_loop::helpers::instance_of(&world, ME);
+    let template = world.instances.get(inst).unwrap().template_id;
+    assert!((221..=224).contains(&template));
+    assert_eq!(crate::game_loop::helpers::instance_of(&world, 6602), inst);
+}
+
+/// A GM picks the dungeon from the GM page.
+#[test]
+fn a_gm_picks_the_dream() {
+    let (mut world, mut rx) = setup();
+    let priestess =
+        game_loop::npc::spawn_npc_at(&mut world, DREAM_PRIESTESS, 125750, 116850, -3888, 0)
+            .unwrap();
+    world
+        .objects
+        .get_component_mut::<Player>(&ME)
+        .unwrap()
+        .access_level = 100;
+    drain(&mut rx);
+    script_bypass(
+        &mut world,
+        priestess,
+        "Script DreamPriestess enter_dream_dungeon",
+    );
+    assert!(html_of(&drain(&mut rx)).contains("Enter to Gustav's Manor"));
+    script_bypass(
+        &mut world,
+        priestess,
+        "Script DreamPriestess enter_dream_dungeon 221",
+    );
+    let inst = crate::game_loop::helpers::instance_of(&world, ME);
+    assert_eq!(
+        world.instances.get(inst).unwrap().template_id,
+        GUSTAVS_MANOR
+    );
+}
+
+/// The manor at its boss fight, Gustav or his Steward up.
+fn manor_at_the_boss(world: &mut World) -> i32 {
+    let inst = instance_of_template(world, GUSTAVS_MANOR);
+    world.instances.set_status(inst, 4);
+    let horse = crate::game_loop::space::instances::spawn_npc(
+        world, inst, WOOD_HORSE, 58709, -27503, 580, 0,
+    )
+    .unwrap();
+    first_talk(world, horse);
+    assert_eq!(world.instances.status(inst), 5);
+    inst
+}
+
+fn the_manor_boss(world: &World, inst: i32) -> i32 {
+    alive_in(world, inst, &[18678, 18679])[0]
+}
+
+/// Rascal starts the run at the gates; a Cursed Girl's death lets him open
+/// the manor, four Dream Watchers bring the horse ten seconds later, and the
+/// horse brings the boss.
+#[test]
+fn gustavs_manor_runs_from_rascal_to_the_horse() {
+    let (mut world, _rx) = setup();
+    let inst = instance_of_template(&mut world, GUSTAVS_MANOR);
+    let rascal = alive_in(&world, inst, &[RASCAL])[0];
+    first_talk(&mut world, rascal);
+    assert_eq!(world.instances.status(inst), 1);
+    assert!(crate::game_loop::space::instances::instance_time(&mut world, ME, GUSTAVS_MANOR) > 0);
+    assert_eq!(alive_in(&world, inst, &MANOR_MONSTERS).len(), 8);
+    let girl = alive_in(&world, inst, &[22394])[0];
+    kill(&mut world, girl);
+    assert_eq!(world.instances.status(inst), 2);
+
+    let rascal = alive_in(&world, inst, &[RASCAL])[0];
+    first_talk(&mut world, rascal);
+    assert_eq!(world.instances.status(inst), 3);
+    let watchers = dream_watchers(&world, inst, &MANOR_MONSTERS);
+    assert_eq!(watchers.len(), 4);
+    for w in watchers {
+        kill(&mut world, w);
+    }
+    assert_eq!(world.instances.status(inst), 4);
+    advance_ticks(&mut world, 101);
+    assert!(alive_in(&world, inst, &MANOR_MONSTERS).is_empty());
+    let horse = alive_in(&world, inst, &[WOOD_HORSE])[0];
+    first_talk(&mut world, horse);
+    assert_eq!(world.instances.status(inst), 5);
+    assert_eq!(alive_in(&world, inst, &[18678, 18679]).len(), 1);
+}
+
+/// Three times in four the boss's death finishes the manor, and Rascal's
+/// talk then closes it.
+#[test]
+fn the_manor_boss_finishes_the_manor() {
+    let (mut world, _rx) = setup();
+    world.cfg.general.instance_finish_time_min = 5;
+    let inst = manor_at_the_boss(&mut world);
+    let boss = the_manor_boss(&world, inst);
+    world.forced_rolls.borrow_mut().push_back(25);
+    kill(&mut world, boss);
+    assert_eq!(world.instances.status(inst), 6);
+    assert!(finished(&world, inst));
+    let rascal = alive_in(&world, inst, &[RASCAL])[0];
+    first_talk(&mut world, rascal);
+    assert!(world.instances.get(inst).is_none());
+}
+
+/// The fourth time it opens the Cat Guild's Lair: its cat takes the party to
+/// the lair, the lair's cat brings three packs with six Dream Watchers, four
+/// of them the elder and an extra wave, the elder the Feline boss, and the
+/// boss's death the cat that closes it.
+#[test]
+fn the_manor_boss_may_open_the_cat_lair() {
+    let (mut world, _rx) = setup();
+    let inst = manor_at_the_boss(&mut world);
+    let boss = the_manor_boss(&world, inst);
+    world.forced_rolls.borrow_mut().extend([24, 0]);
+    kill(&mut world, boss);
+    assert_eq!(world.instances.status(inst), 1000);
+    let left = crate::game_loop::space::instances::remaining_ms(&world, inst);
+    assert!(left > 59 * 60_000);
+
+    let cat = alive_in(&world, inst, &[TELEPORTER_CAT])[0];
+    first_talk(&mut world, cat);
+    assert_eq!(world.instances.status(inst), 1001);
+    assert_eq!(xy_of(&world, ME), (105464, 55000));
+    let lair_cat = alive_in(&world, inst, &[TELEPORTER_CAT])
+        .into_iter()
+        .find(|&c| c != cat)
+        .unwrap();
+    assert_eq!(
+        crate::game_loop::space::instances::group_name_of(&world, lair_cat).as_deref(),
+        Some("CatLair_Npc_01")
+    );
+    first_talk(&mut world, lair_cat);
+    assert_eq!(world.instances.status(inst), 1002);
+    assert_eq!(alive_in(&world, inst, &CATS).len(), 72);
+    let watchers = dream_watchers(&world, inst, &CATS);
+    assert_eq!(watchers.len(), 6);
+    for &w in &watchers[..4] {
+        kill(&mut world, w);
+    }
+    assert_eq!(world.instances.status(inst), 1003);
+    advance_ticks(&mut world, 101);
+    assert_eq!(dream_watchers(&world, inst, &CATS).len(), 6);
+
+    let elder = alive_in(&world, inst, &[ELVEN_ELDER_CAT])[0];
+    first_talk(&mut world, elder);
+    assert_eq!(world.instances.status(inst), 1004);
+    // The lair's group isn't the dungeon's to despawn.
+    assert_eq!(alive_in(&world, inst, &[ELVEN_ELDER_CAT]).len(), 1);
+    let feline = alive_in(&world, inst, &[18686, 18687])[0];
+    kill(&mut world, feline);
+    assert_eq!(world.instances.status(inst), 1005);
+    let closer = alive_in(&world, inst, &[TELEPORTER_CAT])
+        .into_iter()
+        .find(|&c| {
+            crate::game_loop::space::instances::group_name_of(&world, c).as_deref()
+                == Some("CatLair_Npc_03")
+        })
+        .unwrap();
+    first_talk(&mut world, closer);
+    assert!(world.instances.get(inst).is_none());
+}
+
+/// The group conditions: a lone player is told the dream's minimum, a party
+/// outside a channel gets Leona's "no channel" page alone, and a channel's
+/// member is too far from the NPC the entry came through.
+#[test]
+fn the_group_and_distance_conditions_gate_entry() {
+    use crate::game_loop::space::instances::enter_instance;
+    use crate::network::server_packets::sm_ids;
+    let (mut world, mut rx) = setup();
+    not_gm(&mut world);
+    set_level(&mut world, ME, 80);
+    drain(&mut rx);
+    let mut html = None;
+    assert_eq!(
+        enter_instance(&mut world, ME, 0, GUSTAVS_MANOR, &mut html),
+        None
+    );
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::YOU_MUST_HAVE_A_MINIMUM_OF_S1_PEOPLE_TO_ENTER_THIS_INSTANCE_ZONE
+    ));
+    assert_eq!(html, None);
+
+    let _rx2 = ingame_player(&mut world, 2, 6602, 125700, 116900, -3888);
+    set_level(&mut world, 6602, 80);
+    let party = make_party(
+        &mut world,
+        &[ME, 6602],
+        crate::model::party::LootRule::FindersKeepers,
+    );
+    assert_eq!(enter_instance(&mut world, ME, 0, 236, &mut html), None);
+    assert_eq!(html.as_deref(), Some("no-cc.htm"));
+    // The html alone: `showMessageAndHtml` is off.
+    assert!(!has_sm(
+        &drain(&mut rx),
+        sm_ids::YOU_CANNOT_ENTER_BECAUSE_YOU_ARE_NOT_ASSOCIATED_WITH_THE_CURRENT_COMMAND_CHANNEL
+    ));
+
+    world.command_channels.insert(
+        1,
+        crate::model::command_channel::CommandChannel {
+            leader: ME,
+            parties: vec![party],
+            level: 80,
+        },
+    );
+    let far = game_loop::npc::spawn_npc_at(&mut world, 34258, 135750, 116850, -3888, 0).unwrap();
+    assert_eq!(enter_instance(&mut world, ME, far, 236, &mut None), None);
+    assert!(has_sm(
+        &drain(&mut rx),
+        sm_ids::C1_IS_TOO_FAR_FROM_THE_INSTANCE_ZONE_ENTRANCE
+    ));
+    let near = game_loop::npc::spawn_npc_at(&mut world, 34258, 125750, 116850, -3888, 0).unwrap();
+    assert!(enter_instance(&mut world, ME, near, 236, &mut None).is_some());
+}

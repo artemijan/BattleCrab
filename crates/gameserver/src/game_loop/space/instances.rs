@@ -58,20 +58,23 @@ fn populate(world: &mut World, instance_id: i32, template_id: i32, creator: i32)
         }
         for (npc_idx, npc) in group.npcs.iter().enumerate() {
             for _ in 0..npc.count {
-                spawn_template_npc(world, instance_id, group_idx, npc_idx);
+                spawn_template_npc(world, instance_id, (template_id, group_idx, npc_idx));
             }
         }
     }
     notify_instance(world, InstanceEvent::Created, instance_id, creator);
 }
 
+/// A template spawn line: the template, the group index into its `groups`
+/// and the NPC index into that group.
+pub(crate) type SpawnLine = (i32, usize, usize);
+
 /// One template spawn line into a live instance, tagged with its line so a
 /// `respawnTime` brings it back here. A no-op once the instance is gone.
 pub(crate) fn spawn_template_npc(
     world: &mut World,
     instance_id: i32,
-    group_idx: usize,
-    npc_idx: usize,
+    line: SpawnLine,
 ) -> Option<i32> {
     world.instances.get(instance_id)?;
     let spawn_id = world.next_request_seq();
@@ -79,24 +82,18 @@ pub(crate) fn spawn_template_npc(
         .instances
         .get_mut(instance_id)?
         .respawning
-        .insert(spawn_id, group_idx);
-    spawn_line(world, instance_id, group_idx, npc_idx, spawn_id)
+        .insert(spawn_id, (line.0, line.1));
+    spawn_line(world, instance_id, line, spawn_id)
 }
 
 /// The scheduled respawn of one line, unless its `Spawn` was stopped since.
-pub(crate) fn handle_respawn(
-    world: &mut World,
-    instance_id: i32,
-    group_idx: usize,
-    npc_idx: usize,
-    spawn_id: u64,
-) {
+pub(crate) fn handle_respawn(world: &mut World, instance_id: i32, line: SpawnLine, spawn_id: u64) {
     if world
         .instances
         .get(instance_id)
         .is_some_and(|i| i.respawning.contains_key(&spawn_id))
     {
-        spawn_line(world, instance_id, group_idx, npc_idx, spawn_id);
+        spawn_line(world, instance_id, line, spawn_id);
     }
 }
 
@@ -116,11 +113,10 @@ pub(crate) fn stop_respawn(world: &mut World, npc_oid: i32) {
 fn spawn_line(
     world: &mut World,
     instance_id: i32,
-    group_idx: usize,
-    npc_idx: usize,
+    (template_id, group_idx, npc_idx): SpawnLine,
     spawn_id: u64,
 ) -> Option<i32> {
-    let template_id = world.instances.get(instance_id)?.template_id;
+    world.instances.get(instance_id)?;
     let group = world
         .data
         .instance_templates
@@ -144,6 +140,7 @@ fn spawn_line(
     world.objects.add_components(
         &oid,
         InstanceSpawn {
+            template_id,
             group_idx,
             npc_idx,
             spawn_id,
@@ -159,6 +156,7 @@ fn spawn_line(
 pub(crate) fn schedule_respawn(world: &mut World, npc_oid: i32) {
     let instance_id = instance_of(world, npc_oid);
     let Some(&InstanceSpawn {
+        template_id,
         group_idx,
         npc_idx,
         spawn_id,
@@ -170,7 +168,7 @@ pub(crate) fn schedule_respawn(world: &mut World, npc_oid: i32) {
         .instances
         .get(instance_id)
         .filter(|i| i.respawning.contains_key(&spawn_id))
-        .and_then(|i| world.data.instance_templates.get(i.template_id))
+        .and_then(|_| world.data.instance_templates.get(template_id))
         .and_then(|t| t.groups.get(group_idx))
         .and_then(|g| g.npcs.get(npc_idx))
         .map(|n| n.respawn_secs)
@@ -182,6 +180,7 @@ pub(crate) fn schedule_respawn(world: &mut World, npc_oid: i32) {
         world.tick + respawn_secs as u64 * 10,
         ScheduledTask::InstanceNpcRespawn {
             instance_id,
+            template_id,
             group_idx,
             npc_idx,
             spawn_id,
@@ -491,6 +490,18 @@ pub(crate) fn spawn_group(world: &mut World, instance_id: i32, group_name: &str)
     let Some(template_id) = world.instances.get(instance_id).map(|i| i.template_id) else {
         return Vec::new();
     };
+    spawn_group_of(world, instance_id, template_id, group_name)
+}
+
+/// `spawnGroup.spawnAll(instance)` for every group of that name in
+/// `template_id`, which may be another template than the instance's own (the
+/// Dream Dungeon's Cat Guild's Lair, 999999, spawned into the dungeons).
+pub(crate) fn spawn_group_of(
+    world: &mut World,
+    instance_id: i32,
+    template_id: i32,
+    group_name: &str,
+) -> Vec<i32> {
     let Some(template) = world.data.instance_templates.get(template_id).cloned() else {
         return Vec::new();
     };
@@ -503,7 +514,11 @@ pub(crate) fn spawn_group(world: &mut World, instance_id: i32, group_name: &str)
         // `NpcSpawnTemplate.spawn`: `count` spawns of each line.
         for (npc_idx, npc) in group.npcs.iter().enumerate() {
             for _ in 0..npc.count {
-                spawned.extend(spawn_template_npc(world, instance_id, group_idx, npc_idx));
+                spawned.extend(spawn_template_npc(
+                    world,
+                    instance_id,
+                    (template_id, group_idx, npc_idx),
+                ));
             }
         }
     }
@@ -734,6 +749,7 @@ pub(crate) fn npcs_of_group(world: &World, instance_id: i32, group_name: &str) -
                 && world
                     .objects
                     .get_component::<InstanceSpawn>(oid)
+                    .filter(|s| s.template_id == inst.template_id)
                     .and_then(|s| template.groups.get(s.group_idx))
                     .is_some_and(|g| g.name.eq_ignore_ascii_case(group_name))
         })
@@ -743,12 +759,11 @@ pub(crate) fn npcs_of_group(world: &World, instance_id: i32, group_name: &str) -
 /// The name of the template group an instance NPC was spawned from
 /// (`npc.getSpawn().getNpcSpawnTemplate().getGroup().getName()`).
 pub(crate) fn group_name_of(world: &World, npc: i32) -> Option<String> {
-    let instance_id = instance_of(world, npc);
-    let template_id = world.instances.get(instance_id)?.template_id;
-    let group_idx = world
-        .objects
-        .get_component::<InstanceSpawn>(&npc)?
-        .group_idx;
+    let &InstanceSpawn {
+        template_id,
+        group_idx,
+        ..
+    } = world.objects.get_component::<InstanceSpawn>(&npc)?;
     Some(
         world
             .data
@@ -768,16 +783,17 @@ pub(crate) fn despawn_group(world: &mut World, instance_id: i32, group_name: &st
     let Some(template) = world.data.instance_templates.get(inst.template_id) else {
         return;
     };
-    let in_group = |g: usize| {
-        template
-            .groups
-            .get(g)
-            .is_some_and(|g| g.name.eq_ignore_ascii_case(group_name))
+    let in_group = |(t, g): (i32, usize)| {
+        t == inst.template_id
+            && template
+                .groups
+                .get(g)
+                .is_some_and(|g| g.name.eq_ignore_ascii_case(group_name))
     };
     let stopped: Vec<u64> = inst
         .respawning
         .iter()
-        .filter(|&(_, &g)| in_group(g))
+        .filter(|&(_, &line)| in_group(line))
         .map(|(&id, _)| id)
         .collect();
     let npcs: Vec<i32> = inst
@@ -788,8 +804,7 @@ pub(crate) fn despawn_group(world: &mut World, instance_id: i32, group_name: &st
             world
                 .objects
                 .get_component::<InstanceSpawn>(oid)
-                .and_then(|s| template.groups.get(s.group_idx))
-                .is_some_and(|g| g.name.eq_ignore_ascii_case(group_name))
+                .is_some_and(|s| in_group((s.template_id, s.group_idx)))
         })
         .collect();
     if let Some(inst) = world.instances.get_mut(instance_id) {
@@ -1051,83 +1066,128 @@ fn enter_group(
     Some(group)
 }
 
-/// `InstanceTemplate.validateConditions` for the condition types the ported
-/// instances declare. `Level` (SM 2097) and `Reenter` (SM 2100) name the
-/// member who failed to the whole group, or only to that member when the
-/// condition is `onlyLeader`; `NoParty` is always leader-only and silent. Any
-/// other type refuses entry: its Java test is not ported, and letting the
-/// group through would skip it.
+/// `InstanceTemplate.validateConditions`: every condition in order, each
+/// testing the group's members (or only its first, for a leader-only one)
+/// until one fails. The failure is told by [`condition_failed`].
+///
+/// Java forces leader-only on `GroupMin`, `GroupMax`, `Party`, `PartyLeader`,
+/// `CommandChannel`, `CommandChannelLeader` and `NoParty`; `Level`,
+/// `Reenter` and `Distance` take the template's `onlyLeader`. `Distance`
+/// measures from `npc`, the NPC the entry came through. A type the
+/// datapack doesn't use refuses entry.
 fn validate_conditions(
     world: &mut World,
     template: &crate::data::instance_data::InstanceTemplate,
     group: &[i32],
+    npc: i32,
+    html: &mut Option<String>,
 ) -> bool {
+    use crate::game_loop::party::command_channel as cc;
+    use server_packets::sm_ids;
+    let channel_of = |world: &World, p: i32| {
+        cc::party_id_of(world, p).and_then(|party| cc::cc_id_of_party(world, party))
+    };
     for c in &template.conditions {
-        match c.kind.as_str() {
-            "Level" => {
-                let max_level = world.cfg.character.maximum_player_level;
-                let min = c.int_param("min").unwrap_or(1).min(max_level);
-                let max = c.int_param("max").unwrap_or(i32::MAX).min(max_level);
-                let members: &[i32] = if c.only_leader { &group[..1] } else { group };
-                for &member in members {
+        let leader_only = match c.kind.as_str() {
+            "Level" | "Reenter" | "Distance" => c.only_leader,
+            _ => true,
+        };
+        let members: &[i32] = if leader_only { &group[..1] } else { group };
+        for &member in members {
+            // The test, and its system message with whether it names `member`.
+            let (passed, message, named) = match c.kind.as_str() {
+                "Level" => {
+                    let max_level = world.cfg.character.maximum_player_level;
+                    let min = c.int_param("min").unwrap_or(1).min(max_level);
+                    let max = c.int_param("max").unwrap_or(i32::MAX).min(max_level);
                     let level = crate::game_loop::helpers::level_of(world, member).unwrap_or(0);
-                    if level >= min && level <= max {
-                        continue;
-                    }
-                    let name =
-                        crate::game_loop::helpers::player_name(world, member).unwrap_or_default();
-                    let to: &[i32] = if c.only_leader { &[member] } else { group };
-                    for &p in to {
-                        crate::game_loop::helpers::send_sm_to_player(
+                    (
+                        level >= min && level <= max,
+                        Some(sm_ids::C1_S_LEVEL_DOES_NOT_CORRESPOND_TO_THE_REQUIREMENTS_FOR_ENTRY),
+                        true,
+                    )
+                }
+                "Reenter" => {
+                    let instance_id = c.int_param("instanceId").unwrap_or(template.id);
+                    (
+                        commons::util::now_millis() > instance_time(world, member, instance_id),
+                        Some(sm_ids::C1_CANNOT_ENTER_YET),
+                        true,
+                    )
+                }
+                "Distance" => {
+                    let distance = c.int_param("distance").unwrap_or(1000);
+                    (
+                        crate::geo::distance::inside_radius_3d(
                             world,
-                            p,
-                            server_packets::sm_ids::C1_S_LEVEL_DOES_NOT_CORRESPOND_TO_THE_REQUIREMENTS_FOR_ENTRY,
-                            &[server_packets::SmParam::Text(name.clone())],
-                        );
-                    }
+                            member,
+                            npc,
+                            f64::from(distance),
+                        ),
+                        Some(sm_ids::C1_IS_TOO_FAR_FROM_THE_INSTANCE_ZONE_ENTRANCE),
+                        true,
+                    )
+                }
+                "GroupMin" => (
+                    group.len() as i32 >= c.int_param("limit").unwrap_or(0),
+                    Some(sm_ids::YOU_MUST_HAVE_A_MINIMUM_OF_S1_PEOPLE_TO_ENTER_THIS_INSTANCE_ZONE),
+                    false,
+                ),
+                "GroupMax" => (
+                    group.len() as i32 <= c.int_param("limit").unwrap_or(0),
+                    Some(sm_ids::YOU_CANNOT_ENTER_DUE_TO_THE_PARTY_HAVING_EXCEEDED_THE_LIMIT),
+                    false,
+                ),
+                "Party" => (
+                    cc::party_id_of(world, member).is_some(),
+                    Some(sm_ids::YOU_ARE_NOT_IN_A_PARTY_SO_YOU_CANNOT_ENTER),
+                    false,
+                ),
+                "PartyLeader" => (
+                    crate::game_loop::party::party_members(world, member)
+                        .is_some_and(|m| m.first() == Some(&member)),
+                    Some(sm_ids::ONLY_A_PARTY_LEADER_CAN_MAKE_THE_REQUEST_TO_ENTER),
+                    false,
+                ),
+                "CommandChannel" => (
+                    channel_of(world, member).is_some(),
+                    Some(sm_ids::YOU_CANNOT_ENTER_BECAUSE_YOU_ARE_NOT_ASSOCIATED_WITH_THE_CURRENT_COMMAND_CHANNEL),
+                    false,
+                ),
+                "CommandChannelLeader" => (
+                    channel_of(world, member)
+                        .and_then(|id| world.command_channels.get(&id))
+                        .is_some_and(|c| c.leader == member),
+                    Some(sm_ids::ONLY_A_PARTY_LEADER_CAN_MAKE_THE_REQUEST_TO_ENTER),
+                    false,
+                ),
+                // `ConditionNoParty` sets no message.
+                "NoParty" => (
+                    !world
+                        .objects
+                        .has_component::<crate::model::components::social::PartyRef>(&member),
+                    None,
+                    false,
+                ),
+                other => {
+                    tracing::warn!(
+                        "Instance {}: entry condition {other} is not ported; entry refused.",
+                        template.id
+                    );
                     return false;
                 }
-            }
-            "Reenter" => {
-                let instance_id = c.int_param("instanceId").unwrap_or(template.id);
-                let members: Vec<i32> = if c.only_leader {
-                    group[..1].to_vec()
-                } else {
-                    group.to_vec()
+            };
+            if !passed {
+                let params = match c.kind.as_str() {
+                    "GroupMin" => vec![server_packets::SmParam::Int(
+                        c.int_param("limit").unwrap_or(0),
+                    )],
+                    _ if named => vec![server_packets::SmParam::Text(
+                        crate::game_loop::helpers::player_name_or_empty(world, member),
+                    )],
+                    _ => Vec::new(),
                 };
-                for member in members {
-                    if commons::util::now_millis() > instance_time(world, member, instance_id) {
-                        continue;
-                    }
-                    let name =
-                        crate::game_loop::helpers::player_name(world, member).unwrap_or_default();
-                    let to: &[i32] = if c.only_leader { &[member] } else { group };
-                    for &p in to {
-                        crate::game_loop::helpers::send_sm_to_player(
-                            world,
-                            p,
-                            server_packets::sm_ids::C1_CANNOT_ENTER_YET,
-                            &[server_packets::SmParam::Text(name.clone())],
-                        );
-                    }
-                    return false;
-                }
-            }
-            // `ConditionNoParty` forces `onlyLeader` and sets no message.
-            "NoParty" => {
-                if world
-                    .objects
-                    .has_component::<crate::model::components::social::PartyRef>(&group[0])
-                {
-                    return false;
-                }
-            }
-            // Read by `group_mask`; their own tests are not ported.
-            other => {
-                tracing::warn!(
-                    "Instance {}: entry condition {other} is not ported; entry refused.",
-                    template.id
-                );
+                condition_failed(world, c, group, member, leader_only, message, &params, html);
                 return false;
             }
         }
@@ -1135,12 +1195,53 @@ fn validate_conditions(
     true
 }
 
+/// `Condition.sendMessage`: the condition's `html` to the group's first
+/// member (and nothing else unless `showMessageAndHtml`), else its `message`
+/// text, else its system message, to `member` alone for a leader-only
+/// condition and to the whole group otherwise.
+#[allow(clippy::too_many_arguments)]
+fn condition_failed(
+    world: &mut World,
+    c: &crate::data::instance_data::EnterCondition,
+    group: &[i32],
+    member: i32,
+    leader_only: bool,
+    message: Option<i16>,
+    params: &[server_packets::SmParam],
+    html: &mut Option<String>,
+) {
+    if let Some(file) = c.params.get("html") {
+        *html = Some(file.clone());
+        if !c.show_message_and_html {
+            return;
+        }
+    }
+    let to: &[i32] = if leader_only { &[member] } else { group };
+    if let Some(text) = c.params.get("message") {
+        for &p in to {
+            crate::game_loop::helpers::send_message_to_player(world, p, text);
+        }
+        return;
+    }
+    if let Some(id) = message {
+        for &p in to {
+            crate::game_loop::helpers::send_sm_to_player(world, p, id, params);
+        }
+    }
+}
+
 /// `InstanceScript.enterInstance`: re-enter the instance that already lets the
 /// player in, or create one from `template_id` for the player's enter group
 /// and move them all in, stamping the `ON_ENTER` re-entry penalty. Returns the
 /// instance entered. None of the ported conditions has a success effect to
 /// apply.
-pub(crate) fn enter_instance(world: &mut World, player: i32, template_id: i32) -> Option<i32> {
+pub(crate) fn enter_instance(
+    world: &mut World,
+    player: i32,
+    npc: i32,
+    template_id: i32,
+    html: &mut Option<String>,
+) -> Option<i32> {
     use server_packets::sm_ids;
     if let Some(instance_id) = world.instances.allowed_instance_of(player) {
         if world.instances.get(instance_id).map(|i| i.template_id) != Some(template_id) {
@@ -1167,7 +1268,7 @@ pub(crate) fn enter_instance(world: &mut World, player: i32, template_id: i32) -
         return None;
     };
     if !crate::game_loop::helpers::is_gm(world, player)
-        && !validate_conditions(world, &template, &group)
+        && !validate_conditions(world, &template, &group, npc, html)
     {
         return None;
     }

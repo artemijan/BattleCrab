@@ -208,6 +208,7 @@ pub enum ScheduledTask {
     /// An instance spawn line's `respawnTime` respawn.
     InstanceNpcRespawn {
         instance_id: i32,
+        template_id: i32,
         group_idx: usize,
         npc_idx: usize,
         spawn_id: u64,

@@ -42,19 +42,26 @@ impl QuestCtx<'_> {
 
     /// `InstanceScript.enterInstance(player, npc, templateId)`.
     pub fn enter_instance(&mut self, template_id: i32) -> Option<i32> {
-        if self.simulated {
-            return None;
-        }
-        instances::enter_instance(self.world, self.player, template_id)
+        self.enter_instance_of(self.player, template_id)
     }
 
     /// `InstanceScript.enterInstance(member, npc, templateId)` for any
-    /// player, the script's own or another group member.
+    /// player, the script's own or another group member. A failed
+    /// condition's `html` is this script's page, shown to `member` (the
+    /// group's first).
     pub fn enter_instance_of(&mut self, member: i32, template_id: i32) -> Option<i32> {
         if self.simulated {
             return None;
         }
-        instances::enter_instance(self.world, member, template_id)
+        let mut html = None;
+        let entered =
+            instances::enter_instance(self.world, member, self.npc, template_id, &mut html);
+        if let Some(file) = html
+            && let Some(client) = crate::game_loop::helpers::client_for_player(self.world, member)
+        {
+            super::render::show_html_file(self.world, client, self.npc, &self.script, &file);
+        }
+        entered
     }
 
     /// `Instance.getStatus`.
@@ -231,8 +238,9 @@ impl QuestCtx<'_> {
         instances::remove_npcs(self.world, instance_id);
     }
 
-    /// The world's NPCs with `npc_id` that still exist, in spawn order.
-    fn instance_npcs(&self, instance_id: i32, npc_id: i32) -> Vec<i32> {
+    /// `Instance.getNpcs(id)`: the world's NPCs with `npc_id` that still
+    /// exist, dead or alive, in spawn order.
+    pub fn instance_npcs(&self, instance_id: i32, npc_id: i32) -> Vec<i32> {
         self.world
             .instances
             .get(instance_id)

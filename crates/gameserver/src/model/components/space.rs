@@ -35,12 +35,15 @@ pub struct InstanceId(pub i32);
 #[derive(Component, Debug, Clone, Copy)]
 pub struct InstanceDoorOpen(pub bool);
 
-/// The template spawn line an instance NPC came from (group and NPC index into
-/// `InstanceTemplate.groups`), for its `respawnTime` respawn back into the
-/// same instance. `spawn_id` is the line's Java `Spawn` object: a respawn
-/// keeps it, a fresh `spawnGroup` makes a new one.
+/// The template spawn line an instance NPC came from (its template, and group
+/// and NPC index into that template's `groups`), for its `respawnTime` respawn
+/// back into the same instance. The template is the instance's own unless a
+/// script spawned another template's group into it (Java
+/// `SpawnGroup.spawnAll(instance)`). `spawn_id` is the line's Java `Spawn`
+/// object: a respawn keeps it, a fresh `spawnGroup` makes a new one.
 #[derive(Component, Debug, Clone, Copy)]
 pub struct InstanceSpawn {
+    pub template_id: i32,
     pub group_idx: usize,
     pub npc_idx: usize,
     pub spawn_id: u64,

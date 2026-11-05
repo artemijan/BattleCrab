@@ -49,6 +49,7 @@ pub mod core_boss;
 pub mod dark_elf_change1;
 mod deton;
 mod dragon_valley;
+pub(crate) mod dream_dungeon;
 pub mod dwarf_change1;
 pub mod dwarf_change2;
 pub mod dwelling_of_spirits;
@@ -362,6 +363,14 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(valakas_temple::TombStone),
         Arc::new(valakas_temple::ValakasHermit),
         Arc::new(valakas_temple::ValakasTempleTeleport),
+        // E12.4e7:
+        Arc::new(dream_dungeon::DreamPriestess),
+        Arc::new(dream_dungeon::cat_guilds_lair::CatGuildsLair),
+        Arc::new(dream_dungeon::cat_guilds_lair::TeleporterCat),
+        Arc::new(dream_dungeon::cat_guilds_lair::ElvenElderCat),
+        Arc::new(dream_dungeon::gustavs_manor::GustavsManor),
+        Arc::new(dream_dungeon::gustavs_manor::Rascal),
+        Arc::new(dream_dungeon::gustavs_manor::WoodHorse),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

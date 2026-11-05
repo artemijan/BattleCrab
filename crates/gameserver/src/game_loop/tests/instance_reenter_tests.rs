@@ -115,7 +115,7 @@ fn a_pending_penalty_stops_the_window_before_the_fee() {
 
     // Straight through `enterInstance`, the `Reenter` condition names them.
     assert_eq!(
-        instances::enter_instance(&mut world, PLAYER, TEMPLATE),
+        instances::enter_instance(&mut world, PLAYER, 0, TEMPLATE, &mut None),
         None
     );
     assert!(has_sm(&drain(&mut rx), sm_ids::C1_CANNOT_ENTER_YET));
@@ -147,7 +147,7 @@ fn the_training_zone_refuses_a_party_member_silently() {
     put_in_party(&mut world, PLAYER, 4002);
     drain(&mut rx);
     assert_eq!(
-        instances::enter_instance(&mut world, PLAYER, TEMPLATE),
+        instances::enter_instance(&mut world, PLAYER, 0, TEMPLATE, &mut None),
         None
     );
     assert!(drain(&mut rx).iter().all(|p| sysmsg_id(p).is_none()));

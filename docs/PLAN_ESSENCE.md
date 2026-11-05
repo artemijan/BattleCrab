@@ -3775,6 +3775,30 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        - The player-teleported script event.
        - `instances::group_name_of`.
      - SM consts 2102 and 13591.
+   - e7. Done (E12.4e7, 2026-11-05): the Dream Dungeon's `DreamPriestess`,
+     `GustavsManor` (with `Rascal` and `WoodHorse`) and `CatGuildsLair`
+     (with `TeleporterCat` and `ElvenElderCat`). Quirks are in the modules'
+     docs.
+     - New `scripts/dream_dungeon/` (`mod.rs`, `gustavs_manor.rs`,
+       `cat_guilds_lair.rs`):
+       - The priestess's random dream for a party, its confirmation page,
+         and the GM page.
+       - The manor's run from Rascal to Gustav or his Steward.
+       - The lair one boss in four, on template 999999's spawns.
+     - Engine:
+       - `InstanceSpawn` carries the template its line came from, so another
+         template's group spawns into an instance (`spawn_group_of`).
+       - Every entry condition the datapack uses is ported: `GroupMin`,
+         `GroupMax`, `Party`, `PartyLeader`, `CommandChannel`,
+         `CommandChannelLeader` and `Distance`, beside `Level`, `Reenter`
+         and `NoParty`. Java's `sendMessage` order (the `html` page, the
+         `message` text, the system message) is kept. Before this, a non-GM
+         entry into any template declaring one of them was refused.
+       - `enter_instance` takes the NPC the entry came through, and a failed
+         condition's page is shown from the calling script.
+     - SM consts 2096, 2101, 2103, 2104, 2185 and 2793.
+   - e8. Next: `BenedictsMonastery`, `VentusTemple` and `DraconidFortress`
+     with their helpers.
 6. The custom scripts.
 
 ### Cross-cutting

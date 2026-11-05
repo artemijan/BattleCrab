@@ -43,7 +43,10 @@ fn the_level_condition_gates_entry_and_the_world_opens_as_templated() {
     let (mut world, mut rx) = belis_world();
     set_level(&mut world, PLAYER, 17);
     drain(&mut rx);
-    assert_eq!(instances::enter_instance(&mut world, PLAYER, BELIS), None);
+    assert_eq!(
+        instances::enter_instance(&mut world, PLAYER, 0, BELIS, &mut None),
+        None
+    );
     assert!(has_sm(
         &drain(&mut rx),
         sm_ids::C1_S_LEVEL_DOES_NOT_CORRESPOND_TO_THE_REQUIREMENTS_FOR_ENTRY
@@ -51,7 +54,7 @@ fn the_level_condition_gates_entry_and_the_world_opens_as_templated() {
     assert_eq!(world.instances.world_count(BELIS), 0);
 
     set_level(&mut world, PLAYER, 18);
-    let id = instances::enter_instance(&mut world, PLAYER, BELIS).expect("entered");
+    let id = instances::enter_instance(&mut world, PLAYER, 0, BELIS, &mut None).expect("entered");
     assert_eq!(
         world
             .objects
@@ -74,16 +77,16 @@ fn the_level_condition_gates_entry_and_the_world_opens_as_templated() {
 fn an_allowed_player_reenters_their_world_and_no_other() {
     let (mut world, mut rx) = belis_world();
     set_level(&mut world, PLAYER, 20);
-    let id = instances::enter_instance(&mut world, PLAYER, BELIS).expect("entered");
+    let id = instances::enter_instance(&mut world, PLAYER, 0, BELIS, &mut None).expect("entered");
     assert_eq!(
-        instances::enter_instance(&mut world, PLAYER, BELIS),
+        instances::enter_instance(&mut world, PLAYER, 0, BELIS, &mut None),
         Some(id)
     );
     assert_eq!(world.instances.world_count(BELIS), 1);
 
     drain(&mut rx);
     assert_eq!(
-        instances::enter_instance(&mut world, PLAYER, EVIL_INCUBATOR),
+        instances::enter_instance(&mut world, PLAYER, 0, EVIL_INCUBATOR, &mut None),
         None
     );
     assert!(has_sm(
@@ -97,7 +100,7 @@ fn an_allowed_player_reenters_their_world_and_no_other() {
 fn an_empty_zero_world_goes_when_its_last_player_leaves() {
     let (mut world, _rx) = belis_world();
     set_level(&mut world, PLAYER, 20);
-    let id = instances::enter_instance(&mut world, PLAYER, BELIS).expect("entered");
+    let id = instances::enter_instance(&mut world, PLAYER, 0, BELIS, &mut None).expect("entered");
     instances::exit(&mut world, PLAYER);
     advance_ticks(&mut world, 1);
     assert!(world.instances.get(id).is_none());
@@ -109,7 +112,7 @@ fn an_empty_zero_world_goes_when_its_last_player_leaves() {
 fn an_instance_spawn_line_respawns_into_its_world() {
     let (mut world, _rx) = belis_world();
     set_level(&mut world, PLAYER, 20);
-    let id = instances::enter_instance(&mut world, PLAYER, BELIS).expect("entered");
+    let id = instances::enter_instance(&mut world, PLAYER, 0, BELIS, &mut None).expect("entered");
     let handymen = |world: &World| -> Vec<i32> {
         world
             .instances
@@ -153,7 +156,7 @@ fn an_instance_spawn_line_respawns_into_its_world() {
 fn the_duration_clock_warns_then_destroys() {
     let (mut world, mut rx) = belis_world();
     set_level(&mut world, PLAYER, 20);
-    let id = instances::enter_instance(&mut world, PLAYER, BELIS).expect("entered");
+    let id = instances::enter_instance(&mut world, PLAYER, 0, BELIS, &mut None).expect("entered");
     drain(&mut rx);
     advance_ticks(&mut world, 55 * 600);
     assert!(has_sm(

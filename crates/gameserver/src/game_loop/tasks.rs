@@ -312,10 +312,16 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             }
             ScheduledTask::InstanceNpcRespawn {
                 instance_id,
+                template_id,
                 group_idx,
                 npc_idx,
                 spawn_id,
-            } => instances::handle_respawn(world, instance_id, group_idx, npc_idx, spawn_id),
+            } => instances::handle_respawn(
+                world,
+                instance_id,
+                (template_id, group_idx, npc_idx),
+                spawn_id,
+            ),
             ScheduledTask::FishingReel {
                 player_object_id,
                 cast_seq,
