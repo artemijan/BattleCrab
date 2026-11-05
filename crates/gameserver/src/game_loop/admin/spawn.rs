@@ -765,16 +765,15 @@ pub(super) fn admin_respawnall(world: &mut World, client_id: u32) {
     admin_unspawnall(world, client_id);
     let spawned = npc::spawn_all(world);
     // Java's `//respawnall` ends with `SpawnData.init()` **and**
-    // `DBSpawnManager.load()`: the db-driven spawns come back too. The static
-    // pass above deliberately defers those — raid bosses to
-    // `pending_boss_spawns`, grand bosses to their own table — so without this
-    // the command emptied the world of every boss until the next restart, which
-    // is what made Orfen and Queen Ant vanish (GitHub #19).
+    // `DBSpawnManager.load()`: the db-driven raid bosses come back too. The
+    // static pass above defers those to `pending_boss_spawns`, so without this
+    // the command emptied the world of every boss until the next restart
+    // (GitHub #19).
     crate::game_loop::boss_respawn::resolve_boot(world, Vec::new());
-    crate::game_loop::grand_boss::resolve_at_boot(world);
     // `ScriptManager.reloadAllScripts()`: the boss scripts start over, and
     // their constructors put the grand bosses back.
     world.antharas = Default::default();
+    world.baium = Default::default();
     world.core = Default::default();
     world.queen_ant = Default::default();
     crate::game_loop::quests::dispatch::notify_grand_bosses_loaded(world);

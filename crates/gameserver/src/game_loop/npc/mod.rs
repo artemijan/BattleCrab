@@ -7,7 +7,7 @@ use crate::game_loop::items::cursed_weapon;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::{maybe_position, region_cell_of, set_position_heading};
 use crate::game_loop::space::visibility;
-use crate::game_loop::{abnormal, boss_respawn, grand_boss, quests, servitor, siege};
+use crate::game_loop::{abnormal, boss_respawn, quests, servitor, siege};
 use crate::model::Player;
 use crate::model::components::space::{Movement, RegionCell};
 use crate::model::components::stats::Vitals;
@@ -888,13 +888,6 @@ pub(crate) fn npc_do_die(world: &mut World, npc_oid: i32, killer_oid: i32) {
     };
     // Scope the death packets to the corpse's instance (G27).
     let instance = instance_of(world, npc_oid);
-
-    // A grand boss dying: mark it dead, roll and persist its respawn window,
-    // arm the timer. No-op for every other NPC.
-    if let Some(npc) = world.objects.get_component::<Npc>(&npc_oid) {
-        let npc_id = npc.npc_id;
-        grand_boss::on_grand_boss_killed(world, npc_id);
-    }
 
     // `Pet.doDie`: the exp penalty, the owner's warning and the state capture.
     // No-op for every NPC that is not a pet.

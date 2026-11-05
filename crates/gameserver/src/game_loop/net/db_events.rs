@@ -216,11 +216,8 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
                 "GameLoop: loaded {} grand bosses.",
                 world.grand_bosses.len()
             );
-            // Spawn the ones that are up, arm timers for the rest, and
-            // immediately respawn any whose window elapsed while the server
-            // was down. Must run *here*, once the data has landed — the
-            // static world (`spawn_all`, geo) is already up before the loop.
-            crate::game_loop::grand_boss::resolve_at_boot(world);
+            // The boss scripts' constructors read their rows: run them
+            // *here*, once the data has landed.
             crate::game_loop::quests::dispatch::notify_grand_bosses_loaded(world);
         }
         // `CursedWeaponsManager.load()` returns before reading anything when

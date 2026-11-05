@@ -38,10 +38,8 @@ use crate::game_loop::items::ground_items;
 use crate::game_loop::items::item_auction;
 use crate::game_loop::items::item_mana;
 use crate::game_loop::npc::area;
-use crate::game_loop::npc::bosses::baium;
 use crate::game_loop::npc::bosses::boss_respawn;
 use crate::game_loop::npc::bosses::frintezza;
-use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::doors;
 use crate::game_loop::npc::minions;
 use crate::scheduler::ScheduledTask;
@@ -203,9 +201,6 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                     player_info::broadcast_user_info(world, object_id);
                 }
             }
-            ScheduledTask::GrandBossRespawn { boss_id } => {
-                grand_boss::handle_grand_boss_respawn(world, boss_id);
-            }
             ScheduledTask::TomaRelocate => area::relocate_toma(world),
             ScheduledTask::AuthDeadline { client_id } => {
                 crate::game_loop::net::auth_guard::on_deadline(world, client_id);
@@ -257,10 +252,6 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                         &object_id,
                     );
             }
-            ScheduledTask::BaiumSelectTarget => baium::handle_select_target(world),
-            ScheduledTask::BaiumCinematic { step } => baium::handle_cinematic_step(world, step),
-            ScheduledTask::BaiumCheckAttack => baium::handle_check_attack(world),
-            ScheduledTask::BaiumClearZone => baium::clear_zone(world),
             ScheduledTask::BuyListRestock { list_id, item_id } => {
                 shop::handle_restock(world, list_id, item_id);
             }

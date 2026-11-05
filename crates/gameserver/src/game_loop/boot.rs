@@ -35,10 +35,10 @@ pub(super) fn boot(world: &mut World) {
     crate::game_loop::clans::pledge_v3::schedule_rank_update(world);
     bot_report::schedule_initial_points_reset(world);
     restart::schedule_server_restart(world);
-    // Grand bosses spawn/respawn once their data lands — the `grandboss_data`
-    // table arrives asynchronously as `DbEvent::GrandBossesLoaded`, so
-    // `grand_boss::resolve_at_boot` runs from that handler, not
-    // here where `world.grand_bosses` is still empty.
+    // Grand bosses spawn once their data lands — the `grandboss_data` table
+    // arrives asynchronously as `DbEvent::GrandBossesLoaded`, so the boss
+    // scripts' `on_grand_bosses_loaded` runs from that handler, not here
+    // where `world.grand_bosses` is still empty.
     boats::spawn_boats(world);
     // Script-owned area NPCs (Toma is not in the spawn data — his script
     // places and relocates him).

@@ -766,14 +766,6 @@ pub(crate) fn npc_receive_damage(
         }
         (vitals.cur_hp as i32, vitals.max_hp)
     };
-    // Baium's `onAttack` half. No-op for every other NPC.
-    if npc::npc_id_of(world, npc_oid) == Some(crate::game_loop::baium::BAIUM) {
-        npc::bosses::combat::anti_strider(world, npc_oid, attacker_oid);
-        // A physical swing is Java's `skill == null` branch — the ×1000
-        // melee weighting.
-        crate::game_loop::baium::on_baium_damage(world, npc_oid, attacker_oid, damage as i32, true);
-    }
-
     // Quest `onAttack` (Java `addAttackId` scripts, notified from
     // `Attackable.reduceCurrentHp` before any death processing). The acting
     // player is the attacker itself, or — for a servitor/pet blow, Java's

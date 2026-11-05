@@ -550,3 +550,189 @@ fn respawnall_brings_the_script_bosses_back() {
     assert!(texts.iter().any(|t| t.contains("respawned")), "{texts:?}");
     the_one(&world, ZAKEN);
 }
+
+const BAIUM: i32 = 29020;
+const BAIUM_STONE: i32 = 29025;
+const ARCHANGEL: i32 = 29021;
+/// Inside zone 70051, where the vortex drops a fabric bearer.
+const ROOFTOP: (i32, i32, i32) = (114077, 15882, 10078);
+
+fn baium_status(world: &World) -> i32 {
+    world.grand_bosses.get(&BAIUM).unwrap().status
+}
+
+/// Boot: ALIVE puts the statue up, WAITING folds to ALIVE with nothing
+/// spawned, DEAD waits out the window or brings the statue back.
+#[test]
+fn baium_boots_by_status() {
+    let (mut world, _rx) = setup();
+    boot_boss(&mut world, BAIUM, 0, 0, (0, 0, 0));
+    assert_eq!(xy_of(&world, the_one(&world, BAIUM_STONE)), (116033, 17447));
+
+    let (mut world, _rx) = setup();
+    boot_boss(&mut world, BAIUM, 1, 0, (0, 0, 0));
+    assert_eq!(baium_status(&world), 0);
+    assert!(world.npcs_with_id(BAIUM_STONE).is_empty());
+
+    let (mut world, _rx) = setup();
+    boot_boss(&mut world, BAIUM, 3, SUNDAY + HOUR, (0, 0, 0));
+    assert!(world.npcs_with_id(BAIUM_STONE).is_empty());
+    assert!(world.script_timers.has_shared("CLEAR_STATUS"));
+
+    let (mut world, _rx) = setup();
+    boot_boss(&mut world, BAIUM, 3, SUNDAY - 1, (0, 0, 0));
+    the_one(&world, BAIUM_STONE);
+    assert_eq!(baium_status(&world), 0);
+}
+
+/// A crash mid-fight brings the live boss back where he stood, with his HP
+/// and five archangels.
+#[test]
+fn a_fight_in_progress_is_restored_at_boot() {
+    let (mut world, _rx) = setup();
+    world.forced_now_millis = Some(SUNDAY);
+    boss_row(&mut world, BAIUM, 2, 0, (116000, 17400, 10107), 5000.0);
+    quests::dispatch::notify_grand_bosses_loaded(&mut world);
+    let baium = the_one(&world, BAIUM);
+    assert_eq!(xy_of(&world, baium), (116000, 17400));
+    let hp = world
+        .objects
+        .get_component::<crate::model::components::stats::Vitals>(&baium)
+        .unwrap()
+        .cur_hp;
+    assert_eq!(hp, 5000.0);
+    assert_eq!(world.npcs_with_id(ARCHANGEL).len(), 5);
+    assert_eq!(world.baium.baium, Some(baium));
+}
+
+/// The Angelic Vortex: dead, busy, no fabric, or across with the fabric
+/// taken.
+#[test]
+fn the_vortex_takes_a_fabric_bearer_to_the_rooftop() {
+    let (mut world, mut rx) = setup();
+    boot_boss(&mut world, BAIUM, 0, 0, (0, 0, 0));
+    let vortex = game_loop::npc::spawn_npc_at(&mut world, 31862, 125700, 116850, -3888, 0).unwrap();
+    drain(&mut rx);
+    script_bypass(&mut world, vortex, "Script Baium ENTER");
+    assert!(html_of(&drain(&mut rx)).contains("some special object"));
+
+    give_item(&mut world, ME, 0x4800_0F00, 4295, 2);
+    script_bypass(&mut world, vortex, "Script Baium ENTER");
+    assert_eq!(my_count(&world, 4295), 1);
+    let (x, y) = my_xy(&world);
+    assert!(
+        (x - 114077).abs() <= 50 && (y - 15882).abs() <= 50,
+        "{x},{y}"
+    );
+
+    crate::game_loop::combat::death::teleport_player(&mut world, ME, 125700, 116850, -3888);
+    world.grand_bosses.get_mut(&BAIUM).unwrap().status = 2;
+    drain(&mut rx);
+    script_bypass(&mut world, vortex, "Script Baium ENTER");
+    assert!(html_of(&drain(&mut rx)).contains("fighting with many people"));
+    world.grand_bosses.get_mut(&BAIUM).unwrap().status = 3;
+    script_bypass(&mut world, vortex, "Script Baium ENTER");
+    assert!(html_of(&drain(&mut rx)).contains("no longer there"));
+    assert_eq!(my_count(&world, 4295), 1);
+}
+
+/// Waking the statue: the live boss rises held still, the waker is pulled to
+/// his feet 16 s in, and 27 s in the archangels arrive and he moves.
+#[test]
+fn waking_baium_plays_the_scene_and_brings_the_archangels() {
+    let (mut world, _rx) = setup();
+    boot_boss(&mut world, BAIUM, 0, 0, (0, 0, 0));
+    crate::game_loop::combat::death::teleport_player(
+        &mut world, ME, ROOFTOP.0, ROOFTOP.1, ROOFTOP.2,
+    );
+    let stone = the_one(&world, BAIUM_STONE);
+    crate::game_loop::combat::death::teleport_player(&mut world, ME, 115950, 17400, 10107);
+    script_bypass(&mut world, stone, "Script Baium WAKE_UP");
+    assert_eq!(baium_status(&world), 2);
+    assert!(world.npcs_with_id(BAIUM_STONE).is_empty());
+    let baium = the_one(&world, BAIUM);
+    assert!(world.objects.has_component::<CoreAiDisabled>(&baium));
+    assert_eq!(world.grand_boss_npcs.get(&BAIUM), Some(&baium));
+
+    advance_ticks(&mut world, 161);
+    let (x, y) = my_xy(&world);
+    assert!(
+        (x - 115910).abs() <= 50 && (y - 17337).abs() <= 50,
+        "{x},{y}"
+    );
+    assert!(world.npcs_with_id(ARCHANGEL).is_empty());
+    advance_ticks(&mut world, 110);
+    assert_eq!(world.npcs_with_id(ARCHANGEL).len(), 5);
+    assert!(!world.objects.has_component::<CoreAiDisabled>(&baium));
+}
+
+/// A rooftop kill: DEAD, the exit cube, the 168 h ± 48 h window, and the
+/// rooftop cleared when the cube goes. A kill from off the rooftop does
+/// nothing.
+#[test]
+fn killing_baium_on_the_rooftop_opens_the_cube() {
+    let (mut world, _rx) = setup();
+    world.forced_now_millis = Some(SUNDAY);
+    boss_row(&mut world, BAIUM, 2, 0, (116033, 17447, 10107), 0.0);
+    quests::dispatch::notify_grand_bosses_loaded(&mut world);
+    let baium = the_one(&world, BAIUM);
+
+    kill(&mut world, baium);
+    assert_eq!(baium_status(&world), 2, "killer off the rooftop");
+    assert!(world.npcs_with_id(31842).is_empty());
+
+    crate::game_loop::combat::death::teleport_player(
+        &mut world, ME, ROOFTOP.0, ROOFTOP.1, ROOFTOP.2,
+    );
+    kill(&mut world, baium);
+    assert_eq!(baium_status(&world), 3);
+    the_one(&world, 31842);
+    let h = hours_until(&world, BAIUM);
+    assert!((120.0..=216.0).contains(&h), "{h} h");
+    assert!(world.script_timers.has_shared("CLEAR_STATUS"));
+    assert!(world.script_timers.has_shared("CLEAR_ZONE"));
+
+    advance_ticks(&mut world, 9001);
+    assert!(world.npcs_with_id(ARCHANGEL).is_empty());
+    let (x, y) = my_xy(&world);
+    assert!(y < 23000 && x < 116000 && x > 108000, "sent home: {x},{y}");
+}
+
+/// Thirty minutes without a hit: everyone home, the statue back, ALIVE.
+#[test]
+fn an_idle_fight_puts_the_statue_back() {
+    let (mut world, _rx) = setup();
+    world.forced_now_millis = Some(SUNDAY);
+    boss_row(&mut world, BAIUM, 2, 0, (116033, 17447, 10107), 0.0);
+    quests::dispatch::notify_grand_bosses_loaded(&mut world);
+    crate::game_loop::combat::death::teleport_player(
+        &mut world, ME, ROOFTOP.0, ROOFTOP.1, ROOFTOP.2,
+    );
+    world.forced_now_millis = Some(SUNDAY + 1_800_001);
+    advance_ticks(&mut world, 601);
+    assert!(world.npcs_with_id(BAIUM).is_empty());
+    assert!(world.npcs_with_id(ARCHANGEL).is_empty());
+    the_one(&world, BAIUM_STONE);
+    assert_eq!(baium_status(&world), 0);
+    let (x, _) = my_xy(&world);
+    assert!(x < 116000, "sent home");
+}
+
+/// A melee hit goes on his three-slot table at `damage × 1000` plus up to
+/// 3000.
+#[test]
+fn a_melee_hit_on_baium_goes_on_his_threat_table() {
+    let (mut world, _rx) = setup();
+    world.forced_now_millis = Some(SUNDAY);
+    boss_row(&mut world, BAIUM, 2, 0, (116033, 17447, 10107), 0.0);
+    quests::dispatch::notify_grand_bosses_loaded(&mut world);
+    let baium = the_one(&world, BAIUM);
+    world.quest_attack_damage = 10;
+    quests::notify_attack(&mut world, ME, baium, BAIUM, None, false);
+    let t = world
+        .objects
+        .get_component::<crate::game_loop::npc::bosses::boss_threat::BossThreat>(&baium)
+        .unwrap();
+    let slot = t.slots.iter().find(|s| s.0 == ME).expect("on the table");
+    assert!((10_000..13_000).contains(&slot.1), "{}", slot.1);
+}

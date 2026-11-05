@@ -1,5 +1,4 @@
-//! Shared grand-boss combat bookkeeping: the last-hit inactivity clock and
-//! the anti-strider debuff.
+//! The grand bosses' anti-strider debuff.
 
 use crate::world::World;
 
@@ -8,32 +7,6 @@ use crate::world::World;
 pub(crate) const ANTI_STRIDER: i32 = 4258;
 /// Java `MountType.STRIDER`.
 const MOUNT_STRIDER: u8 = 1;
-
-/// Java's static `_lastAttack`/`_timeTracker`: the last tick a valid attacker
-/// struck the boss, kept on the boss so the CHECK_ATTACK/regen beats can
-/// measure inactivity.
-#[derive(bevy_ecs::component::Component, Debug, Clone, Copy, Default)]
-pub struct BossCombat {
-    pub last_attack_tick: u64,
-}
-
-/// `_lastAttack = now` — a valid hit resets the inactivity clock.
-pub(crate) fn touch(world: &mut World, boss_oid: i32) {
-    let now = world.tick;
-    if let Some(c) = world.objects.get_component_mut::<BossCombat>(&boss_oid) {
-        c.last_attack_tick = now;
-    }
-}
-
-/// Ticks since the boss was last struck — `0` for a boss with no combat
-/// clock (not in a fight), so an idle comparison never fires for it.
-pub(crate) fn idle_ticks(world: &World, boss_oid: i32) -> u64 {
-    world
-        .objects
-        .get_component::<BossCombat>(&boss_oid)
-        .map(|c| world.tick.saturating_sub(c.last_attack_tick))
-        .unwrap_or(0)
-}
 
 /// Is the attacker a strider rider not yet hindered? (Java checks
 /// `!isAffectedBySkill(4258)` so the debuff isn't recast every swing.)

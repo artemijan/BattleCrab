@@ -3560,6 +3560,31 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
          pending, and `cancelQuestTimers(name)`;
        - `RaidMinion`, plus a custom minion respawn delay;
        - `//respawnall` re-runs the boss scripts' boot hooks.
+   - d3. Done (E12.4d3, 2026-11-05): Baium is a script, and the generic
+     grand-boss lifecycle is gone.
+     - New `scripts/baium.rs`, ported from the Essence `Baium.java`, which
+       is also where its quirks are listed. The old `npc/bosses/baium.rs`
+       scheduler chain is replaced. Its event names (`wakeUp`, `enter`,
+       `teleportOut`) no longer matched the Essence pages (`WAKE_UP`,
+       `ENTER`, `EXIT`), so the statue, the vortex and the cube had no
+       working buttons.
+     - The scene runs as script timers. The waker is pulled to Baium's feet
+       16 s in and struck with Baium's Gift; 27 s in the archangels arrive
+       and he takes his AI back.
+     - The three-slot threat table and the skill ladder are Java's.
+       `onCreatureSee` feeds the table (clerics weigh more as he weakens),
+       and `onSpellFinished` re-runs the skill choice a second later.
+     - Inactivity: 30 minutes without a hit puts the statue back; after 5
+       minutes without a hit, below 75% HP, he heals himself.
+     - A kill counts only from the rooftop. It opens the exit cube for 15
+       minutes, then the rooftop is cleared.
+     - GM events: `RESPAWN_BAIUM`, `ABORT_FIGHT` and `DESPAWN_MINIONS`.
+     - New `BaiumRecognizeHero` config.
+     - Removed:
+       - `on_grand_boss_killed`, `resolve_at_boot`, `GrandBossRespawn`,
+         `GrandBossConfig::window_for`;
+       - the Baium scheduler tasks, the damage and kill hooks, and the
+         unused threat and combat-clock helpers.
 5. The instances.
 6. The custom scripts.
 

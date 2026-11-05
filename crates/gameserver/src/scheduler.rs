@@ -100,24 +100,6 @@ pub enum ScheduledTask {
         player_object_id: i32,
         item_object_id: i32,
     },
-    /// A grand boss's respawn window elapsing (Java's `*_unlock` quest timer).
-    GrandBossRespawn {
-        boss_id: i32,
-    },
-    /// Baium's archangels re-pick a target every 5 s (engage a nearby player, or
-    /// regroup on Baium); they despawn once he falls.
-    BaiumSelectTarget,
-    /// One beat of Baium's wakeUp cinematic (stone → live boss): earthquake,
-    /// the social-action poses, porting the waker in and the gift-skill kill.
-    BaiumCinematic {
-        step: u8,
-    },
-    /// Baium's 60 s CHECK_ATTACK beat: 30-min-idle reset (revert to stone +
-    /// clear the zone) or a `<75%`-HP self-heal after 5 min without a hit.
-    BaiumCheckAttack,
-    /// 15 minutes after Baium dies: despawn the exit cube and oust any
-    /// stragglers still in the lair (Java's post-kill `CLEAR_ZONE`).
-    BaiumClearZone,
     /// `BuyListTaskManager`'s restock beat for one limited-stock buy-list line:
     /// back to `count`. Armed by the first sale after a restock, not by each.
     BuyListRestock {

@@ -29,12 +29,6 @@ use crate::world::World;
 const THREAT_JITTER: i32 = 3000;
 /// The `aggro + 1000` floor an existing entry must fall below to be raised.
 const THREAT_FLOOR_BONUS: i32 = 1000;
-/// `calculateDistance3D(attacker) > 9000` — beyond this a threat is cleared.
-const THREAT_RANGE: f64 = 9000.0;
-/// After acting on the top threat, Java knocks it down to this 70% of the time.
-const THREAT_DECAY_TO: i32 = 500;
-const THREAT_DECAY_CHANCE: i32 = 70;
-
 /// A boss's top-3 threat table.
 ///
 /// Three slots, and a newcomer displaces the **weakest** — so a fourth
@@ -51,17 +45,6 @@ impl BossThreat {
         let mut idx = 0;
         for i in 1..3 {
             if self.slots[i].1 < self.slots[idx].1 {
-                idx = i;
-            }
-        }
-        idx
-    }
-
-    /// The slot holding the most threat.
-    fn strongest(&self) -> usize {
-        let mut idx = 0;
-        for i in 1..3 {
-            if self.slots[i].1 > self.slots[idx].1 {
                 idx = i;
             }
         }
@@ -146,79 +129,4 @@ pub(crate) fn on_boss_damage(
         return;
     };
     refresh_threat(world, boss_oid, attacker_oid, weighted, weighted);
-}
-
-/// Prune the table, then take the top threat — the opening of `manageSkills`.
-///
-/// Returns the chosen attacker, or `None` when there is nobody to act on.
-pub(crate) fn take_top_threat(world: &mut World, boss_oid: i32) -> Option<i32> {
-    prune_threat(world, boss_oid);
-
-    let (target, value) = {
-        let t = world.objects.get_component::<BossThreat>(&boss_oid)?;
-        t.slots[t.strongest()]
-    };
-    if value <= 0 || target == 0 {
-        return None;
-    }
-
-    // **The rotation.** 70% of the time the top threat is knocked down to 500
-    // *after* being chosen, so the boss does not lock onto one player for the
-    // whole fight — the next-highest gets a turn. Without it he would tunnel
-    // the single biggest damage dealer indefinitely.
-    if world.roll(100) < THREAT_DECAY_CHANCE
-        && let Some(t) = world.objects.get_component_mut::<BossThreat>(&boss_oid)
-    {
-        for slot in t.slots.iter_mut() {
-            if slot.0 == target {
-                slot.1 = THREAT_DECAY_TO;
-            }
-        }
-    }
-    Some(target)
-}
-
-/// Clear the entry for any attacker that has died or run beyond 9000 units —
-/// so a fled or dead player stops holding a slot the living could use.
-fn prune_threat(world: &mut World, boss_oid: i32) {
-    let Some(t) = world
-        .objects
-        .get_component::<BossThreat>(&boss_oid)
-        .copied()
-    else {
-        return;
-    };
-    let mut cleared = [false; 3];
-    for (i, (oid, _)) in t.slots.iter().enumerate() {
-        if *oid == 0 {
-            continue;
-        }
-        let dead = world
-            .objects
-            .get_component::<crate::model::components::stats::Vitals>(oid)
-            .is_none_or(|v| v.dead);
-        let far = !crate::geo::distance::within_3d(world, boss_oid, *oid, THREAT_RANGE);
-        cleared[i] = dead || far;
-    }
-    if let Some(t) = world.objects.get_component_mut::<BossThreat>(&boss_oid) {
-        for (i, c) in cleared.iter().enumerate() {
-            if *c {
-                t.slots[i].1 = 0;
-            }
-        }
-    }
-}
-
-/// Fire the chosen skill. `on_self` is Java's `castOnTarget == false`, which
-/// casts with the **boss itself** as the target — the AoE skills are centred on
-/// him, not on the player who drew them.
-pub(crate) fn cast_boss_skill(
-    world: &mut World,
-    boss_oid: i32,
-    target_oid: i32,
-    skill_id: i32,
-    on_self: bool,
-) -> bool {
-    let target = if on_self { boss_oid } else { target_oid };
-    crate::game_loop::npc::cast::cast_skill(world, boss_oid, target, skill_id, 1)
 }

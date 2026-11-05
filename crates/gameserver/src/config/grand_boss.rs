@@ -1,15 +1,10 @@
 //! `GrandBoss.ini` — the per-boss respawn windows.
 //!
 //! Every grand boss respawns a configured number of **hours** after death,
-//! plus or minus a random spread: Java's
-//! `(INTERVAL + getRandom(-RANDOM, RANDOM)) * 3600000L`. Baium ships an
-//! interval with no `Random` key, so the spread defaults to 0 rather than
-//! being assumed symmetric — and Java's `Config` reads no `RandomOfBaiumSpawn`
-//! either, so the key is *expected* absent. The `Random` lookup therefore uses
-//! [`PropertiesParser::get_int_opt`], which stays quiet on an absent key: with
-//! plain `get_int` every boot logged a missing-property warning for a key that
-//! is correctly missing, which is exactly the noise that trains an operator to
-//! ignore the ones that matter.
+//! plus or minus a random spread, which the boss scripts roll in
+//! milliseconds: `INTERVAL * 3600000 + getRandom(-RANDOM * 3600000,
+//! RANDOM * 3600000)`. A missing `Random` key reads as no spread
+//! ([`PropertiesParser::get_int_opt`] stays quiet on an absent key).
 
 use commons::config::PropertiesParser;
 
@@ -30,6 +25,8 @@ pub struct GrandBossConfig {
     /// (WAITING) and Antharas teleporting in (`SPAWN_ANTHARAS`).
     pub antharas_wait_minutes: i32,
     pub baium: RespawnWindow,
+    /// `BaiumRecognizeHero`: the wake-up scene names a hero on the rooftop.
+    pub baium_recognize_hero: bool,
     pub core: RespawnWindow,
     pub orfen: RespawnWindow,
     pub queen_ant: RespawnWindow,
@@ -64,6 +61,7 @@ impl Default for GrandBossConfig {
                 interval_hours: 168,
                 random_hours: 48,
             },
+            baium_recognize_hero: true,
             core: RespawnWindow {
                 interval_hours: 60,
                 random_hours: 24,
@@ -119,6 +117,7 @@ impl GrandBossConfig {
             antharas: w("Antharas", d.antharas),
             antharas_wait_minutes: p.get_int("AntharasWaitTime", d.antharas_wait_minutes),
             baium: w("Baium", d.baium),
+            baium_recognize_hero: p.get_bool("BaiumRecognizeHero", d.baium_recognize_hero),
             core: w("Core", d.core),
             orfen: w("Orfen", d.orfen),
             queen_ant: w("QueenAnt", d.queen_ant),
@@ -136,15 +135,5 @@ impl GrandBossConfig {
                 d.disable_raidboss_buff_from_players,
             ),
         }
-    }
-
-    /// The window for a boss driven by the generic lifecycle in
-    /// `grand_boss.rs` (Baium), `None` for the rest. The scripted bosses read
-    /// their own field.
-    pub fn window_for(&self, boss_npc_id: i32) -> Option<RespawnWindow> {
-        Some(match boss_npc_id {
-            29020 => self.baium,
-            _ => return None,
-        })
     }
 }

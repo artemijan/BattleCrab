@@ -155,8 +155,7 @@ pub(crate) fn is_db_saved(world: &World, spawn_ref: (usize, usize, usize)) -> bo
 /// while the server was running (scheduled at boot by [`resolve_boot`]).
 pub(crate) fn handle_boss_respawn(world: &mut World, spawn_ref: (usize, usize, usize)) {
     // Already standing (a GM `//respawnall` or `//spawn` put it back before the
-    // timer fired): do nothing rather than stack a second one — the same guard
-    // `handle_grand_boss_respawn` keeps for the grand-boss table.
+    // timer fired): do nothing rather than stack a second one.
     if let Some(npc_id) = npc_spawn_def(world, spawn_ref).map(|d| d.npc_id)
         && world.npcs_with_id(npc_id).iter().any(|oid| {
             world
