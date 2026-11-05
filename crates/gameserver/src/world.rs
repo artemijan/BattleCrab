@@ -628,6 +628,9 @@ pub struct World {
     pub garden_of_authority: crate::scripts::garden_of_authority::GardenOfAuthorityState,
     /// `LandsOfShadow`'s five kill counters.
     pub lands_of_shadow: crate::scripts::lands_of_shadow::LandsOfShadowState,
+    /// `SevenSignsDungeons`' statics: whether the dungeons are open, and the
+    /// players with an unanswered teleport offer.
+    pub seven_signs_dungeons: crate::scripts::seven_signs_dungeons::SevenSignsDungeonsState,
     /// The `HolidayOutOfSchedule` script's state.
     pub holiday: crate::game_loop::events::holiday::Holiday,
     /// `LuckyGameData._serverPlay`: readings played since boot.
@@ -854,6 +857,7 @@ impl World {
             fairy_invaded_lands: Default::default(),
             garden_of_authority: Default::default(),
             lands_of_shadow: Default::default(),
+            seven_signs_dungeons: Default::default(),
             holiday: Default::default(),
             lucky_game_plays: 0,
             golden_wheel: Default::default(),

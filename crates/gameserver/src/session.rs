@@ -281,6 +281,11 @@ impl Session<InGame> {
         self.state.pending_admin_confirm = Some(command);
     }
 
+    /// `hasAction(PlayerAction.ADMIN_COMMAND)`.
+    pub fn has_admin_confirm(&self) -> bool {
+        self.state.pending_admin_confirm.is_some()
+    }
+
     /// Take the pending confirm command (clears it), like Java
     /// `removeAction(ADMIN_COMMAND)` + `getAdminConfirmCmd()`.
     pub fn take_admin_confirm(&mut self) -> Option<String> {

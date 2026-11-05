@@ -75,6 +75,21 @@ fn in_special_place(world: &World, oid: i32) -> bool {
         || super::timed_hunting::in_timed_hunting_zone(world, oid)
 }
 
+/// The checks a script's teleport offer makes (`SevenSignsDungeons.
+/// canTeleport`): dead, prisoner, movie, fishing, the special places, a
+/// private store, or unable to escape.
+pub(crate) fn scripted_teleport_refused(world: &World, oid: i32) -> bool {
+    helpers::is_dead(world, oid)
+        || crate::game_loop::character::prison::is_prisoner(world, oid)
+        || in_movie_or_fishing(world, oid)
+        || in_special_place(world, oid)
+        || world
+            .objects
+            .get_component::<Player>(&oid)
+            .is_some_and(|p| p.store_type != 0)
+        || crate::game_loop::skills::abnormal::cannot_escape(world, oid)
+}
+
 /// The karma gate: refused with negative reputation unless both
 /// `AltKarmaPlayerCanTeleport` and `AltKarmaPlayerCanUseGK` allow it.
 fn karma_refused(world: &World, oid: i32) -> bool {
@@ -217,7 +232,9 @@ pub(crate) fn handle_balrog_war_teleport(world: &mut World, client_id: u32) {
 
 /// The common tail: `abortCast(); stopMove(null); setTeleportLocation(loc);
 /// castTeleportSkill()`.
-fn go(world: &mut World, client_id: u32, oid: i32, location: (i32, i32, i32)) {
+/// `abortCast(); stopMove(null); setTeleportLocation(loc);
+/// castTeleportSkill()`: the teleport through the Teleport skill's cast.
+pub(crate) fn go(world: &mut World, client_id: u32, oid: i32, location: (i32, i32, i32)) {
     crate::game_loop::skills::cast::abort_cast(world, oid);
     super::position::stop_movement(world, oid);
     let state = TeleportState {

@@ -554,6 +554,8 @@ pub const EX_ADENLAB_SPECIAL_FIX: i16 = 0x387;
 pub const EX_ADENLAB_TRANSCEND_ENCHANT: i16 = 0x388;
 pub const EX_ADENLAB_TRANSCEND_ANNOUNCE: i16 = 0x389;
 pub const EX_ADENLAB_TRANSCEND_PROB: i16 = 0x38B;
+/// `PopupEventHud` — an event's button on the HUD.
+pub const EX_POPUP_EVENT_HUD: i16 = 0x392;
 // Random craft (`serverpackets/randomcraft`, `CreateSlotProbList`).
 pub const EX_CRAFT_INFO: i16 = 0x247;
 pub const EX_CRAFT_EXTRACT: i16 = 0x248;

@@ -94,6 +94,7 @@ mod residence_of_king_ignis;
 mod residence_of_king_petram;
 mod residence_of_king_procella;
 mod residence_of_queen_nebula;
+pub(crate) mod seven_signs_dungeons;
 pub mod shared_zone;
 pub(crate) mod sin_eater;
 pub mod squash_events;
@@ -293,6 +294,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(garden_of_authority::GardenOfAuthority),
         // E12.4b7: the Lands of Shadow's Mother Trees.
         Arc::new(lands_of_shadow::LandsOfShadow),
+        // E12.4b8: the Seven Signs dungeons.
+        Arc::new(seven_signs_dungeons::SevenSignsDungeons),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

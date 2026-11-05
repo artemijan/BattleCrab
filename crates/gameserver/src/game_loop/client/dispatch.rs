@@ -1881,6 +1881,19 @@ fn dispatch_dlg_answer(world: &mut World, client_id: u32, body: &[u8]) {
         // echoed message id, as Java's `DlgAnswer` does.
         || (answer.message_id == server_packets::sm_ids::DO_YOU_WISH_TO_EXIT_THE_GAME as i32
             && crate::game_loop::commerce::offline_trade::handle_exit_game_answer(world, client_id, answer.answer == 1));
+    // `SevenSignsDungeons`' catacombs offer, an `S1_3` like the admin
+    // confirmation; it leaves the answer to the admin command while one is
+    // pending.
+    let claimed = claimed
+        || oid.is_some_and(|oid| {
+            crate::scripts::seven_signs_dungeons::handle_offer_answer(
+                world,
+                client_id,
+                oid,
+                answer.message_id,
+                answer.answer == 1,
+            )
+        });
     if !claimed {
         crate::game_loop::admin::handle_dlg_answer(world, client_id, answer);
     }

@@ -3361,7 +3361,23 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        on is only counted in after their next zone revalidation.
      - Java quirk kept: the kill count resets only when the Mother Tree
        leaves.
-   - Still to do in areas: `SevenSignsDungeons`, `AztacanArea`.
+   - b8. Done (E12.4b8, 2026-11-05): `SevenSignsDungeons`
+     (`scripts/seven_signs_dungeons.rs`).
+     - The six Ziggurats spawn at load. Every day at 21:55 UTC every
+       online player gets the Catacombs HUD button and the two screen
+       messages.
+     - At 22:00 the three catacomb spawns come out for two hours, the
+       entrance Ziggurats let players in, and every player who can
+       teleport gets a 60-second offer to go to the Catacomb of the Witch.
+       Players logging in during those hours get the button and the offer.
+     - New: `ex_popup_event_hud` (`PopupEventHud`, 0xFE 0x392); `DlgAnswer`
+       routes the offer's `S1_3` before the admin confirmation, and leaves
+       it to the admin confirmation while one is pending, as Java does.
+     - Shared from `teleport_list`: `go` (the teleport via the Teleport
+       skill's cast) and `scripted_teleport_refused`.
+     - Not kept: the `TimelineManager` registration (no timeline page in
+       the port).
+   - Still to do in areas: `AztacanArea`.
 5. The instances.
 6. The custom scripts.
 

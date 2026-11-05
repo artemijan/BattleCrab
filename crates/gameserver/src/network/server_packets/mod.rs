@@ -164,10 +164,11 @@ pub use damage_meter::{
 };
 pub use door::{door_status_update, static_object_info, static_object_info_door};
 pub use effect::{
-    PVP_MATCH_FINISH, PVP_MATCH_INITIALIZE, PVP_MATCH_UPDATE, earthquake, ex_pvp_match_cc_record,
-    ex_red_sky, ex_show_screen_message, ex_show_screen_message_npc_string,
-    ex_show_screen_message_npc_string_effect, ex_show_screen_message_sm,
-    ex_show_screen_message_styled, magic_skill_use_raw, sun_rise, sun_set,
+    POPUP_EVENT_HUD_CATACOMBS, PVP_MATCH_FINISH, PVP_MATCH_INITIALIZE, PVP_MATCH_UPDATE,
+    earthquake, ex_popup_event_hud, ex_pvp_match_cc_record, ex_red_sky, ex_show_screen_message,
+    ex_show_screen_message_npc_string, ex_show_screen_message_npc_string_effect,
+    ex_show_screen_message_sm, ex_show_screen_message_styled, magic_skill_use_raw, sun_rise,
+    sun_set,
 };
 pub use elemental_spirit::{
     SpiritView, elemental_spirit_absorb_info, elemental_spirit_evolution_info,

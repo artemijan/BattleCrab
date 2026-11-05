@@ -1081,3 +1081,83 @@ fn fifty_high_elf_kills_bring_the_mother_tree() {
     shadow_kills(&mut world, 1);
     assert_eq!(world.lands_of_shadow.kill_counters[0], 1);
 }
+
+// E12.4b8: the Seven Signs dungeons.
+
+fn seven_signs_bypass(world: &mut World, event: &str) {
+    let cmd = format!("Script SevenSignsDungeons {event}");
+    handle_request_bypass_to_server(world, 1, &bypass_body(&cmd));
+}
+
+/// 21:55 announces; 22:00 opens the catacombs, offers the teleport and lets
+/// the entrance Ziggurat in; the offer's "yes" casts the teleport; midnight
+/// closes everything and sets the next day.
+#[test]
+fn the_catacombs_open_at_22_for_two_hours() {
+    use crate::network::server_packets as sp;
+    let (mut world, mut rx) = setup();
+    drain(&mut rx);
+    world.forced_now_millis = Some(SATURDAY + 21 * HOUR + 55 * 60_000 - 1_000);
+    quests::dispatch::notify_load(&mut world);
+    advance_world(&mut world, 20);
+    for id in 31075..=31080 {
+        assert_eq!(world.npcs_with_id(id).len(), 1, "Ziggurat {id}");
+    }
+    let sent = drain(&mut rx);
+    let hud_on = sp::ex_popup_event_hud(sp::POPUP_EVENT_HUD_CATACOMBS, true);
+    assert!(sent.iter().any(|p| p[..] == hud_on[..]));
+    assert!(!world.seven_signs_dungeons.active);
+    assert_eq!(template_npcs(&world, "CatacombOfTheWitch"), 0);
+
+    // The entrance Ziggurat refuses while closed.
+    let ziggurat = world.npcs_with_id(31079)[0];
+    move_to(&mut world, (140082, 79680, -5424));
+    world.objects.add_components(&ME, LastFolkNpc(ziggurat));
+    seven_signs_bypass(&mut world, "ENTER");
+    assert_eq!(at_xy(&world), (140082, 79680));
+
+    advance_world(&mut world, 3_000);
+    assert!(world.seven_signs_dungeons.active);
+    assert!(template_npcs(&world, "CatacombOfTheWitch") > 0);
+    let offer = sp::confirm_dlg_with(
+        sp::S1_3_MESSAGE_ID,
+        &[sp::SmParam::Text(
+            "Seven Signs Dungeons are open. Teleport to the Catacombs?".into(),
+        )],
+        60_000,
+        0,
+    );
+    assert!(drain(&mut rx).iter().any(|p| p[..] == offer[..]));
+
+    seven_signs_bypass(&mut world, "ENTER");
+    assert_eq!(at_xy(&world), (140613, 79692), "in");
+
+    on_packet(
+        &mut world,
+        1,
+        [
+            vec![cop::DLG_ANSWER],
+            dlg_answer_body(sp::S1_3_MESSAGE_ID, 1, 0),
+        ]
+        .concat(),
+    );
+    let state = world
+        .objects
+        .get_component::<crate::model::components::player::TeleportState>(&ME)
+        .copied()
+        .unwrap_or_default();
+    assert_eq!(state.location, Some((139938, 79727, -5424)));
+    assert!(
+        world.seven_signs_dungeons.offers.is_empty(),
+        "answered once"
+    );
+
+    // The clock is pinned; move it on so the next 21:55 is tomorrow's.
+    world.forced_now_millis = Some(SATURDAY + 24 * HOUR);
+    advance_world(&mut world, 72_000);
+    assert!(!world.seven_signs_dungeons.active);
+    assert_eq!(template_npcs(&world, "CatacombOfTheWitch"), 0);
+    let hud_off = sp::ex_popup_event_hud(sp::POPUP_EVENT_HUD_CATACOMBS, false);
+    assert!(drain(&mut rx).iter().any(|p| p[..] == hud_off[..]));
+    assert!(world.script_timers.has_shared("ANNOUNCE"));
+}

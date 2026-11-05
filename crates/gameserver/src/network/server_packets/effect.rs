@@ -166,6 +166,19 @@ pub fn ex_show_screen_message_npc_string_effect(
     w.into_bytes()
 }
 
+/// `PopupEventHud.CATACOMBS`: the Seven Signs dungeons.
+pub const POPUP_EVENT_HUD_CATACOMBS: i32 = 14;
+
+/// `PopupEventHud(id, enabled)`: show or hide an event's HUD button.
+pub fn ex_popup_event_hud(id: i32, enabled: bool) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_POPUP_EVENT_HUD);
+    w.write_i32(id);
+    w.write_u8(u8::from(enabled));
+    w.into_bytes()
+}
+
 /// `ExPVPMatchCCRecord` states (Java constants).
 pub const PVP_MATCH_INITIALIZE: i32 = 0;
 pub const PVP_MATCH_UPDATE: i32 = 1;
