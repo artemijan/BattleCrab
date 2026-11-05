@@ -571,3 +571,223 @@ fn an_idle_siege_guard_picks_up_a_player_in_range() {
     advance_world(&mut world, 31);
     assert_eq!(hate(&world), 999.0);
 }
+
+// --- E12.4c6 -----------------------------------------------------------------
+
+/// The castle nearest Giran, owned by clan 77 on `side`.
+fn own_nearest_castle(world: &mut World, side: crate::model::castle::CastleSide) -> i32 {
+    let castle = world
+        .data
+        .zone_data
+        .nearest_castle_at(GIRAN.0, GIRAN.1, GIRAN.2)
+        .unwrap();
+    world.castles = vec![crate::model::castle::Castle {
+        side,
+        ..castle_row(castle, "Giran")
+    }];
+    found_clan(world, 77);
+    world.clans.get_mut(&77).unwrap().castle_id = castle;
+    castle
+}
+
+/// Away from the dark side a proclaimer whispers, shows the owner's gift and
+/// casts Blessing of Light on its button.
+#[test]
+fn a_proclaimer_shows_the_owner_s_gift_and_blesses() {
+    use crate::model::castle::CastleSide;
+    let (mut world, mut rx) = setup();
+    own_nearest_castle(&mut world, CastleSide::Light);
+    let proclaimer = spawn(&mut world, 36611);
+    drain(&mut rx);
+    quests::dispatch::notify_first_talk(&mut world, 1, ME, proclaimer, 36611);
+    let sent = drain(&mut rx);
+    let whisper = crate::network::server_packets::npc_say_typed(proclaimer, 36611, 2, 1_300_172);
+    assert!(sent.iter().any(|p| p[..] == whisper[..]), "whisper");
+    let html = html_of(&sent);
+    assert!(html.contains("Clan77"), "{html}");
+    assert!(html.contains("Giran Castle"));
+
+    script_bypass(&mut world, proclaimer, "Script Proclaimer giveBuff");
+    assert!(buff_ids(&world).contains(&19036));
+}
+
+/// A player whose clan holds a dark-side castle gets the refusal, and no
+/// blessing.
+#[test]
+fn a_proclaimer_refuses_the_dark_side() {
+    use crate::model::castle::CastleSide;
+    let (mut world, mut rx) = setup();
+    own_nearest_castle(&mut world, CastleSide::Dark);
+    let proclaimer = spawn(&mut world, 36611);
+    drain(&mut rx);
+    quests::dispatch::notify_first_talk(&mut world, 1, ME, proclaimer, 36611);
+    assert!(html_of(&drain(&mut rx)).contains("forces of darkness"));
+    script_bypass(&mut world, proclaimer, "Script Proclaimer giveBuff");
+    assert!(html_of(&drain(&mut rx)).contains("forces of darkness"));
+    assert!(!buff_ids(&world).contains(&19036));
+}
+
+fn set_class(world: &mut World, class_id: i32) {
+    let p = world.objects.get_component_mut::<Player>(&ME).unwrap();
+    p.class_id = class_id;
+    p.base_class_id = class_id;
+}
+
+/// Juni wants a coupon and a 4th class, then sends the player into the lab;
+/// Hermin there sends them out to Aden.
+#[test]
+fn juni_checks_the_coupon_and_opens_the_lab() {
+    let (mut world, mut rx) = setup();
+    let juni = spawn(&mut world, 34152);
+    drain(&mut rx);
+    script_bypass(
+        &mut world,
+        juni,
+        "Script AdditionalServicesAdvisor teleport_inside",
+    );
+    assert!(
+        html_of(&drain(&mut rx)).contains("Class Change Coupon"),
+        "no coupon"
+    );
+
+    give_item(&mut world, ME, 0x7300_0001, 103209, 1);
+    set_class(&mut world, 0);
+    script_bypass(
+        &mut world,
+        juni,
+        "Script AdditionalServicesAdvisor teleport_inside",
+    );
+    assert!(html_of(&drain(&mut rx)).contains("3rd"), "not a 4th class");
+
+    set_class(&mut world, 88);
+    script_bypass(
+        &mut world,
+        juni,
+        "Script AdditionalServicesAdvisor teleport_inside",
+    );
+    let instance = crate::game_loop::space::instances::instance_of_for_test(&world, ME);
+    assert_ne!(instance, 0);
+    assert_eq!(world.instances.get(instance).unwrap().template_id, 190);
+    assert_eq!(my_xy(&world), (-111378, -116546));
+
+    let hermin = spawn(&mut world, 34153);
+    set_position(&mut world, ME, GIRAN);
+    script_bypass(
+        &mut world,
+        hermin,
+        "Script AdditionalServicesAdvisor teleport_aden",
+    );
+    assert_eq!(
+        crate::game_loop::space::instances::instance_of_for_test(&world, ME),
+        0
+    );
+    assert_eq!(my_xy(&world), (146856, 25803));
+}
+
+/// The gender pages: a one-sex class flips the choice with a message, and
+/// `choose_gender_confirm` shows the confirm page like `choose_gender`.
+#[test]
+fn hermin_holds_the_one_sex_classes_to_their_sex() {
+    let (mut world, mut rx) = setup();
+    let hermin = spawn(&mut world, 34153);
+    drain(&mut rx);
+    script_bypass(
+        &mut world,
+        hermin,
+        "Script AdditionalServicesAdvisor choose_class 225",
+    );
+    let html = html_of(&drain(&mut rx));
+    assert!(html.contains("not available"), "{html}");
+    assert!(html.contains("choose_gender 225 male"));
+
+    script_bypass(
+        &mut world,
+        hermin,
+        "Script AdditionalServicesAdvisor choose_gender 225 male",
+    );
+    let html = html_of(&drain(&mut rx));
+    assert!(html.contains("confirm_class 225 female"), "{html}");
+
+    script_bypass(
+        &mut world,
+        hermin,
+        "Script AdditionalServicesAdvisor choose_gender_confirm 88 female",
+    );
+    assert!(html_of(&drain(&mut rx)).contains("confirm_class 88 female"));
+}
+
+/// `confirm_class` rebuilds a Duelist as a female Archmage: the coupon goes,
+/// the skills go, the SP scrolls, the human mount book and the sealed
+/// Dragon Slayer book come, the hair resets, the olympiad record is deleted
+/// and the client is sent off.
+#[test]
+fn hermin_turns_a_duelist_into_an_archmage() {
+    let (mut world, _tx, mut db, _l) = test_world();
+    world.data = dist::game_data_owned();
+    world.quests = std::sync::Arc::new(crate::scripts::build_registry());
+    world.id_pool = 0x4800_0000..0x4800_1000;
+    let mut rx = ingame_player(&mut world, 1, ME, GIRAN.0, GIRAN.1, GIRAN.2);
+    set_class(&mut world, 88);
+    give_item(&mut world, ME, 0x7300_0001, 103209, 1);
+    world
+        .objects
+        .get_component_mut::<crate::model::components::skills::SkillBook>(&ME)
+        .unwrap()
+        .0
+        .insert(54231, 1); // Dragon Slayer Appearance
+    world.olympiad.nobles.insert(
+        ME,
+        crate::model::olympiad::NobleStats::fresh(88, "Me".into(), 10),
+    );
+    {
+        let p = world.objects.get_component_mut::<Player>(&ME).unwrap();
+        p.hair_style = 3;
+        p.is_female = false;
+    }
+    let hermin = spawn(&mut world, 34153);
+    drain(&mut rx);
+
+    script_bypass(
+        &mut world,
+        hermin,
+        "Script AdditionalServicesAdvisor confirm_class 88 male",
+    );
+    assert_eq!(
+        world.objects.get_component::<Player>(&ME).unwrap().class_id,
+        88,
+        "same class: nothing happens"
+    );
+    while db.try_recv().is_ok() {}
+
+    script_bypass(
+        &mut world,
+        hermin,
+        "Script AdditionalServicesAdvisor confirm_class 94 female",
+    );
+    assert!(!world.clients.contains_key(&1), "sent back to log in");
+    assert!(!world.olympiad.nobles.contains_key(&ME));
+    let mut last = None;
+    let mut noble_removed = false;
+    while let Ok(cmd) = db.try_recv() {
+        match cmd {
+            crate::db::DbCommand::StorePlayer { save } => last = Some(save),
+            crate::db::DbCommand::RemoveNobleStats { char_id } => noble_removed = char_id == ME,
+            _ => {}
+        }
+    }
+    assert!(noble_removed);
+    let save = last.expect("a StorePlayer");
+    assert_eq!((save.base.class_id, save.base.base_class_id), (94, 94));
+    assert_eq!((save.base.sex, save.base.hair_style), (1, 0));
+    let count = |id: i32| -> i64 {
+        save.items
+            .iter()
+            .filter(|i| i.item_id == id)
+            .map(|i| i.count)
+            .sum()
+    };
+    assert_eq!(count(103209), 0, "coupon spent");
+    assert_eq!(count(94829), 50, "SP scrolls");
+    assert_eq!(count(90038), 1, "Mount Golden Lion");
+    assert_eq!(count(96780), 1, "Dragon Slayer book back");
+}

@@ -410,6 +410,9 @@ pub(crate) async fn run(
             DbCommand::SaveHeroes { heroes } => olympiad::save_heroes(&db, heroes).await,
             DbCommand::SnapshotOlympiadEom => olympiad::snapshot_olympiad_eom(&db).await,
             DbCommand::ClaimHero { char_id } => olympiad::claim_hero(&db, char_id).await,
+            DbCommand::RemoveNobleStats { char_id } => {
+                olympiad::remove_noble_stats(&db, char_id).await
+            }
             DbCommand::SaveHeroDiary {
                 char_id,
                 time,

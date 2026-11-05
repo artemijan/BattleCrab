@@ -582,7 +582,10 @@ fn ex_subjob_info_lists_the_base_class_and_subclasses() {
     const ROW: usize = 13;
     let base_only = {
         let p = world.objects.get_component::<Player>(&PLAYER).unwrap();
-        crate::network::enter_world::ex_subjob_info(p)
+        crate::network::enter_world::ex_subjob_info(
+            p,
+            crate::network::enter_world::SUBJOB_NO_CHANGES,
+        )
     };
 
     world
@@ -607,7 +610,10 @@ fn ex_subjob_info_lists_the_base_class_and_subclasses() {
     ];
     let with_subs = {
         let p = world.objects.get_component::<Player>(&PLAYER).unwrap();
-        crate::network::enter_world::ex_subjob_info(p)
+        crate::network::enter_world::ex_subjob_info(
+            p,
+            crate::network::enter_world::SUBJOB_NO_CHANGES,
+        )
     };
 
     assert_eq!(

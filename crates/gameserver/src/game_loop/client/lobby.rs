@@ -819,7 +819,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // or souls built up.
     session.send(ew::etc_status_update(0, (0, 0), 0, false));
     session.send(ew::ex_pledge_waiting_list_alarm());
-    session.send(ew::ex_subjob_info(player));
+    session.send(ew::ex_subjob_info(player, ew::SUBJOB_NO_CHANGES));
     let max_load = crate::game_loop::stats::weight::max_load(world, player.object_id);
     session.send(ew::ex_user_info_inven_weight(
         player.object_id,

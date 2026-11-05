@@ -35,4 +35,4 @@ pub(crate) mod subclass;
 pub(crate) mod subjugation;
 pub(crate) mod training_camp;
 pub(crate) mod vip;
-pub(in crate::game_loop) mod vitality;
+pub(crate) mod vitality;

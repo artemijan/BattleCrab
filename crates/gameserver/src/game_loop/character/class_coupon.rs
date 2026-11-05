@@ -513,7 +513,7 @@ fn wipe_player(world: &mut World, oid: i32) {
 /// `applyClass`: `setPlayerClass` + `setBaseClass`, the sex the window
 /// picked, then the store. The race follows the new class's template, which
 /// Java reads off the template and this port keeps on the `Player`.
-fn apply_class(world: &mut World, oid: i32, class_id: i32, sex: i32) {
+pub(crate) fn apply_class(world: &mut World, oid: i32, class_id: i32, sex: i32) {
     crate::game_loop::character::subclass::set_class_id(world, oid, class_id);
     let race = world
         .data

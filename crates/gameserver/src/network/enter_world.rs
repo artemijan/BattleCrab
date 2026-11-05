@@ -776,10 +776,15 @@ pub fn ex_basic_action_list_ids(ids: &[i32]) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `ExSubjobInfo` (0xED) — no subclasses (`NO_CHANGES`).
-pub fn ex_subjob_info(p: &Player) -> Vec<u8> {
+/// `SubclassInfoType.NO_CHANGES`.
+pub const SUBJOB_NO_CHANGES: u8 = 0;
+/// `SubclassInfoType.CLASS_CHANGED`.
+pub const SUBJOB_CLASS_CHANGED: u8 = 2;
+
+/// `ExSubjobInfo` (0xED); `info_type` is the `SubclassInfoType` ordinal.
+pub fn ex_subjob_info(p: &Player, info_type: u8) -> Vec<u8> {
     let mut w = ex(0xED);
-    w.write_u8(0); // type = NO_CHANGES
+    w.write_u8(info_type);
     w.write_i32(p.class_id);
     w.write_i32(p.race);
 

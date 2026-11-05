@@ -19,6 +19,7 @@ pub(crate) const VILLAGE_MASTERS: [i32; 60] = [
     30681, 30685, 30687, 30689, 30694, 30699, 30704, 30845, 30847, 30849, //
     30854, 30857, 30862, 30865, 30894, 30897, 30900, 30905, 30910, 30913,
 ];
+mod additional_services_advisor;
 pub mod alliance_master;
 pub mod andreas_raid;
 pub mod antharas_heart;
@@ -85,6 +86,7 @@ pub mod pagan_temple_npcs;
 pub(crate) mod phantom_mask_effect;
 mod plains_of_dion;
 mod primeval_buffs;
+mod proclaimer;
 mod provisional_halls;
 mod pytan;
 pub mod quest_common;
@@ -289,6 +291,9 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(clan_stronghold_device::ClanStrongholdDevice),
         Arc::new(provisional_halls::ProvisionalHalls),
         Arc::new(castle_side_effect::CastleSideEffect),
+        // E12.4c6: the castle proclaimers and the class-change advisors.
+        Arc::new(proclaimer::Proclaimer),
+        Arc::new(additional_services_advisor::AdditionalServicesAdvisor),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

@@ -609,15 +609,28 @@ fn leave_instance(
 /// them back to where they entered, a fixed exit to that spot). Arms the
 /// empty-destroy timer when the last member leaves.
 pub(crate) fn exit(world: &mut World, player: i32) {
+    if let Some((x, y, z)) = leave(world, player).flatten() {
+        crate::game_loop::death::teleport_player(world, player, x, y, z);
+    }
+}
+
+/// `player.teleToLocation(loc, null)`: out of whatever instance the player is
+/// in (no exit-location move), then to `loc` in the open world.
+pub(crate) fn exit_to(world: &mut World, player: i32, loc: (i32, i32, i32)) {
+    leave(world, player);
+    crate::game_loop::death::teleport_player(world, player, loc.0, loc.1, loc.2);
+}
+
+/// `Instance.removePlayer` for the player's current instance: drop them, run
+/// the leave hook and arm the empty-destroy timer when they were the last.
+/// `None` when they were in no instance, else where the template sends them.
+fn leave(world: &mut World, player: i32) -> Option<Option<(i32, i32, i32)>> {
     let instance_id = instance_of(world, player);
     if instance_id == 0 {
-        return;
+        return None;
     }
     let (template_id, dest) = leave_instance(world, player, instance_id);
     notify_instance(world, InstanceEvent::Leave, instance_id, player);
-    if let Some((x, y, z)) = dest {
-        crate::game_loop::death::teleport_player(world, player, x, y, z);
-    }
 
     if world.instances.member_count(instance_id) == 0 {
         // `Instance.removePlayer`: a zero duration or zero empty time tears
@@ -642,6 +655,7 @@ pub(crate) fn exit(world: &mut World, player: i32) {
             );
         }
     }
+    Some(dest)
 }
 
 /// `InstanceEmptyCheck`: destroy the instance if it is still empty (a member may

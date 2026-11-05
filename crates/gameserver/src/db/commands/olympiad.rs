@@ -146,6 +146,21 @@ pub(super) async fn claim_hero(db: &DatabaseConnection, char_id: i32) {
     );
 }
 
+pub(super) async fn remove_noble_stats(db: &DatabaseConnection, char_id: i32) {
+    warn_err(
+        entity::olympiad_nobles::Entity::delete_many()
+            .filter(entity::olympiad_nobles::Column::CharId.eq(char_id))
+            .exec(db)
+            .await,
+    );
+    warn_err(
+        entity::olympiad_nobles_eom::Entity::delete_many()
+            .filter(entity::olympiad_nobles_eom::Column::CharId.eq(char_id))
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn save_hero_diary(
     db: &DatabaseConnection,
     char_id: i32,

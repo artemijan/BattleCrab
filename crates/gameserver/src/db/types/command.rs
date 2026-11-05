@@ -428,6 +428,11 @@ pub enum DbCommand {
     ClaimHero {
         char_id: i32,
     },
+    /// `Olympiad.removeNobleStats`'s persistence half: drop the character's
+    /// `olympiad_nobles` and `olympiad_nobles_eom` rows.
+    RemoveNobleStats {
+        char_id: i32,
+    },
     /// `Olympiad.updateMonthlyData` — replace `olympiad_nobles_eom` with a copy
     /// of the live `olympiad_nobles`, run at the round end right after the
     /// nobles themselves are saved (so it must stay ordered behind

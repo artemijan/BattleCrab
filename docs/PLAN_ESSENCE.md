@@ -3393,8 +3393,7 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        still the template's.
      - `spawn_scripts::template_groups_named` is now `pub(crate)`.
    - Others, by Java class (2026-11-05): the subjugation purges were
-     already in `character/subjugation.rs`. Left after c5: `Proclaimer`
-     (no spawns on this dist), `AdditionalServicesAdvisor`,
+     already in `character/subjugation.rs`. Left after c6:
      `GameAssistant`.
    - c1. Done (E12.4c1, 2026-11-05): small `others`
      (`scripts/others_small.rs`, `scripts/phantom_mask_effect.rs`).
@@ -3488,6 +3487,22 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        `siege::end_siege`. With Orc Fortress loaded every guard sits on
        list 0 with field 122, so castle defenders are targets: Java's
        behaviour, documented in `scripts/guards.rs`.
+   - c6. Done (E12.4c6, 2026-11-05): `Proclaimer` and
+     `AdditionalServicesAdvisor`.
+     - `Proclaimer` (`scripts/proclaimer.rs`): the nine castle proclaimers
+       whisper, show the nearest castle owner's gift page and cast Blessing
+       of Light (19036); the dark side gets the refusal page. No spawns on
+       this dist.
+     - `AdditionalServicesAdvisor` (`scripts/additional_services_advisor.rs`):
+       Juni checks the Class Change Coupon conditions and creates instance
+       190; Hermin there does the race, class and gender pages and the
+       rebuild (books refunded, skills and effects gone, SP scrolls and the
+       race mount book, appearance reset, olympiad record deleted, then
+       disconnect). Juni has no spawn on this dist. The Java quirks kept are
+       listed in the module doc.
+     - New `DbCommand::RemoveNobleStats` (`Olympiad.removeNobleStats`),
+       `instances::exit_to` (`teleToLocation(loc, null)` from inside an
+       instance), and `ex_subjob_info` now takes the `SubclassInfoType`.
 5. The instances.
 6. The custom scripts.
 
