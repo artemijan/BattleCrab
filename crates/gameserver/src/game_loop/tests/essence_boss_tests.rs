@@ -1,4 +1,5 @@
-//! E12.4d: the Essence `ai/bosses` scripts on the real dist.
+//! E12.4d and e: the Essence `ai/bosses` scripts and instances on the real
+//! dist.
 
 use super::*;
 use crate::game_loop::quests;
@@ -1408,4 +1409,177 @@ fn glakias_casts_from_the_low_table_at_full_hp() {
         .get_component::<crate::model::components::combat::Casting>(&glakias)
         .map(|c| (c.0.skill_id, c.0.skill_level));
     assert_eq!(casting, Some((48381, 2)));
+}
+
+// ── E12.4e1: Golberg's Room, Queen Ant's Lair and Leona's Dungeon ───────
+
+/// `ME` (invulnerable) inside a fresh instance of `template`.
+fn instance_of_template(world: &mut World, template: i32) -> i32 {
+    crate::game_loop::helpers::update_admin_flags(world, ME, |f| f.invul = true);
+    let inst =
+        crate::game_loop::space::instances::create_from_template(world, template, ME).unwrap();
+    world.instances.add_allowed(inst, ME);
+    crate::game_loop::space::instances::enter(world, ME, inst);
+    inst
+}
+
+const SORA: i32 = 34091;
+const GOLBERG: i32 = 18359;
+const GOLBERG_CHEST: i32 = 18357;
+const GOLBERG_KEY: i32 = 91636;
+
+/// Sora wants a party, then a key; the key goes even though the room's
+/// 18-member minimum turns the party away.
+#[test]
+fn sora_takes_the_key_before_the_room_refuses_a_party() {
+    let (mut world, mut rx) = setup();
+    let sora = game_loop::npc::spawn_npc_at(&mut world, SORA, 125750, 116850, -3888, 0).unwrap();
+    drain(&mut rx);
+    script_bypass(&mut world, sora, "Script GolbergRoom ENTER");
+    assert!(html_of(&drain(&mut rx)).contains("at least 2 people"));
+
+    let _rx2 = ingame_player(&mut world, 2, 6602, 125700, 116900, -3888);
+    put_in_party(&mut world, ME, 6602);
+    script_bypass(&mut world, sora, "Script GolbergRoom ENTER");
+    assert!(html_of(&drain(&mut rx)).contains("Golberg Room Key"));
+
+    give_item(&mut world, ME, 0x4800_0F00, GOLBERG_KEY, 1);
+    script_bypass(&mut world, sora, "Script GolbergRoom ENTER");
+    assert_eq!(my_count(&world, GOLBERG_KEY), 0);
+    assert_eq!(crate::game_loop::helpers::instance_of(&world, ME), 0);
+}
+
+/// A party of three gets three chests, one a second, and Golberg's death
+/// finishes the room.
+#[test]
+fn golbergs_death_drops_a_chest_a_second_by_party_size() {
+    let (mut world, _rx) = setup();
+    world.cfg.general.instance_finish_time_min = 5;
+    let inst = instance_of_template(&mut world, 207);
+    make_party(
+        &mut world,
+        &[ME, 6602, 6603],
+        crate::model::party::LootRule::FindersKeepers,
+    );
+    let golberg = alive_with_id(&world, GOLBERG)[0];
+    kill(&mut world, golberg);
+    advance_ticks(&mut world, 60);
+    assert_eq!(world.npcs_with_id(GOLBERG_CHEST).len(), 3);
+    assert_eq!(world.instances.get_var(inst, "treasureCounter"), 3);
+    assert!(world.instances.get(inst).unwrap().end_tick.is_some());
+}
+
+const QUEEN_ANT_LAIR: i32 = 217;
+const LAIR_QUEEN: i32 = 18020;
+const LAIR_NURSE: i32 = 18022;
+const LAIR_ESCORT: i32 = 18023;
+const JIO: i32 = 34185;
+
+/// Each 10% band brings one wave of three escorts and six nurses.
+#[test]
+fn the_lair_queen_calls_one_wave_per_band() {
+    let (mut world, _rx) = setup();
+    instance_of_template(&mut world, QUEEN_ANT_LAIR);
+    let queen = the_one(&world, LAIR_QUEEN);
+    let escorts = world.npcs_with_id(LAIR_ESCORT).len();
+    hp_to(&mut world, queen, 0.85);
+    quests::notify_attack(&mut world, ME, queen, LAIR_QUEEN, None, false);
+    advance_ticks(&mut world, 11);
+    assert_eq!(world.npcs_with_id(LAIR_NURSE).len(), 6);
+    assert_eq!(world.npcs_with_id(LAIR_ESCORT).len(), escorts + 3);
+    quests::notify_attack(&mut world, ME, queen, LAIR_QUEEN, None, false);
+    advance_ticks(&mut world, 11);
+    assert_eq!(world.npcs_with_id(LAIR_NURSE).len(), 6);
+
+    hp_to(&mut world, queen, 0.75);
+    quests::notify_attack(&mut world, ME, queen, LAIR_QUEEN, None, false);
+    advance_ticks(&mut world, 11);
+    assert_eq!(world.npcs_with_id(LAIR_NURSE).len(), 12);
+}
+
+/// The Queen's death clears the lair and puts Jio by the throne.
+#[test]
+fn the_lair_queens_death_brings_jio() {
+    let (mut world, _rx) = setup();
+    world.cfg.general.instance_finish_time_min = 5;
+    let inst = instance_of_template(&mut world, QUEEN_ANT_LAIR);
+    let queen = the_one(&world, LAIR_QUEEN);
+    kill(&mut world, queen);
+    assert!(world.npcs_with_id(LAIR_ESCORT).is_empty());
+    assert!(world.npcs_with_id(LAIR_QUEEN).is_empty());
+    let jio = the_one(&world, JIO);
+    assert_eq!(xy_of(&world, jio), (-22130, 182482));
+    assert_eq!(crate::game_loop::helpers::instance_of(&world, jio), inst);
+    assert!(world.instances.get(inst).unwrap().end_tick.is_some());
+}
+
+const LEONA: i32 = 34357;
+
+/// `ME` in Leona's dungeon beside her.
+fn leonas_dungeon(world: &mut World) -> (i32, i32) {
+    let inst = instance_of_template(world, 236);
+    let leona = the_one(world, LEONA);
+    set_position(world, ME, (-49100, -245746, -7858));
+    (inst, leona)
+}
+
+/// The first choice spawns its wave, locks the choice for a minute and
+/// starts the run: 60 ranking points a minute. A change swaps the wave.
+#[test]
+fn leonas_first_difficulty_starts_the_run() {
+    let (mut world, mut rx) = setup();
+    world.forced_now_millis = Some(SUNDAY);
+    let (inst, leona) = leonas_dungeon(&mut world);
+    drain(&mut rx);
+    quests::dispatch::notify_first_talk(&mut world, 1, ME, leona, LEONA);
+    assert!(html_of(&drain(&mut rx)).contains("This is Leona's Dungeon"));
+
+    script_bypass(&mut world, leona, "Script LeonasDungeon setDifficulty1");
+    let wave = |world: &World, name| {
+        crate::game_loop::space::instances::npcs_of_group(world, inst, name).len()
+    };
+    assert_eq!(wave(&world, "MOBS_1"), 91);
+    drain(&mut rx);
+    quests::dispatch::notify_first_talk(&mut world, 1, ME, leona, LEONA);
+    assert!(html_of(&drain(&mut rx)).contains("once every 1 minute"));
+
+    advance_ticks(&mut world, 600);
+    assert_eq!(world.leonas_dungeon.points.get(&ME), Some(&60));
+
+    world.forced_now_millis = Some(SUNDAY + 61_000);
+    script_bypass(&mut world, leona, "Script LeonasDungeon setDifficulty2");
+    assert_eq!(wave(&world, "MOBS_1"), 0);
+    assert_eq!(wave(&world, "MOBS_2"), 91);
+}
+
+/// Leona lends her spear once, and sells her blessings for 50,000 adena.
+#[test]
+fn leona_lends_her_weapon_and_sells_her_blessings() {
+    let (mut world, mut rx) = setup();
+    let (_, leona) = leonas_dungeon(&mut world);
+    drain(&mut rx);
+    script_bypass(&mut world, leona, "Script LeonasDungeon getWeapon");
+    assert!(html_of(&drain(&mut rx)).contains("I'll lend you my weapon"));
+    assert_eq!(my_count(&world, 97508), 1);
+    script_bypass(&mut world, leona, "Script LeonasDungeon getWeapon");
+    assert!(html_of(&drain(&mut rx)).contains("You already have my weapon"));
+
+    script_bypass(&mut world, leona, "Script LeonasDungeon getBuff");
+    assert!(
+        world
+            .objects
+            .get_component::<crate::model::components::skills::Buffs>(&ME)
+            .is_none_or(|b| b.0.iter().all(|e| e.skill_id != 48640))
+    );
+    give_item(&mut world, ME, 0x4800_0F01, 57, 60_000);
+    script_bypass(&mut world, leona, "Script LeonasDungeon getBuff");
+    assert_eq!(my_count(&world, 57), 10_000);
+    let level = |id| {
+        world
+            .objects
+            .get_component::<crate::model::components::skills::Buffs>(&ME)
+            .and_then(|b| b.0.iter().find(|e| e.skill_id == id).map(|e| e.skill_level))
+    };
+    assert_eq!(level(48640), Some(4));
+    assert!(level(48836).is_some_and(|l| (1..=4).contains(&l)));
 }

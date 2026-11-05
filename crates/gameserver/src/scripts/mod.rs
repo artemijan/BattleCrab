@@ -61,6 +61,7 @@ mod game_assistant;
 pub(crate) mod garden_of_authority;
 pub(crate) mod giran_zone_effect;
 pub mod glakias;
+pub mod golberg_room;
 pub(crate) mod guards;
 mod hellbound_npcs;
 mod hellbound_raids;
@@ -72,6 +73,7 @@ mod kerr;
 pub mod kuka;
 pub(crate) mod lands_of_shadow;
 pub mod last_imperial_tomb;
+pub mod leonas_dungeon;
 pub mod long_time_events;
 mod misc_npcs;
 mod mob_behaviours;
@@ -96,6 +98,7 @@ mod proclaimer;
 mod provisional_halls;
 mod pytan;
 pub mod queen_ant;
+pub mod queen_ant_lair;
 pub mod quest_common;
 pub(crate) mod race_quests;
 pub(crate) mod ranking_skill_bonuses;
@@ -334,6 +337,10 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(seven_signs_rbs::SevenSignsRBs),
         Arc::new(glakias::Glakias::easy()),
         Arc::new(glakias::Glakias::hard()),
+        // E12.4e1: Golberg's Room, Queen Ant's Lair and Leona's Dungeon.
+        Arc::new(golberg_room::GolbergRoom),
+        Arc::new(queen_ant_lair::QueenAntLair),
+        Arc::new(leonas_dungeon::LeonasDungeon),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

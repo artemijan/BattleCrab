@@ -914,6 +914,11 @@ pub enum DbCommand {
     },
     /// `LeonasDungeonManager.deleteAllDungeonRankingData`.
     ClearLeonasRanking,
+    /// `LeonasDungeonManager.saveDungeonRankingToDatabase`: (char id,
+    /// points) for every held entry.
+    SaveLeonasRanking {
+        rows: Vec<(i32, i32)>,
+    },
     /// `GachaWarehouse.restore`: the owner's `loc = 'GACHA'` items. Replies
     /// with [`super::event::DbEvent::GachaWarehouseLoaded`].
     LoadGachaWarehouse {

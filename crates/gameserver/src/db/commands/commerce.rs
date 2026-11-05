@@ -455,6 +455,28 @@ pub(super) async fn clear_leonas_ranking(db: &DatabaseConnection) {
     );
 }
 
+/// `LeonasDungeonManager.saveDungeonRankingToDatabase`: every held entry
+/// `REPLACE`d.
+pub(super) async fn save_leonas_ranking(db: &DatabaseConnection, rows: Vec<(i32, i32)>) {
+    for (char_id, points) in rows {
+        warn_err(
+            entity::leonas_dungeon_ranking::Entity::insert(
+                entity::leonas_dungeon_ranking::ActiveModel {
+                    char_id: Set(char_id),
+                    points: Set(points),
+                },
+            )
+            .on_conflict(
+                OnConflict::column(entity::leonas_dungeon_ranking::Column::CharId)
+                    .update_column(entity::leonas_dungeon_ranking::Column::Points)
+                    .to_owned(),
+            )
+            .exec(db)
+            .await,
+        );
+    }
+}
+
 /// The gacha warehouse flush: the owner's `GACHA` rows replaced.
 pub(super) async fn store_gacha_warehouse(
     db: &DatabaseConnection,

@@ -7,9 +7,11 @@
 //! 00:00 it mails the top 150 their packs, empties the table and arms the
 //! next one.
 //!
+//! Points come from `scripts/leonas_dungeon.rs`: 60 a minute for everyone
+//! inside a dungeon whose run has started.
+//!
 //! Java quirks kept:
-//! - Nothing in this Java tree calls `addPointsForPlayer`, so the ranking
-//!   only ever holds what the table held at boot.
+//! - Every point added saves the whole ranking, one row per character.
 //! - First place gets ten Dawn Lady's Packs, though Java's comment says one.
 //! - Ties rank by character id; the reward rank counts every entry, while
 //!   `getPlayerRank` (unused) would share a rank among ties.
@@ -51,6 +53,23 @@ pub(crate) fn on_ranking_loaded(world: &mut World, rows: Vec<(i32, i32, i32)>) {
         d.points.insert(char_id, points);
         d.levels.insert(char_id, level);
     }
+}
+
+/// `addPointsForPlayer`, then `saveDungeonRankingToDatabase`. A character
+/// new to the ranking has its level taken now, for the ranking page.
+pub(crate) fn add_points_for_player(world: &mut World, player: i32, points: i32) {
+    *world.leonas_dungeon.points.entry(player).or_insert(0) += points;
+    if !world.leonas_dungeon.levels.contains_key(&player) {
+        let level = crate::game_loop::helpers::level_of(world, player).unwrap_or(0);
+        world.leonas_dungeon.levels.insert(player, level);
+    }
+    let rows = world
+        .leonas_dungeon
+        .points
+        .iter()
+        .map(|(&id, &p)| (id, p))
+        .collect();
+    let _ = world.db.send(DbCommand::SaveLeonasRanking { rows });
 }
 
 /// The next Monday 00:00 UTC after `now` (`scheduleMondayReset`'s calendar).

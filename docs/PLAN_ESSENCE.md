@@ -3671,6 +3671,26 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        `Glakias`. Java quirk kept: the HP fraction is compared with 45, so
        the low-HP table runs from the first hit.
 5. The instances.
+   - e1. Done (E12.4e1, 2026-11-05): `GolbergRoom`, `QueenAntLair` and
+     `LeonasDungeon`. Quirks are in each module's docs.
+     - New `scripts/golberg_room.rs`:
+       - Sora takes the key, then the room runs its entry conditions.
+       - Golberg walks out talking.
+       - His death finishes the room and drops a chest a second, by party
+         size.
+     - New `scripts/queen_ant_lair.rs`:
+       - Jio's party, command channel or GM entry.
+       - Rain of Stones and one minion wave per 10% band.
+       - The nurses' heal beat.
+       - The Queen's death brings Jio and finishes the lair.
+     - New `scripts/leonas_dungeon.rs`:
+       - Entry, Leona's weapon, transformation and blessings.
+       - The difficulty waves with their one-minute lock.
+       - The 30-minute run with its window and event trigger.
+       - The cleanup on leaving.
+     - The ranking now gets points: `add_points_for_player` gives 60 a
+       minute to everyone in a running dungeon. Each add saves the whole
+       table through the new `DbCommand::SaveLeonasRanking`.
 6. The custom scripts.
 
 ### Cross-cutting

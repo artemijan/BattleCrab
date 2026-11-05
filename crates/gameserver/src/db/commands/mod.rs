@@ -781,6 +781,7 @@ pub(crate) async fn run(
                 commerce::delete_items_by_item_id(&db, item_id).await
             }
             DbCommand::ClearLeonasRanking => commerce::clear_leonas_ranking(&db).await,
+            DbCommand::SaveLeonasRanking { rows } => commerce::save_leonas_ranking(&db, rows).await,
             DbCommand::LoadGachaWarehouse { owner_id } => {
                 let items = super::load_gacha_warehouse(&db, owner_id).await;
                 let _ = event_tx.send(DbEvent::GachaWarehouseLoaded { owner_id, items });
