@@ -75,6 +75,10 @@ pub struct Npc {
     /// `Npc.setTitleString(NpcStringId)`: a client-localised title, sent as
     /// NpcInfo's `TITLE_NPCSTRINGID`.
     pub title_string: Option<i32>,
+    /// `Npc.setRHandId` / `setLHandId`: the weapon ids `NpcInfo` shows in
+    /// place of the template's. `None` = the template.
+    pub rhand_override: Option<i32>,
+    pub lhand_override: Option<i32>,
     /// `Chest._specialDrop` — set by a successful `OpenChest` (the Unlock
     /// skill). It selects **which drop table the corpse rolls**: a chest that
     /// was merely beaten to death rolls a *different* npc id's list (Java
@@ -361,6 +365,8 @@ impl Npc {
             vars: std::collections::HashMap::new(),
             title_override: None,
             title_string: None,
+            rhand_override: None,
+            lhand_override: None,
             special_drop: false,
             must_reward_exp_sp: true,
             spoiler_object_id: 0,

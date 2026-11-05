@@ -736,3 +736,284 @@ fn a_melee_hit_on_baium_goes_on_his_threat_table() {
     let slot = t.slots.iter().find(|s| s.0 == ME).expect("on the table");
     assert!((10_000..13_000).contains(&slot.1), "{}", slot.1);
 }
+
+// ── E12.4d4: Frintezza ──────────────────────────────────────────────────
+
+const TOMB: i32 = 205;
+const HALL_ALARM: i32 = 18328;
+const FRINTEZZA: i32 = 29045;
+const SCARLET1: i32 = 29046;
+const SCARLET2: i32 = 29047;
+const CUBE: i32 = 31843;
+
+/// An invulnerable `ME` inside a fresh tomb.
+fn tomb(world: &mut World) -> i32 {
+    crate::game_loop::helpers::update_admin_flags(world, ME, |f| f.invul = true);
+    let inst = crate::game_loop::space::instances::create_from_template(world, TOMB, ME).unwrap();
+    world.instances.add_allowed(inst, ME);
+    crate::game_loop::space::instances::enter(world, ME, inst);
+    inst
+}
+
+fn tomb_status(world: &World, inst: i32) -> i32 {
+    world.instances.status(inst)
+}
+
+fn kill_all(world: &mut World, ids: &[i32]) {
+    for &id in ids {
+        for oid in world.npcs_with_id(id).to_vec() {
+            if !dead(world, oid) {
+                kill(world, oid);
+            }
+        }
+    }
+}
+
+fn dead(world: &World, oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<crate::model::components::stats::Vitals>(&oid)
+        .is_none_or(|v| v.dead)
+}
+
+fn alive_with_id(world: &World, id: i32) -> Vec<i32> {
+    world
+        .npcs_with_id(id)
+        .iter()
+        .copied()
+        .filter(|&o| !dead(world, o))
+        .collect()
+}
+
+fn tomb_door_open(world: &World, inst: i32, door_id: i32) -> bool {
+    let i = world.instances.get(inst).unwrap();
+    i.doors.iter().any(|oid| {
+        world
+            .objects
+            .get_component::<crate::model::door::Door>(oid)
+            .is_some_and(|d| d.door_id == door_id)
+            && world
+                .objects
+                .get_component::<crate::model::components::space::InstanceDoorOpen>(oid)
+                .is_some_and(|o| o.0)
+    })
+}
+
+/// The alarm, the first room, the choir and the second room, down to the
+/// minute before the intro.
+fn clear_to_frintezza(world: &mut World) -> i32 {
+    let inst = tomb(world);
+    let alarm = the_one(world, HALL_ALARM);
+    kill(world, alarm);
+    kill_all(world, &[18329, 18330, 18331, 18332, 18333]);
+    kill_all(world, &[18339]);
+    kill_all(world, &[18334, 18335, 18336, 18337, 18338]);
+    inst
+}
+
+/// The minute's wait and the 82 s intro.
+fn through_the_intro(world: &mut World) -> i32 {
+    let inst = clear_to_frintezza(world);
+    advance_ticks(world, 600 + 830);
+    inst
+}
+
+fn hp_to(world: &mut World, oid: i32, ratio: f64) {
+    if let Some(v) = world
+        .objects
+        .get_component_mut::<crate::model::components::stats::Vitals>(&oid)
+    {
+        v.cur_hp = f64::from(v.max_hp) * ratio;
+    }
+}
+
+/// Parme's tomb opens room by room: the alarm (rooted, no AI) wakes the
+/// first room's guards and doors, each cleared stage brings the next, and the
+/// second room's fall opens the route and starts the minute's wait.
+#[test]
+fn the_tomb_opens_room_by_room() {
+    let (mut world, _rx) = setup();
+    let inst = tomb(&mut world);
+    let alarm = the_one(&world, HALL_ALARM);
+    assert!(world.objects.has_component::<Immobilized>(&alarm));
+    assert!(world.objects.has_component::<CoreAiDisabled>(&alarm));
+    assert!(!tomb_door_open(&world, inst, 17130051));
+
+    kill(&mut world, alarm);
+    assert_eq!(tomb_status(&world, inst), 1);
+    assert!(tomb_door_open(&world, inst, 17130051));
+    assert!(!alive_with_id(&world, 18329).is_empty());
+
+    kill_all(&mut world, &[18329, 18330, 18331, 18332, 18333]);
+    assert_eq!(tomb_status(&world, inst), 2);
+    assert!(tomb_door_open(&world, inst, 17130042));
+    assert!(!alive_with_id(&world, 18339).is_empty());
+
+    kill_all(&mut world, &[18339]);
+    assert_eq!(tomb_status(&world, inst), 3);
+    assert!(tomb_door_open(&world, inst, 17130061));
+
+    kill_all(&mut world, &[18334, 18335, 18336, 18337, 18338]);
+    assert_eq!(tomb_status(&world, inst), 4);
+    assert!(tomb_door_open(&world, inst, 17130045));
+    assert!(world.script_timers.has_event("FRINTEZZA_INTRO_START"));
+}
+
+/// The suicidal soldier blowing itself up counts for nothing (Java's
+/// `onKill(npc, null)` throws).
+#[test]
+fn a_self_destructed_soldier_does_not_count() {
+    let (mut world, _rx) = setup();
+    let inst = tomb(&mut world);
+    let alarm = the_one(&world, HALL_ALARM);
+    kill(&mut world, alarm);
+    let before = world.instances.get_var(inst, "monstersCount");
+    let soldier = alive_with_id(&world, 18333)[0];
+    quests::dispatch::notify_spell_finished(&mut world, soldier, 18333, 4614, ME);
+    assert_eq!(world.instances.get_var(inst, "monstersCount"), before);
+}
+
+/// The intro leaves Frintezza invulnerable and AI-less, Scarlet's first form
+/// armed with 8204 and fighting, four portraits, their four demons, the
+/// cube at the first room's centre and the members free again; the song and
+/// demon timers run.
+#[test]
+fn the_intro_raises_frintezza_and_scarlet() {
+    let (mut world, _rx) = setup();
+    through_the_intro(&mut world);
+    let frintezza = the_one(&world, FRINTEZZA);
+    assert!(invul(&world, frintezza));
+    assert!(world.objects.has_component::<CoreAiDisabled>(&frintezza));
+    let scarlet = the_one(&world, SCARLET1);
+    assert!(!invul(&world, scarlet));
+    assert!(!world.objects.has_component::<Immobilized>(&scarlet));
+    let n = world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&scarlet)
+        .unwrap();
+    assert_eq!(n.rhand_override, Some(8204));
+    assert_eq!(
+        world.npcs_with_id(29048).len() + world.npcs_with_id(29049).len(),
+        4
+    );
+    assert_eq!(
+        world.npcs_with_id(29050).len() + world.npcs_with_id(29051).len(),
+        4
+    );
+    assert!(world.npcs_with_id(29052).is_empty() && world.npcs_with_id(29053).is_empty());
+    assert_eq!(xy_of(&world, the_one(&world, CUBE)), (-87904, -141296));
+    assert!(!world.objects.has_component::<Immobilized>(&ME));
+    assert!(world.script_timers.has_event("PLAY_RANDOM_SONG"));
+    assert!(world.script_timers.has_event("SPAWN_DEMONS"));
+}
+
+/// Every 20 s each standing portrait sends another demon.
+#[test]
+fn the_portraits_send_demons_every_twenty_seconds() {
+    let (mut world, _rx) = setup();
+    through_the_intro(&mut world);
+    advance_ticks(&mut world, 205);
+    assert_eq!(
+        world.npcs_with_id(29050).len() + world.npcs_with_id(29051).len(),
+        8
+    );
+}
+
+/// Dewdrop of Destruction on a portrait kills it, and it sends no more
+/// demons.
+#[test]
+fn a_dewdrop_breaks_a_portrait() {
+    let (mut world, _rx) = setup();
+    let inst = through_the_intro(&mut world);
+    let portrait = world.npcs_with_id(29048)[0];
+    quests::dispatch::notify_skill_see(&mut world, ME, portrait, 29048, 2276);
+    assert!(dead(&world, portrait));
+    assert_eq!(
+        world.instances.get(inst).unwrap().lists["portraitIdx"].len(),
+        3
+    );
+}
+
+/// Below 80% the first form casts the morph and Frintezza sings; below 20%
+/// the scene plays, she dies, and the final form rises where she stood with
+/// 7903 in her left hand.
+#[test]
+fn scarlet_morphs_at_eighty_and_twenty() {
+    let (mut world, _rx) = setup();
+    through_the_intro(&mut world);
+    let scarlet = the_one(&world, SCARLET1);
+    let at = xy_of(&world, scarlet);
+    hp_to(&mut world, scarlet, 0.7);
+    quests::notify_attack(&mut world, ME, scarlet, SCARLET1, None, false);
+    assert!(world.script_timers.has_event("SCARLET_FIRST_MORPH"));
+    hp_to(&mut world, scarlet, 0.1);
+    quests::notify_attack(&mut world, ME, scarlet, SCARLET1, None, false);
+    assert!(world.script_timers.has_event("SCARLET_SECOND_MORPH"));
+    advance_ticks(&mut world, 240);
+    assert!(world.npcs_with_id(SCARLET1).is_empty());
+    let second = the_one(&world, SCARLET2);
+    let (x, y) = xy_of(&world, second);
+    assert!((x - at.0).abs() < 300 && (y - at.1).abs() < 300);
+    let n = world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&second)
+        .unwrap();
+    assert_eq!(n.lhand_override, Some(7903));
+    assert!(invul(&world, second), "still in the scene");
+    advance_ticks(&mut world, 200);
+    assert!(!invul(&world, second));
+    assert!(!world.objects.has_component::<Immobilized>(&ME));
+}
+
+/// The final form's death: the portraits and demons fall, the instance
+/// finishes, Frintezza dies in the scene and the doors reopen.
+#[test]
+fn the_final_form_ends_the_tomb() {
+    let (mut world, _rx) = setup();
+    world.cfg.general.instance_finish_time_min = 5;
+    let inst = through_the_intro(&mut world);
+    let scarlet = the_one(&world, SCARLET1);
+    hp_to(&mut world, scarlet, 0.1);
+    quests::notify_attack(&mut world, ME, scarlet, SCARLET1, None, false);
+    quests::notify_attack(&mut world, ME, scarlet, SCARLET1, None, false);
+    advance_ticks(&mut world, 440);
+    let second = the_one(&world, SCARLET2);
+    kill(&mut world, second);
+    assert!(alive_with_id(&world, 29048).is_empty() && alive_with_id(&world, 29050).is_empty());
+    assert!(world.instances.get(inst).unwrap().end_tick.is_some());
+    advance_ticks(&mut world, 80);
+    assert!(dead(&world, the_one(&world, FRINTEZZA)));
+    advance_ticks(&mut world, 170);
+    assert!(tomb_door_open(&world, inst, 17130070));
+}
+
+/// A member coming back once the route is open lands in Frintezza's room.
+#[test]
+fn a_returning_member_lands_in_frintezzas_room() {
+    let (mut world, _rx) = setup();
+    let inst = clear_to_frintezza(&mut world);
+    crate::game_loop::space::instances::exit(&mut world, ME);
+    crate::game_loop::combat::death::teleport_player(&mut world, ME, 125700, 116850, -3888);
+    let guide = game_loop::npc::spawn_npc_at(&mut world, 34258, 125700, 116850, -3888, 0).unwrap();
+    script_bypass(&mut world, guide, "Script LastImperialTomb ENTER");
+    assert_eq!(crate::game_loop::helpers::instance_of(&world, ME), inst);
+    assert_eq!(my_xy(&world), (-87773, -151624));
+}
+
+/// Once hit, Scarlet's skill AI ticks every 500 ms; the 5 s retarget always
+/// comes back empty; her death stops both timers.
+#[test]
+fn scarlets_skill_ai_runs_while_she_is_fought() {
+    let (mut world, _rx) = setup();
+    through_the_intro(&mut world);
+    let scarlet = the_one(&world, SCARLET1);
+    quests::notify_attack(&mut world, ME, scarlet, SCARLET1, None, false);
+    assert!(world.script_timers.has_shared("ATTACK"));
+    assert!(world.script_timers.has_shared("RANDOM_TARGET"));
+    advance_ticks(&mut world, 51);
+    assert_eq!(world.scarlet_van_halisha.target, None);
+    assert!(world.scarlet_van_halisha.skill.is_some());
+    kill(&mut world, scarlet);
+    assert!(!world.script_timers.has_shared("ATTACK"));
+    assert!(!world.script_timers.has_shared("RANDOM_TARGET"));
+}

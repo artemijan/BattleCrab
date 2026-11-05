@@ -39,7 +39,6 @@ use crate::game_loop::items::item_auction;
 use crate::game_loop::items::item_mana;
 use crate::game_loop::npc::area;
 use crate::game_loop::npc::bosses::boss_respawn;
-use crate::game_loop::npc::bosses::frintezza;
 use crate::game_loop::npc::doors;
 use crate::game_loop::npc::minions;
 use crate::scheduler::ScheduledTask;
@@ -317,24 +316,6 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 npc_idx,
                 spawn_id,
             } => instances::handle_respawn(world, instance_id, group_idx, npc_idx, spawn_id),
-            ScheduledTask::FrintezzaIntro { instance_id, step } => {
-                frintezza::handle_intro_step(world, instance_id, step)
-            }
-            ScheduledTask::FrintezzaFight { instance_id, step } => {
-                frintezza::handle_fight_step(world, instance_id, step)
-            }
-            ScheduledTask::FrintezzaSong { instance_id } => {
-                frintezza::handle_song(world, instance_id)
-            }
-            ScheduledTask::FrintezzaDemons { instance_id } => {
-                frintezza::handle_demon_spawn(world, instance_id)
-            }
-            ScheduledTask::FrintezzaFinish { instance_id, step } => {
-                frintezza::handle_finish_step(world, instance_id, step)
-            }
-            ScheduledTask::ScarletSkill { instance_id } => {
-                frintezza::handle_scarlet_skill(world, instance_id)
-            }
             ScheduledTask::FishingReel {
                 player_object_id,
                 cast_seq,

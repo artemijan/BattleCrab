@@ -100,6 +100,7 @@ mod residence_of_king_ignis;
 mod residence_of_king_petram;
 mod residence_of_king_procella;
 mod residence_of_queen_nebula;
+pub mod scarlet_van_halisha;
 pub(crate) mod seven_signs_dungeons;
 pub mod shared_zone;
 pub(crate) mod sin_eater;
@@ -308,6 +309,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(orfen::Orfen),
         Arc::new(queen_ant::QueenAnt),
         Arc::new(zaken::Zaken),
+        // E12.4d4: Scarlet van Halisha's skill AI (the tomb is above).
+        Arc::new(scarlet_van_halisha::ScarletVanHalisha),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

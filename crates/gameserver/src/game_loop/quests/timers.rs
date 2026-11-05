@@ -37,6 +37,12 @@ impl ScriptTimers {
             .keys()
             .any(|(_, e, _, player)| e == event && *player == 0)
     }
+
+    /// Whether some script holds an `event` timer on anyone.
+    #[cfg(test)]
+    pub(crate) fn has_event(&self, event: &str) -> bool {
+        self.0.keys().any(|(_, e, _, _)| e == event)
+    }
 }
 
 /// `TimerExecutor.addTimer` / `addRepeatingTimer`: a same-key holder is

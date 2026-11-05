@@ -553,14 +553,14 @@ mod tests {
         assert_eq!(grassy.groups[0].npcs[0].npc_id, 36402);
         assert_eq!(grassy.groups[0].npcs[0].x, -89400);
 
-        // Frintezza's Last Imperial Tomb (136): a fixed enter location, an
+        // Frintezza's Last Imperial Tomb (205): a fixed enter location, an
         // ORIGIN exit, a duration, and its 22-door list.
-        let tomb = data.get(136).expect("last imperial tomb");
-        assert_eq!(tomb.max_worlds, 5);
+        let tomb = data.get(205).expect("last imperial tomb");
+        assert_eq!(tomb.max_worlds, 80);
         assert_eq!(tomb.enter_type, EnterType::Fixed);
         assert_eq!(tomb.enter_locations, [(-88015, -141153, -9168)]);
         assert_eq!(tomb.exit, ExitType::Origin);
-        assert_eq!(tomb.duration_min, 120);
+        assert_eq!(tomb.duration_min, 30);
         assert_eq!(tomb.doors.len(), 22);
         // A non-default group is present (spawnByDefault="false").
         assert!(tomb.groups.iter().any(|g| !g.spawn_by_default));

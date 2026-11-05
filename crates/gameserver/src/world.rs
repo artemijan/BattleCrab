@@ -640,6 +640,8 @@ pub struct World {
     pub core: crate::scripts::core_boss::CoreState,
     /// `ai/bosses/QueenAnt`.
     pub queen_ant: crate::scripts::queen_ant::QueenAntState,
+    /// `ai/bosses/Frintezza/ScarletVanHalisha`'s script fields.
+    pub scarlet_van_halisha: crate::scripts::scarlet_van_halisha::ScarletState,
     /// The `HolidayOutOfSchedule` script's state.
     pub holiday: crate::game_loop::events::holiday::Holiday,
     /// `LuckyGameData._serverPlay`: readings played since boot.
@@ -880,6 +882,7 @@ impl World {
             baium: Default::default(),
             core: Default::default(),
             queen_ant: Default::default(),
+            scarlet_van_halisha: Default::default(),
             holiday: Default::default(),
             lucky_game_plays: 0,
             golden_wheel: Default::default(),

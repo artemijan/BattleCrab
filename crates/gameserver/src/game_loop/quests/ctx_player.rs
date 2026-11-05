@@ -470,6 +470,16 @@ impl<'w> QuestCtx<'w> {
         self.set_npc_script_value_of(self.npc, value);
     }
 
+    /// `player.setTarget(null)` on any player.
+    pub fn clear_player_target(&mut self, player: i32) {
+        if self.simulated {
+            return;
+        }
+        if let Some(client) = crate::game_loop::helpers::client_for_player(self.world, player) {
+            crate::game_loop::combat::target::set_target(self.world, client, player, None);
+        }
+    }
+
     /// Any NPC's script value (`npc.getScriptValue()`).
     pub fn npc_script_value_of(&self, npc: i32) -> i32 {
         self.world

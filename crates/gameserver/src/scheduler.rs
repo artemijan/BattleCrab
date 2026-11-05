@@ -212,38 +212,6 @@ pub enum ScheduledTask {
         npc_idx: usize,
         spawn_id: u64,
     },
-    /// Frintezza (G27 content): one beat of the intro cinematic step machine
-    /// (step 0 = the 10-min-later start; the chain spawns the boss ensemble and
-    /// hands control back for the fight).
-    FrintezzaIntro {
-        instance_id: i32,
-        step: u8,
-    },
-    /// Frintezza fight beats — Scarlet's 80%/20% morphs (the second turns
-    /// Scarlet into its final form).
-    FrintezzaFight {
-        instance_id: i32,
-        step: u8,
-    },
-    /// Frintezza plays a random song every 90 s while the fight is on.
-    FrintezzaSong {
-        instance_id: i32,
-    },
-    /// The portraits emit a demon every 20 s (up to 24) while the fight is on.
-    FrintezzaDemons {
-        instance_id: i32,
-    },
-    /// One beat of the finish cinematic after Scarlet's final form falls
-    /// (Frintezza's death, then the doors reopen).
-    FrintezzaFinish {
-        instance_id: i32,
-        step: u8,
-    },
-    /// Scarlet's combat skill AI tick (Java `ScarletVanHalisha` ATTACK timer):
-    /// pick and cast a daemon skill at a random target while engaged.
-    ScarletSkill {
-        instance_id: i32,
-    },
     /// Fishing (G32): the cast's line reels in — roll the bait's win chance,
     /// consume the bait, reward a fish, then schedule the next cast. `cast_seq`
     /// must match the player's `FishingSession` or the task is stale.

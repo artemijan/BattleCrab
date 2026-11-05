@@ -262,7 +262,10 @@ pub fn npc_info(
     if t.base_run_spd > 0.0 {
         b.add(T::SpeedMultiplier);
     }
-    if t.rhand > 0 || t.lhand > 0 {
+    // `npc.getRHandId()` / `getLHandId()`: a script's `setRHandId` wins.
+    let rhand = npc.rhand_override.unwrap_or(t.rhand);
+    let lhand = npc.lhand_override.unwrap_or(t.lhand);
+    if rhand > 0 || lhand > 0 {
         b.add(T::Equipped);
     }
     if vitals.max_hp > 0 {
@@ -383,9 +386,9 @@ pub fn npc_info(
         w.write_f32(1.0); // attack speed multiplier
     }
     if b.contains(T::Equipped) {
-        w.write_i32(t.rhand);
+        w.write_i32(rhand);
         w.write_i32(0); // armor id (Java writes 0)
-        w.write_i32(t.lhand);
+        w.write_i32(lhand);
     }
     w.write_u8(1); // STOP_MODE: !isDead
     w.write_u8(speeds.running as u8); // MOVE_MODE
@@ -702,7 +705,7 @@ pub fn pet_item_list(
 /// each other's slots, so a caller's *range* is what gets written as the
 /// duration. **The datapack uses it 38 times** — this doc used to claim nothing
 /// did — and every one of them is `LastImperialTomb`. The swap is applied there,
-/// at `game_loop::frintezza::camera_packet`, rather than here, so this function
+/// in `scripts::last_imperial_tomb`'s `camera`, rather than here, so this function
 /// stays the canonical 12-arg order that Antharas, Valakas and Dr. Chaos (all
 /// 12-arg upstream, 36 sites) transcribe directly.
 #[allow(clippy::too_many_arguments)]

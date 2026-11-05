@@ -554,6 +554,8 @@ fn spawn_npc_entity(
         vars: std::collections::HashMap::new(),
         title_override: None,
         title_string: None,
+        rhand_override: None,
+        lhand_override: None,
         special_drop: false,
         must_reward_exp_sp: true,
         spoiler_object_id: 0,

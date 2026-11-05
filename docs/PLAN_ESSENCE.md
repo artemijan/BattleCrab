@@ -3585,6 +3585,30 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
          `GrandBossConfig::window_for`;
        - the Baium scheduler tasks, the damage and kill hooks, and the
          unused threat and combat-clock helpers.
+   - d4. Done (E12.4d4, 2026-11-05): Frintezza is two scripts on the
+     Essence instance (205).
+     - New `scripts/last_imperial_tomb.rs`, ported from the Essence
+       `LastImperialTomb.java`, quirks in its module docs. It replaces the
+       Interlude `npc/bosses/frintezza.rs`, which ran template 136 with the
+       old guide and cube ids.
+       - The crawl: the alarm, the first room, the choir, the second room,
+         then the route opens and the intro starts a minute later.
+       - The intro, the second morph and the finish run as script timers
+         with Java's 11-argument cameras.
+       - The fight: a song every 90 s and a demon per standing portrait
+         every 20 s (up to 24). Dewdrop kills a portrait. The first morph
+         is at 80%, the final form at 20%. The final form's death finishes
+         the instance and plays Frintezza's death.
+       - A member who returns after the route opened lands in
+         Frintezza's room.
+     - New `scripts/scarlet_van_halisha.rs`: Scarlet's skill tables and
+       targeting. The script-wide state is on `World`.
+     - Plumbing:
+       - NPC hand overrides (`setRHandId` / `setLHandId`) in `NpcInfo`;
+       - `QuestCtx::clear_player_target`;
+       - `space::visibility` is now crate-visible.
+     - Removed: the Frintezza and Scarlet scheduler tasks and their tests.
+       The instance-template test now reads 205.
 5. The instances.
 6. The custom scripts.
 
