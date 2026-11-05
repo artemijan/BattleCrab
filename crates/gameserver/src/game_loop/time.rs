@@ -19,3 +19,13 @@ pub(crate) fn schedule_in_ms(
     let delay_ticks = (delay_ms.max(0) / 1000) as u64 * TICKS_PER_SECOND;
     world.scheduler.schedule(world.tick + delay_ticks, task);
 }
+
+/// `TimeUtil.getNextTime(hour, minute)` as a delay from `now` (UTC here,
+/// the JVM's zone in Java): today's time, or tomorrow's once it has passed.
+pub(crate) fn delay_to_next(now: i64, hour: i64, minute: i64) -> u64 {
+    let mut at = now - now.rem_euclid(MILLIS_PER_DAY) + (hour * 3600 + minute * 60) * 1000;
+    if at < now {
+        at += MILLIS_PER_DAY;
+    }
+    (at - now).max(0) as u64
+}

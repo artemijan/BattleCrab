@@ -1017,3 +1017,110 @@ fn scarlets_skill_ai_runs_while_she_is_fought() {
     assert!(!world.script_timers.has_shared("ATTACK"));
     assert!(!world.script_timers.has_shared("RANDOM_TARGET"));
 }
+
+// ── E12.4d5: the chaotic bosses ─────────────────────────────────────────
+
+const CHAOTIC: [i32; 4] = [29170, 29171, 29172, 29173];
+const SEAL_SPAWN: (i32, i32) = (191512, 21855);
+
+fn seal_monster_count(world: &mut World, set: &str) -> usize {
+    let groups = crate::game_loop::npc::spawn_scripts::template_groups_named(world, set);
+    let mut n = 0;
+    world
+        .objects
+        .for_each_mut::<&crate::model::npc::Npc>(|npc| {
+            if groups.contains(&(npc.spawn_ref.0, npc.spawn_ref.1)) {
+                n += 1;
+            }
+        });
+    n
+}
+
+const SEAL_SETS: [&str; 4] = [
+    "Seal of Shillien Core Monsters",
+    "Seal of Shillien Orfen Monsters",
+    "Seal of Shillien Queen Ant Monsters",
+    "Seal of Shillien Zaken Monsters",
+];
+
+/// Boot one second before 20:00.
+fn boot_seal(world: &mut World) {
+    world.forced_now_millis = Some(SUNDAY + 20 * HOUR - 1000);
+    quests::dispatch::notify_load(world);
+}
+
+/// At boot no boss stands; one random boss's monster set is up and the
+/// seal's look is that boss's.
+#[test]
+fn the_seal_boots_with_one_bosss_monsters() {
+    let (mut world, _rx) = setup();
+    boot_seal(&mut world);
+    assert!(CHAOTIC.iter().all(|&b| world.npcs_with_id(b).is_empty()));
+    let effect = world.chaotic_bosses.zone_effect;
+    assert!((2..=5).contains(&effect));
+    for (i, set) in SEAL_SETS.iter().enumerate() {
+        let up = seal_monster_count(&mut world, set) > 0;
+        assert_eq!(up, i as i32 + 2 == effect, "{set}");
+    }
+}
+
+/// 20:00: a boss spawns at the seal, its set replaces the others, and the
+/// look follows it.
+#[test]
+fn the_daily_boss_comes_at_twenty_hundred() {
+    let (mut world, _rx) = setup();
+    boot_seal(&mut world);
+    world.forced_rolls.borrow_mut().extend([1]);
+    advance_ticks(&mut world, 11);
+    let boss = the_one(&world, 29171);
+    assert_eq!(xy_of(&world, boss), SEAL_SPAWN);
+    assert_eq!(world.chaotic_bosses.zone_effect, 3);
+    assert!(seal_monster_count(&mut world, SEAL_SETS[1]) > 0);
+    for set in [SEAL_SETS[0], SEAL_SETS[2], SEAL_SETS[3]] {
+        assert_eq!(seal_monster_count(&mut world, set), 0, "{set}");
+    }
+
+    // The next day a standing boss is removed before the new roll.
+    advance_ticks(&mut world, 863_980);
+    world.forced_rolls.borrow_mut().extend([3]);
+    advance_ticks(&mut world, 30);
+    assert!(world.npcs_with_id(29171).is_empty());
+    the_one(&world, 29173);
+    assert!(seal_monster_count(&mut world, SEAL_SETS[3]) > 0);
+}
+
+/// A killed boss waits out the overflowed delay (500,654,080 ms); while it
+/// waits, a day that rolls it brings no boss.
+#[test]
+fn a_killed_chaotic_boss_waits_out_the_overflowed_delay() {
+    let (mut world, _rx) = setup();
+    boot_seal(&mut world);
+    world.forced_rolls.borrow_mut().extend([0]);
+    advance_ticks(&mut world, 11);
+    let core = the_one(&world, 29170);
+    kill(&mut world, core);
+    assert_eq!(world.chaotic_bosses.spawns.get(&29170), Some(&0));
+    assert!(world.script_timers.has_shared("SCHEDULE_SPAWN_29170"));
+
+    advance_ticks(&mut world, 863_980);
+    world.forced_rolls.borrow_mut().extend([0]);
+    advance_ticks(&mut world, 30);
+    assert!(
+        alive_with_id(&world, 29170).is_empty(),
+        "the waiting spawn is handed back"
+    );
+    assert_eq!(world.chaotic_bosses.zone_effect, 2);
+}
+
+/// Entering the seal or its teleport circle shows the seal's current look.
+#[test]
+fn entering_the_seal_shows_its_look() {
+    let (mut world, mut rx) = setup();
+    boot_seal(&mut world);
+    world.chaotic_bosses.zone_effect = 4;
+    drain(&mut rx);
+    set_position(&mut world, ME, (194018, 22904, -3600));
+    crate::game_loop::space::zones::revalidate_zone(&mut world, ME, true);
+    let look = crate::network::server_packets::ex_client_effect_info(0, 0, 4);
+    assert!(drain(&mut rx).iter().any(|p| p[..] == look[..]));
+}

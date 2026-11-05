@@ -37,6 +37,7 @@ pub mod castle_chamberlain;
 mod castle_services;
 mod castle_side_effect;
 mod cave_maiden;
+pub mod chaotic_bosses;
 pub mod clan_hall_auctioneer;
 pub mod clan_hall_door_manager;
 pub mod clan_hall_manager;
@@ -311,6 +312,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(zaken::Zaken),
         // E12.4d4: Scarlet van Halisha's skill AI (the tomb is above).
         Arc::new(scarlet_van_halisha::ScarletVanHalisha),
+        // E12.4d5: the Seal of Shillien's daily boss.
+        Arc::new(chaotic_bosses::ChaoticBosses),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

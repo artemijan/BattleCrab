@@ -58,17 +58,6 @@ const DAY_MS: u64 = 86_400_000;
 const SPAWN: &str = "KARIM_SPAWN";
 const DESPAWN: &str = "KARIM_DESPAWN";
 
-/// `TimeUtil.getNextTime(hour, minute)` as a delay from `now` (UTC here,
-/// the JVM's zone in Java): today's time, or tomorrow's once it has passed.
-fn delay_to_next(now: i64, hour: i64, minute: i64) -> u64 {
-    let day = DAY_MS as i64;
-    let mut at = now - now.rem_euclid(day) + (hour * 3600 + minute * 60) * 1000;
-    if at < now {
-        at += day;
-    }
-    (at - now).max(0) as u64
-}
-
 /// `ai/areas/LairOfAntharas/Karim`.
 ///
 /// Java quirks kept:
@@ -103,8 +92,18 @@ impl QuestScript for Karim {
     }
     fn on_load(&self, ctx: &mut QuestCtx) {
         let now = ctx.world.now_millis();
-        ctx.add_timer(SPAWN, delay_to_next(now, 18, 50), 0, 0);
-        ctx.add_timer(DESPAWN, delay_to_next(now, 19, 20), 0, 0);
+        ctx.add_timer(
+            SPAWN,
+            crate::game_loop::time::delay_to_next(now, 18, 50),
+            0,
+            0,
+        );
+        ctx.add_timer(
+            DESPAWN,
+            crate::game_loop::time::delay_to_next(now, 19, 20),
+            0,
+            0,
+        );
     }
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
         match event {

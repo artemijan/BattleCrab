@@ -3609,6 +3609,21 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        - `space::visibility` is now crate-visible.
      - Removed: the Frintezza and Scarlet scheduler tasks and their tests.
        The instance-template test now reads 205.
+   - d5. Done (E12.4d5, 2026-11-05): `ChaoticBosses` and `LimitBarrier`.
+     - New `scripts/chaotic_bosses.rs`, from the Essence `ChaoticBosses.java`;
+       quirks in its module docs.
+       - At 20:00 every day, any standing chaotic boss is removed and one of
+         the four (29170–29173) spawns at the Seal of Shillien.
+       - Its spawn swaps in its own `Seal of Shillien … Monsters` set.
+       - The seal's client look (`ExChangeClientEffectInfo(0, 0, 2..5)`)
+         goes to players who enter the seal or its teleport circle.
+       - At boot, a random boss's monsters are up and no boss stands.
+       - A killed boss comes back after Java's overflowed delay,
+         500,654,080 ms (about 5 d 19 h).
+     - `LimitBarrier` is `@Disabled` in the Java, which never loads it, so
+       there is nothing to port.
+     - `TimeUtil.getNextTime` is now `game_loop::time::delay_to_next`,
+       shared with `Karim`.
 5. The instances.
 6. The custom scripts.
 
