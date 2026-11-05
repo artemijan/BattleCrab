@@ -24,12 +24,14 @@ pub mod andreas_raid;
 pub mod antharas_heart;
 mod antharas_lair;
 mod area_ambushes;
+pub(crate) mod atingo;
 pub mod attribute_master;
 pub(crate) mod aztacan_area;
 pub mod baby_pets;
 pub mod baium;
 mod balthus_knights;
 mod bee_hive;
+pub(crate) mod beoro;
 pub mod castle_chamberlain;
 mod castle_services;
 mod cave_maiden;
@@ -306,6 +308,9 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(others_small::TrainingDummy),
         Arc::new(others_small::DivineBeast),
         Arc::new(others_small::FirstLoginBuffs),
+        // E12.4c2: Atingo and Beoro.
+        Arc::new(atingo::Atingo),
+        Arc::new(beoro::Beoro),
     ];
     // The Essence race lines, Q10001–Q10164.
     scripts.extend(

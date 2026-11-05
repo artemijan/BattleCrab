@@ -822,9 +822,11 @@ pub(crate) fn npc_receive_damage(
     {
         let npc_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
         let skill_id = world.quest_attack_skill;
+        world.quest_attack_damage = event_damage as i32;
         crate::game_loop::quests::notify_attack(
             world, player_oid, npc_oid, npc_id, skill_id, is_summon,
         );
+        world.quest_attack_damage = 0;
     }
     let Some(region) = position::region_cell_of(world, npc_oid) else {
         return Some((hp_damage, spirit));

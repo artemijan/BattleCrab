@@ -3394,7 +3394,7 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        still the template's.
      - `spawn_scripts::template_groups_named` is now `pub(crate)`.
    - Others, by Java class (2026-11-05): the subjugation purges were
-     already in `character/subjugation.rs`. Left: `Atingo`, `SiegeGuards`,
+     already in `character/subjugation.rs`. Left: `SiegeGuards`,
      `TalkingGuards`, `Proclaimer` (no spawns on this dist),
      `AdditionalServicesAdvisor`, `ClanStrongholdDevice`, `Deton`,
      `GameAssistant`, `ProvisionalHalls`.
@@ -3418,6 +3418,20 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        out of 1000, so every marked kill calls a Ghost Knight.
      - Not ported, never firing on this dist: `Incarnation` and
        `Servitors/TreeOfLife` (no templates for their NPCs).
+   - c2. Done (E12.4c2, 2026-11-05): `Atingo` (`scripts/atingo.rs`) and
+     the Bee Hive's `Beoro` (`scripts/beoro.rs`), which a3 had moved here.
+     - Atingo spawns ten minutes after load and after each death, at one of
+       four spots, and calls one invulnerable pet per life, freed by his
+       death. Java's HP-change listener is read on each hit here, so the
+       pet comes one hit earlier and not on regeneration.
+     - Beoro, as Java writes him, cannot be hurt: `onAttack` gets the
+       player, and `Player.isPet()` is false, so every hit (a pet's too) is
+       healed back and petrifies the owner (Beoro's Roar 48469). The
+       Hermit Beoro and Royda branches are ported but unreachable from
+       Beoro; a Royda that exists calls its pet under 70%.
+     - New transient `World` fields for script callbacks:
+       `quest_attack_damage` (`onAttack`'s damage) and
+       `quest_skill_see_targets` (`onSkillSee`'s targets).
 5. The instances.
 6. The custom scripts.
 

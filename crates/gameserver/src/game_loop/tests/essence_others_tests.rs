@@ -122,3 +122,153 @@ fn a_phantom_mask_calls_a_ghost_knight() {
         .unwrap_or(0.0);
     assert_eq!(hate, 500.0);
 }
+
+// E12.4c2: Atingo and Beoro.
+
+fn hit(world: &mut World, npc: i32, npc_id: i32, damage: i32) {
+    world.quest_attack_damage = damage;
+    quests::notify_attack(world, ME, npc, npc_id, None, false);
+    world.quest_attack_damage = 0;
+}
+
+fn set_hp(world: &mut World, npc: i32, ratio: f64) {
+    let v = world
+        .objects
+        .get_component_mut::<crate::model::components::stats::Vitals>(&npc)
+        .unwrap();
+    v.cur_hp = f64::from(v.max_hp) * ratio;
+}
+
+fn fighting(world: &mut World, npc: i32) {
+    world
+        .objects
+        .get_component_mut::<crate::model::npc::NpcAi>(&npc)
+        .unwrap()
+        .intention = crate::model::npc::NpcIntention::Attack;
+}
+
+fn invul(world: &World, oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<crate::model::components::player::AdminFlags>(&oid)
+        .is_some_and(|f| f.invul)
+}
+
+/// Ten minutes after load Atingo is out; hit in a fight he calls one
+/// invulnerable pet, which his death frees.
+#[test]
+fn atingo_leaves_a_pet_that_his_death_frees() {
+    let (mut world, _rx) = setup();
+    quests::dispatch::notify_load(&mut world);
+    assert!(world.npcs_with_id(25914).is_empty());
+    advance_world(&mut world, 6_010);
+    let atingo = world.npcs_with_id(25914).to_vec();
+    assert_eq!(atingo.len(), 1);
+    let atingo = atingo[0];
+
+    hit(&mut world, atingo, 25914, 10);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<crate::model::npc::Npc>(&atingo)
+            .unwrap()
+            .script_value,
+        0,
+        "not fighting yet"
+    );
+    fighting(&mut world, atingo);
+    hit(&mut world, atingo, 25914, 10);
+    let pet = world
+        .objects
+        .get_component::<crate::model::npc::Npc>(&atingo)
+        .unwrap()
+        .script_value;
+    assert!(pet > 0);
+    let pet_id = game_loop::npc::npc_id_of(&world, pet).unwrap();
+    assert!(pet_id == 25924 || crate::scripts::atingo::PETS.contains(&pet_id));
+    assert!(invul(&world, pet));
+    hit(&mut world, atingo, 25914, 10);
+    assert_eq!(
+        world.npcs_with_id(25924).len()
+            + crate::scripts::atingo::PETS
+                .iter()
+                .map(|&id| world.npcs_with_id(id).len())
+                .sum::<usize>(),
+        1,
+        "one pet a life"
+    );
+
+    world
+        .objects
+        .get_component_mut::<crate::model::components::stats::Vitals>(&atingo)
+        .unwrap()
+        .dead = true;
+    quests::notify_kill(&mut world, ME, atingo, 25914, false);
+    assert!(!invul(&world, pet));
+}
+
+fn has_roar(world: &World) -> bool {
+    world
+        .objects
+        .get_component::<Buffs>(&ME)
+        .is_some_and(|b| b.0.iter().any(|x| x.skill_id == 48469))
+}
+
+/// As in Java: any hit on Beoro is healed back and petrifies the player,
+/// and Beoro never reaches his 50% turn.
+#[test]
+fn beoro_heals_every_hit_and_petrifies_the_hitter() {
+    let (mut world, _rx) = setup();
+    let beoro = spawn(&mut world, 25948);
+    set_hp(&mut world, beoro, 0.4);
+    let before = world
+        .objects
+        .get_component::<crate::model::components::stats::Vitals>(&beoro)
+        .unwrap()
+        .cur_hp;
+    hit(&mut world, beoro, 25948, 1000);
+    let after = world
+        .objects
+        .get_component::<crate::model::components::stats::Vitals>(&beoro)
+        .unwrap()
+        .cur_hp;
+    assert_eq!(after, before + 1000.0);
+    assert!(has_roar(&world));
+    assert!(world.npcs_with_id(25949).is_empty(), "no Hermit Beoro");
+    assert!(world.npcs_with_id(25950).is_empty(), "no Royda");
+    assert!(!world.beoro.transform_attempted);
+}
+
+/// A Royda under 70% calls one pet, with hate for the hitter.
+#[test]
+fn a_hurt_royda_calls_one_pet() {
+    let (mut world, _rx) = setup();
+    let royda = spawn(&mut world, 25950);
+    set_hp(&mut world, royda, 0.8);
+    hit(&mut world, royda, 25950, 10);
+    let pets = |w: &World| {
+        w.npcs_with_id(25951).len()
+            + crate::scripts::atingo::PETS
+                .iter()
+                .map(|&id| w.npcs_with_id(id).len())
+                .sum::<usize>()
+    };
+    assert_eq!(pets(&world), 0);
+    set_hp(&mut world, royda, 0.6);
+    hit(&mut world, royda, 25950, 10);
+    hit(&mut world, royda, 25950, 10);
+    assert_eq!(pets(&world), 1);
+}
+
+/// A skill cast at Beoro petrifies the caster; one cast near him does not.
+#[test]
+fn a_skill_at_beoro_petrifies_the_caster() {
+    let (mut world, _rx) = setup();
+    let beoro = spawn(&mut world, 25948);
+    quests::notify_skill_see(&mut world, ME, beoro, 25948, 1177);
+    assert!(!has_roar(&world));
+    world.quest_skill_see_targets = vec![beoro];
+    quests::notify_skill_see(&mut world, ME, beoro, 25948, 1177);
+    world.quest_skill_see_targets.clear();
+    assert!(has_roar(&world));
+}

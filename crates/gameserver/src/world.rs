@@ -633,6 +633,8 @@ pub struct World {
     pub seven_signs_dungeons: crate::scripts::seven_signs_dungeons::SevenSignsDungeonsState,
     /// `AztacanArea`'s ritual state.
     pub aztacan: crate::scripts::aztacan_area::AztacanState,
+    /// `Beoro`'s script-wide flags.
+    pub beoro: crate::scripts::beoro::BeoroState,
     /// The `HolidayOutOfSchedule` script's state.
     pub holiday: crate::game_loop::events::holiday::Holiday,
     /// `LuckyGameData._serverPlay`: readings played since boot.
@@ -716,6 +718,12 @@ pub struct World {
     /// The level and sub-level of [`Self::quest_attack_skill`], riding the
     /// same window for the Damage Meter's row keys; `(0, 0)` outside it.
     pub(crate) attack_skill_level: (i32, i32),
+    /// The HP damage of the hit `quests::notify_attack` is reporting (Java's
+    /// `onAttack` `damage`). Set just before the call; transient.
+    pub(crate) quest_attack_damage: i32,
+    /// The skill's targets while `quests::notify_skill_see` runs (Java's
+    /// `onSkillSee` `targets`). Set around the witness loop; transient.
+    pub(crate) quest_skill_see_targets: Vec<i32>,
     /// Test hook: pre-queued values returned by `roll()` before touching the
     /// RNG. Cheaper and more explicit than seed archaeology in tests.
     #[cfg(test)]
@@ -861,6 +869,7 @@ impl World {
             lands_of_shadow: Default::default(),
             seven_signs_dungeons: Default::default(),
             aztacan: Default::default(),
+            beoro: Default::default(),
             holiday: Default::default(),
             lucky_game_plays: 0,
             golden_wheel: Default::default(),
@@ -887,6 +896,8 @@ impl World {
             auto_play_idle: HashMap::new(),
             rng: std::cell::RefCell::new(rand::make_rng()),
             quest_attack_skill: None,
+            quest_attack_damage: 0,
+            quest_skill_see_targets: Vec::new(),
             attack_skill_level: (0, 0),
             #[cfg(test)]
             forced_rolls: std::cell::RefCell::new(std::collections::VecDeque::new()),
