@@ -41,11 +41,11 @@ impl QuestScript for Tvt {
     }
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        tvt::on_manager_first_talk(ctx.world, ctx.player, ctx.npc)
+        tvt::on_first_talk(ctx.world, &tvt::TVT, ctx.player, ctx.npc)
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        tvt::on_manager_event(ctx.world, ctx.client_id, ctx.player, event)
+        tvt::on_manager_event(ctx.world, &tvt::TVT, ctx.client_id, ctx.player, event)
     }
 
     fn is_event(&self) -> bool {
@@ -53,10 +53,10 @@ impl QuestScript for Tvt {
     }
 
     fn event_start(&self, ctx: &mut QuestCtx) -> bool {
-        tvt::event_start(ctx.world)
+        tvt::event_start(ctx.world, &tvt::TVT)
     }
 
     fn event_stop(&self, ctx: &mut QuestCtx) -> bool {
-        tvt::event_stop(ctx.world)
+        tvt::event_stop(ctx.world, &tvt::TVT)
     }
 }

@@ -193,9 +193,19 @@ pub(crate) fn handle_logout(world: &mut World, client_id: u32) {
             let Some(ClientSession::InGame(s)) = world.clients.remove(&client_id) else {
                 unreachable!("checked above");
             };
-            // TvT: drop a logging-out participant + forfeit if a team emptied
-            // (Java's `onPlayerLogout` listener). No-op off-event.
-            crate::game_loop::events::tvt::on_player_logout(world, s.player_object_id());
+            // The team events: drop a logging-out participant + forfeit if a
+            // team emptied (Java's `onPlayerLogout` listener). No-op off-event.
+            let oid = s.player_object_id();
+            crate::game_loop::events::tvt::on_player_logout(
+                world,
+                &crate::game_loop::events::ctf::CTF,
+                oid,
+            );
+            crate::game_loop::events::tvt::on_player_logout(
+                world,
+                &crate::game_loop::events::tvt::TVT,
+                oid,
+            );
             crate::game_loop::events::deathmatch::on_player_logout(world, s.player_object_id());
             store_and_remove_player(world, s.player_object_id());
             info!("GameLoop: '{}' logged out.", s.account());
@@ -258,8 +268,18 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
             // deleted. The session is gone before the socket event in the
             // port's own offline path, so this only guards a redundant event.
             if !crate::game_loop::commerce::offline_trade::is_offline_trader(world, oid) {
-                // TvT: same participant-drop / forfeit on an unexpected disconnect.
-                crate::game_loop::events::tvt::on_player_logout(world, oid);
+                // The team events: same participant-drop / forfeit on an
+                // unexpected disconnect.
+                crate::game_loop::events::tvt::on_player_logout(
+                    world,
+                    &crate::game_loop::events::ctf::CTF,
+                    oid,
+                );
+                crate::game_loop::events::tvt::on_player_logout(
+                    world,
+                    &crate::game_loop::events::tvt::TVT,
+                    oid,
+                );
                 crate::game_loop::events::deathmatch::on_player_logout(world, oid);
                 store_and_remove_player(world, oid);
             }

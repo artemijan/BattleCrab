@@ -254,6 +254,7 @@ pub(crate) fn handle_post_item_list(world: &mut World, client_id: u32) {
                         && t.is_tradable()
                         && !it.transmog_locked(t, world.cfg.transmog.enabled)
                         && collar != Some(it.object_id)
+                        && inv.can_manipulate_with_item_id(it.item_id)
                 })
                 .collect()
         })

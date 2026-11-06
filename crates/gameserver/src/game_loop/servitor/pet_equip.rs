@@ -59,8 +59,8 @@ fn owner_may_act(world: &mut World, client_id: u32, player: i32) -> bool {
 
 /// The guards both packets run on the item: blocked or dead owner (silent),
 /// a dead pet, an item that is not equipment, fishing; then
-/// `onActionRequest`. `canManipulateWithItemId` has no inventory block to
-/// test here.
+/// `onActionRequest`. A dead pet and the owner's inventory block
+/// (`canManipulateWithItemId`) share the one refusal.
 fn item_usable(world: &mut World, client_id: u32, player: i32, pet: i32, item_id: i32) -> bool {
     if crate::game_loop::abnormal::is_blocked_from_actions(world, player)
         || crate::game_loop::abnormal::is_control_blocked(world, player)
@@ -68,7 +68,9 @@ fn item_usable(world: &mut World, client_id: u32, player: i32, pet: i32, item_id
     {
         return false;
     }
-    if helpers::is_dead(world, pet) {
+    if helpers::is_dead(world, pet)
+        || !crate::game_loop::character::inventory::can_manipulate(world, player, item_id)
+    {
         send_sm_to_client(
             world,
             client_id,

@@ -16,6 +16,7 @@ pub(crate) mod balthus;
 pub(crate) mod black_coupon;
 pub(crate) mod clan_dungeon;
 pub(crate) mod cross_event;
+pub(crate) mod ctf;
 pub(crate) mod deathmatch;
 pub(crate) mod elpies;
 pub(crate) mod golden_wheel;
@@ -166,7 +167,8 @@ pub(crate) fn on_event_timer(world: &mut World, event: &str, timer: &str, seq: u
         rabbits::NAME => rabbits::on_timer(world, timer, seq),
         race::NAME => race::on_timer(world, timer, seq),
         deathmatch::NAME => deathmatch::on_timer(world, timer, seq),
-        tvt::NAME => tvt::on_timer(world, timer, seq),
+        tvt::NAME => tvt::on_timer(world, &tvt::TVT, timer, seq),
+        ctf::NAME => tvt::on_timer(world, &ctf::CTF, timer, seq),
         _ => {}
     }
 }
@@ -202,7 +204,8 @@ pub(crate) fn on_event_player_timer(
 ) {
     match event {
         deathmatch::NAME => deathmatch::on_player_timer(world, timer, player, seq),
-        tvt::NAME => tvt::on_player_timer(world, timer, player, seq),
+        tvt::NAME => tvt::on_player_timer(world, &tvt::TVT, timer, player, seq),
+        ctf::NAME => tvt::on_player_timer(world, &ctf::CTF, timer, player, seq),
         _ => {}
     }
 }

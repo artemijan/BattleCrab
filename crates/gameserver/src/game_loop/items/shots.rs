@@ -232,6 +232,13 @@ pub(crate) fn handle_request_auto_soul_shot(world: &mut World, client_id: u32, e
             .map(|t| t.handler)
             .unwrap_or_default()
     };
+    // `_enable && !canManipulateWithItemId` — Java tests the block before it
+    // looks at what kind of shot the item is, so even a non-shot answers.
+    if enable && !crate::game_loop::character::inventory::can_manipulate(world, object_id, item_id)
+    {
+        crate::game_loop::items::send_item_message(world, client_id, "Cannot use this item.");
+        return;
+    }
     if !handler.is_soulshot() && !handler.is_spiritshot() && !handler.is_fishshot() {
         return;
     }

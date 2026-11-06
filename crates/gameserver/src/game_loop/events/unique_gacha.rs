@@ -521,7 +521,10 @@ fn can_roll(world: &World, oid: i32, count: i32) -> bool {
     let Some(&(_, cost)) = g.game_costs.iter().find(|(n, _)| *n == count) else {
         return false;
     };
-    if !world.objects.has_component::<Inventory>(&oid) || currency_count(world, oid) < cost {
+    if !world.objects.has_component::<Inventory>(&oid)
+        || !inventory::can_manipulate(world, oid, g.currency_item_id)
+        || currency_count(world, oid) < cost
+    {
         return false;
     }
     g.warehouses
@@ -548,7 +551,11 @@ fn try_to_roll(
         .find(|(n, _)| *n == count)
         .map_or(0, |c| c.1);
     let currency = world.unique_gacha.currency_item_id;
-    if inventory::count_of(world, oid, currency) > 0 {
+    // `removeCurrency` repeats the inventory-block test `checkRequirements`
+    // already passed.
+    if inventory::can_manipulate(world, oid, currency)
+        && inventory::count_of(world, oid, currency) > 0
+    {
         inventory::destroy_item_by_item_id(world, client_id, oid, currency, cost, true);
     }
     let mut progress = world

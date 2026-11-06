@@ -527,14 +527,5 @@ fn cancel_timers(world: &mut World) {
 /// (a random point of the polygon, at the geodata height of its mid z).
 fn random_spawn(world: &mut World) -> Option<(i32, i32, i32)> {
     let name = SPAWN_ZONES[(super::random_between(world, 1, 3) - 1) as usize];
-    let territory = world
-        .data
-        .zone_data
-        .zones
-        .iter()
-        .find(|z| z.name == name)?
-        .territory
-        .clone();
-    let (x, y) = crate::game_loop::npc::random_point_2d(&mut world.rng.borrow_mut(), &territory)?;
-    Some((x, y, world.geo.get_height(x, y, territory.mid_z())))
+    super::arena::random_zone_point(world, name)
 }

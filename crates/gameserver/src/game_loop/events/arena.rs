@@ -1,9 +1,9 @@
-//! The pieces Java's two arena events (`TeamVsTeam/TvT.java` and
-//! `Deathmatch/Deathmatch.java`) write out identically: `canRegister`, the
-//! manager's `BuffHeal` service, the screen banners, the freeze/thaw, the
-//! scoreboard packet and the `AntiFeedManager` IP gate. Each event keeps its
-//! own state (`world.events.tvt` / `world.events.deathmatch`) and passes the
-//! roster in.
+//! The pieces Java's arena events (`TeamVsTeam/TvT.java`, its copy
+//! `CaptureTheFlag/CtF.java`, and `Deathmatch/Deathmatch.java`) write out
+//! identically: `canRegister`, the manager's `BuffHeal` service, the screen
+//! banners, the freeze/thaw, the scoreboard packet, the zone random point and
+//! the `AntiFeedManager` IP gate. Each event keeps its own state
+//! (`world.events.tvt` / `ctf` / `deathmatch`) and passes the roster in.
 
 use std::collections::HashMap;
 
@@ -422,4 +422,18 @@ fn player_ip(world: &World, player: i32) -> Option<String> {
     helpers::client_for_player(world, player)
         .and_then(|cid| world.clients.get(&cid))
         .map(|cs| cs.addr().ip().to_string())
+}
+
+/// `ZoneForm.getRandomPoint()` of the named zone, on the ground.
+pub(crate) fn random_zone_point(world: &mut World, zone: &str) -> Option<(i32, i32, i32)> {
+    let territory = world
+        .data
+        .zone_data
+        .zones
+        .iter()
+        .find(|z| z.name == zone)?
+        .territory
+        .clone();
+    let (x, y) = crate::game_loop::npc::random_point_2d(&mut world.rng.borrow_mut(), &territory)?;
+    Some((x, y, world.geo.get_height(x, y, territory.mid_z())))
 }

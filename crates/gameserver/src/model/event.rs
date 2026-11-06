@@ -1,14 +1,14 @@
 //! Event-engine runtime state — the World-side counterpart of the
-//! `Event`-derived event scripts (`Event extends Quest`). Only Team vs Team
-//! exists this milestone (G28); its static Java fields (`PLAYER_LIST`,
-//! `PLAYER_SCORES`, `BLUE_TEAM`, `EVENT_ACTIVE`, …) live here as [`TvtState`],
-//! driven by `game_loop/events/`.
+//! `Event`-derived event scripts (`Event extends Quest`). Java keeps each
+//! script's state in static fields (`PLAYER_LIST`, `PLAYER_SCORES`,
+//! `BLUE_TEAM`, `EVENT_ACTIVE`, …); they live here, driven by
+//! `game_loop/events/`.
 
 use std::collections::HashMap;
 
-/// Java `TvT.EventState`.
+/// Java `TvT.EventState` / `CtF.EventState`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum TvtPhase {
+pub enum TeamPhase {
     #[default]
     Inactive,
     /// The manager is out and registration is open.
@@ -20,10 +20,12 @@ pub enum TvtPhase {
     Started,
 }
 
-/// TvT runtime — port of the static fields in `custom/events/TeamVsTeam/TvT.java`.
+/// A team event's runtime — port of the static fields in
+/// `custom/events/TeamVsTeam/TvT.java`, which `CaptureTheFlag/CtF.java`
+/// copies.
 #[derive(Debug, Default)]
-pub struct TvtState {
-    pub phase: TvtPhase,
+pub struct TeamState {
+    pub phase: TeamPhase,
     /// Registered participants, in join order (Java `PLAYER_LIST`, a set; the
     /// Vec de-dups via `contains`). Object ids.
     pub player_list: Vec<i32>,
@@ -61,10 +63,26 @@ pub struct TvtState {
     pub ever_started: bool,
 }
 
-impl TvtState {
+impl TeamState {
     pub fn is_active(&self) -> bool {
-        self.phase != TvtPhase::Inactive
+        self.phase != TeamPhase::Inactive
     }
+}
+
+/// `custom/events/CaptureTheFlag`'s flag statics.
+#[derive(Debug, Default)]
+pub struct CtfFlags {
+    /// `FLAG_BLUE_SPAWN` / `FLAG_RED_SPAWN`: the flag NPCs at their bases.
+    pub blue_flag: Option<i32>,
+    pub red_flag: Option<i32>,
+    /// `BLUE_TEAM_CARRIER` / `RED_TEAM_CARRIER`: who carries the flag that
+    /// team took.
+    pub blue_carrier: Option<i32>,
+    pub red_carrier: Option<i32>,
+    /// `<TEAM>_CARRIER_R_HAND` / `_L_HAND`: the `(object id, item id)` the
+    /// carrier held in each hand before the flag.
+    pub blue_hands: [Option<(i32, i32)>; 2],
+    pub red_hands: [Option<(i32, i32)>; 2],
 }
 
 /// `custom/events/Elpies`' statics.
@@ -135,7 +153,11 @@ pub struct EventManager {
     /// Name of the running TvT, `None` when idle (mirrors Java `EVENT_ACTIVE`
     /// but carries identity).
     pub active: Option<&'static str>,
-    pub tvt: TvtState,
+    pub tvt: TeamState,
+    /// Capture the Flag's copy of the team statics.
+    pub ctf: TeamState,
+    /// Capture the Flag's own statics.
+    pub ctf_flags: CtfFlags,
     pub elpies: ElpiesState,
     pub rabbits: RabbitsState,
     pub race: RaceState,

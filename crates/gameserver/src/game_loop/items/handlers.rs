@@ -49,6 +49,19 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
         send_action_failed(world, client_id);
         return;
     }
+    // `isDead() || !canManipulateWithItemId(item.getId())` (death is gated
+    // further in).
+    if let Some(item_id) = inventory::item_id_of(world, object_id, pkt.object_id)
+        && !inventory::can_manipulate(world, object_id, item_id)
+    {
+        crate::game_loop::helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS,
+            &[crate::network::server_packets::SmParam::ItemName(item_id)],
+        );
+        return;
+    }
     // `if (!item.isEquipped() && !item.getTemplate().checkCondition(player,
     // player, true))` — the item's `<cond>` blocks, plus the Olympiad and
     // event gates in the same function. Only an item being *put on* or used is
@@ -166,6 +179,14 @@ pub(crate) fn handle_request_un_equip_item(world: &mut World, client_id: u32, bo
     {
         return;
     }
+    if !inventory::can_manipulate(world, object_id, worn_item_id) {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::THE_ITEM_CANNOT_BE_DROPPED_2,
+        );
+        return;
+    }
     let Some(inventory) = world.objects.get_component_mut::<Inventory>(&object_id) else {
         return;
     };
@@ -258,6 +279,10 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
                 pkt.object_id
             ),
         );
+        return;
+    }
+    if !inventory::can_manipulate(world, object_id, item_id) {
+        send_item_message(world, client_id, "You cannot use this item.");
         return;
     }
     let count = pkt.count.min(held);
@@ -359,6 +384,14 @@ pub(crate) fn handle_request_crystallize_item(world: &mut World, client_id: u32,
     else {
         return;
     };
+    if !inventory::can_manipulate(world, player_oid, item_id) {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::THIS_ITEM_CANNOT_BE_CRYSTALLIZED,
+        );
+        return;
+    }
     let Some(t) = world.data.item_data.get(item_id) else {
         return;
     };

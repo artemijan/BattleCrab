@@ -92,6 +92,7 @@ mod confuse_tests;
 mod crafting_tests;
 mod crit_damage_tests;
 mod cruma_tower_tests;
+mod ctf_tests;
 mod cubic_tests;
 mod cursed_weapon_tests;
 mod custom_loader_tests;

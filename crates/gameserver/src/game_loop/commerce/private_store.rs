@@ -171,7 +171,9 @@ pub(crate) fn handle_set_list(world: &mut World, client_id: u32, body: &[u8]) {
             continue;
         };
         // Can't sell equipped/quest/untradable items, or more than held.
+        // `TradeList.addItem` also skips an item the inventory block pins.
         if inv.paperdoll_slot_of(obj_id).is_some()
+            || !inv.can_manipulate_with_item_id(inst.item_id)
             || world.data.item_data.get(inst.item_id).is_some_and(|t| {
                 t.is_quest_item
                     || !t.is_tradable()

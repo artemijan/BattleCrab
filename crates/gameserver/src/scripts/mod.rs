@@ -47,6 +47,7 @@ pub mod clan_master;
 pub(crate) mod clan_stronghold_device;
 pub mod continued_raid_battle;
 pub mod core_boss;
+pub mod ctf;
 pub mod dark_elf_change1;
 pub mod deathmatch;
 mod delevel_manager;
@@ -226,6 +227,7 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(clan_hall_door_manager::ClanHallDoorManager),
         Arc::new(clan_hall_manager::ClanHallManager),
         Arc::new(teleport_with_charm::TeleportWithCharm),
+        Arc::new(ctf::Ctf),
         Arc::new(tvt::Tvt),
         Arc::new(deathmatch::Deathmatch),
         Arc::new(elpies::Elpies),

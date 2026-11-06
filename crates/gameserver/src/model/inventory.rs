@@ -436,6 +436,23 @@ pub struct Inventory {
     /// the sweep re-derives and asserts the cache in debug builds.
     load_settled: bool,
     cached_load: i64,
+    /// `PlayerInventory._blockMode` + `_blockItems`; `None` is `NONE`.
+    block: Option<InventoryBlock>,
+}
+
+/// Java `InventoryBlockType` `BLACKLIST`/`WHITELIST` with its item ids.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InventoryBlock {
+    /// `WHITELIST` (only these may be handled) rather than `BLACKLIST`.
+    pub whitelist: bool,
+    pub items: Vec<i32>,
+}
+
+impl InventoryBlock {
+    /// `InventoryBlockType.getClientId()`.
+    pub fn client_id(&self) -> u8 {
+        u8::from(self.whitelist)
+    }
 }
 
 // By hand: `Default` stops at 32-element arrays.
@@ -447,6 +464,7 @@ impl Default for Inventory {
             pending_audit: Vec::new(),
             load_settled: false,
             cached_load: 0,
+            block: None,
         }
     }
 }
@@ -454,6 +472,37 @@ impl Default for Inventory {
 impl Inventory {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// `setInventoryBlock(items, mode)` (the caller resends the item list).
+    pub fn set_block(&mut self, block: InventoryBlock) {
+        self.block = Some(block);
+    }
+
+    /// `blockAllItems()`: everything but adena.
+    pub fn block_all_items(&mut self) {
+        self.set_block(InventoryBlock {
+            whitelist: true,
+            items: vec![57],
+        });
+    }
+
+    /// `unblock()`.
+    pub fn unblock(&mut self) {
+        self.block = None;
+    }
+
+    /// `hasInventoryBlock()`: a mode with a non-empty list.
+    pub fn inventory_block(&self) -> Option<&InventoryBlock> {
+        self.block.as_ref().filter(|b| !b.items.is_empty())
+    }
+
+    /// `canManipulateWithItemId(itemId)`.
+    pub fn can_manipulate_with_item_id(&self, item_id: i32) -> bool {
+        match &self.block {
+            None => true,
+            Some(b) => b.items.contains(&item_id) == b.whitelist,
+        }
     }
 
     /// The memoized carried weight, `None` while a count change (or a fresh

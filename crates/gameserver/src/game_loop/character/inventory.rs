@@ -697,3 +697,12 @@ pub(crate) fn block_inventory(world: &mut World, object_id: i32) {
         crate::scheduler::ScheduledTask::InventoryEnable { object_id },
     );
 }
+
+/// `getInventory().canManipulateWithItemId(itemId)` — false only under an
+/// inventory block (`blockAllItems`, the CtF flag carrier).
+pub(crate) fn can_manipulate(world: &World, player: i32, item_id: i32) -> bool {
+    world
+        .objects
+        .get_component::<Inventory>(&player)
+        .is_none_or(|inv| inv.can_manipulate_with_item_id(item_id))
+}

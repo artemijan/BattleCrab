@@ -13,6 +13,9 @@ pub mod sm_ids {
     pub const CONGRATULATIONS_YOU_VE_COMPLETED_THE_CLASS_CHANGE: i16 = 1308;
     pub const CONGRATULATIONS_YOU_VE_COMPLETED_YOUR_THIRD_CLASS_TRANSFER_QUEST: i16 = 1606;
     pub const YOU_DO_NOT_MEET_THE_REQUIRED_CONDITION_TO_EQUIP_THAT_ITEM: i16 = 1518;
+    // `canManipulateWithItemId` refusals.
+    pub const THE_ITEM_CANNOT_BE_DROPPED_2: i16 = 2065;
+    pub const THIS_ITEM_CANNOT_BE_CRYSTALLIZED: i16 = 2171;
     // `ClassChangeManager.canCheckAction` refusals.
     pub const YOU_CAN_CHANGE_THE_CLASS_ONLY_IN_A_PEACEFUL_ZONE: i16 = 5236;
     pub const NOT_AVAILABLE_IN_COMBAT: i16 = 13363;

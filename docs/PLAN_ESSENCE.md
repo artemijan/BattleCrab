@@ -3916,6 +3916,27 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
        friend invite, castle-war observer, teleport packets, call-PC/escape
        conditions, `PrecautionaryRestartManager`) and TvT's HQ bounce for
        servitors (`onEnterZone` takes any playable).
+   - f8. Done (E12.4f8, 2026-11-06): `CaptureTheFlag`, and the inventory
+     block. Quirks are in `game_loop/events/{ctf,tvt}.rs`.
+     - CtF is TvT copied, so the TvT module is now the shared team engine:
+       a `TeamEvent` config (`TVT`, `CTF`) per script, and `TeamState` for
+       each (`world.events.tvt` / `ctf`). `events/ctf.rs` adds the flags,
+       carriers, captures and the carrier death/logout/HQ returns, plus the
+       red-only kill whisper. Team spawns are zone random points
+       (`arena::random_zone_point`, which Deathmatch now uses too).
+     - Both scripts listen on the two HQ zones, so the zone hook runs both
+       (CtF first) for any participant, as Java's listeners do.
+     - Java's `PlayerInventory.blockItems` / `canManipulateWithItemId`: the
+       block is written into `ItemList`/`ExQuestItemList` and refuses use,
+       unequip, destroy, crystallize, drop, auto-shot, pet equip/unequip,
+       trade/store adds and the Unique Gacha currency. `getAvailableItems`
+       windows (trade, deposit, freight, mail) leave blocked items out.
+     - TvT kills now check the killer's score before the team point, as
+       Java's throw does.
+     - Deviation: Java equips a flag it never adds to the bag; the port adds
+       it and takes it back out on unequip.
+     - Coverage-audit list: `RequestCrystallizeEstimate` (no handler yet),
+       the commission list and the hero-item sweep read `getAvailableItems`.
 
 ### Cross-cutting
 - **Salvation merges (D3).** After each merge, re-check that removed systems

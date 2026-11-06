@@ -109,6 +109,20 @@ pub(crate) fn templated_items<'a>(
 
 // ---- plain packets ----
 
+/// `AbstractItemPacket.writeInventoryBlock`.
+fn write_inventory_block(w: &mut PacketWriter, inventory: &crate::model::inventory::Inventory) {
+    match inventory.inventory_block() {
+        Some(block) => {
+            w.write_i16(block.items.len() as i16);
+            w.write_u8(block.client_id());
+            for &id in &block.items {
+                w.write_i32(id);
+            }
+        }
+        None => w.write_i16(0),
+    }
+}
+
 /// `ItemList` (0x11), protocol 140: Java sends it twice, `send_type` 1 (the
 /// header: no items) and then 2 (the items). Quest items go in
 /// `ExQuestItemList` instead.
@@ -136,7 +150,7 @@ pub fn item_list(
         w.write_i32(0);
         w.write_i32(entries.len() as i32);
     }
-    w.write_i16(0); // inventory block (none)
+    write_inventory_block(&mut w, inventory);
     w.into_bytes()
 }
 
@@ -724,7 +738,7 @@ pub fn ex_quest_item_list(
     for (item, template) in &entries {
         write_item_entry(&mut w, item, template, false);
     }
-    w.write_i16(0); // inventory block (none)
+    write_inventory_block(&mut w, inventory);
     w.into_bytes()
 }
 

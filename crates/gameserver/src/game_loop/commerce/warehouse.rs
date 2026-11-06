@@ -142,12 +142,14 @@ pub(crate) fn open_deposit_window(world: &mut World, client_id: u32) {
     let Some(inv) = world.objects.get_component::<Inventory>(&player_oid) else {
         return;
     };
-    // Depositable = not equipped (Java `getAvailableItems`).
+    // Depositable = not equipped and not pinned by the inventory block (Java
+    // `getAvailableItems`).
     let items: Vec<(
         &ItemInstance,
         &crate::data::item_data::template::ItemTemplate,
     )> = inv
         .unequipped_with_templates(&world.data.item_data)
+        .filter(|(it, _)| inv.can_manipulate_with_item_id(it.item_id))
         .collect();
     // Essence's header currency: the L-Coin count for a clan (or castle)
     // warehouse, adena for the personal one.
@@ -607,7 +609,7 @@ pub(crate) fn handle_package_sendable_list(world: &mut World, client_id: u32, bo
         &crate::data::item_data::template::ItemTemplate,
     )> = inv
         .unequipped_with_templates(&world.data.item_data)
-        .filter(|(_, t)| t.is_freightable)
+        .filter(|(it, t)| t.is_freightable && inv.can_manipulate_with_item_id(it.item_id))
         .collect();
     let packets = [1, 2]
         .map(|send_type| sp::package_sendable_list(send_type, recipient, inv.adena(), &items));

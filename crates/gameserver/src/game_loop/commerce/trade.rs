@@ -242,11 +242,14 @@ fn open_window(world: &World, viewer: i32, partner: i32) {
                 // Java `TradeList.addItem` refuses untradable items, so the
                 // window never lists them either — unless the viewer is exempt,
                 // in which case Java lists them and `addItem` still decides.
+                // `getAvailableItems` drops what the inventory block pins,
+                // exempt viewer or not.
                 .filter(|(it, t)| {
-                    lists_bound_items
+                    (lists_bound_items
                         || (!t.is_quest_item
                             && t.is_tradable()
-                            && !it.transmog_locked(t, world.cfg.transmog.enabled))
+                            && !it.transmog_locked(t, world.cfg.transmog.enabled)))
+                        && inv.can_manipulate_with_item_id(it.item_id)
                 })
                 .map(|(it, t)| (*it, t))
                 .collect()
@@ -323,7 +326,15 @@ pub(crate) fn handle_add_item(world: &mut World, client_id: u32, body: &[u8]) {
         .objects
         .get_component::<Trade>(&me)
         .is_some_and(|t| t.items.iter().any(|s| s.object_id == pkt.object_id));
-    if pkt.count <= 0 || pkt.count > held || (!stackable && pkt.count > 1) || already_offered {
+    // `canManipulateWithItemId` sits between the tradeable test and the
+    // count test in Java; every refusal after the tradeable one is silent, so
+    // where it lands among them changes nothing.
+    if !crate::game_loop::character::inventory::can_manipulate(world, me, item_id)
+        || pkt.count <= 0
+        || pkt.count > held
+        || (!stackable && pkt.count > 1)
+        || already_offered
+    {
         return;
     }
     // Adding invalidates any prior confirmation on both sides (Java).

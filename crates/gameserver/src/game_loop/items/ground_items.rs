@@ -553,6 +553,12 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
         );
         return;
     }
+    // `!player.getInventory().canManipulateWithItemId(item.getId())` — an
+    // event's inventory block (CtF flag carriers) pins everything but adena.
+    if !inventory::can_manipulate(world, player_oid, item_id) {
+        items::send_item_message(world, client_id, "You cannot use this item.");
+        return;
+    }
     // "Do not drop items when casting known skills to avoid exploits." Java
     // walks the player's `SkillCaster`s and refuses if any of them is a skill
     // the character actually knows, then repeats the test for the *queued*
