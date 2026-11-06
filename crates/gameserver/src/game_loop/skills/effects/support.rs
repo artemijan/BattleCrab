@@ -327,9 +327,197 @@ pub(crate) fn give_sp(world: &mut World, caster_oid: i32, target_oid: i32, sp: i
         && world
             .objects
             .has_component::<crate::model::Player>(&target_oid);
-    let dead = helpers::is_dead(world, target_oid);
+    let dead = helpers::is_alike_dead(world, target_oid);
     if both_players && !dead {
         crate::game_loop::death::add_exp_and_sp(world, caster_oid, 0.0, sp as f64, false);
+    }
+}
+
+/// The guard `GiveSp`, `GiveExpAndSp`, `GiveXp` and `GiveClanReputation`
+/// share: both ends players, the effected not alike-dead.
+fn players_and_effected_alive(world: &World, caster_oid: i32, target_oid: i32) -> bool {
+    world
+        .objects
+        .has_component::<crate::model::Player>(&caster_oid)
+        && world
+            .objects
+            .has_component::<crate::model::Player>(&target_oid)
+        && !helpers::is_alike_dead(world, target_oid)
+}
+
+/// `GiveExpAndSp.instant`: only when both amounts are non-zero, the bare
+/// `stat.addExp(xp)` and `stat.addSp(sp)` on the **effector** — `addSp`
+/// broadcasts the exp/SP UserInfo when it took — then
+/// `YOU_HAVE_ACQUIRED_S1_XP_BONUS_S2_AND_S3_SP_BONUS_S4(xp, 0, sp, 0)`.
+pub(crate) fn give_exp_and_sp(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    xp: i32,
+    sp: i32,
+) {
+    if !players_and_effected_alive(world, caster_oid, target_oid) || sp == 0 || xp == 0 {
+        return;
+    }
+    crate::game_loop::death::add_exp(world, caster_oid, xp as i64);
+    if crate::game_loop::death::add_sp(world, caster_oid, sp as i64) {
+        crate::game_loop::character::player_info::broadcast_user_info(world, caster_oid);
+    }
+    send_sm_with(
+        world,
+        caster_oid,
+        server_packets::sm_ids::YOU_HAVE_ACQUIRED_S1_XP_BONUS_S2_AND_S3_SP_BONUS_S4,
+        &[
+            server_packets::SmParam::Long(xp as i64),
+            server_packets::SmParam::Long(0),
+            server_packets::SmParam::Long(sp as i64),
+            server_packets::SmParam::Long(0),
+        ],
+    );
+}
+
+/// `GiveXp.instant`: below `level` the scroll pays `xp / 100.0 ·
+/// percentage`, otherwise `xp`, through the two-argument `addExpAndSp`.
+pub(crate) fn give_xp(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    xp: i64,
+    level: i32,
+    percentage: f64,
+) {
+    if !players_and_effected_alive(world, caster_oid, target_oid) {
+        return;
+    }
+    let player_level = helpers::level_of(world, caster_oid).unwrap_or(0);
+    let amount = if player_level < level {
+        (xp as f64 / 100.0) * percentage
+    } else {
+        xp as f64
+    };
+    crate::game_loop::death::add_exp_and_sp(world, caster_oid, amount, 0.0, false);
+}
+
+/// `GivePetXp.instant`: `effector.hasPet()` gates, then
+/// `effected.asPlayer().getPet()` earns. The crystals target the `PET`, and a
+/// summon's `asPlayer()` is its owner, so the pet reached is the one the
+/// skill landed on.
+pub(crate) fn give_pet_xp(world: &mut World, caster_oid: i32, target_oid: i32, xp: i32) {
+    if crate::game_loop::servitor::pet_of(world, caster_oid).is_none() {
+        return;
+    }
+    let owner = crate::game_loop::servitor::owner_of(world, target_oid).unwrap_or(target_oid);
+    crate::game_loop::servitor::add_pet_exp(world, owner, xp as f64, 0.0);
+}
+
+/// `GiveClanReputation.instant`: `clan.addReputationScore(reputation)`, then
+/// `CLAN_REPUTATION_POINTS_S1` to every online member.
+pub(crate) fn give_clan_reputation(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    reputation: i32,
+) {
+    if !players_and_effected_alive(world, caster_oid, target_oid) {
+        return;
+    }
+    let Some(clan_id) = crate::game_loop::clans::clan_of(world, caster_oid) else {
+        return;
+    };
+    crate::game_loop::clans::add_clan_reputation(world, clan_id, reputation);
+    let sm = server_packets::system_message_with(
+        server_packets::sm_ids::CLAN_REPUTATION_POINTS_S1,
+        &[server_packets::SmParam::Int(reputation)],
+    );
+    let members: Vec<i32> = world
+        .clans
+        .get(&clan_id)
+        .map(|c| c.members.iter().map(|m| m.char_id).collect())
+        .unwrap_or_default();
+    for member in members {
+        helpers::send_to_player(world, member, sm.clone());
+    }
+}
+
+/// `PkCount.instant`: a player with PK kills moves by `amount`, floored at
+/// 0, then `updateUserInfo`. A clean record is left alone.
+pub(crate) fn pk_count(world: &mut World, target_oid: i32, amount: i32) {
+    let Some(p) = world
+        .objects
+        .get_component_mut::<crate::model::Player>(&target_oid)
+    else {
+        return;
+    };
+    if p.pk_kills > 0 {
+        p.pk_kills = (p.pk_kills + amount).max(0);
+        crate::game_loop::character::player_info::send_user_info(world, target_oid);
+    }
+}
+
+/// `VitalityPointUp.instant`: the quiet, rate-free `updateVitalityPoints`,
+/// the `VITA_FAME` UserInfo, and the vitality items' InventoryUpdate 1 s on.
+pub(crate) fn vitality_point_up(world: &mut World, target_oid: i32, value: i32) {
+    if !world
+        .objects
+        .has_component::<crate::model::Player>(&target_oid)
+    {
+        return;
+    }
+    crate::game_loop::character::vitality::update_vitality_points(world, target_oid, value, false);
+    crate::game_loop::character::player_info::send_user_info(world, target_oid);
+    world.scheduler.schedule(
+        world.tick + crate::scheduler::ms_to_ticks(1000),
+        crate::scheduler::ScheduledTask::VitalityItemsUpdate {
+            player_oid: target_oid,
+        },
+    );
+}
+
+/// `SayhaGraceSupport.instant`: one `Rnd.nextDouble() * 100` roll — up to
+/// 0.1 → 4 h, 0.3 → 3 h, 0.6 → 2 h, 1.1 → 1 h, otherwise nothing.
+pub(crate) fn sayha_grace_support(world: &mut World, target_oid: i32) {
+    if !world
+        .objects
+        .has_component::<crate::model::Player>(&target_oid)
+    {
+        return;
+    }
+    let rnd = world.roll_f64() * 100.0;
+    let hours = if rnd <= 0.1 {
+        4
+    } else if rnd <= 0.3 {
+        3
+    } else if rnd <= 0.6 {
+        2
+    } else if rnd <= 1.1 {
+        1
+    } else {
+        return;
+    };
+    crate::game_loop::character::vitality::set_sayha_grace_support_end_time(
+        world,
+        target_oid,
+        commons::util::now_millis() + 3_600_000 * hours,
+    );
+}
+
+/// `ResetInstanceEntry.instant`: per id, `deleteInstanceTime` and
+/// `"<name> entry has been reset."` — `getInstanceName` of an unknown id is
+/// `null`, which Java's concatenation prints as the word.
+pub(crate) fn reset_instance_entry(world: &mut World, caster_oid: i32, instance_ids: &[i32]) {
+    for &id in instance_ids {
+        crate::game_loop::space::instances::delete_instance_time(world, caster_oid, id);
+        let name = world
+            .data
+            .instance_templates
+            .instance_name(id)
+            .unwrap_or("null")
+            .to_string();
+        helpers::send_message_to_player(
+            world,
+            caster_oid,
+            &format!("{name} entry has been reset."),
+        );
     }
 }
 

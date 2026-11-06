@@ -191,12 +191,19 @@ pub(crate) fn add_exp(world: &mut World, player_oid: i32, exp: i64) {
     on_levels_gained(world, player_oid, old_level, new_level);
 }
 
-/// `PlayableStat.addSp` alone: up to `MAX_SP`.
-pub(crate) fn add_sp(world: &mut World, player_oid: i32, sp: i64) {
+/// `PlayableStat.addSp` alone: up to `MAX_SP`. False — nothing added — for
+/// a negative amount or a player already at the ceiling, which is what gates
+/// `PlayerStat.addSp`'s UserInfo broadcast.
+pub(crate) fn add_sp(world: &mut World, player_oid: i32, sp: i64) -> bool {
     let sp_ceiling = world.cfg.character.sp_ceiling();
-    if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
-        p.sp = p.sp.saturating_add(sp.max(0)).min(sp_ceiling);
+    let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
+        return false;
+    };
+    if sp < 0 || p.sp >= sp_ceiling {
+        return false;
     }
+    p.sp = p.sp.saturating_add(sp).min(sp_ceiling);
+    true
 }
 
 /// `PlayableStat.addExp`'s level-gain block: the clan's level-up reputation

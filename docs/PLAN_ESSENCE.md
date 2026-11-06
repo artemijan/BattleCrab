@@ -4008,9 +4008,22 @@ re-runs the census line it closes):
        and `Hp`/`Mp`/`Cp` use Java's int arithmetic; fishing rolls the XP/SP
        rates between min and max; the drop-search board is Java's full rate
        chain (herb, adena cap, premium, bonuses) and number formats.
-   - 1b. The instant player rewards: `GiveExpAndSp`, `GiveXp`, `GivePetXp`,
-     `GiveClanReputation`, `PkCount`, `VitalityPointUp`,
-     `SayhaGraceSupport`, `ResetInstanceEntry`.
+   - 1b. Done (E13.1b, 2026-11-06): the instant player rewards
+     `GiveExpAndSp`, `GiveXp`, `GivePetXp`, `GiveClanReputation`, `PkCount`,
+     `VitalityPointUp`, `SayhaGraceSupport` and `ResetInstanceEntry`
+     (`effects::support`). The census is 35 → 27 names, reachable 167 → 95.
+     - Java's quirks kept: the exp/SP/XP/clan rewards credit the effector;
+       `GiveExpAndSp` does nothing unless both amounts are set, and grants
+       the bare `addExp` + `addSp` with a zero-bonus line; `GivePetXp` feeds
+       the pet of the effected's `asPlayer()` (the `PET` target's owner);
+       `ResetInstanceEntry` names an unknown template "null".
+     - `addSp` now returns whether it took, which gates its UserInfo.
+       `GiveSp` guards on alike-dead as Java does.
+     - Vitality: `Player.setSayhaGraceSupportEndTime` with
+       `ExUserBoostStat(VITALITY)` (new packet) and `ExVitalityEffectInfo`;
+       `setVitalityPoints` and `VitalityPointUp` (1 s later,
+       `ScheduledTask::VitalityItemsUpdate`) send the InventoryUpdate of
+       the `VITALITY_POINT_UP` items.
    - 1c. The combat effects: `RealDamage`, `ReduceDamage`, `BlockSkill`,
      `DisableSkill`, `HpCpHeal`, `CallSkillOnEnemyDeath`, `Synergy`,
      `DamOverTimePercent`, `AttackAttributeAdd`, `SkillTurningOverTime`,

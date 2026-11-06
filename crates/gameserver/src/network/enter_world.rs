@@ -699,6 +699,21 @@ pub fn ex_vitality_effect_info(p: &Player, bonus: f64, items_used: i32, max_item
     w.into_bytes()
 }
 
+/// `BonusExpType.VITALITY` — the `ExUserBoostStat` row for the vitality bonus.
+pub const BOOST_VITALITY: u8 = 1;
+
+/// `ExUserBoostStat` (0x24E) — one row of the exp-bonus tooltip: the
+/// `BonusExpType` id, how many sources and the bonus in percent (Java writes
+/// it as a short). For VITALITY Java sends count 1 and
+/// `(int) (getVitalityExpBonus() * 100)` when that is positive, else 0/0.
+pub fn ex_user_boost_stat(kind: u8, count: u8, bonus: i16) -> Vec<u8> {
+    let mut w = ex(0x24E);
+    w.write_u8(kind);
+    w.write_u8(count);
+    w.write_i16(bonus);
+    w.into_bytes()
+}
+
 /// `ExVitalityPointInfo` (0xA1) — the running pool, pushed whenever it moves
 /// (`PlayerStat.setVitalityPoints`).
 pub fn ex_vitality_point_info(points: i32) -> Vec<u8> {

@@ -74,6 +74,12 @@ pub enum ScheduledTask {
     DismountWaterUserInfo {
         object_id: i32,
     },
+    /// `VitalityPointUp.instant`'s 1 s follow-up: the InventoryUpdate of
+    /// every item whose skill carries `VITALITY_POINT_UP`, so the client
+    /// re-greys them against the new pool.
+    VitalityItemsUpdate {
+        player_oid: i32,
+    },
     /// `//debug doors|geodata|movement` redraw beats (Java `AdminDebug`'s
     /// per-player fixed-rate tasks: 3000/1500/100 ms).
     DebugDoorTick {

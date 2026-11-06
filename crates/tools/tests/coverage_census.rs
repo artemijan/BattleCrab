@@ -296,8 +296,10 @@ fn datapack_skill_coverage_census() {
         // names, learnable 2 → 1, reachable 195 → 185. E13.1a's stat
         // effects (the potion bonuses, `LimitMp`, the drop/fishing/world-chat
         // bonuses, the doAttack multipliers, `ElixirUsageLimit` and five
-        // more) took 51 → 35 names, learnable 1 → 0, reachable 185 → 167.
-        ("effect", &gaps.effects, EFFECTS, 35, 0, 167),
+        // more) took 51 → 35 names, learnable 1 → 0, reachable 185 → 167; E13.1b's
+        // eight instant rewards (exp/SP, pet XP, clan reputation, PK, Sayha's
+        // Grace, instance reset) took 35 → 27, reachable 167 → 95.
+        ("effect", &gaps.effects, EFFECTS, 27, 0, 95),
         ("effect-scope", &gaps.effect_scopes, EFFECT_SCOPES, 2, 0, 1),
         ("condition", &gaps.conditions, CONDITIONS, 2, 1, 1),
         ("targetType", &gaps.target_types, TARGET_TYPES, 0, 0, 0),

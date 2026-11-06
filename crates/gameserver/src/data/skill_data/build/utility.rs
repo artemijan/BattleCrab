@@ -78,6 +78,40 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "GiveSp" => vec![skill::effects::SkillEffect::GiveSp {
             sp: param("sp").unwrap_or(0.0) as i64,
         }],
+        "GiveExpAndSp" => vec![skill::effects::SkillEffect::GiveExpAndSp {
+            xp: cx.int_param("xp", 0),
+            sp: cx.int_param("sp", 0),
+        }],
+        "GiveXp" => vec![skill::effects::SkillEffect::GiveXp {
+            xp: param("xp").unwrap_or(0.0) as i64,
+            level: cx.int_param("level", 0),
+            percentage: param("percentage").unwrap_or(0.0),
+        }],
+        "GivePetXp" => vec![skill::effects::SkillEffect::GivePetXp {
+            xp: cx.int_param("xp", 0),
+        }],
+        "GiveClanReputation" => vec![skill::effects::SkillEffect::GiveClanReputation {
+            reputation: cx.int_param("reputation", 0),
+        }],
+        "PkCount" => vec![skill::effects::SkillEffect::PkCount {
+            amount: cx.int_param("amount", 0),
+        }],
+        "VitalityPointUp" => vec![skill::effects::SkillEffect::VitalityPointUp {
+            value: cx.int_param("value", 0),
+        }],
+        "SayhaGraceSupport" => vec![skill::effects::SkillEffect::SayhaGraceSupport],
+        "ResetInstanceEntry" => {
+            let mut instance_ids: Vec<i32> = value_at(params, "instanceId", level)
+                .map(|v| {
+                    v.split(';')
+                        .filter_map(|id| id.trim().parse().ok())
+                        .collect()
+                })
+                .unwrap_or_default();
+            instance_ids.sort_unstable();
+            instance_ids.dedup();
+            vec![skill::effects::SkillEffect::ResetInstanceEntry { instance_ids }]
+        }
         "AddHuntingTime" => vec![skill::effects::SkillEffect::AddHuntingTime {
             zone_id: param("zoneId").unwrap_or(0.0) as i32,
             time: param("time").unwrap_or(3_600_000.0) as i64,

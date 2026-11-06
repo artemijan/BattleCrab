@@ -645,7 +645,7 @@ impl Skill {
     }
 
     /// Java `hasEffectType`'s scan: any effect in any scope.
-    fn has_effect(&self, f: impl Fn(&SkillEffect) -> bool) -> bool {
+    pub fn has_effect(&self, f: impl Fn(&SkillEffect) -> bool) -> bool {
         [
             &self.effects,
             &self.self_effects,

@@ -120,7 +120,7 @@ impl QuestCtx<'_> {
             info(world, player);
         }
         if reward.sp > 0 {
-            crate::game_loop::death::add_sp(world, player, reward.sp);
+            let _ = crate::game_loop::death::add_sp(world, player, reward.sp);
             info(world, player);
         }
     }

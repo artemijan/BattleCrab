@@ -454,7 +454,7 @@ impl PlayerVariables {
 
 /// `PlayerVariables.SAYHA_GRACE_SUPPORT_ENDTIME` — until when (epoch ms) a
 /// kill costs no vitality (`Attackable.onKill`'s solo branch). Set by the
-/// `SayhaGraceSupport` effect, which is not ported yet.
+/// `SayhaGraceSupport` effect.
 pub const SAYHA_GRACE_SUPPORT_ENDTIME: &str = "SAYHA_GRACE_SUPPORT_ENDTIME";
 
 /// `PlayerVariables.LIMITED_SAYHA_GRACE_ENDTIME` — until when (epoch ms) a

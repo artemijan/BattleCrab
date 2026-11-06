@@ -85,8 +85,10 @@ pub(crate) use summoning::{call_party, call_pc, call_pc_player, teleport_to_targ
 pub(crate) use support::send_sm;
 pub(crate) use support::{
     broadcast_social_action, change_appearance, focus_max_momentum, focus_momentum, get_momentum,
-    give_item, give_item_random, give_sp, grant_and_notify, magic_success_input, open_recipe_book,
-    random_damage_multiplier_of, roll_magic_failure, send_system_message_to_clan,
+    give_clan_reputation, give_exp_and_sp, give_item, give_item_random, give_pet_xp, give_sp,
+    give_xp, grant_and_notify, magic_success_input, open_recipe_book, pk_count,
+    random_damage_multiplier_of, reset_instance_entry, roll_magic_failure, sayha_grace_support,
+    send_system_message_to_clan, vitality_point_up,
 };
 pub(crate) use ticks::{
     expire_active_buffs, expire_buffs_where, handle_buff_expire, handle_dam_over_time_tick,
@@ -919,6 +921,22 @@ pub(crate) fn apply_skill_effects(
                 give_item_random(world, target_oid, groups);
             }
             SkillEffect::GiveSp { sp } => give_sp(world, caster_oid, target_oid, *sp),
+            SkillEffect::GiveExpAndSp { xp, sp } => {
+                give_exp_and_sp(world, caster_oid, target_oid, *xp, *sp);
+            }
+            SkillEffect::GiveXp { xp, level, percentage } => {
+                give_xp(world, caster_oid, target_oid, *xp, *level, *percentage);
+            }
+            SkillEffect::GivePetXp { xp } => give_pet_xp(world, caster_oid, target_oid, *xp),
+            SkillEffect::GiveClanReputation { reputation } => {
+                give_clan_reputation(world, caster_oid, target_oid, *reputation);
+            }
+            SkillEffect::PkCount { amount } => pk_count(world, target_oid, *amount),
+            SkillEffect::VitalityPointUp { value } => vitality_point_up(world, target_oid, *value),
+            SkillEffect::SayhaGraceSupport => sayha_grace_support(world, target_oid),
+            SkillEffect::ResetInstanceEntry { instance_ids } => {
+                reset_instance_entry(world, caster_oid, instance_ids);
+            }
             SkillEffect::ModifyMagicLampPoints { amount } => {
                 crate::game_loop::character::magic_lamp::modify_points(world, target_oid, *amount);
             }

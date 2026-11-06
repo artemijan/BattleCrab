@@ -1472,6 +1472,61 @@ pub enum SkillEffect {
     GiveSp {
         sp: i64,
     },
+    /// `GiveExpAndSp.instant` — the dimensional/event exp-and-SP scrolls.
+    ///
+    /// Java quirks kept: the reward goes to the **effector** (the guard needs
+    /// both ends to be players and the effected not alike-dead), and nothing
+    /// happens unless *both* `xp` and `sp` are non-zero. The grant is the bare
+    /// `PlayerStat.addExp` + `addSp` pair, so no bonus, no pet share, and the
+    /// acquisition line is sent by the handler with zero bonuses.
+    GiveExpAndSp {
+        xp: i32,
+        sp: i32,
+    },
+    /// `GiveXp.instant` — the XP scrolls. A player below `level` gets only
+    /// `xp / 100 · percentage`; the grant is the two-argument
+    /// `addExpAndSp(amount, 0)`, credited to the **effector**.
+    GiveXp {
+        xp: i64,
+        level: i32,
+        percentage: f64,
+    },
+    /// `GivePetXp.instant` — Pet XP Crystals. Java gates on the
+    /// **effector** having a pet but feeds the **effected**'s pet (the same
+    /// player for every carrier, a `SELF` item skill).
+    GivePetXp {
+        xp: i32,
+    },
+    /// `GiveClanReputation.instant` — the effector's clan gains `reputation`
+    /// and every online member is told `CLAN_REPUTATION_POINTS_S1`.
+    GiveClanReputation {
+        reputation: i32,
+    },
+    /// `PkCount.instant` — the PK scrolls: a player with any PK kills moves
+    /// by `amount` (negative on this dist), floored at 0.
+    PkCount {
+        amount: i32,
+    },
+    /// `VitalityPointUp.instant` (`EffectType.VITALITY_POINT_UP`) — the
+    /// Sayha's Grace items: `updateVitalityPoints(value, false, false)`,
+    /// then the `VITA_FAME` UserInfo, then 1 s later the InventoryUpdate of
+    /// every item carrying this effect.
+    VitalityPointUp {
+        value: i32,
+    },
+    /// `SayhaGraceSupport.instant` — a small chance (1.1 % in all) of a
+    /// Sayha's Grace Support of 1–4 hours, during which a solo kill costs no
+    /// vitality.
+    SayhaGraceSupport,
+    /// `ResetInstanceEntry.instant` — clears the effector's re-entry penalty
+    /// on each listed instance template and says so, by name.
+    ///
+    /// Java keeps the ids in a `HashSet<Integer>`; for ids this small that
+    /// iterates in ascending order, which the sorted, de-duplicated list here
+    /// reproduces.
+    ResetInstanceEntry {
+        instance_ids: Vec<i32>,
+    },
     /// `ModifyCraftPoints` — random craft points for a player target, the
     /// system on or off.
     ModifyCraftPoints {

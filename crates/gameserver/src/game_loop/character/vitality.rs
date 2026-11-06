@@ -158,9 +158,9 @@ fn store_vitality_points(world: &mut World, object_id: i32, value: i32) -> bool 
 /// window's vitality field. Essence sends the edge lines whether or not the
 /// change is quiet.
 ///
-/// Java's closing `InventoryUpdate` of every item whose skill carries a
-/// `VITALITY_POINT_UP` effect (the client greys them out at the cap) is not
-/// sent: no such item handler is ported yet.
+/// It closes, like Java, with the InventoryUpdate of every item whose skill
+/// carries a `VITALITY_POINT_UP` effect (the client greys them out at the
+/// cap) — [`send_vitality_items_update`].
 ///
 /// **Deliberate deviation, at operator request:** the
 /// `YOUR_SAYHA_S_GRACE_HAS_DECREASED` line is *not* sent. It used to fire on
@@ -205,7 +205,95 @@ pub(crate) fn set_vitality_points(
     // CharInfo to everyone who can see them.
     super::player_info::broadcast_user_info(world, object_id);
     notify_party_vitality(world, object_id);
+    send_vitality_items_update(world, object_id);
     true
+}
+
+/// The InventoryUpdate `PlayerStat.setVitalityPoints` and
+/// `VitalityPointUp` close with: every inventory item whose template has a
+/// skill with a `VITALITY_POINT_UP` effect, in inventory order. Nothing when
+/// there are none.
+pub(crate) fn send_vitality_items_update(world: &World, object_id: i32) {
+    let Some(inv) = world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&object_id)
+    else {
+        return;
+    };
+    let changes: Vec<_> = inv
+        .items()
+        .iter()
+        .filter(|item| {
+            world.data.item_data.get(item.item_id).is_some_and(|t| {
+                t.item_skills.iter().any(|&(id, level)| {
+                    world.data.skill_data.get(id, level).is_some_and(|s| {
+                        s.has_effect(|e| {
+                            matches!(
+                                e,
+                                crate::model::skill::effects::SkillEffect::VitalityPointUp { .. }
+                            )
+                        })
+                    })
+                })
+            })
+        })
+        .map(|item| crate::model::inventory::ItemChange::Modified(*item))
+        .collect();
+    if !changes.is_empty() {
+        super::inventory::send_inventory_update(world, object_id, changes);
+    }
+}
+
+/// `Player.setSayhaGraceSupportEndTime`: only when no support is still
+/// running, store the new end and refresh the boost and vitality tooltips.
+pub(crate) fn set_sayha_grace_support_end_time(world: &mut World, object_id: i32, end_time: i64) {
+    use crate::model::components::player::SAYHA_GRACE_SUPPORT_ENDTIME;
+    let Some(vars) = world
+        .objects
+        .get_component_mut::<PlayerVariables>(&object_id)
+    else {
+        return;
+    };
+    if vars.get_long(SAYHA_GRACE_SUPPORT_ENDTIME, 0) >= commons::util::now_millis() {
+        return;
+    }
+    vars.set(SAYHA_GRACE_SUPPORT_ENDTIME, end_time);
+    send_vitality_boost(world, object_id);
+}
+
+/// `ExUserBoostStat(VITALITY)` then `ExVitalityEffectInfo`, the pair
+/// `setSayhaGraceSupportEndTime`/`setLimitedSayhaGraceEndTime` send.
+fn send_vitality_boost(world: &World, object_id: i32) {
+    let bonus = vitality_exp_bonus(world, object_id);
+    let percent = (bonus * 100.0) as i32;
+    send_to_player(
+        world,
+        object_id,
+        crate::network::enter_world::ex_user_boost_stat(
+            crate::network::enter_world::BOOST_VITALITY,
+            u8::from(percent > 0),
+            if percent > 0 { percent as i16 } else { 0 },
+        ),
+    );
+    let Some(p) = world.objects.get_component::<Player>(&object_id) else {
+        return;
+    };
+    let items_used = world
+        .objects
+        .get_component::<PlayerVariables>(&object_id)
+        .map_or(0, |v| {
+            v.get_int(crate::model::components::player::VITALITY_ITEMS_USED, 0)
+        });
+    send_to_player(
+        world,
+        object_id,
+        crate::network::enter_world::ex_vitality_effect_info(
+            p,
+            bonus,
+            items_used,
+            world.cfg.rates.vitality_max_items_allowed,
+        ),
+    );
 }
 
 /// `PlayerStat.updateVitalityPoints(value, useRates, quiet)` — apply a *delta*
