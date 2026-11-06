@@ -185,6 +185,46 @@ pub(crate) fn handle_dam_over_time_tick(
                 }
                 super::triggers::call_skill_on_action_time(world, caster_oid, *skill_id, *skill_level);
             }
+            SkillEffect::Synergy {
+                required_slots,
+                optional_slots,
+                party_buff_skill_id,
+                skill_level_scale_to,
+                min_slot,
+                ticks,
+            } if *ticks > 0 => {
+                interval = dot_interval_ticks(*ticks, ratio_ms);
+                let keep = super::triggers::synergy_tick(
+                    world,
+                    caster_oid,
+                    target_oid,
+                    required_slots,
+                    optional_slots,
+                    *party_buff_skill_id,
+                    *skill_level_scale_to,
+                    *min_slot,
+                );
+                deactivate_toggle |= is_toggle && !keep;
+            }
+            // `SkillTurningOverTime.onActionTime` returns `false` every tick,
+            // which retires a toggle carrier after its first pulse — Java's
+            // shape, kept (no toggle carries it on this dist).
+            SkillEffect::SkillTurningOverTime {
+                chance,
+                static_chance,
+                ticks,
+            } if *ticks > 0 => {
+                interval = dot_interval_ticks(*ticks, ratio_ms);
+                super::control::skill_turning_tick(
+                    world,
+                    caster_oid,
+                    target_oid,
+                    &skill,
+                    *chance,
+                    *static_chance,
+                );
+                deactivate_toggle |= is_toggle;
+            }
             // `ManaHealOverTime.onActionTime` — the mirror of the drain arm
             // below. Java's two early-outs are asymmetric: a **positive** power
             // stops once MP is already full, a negative one stops when the tick
@@ -693,6 +733,16 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
     // `TriggerSkillByStat.onExit` — remove what it fired.
     if let Some(carrier) = crate::game_loop::skills::skill_by_id(world, skill_id, expiring_level) {
         super::stop_stat_trigger(world, player_object_id, &carrier);
+        // `DisableSkill.onExit` — lift its locks.
+        for effect in &carrier.effects {
+            if let SkillEffect::DisableSkill { skill_ids } = effect {
+                crate::game_loop::skills::cast::enable_known_skills(
+                    world,
+                    player_object_id,
+                    skill_ids,
+                );
+            }
+        }
     }
     // `TransferDamageToPlayer.onExit` — `setTransferDamageTo(null)`, whoever
     // set it.

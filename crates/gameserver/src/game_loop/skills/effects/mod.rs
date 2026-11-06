@@ -108,8 +108,8 @@ pub(crate) use triggers::{
     fire_assist_owner_attack, fire_assist_owner_cast, fire_avoid_triggers,
     fire_damage_dealt_triggers, fire_damage_received_triggers, fire_hp_change_triggers,
     fire_kill_triggers, fire_magic_type_triggers, fire_option_attack_triggers,
-    fire_option_cast_triggers, handle_call_skill_cast, is_cheap_shot, pump_stat_triggers,
-    started_skills, stop_stat_trigger,
+    fire_option_cast_triggers, handle_call_skill_cast, is_cheap_shot, is_ignoring_skill_effects,
+    pump_stat_triggers, skill_use_blocked, started_skills, stop_stat_trigger,
 };
 #[cfg(test)]
 pub(crate) use vitals::recharge_level_penalty;
@@ -446,6 +446,11 @@ pub(crate) fn apply_skill_effects(
     target_oid: i32,
     skill: &Skill,
 ) {
+    // `applyEffects`' first gate: a `ResistSkill` on the effected drops the
+    // whole application.
+    if is_ignoring_skill_effects(world, target_oid, skill.id, skill.level) {
+        return;
+    }
     // Magic crit is rolled once per cast (Java rolls in each instant effect's
     // `instant()`; one roll covers the single instant effect skills have).
     let m_crit_rate = world
@@ -872,7 +877,15 @@ pub(crate) fn apply_skill_effects(
             // Listeners, found on the bearer when the damage comes.
             SkillEffect::AbsorbDamage { .. }
             | SkillEffect::ReduceDamage { .. }
-            | SkillEffect::CheatDeath { .. } => {}
+            | SkillEffect::CheatDeath { .. }
+            | SkillEffect::BlockSkill { .. }
+            | SkillEffect::ResistSkill { .. }
+            | SkillEffect::CallSkillOnEnemyDeath { .. } => {}
+            // `onStart`/`onExit` (the skill lock) and the periodic ticks —
+            // handled where the buff lands, ticks and expires.
+            SkillEffect::DisableSkill { .. }
+            | SkillEffect::Synergy { .. }
+            | SkillEffect::SkillTurningOverTime { .. } => {}
             SkillEffect::ServitorShareSkills
             | SkillEffect::Faceoff
             | SkillEffect::CheapShot
@@ -955,6 +968,14 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::HpByLevel { power } => hp_by_level(world, caster_oid, *power),
             SkillEffect::Heal { .. } if faced_off(world, caster_oid, target_oid) => {}
             SkillEffect::Heal { power } => instant::heal(world, &ctx, skill, *power),
+            SkillEffect::HpCpHeal { .. } if faced_off(world, caster_oid, target_oid) => {}
+            SkillEffect::HpCpHeal { power } => instant::hp_cp_heal(world, &ctx, skill, *power),
+            SkillEffect::ModifyVital { mode, hp, mp, cp } => {
+                vitals::modify_vital(world, target_oid, *mode, *hp, *mp, *cp)
+            }
+            SkillEffect::TransferHate { chance } => {
+                aggro::transfer_hate(world, caster_oid, target_oid, skill, *chance)
+            }
             SkillEffect::HealPercent { power } => instant::heal_percent(world, &ctx, skill, *power),
             SkillEffect::FocusMomentum { amount, max_charges } => {
                 focus_momentum(world, target_oid, skill, *amount, *max_charges);

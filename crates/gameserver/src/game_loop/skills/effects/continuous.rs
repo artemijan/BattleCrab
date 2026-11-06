@@ -105,6 +105,8 @@ pub(crate) fn apply_continuous_effects(
                 | SkillEffect::Fear { .. }
                 | SkillEffect::FakeDeath { .. }
                 | SkillEffect::CallSkillOnActionTime { .. }
+                | SkillEffect::Synergy { .. }
+                | SkillEffect::SkillTurningOverTime { .. }
         )
     });
     // Blessing of Protection, DefenceTrait (Mental Shield / Resist Shock) and
@@ -195,6 +197,11 @@ pub(crate) fn apply_continuous_effects(
             | SkillEffect::ReduceDamage { .. }
             | SkillEffect::CheatDeath { .. }
             | SkillEffect::ServitorShareSkills
+            | SkillEffect::BlockSkill { .. }
+            | SkillEffect::ResistSkill { .. }
+            | SkillEffect::CallSkillOnEnemyDeath { .. }
+            // Its lock is lifted by the buff's exit.
+            | SkillEffect::DisableSkill { .. }
         )
     });
     // A skill with no `<effect>` but an abnormal type is a bare abnormal
@@ -524,6 +531,9 @@ pub(crate) fn apply_continuous_effects(
             // .getCollision*Grown())`, NPCs only.
             SkillEffect::Grow => set_collision_grown(world, target_oid, true),
             SkillEffect::Disarm => crate::game_loop::items::disarm_start(world, target_oid),
+            SkillEffect::DisableSkill { skill_ids } => {
+                crate::game_loop::skills::cast::disable_known_skills(world, target_oid, skill_ids);
+            }
             SkillEffect::ServitorShareSkills => {
                 crate::game_loop::servitor::share_passives(world, target_oid);
             }

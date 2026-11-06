@@ -2976,3 +2976,408 @@ fn physical_damage_by_targets_thins_out_in_a_crowd() {
         dealt(&mut world, &with(plain(750.0)))
     );
 }
+
+/// The skill-control effects parse off their dist carriers.
+#[test]
+fn skill_control_effects_parse() {
+    use crate::model::skill::effects::VitalModify;
+    let has = |id: i32, f: &dyn Fn(&SkillEffect) -> bool| skill(id, 1).effects.iter().any(f);
+    assert!(has(48445, &|e| matches!(e, SkillEffect::BlockSkill { .. })));
+    assert!(has(
+        88592,
+        &|e| matches!(e, SkillEffect::DisableSkill { skill_ids } if !skill_ids.is_empty())
+    ));
+    assert!(has(
+        88468,
+        &|e| matches!(e, SkillEffect::ResistSkill { skills } if skills.contains(&(88408, 1)))
+    ));
+    assert!(has(45405, &|e| matches!(
+        e,
+        SkillEffect::Synergy { party_buff_skill_id: 45403, skill_level_scale_to: 5, min_slot: 2, ticks: 5, required_slots, .. }
+            if required_slots == &["SONG_OF_HUNTER".to_string()]
+    )));
+    assert!(has(47719, &|e| matches!(
+        e,
+        SkillEffect::CallSkillOnEnemyDeath { .. }
+    )));
+    assert!(has(51249, &|e| matches!(
+        e,
+        SkillEffect::SkillTurningOverTime {
+            chance: 10,
+            ticks: 1,
+            ..
+        }
+    )));
+    assert!(has(51414, &|e| matches!(e, SkillEffect::HpCpHeal { .. })));
+    assert!(has(16389, &|e| matches!(
+        e,
+        SkillEffect::ModifyVital {
+            mode: VitalModify::Set,
+            hp: 1,
+            mp: 1,
+            cp: 1
+        }
+    )));
+    assert!(has(489, &|e| matches!(e, SkillEffect::TransferHate { .. })));
+}
+
+/// A synthetic continuous carrier for one effect, registered so the
+/// started-skill scans can resolve it.
+fn carrier(world: &mut World, id: i32, effect: SkillEffect) -> Skill {
+    let s = Skill {
+        id,
+        level: 1,
+        is_continuous: true,
+        abnormal_time: 60,
+        abnormal_level: 1,
+        abnormal_type: format!("TEST_{id}"),
+        effects: vec![effect],
+        ..Default::default()
+    };
+    world.data.skill_data.insert_for_test(s.clone());
+    s
+}
+
+/// `BlockSkill` refuses the listed magic type at `checkUseConditions`.
+#[test]
+fn block_skill_refuses_the_listed_magic_type() {
+    use crate::game_loop::skills::effects::skill_use_blocked;
+    let (mut world, _rx) = world();
+    let block = carrier(
+        &mut world,
+        99_201,
+        SkillEffect::BlockSkill {
+            magic_types: vec![1],
+            skill_ids: vec![1556],
+        },
+    );
+    let magic = Skill {
+        id: 99_202,
+        magic_type: 1,
+        ..Default::default()
+    };
+    let physical = Skill {
+        id: 99_203,
+        ..Default::default()
+    };
+    assert!(!skill_use_blocked(&world, PLAYER, &magic));
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &block);
+    assert!(skill_use_blocked(&world, PLAYER, &magic));
+    assert!(!skill_use_blocked(&world, PLAYER, &physical));
+    assert!(skill_use_blocked(&world, PLAYER, &skill(1556, 5)));
+}
+
+/// `DisableSkill` locks a known skill for as long as the buff lasts.
+#[test]
+fn disable_skill_locks_until_the_buff_goes() {
+    use crate::game_loop::skills::cast::is_skill_disabled;
+    let (mut world, _rx) = world();
+    world
+        .objects
+        .get_component_mut::<crate::model::components::skills::SkillBook>(&PLAYER)
+        .unwrap()
+        .0
+        .insert(1556, 5);
+    let lock = carrier(
+        &mut world,
+        99_204,
+        SkillEffect::DisableSkill {
+            skill_ids: vec![1556, 99_999],
+        },
+    );
+    let shield = skill(1556, 5);
+    world.data.skill_data.insert_for_test(shield.clone());
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &lock);
+    assert!(is_skill_disabled(&world, PLAYER, &shield));
+    crate::game_loop::skills::effects::handle_buff_expire(&mut world, PLAYER, 99_204);
+    assert!(!is_skill_disabled(&world, PLAYER, &shield));
+}
+
+/// `ModifyVital`, the `SET` and `PER` arms — `PER` moves only by whole
+/// hundreds (Java's int division).
+fn modify_vital(id: i32, mode: crate::model::skill::effects::VitalModify, value: i32) -> Skill {
+    Skill {
+        id,
+        level: 1,
+        effects: vec![SkillEffect::ModifyVital {
+            mode,
+            hp: value,
+            mp: value,
+            cp: -1,
+        }],
+        ..Default::default()
+    }
+}
+
+#[test]
+fn modify_vital_sets_and_scales() {
+    use crate::model::skill::effects::VitalModify;
+    let (mut world, _rx) = world();
+    set_pools(&mut world, PLAYER, 3000.0, 3000.0);
+    apply_skill_effects(
+        &mut world,
+        PLAYER,
+        PLAYER,
+        &modify_vital(99_205, VitalModify::Per, 50),
+    );
+    assert_eq!(pools(&world, PLAYER), (3000.0, 3000.0));
+    apply_skill_effects(
+        &mut world,
+        PLAYER,
+        PLAYER,
+        &modify_vital(99_205, VitalModify::Per, 100),
+    );
+    assert_eq!(pools(&world, PLAYER), (5000.0, 5000.0));
+    apply_skill_effects(
+        &mut world,
+        PLAYER,
+        PLAYER,
+        &modify_vital(99_206, VitalModify::Set, 1),
+    );
+    assert_eq!(pools(&world, PLAYER), (1.0, 1.0));
+    apply_skill_effects(
+        &mut world,
+        PLAYER,
+        PLAYER,
+        &modify_vital(99_207, VitalModify::Diff, -10),
+    );
+    assert_eq!(pools(&world, PLAYER), (0.0, 0.0));
+    assert!(!crate::game_loop::helpers::is_dead(&world, PLAYER));
+}
+
+/// `ResistSkill` drops the whole application of the named skill — at any
+/// level when its level is 0, else only at that level.
+#[test]
+fn resist_skill_ignores_the_named_skill() {
+    use crate::model::skill::effects::VitalModify;
+    let (mut world, _rx) = world();
+    let resist = carrier(
+        &mut world,
+        99_208,
+        SkillEffect::ResistSkill {
+            skills: vec![(99_206, 0), (99_207, 2)],
+        },
+    );
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &resist);
+    set_pools(&mut world, PLAYER, 3000.0, 3000.0);
+    apply_skill_effects(
+        &mut world,
+        PLAYER,
+        PLAYER,
+        &modify_vital(99_206, VitalModify::Set, 1),
+    );
+    assert_eq!(pools(&world, PLAYER), (3000.0, 3000.0));
+    apply_skill_effects(
+        &mut world,
+        PLAYER,
+        PLAYER,
+        &modify_vital(99_207, VitalModify::Set, 1),
+    );
+    assert_eq!(pools(&world, PLAYER), (1.0, 1.0));
+}
+
+/// `HpCpHeal`: the HP heal stops at the cap and the rest spills into CP.
+#[test]
+fn hp_cp_heal_spills_into_cp() {
+    use crate::model::components::stats::PlayerVitals;
+    let (mut world, mut rx) = world();
+    set_pools(&mut world, PLAYER, 4600.0, 0.0);
+    {
+        let cp = world
+            .objects
+            .get_component_mut::<PlayerVitals>(&PLAYER)
+            .unwrap();
+        cp.max_cp = 2000;
+        cp.cur_cp = 0.0;
+    }
+    let heal = Skill {
+        id: 99_209,
+        level: 1,
+        // Static: no mAtk term.
+        magic_type: 2,
+        effects: vec![SkillEffect::HpCpHeal { power: 1000.0 }],
+        ..Default::default()
+    };
+    drain(&mut rx);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &heal);
+    assert_eq!(pools(&world, PLAYER).0, 5000.0);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<PlayerVitals>(&PLAYER)
+            .unwrap()
+            .cur_cp,
+        600.0
+    );
+    let sent = drain(&mut rx);
+    assert!(has_system_message(&sent, sm_ids::S1_HP_HAS_BEEN_RESTORED));
+    assert!(has_system_message(&sent, sm_ids::YOU_HAVE_RECOVERED_S1_CP));
+}
+
+/// `TransferHate`: a mob that hates the caster drops it to nothing and hates
+/// the effected by the same amount.
+#[test]
+fn transfer_hate_moves_the_casters_hate() {
+    let (mut world, mut rx) = world();
+    spawn_targeted_monster(&mut world, &mut rx, MOB, 50);
+    let decoy = 0x4000_0301;
+    spawn_targeted_monster(&mut world, &mut rx, decoy, 80);
+    world
+        .objects
+        .get_component_mut::<crate::model::npc::AggroList>(&MOB)
+        .unwrap()
+        .0
+        .insert(
+            PLAYER,
+            crate::model::npc::AggroInfo {
+                hate: 500.0,
+                damage: 0.0,
+            },
+        );
+    let shift = Skill {
+        id: 489,
+        level: 1,
+        affect_range: 1000,
+        effect_range: -1,
+        effects: vec![SkillEffect::TransferHate { chance: 100 }],
+        ..Default::default()
+    };
+    world.force_rolls([0; 16]);
+    apply_skill_effects(&mut world, PLAYER, decoy, &shift);
+    world.clear_forced_rolls();
+    let aggro = world
+        .objects
+        .get_component::<crate::model::npc::AggroList>(&MOB)
+        .unwrap();
+    assert_eq!(aggro.0.get(&PLAYER).map_or(0.0, |i| i.hate), 0.0);
+    assert_eq!(aggro.0.get(&decoy).map(|i| i.hate), Some(500.0));
+}
+
+/// `CallSkillOnEnemyDeath`: a kill whose last skill was the attack skill
+/// trigger-casts the reward on the killer.
+#[test]
+fn call_skill_on_enemy_death_needs_the_last_skill() {
+    use crate::model::skill::effects::VitalModify;
+    let (mut world, mut rx) = world();
+    spawn_targeted_monster(&mut world, &mut rx, MOB, 50);
+    let mut reward = modify_vital(99_210, VitalModify::Set, 1);
+    reward.target_type = TargetType::Self_;
+    world.data.skill_data.insert_for_test(reward);
+    let listener = carrier(
+        &mut world,
+        99_211,
+        SkillEffect::CallSkillOnEnemyDeath {
+            chance: 100,
+            skill: (99_210, 1),
+            attack_skill: (99_212, 1),
+        },
+    );
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &listener);
+    let kill = |world: &mut World| {
+        set_pools(world, PLAYER, 3000.0, 3000.0);
+        world.force_rolls([0; 16]);
+        crate::game_loop::skills::effects::fire_kill_triggers(world, PLAYER, MOB);
+        world.clear_forced_rolls();
+        pools(world, PLAYER)
+    };
+    assert_eq!(kill(&mut world), (3000.0, 3000.0));
+    world.objects.add_components(
+        &PLAYER,
+        crate::model::components::skills::LastSkillUsed(99_212),
+    );
+    assert_eq!(kill(&mut world), (1.0, 1.0));
+}
+
+/// `Synergy`: with both optional songs on, each tick casts the party buff at
+/// level `count − 1`; with one gone, the party buff is stopped.
+#[test]
+fn synergy_casts_the_party_buff_while_the_songs_last() {
+    let (mut world, _rx) = world();
+    for level in 1..=2 {
+        world.data.skill_data.insert_for_test(Skill {
+            id: 99_213,
+            level,
+            is_continuous: true,
+            abnormal_time: 60,
+            abnormal_level: level,
+            abnormal_type: "TEST_SYNERGY".into(),
+            target_type: TargetType::Self_,
+            effects: vec![SkillEffect::Root],
+            ..Default::default()
+        });
+    }
+    let song_a = carrier(&mut world, 99_214, SkillEffect::Root);
+    let song_b = carrier(&mut world, 99_215, SkillEffect::Root);
+    let aura = carrier(
+        &mut world,
+        99_216,
+        SkillEffect::Synergy {
+            required_slots: vec!["TEST_99214".into()],
+            optional_slots: vec!["TEST_99214".into(), "TEST_99215".into()],
+            party_buff_skill_id: 99_213,
+            skill_level_scale_to: 5,
+            min_slot: 2,
+            ticks: 5,
+        },
+    );
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &song_a);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &song_b);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &aura);
+    let tick = |world: &mut World| {
+        crate::game_loop::skills::effects::handle_dam_over_time_tick(
+            world, PLAYER, PLAYER, 99_216, 1,
+        )
+    };
+    tick(&mut world);
+    assert!(buffed(&world, PLAYER, 99_213));
+    crate::game_loop::skills::effects::handle_buff_expire(&mut world, PLAYER, 99_215);
+    tick(&mut world);
+    assert!(!buffed(&world, PLAYER, 99_213));
+}
+
+/// `SkillTurningOverTime` breaks a cast on a landed roll, but never the
+/// effector's own.
+#[test]
+fn skill_turning_breaks_the_targets_cast() {
+    let (mut world, mut rx) = world();
+    spawn_targeted_monster(&mut world, &mut rx, MOB, 50);
+    let casting = |world: &mut World, oid: i32| {
+        world.objects.add_components(
+            &oid,
+            crate::model::components::combat::Casting(crate::model::CastState {
+                skill_id: 1556,
+                skill_level: 5,
+                skill_sub_level: 0,
+                target_object_id: oid,
+                seq: 1,
+                launched: false,
+                cancel_ms: 0,
+                cool_ms: 0,
+                trigger_item_object_id: 0,
+                item_potion: false,
+            }),
+        );
+    };
+    let turning = Skill {
+        id: 51249,
+        level: 1,
+        ..Default::default()
+    };
+    casting(&mut world, MOB);
+    casting(&mut world, PLAYER);
+    world.force_rolls([0; 16]);
+    crate::game_loop::skills::effects::control::skill_turning_tick(
+        &mut world, PLAYER, PLAYER, &turning, 100, false,
+    );
+    crate::game_loop::skills::effects::control::skill_turning_tick(
+        &mut world, PLAYER, MOB, &turning, 100, false,
+    );
+    world.clear_forced_rolls();
+    let is_casting = |world: &World, oid: i32| {
+        world
+            .objects
+            .has_component::<crate::model::components::combat::Casting>(&oid)
+    };
+    assert!(is_casting(&world, PLAYER));
+    assert!(!is_casting(&world, MOB));
+}

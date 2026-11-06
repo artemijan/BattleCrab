@@ -235,6 +235,12 @@ impl HennaPotentials {
 #[derive(Component, Debug, Clone, Default)]
 pub struct Reuses(pub HashMap<i32, crate::model::SkillReuse>);
 
+/// Java `Player._lastSkillUsed`, by id — the one thing its only reader
+/// (`CallSkillOnEnemyDeath`) asks of it. Written by `Skill.activateSkill` for
+/// a player's non-continuous, non-debuff, non-passive skills.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct LastSkillUsed(pub i32);
+
 /// Java `Creature._disabledSkills` on its own — what `disableSkill` writes
 /// when nothing else does: a trigger cast's `reuseDelay`
 /// (`SkillCaster.triggerCast`). Keyed by `Skill::reuse_key()`, value the tick

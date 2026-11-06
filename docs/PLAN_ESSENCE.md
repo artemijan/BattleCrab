@@ -4039,9 +4039,24 @@ re-runs the census line it closes):
        - `DamOverTime` now also sends `YOUR_SKILL_HAS_BEEN_CANCELLED_DUE_TO_
          LACK_OF_HP` and switches a toggle off when a tick would leave
          less than 1 HP, as Java does; the percent variant shares that path.
-     - 1c-2. The skill-control effects: `BlockSkill`, `DisableSkill`,
-       `ResistSkill`, `Synergy`, `CallSkillOnEnemyDeath`,
-       `SkillTurningOverTime`, `HpCpHeal`, `ModifyVital`, `TransferHate`.
+     - 1c-2. Done (E13.1c-2, 2026-11-06): the skill-control effects
+       `BlockSkill`, `DisableSkill`, `ResistSkill`, `Synergy`,
+       `CallSkillOnEnemyDeath`, `SkillTurningOverTime`, `HpCpHeal`,
+       `ModifyVital` and `TransferHate`. The census is 22 → 13 names,
+       reachable 94 → 89.
+       - `BlockSkill` is the `ON_CREATURE_SKILL_USE` gate in the player
+         cast request and the NPC `check_use_conditions`;
+         `ResistSkill` (`isIgnoringSkillEffects`) gates all of
+         `apply_skill_effects`.
+       - `DisableSkill` locks the known skills on start
+         (`cast::disable_known_skills`) and lifts them on exit.
+       - `Synergy` and `SkillTurningOverTime` tick with the over-time
+         effects; `CallSkillOnEnemyDeath` joins the kill triggers and reads
+         the new `LastSkillUsed` component, which `call_skill_on_targets`
+         sets as `activateSkill` does.
+       - `HpCpHeal` shares `Heal`'s scaled-heal tail (`scaled_heal`) and
+         spills the overflow into CP with sm 1405/1406; `TransferHate` is
+         the first `reduceHate` caller, so the calm tail now runs.
      - 1c-3. The rest: `AttackAttributeAdd`, `StatBonusSkillCritical`, the two
        `Exceeding*AttackSpeed`, `Disarmor`, `DamageEnabledByClass`,
        `ConvertItem`, `Compelling`, `BlinkSwap`.

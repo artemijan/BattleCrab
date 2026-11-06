@@ -423,6 +423,20 @@ pub(crate) fn call_skill_on_targets(
         );
     }
 
+    // `activateSkill`'s first line.
+    if world
+        .objects
+        .has_component::<crate::model::Player>(&caster_oid)
+        && !skill.is_continuous
+        && !skill.is_debuff
+        && skill.operate_type != crate::model::skill::target::OperateType::Passive
+    {
+        world.objects.add_components(
+            &caster_oid,
+            crate::model::components::skills::LastSkillUsed(skill.id),
+        );
+    }
+
     let targets = affected.clone();
     for target_oid in affected {
         // Each target is re-checked: an AoE's effects on an early target can

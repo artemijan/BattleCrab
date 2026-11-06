@@ -300,8 +300,11 @@ fn datapack_skill_coverage_census() {
         // eight instant rewards (exp/SP, pet XP, clan reputation, PK, Sayha's
         // Grace, instance reset) took 35 → 27, reachable 167 → 95; E13.1c-1's
         // damage effects (RealDamage, ReduceDamage, DamOverTimePercent,
-        // MagicalDamageByAbnormal, PhysicalDamageByTargets) 27 → 22, 95 → 94.
-        ("effect", &gaps.effects, EFFECTS, 22, 0, 94),
+        // MagicalDamageByAbnormal, PhysicalDamageByTargets) 27 → 22, 95 → 94;
+        // E13.1c-2's skill-control effects (BlockSkill, DisableSkill,
+        // ResistSkill, Synergy, CallSkillOnEnemyDeath, SkillTurningOverTime,
+        // HpCpHeal, ModifyVital, TransferHate) 22 → 13, 94 → 89.
+        ("effect", &gaps.effects, EFFECTS, 13, 0, 89),
         ("effect-scope", &gaps.effect_scopes, EFFECT_SCOPES, 2, 0, 1),
         ("condition", &gaps.conditions, CONDITIONS, 2, 1, 1),
         ("targetType", &gaps.target_types, TARGET_TYPES, 0, 0, 0),

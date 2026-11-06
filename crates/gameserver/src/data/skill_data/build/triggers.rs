@@ -30,6 +30,19 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     let _stat_mod = |stat: Stat, amount: f64| cx.stat_mod(stat, amount);
 
     Some(match xml_name.as_str() {
+        // `attackSkillId` is mandatory.
+        "CallSkillOnEnemyDeath" => {
+            match super::super::value_at(cx.params, "attackSkillId", cx.level)
+                .and_then(|v| v.parse::<i32>().ok())
+            {
+                Some(attack_id) => vec![skill::effects::SkillEffect::CallSkillOnEnemyDeath {
+                    chance: cx.int_param("chance", 100),
+                    skill: (cx.int_param("skillId", 0), cx.int_param("skillLevel", 0)),
+                    attack_skill: (attack_id, cx.int_param("attackSkillLevel", 1)),
+                }],
+                None => Vec::new(),
+            }
+        }
         "TriggerSkillByDamageReceived" => {
             let Some(trigger) = damage_trigger(cx) else {
                 return Some(Vec::new());

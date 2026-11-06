@@ -879,3 +879,39 @@ pub(crate) fn blink(
     let dest = world.geo.get_valid_location(at.x, at.y, at.z, x, y, z);
     fly_creature_to(world, effected_oid, dest, fly_type, Default::default());
 }
+
+/// `SkillTurningOverTime.onActionTime` — each tick may break the effected's
+/// cast. Never against the effector itself or a raid; the roll is
+/// `calcProbability` with `staticChance`, else a flat `Rnd.get(100) <
+/// chance` (Java's naming is inverted: the *static* one is the formula). A
+/// landed roll on a creature that is casting aborts every cast it has running
+/// and sends `YOUR_CASTING_HAS_BEEN_INTERRUPTED`.
+pub(crate) fn skill_turning_tick(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+    chance: i32,
+    static_chance: bool,
+) {
+    if target_oid == caster_oid || npc::is_raid_npc(world, target_oid) {
+        return;
+    }
+    let success = if static_chance {
+        confuse_chance_passes(world, caster_oid, target_oid, skill, chance)
+    } else {
+        world.roll(100) < chance
+    };
+    if success
+        && world
+            .objects
+            .has_component::<crate::model::components::combat::Casting>(&target_oid)
+    {
+        crate::game_loop::skills::cast::abort_all_skill_casters(world, target_oid);
+        helpers::send_sm_bare_to_player(
+            world,
+            target_oid,
+            crate::network::server_packets::sm_ids::YOUR_CASTING_HAS_BEEN_INTERRUPTED,
+        );
+    }
+}

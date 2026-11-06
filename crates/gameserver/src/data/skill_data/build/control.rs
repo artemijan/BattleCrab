@@ -39,6 +39,75 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // 6038/6039/6040/6055/6056). Each is a pure state
         // effect: the work happens on the buff's start and
         // exit, not at parse time.
+        // Java throws when both lists are empty, dropping the effect.
+        "BlockSkill" => {
+            let ints = |key: &str| -> Vec<i32> {
+                value_at(params, key, level)
+                    .map(|v| v.split(';').filter_map(|t| t.trim().parse().ok()).collect())
+                    .unwrap_or_default()
+            };
+            let (magic_types, skill_ids) = (ints("magicTypes"), ints("skillIds"));
+            if magic_types.is_empty() && skill_ids.is_empty() {
+                Vec::new()
+            } else {
+                vec![skill::effects::SkillEffect::BlockSkill {
+                    magic_types,
+                    skill_ids,
+                }]
+            }
+        }
+        // `getString("disable")` has no default: no `disable`, no effect.
+        "DisableSkill" => match value_at(params, "disable", level) {
+            Some(v) => vec![skill::effects::SkillEffect::DisableSkill {
+                skill_ids: v.split(';').filter_map(|t| t.trim().parse().ok()).collect(),
+            }],
+            None => Vec::new(),
+        },
+        // `skillId1`/`skillLevel1`, `skillId2`/…, up to the first missing id;
+        // none at all throws.
+        "ResistSkill" => {
+            let mut skills = Vec::new();
+            for i in 1.. {
+                let id = cx.int_param(&format!("skillId{i}"), 0);
+                if id == 0 {
+                    break;
+                }
+                skills.push((id, cx.int_param(&format!("skillLevel{i}"), 0)));
+            }
+            if skills.is_empty() {
+                Vec::new()
+            } else {
+                vec![skill::effects::SkillEffect::ResistSkill { skills }]
+            }
+        }
+        // `getEnum("type")` has no default: no type, no effect.
+        "ModifyVital" => {
+            let mode = match value_at(params, "type", level) {
+                Some("DIFF") => Some(skill::effects::VitalModify::Diff),
+                Some("SET") => Some(skill::effects::VitalModify::Set),
+                Some("PER") => Some(skill::effects::VitalModify::Per),
+                _ => None,
+            };
+            match mode {
+                Some(mode) => {
+                    let unset = if mode == skill::effects::VitalModify::Set {
+                        -1
+                    } else {
+                        0
+                    };
+                    vec![skill::effects::SkillEffect::ModifyVital {
+                        mode,
+                        hp: cx.int_param("hp", unset),
+                        mp: cx.int_param("mp", unset),
+                        cp: cx.int_param("cp", unset),
+                    }]
+                }
+                None => Vec::new(),
+            }
+        }
+        "TransferHate" => vec![skill::effects::SkillEffect::TransferHate {
+            chance: cx.int_param("chance", 100),
+        }],
         "BlockChat" => vec![skill::effects::SkillEffect::BlockChat],
         "BlockParty" => vec![skill::effects::SkillEffect::BlockParty],
         "BlockAction" => {

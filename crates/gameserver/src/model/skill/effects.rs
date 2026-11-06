@@ -229,6 +229,14 @@ impl Default for SummonNpcOptions {
     }
 }
 
+/// `ModifyVital`'s `<type>`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum VitalModify {
+    Diff,
+    Set,
+    Per,
+}
+
 /// A skill effect the pipeline knows how to apply. Java registers ~380 effect
 /// handler scripts by name; here each supported kind is a variant —
 /// `StatModifier` covers the whole `AbstractStatAddEffect`/
@@ -1257,6 +1265,80 @@ pub enum SkillEffect {
         power: f64,
         ticks: i32,
         can_kill: bool,
+    },
+    /// `handlers/skill/effects/BlockSkill.java` — an `OnCreatureSkillUse`
+    /// listener on the bearer: a skill of one of `magic_types`, or one of
+    /// `skill_ids`, is refused at `checkUseConditions` (`ActionFailed`).
+    BlockSkill {
+        magic_types: Vec<i32>,
+        skill_ids: Vec<i32>,
+    },
+    /// `handlers/skill/effects/DisableSkill.java` — the bearer's known
+    /// `skill_ids` are `disableSkill`ed for good on start and re-enabled on
+    /// exit (which also lifts any cooldown lock they carried).
+    DisableSkill {
+        skill_ids: Vec<i32>,
+    },
+    /// `handlers/skill/effects/ResistSkill.java` — the bearer ignores the
+    /// listed skills' effects (`isIgnoringSkillEffects`, the first gate of
+    /// `Skill.applyEffects`); a level below 1 means every level. Java keys the
+    /// set by skill id, so the first holder of an id fixes its level.
+    ResistSkill {
+        skills: Vec<(i32, i32)>,
+    },
+    /// `handlers/skill/effects/Synergy.java` — a ticking dance/song effect:
+    /// with every `required_slots` abnormal on the caster and at least
+    /// `min_slot` of `optional_slots`, `party_buff_skill_id` at
+    /// `min(count − 1, skill_level_scale_to)` is trigger-cast — unless the
+    /// caster already holds that buff's abnormal at another level, which is
+    /// then only removed. Fewer than `min_slot` removes it.
+    Synergy {
+        required_slots: Vec<String>,
+        optional_slots: Vec<String>,
+        party_buff_skill_id: i32,
+        skill_level_scale_to: i32,
+        min_slot: i32,
+        ticks: i32,
+    },
+    /// `handlers/skill/effects/CallSkillOnEnemyDeath.java` — an
+    /// `OnCreatureKilled` listener on the killer: a player whose last used
+    /// skill is `attack_skill`'s id has a `chance`% roll to trigger-cast
+    /// `skill` on themselves.
+    CallSkillOnEnemyDeath {
+        chance: i32,
+        skill: (i32, i32),
+        attack_skill: (i32, i32),
+    },
+    /// `handlers/skill/effects/SkillTurningOverTime.java` — each tick, a
+    /// `chance`% roll (`calcProbability` with `static_chance`) breaks the
+    /// bearer's cast with `YOUR_CASTING_HAS_BEEN_INTERRUPTED`. Never on the
+    /// caster itself or a raid.
+    SkillTurningOverTime {
+        chance: i32,
+        static_chance: bool,
+        ticks: i32,
+    },
+    /// `handlers/skill/effects/HpCpHeal.java` — `Heal`'s amount, poured into
+    /// HP and the overflow into CP, each with its own potion bonus and
+    /// message.
+    HpCpHeal {
+        power: f64,
+    },
+    /// `handlers/skill/effects/ModifyVital.java` — set (`SET`, `-1` leaves a
+    /// pool alone), add (`DIFF`) or add a share of the max (`PER`, where
+    /// Java's `int / 100` truncates anything under 100 to nothing) of CP, HP
+    /// and MP. Raids and their minions are immune.
+    ModifyVital {
+        mode: VitalModify,
+        hp: i32,
+        mp: i32,
+        cp: i32,
+    },
+    /// `handlers/skill/effects/TransferHate.java` — every live `Attackable`
+    /// within the affect range of the caster moves the hate it holds for the
+    /// caster onto the effected.
+    TransferHate {
+        chance: i32,
     },
     /// `handlers/effecthandlers/Cp.java` — an instant CP change. `percent`
     /// selects Java's `PER` mode (a share of max CP) over `DIFF` (a flat

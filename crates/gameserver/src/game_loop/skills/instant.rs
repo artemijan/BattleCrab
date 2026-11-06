@@ -1089,7 +1089,7 @@ pub(super) fn cp_heal_percent(world: &mut World, ctx: &CastCtx, power: f64) {
 /// No system messages: there is nobody to send them to. A dead or already-gone
 /// target is a no-op, which is why every caller returns straight after.
 fn heal_npc(world: &mut World, target_oid: i32, amount: f64) {
-    let hp = {
+    {
         let Some(vitals) = world.objects.get_component_mut::<Vitals>(&target_oid) else {
             return;
         };
@@ -1097,7 +1097,18 @@ fn heal_npc(world: &mut World, target_oid: i32, amount: f64) {
             return;
         }
         vitals.cur_hp = (vitals.cur_hp + amount).min(vitals.max_hp as f64);
-        (vitals.cur_hp as i32, vitals.max_hp)
+    }
+    broadcast_hp_bar(world, target_oid);
+}
+
+/// The HP bar (`MAX_HP`/`CUR_HP` `StatusUpdate`) to everyone near the object.
+pub(crate) fn broadcast_hp_bar(world: &mut World, target_oid: i32) {
+    let Some(hp) = world
+        .objects
+        .get_component::<Vitals>(&target_oid)
+        .map(|v| (v.cur_hp as i32, v.max_hp))
+    else {
+        return;
     };
     let Some(region) = position::region_cell_of(world, target_oid) else {
         return;
@@ -1182,7 +1193,12 @@ fn notify_heal(world: &mut World, caster_oid: i32, target_oid: i32, healed: f64,
     crate::game_loop::party::notify_party_vitals(world, target_oid);
 }
 
-pub(super) fn heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power: f64) {
+/// The non-static tail `Heal` and `HpCpHeal` share: `+ staticShotBonus +
+/// sqrt(mAtkMul · mAtk)`, the recipient's `HEAL_EFFECT` / `HEAL_EFFECT_ADD`
+/// (before the crit, so a crit triples the flat add too), the class-balance
+/// `PlayerHealingSkillMultipliers` term (1 on this dist), then the magic
+/// crit's ×3 with its `M_CRITICAL` line and `ExMagicAttackInfo` popups.
+fn scaled_heal(world: &mut World, ctx: &CastCtx, skill: &Skill, mut amount: f64) -> f64 {
     let CastCtx {
         caster_oid,
         target_oid,
@@ -1190,6 +1206,177 @@ pub(super) fn heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power: f64) 
         sps,
         bss,
         heal_caster,
+        ..
+    } = *ctx;
+    let m_atk = effects::caster_m_atk(world, caster_oid);
+    amount += formulas::heal::calc_heal(
+        m_atk,
+        sps,
+        bss,
+        skill.mp_consume,
+        heal_caster,
+        // `Stat.SHOTS_BONUS` scales the spiritshot branch's mAtk
+        // multiplier — an enchanted weapon heals for more.
+        ctx.shots_bonus,
+        // `effector.getActiveWeaponInstance()` — the right hand.
+        formulas::heal::weapon_grade_mul(
+            world
+                .objects
+                .get_component::<crate::model::inventory::Inventory>(&caster_oid)
+                .map(|inv| inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand))
+                .and_then(|id| world.data.item_data.get(id))
+                .map(|t| t.crystal_type),
+        ),
+    );
+    amount *= helpers::stat_value(world, target_oid, Stat::HealEffect, 1.0);
+    amount += helpers::stat_value(world, target_oid, Stat::HealEffectAdd, 0.0);
+    // "Heal critic, since CT2.3 Gracia Final." `mcrit` is already gated on
+    // `skill.isMagic()`; `HPCPHEAL_CRITICAL`, `HpCpHeal`'s second way in, is
+    // set by no effect on this dist.
+    if mcrit {
+        amount *= 3.0;
+        helpers::send_sm_bare_to_player(world, caster_oid, sm_ids::M_CRITICAL);
+        let popup = server_packets::ex_magic_attack_info(
+            caster_oid,
+            target_oid,
+            server_packets::magic_attack_info::CRITICAL_HEAL,
+        );
+        if let Some(c) = helpers::client_for_player(world, caster_oid) {
+            helpers::send_to_client(world, c, popup.clone());
+        }
+        if target_oid != caster_oid
+            && let Some(c) = helpers::client_for_player(world, target_oid)
+        {
+            helpers::send_to_client(world, c, popup);
+        }
+    }
+    amount
+}
+
+/// `HpCpHeal`: a heal whose overflow past the HP cap spills into CP.
+///
+/// Java quirks kept:
+/// - the potion terms come **after** the crit, and `ADDITIONAL_POTION_HP` is
+///   added past the HP that the `S2`/`S1` line counts from — it is clamped to
+///   whatever cap room the main heal left;
+/// - the CP spill is `amount − healAmount`, where `healAmount` already carries
+///   the HP-percent potion bonus, and only then is the CP-percent bonus
+///   applied;
+/// - the CP line names the effector whenever it is someone else — an NPC or
+///   summon too — while the HP line does so only for a player effector.
+pub(super) fn hp_cp_heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power: f64) {
+    use crate::model::components::stats::PlayerVitals;
+    let CastCtx {
+        caster_oid,
+        target_oid,
+        ..
+    } = *ctx;
+    if helpers::is_dead(world, target_oid)
+        || world
+            .objects
+            .has_component::<crate::model::door::Door>(&target_oid)
+        || crate::game_loop::abnormal::is_hp_blocked(world, target_oid)
+    {
+        return;
+    }
+    let mut amount = power;
+    if !skill.is_static() {
+        amount = scaled_heal(world, ctx, skill, amount);
+    }
+    let potion = world.skill_item_potion;
+    let (mut additional_hp, hp_per, mut additional_cp, cp_per) = if potion {
+        let hp = effects::potion_bonus(world, target_oid, Stat::AdditionalPotionHp, true);
+        let cp = effects::potion_bonus(world, target_oid, Stat::AdditionalPotionCp, true);
+        let hp_per = stat_value(world, target_oid, Stat::AdditionalPotionHpPer, 0.0) / 100.0 + 1.0;
+        let cp_per = stat_value(world, target_oid, Stat::AdditionalPotionCpPer, 0.0) / 100.0 + 1.0;
+        amount *= effects::potion_mastery_mul(world, target_oid);
+        (hp, hp_per, cp, cp_per)
+    } else {
+        (0.0, 1.0, 0.0, 1.0)
+    };
+    let Some(vitals) = world.objects.get_component::<Vitals>(&target_oid).copied() else {
+        return;
+    };
+    let max_hp = effects::max_recoverable(
+        world,
+        target_oid,
+        Stat::MaxRecoverableHp,
+        vitals.max_hp as f64,
+    );
+    let heal_amount = (amount * hp_per).min(max_hp - vitals.cur_hp).max(0.0);
+    if heal_amount != 0.0 {
+        let new_hp = heal_amount + vitals.cur_hp;
+        if new_hp + additional_hp > max_hp {
+            additional_hp = (max_hp - new_hp).max(0.0);
+        }
+        if let Some(v) = world.objects.get_component_mut::<Vitals>(&target_oid) {
+            v.cur_hp = new_hp + additional_hp;
+        }
+        crate::game_loop::stats::passive_skills::refresh_on_hp_change(world, target_oid);
+        let by_caster = caster_oid != target_oid
+            && world
+                .objects
+                .has_component::<crate::model::Player>(&caster_oid);
+        let sm = if by_caster {
+            HealSm::ByCaster
+        } else {
+            HealSm::Own
+        };
+        send_hp_recovered(
+            world,
+            caster_oid,
+            target_oid,
+            heal_amount + additional_hp,
+            sm,
+        );
+    }
+    if let Some(cp) = world
+        .objects
+        .get_component::<PlayerVitals>(&target_oid)
+        .copied()
+    {
+        let max_cp =
+            effects::max_recoverable(world, target_oid, Stat::MaxRecoverableCp, cp.max_cp as f64);
+        let cp_amount = ((amount - heal_amount) * cp_per)
+            .min(max_cp - cp.cur_cp)
+            .max(0.0);
+        if cp_amount != 0.0 {
+            let new_cp = cp_amount + cp.cur_cp;
+            if new_cp + additional_cp > max_cp {
+                additional_cp = (max_cp - new_cp).max(0.0);
+            }
+            if let Some(v) = world.objects.get_component_mut::<PlayerVitals>(&target_oid) {
+                v.cur_cp = new_cp + additional_cp;
+            }
+            let recovered = (cp_amount + additional_cp) as i32;
+            if caster_oid != target_oid {
+                let name = effects::caster_display_name(world, caster_oid);
+                helpers::send_sm_to_player(
+                    world,
+                    target_oid,
+                    sm_ids::YOU_HAVE_RECOVERED_S2_CP_WITH_C1_S_HELP,
+                    &[SmParam::PlayerName(name), SmParam::Int(recovered)],
+                );
+            } else {
+                helpers::send_sm_to_player(
+                    world,
+                    target_oid,
+                    sm_ids::YOU_HAVE_RECOVERED_S1_CP,
+                    &[SmParam::Int(recovered)],
+                );
+            }
+        }
+    }
+    // `broadcastStatusUpdate`: the bar for everyone watching, and the
+    // healed player's own pools and party row.
+    broadcast_hp_bar(world, target_oid);
+    effects::broadcast_vitals(world, target_oid);
+}
+
+pub(super) fn heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power: f64) {
+    let CastCtx {
+        caster_oid,
+        target_oid,
         ..
     } = *ctx;
     use crate::model::stats::Stat;
@@ -1208,50 +1395,7 @@ pub(super) fn heal(world: &mut World, ctx: &CastCtx, skill: &Skill, power: f64) 
         amount *= effects::potion_mastery_mul(world, target_oid);
     }
     if !skill.is_static() {
-        let m_atk = effects::caster_m_atk(world, caster_oid);
-        amount += formulas::heal::calc_heal(
-            m_atk,
-            sps,
-            bss,
-            skill.mp_consume,
-            heal_caster,
-            // `Stat.SHOTS_BONUS` scales the spiritshot branch's mAtk
-            // multiplier — an enchanted weapon heals for more.
-            ctx.shots_bonus,
-            // `effector.getActiveWeaponInstance()` — the right hand.
-            formulas::heal::weapon_grade_mul(
-                world
-                    .objects
-                    .get_component::<crate::model::inventory::Inventory>(&caster_oid)
-                    .map(|inv| inv.paperdoll_item_id(crate::model::inventory::PaperdollSlot::RHand))
-                    .and_then(|id| world.data.item_data.get(id))
-                    .map(|t| t.crystal_type),
-            ),
-        );
-        // The *recipient's* `HEAL_EFFECT` / `HEAL_EFFECT_ADD` — before the
-        // crit, so a crit triples the flat add too. The class-balance
-        // `PlayerHealingSkillMultipliers` term that follows is 1 on this
-        // dist.
-        amount *= helpers::stat_value(world, target_oid, Stat::HealEffect, 1.0);
-        amount += helpers::stat_value(world, target_oid, Stat::HealEffectAdd, 0.0);
-        // "Heal critic, since CT2.3 Gracia Final."
-        if mcrit {
-            amount *= 3.0;
-            helpers::send_sm_bare_to_player(world, caster_oid, sm_ids::M_CRITICAL);
-            let popup = server_packets::ex_magic_attack_info(
-                caster_oid,
-                target_oid,
-                server_packets::magic_attack_info::CRITICAL_HEAL,
-            );
-            if let Some(c) = helpers::client_for_player(world, caster_oid) {
-                helpers::send_to_client(world, c, popup.clone());
-            }
-            if target_oid != caster_oid
-                && let Some(c) = helpers::client_for_player(world, target_oid)
-            {
-                helpers::send_to_client(world, c, popup);
-            }
-        }
+        amount = scaled_heal(world, ctx, skill, amount);
     }
     if crate::game_loop::combat::is_npc_oid(target_oid) {
         heal_npc(world, target_oid, amount);

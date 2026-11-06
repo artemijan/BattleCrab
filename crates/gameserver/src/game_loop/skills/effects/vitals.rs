@@ -393,3 +393,60 @@ pub(crate) fn cp(world: &mut World, target_oid: i32, amount: f64, percent: bool)
         broadcast_vitals(world, target_oid);
     }
 }
+
+/// `ModifyVital.instant` — set or shift the effected's CP/HP/MP outright,
+/// never through the heal pipeline (no `HEAL_EFFECT`, no recoverable cap, no
+/// system message). `calcSuccess` refuses a raid or a raid minion, and a dead
+/// target is left alone.
+///
+/// Java quirks kept:
+/// - `PER` adds `max × (value / 100)` with `value` an `int`, so only whole
+///   hundreds move anything — `hp=50` is `+0`;
+/// - `SET` treats any negative value (the parse default) as "leave it";
+/// - the writes go through `setCurrentCp/Hp/Mp`, which clamp to the max and
+///   floor at zero but never kill.
+///
+/// The `DUELIST_FURY` guard is unreachable on this dist: no effect raises
+/// that flag.
+pub(crate) fn modify_vital(
+    world: &mut World,
+    target_oid: i32,
+    mode: crate::model::skill::effects::VitalModify,
+    hp: i32,
+    mp: i32,
+    cp: i32,
+) {
+    use crate::model::components::stats::PlayerVitals;
+    use crate::model::skill::effects::VitalModify;
+    if crate::game_loop::npc::is_raid_npc(world, target_oid)
+        || crate::game_loop::npc::minions::is_raid_minion(world, target_oid)
+        || helpers::is_dead(world, target_oid)
+    {
+        return;
+    }
+    let next = |cur: f64, max: i32, value: i32| -> Option<f64> {
+        let v = match mode {
+            VitalModify::Diff => cur + f64::from(value),
+            VitalModify::Set if value >= 0 => f64::from(value),
+            VitalModify::Set => return None,
+            VitalModify::Per => cur + f64::from(max) * f64::from(value / 100),
+        };
+        Some(v.clamp(0.0, f64::from(max)))
+    };
+    if let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&target_oid)
+        && let Some(v) = next(pv.cur_cp, pv.max_cp, cp)
+    {
+        pv.cur_cp = v;
+    }
+    if let Some(vitals) = world.objects.get_component_mut::<Vitals>(&target_oid) {
+        if let Some(v) = next(vitals.cur_hp, vitals.max_hp, hp) {
+            vitals.cur_hp = v;
+        }
+        if let Some(v) = next(vitals.cur_mp, vitals.max_mp, mp) {
+            vitals.cur_mp = v;
+        }
+    }
+    crate::game_loop::stats::passive_skills::refresh_on_hp_change(world, target_oid);
+    crate::game_loop::skills::instant::broadcast_hp_bar(world, target_oid);
+    broadcast_vitals(world, target_oid);
+}

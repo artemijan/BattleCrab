@@ -274,3 +274,45 @@ pub(crate) fn reuse_skill_by_id(world: &mut World, effector: i32, skill_id: i32,
         crate::game_loop::helpers::send_to_player(world, effector, packet);
     }
 }
+
+/// `Creature.getKnownSkill(id)`: a player's book (and option skills), or an
+/// NPC's template skill list.
+fn known_skill(world: &World, object_id: i32, skill_id: i32) -> Option<Skill> {
+    let level = super::known_skill_level(world, object_id, skill_id).or_else(|| {
+        crate::game_loop::npc::npc_template(world, object_id).and_then(|t| {
+            t.skill_list
+                .iter()
+                .find(|&&(id, _)| id == skill_id)
+                .map(|&(_, level)| level)
+        })
+    })?;
+    crate::game_loop::skills::skill_by_id(world, skill_id, level)
+}
+
+/// `DisableSkill.onStart`: every listed skill the effected knows is locked
+/// with no end (`disableSkill(skill, 0)`).
+pub(crate) fn disable_known_skills(world: &mut World, object_id: i32, skill_ids: &[i32]) {
+    for &id in skill_ids {
+        if let Some(skill) = known_skill(world, object_id, id) {
+            disable_skill(world, object_id, &skill, 0);
+        }
+    }
+}
+
+/// `DisableSkill.onExit`: `enableSkill` on each — the lock goes, and a
+/// player's reuse timestamp stays (`enableSkill(skill, false)`). It lifts
+/// any `disableSkill` lock on that reuse key, not just its own.
+pub(crate) fn enable_known_skills(world: &mut World, object_id: i32, skill_ids: &[i32]) {
+    use crate::model::components::skills::DisabledSkills;
+    for &id in skill_ids {
+        let Some(skill) = known_skill(world, object_id, id) else {
+            continue;
+        };
+        if let Some(d) = world
+            .objects
+            .get_component_mut::<DisabledSkills>(&object_id)
+        {
+            d.0.remove(&skill.reuse_key());
+        }
+    }
+}

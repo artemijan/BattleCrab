@@ -623,6 +623,8 @@ pub mod sm_ids {
     pub const YOUR_TARGET_IS_OUT_OF_RANGE: i16 = 22;
     pub const S1_HP_HAS_BEEN_RESTORED: i16 = 1066;
     pub const S2_HP_HAS_BEEN_RESTORED_BY_C1: i16 = 1067;
+    pub const YOU_HAVE_RECOVERED_S1_CP: i16 = 1405;
+    pub const YOU_HAVE_RECOVERED_S2_CP_WITH_C1_S_HELP: i16 = 1406;
     pub const M_CRITICAL: i16 = 1280;
     pub const DUE_TO_THE_ELIXIR_S_EFFECT_YOUR_STATS_S1: i16 = 13279;
     pub const THE_ELIXIR_IS_UNAVAILABLE: i16 = 13280;

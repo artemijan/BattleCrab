@@ -348,9 +348,43 @@ pub(crate) fn fire_kill_triggers(world: &mut World, killer: i32, victim: i32) {
     let listeners: Vec<SkillEffect> = started_skills(world, killer)
         .into_iter()
         .flat_map(|s| s.effects)
-        .filter(|e| matches!(e, SkillEffect::TriggerSkillByKill { .. }))
+        .filter(|e| {
+            matches!(
+                e,
+                SkillEffect::TriggerSkillByKill { .. } | SkillEffect::CallSkillOnEnemyDeath { .. }
+            )
+        })
         .collect();
     for effect in listeners {
+        // `CallSkillOnEnemyDeath.onCreatureKilled`: a player killer only; the
+        // roll comes before the last-skill check, and a killer with no
+        // recorded skill (Java's null would throw) gets nothing.
+        if let SkillEffect::CallSkillOnEnemyDeath {
+            chance,
+            skill: (skill_id, skill_level),
+            attack_skill: (attack_skill_id, _),
+        } = effect
+        {
+            if !world.objects.has_component::<Player>(&killer)
+                || chance == 0
+                || skill_id == 0
+                || skill_level == 0
+                || world.roll(100) >= chance
+            {
+                continue;
+            }
+            let last = world
+                .objects
+                .get_component::<crate::model::components::skills::LastSkillUsed>(&killer)
+                .map(|l| l.0);
+            if last != Some(attack_skill_id) {
+                continue;
+            }
+            if let Some(skill) = skill_by_id(world, skill_id, skill_level) {
+                crate::game_loop::skills::cast::trigger_cast(world, killer, killer, skill);
+            }
+            continue;
+        }
         let SkillEffect::TriggerSkillByKill {
             chance,
             skill_id,
@@ -1784,4 +1818,107 @@ pub(crate) fn call_skill_on_action_time(
         };
         crate::game_loop::skills::cast::trigger_cast(world, effector_oid, target, trigger.clone());
     }
+}
+
+/// `BlockSkill`'s `ON_CREATURE_SKILL_USE` listener: a cast whose magic type
+/// or skill id is on any started `BlockSkill`'s lists terminates in
+/// `checkUseConditions` (bare `ActionFailed`). Java only fires the event from
+/// `checkUseConditions`, so trigger casts, which skip it, pass.
+pub(crate) fn skill_use_blocked(world: &World, caster: i32, skill: &Skill) -> bool {
+    started_skills(world, caster)
+        .iter()
+        .flat_map(|s| s.effects.iter())
+        .any(|e| match e {
+            SkillEffect::BlockSkill {
+                magic_types,
+                skill_ids,
+            } => magic_types.contains(&skill.magic_type) || skill_ids.contains(&skill.id),
+            _ => false,
+        })
+}
+
+/// `Creature.isIgnoringSkillEffects(id, level)`, built from the started
+/// `ResistSkill` holders: `applyEffects` lands nothing at all — instant,
+/// continuous or self — from a resisted skill. Java keys the holders by skill
+/// id and keeps the **first** holder's level (a second `ResistSkill` naming
+/// the same id only bumps a refcount), and a level below 1 matches any level.
+pub(crate) fn is_ignoring_skill_effects(world: &World, oid: i32, id: i32, level: i32) -> bool {
+    started_skills(world, oid)
+        .iter()
+        .flat_map(|s| s.effects.iter())
+        .filter_map(|e| match e {
+            SkillEffect::ResistSkill { skills } => Some(skills.iter()),
+            _ => None,
+        })
+        .flatten()
+        .find(|(skill_id, _)| *skill_id == id)
+        .is_some_and(|&(_, l)| l < 1 || l == level)
+}
+
+/// `Synergy.onActionTime` — the song/dance combo aura. Returns Java's
+/// `onActionTime` result: `false` (which retires a toggle) only for a dead
+/// effector; every other path returns `skill.isToggle()`.
+///
+/// Every `required_slots` abnormal must be on the effector, else nothing
+/// happens this tick. Then the `optional_slots` it carries are counted: below
+/// `min_slot` the party buff is stopped on the effector; otherwise the party
+/// buff at level `min(count − 1, skill_level_scale_to)` is resolved against
+/// its own target type, and if the effector already holds a buff of that
+/// abnormal type at a **different** abnormal level than `count − 1`, the
+/// party buff is stopped instead of recast — the next tick casts the new
+/// level. (Java compares against `count − 1`, not the capped level, kept.)
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn synergy_tick(
+    world: &mut World,
+    effector: i32,
+    effected: i32,
+    required_slots: &[String],
+    optional_slots: &[String],
+    party_buff_skill_id: i32,
+    skill_level_scale_to: i32,
+    min_slot: i32,
+) -> bool {
+    if crate::game_loop::helpers::is_dead(world, effector) {
+        return false;
+    }
+    let has = |world: &World, slot: &String| {
+        super::damage::has_any_abnormal(world, effector, std::slice::from_ref(slot))
+    };
+    if !required_slots.iter().all(|s| has(world, s)) {
+        return true;
+    }
+    let count = optional_slots.iter().filter(|s| has(world, s)).count() as i32;
+    if count < min_slot {
+        super::handle_buff_expire(world, effector, party_buff_skill_id);
+        return true;
+    }
+    let level = (count - 1).min(skill_level_scale_to);
+    let Some(party_buff) = skill_by_id(world, party_buff_skill_id, level) else {
+        return true;
+    };
+    let Some(target) = crate::game_loop::skills::cast::resolve_handler_target(
+        world,
+        effector,
+        effected,
+        party_buff.target_type,
+        &party_buff,
+        false,
+    )
+    .filter(|&t| crate::game_loop::npc::is_creature(world, t)) else {
+        return true;
+    };
+    let current_level = world
+        .objects
+        .get_component::<Buffs>(&effector)
+        .and_then(|b| {
+            b.0.iter()
+                .find(|x| x.abnormal_type == party_buff.abnormal_type)
+                .map(|x| x.abnormal_level)
+        });
+    if current_level.is_some_and(|l| l != count - 1) {
+        super::handle_buff_expire(world, effector, party_buff_skill_id);
+    } else {
+        crate::game_loop::skills::cast::trigger_cast(world, effector, target, party_buff);
+    }
+    true
 }

@@ -142,6 +142,11 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             hits: cx.int_param("hits", -1),
             caster_hp_mod: cx.param("casterHpMod").unwrap_or(0.0),
         }],
+        "HpCpHeal" if super::super::value_at(params, "amount", level).is_none() => {
+            vec![skill::effects::SkillEffect::HpCpHeal {
+                power: cx.param("power").unwrap_or(0.0),
+            }]
+        }
         // `amount` is mandatory (`getDouble("amount")` throws without it).
         "ReduceDamage" => match cx.param("amount") {
             Some(amount) => vec![skill::effects::SkillEffect::ReduceDamage {

@@ -681,13 +681,15 @@ impl Skill {
     }
 
     /// `hasEffectType(HEAL, CPHEAL, MANAHEAL_BY_LEVEL, MANAHEAL_PERCENT,
-    /// REBALANCE_HP)`. `CpHeal`, `HpCpHeal`, `RebalanceHPSummon` and
-    /// `TriggerHealPercentBySkill` have no port variant.
+    /// REBALANCE_HP)` — `HpCpHeal` reports `HEAL`. `CpHeal`,
+    /// `RebalanceHPSummon` and `TriggerHealPercentBySkill` have no port
+    /// variant.
     pub fn has_heal_effect(&self) -> bool {
         self.has_effect(|e| {
             matches!(
                 e,
                 SkillEffect::Heal { .. }
+                    | SkillEffect::HpCpHeal { .. }
                     | SkillEffect::HealPercent { .. }
                     | SkillEffect::ManaHealByLevel { .. }
                     | SkillEffect::ManaHealPercent { .. }

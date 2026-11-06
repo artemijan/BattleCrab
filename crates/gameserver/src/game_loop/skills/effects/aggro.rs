@@ -97,9 +97,8 @@ pub(crate) fn target_me(
 /// `ai.addHate(+1240)` — the double negation makes Java's "negative AddHate"
 /// *raise* hate, which never leaves `getMostHated() == null` and so never
 /// arms the calm window. The only genuine `reduceHate` caller is
-/// `TransferHate` (skill 489 Shift Target, off-chronicle here). Porting the
-/// tail onto this branch's reduce semantics would invent a 25 s stand-down
-/// Java never produces.
+/// [`transfer_hate`]. Porting the tail onto this branch's reduce semantics
+/// would invent a 25 s stand-down Java never produces.
 pub(crate) fn add_hate(world: &mut World, caster_oid: i32, target_oid: i32, power: f64) {
     let Some(aggro) = world
         .objects
@@ -178,4 +177,84 @@ pub(crate) fn delete_hate_of_me(
         entry.hate = 0.0;
     }
     crate::game_loop::ai::set_active(world, target_oid);
+}
+
+/// `TransferHate` (Shift Target 489): every attackable within the skill's
+/// `affectRange` of the **caster** that hates the caster drops that hate —
+/// `reduceHate(effector, -hate)`, which leaves the entry at exactly 0 — and
+/// takes the same amount out on the effected instead.
+///
+/// The gates are `calcSuccess` (`calcProbability`, as [`delete_hate`]) and
+/// `canStart`, the caster within `effectRange` of the target (3D, collision
+/// radii included; `-1` means any distance).
+///
+/// `reduceHate`'s tail runs too: if the drop left the hater with nobody it
+/// hates (`getHate() >= 0 && getMostHated() == null`), it goes into the −25
+/// calm window ([`crate::game_loop::ai::go_calm`]). Moving the hate onto the
+/// effected right after makes that unreachable unless the effected is the
+/// caster itself; it is kept as written.
+pub(crate) fn transfer_hate(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+    chance: i32,
+) {
+    if !confuse_chance_passes(world, caster_oid, target_oid, skill, chance) {
+        return;
+    }
+    if skill.effect_range >= 0
+        && !crate::geo::distance::within_3d_collision(
+            world,
+            caster_oid,
+            target_oid,
+            f64::from(skill.effect_range),
+        )
+    {
+        return;
+    }
+    let Some(region) = crate::game_loop::space::position::region_cell_of(world, caster_oid) else {
+        return;
+    };
+    let instance = helpers::instance_of(world, caster_oid);
+    for hater in world.npcs_visible_from(region) {
+        if hater == caster_oid
+            || helpers::instance_of(world, hater) != instance
+            || !crate::game_loop::npc::npc_template(world, hater)
+                .is_some_and(|t| t.is_attackable_class())
+            || !crate::geo::distance::within_3d(
+                world,
+                caster_oid,
+                hater,
+                f64::from(skill.affect_range),
+            )
+            || helpers::is_dead(world, hater)
+        {
+            continue;
+        }
+        let hate = world
+            .objects
+            .get_component::<crate::model::npc::AggroList>(&hater)
+            .and_then(|a| a.0.get(&caster_oid))
+            .map_or(0.0, |i| i.hate);
+        if hate <= 0.0 {
+            continue;
+        }
+        let calm = {
+            let Some(aggro) = world
+                .objects
+                .get_component_mut::<crate::model::npc::AggroList>(&hater)
+            else {
+                continue;
+            };
+            if let Some(entry) = aggro.0.get_mut(&caster_oid) {
+                entry.hate -= hate;
+            }
+            aggro.most_hated().is_none()
+        };
+        if calm {
+            crate::game_loop::ai::go_calm(world, hater);
+        }
+        crate::game_loop::npc::minions::add_hate(world, hater, target_oid, hate);
+    }
 }
