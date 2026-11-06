@@ -141,7 +141,8 @@ fn engraving_the_holy_artifact_takes_the_castle() {
 #[test]
 fn touching_the_holy_artifact_takes_nothing() {
     let (mut world, _rx) = engrave_world();
-    interact_with_npc(&mut world, CID, LEADER, ARTIFACT);
+    set_target(&mut world, CID, LEADER, Some(ARTIFACT));
+    npc_on_action(&mut world, CID, LEADER, ARTIFACT, true);
     assert_eq!(world.clans[&700].castle_id, 0);
     assert_eq!(world.clans[&500].castle_id, 3);
 }

@@ -173,13 +173,16 @@ fn attack_intent(
             return;
         }
     } else {
-        // NPCs: monsters (auto-attackable template) — plus siege towers/flags,
-        // which combatants tear down during a siege, and the stationed guards,
-        // which attackers (anyone but a defender) may attack. Anything else
-        // needs a forced attack (Ctrl) and passes `Creature.onForcedAttack`'s
-        // `!target.canBeAttacked() && !allowPeaceAttack` refusal.
-        let attackable = super::target::is_auto_attackable(world, object_id, target_object_id)
-            || (forced && forced_npc_attack_allowed(world, object_id, target_object_id));
+        // A forced attack (Ctrl) on an NPC that is not auto-attackable must
+        // pass `Creature.onForcedAttack`'s `!target.canBeAttacked() &&
+        // !allowPeaceAttack` refusal. The click path is Java's bare
+        // `setIntentionAttack`, which checks nothing: each click handler
+        // decides for itself, and `Guard.onAction` attacks a guard that
+        // hates the clicker, or a fake-player guard in combat, whatever
+        // `isAutoAttackable` says.
+        let attackable = !forced
+            || super::target::is_auto_attackable(world, object_id, target_object_id)
+            || forced_npc_attack_allowed(world, object_id, target_object_id);
         if !attackable || target_dead {
             helpers::send_action_failed(world, client_id);
             return;
@@ -1149,7 +1152,7 @@ pub(crate) fn start_interact_intent(world: &mut World, object_id: i32, target_ob
 }
 
 /// `PlayerAI.thinkInteract`: chase to `maybeMoveToPawn(target, 36)` range,
-/// then hand back to `interact_with_npc` for a fully re-validated interaction
+/// then hand back to `npc_on_action` for a fully re-validated interaction
 /// — Java's `Player.doInteract` re-dispatches `target.onAction(this)`, which
 /// re-runs the same click handler now that `canInteract` (250 units) passes
 /// comfortably inside this 36-unit arrival range.
@@ -1202,7 +1205,7 @@ fn player_interact_think(world: &mut World, object_id: i32) {
     {
         super::target::do_interact_with_player(world, client_id, object_id, target_object_id);
     } else {
-        super::target::interact_with_npc(world, client_id, object_id, target_object_id);
+        super::target::npc_on_action(world, client_id, object_id, target_object_id, true);
     }
 }
 

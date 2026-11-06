@@ -912,5 +912,10 @@ pub(crate) fn handle_move_in_vehicle(world: &mut World, client_id: u32, body: &[
     ) else {
         return;
     };
+    // `RequestMoveToLocationInVehicle` opens with the same NPC-talk block as
+    // `MoveToLocation`.
+    if crate::game_loop::space::position::talk_blocks_move(world, client_id, player) {
+        return;
+    }
     move_in_vehicle(world, player, boat_oid, (tx, ty, tz), (ox, oy, oz));
 }

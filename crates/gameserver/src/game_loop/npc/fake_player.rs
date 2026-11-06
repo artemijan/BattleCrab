@@ -179,15 +179,6 @@ fn last_spawn(world: &World, fpc_name: &str) -> Option<i32> {
     world.npcs_with_id(npc_id).first().copied()
 }
 
-/// `GeoEngine.canSeeTarget(a, b)` between two objects' positions.
-fn can_see(world: &World, a: i32, b: i32) -> bool {
-    let pos = |oid| crate::game_loop::space::position::pos_of(world, oid);
-    let (Some((x, y, z)), Some((tx, ty, tz))) = (pos(a), pos(b)) else {
-        return false;
-    };
-    world.geo.can_see_target(x, y, z, tx, ty, tz)
-}
-
 /// `FakePlayerChatManager.manageChat` — answer `message` from `fpc_name`
 /// after 5–15 s.
 pub(crate) fn manage_chat(world: &mut World, player_oid: i32, fpc_name: &str, message: &str) {
@@ -244,7 +235,7 @@ pub(crate) fn on_chat_task(world: &mut World, player_oid: i32, fpc_name: &str, m
                 _ => false,
             };
             if near {
-                let seen = can_see(world, npc_oid, player_oid)
+                let seen = crate::geo::distance::can_see(world, npc_oid, player_oid)
                     && !crate::game_loop::space::visibility::is_hidden(world, player_oid);
                 if seen {
                     pick("i am not blind", "of course i can", "yes")

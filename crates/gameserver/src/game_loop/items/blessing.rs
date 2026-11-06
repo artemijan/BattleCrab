@@ -88,21 +88,13 @@ pub(crate) fn open(world: &mut World, client_id: u32, player: i32, scroll_item_i
 
 /// `isProcessingTransaction() || isInStoreMode()`.
 fn trading_or_in_store(world: &World, player: i32) -> bool {
-    in_store_mode(world, player)
+    crate::game_loop::helpers::is_in_store_mode(world, player)
         || world
             .objects
             .has_component::<crate::model::components::social::PendingRequest>(&player)
         || world
             .objects
             .has_component::<crate::model::components::commerce::Trade>(&player)
-}
-
-/// `isInStoreMode()`.
-fn in_store_mode(world: &World, player: i32) -> bool {
-    world
-        .objects
-        .get_component::<crate::model::Player>(&player)
-        .is_some_and(|p| p.store_type != 0)
 }
 
 /// The item's blessed state, `None` when the bag does not hold it.
@@ -230,7 +222,7 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
     };
     set_processing(world, player, true);
 
-    if in_store_mode(world, player) {
+    if crate::game_loop::helpers::is_in_store_mode(world, player) {
         send_sm_bare_to_client(
             world,
             client_id,

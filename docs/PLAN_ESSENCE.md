@@ -4248,8 +4248,54 @@ re-runs the census line it closes):
          sell buffs.
        - A GM's shift-click on a player selects them and runs
          `//character_info`.
-     - 2b-2. Next: `NpcClick`/`NpcShiftClick` checked against the port's
-       NPC path, then `PetClick`/`SummonClick` and their shift-clicks.
+     - 2b-2. Done (E13.2b-2, 2026-11-06): `NpcClick`, `NpcShiftClick`, the
+       NPC classes' own `onAction`, `PetClick`, `SummonClick` and
+       `SummonShiftClick`, all behind one dispatcher (`npc_on_action`). An
+       interact walk that arrives re-runs the same dispatcher, as
+       `Player.doInteract` does.
+       - The `Action` head now refuses a `targetable="false"` template (GMs
+         pass). The taunt check moved into `canTarget`, so a GM's
+         shift-click on an NPC ignores it, as in Java.
+       - `NpcClick`: control-blocked and taunt refusals; the last folk NPC
+         on every click; no attack on a corpse. The talk stops a moving
+         player in reach and a player talking to a moving NPC; it stamps
+         `updateNotMoveUntil` and follows a fake player in sight.
+       - Own `onAction` overrides:
+         - `Guard`: attacks when on the aggro list; last folk NPC only on
+           a talk.
+         - `Defender` and `FortCommander`: never talked to; attack needs a
+           height gap under 600.
+         - Towers: height gap under 100 and line of sight.
+         - `TamedBeast`, `SiegeFlag`: no `ActionFailed` on a select.
+         - `FriendlyNpc`: talks, never attacks.
+         - Terrain objects and effect points: a bare `ActionFailed`.
+         - `ArtefactClick`.
+       - `PetClick`/`SummonClick` send the new `PetStatusShow`. A summon is
+         now as auto-attackable as its owner (`Summon.isAutoAttackable`).
+         A GM's shift-click on a summon runs `//summon_info`.
+       - `NpcTalkBlockingTime` is live: `MoveToLocation` and the in-vehicle
+         move refuse a non-GM with "You cannot move while speaking to an
+         NPC" until the stamp passes.
+       - `canInteract` has Java's full list: casting, dead or faking death,
+         seated, store mode, strict 3D range, same instance. Shop packets
+         and `RequestPrivateStoreSell` use the radius alone, as Java does.
+       - Fixed: the summon type was inverted. Java sends pet 2 and servitor
+         1 in `PetInfo` and the party window.
+       - The click path's attack intent no longer requires auto-attackable;
+         Java's `setIntentionAttack` checks nothing, and each handler
+         decides.
+       - Not ported: decoys and traps never spawn in the port, so
+         `DecoyClick`/`TrapClick` have no target.
+       - Follow-ups found:
+         - The bypass router uses `canInteract` where Java's `npc_` bypass
+           wants `isInsideRadius2D` (batch 2c).
+         - `RequestPackageSend` has a freight-NPC range check that Java
+           lacks.
+         - `MoveToLocation` lacks the overload refusal.
+         - `PetDelete`, `PetStatusUpdate` and `ExPartyPetWindow*` are never
+           sent (batch 10).
+     - 2b-3. Next: `DoorClick`/`DoorShiftClick`, `ItemClick`/
+       `ItemShiftClick`, `StaticObjectClick`/`StaticObjectShiftClick`.
    - 2c. Bypasses and chat: `PetExtractWindow`, `UpgradeEquipment`,
      `ReleaseAttribute`, `VoiceCommand`, `ChatUniversal`, `ChatPetition`'s
      jail and not-in-consultation lines, `ExperienceGain` (`.expoff`/`.expon`,

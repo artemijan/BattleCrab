@@ -184,7 +184,7 @@ fn aggro_check(ctx: &mut QuestCtx, residence: i32) {
             crate::game_loop::helpers::is_playable(world, oid)
                 && distance(world, guard, oid, true).is_some_and(|d| d <= f64::from(range))
                 && usable(world, oid)
-                && can_see(world, guard, oid)
+                && crate::geo::distance::can_see(world, guard, oid)
                 && !defends_field(world, oid, field)
         });
         if let Some(nearby) = found {
@@ -211,14 +211,6 @@ fn distance(world: &crate::world::World, a: i32, b: i32, three_d: bool) -> Optio
     let (dx, dy) = (f64::from(x - tx), f64::from(y - ty));
     let dz = if three_d { f64::from(z - tz) } else { 0.0 };
     Some((dx * dx + dy * dy + dz * dz).sqrt())
-}
-
-fn can_see(world: &crate::world::World, a: i32, b: i32) -> bool {
-    let pos = |oid| crate::game_loop::space::position::pos_of(world, oid);
-    let (Some((x, y, z)), Some((tx, ty, tz))) = (pos(a), pos(b)) else {
-        return false;
-    };
-    world.geo.can_see_target(x, y, z, tx, ty, tz)
 }
 
 /// `player.getSiegeState() == 2 && player.isRegisteredOnThisSiegeField(field)`

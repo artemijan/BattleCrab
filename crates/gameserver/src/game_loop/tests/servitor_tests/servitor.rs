@@ -573,7 +573,7 @@ fn the_party_window_carries_a_members_summon() {
         1,
         "the servitor shows up in the party window"
     );
-    assert_eq!(after.summons[0].summon_type, 2, "2 = servitor");
+    assert_eq!(after.summons[0].summon_type, 1, "1 = servitor");
     assert!(
         after.summons[0].max_hp > 0,
         "and carries real vitals for the HP bar"

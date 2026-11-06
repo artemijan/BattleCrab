@@ -352,13 +352,6 @@ pub(crate) fn handle_init_talent(world: &mut World, client_id: u32, body: &[u8])
     reply(world, true);
 }
 
-fn in_store_mode(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<crate::model::Player>(&oid)
-        .is_some_and(|p| p.store_type != 0)
-}
-
 /// `ElementalSpirit.addExperience`: nothing once the last level is full;
 /// otherwise the gain, its packet and line, and past the level's cap the
 /// level-up (which fills a capped last level to its cap), its line, the
@@ -563,7 +556,7 @@ pub(crate) fn handle_absorb(world: &mut World, client_id: u32, body: &[u8]) {
         reply(world, false);
         return;
     };
-    let refusal = if in_store_mode(world, oid) {
+    let refusal = if crate::game_loop::helpers::is_in_store_mode(world, oid) {
         Some(sm_ids::CANNOT_EVOLVE_ABSORB_EXTRACT_WHILE_USING_THE_PRIVATE_STORE_WORKSHOP)
     } else if crate::game_loop::combat::has_attack_stance(world, oid) {
         Some(sm_ids::UNABLE_TO_ABSORB_DURING_BATTLE)
@@ -660,7 +653,7 @@ pub(crate) fn handle_extract(world: &mut World, client_id: u32, body: &[u8]) {
         Some(sm_ids::NOT_ENOUGH_ATTRIBUTE_XP_FOR_EXTRACTION)
     } else if !crate::game_loop::stats::weight::validate_capacity(world, oid, 1) {
         Some(sm_ids::UNABLE_TO_EXTRACT_BECAUSE_INVENTORY_IS_FULL)
-    } else if in_store_mode(world, oid) {
+    } else if crate::game_loop::helpers::is_in_store_mode(world, oid) {
         Some(sm_ids::CANNOT_EVOLVE_ABSORB_EXTRACT_WHILE_USING_THE_PRIVATE_STORE_WORKSHOP)
     } else if crate::game_loop::combat::has_attack_stance(world, oid) {
         Some(sm_ids::UNABLE_TO_EVOLVE_DURING_BATTLE)
@@ -760,7 +753,7 @@ pub(crate) fn handle_evolution(world: &mut World, client_id: u32, body: &[u8]) {
         send_sm_bare_to_client(world, client_id, sm_ids::NO_SPIRITS_ARE_AVAILABLE);
         return;
     };
-    let refusal = if in_store_mode(world, oid) {
+    let refusal = if crate::game_loop::helpers::is_in_store_mode(world, oid) {
         Some(sm_ids::CANNOT_EVOLVE_ABSORB_EXTRACT_WHILE_USING_THE_PRIVATE_STORE_WORKSHOP)
     } else if crate::game_loop::combat::has_attack_stance(world, oid) {
         Some(sm_ids::UNABLE_TO_EVOLVE_DURING_BATTLE)

@@ -679,6 +679,16 @@ pub fn set_summon_remain_time(max_time: i32, remaining: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `PetStatusShow` (0xB1): opens the summon's status window on its owner's
+/// client. `summon_type` is `Summon.getSummonType()` (2 pet, 1 servitor).
+pub fn pet_status_show(summon_type: u8, summon_object_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::PET_STATUS_SHOW);
+    w.write_i32(i32::from(summon_type));
+    w.write_i32(summon_object_id);
+    w.into_bytes()
+}
+
 /// `PetItemList` (0xB3) — the contents of the pet's own inventory.
 ///
 /// Just a count and the standard item entries; unlike the player's

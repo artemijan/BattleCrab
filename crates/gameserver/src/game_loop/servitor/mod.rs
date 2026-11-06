@@ -121,6 +121,20 @@ pub(crate) fn servitor_of(world: &World, owner_oid: i32) -> Option<i32> {
         .map(|_| oid)
 }
 
+/// Java `Summon.getSummonType()`: `Pet` answers 2, `Servitor` 1. Every
+/// packet that names a summon's kind (`PetInfo`, `PetStatusShow`, the party
+/// window rows) writes this.
+pub(crate) fn summon_type(world: &World, summon_oid: i32) -> u8 {
+    if world
+        .objects
+        .has_component::<crate::model::components::summons::PetOf>(&summon_oid)
+    {
+        2
+    } else {
+        1
+    }
+}
+
 /// The inverse of [`servitor_of`] — given a servitor, who owns it. The owner
 /// link lives on the servitor as `ServitorOf`, which is also what makes Java's
 /// `canStart` (`effected.isSummon()`) expressible: no component, not a
@@ -371,9 +385,7 @@ fn build_pet_info(
 
     let mut w = PacketWriter::new();
     w.write_u8(server_packets::opcodes::PET_INFO);
-    // `getSummonType()`: 1 = pet, 2 = servitor. The client uses it to decide
-    // whether to offer the pet inventory and food bar.
-    w.write_u8(if pet.is_some() { 1 } else { 2 });
+    w.write_u8(summon_type(world, servitor_oid));
     w.write_i32(servitor_oid);
     w.write_i32(template.display_id + 1_000_000);
     w.write_i32(pos.x);

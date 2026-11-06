@@ -164,10 +164,21 @@ pub(crate) fn is_merchant(world: &World, npc_object_id: i32) -> bool {
 /// the buy / sell / refund packets all open with: the *currently selected*
 /// target, but only if it is a merchant still in interaction range. Reading
 /// the target instead of trusting the packet is what stops a hand-built
-/// `RequestBuyItem` from shopping at an NPC across the map.
+/// `RequestBuyItem` from shopping at an NPC across the map. Java measures
+/// `isInsideRadius3D(target, INTERACTION_DISTANCE)` and the instance here, not
+/// the whole `canInteract`.
 fn targeted_merchant(world: &World, player: i32) -> Option<i32> {
-    target::current(world, player)
-        .filter(|&t| is_merchant(world, t) && target::can_interact(world, player, t))
+    target::current(world, player).filter(|&t| {
+        is_merchant(world, t)
+            && crate::geo::distance::inside_radius_3d(
+                world,
+                player,
+                t,
+                target::INTERACTION_DISTANCE,
+            )
+            && crate::game_loop::helpers::instance_of(world, player)
+                == crate::game_loop::helpers::instance_of(world, t)
+    })
 }
 
 /// `bypasshandlers/Buy.java` → `Merchant.showBuyWindow`: the buy tab +

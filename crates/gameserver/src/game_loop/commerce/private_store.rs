@@ -772,7 +772,12 @@ pub(crate) fn handle_store_sell(world: &mut World, client_id: u32, body: &[u8]) 
         return;
     }
     // Java `isInsideRadius3D(storePlayer, INTERACTION_DISTANCE)`.
-    if !crate::game_loop::combat::target::can_interact(world, seller, owner) {
+    if !crate::geo::distance::inside_radius_3d(
+        world,
+        seller,
+        owner,
+        crate::game_loop::combat::target::INTERACTION_DISTANCE,
+    ) {
         return;
     }
 

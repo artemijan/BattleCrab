@@ -740,6 +740,14 @@ pub struct RaceTicket(pub [i32; 2]);
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LastFolkNpc(pub i32);
 
+/// Java `Player._notMoveUntil`, as an absolute tick: `updateNotMoveUntil`
+/// stamps it at `now + NpcTalkBlockingTime` on an NPC talk or a click on your
+/// own summon. `MoveToLocation` and `RequestMoveToLocationInVehicle` refuse a
+/// non-GM's walk until it passes, but only while the config is above zero.
+/// Player-only.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NotMoveUntil(pub u64);
+
 /// Java `Player._questNpcObject`: the NPC of the last quest talk
 /// (`Quest.notifyTalk`) or the last click on an NPC that starts a quest.
 /// `processScriptEvent` falls back to it when the last folk NPC is out of

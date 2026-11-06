@@ -542,7 +542,7 @@ fn siege_guard_attackable_by_attacker_not_defender() {
 
     // Clicking the already-targeted guard attacks it (not a menu).
     set_target(&mut world, 1, 3001, Some(guard));
-    interact_with_npc(&mut world, 1, 3001, guard);
+    npc_on_action(&mut world, 1, 3001, guard, true);
     assert!(
         matches!(
             world.objects.get_component::<Intent>(&3001),

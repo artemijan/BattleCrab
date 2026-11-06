@@ -39,6 +39,9 @@ pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &
     let Some(cur) = maybe_position(world, object_id) else {
         return;
     };
+    if talk_blocks_move(world, client_id, object_id) {
+        return;
+    }
 
     if pkt.target_x == pkt.origin_x && pkt.target_y == pkt.origin_y && pkt.target_z == pkt.origin_z
     {
@@ -87,6 +90,39 @@ pub(crate) fn handle_move_to_location(world: &mut World, client_id: u32, body: &
         cur,
         (pkt.target_x, pkt.target_y, target_z),
     );
+}
+
+/// `MoveToLocation`'s `PLAYER_MOVEMENT_BLOCK_TIME` gate: with
+/// `NpcTalkBlockingTime` above zero, a non-GM still inside the
+/// [`NotMoveUntil`](components::player::NotMoveUntil) window an NPC talk
+/// stamped is told to wait. Sends the refusal and answers `true`.
+pub(crate) fn talk_blocks_move(world: &World, client_id: u32, object_id: i32) -> bool {
+    let blocked = world.cfg.character.player_movement_block_time_ms > 0
+        && !helpers::is_gm(world, object_id)
+        && world
+            .objects
+            .get_component::<components::player::NotMoveUntil>(&object_id)
+            .is_some_and(|u| u.0 > world.tick);
+    if blocked {
+        helpers::send_sm_and_action_failed(
+            world,
+            client_id,
+            server_packets::sm_ids::YOU_CANNOT_MOVE_WHILE_SPEAKING_TO_AN_NPC_ONE_MOMENT_PLEASE,
+            &[],
+        );
+    }
+    blocked
+}
+
+/// Java `Player.updateNotMoveUntil`: no move before `now +
+/// NpcTalkBlockingTime`. Stamped whatever the config says, as in Java; only
+/// [`talk_blocks_move`] looks at the config.
+pub(crate) fn update_not_move_until(world: &mut World, object_id: i32) {
+    let until = world.tick
+        + crate::scheduler::ms_to_ticks(world.cfg.character.player_movement_block_time_ms);
+    world
+        .objects
+        .add_components(&object_id, components::player::NotMoveUntil(until));
 }
 
 /// `PlayerAI.onIntentionMoveTo` for a player's own move request: the

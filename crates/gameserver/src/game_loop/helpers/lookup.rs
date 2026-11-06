@@ -95,6 +95,14 @@ pub(crate) fn is_gm(world: &World, object_id: i32) -> bool {
         .is_some_and(|p| p.is_gm(&world.data))
 }
 
+/// Java `Player.isInStoreMode()`: a private store or workshop is set up.
+pub(crate) fn is_in_store_mode(world: &World, object_id: i32) -> bool {
+    world
+        .objects
+        .get_component::<Player>(&object_id)
+        .is_some_and(|p| p.store_type != 0)
+}
+
 /// Read-modify-write one object's [`AdminFlags`](model::components::player::AdminFlags),
 /// creating the component from its all-false default when absent.
 ///

@@ -84,7 +84,7 @@ pub(crate) fn on_death(world: &mut World, pet_oid: i32) {
 
 /// Java's `onSummonTalk` — the owner interacting with their own Sin Eater
 /// has a 10 % chance of one of four more lines, 25 % each (strings
-/// 42239–42242). Reached from `interact_with_npc`'s own-summon branch, the
+/// 42239–42242). Reached from `PetClick`/`SummonClick`'s owner branch, the
 /// port's `ON_PLAYER_SUMMON_TALK`.
 pub(crate) fn on_summon_talk(world: &mut World, pet_oid: i32) {
     if !is_sin_eater(world, pet_oid) {

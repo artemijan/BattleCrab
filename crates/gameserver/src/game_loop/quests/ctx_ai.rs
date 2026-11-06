@@ -288,11 +288,7 @@ impl QuestCtx<'_> {
 
     /// `GeoEngine.canSeeTarget(a, b)` between two objects' positions.
     pub fn can_see(&self, a: i32, b: i32) -> bool {
-        let pos = |oid| crate::game_loop::space::position::pos_of(self.world, oid);
-        let (Some((x, y, z)), Some((tx, ty, tz))) = (pos(a), pos(b)) else {
-            return false;
-        };
-        self.world.geo.can_see_target(x, y, z, tx, ty, tz)
+        crate::geo::distance::can_see(self.world, a, b)
     }
 
     /// `World.forEachVisibleObject(oid, Creature.class, …)`: the living

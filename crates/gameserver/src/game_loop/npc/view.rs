@@ -56,7 +56,7 @@ pub(crate) fn send_npc_view(world: &World, client_id: u32, npc_object_id: i32) {
     };
 
     // Java `NpcHtmlMessage.setFile`: a missing file still sends the packet
-    // (empty content, logged) — mirror `interact_with_npc`'s stub fallback so
+    // (empty content, logged) — mirror `show_chat_window`'s stub fallback so
     // the window always opens even when the datapack html is absent.
     let mut html = crate::data::htm_cache::read_htm_for_client(
         world,

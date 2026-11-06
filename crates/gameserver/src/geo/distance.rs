@@ -43,6 +43,16 @@ pub fn within_3d(world: &World, a: i32, b: i32, range: f64) -> bool {
     distance_3d(world, a, b).is_some_and(|d| d <= range)
 }
 
+/// `GeoEngine.canSeeTarget(a, b)` between two objects' positions; `false`
+/// once either has left the world.
+pub fn can_see(world: &World, a: i32, b: i32) -> bool {
+    let (Some((x, y, z)), Some((tx, ty, tz))) = (position_of(world, a), position_of(world, b))
+    else {
+        return false;
+    };
+    world.geo.can_see_target(x, y, z, tx, ty, tz)
+}
+
 /// Java `isInsideRadius3D(other, radius)`: strictly closer than `radius`.
 pub fn inside_radius_3d(world: &World, a: i32, b: i32, radius: f64) -> bool {
     distance_3d(world, a, b).is_some_and(|d| d < radius)

@@ -112,8 +112,11 @@ fn own_summon_interact_fires_summon_talk() {
     drain(&mut rx);
 
     // 10 % roll hits (0 < 10), then the 25 % band picks string 42240.
+    // `SummonClick`: the owner clicking their selected servitor.
+    set_target(&mut world, 1, 3001, Some(pet_oid));
+    drain(&mut rx);
     world.force_rolls([5, 30]);
-    interact_with_npc(&mut world, 1, 3001, pet_oid);
+    npc_on_action(&mut world, 1, 3001, pet_oid, true);
     let pkts = drain(&mut rx);
     let said = pkts.iter().any(|p| {
         is_for(p, server_packets::opcodes::NPC_SAY, pet_oid)
@@ -123,7 +126,7 @@ fn own_summon_interact_fires_summon_talk() {
 
     // The 90 % miss stays quiet.
     world.force_roll(50);
-    interact_with_npc(&mut world, 1, 3001, pet_oid);
+    npc_on_action(&mut world, 1, 3001, pet_oid, true);
     assert!(
         !drain(&mut rx)
             .iter()

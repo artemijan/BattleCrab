@@ -1100,6 +1100,8 @@ pub mod sm_ids {
         i16 = 2485;
     /// `Action`'s refusal for a player in observer mode.
     pub const YOU_CANNOT_USE_THIS_FUNCTION_IN_THE_SPECTATOR_MODE: i16 = 781;
+    /// `MoveToLocation` inside `NpcTalkBlockingTime` after an NPC talk.
+    pub const YOU_CANNOT_MOVE_WHILE_SPEAKING_TO_AN_NPC_ONE_MOMENT_PLEASE: i16 = 3226;
     // Bot reporting (`BotReportTable.reportBot`). Names shortened from the
     // client's; the full ones are in `commons::system_messages`.
     pub const CANNOT_REPORT_IN_PEACE_ZONE_OR_BATTLEGROUND: i16 = 2377;
