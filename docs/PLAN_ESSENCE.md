@@ -3938,6 +3938,64 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
      - Coverage-audit list: `RequestCrystallizeEstimate` (no handler yet),
        the commission list and the hero-item sweep read `getAvailableItems`.
 
+### E13 — Coverage audit (100% of the Java)
+E12 closed every script folder: each Java class under `scripts/quests`,
+`ai`, `events`, `instances`, `village_master` and `custom` has a Rust
+counterpart, apart from `package-info`, `ListenerTest` and `LimitBarrier`
+(both `@Disabled`). The census below (2026-11-06) compares the rest of the
+Java with the port, by opcode where there is one and by class or data name
+otherwise. A name match is only a hint, so each batch first confirms its gap
+list against the code.
+
+- **Client requests.** Java registers 155 main and 460 ex requests; the
+  dispatch handles all but 9 main and 147 ex. Twelve of them have an
+  empty-ish `runImpl`. The main ones: the three pledge-war replies,
+  `ProtocolVersion` (lobby), `MoveWithDelta`, `RequestPledgeExtendedInfo`,
+  `RequestChangePetName`, `RequestNetPing`, `GameGuardReply`.
+- **Skill handlers.** 35 effects named in the Essence skill/item data have
+  no port (`RealDamage` 32 uses, `GiveExpAndSp` 26, `ReduceDamage` 19,
+  `BlockSkill` 19, `VitalityPointUp` 16, `WorldChatPoints` 15, `GiveXp` 15,
+  `DisableSkill` 9, `ResetInstanceEntry` 6, …). 55 more exist in Java that no
+  data names. Skill conditions: `TargetNotAffectedBySkill` and `OpSweeper`.
+- **Other handlers, to confirm (likely ported under other names):** 17
+  action/click handlers, 10 daily-mission handlers, 11 item handlers, 6 NPC
+  bypasses (`FindPvP`, `UpgradeEquipment`, `ReleaseAttribute`,
+  `PetExtractWindow`, `Rebirth`, `VoiceCommand`), 6 voiced and 11 admin
+  commands, the `Universal` and `Petition` chat channels, 3 conditions.
+- **Managers and data:** `RebirthManager`, `TreasureManager`,
+  `MonsterRaceManager`, `ItemCommissionManager`, `MentorManager`,
+  `AirShipManager`, `ZoneBuildManager`; `CombinationItemsData`,
+  `RaidDropAnnounceData`, `BeautyShopData`, `PrimeShopData`,
+  `AppearanceItemData`, `PetSkillData`, `FenceData`,
+  `EquipmentUpgrade(Normal)Data`, `ShuttleData`, `SecondaryAuthData`,
+  `EnchantItemOptionsData`, `ElementalAttributeData`, `AgathionData`,
+  `DynamicExpRateData`, `CharacterStylesData`, the two localisation tables.
+- **Not yet counted:** server packets, config keys, and the 210 red tests
+  of the suite baseline (untriaged).
+
+The batches, in order (each confirms its list, ports as written, and
+re-runs the census line it closes):
+1. Skill effects and conditions named in the data.
+2. The handler lists above: actions, daily missions, items, bypasses,
+   voiced/admin commands, chat channels, conditions.
+3. The main-opcode requests and the root `clientpackets` stragglers (pledge
+   war replies, nickname colour/emote, contacts, post fee, fortress info,
+   pledge create/ask-join, seed phase, hero words, …).
+4. Item systems: attribute enchant/removal/change, compound
+   (`RequestNewEnchant*`, `CombinationItemsData`), variation UI, blessing,
+   equipment upgrade (both), multi-enchant, auto-peel, the prob lists.
+5. Commission (`ItemCommissionManager`), divide adena, dual inventory, SP
+   extract, penalty-item drop, PK penalty list.
+6. Social: mentoring (`MentorManager`), friends extended/memo, block
+   detail, surveillance, second password, PvP match record.
+7. Castle-war mercenaries, Olympiad match-making UI, raid boss info,
+   fortress info.
+8. Prime shop, beauty shop/appearance, character styles, PC cafe coupon,
+   shuttles and airships.
+9. The remaining managers and data tables (Rebirth, Treasure, Monster Race,
+   Fence, Agathion, dynamic exp, raid drop announce, localisation).
+10. Server-packet and config-key census, then triage of the red tests.
+
 ### Cross-cutting
 - **Salvation merges (D3).** After each merge, re-check that removed systems
   stay removed. Re-run `config_boot_warnings` and `schema_parity`.
