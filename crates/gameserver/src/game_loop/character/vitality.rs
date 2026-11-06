@@ -213,7 +213,7 @@ pub(crate) fn set_vitality_points(
 /// `VitalityPointUp` close with: every inventory item whose template has a
 /// skill with a `VITALITY_POINT_UP` effect, in inventory order. Nothing when
 /// there are none.
-pub(crate) fn send_vitality_items_update(world: &World, object_id: i32) {
+pub(crate) fn send_vitality_items_update(world: &mut World, object_id: i32) {
     let Some(inv) = world
         .objects
         .get_component::<crate::model::inventory::Inventory>(&object_id)

@@ -518,4 +518,122 @@ fn the_dist_item_skill_rows_load_by_type() {
     assert_eq!(counts.get("OnUnequip"), Some(&149));
     assert_eq!(counts.get("OnCriticalSkill"), Some(&6));
     assert_eq!(normal_on_equipables, 2883);
+    let dolls = items
+        .all()
+        .filter(|t| {
+            t.etc_item_type == crate::data::item_data::kinds::EtcItemType::EnchtAttrRune
+                && !t.item_skills.is_empty()
+        })
+        .count();
+    assert_eq!(dolls, 247, "the boss dolls, one passive row each");
+}
+
+const DOLL_SKILL: i32 = 90020;
+const DOLL_LV2: i32 = 91020;
+const DOLL_LV3: i32 = 91021;
+
+/// Two boss dolls of one kind: rune items whose untyped row is a passive
+/// with a stat effect, at levels 2 and 3.
+fn doll_world() -> World {
+    use crate::data::item_data::kinds::EtcItemType;
+    let mut world = world();
+    for level in [2, 3] {
+        world.data.skill_data.insert_for_test(Skill {
+            level,
+            effects: vec![SkillEffect::StatModifier(StatModifierEffect {
+                stat: Stat::PhysicalDefence,
+                amount: 10.0 * level as f64,
+                ..Default::default()
+            })],
+            ..skill(DOLL_SKILL, OperateType::Passive)
+        });
+    }
+    for (item_id, level) in [(DOLL_LV2, 2), (DOLL_LV3, 3)] {
+        world.data.item_data.insert_for_test(ItemTemplate {
+            item_skills: vec![(DOLL_SKILL, level)],
+            etc_item_type: EtcItemType::EnchtAttrRune,
+            ..gear(item_id, ItemKind::Etc, 0)
+        });
+    }
+    world
+}
+
+fn doll_level(world: &World) -> Option<i32> {
+    world
+        .objects
+        .get_component::<OptionSkills>(&P)
+        .and_then(|o| o.0.get(&DOLL_SKILL).copied())
+}
+
+/// The `InventoryUpdate` a bag change ends with.
+fn report_bag(world: &mut World) {
+    inventory::send_inventory_update(world, P, Vec::new());
+}
+
+fn drop_doll(world: &mut World, doll: i32) {
+    items::destroy_item_by_object_id(world, P, doll, 1);
+    report_bag(world);
+}
+
+/// A doll gives its passive from the bag, the higher level of two wins, and
+/// taking the higher one away falls back to the lower.
+#[test]
+fn a_boss_doll_gives_its_passive_from_the_bag() {
+    let mut world = doll_world();
+    let _rx = ingame_player(&mut world, CID, P, 0, 0, 0);
+    let lv2 = give(&mut world, DOLL_LV2);
+    report_bag(&mut world);
+    assert_eq!(doll_level(&world), Some(2));
+    assert!(buffed(&world, P, DOLL_SKILL), "its stats apply");
+
+    let lv3 = give(&mut world, DOLL_LV3);
+    report_bag(&mut world);
+    assert_eq!(doll_level(&world), Some(3));
+
+    drop_doll(&mut world, lv3);
+    assert_eq!(doll_level(&world), Some(2), "the Lv. 2 doll gives it back");
+    drop_doll(&mut world, lv2);
+    assert_eq!(doll_level(&world), None);
+}
+
+/// Taking away the lower doll leaves the higher one's level alone: the
+/// known level is above the leaving doll's.
+#[test]
+fn dropping_the_lower_doll_keeps_the_higher() {
+    let mut world = doll_world();
+    let _rx = ingame_player(&mut world, CID, P, 0, 0, 0);
+    let lv3 = give(&mut world, DOLL_LV3);
+    report_bag(&mut world);
+    let lv2 = give(&mut world, DOLL_LV2);
+    report_bag(&mut world);
+    assert_eq!(doll_level(&world), Some(3), "a lower doll changes nothing");
+
+    drop_doll(&mut world, lv2);
+    assert_eq!(doll_level(&world), Some(3));
+    let _ = lv3;
+}
+
+/// A bag change no `InventoryUpdate` reported settles on the sweep.
+#[test]
+fn the_sweep_settles_an_unreported_doll() {
+    let mut world = doll_world();
+    let _rx = ingame_player(&mut world, CID, P, 0, 0, 0);
+    give_item(&mut world, P, 0x4800_0100, DOLL_LV2, 1);
+    item_skills::sweep_runes(&mut world);
+    assert_eq!(doll_level(&world), Some(2));
+}
+
+/// A class change keeps a worn item's passives and loses its actives until
+/// the item is worn again.
+#[test]
+fn a_class_change_keeps_only_the_worn_passives() {
+    let mut world = world();
+    let _rx = ingame_player(&mut world, CID, P, 0, 0, 0);
+    let chest = give(&mut world, CHEST);
+    toggle(&mut world, chest);
+    assert!(granted(&world, PASSIVE) && granted(&world, ACTIVE));
+
+    item_skills::on_class_change(&mut world, P);
+    assert!(granted(&world, PASSIVE));
+    assert!(!granted(&world, ACTIVE));
 }

@@ -4175,13 +4175,21 @@ re-runs the census line it closes):
          passive drops its shortcuts.
        - Left: `ON_BLESSING` (2a-5); `ON_MAGIC_SKILL` and
          `isRemovedOnUnequipWeapon`, which have no data.
-     - 2a-4. Next: the rune inventory passives. `Item.setOwnerId` and
-       `setItemLocation` run `removeSkillsFromOwner`/`giveSkillsToOwner`,
-       so an `ENCHT_ATTR_RUNE` item with untyped rows grants its passives from
-       the bag. Then `setActiveClass`'s remove-all plus `applyItemSkills`:
-       today the port's subclass swap leaves `OptionSkills` untouched,
-       while Java keeps only the worn items' passives.
-     - 2a-5. `BlessingScrolls`: the item's blessed state (item variable
+     - 2a-4. Done (E13.2a-4, 2026-11-06): boss dolls and the class change.
+       - `EtcItemType::EnchtAttrRune`: the 247 dolls give their passives from
+         the bag (`giveSkillsToOwner`/`removeSkillsFromOwner` plus
+         `applyItemSkills`).
+       - Java fires these from `Item.setOwnerId`/`setItemLocation`. The port
+         keeps `HeldRunes` and reconciles it in `send_inventory_update`
+         (which now takes `&mut World`), on the regen-period sweep and at
+         enter-world.
+       - `setActiveClass` removes every item skill and gives back only the
+         worn items' and dolls' passives.
+       - Still open from Java's class-change remove-all: the augment,
+         relic, VIP and Aden lab grants in `OptionSkills`. Each has its own
+         restore in Java (or none, for augments), so they go with the
+         subclass batch.
+     - 2a-5. Next: `BlessingScrolls`: the item's blessed state (item variable
        `blessed`, the item-list `BLESSED` mask, blessed combat power), the
        `ON_BLESSING` listener branches, the four `RequestBlessOption*`
        packets with their answers, and `BlessingChance`.

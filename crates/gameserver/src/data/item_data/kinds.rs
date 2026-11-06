@@ -470,6 +470,10 @@ pub enum EtcItemType {
     GiantEnchtAttrIncPropEnchtAm,
     BlessedGiantEnchtAttrIncPropEnchtWp,
     BlessedGiantEnchtAttrIncPropEnchtAm,
+    /// `ENCHT_ATTR_RUNE` — the boss dolls: `Item.hasPassiveSkills` gives
+    /// their untyped rows' passives from the bag
+    /// ([`crate::game_loop::items::item_skills`]).
+    EnchtAttrRune,
 }
 
 impl EtcItemType {
@@ -515,6 +519,7 @@ impl EtcItemType {
             Some("BLESSED_GIANT_ENCHT_ATTR_INC_PROP_ENCHT_AM") => {
                 EtcItemType::BlessedGiantEnchtAttrIncPropEnchtAm
             }
+            Some("ENCHT_ATTR_RUNE") => EtcItemType::EnchtAttrRune,
             _ => EtcItemType::Other,
         }
     }
@@ -522,7 +527,9 @@ impl EtcItemType {
     /// Any of the enchant-scroll kinds (Java `AbstractEnchantItem.isEnchantScroll`,
     /// narrowed to the scroll — not the support — types).
     pub fn is_enchant_scroll(self) -> bool {
-        self != EtcItemType::Other && !self.is_enchant_support()
+        self != EtcItemType::Other
+            && self != EtcItemType::EnchtAttrRune
+            && !self.is_enchant_support()
     }
 
     /// An `EnchantSupportItem` type (the `INC_PROP` family).

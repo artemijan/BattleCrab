@@ -40,6 +40,17 @@
 //!   new level reaches, with no level or condition check, and resends the
 //!   skill list once per row. A weapon gets its new rows only when re-worn.
 //!
+//! - A boss doll (`ENCHT_ATTR_RUNE`) gives its untyped passives from the
+//!   bag. When one leaves, each of its passives the player knows at the
+//!   doll's level or lower is removed, and `applyItemSkills` gives back what
+//!   the rest still grant, so the higher of two dolls wins either way. Its
+//!   active rows are never given. The port notices the bag change when the
+//!   bag is next reported (an `InventoryUpdate`) or on the regen-period
+//!   sweep, not inside the add or remove itself.
+//! - A class change removes every item skill and gives back only the worn
+//!   items' and dolls' passives; a worn item's actives return when it is
+//!   worn again.
+//!
 //! Unported halves, with the reason:
 //! - `ON_BLESSING` rows need the item's blessed state, which lands with the
 //!   blessing scrolls.
@@ -48,7 +59,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::data::item_data::kinds::{ItemKind, ItemSkillType};
+use crate::data::item_data::kinds::{EtcItemType, ItemKind, ItemSkillType};
 use crate::game_loop::admin::refresh_skill_list;
 use crate::model::components::skills::{OptionSkills, SkillBook};
 use crate::model::inventory::{Inventory, ItemInstance, PaperdollSlot};
@@ -223,11 +234,12 @@ fn add_skill(world: &mut World, oid: i32, skill_id: i32, level: i32) {
     crate::game_loop::skills::add_unstored_skill(world, oid, skill_id, level);
 }
 
-/// `removeSkill(skill, store)` on a player: the skill leaves the map whatever
-/// granted it, a cast of it is aborted and its effects stop; the stored form
+/// `removeSkill(skill, store, cancelEffect)` on a player: the skill leaves the
+/// map whatever granted it and a cast of it is aborted; its effects stop when
+/// `cancel_effect` is set or it is a toggle or a passive. The stored form
 /// (`store`, a passive here) also drops its shortcuts unless the player is
 /// transformed or holds a cursed weapon.
-fn remove_skill(world: &mut World, oid: i32, skill_id: i32, store: bool) {
+fn remove_skill(world: &mut World, oid: i32, skill_id: i32, store: bool, cancel_effect: bool) {
     let mut level = world
         .objects
         .get_component_mut::<OptionSkills>(&oid)
@@ -249,12 +261,19 @@ fn remove_skill(world: &mut World, oid: i32, skill_id: i32, store: bool) {
     {
         crate::game_loop::skills::cast::abort_cast(world, oid);
     }
-    crate::game_loop::skills::effects::handle_buff_expire(world, oid, skill_id);
-    for effect in crate::game_loop::skills::replace::effects_of(world, skill_id, level) {
-        crate::game_loop::skills::replace::exit(world, oid, &effect);
-    }
-    if let Some(carrier) = crate::game_loop::skills::skill_by_id(world, skill_id, level) {
-        crate::game_loop::skills::effects::stop_stat_trigger(world, oid, &carrier);
+    let stops =
+        cancel_effect
+            || world.data.skill_data.get(skill_id, level).is_some_and(|s| {
+                matches!(s.operate_type, OperateType::Toggle | OperateType::Passive)
+            });
+    if stops {
+        crate::game_loop::skills::effects::handle_buff_expire(world, oid, skill_id);
+        for effect in crate::game_loop::skills::replace::effects_of(world, skill_id, level) {
+            crate::game_loop::skills::replace::exit(world, oid, &effect);
+        }
+        if let Some(carrier) = crate::game_loop::skills::skill_by_id(world, skill_id, level) {
+            crate::game_loop::skills::effects::stop_stat_trigger(world, oid, &carrier);
+        }
     }
     if store
         && !world
@@ -299,7 +318,7 @@ fn give_skills_to_owner(world: &mut World, oid: i32, item_id: i32, enchant: i32)
         }
         if crate::game_loop::skills::abnormal::has_buff(world, oid, skill_id) {
             if skill_level(world, oid, skill_id) < level {
-                remove_skill(world, oid, skill_id, false);
+                remove_skill(world, oid, skill_id, false, true);
                 add_skill(world, oid, skill_id, level);
             }
         } else {
@@ -313,7 +332,7 @@ fn give_skills_to_owner(world: &mut World, oid: i32, item_id: i32, enchant: i32)
             .get(skill_id, level)
             .is_some_and(is_passive);
         if passive && enchant >= value {
-            remove_skill(world, oid, skill_id, false);
+            remove_skill(world, oid, skill_id, false, true);
             add_skill(world, oid, skill_id, level);
         }
     }
@@ -530,7 +549,7 @@ pub(crate) fn on_unequip(world: &mut World, oid: i32, item: &ItemInstance) {
     }
     if update {
         for (&skill_id, &passive) in &removed {
-            remove_skill(world, oid, skill_id, passive);
+            remove_skill(world, oid, skill_id, passive, true);
         }
         for (&skill_id, &level) in &added {
             add_skill(world, oid, skill_id, level);
@@ -590,6 +609,173 @@ pub(crate) fn apply_equipped(world: &mut World, oid: i32) {
             give_skills_to_owner(world, oid, item_id, enchant);
         }
     }
+    reconcile_runes(world, oid);
+}
+
+/// The runes ([`EtcItemType::EnchtAttrRune`] items with untyped rows, the
+/// boss dolls) whose passives a player has been given from the bag, by
+/// object id. Java hangs the grant off `Item.setOwnerId`/`setItemLocation`;
+/// the port compares the bag against this record wherever the bag is
+/// reported (`InventoryUpdate`, the regen-period sweep, enter-world) and
+/// runs Java's handlers for the instances that came or went.
+#[derive(bevy_ecs::component::Component, Debug, Clone, Default)]
+pub(crate) struct HeldRunes(pub(crate) BTreeMap<i32, i32>);
+
+/// `Item.hasPassiveSkills()`'s template half: a rune with untyped rows.
+fn is_passive_rune(world: &World, item_id: i32) -> bool {
+    world
+        .data
+        .item_data
+        .get(item_id)
+        .is_some_and(|t| t.etc_item_type == EtcItemType::EnchtAttrRune && !t.item_skills.is_empty())
+}
+
+/// The bag's runes, by object id (a rune is never worn).
+fn bag_runes(world: &World, oid: i32) -> BTreeMap<i32, i32> {
+    world
+        .objects
+        .get_component::<Inventory>(&oid)
+        .map(|inv| {
+            inv.items()
+                .iter()
+                .filter(|it| inv.paperdoll_slot_of(it.object_id).is_none())
+                .filter(|it| is_passive_rune(world, it.item_id))
+                .map(|it| (it.object_id, it.item_id))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Give and take the bag runes' passives for the instances that arrived or
+/// left since the last look. A player only.
+pub(crate) fn reconcile_runes(world: &mut World, oid: i32) {
+    if !world.objects.has_component::<crate::model::Player>(&oid) {
+        return;
+    }
+    let now = bag_runes(world, oid);
+    let before = world
+        .objects
+        .get_component::<HeldRunes>(&oid)
+        .map(|h| h.0.clone())
+        .unwrap_or_default();
+    if now == before {
+        return;
+    }
+    if world.objects.has_component::<HeldRunes>(&oid) {
+        if let Some(h) = world.objects.get_component_mut::<HeldRunes>(&oid) {
+            h.0 = now.clone();
+        }
+    } else {
+        world.objects.add_components(&oid, HeldRunes(now.clone()));
+    }
+    for (object_id, &item_id) in &before {
+        if !now.contains_key(object_id) {
+            remove_skills_from_owner(world, oid, item_id);
+        }
+    }
+    let mut gave = false;
+    for (object_id, &item_id) in &now {
+        if !before.contains_key(object_id) {
+            give_skills_to_owner(world, oid, item_id, 0);
+            gave = true;
+        }
+    }
+    if gave {
+        refresh_skill_list(world, oid);
+    }
+    crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, oid);
+}
+
+/// [`reconcile_runes`] for every player in the world, on the regen period:
+/// a bag change no `InventoryUpdate` reported still settles here.
+pub(crate) fn sweep_runes(world: &mut World) {
+    let players: Vec<i32> = world.in_game_player_oids().collect();
+    for oid in players {
+        reconcile_runes(world, oid);
+    }
+}
+
+/// `Item.removeSkillsFromOwner` for a rune that left the bag: each untyped
+/// passive the wearer knows at the rune's level or lower, or whose passive
+/// conditions fail, is removed (an active one always is, its effects left
+/// running); then `applyItemSkills` gives back what the rest still grant.
+fn remove_skills_from_owner(world: &mut World, oid: i32, item_id: i32) {
+    for (skill_id, level) in normal_rows(world, item_id) {
+        let Some(skill) = world.data.skill_data.get(skill_id, level).cloned() else {
+            continue;
+        };
+        if is_passive(&skill) {
+            let known = skill_level(world, oid, skill_id);
+            if (known > 0 && known <= level) || !passive_conditions_hold(world, oid, &skill) {
+                remove_skill(world, oid, skill_id, false, true);
+            }
+        } else {
+            remove_skill(world, oid, skill_id, false, false);
+        }
+    }
+    apply_item_skills(world, oid);
+}
+
+/// `PlayerInventory.applyItemSkills`: `giveSkillsToOwner` for every worn
+/// item and every bag rune, then the worn items' soul crystal and agathion
+/// grants again.
+fn apply_item_skills(world: &mut World, oid: i32) {
+    let items: Vec<(i32, i32)> = world
+        .objects
+        .get_component::<Inventory>(&oid)
+        .map(|inv| {
+            inv.items()
+                .iter()
+                .filter(|it| {
+                    inv.paperdoll_slot_of(it.object_id).is_some()
+                        || is_passive_rune(world, it.item_id)
+                })
+                .map(|it| (it.item_id, it.enchant_level))
+                .collect()
+        })
+        .unwrap_or_default();
+    for (item_id, enchant) in items {
+        give_skills_to_owner(world, oid, item_id, enchant);
+    }
+    super::ensoul::apply_equipped(world, oid);
+    super::agathion::apply_equipped(world, oid);
+}
+
+/// `Player.setActiveClass`' skill half for the item skills: every skill is
+/// removed, and `applyItemSkills` gives back only what `giveSkillsToOwner`
+/// grants — the worn items' and bag runes' passives. A worn item's active
+/// skills stay lost until it is worn again.
+pub(crate) fn on_class_change(world: &mut World, oid: i32) {
+    let items: Vec<i32> = world
+        .objects
+        .get_component::<Inventory>(&oid)
+        .map(|inv| {
+            inv.items()
+                .iter()
+                .filter(|it| {
+                    inv.paperdoll_slot_of(it.object_id).is_some()
+                        || is_passive_rune(world, it.item_id)
+                })
+                .map(|it| it.item_id)
+                .collect()
+        })
+        .unwrap_or_default();
+    for item_id in items {
+        let ids: Vec<i32> = normal_rows(world, item_id)
+            .into_iter()
+            .map(|(id, _)| id)
+            .chain(
+                rows(world, item_id, ItemSkillType::OnEnchant)
+                    .into_iter()
+                    .map(|(id, ..)| id),
+            )
+            .collect();
+        for skill_id in ids {
+            remove_skill(world, oid, skill_id, false, true);
+        }
+    }
+    apply_item_skills(world, oid);
+    refresh_skill_list(world, oid);
 }
 
 /// `Weapon.applyConditionalSkills(caster, target, null, ON_CRITICAL_SKILL)`,

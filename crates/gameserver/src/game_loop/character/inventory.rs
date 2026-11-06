@@ -112,10 +112,13 @@ pub(crate) fn item_id_of(world: &World, owner_object_id: i32, item_object_id: i3
 /// Ported paths that only sent the bare `InventoryUpdate` left the adena display
 /// stale (e.g. `//create_coin Adena`). `iu` is the already-built InventoryUpdate.
 pub(crate) fn send_inventory_update(
-    world: &World,
+    world: &mut World,
     player_id: i32,
     changes: Vec<model::inventory::ItemChange>,
 ) {
+    // A boss doll arriving or leaving gives or takes its passives
+    // (`Item.setOwnerId`/`setItemLocation`), before the update goes out.
+    crate::game_loop::items::item_skills::reconcile_runes(world, player_id);
     let Some(client_id) = client_for_player(world, player_id) else {
         return;
     };

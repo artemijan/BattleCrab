@@ -302,6 +302,11 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         reuses.0.clear();
     }
 
+    // Java's remove-everything also takes the item skills, and the delayed
+    // `applyItemSkills` gives back only the worn items' and bag runes'
+    // passives.
+    crate::game_loop::items::item_skills::on_class_change(world, player_oid);
+
     // 4. Rebuild stats and top up the auto-granted tree for the new class.
     //    `set_level` is the same path `//setclass` uses: recompute HP/MP/stats,
     //    grant the class's reachable skills, and push the status/UserInfo/

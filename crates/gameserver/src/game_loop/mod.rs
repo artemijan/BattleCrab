@@ -321,6 +321,7 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
                 run_npc_regen_tick(&mut world);
             });
             timed!("weight", stats::weight::sweep(&mut world));
+            timed!("runes", items::item_skills::sweep_runes(&mut world));
         }
         if world.tick.is_multiple_of(automation::play::TICK_PERIOD) {
             timed!("auto_play", automation::play::tick(&mut world));
