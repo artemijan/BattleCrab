@@ -208,6 +208,30 @@ pub(super) fn magical_attack_by_abnormal_slot(
     apply_magic_hit(world, ctx, skill, damage);
 }
 
+/// `MagicalDamageByAbnormal.instant`: the bare `calcMagicDam`, then
+/// `× (buffCount · 0.3 + 1.3) / 4` over the target's good buffs — Java's
+/// `getBuffCount()` counts the `BUFF` type only (no dance, toggle, trigger,
+/// debuff or passive), less the stacked-out ones this port never keeps.
+pub(super) fn magical_attack_by_abnormal(
+    world: &mut World,
+    ctx: &CastCtx,
+    skill: &Skill,
+    power: f64,
+) {
+    let m_def = effects::target_m_def(world, ctx.target_oid);
+    let mut damage = magic_damage(world, ctx, skill, power, m_def, false);
+    let buff_count = world
+        .objects
+        .get_component::<Buffs>(&ctx.target_oid)
+        .map_or(0, |b| {
+            b.0.iter()
+                .filter(|e| !e.passive && e.slot == crate::model::skill::BuffSlot::Buff)
+                .count()
+        });
+    damage *= ((buff_count as f64 * 0.3) + 1.3) / 4.0;
+    apply_magic_hit(world, ctx, skill, damage);
+}
+
 /// The souls `PhysicalSoulDamage`/`MagicalSoulDamage` spend. Essence takes
 /// `min(maxLightSoulConsume, getCharges())` and then
 /// `min(maxShadowSoulConsume, getCharges())` out of the caster's

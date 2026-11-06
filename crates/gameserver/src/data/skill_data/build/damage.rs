@@ -80,6 +80,19 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 }]
             }
         }
+        // Java's constructors throw on an `amount` param ("should use power
+        // instead of amount"), dropping the effect.
+        "MagicalDamageByAbnormal" if value_at(params, "amount", level).is_none() => {
+            vec![skill::effects::SkillEffect::MagicalDamageByAbnormal {
+                power: param("power").unwrap_or(0.0),
+            }]
+        }
+        "RealDamage" if value_at(params, "amount", level).is_none() => {
+            vec![skill::effects::SkillEffect::RealDamage {
+                power: param("power").unwrap_or(0.0),
+                per: value_at(params, "mode", level) == Some("PER"),
+            }]
+        }
         // Ranged magical nuke (e.g. Prominence 1230). Java's
         // `MagicalDamageRange` computes the same
         // `calcMagicDam(mAtk, power, mDef, sps, bss, mcrit)` core as
@@ -174,6 +187,27 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         }
         // `AdditionalPhysicalDamage` extends `PhysicalDamage` with its
         // `chance` (default 100).
+        "PhysicalDamageByTargets" if value_at(params, "amount", level).is_none() => {
+            vec![skill::effects::SkillEffect::PhysicalDamageByTargets {
+                damage: Box::new(skill::effects::SkillEffect::PhysicalDamage {
+                    power: param("power").unwrap_or(0.0),
+                    p_atk_mod: param("pAtkMod").unwrap_or(1.0),
+                    p_def_mod: param("pDefMod").unwrap_or(1.0),
+                    critical_chance: param("criticalChance").unwrap_or(10.0),
+                    ignore_shield_defence: value_at(params, "ignoreShieldDefence", level)
+                        == Some("true"),
+                    abnormals: list("abnormalType"),
+                    abnormal_damage_mod: param("damageModifier").unwrap_or(1.0),
+                    abnormal_power_mod: param("powerModifier").unwrap_or(1.0),
+                    races: races(),
+                    race_modifier: param("raceModifier").unwrap_or(1.0),
+                    repeat_count: cx.int_param("repeatCount", 1),
+                    chance_to_repeat: cx.int_param("chanceToRepeat", 0),
+                }),
+                target_multiplier: param("targetMultiplier").unwrap_or(0.0),
+                max_target_multiplier: cx.int_param("maxTargetMultiplier", 0),
+            }]
+        }
         "PhysicalDamage" | "AdditionalPhysicalDamage" => {
             let damage = skill::effects::SkillEffect::PhysicalDamage {
                 power: param("power").unwrap_or(0.0),

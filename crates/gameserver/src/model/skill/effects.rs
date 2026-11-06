@@ -844,6 +844,45 @@ pub enum SkillEffect {
         power: f64,
         abnormals: Vec<String>,
     },
+    /// `handlers/skill/effects/MagicalDamageByAbnormal.java` — the plain
+    /// `calcMagicDam` nuke times `(buffCount · 0.3 + 1.3) / 4`, the target's
+    /// good buffs (`EffectList.getBuffCount`: the `BUFF` type only, no dances,
+    /// toggles, triggers or debuffs) feeding it.
+    MagicalDamageByAbnormal {
+        power: f64,
+    },
+    /// `handlers/skill/effects/PhysicalDamageByTargets.java` — a
+    /// [`SkillEffect::PhysicalDamage`] (`damage`, always that variant) whose
+    /// power scales with the crowd: every world object strictly within 550
+    /// of the target (itself included), capped at `max_target_multiplier`;
+    /// past 2 the power is `× (1 − count · target_multiplier)`, otherwise
+    /// `× 1.25`. Unlike `PhysicalDamage` it rolls the shield on every repeat,
+    /// has no crit add, floors at 1 only after the AoE term and sends the
+    /// damage unfloored otherwise.
+    PhysicalDamageByTargets {
+        damage: Box<SkillEffect>,
+        target_multiplier: f64,
+        max_target_multiplier: i32,
+    },
+    /// `handlers/skill/effects/RealDamage.java` — HP taken straight off,
+    /// past CP and every damage modifier. `DIFF` (the default) is `power`
+    /// less `power · (min(REAL_DAMAGE_RESIST mul, 1.8) − 1)`; `PER` is
+    /// `power`% of the current HP, divided by the level gap from 3 and
+    /// nothing from 6. Doors, raids, HP-blocked or invulnerable targets and
+    /// non-`Attackable` NPCs are spared.
+    RealDamage {
+        power: f64,
+        per: bool,
+    },
+    /// `handlers/skill/effects/ReduceDamage.java` — an
+    /// `OnCreatureDamageReceived` listener on the bearer: every non-DoT hit
+    /// is cut by `amount`% (`PER`) or by `amount` less the attacker's
+    /// `IGNORE_REDUCE_DAMAGE` (`DIFF`, the default, never below a 0 cut but
+    /// with no floor on the result).
+    ReduceDamage {
+        amount: f64,
+        per: bool,
+    },
     /// `handlers/skill/effects/PhysicalSoulDamage.java` — the
     /// [`SkillEffect::PhysicalDamage`] core without its pAtk/pDef mods,
     /// abnormal, race and crit-add terms, times `1 + souls·0.048`, where
@@ -1205,6 +1244,16 @@ pub enum SkillEffect {
     /// so it leaves the target at 1 HP. Backs Curse Poison (1168), Poison,
     /// Bleed, etc.
     DamOverTime {
+        power: f64,
+        ticks: i32,
+        can_kill: bool,
+    },
+    /// `handlers/skill/effects/DamOverTimePercent.java` — [`DamOverTime`]
+    /// with the tick a share of the **current** HP: `curHp · power ·
+    /// getTicksMultiplier()`. No `onStart` crit burst.
+    ///
+    /// [`DamOverTime`]: SkillEffect::DamOverTime
+    DamOverTimePercent {
         power: f64,
         ticks: i32,
         can_kill: bool,

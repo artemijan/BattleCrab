@@ -671,6 +671,8 @@ impl Skill {
                     | SkillEffect::PhysicalSoulDamage { .. }
                     | SkillEffect::MagicalDamage { .. }
                     | SkillEffect::MagicalDamageByAbnormalSlot { .. }
+                    | SkillEffect::MagicalDamageByAbnormal { .. }
+                    | SkillEffect::PhysicalDamageByTargets { .. }
                     | SkillEffect::MagicalDamageRange { .. }
                     | SkillEffect::MagicalSoulDamage { .. }
                     | SkillEffect::MagicalDamageMp { .. }

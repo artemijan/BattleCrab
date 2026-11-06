@@ -157,7 +157,7 @@ pub(crate) fn fire_damage_events(
     crate::game_loop::skills::effects::fire_damage_received_triggers(
         world, target, attacker, damage, hit,
     );
-    crate::game_loop::skills::effects::absorb_damage(world, target, damage, hit)
+    crate::game_loop::skills::effects::absorb_damage(world, target, attacker, damage, hit)
 }
 
 /// Damage application shared by auto-attacks (and reusable by future physical

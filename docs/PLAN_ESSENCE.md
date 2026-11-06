@@ -4024,13 +4024,27 @@ re-runs the census line it closes):
        `setVitalityPoints` and `VitalityPointUp` (1 s later,
        `ScheduledTask::VitalityItemsUpdate`) send the InventoryUpdate of
        the `VITALITY_POINT_UP` items.
-   - 1c. The combat effects: `RealDamage`, `ReduceDamage`, `BlockSkill`,
-     `DisableSkill`, `HpCpHeal`, `CallSkillOnEnemyDeath`, `Synergy`,
-     `DamOverTimePercent`, `AttackAttributeAdd`, `SkillTurningOverTime`,
-     `MagicalDamageByAbnormal`, the two `Exceeding*AttackSpeed`, and the
-     single-use tail (`TransferHate`, `StatBonusSkillCritical`,
-     `ResistSkill`, `PhysicalDamageByTargets`, `ModifyVital`, `Disarmor`,
-     `DamageEnabledByClass`, `ConvertItem`, `Compelling`, `BlinkSwap`).
+   - 1c. The combat effects, in three parts.
+     - 1c-1. Done (E13.1c-1, 2026-11-06): the damage effects `RealDamage`,
+       `ReduceDamage`, `DamOverTimePercent`, `MagicalDamageByAbnormal` and
+       `PhysicalDamageByTargets`, with the `RealDamageResist` and
+       `IgnoreReduceDamage` readers. The census is 27 → 22 names, reachable
+       95 → 94.
+       - `ReduceDamage` joins `AbsorbDamage` as an `OnCreatureDamageReceived`
+         listener (`effects::absorb_damage`, the last override winning).
+       - `PhysicalDamageByTargets` is a `PhysicalSkill::ByTargets` kind of
+         `physical_attack`: the crowd within 550 of the target scales the
+         power, the shield rolls per repeat, no crit add, and the AoE term
+         floors at 1.
+       - `DamOverTime` now also sends `YOUR_SKILL_HAS_BEEN_CANCELLED_DUE_TO_
+         LACK_OF_HP` and switches a toggle off when a tick would leave
+         less than 1 HP, as Java does; the percent variant shares that path.
+     - 1c-2. The skill-control effects: `BlockSkill`, `DisableSkill`,
+       `ResistSkill`, `Synergy`, `CallSkillOnEnemyDeath`,
+       `SkillTurningOverTime`, `HpCpHeal`, `ModifyVital`, `TransferHate`.
+     - 1c-3. The rest: `AttackAttributeAdd`, `StatBonusSkillCritical`, the two
+       `Exceeding*AttackSpeed`, `Disarmor`, `DamageEnabledByClass`,
+       `ConvertItem`, `Compelling`, `BlinkSwap`.
    - 1d. `SummonAgathion`/`UnsummonAgathion` (+ `AgathionData`), `Ride`,
      `TakeCastleStart`, the `petEffects` scopes, and the two conditions.
 2. The handler lists above: actions, daily missions, items, bypasses,

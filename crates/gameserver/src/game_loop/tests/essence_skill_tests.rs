@@ -2739,3 +2739,240 @@ fn silent_mind_carries_cheap_shot() {
             .any(|e| matches!(e, SkillEffect::CheapShot))
     );
 }
+
+/// E13.1c: the damage effects parse at their carriers.
+#[test]
+fn combat_damage_effects_parse() {
+    let has = |id: i32, level: i32, f: &dyn Fn(&SkillEffect) -> bool| {
+        skill(id, level).effects.iter().any(f)
+    };
+    assert!(has(50045, 1, &|e| matches!(
+        e,
+        SkillEffect::RealDamage { power, .. } if *power == 10000.0
+    )));
+    assert!(has(82149, 2, &|e| matches!(
+        e,
+        SkillEffect::ReduceDamage { amount, per: false } if *amount == 50.0
+    )));
+    assert!(has(6688, 1, &|e| matches!(
+        e,
+        SkillEffect::DamOverTimePercent { ticks: 5, can_kill: false, power } if *power == 0.02
+    )));
+    assert!(has(1439, 1, &|e| matches!(
+        e,
+        SkillEffect::MagicalDamageByAbnormal { power } if *power == 96.0
+    )));
+    assert!(has(47655, 1, &|e| matches!(
+        e,
+        SkillEffect::PhysicalDamageByTargets { max_target_multiplier: 7, target_multiplier, .. }
+            if *target_multiplier == 0.05
+    )));
+}
+
+fn real_damage_skill(power: f64, per: bool) -> Skill {
+    Skill {
+        id: 99_101,
+        level: 1,
+        effects: vec![SkillEffect::RealDamage { power, per }],
+        ..Default::default()
+    }
+}
+
+/// `RealDamage` `DIFF`: `power − power · (min(REAL_DAMAGE_RESIST, 1.8) − 1)`
+/// straight off the HP, and a kill when it empties.
+#[test]
+fn real_damage_reads_the_resist_and_kills() {
+    let (mut world, mut rx) = world();
+    spawn_targeted_monster(&mut world, &mut rx, MOB, 50);
+    world.objects.add_components(
+        &MOB,
+        crate::model::components::stats::StatModifiers::default(),
+    );
+    set_pools(&mut world, MOB, 3000.0, 0.0);
+    set_mul_modifier(
+        &mut world,
+        MOB,
+        crate::model::stats::Stat::RealDamageResist,
+        1.5,
+    );
+    apply_skill_effects(&mut world, PLAYER, MOB, &real_damage_skill(1000.0, false));
+    assert_eq!(pools(&world, MOB).0, 2500.0, "1000 − 1000 · 0.5");
+
+    set_mul_modifier(
+        &mut world,
+        MOB,
+        crate::model::stats::Stat::RealDamageResist,
+        3.0,
+    );
+    apply_skill_effects(&mut world, PLAYER, MOB, &real_damage_skill(1000.0, false));
+    assert_eq!(pools(&world, MOB).0, 2300.0, "the resist caps at 1.8");
+
+    apply_skill_effects(
+        &mut world,
+        PLAYER,
+        MOB,
+        &real_damage_skill(100_000.0, false),
+    );
+    assert!(crate::game_loop::helpers::is_dead(&world, MOB));
+}
+
+/// `ReduceDamage` `DIFF` cuts every hit by `amount` less the attacker's
+/// `IGNORE_REDUCE_DAMAGE`; a DoT tick is not cut.
+#[test]
+fn reduce_damage_cuts_the_hit() {
+    let (mut world, mut rx) = world();
+    spawn_targeted_monster(&mut world, &mut rx, MOB, 50);
+    world.objects.add_components(
+        &MOB,
+        crate::model::components::stats::StatModifiers::default(),
+    );
+    let mut guard = skill(45447, 1);
+    guard.effects = vec![SkillEffect::ReduceDamage {
+        amount: 100.0,
+        per: false,
+    }];
+    world.data.skill_data.insert_for_test(guard.clone());
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &guard);
+    set_pools(&mut world, PLAYER, 3000.0, 100.0);
+    let hp = |world: &World| pools(world, PLAYER).0;
+
+    hit(&mut world, 300.0);
+    assert_eq!(hp(&world), 2800.0, "300 − 100");
+    set_add_modifier(
+        &mut world,
+        MOB,
+        crate::model::stats::Stat::IgnoreReduceDamage,
+        30.0,
+    );
+    hit(&mut world, 300.0);
+    assert_eq!(hp(&world), 2570.0, "300 − (100 − 30)");
+    crate::game_loop::combat::apply_physical_damage(
+        &mut world,
+        MOB,
+        PLAYER,
+        300.0,
+        crate::game_loop::combat::DamageHit {
+            dot: true,
+            ..Default::default()
+        },
+    );
+    assert_eq!(hp(&world), 2270.0, "a DoT tick goes through whole");
+}
+
+/// `DamOverTimePercent`: each tick takes `curHp · power · ticks · ratio /
+/// 1000`.
+#[test]
+fn dam_over_time_percent_takes_a_share_of_the_current_hp() {
+    let (mut world, _rx) = world();
+    let mut soup = skill(6688, 1);
+    soup.effects = vec![SkillEffect::DamOverTimePercent {
+        power: 0.02,
+        ticks: 5,
+        can_kill: false,
+    }];
+    world.data.skill_data.insert_for_test(soup.clone());
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &soup);
+    set_pools(&mut world, PLAYER, 3000.0, 100.0);
+    let ratio = world.cfg.character.effect_tick_ratio_ms as f64;
+    advance_ticks(&mut world, (5.0 * ratio / 100.0) as u64 + 1);
+    let expected = 3000.0 - 3000.0 * 0.02 * 5.0 * ratio / 1000.0;
+    assert!(
+        (pools(&world, PLAYER).0 - expected).abs() < 1e-6,
+        "{} vs {expected}",
+        pools(&world, PLAYER).0
+    );
+}
+
+/// `MagicalDamageByAbnormal`: `× (buffCount · 0.3 + 1.3) / 4` over the
+/// target's good buffs.
+#[test]
+fn magical_damage_by_abnormal_scales_with_the_buffs() {
+    let (mut world, mut rx) = world();
+    spawn_targeted_monster(&mut world, &mut rx, MOB, 50);
+    let nuke = Skill {
+        id: 99_102,
+        level: 1,
+        magic_type: 1,
+        effects: vec![SkillEffect::MagicalDamageByAbnormal { power: 100.0 }],
+        ..Default::default()
+    };
+    let dealt = |world: &mut World| {
+        set_pools(world, MOB, 1_000_000.0, 0.0);
+        world.force_rolls([99; 16]);
+        apply_skill_effects(world, PLAYER, MOB, &nuke);
+        world.clear_forced_rolls();
+        1_000_000.0 - pools(world, MOB).0
+    };
+    let bare = dealt(&mut world);
+    for id in [99_103, 99_104] {
+        let mut b = crate::model::skill::active_buff::ActiveBuff::passive_pump(id, 1, Vec::new());
+        b.passive = false;
+        b.slot = crate::model::skill::BuffSlot::Buff;
+        b.abnormal_type = format!("TEST_{id}");
+        world
+            .objects
+            .get_component_mut::<crate::model::components::skills::Buffs>(&MOB)
+            .unwrap()
+            .0
+            .push(b);
+    }
+    let buffed = dealt(&mut world);
+    let want = bare * (2.0 * 0.3 + 1.3) / 1.3;
+    assert!((buffed - want).abs() <= 1.0, "{buffed} vs {want}");
+}
+
+/// `PhysicalDamageByTargets`: two objects near the target pay `× 1.25`
+/// power; a crowd of five `× (1 − 5 · 0.05)` — the same hit as a plain
+/// `PhysicalDamage` of that power.
+#[test]
+fn physical_damage_by_targets_thins_out_in_a_crowd() {
+    let (mut world, mut rx) = world();
+    spawn_targeted_monster(&mut world, &mut rx, MOB, 50);
+    let plain = |power: f64| SkillEffect::PhysicalDamage {
+        power,
+        p_atk_mod: 1.0,
+        p_def_mod: 1.0,
+        critical_chance: 0.0,
+        ignore_shield_defence: true,
+        abnormals: Vec::new(),
+        abnormal_damage_mod: 1.0,
+        abnormal_power_mod: 1.0,
+        races: Vec::new(),
+        race_modifier: 1.0,
+        repeat_count: 1,
+        chance_to_repeat: 0,
+    };
+    let with = |effect: SkillEffect| Skill {
+        id: 99_105,
+        level: 1,
+        effects: vec![effect],
+        ..Default::default()
+    };
+    let strike = with(SkillEffect::PhysicalDamageByTargets {
+        damage: Box::new(plain(1000.0)),
+        target_multiplier: 0.05,
+        max_target_multiplier: 7,
+    });
+    let dealt = |world: &mut World, skill: &Skill| {
+        set_pools(world, MOB, 1_000_000.0, 0.0);
+        world.force_rolls([99; 16]);
+        apply_skill_effects(world, PLAYER, MOB, skill);
+        world.clear_forced_rolls();
+        1_000_000.0 - pools(world, MOB).0
+    };
+    // The player and the mob: 2.
+    assert_eq!(
+        dealt(&mut world, &strike),
+        dealt(&mut world, &with(plain(1250.0)))
+    );
+    for (i, oid) in [0x4000_0301, 0x4000_0302, 0x4000_0303]
+        .into_iter()
+        .enumerate()
+    {
+        spawn_targeted_monster(&mut world, &mut rx, oid, 60 + i as i32 * 10);
+    }
+    assert_eq!(
+        dealt(&mut world, &strike),
+        dealt(&mut world, &with(plain(750.0)))
+    );
+}

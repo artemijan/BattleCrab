@@ -345,30 +345,51 @@ pub(crate) fn handle_dam_over_time_tick(
             _ => {}
         }
 
-        let SkillEffect::DamOverTime {
-            power,
-            ticks,
-            can_kill,
-        } = effect
-        else {
-            continue;
+        // `DamOverTime` / `DamOverTimePercent.onActionTime`: the second
+        // takes its tick as a share of the current HP.
+        let (power, ticks, can_kill, percent) = match effect {
+            SkillEffect::DamOverTime {
+                power,
+                ticks,
+                can_kill,
+            } => (*power, *ticks, *can_kill, false),
+            SkillEffect::DamOverTimePercent {
+                power,
+                ticks,
+                can_kill,
+            } => (*power, *ticks, *can_kill, true),
+            _ => continue,
         };
-        if *ticks <= 0 {
+        if ticks <= 0 {
             continue;
         }
-        interval = dot_interval_ticks(*ticks, ratio_ms);
-        let mut damage = dot_tick_damage(*power, *ticks, ratio_ms);
-        // `!canKill`: a tick may never drop the target below 1 HP.
-        if !*can_kill {
-            let cur_hp = world
-                .objects
-                .get_component::<Vitals>(&target_oid)
-                .map(|v| v.cur_hp)
-                .unwrap_or(0.0);
-            if cur_hp <= 1.0 {
+        interval = dot_interval_ticks(ticks, ratio_ms);
+        let cur_hp = world
+            .objects
+            .get_component::<Vitals>(&target_oid)
+            .map(|v| v.cur_hp)
+            .unwrap_or(0.0);
+        let mut damage = if percent {
+            dot_tick_damage(cur_hp * power, ticks, ratio_ms)
+        } else {
+            dot_tick_damage(power, ticks, ratio_ms)
+        };
+        if damage >= cur_hp - 1.0 {
+            // A toggle that would bleed its user out switches off instead.
+            if is_toggle {
+                helpers::send_sm_bare_to_player(
+                    world,
+                    target_oid,
+                    server_packets::sm_ids::YOUR_SKILL_HAS_BEEN_CANCELLED_DUE_TO_LACK_OF_HP,
+                );
+                deactivate_toggle = true;
                 continue;
             }
-            if damage >= cur_hp - 1.0 {
+            // `!canKill`: a tick may never drop the target below 1 HP.
+            if !can_kill {
+                if cur_hp <= 1.0 {
+                    continue;
+                }
                 damage = cur_hp - 1.0;
             }
         }

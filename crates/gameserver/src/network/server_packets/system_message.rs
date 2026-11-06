@@ -1178,6 +1178,9 @@ pub mod sm_ids {
     /// "Your skill was deactivated due to lack of MP." — a toggle's MP upkeep
     /// tick failing (`ManaDamOverTime`).
     pub const YOUR_SKILL_WAS_DEACTIVATED_DUE_TO_LACK_OF_MP: i16 = 140;
+    /// "Your skill has been cancelled due to lack of HP." — a damage-over-time
+    /// toggle that would leave its bearer below 1 HP.
+    pub const YOUR_SKILL_HAS_BEEN_CANCELLED_DUE_TO_LACK_OF_HP: i16 = 610;
     /// `THAT_SKILL_HAS_BEEN_DE_ACTIVATED_AS_HP_WAS_FULLY_RECOVERED`
     /// (`@ClientString(id = 175)`) — Relax switching itself off at full HP.
     pub const THAT_SKILL_HAS_BEEN_DE_ACTIVATED_AS_HP_WAS_FULLY_RECOVERED: i16 = 175;

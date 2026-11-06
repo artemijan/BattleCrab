@@ -94,6 +94,7 @@ pub(crate) fn apply_continuous_effects(
         matches!(
             e,
             SkillEffect::DamOverTime { .. }
+                | SkillEffect::DamOverTimePercent { .. }
                 | SkillEffect::HealOverTime { .. }
                 | SkillEffect::ManaDamOverTime { .. }
                 | SkillEffect::ManaHealOverTime { .. }
@@ -191,6 +192,7 @@ pub(crate) fn apply_continuous_effects(
             | SkillEffect::AssistOwnerCast { .. }
             | SkillEffect::AssistOwnerAttack { .. }
             | SkillEffect::AbsorbDamage { .. }
+            | SkillEffect::ReduceDamage { .. }
             | SkillEffect::CheatDeath { .. }
             | SkillEffect::ServitorShareSkills
         )

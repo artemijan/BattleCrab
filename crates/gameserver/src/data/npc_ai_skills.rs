@@ -193,6 +193,8 @@ fn is_attack(e: &SkillEffect) -> bool {
             | SkillEffect::AdditionalPhysicalDamage { .. }
             | SkillEffect::MagicalDamage { .. }
             | SkillEffect::MagicalDamageByAbnormalSlot { .. }
+            | SkillEffect::MagicalDamageByAbnormal { .. }
+            | SkillEffect::PhysicalDamageByTargets { .. }
             | SkillEffect::HpDrain { .. }
             | SkillEffect::Blow { .. }
             | SkillEffect::VampiricAttack { .. }

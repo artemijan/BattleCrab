@@ -1187,12 +1187,14 @@ pub(super) fn absorb_damage_start(
     }
 }
 
-/// The `AbsorbDamage` listeners of `OnCreatureDamageReceived`: each sees the
-/// event's own damage, and the last one's `DamageReturn` (they all override)
-/// is the damage that goes on. `None` with no shield or on a DoT tick.
+/// The `AbsorbDamage` and `ReduceDamage` listeners of
+/// `OnCreatureDamageReceived`: each sees the event's own damage, and the last
+/// one's `DamageReturn` (they all override) is the damage that goes on.
+/// `None` with neither or on a DoT tick.
 pub(crate) fn absorb_damage(
     world: &mut World,
     victim: i32,
+    attacker: i32,
     damage: f64,
     hit: DamageHit,
 ) -> Option<f64> {
@@ -1200,18 +1202,38 @@ pub(crate) fn absorb_damage(
     if hit.dot {
         return None;
     }
-    let shields: Vec<(i32, bool, i32)> = started_skills(world, victim)
+    let listeners: Vec<(i32, SkillEffect)> = started_skills(world, victim)
         .into_iter()
         .flat_map(|s| {
             let id = s.id;
             s.effects.into_iter().filter_map(move |e| match e {
-                SkillEffect::AbsorbDamage { per, hits, .. } => Some((id, per, hits)),
+                SkillEffect::AbsorbDamage { .. } | SkillEffect::ReduceDamage { .. } => {
+                    Some((id, e))
+                }
                 _ => None,
             })
         })
         .collect();
     let mut out = None;
-    for (skill_id, per, hits) in shields {
+    for (skill_id, listener) in listeners {
+        let (per, hits) = match listener {
+            SkillEffect::AbsorbDamage { per, hits, .. } => (per, hits),
+            // `ReduceDamage.onDamageReceivedEvent`.
+            SkillEffect::ReduceDamage { amount, per } => {
+                out = Some(if per {
+                    damage - (damage * (amount / 100.0))
+                } else {
+                    let ignore = crate::game_loop::helpers::stat_add(
+                        world,
+                        attacker,
+                        crate::model::stats::Stat::IgnoreReduceDamage,
+                    );
+                    damage - (amount - ignore).max(0.0)
+                });
+                continue;
+            }
+            _ => continue,
+        };
         let pools = world
             .objects
             .get_component::<AbsorbDamagePools>(&victim)

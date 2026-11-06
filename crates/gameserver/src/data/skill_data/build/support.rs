@@ -142,6 +142,14 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             hits: cx.int_param("hits", -1),
             caster_hp_mod: cx.param("casterHpMod").unwrap_or(0.0),
         }],
+        // `amount` is mandatory (`getDouble("amount")` throws without it).
+        "ReduceDamage" => match cx.param("amount") {
+            Some(amount) => vec![skill::effects::SkillEffect::ReduceDamage {
+                amount,
+                per: super::super::value_at(params, "mode", level) == Some("PER"),
+            }],
+            None => Vec::new(),
+        },
         "CheatDeath" => {
             // `triggerSkill`: `id[,level];…`, level 1 when left out; a bad
             // number throws in Java.

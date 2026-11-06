@@ -179,6 +179,8 @@ fn is_damage_effect(effect: &SkillEffect) -> bool {
             | SkillEffect::PhysicalDamage { .. }
             | SkillEffect::AdditionalPhysicalDamage { .. }
             | SkillEffect::MagicalDamageByAbnormalSlot { .. }
+            | SkillEffect::MagicalDamageByAbnormal { .. }
+            | SkillEffect::PhysicalDamageByTargets { .. }
             | SkillEffect::MagicalDamageRange { .. }
             | SkillEffect::MagicalSoulDamage { .. }
             | SkillEffect::PhysicalDamageHpLink { .. }
@@ -619,6 +621,12 @@ pub(crate) fn apply_skill_effects(
                     instant::magical_attack_by_abnormal_slot(world, &ctx, skill, *power);
                 }
             }
+            SkillEffect::MagicalDamageByAbnormal { power } => {
+                instant::magical_attack_by_abnormal(world, &ctx, skill, *power);
+            }
+            SkillEffect::RealDamage { power, per } => {
+                damage::real_damage(world, caster_oid, target_oid, skill, *power, *per);
+            }
             SkillEffect::MagicalDamageRange { power, shield_def_percent } => {
                 instant::magical_attack_range(world, &ctx, skill, *power, *shield_def_percent)
             }
@@ -761,6 +769,47 @@ pub(crate) fn apply_skill_effects(
                     chance_to_repeat: *chance_to_repeat,
                 },
             ),
+            SkillEffect::PhysicalDamageByTargets { damage, target_multiplier, max_target_multiplier } => {
+                if let SkillEffect::PhysicalDamage {
+                    power,
+                    p_atk_mod,
+                    p_def_mod,
+                    critical_chance,
+                    ignore_shield_defence,
+                    abnormals,
+                    abnormal_damage_mod,
+                    abnormal_power_mod,
+                    races,
+                    race_modifier,
+                    repeat_count,
+                    chance_to_repeat,
+                } = damage.as_ref()
+                {
+                    physical_attack(
+                        world,
+                        caster_oid,
+                        target_oid,
+                        skill,
+                        ss,
+                        *power,
+                        *p_atk_mod,
+                        *p_def_mod,
+                        *critical_chance,
+                        *ignore_shield_defence,
+                        PhysicalSkill::ByTargets {
+                            abnormals,
+                            abnormal_damage_mod: *abnormal_damage_mod,
+                            abnormal_power_mod: *abnormal_power_mod,
+                            races,
+                            race_modifier: *race_modifier,
+                            repeat_count: *repeat_count,
+                            chance_to_repeat: *chance_to_repeat,
+                            target_multiplier: *target_multiplier,
+                            max_target_multiplier: *max_target_multiplier,
+                        },
+                    );
+                }
+            }
             SkillEffect::PhysicalDamageHpLink { power, p_atk_mod, p_def_mod, critical_chance, ignore_shield_defence } => {
                 physical_attack(
                     world,
@@ -821,7 +870,9 @@ pub(crate) fn apply_skill_effects(
             }
             SkillEffect::CallSkill { .. } => triggers::call_skill(world, caster_oid, target_oid, skill, effect),
             // Listeners, found on the bearer when the damage comes.
-            SkillEffect::AbsorbDamage { .. } | SkillEffect::CheatDeath { .. } => {}
+            SkillEffect::AbsorbDamage { .. }
+            | SkillEffect::ReduceDamage { .. }
+            | SkillEffect::CheatDeath { .. } => {}
             SkillEffect::ServitorShareSkills
             | SkillEffect::Faceoff
             | SkillEffect::CheapShot
@@ -1123,7 +1174,7 @@ pub(crate) fn apply_skill_effects(
             // Java puts it in `onStart`, which only runs once the effect is
             // added to the effect list — i.e. only if the debuff landed. It is
             // applied after `apply_continuous_effects` reports that, below.
-            SkillEffect::DamOverTime { .. } => {}
+            SkillEffect::DamOverTime { .. } | SkillEffect::DamOverTimePercent { .. } => {}
             SkillEffect::DispelBySlotMyself { dispel } => {
                 dispel_by_slot_myself(world, target_oid, dispel);
             }

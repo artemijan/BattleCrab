@@ -36,6 +36,22 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             ticks: param("ticks").unwrap_or(0.0) as i32,
             can_kill: value_at(params, "canKill", level) == Some("true"),
         }],
+        // `power` and `ticks` are mandatory, and an `amount` throws.
+        "DamOverTimePercent" => {
+            match (
+                param("power"),
+                value_at(params, "ticks", level).and_then(|v| v.parse::<i32>().ok()),
+            ) {
+                (Some(power), Some(ticks)) if value_at(params, "amount", level).is_none() => {
+                    vec![skill::effects::SkillEffect::DamOverTimePercent {
+                        power,
+                        ticks,
+                        can_kill: value_at(params, "canKill", level) == Some("true"),
+                    }]
+                }
+                _ => Vec::new(),
+            }
+        }
         "ManaDamOverTime" => {
             match (
                 param("power"),

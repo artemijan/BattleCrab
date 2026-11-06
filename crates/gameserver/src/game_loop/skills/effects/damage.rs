@@ -785,6 +785,7 @@ pub(crate) fn schedule_dam_over_time(
         .iter()
         .find_map(|e| match e {
             SkillEffect::DamOverTime { ticks, .. }
+            | SkillEffect::DamOverTimePercent { ticks, .. }
             | SkillEffect::HealOverTime { ticks, .. }
             | SkillEffect::ManaDamOverTime { ticks, .. }
             | SkillEffect::MpConsumePerLevel { ticks, .. }
@@ -855,6 +856,20 @@ pub(crate) enum PhysicalSkill<'a> {
         repeat_count: i32,
         chance_to_repeat: i32,
     },
+    /// `PhysicalDamageByTargets`: `Damage`'s terms with the crowd power
+    /// multiplier, the shield rolled per repeat, no crit add, the AoE term
+    /// floored at 1 and no closing `max(1, …)`.
+    ByTargets {
+        abnormals: &'a [String],
+        abnormal_damage_mod: f64,
+        abnormal_power_mod: f64,
+        races: &'a [crate::enums::Race],
+        race_modifier: f64,
+        repeat_count: i32,
+        chance_to_repeat: i32,
+        target_multiplier: f64,
+        max_target_multiplier: i32,
+    },
     /// `PhysicalDamageHpLink`: a raw `generalTraitMod`, then
     /// `−(curHp·2 / maxHp) + 2` keyed on the **caster's** missing HP — at full
     /// health that is 0, so Fatal Counter fired by a healthy archer does
@@ -893,7 +908,7 @@ pub(crate) fn physical_attack(
     // Java folds `pDefMod` in *before* the shield add, so the shield's own
     // sDef is never scaled by it. `PhysicalDamageHpLink` keeps the plain
     // `pDef × pDefMod`; the other two read the removal stats.
-    let defence = match kind {
+    let defence_roll = |world: &mut World| match kind {
         PhysicalSkill::HpLink => {
             let base_defence = target_p_def(world, target_oid) * p_def_mod;
             defence_after_shield(
@@ -912,19 +927,34 @@ pub(crate) fn physical_attack(
             ignore_shield_defence,
         ),
     };
-    // `repeatCount`: the defence and shield roll above hold for every hit;
-    // each repeat past the first needs a `chanceToRepeat`% roll when set.
+    // `repeatCount`: for `PhysicalDamage` the defence and shield roll hold
+    // for every hit; `PhysicalDamageByTargets` rolls them again per hit. Each
+    // repeat past the first needs a `chanceToRepeat`% roll when set.
+    let by_targets = matches!(kind, PhysicalSkill::ByTargets { .. });
     let (repeat_count, chance_to_repeat) = match kind {
         PhysicalSkill::Damage {
+            repeat_count,
+            chance_to_repeat,
+            ..
+        }
+        | PhysicalSkill::ByTargets {
             repeat_count,
             chance_to_repeat,
             ..
         } => (repeat_count, chance_to_repeat),
         _ => (1, 0),
     };
+    let mut defence = if by_targets {
+        None
+    } else {
+        defence_roll(world)
+    };
     for i in 0..repeat_count {
         if i > 0 && chance_to_repeat > 0 && world.roll(100) >= chance_to_repeat {
             break;
+        }
+        if by_targets {
+            defence = defence_roll(world);
         }
         let crit = roll_physical_skill_crit(world, caster_oid, target_oid, critical_chance);
         let rand_roll = if random_dmg > 0 {
@@ -936,13 +966,36 @@ pub(crate) fn physical_attack(
             None => 1.0,
             Some(defence) => {
                 let abnormal_hit = match kind {
-                    PhysicalSkill::Damage { abnormals, .. } => {
+                    PhysicalSkill::Damage { abnormals, .. }
+                    | PhysicalSkill::ByTargets { abnormals, .. } => {
                         has_any_abnormal(world, target_oid, abnormals)
                     }
                     _ => false,
                 };
+                // `PhysicalDamageByTargets`' crowd multiplier, ahead of the
+                // abnormal power mod.
+                let power = match kind {
+                    PhysicalSkill::ByTargets {
+                        target_multiplier,
+                        max_target_multiplier,
+                        ..
+                    } => {
+                        let hit = crowd_around(world, target_oid).min(max_target_multiplier);
+                        if hit > 2 {
+                            power * (1.0 - hit as f64 * target_multiplier)
+                        } else {
+                            power * 1.25
+                        }
+                    }
+                    _ => power,
+                };
                 let (power, abnormal_damage) = match kind {
                     PhysicalSkill::Damage {
+                        abnormal_damage_mod,
+                        abnormal_power_mod,
+                        ..
+                    }
+                    | PhysicalSkill::ByTargets {
                         abnormal_damage_mod,
                         abnormal_power_mod,
                         ..
@@ -959,7 +1012,7 @@ pub(crate) fn physical_attack(
                         .unwrap_or_default(),
                 );
                 let traits = match kind {
-                    PhysicalSkill::Damage { .. } => {
+                    PhysicalSkill::Damage { .. } | PhysicalSkill::ByTargets { .. } => {
                         skill_trait_mod(world, caster_oid, target_oid, skill, true)
                     }
                     PhysicalSkill::HpLink | PhysicalSkill::Soul { .. } => {
@@ -1013,6 +1066,27 @@ pub(crate) fn physical_attack(
                         // Essence's AoE term, after the crit add.
                         super::aoe_damage(world, caster_oid, target_oid, skill, damage + crit_add)
                     }
+                    PhysicalSkill::ByTargets {
+                        races,
+                        race_modifier,
+                        ..
+                    } => {
+                        let damage =
+                            if crate::game_loop::skills::conditions::race_of(world, target_oid)
+                                .is_some_and(|r| races.contains(&r))
+                            {
+                                damage * race_modifier
+                            } else {
+                                damage
+                            };
+                        // Its AoE branch floors at 1 inside; outside it there
+                        // is no floor at all.
+                        if skill.is_bad() && skill.affect_limit(|n| world.roll(n)) > 0 {
+                            super::aoe_damage(world, caster_oid, target_oid, skill, damage).max(1.0)
+                        } else {
+                            damage
+                        }
+                    }
                     PhysicalSkill::HpLink => {
                         let v = world
                             .objects
@@ -1051,6 +1125,136 @@ pub(crate) fn physical_attack(
             },
         );
     }
+}
+
+/// `RealDamage.instant`: HP off the top — no CP soak, no damage events, no
+/// modifiers — then `doDie` below 0.5 HP (never inside an Olympiad match),
+/// and the caster's damage message.
+pub(crate) fn real_damage(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+    power: f64,
+    per: bool,
+) {
+    use crate::game_loop::combat::is_npc_oid;
+    if helpers::is_dead(world, target_oid)
+        || world
+            .objects
+            .has_component::<crate::model::door::Door>(&target_oid)
+        || crate::game_loop::npc::is_raid_npc(world, target_oid)
+    {
+        return;
+    }
+    if crate::game_loop::abnormal::is_hp_blocked(world, target_oid)
+        || crate::game_loop::combat::damage_message::is_invul(world, target_oid)
+    {
+        return;
+    }
+    // `isNpc() && !isAttackable()`: a summon is not an `Npc`, a peaceful
+    // Folk is not an `Attackable`.
+    if is_npc_oid(target_oid)
+        && crate::game_loop::servitor::owner_of(world, target_oid).is_none()
+        && !crate::game_loop::npc::npc_template(world, target_oid)
+            .is_some_and(|t| t.is_attackable_class())
+    {
+        return;
+    }
+    if !world.cfg.fake_players.aggro_fpc
+        && crate::game_loop::npc::fake_player::is_fake_player(world, caster_oid)
+        && crate::game_loop::npc::fake_player::is_fake_player(world, target_oid)
+    {
+        return;
+    }
+    let cur_hp = world
+        .objects
+        .get_component::<Vitals>(&target_oid)
+        .map_or(0.0, |v| v.cur_hp);
+    let damage = if per {
+        let gap =
+            (player_or_npc_level(world, caster_oid) - player_or_npc_level(world, target_oid)).abs();
+        if gap >= 6 {
+            return;
+        }
+        if gap >= 3 {
+            ((cur_hp * power) / 100.0) / gap as f64
+        } else {
+            (cur_hp * power) / 100.0
+        }
+    } else {
+        let resist = helpers::stat_mul(
+            world,
+            target_oid,
+            crate::model::stats::Stat::RealDamageResist,
+        );
+        power - (power * (resist.min(1.8) - 1.0))
+    };
+    if damage > 0.0 {
+        let undying = world
+            .objects
+            .get_component::<crate::model::components::player::AdminFlags>(&target_oid)
+            .is_some_and(|f| f.undying);
+        let new_hp = (cur_hp - damage).max(if undying { 1.0 } else { 0.0 });
+        if let Some(v) = world.objects.get_component_mut::<Vitals>(&target_oid) {
+            v.cur_hp = new_hp;
+        }
+        broadcast_vitals(world, target_oid);
+        let is_player = world
+            .objects
+            .has_component::<crate::model::Player>(&target_oid);
+        if new_hp < 0.5 && !(is_player && world.olympiad.is_in_competition(target_oid)) {
+            if is_player {
+                crate::game_loop::death::player_do_die(world, target_oid, caster_oid);
+            } else {
+                crate::game_loop::npc::npc_do_die(world, target_oid, caster_oid);
+            }
+        }
+    }
+    if world
+        .objects
+        .has_component::<crate::model::Player>(&caster_oid)
+    {
+        crate::game_loop::combat::damage_message::send_damage_message(
+            world,
+            caster_oid,
+            target_oid,
+            damage as i32,
+            crate::game_loop::combat::DamageHit {
+                skill: true,
+                magic: skill.magic_type == 1,
+                physical: skill.magic_type == 0,
+                cast_range: skill.cast_range,
+                skill_id: skill.id,
+                skill_level: skill.level,
+                skill_sub_level: skill.sub_level,
+                ..Default::default()
+            },
+            Default::default(),
+        );
+    }
+}
+
+/// `PhysicalDamageByTargets`' crowd count: every object of
+/// `World.getVisibleObjects()` strictly within 550 (3D) of `target`, the
+/// target itself included (its own distance is 0). Java walks the whole
+/// world; the 3×3 regions around the target hold everything that close.
+fn crowd_around(world: &World, target: i32) -> i32 {
+    let Some(p) = crate::game_loop::space::position::maybe_position(world, target) else {
+        return 0;
+    };
+    let region = crate::world::region_of(p.x, p.y);
+    let mut objects: Vec<i32> = world.players_visible_from(region).collect();
+    objects.extend(world.npcs_visible_from(region));
+    objects.extend(world.ground_items_visible_from(region));
+    objects.extend(world.doors_visible_from(region));
+    objects.extend(world.statics_visible_from(region));
+    objects.sort_unstable();
+    objects.dedup();
+    objects
+        .into_iter()
+        .filter(|&oid| crate::geo::distance::inside_radius_3d(world, target, oid, 550.0))
+        .count() as i32
 }
 
 /// `effected.hasAbnormalType(t)` for any `t` in `abnormals` — the check
