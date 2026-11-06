@@ -62,6 +62,30 @@ impl StatCtx<'_> {
         );
     }
 
+    /// Java's bare `mergeAdd`/`mergeMul` outside a pump: edit the live maps
+    /// and recompute the derived stats from them **without** refolding, so
+    /// the merge lasts until the next rebuild wipes it.
+    pub(crate) fn merge_unpumped(
+        &mut self,
+        add: Option<(crate::model::stats::Stat, f64)>,
+        mul: Option<(crate::model::stats::Stat, f64)>,
+    ) {
+        if let Some((stat, v)) = add {
+            *self.mods.add.entry(stat).or_insert(0.0) += v;
+        }
+        if let Some((stat, v)) = mul {
+            *self.mods.mul.entry(stat).or_insert(1.0) *= v;
+        }
+        self.player.recalculate_stats(
+            self.data,
+            self.base,
+            self.mods,
+            self.inventory,
+            self.speeds,
+            self.combat,
+        );
+    }
+
     /// [`Player::remove_buff`] — a no-op when the skill isn't up.
     pub(crate) fn remove(&mut self, skill_id: i32) {
         self.player.remove_buff(

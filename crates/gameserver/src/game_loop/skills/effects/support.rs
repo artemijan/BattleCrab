@@ -726,3 +726,55 @@ pub(crate) fn random_damage_multiplier_of(world: &mut World, oid: i32) -> f64 {
     let roll = world.roll(2 * r + 1) - r;
     crate::model::formulas::physical::random_damage_multiplier(roll)
 }
+
+/// `ExceedingPhysicalAttackSpeed` / `ExceedingMagicalAttackSpeed.instant` on
+/// the **effector**: `bonus = speed × percent / 100`. Under the cap
+/// (`MaxPAtkSpeed` / `MaxMAtkSpeed`) the whole bonus is added to the speed;
+/// over it, the speed is raised to exactly the cap and the excess becomes a
+/// P.Atk/M.Atk multiplier of `atk + excess` — Java's literal
+/// `mergeMul(stat, currentAtk + excessBonusSpeed)`, kept.
+///
+/// Both merges are made outside `pump`, so they hold only until the
+/// effector's next stat rebuild (any buff or gear change) folds them away.
+/// Only a player's maps are kept live between rebuilds here: an NPC
+/// effector's stats are refolded from its template and buffs whole, which
+/// has nowhere to hold an un-pumped merge (no NPC carries these).
+pub(crate) fn exceeding_attack_speed(world: &mut World, effector: i32, magic: bool, percent: i32) {
+    use crate::model::stats::Stat;
+    let Some(c) = world
+        .objects
+        .get_component::<CombatStats>(&effector)
+        .copied()
+    else {
+        return;
+    };
+    let caps = &world.data.combat_caps;
+    let (speed, atk, cap, speed_stat, atk_stat) = if magic {
+        (
+            c.m_atk_spd,
+            c.m_atk,
+            caps.max_m_atk_speed,
+            Stat::MagicAttackSpeed,
+            Stat::MagicalAttack,
+        )
+    } else {
+        (
+            c.p_atk_spd,
+            c.p_atk,
+            caps.max_p_atk_speed,
+            Stat::PhysicalAttackSpeed,
+            Stat::PhysicalAttack,
+        )
+    };
+    let speed = f64::from(speed);
+    let bonus = speed * f64::from(percent) / 100.0;
+    let (add, mul) = if speed + bonus > cap {
+        let to_cap = cap - speed;
+        (to_cap, Some((atk_stat, atk + (bonus - to_cap))))
+    } else {
+        (bonus, None)
+    };
+    crate::game_loop::stats::context::with_stat_ctx(world, effector, |ctx| {
+        ctx.merge_unpumped(Some((speed_stat, add)), mul);
+    });
+}

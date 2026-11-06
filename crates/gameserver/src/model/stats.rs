@@ -617,6 +617,10 @@ pub enum Stat {
     /// plus the `ShotsBonus` effects, read `/ 100` into every shot
     /// multiplier.
     ShotsBonus,
+    /// Java `STAT_BONUS_SKILL_CRITICAL`: the Java `BaseStat` **ordinal**
+    /// (`STR, INT, DEX, WIT, CON, MEN`) whose bonus replaces STR's in the
+    /// physical skill-crit roll. `StatBonusSkillCritical` adds it.
+    StatBonusSkillCritical,
     /// Essence `DEFENCE_IGNORE_REMOVAL[_ADD]` / `SHIELD_DEFENCE_IGNORE_REMOVAL
     /// [_ADD]`: the target's resistance to a skill's `pDefMod` and
     /// `ignoreShieldDefence`, read in the `PhysicalDamage` family.

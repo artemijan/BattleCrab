@@ -774,6 +774,9 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
                 SkillEffect::AttackTrait { traits } => {
                     remove_attack_traits(world, player_object_id, traits)
                 }
+                SkillEffect::Disarmor { slot } => {
+                    crate::game_loop::items::disarmor_exit(world, player_object_id, *slot)
+                }
                 _ => {}
             }
         }
@@ -812,12 +815,21 @@ fn handle_buff_expire_inner(world: &mut World, player_object_id: i32, skill_id: 
         // before ever re-engaging. Reading the flag *before* the buff is
         // dropped is what makes this specific to fear rather than to any
         // expiring NPC buff.
+        // `Compelling.onExit` makes the same `notifyActionThink` call.
         let was_afraid = is_effect(
             world,
             player_object_id,
             skill_id,
             crate::model::skill::effect_flag::FEAR,
-        );
+        ) || world
+            .data
+            .skill_data
+            .get(skill_id, buff_level(world, player_object_id, skill_id))
+            .is_some_and(|s| {
+                s.effects
+                    .iter()
+                    .any(|e| matches!(e, SkillEffect::Compelling))
+            });
         if let Some(b) = world.objects.get_component_mut::<Buffs>(&player_object_id) {
             b.0.retain(|x| x.skill_id != skill_id);
         }

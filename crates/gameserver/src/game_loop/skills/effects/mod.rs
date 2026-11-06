@@ -885,7 +885,10 @@ pub(crate) fn apply_skill_effects(
             // handled where the buff lands, ticks and expires.
             SkillEffect::DisableSkill { .. }
             | SkillEffect::Synergy { .. }
-            | SkillEffect::SkillTurningOverTime { .. } => {}
+            | SkillEffect::SkillTurningOverTime { .. }
+            | SkillEffect::Disarmor { .. }
+            | SkillEffect::Compelling
+            | SkillEffect::DamageEnabledByClass { .. } => {}
             SkillEffect::ServitorShareSkills
             | SkillEffect::Faceoff
             | SkillEffect::CheapShot
@@ -976,6 +979,14 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::TransferHate { chance } => {
                 aggro::transfer_hate(world, caster_oid, target_oid, skill, *chance)
             }
+            SkillEffect::ExceedingPhysicalAttackSpeed { percent } => {
+                support::exceeding_attack_speed(world, caster_oid, false, *percent)
+            }
+            SkillEffect::ExceedingMagicalAttackSpeed { percent } => {
+                support::exceeding_attack_speed(world, caster_oid, true, *percent)
+            }
+            SkillEffect::ConvertItem => crate::game_loop::items::convert_weapon(world, target_oid),
+            SkillEffect::BlinkSwap => summoning::blink_swap(world, caster_oid, target_oid),
             SkillEffect::HealPercent { power } => instant::heal_percent(world, &ctx, skill, *power),
             SkillEffect::FocusMomentum { amount, max_charges } => {
                 focus_momentum(world, target_oid, skill, *amount, *max_charges);

@@ -85,12 +85,17 @@ pub enum PumpGate {
     MaxMp(i32),
     /// `StatAddForStat`: `(int) getValue(stat)` is within `min..=max`.
     StatRange { stat: Stat, min: i32, max: i32 },
+    /// `AttackAttributeAdd`: this element is the one its `pump` picks — the
+    /// strictly highest positive `getAttackElementValue` in `AttributeType`
+    /// order, or `FIRE` when none is positive. One gated contribution per
+    /// element stands in for Java's single computed `mergeAdd`.
+    StrongestAttackAttribute(crate::model::stats::Element),
 }
 
 impl PumpGate {
     /// A `delayPump` gate, read against the finished stats.
     pub fn is_delayed(self) -> bool {
-        !matches!(self, Self::Level(_))
+        !matches!(self, Self::Level(_) | Self::StrongestAttackAttribute(_))
     }
 }
 
@@ -1340,6 +1345,39 @@ pub enum SkillEffect {
     TransferHate {
         chance: i32,
     },
+    /// `handlers/skill/effects/ExceedingPhysicalAttackSpeed.java` — an
+    /// instant, un-pumped `mergeAdd` on the **effector**'s attack speed by
+    /// `percent` of itself, any excess over `MaxPAtkSpeed` turned into a
+    /// `mergeMul` of P.Atk. It lasts until the effector's next stat rebuild.
+    ExceedingPhysicalAttackSpeed {
+        percent: i32,
+    },
+    /// `handlers/skill/effects/ExceedingMagicalAttackSpeed.java` — the
+    /// casting-speed twin of [`Self::ExceedingPhysicalAttackSpeed`].
+    ExceedingMagicalAttackSpeed {
+        percent: i32,
+    },
+    /// `handlers/skill/effects/Disarmor.java` — a player's `slot` (a body-part
+    /// mask, `chest` by default) comes off and is blocked for the buff's
+    /// duration, then the same item goes back on.
+    Disarmor {
+        slot: i64,
+    },
+    /// `handlers/skill/effects/DamageEnabledByClass.java` — an
+    /// `OnCreatureDamageReceived` listener that answers any attacker not of
+    /// `allowed_classes` with a non-overriding, aborting return.
+    DamageEnabledByClass {
+        allowed_classes: Vec<i32>,
+    },
+    /// `handlers/skill/effects/ConvertItem.java` — the effected player's
+    /// weapon becomes its template's `change_weapon_id`, keeping the enchant.
+    ConvertItem,
+    /// `handlers/skill/effects/Compelling.java` — the effected runs to where
+    /// the effector stood when it landed.
+    Compelling,
+    /// `handlers/skill/effects/BlinkSwap.java` — effector and effected trade
+    /// places.
+    BlinkSwap,
     /// `handlers/effecthandlers/Cp.java` — an instant CP change. `percent`
     /// selects Java's `PER` mode (a share of max CP) over `DIFF` (a flat
     /// amount). Braveheart 440 grants `+1000 DIFF`; Wrath 320 and Touch of

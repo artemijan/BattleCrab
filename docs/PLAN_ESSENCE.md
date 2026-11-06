@@ -4057,9 +4057,26 @@ re-runs the census line it closes):
        - `HpCpHeal` shares `Heal`'s scaled-heal tail (`scaled_heal`) and
          spills the overflow into CP with sm 1405/1406; `TransferHate` is
          the first `reduceHate` caller, so the calm tail now runs.
-     - 1c-3. The rest: `AttackAttributeAdd`, `StatBonusSkillCritical`, the two
-       `Exceeding*AttackSpeed`, `Disarmor`, `DamageEnabledByClass`,
-       `ConvertItem`, `Compelling`, `BlinkSwap`.
+     - 1c-3. Done (E13.1c-3, 2026-11-06): `AttackAttributeAdd`,
+       `StatBonusSkillCritical`, the two `Exceeding*AttackSpeed`,
+       `Disarmor`, `DamageEnabledByClass`, `ConvertItem`, `Compelling` and
+       `BlinkSwap`. The census is 13 → 4 names, reachable 89 → 86.
+       - `AttackAttributeAdd` is six gated stat modifiers, one per element,
+         under the new `PumpGate::StrongestAttackAttribute`.
+       - `StatBonusSkillCritical` adds a Java `BaseStat` ordinal to the new
+         `Stat::StatBonusSkillCritical`, which the physical skill-crit roll
+         now reads (`skill_crit_stat_bonus`) instead of always STR.
+       - The `Exceeding*` merges are un-pumped (`StatCtx::merge_unpumped`)
+         and last until the effector's next rebuild, as in Java.
+       - `Disarmor` blocks the slot (`BlockedItemSlots`, checked by
+         `UseItem`) and re-equips on exit; `ConvertItem` is
+         `items::convert_weapon`; `BlinkSwap` shares `blink_to` with the
+         summon dashes.
+       - Java quirks kept: `DamageEnabledByClass`'s return neither
+         terminates nor overrides, so it never blocks damage and only
+         aborts the listeners after an earlier return; instant effects are
+         never asked `canStart`, so `BlinkSwap` ignores line of sight and
+         `TransferHate` (E13.1c-2) lost its effect-range gate.
    - 1d. `SummonAgathion`/`UnsummonAgathion` (+ `AgathionData`), `Ride`,
      `TakeCastleStart`, the `petEffects` scopes, and the two conditions.
 2. The handler lists above: actions, daily missions, items, bypasses,

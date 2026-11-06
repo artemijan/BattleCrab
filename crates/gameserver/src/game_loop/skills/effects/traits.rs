@@ -35,22 +35,48 @@ pub(crate) fn player_or_npc_level(world: &World, oid: i32) -> i32 {
     npc_template(world, oid).map(|t| t.level).unwrap_or(1)
 }
 
-/// The caster's `BaseStat.STR.calcBonus(creature)` — the `statBonus` of
-/// `calcCrit`'s physical-skill branch. A player reads its live `BaseStats`; an
-/// NPC or summon its template's `baseSTR`, which is what `getSTR()` returns for
-/// one.
-pub(crate) fn caster_str_bonus(world: &World, oid: i32) -> f64 {
-    let str_ = world
-        .objects
-        .get_component::<BaseStats>(&oid)
-        .map(|b| b.str_)
-        .or_else(|| npc_template(world, oid).map(|t| t.base_str));
-    str_.map_or(1.0, |s| {
-        world
-            .data
-            .stat_bonus
-            .bonus(crate::model::stats::BaseStat::Str, s)
-    })
+/// The `statBonus` of `calcCrit`'s physical-skill branch:
+/// `BaseStat.values()[(byte) getValue(STAT_BONUS_SKILL_CRITICAL)]
+/// .calcBonus(creature)` — STR unless `StatBonusSkillCritical` picked another
+/// stat, and STR again for any ordinal outside `0..6` (two DEX effects sum to
+/// WIT's ordinal; Java's arithmetic, kept). A player reads its live
+/// `BaseStats`; an NPC or summon its template's base, which is what
+/// `getSTR()` & co. return for one.
+pub(crate) fn skill_crit_stat_bonus(world: &World, oid: i32) -> f64 {
+    use crate::model::stats::BaseStat;
+    let stat = match crate::game_loop::helpers::stat_value(
+        world,
+        oid,
+        crate::model::stats::Stat::StatBonusSkillCritical,
+        0.0,
+    ) as i8
+    {
+        1 => BaseStat::Int,
+        2 => BaseStat::Dex,
+        3 => BaseStat::Wit,
+        4 => BaseStat::Con,
+        5 => BaseStat::Men,
+        _ => BaseStat::Str,
+    };
+    let value = match world.objects.get_component::<BaseStats>(&oid) {
+        Some(b) => Some(match stat {
+            BaseStat::Str => b.str_,
+            BaseStat::Int => b.int_,
+            BaseStat::Dex => b.dex,
+            BaseStat::Wit => b.wit,
+            BaseStat::Con => b.con,
+            BaseStat::Men => b.men,
+        }),
+        None => npc_template(world, oid).map(|t| match stat {
+            BaseStat::Str => t.base_str,
+            BaseStat::Int => t.base_int,
+            BaseStat::Dex => t.base_dex,
+            BaseStat::Wit => t.base_wit,
+            BaseStat::Con => t.base_con,
+            BaseStat::Men => t.base_men,
+        }),
+    };
+    value.map_or(1.0, |v| world.data.stat_bonus.bonus(stat, v))
 }
 
 /// `Formulas.calcCrit(criticalChance, caster, target, skill)` for a physical
@@ -69,7 +95,7 @@ pub(crate) fn roll_physical_skill_crit(
         .objects
         .get_component::<crate::model::components::stats::CombatStats>(&caster_oid)
         .map_or(0.0, |c| c.p_skill_crit_rate);
-    let str_bonus = caster_str_bonus(world, caster_oid);
+    let str_bonus = skill_crit_stat_bonus(world, caster_oid);
     let max_rate = world.data.combat_caps.max_p_skill_crit_rate;
     crate::model::formulas::physical::calc_physical_skill_crit(
         critical_chance,

@@ -3381,3 +3381,291 @@ fn skill_turning_breaks_the_targets_cast() {
     assert!(is_casting(&world, PLAYER));
     assert!(!is_casting(&world, MOB));
 }
+
+/// The last combat effects parse off their dist carriers.
+#[test]
+fn last_combat_effects_parse() {
+    let effects = |id: i32| skill(id, 1).effects;
+    let gated: Vec<_> = effects(50406)
+        .into_iter()
+        .filter_map(|e| match e {
+            SkillEffect::StatModifier(m) => m.gate.map(|g| (m.stat, m.amount, g)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(gated.len(), 6);
+    assert!(gated.iter().all(|&(_, amount, _)| amount == 15.0));
+    assert!(effects(82008).iter().any(|e| matches!(
+        e,
+        SkillEffect::StatModifier(m)
+            if m.stat == crate::model::stats::Stat::StatBonusSkillCritical && m.amount == 2.0
+    )));
+    // `<percentage>` is not Java's key: the default 100 stands.
+    assert!(effects(88116).iter().any(|e| matches!(
+        e,
+        SkillEffect::ExceedingPhysicalAttackSpeed { percent: 100 }
+    )));
+    assert!(effects(51248).iter().any(|e| matches!(
+        e,
+        SkillEffect::Disarmor { slot } if *slot == crate::data::item_data::SLOT_CHEST
+    )));
+    assert!(effects(47670).iter().any(|e| matches!(
+        e,
+        SkillEffect::DamageEnabledByClass { allowed_classes } if allowed_classes == &[88]
+    )));
+    assert!(
+        effects(1473)
+            .iter()
+            .any(|e| matches!(e, SkillEffect::ConvertItem))
+    );
+    assert!(
+        effects(89051)
+            .iter()
+            .any(|e| matches!(e, SkillEffect::Compelling))
+    );
+    assert!(
+        effects(49006)
+            .iter()
+            .any(|e| matches!(e, SkillEffect::BlinkSwap))
+    );
+}
+
+/// `AttackAttributeAdd` pumps the strongest attack element, FIRE when none.
+#[test]
+fn attack_attribute_add_pumps_the_strongest_element() {
+    use crate::model::stats::Stat;
+    let (mut world, _rx) = world();
+    let power =
+        |world: &World, stat| crate::game_loop::helpers::stat_value(world, PLAYER, stat, 0.0);
+    let blessing = Skill {
+        id: 99_301,
+        level: 1,
+        is_continuous: true,
+        abnormal_time: 60,
+        abnormal_level: 1,
+        abnormal_type: "TEST_99301".into(),
+        effects: skill(50406, 1).effects,
+        ..Default::default()
+    };
+    world.data.skill_data.insert_for_test(blessing.clone());
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &blessing);
+    assert_eq!(power(&world, Stat::FirePower), 15.0);
+    crate::game_loop::skills::effects::handle_buff_expire(&mut world, PLAYER, 99_301);
+
+    let water = carrier(
+        &mut world,
+        99_302,
+        SkillEffect::StatModifier(crate::model::skill::effects::StatModifierEffect {
+            stat: Stat::WaterPower,
+            amount: 30.0,
+            ..Default::default()
+        }),
+    );
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &water);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &blessing);
+    assert_eq!(power(&world, Stat::WaterPower), 45.0);
+    assert_eq!(power(&world, Stat::FirePower), 0.0);
+}
+
+/// `ExceedingPhysicalAttackSpeed`: under the cap the speed doubles at 100 %;
+/// past it the speed stops at the cap and P.Atk is multiplied.
+#[test]
+fn exceeding_attack_speed_spills_into_p_atk() {
+    use crate::model::components::stats::CombatStats;
+    let (mut world, _rx) = world();
+    let combat = |world: &World| *world.objects.get_component::<CombatStats>(&PLAYER).unwrap();
+    let haste = |percent| Skill {
+        id: 99_303,
+        level: 1,
+        effects: vec![SkillEffect::ExceedingPhysicalAttackSpeed { percent }],
+        ..Default::default()
+    };
+    let before = combat(&world);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &haste(100));
+    assert_eq!(combat(&world).p_atk_spd, before.p_atk_spd * 2);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &haste(1000));
+    let after = combat(&world);
+    assert_eq!(
+        f64::from(after.p_atk_spd),
+        world.data.combat_caps.max_p_atk_speed
+    );
+    assert!(
+        after.p_atk > before.p_atk * 10.0,
+        "{} vs {}",
+        after.p_atk,
+        before.p_atk
+    );
+}
+
+/// Put `template` on the player; returns the instance's object id.
+fn wear(
+    world: &mut World,
+    template: crate::data::item_data::template::ItemTemplate,
+    enchant: i32,
+) -> i32 {
+    let item_id = template.item_id;
+    world.data.item_data.insert_for_test(template);
+    let World { objects, data, .. } = world;
+    let inv = objects
+        .get_component_mut::<crate::model::inventory::Inventory>(&PLAYER)
+        .unwrap();
+    let oid = inv.add_item(&data.item_data, 0x5100_0000 + item_id, item_id, 1);
+    inv.set_enchant_level(oid, enchant);
+    let changed = inv.equip_item(
+        &data.item_data,
+        oid,
+        crate::model::inventory::OpenSlots::BEFORE_ENTER_WORLD,
+    );
+    assert!(!changed.is_empty());
+    oid
+}
+
+fn worn_item(world: &World, slot: crate::model::inventory::PaperdollSlot) -> Option<(i32, i32)> {
+    world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&PLAYER)
+        .and_then(|inv| inv.paperdoll_item(slot))
+        .map(|i| (i.item_id, i.enchant_level))
+}
+
+/// `Disarmor` takes the chest off for the buff and puts it back after.
+#[test]
+fn disarmor_takes_the_chest_off_for_the_buff() {
+    use crate::data::item_data::kinds::ItemKind;
+    use crate::model::inventory::PaperdollSlot;
+    let (mut world, _rx) = world();
+    let chest = crate::game_loop::tests::skill_shield_tests::gear(
+        7801,
+        ItemKind::Armor,
+        crate::data::item_data::SLOT_CHEST,
+    );
+    wear(&mut world, chest, 0);
+    let strip = carrier(
+        &mut world,
+        99_304,
+        SkillEffect::Disarmor {
+            slot: crate::data::item_data::SLOT_CHEST,
+        },
+    );
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &strip);
+    assert_eq!(worn_item(&world, PaperdollSlot::Chest), None);
+    crate::game_loop::skills::effects::handle_buff_expire(&mut world, PLAYER, 99_304);
+    assert_eq!(worn_item(&world, PaperdollSlot::Chest), Some((7801, 0)));
+}
+
+/// `ConvertItem` swaps the weapon for its change id, keeping the enchant.
+#[test]
+fn convert_item_changes_the_weapon() {
+    use crate::data::item_data::kinds::ItemKind;
+    use crate::model::inventory::PaperdollSlot;
+    let (mut world, _rx) = world();
+    let gear = crate::game_loop::tests::skill_shield_tests::gear;
+    world.data.item_data.insert_for_test(gear(
+        7803,
+        ItemKind::Weapon,
+        crate::data::item_data::SLOT_R_HAND,
+    ));
+    let mut sword = gear(7802, ItemKind::Weapon, crate::data::item_data::SLOT_R_HAND);
+    sword.change_weapon_id = 7803;
+    wear(&mut world, sword, 5);
+    let convert = Skill {
+        id: 1473,
+        level: 1,
+        effects: vec![SkillEffect::ConvertItem],
+        ..Default::default()
+    };
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &convert);
+    assert_eq!(worn_item(&world, PaperdollSlot::RHand), Some((7803, 5)));
+    let inv = world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&PLAYER)
+        .unwrap();
+    assert!(inv.items().iter().all(|i| i.item_id != 7802));
+}
+
+/// `DamageEnabledByClass` never changes the damage, but after an earlier
+/// listener's return it stops the ones behind it.
+#[test]
+fn damage_enabled_by_class_only_aborts_later_listeners() {
+    let (mut world, mut rx) = world();
+    spawn_targeted_monster(&mut world, &mut rx, MOB, 50);
+    let reduce = |world: &mut World, id, amount| {
+        carrier(world, id, SkillEffect::ReduceDamage { amount, per: false })
+    };
+    let first = reduce(&mut world, 99_305, 100.0);
+    let gate = carrier(
+        &mut world,
+        99_306,
+        SkillEffect::DamageEnabledByClass {
+            allowed_classes: Vec::new(),
+        },
+    );
+    let last = reduce(&mut world, 99_307, 300.0);
+    let taken = |world: &mut World| {
+        set_pools(world, PLAYER, 5000.0, 0.0);
+        world
+            .objects
+            .get_component_mut::<crate::model::components::stats::PlayerVitals>(&PLAYER)
+            .unwrap()
+            .cur_cp = 0.0;
+        hit(world, 1000.0);
+        5000.0 - pools(world, PLAYER).0
+    };
+    // Alone, or first in line: kept but not an override, so the hit is whole
+    // — and the reductions behind it still override it.
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &gate);
+    assert_eq!(taken(&mut world), 1000.0);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &first);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &last);
+    assert_eq!(taken(&mut world), 700.0);
+    // Between `first` and `last`: its abort stops `last` from running.
+    for id in [99_306, 99_307] {
+        crate::game_loop::skills::effects::handle_buff_expire(&mut world, PLAYER, id);
+    }
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &gate);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &last);
+    let order: Vec<i32> = crate::game_loop::skills::effects::started_skills(&world, PLAYER)
+        .iter()
+        .map(|s| s.id)
+        .collect();
+    assert_eq!(order, [99_305, 99_306, 99_307]);
+    assert_eq!(taken(&mut world), 900.0);
+}
+
+/// `Compelling` sends the mob running to the caster.
+#[test]
+fn compelling_runs_the_target_to_the_caster() {
+    let (mut world, mut rx) = world();
+    spawn_targeted_monster(&mut world, &mut rx, MOB, 400);
+    let pull = carrier(&mut world, 99_308, SkillEffect::Compelling);
+    apply_skill_effects(&mut world, PLAYER, MOB, &pull);
+    let ai = world
+        .objects
+        .get_component::<crate::model::npc::NpcAi>(&MOB)
+        .unwrap();
+    assert_eq!(ai.intention, crate::model::npc::NpcIntention::MoveTo);
+    assert!(
+        world
+            .objects
+            .get_component::<crate::model::components::stats::Speeds>(&MOB)
+            .unwrap()
+            .running
+    );
+}
+
+/// `BlinkSwap` trades the two places.
+#[test]
+fn blink_swap_trades_places() {
+    let (mut world, mut rx) = world();
+    spawn_targeted_monster(&mut world, &mut rx, MOB, 300);
+    let (me, it) = (pos(&world, PLAYER), pos(&world, MOB));
+    let swap = Skill {
+        id: 49006,
+        level: 1,
+        effects: vec![SkillEffect::BlinkSwap],
+        ..Default::default()
+    };
+    apply_skill_effects(&mut world, PLAYER, MOB, &swap);
+    assert_eq!((pos(&world, PLAYER).x, pos(&world, PLAYER).y), (it.x, it.y));
+    assert_eq!((pos(&world, MOB).x, pos(&world, MOB).y), (me.x, me.y));
+}

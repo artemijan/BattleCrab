@@ -86,6 +86,19 @@ pub(crate) fn handle_use_item(world: &mut World, client_id: u32, body: &[u8]) {
     {
         return;
     }
+    // `isItemSlotBlocked(bodyPart)` — a slot `Disarmor` holds.
+    if let Some(item_id) = inventory::item_id_of(world, object_id, pkt.object_id)
+        && let Some(t) = world.data.item_data.get(item_id)
+        && t.is_equipable()
+        && super::equip::item_slot_blocked(world, object_id, t.body_part)
+    {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_DO_NOT_MEET_THE_REQUIRED_CONDITION_TO_EQUIP_THAT_ITEM,
+        );
+        return;
+    }
     // Essence's `!player.canUseEquipment(item)` refusal, inside Java's
     // `isEquipable()` branch, so it applies to taking an item off through
     // this packet too. It runs before the cursed-weapon hand-slot guard,

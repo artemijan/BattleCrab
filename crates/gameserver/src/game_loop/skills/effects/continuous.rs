@@ -202,6 +202,9 @@ pub(crate) fn apply_continuous_effects(
             | SkillEffect::CallSkillOnEnemyDeath { .. }
             // Its lock is lifted by the buff's exit.
             | SkillEffect::DisableSkill { .. }
+            | SkillEffect::Disarmor { .. }
+            | SkillEffect::Compelling
+            | SkillEffect::DamageEnabledByClass { .. }
         )
     });
     // A skill with no `<effect>` but an abnormal type is a bare abnormal
@@ -531,6 +534,13 @@ pub(crate) fn apply_continuous_effects(
             // .getCollision*Grown())`, NPCs only.
             SkillEffect::Grow => set_collision_grown(world, target_oid, true),
             SkillEffect::Disarm => crate::game_loop::items::disarm_start(world, target_oid),
+            // `continuousInstant`, run as the buff lands.
+            SkillEffect::Disarmor { slot } => {
+                crate::game_loop::items::disarmor_start(world, target_oid, *slot)
+            }
+            SkillEffect::Compelling => {
+                super::control::compelling_start(world, caster_oid, target_oid)
+            }
             SkillEffect::DisableSkill { skill_ids } => {
                 crate::game_loop::skills::cast::disable_known_skills(world, target_oid, skill_ids);
             }

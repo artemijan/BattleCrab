@@ -1221,10 +1221,23 @@ pub(super) fn absorb_damage_start(
     }
 }
 
-/// The `AbsorbDamage` and `ReduceDamage` listeners of
-/// `OnCreatureDamageReceived`: each sees the event's own damage, and the last
-/// one's `DamageReturn` (they all override) is the damage that goes on.
-/// `None` with neither or on a DoT tick.
+/// The `AbsorbDamage`, `ReduceDamage` and `DamageEnabledByClass` listeners
+/// of `OnCreatureDamageReceived`, folded the way `EventDispatcher` does: the
+/// first return is kept, an overriding one replaces it, and a
+/// non-overriding, aborting one stops the walk. Absorb and Reduce each see
+/// the event's own damage and override, so the last of them is the damage
+/// that goes on.
+///
+/// `DamageEnabledByClass` answers any attacker but a player of its classes
+/// with `DamageReturn(false, false, true, 0)` — **not** an override, so it
+/// never changes the damage: as the first return it is kept (and then
+/// ignored by `reduceCurrentHp`, damage untouched, unless a later listener
+/// overrides it), and after another return it only stops the listeners
+/// behind it. Java's quirk, kept: the effect named for blocking damage blocks
+/// none.
+///
+/// `None` when nothing overrides, and on a DoT tick (Absorb and Reduce
+/// return nothing then, and `DamageEnabledByClass` cannot change damage).
 pub(crate) fn absorb_damage(
     world: &mut World,
     victim: i32,
@@ -1241,15 +1254,31 @@ pub(crate) fn absorb_damage(
         .flat_map(|s| {
             let id = s.id;
             s.effects.into_iter().filter_map(move |e| match e {
-                SkillEffect::AbsorbDamage { .. } | SkillEffect::ReduceDamage { .. } => {
-                    Some((id, e))
-                }
+                SkillEffect::AbsorbDamage { .. }
+                | SkillEffect::ReduceDamage { .. }
+                | SkillEffect::DamageEnabledByClass { .. } => Some((id, e)),
                 _ => None,
             })
         })
         .collect();
+    let attacker_class = world
+        .objects
+        .get_component::<Player>(&attacker)
+        .map(|p| p.class_id);
     let mut out = None;
+    let mut returned = false;
     for (skill_id, listener) in listeners {
+        if let SkillEffect::DamageEnabledByClass { allowed_classes } = &listener {
+            if attacker_class.is_some_and(|c| allowed_classes.contains(&c)) {
+                continue;
+            }
+            if returned {
+                break;
+            }
+            returned = true;
+            continue;
+        }
+        returned = true;
         let (per, hits) = match listener {
             SkillEffect::AbsorbDamage { per, hits, .. } => (per, hits),
             // `ReduceDamage.onDamageReceivedEvent`.

@@ -179,6 +179,21 @@ impl Player {
     ) -> bool {
         match gate {
             PumpGate::Level(level) => self.level == level,
+            // `getAttackElementValue` reads `(int) getValue(*_POWER)` off
+            // the stats folded so far; the first strictly greater positive
+            // value wins, FIRE when none is positive.
+            PumpGate::StrongestAttackAttribute(element) => {
+                use crate::model::stats::Element;
+                let mut best = (Element::Fire, 0);
+                for el in Element::ALL {
+                    let v =
+                        super::stat_finalize::finalize(mods, el.attribute_stat(false), 0.0) as i32;
+                    if v > 0 && v > best.1 {
+                        best = (el, v);
+                    }
+                }
+                best.0 == element
+            }
             PumpGate::MaxMp(mp) => {
                 let t = data
                     .player_templates

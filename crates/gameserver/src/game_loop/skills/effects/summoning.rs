@@ -573,25 +573,35 @@ fn dash_behind(world: &mut World, caster_oid: i32, target_oid: i32) {
     let dest = world
         .geo
         .get_valid_location(from.x, from.y, from.z, x, y, to.z);
+    blink_to(world, caster_oid, from, dest);
+}
 
-    // `setIntention(AI_INTENTION_IDLE)` + `abortAttack()` + `abortCast()`: the
-    // dash interrupts whatever the caster was doing, its own cast included.
+/// The dash both `TeleportToTarget`-style effects and `BlinkSwap` share:
+/// `setIntention(AI_INTENTION_IDLE)` + `abortAttack()` + `abortCast()` (the
+/// move interrupts whatever the mover was doing, its own cast included), then
+/// `FlyToLocation` (`DUMMY`), `setXYZ` and `ValidateLocation`.
+fn blink_to(
+    world: &mut World,
+    mover: i32,
+    from: crate::model::components::space::Position,
+    dest: (i32, i32, i32),
+) {
     world
         .objects
-        .remove_component::<crate::model::components::space::Movement>(&caster_oid);
+        .remove_component::<crate::model::components::space::Movement>(&mover);
     world
         .objects
-        .remove_component::<crate::model::components::combat::Intent>(&caster_oid);
+        .remove_component::<crate::model::components::combat::Intent>(&mover);
     world
         .objects
-        .remove_component::<crate::model::components::combat::AttackState>(&caster_oid);
-    crate::game_loop::skills::cast::abort_cast_when_untargeted(world, caster_oid);
+        .remove_component::<crate::model::components::combat::AttackState>(&mover);
+    crate::game_loop::skills::cast::abort_cast_when_untargeted(world, mover);
 
     // `FlyToLocation`'s constructor arms `blinkActive` on a player mover, so
     // its next stale `ValidatePosition` doesn't snap it back.
     if let Some(p) = world
         .objects
-        .get_component_mut::<crate::model::Player>(&caster_oid)
+        .get_component_mut::<crate::model::Player>(&mover)
     {
         p.blink_active = true;
     }
@@ -599,21 +609,44 @@ fn dash_behind(world: &mut World, caster_oid: i32, target_oid: i32) {
     // after it: the client animates the slide, then has the landing confirmed.
     broadcast::broadcast_including_self(
         world,
-        caster_oid,
+        mover,
         &server_packets::fly_to_location(
-            caster_oid,
+            mover,
             (from.x, from.y, from.z),
             dest,
             crate::enums::FlyType::Dummy,
         ),
     );
-    position::set_position(world, caster_oid, (dest.0, dest.1, dest.2));
-    world.set_player_region(caster_oid, crate::world::region_of(dest.0, dest.1));
+    position::set_position(world, mover, (dest.0, dest.1, dest.2));
+    world.set_player_region(mover, crate::world::region_of(dest.0, dest.1));
     broadcast::broadcast_including_self(
         world,
-        caster_oid,
-        &server_packets::validate_location(caster_oid, dest.0, dest.1, dest.2, from.heading),
+        mover,
+        &server_packets::validate_location(mover, dest.0, dest.1, dest.2, from.heading),
     );
+}
+
+/// `BlinkSwap.instant` — the effector dashes to the effected's spot and the
+/// effected to the effector's, each with `revalidateZone(true)` after. Java's
+/// `canStart` line-of-sight test never runs (an instant effect is only asked
+/// `calcSuccess`), so the swap goes through walls; no geodata clamp either.
+pub(crate) fn blink_swap(world: &mut World, caster_oid: i32, target_oid: i32) {
+    let (Some(caster_at), Some(target_at)) = (
+        maybe_position(world, caster_oid),
+        maybe_position(world, target_oid),
+    ) else {
+        return;
+    };
+    for (mover, from, to) in [
+        (caster_oid, caster_at, target_at),
+        (target_oid, target_at, caster_at),
+    ] {
+        blink_to(world, mover, from, (to.x, to.y, to.z));
+        if crate::game_loop::combat::is_npc_oid(mover) {
+            crate::game_loop::space::visibility::update_npc_region(world, mover);
+        }
+        crate::game_loop::space::zones::revalidate_zone(world, mover, true);
+    }
 }
 
 pub(crate) fn call_pc(world: &mut World, caster_oid: i32, target_oid: i32, skill: &Skill) {

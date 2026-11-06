@@ -105,6 +105,41 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 None => Vec::new(),
             }
         }
+        // `slot` is `BodyPart.fromName(params.getString("slot", "chest"))`;
+        // an unknown name leaves `canStart` false, so nothing is built.
+        "Disarmor" => {
+            let slot = crate::data::item_data::slot_mask(
+                value_at(params, "slot", level).unwrap_or("chest"),
+            );
+            if slot == crate::data::item_data::SLOT_NONE {
+                Vec::new()
+            } else {
+                vec![skill::effects::SkillEffect::Disarmor { slot }]
+            }
+        }
+        // `PlayerClass.valueOf` per `;`-separated name.
+        "DamageEnabledByClass" => vec![skill::effects::SkillEffect::DamageEnabledByClass {
+            allowed_classes: value_at(params, "allowedClasses", level)
+                .unwrap_or("")
+                .split(';')
+                .filter_map(crate::model::class_names::class_id_by_name)
+                .collect(),
+        }],
+        "Compelling" => vec![skill::effects::SkillEffect::Compelling],
+        "BlinkSwap" => vec![skill::effects::SkillEffect::BlinkSwap],
+        "ConvertItem" => vec![skill::effects::SkillEffect::ConvertItem],
+        // `percent` (default 100). The one carrier, Mastery of Haste 88116,
+        // spells it `<percentage>`, which Java never reads: it runs at 100.
+        "ExceedingPhysicalAttackSpeed" => {
+            vec![skill::effects::SkillEffect::ExceedingPhysicalAttackSpeed {
+                percent: cx.int_param("percent", 100),
+            }]
+        }
+        "ExceedingMagicalAttackSpeed" => {
+            vec![skill::effects::SkillEffect::ExceedingMagicalAttackSpeed {
+                percent: cx.int_param("percent", 100),
+            }]
+        }
         "TransferHate" => vec![skill::effects::SkillEffect::TransferHate {
             chance: cx.int_param("chance", 100),
         }],

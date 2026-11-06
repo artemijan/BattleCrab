@@ -184,9 +184,10 @@ pub(crate) fn delete_hate_of_me(
 /// `reduceHate(effector, -hate)`, which leaves the entry at exactly 0 — and
 /// takes the same amount out on the effected instead.
 ///
-/// The gates are `calcSuccess` (`calcProbability`, as [`delete_hate`]) and
-/// `canStart`, the caster within `effectRange` of the target (3D, collision
-/// radii included; `-1` means any distance).
+/// The gate is `calcSuccess` (`calcProbability`, as [`delete_hate`]). Its
+/// `canStart` — the caster within `effectRange` of the target — is never
+/// asked: `applyEffectScope` consults `canStart` only for continuous
+/// effects, so an instant one ignores it.
 ///
 /// `reduceHate`'s tail runs too: if the drop left the hater with nobody it
 /// hates (`getHate() >= 0 && getMostHated() == null`), it goes into the −25
@@ -201,16 +202,6 @@ pub(crate) fn transfer_hate(
     chance: i32,
 ) {
     if !confuse_chance_passes(world, caster_oid, target_oid, skill, chance) {
-        return;
-    }
-    if skill.effect_range >= 0
-        && !crate::geo::distance::within_3d_collision(
-            world,
-            caster_oid,
-            target_oid,
-            f64::from(skill.effect_range),
-        )
-    {
         return;
     }
     let Some(region) = crate::game_loop::space::position::region_cell_of(world, caster_oid) else {
