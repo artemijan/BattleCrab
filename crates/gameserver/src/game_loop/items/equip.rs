@@ -197,8 +197,20 @@ pub(crate) fn finish_equip_change(
     if changed.is_empty() {
         return;
     }
-    apply_paperdoll_change(world, client_id, object_id, changed);
+    apply_paperdoll_change(world, client_id, object_id, changed, true);
+    finish_refresh(world, object_id, changed);
+}
 
+/// [`finish_equip_change`] for a worn item that stayed in its slot while
+/// something on it changed — an enchant, an augment. Java's paperdoll
+/// listeners do not run for those, so the item's own skills are left alone.
+pub(crate) fn refresh_worn_item(world: &mut World, client_id: u32, object_id: i32, item_oid: i32) {
+    apply_paperdoll_change(world, client_id, object_id, &[item_oid], false);
+    finish_refresh(world, object_id, &[item_oid]);
+}
+
+/// The client half both of the above end with.
+fn finish_refresh(world: &mut World, object_id: i32, changed: &[i32]) {
     // …and finally Java's `sendInventoryUpdate` — the `InventoryUpdate` plus the
     // adena counter and weight bar it always drags along.
     let changes = inventory::modified_changes(world, object_id, changed);
@@ -244,31 +256,49 @@ pub(crate) fn unequip_if_worn(world: &mut World, client_id: u32, object_id: i32,
 /// slot moved either way; which direction it went is read off the inventory
 /// here, so an id that has since left the bag entirely (a destroy) correctly
 /// takes the "remove" branch.
-fn apply_paperdoll_change(world: &mut World, client_id: u32, object_id: i32, changed: &[i32]) {
-    for &item_oid in changed {
-        let equipped = world
+///
+/// `moved` is false for a worn item refreshed in place ([`refresh_worn_item`]):
+/// the item-skill listener only runs for a real equip or unequip. The items
+/// that came off are handled before the ones that went on, as Java's
+/// `setPaperdollItem` notifies the old item before the new one.
+fn apply_paperdoll_change(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    changed: &[i32],
+    moved: bool,
+) {
+    let (on, off): (Vec<i32>, Vec<i32>) = changed.iter().partition(|&&item_oid| {
+        world
             .objects
             .get_component::<Inventory>(&object_id)
-            .is_some_and(|inv| inv.paperdoll_slot_of(item_oid).is_some());
-        if equipped {
-            // Java `ItemSkillsListener.notifyEquiped`: Essence has no
-            // expertise, so every grade's grants apply.
-            crate::game_loop::stats::options::apply_item_options(world, object_id, item_oid);
-            super::ensoul::apply_item(world, object_id, item_oid);
-            super::agathion::on_equip(world, object_id, item_oid);
-        } else {
-            crate::game_loop::stats::options::remove_item_options(world, object_id, item_oid);
-            super::ensoul::clear_item(world, object_id, item_oid);
-            if let Some((item_id, enchant)) = world
-                .objects
-                .get_component::<Inventory>(&object_id)
-                .and_then(|inv| inv.by_object_id(item_oid))
-                .map(|it| (it.item_id, it.enchant_level))
-            {
-                super::agathion::on_unequip(world, object_id, item_id, enchant);
-                uncharge_all_if_weapon(world, object_id, item_id);
+            .is_some_and(|inv| inv.paperdoll_slot_of(item_oid).is_some())
+    });
+    for item_oid in off {
+        crate::game_loop::stats::options::remove_item_options(world, object_id, item_oid);
+        super::ensoul::clear_item(world, object_id, item_oid);
+        if let Some(item) = world
+            .objects
+            .get_component::<Inventory>(&object_id)
+            .and_then(|inv| inv.by_object_id(item_oid))
+            .copied()
+        {
+            if moved {
+                super::item_skills::on_unequip(world, object_id, &item);
             }
+            super::agathion::on_unequip(world, object_id, item.item_id, item.enchant_level);
+            uncharge_all_if_weapon(world, object_id, item.item_id);
         }
+    }
+    for item_oid in on {
+        // Java `ItemSkillsListener.notifyEquiped`: Essence has no
+        // expertise, so every grade's grants apply.
+        crate::game_loop::stats::options::apply_item_options(world, object_id, item_oid);
+        super::ensoul::apply_item(world, object_id, item_oid);
+        if moved {
+            super::item_skills::on_equip(world, object_id, item_oid);
+        }
+        super::agathion::on_equip(world, object_id, item_oid);
     }
     // Memory-first: the paperdoll change already lives in the `Inventory`
     // component; the new `loc`/`loc_data` of each changed slot persists on the
@@ -405,6 +435,7 @@ pub(crate) fn finish_equipped_item_destroyed(
             &it.augment_options(),
         );
         super::ensoul::clear_options(world, object_id, &super::ensoul::option_ids(it));
+        super::item_skills::on_unequip(world, object_id, it);
         super::agathion::on_unequip(world, object_id, it.item_id, it.enchant_level);
         uncharge_all_if_weapon(world, object_id, it.item_id);
     }
@@ -836,7 +867,7 @@ pub(crate) fn convert_weapon(world: &mut World, target: i32) {
     changes.extend(inventory::added_changes(world, target, &added));
     inventory::send_inventory_update(world, target, changes);
     // `broadcastUserInfo`, with the paperdoll change it reports.
-    apply_paperdoll_change(world, client_id, target, &changed);
+    apply_paperdoll_change(world, client_id, target, &changed, true);
 }
 
 /// `ItemSkillsListener.notifyUnequiped`'s last step: taking off a weapon

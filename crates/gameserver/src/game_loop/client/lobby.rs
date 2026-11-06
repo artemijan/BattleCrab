@@ -1096,6 +1096,9 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     crate::game_loop::items::ensoul::apply_equipped(world, object_id);
     // …and its agathion half.
     crate::game_loop::items::agathion::apply_equipped(world, object_id);
+    // …and the worn items' own skills, which Java's inventory restore grants
+    // through the equip listener before `applyItemSkills` re-gives them.
+    crate::game_loop::items::item_skills::apply_equipped(world, object_id);
     // Java `EnterWorld`'s clan-notice popup: an enabled notice greets every
     // member at login (`data/html/clanNotice.htm`).
     show_clan_notice_at_login(world, client_id, object_id);

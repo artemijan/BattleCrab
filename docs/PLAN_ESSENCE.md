@@ -4157,13 +4157,38 @@ re-runs the census line it closes):
          so the colour stays and nothing is broadcast; `canAddPoints` is
          strict, so a coupon landing exactly on the cap is refused; the
          coupon's destroy is unchecked.
-     - 2a-3. Next: `BlessingScrolls`, which needs Java's
-       `ItemSkillsListener` first. The port grants none of a worn item's
-       own skills: `NORMAL` (on 2405 weapons and armor), `ON_EQUIP`/`ON_UNEQUIP`, `ON_ENCHANT` (3786
-       rows) and `ON_BLESSING` (2464 rows). Then the item's blessed state
-       (item variable `blessed`, the item-list `BLESSED` mask, blessed
-       combat power), the four `RequestBlessOption*` packets with their
-       answers, and `BlessingChance`.
+     - 2a-3. Done (E13.2a-3, 2026-11-06): worn-item skills
+       (`items::item_skills`). The parser splits typed `<skill>` rows from the
+       untyped ones (`item_skills` held all of them before), and parses
+       `equip_reuse_delay`.
+       - Ported: `ItemSkillsListener` equip and unequip, with
+         `giveSkillsToOwner` ahead of the equip; the destroyed-while-worn
+         path; enter-world (`applyItemSkills`); the armor `ON_ENCHANT`
+         grants of an enchant success; the unequip toggle sweep; and
+         `ON_CRITICAL_SKILL`.
+       - The inventory records the slot each item last left, for the
+         agathion 2–5 gate on `ON_UNEQUIP`. Enchant and augment refresh a
+         worn item through `refresh_worn_item`, which skips the listener.
+       - Java quirks kept are listed in the module doc. Among them: a skill
+         two worn armor pieces both grant leaves with either one; the
+         config equip reuse overwrites the equip-delay stamp; and a removed
+         passive drops its shortcuts.
+       - Left: `ON_BLESSING` (2a-5); `ON_MAGIC_SKILL` and
+         `isRemovedOnUnequipWeapon`, which have no data.
+     - 2a-4. Next: the rune inventory passives. `Item.setOwnerId` and
+       `setItemLocation` run `removeSkillsFromOwner`/`giveSkillsToOwner`,
+       so an `ENCHT_ATTR_RUNE` item with untyped rows grants its passives from
+       the bag. Then `setActiveClass`'s remove-all plus `applyItemSkills`:
+       today the port's subclass swap leaves `OptionSkills` untouched,
+       while Java keeps only the worn items' passives.
+     - 2a-5. `BlessingScrolls`: the item's blessed state (item variable
+       `blessed`, the item-list `BLESSED` mask, blessed combat power), the
+       `ON_BLESSING` listener branches, the four `RequestBlessOption*`
+       packets with their answers, and `BlessingChance`.
+     - Data drift: the repo's `dist/` predates the Java folder in 19 item
+       files, 2 skill files and the enchant item data/groups; for example,
+       Heavenly Cloak 99504 has no skills in the repo copy. The census test
+       pins the repo copy: 3775 `ON_ENCHANT` rows here vs 3786 in Java.
    - 2b. Actions. `PlayerClick` (attack, follow, the cursed-weapon and
      control-blocked refusals, the locked-target check), `PetClick` and
      `SummonClick` (`PetStatusShow`, the non-owner attack/follow),

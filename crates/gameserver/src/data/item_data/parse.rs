@@ -54,6 +54,7 @@ pub(super) fn parse_file(
     let mut cur_capsules: Vec<CapsuledItem> = Vec::new();
     let mut in_skills = false;
     let mut cur_item_skills: Vec<(i32, i32)> = Vec::new();
+    let mut cur_typed_skills: Vec<super::kinds::ItemSkill> = Vec::new();
     let mut in_stats = false;
     let mut cur_stat_type: Option<String> = None;
     let mut cur_stats = ItemStats::default();
@@ -74,6 +75,7 @@ pub(super) fn parse_file(
                 attrs.clear();
                 cur_capsules.clear();
                 cur_item_skills.clear();
+                cur_typed_skills.clear();
                 cur_conditions.clear();
                 cur_stats = ItemStats::default();
             }
@@ -142,7 +144,16 @@ pub(super) fn parse_file(
             }
             Event::Empty(e) if in_skills && e.name().as_ref() == "skill" => {
                 if let (Some(id), Some(level)) = (attr_i32(&e, "id"), attr_i32(&e, "level")) {
-                    cur_item_skills.push((id, level));
+                    match super::kinds::ItemSkillType::from_name(attr_str(&e, "type").as_deref()) {
+                        None => cur_item_skills.push((id, level)),
+                        Some(kind) => cur_typed_skills.push(super::kinds::ItemSkill {
+                            skill_id: id,
+                            level,
+                            kind,
+                            chance: attr_i32(&e, "type_chance").unwrap_or(100),
+                            value: attr_i32(&e, "type_value").unwrap_or(0),
+                        }),
+                    }
                 }
             }
             // `<conditions msgId="113" addName="1"><and><player …/></and>
@@ -193,6 +204,7 @@ pub(super) fn parse_file(
                         std::mem::take(&mut cur_conditions),
                     );
                     template.additional_name = std::mem::take(&mut cur_additional_name);
+                    template.typed_skills = std::mem::take(&mut cur_typed_skills);
                     out.insert(item_id, template);
                     let stats = std::mem::take(&mut cur_stats);
                     if !stats.bonuses.is_empty()
@@ -407,6 +419,12 @@ fn make_template(
             .and_then(|v| v.parse().ok())
             .unwrap_or(0),
         item_skills,
+        typed_skills: Vec::new(),
+        equip_reuse_delay_ms: attrs
+            .get("equip_reuse_delay")
+            .and_then(|v| v.parse::<i32>().ok())
+            .unwrap_or(0)
+            .wrapping_mul(1000),
         etc_item_type: EtcItemType::from_name(attrs.get("etcitem_type").map(|s| s.as_str())),
         enchant_enabled: attrs
             .get("enchant_enabled")

@@ -237,7 +237,7 @@ fn refresh_slot_if_equipped(world: &mut World, player: i32, target_obj: i32, cli
         .get_component::<Inventory>(&player)
         .is_some_and(|inv| inv.paperdoll_slot_of(target_obj).is_some())
     {
-        items::finish_equip_change(world, client_id, player, &[target_obj]);
+        items::refresh_worn_item(world, client_id, player, target_obj);
     }
 }
 

@@ -438,6 +438,11 @@ pub struct Inventory {
     cached_load: i64,
     /// `PlayerInventory._blockMode` + `_blockItems`; `None` is `NONE`.
     block: Option<InventoryBlock>,
+    /// The paperdoll index each object id last left. Java's unequip listeners
+    /// are handed the slot (`notifyUnequiped(slot, item, inventory)`); the
+    /// port's listeners run after the slot is already empty, so every clear
+    /// notes it here. See [`Self::vacated_slot`].
+    vacated: std::collections::HashMap<i32, usize>,
 }
 
 /// Java `InventoryBlockType` `BLACKLIST`/`WHITELIST` with its item ids.
@@ -465,6 +470,7 @@ impl Default for Inventory {
             load_settled: false,
             cached_load: 0,
             block: None,
+            vacated: std::collections::HashMap::new(),
         }
     }
 }
@@ -836,11 +842,12 @@ impl Inventory {
             let removed = self.items.remove(idx);
             remaining -= removed.count;
             removed_total += removed.count;
-            self.paperdoll.iter_mut().for_each(|s| {
+            for (idx, s) in self.paperdoll.iter_mut().enumerate() {
                 if *s == Some(removed.object_id) {
                     *s = None; // Java `Inventory.removeItem`; see doc comment
+                    self.vacated.insert(removed.object_id, idx);
                 }
-            });
+            }
             changes.push(ItemChange::Removed(removed));
         }
         if removed_total > 0 {
@@ -881,11 +888,12 @@ impl Inventory {
         }
         let removed = self.items.remove(idx);
         self.pending_audit.push((item_id, removed.count));
-        self.paperdoll.iter_mut().for_each(|s| {
+        for (idx, s) in self.paperdoll.iter_mut().enumerate() {
             if *s == Some(removed.object_id) {
                 *s = None; // defensive; see remove_item's doc comment
+                self.vacated.insert(removed.object_id, idx);
             }
-        });
+        }
         Some(ItemChange::Removed(removed))
     }
 
@@ -1157,7 +1165,10 @@ impl Inventory {
     /// instead of re-deriving an ambiguous body-part value from it.
     pub fn unequip_item(&mut self, object_id: i32) -> Vec<i32> {
         match self.paperdoll_slot_of(object_id) {
-            Some(idx) => self.paperdoll[idx].take().into_iter().collect(),
+            Some(idx) => {
+                self.vacated.insert(object_id, idx);
+                self.paperdoll[idx].take().into_iter().collect()
+            }
             None => Vec::new(),
         }
     }
@@ -1212,7 +1223,17 @@ impl Inventory {
     }
 
     fn clear(&mut self, slot: PaperdollSlot) -> Option<i32> {
-        self.paperdoll[slot as usize].take()
+        let taken = self.paperdoll[slot as usize].take();
+        if let Some(object_id) = taken {
+            self.vacated.insert(object_id, slot as usize);
+        }
+        taken
+    }
+
+    /// The paperdoll index `object_id` was last taken out of, for an unequip
+    /// listener that runs once the slot is already empty.
+    pub fn vacated_slot(&self, object_id: i32) -> Option<usize> {
+        self.vacated.get(&object_id).copied()
     }
 
     /// Seat `object_id` in `slot` as a saved row would, past every equip rule

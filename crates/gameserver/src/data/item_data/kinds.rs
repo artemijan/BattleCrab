@@ -252,6 +252,45 @@ impl CrystalType {
 /// more handlers get ported; unrecognized/absent names fall back to `None`
 /// and the item is consumed as a no-op, same as Java's "Unmanaged Item
 /// handler" branch.
+/// Java `ItemSkillType` less `NORMAL`, whose rows stay in
+/// [`ItemTemplate::item_skills`](super::template::ItemTemplate::item_skills).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum ItemSkillType {
+    OnEnchant,
+    OnBlessing,
+    OnEquip,
+    OnUnequip,
+    OnCriticalSkill,
+    OnMagicSkill,
+}
+
+impl ItemSkillType {
+    /// `parseEnum(attrs, ItemSkillType.class, "type", NORMAL)`: `None` is
+    /// `NORMAL`.
+    pub fn from_name(name: Option<&str>) -> Option<Self> {
+        match name? {
+            "ON_ENCHANT" => Some(Self::OnEnchant),
+            "ON_BLESSING" => Some(Self::OnBlessing),
+            "ON_EQUIP" => Some(Self::OnEquip),
+            "ON_UNEQUIP" => Some(Self::OnUnequip),
+            "ON_CRITICAL_SKILL" => Some(Self::OnCriticalSkill),
+            "ON_MAGIC_SKILL" => Some(Self::OnMagicSkill),
+            _ => None,
+        }
+    }
+}
+
+/// Java `ItemSkillHolder` for a typed row: `type_chance` (default 100) and
+/// `type_value` (default 0; the minimum enchant of an `ON_ENCHANT` row).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ItemSkill {
+    pub skill_id: i32,
+    pub level: i32,
+    pub kind: ItemSkillType,
+    pub chance: i32,
+    pub value: i32,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum ItemHandler {
     #[default]

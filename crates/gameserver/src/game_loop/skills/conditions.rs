@@ -135,6 +135,15 @@ pub(crate) fn check_cast(
     Ok(())
 }
 
+/// `checkConditions(SkillConditionScope.GENERAL, creature, creature)`: the
+/// skill's general conditions, with the creature as its own target.
+pub(crate) fn general_conditions_hold(world: &World, oid: i32, skill: &skill::Skill) -> bool {
+    skill
+        .conditions
+        .iter()
+        .all(|c| eval(world, oid, skill, oid, c).is_ok())
+}
+
 /// `checkConditions(PASSIVE, …)` — whether a passive skill's stat modifiers
 /// count right now.
 ///

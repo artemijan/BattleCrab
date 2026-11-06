@@ -524,9 +524,9 @@ pub struct CharacterConfig {
     /// `0` disables the stamp entirely.
     pub armor_set_equip_active_skill_reuse_ms: i32,
     /// `ItemEquipActiveSkillReuse` (ms) — the same rule for a *single item's*
-    /// `ON_EQUIP` actives. Parsed and unwired: the port grants no per-item
-    /// equip skills (only armour-set ones), so there is nothing to stamp. It
-    /// becomes live the moment `ItemSkillType.NORMAL` grants land.
+    /// worn active skills (its untyped and `ON_ENCHANT` rows), stamped by
+    /// [`crate::game_loop::items::item_skills`] once the wearer has entered
+    /// the world.
     pub item_equip_active_skill_reuse_ms: i32,
     /// `StoreCharUiSettings` — whether a character's saved keybindings are
     /// replayed on `RequestKeyMapping` and accepted on `RequestSaveKeyMapping`.

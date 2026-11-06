@@ -14,6 +14,7 @@ pub(crate) mod ground_items;
 mod handlers;
 pub(crate) mod item_auction;
 pub(crate) mod item_mana;
+pub(crate) mod item_skills;
 pub(crate) mod nickname_emote;
 mod shots;
 
@@ -25,7 +26,8 @@ pub(crate) use equip::{
     convert_weapon, destroy_item_by_id, destroy_item_by_object_id, disarm_exit, disarm_hands,
     disarm_shield, disarm_start, disarmor_exit, disarmor_start, finish_equip_change,
     finish_equipped_item_destroyed, open_slots, refresh_after_paperdoll_change,
-    refresh_equip_state, unequip_if_worn, unequipped_by_removal, use_equipable_item,
+    refresh_equip_state, refresh_worn_item, unequip_if_worn, unequipped_by_removal,
+    use_equipable_item,
 };
 use etc_item::use_etc_item;
 

@@ -621,6 +621,10 @@ pub(crate) fn handle_attack_hit(
     // The augment-option procs ride the same event (Java runs both loops in
     // `onHitTarget`): `ATTACK` on a normal hit, `CRITICAL` on a crit.
     crate::game_loop::skills::effects::fire_option_attack_triggers(world, attacker, target, crit);
+    // "Launch weapon Special ability effect if available."
+    if crit {
+        crate::game_loop::items::item_skills::on_critical_hit(world, attacker, target);
+    }
     // The class point gains at the end of `onHitTarget`.
     crate::game_loop::character::class_points::on_hit_target(world, attacker, target);
 }

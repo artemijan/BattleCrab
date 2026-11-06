@@ -361,7 +361,13 @@ impl<'w> QuestCtx<'w> {
                 inv.items()
                     .iter()
                     .filter_map(|i| self.world.data.item_data.get(i.item_id))
-                    .flat_map(|t| t.item_skills.iter().map(|&(id, _)| id))
+                    .flat_map(|t| {
+                        // `getAllSkills`: the typed rows count too.
+                        t.item_skills
+                            .iter()
+                            .map(|&(id, _)| id)
+                            .chain(t.typed_skills.iter().map(|s| s.skill_id))
+                    })
                     .collect()
             })
             .unwrap_or_default();

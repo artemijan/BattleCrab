@@ -78,7 +78,7 @@ use crate::game_loop::helpers::{
     self, player_name_or_empty, player_of, send_sm_bare_to_client, send_sm_to_client,
     send_to_client as send,
 };
-use crate::game_loop::items::{finish_equip_change, unequip_if_worn};
+use crate::game_loop::items::{refresh_worn_item, unequip_if_worn};
 use crate::game_loop::moderation::punishment;
 
 /// `CommonSkill.FIREWORK`, played on an announced success.
@@ -888,13 +888,15 @@ fn apply_success(
         }
     }
 
-    // A worn item's enchant glow and stat bonus refresh.
+    // A worn item's enchant glow and stat bonus refresh, after a worn
+    // armor piece's `ON_ENCHANT` grants.
     if world
         .objects
         .get_component::<Inventory>(&player)
         .is_some_and(|inv| inv.paperdoll_slot_of(item_oid).is_some())
     {
-        finish_equip_change(world, client_id, player, &[item_oid]);
+        super::item_skills::on_enchant_success(world, player, item_oid);
+        refresh_worn_item(world, client_id, player, item_oid);
     }
 }
 

@@ -204,11 +204,17 @@ pub struct ItemTemplate {
     /// cap, grant every entry that hits"; `ExtractableItems` stops rolling
     /// once this many entries have been granted.
     pub extractable_count_max: i32,
-    /// `<skills><skill id=".." level=".." /></skills>` (Java
-    /// `EtcItem._skills`, read by `ItemSkillsTemplate.useItem` via
-    /// `getSkills(ItemSkillType.NORMAL)`) — `(skill_id, skill_level)` pairs,
+    /// `<skills><skill id=".." level=".." /></skills>` rows with no `type`
+    /// (Java `getSkills(ItemSkillType.NORMAL)`: what `ItemSkillsTemplate.useItem`
+    /// casts, and what a worn item grants) — `(skill_id, skill_level)` pairs,
     /// in document order.
     pub item_skills: Vec<(i32, i32)>,
+    /// The typed `<skill type="..">` rows, in document order. Java keeps both
+    /// halves in one `_skills` list; `getAllSkills` is the two chained.
+    pub typed_skills: Vec<super::kinds::ItemSkill>,
+    /// `<set name="equip_reuse_delay">` (Java `_equipReuseDelay`, seconds ×
+    /// 1000): the lock a worn item's active skills start under.
+    pub equip_reuse_delay_ms: i32,
     /// `<set name="etcitem_type">`, narrowed to enchant classification.
     pub etc_item_type: EtcItemType,
     /// `<set name="enchant_enabled">` (Java `_enchantable`) — whether this item
