@@ -1907,6 +1907,16 @@ fn dispatch_dlg_answer(world: &mut World, client_id: u32, body: &[u8]) {
             && crate::game_loop::commerce::offline_trade::handle_exit_game_answer(world, client_id, answer.answer == 1));
     // `.engage`'s "… is asking to engage you", an `S1_3` claimed by the
     // pending `USER_ENGAGE` action.
+    // `DoorClick`'s "Would you like to open/close the gate?".
+    let claimed = claimed
+        || oid.is_some_and(|oid| {
+            crate::game_loop::combat::object_click::handle_gate_answer(
+                world,
+                oid,
+                answer.message_id,
+                answer.answer == 1,
+            )
+        });
     let claimed = claimed
         || oid.is_some_and(|oid| {
             crate::game_loop::character::wedding::handle_engage_dialog(

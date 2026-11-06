@@ -16,13 +16,18 @@ pub const STATIC_OBJECT_FILE: &str = "data/StaticObjects.xml";
 pub struct StaticObjectTemplate {
     pub id: i32,
     pub name: String,
-    /// 0 = town map, 1 = throne/chair, 2/3 = other decorations — only ever
-    /// compared for the (unported) click behaviors; the info packet always
-    /// writes type 0 like Java's `StaticObjectInfo(StaticObject)` ctor.
+    /// Java `StaticObject._type`: 0 = town map, 1 = throne, 2 = signboard.
+    /// Only `StaticObjectClick` reads it; the info packet always writes type 0
+    /// like Java's `StaticObjectInfo(StaticObject)` ctor.
     pub kind: i32,
     pub x: i32,
     pub y: i32,
     pub z: i32,
+    /// `setMap(texture, map_x, map_y)`: the `ShowTownMap` a type-0 object
+    /// opens. Java's defaults are `"none"`, 0, 0.
+    pub texture: String,
+    pub map_x: i32,
+    pub map_y: i32,
 }
 
 #[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
@@ -60,6 +65,9 @@ impl StaticObjectData {
                     x,
                     y,
                     z,
+                    texture: attr("texture").unwrap_or_else(|| "none".into()),
+                    map_x: get_i32("map_x").unwrap_or(0),
+                    map_y: get_i32("map_y").unwrap_or(0),
                 });
             }
         }

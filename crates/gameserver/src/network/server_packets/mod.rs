@@ -166,7 +166,7 @@ pub use daily_mission::{
 pub use damage_meter::{
     UI_FEATURE_DAMAGE_METER, ex_damage_meter, ex_damage_meter_disabled, ex_ui_features,
 };
-pub use door::{door_status_update, static_object_info, static_object_info_door};
+pub use door::{door_status_update, show_town_map, static_object_info, static_object_info_door};
 pub use effect::{
     POPUP_EVENT_HUD_CATACOMBS, PVP_MATCH_FINISH, PVP_MATCH_INITIALIZE, PVP_MATCH_UPDATE,
     earthquake, ex_popup_event_hud, ex_pvp_match_cc_record, ex_red_sky, ex_show_screen_message,

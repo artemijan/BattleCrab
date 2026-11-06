@@ -4294,8 +4294,41 @@ re-runs the census line it closes):
          - `MoveToLocation` lacks the overload refusal.
          - `PetDelete`, `PetStatusUpdate` and `ExPartyPetWindow*` are never
            sent (batch 10).
-     - 2b-3. Next: `DoorClick`/`DoorShiftClick`, `ItemClick`/
-       `ItemShiftClick`, `StaticObjectClick`/`StaticObjectShiftClick`.
+     - 2b-3. Done (E13.2b-3, 2026-11-06): `DoorClick`/`DoorShiftClick`,
+       `ItemClick`/`ItemShiftClick`, `StaticObjectClick`/
+       `StaticObjectShiftClick`, in `combat/object_click.rs`.
+       - Doors:
+         - The `Action` head refuses a `targetable="false"` door template
+           (GMs pass). The test helper's door now defaults to targetable, as
+           Java's template does.
+         - A clan-hall owner, or a fortress owner outside a fortress siege
+           (`BY_SKILL` doors), walks to the gate or gets "Would you like to
+           open/close the gate?". The new `DoorRequest` and the `DlgAnswer`
+           arm open or close the door while it is still the target.
+         - A GM's shift-click selects the door and sends a targetable
+           `StaticObjectInfo` and `doorinfo.htm`.
+         - The door `StaticObjectInfo` now carries current HP, the damage
+           grade, and the GM targetable flag on `sendInfo`.
+         - The interact walk re-runs `DoorClick` on arrival.
+       - Ground items:
+         - The mercenary-ticket refusal now uses Java's sm 654 name, selects
+           the ticket, idles the player, and sends one `ActionFailed`.
+         - A non-GM shift-click picks up like a click.
+         - A GM's shift-click shows the item info page instead.
+       - Static objects:
+         - Town maps send the new `ShowTownMap` (texture and map coordinates
+           now parsed).
+         - Signboards open their page.
+         - Out of reach the player walks over and nothing happens on
+           arrival (`thinkInteract` skips static objects).
+         - A GM's shift-click sends the info page.
+       - Not kept: `isEnemy` in the door `StaticObjectInfo`. Also the per-player
+         targetable variant of `Door.broadcastStatusUpdate` (GMs, castle and
+         fortress doors). Both go to the batch 10 server-packet census.
+       - The fortress flag pole's mesh index is not modelled.
+       - `essence_boss_tests::the_last_ifrit_comes_through_the_circles` is
+         flaky (an unpinned `world.roll` picks the clone spot; about 1 run in
+         15 fails alone).
    - 2c. Bypasses and chat: `PetExtractWindow`, `UpgradeEquipment`,
      `ReleaseAttribute`, `VoiceCommand`, `ChatUniversal`, `ChatPetition`'s
      jail and not-in-consultation lines, `ExperienceGain` (`.expoff`/`.expon`,

@@ -26,7 +26,11 @@ pub(crate) fn send_door_info(world: &World, session: &ClientSession, door_oid: i
         return;
     };
     let open = door_open_state(world, door_oid, door.door_id);
-    session.send(server_packets::static_object_info_door(door, t, open));
+    // `new StaticObjectInfo(this, player.isGM())`.
+    let gm = world
+        .player_oid(session.client_id())
+        .is_some_and(|oid| crate::game_loop::helpers::is_gm(world, oid));
+    session.send(server_packets::static_object_info_door(door, t, open, gm));
     session.send(server_packets::door_status_update(door, t, open));
 }
 
@@ -56,7 +60,7 @@ pub(crate) fn broadcast_status(world: &World, door_oid: i32) {
     broadcast::broadcast_near_region(
         world,
         region.0,
-        &server_packets::static_object_info_door(door, t, open),
+        &server_packets::static_object_info_door(door, t, open, false),
     );
     broadcast::broadcast_near_region(
         world,

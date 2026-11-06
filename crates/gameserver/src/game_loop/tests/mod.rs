@@ -178,6 +178,7 @@ mod npc_config_tests;
 mod npc_path_tests;
 mod npc_regen_tests;
 mod npc_tests;
+mod object_click_tests;
 mod observation_tests;
 mod offline_trade_tests;
 mod olympiad_tests;
@@ -2974,7 +2975,8 @@ fn test_door(
         hp_max: 1000,
         p_def: 100,
         m_def: 100,
-        targetable: false,
+        // Java's `targetable` default.
+        targetable: true,
         show_hp: false,
         open_by_default: false,
         open_method: method,

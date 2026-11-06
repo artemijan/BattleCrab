@@ -1196,14 +1196,24 @@ fn player_interact_think(world: &mut World, object_id: i32) {
     let Some(client_id) = helpers::client_for_player(world, object_id) else {
         return;
     };
+    // `thinkInteract` skips `doInteract` for a static object. Otherwise
     // `Player.doInteract`: a player target opens its store; anything else
-    // re-runs its click (attackable targets chase via the attack loop, not
-    // this walk-to-interact path, so the dontMove flag is moot).
+    // re-runs its click through `onAction` (handler plus `ActionFailed`).
     if world
+        .objects
+        .has_component::<crate::model::static_object::StaticObj>(&target_object_id)
+    {
+    } else if world
         .objects
         .has_component::<crate::model::Player>(&target_object_id)
     {
         super::target::do_interact_with_player(world, client_id, object_id, target_object_id);
+    } else if world
+        .objects
+        .has_component::<crate::model::door::Door>(&target_object_id)
+    {
+        super::object_click::door_click(world, client_id, object_id, target_object_id, true);
+        helpers::send_action_failed(world, client_id);
     } else {
         super::target::npc_on_action(world, client_id, object_id, target_object_id, true);
     }

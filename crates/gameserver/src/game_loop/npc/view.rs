@@ -553,14 +553,16 @@ fn respawn_text(npc: &crate::model::npc::Npc) -> String {
     }
 }
 
-enum GaugeKind {
+pub(crate) enum GaugeKind {
     Hp,
     Mp,
 }
 
 /// `HtmlUtil.getGauge` with `displayAsPercentage = false` — a filled bar over a
-/// `current / max` label, as `getHpGauge`/`getMpGauge` call it in `sendNpcView`.
-fn gauge(width: i64, current_value: i64, max: i64, kind: GaugeKind) -> String {
+/// `current / max` label, as `getHpGauge`/`getMpGauge` call it in `sendNpcView`
+/// and `DoorShiftClick`. With `max` 0 (a door's MP) Java's fill is
+/// `(long) NaN`, so 0, under a `0 / 0` label.
+pub(crate) fn gauge(width: i64, current_value: i64, max: i64, kind: GaugeKind) -> String {
     let (bg, fg) = match kind {
         GaugeKind::Hp => (
             "L2UI_CT1.Gauges.Gauge_DF_Large_HP_bg_Center",
@@ -576,9 +578,12 @@ fn gauge(width: i64, current_value: i64, max: i64, kind: GaugeKind) -> String {
     } else {
         17
     };
-    let max = max.max(1); // guard div-by-zero (Java NPCs always have max hp/mp).
     let current = current_value.min(max);
-    let fill = ((current as f64 / max as f64) * width as f64) as i64;
+    let fill = if max == 0 {
+        0
+    } else {
+        ((current as f64 / max as f64) * width as f64) as i64
+    };
     let td_width = (width - 10) / 2;
     format!(
         "<table width={width} cellpadding=0 cellspacing=0><tr>\

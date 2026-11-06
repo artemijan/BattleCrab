@@ -27,27 +27,28 @@ pub fn door_status_update(
     w.into_bytes()
 }
 
-/// Port of `serverpackets/StaticObjectInfo`'s door constructor
-/// (`type = 1`, mesh index 1 — `Door._meshindex` default; the GM
-/// forced-targetable variant is not ported).
+/// Port of `serverpackets/StaticObjectInfo(Door, targetable)` (`type = 1`,
+/// mesh index 1, `Door._meshindex`'s default). `targetable` is the forced
+/// flag a GM gets (`isTargetable() || targetable`). `isEnemy` stays 0.
 pub fn static_object_info_door(
     door: &crate::model::door::Door,
     t: &crate::data::door_data::DoorTemplate,
     open: bool,
+    targetable: bool,
 ) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::STATIC_OBJECT);
     w.write_i32(door.door_id); // staticObjectId
     w.write_i32(door.object_id);
     w.write_i32(1); // type: door
-    w.write_i32(t.targetable as i32);
+    w.write_i32(i32::from(t.targetable || targetable));
     w.write_i32(1); // mesh index
     w.write_i32(!open as i32); // isClosed
     w.write_i32(0); // isEnemy
-    w.write_i32(t.hp_max); // current HP
-    w.write_i32(t.hp_max); // max HP
+    w.write_i32(door.current_hp);
+    w.write_i32(t.hp_max);
     w.write_i32(t.show_hp as i32);
-    w.write_i32(0); // damage grade
+    w.write_i32(damage_grade(door.current_hp, t.hp_max));
     w.into_bytes()
 }
 
@@ -68,6 +69,16 @@ pub fn static_object_info(static_id: i32, object_id: i32) -> Vec<u8> {
     w.write_i32(0); // max HP
     w.write_i32(0); // showHp
     w.write_i32(0); // damage grade
+    w.into_bytes()
+}
+
+/// `ShowTownMap` (0xEA): the town-map picture a type-0 static object shows.
+pub fn show_town_map(texture: &str, x: i32, y: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::SHOW_TOWN_MAP);
+    w.write_string(texture);
+    w.write_i32(x);
+    w.write_i32(y);
     w.into_bytes()
 }
 

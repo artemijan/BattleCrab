@@ -483,7 +483,7 @@ fn broadcast_instance_door(world: &World, instance_id: i32, door_oid: i32) {
         world,
         region,
         instance_id,
-        &server_packets::static_object_info_door(door, t, open),
+        &server_packets::static_object_info_door(door, t, open, false),
     );
     broadcast::broadcast_near_region_in(
         world,

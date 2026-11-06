@@ -170,6 +170,7 @@ pub const PLEDGE_SHOW_MEMBER_LIST_DELETE_ALL: u8 = 0x88;
 pub const GM_VIEW_PLEDGE_INFO: u8 = 0x96;
 pub const DOOR_STATUS_UPDATE: u8 = 0x4D;
 pub const STATIC_OBJECT: u8 = 0x9F;
+pub const SHOW_TOWN_MAP: u8 = 0xEA;
 pub const NPC_SAY: u8 = 0x30;
 pub const CHOOSE_INVENTORY_ITEM: u8 = 0x7C;
 pub const ENCHANT_RESULT: u8 = 0x87;

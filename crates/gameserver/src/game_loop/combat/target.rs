@@ -339,7 +339,7 @@ pub(crate) fn do_interact_with_player(
 /// Java's `player.getTarget() == this` — the test that turns the *second*
 /// click on an already-selected object into the interaction (open the store,
 /// talk to the NPC, engage the door) rather than another select.
-fn is_targeting(world: &World, object_id: i32, other_object_id: i32) -> bool {
+pub(super) fn is_targeting(world: &World, object_id: i32, other_object_id: i32) -> bool {
     current(world, object_id) == Some(other_object_id)
 }
 
@@ -376,11 +376,16 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
     }
     let is_gm = helpers::is_gm(world, object_id);
     // `(!obj.isTargetable() || player.isTargetingDisabled()) && !player.isGM()`:
-    // an NPC template's `targetable="false"` (the `Npc` constructor's
+    // an NPC or door template's `targetable="false"` (their constructors'
     // `setTargetable`), the runtime `setTargetable(false)` flag, and the
     // `UNTARGETABLE` effect on the clicked object; `TARGETING_DISABLED` on
     // the clicker.
     let untargetable = npc_template(world, pkt.object_id).is_some_and(|t| !t.targetable)
+        || world
+            .objects
+            .get_component::<model::door::Door>(&pkt.object_id)
+            .and_then(|d| world.data.door_data.get(d.door_id))
+            .is_some_and(|t| !t.targetable)
         || world
             .objects
             .get_component::<components::player::AdminFlags>(&pkt.object_id)
@@ -410,65 +415,13 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
         .objects
         .has_component::<components::commerce::GroundItem>(&pkt.object_id)
     {
-        // `handlers.actionhandlers.ItemAction`: `if (!player.isFlying())
-        // player.getAI().setIntention(AI_INTENTION_PICK_UP, target)`. The click
-        // does *not* pick the item up — it starts a walk to it, and
-        // `PlayerAI.thinkPickUp` lifts it once inside `maybeMoveToPawn(target,
-        // 36)`. A wyvern rider gets nothing at all (no ActionFailed either;
-        // the handler returns `true` having done nothing).
-        //
-        // First, though, `ItemAction` refuses a mercenary posting ticket lying
-        // inside a castle's zone (`CastleManager.getCastle` = the siege zone)
-        // to anyone who is not in the owning clan with `CS_MERCENARIES` — the
-        // hiring system isn't modelled, but a bought ticket dropped on castle
-        // grounds must still be protected. No siege-active check, as in Java.
-        let ticket_refused = (|| {
-            let pos = world
-                .objects
-                .get_component::<components::space::Position>(&pkt.object_id)?;
-            let castle_id = world.data.zone_data.siege_castle_at(pos.x, pos.y, pos.z)?;
-            let item_id = world
-                .objects
-                .get_component::<components::commerce::GroundItem>(&pkt.object_id)
-                .map(|g| g.item_id)?;
-            if !world
-                .data
-                .castle_siege_guards
-                .is_ticket_of(castle_id, item_id)
-            {
-                return None;
-            }
-            let clan_id = world
-                .objects
-                .get_component::<model::Player>(&object_id)
-                .map(|p| p.clan_id)?;
-            let owns = clan_id != 0
-                && world
-                    .clans
-                    .get(&clan_id)
-                    .is_some_and(|c| c.castle_id == castle_id);
-            let privileged = owns
-                && crate::game_loop::clans::has_clan_privilege(
-                    world,
-                    object_id,
-                    model::clan::CS_MERCENARIES,
-                );
-            (!privileged).then_some(())
-        })()
-        .is_some();
-        if ticket_refused {
-            helpers::send_sm_and_action_failed(
-                world,
-                client_id,
-                server_packets::sm_ids::YOU_DO_NOT_HAVE_THE_AUTHORITY_TO_CANCEL_MERCENARY_POSITIONING,
-                &[],
-            );
-        } else if !world
-            .objects
-            .get_component::<model::Player>(&object_id)
-            .is_some_and(model::Player::is_flying)
-        {
-            crate::game_loop::combat::start_pickup_intent(world, object_id, pkt.object_id);
+        // `Action` case 1: a GM's shift-click is `ItemShiftClick`; anyone
+        // else's is `onAction(player, false)`, and `ItemClick` ignores
+        // `interact`, so it picks up like a plain click.
+        if shift && is_gm {
+            super::object_click::item_shift_click(world, client_id, pkt.object_id);
+        } else {
+            super::object_click::item_click(world, client_id, object_id, pkt.object_id);
         }
     } else if world.objects.has_component::<model::Player>(&pkt.object_id) {
         // `Action` case 1: a GM's shift-click is `PlayerShiftClick`; anyone
@@ -524,43 +477,31 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
         .objects
         .has_component::<model::door::Door>(&pkt.object_id)
     {
-        // `DoorAction.action`: the first click selects the door; a second click
-        // (already targeted, non-shift `interact`) engages it when it's auto-
-        // attackable — a castle gate during a siege — gated on the 400-unit
-        // z-difference Java checks before `AI_INTENTION_ATTACK`.
-        let already_targeted = is_targeting(world, object_id, pkt.object_id);
-        let z_ok = matches!(
-            (
-                world.objects.get_component::<components::space::Position>(&object_id),
-                world.objects.get_component::<components::space::Position>(&pkt.object_id),
-            ),
-            (Some(a), Some(d)) if (a.z - d.z).abs() < 400
-        );
-        if already_targeted && !shift && z_ok && is_auto_attackable(world, object_id, pkt.object_id)
-        {
-            // Java `PlayerAction`: a cursed-weapon wielder and anyone under
-            // level 21 are mutually untouchable — the newbie can't attack the
-            // demon, and the demon can't farm newbies. Java answers with a bare
-            // ActionFailed (sent unconditionally at the end of this handler),
-            // so the click is simply swallowed.
-            if !cursed_weapon_blocks_attack(world, object_id, pkt.object_id) {
-                crate::game_loop::combat::start_attack_intent(
-                    world,
-                    client_id,
-                    object_id,
-                    pkt.object_id,
-                );
-            }
+        if shift && is_gm {
+            super::object_click::door_shift_click(world, client_id, object_id, pkt.object_id);
         } else {
-            set_target(world, client_id, object_id, Some(pkt.object_id));
+            super::object_click::door_click(world, client_id, object_id, pkt.object_id, !shift);
         }
     } else if world
         .objects
         .has_component::<model::static_object::StaticObj>(&pkt.object_id)
     {
-        // `StaticObjectClick`: the first click selects it. The second click's
-        // signboard and town-map pages are not ported.
-        set_target(world, client_id, object_id, Some(pkt.object_id));
+        if shift && is_gm {
+            super::object_click::static_object_shift_click(
+                world,
+                client_id,
+                object_id,
+                pkt.object_id,
+            );
+        } else {
+            super::object_click::static_object_click(
+                world,
+                client_id,
+                object_id,
+                pkt.object_id,
+                !shift,
+            );
+        }
     }
     helpers::send_action_failed(world, client_id);
 }
@@ -970,7 +911,7 @@ fn locked_elsewhere(world: &World, object_id: i32, target: i32) -> bool {
 
 /// `Math.abs(player.getZ() - npc.getZ())`; `i32::MAX` once either has left
 /// the world, so every height gate fails.
-fn z_gap(world: &World, a: i32, b: i32) -> i32 {
+pub(super) fn z_gap(world: &World, a: i32, b: i32) -> i32 {
     match (
         crate::geo::distance::position_of(world, a),
         crate::geo::distance::position_of(world, b),

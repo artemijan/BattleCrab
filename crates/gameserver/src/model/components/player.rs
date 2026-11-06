@@ -748,6 +748,13 @@ pub struct LastFolkNpc(pub i32);
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NotMoveUntil(pub u64);
 
+/// Java's `DoorRequestHolder` script on the player: the gate a clan-hall or
+/// fortress owner asked to open or close (`DoorClick`), waiting for the
+/// "Would you like to open/close the gate?" answer. Holds the door's object
+/// id. Player-only.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DoorRequest(pub i32);
+
 /// Java `Player._questNpcObject`: the NPC of the last quest talk
 /// (`Quest.notifyTalk`) or the last click on an NPC that starts a quest.
 /// `processScriptEvent` falls back to it when the last folk NPC is out of

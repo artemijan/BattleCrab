@@ -26,6 +26,7 @@ mod castle;
 mod character;
 pub(crate) mod cursed_weapons;
 pub(crate) mod debug_draw;
+pub(crate) mod door_info;
 mod editchar;
 pub(crate) mod effects;
 mod events;

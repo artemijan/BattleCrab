@@ -416,7 +416,10 @@ pub mod sm_ids {
     pub const THIS_ACCOUNT_HAS_ALREADY_RECEIVED_A_GIFT_THE_GIFT_CAN_ONLY_BE_GIVEN_ONCE_PER_ACCOUNT: i16 =
         3289;
     /// `ItemAction`'s mercenary-ticket pickup refusal.
-    pub const YOU_DO_NOT_HAVE_THE_AUTHORITY_TO_CANCEL_MERCENARY_POSITIONING: i16 = 654;
+    pub const YOU_ARE_NOT_AUTHORIZED_TO_CHANGE_MERCENARY_POSITIONS: i16 = 654;
+    /// `DoorClick`'s confirmation to a clan-hall or fortress owner.
+    pub const WOULD_YOU_LIKE_TO_OPEN_THE_GATE: i16 = 1140;
+    pub const WOULD_YOU_LIKE_TO_CLOSE_THE_GATE: i16 = 1141;
     pub const THERE_ARE_NO_PRIORITY_RIGHTS_ON_A_SWEEPER: i16 = 683;
     pub const THE_CORPSE_IS_TOO_OLD_THE_SKILL_CANNOT_BE_USED: i16 = 1247;
     /// `checkInventorySlotsAndWeight(…, true, true)`'s skill line after
