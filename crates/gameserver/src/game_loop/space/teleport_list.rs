@@ -68,7 +68,7 @@ pub(crate) fn cannot_share_location(world: &World, oid: i32) -> bool {
 /// isInTimedHuntingZone()`.
 fn in_special_place(world: &World, oid: i32) -> bool {
     helpers::instance_of(world, oid) != 0
-        || crate::game_loop::events::tvt::is_on_event(world, oid)
+        || crate::game_loop::events::arena::is_on_event(world, oid)
         || crate::game_loop::olympiad::matches::in_match(world, oid)
         || in_observer_mode(world, oid)
         || crate::game_loop::character::training_camp::is_in_training_camp(world, oid)

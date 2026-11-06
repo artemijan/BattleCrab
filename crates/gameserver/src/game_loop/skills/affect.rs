@@ -1039,8 +1039,7 @@ fn not_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
         return false;
     }
     // `isOnEvent() && !isOnSoloEvent() && (getTeam() == target.getTeam())` —
-    // the TvT team check. `events::tvt::team_of` answers 0 for anyone not in a
-    // running event, so two bystanders never read as team-mates.
+    // the event team check.
     if crate::game_loop::events::tvt::same_team(world, caster, target) {
         return false;
     }

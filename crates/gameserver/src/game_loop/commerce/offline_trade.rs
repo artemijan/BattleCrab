@@ -98,11 +98,10 @@ pub(crate) fn can_enter_offline_mode(world: &World, object_id: i32) -> bool {
             .iter()
             .any(|m| m.player_a == object_id || m.player_b == object_id)
         || crate::game_loop::olympiad::is_observing(world, object_id);
-    let on_event = world.events.tvt.player_list.contains(&object_id);
-    let jailed = world
+    let (on_event, jailed) = world
         .objects
         .get_component::<Player>(&object_id)
-        .is_some_and(|p| p.jailed);
+        .map_or((false, false), |p| (p.registered_on_event, p.jailed));
     if in_olympiad || on_event || jailed {
         return false;
     }

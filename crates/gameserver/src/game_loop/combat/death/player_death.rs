@@ -193,6 +193,7 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
     // listener): a kill on the enemy team scores, and the victim is queued for
     // a timed arena respawn. `killer_oid` is already the acting player.
     crate::game_loop::events::tvt::on_player_death(world, player_oid, killer_oid);
+    crate::game_loop::events::deathmatch::on_player_death(world, player_oid, killer_oid);
 
     // `Player.doDie`'s tail: a corpse in a timed hunting zone is sent to town
     // after ten minutes, and the client shows the clock.

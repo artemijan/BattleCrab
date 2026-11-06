@@ -848,23 +848,6 @@ pub enum ScheduledTask {
     MailExpire {
         message_id: i32,
     },
-    /// TvT's registration window closed (`startQuestTimer("TeleportToArena",
-    /// REGISTRATION_TIME)`, G28): prune offline registrants and either stand up
-    /// the arena or cancel for too few players. A singleton event, so no key.
-    TvtTeleportToArena,
-    /// TvT's warm-up ended (`startQuestTimer("StartFight", WAIT_TIME)`, G28):
-    /// open the arena doors and start the fight timer.
-    TvtStartFight,
-    /// TvT's fight ended (`startQuestTimer("EndFight", FIGHT_TIME)`, G28):
-    /// resolve the winner, reward, and tear the arena down.
-    TvtEndFight,
-    /// A killed TvT participant's timed respawn (`startQuestTimer(
-    /// "ResurrectPlayer", 10000, killedPlayer)`, G28): revive at the team spawn
-    /// with the Ghost Walking invulnerability. Keyed by the victim's object id;
-    /// a stale timer no-ops via the still-dead / still-on-event guard.
-    TvtResurrect {
-        player: i32,
-    },
     /// A cron schedule slot fired (Java's `Schedule<n>` event timer): start the
     /// event and re-arm the slot for its next occurrence. The pattern rides the
     /// task so the re-arm needs no registry lookup.
@@ -876,36 +859,20 @@ pub enum ScheduledTask {
         timer: &'static str,
         seq: u64,
     },
+    /// An event timer bound to a player (`startQuestTimer(name, delay, null,
+    /// player)`), dispatched like [`Self::EventTimer`].
+    EventPlayerTimer {
+        event: &'static str,
+        timer: &'static str,
+        player: i32,
+        seq: u64,
+    },
     EventSchedule {
         /// The event script's name.
         event: String,
         index: usize,
         pattern: String,
     },
-    /// A TvT participant's inactivity clock (Java's `KickPlayer<oid>` /
-    /// `KickPlayerWarning<oid>` quest timers): half-way through, a screen
-    /// warning; at the end, the player is ejected from the arena. Re-armed on
-    /// every headquarters entry, cancelled on exit — `seq` is the player's
-    /// generation, so a re-arm silences the previous pair.
-    TvtInactivity {
-        player: i32,
-        warning: bool,
-        seq: u64,
-    },
-    /// One tick of TvT's second-by-second countdown (Java's `"10"`…`"1"`
-    /// quest timers): show the number on the arena's screen. `seq` is the
-    /// chain's generation — a forfeit or early end bumps it and every pending
-    /// tick from the old chain is dropped.
-    TvtCountdown {
-        seconds: i32,
-        seq: u64,
-    },
-    /// TvT's end-of-match scoreboard (`startQuestTimer("ScoreBoard", 3500)`,
-    /// G28): broadcast `ExPVPMatchCCRecord::FINISH`.
-    TvtScoreBoard,
-    /// TvT's teleport-out (`startQuestTimer("TeleportOut", 7000)`, G28): unfreeze
-    /// participants and tear the arena down.
-    TvtTeleportOut,
     /// The Monster Race's 1-second cycle beat (Java `MonsterRace.Announcement`
     /// at fixed 1 s rate, G26.5): advance the countdown timeline. Re-arms itself.
     MonsterRaceTick,

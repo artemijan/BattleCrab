@@ -11,10 +11,12 @@
 //! `loadConfig` + `Schedule<n>` timers) or by GM trigger (`//event_start`,
 //! `game_loop/admin/events.rs`).
 
+pub(crate) mod arena;
 pub(crate) mod balthus;
 pub(crate) mod black_coupon;
 pub(crate) mod clan_dungeon;
 pub(crate) mod cross_event;
+pub(crate) mod deathmatch;
 pub(crate) mod elpies;
 pub(crate) mod golden_wheel;
 pub(crate) mod holiday;
@@ -163,6 +165,44 @@ pub(crate) fn on_event_timer(world: &mut World, event: &str, timer: &str, seq: u
         elpies::NAME => elpies::on_timer(world, timer, seq),
         rabbits::NAME => rabbits::on_timer(world, timer, seq),
         race::NAME => race::on_timer(world, timer, seq),
+        deathmatch::NAME => deathmatch::on_timer(world, timer, seq),
+        tvt::NAME => tvt::on_timer(world, timer, seq),
+        _ => {}
+    }
+}
+
+/// Arm a player-bound event timer (`startQuestTimer(name, delay, null,
+/// player)`) carrying the caller's token.
+pub(crate) fn schedule_player_timer(
+    world: &mut World,
+    event: &'static str,
+    timer: &'static str,
+    player: i32,
+    delay_ms: u64,
+    seq: u64,
+) {
+    world.scheduler.schedule(
+        world.tick + crate::scheduler::ms_to_ticks(delay_ms),
+        crate::scheduler::ScheduledTask::EventPlayerTimer {
+            event,
+            timer,
+            player,
+            seq,
+        },
+    );
+}
+
+/// A [`schedule_player_timer`] timer fired.
+pub(crate) fn on_event_player_timer(
+    world: &mut World,
+    event: &str,
+    timer: &str,
+    player: i32,
+    seq: u64,
+) {
+    match event {
+        deathmatch::NAME => deathmatch::on_player_timer(world, timer, player, seq),
+        tvt::NAME => tvt::on_player_timer(world, timer, player, seq),
         _ => {}
     }
 }

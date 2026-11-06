@@ -35,6 +35,7 @@ async fn user_info_test() {
         team: 0,
         on_event: false,
         registered_on_event: false,
+        on_solo_event: false,
         hennas_by_index: Default::default(),
         shortcuts_by_index: Default::default(),
 

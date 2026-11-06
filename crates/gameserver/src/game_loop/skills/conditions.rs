@@ -57,14 +57,11 @@ const MOUNT_WYVERN: u8 = 2;
 /// `None` means the generic message is the only one — Java's silent handlers.
 pub(crate) struct Refusal(pub Option<RefusalLine>);
 
-/// Most handlers send a `SystemMessageId`; a couple use Java's plain
-/// `player.sendMessage`, which is a `S1_TEXT` system message carrying a literal
-/// string.
+/// The handlers send a `SystemMessageId`.
 pub(crate) enum RefusalLine {
     Sm(i16),
     /// A message naming the skill.
     SmSkillName(i16),
-    Text(&'static str),
     /// Several lines, in order (`CanTakeFort` can send two).
     Lines(Vec<RefusalLine>),
 }
@@ -80,12 +77,6 @@ fn send_refusal_line(world: &World, client_id: u32, skill: &skill::Skill, line: 
                 id: skill.id,
                 level: skill.level,
             }],
-        ),
-        RefusalLine::Text(text) => helpers::send_sm_to_client(
-            world,
-            client_id,
-            sm_ids::S1_TEXT,
-            &[server_packets::SmParam::Text((*text).into())],
         ),
         RefusalLine::Lines(lines) => {
             for l in lines {
@@ -997,20 +988,9 @@ fn can_transform(world: &World, caster: i32) -> Result<(), Refusal> {
             sm_ids::YOU_CANNOT_TRANSFORM_WHILE_RIDING_A_PET,
         ))));
     }
-    // **Deliberate deviation, carried over from the inline block this replaces.**
-    // Java has *two* transform gates: `ConditionPlayerCanTransform` (the
-    // `DocumentBase` item-condition system) ends with this
-    // registered-on-an-event leg, while `CanTransformSkillCondition` — the one
-    // a `<skill><conditions>` block actually resolves to — does not. Java would
-    // therefore let a TvT entrant transform via a skill. The port keeps the
-    // stricter leg on the skill path too rather than silently opening it up;
-    // the divergence is here, in one place, instead of implied by a merged
-    // block. Java's own text line, not a SystemMessageId.
-    if world.events.tvt.player_list.contains(&caster) {
-        return Err(Refusal(Some(RefusalLine::Text(
-            "You cannot transform while registered on an event.",
-        ))));
-    }
+    // Java's `CanTransformSkillCondition` stops here: the
+    // registered-on-an-event leg belongs to `ConditionPlayerCanTransform`
+    // (item conditions) alone.
     Ok(())
 }
 

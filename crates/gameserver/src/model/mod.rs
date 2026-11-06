@@ -247,6 +247,10 @@ pub struct Player {
     /// event but the fight hasn't teleported them in yet (TvT registration
     /// window, G28). Blocks registering for a second event. Transient.
     pub registered_on_event: bool,
+    /// Java `Player._isOnSoloEvent` — the event is every player for
+    /// themselves (Deathmatch), so a shared team colour makes no one an ally.
+    /// Transient.
+    pub on_solo_event: bool,
     /// Inactive indices' worn hennas — dyes are per-subclass.
     pub hennas_by_index: std::collections::HashMap<i32, Vec<(i32, i32)>>,
     /// Inactive indices' shortcut bars.

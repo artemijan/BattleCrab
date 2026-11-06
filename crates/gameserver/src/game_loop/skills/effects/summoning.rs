@@ -292,7 +292,7 @@ pub(crate) fn check_summon_target_status(
         .objects
         .get_component::<crate::model::Player>(&member)
         .is_some_and(crate::model::Player::is_flying);
-    if crate::game_loop::events::tvt::is_on_event(world, member)
+    if crate::game_loop::events::arena::is_on_event(world, member)
         || flying
         || crate::game_loop::siege::combat_flag::is_equipped(world, member)
         || crate::game_loop::character::training_camp::is_in_training_camp(world, member)

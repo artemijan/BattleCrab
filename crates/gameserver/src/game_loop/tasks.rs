@@ -656,20 +656,16 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::MailExpire { message_id } => {
                 mail::handle_expiry(world, message_id);
             }
-            ScheduledTask::TvtTeleportToArena => {
-                events::tvt::teleport_to_arena(world);
-            }
-            ScheduledTask::TvtStartFight => {
-                events::tvt::start_fight(world);
-            }
-            ScheduledTask::TvtEndFight => {
-                events::tvt::end_fight(world);
-            }
-            ScheduledTask::TvtResurrect { player } => {
-                events::tvt::resurrect_player(world, player);
-            }
             ScheduledTask::EventTimer { event, timer, seq } => {
                 events::on_event_timer(world, event, timer, seq);
+            }
+            ScheduledTask::EventPlayerTimer {
+                event,
+                timer,
+                player,
+                seq,
+            } => {
+                events::on_event_player_timer(world, event, timer, player, seq);
             }
             ScheduledTask::EventSchedule {
                 event,
@@ -677,22 +673,6 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
                 pattern,
             } => {
                 events::on_schedule_fired(world, event, index, pattern);
-            }
-            ScheduledTask::TvtInactivity {
-                player,
-                warning,
-                seq,
-            } => {
-                events::tvt::inactivity_tick(world, player, warning, seq);
-            }
-            ScheduledTask::TvtCountdown { seconds, seq } => {
-                events::tvt::countdown(world, seconds, seq);
-            }
-            ScheduledTask::TvtScoreBoard => {
-                events::tvt::score_board(world);
-            }
-            ScheduledTask::TvtTeleportOut => {
-                events::tvt::teleport_out(world);
             }
             ScheduledTask::MonsterRaceTick => monster_race::tick(world),
             ScheduledTask::ItemAuctionState { auction_id } => {

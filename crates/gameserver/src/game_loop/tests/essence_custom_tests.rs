@@ -1136,7 +1136,7 @@ fn the_event_commands_drive_every_event() {
         .iter()
         .find_map(|p| decode_npc_html(p))
         .expect("the menu");
-    for name in ["TvT", "Elpies", "Rabbits", "Race"] {
+    for name in ["TvT", "Elpies", "Rabbits", "Race", "Deathmatch"] {
         assert!(
             html.contains(&format!("admin_event_start_menu {name}")),
             "{name}"
@@ -1311,4 +1311,186 @@ fn a_race_from_dion_to_the_finish() {
     assert!(said.iter().any(|s| s.ends_with(" is a winner!")));
     assert!(said.contains(&"* Race Event finished *".to_string()));
     assert!(!world.events.race.active);
+}
+
+/// Four level-85 players at the Giran manager.
+fn deathmatch_entrants(world: &mut World) -> Vec<i32> {
+    let mut oids = vec![ME];
+    for i in 2..=4u32 {
+        let oid = 6600 + i as i32;
+        ingame_player(world, i, oid, GIRAN.0 + 20, GIRAN.1, GIRAN.2);
+        oids.push(oid);
+    }
+    for &oid in &oids {
+        set_level(world, oid, 85);
+    }
+    oids
+}
+
+fn frozen(world: &World, oid: i32) -> bool {
+    world
+        .objects
+        .has_component::<crate::model::components::combat::Immobilized>(&oid)
+}
+
+/// A minute of registration at Giran, a shuffle into the coliseum's three
+/// battle zones, twenty frozen seconds, three minutes of every player for
+/// themselves, and a million adena to the top scorer.
+#[test]
+fn a_deathmatch_from_registration_to_the_reward() {
+    use game_loop::events::deathmatch;
+    let (mut world, mut rx) = setup();
+    world.cfg.general.custom_npc_data = true;
+    drain(&mut rx);
+    assert!(deathmatch::event_start(&mut world));
+    assert!(!deathmatch::event_start(&mut world), "already running");
+    let said = announcements(&drain(&mut rx));
+    assert_eq!(
+        said,
+        [
+            "Deathmatch Event: Registration opened for 1 minutes.",
+            "Deathmatch Event: You can register at Giran Event Manager."
+        ]
+    );
+    let manager = world.npcs_with_id(deathmatch::MANAGER).to_vec();
+    assert_eq!(manager.len(), 1);
+
+    let oids = deathmatch_entrants(&mut world);
+    let html = deathmatch::on_first_talk(&world, ME, manager[0]).unwrap();
+    assert!(html.contains("Deathmatch Event"), "manager-register.html");
+    for (i, &oid) in oids.iter().enumerate() {
+        let cid = i as u32 + 1;
+        let page = deathmatch::on_event(&mut world, cid, oid, "Participate");
+        assert_eq!(page.as_deref(), Some("registration-success.html"));
+    }
+    let page = deathmatch::on_event(&mut world, 1, ME, "Participate");
+    assert_eq!(page.as_deref(), Some("registration-failed.html"));
+    assert!(
+        texts(&drain(&mut rx)).contains(&"You are already registered on this event.".to_string())
+    );
+    assert!(
+        world
+            .objects
+            .get_component::<Player>(&ME)
+            .unwrap()
+            .registered_on_event
+    );
+
+    // Registration closes: all four in the arena, frozen, and the manager gone.
+    advance_ticks(&mut world, 601);
+    let arena = world.events.deathmatch.world_id.expect("the coliseum");
+    for &oid in &oids {
+        assert_eq!(game_loop::helpers::instance_of(&world, oid), arena);
+        let p = world.objects.get_component::<Player>(&oid).unwrap();
+        assert!(p.on_event && p.on_solo_event && !p.registered_on_event);
+        assert!(frozen(&world, oid));
+        let pos = game_loop::space::position::maybe_position(&world, oid).unwrap();
+        assert!(
+            world
+                .data
+                .zone_data
+                .zones_at(pos.x, pos.y, pos.z)
+                .any(|z| z.name.starts_with("colosseum_battle")),
+            "{oid} at {pos:?}"
+        );
+    }
+    assert!(world.npcs_with_id(deathmatch::MANAGER).is_empty());
+
+    // Twenty seconds later the fight begins.
+    advance_ticks(&mut world, 200);
+    assert!(oids.iter().all(|&oid| !frozen(&world, oid)));
+
+    // ME scores on 6602, who is back on a battle zone ten seconds later.
+    game_loop::death::player_do_die(&mut world, 6602, ME);
+    assert_eq!(world.events.deathmatch.scores[&ME], 1);
+    advance_ticks(&mut world, 101);
+    assert!(!game_loop::helpers::is_dead(&world, 6602));
+    assert_eq!(game_loop::helpers::instance_of(&world, 6602), arena);
+    // An NPC's kill counts for no one and leaves the corpse lying.
+    game_loop::death::player_do_die(&mut world, 6603, manager[0]);
+    advance_ticks(&mut world, 101);
+    assert!(game_loop::helpers::is_dead(&world, 6603));
+
+    // Java's quirk: only a respawn arms the inactivity clock and nothing
+    // resets it, so 6602 is warned at 1:20 and kicked at 2:20 after rising.
+    advance_ticks(&mut world, 1500 - 202 - 1);
+    assert!(world.events.deathmatch.player_list.contains(&6602));
+    advance_ticks(&mut world, 1);
+    assert!(!world.events.deathmatch.player_list.contains(&6602));
+    assert_eq!(game_loop::helpers::instance_of(&world, 6602), 0);
+    assert!(
+        !world
+            .objects
+            .get_component::<Player>(&6602)
+            .unwrap()
+            .on_event
+    );
+
+    // Three minutes in: the fight ends, the dead stand up and ME is paid.
+    let adena = my_count(&world, ADENA_ID);
+    advance_ticks(&mut world, 1800 - 1500);
+    assert!(!game_loop::helpers::is_dead(&world, 6603));
+    assert_eq!(my_count(&world, ADENA_ID), adena + 1_000_000);
+    for &oid in &[ME, 6603, 6604] {
+        assert!(frozen(&world, oid), "{oid}");
+    }
+
+    // Seven seconds later everyone is out and thawed.
+    advance_ticks(&mut world, 71);
+    assert!(world.events.deathmatch.world_id.is_none());
+    assert!(!world.events.deathmatch.active);
+    for &oid in &[ME, 6603, 6604] {
+        assert_eq!(game_loop::helpers::instance_of(&world, oid), 0);
+        assert!(!frozen(&world, oid));
+        let p = world.objects.get_component::<Player>(&oid).unwrap();
+        assert!(!p.on_event && !p.on_solo_event);
+    }
+}
+
+/// Fewer than four at the close cancels; `//event_stop` cancels too.
+#[test]
+fn a_deathmatch_short_of_players_is_canceled() {
+    use game_loop::events::deathmatch;
+    let (mut world, mut rx) = setup();
+    world.cfg.general.custom_npc_data = true;
+    set_level(&mut world, ME, 85);
+    assert!(deathmatch::event_start(&mut world));
+    deathmatch::on_event(&mut world, 1, ME, "Participate");
+    drain(&mut rx);
+    advance_ticks(&mut world, 601);
+    assert_eq!(
+        announcements(&drain(&mut rx)),
+        ["Deathmatch Event: Event was canceled, not enough participants."]
+    );
+    assert!(!world.events.deathmatch.active);
+    assert!(
+        !world
+            .objects
+            .get_component::<Player>(&ME)
+            .unwrap()
+            .registered_on_event
+    );
+
+    assert!(deathmatch::event_start(&mut world));
+    assert!(world.events.deathmatch.player_list.is_empty(), "cleared");
+    deathmatch::on_event(&mut world, 1, ME, "Participate");
+    drain(&mut rx);
+    assert!(deathmatch::event_stop(&mut world));
+    assert_eq!(
+        announcements(&drain(&mut rx)),
+        ["Deathmatch Event: Event was canceled."]
+    );
+    assert!(world.npcs_with_id(deathmatch::MANAGER).is_empty());
+    assert!(
+        !world
+            .objects
+            .get_component::<Player>(&ME)
+            .unwrap()
+            .registered_on_event
+    );
+    advance_ticks(&mut world, 601);
+    assert!(
+        world.events.deathmatch.world_id.is_none(),
+        "timers cancelled"
+    );
 }

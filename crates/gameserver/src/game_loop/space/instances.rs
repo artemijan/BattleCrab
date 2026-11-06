@@ -433,19 +433,7 @@ fn spawn_instance_doors(
 /// `Instance.openCloseDoor`): flip the copy's own state and broadcast the new
 /// look to the instance's players.
 pub(crate) fn open_close_door(world: &mut World, instance_id: i32, door_id: i32, open: bool) {
-    let Some(&door_oid) = world
-        .instances
-        .get(instance_id)
-        .map(|i| &i.doors)
-        .and_then(|doors| {
-            doors.iter().find(|&&oid| {
-                world
-                    .objects
-                    .get_component::<Door>(&oid)
-                    .is_some_and(|d| d.door_id == door_id)
-            })
-        })
-    else {
+    let Some(door_oid) = door_copy(world, instance_id, door_id) else {
         return;
     };
     if let Some(state) = world
@@ -455,6 +443,28 @@ pub(crate) fn open_close_door(world: &mut World, instance_id: i32, door_id: i32,
         state.0 = open;
     }
     broadcast_instance_door(world, instance_id, door_oid);
+}
+
+/// `Instance.getDoor(doorId).isOpen()`; a missing door reads closed.
+pub(crate) fn is_door_open(world: &World, instance_id: i32, door_id: i32) -> bool {
+    door_copy(world, instance_id, door_id)
+        .is_some_and(|oid| crate::game_loop::npc::doors::door_open_state(world, oid, door_id))
+}
+
+/// The object id of an instance's copy of `door_id`.
+fn door_copy(world: &World, instance_id: i32, door_id: i32) -> Option<i32> {
+    world
+        .instances
+        .get(instance_id)?
+        .doors
+        .iter()
+        .copied()
+        .find(|oid| {
+            world
+                .objects
+                .get_component::<Door>(oid)
+                .is_some_and(|d| d.door_id == door_id)
+        })
 }
 
 /// Push a door copy's `StaticObjectInfo` + `DoorStatusUpdate` to the instance.

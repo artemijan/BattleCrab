@@ -3894,6 +3894,28 @@ Temple's 5 scripts) and 7 custom scripts. The batches, in order:
      - Not playable on this dist, as in Java: the Rabbits transformation
        (2428), Magic Eye (629) and the Race's Frog (6201) are missing from
        the Essence skill data.
+   - f7. Done (E12.4f7, 2026-11-06): `Deathmatch`, and TvT re-synced to
+     the Essence script. Quirks are in `game_loop/events/{deathmatch,tvt}.rs`.
+     - `events/arena.rs` holds what the two write out identically:
+       `canRegister` (now in Java's gate order), `BuffHeal` (with the
+       `manager-combat.html` refusal), the screen banners (Java's styled
+       `ExShowScreenMessage`), freeze/thaw, scoreboard, IP gate. `Player`
+       gains `on_solo_event`.
+     - Both events run on named quest timers (`EventTimer` and a new
+       player-bound `EventPlayerTimer`); the eight `Tvt*` scheduler tasks are
+       gone.
+     - TvT now matches Essence: no start/stop guard, `RegistrationWarn`, the
+       `TIME_LEFT` fight clock, the forfeit winner, Ghost Walking stripped on
+       leaving the HQ, the kicked player's clock/scoreboard packets, NPC kills
+       neither score nor respawn, and the roster is kept until the next
+       start. The servitor-thaw deviation is dropped (Essence thaws them).
+     - Offline trade checks `registered_on_event` and the skill transform
+       condition loses its extra event leg, both as in Java.
+     - Coverage-audit list: Java's other `isOnEvent()` sites
+       (`Player.isAutoAttackable`, `Instance` eject time, restart point,
+       friend invite, castle-war observer, teleport packets, call-PC/escape
+       conditions, `PrecautionaryRestartManager`) and TvT's HQ bounce for
+       servitors (`onEnterZone` takes any playable).
 
 ### Cross-cutting
 - **Salvation merges (D3).** After each merge, re-check that removed systems

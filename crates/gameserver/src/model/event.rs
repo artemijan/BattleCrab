@@ -6,24 +6,18 @@
 
 use std::collections::HashMap;
 
-/// The TvT lifecycle phase. Java tracks this implicitly through `EVENT_ACTIVE`
-/// plus which quest timers are armed; the port makes it explicit so the
-/// registration-close handler and (later) the fight handlers can guard on it.
+/// Java `TvT.EventState`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TvtPhase {
-    /// No event running.
     #[default]
     Inactive,
-    /// The manager NPC is spawned and the registration window is open.
-    Registration,
-    /// Teams are in the arena behind closed doors; the fight hasn't started
-    /// (Java's `WAIT_TIME` countdown between teleport and `StartFight`).
-    Warmup,
-    /// The doors are open and the fight is on (`StartFight` → `EndFight`).
-    Fighting,
-    /// The fight is over: winner resolved and rewarded, players frozen, waiting
-    /// on the scoreboard + teleport-out timers (`EndFight` → `TeleportOut`).
-    Ending,
+    /// The manager is out and registration is open.
+    Participating,
+    /// Teams are in the arena behind closed doors (`TeleportToArena` →
+    /// `StartFight`).
+    Starting,
+    /// From `StartFight` until `TeleportOut`.
+    Started,
 }
 
 /// TvT runtime — port of the static fields in `custom/events/TeamVsTeam/TvT.java`.
@@ -54,20 +48,22 @@ pub struct TvtState {
     /// Per-player generation of the inactivity clock (Java cancels the
     /// `KickPlayer<oid>` timers by name; the port bumps this instead).
     pub inactivity_seq: HashMap<i32, u64>,
-    /// Generation of the running countdown chain (Java cancels its `"10"`…`"1"`
-    /// timers by name; the port bumps this instead). Ticks carrying a stale
-    /// value are dropped.
+    /// The token of the countdown chain and `EndFight`, which
+    /// `manageForfeit` cancels on their own.
     pub countdown_seq: u64,
+    /// The token of every other running quest timer; `eventStart`/`eventStop`
+    /// cancel them all by moving it.
+    pub timer_seq: u64,
+    /// `TEAM_FORFEIT`.
+    pub forfeit: bool,
+    /// Whether any start has spawned a manager (Java's unguarded `eventStop`
+    /// throws before the first).
+    pub ever_started: bool,
 }
 
 impl TvtState {
     pub fn is_active(&self) -> bool {
         self.phase != TvtPhase::Inactive
-    }
-
-    /// Java's `PLAYER_LIST.clear()` + friends at `eventStart`/end.
-    pub fn reset(&mut self) {
-        *self = Self::default();
     }
 }
 
@@ -143,4 +139,27 @@ pub struct EventManager {
     pub elpies: ElpiesState,
     pub rabbits: RabbitsState,
     pub race: RaceState,
+    pub deathmatch: DeathmatchState,
+}
+
+/// `custom/events/Deathmatch`' statics.
+#[derive(Debug, Default)]
+pub struct DeathmatchState {
+    /// `EVENT_ACTIVE`.
+    pub active: bool,
+    /// `PLAYER_LIST` (a set; the Vec de-dups via `contains`). Kept after
+    /// `TeleportOut`, as in Java, until the next `eventStart` clears it.
+    pub player_list: Vec<i32>,
+    /// `PLAYER_SCORES`.
+    pub scores: HashMap<i32, i32>,
+    /// `MANAGER_NPC_INSTANCE`.
+    pub manager_oid: Option<i32>,
+    /// `PVP_WORLD`.
+    pub world_id: Option<i32>,
+    /// The token of every running quest timer: `eventStart`/`eventStop`
+    /// cancel them all by moving it.
+    pub timer_seq: u64,
+    /// Per-player `KickPlayer<oid>` / `KickPlayerWarning<oid>` token
+    /// (`resetActivityTimers` cancels the pair by name).
+    pub kick_seq: HashMap<i32, u64>,
 }

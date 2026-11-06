@@ -369,6 +369,7 @@ impl Player {
             team: 0,
             on_event: false,
             registered_on_event: false,
+            on_solo_event: false,
             hennas_by_index: c.hennas_by_index.clone(),
             shortcuts_by_index: c.shortcuts_by_index.clone(),
             base_level: c.level,
