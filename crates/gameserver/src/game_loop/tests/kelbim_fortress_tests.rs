@@ -74,7 +74,7 @@ fn talk(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, npc_id: i32
 }
 
 fn bypass(world: &mut World, option: i32) {
-    crate::game_loop::client::bypass::handle_request_bypass_to_server(
+    handle_request_bypass_to_server(
         world,
         1,
         &bypass_body(&format!(

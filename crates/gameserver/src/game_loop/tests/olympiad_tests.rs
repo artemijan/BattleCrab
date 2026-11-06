@@ -1318,7 +1318,7 @@ fn hero_diary_window_renders_with_the_deed_list() {
     drain(&mut rx);
     add_test_npc(&mut world, 600, 31690, "Folk", 70, 0, 0, 0);
 
-    crate::game_loop::olympiad::show_hero_diary(&mut world, 1, 600, "?class=88&page=1");
+    crate::game_loop::olympiad::show_hero_diary(&mut world, 1, "?class=88&page=1");
 
     let pkts = drain(&mut rx);
     // An NpcHtmlMessage went out carrying the hero's name (UTF-16LE 'A').

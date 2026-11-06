@@ -559,7 +559,7 @@ fn set_pet_level(world: &mut World, pet: i32, level: i32, exp: i64) {
 fn a_qualifying_pet_evolves_and_keeps_its_experience() {
     let (mut world, mut db_rx, _l) = servitor_world();
     let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    add_test_npc(&mut world, NPC_OID + 30, 30827, "Lundy", 5, 60, 0, 0);
+    add_test_npc(&mut world, NPC_OID + 30, 30827, "PetManager", 5, 60, 0, 0);
     add_great_wolf(&mut world);
     let collar = give_collar(&mut world);
     park_collar(&mut world, collar);
@@ -646,7 +646,7 @@ fn a_qualifying_pet_evolves_and_keeps_its_experience() {
 fn evolving_floors_the_experience_at_the_new_species_curve() {
     let (mut world, ..) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
-    add_test_npc(&mut world, NPC_OID + 30, 30827, "Lundy", 5, 60, 0, 0);
+    add_test_npc(&mut world, NPC_OID + 30, 30827, "PetManager", 5, 60, 0, 0);
     add_great_wolf(&mut world);
     // A table that starts at level 10, *below* the button's min level of 55.
     // Without Java's explicit floor the carried 4,000 exp would derive level 10

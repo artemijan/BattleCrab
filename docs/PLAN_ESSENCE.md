@@ -4288,7 +4288,7 @@ re-runs the census line it closes):
          `DecoyClick`/`TrapClick` have no target.
        - Follow-ups found:
          - The bypass router uses `canInteract` where Java's `npc_` bypass
-           wants `isInsideRadius2D` (batch 2c).
+           wants `isInsideRadius2D` (done in 2c-1).
          - `RequestPackageSend` has a freight-NPC range check that Java
            lacks.
          - `MoveToLocation` lacks the overload refusal.
@@ -4329,13 +4329,83 @@ re-runs the census line it closes):
        - `essence_boss_tests::the_last_ifrit_comes_through_the_circles` is
          flaky (an unpinned `world.roll` picks the clone spot; about 1 run in
          15 fails alone).
-   - 2c. Bypasses and chat: `PetExtractWindow`, `UpgradeEquipment`,
-     `ReleaseAttribute`, `VoiceCommand`, `ChatUniversal`, `ChatPetition`'s
-     jail and not-in-consultation lines, `ExperienceGain` (`.expoff`/`.expon`,
-     live by default), and the config-gated `FindPvP`, `OfflinePlay`,
-     `Lang`. `Rebirth` waits for `RebirthManager` (batch 9);
-     `CastleHandler` and `ClanHandler` are commented out of Java's
-     `MasterHandler`, so they are never registered.
+   - 2c. Bypasses and chat.
+     - 2c-1. Done (E13.2c-1, 2026-11-06): `RequestBypassToServer` and
+       `RequestLinkHtml` parity, the html action cache, and the bypass
+       handlers `PetExtractWindow`, `UpgradeEquipment`, `VoiceCommand` and
+       `TutorialClose`.
+       - The html action cache (`client/html_actions.rs`, on the in-game
+         session): every `NpcHtmlMessage`, `NpcQuestHtmlMessage`,
+         `TutorialShowHtml` and `ExPremiumManagerShowHtml` records its
+         `bypass` and `link` actions and its origin as it is sent, as
+         Java's `AbstractHtmlPacket.runImpl` does. `sendCBHtml` records the
+         board's. `disableValidation` (the clan notice, the hero diary, the
+         GM error page) records nothing.
+       - `RequestBypassToServer` in Java's order:
+         - An empty bypass disconnects the client.
+         - Outside the non-html prefixes, a bypass must be cached, and its
+           window's origin within 250 (3D, inclusive). The origin becomes the
+           handler's target, replacing the last-folk-NPC stand-in.
+         - The `ServerBypass` flood protector is charged after validation,
+           so it moved out of the dispatch table into the handler.
+         - New routes: the community board by Java's handler command lists
+           (with `HomeBoard`'s config-gated customs), `come_here` for GMs,
+           `item_`, `menu_select` (no listener, so nothing), `pccafe`.
+         - `npc_` parses the id as Java does, needs the NPC within 250 in
+           2D (strict), and always ends in ActionFailed. The NPC classes'
+           overrides (`VillageMaster`, `Teleporter`, `RaceManager`,
+           `PetManager`, the last two now gated on their class) run without
+           `canInteract`. The shared handler table needs it.
+         - The handler table is shared by `npc_` and bare bypasses. Handlers
+           that need an NPC target do nothing without one.
+         - A GM gets Java's error page where Java's router throws (an `npc_`
+           id past `int`, a bad `_olympiad` or `pccafe` number), without the
+           stack trace.
+       - `RequestLinkHtml` validates `link <path>`, range-checks the origin,
+         serves the page under the origin's id with no `%objectId%`
+         substitution, and sends "My Text is missing" for a missing file.
+       - The voiced commands moved into `chat::use_voiced_command`, shared by
+         the chat line and `voice .<command>`.
+       - Fixed:
+         - The dye NPCs' `Script SymbolMaker Draw`/`Remove` buttons did
+           nothing (the port answered `Draw` only on the `npc_` path). They
+           are now the script's events.
+         - `is_merchant` now covers all of Java's `Merchant` subclasses
+           (`PetManager`, `Teleporter`, `FortManager`, `FortLogistics`).
+         - The hero diary went out under the player's id; Java sends 0.
+       - Java quirks kept:
+         - A `$` in a cached bypass matches any bypass starting with the
+           part before it.
+         - An empty cached action drops every bypass that reaches it.
+       - Not kept: `buildHtmlLinkCache` loops forever on an empty or `..`
+         link; the port skips it.
+       - `SkillList` and `Wear` are registered in Java, but no html in the
+         dist emits them, so validation drops them first.
+       - Moved: `ReleaseAttribute` lists items with attributes, so it goes
+         to batch 4 with the attribute systems.
+       - For batch 7 (Olympiad UI): `_match` (`Hero.showHeroFights`, which
+         needs `Hero.loadFights`), `OlyManager.onCommand`'s refusals, and
+         the dualbox page that reads `getLastHtmlActionOriginId`.
+       - The test bypass wrapper seeds the cache with the command and the
+         last folk NPC as origin. Two test fixtures now disable the flood
+         protector like `test_world`.
+       - `shared_zone_tests::load_builds_both_permanent_instances`,
+         `closing_ejects_despawns_and_arms_the_reopening` and
+         `essence_area_tests::kerr_keeps_three_on_distinct_spots` fail on
+         Friday after 22:00 (they read the wall clock). They fail the same
+         on the previous commit.
+     - 2c-2. Next: `ChatUniversal`, `ChatPetition`'s jail and
+       not-in-consultation lines, `ExperienceGain` (`.expoff`/`.expon`, live
+       by default), and the config-gated `FindPvP`, `OfflinePlay`, `Lang`.
+       `Rebirth` waits for `RebirthManager` (batch 9); `CastleHandler` and
+       `ClanHandler` are commented out of Java's `MasterHandler`, so they are
+       never registered.
+     - 2c-3. The NPC classes' `onBypassFeedback` overrides the port lacks:
+       `Doorman`, `SchemeBuffer`, `CommissionManager`, `FortManager`,
+       `Fisherman` (`FishSkillList`) and `FortLogistics`. Then drop the
+       `validateHtmlAction` stand-ins in `FrostLordCastleZone`,
+       `GardenOfAuthority`, `SevenSignsRBs` and `SevenSignsDungeons`, now
+       that validation is ported.
    - 2d. Admin: `AdminAdenLab`, `AdminAugment`, `AdminCamera`,
      `AdminElement`, `AdminFightCalculator`, `AdminFortSiege`, `AdminGoto`,
      `AdminHelp`, `AdminOlympiad`, `AdminRegions`, `AdminZoneBuild`.
@@ -4346,15 +4416,17 @@ re-runs the census line it closes):
 3. The main-opcode requests and the root `clientpackets` stragglers (pledge
    war replies, nickname colour/emote, contacts, post fee, fortress info,
    pledge create/ask-join, seed phase, hero words, …).
-4. Item systems: attribute enchant/removal/change, compound
-   (`RequestNewEnchant*`, `CombinationItemsData`), variation UI, blessing,
+4. Item systems: attribute enchant/removal/change (with the
+   `ReleaseAttribute` bypass), compound (`RequestNewEnchant*`,
+   `CombinationItemsData`), variation UI, blessing,
    equipment upgrade (both), multi-enchant, auto-peel, the prob lists.
 5. Commission (`ItemCommissionManager`), divide adena, dual inventory, SP
    extract, penalty-item drop, PK penalty list.
 6. Social: mentoring (`MentorManager`), friends extended/memo, block
    detail, surveillance, second password, PvP match record.
-7. Castle-war mercenaries, Olympiad match-making UI, raid boss info,
-   fortress info.
+7. Castle-war mercenaries, Olympiad match-making UI (with the `_match`
+   bypass, `OlyManager.onCommand` and its dualbox page; see E13.2c-1), raid
+   boss info, fortress info.
 8. Prime shop, beauty shop/appearance, character styles, PC cafe coupon,
    shuttles and airships.
 9. The remaining managers and data tables (Rebirth, Treasure, Monster Race,

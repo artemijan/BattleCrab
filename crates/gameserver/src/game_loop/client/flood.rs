@@ -215,7 +215,6 @@ pub fn action_for_opcode(opcode: u8) -> Option<FloodAction> {
 
         // --- one-site slots -------------------------------------------------
         cop::REQUEST_DROP_ITEM => FloodAction::DropItem,
-        cop::REQUEST_BYPASS_TO_SERVER => FloodAction::ServerBypass,
         cop::MULTI_SELL_CHOOSE => FloodAction::MultiSell,
 
         _ => return None,
@@ -358,7 +357,7 @@ fn apply_punishment(
 /// call sites for these live in the **datapack scripts**, not under `java/`
 /// (the same grep blind spot `game_loop::social::chat`'s module header describes).
 #[cfg(test)]
-const UNMAPPED_ACTIONS: [FloodAction; 5] = [
+const UNMAPPED_ACTIONS: [FloodAction; 6] = [
     // `handlers/itemhandlers/RollingDice.java` / `SummonItems.java` call these
     // two; the port's item handlers do not consult them yet.
     FloodAction::RollDice,
@@ -371,6 +370,9 @@ const UNMAPPED_ACTIONS: [FloodAction; 5] = [
     // packet-driven (`game_loop::social::chat::hero_voice` calls `gate` directly).
     FloodAction::Subclass,
     FloodAction::HeroVoice,
+    // `RequestBypassToServer` charges it only after the bypass is validated,
+    // so `bypass::handle_request_bypass_to_server` calls `gate` itself.
+    FloodAction::ServerBypass,
 ];
 
 #[cfg(test)]
@@ -556,10 +558,7 @@ mod tests {
             action_for_opcode(cop::MULTI_SELL_CHOOSE),
             Some(FloodAction::MultiSell)
         );
-        assert_eq!(
-            action_for_opcode(cop::REQUEST_BYPASS_TO_SERVER),
-            Some(FloodAction::ServerBypass)
-        );
+        assert_eq!(action_for_opcode(cop::REQUEST_BYPASS_TO_SERVER), None);
         assert_eq!(
             action_for_ex_opcode(exop::REQUEST_SEND_POST),
             Some(FloodAction::SendMail)

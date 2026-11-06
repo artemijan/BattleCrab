@@ -229,6 +229,12 @@ pub struct InGame {
     /// admin command awaiting a `ConfirmDlg` "yes" (`None` = no pending
     /// confirm). Consumed by the `DlgAnswer` reply.
     pub pending_admin_confirm: Option<String>,
+    /// Java `Player._htmlActionCaches` and its origin ids, filled as html
+    /// packets go out (see [`crate::game_loop::client::html_actions`]). Behind
+    /// a lock because every send holds the world only by shared reference,
+    /// and boxed to keep every `ClientSession` small.
+    pub(crate) html_actions:
+        Box<std::sync::Mutex<crate::game_loop::client::html_actions::HtmlActions>>,
 }
 
 impl Session<Entering> {
@@ -257,6 +263,7 @@ impl Session<Entering> {
                 player_object_id: object_id,
                 account_chars: self.state.account_chars,
                 pending_admin_confirm: None,
+                html_actions: Default::default(),
             },
         };
         (session, self.state.player)
@@ -394,6 +401,16 @@ impl ClientSession {
             ClientSession::InLobby(s) => Some(s.account()),
             ClientSession::Entering(s) => Some(s.account()),
             ClientSession::InGame(s) => Some(s.account()),
+        }
+    }
+
+    /// The html action cache; only an in-game client has one.
+    pub(crate) fn html_actions(
+        &self,
+    ) -> Option<&std::sync::Mutex<crate::game_loop::client::html_actions::HtmlActions>> {
+        match self {
+            ClientSession::InGame(s) => Some(&*s.state.html_actions),
+            _ => None,
         }
     }
 
@@ -577,6 +594,7 @@ mod client_table_tests {
                 player_object_id,
                 account_chars: Vec::new(),
                 pending_admin_confirm: None,
+                html_actions: Default::default(),
             },
         })
     }

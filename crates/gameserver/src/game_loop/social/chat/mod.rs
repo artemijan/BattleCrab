@@ -273,56 +273,14 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
     if chat_type == ChatType::General
         && let Some(rest) = pkt.text.strip_prefix('.')
     {
+        // `ChatGeneral`: the first token past the `.` is the command and the
+        // text after it the params.
         let command = rest.split_whitespace().next().unwrap_or("");
-        match command {
-            "offline" => {
-                super::super::commerce::offline_trade::handle_voiced_offline(world, client_id);
-                return;
-            }
-            // `handlers/voicedcommandhandlers/Premium` — the account panel.
-            // Gated on the same `EnablePremiumSystem` Java gates it on, so with
-            // the system off the line falls through and is said aloud.
-            "premium" if world.cfg.premium.enabled => {
-                super::super::admin::premium::show_premium_panel(world, client_id, sender_oid);
-                return;
-            }
-            "online" if world.cfg.custom_misc.online_command => {
-                handle_voiced_online(world, client_id);
-                return;
-            }
-            "bank" | "deposit" | "withdraw" if world.cfg.banking.enabled => {
-                handle_voiced_banking(world, client_id, sender_oid, command);
-                return;
-            }
-            // `handlers/voicedcommandhandlers/ChatAdmin` — the `.`-prefixed
-            // twins of `//chatban`/`//unban_chat`. Java gates them on the very
-            // same access-table entry as the `//` form, so a player typing them
-            // gets nothing (the handler returns false and the line is dropped).
-            "apon" | "apoff" | "potionon" | "potionoff" if world.cfg.auto_potions.enabled => {
-                super::super::automation::potions::handle_voiced(
-                    world, client_id, sender_oid, command,
-                );
-                return;
-            }
-            "sellbuff" | "sellbuffs" if world.cfg.sell_buffs.enabled => {
-                super::super::commerce::sell_buffs::send_sell_menu(world, client_id, sender_oid);
-                return;
-            }
-            // `handlers/chat/commands/voiced/Wedding`, registered with
-            // `AllowWedding`.
-            "engage" | "divorce" | "gotolove" if world.cfg.wedding.enabled => {
-                super::super::character::wedding::handle_voiced(
-                    world, client_id, sender_oid, command,
-                );
-                return;
-            }
-            "banchat" | "chatban" | "unbanchat" | "chatunban"
-                if world.cfg.custom_npc.chat_admin =>
-            {
-                handle_voiced_chat_admin(world, client_id, sender_oid, command, rest);
-                return;
-            }
-            _ => {}
+        let params = rest
+            .find(command)
+            .map_or("", |i| rest[i + command.len()..].trim_start());
+        if use_voiced_command(world, client_id, sender_oid, command, params) {
+            return;
         }
     }
 
@@ -1492,6 +1450,63 @@ fn handle_voiced_banking(world: &mut World, client_id: u32, player_oid: i32, com
     }
 }
 
+/// `VoicedCommandHandler.getHandler(command).onCommand(...)`: run a voiced
+/// command, from a `.`-prefixed general-chat line or the `voice .<command>`
+/// bypass. `false` when no handler is registered for it (Java's `vch ==
+/// null`), in which case a chat line is said aloud.
+pub(crate) fn use_voiced_command(
+    world: &mut World,
+    client_id: u32,
+    sender_oid: i32,
+    command: &str,
+    params: &str,
+) -> bool {
+    match command {
+        "offline" => {
+            super::super::commerce::offline_trade::handle_voiced_offline(world, client_id);
+            true
+        }
+        // `handlers/voicedcommandhandlers/Premium` — the account panel.
+        // Gated on the same `EnablePremiumSystem` Java gates it on, so with
+        // the system off the line falls through and is said aloud.
+        "premium" if world.cfg.premium.enabled => {
+            super::super::admin::premium::show_premium_panel(world, client_id, sender_oid);
+            true
+        }
+        "online" if world.cfg.custom_misc.online_command => {
+            handle_voiced_online(world, client_id);
+            true
+        }
+        "bank" | "deposit" | "withdraw" if world.cfg.banking.enabled => {
+            handle_voiced_banking(world, client_id, sender_oid, command);
+            true
+        }
+        "apon" | "apoff" | "potionon" | "potionoff" if world.cfg.auto_potions.enabled => {
+            super::super::automation::potions::handle_voiced(world, client_id, sender_oid, command);
+            true
+        }
+        "sellbuff" | "sellbuffs" if world.cfg.sell_buffs.enabled => {
+            super::super::commerce::sell_buffs::send_sell_menu(world, client_id, sender_oid);
+            true
+        }
+        // `handlers/chat/commands/voiced/Wedding`, registered with
+        // `AllowWedding`.
+        "engage" | "divorce" | "gotolove" if world.cfg.wedding.enabled => {
+            super::super::character::wedding::handle_voiced(world, client_id, sender_oid, command);
+            true
+        }
+        // `handlers/voicedcommandhandlers/ChatAdmin` — the `.`-prefixed
+        // twins of `//chatban`/`//unban_chat`. Java gates them on the very
+        // same access-table entry as the `//` form, so a player typing them
+        // gets nothing (the handler returns false and the line is dropped).
+        "banchat" | "chatban" | "unbanchat" | "chatunban" if world.cfg.custom_npc.chat_admin => {
+            handle_voiced_chat_admin(world, client_id, sender_oid, command, params);
+            true
+        }
+        _ => false,
+    }
+}
+
 /// `ChatAdmin.useVoicedCommand` — `.banchat` / `.unbanchat` and their aliases,
 /// routed into the same punishment code the `//` commands use. Java checks
 /// `AdminData.hasAccess(command, …)` first and simply returns on failure, so an
@@ -1501,7 +1516,7 @@ fn handle_voiced_chat_admin(
     client_id: u32,
     sender_oid: i32,
     command: &str,
-    rest: &str,
+    params: &str,
 ) {
     let access_level = world
         .objects
@@ -1516,7 +1531,7 @@ fn handle_voiced_chat_admin(
     {
         return;
     }
-    let args: Vec<&str> = rest.split_whitespace().skip(1).collect();
+    let args: Vec<&str> = params.split_whitespace().collect();
     match command {
         "banchat" | "chatban" => {
             super::super::admin::moderation::admin_ban_chat(world, client_id, sender_oid, &args)

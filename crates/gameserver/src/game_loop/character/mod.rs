@@ -18,7 +18,7 @@ pub(crate) mod combat_power;
 pub(crate) mod daily_missions;
 pub(crate) mod elemental_spirits;
 pub(crate) mod faction;
-pub(in crate::game_loop) mod henna;
+pub(crate) mod henna;
 pub(crate) mod hunt_pass;
 pub mod inventory;
 pub(crate) mod mable_game;

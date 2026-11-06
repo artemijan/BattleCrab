@@ -33,6 +33,7 @@ mod effect;
 mod elemental_spirit;
 mod enchant;
 mod ensoul;
+mod equipment_upgrade;
 mod fishing;
 mod friend;
 mod games;
@@ -193,6 +194,7 @@ pub use ensoul::{
     ex_ensoul_extraction_result, ex_ensoul_result, ex_show_ensoul_extraction_window,
     ex_show_ensoul_window,
 };
+pub use equipment_upgrade::ex_show_upgrade_system;
 pub use fishing::{ex_auto_fish_available, ex_fishing_end, ex_fishing_start, ex_user_info_fishing};
 pub use friend::{
     FriendEntry, block_list, friend_add_request, friend_add_request_result, friend_remove,
@@ -276,7 +278,10 @@ pub use party_room::{
     list_party_waiting, party_room_info,
 };
 pub use payback::{PaybackRow, payback_give_reward, payback_list, payback_ui_launcher};
-pub use pet_window::{ex_acquire_pet_skill_result, ex_pet_skill_list, result_pet_extract_system};
+pub use pet_window::{
+    ex_acquire_pet_skill_result, ex_pet_skill_list, result_pet_extract_system,
+    show_pet_extract_system,
+};
 pub use player_trade::{
     TRADE_MASK_GM, send_trade_request, trade_add, trade_done, trade_press_ok, trade_start,
     trade_update,

@@ -161,11 +161,7 @@ fn finish_stamps_the_reentry_and_destroys_the_instance() {
     world
         .objects
         .add_components(&PLAYER, crate::model::components::player::LastFolkNpc(npc));
-    crate::game_loop::client::bypass::handle_request_bypass_to_server(
-        &mut world,
-        1,
-        &bypass_body("Script TimedHunting FINISH"),
-    );
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body("Script TimedHunting FINISH"));
     assert!(world.instances.get(inst).is_none());
     assert!(instances::instance_time(&mut world, PLAYER, 229) > commons::util::now_millis() as i64);
     assert!(knows(&world, POWER_STRIKE), "leaving restored the skill");

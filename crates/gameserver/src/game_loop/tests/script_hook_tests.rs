@@ -252,7 +252,15 @@ fn a_script_plays_a_movie_and_sets_a_display_effect() {
 fn a_bare_script_event_resolves_its_npc_like_process_script_event() {
     use crate::model::components::player::{LastFolkNpc, LastQuestNpc};
     let (mut world, _rx, log) = hook_world(0, 0, 0);
+    // The button came from a window with no origin, so no range check runs
+    // before `processScriptEvent` picks its NPC.
     let bare = |world: &mut World| {
+        crate::game_loop::client::html_actions::with_actions(world, 1, |a| {
+            use crate::game_loop::client::html_actions::HtmlActionScope;
+            a.clear(HtmlActionScope::Npc);
+            a.set_origin(HtmlActionScope::Npc, 0);
+            a.add(HtmlActionScope::Npc, "Script HookTest ping".into());
+        });
         crate::game_loop::client::bypass::handle_request_bypass_to_server(
             world,
             1,

@@ -477,16 +477,29 @@ fn a_title_target_must_be_a_clan_member() {
     assert!(sm_ids_of(&drain(&mut rx)).contains(&sm_ids::THE_TARGET_MUST_BE_A_CLAN_MEMBER));
 }
 
-/// **`RequestLinkHtml` (0x22) serves a page out of `data/html/`.**
+/// **`RequestLinkHtml` (0x22) serves a page out of `data/html/`**, once a
+/// window has shown that link.
 #[test]
 fn a_link_html_serves_the_named_page() {
     let mut world = dist_html_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut rx);
 
-    let mut body = vec![cop::REQUEST_LINK_HTML];
-    body.extend_from_slice(&utf16("villagemaster/30026.htm"));
-    on_packet(&mut world, 1, body);
+    let link = || {
+        let mut body = vec![cop::REQUEST_LINK_HTML];
+        body.extend_from_slice(&utf16("villagemaster/30026.htm"));
+        body
+    };
+    on_packet(&mut world, 1, link());
+    assert!(drain(&mut rx).is_empty(), "no window showed the link");
+
+    crate::game_loop::helpers::send_to_client(
+        &world,
+        1,
+        server_packets::npc_html_message(0, r#"<a action="link villagemaster/30026.htm">x</a>"#),
+    );
+    drain(&mut rx);
+    on_packet(&mut world, 1, link());
 
     assert!(
         has_opcode(&drain(&mut rx), server_packets::opcodes::NPC_HTML_MESSAGE),

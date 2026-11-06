@@ -48,6 +48,53 @@ use tracing::warn;
 /// `Util.sendCBHtml`'s single-packet chunk size (client reassembles 101/102/103).
 const CHUNK: usize = 16250;
 
+/// The command lists of the registered board handlers (`ClanBoard`,
+/// `FavoriteBoard`, `FriendsBoard`, `HomeBoard`'s fixed pair, `HomepageBoard`,
+/// `MailBoard`, `MemoBoard`, `RegionBoard`, `DropSearchBoard`).
+const BOARD_COMMANDS: &[&str] = &[
+    "_bbsclan",
+    "_bbsclan_list",
+    "_bbsclan_clanhome",
+    "_bbsgetfav",
+    "bbs_add_fav",
+    "_bbsdelfav_",
+    "_friendlist",
+    "_friendblocklist",
+    "_bbshome",
+    "_bbstop",
+    "_bbslink",
+    "_maillist",
+    "_bbsmemo",
+    "_bbstopics",
+    "_bbsloc",
+    "_bbs_search_item",
+    "_bbs_search_drop",
+    "_bbs_npc_trace",
+];
+
+/// `CommunityBoardHandler.isCommunityBoardCommand`: some handler's command
+/// starts the bypass, compared lower-cased. `HomeBoard`'s custom commands
+/// count only when their config switch is on.
+pub(crate) fn is_community_board_command(world: &World, command: &str) -> bool {
+    let lower = command.to_lowercase();
+    let cfg = &world.cfg.community_board;
+    let custom = [
+        (
+            world.cfg.premium.enabled && cfg.community_premium_system,
+            "_bbspremium",
+        ),
+        (cfg.enable_multisells, "_bbsexcmultisell"),
+        (cfg.enable_multisells, "_bbsmultisell"),
+        (cfg.enable_multisells, "_bbssell"),
+        (cfg.enable_teleports, "_bbsteleport"),
+        (cfg.enable_buffs, "_bbsbuff"),
+        (cfg.enable_heal, "_bbsheal"),
+        (cfg.enable_delevel, "_bbsdelevel"),
+    ];
+    BOARD_COMMANDS.iter().any(|c| lower.starts_with(c))
+        || custom.iter().any(|&(on, c)| on && lower.starts_with(c))
+}
+
 /// Entry point for `RequestShowBoard` and every `_bbs*` bypass — port of
 /// `CommunityBoardHandler.handleParseCommand` + `HomeBoard.parseCommunityBoardCommand`.
 pub(crate) fn handle_parse_command(world: &mut World, client_id: u32, command: &str) {
@@ -233,6 +280,7 @@ use util::{
 /// and send each as a `ShowBoard`. Split by char boundaries (htmls are ASCII,
 /// so this matches Java's UTF-16-length branches for the content we serve).
 pub(crate) fn send_cb_html(world: &World, client_id: u32, html: &str) {
+    crate::game_loop::client::html_actions::build_comm_board(world, client_id, html);
     for packet in build_cb_packets(html) {
         send_to_client(world, client_id, packet);
     }

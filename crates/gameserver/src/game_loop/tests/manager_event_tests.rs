@@ -259,7 +259,7 @@ fn sibi_gives_one_supply_box() {
         crate::game_loop::npc::spawn_npc_at(&mut world, 34262, 83450, 148600, -3400, 0).unwrap();
     world.objects.add_components(&ME, LastFolkNpc(sibi));
     let ask = |world: &mut World| {
-        crate::game_loop::client::bypass::handle_request_bypass_to_server(
+        handle_request_bypass_to_server(
             world,
             1,
             &bypass_body("Script BalthusFestival giveSupplyBox"),

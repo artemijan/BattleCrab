@@ -3,9 +3,8 @@
 //!
 //! - `ArenaManager` — the Coliseum/MDT attendants' paid CP/HP recovery and buff
 //!   package.
-//! - `SymbolMaker` — the dye NPCs' chat window (their `Draw`/`Remove` buttons
-//!   were already wired to `game_loop::character::henna`; without this the window that
-//!   holds the buttons never opened).
+//! - `SymbolMaker` — the dye NPCs' chat window and its `Draw`/`Remove` events
+//!   (`game_loop::character::henna`).
 //! - `RandomWalkingGuards` — the five village guards Java lets wander even
 //!   though `Guard`s have random walking off by default.
 
@@ -165,8 +164,7 @@ const SYMBOL_MAKERS: &[i32] = &[
 ];
 
 /// The pages the window navigates between (Java's pass-through `case`s). The
-/// `Draw`/`Remove` buttons on them are handled by the bypass router
-/// (`game_loop::character::henna`).
+/// `Draw`/`Remove` buttons on them are the script's own events.
 const SYMBOL_PAGES: &[&str] = &[
     "symbol_maker.htm",
     "symbol_maker-1.htm",
@@ -202,8 +200,18 @@ impl QuestScript for SymbolMaker {
         Some("symbol_maker.htm".to_string())
     }
 
-    fn on_event(&self, _ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        SYMBOL_PAGES.contains(&event).then(|| event.to_string())
+    fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
+        match event {
+            // `HennaEquipList` / `HennaRemoveList`.
+            "Draw" => {
+                crate::game_loop::character::henna::handle_item_list(ctx.world, ctx.client_id)
+            }
+            "Remove" => {
+                crate::game_loop::character::henna::handle_remove_list(ctx.world, ctx.client_id)
+            }
+            _ => return SYMBOL_PAGES.contains(&event).then(|| event.to_string()),
+        }
+        None
     }
 }
 

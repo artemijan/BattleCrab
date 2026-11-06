@@ -486,7 +486,10 @@ pub const EX_TIME_RESTRICT_FIELD_USER_ALARM: i16 = 0x22F;
 pub const EX_TIME_RESTRICT_FIELD_USER_EXIT: i16 = 0x230;
 pub const EX_CLIENT_EFFECT_INFO: i16 = 0xC6;
 pub const EX_TIME_RESTRICT_FIELD_DIE_LIMIT_TIME: i16 = 0x308;
+pub const EX_SHOW_PET_EXTRACT_SYSTEM: i16 = 0x280;
 pub const EX_RESULT_PET_EXTRACT_SYSTEM: i16 = 0x281;
+/// `ServerPackets.EX_SHOW_UPGRADE_SYSTEM`: the equipment upgrade window.
+pub const EX_SHOW_UPGRADE_SYSTEM: i16 = 0x1D0;
 pub const EX_ACQUIRE_PET_SKILL_RESULT: i16 = 0x39F;
 /// The L-Coin store, special craft and clan shop.
 pub const EX_PURCHASE_LIMIT_SHOP_ITEM_BUY: i16 = 0x209;

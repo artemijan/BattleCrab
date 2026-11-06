@@ -868,17 +868,23 @@ fn bypass_routes_npc_commands_and_tracks_last_folk_npc() {
         assert!(rx.try_recv().is_err(), "for {cmd}");
     }
 
-    // Empty and unknown bare commands drop silently (deviation: Java
-    // disconnects on empty; unhandled prefixes only log there too).
-    handle_request_bypass_to_server(&mut world, 1, &bypass_body(""));
+    // An unknown bare command only logs.
     handle_request_bypass_to_server(&mut world, 1, &bypass_body("no_such_command"));
     assert!(rx.try_recv().is_err());
 
-    // Bare `Quest` with no LastFolkNpc (fresh player who never clicked an
-    // NPC): dropped, no packets, no panic.
+    // Bare `Script` with no origin (fresh player who never clicked an NPC):
+    // `ScriptLink` needs an NPC, so nothing happens.
     let mut rx2 = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     handle_request_bypass_to_server(&mut world, 2, &bypass_body("Script"));
     assert!(rx2.try_recv().is_err());
+
+    // An empty bypass disconnects the client.
+    handle_request_bypass_to_server(&mut world, 1, &bypass_body(""));
+    assert_eq!(
+        rx.try_recv().unwrap()[0],
+        server_packets::opcodes::LOG_OUT_OK
+    );
+    assert!(!world.clients.contains_key(&1));
 }
 
 /// `bypasshandlers/ChatLink` end to end against the real datapack: talking to

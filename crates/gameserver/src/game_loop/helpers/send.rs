@@ -14,6 +14,8 @@ pub(crate) fn send_to_client(world: &World, client_id: u32, packet: Vec<u8>) {
     if let Some(&opcode) = packet.first() {
         crate::game_loop::client::dispatch::log_server_packet(world, opcode);
     }
+    // `AbstractHtmlPacket.runImpl`: an html window records its actions.
+    crate::game_loop::client::html_actions::on_sent(world, client_id, &packet);
     if let Some(cs) = world.clients.get(&client_id) {
         cs.send(packet);
     }

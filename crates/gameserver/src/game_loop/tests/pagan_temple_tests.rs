@@ -91,7 +91,7 @@ fn bypass(
     event: &str,
 ) -> Option<String> {
     drain(rx);
-    crate::game_loop::client::bypass::handle_request_bypass_to_server(
+    handle_request_bypass_to_server(
         world,
         1,
         &bypass_body(&format!("Script PaganTempleEliNpc {event}")),

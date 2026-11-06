@@ -73,6 +73,7 @@ mod boats_tests;
 mod boss_respawn_tests;
 mod boss_zone_tests;
 mod bot_report_tests;
+mod bypass_validation_tests;
 mod bypass_verb_case_tests;
 mod captcha_tests;
 mod castle_treasury_tests;
@@ -1072,6 +1073,8 @@ async fn character_create_inserts_into_real_schema() {
     };
     let mut world = World::new(link_tx, 7, 3, 0, data, db_tx);
     apply_dist_general_config(&mut world);
+    // As in `test_world`: a fixture's bypasses all land in one tick.
+    world.cfg.flood_protector = crate::config::FloodProtectorsConfig::disabled();
 
     let (out_tx, _out_rx) = tokio::sync::mpsc::unbounded_channel();
     let account = format!("acct{}", std::process::id());
@@ -1478,6 +1481,8 @@ fn cast_test_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
 
     let mut world = World::new(link_tx, 7, 3, 0, data, db_tx.clone());
     apply_dist_general_config(&mut world);
+    // As in `test_world`: a fixture's bypasses all land in one tick.
+    world.cfg.flood_protector = crate::config::FloodProtectorsConfig::disabled();
     (world, db_rx, link_rx)
 }
 /// A session authenticated as `account` and sitting in the lobby with `chars`
@@ -1839,12 +1844,16 @@ fn add_test_npc(
 
 const NPC_OID: i32 = game_loop::npc::FIRST_NPC_OBJECT_ID;
 
-/// `RequestBypassToServer` as the client sends it. A client only holds an
-/// `npc_<objectId>_…` button after clicking that NPC, which records it as the
-/// last folk NPC (`NpcClick`); the tests skip the click, so this records it
-/// for them before routing — `processScriptEvent` resolves its NPC from it.
+/// `RequestBypassToServer` as the client sends it. A client only holds a
+/// button after a window showed it: clicking an `npc_<objectId>_…` NPC records
+/// it as the last folk NPC (`NpcClick`), and the window records the button in
+/// the html action cache. The tests skip the click and the window, so this
+/// does both for them before routing: the NPC of an `npc_` command, else the
+/// last folk NPC, is the window's origin (none once that NPC is gone). Tests
+/// of the validation itself call the handler directly.
 fn handle_request_bypass_to_server(world: &mut World, client_id: u32, body: &[u8]) {
-    if let Some(npc) = crate::network::client_packets::social::read_bypass_command(body)
+    let command = crate::network::client_packets::social::read_bypass_command(body);
+    if let Some(npc) = command
         .as_deref()
         .and_then(|command| command.strip_prefix("npc_"))
         .and_then(|rest| rest.split_once('_'))
@@ -1854,6 +1863,22 @@ fn handle_request_bypass_to_server(world: &mut World, client_id: u32, body: &[u8
         world
             .objects
             .add_components(&player, model::components::player::LastFolkNpc(npc));
+    }
+    if let Some(command) = command
+        && let Some(player) = world.player_oid(client_id)
+    {
+        let origin = world
+            .objects
+            .get_component::<model::components::player::LastFolkNpc>(&player)
+            .map(|n| n.0)
+            .filter(|npc| world.objects.has_component::<model::npc::Npc>(npc))
+            .unwrap_or(0);
+        use super::client::html_actions::HtmlActionScope;
+        super::client::html_actions::with_actions(world, client_id, |a| {
+            a.clear(HtmlActionScope::Premium);
+            a.set_origin(HtmlActionScope::Premium, origin);
+            a.add(HtmlActionScope::Premium, command);
+        });
     }
     super::client::bypass::handle_request_bypass_to_server(world, client_id, body);
 }

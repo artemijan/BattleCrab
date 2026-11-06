@@ -350,11 +350,7 @@ fn npc_by_me(world: &mut World, npc_id: i32) -> i32 {
 }
 
 fn script(world: &mut World, name: &str, event: &str) {
-    crate::game_loop::client::bypass::handle_request_bypass_to_server(
-        world,
-        1,
-        &bypass_body(&format!("Script {name} {event}")),
-    );
+    handle_request_bypass_to_server(world, 1, &bypass_body(&format!("Script {name} {event}")));
 }
 
 /// Where I stand, x and y (a teleport lands a little above its z).

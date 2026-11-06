@@ -145,9 +145,9 @@ pub(crate) fn compute_heroes(world: &World) -> Vec<(i32, i32)> {
 }
 
 /// Java `Hero.showHeroDiary` (`_diary?class=<classId>&page=<n>`): render the
-/// paginated notable-deeds log of the hero holding `classId`, in the clicked
-/// NPC's window.
-pub(crate) fn show_hero_diary(world: &mut World, client_id: u32, npc_oid: i32, args: &str) {
+/// paginated notable-deeds log of the hero holding `classId`. Java builds the
+/// window with no npc (`new NpcHtmlMessage()`) and with `disableValidation`.
+pub(crate) fn show_hero_diary(world: &mut World, client_id: u32, args: &str) {
     const PER_PAGE: usize = 10;
     let class_id = query_param(args, "class").unwrap_or(0);
     let page = query_param(args, "page").unwrap_or(1).max(1) as usize;
@@ -222,7 +222,11 @@ pub(crate) fn show_hero_diary(world: &mut World, client_id: u32, npc_oid: i32, a
         .replace("%list%", &list)
         .replace("%buttprev%", &prev)
         .replace("%buttnext%", &next);
-    send_to_client(world, client_id, sp::npc_html_message(npc_oid, &html));
+    crate::game_loop::client::html_actions::send_unvalidated(
+        world,
+        client_id,
+        sp::npc_html_message(0, &html),
+    );
 }
 
 /// Format one diary entry's action (Java `showHeroDiary`'s three `ACTION_*`

@@ -49,7 +49,7 @@ fn talk_to(world: &mut World, npc: i32) {
 }
 
 fn script(world: &mut World, event: &str) {
-    crate::game_loop::client::bypass::handle_request_bypass_to_server(
+    handle_request_bypass_to_server(
         world,
         1,
         &bypass_body(&format!("Script TrainingZone {event}")),
