@@ -374,7 +374,7 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
     }
     world.quest_skill_see_targets.clear();
 
-    apply_self_effects(world, player_object_id, &skill);
+    finish_activation(world, player_object_id, &skill);
 
     // Attack stance is caster-scoped, so it fires once per cast rather than
     // per affected target.
@@ -386,6 +386,16 @@ pub(crate) fn handle_skill_finish(world: &mut World, player_object_id: i32, cast
         // `is_bad()` is the whole gate.
         crate::game_loop::combat::refresh_attack_stance(world, player_object_id);
     }
+
+    // `finishSkill`: "On each repeat recharge shots before cast" — the next
+    // cast's shot is charged here, as this one ends.
+    crate::game_loop::combat::charged::recharge_shots(
+        world,
+        player_object_id,
+        skill.use_soul_shot(),
+        skill.use_spirit_shot(),
+        false,
+    );
 
     // Hold the cast slot for the cool phase (`stopCasting(false)` after
     // `_coolTime`), freeing inline when there's nothing to wait out.
@@ -492,7 +502,14 @@ pub(crate) fn activate_skill(world: &mut World, caster_oid: i32, targets: &[i32]
     for &t in targets {
         activate_on_target(world, caster_oid, t, skill);
     }
+    finish_activation(world, caster_oid, skill);
+}
+
+/// `Skill.activateSkill`'s tail after the target loop: the self effects,
+/// then the shot the skill rode on is spent.
+pub(crate) fn finish_activation(world: &mut World, caster_oid: i32, skill: &Skill) {
     apply_self_effects(world, caster_oid, skill);
+    crate::game_loop::combat::charged::uncharge_skill_shots(world, caster_oid, skill);
 }
 
 /// `Skill.activateSkill`'s `EffectScope.SELF` — a separate

@@ -76,11 +76,11 @@ fn loads_short_sword_and_adena() {
     assert_eq!(soulshot.crystal_type, CrystalType::D);
     // Some real weapon must declare soulshots/spiritshots.
     assert!(
-        data.weapon_shots.values().any(|&(ss, _)| ss > 0),
+        data.weapon_shots.values().any(|&(ss, _, _, _)| ss > 0),
         "a weapon declares a soulshot count"
     );
     assert!(
-        data.weapon_shots.values().any(|&(_, sps)| sps > 0),
+        data.weapon_shots.values().any(|&(_, sps, _, _)| sps > 0),
         "a weapon declares a spiritshot count"
     );
 

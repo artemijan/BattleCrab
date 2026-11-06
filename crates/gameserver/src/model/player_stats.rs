@@ -578,10 +578,20 @@ impl Player {
             eq.weapon_random_dmg.map(|d| d as f64),
             10.0,
         ) as i32;
-        // `ShotsBonusFinalizer`: the weapon-enchant base, then
-        // `Stat.defaultValue`'s mul/add pair, which the `ShotsBonus`
-        // effects feed. The ruby/sapphire jewel term waits on the jewels.
-        combat.shots_bonus_add = finalize(mods, Stat::ShotsBonus, eq.shots_bonus) - 1.0;
+        // `ShotsBonusFinalizer`: the weapon-enchant base plus the active
+        // brooch jewel's bonus (the sapphire for a mage that is not an Orc,
+        // the ruby for everyone else), then `Stat.defaultValue`'s mul/add
+        // pair, which the `ShotsBonus` effects feed.
+        let mage_caster = crate::model::class_names::is_mage(self.class_id)
+            && crate::enums::Race::from_ordinal(self.race) != Some(crate::enums::Race::Orc);
+        let jewel = if mage_caster {
+            crate::model::brooch_jewel::active_sapphire(inventory)
+        } else {
+            crate::model::brooch_jewel::active_ruby(inventory)
+        };
+        let jewel_bonus = jewel.map_or(0.0, |j| j.bonus);
+        combat.shots_bonus_add =
+            finalize(mods, Stat::ShotsBonus, eq.shots_bonus + jewel_bonus) - 1.0;
 
         // SpeedFinalizer: every player speed stat gets `Config.RUN_SPD_BOOST`
         // added in `getBaseSpeed` (35 on this dist — see `CombatCaps`).

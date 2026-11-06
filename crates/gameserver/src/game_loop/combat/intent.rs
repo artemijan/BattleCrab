@@ -256,7 +256,7 @@ fn do_door_swing(world: &mut World, attacker_oid: i32, door_oid: i32) {
         false,
         // A door swing never crits, so the crit stats are never read.
         formulas::physical::CritDamage::default(),
-        false,
+        formulas::physical::Soulshot::None,
         // No shot is spent on a door, so `SHOTS_BONUS` and the resistance
         // never multiply anything — Java's `ssBonus` is a flat 1 on the
         // `ss == false` arm.
@@ -330,6 +330,7 @@ fn do_door_swing(world: &mut World, attacker_oid: i32, door_oid: i32) {
     };
     let pkt = server_packets::attack(
         attacker_oid,
+        crate::game_loop::combat::charged::soulshot_visual(world, attacker_oid),
         std::slice::from_ref(&hit),
         attacker.x,
         attacker.y,
@@ -1270,6 +1271,18 @@ pub(crate) fn run_queued_action(world: &mut World, object_id: i32) {
             ctrl,
             shift,
         } => {
+            // `PlayerAI.thinkAttack`'s queued skill: with the MP to start it,
+            // soulshots are recharged (unless either is charged) first.
+            let mp_ok =
+                crate::game_loop::skills::cast::known_skill_level(world, object_id, skill_id)
+                    .and_then(|level| world.data.skill_data.get(skill_id, level))
+                    .is_some_and(|skill| {
+                        super::vitals_of(world, object_id)
+                            .is_some_and(|v| v.cur_mp >= skill.mp_initial_consume as f64)
+                    });
+            if mp_ok && !super::charged::has_soulshot(world, object_id) {
+                super::charged::recharge_shots(world, object_id, true, false, false);
+            }
             crate::game_loop::skills::cast::use_magic(
                 world, client_id, object_id, skill_id, ctrl, shift,
             );

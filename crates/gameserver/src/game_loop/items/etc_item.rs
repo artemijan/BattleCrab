@@ -1,9 +1,8 @@
 //! EtcItem "use" handlers: the ItemHandler dispatch, seeds, item skills,
 //! consume checks and extractables.
 
-use super::charge_fish_shot;
-use super::charge_shot;
 use super::destroy_item_by_id;
+use super::use_shot_item;
 use crate::data::item_data::kinds::ItemHandler;
 use crate::game_loop::skills::item_skills;
 use crate::game_loop::space::position::maybe_position;
@@ -45,16 +44,17 @@ pub(super) fn use_etc_item(world: &mut World, client_id: u32, object_id: i32, it
         }
         ItemHandler::Elixir => use_elixir(world, client_id, object_id, item_object_id),
         ItemHandler::Seed => use_seed_item(world, client_id, object_id, item_object_id),
-        ItemHandler::SoulShots | ItemHandler::SpiritShot | ItemHandler::BlessedSpiritShot => {
-            let item_id = inventory::item_id_of(world, object_id, item_object_id);
-            if let Some(item_id) = item_id {
-                charge_shot(world, object_id, item_id, handler, false);
+        ItemHandler::SoulShots
+        | ItemHandler::BlessedSoulShots
+        | ItemHandler::SpiritShot
+        | ItemHandler::BlessedSpiritShot
+        | ItemHandler::BeastSoulShot
+        | ItemHandler::BeastSpiritShot
+        | ItemHandler::FishShots => {
+            if let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) {
+                use_shot_item(world, object_id, item_id, handler);
             }
         }
-        // A Beast shot used by hand does nothing: it is spent by the summon's
-        // swing (`Summon.rechargeShots`), not by the owner clicking it. Java's
-        // `BeastSoulShot` handler likewise only ever runs *from* that path.
-        ItemHandler::BeastSoulShot | ItemHandler::BeastSpiritShot => {}
         ItemHandler::EnchantScrolls => {
             crate::game_loop::items::enchant::open(world, client_id, object_id, item_object_id)
         }
@@ -64,14 +64,6 @@ pub(super) fn use_etc_item(world: &mut World, client_id: u32, object_id: i32, it
             object_id,
             item_object_id,
         ),
-        // A fishing shot used by hand charges immediately (the fishing engine
-        // otherwise charges it on cast via `rechargeShots(fish=true)`).
-        ItemHandler::FishShots => {
-            let item_id = inventory::item_id_of(world, object_id, item_object_id);
-            if let Some(item_id) = item_id {
-                charge_fish_shot(world, object_id, item_id);
-            }
-        }
         // `SummonItems extends ItemSkillsTemplate` — the guards, then the same
         // cast. `use_item_skills` is what parks the collar as Java's
         // `PetItemHolder`, so the delegation is not a shortcut: it is where the
@@ -600,11 +592,7 @@ fn check_consume(
         // (`CastState.trigger_item_object_id`) and the finish phase spends
         // `itemConsumeCount` of it, so an interrupted cast costs nothing.
         ActionType::SkillReduceOnSkillSuccess => false,
-        // Summon shots are never consumed by a direct item-use: they are spent
-        // by `servitor::recharge_shots` when the summon swings, in the count
-        // the pet's level demands. Using one by hand does nothing.
-        ActionType::SummonSoulshot | ActionType::SummonSpiritshot => false,
-        ActionType::Other => has_consume_skill,
+        _ => has_consume_skill,
     }
 }
 

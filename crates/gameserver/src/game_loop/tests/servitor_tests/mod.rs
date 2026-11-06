@@ -322,6 +322,7 @@ fn register_beast_soulshot(world: &mut World) {
     t.is_stackable = true;
     t.handler = crate::data::item_data::kinds::ItemHandler::BeastSoulShot;
     t.default_action = crate::data::item_data::kinds::ActionType::SummonSoulshot;
+    t.item_skills = vec![(2033, 1)];
     world.data.item_data.insert_for_test(t);
 }
 

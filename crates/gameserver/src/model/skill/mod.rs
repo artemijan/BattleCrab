@@ -648,14 +648,38 @@ impl Skill {
     pub fn has_effect(&self, f: impl Fn(&SkillEffect) -> bool) -> bool {
         [
             &self.effects,
+            &self.start_effects,
             &self.self_effects,
             &self.pve_effects,
             &self.pvp_effects,
             &self.channeling_effects,
+            &self.end_effects,
         ]
         .into_iter()
         .flatten()
         .any(f)
+    }
+
+    /// `Skill.useSoulShot()`: `hasEffectType(PHYSICAL_ATTACK,
+    /// PHYSICAL_ATTACK_HP_LINK)`.
+    pub fn use_soul_shot(&self) -> bool {
+        self.has_effect(|e| {
+            matches!(
+                e,
+                SkillEffect::PhysicalDamage { .. }
+                    | SkillEffect::AdditionalPhysicalDamage { .. }
+                    | SkillEffect::Blow { .. }
+                    | SkillEffect::EnergyDamage { .. }
+                    | SkillEffect::PhysicalSoulDamage { .. }
+                    | SkillEffect::PhysicalDamageByTargets { .. }
+                    | SkillEffect::PhysicalDamageHpLink { .. }
+            )
+        })
+    }
+
+    /// `Skill.useSpiritShot()`: `isMagic == 1`.
+    pub fn use_spirit_shot(&self) -> bool {
+        self.magic_type == 1
     }
 
     /// `hasEffectType(PHYSICAL_ATTACK, MAGICAL_ATTACK)`: the damage effects

@@ -4106,7 +4106,69 @@ re-runs the census line it closes):
      - `<petEffects>` is not a Java `EffectScope`, so its effects are never
        built (`EffectScope::Pet`).
 2. The handler lists above: actions, daily missions, items, bypasses,
-   voiced/admin commands, chat channels, conditions.
+   voiced/admin commands, chat channels, conditions. Confirmed on
+   2026-11-06 by reading each Java handler against the port; 64 names had
+   no match, and the gaps split five ways:
+   - 2a. Item handlers. Live in the data: `BlessedSoulShots` (11 items, and
+     the `BLESSED_SOULSHOTS` charge the damage formulas read), `BlessingScrolls`
+     (4), `Calculator` (1), `ChallengePointsCoupon` (6), `NicknameColor` (5).
+     No item uses `ChangeAttributeCrystal`, `CharmOfCourage`,
+     `EnchantAttribute`, `FatedSupportBox`, `Harvester` or `SpecialXMas`.
+     - 2a-1. Done (E13.2a-1, 2026-11-06): the shot system, re-ported from
+       Java's `Creature._chargedShots` and its three `rechargeShots`
+       overrides. `BlessedSoulShots` charges `BLESSED_SOULSHOTS`.
+       - Every creature has a shot set: a player's `charged_shots`, a mask
+         component for the others (`combat::charged`). Monsters spend the
+         template's `<shots soul spirit shotChance spiritChance>` stock.
+       - The item handlers follow Java: no grade check, and a use while the
+         player's own shot is charged feeds the summons (`summonUseItem`)
+         from the same stack. `Summon.rechargeShots` runs the owner's armed
+         player and Beast items. A missing item is pruned silently; a short
+         stack runs `disableAutoShot`. `RequestAutoSoulShot` is Java's
+         order, with its store, requester and death guards.
+       - `BroochJewel` (48 entries): the active ruby and sapphire swap the
+         charge and `Attack` visuals, add to `SHOTS_BONUS` (sapphire for a
+         non-Orc mage, ruby otherwise), and the sapphire adds to
+         `calcManaDam`. The reduced-soulshot perk is parsed and rolled.
+       - Timing is Java's: a skill spends its shot once, after every target
+         (`activateSkill`), and recharges at `finishSkill`; channeling
+         spends and recharges per target; a landed swing recharges at its
+         end, `doAttack` recharges when uncharged, a weapon equip in a hand
+         slot recharges and its removal runs `unchargeAllShots`, a summon
+         recharges on spawn, and a queued skill recharges when its MP is
+         there.
+       - Damage: plain soulshot ×2, blessed ×4 for skills and auto-attacks
+         (blessed is checked first on a swing); a blow takes either as ×2.
+       - Java quirks kept: a failed NPC soulshot roll returns before the
+         spiritshot half; the roll is `Rnd.get(100) > chance`;
+         `RUBY_LV1` is never active; an onyx counts as both jewels; the
+         Beast spiritshot is blessed only for items 6647 and 20334; an
+         auto-shot toggle on a short summon stack always shows the
+         soulshot line.
+       - Left for later: the door swing still skips shots (2b), and the
+         Rust summon model holds one servitor.
+   - 2b. Actions. `PlayerClick` (attack, follow, the cursed-weapon and
+     control-blocked refusals, the locked-target check), `PetClick` and
+     `SummonClick` (`PetStatusShow`, the non-owner attack/follow),
+     `DoorClick` (the clan-hall/fort owner open-close `ConfirmDlg`),
+     `ItemClick` (its message), `ArtefactClick` (no talk), the six
+     shift-click handlers (door/item/static-object info, player and summon
+     info), and `DecoyClick`/`TrapClick` (no decoy or trap entities yet).
+     `AirshipAction` waits for batch 8; `TeleportBookmark` is empty in Java.
+   - 2c. Bypasses and chat: `PetExtractWindow`, `UpgradeEquipment`,
+     `ReleaseAttribute`, `VoiceCommand`, `ChatUniversal`, `ChatPetition`'s
+     jail and not-in-consultation lines, `ExperienceGain` (`.expoff`/`.expon`,
+     live by default), and the config-gated `FindPvP`, `OfflinePlay`,
+     `Lang`. `Rebirth` waits for `RebirthManager` (batch 9);
+     `CastleHandler` and `ClanHandler` are commented out of Java's
+     `MasterHandler`, so they are never registered.
+   - 2d. Admin: `AdminAdenLab`, `AdminAugment`, `AdminCamera`,
+     `AdminElement`, `AdminFightCalculator`, `AdminFortSiege`, `AdminGoto`,
+     `AdminHelp`, `AdminOlympiad`, `AdminRegions`, `AdminZoneBuild`.
+   - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
+     `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
+     are registered and never consulted in Java, so they have nothing to
+     port.
 3. The main-opcode requests and the root `clientpackets` stragglers (pledge
    war replies, nickname colour/emote, contacts, post fee, fortress info,
    pledge create/ask-join, seed phase, hero words, …).

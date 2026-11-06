@@ -97,15 +97,16 @@ pub fn spiritshot_bonus(sps: bool, bss: bool, shots_bonus: f64, spiritshot_resis
 /// mAtk *= bss ? 4 + (shotsBonus + sapphireBonus) : sps ? 2 + (shotsBonus + sapphireBonus) : 1;
 /// ```
 ///
-/// The sapphire term is 0 until brooch jewels can be worn (item skills).
-/// `spiritshot_resistance` is the target's `getValue(SPIRITSHOT_RESISTANCE, 0)`.
+/// `sapphire_bonus` is the caster's active sapphire's bonus, 0 without one
+/// or for a non-player. `spiritshot_resistance` is the target's
+/// `getValue(SPIRITSHOT_RESISTANCE, 0)`.
 pub fn mana_spiritshot_bonus(
     sps: bool,
     bss: bool,
     shots_bonus: f64,
     spiritshot_resistance: f64,
+    sapphire_bonus: f64,
 ) -> f64 {
-    let sapphire_bonus = 0.0;
     let bonus = ((shots_bonus / 100.0) - (spiritshot_resistance / 100.0)) + sapphire_bonus;
     if bss {
         4.0 + bonus
@@ -428,7 +429,7 @@ mod tests {
         // Blessed wins when both flags are up.
         assert!((spiritshot_bonus(true, true, 1.07, 0.0) - 4.0107).abs() < 1e-12);
         // `calcManaDam` adds the same `SHOTS_BONUS/100` (the sapphire term is 0).
-        assert!((mana_spiritshot_bonus(true, false, 1.07, 0.0) - 2.0107).abs() < 1e-12);
+        assert!((mana_spiritshot_bonus(true, false, 1.07, 0.0, 0.0) - 2.0107).abs() < 1e-12);
     }
 
     /// Essence takes the target's `SPIRITSHOT_RESISTANCE / 100` off the shot —
@@ -441,7 +442,7 @@ mod tests {
         assert!((spiritshot_bonus(false, true, 1.0, 40.0) - 3.61).abs() < 1e-12);
         assert!((spiritshot_bonus(true, false, 1.0, -99.9) - 3.009).abs() < 1e-12);
         assert_eq!(spiritshot_bonus(false, false, 1.0, 40.0), 1.0);
-        assert!((mana_spiritshot_bonus(true, false, 1.0, 30.0) - 1.71).abs() < 1e-12);
+        assert!((mana_spiritshot_bonus(true, false, 1.0, 30.0, 0.0) - 1.71).abs() < 1e-12);
     }
 
     /// `<magicCriticalRate>` scales the caster's rate by `rate / 100 + 1` on

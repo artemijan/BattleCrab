@@ -38,6 +38,7 @@ use crate::world::World;
 use crate::game_loop::helpers::stat_mul;
 
 mod attack;
+pub(crate) mod charged;
 mod damage;
 pub(crate) mod damage_message;
 pub(crate) mod death;
@@ -48,7 +49,9 @@ pub(in crate::game_loop) mod ranged;
 pub(crate) mod spawn_protection;
 pub(in crate::game_loop) mod target;
 
-pub(crate) use attack::{abort_attack, attacker_display_name, do_auto_attack, handle_attack_hit};
+pub(crate) use attack::{
+    abort_attack, attacker_display_name, do_auto_attack, handle_attack_hit, recharge_after_swing,
+};
 #[cfg(test)]
 pub(crate) use damage::player_receive_damage;
 pub(crate) use damage::{

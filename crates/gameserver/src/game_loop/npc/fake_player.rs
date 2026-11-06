@@ -858,44 +858,14 @@ pub(crate) fn recharge_shots(world: &mut World, npc_oid: i32, physical: bool, ma
     if !world.cfg.fake_players.use_shots || !is_fake_player(world, npc_oid) {
         return false;
     }
-    let Some(pos) = crate::game_loop::space::position::maybe_position(world, npc_oid) else {
-        return true;
-    };
-    let Some(region) = crate::game_loop::space::position::region_cell_of(world, npc_oid) else {
-        return true;
-    };
-    let instance = helpers::instance_of(world, npc_oid);
-    let me = (npc_oid, pos.x, pos.y, pos.z);
-    for (on, skill_id) in [(physical, 2154), (magic, 2159)] {
-        if !on {
-            continue;
-        }
-        crate::game_loop::net::broadcast::broadcast_near_region_in(
-            world,
-            region,
-            instance,
-            &server_packets::magic_skill_use_raw(me, me, skill_id, 1, 0),
-        );
-        if world
-            .objects
-            .get_component::<crate::model::components::combat::ChargedShots>(&npc_oid)
-            .is_none()
-        {
-            world.objects.add_components(
-                &npc_oid,
-                crate::model::components::combat::ChargedShots::default(),
-            );
-        }
-        if let Some(c) = world
-            .objects
-            .get_component_mut::<crate::model::components::combat::ChargedShots>(&npc_oid)
-        {
-            if skill_id == 2154 {
-                c.soulshot = true;
-            } else {
-                c.spiritshot = true;
-            }
-        }
+    use crate::game_loop::combat::charged;
+    if physical {
+        charged::broadcast_npc_shot(world, npc_oid, 2154);
+        charged::charge(world, npc_oid, crate::model::ShotType::Soulshots);
+    }
+    if magic {
+        charged::broadcast_npc_shot(world, npc_oid, 2159);
+        charged::charge(world, npc_oid, crate::model::ShotType::Spiritshots);
     }
     true
 }

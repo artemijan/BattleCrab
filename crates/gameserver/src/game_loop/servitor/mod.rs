@@ -56,9 +56,7 @@ pub(crate) use pet::{
     summon_pet, sync_pet_row,
 };
 pub(crate) use restore::{restore_pet_on_login, restore_servitor_on_login, sync_summon_row};
-pub(crate) use shots::{
-    recharge_shots, recharge_spiritshots, uncharge_soulshot, uncharge_spiritshot,
-};
+pub(crate) use shots::recharge_shots;
 pub(crate) use stats::{
     ability_change_pump, add_shared_passive, recalculate_pet_stats, recompute_servitors,
     share_passives, shared_passive_pumps, unshare_passives,
@@ -273,6 +271,8 @@ pub(crate) fn summon_servitor(
     // Everyone else nearby gets `SummonInfo` with the spawn animation — Java's
     // `setShowSummonAnimation(true)` before `spawnMe()`.
     broadcast_summon_info(world, servitor_oid, true);
+    // `Summon.onSpawn`: `rechargeShots(true, true, false)`.
+    crate::game_loop::combat::charged::recharge_shots(world, servitor_oid, true, true, false);
     crate::game_loop::quests::dispatch::notify_summon_spawn(world, owner_oid, servitor_oid, npc_id);
     Some(servitor_oid)
 }

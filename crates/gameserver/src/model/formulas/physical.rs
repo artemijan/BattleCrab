@@ -214,6 +214,32 @@ pub fn crit_damage_add(critical_damage_add: f64, defence_critical_damage_add: f6
 /// last multiplier and is **not** a parameter: the only skill on this dist
 /// declaring `AutoAttackDamageBonus` is in the 30500 range, so nothing here
 /// can grant it and a 1.0 term would be noise.
+/// Which soulshot a hit or a skill rides on, once the call site has applied
+/// Java's own order of checks (auto-attacks look at the blessed shot first,
+/// the skill effects at the plain one first).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Soulshot {
+    #[default]
+    None,
+    Normal,
+    Blessed,
+}
+
+impl Soulshot {
+    pub fn any(self) -> bool {
+        self != Soulshot::None
+    }
+
+    /// The flat multiplier before `SHOTS_BONUS`: 2, or 4 blessed.
+    fn base(self) -> f64 {
+        match self {
+            Soulshot::None => 1.0,
+            Soulshot::Normal => 2.0,
+            Soulshot::Blessed => 4.0,
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn calc_auto_attack_damage(
     p_atk: f64,
@@ -222,7 +248,7 @@ pub fn calc_auto_attack_damage(
     p_def: f64,
     crit: bool,
     cd: CritDamage,
-    ss: bool,
+    ss: Soulshot,
     // `Stat.SHOTS_BONUS` — `1 + weaponEnchant·0.007` (`ShotsBonusFinalizer`).
     shots_bonus: f64,
     // The target's `getValue(SOULSHOT_RESISTANCE, 0)`.
@@ -240,10 +266,9 @@ pub fn calc_auto_attack_damage(
     // `shotsBonus = SHOTS_BONUS / 100 − SOULSHOT_RESISTANCE / 100`;
     // `ssBonus = ss ? (ssBlessed ? 4 : 2) + shotsBonus : 1` — additive, and
     // both stats are divided by 100 first, so a +10 weapon's 1.07 is worth
-    // 0.0107 here. `ssBlessed` is always false: no item on this dist has a
-    // handler that charges `BLESSED_SOULSHOTS`.
+    // 0.0107 here.
     let shots = (shots_bonus / 100.0) - (soulshot_resistance / 100.0);
-    let ss_bonus = if ss { 2.0 + shots } else { 1.0 };
+    let ss_bonus = if ss.any() { ss.base() + shots } else { 1.0 };
     let weapon_mod = if is_ranged { 154.0 } else { 77.0 };
     let crit_mod = if crit {
         if is_ranged { 0.5 } else { 1.0 }
@@ -301,12 +326,10 @@ pub fn calc_physical_skill_crit(
 /// else if (effector.isChargedShot(ShotType.BLESSED_SOULSHOTS)) ssmod = Math.max(1, (4 + (SHOTS_BONUS / 100)) - (effected.SOULSHOT_RESISTANCE(0) / 100));
 /// ```
 ///
-/// Only the first arm is reachable: no item on this dist has a handler that
-/// charges `BLESSED_SOULSHOTS`. `soulshot_resistance` is the target's
-/// `getValue(SOULSHOT_RESISTANCE, 0)`.
-pub fn skill_ss_mod(ss: bool, shots_bonus: f64, soulshot_resistance: f64) -> f64 {
-    if ss {
-        ((2.0 + (shots_bonus / 100.0)) - (soulshot_resistance / 100.0)).max(1.0)
+/// `soulshot_resistance` is the target's `getValue(SOULSHOT_RESISTANCE, 0)`.
+pub fn skill_ss_mod(ss: Soulshot, shots_bonus: f64, soulshot_resistance: f64) -> f64 {
+    if ss.any() {
+        ((ss.base() + (shots_bonus / 100.0)) - (soulshot_resistance / 100.0)).max(1.0)
     } else {
         1.0
     }
@@ -524,7 +547,7 @@ mod tests {
                 50.0,
                 false,
                 CritDamage::default(),
-                false,
+                Soulshot::None,
                 1.0,
                 0.0,
                 false,
@@ -543,7 +566,7 @@ mod tests {
                 50.0,
                 true,
                 CritDamage::default(),
-                false,
+                Soulshot::None,
                 1.0,
                 0.0,
                 false,
@@ -562,7 +585,7 @@ mod tests {
                 50.0,
                 false,
                 CritDamage::default(),
-                false,
+                Soulshot::None,
                 1.0,
                 0.0,
                 false,
@@ -582,7 +605,7 @@ mod tests {
                 50.0,
                 false,
                 CritDamage::default(),
-                true,
+                Soulshot::Normal,
                 1.0,
                 0.0,
                 false,
@@ -602,7 +625,7 @@ mod tests {
                 50.0,
                 false,
                 CritDamage::default(),
-                true,
+                Soulshot::Normal,
                 1.07,
                 0.0,
                 false,
@@ -622,7 +645,7 @@ mod tests {
                 10_000.0,
                 false,
                 CritDamage::default(),
-                false,
+                Soulshot::None,
                 1.0,
                 0.0,
                 false,
@@ -641,7 +664,7 @@ mod tests {
                 0.0,
                 false,
                 CritDamage::default(),
-                false,
+                Soulshot::None,
                 1.0,
                 0.0,
                 false,
@@ -718,7 +741,7 @@ mod tests {
                 1.0,
                 false,
                 2.0,
-                skill_ss_mod(true, 1.0, 0.0),
+                skill_ss_mod(Soulshot::Normal, 1.0, 0.0),
                 false,
             ) - base * 2.01)
                 .abs()
@@ -793,9 +816,9 @@ mod tests {
     /// soulshot, 1 without.
     #[test]
     fn skill_soulshot_mod_is_additive() {
-        assert_eq!(skill_ss_mod(false, 1.07, 0.0), 1.0);
-        assert!((skill_ss_mod(true, 1.0, 0.0) - 2.01).abs() < 1e-12);
-        assert!((skill_ss_mod(true, 1.07, 0.0) - 2.0107).abs() < 1e-12);
+        assert_eq!(skill_ss_mod(Soulshot::None, 1.07, 0.0), 1.0);
+        assert!((skill_ss_mod(Soulshot::Normal, 1.0, 0.0) - 2.01).abs() < 1e-12);
+        assert!((skill_ss_mod(Soulshot::Normal, 1.07, 0.0) - 2.0107).abs() < 1e-12);
     }
 
     /// Essence's shot resistances, `/ 100` off the shot like `SHOTS_BONUS`
@@ -804,10 +827,10 @@ mod tests {
     /// pick). The skill `ssmod` keeps its `max(1, …)`.
     #[test]
     fn shot_resistances_come_off_the_soulshot() {
-        assert!((skill_ss_mod(true, 1.0, 35.0) - 1.66).abs() < 1e-12);
-        assert!((skill_ss_mod(true, 1.0, -99.9) - 3.009).abs() < 1e-12);
-        assert_eq!(skill_ss_mod(true, 1.0, 500.0), 1.0);
-        assert_eq!(skill_ss_mod(false, 1.0, -99.9), 1.0);
+        assert!((skill_ss_mod(Soulshot::Normal, 1.0, 35.0) - 1.66).abs() < 1e-12);
+        assert!((skill_ss_mod(Soulshot::Normal, 1.0, -99.9) - 3.009).abs() < 1e-12);
+        assert_eq!(skill_ss_mod(Soulshot::Normal, 1.0, 500.0), 1.0);
+        assert_eq!(skill_ss_mod(Soulshot::None, 1.0, -99.9), 1.0);
         let swing = |resist: f64| {
             calc_auto_attack_damage(
                 100.0,
@@ -816,7 +839,7 @@ mod tests {
                 50.0,
                 false,
                 CritDamage::default(),
-                true,
+                Soulshot::Normal,
                 1.0,
                 resist,
                 false,

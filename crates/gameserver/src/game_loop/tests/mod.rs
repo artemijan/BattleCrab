@@ -3270,6 +3270,7 @@ fn shot_template(
     handler: crate::data::item_data::kinds::ItemHandler,
     skill_id: i32,
 ) -> crate::data::item_data::template::ItemTemplate {
+    use crate::data::item_data::kinds::{ActionType, ItemHandler};
     crate::data::item_data::template::ItemTemplate {
         item_id,
         name: format!("shot{item_id}"),
@@ -3279,6 +3280,15 @@ fn shot_template(
         is_stackable: true,
         is_quest_item: false,
         handler,
+        // The real shots' `default_action`, which `rechargeShots` filters on.
+        default_action: match handler {
+            ItemHandler::SoulShots | ItemHandler::BlessedSoulShots => ActionType::Soulshot,
+            ItemHandler::SpiritShot | ItemHandler::BlessedSpiritShot => ActionType::Spiritshot,
+            ItemHandler::BeastSoulShot => ActionType::SummonSoulshot,
+            ItemHandler::BeastSpiritShot => ActionType::SummonSpiritshot,
+            ItemHandler::FishShots => ActionType::Fishingshot,
+            _ => ActionType::default(),
+        },
         item_skills: vec![(skill_id, 1)],
         ..crate::data::item_data::template::ItemTemplate::for_test()
     }

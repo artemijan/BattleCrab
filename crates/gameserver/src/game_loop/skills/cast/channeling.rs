@@ -175,21 +175,33 @@ pub(crate) fn handle_channeling_tick(world: &mut World, player_object_id: i32, c
             continue;
         }
         if channels_a_skill {
-            apply_channeled_skill(world, player_object_id, target, &skill);
-            continue;
+            match apply_channeled_skill(world, player_object_id, target, &skill) {
+                None => return,
+                Some(false) => continue,
+                Some(true) => {}
+            }
+        } else {
+            // Just `applyChannelingEffects` — Java's simple path runs **no**
+            // per-tick `callSkill` consequences (no flat `-effectPoint` hate,
+            // no PvP flag; those fire once, at cast finish, through the normal
+            // pipeline). NPC aggro still happens: the damage handler itself
+            // wakes whatever it hurts.
+            apply_skill_effects(world, player_object_id, target, &scoped);
         }
-        // Just `applyChannelingEffects` — Java's simple path runs **no**
-        // per-tick `callSkill` consequences (no flat `-effectPoint` hate, no
-        // PvP flag; those fire once, at cast finish, through the normal
-        // pipeline). NPC aggro still happens: the damage handler itself wakes
-        // whatever it hurts.
-        apply_skill_effects(world, player_object_id, target, &scoped);
-    }
-
-    // Java uncharges + recharges shots each tick; the port's shot model is
-    // recharge-only, so mirror the cast-start call for magic skills.
-    if skill.magic_type == 1 {
-        crate::game_loop::items::recharge_shots(world, player_object_id, false, true, false);
+        // Per target: the shot is spent, then recharged ("shots are
+        // re-charged every cast").
+        crate::game_loop::combat::charged::uncharge_channeling_shots(
+            world,
+            player_object_id,
+            &skill,
+        );
+        crate::game_loop::combat::charged::recharge_shots(
+            world,
+            player_object_id,
+            skill.use_soul_shot(),
+            skill.use_spirit_shot(),
+            false,
+        );
     }
 }
 
@@ -212,7 +224,15 @@ pub(crate) fn buff_level(world: &World, oid: i32, skill_id: i32) -> Option<i32> 
 ///
 /// Re-applied only when the target has no such buff or a weaker one, so a
 /// steady two-channeler stack refreshes at level 2 rather than flickering.
-fn apply_channeled_skill(world: &mut World, channelizer: i32, target: i32, skill: &Skill) {
+///
+/// `None` when the cast was aborted (the tick stops), `Some(false)` when Java
+/// `continue`s past the target before its shot spend, `Some(true)` otherwise.
+fn apply_channeled_skill(
+    world: &mut World,
+    channelizer: i32,
+    target: i32,
+    skill: &Skill,
+) -> Option<bool> {
     let channeled_id = skill.channeling_skill_id;
     let count = world
         .channelized
@@ -221,12 +241,12 @@ fn apply_channeled_skill(world: &mut World, channelizer: i32, target: i32, skill
         .map_or(0, |s| s.len()) as i32;
     let level = count.min(world.data.skill_data.max_level(channeled_id));
     if level <= 0 {
-        return;
+        return Some(false);
     }
     // `getBuffInfoBySkillId(...)` — skip while an equal-or-stronger stack is up.
     let current = buff_level(world, target, channeled_id);
     if current.is_some_and(|lvl| lvl >= level) {
-        return;
+        return Some(true);
     }
     let Some(channeled) = skill_by_id(world, channeled_id, level) else {
         // Java logs and aborts the cast on a missing channeled skill.
@@ -235,13 +255,14 @@ fn apply_channeled_skill(world: &mut World, channelizer: i32, target: i32, skill
             skill.id
         );
         abort_cast(world, channelizer);
-        return;
+        return None;
     };
     // Java `updatePvPStatus(creature)` before the apply, when both are playable.
     if world.objects.has_component::<Player>(&target) {
         crate::game_loop::combat::pvp::update_pvp_status_target(world, channelizer, target);
     }
     apply_skill_effects(world, channelizer, target, &channeled);
+    Some(true)
 }
 
 /// Java `SkillChannelizer.stopChanneling` → `removeChannelizer`: drop this

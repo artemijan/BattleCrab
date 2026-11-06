@@ -891,7 +891,7 @@ pub(crate) fn physical_attack(
     caster_oid: i32,
     target_oid: i32,
     skill: &Skill,
-    ss: bool,
+    ss: formulas::physical::Soulshot,
     power: f64,
     p_atk_mod: f64,
     p_def_mod: f64,

@@ -277,6 +277,9 @@ pub enum ItemHandler {
     /// `handlers/itemhandlers/BlessedSpiritShot` — the blessed magic shot
     /// (`ShotType::BLESSED_SPIRITSHOTS`, ×4 magic bonus vs. ×2).
     BlessedSpiritShot,
+    /// `handlers/items/BlessedSoulShots` — the blessed physical shot
+    /// (`ShotType::BLESSED_SOULSHOTS`, ×4 instead of ×2 where Java reads it).
+    BlessedSoulShots,
     /// `handlers/itemhandlers/EnchantScrolls` — opens the enchant window for an
     /// enchant scroll (adds an `EnchantRequest` + `ChooseInventoryItem`).
     EnchantScrolls,
@@ -325,29 +328,6 @@ pub enum ItemHandler {
     BlackCoupon,
 }
 
-impl ItemHandler {
-    /// Whether this handler charges a physical (soulshot) shot — the
-    /// `rechargeShots(physical=…)` category (Java `ActionType.SOULSHOT`).
-    pub fn is_soulshot(self) -> bool {
-        matches!(self, ItemHandler::SoulShots | ItemHandler::BeastSoulShot)
-    }
-
-    /// Whether this handler charges a magic (spirit/blessed) shot — the
-    /// `rechargeShots(magic=…)` category (Java `ActionType.SPIRITSHOT`).
-    pub fn is_spiritshot(self) -> bool {
-        matches!(
-            self,
-            ItemHandler::SpiritShot | ItemHandler::BlessedSpiritShot | ItemHandler::BeastSpiritShot
-        )
-    }
-
-    /// Whether this handler charges a fishing shot — the
-    /// `rechargeShots(fish=…)` category (Java `ActionType.FISHINGSHOT`).
-    pub fn is_fishshot(self) -> bool {
-        matches!(self, ItemHandler::FishShots)
-    }
-}
-
 /// `<set name="etcitem_type">`, narrowed to the enchant-scroll kinds and the
 /// ammunition kinds the
 /// enchant flow branches on (Java `EtcItemType`, used through
@@ -356,9 +336,10 @@ impl ItemHandler {
 /// `EnchantScroll`'s `_isWeapon`/`_isBlessed`/`_isBlessedDown`/`_isSafe`/
 /// `_isGiant` classification.
 /// `<set name="default_action">` (Java `ActionType`), narrowed to the three
-/// values `ItemSkillsTemplate.checkConsume` branches on. Everything else —
-/// `EQUIP`, `PEEL`, `RECIPE`, … — collapses to [`ActionType::Other`], which
-/// takes `checkConsume`'s fallthrough (`return hasConsumeSkill`) exactly like
+/// values `ItemSkillsTemplate.checkConsume` branches on and the five shot
+/// kinds the shot code filters by. Everything else — `EQUIP`, `PEEL`,
+/// `RECIPE`, … — collapses to [`ActionType::Other`], which takes
+/// `checkConsume`'s fallthrough (`return hasConsumeSkill`) exactly like
 /// Java's unlisted cases.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum ActionType {
@@ -369,10 +350,13 @@ pub enum ActionType {
     /// The item is destroyed by `SkillCaster.finishSkill` when the cast
     /// actually lands, never by the item handler.
     SkillReduceOnSkillSuccess,
-    /// Beast Soulshot / Beast Spiritshot — a **summon's** shots, charged from
-    /// the owner's inventory before the summon swings (Java
-    /// `Summon.rechargeShots`). Distinct from the player's own shots, which
-    /// carry no `default_action` of this kind.
+    /// The player shots: `RequestAutoSoulShot.isPlayerShot` and the
+    /// `Player.rechargeShots` / `Summon.rechargeShots` filters.
+    Soulshot,
+    Spiritshot,
+    Fishingshot,
+    /// Beast Soulshot / Beast Spiritshot — a **summon's** shots
+    /// (`RequestAutoSoulShot.isSummonShot`).
     SummonSoulshot,
     SummonSpiritshot,
 }
@@ -383,6 +367,9 @@ impl ActionType {
             Some("CAPSULE") => ActionType::Capsule,
             Some("SKILL_REDUCE") => ActionType::SkillReduce,
             Some("SKILL_REDUCE_ON_SKILL_SUCCESS") => ActionType::SkillReduceOnSkillSuccess,
+            Some("SOULSHOT") => ActionType::Soulshot,
+            Some("SPIRITSHOT") => ActionType::Spiritshot,
+            Some("FISHINGSHOT") => ActionType::Fishingshot,
             Some("SUMMON_SOULSHOT") => ActionType::SummonSoulshot,
             Some("SUMMON_SPIRITSHOT") => ActionType::SummonSpiritshot,
             _ => ActionType::Other,

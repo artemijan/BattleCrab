@@ -137,7 +137,20 @@ pub(crate) fn use_equipable_item(
             .get_component::<Inventory>(&object_id)
             .is_some_and(|inv| inv.paperdoll_slot_of(item_object_id).is_some())
     {
+        let body_part = world
+            .objects
+            .get_component::<Inventory>(&object_id)
+            .and_then(|inv| inv.by_object_id(item_object_id))
+            .and_then(|it| world.data.item_data.get(it.item_id))
+            .map_or(0, |t| t.body_part);
         crate::game_loop::items::item_mana::on_item_equipped(world, object_id, item_object_id);
+        // …and then, for a weapon in the right hand or both, the shots are
+        // recharged.
+        if body_part == crate::data::item_data::SLOT_R_HAND
+            || body_part == crate::data::item_data::SLOT_LR_HAND
+        {
+            crate::game_loop::combat::charged::recharge_shots(world, object_id, true, true, false);
+        }
     }
 }
 
@@ -253,6 +266,7 @@ fn apply_paperdoll_change(world: &mut World, client_id: u32, object_id: i32, cha
                 .map(|it| (it.item_id, it.enchant_level))
             {
                 super::agathion::on_unequip(world, object_id, item_id, enchant);
+                uncharge_all_if_weapon(world, object_id, item_id);
             }
         }
     }
@@ -392,6 +406,7 @@ pub(crate) fn finish_equipped_item_destroyed(
         );
         super::ensoul::clear_options(world, object_id, &super::ensoul::option_ids(it));
         super::agathion::on_unequip(world, object_id, it.item_id, it.enchant_level);
+        uncharge_all_if_weapon(world, object_id, it.item_id);
     }
     refresh_equip_state(world, client_id, object_id);
     refresh_after_paperdoll_change(world, object_id);
@@ -822,4 +837,17 @@ pub(crate) fn convert_weapon(world: &mut World, target: i32) {
     inventory::send_inventory_update(world, target, changes);
     // `broadcastUserInfo`, with the paperdoll change it reports.
     apply_paperdoll_change(world, client_id, target, &changed);
+}
+
+/// `ItemSkillsListener.notifyUnequiped`'s last step: taking off a weapon
+/// drops every charged shot (`unchargeAllShots`).
+fn uncharge_all_if_weapon(world: &mut World, object_id: i32, item_id: i32) {
+    if world
+        .data
+        .item_data
+        .get(item_id)
+        .is_some_and(|t| t.kind == crate::data::item_data::kinds::ItemKind::Weapon)
+    {
+        crate::game_loop::combat::charged::uncharge_all(world, object_id);
+    }
 }

@@ -126,19 +126,15 @@ pub struct RangedReload {
     pub ready_at_tick: u64,
 }
 
-/// A **summon's** charged shots — Java's `Creature._chargedShots`.
+/// A non-player creature's charged shots — Java's `Creature._chargedShots`.
 ///
-/// Java keeps that field on `Creature`, so players and summons share it; this
-/// port grew the player half first (`Player.is_charged_shot`) and only needs
-/// the summon half now. Kept as a separate component **deliberately** rather
-/// than unified: folding `Player`'s shot bits in would touch every player-shot
-/// call site for no behavioural gain — revisit only if a third shot carrier
-/// ever appears.
+/// Java keeps that field on `Creature`. A player's bits live on
+/// [`Player::charged_shots`](crate::model::Player); this is every other
+/// creature's (summons, fake players, monsters with template shots). Read and
+/// write it through [`crate::game_loop::combat::charged`], which picks the
+/// right one.
 #[derive(Component, Debug, Clone, Copy, Default)]
-pub struct ChargedShots {
-    pub soulshot: bool,
-    pub spiritshot: bool,
-}
+pub struct ChargedShots(pub u8);
 
 /// Java `Creature.setLethalable(false)` — this NPC cannot be finished by a
 /// lethal blow (`Lethal`/`HalfKill`). Raid bosses are immune by template; this

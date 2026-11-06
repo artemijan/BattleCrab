@@ -277,12 +277,13 @@ fn move_to_pet(world: &mut World, client_id: u32, player: i32, object_id: i32) -
 /// `pet.transferItem(…, player.getInventory())`: off the pet and into the
 /// owner's bag.
 pub(super) fn move_to_owner(world: &mut World, player: i32, object_id: i32) {
-    let Some(removed) = world
+    let Some((was_worn, removed)) = world
         .objects
         .get_component_mut::<PetInventory>(&player)
         .and_then(|pi| {
-            pi.0.unequip_item(object_id);
+            let was_worn = !pi.0.unequip_item(object_id).is_empty();
             pi.0.remove_by_object_id(object_id, i64::MAX)
+                .map(|r| (was_worn, r))
         })
     else {
         return;
@@ -290,6 +291,18 @@ pub(super) fn move_to_owner(world: &mut World, player: i32, object_id: i32) {
     let Some(inst) = removed_instance(&removed).copied() else {
         return;
     };
+    // `ItemSkillsListener.notifyUnequiped`: a weapon off the pet drops its
+    // charged shots.
+    if was_worn
+        && world
+            .data
+            .item_data
+            .get(inst.item_id)
+            .is_some_and(|t| t.kind == ItemKind::Weapon)
+        && let Some(pet) = pet_of(world, player)
+    {
+        crate::game_loop::combat::charged::uncharge_all(world, pet);
+    }
     let World { data, objects, .. } = world;
     let landed = objects
         .get_component_mut::<Inventory>(&player)
@@ -333,6 +346,17 @@ fn equip_on_pet(world: &mut World, player: i32, object_id: i32) {
             player,
             sm_ids::YOU_DO_NOT_MEET_THE_REQUIRED_CONDITION_TO_EQUIP_THAT_ITEM,
         ),
+    }
+    // `Pet.useEquippableItem`: a weapon in the right hand or both recharges
+    // the pet's shots.
+    if let Some(i) = worn
+        && matches!(
+            world.data.item_data.get(i.item_id).map(|t| t.body_part),
+            Some(SLOT_R_HAND) | Some(SLOT_LR_HAND)
+        )
+        && let Some(pet) = pet_of(world, player)
+    {
+        crate::game_loop::combat::charged::recharge_shots(world, pet, true, true, false);
     }
     send_pet_item_list(world, player);
 }

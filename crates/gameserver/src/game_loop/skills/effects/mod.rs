@@ -510,42 +510,34 @@ pub(crate) fn apply_skill_effects(
             None => HealCaster::Npc,
         }
     };
-    let (sps, bss) = if skill.magic_type != 1 {
-        (false, false)
-    } else if crate::game_loop::combat::is_npc_oid(caster_oid) {
-        // A **summon** charges Beast Spiritshots from its owner, the magic
-        // counterpart of the soulshot path. Spending is here rather than in the
-        // attack loop because a summon's magic shot is consumed by the *cast*,
-        // not by a swing. Blessed Beast Spiritshots do not exist on this dist,
-        // so only the ×2 tier is reachable.
+    // `skill.useSpiritShot() && effector.isChargedShot(…)`, as every magic
+    // effect reads it. The shot is spent once the whole skill has landed
+    // (`Skill.activateSkill`, see `charged::uncharge_skill_shots`).
+    use crate::game_loop::combat::charged;
+    use crate::model::ShotType;
+    let (sps, bss) = if skill.use_spirit_shot() {
         (
-            crate::game_loop::servitor::uncharge_spiritshot(world, caster_oid),
-            false,
+            charged::is_charged(world, caster_oid, ShotType::Spiritshots),
+            charged::is_charged(world, caster_oid, ShotType::BlessedSpiritshots),
         )
     } else {
-        world
-            .objects
-            .get_component::<crate::model::Player>(&caster_oid)
-            .map(|p| {
-                (
-                    p.is_charged_shot(crate::model::ShotType::Spiritshots),
-                    p.is_charged_shot(crate::model::ShotType::BlessedSpiritshots),
-                )
-            })
-            .unwrap_or((false, false))
+        (false, false)
     };
     // `Stat.SHOTS_BONUS`, read once per cast: `calcMagicDam`, `calcManaDam`
     // and `Heal` each fold it into their own spiritshot multiplier.
     let shots_bonus = crate::game_loop::combat::shots_bonus_of(world, caster_oid);
 
-    // Soulshots (physical/thrown skills, Java `useSoulShot() == !isMagic`):
-    // charged flag read once for the ×2 physical-damage bonus; spent post-cast
-    // like spiritshots. Blessed soulshots don't exist in Interlude.
-    let ss = skill.magic_type != 1
-        && world
-            .objects
-            .get_component::<crate::model::Player>(&caster_oid)
-            .is_some_and(|p| p.is_charged_shot(crate::model::ShotType::Soulshots));
+    // `skill.useSoulShot()`, then the physical effects' order: the plain
+    // soulshot first, then the blessed one.
+    let ss = if !skill.use_soul_shot() {
+        formulas::physical::Soulshot::None
+    } else if charged::is_charged(world, caster_oid, ShotType::Soulshots) {
+        formulas::physical::Soulshot::Normal
+    } else if charged::is_charged(world, caster_oid, ShotType::BlessedSoulshots) {
+        formulas::physical::Soulshot::Blessed
+    } else {
+        formulas::physical::Soulshot::None
+    };
 
     let ctx = instant::CastCtx {
         caster_oid,
@@ -1492,30 +1484,6 @@ pub(crate) fn apply_skill_effects(
                 }
             }
         }
-    }
-
-    // Spend the spiritshot now that every effect has been applied (Java
-    // `Skill`: `unchargeShot(isChargedShot(BLESSED_SPIRITSHOTS) ? BLESSED : SPIRITSHOTS)`).
-    if skill.magic_type == 1 && (sps || bss) {
-        let shot = if bss {
-            crate::model::ShotType::BlessedSpiritshots
-        } else {
-            crate::model::ShotType::Spiritshots
-        };
-        if let Some(p) = world
-            .objects
-            .get_component_mut::<crate::model::Player>(&caster_oid)
-        {
-            p.uncharge_shot(shot);
-        }
-    }
-    // Spend the soulshot on a physical/thrown skill (Java `unchargeShot(SOULSHOTS)`).
-    if ss
-        && let Some(p) = world
-            .objects
-            .get_component_mut::<crate::model::Player>(&caster_oid)
-    {
-        p.uncharge_shot(crate::model::ShotType::Soulshots);
     }
 
     if apply_continuous_effects(world, caster_oid, target_oid, skill, None) {

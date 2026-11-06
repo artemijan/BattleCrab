@@ -31,8 +31,9 @@ pub(super) struct CastCtx {
     /// Magic crit for this cast — Java rolls once per `instant()`; skills carry
     /// a single instant effect, so one roll covers them all.
     pub mcrit: bool,
-    /// Soulshot charged (physical/thrown skills).
-    pub ss: bool,
+    /// The soulshot the skill rides on (`PhysicalDamage`'s order: plain
+    /// first, then blessed). The blows only ask whether either is charged.
+    pub ss: formulas::physical::Soulshot,
     /// Spiritshot / blessed spiritshot charged (magic skills).
     pub sps: bool,
     pub bss: bool,
@@ -432,6 +433,8 @@ pub(super) fn magical_attack_mp(
                 bss,
                 shots_bonus,
                 stat_value(world, target_oid, Stat::SpiritshotResistance, 0.0),
+                crate::game_loop::items::active_sapphire(world, caster_oid)
+                    .map_or(0.0, |j| j.bonus),
             ),
             failure,
             drain_crit,
@@ -614,7 +617,7 @@ pub(super) fn blow(
                 defence,
                 position,
                 formulas::physical::random_damage_multiplier(rand_roll),
-                ss,
+                ss.any(),
                 // `Stat.SHOTS_BONUS` — the enchant-scaled shot multiplier
                 // (`ShotsBonusFinalizer`), read live off the attacker.
                 crate::game_loop::combat::shots_bonus_of(world, caster_oid),

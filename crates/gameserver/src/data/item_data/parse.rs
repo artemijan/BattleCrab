@@ -38,7 +38,7 @@ pub(super) fn parse_file(
     stats_out: &mut HashMap<i32, ItemStats>,
     armor_out: &mut HashMap<i32, ArmorType>,
     weapon_out: &mut HashMap<i32, WeaponType>,
-    weapon_shots_out: &mut HashMap<i32, (i32, i32)>,
+    weapon_shots_out: &mut HashMap<i32, (i32, i32, i32, i32)>,
     icons_out: &mut HashMap<i32, String>,
 ) {
     let Ok(content) = std::fs::read_to_string(path) else {
@@ -221,8 +221,18 @@ pub(super) fn parse_file(
                         .get("spiritshots")
                         .and_then(|v| v.parse().ok())
                         .unwrap_or(0);
-                    if ss != 0 || sps != 0 {
-                        weapon_shots_out.insert(item_id, (ss, sps));
+                    // `reduced_soulshot="chance,count"`: Java takes it only
+                    // when the split gives exactly two parts.
+                    let reduced: Vec<i32> = attrs
+                        .get("reduced_soulshot")
+                        .map(|v| v.split(',').filter_map(|p| p.trim().parse().ok()).collect())
+                        .unwrap_or_default();
+                    let (reduced_chance, reduced_count) = match reduced[..] {
+                        [chance, count] => (chance, count),
+                        _ => (0, 0),
+                    };
+                    if ss != 0 || sps != 0 || reduced_count != 0 {
+                        weapon_shots_out.insert(item_id, (ss, sps, reduced_chance, reduced_count));
                     }
                     if let Some(icon) = attrs.get("icon") {
                         icons_out.insert(item_id, icon.clone());
@@ -294,6 +304,7 @@ fn make_template(
         Some("SoulShots") => ItemHandler::SoulShots,
         Some("SpiritShot") => ItemHandler::SpiritShot,
         Some("BlessedSpiritShot") => ItemHandler::BlessedSpiritShot,
+        Some("BlessedSoulShots") => ItemHandler::BlessedSoulShots,
         Some("EnchantScrolls") => ItemHandler::EnchantScrolls,
         Some("Recipes") => ItemHandler::Recipes,
         Some("BeastSoulShot") => ItemHandler::BeastSoulShot,

@@ -615,8 +615,11 @@ fn a_partial_stack_buys_nothing() {
     let pet_oid = summoned_pet(&mut world);
     give_owner_shots(&mut world, 1); // level 1 costs 2
 
-    assert!(!crate::game_loop::servitor::recharge_shots(
-        &mut world, pet_oid, true
+    crate::game_loop::servitor::recharge_shots(&mut world, pet_oid, true, false);
+    assert!(!crate::game_loop::combat::charged::is_charged(
+        &world,
+        pet_oid,
+        model::ShotType::Soulshots
     ));
     assert_eq!(owner_shot_count(&world), 1, "the odd shot is not consumed");
 }

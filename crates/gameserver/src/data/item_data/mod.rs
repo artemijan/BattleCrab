@@ -151,7 +151,10 @@ pub struct ItemData {
     /// / `<set name="spiritshots"/>`) by weapon item id — how many shots one
     /// charge consumes, and (non-zero ⇒) whether the weapon can use that shot
     /// kind at all. Sparse: only weapons that declared a non-zero count.
-    weapon_shots: HashMap<i32, (i32, i32)>,
+    /// The last pair is `reduced_soulshot="chance,count"` (Java
+    /// `_reducedSoulshotChance` / `_reducedSoulshot`, both 0 unless the value
+    /// has exactly two parts).
+    weapon_shots: HashMap<i32, (i32, i32, i32, i32)>,
     /// `<set name="icon"/>` by item id, side-mapped like the others. Read by the
     /// community-board drop search's item-icon buttons (Java `ItemTemplate
     /// .getIcon()`); missing → the question-mark fallback (see [`ItemData::icon`]).
@@ -275,6 +278,15 @@ impl ItemData {
             .unwrap_or(0)
     }
 
+    /// `Weapon.getReducedSoulShotChance()` / `getReducedSoulShot()`: the
+    /// `(chance %, count)` of spending fewer soulshots per charge.
+    pub fn reduced_soulshot(&self, weapon_item_id: i32) -> (i32, i32) {
+        self.weapon_shots
+            .get(&weapon_item_id)
+            .map(|s| (s.2, s.3))
+            .unwrap_or((0, 0))
+    }
+
     #[doc(hidden)]
     pub fn empty() -> Self {
         Self {
@@ -318,7 +330,7 @@ impl ItemData {
         spiritshots: i32,
     ) {
         self.weapon_shots
-            .insert(weapon_item_id, (soulshots, spiritshots));
+            .insert(weapon_item_id, (soulshots, spiritshots, 0, 0));
     }
 
     /// Synthetic catalog for unit tests that need specific templates without

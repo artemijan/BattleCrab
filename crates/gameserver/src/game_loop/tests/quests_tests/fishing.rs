@@ -232,8 +232,12 @@ fn fishing_shots_double_the_win_chance() {
         FISH_SHOT,
         "Corroded Fishing Shot",
         ItemHandler::FishShots,
-        ActionType::Other,
+        ActionType::Fishingshot,
     );
+    // `FishShots.onItemUse` refuses an item with no `NORMAL` skills.
+    let mut shot = world.data.item_data.get(FISH_SHOT).unwrap().clone();
+    shot.item_skills = vec![(2181, 1)];
+    world.data.item_data.insert_for_test(shot);
     install_tackle(&mut world, ROD, BAIT, FISH);
 
     let _rx = ingame_player(&mut world, 1, 3001, 100, 200, 0);

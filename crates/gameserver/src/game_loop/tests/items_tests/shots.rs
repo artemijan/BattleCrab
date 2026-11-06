@@ -1,4 +1,4 @@
-//! Soulshots and spiritshots: charging, the grade refusal, the damage they
+//! Soulshots and spiritshots: charging, blessed shots, the damage they
 //! double, and the auto-shot toggle.
 
 use super::*;
@@ -60,15 +60,16 @@ fn soulshot_charges_consumes_and_plays_visual() {
     );
 }
 
-/// A soulshot whose grade doesn't match the equipped weapon is refused.
+/// **Essence has no grade check**: `SoulShots.onItemUse` only asks for a
+/// weapon with a soulshot count, so a C-grade shot charges a D-grade weapon
+/// and spends the weapon's count.
 #[test]
-fn soulshot_wrong_grade_is_refused() {
+fn a_soulshot_of_any_grade_charges() {
     use crate::data::item_data::kinds::{CrystalType, ItemHandler};
     use crate::model::{Player, ShotType};
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     shot_weapon(&mut world, 9500, CrystalType::D, 2, 2);
-    // A C-grade soulshot on a D-grade weapon.
     world.data.item_data.insert_for_test(shot_template(
         1464,
         CrystalType::C,
@@ -83,12 +84,11 @@ fn soulshot_wrong_grade_is_refused() {
     items::use_equipable_item(&mut world, 1, 3001, shot_oid);
 
     assert!(
-        !world
+        world
             .objects
             .get_component::<Player>(&3001)
             .unwrap()
-            .is_charged_shot(ShotType::Soulshots),
-        "wrong-grade shot not charged"
+            .is_charged_shot(ShotType::Soulshots)
     );
     assert_eq!(
         world
@@ -96,9 +96,40 @@ fn soulshot_wrong_grade_is_refused() {
             .get_component::<Inventory>(&3001)
             .unwrap()
             .count_of(1464),
-        10,
-        "nothing consumed"
+        8
     );
+}
+
+/// A blessed soulshot charges its own shot type, and a bare hand refuses
+/// both kinds with `YOU_CANNOT_USE_SOULSHOTS`.
+#[test]
+fn a_blessed_soulshot_charges_the_blessed_type() {
+    use crate::data::item_data::kinds::{CrystalType, ItemHandler};
+    use crate::model::{Player, ShotType};
+
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    shot_weapon(&mut world, 9500, CrystalType::D, 1, 1);
+    world.data.item_data.insert_for_test(shot_template(
+        94269,
+        CrystalType::None,
+        ItemHandler::BlessedSoulShots,
+        2154,
+    ));
+    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let shot_oid = inventory::add_inventory_item(&mut world, 3001, 94269, 10).unwrap()[0];
+    drain(&mut a_rx);
+
+    items::use_equipable_item(&mut world, 1, 3001, shot_oid);
+    assert!(has_sm(
+        &drain(&mut a_rx),
+        server_packets::sm_ids::YOU_CANNOT_USE_SOULSHOTS
+    ));
+
+    grant_and_equip(&mut world, 3001, 1, 9500);
+    items::use_equipable_item(&mut world, 1, 3001, shot_oid);
+    let p = world.objects.get_component::<Player>(&3001).unwrap();
+    assert!(p.is_charged_shot(ShotType::BlessedSoulshots));
+    assert!(!p.is_charged_shot(ShotType::Soulshots));
 }
 
 /// A charged soulshot is spent on the next non-miss melee swing, doubles its
@@ -243,6 +274,17 @@ fn spiritshot_doubles_magic_damage_and_is_consumed() {
         (ss - base * 2.0).abs() < 1e-6,
         "spiritshot is ×(2 + SHOTS_BONUS/100 − 1/100) ({ss} vs {base})"
     );
+    // The spend is `activateSkill`'s, once every target has been hit, not
+    // the per-target damage's.
+    assert!(
+        world
+            .objects
+            .get_component::<Player>(&3001)
+            .unwrap()
+            .is_charged_shot(ShotType::Spiritshots),
+        "a target's damage does not spend the shot"
+    );
+    crate::game_loop::combat::charged::uncharge_skill_shots(&mut world, 3001, &skill);
     assert!(
         !world
             .objects
@@ -331,6 +373,15 @@ fn physical_skill_damages_monster_and_soulshot_doubles() {
         (ss - base * 2.01).abs() < 1e-6,
         "soulshot is ×(2 + SHOTS_BONUS/100) on a physical skill ({ss} vs {base})"
     );
+    assert!(
+        world
+            .objects
+            .get_component::<Player>(&3001)
+            .unwrap()
+            .is_charged_shot(ShotType::Soulshots),
+        "a target's damage does not spend the shot"
+    );
+    crate::game_loop::combat::charged::uncharge_skill_shots(&mut world, 3001, &skill);
     assert!(
         !world
             .objects
@@ -436,5 +487,156 @@ fn auto_soulshot_toggle_activates_and_recharges() {
             .count_of(1463),
         8,
         "activation + one auto-recharge consumed two shots"
+    );
+}
+
+/// `Player.updateActiveBroochJewel`: the last matching table entry worn wins,
+/// scanning down to index 1, so `RUBY_LV1` is never active; an onyx is both a
+/// ruby and a sapphire, and any sapphire outranks it.
+#[test]
+fn the_active_brooch_jewel_is_the_last_worn_table_entry() {
+    use crate::model::brooch_jewel::{active_ruby, active_sapphire};
+    use crate::model::inventory::{Inventory, PaperdollSlot};
+    let wear = |ids: &[i32]| {
+        let rows: Vec<_> = ids
+            .iter()
+            .enumerate()
+            .map(|(i, &id)| {
+                item_row_at(
+                    9_000 + i as i32,
+                    id,
+                    1,
+                    "PAPERDOLL",
+                    PaperdollSlot::BroochJewel1 as i32 + i as i32,
+                )
+            })
+            .collect();
+        Inventory::from_rows(&rows)
+    };
+
+    assert_eq!(active_ruby(&wear(&[70451])), None, "RUBY_LV1 is skipped");
+    assert_eq!(active_ruby(&wear(&[70453])).map(|j| j.item_id), Some(70453));
+    assert_eq!(active_sapphire(&wear(&[70453])), None);
+
+    let onyx_and_ruby = wear(&[70455, 92068]);
+    assert_eq!(active_ruby(&onyx_and_ruby).map(|j| j.item_id), Some(92068));
+    assert_eq!(
+        active_sapphire(&onyx_and_ruby).map(|j| (j.item_id, j.skill_level)),
+        Some((92068, 3))
+    );
+
+    let onyx_and_sapphire = wear(&[92072, 70456]);
+    assert_eq!(
+        active_sapphire(&onyx_and_sapphire).map(|j| j.item_id),
+        Some(70456)
+    );
+    assert_eq!(
+        active_ruby(&onyx_and_sapphire).map(|j| j.item_id),
+        Some(92072)
+    );
+}
+
+/// An active ruby swaps the soulshot charge visual for its own skill and is
+/// the `Attack` packet's soulshot visual.
+#[test]
+fn an_active_ruby_swaps_the_soulshot_visuals() {
+    use crate::data::item_data::kinds::{CrystalType, ItemHandler};
+    use crate::model::inventory::{Inventory, PaperdollSlot};
+
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    shot_weapon(&mut world, 9500, CrystalType::D, 1, 1);
+    world.data.item_data.insert_for_test(shot_template(
+        1463,
+        CrystalType::D,
+        ItemHandler::SoulShots,
+        2150,
+    ));
+    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    assert_eq!(
+        crate::game_loop::combat::charged::soulshot_visual(&world, 3001),
+        0
+    );
+    grant_and_equip(&mut world, 3001, 1, 9500);
+    {
+        let inv = world.objects.get_component_mut::<Inventory>(&3001).unwrap();
+        let mut worn = inv.to_rows();
+        worn.push(item_row_at(
+            9_100,
+            70453,
+            1,
+            "PAPERDOLL",
+            PaperdollSlot::BroochJewel1 as i32,
+        ));
+        *inv = Inventory::from_rows(&worn);
+    }
+    let shot_oid = inventory::add_inventory_item(&mut world, 3001, 1463, 10).unwrap()[0];
+    drain(&mut a_rx);
+
+    items::use_equipable_item(&mut world, 1, 3001, shot_oid);
+    let visuals: Vec<i32> = drain(&mut a_rx)
+        .iter()
+        .filter(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE)
+        .map(|p| i32::from_le_bytes(p[13..17].try_into().unwrap()))
+        .collect();
+    assert_eq!(
+        visuals,
+        vec![17817],
+        "the ruby's skill, not the shot's 2150"
+    );
+    assert_eq!(
+        crate::game_loop::combat::charged::soulshot_visual(&world, 3001),
+        70453
+    );
+}
+
+/// The skill-damage shot multiplier: a plain soulshot is ×2, a blessed one
+/// ×4, each plus `SHOTS_BONUS/100` less the target's resistance.
+#[test]
+fn a_blessed_soulshot_quadruples_skill_damage() {
+    use crate::model::formulas::physical::{Soulshot, skill_ss_mod};
+    assert_eq!(skill_ss_mod(Soulshot::None, 1.0, 0.0), 1.0);
+    assert!((skill_ss_mod(Soulshot::Normal, 1.0, 0.0) - 2.01).abs() < 1e-12);
+    assert!((skill_ss_mod(Soulshot::Blessed, 1.0, 0.0) - 4.01).abs() < 1e-12);
+}
+
+/// `Npc.rechargeShots`: a monster template's `<shots soul=…>` is a stock
+/// spent one charge at a time, with the charge visual broadcast; at zero it
+/// stops.
+#[test]
+fn a_monster_spends_its_template_soulshots() {
+    use crate::game_loop::combat::charged;
+    use crate::model::ShotType;
+
+    let (mut world, _db_rx, _link_rx) = combat_test_world();
+    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let mut t = world.data.npc_data.get(40001).unwrap().clone();
+    t.soul_shot = 1;
+    t.soul_shot_chance = 100;
+    world.data.npc_data.insert_for_test(t);
+    let npc_oid = NPC_OID + 21;
+    let (npc, extra) = model::npc::Npc::for_test(npc_oid, 40001, 40, 0, 0, 1_000_000, 30);
+    world
+        .npc_regions
+        .entry(extra.1.0)
+        .or_default()
+        .push(npc_oid);
+    world.objects.spawn(npc_oid, (npc, extra));
+    drain(&mut a_rx);
+
+    charged::recharge_shots(&mut world, npc_oid, true, false, false);
+    assert!(charged::is_charged(&world, npc_oid, ShotType::Soulshots));
+    assert!(
+        drain(&mut a_rx)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE
+                && i32::from_le_bytes(p[13..17].try_into().unwrap()) == 2154),
+        "the NPC soulshot glow"
+    );
+
+    charged::uncharge(&mut world, npc_oid, ShotType::Soulshots);
+    charged::recharge_shots(&mut world, npc_oid, true, false, false);
+    assert!(
+        !charged::is_charged(&world, npc_oid, ShotType::Soulshots),
+        "the one shot is gone"
     );
 }

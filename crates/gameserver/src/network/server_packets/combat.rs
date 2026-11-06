@@ -40,8 +40,12 @@ fn hit_flags(hit: &AttackHit) -> i32 {
 /// a polearm sweep adds one hit per extra target (Java `Attack.addHit`). `hits`
 /// must be non-empty; the first is written inline and the rest follow the
 /// `writeShort(size - 1)` count.
+/// `soulshot_visual` is Java's `_soulshotVisualSubstitute`: the attacking
+/// player's active ruby's item id, else the sapphire's, else 0.
+#[allow(clippy::too_many_arguments)]
 pub fn attack(
     attacker_object_id: i32,
+    soulshot_visual: i32,
     hits: &[AttackHit],
     ax: i32,
     ay: i32,
@@ -57,7 +61,7 @@ pub fn attack(
     w.write_u8(opcodes::ATTACK);
     w.write_i32(attacker_object_id);
     w.write_i32(first.target_object_id);
-    w.write_i32(0); // soulshot visual substitute (brooch jewels)
+    w.write_i32(soulshot_visual);
     w.write_i32(first.damage);
     w.write_i32(hit_flags(first));
     w.write_i32(first.ss_grade); // Hit.getGrade() — weapon crystal grade on a soulshot hit

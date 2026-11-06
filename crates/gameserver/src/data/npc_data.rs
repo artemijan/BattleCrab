@@ -210,6 +210,15 @@ pub struct NpcTemplate {
     /// every NPC uses the defaults — parsed anyway to stay data-driven.
     pub min_skill_chance: i32,
     pub max_skill_chance: i32,
+    /// `<shots soul spirit shotChance spiritChance>` (Java `soulShot`,
+    /// `spiritShot`, `soulShotChance`, `spiritShotChance`, all default 0).
+    /// The counts are how many shots a spawn carries (`Npc.onSpawn`), and a
+    /// summon's per-hit cost when it is not a pet; the chances gate each
+    /// monster charge (`Npc.rechargeShots`).
+    pub soul_shot: i32,
+    pub spirit_shot: i32,
+    pub soul_shot_chance: i32,
+    pub spirit_shot_chance: i32,
     /// `<ai><clanList><clan>…` (Java `NpcTemplate._clans`) — the faction names
     /// this NPC belongs to. Two NPCs share a faction if their sets intersect,
     /// or if either side declares `ALL`. 4569 clan entries on this dist.
@@ -675,6 +684,10 @@ pub fn default_template(id: i32) -> NpcTemplate {
         is_aggressive: false,
         ai_type: AiType::Fighter,
         min_skill_chance: 7,
+        soul_shot: 0,
+        spirit_shot: 0,
+        soul_shot_chance: 0,
+        spirit_shot_chance: 0,
         max_skill_chance: 15,
         clans: Vec::new(),
         ignore_clan_npc_ids: Vec::new(),
@@ -1004,6 +1017,14 @@ fn parse_file(path: &std::path::Path, out: &mut HashMap<i32, NpcTemplate>, fake_
                     }
                     set_i32(&e, "minSkillChance", &mut t.min_skill_chance);
                     set_i32(&e, "maxSkillChance", &mut t.max_skill_chance);
+                }
+            }
+            "shots" => {
+                if let Some(t) = cur.as_mut() {
+                    set_i32(&e, "soul", &mut t.soul_shot);
+                    set_i32(&e, "spirit", &mut t.spirit_shot);
+                    set_i32(&e, "shotChance", &mut t.soul_shot_chance);
+                    set_i32(&e, "spiritChance", &mut t.spirit_shot_chance);
                 }
             }
             "corpsetime" => in_corpse_time = !self_closing,

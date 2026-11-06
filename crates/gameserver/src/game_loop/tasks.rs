@@ -439,6 +439,12 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::AttackFinish { object_id } => {
                 crate::game_loop::combat::run_queued_action(world, object_id);
             }
+            ScheduledTask::AttackShotRecharge {
+                attacker,
+                swing_seq,
+            } => {
+                crate::game_loop::combat::recharge_after_swing(world, attacker, swing_seq);
+            }
             ScheduledTask::NpcAttackReady { npc_oid } => {
                 ai::on_npc_attack_ready(world, npc_oid);
             }

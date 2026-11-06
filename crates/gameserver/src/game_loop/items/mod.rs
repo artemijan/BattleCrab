@@ -36,6 +36,6 @@ pub(crate) use handlers::{
     send_item_message,
 };
 pub(crate) use shots::{
-    auto_shots, charge_fish_shot, charge_shot, handle_request_auto_soul_shot, recharge_shots,
-    remove_auto_shot,
+    active_ruby, active_sapphire, auto_shots, handle_request_auto_soul_shot, recharge_shots,
+    remove_auto_shot, use_shot_item,
 };

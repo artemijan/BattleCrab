@@ -105,27 +105,10 @@ fn swing(world: &mut World, attacker_oid: i32, target_oid: i32) {
         pos.heading = heading;
     }
 
-    // Java `doAttack`: "Always try to charge soulshots" before the swing —
-    // the auto-use toggle re-charges the physical shot if the player set one.
-    if is_npc_oid(attacker_oid) {
-        // A **summon** charges from its owner's Beast shots (Java
-        // `Summon.rechargeShots`); a plain monster has no owner and no-ops.
-        // A fake player under `FakePlayerUseShots` charges for free.
-        let charged = world
-            .objects
-            .get_component::<crate::model::components::combat::ChargedShots>(&attacker_oid)
-            .is_some_and(|c| c.soulshot);
-        if charged
-            || !crate::game_loop::npc::fake_player::recharge_shots(world, attacker_oid, true, false)
-        {
-            crate::game_loop::servitor::recharge_shots(world, attacker_oid, true);
-        }
-    } else if !world
-        .objects
-        .get_component::<crate::model::Player>(&attacker_oid)
-        .is_some_and(|p| p.is_charged_shot(crate::model::ShotType::Soulshots))
-    {
-        crate::game_loop::items::recharge_shots(world, attacker_oid, true, false, false);
+    // Java `doAttack`: "Always try to charge soulshots" before the swing,
+    // unless either soulshot is already charged.
+    if !super::charged::has_soulshot(world, attacker_oid) {
+        super::charged::recharge_shots(world, attacker_oid, true, false, false);
     }
 
     // Roll the hit (`generateHit`): miss → everything else skipped.
@@ -167,20 +150,28 @@ fn swing(world: &mut World, attacker_oid: i32, target_oid: i32) {
             condition,
             miss_roll,
         );
-        // `generateHit`: a charged soulshot is spent on the first non-miss and
-        // doubles the swing (`unchargeShot(SOULSHOTS)`); a later hit of the
-        // same swing reuses the charge.
-        if !shot_consumed && !miss {
-            shot_consumed = if is_npc_oid(attacker_oid) {
-                crate::game_loop::servitor::uncharge_soulshot(world, attacker_oid)
+        // `generateHit`: until a hit of the swing has spent one, the blessed
+        // soulshot is looked at first, then the plain one, and a non-miss
+        // spends it. `shotBlessed` is local to the hit that looked, so a dual
+        // weapon's second hit rides a blessed shot at the plain ×2.
+        let mut shot_blessed = false;
+        if !shot_consumed {
+            use crate::model::ShotType;
+            if super::charged::is_charged(world, attacker_oid, ShotType::BlessedSoulshots) {
+                shot_blessed = true;
+                shot_consumed = !miss
+                    && super::charged::uncharge(world, attacker_oid, ShotType::BlessedSoulshots);
             } else {
-                world
-                    .objects
-                    .get_component_mut::<crate::model::Player>(&attacker_oid)
-                    .is_some_and(|p| p.uncharge_shot(crate::model::ShotType::Soulshots))
-            };
+                shot_consumed =
+                    !miss && super::charged::uncharge(world, attacker_oid, ShotType::Soulshots);
+            }
         }
         let ss = shot_consumed;
+        let soulshot = match (shot_consumed, shot_blessed) {
+            (false, _) => formulas::physical::Soulshot::None,
+            (true, false) => formulas::physical::Soulshot::Normal,
+            (true, true) => formulas::physical::Soulshot::Blessed,
+        };
         // `Stat.SHOTS_BONUS`: an enchanted weapon lifts the soulshot multiplier
         // above the flat 2 (`ShotsBonusFinalizer`).
         let shots_bonus = shots_bonus_of(world, attacker_oid);
@@ -245,7 +236,7 @@ fn swing(world: &mut World, attacker_oid: i32, target_oid: i32) {
                     eff_pdef,
                     crit,
                     crit_damage_auto(world, attacker_oid, target_oid, position),
-                    ss,
+                    soulshot,
                     shots_bonus,
                     super::soulshot_resistance_of(world, target_oid),
                     // A bow/crossbow swings on Java's **154** weapon mod, and
@@ -292,16 +283,14 @@ fn swing(world: &mut World, attacker_oid: i32, target_oid: i32) {
 
     // `Hit.getGrade()`: the equipped weapon's crystal-grade ordinal, only when
     // a soulshot was actually spent.
-    let ss_grade = if shot_consumed {
-        world
-            .data
-            .item_data
-            .get(weapon_id)
-            .map(|t| t.crystal_type.level())
-            .unwrap_or(0)
-    } else {
-        0
-    };
+    // `ssGrade`, per hit: the weapon's grade once that hit's shot is spent.
+    let weapon_grade = world
+        .data
+        .item_data
+        .get(weapon_id)
+        .map(|t| t.crystal_type.level())
+        .unwrap_or(0);
+    let ss_grade = if shot_consumed { weapon_grade } else { 0 };
 
     let mut hits: Vec<server_packets::AttackHit> = Vec::new();
     for &(miss, crit, damage, ss, _) in &rolled {
@@ -311,7 +300,7 @@ fn swing(world: &mut World, attacker_oid: i32, target_oid: i32) {
             miss,
             crit,
             soulshot: ss,
-            ss_grade,
+            ss_grade: if ss { weapon_grade } else { 0 },
         });
     }
     for extra in sweep_targets(world, attacker_oid, target_oid, weapon_id) {
@@ -358,6 +347,17 @@ fn swing(world: &mut World, attacker_oid: i32, target_oid: i32) {
             },
         );
     }
+    // `onAttackFinish`: a swing with a landed hit recharges soulshots at its
+    // end.
+    if hits.iter().any(|h| !h.miss) {
+        world.scheduler.schedule(
+            now + ms_to_ticks(time_atk),
+            ScheduledTask::AttackShotRecharge {
+                attacker: attacker_oid,
+                swing_seq,
+            },
+        );
+    }
     // Swing-end hook (Java's `EVT_READY_TO_ACT` schedule in `doAttack`).
     // Players: fire the action the swing held back, if any. NPCs: re-run the AI
     // think at the swing's end so it re-swings at the weapon's attack rate
@@ -382,6 +382,7 @@ fn swing(world: &mut World, attacker_oid: i32, target_oid: i32) {
     // Broadcast the swing (all of its hits in one packet).
     let pkt = server_packets::attack(
         attacker_oid,
+        crate::game_loop::combat::charged::soulshot_visual(world, attacker_oid),
         &hits,
         attacker.x,
         attacker.y,
@@ -636,4 +637,16 @@ pub(crate) fn attacker_display_name(world: &World, attacker: i32) -> SmParam {
     } else {
         SmParam::Text(String::new())
     }
+}
+
+/// `Creature.onAttackFinish`'s recharge, for a swing that was not aborted.
+pub(crate) fn recharge_after_swing(world: &mut World, attacker: i32, swing_seq: u64) {
+    if world
+        .objects
+        .get_component::<AttackState>(&attacker)
+        .is_none_or(|st| st.swing_seq != swing_seq)
+    {
+        return;
+    }
+    super::charged::recharge_shots(world, attacker, true, false, false);
 }

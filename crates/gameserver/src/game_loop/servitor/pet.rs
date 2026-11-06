@@ -307,6 +307,8 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
     super::essence::send_pet_skill_list(world, owner_oid, pet_oid, true);
     broadcast_summon_info(world, pet_oid, true);
     send_pet_item_list(world, owner_oid);
+    // `Summon.onSpawn`: `rechargeShots(true, true, false)`.
+    crate::game_loop::combat::charged::recharge_shots(world, pet_oid, true, true, false);
     // `ai/others/Servitors/SinEater.onSummonSpawn` — the one pet with a voice.
     crate::scripts::sin_eater::on_spawn(world, pet_oid);
     // `ai/areas/BeastFarm/BabyPets.onSummonSpawn` — the three baby pets heal

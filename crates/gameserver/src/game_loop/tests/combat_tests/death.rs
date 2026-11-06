@@ -65,7 +65,7 @@ fn melee_kill_rewards_and_decay() {
         p_def,
         false,
         formulas::physical::CritDamage::default(),
-        false,
+        crate::model::formulas::physical::Soulshot::None,
         1.0,
         0.0,
         false,

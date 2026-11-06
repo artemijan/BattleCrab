@@ -4,6 +4,7 @@
 //! full stat pipeline arrive in later milestones.
 
 pub mod boat;
+pub mod brooch_jewel;
 pub mod captcha;
 pub mod castle;
 pub mod clan;
@@ -616,13 +617,16 @@ pub struct Player {
     pub spawn_protect_end_tick: u64,
 }
 
-/// Port of `enums/ShotType`, narrowed to the kinds this slice charges. The
-/// mask is `1 << ordinal`, matching Java's `ShotType._mask` so a single `u8`
-/// on [`Player::charged_shots`] mirrors `Creature._chargedShots`.
+/// Port of `enums/ShotType`. The mask is `1 << ordinal`, matching Java's
+/// `ShotType._mask`, so a single `u8` mirrors `Creature._chargedShots`: on
+/// [`Player::charged_shots`] for a player and on
+/// [`ChargedShots`](crate::model::components::combat::ChargedShots) for any
+/// other creature.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShotType {
     Soulshots = 0,
     Spiritshots = 1,
+    BlessedSoulshots = 2,
     BlessedSpiritshots = 3,
     /// `FISH_SOULSHOTS` (ordinal 4) — doubles the fishing win chance (G32).
     FishSoulshots = 4,

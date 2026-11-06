@@ -424,6 +424,14 @@ pub enum ScheduledTask {
     AttackFinish {
         object_id: i32,
     },
+    /// `Creature.onAttackFinish`'s recharge: a swing that landed a hit
+    /// recharges the attacker's soulshots once its attack time is over.
+    /// Scheduled only for such a swing; a `swing_seq` mismatch means it was
+    /// aborted, which in Java drops the finish task.
+    AttackShotRecharge {
+        attacker: i32,
+        swing_seq: u64,
+    },
     /// `GetMomentum`'s own `onActionTime` period on `target`'s buff of
     /// `skill_id` (Momentum Charge 10280); ends with the buff.
     GetMomentumTick {

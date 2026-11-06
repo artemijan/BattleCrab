@@ -1396,7 +1396,11 @@ fn auto_attack_damage_matches_java_across_the_grid() {
                                                 p_def,
                                                 crit,
                                                 cd,
-                                                ss,
+                                                if ss {
+                                                    formulas::physical::Soulshot::Normal
+                                                } else {
+                                                    formulas::physical::Soulshot::None
+                                                },
                                                 shots_bonus,
                                                 resist,
                                                 is_ranged,
@@ -1455,7 +1459,7 @@ fn the_ranged_weapon_mod_doubles_and_its_crit_splits() {
             50.0,
             false,
             CritDamage::default(),
-            false,
+            formulas::physical::Soulshot::None,
             1.0,
             0.0,
             is_ranged,
@@ -1480,7 +1484,7 @@ fn the_ranged_weapon_mod_doubles_and_its_crit_splits() {
             50.0,
             true,
             CritDamage::default(),
-            false,
+            formulas::physical::Soulshot::None,
             1.0,
             0.0,
             is_ranged,
@@ -1545,7 +1549,11 @@ fn physical_skill_damage_matches_java_across_the_grid() {
                                                     crit,
                                                     2.0,
                                                     formulas::physical::skill_ss_mod(
-                                                        ss,
+                                                        if ss {
+                                                            formulas::physical::Soulshot::Normal
+                                                        } else {
+                                                            formulas::physical::Soulshot::None
+                                                        },
                                                         shots_bonus,
                                                         resist,
                                                     ),
@@ -1763,7 +1771,7 @@ fn mana_damage_matches_java_across_the_grid() {
                                             max_mp,
                                             power,
                                             formulas::magic::mana_spiritshot_bonus(
-                                                sps, bss, 1.112, 30.0,
+                                                sps, bss, 1.112, 30.0, 0.0,
                                             ),
                                             failure,
                                             mcrit,

@@ -1495,7 +1495,7 @@ pub(super) fn call_skill_by_enemy_race(
         return;
     }
     crate::game_loop::skills::cast::call_skill_on_targets(world, effector, targets, &called);
-    crate::game_loop::skills::cast::apply_self_effects(world, effector, &called);
+    crate::game_loop::skills::cast::finish_activation(world, effector, &called);
 }
 
 /// `CallSkill.instant` — trigger-cast another skill at the effected.

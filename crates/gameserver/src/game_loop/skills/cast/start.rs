@@ -57,9 +57,8 @@ pub(crate) fn start_casting(
         return;
     };
     // `calcSkillTimeFactor`'s `spiritshotHitTime`: a charged mage casts at
-    // ×1.4. Java reads the flag *before* `rechargeShots` below, so a cast that
-    // charges its own shot only speeds up from the **next** one — which is
-    // where this read sits too.
+    // ×1.4. Java recharges at the end of a cast (`finishSkill`), so this reads
+    // the shot the previous cast left charged.
     let spiritshot_charged = player.is_charged_shot(crate::model::ShotType::Spiritshots)
         || player.is_charged_shot(crate::model::ShotType::BlessedSpiritshots);
     // `calcAtkSpdMultiplier` reads `Stat.weaponBaseValue(PHYSICAL_ATTACK_SPEED)`
@@ -86,14 +85,6 @@ pub(crate) fn start_casting(
         weapon_p_atk_spd,
     );
     let displayed_cast_time = hit_ms + cancel_ms;
-
-    // `SkillCaster`: recharge shots before the cast so the spiritshot bonus is
-    // in effect when the effects land (`rechargeShots(useSoulShot, useSpiritShot)`
-    // — magic skills use the spiritshot; physical-skill soulshots aren't wired,
-    // only the melee auto-attack path charges soulshots).
-    if skill.magic_type == 1 {
-        crate::game_loop::items::recharge_shots(world, object_id, false, true, false);
-    }
 
     // Register the reuse (skipped when trivially short, like Java's `> 10`),
     // under the shared group id when the skill has one. `MagicSkillUse`
