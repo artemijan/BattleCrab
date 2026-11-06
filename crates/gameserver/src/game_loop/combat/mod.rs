@@ -65,7 +65,7 @@ use crate::game_loop::net::broadcast;
 pub(crate) use intent::{
     apply_door_damage, handle_attack_request, pawn_destination, player_cast_think,
     player_combat_tick, resume_attack_intent, run_queued_action, start_attack_intent,
-    start_interact_intent, start_pickup_intent,
+    start_follow_intent, start_interact_intent, start_pickup_intent,
 };
 
 /// `AttackStanceTaskManager.COMBAT_TIME` (15 s) in ticks.

@@ -98,13 +98,28 @@ fn action_selects_switches_and_cancels_target() {
         "target never gets MyTargetSelected"
     );
 
-    // Re-click the same target: no-op besides the ActionFailed terminator.
+    // Re-click the same peaceful player: `PlayerClick` follows — its own
+    // ActionFailed, then the terminator. Standing on them, the first follow
+    // pass does not move.
     handle_action(&mut world, 1, &action_body(3002, 0));
-    assert_eq!(
-        a_rx.try_recv().unwrap()[0],
-        server_packets::opcodes::ACTION_FAIL
-    );
+    for _ in 0..2 {
+        assert_eq!(
+            a_rx.try_recv().unwrap()[0],
+            server_packets::opcodes::ACTION_FAIL
+        );
+    }
     assert!(a_rx.try_recv().is_err());
+    assert!(matches!(
+        world
+            .objects
+            .get_component::<crate::model::components::combat::Intent>(&3001),
+        Some(crate::model::components::combat::Intent(
+            crate::model::PlayerIntent::Follow {
+                target_object_id: 3002,
+                ..
+            }
+        ))
+    ));
     assert!(
         b_rx.try_recv().is_err(),
         "no TargetSelected rebroadcast on re-click"

@@ -191,6 +191,7 @@ mod pc_cafe_tests;
 mod periodic_tests;
 mod petition_tests;
 mod player_actions_tests;
+mod player_click_tests;
 mod premium_rates_tests;
 mod prison_tests;
 mod punishment_tests;

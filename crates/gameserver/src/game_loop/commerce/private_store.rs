@@ -447,15 +447,6 @@ fn close_store(world: &mut World, owner: i32) {
     super::offline_trade::on_store_type_cleared(world, owner);
 }
 
-/// Whether the object is a store owner (for `Action` routing).
-pub(crate) fn is_store_owner(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<crate::model::Player>(&oid)
-        .map(|p| p.store_type)
-        == Some(STORE_TYPE_SELL)
-}
-
 // ---------------------------------------------------------------------------
 // Private BUY stores (`PrivateStoreType.BUY`)
 // ---------------------------------------------------------------------------
@@ -894,8 +885,8 @@ pub(crate) fn handle_store_sell(world: &mut World, client_id: u32, body: &[u8]) 
     super::offline_trade::on_transaction(world, owner);
 }
 
-/// Whether the object is a buy-store owner (for `Action` routing).
-pub(crate) fn is_buy_store_owner(world: &World, oid: i32) -> bool {
+/// Whether the object is a buy-store owner.
+fn is_buy_store_owner(world: &World, oid: i32) -> bool {
     world
         .objects
         .get_component::<crate::model::Player>(&oid)

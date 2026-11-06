@@ -4225,6 +4225,31 @@ re-runs the census line it closes):
      shift-click handlers (door/item/static-object info, player and summon
      info), and `DecoyClick`/`TrapClick` (no decoy or trap entities yet).
      `AirshipAction` waits for batch 8; `TeleportBookmark` is empty in Java.
+     - 2b-1. Done (E13.2b-1, 2026-11-06): the `Action` packet, `PlayerClick`
+       and `PlayerShiftClick`.
+       - `Action` checks, in Java's order:
+         - A spectator gets "You cannot use this function in the spectator
+           mode".
+         - A `BOT_PENALTY` blocking action -4 gets the illegal-program line.
+         - Then plain refusals: untargetable (GMs pass), another instance, a
+           hidden object (GMs and a hidden player's party pass), a pending
+           request to answer.
+       - `PlayerClick`: a control-blocked clicker does nothing; a taunted one
+         gets "Failed to change enmity". The second click:
+         - walks to a store and opens it on arrival (`doInteract`);
+         - otherwise attacks an auto-attackable player (the cursed-weapon
+           level-21 rule still refuses);
+         - otherwise follows.
+       - The player follow is the new `PlayerIntent::Follow`: Java's
+         `setIntentionFollow` refusals, then a pass a second re-walking to a
+         fresh `Rnd.get(50, 100)`, given up past 3000.
+       - `doInteract` quirk kept: a clicker who sells buffs opens nothing at
+         an ordinary sell store, because the buff menu needs the seller to
+         sell buffs.
+       - A GM's shift-click on a player selects them and runs
+         `//character_info`.
+     - 2b-2. Next: `NpcClick`/`NpcShiftClick` checked against the port's
+       NPC path, then `PetClick`/`SummonClick` and their shift-clicks.
    - 2c. Bypasses and chat: `PetExtractWindow`, `UpgradeEquipment`,
      `ReleaseAttribute`, `VoiceCommand`, `ChatUniversal`, `ChatPetition`'s
      jail and not-in-consultation lines, `ExperienceGain` (`.expoff`/`.expon`,

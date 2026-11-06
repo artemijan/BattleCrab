@@ -1098,6 +1098,8 @@ pub mod sm_ids {
     /// while a `BOT_PENALTY` buff names that action.
     pub const YOU_HAVE_BEEN_REPORTED_AS_AN_ILLEGAL_PROGRAM_USER_SO_YOUR_ACTIONS_HAVE_BEEN_RESTRICTED:
         i16 = 2485;
+    /// `Action`'s refusal for a player in observer mode.
+    pub const YOU_CANNOT_USE_THIS_FUNCTION_IN_THE_SPECTATOR_MODE: i16 = 781;
     // Bot reporting (`BotReportTable.reportBot`). Names shortened from the
     // client's; the full ones are in `commons::system_messages`.
     pub const CANNOT_REPORT_IN_PEACE_ZONE_OR_BATTLEGROUND: i16 = 2377;

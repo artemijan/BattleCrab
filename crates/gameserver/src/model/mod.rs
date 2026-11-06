@@ -147,6 +147,13 @@ pub enum PlayerIntent {
     PickUp {
         item_object_id: i32,
     },
+    /// Java `AI_INTENTION_FOLLOW` (`setIntentionFollow`), the normal follow
+    /// `CreatureFollowTaskManager` runs once a second. `next_pass_tick` is
+    /// when the next pass is due.
+    Follow {
+        target_object_id: i32,
+        next_pass_tick: u64,
+    },
 }
 
 /// One live cooldown (Java `TimeStamp`, trimmed): `SkillCoolTime` reports the

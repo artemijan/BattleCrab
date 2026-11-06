@@ -452,6 +452,9 @@ pub(crate) fn player_combat_tick(world: &mut World) {
             Some(components::combat::Intent(PlayerIntent::PickUp { .. })) => {
                 player_pickup_think(world, object_id)
             }
+            Some(components::combat::Intent(PlayerIntent::Follow { .. })) => {
+                player_follow_think(world, object_id)
+            }
             None => {}
         }
     }
@@ -1018,6 +1021,111 @@ pub(crate) fn player_cast_think(world: &mut World, object_id: i32) {
     );
 }
 
+/// `CreatureFollowNormalTask`'s period.
+const FOLLOW_PERIOD_TICKS: u64 = 10;
+
+/// `CreatureAI.setIntentionFollow(target)` for a player. Refused with an
+/// `ActionFailed` while seated (REST), with every skill disabled or a cast
+/// running, rooted or without move speed, dead, or for oneself; otherwise the
+/// intention becomes FOLLOW and the first follow pass runs at once
+/// (`addNormalFollow`).
+///
+/// `clientStopAutoAttack` adds an attack stance task only for a client
+/// still showing auto-attack without one; the port keeps no client
+/// auto-attack flag outside the stance itself, so it has nothing to do.
+pub(crate) fn start_follow_intent(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    target_object_id: i32,
+) {
+    let refused = crate::game_loop::character::sit_stand::is_resting(world, object_id)
+        || crate::game_loop::abnormal::all_skills_disabled(world, object_id)
+        || world
+            .objects
+            .has_component::<components::combat::Casting>(&object_id)
+        || crate::game_loop::abnormal::is_movement_disabled(world, object_id)
+        || world
+            .objects
+            .get_component::<components::stats::Speeds>(&object_id)
+            .is_none_or(|s| s.move_speed() <= 0.0)
+        || helpers::is_dead(world, object_id)
+        || object_id == target_object_id;
+    if refused {
+        helpers::send_action_failed(world, client_id);
+        return;
+    }
+    stop_follow(world, object_id);
+    world.objects.add_components(
+        &object_id,
+        components::combat::Intent(PlayerIntent::Follow {
+            target_object_id,
+            next_pass_tick: world.tick,
+        }),
+    );
+    player_follow_think(world, object_id);
+}
+
+/// One `CreatureFollowTaskManager.follow(creature, -1)` pass, once a second:
+/// inside a fresh `Rnd.get(50, 100)` of the target (3D, centre to centre)
+/// nothing happens; past 3000 or with the target gone the intention drops to
+/// IDLE; otherwise a `moveToPawn` at that range. A dead follower drops it
+/// (`clientNotifyDead`).
+fn player_follow_think(world: &mut World, object_id: i32) {
+    let Some(components::combat::Intent(PlayerIntent::Follow {
+        target_object_id,
+        next_pass_tick,
+    })) = world
+        .objects
+        .get_component::<components::combat::Intent>(&object_id)
+        .copied()
+    else {
+        return;
+    };
+    if helpers::is_dead(world, object_id) {
+        world
+            .objects
+            .remove_component::<components::combat::Intent>(&object_id);
+        return;
+    }
+    if world.tick < next_pass_tick {
+        return;
+    }
+    if let Some(components::combat::Intent(PlayerIntent::Follow { next_pass_tick, .. })) = world
+        .objects
+        .get_component_mut::<components::combat::Intent>(&object_id)
+    {
+        *next_pass_tick = world.tick + FOLLOW_PERIOD_TICKS;
+    }
+    let (Some(actor), Some(target)) = (
+        combatant(world, object_id),
+        combatant(world, target_object_id),
+    ) else {
+        world
+            .objects
+            .remove_component::<components::combat::Intent>(&object_id);
+        return;
+    };
+    // `Rnd.get(50, 100)`.
+    let range = 50 + world.roll(51);
+    let (dx, dy, dz) = (
+        f64::from(target.x - actor.x),
+        f64::from(target.y - actor.y),
+        f64::from(target.z - actor.z),
+    );
+    let distance = (dx * dx + dy * dy + dz * dz).sqrt();
+    if distance <= f64::from(range) {
+        return;
+    }
+    if distance > FOLLOW_ABANDON_DISTANCE {
+        world
+            .objects
+            .remove_component::<components::combat::Intent>(&object_id);
+        return;
+    }
+    chase_pawn(world, object_id, target_object_id, &target, range);
+}
+
 /// Shared entry for "the player wants to talk to this NPC but
 /// `Npc.canInteract` failed" (out of `target::INTERACTION_DISTANCE`): Java's
 /// `NpcAction` sets `AI_INTENTION_INTERACT`, which `CreatureAI.onIntentionInteract`
@@ -1085,10 +1193,17 @@ fn player_interact_think(world: &mut World, object_id: i32) {
     let Some(client_id) = helpers::client_for_player(world, object_id) else {
         return;
     };
-    // Re-entry after walking into interaction range: only the chat/interact
-    // branch reaches here (attackable targets chase via the attack loop, not
-    // this walk-to-interact path), so the dontMove flag is moot.
-    super::target::interact_with_npc(world, client_id, object_id, target_object_id);
+    // `Player.doInteract`: a player target opens its store; anything else
+    // re-runs its click (attackable targets chase via the attack loop, not
+    // this walk-to-interact path, so the dontMove flag is moot).
+    if world
+        .objects
+        .has_component::<crate::model::Player>(&target_object_id)
+    {
+        super::target::do_interact_with_player(world, client_id, object_id, target_object_id);
+    } else {
+        super::target::interact_with_npc(world, client_id, object_id, target_object_id);
+    }
 }
 
 /// `maybeMoveToPawn`'s offset for the pick-up/interact think loops — Java

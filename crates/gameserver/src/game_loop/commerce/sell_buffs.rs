@@ -565,16 +565,6 @@ fn read_page(world: &World, viewer_oid: i32, file: &str) -> String {
     .unwrap_or_else(|| "<html><body>%list%</body></html>".to_string())
 }
 
-/// Java `Player.onActionRequest`'s sell-buff branch: clicking a seller opens
-/// their buff shop instead of the ordinary private store.
-pub(crate) fn on_action(world: &World, client_id: u32, buyer_oid: i32, seller_oid: i32) -> bool {
-    if !world.cfg.sell_buffs.enabled || !is_selling(world, seller_oid) {
-        return false;
-    }
-    send_buff_menu(world, client_id, buyer_oid, seller_oid, 0);
-    true
-}
-
 /// The seller must lose the shop when they stop being able to hold one — Java
 /// clears `_isSellingBuffs` from `stopSellBuffs` only, but the flag is also
 /// read by `canOpenPrivateStore`, so a stale one would lock a player out of

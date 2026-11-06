@@ -203,6 +203,114 @@ fn cursed_weapon_blocks_attack(world: &World, attacker: i32, target: i32) -> boo
         || (a.cursed_weapon_equipped_id != 0 && t.level < CURSED_WEAPON_VICTIM_MIN_LEVEL)
 }
 
+/// `PlayerClick.onAction(player, target, interact)`:
+/// - A control-blocked clicker does nothing.
+/// - A taunted one may not click away from the taunter ("Failed to change
+///   enmity").
+/// - The first click selects.
+/// - An interact click on the selected player walks over to a store and opens
+///   it on arrival ([`do_interact_with_player`]).
+/// - Otherwise it attacks an auto-attackable player, unless the cursed-weapon
+///   level rule forbids it.
+/// - Otherwise it follows them.
+///
+/// The `Action` packet's own `ActionFailed` closes every branch.
+fn player_click(world: &mut World, client_id: u32, object_id: i32, target: i32, interact: bool) {
+    if crate::game_loop::abnormal::is_control_blocked(world, object_id) {
+        return;
+    }
+    if let Some(locked) = world
+        .objects
+        .get_component::<components::combat::LockedTarget>(&object_id)
+        .map(|l| l.0)
+        && locked != target
+    {
+        helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            server_packets::sm_ids::FAILED_TO_CHANGE_ENMITY,
+        );
+        return;
+    }
+    if !is_targeting(world, object_id, target) {
+        set_target(world, client_id, object_id, Some(target));
+        return;
+    }
+    if !interact {
+        return;
+    }
+    let in_store_mode = world
+        .objects
+        .get_component::<model::Player>(&target)
+        .is_some_and(|p| p.store_type != 0);
+    if in_store_mode {
+        crate::game_loop::combat::start_interact_intent(world, object_id, target);
+    } else if is_auto_attackable(world, object_id, target) {
+        if !cursed_weapon_blocks_attack(world, object_id, target) {
+            crate::game_loop::combat::start_attack_intent(world, client_id, object_id, target);
+            crate::game_loop::combat::spawn_protection::on_action_request(
+                world, client_id, object_id,
+            );
+        }
+    } else {
+        // "This Action Failed packet avoids player getting stuck when
+        // clicking three or more times."
+        helpers::send_action_failed(world, client_id);
+        crate::game_loop::combat::start_follow_intent(world, client_id, object_id, target);
+    }
+}
+
+/// `PlayerShiftClick` for a GM: select the player, then
+/// `//character_info <name>`.
+fn player_shift_click(world: &mut World, client_id: u32, object_id: i32, target: i32) {
+    if !is_targeting(world, object_id, target) {
+        set_target(world, client_id, object_id, Some(target));
+    }
+    let name = helpers::player_name_or_empty(world, target);
+    crate::game_loop::admin::use_admin_command(
+        world,
+        client_id,
+        &format!("admin_character_info {name}"),
+        true,
+    );
+}
+
+/// `Player.doInteract(target)` for a player target, once the interact walk
+/// has arrived:
+/// - A sell or package-sell store opens the buff menu when the **clicker**
+///   sells buffs (Java reads `this._isSellingBuffs`), else
+///   `PrivateStoreListSell`, which itself turns into the buff menu for a
+///   seller who sells buffs. The buff menu needs the target to sell buffs,
+///   so a clicker who sells buffs opens nothing at an ordinary store.
+/// - A buy store opens `PrivateStoreListBuy`.
+/// - A workshop opens `RecipeShopSellList`.
+pub(crate) fn do_interact_with_player(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    target: i32,
+) {
+    use crate::game_loop::commerce::{crafting, private_store, sell_buffs};
+    helpers::send_action_failed(world, client_id);
+    let store_type = world
+        .objects
+        .get_component::<model::Player>(&target)
+        .map_or(0, |p| p.store_type);
+    if store_type == private_store::STORE_TYPE_SELL
+        || store_type == private_store::STORE_TYPE_PACKAGE_SELL
+    {
+        if sell_buffs::is_selling(world, object_id) || sell_buffs::is_selling(world, target) {
+            sell_buffs::send_buff_menu(world, client_id, object_id, target, 0);
+        } else {
+            private_store::open_buyer_view(world, client_id, object_id, target);
+        }
+    } else if store_type == private_store::STORE_TYPE_BUY {
+        private_store::open_seller_view(world, client_id, object_id, target);
+    } else if crafting::is_manufacture_owner(world, target) {
+        crafting::open_sell_list(world, client_id, object_id, target);
+    }
+}
+
 /// Java's `player.getTarget() == this` — the test that turns the *second*
 /// click on an already-selected object into the interaction (open the store,
 /// talk to the NPC, engage the door) rather than another select.
@@ -223,15 +331,57 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
     // free-look camera would otherwise let a viewer target and act on whatever
     // it is pointed at.
     if crate::game_loop::space::observation::is_observing(world, object_id) {
+        helpers::send_sm_and_action_failed(
+            world,
+            client_id,
+            server_packets::sm_ids::YOU_CANNOT_USE_THIS_FUNCTION_IN_THE_SPECTATOR_MODE,
+            &[],
+        );
+        return;
+    }
+    // The bot-report penalty: a `BOT_PENALTY` effect refusing action -4.
+    if crate::game_loop::moderation::bot_report::is_action_blocked(world, object_id, -4) {
+        helpers::send_sm_and_action_failed(
+            world,
+            client_id,
+            server_packets::sm_ids::YOU_HAVE_BEEN_REPORTED_AS_AN_ILLEGAL_PROGRAM_USER_SO_YOUR_ACTIONS_HAVE_BEEN_RESTRICTED,
+            &[],
+        );
+        return;
+    }
+    let is_gm = helpers::is_gm(world, object_id);
+    // `(!obj.isTargetable() || player.isTargetingDisabled()) && !player.isGM()`:
+    // the `//settargetable` flag and the `UNTARGETABLE` effect on the
+    // clicked object, `TARGETING_DISABLED` on the clicker.
+    let untargetable = world
+        .objects
+        .get_component::<components::player::AdminFlags>(&pkt.object_id)
+        .is_some_and(|f| f.untargetable)
+        || crate::game_loop::abnormal::is_untargetable(world, pkt.object_id)
+        || crate::game_loop::abnormal::is_targeting_disabled(world, object_id);
+    // "Players can't interact with objects in the other instances."
+    let other_instance =
+        helpers::instance_of(world, pkt.object_id) != helpers::instance_of(world, object_id);
+    // "Only GMs can directly interact with invisible characters." A player
+    // also sees a hidden party member (`Player.isVisibleFor`).
+    let hidden = crate::game_loop::space::visibility::is_hidden(world, pkt.object_id)
+        && !is_gm
+        && !crate::game_loop::party::same_party(world, object_id, pkt.object_id);
+    // "Actions prohibited when in trade": a request waits for this player's
+    // answer (`getActiveRequester`).
+    let answering = world
+        .objects
+        .get_component::<components::social::PendingRequest>(&object_id)
+        .is_some_and(|r| r.answerer);
+    if (untargetable && !is_gm) || other_instance || hidden || answering {
         helpers::send_action_failed(world, client_id);
         return;
     }
 
     // `Npc.canTarget`: `if (player.isLockedTarget() && getLockedTarget() != this)`
     // — a taunted playable may not click *away* from the taunter onto another
-    // NPC. Java refuses with "Failed to change enmity" and an ActionFailed,
-    // and the check is NPC-side only, so the victim can still click players
-    // and items (G34 S4).
+    // NPC. Java refuses with "Failed to change enmity" and an ActionFailed.
+    // `PlayerClick` has its own copy, after its control-blocked check.
     if let Some(locked) = world
         .objects
         .get_component::<components::combat::LockedTarget>(&object_id)
@@ -311,71 +461,13 @@ pub(crate) fn handle_action(world: &mut World, client_id: u32, body: &[u8]) {
         {
             crate::game_loop::combat::start_pickup_intent(world, object_id, pkt.object_id);
         }
-    } else if (world
-        .objects
-        .get_component::<components::player::AdminFlags>(&pkt.object_id)
-        .is_some_and(|f| f.untargetable)
-        // Java `Action`: `if ((!obj.isTargetable() || player.isTargetingDisabled())
-        // && !player.isGM())` — the two effect-driven halves of the same gate
-        // the `//settargetable` admin flag already stands in for (G34 S3).
-        // `UNTARGETABLE` is on the *clicked* object, `TARGETING_DISABLED` on
-        // the *clicker*, and a GM passes all three.
-        || crate::game_loop::abnormal::is_untargetable(world, pkt.object_id)
-        || crate::game_loop::abnormal::is_targeting_disabled(world, object_id))
-        && !helpers::is_gm(world, object_id)
-    {
-        // `//settargetable` off — Java's `isTargetable()` gate in `canTarget`.
-        helpers::send_action_failed(world, client_id);
     } else if world.objects.has_component::<model::Player>(&pkt.object_id) {
-        // A player running a private store, clicked while already targeted, opens
-        // their store window for the customer (Java `Player.onAction`).
-        let already_targeted = is_targeting(world, object_id, pkt.object_id);
-        // Java `Player.onActionRequest` tests the sell-buff shop *before* the
-        // ordinary store, because a buff seller wears the `PACKAGE_SELL` type
-        // and would otherwise open an empty package-sale window.
-        if already_targeted
-            && pkt.object_id != object_id
-            && crate::game_loop::commerce::sell_buffs::on_action(
-                world,
-                client_id,
-                object_id,
-                pkt.object_id,
-            )
-        {
-            // handled — the buff menu went out
-        } else if already_targeted
-            && pkt.object_id != object_id
-            && crate::game_loop::commerce::private_store::is_store_owner(world, pkt.object_id)
-        {
-            crate::game_loop::commerce::private_store::open_buyer_view(
-                world,
-                client_id,
-                object_id,
-                pkt.object_id,
-            );
-        } else if already_targeted
-            && pkt.object_id != object_id
-            && crate::game_loop::commerce::private_store::is_buy_store_owner(world, pkt.object_id)
-        {
-            // A buy store reads the other way round: the clicker is the seller.
-            crate::game_loop::commerce::private_store::open_seller_view(
-                world,
-                client_id,
-                object_id,
-                pkt.object_id,
-            );
-        } else if already_targeted
-            && pkt.object_id != object_id
-            && crate::game_loop::commerce::crafting::is_manufacture_owner(world, pkt.object_id)
-        {
-            crate::game_loop::commerce::crafting::open_sell_list(
-                world,
-                client_id,
-                object_id,
-                pkt.object_id,
-            );
+        // `Action` case 1: a GM's shift-click is `PlayerShiftClick`; anyone
+        // else's is `onAction(player, false)`, a select.
+        if shift && is_gm {
+            player_shift_click(world, client_id, object_id, pkt.object_id);
         } else {
-            set_target(world, client_id, object_id, Some(pkt.object_id));
+            player_click(world, client_id, object_id, pkt.object_id, !shift);
         }
     } else if let Some(npc) = world.objects.get_component::<npc::Npc>(&pkt.object_id) {
         // Java `Npc.canTarget` → `WorldObject.isTargetable` (template flag).
