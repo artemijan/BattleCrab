@@ -1101,6 +1101,54 @@ fn add_failure_points(world: &mut World, player: i32, item_id: i32, enchant: i32
     }
 }
 
+/// `handlers/items/ChallengePointsCoupon`: the coupon's points for its group,
+/// spent only when they fit, then the refreshed point info.
+///
+/// Java quirks kept:
+/// - `canAddPoints` wants the new total strictly under `maxPoints`, so a
+///   coupon that would land exactly on the cap is refused, though the add
+///   itself clamps at the cap.
+/// - The destroy is unchecked: the points come either way.
+/// - An unknown coupon id answers nothing.
+pub(crate) fn use_points_coupon(
+    world: &mut World,
+    client_id: u32,
+    player: i32,
+    item_object_id: i32,
+    item_id: i32,
+) {
+    let (points, group_id) = match item_id {
+        97125 => (50, 1), // Rare Accessory Challenge Points +50
+        97126 => (50, 2), // Talisman Challenge Points +50
+        97127 => (50, 3), // Special Equipment Challenge Points +50
+        97276 => (20, 1), // Rare Accessory Challenge Points +20
+        97277 => (20, 2), // Talisman Challenge Points +20
+        97278 => (20, 3), // Special Equipment Challenge Points +20
+        _ => return,
+    };
+    let max = world.data.enchant_challenge.max_points;
+    let held = world
+        .objects
+        .get_component::<ChallengePoints>(&player)
+        .map_or(0, |cp| cp.points.get(&group_id).copied().unwrap_or(0));
+    if max <= held + points {
+        crate::game_loop::helpers::send_message_to_player(
+            world,
+            player,
+            "The points of this coupon exceed the limit.",
+        );
+        return;
+    }
+    if let Some(change) = super::destroy_item_by_object_id(world, player, item_object_id, 1) {
+        crate::game_loop::character::inventory::send_inventory_update(world, player, vec![change]);
+    }
+    if let Some(cp) = world.objects.get_component_mut::<ChallengePoints>(&player) {
+        let held = cp.points.entry(group_id).or_insert(0);
+        *held = (*held + points).min(max);
+    }
+    send_challenge_info(world, client_id, player);
+}
+
 /// `initializeChallengePoints`: per held group, its points and the six
 /// options' recharges.
 pub(crate) fn challenge_info_rows(cp: &ChallengePoints) -> Vec<(i32, i32, [i32; 6])> {

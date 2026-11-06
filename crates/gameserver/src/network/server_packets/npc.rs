@@ -756,6 +756,23 @@ pub fn nickname_changed(object_id: i32, title: &str) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `ShowCalculator` (0xE2): the calculator item's id.
+pub fn show_calculator(calculator_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::SHOW_CALC);
+    w.write_i32(calculator_id);
+    w.into_bytes()
+}
+
+/// `ExChangeNicknameEmote` (0xFE:0x2C8): the title item's id.
+pub fn ex_change_nickname_emote(item_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_CHANGE_NICKNAME_COLOR_ICON);
+    w.write_i32(item_id);
+    w.into_bytes()
+}
+
 /// Port of `serverpackets/ShopPreviewInfo` — the "try on" outfit.
 ///
 /// `slots` is the previewed item id per paperdoll slot; anything absent is 0

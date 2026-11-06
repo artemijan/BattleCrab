@@ -733,3 +733,38 @@ fn a_chance_option_shows_in_the_rates_and_is_disarmed_by_the_target_window() {
 // ---------------------------------------------------------------------------
 // Item handlers restored with row 6 (`Book`, `RollingDice`, `PetFood`)
 // ---------------------------------------------------------------------------
+
+/// `ChallengePointsCoupon`: the +50 rare-accessory coupon adds 50 to group 1
+/// and is spent; one that would reach the 150 cap exactly is refused
+/// (`canAddPoints` is strict) and kept.
+#[test]
+fn a_challenge_points_coupon_adds_to_its_group_under_the_cap() {
+    const COUPON: i32 = 97125;
+    let (mut world, mut rx, ..) = challenge_world(3001, 0);
+    inventory::add_inventory_item(&mut world, 3001, COUPON, 2).unwrap();
+    let coupon = item_oid(&world, 3001, COUPON);
+    drain(&mut rx);
+
+    items::use_equipable_item(&mut world, 1, 3001, coupon);
+    assert_eq!(challenge(&world, 3001).points.get(&1), Some(&50));
+    assert!(
+        drain(&mut rx)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::EX
+                && i16::from_le_bytes(p[1..3].try_into().unwrap())
+                    == server_packets::opcodes::EX_ENCHANT_CHALLENGE_POINT_INFO)
+    );
+
+    give_points(&mut world, 3001, 1, 100);
+    items::use_equipable_item(&mut world, 1, 3001, coupon);
+    assert_eq!(challenge(&world, 3001).points.get(&1), Some(&100));
+    assert_eq!(
+        world
+            .objects
+            .get_component::<crate::model::inventory::Inventory>(&3001)
+            .unwrap()
+            .count_of(COUPON),
+        1,
+        "the refused coupon stays"
+    );
+}

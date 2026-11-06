@@ -9,6 +9,7 @@ mod lists;
 mod session;
 mod shots;
 mod storage;
+mod title_items;
 mod trade;
 
 use super::*;

@@ -1547,6 +1547,11 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
             enchant::handle_reset_challenge_point(world, client_id)
         }
         exop::EX_REQ_VIEW_ENCHANT_RESULT => enchant::handle_view_result(world, client_id),
+        exop::EX_CHANGE_NICKNAME_COLOR_ICON => {
+            crate::game_loop::items::nickname_emote::handle_change_nickname_emote(
+                world, client_id, ex_body,
+            )
+        }
         exop::REQUEST_EX_TRY_TO_PUT_ENCHANT_SUPPORT_ITEM => {
             enchant::handle_put_support(world, client_id, ex_body)
         }

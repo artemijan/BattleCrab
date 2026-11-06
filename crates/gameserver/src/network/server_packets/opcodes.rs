@@ -48,6 +48,8 @@ pub const RECIPE_SHOP_MANAGE_LIST: u8 = 0xDE;
 pub const RECIPE_SHOP_SELL_LIST: u8 = 0xDF;
 pub const RECIPE_SHOP_ITEM_INFO: u8 = 0xE0;
 pub const RECIPE_SHOP_MSG: u8 = 0xE1;
+/// `ShowCalculator` — opens the client's calculator.
+pub const SHOW_CALC: u8 = 0xE2;
 pub const ACQUIRE_SKILL_DONE: u8 = 0x94;
 pub const ACQUIRE_SKILL_INFO: u8 = 0x91;
 pub const MY_TARGET_SELECTED: u8 = 0xB9;
@@ -416,6 +418,8 @@ pub const EX_NEW_HENNA_POTEN_OPENSLOT_PROB_INFO: i16 = 0x39D;
 /// `NewHennaPotenOpenslot` — a step unlock's result.
 pub const EX_NEW_HENNA_POTEN_OPENSLOT: i16 = 0x39E;
 
+/// `ExChangeNicknameEmote` — opens the title colour/emote window.
+pub const EX_CHANGE_NICKNAME_COLOR_ICON: i16 = 0x2C8;
 /// `ExClassChangeSetAlarm` — lights the HUD's class-change button.
 pub const EX_CLASS_CHANGE_SET_ALARM: i16 = 0x20B;
 /// `ExMax` — rides along with the assassination-point maximum.

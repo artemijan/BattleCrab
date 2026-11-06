@@ -4147,6 +4147,23 @@ re-runs the census line it closes):
          soulshot line.
        - Left for later: the door swing still skips shots (2b), and the
          Rust summon model holds one servitor.
+     - 2a-2. Done (E13.2a-2, 2026-11-06): `Calculator` (`ShowCalculator`
+       0xE2), `NicknameColor` with `RequestChangeNicknameEmote` (0x20A,
+       answered by `ExChangeNicknameEmote` 0x2C8), and
+       `ChallengePointsCoupon` (six coupons, groups 1–3).
+       - Java quirks kept: the three special title items index the colour
+         table one higher than the rest; a `colorNum` of 0 or 1 passes the
+         range check and throws after the item is spent and the title set,
+         so the colour stays and nothing is broadcast; `canAddPoints` is
+         strict, so a coupon landing exactly on the cap is refused; the
+         coupon's destroy is unchecked.
+     - 2a-3. Next: `BlessingScrolls`, which needs Java's
+       `ItemSkillsListener` first. The port grants none of a worn item's
+       own skills: `NORMAL` (on 2405 weapons and armor), `ON_EQUIP`/`ON_UNEQUIP`, `ON_ENCHANT` (3786
+       rows) and `ON_BLESSING` (2464 rows). Then the item's blessed state
+       (item variable `blessed`, the item-list `BLESSED` mask, blessed
+       combat power), the four `RequestBlessOption*` packets with their
+       answers, and `BlessingChance`.
    - 2b. Actions. `PlayerClick` (attack, follow, the cursed-weapon and
      control-blocked refusals, the locked-target check), `PetClick` and
      `SummonClick` (`PetStatusShow`, the non-owner attack/follow),

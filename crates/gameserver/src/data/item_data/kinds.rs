@@ -326,6 +326,13 @@ pub enum ItemHandler {
     RelicSummonCoupon,
     /// `handlers/items/BlackCoupon` — opens the Black Coupon restore window.
     BlackCoupon,
+    /// `handlers/items/Calculator` — opens the client's calculator.
+    Calculator,
+    /// `handlers/items/NicknameColor` — opens the title colour/emote window
+    /// ([`crate::game_loop::items::nickname_emote`]).
+    NicknameColor,
+    /// `handlers/items/ChallengePointsCoupon` — adds enchant challenge points.
+    ChallengePointsCoupon,
 }
 
 /// `<set name="etcitem_type">`, narrowed to the enchant-scroll kinds and the

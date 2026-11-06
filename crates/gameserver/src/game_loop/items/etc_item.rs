@@ -111,6 +111,32 @@ pub(super) fn use_etc_item(world: &mut World, client_id: u32, object_id: i32, it
                 crate::game_loop::events::black_coupon::use_coupon(world, client_id, item_id);
             }
         }
+        // `Calculator` / `NicknameColor`: a window, nothing spent.
+        ItemHandler::Calculator => {
+            if let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) {
+                crate::game_loop::helpers::send_to_client(
+                    world,
+                    client_id,
+                    crate::network::server_packets::show_calculator(item_id),
+                );
+            }
+        }
+        ItemHandler::NicknameColor => {
+            if let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) {
+                super::nickname_emote::open(world, client_id, item_id);
+            }
+        }
+        ItemHandler::ChallengePointsCoupon => {
+            if let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) {
+                crate::game_loop::items::enchant::use_points_coupon(
+                    world,
+                    client_id,
+                    object_id,
+                    item_object_id,
+                    item_id,
+                );
+            }
+        }
         ItemHandler::None => {}
     }
 }

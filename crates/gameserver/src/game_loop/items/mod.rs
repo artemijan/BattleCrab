@@ -14,6 +14,7 @@ pub(crate) mod ground_items;
 mod handlers;
 pub(crate) mod item_auction;
 pub(crate) mod item_mana;
+pub(crate) mod nickname_emote;
 mod shots;
 
 pub(crate) use conditions::{check_condition, check_item_restriction, is_condition_attached};
