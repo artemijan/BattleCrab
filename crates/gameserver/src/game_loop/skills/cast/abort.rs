@@ -11,6 +11,14 @@ use crate::world::World;
 /// instance, so `finishSkill` can spend it if the cast lands. Called right
 /// after [`start_casting`] by the item-skill path — nothing runs in between on
 /// the game thread, so this is the same as Java setting it in the constructor.
+/// Mark the running cast as a potion/elixir drink — see
+/// [`crate::model::CastState::item_potion`].
+pub(crate) fn set_cast_item_potion(world: &mut World, object_id: i32) {
+    if let Some(cast) = world.objects.get_component_mut::<Casting>(&object_id) {
+        cast.0.item_potion = true;
+    }
+}
+
 pub(crate) fn set_cast_trigger_item(world: &mut World, object_id: i32, item_object_id: i32) {
     if let Some(cast) = world.objects.get_component_mut::<Casting>(&object_id) {
         cast.0.trigger_item_object_id = item_object_id;

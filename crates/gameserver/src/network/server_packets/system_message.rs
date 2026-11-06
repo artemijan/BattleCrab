@@ -624,6 +624,10 @@ pub mod sm_ids {
     pub const S1_HP_HAS_BEEN_RESTORED: i16 = 1066;
     pub const S2_HP_HAS_BEEN_RESTORED_BY_C1: i16 = 1067;
     pub const M_CRITICAL: i16 = 1280;
+    pub const DUE_TO_THE_ELIXIR_S_EFFECT_YOUR_STATS_S1: i16 = 13279;
+    pub const THE_ELIXIR_IS_UNAVAILABLE: i16 = 13280;
+    /// "Recovers HP." — `Heal` from skill 4051.
+    pub const RECOVERS_HP: i16 = 25;
     /// "Congratulations. Your raid was successful."
     pub const CONGRATULATIONS_YOUR_RAID_WAS_SUCCESSFUL: i16 = 1209;
     /// "You have earned $s1 raid point(s)."

@@ -151,6 +151,23 @@ pub(crate) const EFFECT_REGISTRY: &[(&str, Stat)] = &[
     // deliberately no consumer, because Java has none either.
     ("CubicMastery", Stat::MaxCubic),
     ("LimitHp", Stat::MaxRecoverableHp),
+    ("LimitMp", Stat::MaxRecoverableMp),
+    (
+        "AddMaxPhysicalCriticalRate",
+        Stat::AddMaxPhysicalCriticalRate,
+    ),
+    ("FeedModify", Stat::FeedModify),
+    ("IgnoreReduceDamage", Stat::IgnoreReduceDamage),
+    ("WorldChatPoints", Stat::WorldChatPoints),
+    // `AbstractStatPercentEffect`s (see [`PERCENT_EFFECTS`]).
+    ("BonusDropRate", Stat::BonusDropRate),
+    ("BonusDropAdena", Stat::BonusDropAdena),
+    ("BonusDropRateLCoin", Stat::BonusDropRateLcoin),
+    ("FishingExpSpBonus", Stat::FishingExpSpBonus),
+    ("ImmobileDamageBonus", Stat::ImmobileDamageBonus),
+    ("ImmobileDamageResist", Stat::ImmobileDamageResist),
+    ("RearDamage", Stat::RearDamageRate),
+    ("RealDamageResist", Stat::RealDamageResist),
     // The PvP/PvE balance family — every one an `AbstractStatPercentEffect`,
     // all consumed by `formulas::progression::calculate_pvp_pve_bonus`.
     (
@@ -295,6 +312,7 @@ pub(crate) const PERCENT_EFFECTS: &[&str] = &[
     "BonusDropAdena",
     "BonusRaidPoints",
     "BonusDropRate",
+    "BonusDropRateLCoin",
     "BonusSpoilRate",
     "FishingExpSpBonus",
     "HateAttack",
@@ -413,12 +431,6 @@ pub const RECORDED_OUT_OF_SCOPE: &[(i32, &str)] = &[
     // time, with the right per-corpse messages. Gating the cast on it too
     // would double every one of them.
     (42, "OpSweeper: Sweeper — enforced at apply time instead"),
-    // `ElixirUsageLimit` — its only reader is `ExSetStatusBonus`, the stat
-    // points (E9).
-    (
-        45471,
-        "ElixirUsageLimit: Glorious Warrior: Elixir Upgrade — stat points are E9",
-    ),
 ];
 
 /// `StatUp`'s `<stat>`: one name or a `,` list, each Java's

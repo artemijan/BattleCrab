@@ -288,10 +288,16 @@ pub(crate) fn regen_player(
     if vitals.dead {
         return None;
     }
-    if vitals.cur_hp >= vitals.max_hp as f64
-        && vitals.cur_mp >= vitals.max_mp as f64
-        && pvitals.cur_cp >= pvitals.max_cp as f64
-    {
+    // `PlayerStatus.doRegeneration` regenerates each pool only while it is
+    // under `getMaxRecoverable*()` — `MAX_RECOVERABLE_*` over the max (Noblesse
+    // Harmony's `LimitHp`, `LimitMp`) — and `setCurrent*` then clamps to the
+    // plain max, so the last step may pass the recoverable cap.
+    let cap =
+        |stat: Stat, max: i32| crate::model::stat_finalize::finalize(mods, stat, f64::from(max));
+    let hp_cap = cap(Stat::MaxRecoverableHp, vitals.max_hp);
+    let mp_cap = cap(Stat::MaxRecoverableMp, vitals.max_mp);
+    let cp_cap = cap(Stat::MaxRecoverableCp, pvitals.max_cp);
+    if vitals.cur_hp >= hp_cap && vitals.cur_mp >= mp_cap && pvitals.cur_cp >= cp_cap {
         return None;
     }
     // Borrow, don't clone — the template carries six level tables and a
@@ -317,7 +323,7 @@ pub(crate) fn regen_player(
     };
 
     let mut updates = Vec::new();
-    if vitals.cur_hp < vitals.max_hp as f64 {
+    if vitals.cur_hp < hp_cap {
         let regen = finalize(
             Stat::RegenerateHpRate,
             (t.base_hp_regen(p.level) * cfg_mult.0 * level_mod * con_bonus * hall_hp_mult
@@ -330,7 +336,7 @@ pub(crate) fn regen_player(
             vitals.cur_hp as i32,
         ));
     }
-    if vitals.cur_mp < vitals.max_mp as f64 {
+    if vitals.cur_mp < mp_cap {
         let regen = finalize(
             Stat::RegenerateMpRate,
             (t.base_mp_regen(p.level) * cfg_mult.1 * level_mod * men_bonus * hall_mp_mult
@@ -343,7 +349,7 @@ pub(crate) fn regen_player(
             vitals.cur_mp as i32,
         ));
     }
-    if pvitals.cur_cp < pvitals.max_cp as f64 {
+    if pvitals.cur_cp < cp_cap {
         let regen = finalize(
             Stat::RegenerateCpRate,
             t.base_cp_regen(p.level) * cfg_mult.2 * level_mod * con_bonus * movement,

@@ -756,6 +756,11 @@ pub struct World {
     /// The skill's targets while `quests::notify_skill_see` runs (Java's
     /// `onSkillSee` `targets`). Set around the witness loop; transient.
     pub(crate) quest_skill_see_targets: Vec<i32>,
+    /// Java's `Item item` argument to `instant`/`onStart`, reduced to
+    /// `item.isPotion() || item.isElixir()`: set while a potion or elixir's
+    /// skill lands, so the heal handlers add the `ADDITIONAL_POTION_*`
+    /// bonuses. Transient — set around the apply and cleared after it.
+    pub(crate) skill_item_potion: bool,
     /// Test hook: pre-queued values returned by `roll()` before touching the
     /// RNG. Cheaper and more explicit than seed archaeology in tests.
     #[cfg(test)]
@@ -947,6 +952,7 @@ impl World {
             quest_attack_skill: None,
             quest_attack_damage: 0,
             quest_skill_see_targets: Vec::new(),
+            skill_item_potion: false,
             attack_skill_level: (0, 0),
             #[cfg(test)]
             forced_rolls: std::cell::RefCell::new(std::collections::VecDeque::new()),

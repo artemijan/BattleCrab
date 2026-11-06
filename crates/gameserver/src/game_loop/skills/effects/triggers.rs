@@ -1315,8 +1315,7 @@ pub(crate) fn cheat_death(world: &mut World, player: i32) {
         };
         let fixed = |v: i32, floor: i32| (v > floor).then_some(f64::from(v));
         set(world, fixed(hp, 0), fixed(mp, -1), fixed(cp, -1));
-        // `getMaxRecoverable*`; the port has no `MaxRecoverableMp` stat, so
-        // the MP leg reads the plain max.
+        // `getMaxRecoverable*`.
         let (max_hp, max_mp) = world
             .objects
             .get_component::<Vitals>(&player)
@@ -1336,6 +1335,12 @@ pub(crate) fn cheat_death(world: &mut World, player: i32) {
             player,
             crate::model::stats::Stat::MaxRecoverableCp,
             max_cp,
+        );
+        let max_mp = super::max_recoverable(
+            world,
+            player,
+            crate::model::stats::Stat::MaxRecoverableMp,
+            max_mp,
         );
         let share =
             |max: f64, pct: i32, floor: i32| (pct > floor).then(|| max * f64::from(pct / 100));

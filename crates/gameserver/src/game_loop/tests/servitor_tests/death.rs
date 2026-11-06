@@ -415,6 +415,7 @@ fn a_dead_servitor_can_be_resurrected_but_a_live_one_cannot() {
         skill_id: 1,
         slot: model::skill::BuffSlot::Uncapped,
         effect_flags: model::skill::effect_flag::BLOCK_RESURRECTION,
+        item_potion: false,
         ..test_buff()
     });
     world.objects.add_components(&pet, buffs);

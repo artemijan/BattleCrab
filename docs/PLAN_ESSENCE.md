@@ -3952,11 +3952,15 @@ list against the code.
   empty-ish `runImpl`. The main ones: the three pledge-war replies,
   `ProtocolVersion` (lobby), `MoveWithDelta`, `RequestPledgeExtendedInfo`,
   `RequestChangePetName`, `RequestNetPing`, `GameGuardReply`.
-- **Skill handlers.** 35 effects named in the Essence skill/item data have
-  no port (`RealDamage` 32 uses, `GiveExpAndSp` 26, `ReduceDamage` 19,
-  `BlockSkill` 19, `VitalityPointUp` 16, `WorldChatPoints` 15, `GiveXp` 15,
-  `DisableSkill` 9, `ResetInstanceEntry` 6, …). 55 more exist in Java that no
-  data names. Skill conditions: `TargetNotAffectedBySkill` and `OpSweeper`.
+- **Skill handlers.** The parser's own gap record (`SkillGaps`, asserted by
+  `tools/tests/coverage_census.rs`) has 51 effect names in the Essence data
+  with no port, over 185 reachable skills: `RealDamageResist` 250 uses,
+  `SummonAgathion` 103, `RealDamage` 32, `GiveExpAndSp` 26, `ReduceDamage`
+  19, `BlockSkill` 19, `BonusDropRate` 18, `VitalityPointUp` 16,
+  `WorldChatPoints` 15, `GiveXp` 15, … (a first grep-based count said 43; it
+  missed names that appear in Rust only as strings). 55 more exist in Java
+  that no data names. Two `petEffects` scopes (`MaxHp`, `MaxMp`). Skill
+  conditions: `TargetNotAffectedBySkill` and `OpSweeper`.
 - **Other handlers, to confirm (likely ported under other names):** 17
   action/click handlers, 10 daily-mission handlers, 11 item handlers, 6 NPC
   bypasses (`FindPvP`, `UpgradeEquipment`, `ReleaseAttribute`,
@@ -3975,7 +3979,47 @@ list against the code.
 
 The batches, in order (each confirms its list, ports as written, and
 re-runs the census line it closes):
-1. Skill effects and conditions named in the data.
+1. Skill effects and conditions named in the data, in four parts:
+   - 1a. Done (E13.1a, 2026-11-06): the stat effects and their readers, and
+     the potion bonuses. The census is 51 → 35 names, learnable 1 → 0,
+     reachable 185 → 167.
+     - New stats, each with Java's reader: `LimitMp` (the regen caps for
+       all three pools, MP absorb, the MP tick, `ManaHeal`, Cheat Death),
+       `AddMaxPhysicalCriticalRate` (the playable P.Crit cap; NPCs are now
+       uncapped as in Java, summons capped), `BonusDropRate`/`Adena`/
+       `RateLCoin` (death drops and the drop-search board),
+       `FishingExpSpBonus`, `ImmobileDamageBonus`/`Resist` and `RearDamage`
+       (`doAttack`'s opening multipliers, `combat::do_attack_multipliers`),
+       `FeedModify`, `WorldChatPoints` (`chat::world_chat_points`),
+       `ElixirUsageLimit` (with the `Elixir` item handler, which had been
+       folded into `ItemSkills`). `IgnoreReduceDamage` and
+       `RealDamageResist` are registered; their readers come with 1c.
+     - Potions: `EtcItemType::Elixir`; a potion/elixir item's skill carries
+       `world.skill_item_potion` (immediate use) or `CastState.item_potion`
+       (a cast), and its buff keeps `ActiveBuff.item_potion`. `Hp`, `Heal`,
+       `HealPercent`, `Mp`, `ManaHeal`, `ManaHealPercent`, `Cp`,
+       `CpHealPercent` and the three over-time heals add the
+       `ADDITIONAL_POTION_*` bonuses as Java does (Potion Mastery's
+       integer-division ×1 kept). `HealOverTime.onStart` sends `ExRegenMax`.
+     - Parity fixes found on the way: `Heal` is the Essence handler (raw
+       S80/S84 grade tiers, `isStatic` gate, `HEAL_EFFECT_ADD` before the
+       crit's ×3, crit popups, skill 4051's message); `HealPercent` reads
+       `HEAL_EFFECT`/`_ADD` and the recoverable cap; `Hp` sends its message
+       and `Hp`/`Mp`/`Cp` use Java's int arithmetic; fishing rolls the XP/SP
+       rates between min and max; the drop-search board is Java's full rate
+       chain (herb, adena cap, premium, bonuses) and number formats.
+   - 1b. The instant player rewards: `GiveExpAndSp`, `GiveXp`, `GivePetXp`,
+     `GiveClanReputation`, `PkCount`, `VitalityPointUp`,
+     `SayhaGraceSupport`, `ResetInstanceEntry`.
+   - 1c. The combat effects: `RealDamage`, `ReduceDamage`, `BlockSkill`,
+     `DisableSkill`, `HpCpHeal`, `CallSkillOnEnemyDeath`, `Synergy`,
+     `DamOverTimePercent`, `AttackAttributeAdd`, `SkillTurningOverTime`,
+     `MagicalDamageByAbnormal`, the two `Exceeding*AttackSpeed`, and the
+     single-use tail (`TransferHate`, `StatBonusSkillCritical`,
+     `ResistSkill`, `PhysicalDamageByTargets`, `ModifyVital`, `Disarmor`,
+     `DamageEnabledByClass`, `ConvertItem`, `Compelling`, `BlinkSwap`).
+   - 1d. `SummonAgathion`/`UnsummonAgathion` (+ `AgathionData`), `Ride`,
+     `TakeCastleStart`, the `petEffects` scopes, and the two conditions.
 2. The handler lists above: actions, daily missions, items, bypasses,
    voiced/admin commands, chat channels, conditions.
 3. The main-opcode requests and the root `clientpackets` stragglers (pledge

@@ -53,10 +53,7 @@ pub(crate) fn recharge_level_penalty(target_level: i32, skill_magic_level: i32) 
 /// system message.
 ///
 /// Java clamps against `getMaxRecoverableMp()` (`MAX_RECOVERABLE_MP` over
-/// `maxMp`). Two skills declare `LimitMp` — Seal of Limit (1509) and Mass
-/// Restriction (11603) — but **neither is reachable**: 1509 appears on no
-/// skill tree, NPC or item, and 11603 is post-Interlude. So the stat is
-/// identity and the ceiling is plain `maxMp` here.
+/// `maxMp`, which `LimitMp` lowers).
 pub(crate) fn restore_mp(world: &mut World, caster_oid: i32, target_oid: i32, amount: f64) {
     use server_packets::{SmParam, sm_ids};
     // `effected.isDead() || effected.isDoor() || effected.isMpBlocked()`.
@@ -67,11 +64,21 @@ pub(crate) fn restore_mp(world: &mut World, caster_oid: i32, target_oid: i32, am
         return;
     }
     // "Prevents overheal and negative amount".
+    let max_mp = world
+        .objects
+        .get_component::<Vitals>(&target_oid)
+        .map_or(0.0, |v| f64::from(v.max_mp));
+    let ceiling = super::max_recoverable(
+        world,
+        target_oid,
+        crate::model::stats::Stat::MaxRecoverableMp,
+        max_mp,
+    );
     let restored = {
         let Some(v) = world.objects.get_component_mut::<Vitals>(&target_oid) else {
             return;
         };
-        let headroom = (v.max_mp as f64 - v.cur_mp).max(0.0);
+        let headroom = (ceiling - v.cur_mp).max(0.0);
         let restored = amount.min(headroom).max(0.0);
         if restored != 0.0 {
             v.cur_mp += restored;
@@ -217,15 +224,33 @@ pub(crate) fn mana_heal(
         .get_component::<Vitals>(&target_oid)
         .map(|v| v.max_mp as f64)
         .unwrap_or(0.0);
+    use crate::model::stats::Stat;
+    let potion = world.skill_item_potion;
     let amount = match kind {
-        // `ManaHealPercent`: a straight share of the pool. Java special-cases
-        // `power == 100` to the full pool, which is the same number the
-        // multiply gives — kept as one branch.
-        ManaHealKind::Percent => (max_mp * power) / 100.0,
-        // `ManaHeal`: flat power, then the recipient's `MANA_CHARGE`. Java
-        // skips that for a *static* skill; no skill in this family is static,
-        // so it always applies.
-        ManaHealKind::Flat => mana_charge_of(world, target_oid, power),
+        // `ManaHealPercent`: a straight share of the pool (Java special-cases
+        // `power == 100` to the full pool, the same number the multiply
+        // gives), plus `ADDITIONAL_POTION_MP` from a potion or elixir.
+        ManaHealKind::Percent => {
+            (max_mp * power) / 100.0
+                + super::potion_bonus(world, target_oid, Stat::AdditionalPotionMp, potion)
+        }
+        // `ManaHeal`: from a potion or elixir, `× (ADDITIONAL_POTION_MP_PER /
+        // 100 + 1)` then `+ ADDITIONAL_POTION_MP`; then, unless the skill is
+        // static, the recipient's `MANA_CHARGE`.
+        ManaHealKind::Flat => {
+            let mut amount = power;
+            if potion {
+                amount *= super::potion_bonus(world, target_oid, Stat::AdditionalPotionMpPer, true)
+                    / 100.0
+                    + 1.0;
+                amount += super::potion_bonus(world, target_oid, Stat::AdditionalPotionMp, true);
+            }
+            if skill.is_static() {
+                amount
+            } else {
+                mana_charge_of(world, target_oid, amount)
+            }
+        }
         // `ManaHealByLevel`: `MANA_CHARGE` first, *then* the level-gap
         // penalty.
         ManaHealKind::ByLevel => {
@@ -237,7 +262,10 @@ pub(crate) fn mana_heal(
     restore_mp(world, caster_oid, target_oid, amount);
 }
 
-/// Java's `Mp` handler: `amount`, flat or as a share of max MP.
+/// Java's `Mp` handler: `int basicAmount = _amount` (plus, from a potion or
+/// elixir, `ADDITIONAL_POTION_MP` — an int compound assignment, so the sum
+/// truncates), flat or as `(getMaxMp() * basicAmount) / 100` in int
+/// arithmetic.
 pub(crate) fn mp_restore(
     world: &mut World,
     caster_oid: i32,
@@ -248,13 +276,19 @@ pub(crate) fn mp_restore(
     let max_mp = world
         .objects
         .get_component::<Vitals>(&target_oid)
-        .map(|v| v.max_mp as f64)
-        .unwrap_or(0.0);
-    let amount = if percent {
-        (max_mp * amount) / 100.0
+        .map_or(0, |v| v.max_mp);
+    let basic_amount = (amount as i32 as f64
+        + super::potion_bonus(
+            world,
+            target_oid,
+            crate::model::stats::Stat::AdditionalPotionMp,
+            world.skill_item_potion,
+        )) as i32;
+    let amount = f64::from(if percent {
+        max_mp * basic_amount / 100
     } else {
-        amount
-    };
+        basic_amount
+    });
     restore_mp(world, caster_oid, target_oid, amount);
 }
 
@@ -322,11 +356,21 @@ pub(crate) fn cp(world: &mut World, target_oid: i32, amount: f64, percent: bool)
     else {
         return; // NPCs have no CP pool
     };
-    let basic = if percent {
-        pv.max_cp as f64 * amount / 100.0
+    // `int basicAmount = _amount`, plus `ADDITIONAL_POTION_CP` from a potion
+    // or elixir (an int compound assignment, so the sum truncates); `PER` is
+    // `(getMaxCp() * basicAmount) / 100` in int arithmetic.
+    let basic_amount = (amount as i32 as f64
+        + super::potion_bonus(
+            world,
+            target_oid,
+            crate::model::stats::Stat::AdditionalPotionCp,
+            world.skill_item_potion,
+        )) as i32;
+    let basic = f64::from(if percent {
+        pv.max_cp * basic_amount / 100
     } else {
-        amount
-    };
+        basic_amount
+    });
     let ceiling = super::max_recoverable(
         world,
         target_oid,

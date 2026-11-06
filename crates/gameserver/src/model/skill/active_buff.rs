@@ -54,6 +54,9 @@ pub struct ActiveBuff {
     /// and folded on read, the same way `effect_flags` is.
     pub blocked_abnormals: Vec<String>,
     pub effects: Vec<StatModifierEffect>,
+    /// Java `BuffInfo._item` reduced to `isPotion() || isElixir()`: the
+    /// over-time heals add the `ADDITIONAL_POTION_*` bonus per tick.
+    pub item_potion: bool,
 }
 
 impl ActiveBuff {
@@ -81,6 +84,7 @@ impl ActiveBuff {
             abnormal_time: 0,
             passive: true,
             effect_flags: 0,
+            item_potion: false,
             blocked_abnormals: Vec::new(),
             abnormal_visuals: Vec::new(),
             effects,

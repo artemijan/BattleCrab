@@ -1030,8 +1030,8 @@ mod tests {
     /// exactly the moment someone should look — the count alone would not say
     /// which skill or why.
     ///
-    /// On the Essence trees: Sweeper's condition, plus the three effect names
-    /// `skill_data::RECORDED_OUT_OF_SCOPE` defers to later milestones.
+    /// On the Essence trees: Sweeper's condition alone, now that
+    /// `ElixirUsageLimit` (E13.1a) has its reader.
     #[test]
     fn only_the_recorded_gap_is_reachable_from_a_skill_tree() {
         let trees = dist::skill_trees();
@@ -1060,10 +1060,7 @@ mod tests {
         reachable.sort();
         assert_eq!(
             reachable,
-            vec![
-                "condition/conditions/OpSweeper [42]",
-                "effect/ElixirUsageLimit [45471]",
-            ],
+            vec!["condition/conditions/OpSweeper [42]",],
             "the set of parser gaps reachable from a skill tree changed"
         );
     }

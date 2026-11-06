@@ -217,6 +217,51 @@ pub(crate) fn apply_attack_damage(
     reflect_damage(world, attacker, target, damage, hit, skill_magic);
 }
 
+/// `Creature.doAttack`'s opening multipliers, ahead of the counter, the
+/// magic reflect and the absorbs:
+///
+/// - against a target under `setImmobilized(true)` (the `Immobilized`
+///   component — a script's freeze, not a root), the attacker's
+///   `IMMOBILE_DAMAGE_BONUS` and the target's `IMMOBILE_DAMAGE_RESIST`, the
+///   latter floored at 0.22;
+/// - on a hit that is neither a DoT nor a reflect, the attacker's
+///   `REAR_DAMAGE_RATE` when it stands behind the target (`Position.BACK`).
+///
+/// Both doAttack ports call it: the auto-attack before
+/// [`apply_attack_damage`], the skill hit at the top of `apply_skill_damage`.
+pub(crate) fn do_attack_multipliers(
+    world: &World,
+    attacker: i32,
+    target: i32,
+    damage: f64,
+    is_dot: bool,
+) -> f64 {
+    use crate::model::stats::Stat;
+    let mut damage = damage;
+    if world
+        .objects
+        .has_component::<crate::model::components::combat::Immobilized>(&target)
+    {
+        damage *= helpers::stat_mul(world, attacker, Stat::ImmobileDamageBonus);
+        damage *= helpers::stat_mul(world, target, Stat::ImmobileDamageResist).max(0.22);
+    }
+    if !is_dot {
+        let pos = |oid| {
+            world
+                .objects
+                .get_component::<crate::model::components::space::Position>(&oid)
+                .copied()
+        };
+        if let (Some(a), Some(t)) = (pos(attacker), pos(target))
+            && crate::model::movement::get_position(a.x, a.y, t.x, t.y, t.heading)
+                == crate::model::movement::Position::Back
+        {
+            damage *= helpers::stat_mul(world, attacker, Stat::RearDamageRate);
+        }
+    }
+    damage
+}
+
 /// `Creature.doAttack`'s "Absorb HP from the damage inflicted" block.
 ///
 /// Java's gates, in order: **not with a ranged weapon** ("Do not absorb if
@@ -369,12 +414,14 @@ fn absorb_damage_to_mp(
     let Some(drainer) = world.objects.get_component::<Vitals>(&attacker) else {
         return;
     };
-    // Java caps at `getMaxRecoverableMp() - getCurrentMp()`. Two skills declare
-    // `LimitMp` (Seal of Limit 1509, Mass Restriction 11603) but **neither is
-    // reachable** — 1509 is on no skill tree, NPC or item, and 11603 is
-    // post-Interlude — so `MAX_RECOVERABLE_MP` is identity and this is
-    // `getMaxMp()`.
-    let missing = drainer.max_mp as f64 - drainer.cur_mp;
+    // Java caps at `getMaxRecoverableMp() - getCurrentMp()`.
+    let (drainer_max_mp, drainer_cur_mp) = (drainer.max_mp, drainer.cur_mp);
+    let missing = crate::game_loop::skills::effects::max_recoverable(
+        world,
+        attacker,
+        Stat::MaxRecoverableMp,
+        f64::from(drainer_max_mp),
+    ) - drainer_cur_mp;
     let victim_mp = world
         .objects
         .get_component::<Vitals>(&target)

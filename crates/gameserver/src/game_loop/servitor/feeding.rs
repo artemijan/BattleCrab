@@ -56,18 +56,27 @@ pub(super) fn npc_template_id(world: &World, oid: i32) -> Option<i32> {
     npc_id_of(world, oid)
 }
 
-/// `effecthandlers/Feed.instant` for a pet: `setCurrentFed(fed + normal * rate)`.
+/// `effecthandlers/Feed.instant` for a pet: `setCurrentFed(fed + normal *
+/// rate + feedEffect * (normal / 100))`, where `feedEffect` is the pet's
+/// `(int) getValue(FEED_MODIFY, 0)` and `normal / 100` is integer division —
+/// so the modifier only counts per whole hundred of `normal`.
 ///
 /// `setCurrentFed` clamps at `getMaxFed()`, so over-feeding is capped rather
 /// than banked — that clamp is why a "feeding restores N" test must measure
 /// from a bar with room in it.
 pub(crate) fn apply_feed(world: &mut World, pet_oid: i32, normal: i32) {
     let rate = world.cfg.rates.pet_food_rate;
+    let feed_effect = crate::game_loop::helpers::stat_value(
+        world,
+        pet_oid,
+        crate::model::stats::Stat::FeedModify,
+        0.0,
+    ) as i32;
     if let Some(pet) = world
         .objects
         .get_component_mut::<crate::model::components::summons::PetOf>(&pet_oid)
     {
-        pet.fed = (pet.fed + normal * rate).min(pet.max_fed);
+        pet.fed = (pet.fed + normal * rate + feed_effect * (normal / 100)).min(pet.max_fed);
     }
 }
 

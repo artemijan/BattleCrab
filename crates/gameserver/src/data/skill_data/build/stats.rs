@@ -673,13 +673,23 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         | "ExpModifyPet"
         | "EnchantRate"
         | "AdditionalPotionHp"
-        | "AdditionalPotionHpPer" => vec![cx.fixed_stat_mod(
+        | "AdditionalPotionHpPer"
+        | "AdditionalPotionMp"
+        | "AdditionalPotionCp"
+        | "AdditionalPotionMpPer"
+        | "AdditionalPotionCpPer"
+        | "ElixirUsageLimit" => vec![cx.fixed_stat_mod(
             match xml_name.as_str() {
                 "ExpModify" => Stat::BonusExp,
                 "SpModify" => Stat::BonusSp,
                 "EnchantRate" => Stat::EnchantRate,
                 "ExpModifyPet" => Stat::BonusExpPet,
                 "AdditionalPotionHp" => Stat::AdditionalPotionHp,
+                "AdditionalPotionMp" => Stat::AdditionalPotionMp,
+                "AdditionalPotionCp" => Stat::AdditionalPotionCp,
+                "AdditionalPotionMpPer" => Stat::AdditionalPotionMpPer,
+                "AdditionalPotionCpPer" => Stat::AdditionalPotionCpPer,
+                "ElixirUsageLimit" => Stat::ElixirUsageLimit,
                 _ => Stat::AdditionalPotionHpPer,
             },
             crate::model::stats::StatModifierType::Diff,

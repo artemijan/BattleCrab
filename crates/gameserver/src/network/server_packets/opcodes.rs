@@ -322,6 +322,8 @@ pub const EX_NOTIFY_FLY_MOVE_START: i16 = 0x113;
 pub const EX_USER_INFO_ABNORMAL_VISUAL_EFFECT: i16 = 0x15B;
 pub const EX_AUTO_SOUL_SHOT: i16 = 0x0C;
 pub const EX_RED_SKY: i16 = 0x42;
+/// `ServerPackets.EX_REGEN_MAX` — the potion regeneration bar.
+pub const EX_REGEN_MAX: i16 = 0x01;
 pub const EX_PUT_ENCHANT_TARGET_ITEM_RESULT: i16 = 0x82;
 /// `ExMultiSellResult` — the post-exchange "you got N of X" acknowledgement.
 pub const EX_MULTISELL_RESULT: i16 = 0x185;

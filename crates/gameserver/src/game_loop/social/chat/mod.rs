@@ -739,7 +739,17 @@ pub(crate) fn world_chat_points_left(world: &World, player_oid: i32) -> i32 {
         return 0;
     }
     let used = get_used_world_chat(world, player_oid);
-    (world.cfg.general.world_chat_points_per_day - used).max(0)
+    (world_chat_points(world, player_oid) - used).max(0)
+}
+
+/// Java `Player.getWorldChatPoints()`: `(int) ((WorldChatPointsPerDay +
+/// getAdd(WORLD_CHAT_POINTS, 0)) * getMul(WORLD_CHAT_POINTS, 1))`.
+pub(crate) fn world_chat_points(world: &World, player_oid: i32) -> i32 {
+    use crate::game_loop::helpers::{stat_add, stat_mul};
+    use crate::model::stats::Stat;
+    ((f64::from(world.cfg.general.world_chat_points_per_day)
+        + stat_add(world, player_oid, Stat::WorldChatPoints))
+        * stat_mul(world, player_oid, Stat::WorldChatPoints)) as i32
 }
 
 /// Port of `handlers/chathandlers/ChatWorld` — the server-wide channel, gated
@@ -807,7 +817,7 @@ fn world_chat(
     }
 
     let used = get_used_world_chat(world, sender_oid);
-    if used >= world.cfg.general.world_chat_points_per_day {
+    if used >= world_chat_points(world, sender_oid) {
         helpers::send_sm_bare_to_client(
             world,
             client_id,

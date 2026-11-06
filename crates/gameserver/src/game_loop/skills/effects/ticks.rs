@@ -72,6 +72,13 @@ pub(crate) fn handle_dam_over_time_tick(
     let mut deactivate_toggle = false;
     let is_toggle = skill.operate_type == crate::model::skill::target::OperateType::Toggle;
 
+    // `BuffInfo._item` — whether a potion or elixir landed this buff, for the
+    // over-time heals' `ADDITIONAL_POTION_*` bonus.
+    let item_potion = world
+        .objects
+        .get_component::<Buffs>(&target_oid)
+        .and_then(|b| b.0.iter().find(|x| x.skill_id == skill_id))
+        .is_some_and(|b| b.item_potion);
     for effect in &skill.effects {
         match effect {
             // `HealOverTime.onActionTime`. `power` is negative for the upkeep
@@ -84,8 +91,7 @@ pub(crate) fn handle_dam_over_time_tick(
                 // carriers, Noblesse Harmony (1326) and Noblesse Symphony
                 // (1327), are both learnable, so a regeneration running on a
                 // capped target has to stop at the cap like an instant heal
-                // does. (Its MP twin below keeps plain `maxMp`: `LimitMp`'s
-                // carriers, 1509 and 11603, are neither learnable nor reachable.)
+                // does.
                 let max_hp = crate::game_loop::skills::effects::max_recoverable(
                     world,
                     target_oid,
@@ -105,7 +111,18 @@ pub(crate) fn handle_dam_over_time_tick(
                     deactivate_toggle |= is_toggle;
                     continue;
                 }
-                let mut hp = v.cur_hp + dot_tick_damage(*power, *ticks, ratio_ms);
+                // A potion's `ADDITIONAL_POTION_HP / ticks` and Potion Mastery.
+                let mut tick_power = *power;
+                if item_potion {
+                    tick_power += super::potion_bonus(
+                        world,
+                        target_oid,
+                        crate::model::stats::Stat::AdditionalPotionHp,
+                        true,
+                    ) / f64::from(*ticks);
+                    tick_power *= super::potion_mastery_mul(world, target_oid);
+                }
+                let mut hp = v.cur_hp + dot_tick_damage(tick_power, *ticks, ratio_ms);
                 // Cap at max when healing, floor at 1 when draining — a HoT
                 // upkeep never kills its owner.
                 hp = if *power > 0.0 { hp.min(max_hp) } else { hp.max(1.0) };
@@ -182,9 +199,12 @@ pub(crate) fn handle_dam_over_time_tick(
                     continue;
                 }
                 // `getMaxRecoverableMp()` — `MAX_RECOVERABLE_MP` over `maxMp`.
-                // `LimitMp`'s two carriers are unreachable here (see
-                // `restore_mp`), so the ceiling is plain `maxMp`.
-                let ceiling = v.max_mp as f64;
+                let ceiling = crate::game_loop::skills::effects::max_recoverable(
+                    world,
+                    target_oid,
+                    crate::model::stats::Stat::MaxRecoverableMp,
+                    v.max_mp as f64,
+                );
                 if *power > 0.0 {
                     if v.cur_mp >= ceiling {
                         continue;
@@ -192,7 +212,14 @@ pub(crate) fn handle_dam_over_time_tick(
                 } else if v.cur_mp - *power <= 0.0 {
                     continue;
                 }
-                let delta = dot_tick_damage(*power, *ticks, ratio_ms);
+                let tick_power = *power
+                    + super::potion_bonus(
+                        world,
+                        target_oid,
+                        crate::model::stats::Stat::AdditionalPotionMp,
+                        item_potion,
+                    ) / f64::from(*ticks);
+                let delta = dot_tick_damage(tick_power, *ticks, ratio_ms);
                 let restored = if *power > 0.0 {
                     (v.cur_mp + delta).min(ceiling)
                 } else {
@@ -230,7 +257,14 @@ pub(crate) fn handle_dam_over_time_tick(
                 } else if pv.cur_cp - *power <= 0.0 {
                     continue;
                 }
-                let cp = pv.cur_cp + dot_tick_damage(*power, *ticks, ratio_ms);
+                let tick_power = *power
+                    + super::potion_bonus(
+                        world,
+                        target_oid,
+                        crate::model::stats::Stat::AdditionalPotionCp,
+                        item_potion,
+                    ) / f64::from(*ticks);
+                let cp = pv.cur_cp + dot_tick_damage(tick_power, *ticks, ratio_ms);
                 let cp = if *power > 0.0 { cp.min(ceiling) } else { cp.max(1.0) };
                 if let Some(v) = world
                     .objects

@@ -238,6 +238,7 @@ pub mod magic_attack_info {
     pub const CRITICAL: i32 = 7;
     pub const P_CRITICAL: i32 = 10;
     pub const M_CRITICAL: i32 = 11;
+    pub const CRITICAL_HEAL: i32 = 8;
 }
 
 /// `ExMagicAttackInfo` — the popup `type` over `target`, as `caster` sees it.

@@ -529,6 +529,12 @@ struct DropCtx {
     by_id_chance: std::collections::HashMap<i32, f64>,
     by_id_amount: std::collections::HashMap<i32, f64>,
     champion_cfg: crate::config::ChampionConfig,
+    /// The player killer's `getMul(BONUS_DROP_RATE, 1)`,
+    /// `getMul(BONUS_DROP_RATE_LCOIN, 1)` and `getMul(BONUS_DROP_ADENA, 1)`;
+    /// 1 for a fake player, which Java's `killer.asPlayer()` leaves null.
+    bonus_rate: f64,
+    bonus_rate_lcoin: f64,
+    bonus_adena: f64,
 }
 
 impl DropCtx {
@@ -577,10 +583,11 @@ fn death_rate_chance(world: &World, ctx: &DropCtx, item_id: i32) -> f64 {
     if ctx.premium {
         rate *= premium_drop_mult(world, item_id, ctx.is_raid, PremiumDropRate::Chance);
     }
-    // Java also folds `Stat.BONUS_DROP_RATE` in here for a player killer. No
-    // skill, item or option on this dist declares `bonusDropRate` (nor
-    // `bonusDropAmount`/`bonusDropAdena`/`bonusSpoilRate`), so the term is a
-    // fixed 1.0 and is left out rather than plumbed to nothing.
+    // "bonus drop rate effect", inside the same `player != null` block.
+    rate *= ctx.bonus_rate;
+    if item_id == crate::data::item_data::LCOIN_ID {
+        rate *= ctx.bonus_rate_lcoin;
+    }
     rate
 }
 
@@ -607,6 +614,11 @@ fn death_rate_amount(world: &World, ctx: &DropCtx, item_id: i32) -> f64 {
     };
     if ctx.premium {
         rate *= premium_drop_mult(world, item_id, ctx.is_raid, PremiumDropRate::Amount);
+    }
+    // "bonus drop amount effect": `BONUS_DROP_AMOUNT` (which no effect on
+    // this dist writes, so 1) and, on adena, `BONUS_DROP_ADENA`.
+    if item_id == ADENA_ID {
+        rate *= ctx.bonus_adena;
     }
     rate
 }
@@ -891,6 +903,18 @@ fn drop_ctx(
                 .then(|| crate::game_loop::helpers::level_of(world, killer_oid))
                 .flatten()
         })?;
+    let bonus = |stat| {
+        if world.objects.has_component::<Player>(&killer_oid) {
+            crate::game_loop::helpers::stat_mul(world, killer_oid, stat)
+        } else {
+            1.0
+        }
+    };
+    let (bonus_rate, bonus_rate_lcoin, bonus_adena) = (
+        bonus(crate::model::stats::Stat::BonusDropRate),
+        bonus(crate::model::stats::Stat::BonusDropRateLcoin),
+        bonus(crate::model::stats::Stat::BonusDropAdena),
+    );
     let r = &world.cfg.rates;
     let is_raid = t.is_raid();
     let ctx = DropCtx {
@@ -916,6 +940,9 @@ fn drop_ctx(
         by_id_chance: r.drop_chance_by_id.clone(),
         by_id_amount: r.drop_amount_by_id.clone(),
         champion_cfg: world.cfg.champion.clone(),
+        bonus_rate,
+        bonus_rate_lcoin,
+        bonus_adena,
     };
     Some(ctx)
 }

@@ -178,6 +178,7 @@ fn skill_turning_breaks_the_targets_cast_but_not_a_raids() {
             cancel_ms: 0,
             cool_ms: 0,
             trigger_item_object_id: 0,
+            item_potion: false,
         }),
     );
     land(&mut world, 9342, victim);

@@ -281,6 +281,34 @@ pub(crate) fn calc_skill_mastery(world: &mut World, caster_oid: i32) -> bool {
 /// / Symphony (1327), which grant it `PER −30` / `−40`: you can be healed back
 /// to 70 % HP and 60 % CP and no further. Java uses it in every heal clamp, and
 /// also as the cap on HP/MP *absorbed* by vampiric attacks.
+/// Java's `if ((item != null) && (item.isPotion() || item.isElixir()))
+/// effected.getStat().getValue(stat, 0)` — the `ADDITIONAL_POTION_*` bonus a
+/// heal adds when its skill came from a potion or elixir, 0 otherwise.
+/// `potion` is that test: [`World::skill_item_potion`] for an instant, the
+/// buff's own flag for an over-time tick.
+pub(crate) fn potion_bonus(
+    world: &World,
+    object_id: i32,
+    stat: crate::model::stats::Stat,
+    potion: bool,
+) -> f64 {
+    if potion {
+        crate::game_loop::helpers::stat_value(world, object_id, stat, 0.0)
+    } else {
+        0.0
+    }
+}
+
+/// Java `CommonSkill.POTION_MASTERY` (45184).
+const POTION_MASTERY: i32 = 45184;
+
+/// "Classic Potion Mastery": `1 + (getAffectedSkillLevel(POTION_MASTERY) /
+/// 100)`. Both operands are `int`, so the quotient is 0 for any level under
+/// 100 and the multiplier is always 1 — Java's quirk, kept.
+pub(crate) fn potion_mastery_mul(world: &World, object_id: i32) -> f64 {
+    f64::from(1 + maybe_buff_level(world, object_id, POTION_MASTERY).unwrap_or(0) / 100)
+}
+
 pub(crate) fn max_recoverable(
     world: &World,
     object_id: i32,

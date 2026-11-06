@@ -25,17 +25,16 @@ fn heal_on_other_restores_hp_with_formula() {
 
     advance_ticks(&mut world, 10); // hit 500 ms + cancel 500 ms
 
-    let heal = formulas::heal::calc_heal(
-        83.0,
-        pcs(&world, 3001).m_atk,
-        false,
-        false,
-        false,
-        0,
-        formulas::heal::HealCaster::PlayerMage,
-        1.0,
-        1.0,
-    );
+    let heal = 83.0
+        + formulas::heal::calc_heal(
+            pcs(&world, 3001).m_atk,
+            false,
+            false,
+            0,
+            formulas::heal::HealCaster::PlayerMage,
+            1.0,
+            1.0,
+        );
     assert!(
         heal > 50.0,
         "sanity: heal ({heal}) overflows the missing 50 HP"

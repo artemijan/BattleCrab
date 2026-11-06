@@ -495,8 +495,11 @@ impl Player {
             t.base_crit_rate as f64,
         ) + eq.body_crit;
         let m_crit_base = t.base_m_crit_rate as f64 + eq.m_crit + eq.body_crit;
-        combat.crit_hit = finalize(mods, Stat::CriticalRate, crit_base * dex_bonus * 10.0)
-            .clamp(0.0, cap(caps.max_p_crit_rate));
+        // A playable's cap is `MaxPCritRate + getValue(ADD_MAX_PHYSICAL_CRITICAL_RATE, 0)`.
+        combat.crit_hit = finalize(mods, Stat::CriticalRate, crit_base * dex_bonus * 10.0).clamp(
+            0.0,
+            cap(caps.max_p_crit_rate) + value(Stat::AddMaxPhysicalCriticalRate),
+        );
         // `(mul(MAGIC_CRITICAL_RATE_BY_CRITICAL_RATE) − 1) × getCriticalHit()`
         // joins the base before the mul/add.
         let crit_bonus =

@@ -175,6 +175,8 @@ pub enum Stat {
     /// restrictions rather than bonuses.
     MaxRecoverableHp,
     MaxRecoverableCp,
+    /// Java `Stat.MAX_RECOVERABLE_MP` (`LimitMp`): the MP twin.
+    MaxRecoverableMp,
     MaxCubic,
     /// How many talisman, brooch-jewel and agathion slots are open. Java keeps
     /// talismans in a plain counter (`PlayerStat._talismanSlots`, bumped by
@@ -559,10 +561,46 @@ pub enum Stat {
     /// Java `BONUS_EXP_PET` (`ExpModifyPet`), read off the **pet** in
     /// `PetStat.addExpAndSp`.
     BonusExpPet,
-    /// Java `ADDITIONAL_POTION_HP[_PER]`. Java only shows them in
-    /// `ExUserViewInfoParameter`; nothing applies them to a potion.
+    /// Java `ADDITIONAL_POTION_HP[_PER]` / `_MP` / `_CP`: added to a heal
+    /// whose skill came from a potion or elixir. The `_PER` form is read only
+    /// by `HpCpHeal` and `ExUserViewInfoParameter`.
     AdditionalPotionHp,
     AdditionalPotionHpPer,
+    AdditionalPotionMp,
+    AdditionalPotionCp,
+    /// Java `ADDITIONAL_POTION_MP_PER` (`ManaHeal`'s potion multiplier) and
+    /// `ADDITIONAL_POTION_CP_PER` (`HpCpHeal`'s).
+    AdditionalPotionMpPer,
+    AdditionalPotionCpPer,
+    /// Java `ADD_MAX_PHYSICAL_CRITICAL_RATE`, raising the playable
+    /// `MaxPCritRate` cap in `PCriticalRateFinalizer`.
+    AddMaxPhysicalCriticalRate,
+    /// Java `BONUS_DROP_RATE` / `BONUS_DROP_ADENA` / `BONUS_DROP_RATE_LCOIN`
+    /// (`getMul`), the killer's drop chance, adena amount and L-Coin chance.
+    BonusDropRate,
+    BonusDropAdena,
+    BonusDropRateLcoin,
+    /// Java `FISHING_EXP_SP_BONUS` (`getMul`), a fishing reward's XP and SP.
+    FishingExpSpBonus,
+    /// Java `IMMOBILE_DAMAGE_BONUS` (attacker) and `IMMOBILE_DAMAGE_RESIST`
+    /// (target, floored at 0.22), read by `doAttack` against an immobilized
+    /// target.
+    ImmobileDamageBonus,
+    ImmobileDamageResist,
+    /// Java `REAR_DAMAGE_RATE` (`RearDamage`), `doAttack`'s from-behind
+    /// multiplier.
+    RearDamageRate,
+    /// Java `REAL_DAMAGE_RESIST`, the `RealDamage` effect's resistance.
+    RealDamageResist,
+    /// Java `ELIXIR_USAGE_LIMIT`, extra elixirs past the base five.
+    ElixirUsageLimit,
+    /// Java `FEED_MODIFY`, a pet's extra food from `Feed`.
+    FeedModify,
+    /// Java `IGNORE_REDUCE_DAMAGE` (`getAddValue`), the attacker's pierce
+    /// against `ReduceDamage`.
+    IgnoreReduceDamage,
+    /// Java `WORLD_CHAT_POINTS`: `(WorldChatPointsPerDay + add) × mul`.
+    WorldChatPoints,
     /// Java `RESURRECTION_FEE_MODIFIER`, the paid-resurrection price factor.
     ResurrectionFeeModifier,
     /// Java `MANA_SHIELD_PERCENT` (`MpShield`, Arcane Shield 1556).

@@ -40,7 +40,10 @@ pub(super) fn use_etc_item(world: &mut World, client_id: u32, object_id: i32, it
     };
     match handler {
         ItemHandler::ExtractableItems => extract_item(world, client_id, object_id, item_object_id),
-        ItemHandler::ItemSkills => use_item_skills(world, client_id, object_id, item_object_id),
+        ItemHandler::ItemSkills => {
+            use_item_skills(world, client_id, object_id, item_object_id);
+        }
+        ItemHandler::Elixir => use_elixir(world, client_id, object_id, item_object_id),
         ItemHandler::Seed => use_seed_item(world, client_id, object_id, item_object_id),
         ItemHandler::SoulShots | ItemHandler::SpiritShot | ItemHandler::BlessedSpiritShot => {
             let item_id = inventory::item_id_of(world, object_id, item_object_id);
@@ -75,7 +78,7 @@ pub(super) fn use_etc_item(world: &mut World, client_id: u32, object_id: i32, it
         // summon effect gets the item it needs.
         ItemHandler::SummonItems => {
             if summon_item_allowed(world, client_id, object_id) {
-                use_item_skills(world, client_id, object_id, item_object_id)
+                use_item_skills(world, client_id, object_id, item_object_id);
             }
         }
         ItemHandler::Book => read_book(world, client_id, object_id, item_object_id),
@@ -417,7 +420,9 @@ pub(crate) fn use_item_by_object_id(world: &mut World, player_oid: i32, item_obj
     use_item_skills(world, client_id, player_oid, item_object_id);
 }
 
-fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) {
+/// `ItemSkillsTemplate.onItemUse`; `true` when a skill was used
+/// (`successfulUse`).
+fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) -> bool {
     use crate::game_loop::skills::cast::{
         check_skill_reuse, resolve_cast_target, set_skill_reuse, start_casting,
     };
@@ -426,25 +431,30 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
     use crate::model::components::combat::Casting;
     use crate::model::skill::target::TargetType;
 
-    let (item_skills, immediate_effect, ex_immediate_effect, default_action) = {
+    let (item_skills, immediate_effect, ex_immediate_effect, default_action, item_potion) = {
         let Some(inventory) = world.objects.get_component::<Inventory>(&object_id) else {
-            return;
+            return false;
         };
         let Some(item) = inventory.by_object_id(item_object_id) else {
-            return;
+            return false;
         };
         let Some(template) = world.data.item_data.get(item.item_id) else {
-            return;
+            return false;
         };
         (
             template.item_skills.clone(),
             template.immediate_effect,
             template.ex_immediate_effect,
             template.default_action,
+            matches!(
+                template.etc_item_type,
+                crate::data::item_data::kinds::EtcItemType::Potion
+                    | crate::data::item_data::kinds::EtcItemType::Elixir
+            ),
         )
     };
     if item_skills.is_empty() {
-        return;
+        return false;
     }
     // Java's `SummonItems` handler attaches a `PetItemHolder` to the player
     // before casting, because the `SummonPet` effect never receives the item.
@@ -493,7 +503,9 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
             }
         };
         if skill.without_action || immediate_effect || ex_immediate_effect {
+            world.skill_item_potion = item_potion;
             apply_skill_effects(world, object_id, target_oid, &skill);
+            world.skill_item_potion = false;
             set_skill_reuse(world, object_id, &skill);
         } else {
             if world.objects.has_component::<Casting>(&object_id) {
@@ -509,6 +521,9 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
             }
             // `start_casting` registers the reuse itself.
             start_casting(world, client_id, object_id, &skill, target_oid);
+            if item_potion {
+                skills::cast::set_cast_item_potion(world, object_id);
+            }
             // Java `SkillCaster(caster, target, skill, item, …)`: a
             // `SKILL_REDUCE_ON_SKILL_SUCCESS` item rides the cast and is spent
             // by `finishSkill` only if it lands.
@@ -523,6 +538,48 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
 
     if used && check_consume(default_action, has_consume_skill, immediate_effect) {
         destroy_used_item(world, object_id, item_object_id);
+    }
+    used
+}
+
+/// `handlers/items/Elixir` — `ItemSkills` behind the stat-point elixir
+/// gate. Under level 76, or with `5 + (int) ELIXIR_USAGE_LIMIT` elixirs
+/// already drunk, `THE_ELIXIR_IS_UNAVAILABLE`; otherwise a successful use
+/// counts one more `ELIXIRS_AVAILABLE`, reports the new total and rebroadcasts
+/// the user info. (Java's "not for a guardian" refusal cannot arise: an
+/// etc-item use always arrives from the player's own inventory.)
+fn use_elixir(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) {
+    use crate::model::components::player::ELIXIRS_AVAILABLE;
+    use crate::network::server_packets::{SmParam, sm_ids};
+    let effect_bonus = crate::game_loop::helpers::stat_value(
+        world,
+        object_id,
+        crate::model::stats::Stat::ElixirUsageLimit,
+        0.0,
+    ) as i32;
+    let elixirs_available = world
+        .objects
+        .get_component::<crate::model::components::player::PlayerVariables>(&object_id)
+        .map_or(0, |v| v.get_int(ELIXIRS_AVAILABLE, 0));
+    let level = crate::game_loop::helpers::level_of(world, object_id).unwrap_or(0);
+    if level < 76 || elixirs_available >= 5 + effect_bonus {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::THE_ELIXIR_IS_UNAVAILABLE);
+        return;
+    }
+    if use_item_skills(world, client_id, object_id, item_object_id) {
+        if let Some(vars) = world
+            .objects
+            .get_component_mut::<crate::model::components::player::PlayerVariables>(&object_id)
+        {
+            vars.set_int(ELIXIRS_AVAILABLE, elixirs_available + 1);
+        }
+        helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::DUE_TO_THE_ELIXIR_S_EFFECT_YOUR_STATS_S1,
+            &[SmParam::Int(elixirs_available + 1)],
+        );
+        crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
     }
 }
 

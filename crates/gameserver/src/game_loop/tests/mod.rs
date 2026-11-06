@@ -229,6 +229,7 @@ mod snoop_tests;
 mod social_tests;
 mod special_camera_tests;
 mod squash_event_tests;
+mod stat_effect_tests;
 mod stealth_tests;
 mod store_review_tests;
 mod subclass_tests;
@@ -1585,6 +1586,7 @@ fn test_buff() -> model::skill::active_buff::ActiveBuff {
         abnormal_time: 0,
         passive: false,
         effect_flags: 0,
+        item_potion: false,
         abnormal_visuals: Vec::new(),
         blocked_abnormals: Vec::new(),
         effects: Vec::new(),
@@ -1606,6 +1608,7 @@ fn give_flag_buff(world: &mut World, oid: i32, skill_id: i32, flags: u32) {
         .push(model::skill::active_buff::ActiveBuff {
             skill_id,
             effect_flags: flags,
+            item_potion: false,
             ..test_buff()
         });
 }

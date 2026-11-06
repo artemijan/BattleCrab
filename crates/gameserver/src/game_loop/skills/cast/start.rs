@@ -334,6 +334,7 @@ pub(crate) fn begin_cast(
             cancel_ms,
             cool_ms,
             trigger_item_object_id: 0,
+            item_potion: false,
         }),
     );
     world.scheduler.schedule(

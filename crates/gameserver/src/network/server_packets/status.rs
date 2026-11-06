@@ -35,6 +35,19 @@ pub mod status_update_type {
 /// (used to tell nearby players who's responsible for the change) are scoped
 /// to "not visible" — self-only updates, no known-list broadcast yet (G7).
 /// Essence writes the two HP values as longs, the rest as ints.
+/// `ExRegenMax(time, tickInterval, amountPerTick)` — the HP-recover potion
+/// bar that `HealOverTime.onStart` shows its drinker.
+pub fn ex_regen_max(time: i32, tick_interval: i32, amount_per_tick: f64) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_REGEN_MAX);
+    w.write_i32(1);
+    w.write_i32(time);
+    w.write_i32(tick_interval);
+    w.write_f64(amount_per_tick);
+    w.into_bytes()
+}
+
 pub fn status_update(object_id: i32, updates: &[(u8, i32)]) -> Vec<u8> {
     status_update_visible(object_id, false, updates)
 }

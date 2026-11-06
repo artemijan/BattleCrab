@@ -448,6 +448,7 @@ pub(crate) fn apply_continuous_effects(
             || skill.self_effects.is_empty(),
         passive: false,
         effect_flags: skill.effect_flags_on(crate::game_loop::npc::is_raid_npc(world, target_oid)),
+        item_potion: world.skill_item_potion,
         blocked_abnormals: [skill.blocked_abnormals(), pulsed_abnormals].concat(),
         abnormal_visuals: skill.abnormal_visuals.clone(),
         effects: buff_effects,
@@ -593,6 +594,37 @@ pub(crate) fn apply_continuous_effects(
         // shared skill id would drop the surviving buff early) or rebroadcast.
         if !landed {
             return false;
+        }
+        // `HealOverTime.onStart`: a player's `HP_RECOVER` regeneration shows
+        // its bar — `ExRegenMax(abnormalTime, ticks, power)`, the power raised
+        // by a potion's positive `ADDITIONAL_POTION_HP / ticks`.
+        for effect in &skill.effects {
+            if let SkillEffect::HealOverTime { power, ticks } = effect
+                && *ticks > 0
+                && skill.abnormal_type == "HP_RECOVER"
+            {
+                let mut power = *power;
+                let bonus = super::potion_bonus(
+                    world,
+                    target_oid,
+                    crate::model::stats::Stat::AdditionalPotionHp,
+                    world.skill_item_potion,
+                );
+                if bonus > 0.0 {
+                    power += bonus / f64::from(*ticks);
+                }
+                if let Some(c) = crate::game_loop::helpers::client_for_player(world, target_oid) {
+                    crate::game_loop::helpers::send_to_client(
+                        world,
+                        c,
+                        crate::network::server_packets::ex_regen_max(
+                            skill.abnormal_time,
+                            *ticks,
+                            power,
+                        ),
+                    );
+                }
+            }
         }
         if !permanent {
             world.scheduler.schedule(

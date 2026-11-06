@@ -612,17 +612,8 @@ pub(crate) fn handle_attack_hit(
 
     // The auto-attack path is `doAttack` proper: vampiric absorb + reflect ride
     // along (`skill_magic = None` — there is no skill).
-    apply_attack_damage(
-        world,
-        attacker,
-        target,
-        damage as f64,
-        false,
-        crit,
-        None,
-        false,
-        0,
-    );
+    let damage = super::do_attack_multipliers(world, attacker, target, damage as f64, false);
+    apply_attack_damage(world, attacker, target, damage, false, crit, None, false, 0);
 
     // `onHitTarget`'s `ON_CREATURE_ATTACK`.
     crate::game_loop::skills::effects::fire_assist_owner_attack(world, attacker, target);

@@ -61,8 +61,8 @@ fn affected(map: &GapMap, scope: &BTreeSet<i32>) -> BTreeSet<i32> {
 }
 
 /// `<effect>` names with at least one **learnable** skill behind them —
-/// the work list, worst first. Category totals: 59 name(s), 2 learnable
-/// skill(s) affected, 236 reachable — the live figures the tuple below
+/// the work list, worst first. Category totals: 35 name(s), 0 learnable
+/// skill(s) affected, 167 reachable — the live figures the tuple below
 /// asserts.
 ///
 /// **Re-denominated on the Essence datapack (E7).** 1369 learnable ids and
@@ -72,8 +72,9 @@ fn affected(map: &GapMap, scope: &BTreeSet<i32>) -> BTreeSet<i32> {
 /// `NewHennaSlot` gained their stats and readers, `HairAccessorySet` its
 /// toggle, and `AddTeleportBookmarkSlot` parses empty (an instant on a
 /// passive, which Java never runs). What is left is recorded in
-/// `skill_data::RECORDED_OUT_OF_SCOPE`: `ElixirUsageLimit` waits on the E9
-/// stat points and `MagicLampExpRate` on the E11 magic lamp. 64 with
+/// `skill_data::RECORDED_OUT_OF_SCOPE`: `ElixirUsageLimit` waited on the E9
+/// stat points (ported with the `Elixir` handler in E13.1a) and
+/// `MagicLampExpRate` on the E11 magic lamp. 64 with
 /// `CheapShot` (the ammunition batch), whose carriers are neither learnable
 /// nor reachable; 61 once Combat Power took `TriggerSkillByCombatPower` and
 /// `CombatPower` off; 60 with the teleport window's
@@ -197,7 +198,7 @@ fn affected(map: &GapMap, scope: &BTreeSet<i32>) -> BTreeSet<i32> {
 /// of Escape: Clan Hall/Castle and their blessed twins — but `FORTRESS` still
 /// drops on purpose. There is no fortress system to teleport to, and letting
 /// it fall back to town would hide that behind a plausible-looking result.
-const EFFECTS: &[(&str, usize)] = &[("ElixirUsageLimit", 1)];
+const EFFECTS: &[(&str, usize)] = &[];
 
 /// `<effect-scope>` names with at least one **learnable** skill behind them —
 /// the work list, worst first. Category totals: 2 name(s), 0 learnable
@@ -292,8 +293,11 @@ fn datapack_skill_coverage_census() {
         // `TakeFort` (E10.6c) reachable 203 → 201; `VipUp` (E11.4, the six
         // VIP Gain Scrolls) 54 → 53 names, reachable 201 → 195;
         // `MagicLampExpRate` and `ModifyMagicLampPoints` (E11.5) 53 → 51
-        // names, learnable 2 → 1, reachable 195 → 185.
-        ("effect", &gaps.effects, EFFECTS, 51, 1, 185),
+        // names, learnable 2 → 1, reachable 195 → 185. E13.1a's stat
+        // effects (the potion bonuses, `LimitMp`, the drop/fishing/world-chat
+        // bonuses, the doAttack multipliers, `ElixirUsageLimit` and five
+        // more) took 51 → 35 names, learnable 1 → 0, reachable 185 → 167.
+        ("effect", &gaps.effects, EFFECTS, 35, 0, 167),
         ("effect-scope", &gaps.effect_scopes, EFFECT_SCOPES, 2, 0, 1),
         ("condition", &gaps.conditions, CONDITIONS, 2, 1, 1),
         ("targetType", &gaps.target_types, TARGET_TYPES, 0, 0, 0),

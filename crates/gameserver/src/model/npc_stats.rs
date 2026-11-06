@@ -79,6 +79,10 @@ pub(crate) struct NpcStatMods {
     /// `!creature.isNpc() || !NPC_SPEEDS_WITHOUT_STAT_BONUS` false: the M.Atk
     /// speed keeps its template base. Off for a summon, which is no `Npc`.
     pub speeds_without_stat_bonus: bool,
+    /// `creature.isPlayable()` — a summon. `PCriticalRateFinalizer` caps a
+    /// playable at `MaxPCritRate + ADD_MAX_PHYSICAL_CRITICAL_RATE` and leaves
+    /// everyone else uncapped.
+    pub playable: bool,
 }
 
 impl Default for NpcStatMods {
@@ -91,6 +95,7 @@ impl Default for NpcStatMods {
             raid_p_def: 1.0,
             raid_m_def: 1.0,
             speeds_without_stat_bonus: false,
+            playable: false,
         }
     }
 }
@@ -220,8 +225,14 @@ pub(crate) fn npc_finalized_stats(
             finalize_speed(&mods, Stat::MagicAttackSpeed, base.m_atk_spd as f64)
                 .clamp(1.0, caps.max_m_atk_speed),
         ) as i32,
-        crit_hit: finalize(&mods, Stat::CriticalRate, base.crit_hit)
-            .clamp(0.0, caps.max_p_crit_rate),
+        crit_hit: finalize(&mods, Stat::CriticalRate, base.crit_hit).clamp(
+            0.0,
+            if mods_in.playable {
+                caps.max_p_crit_rate + finalize(&mods, Stat::AddMaxPhysicalCriticalRate, 0.0)
+            } else {
+                f64::MAX
+            },
+        ),
         m_crit_hit: base.m_crit_hit,
         p_skill_crit_rate: finalize(&mods, Stat::CriticalRateSkill, base.p_skill_crit_rate)
             .clamp(0.0, caps.max_p_skill_crit_rate),

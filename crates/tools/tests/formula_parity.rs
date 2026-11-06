@@ -445,7 +445,7 @@ mod java {
     /// } else if ((sps || bss) && effector.isNpc()) {
     ///     staticShotBonus = 2.4 * skill.getMpConsume(); mAtkMul = 4 * shotsBonus;
     /// } else {
-    ///     if (weaponInst != null) mAtkMul = getCrystalTypePlus() == R ? 4 : getCrystalTypePlus() == S ? 2 : 1;
+    ///     if (weaponInst != null) mAtkMul = getCrystalType() == S84 ? 4 : getCrystalType() == S80 ? 2 : 1;
     ///     mAtkMul = bss ? mAtkMul * 4 : mAtkMul + 1;
     /// }
     /// if (!skill.isStatic()) {
@@ -459,14 +459,14 @@ mod java {
     /// by **2**, not 1 — the same number the shot branch reaches by a different
     /// road. That coincidence held only while `SHOTS_BONUS` was a hard 1: the
     /// shot branch scales by it and the grade branch does not, so the three arms
-    /// are transcribed separately here. `HEAL_EFFECT`/`_ADD` are the caller's,
-    /// as is the `PLAYER_HEALING_SKILL_MULTIPLIERS` class-balance table (1 for
-    /// every class). `weapon` is the caster's active weapon's grade, if any.
+    /// are transcribed separately here. This returns the shot half alone —
+    /// `staticShotBonus + sqrt(mAtkMul * mAtk)`; the power, `HEAL_EFFECT`/`_ADD`,
+    /// the `PLAYER_HEALING_SKILL_MULTIPLIERS` class-balance table (1 for every
+    /// class) and the crit are the caller's. `weapon` is the caster's active
+    /// weapon's grade, if any — compared raw, so S and the R grades start at 1.
     #[allow(clippy::too_many_arguments)]
     pub fn heal_amount(
-        power: f64,
         m_atk: f64,
-        mcrit: bool,
         sps: bool,
         bss: bool,
         mp_consume: i32,
@@ -486,9 +486,9 @@ mod java {
                 // This branch takes **no** `shotsBonus`.
                 let mut m_atk_mul = 1.0;
                 if let Some(grade) = weapon {
-                    m_atk_mul = match grade.plus() {
-                        Grade::R => 4.0,
-                        Grade::S => 2.0,
+                    m_atk_mul = match grade {
+                        Grade::S84 => 4.0,
+                        Grade::S80 => 2.0,
                         _ => 1.0,
                     };
                 }
@@ -501,8 +501,7 @@ mod java {
                     },
                 )
             };
-        let amount = power + static_shot_bonus + (m_atk_mul * m_atk).sqrt();
-        amount * if mcrit { 3.0 } else { 1.0 }
+        static_shot_bonus + (m_atk_mul * m_atk).sqrt()
     }
 
     /// `Formulas.calcAttributeBonus`, after the element election:
@@ -1882,60 +1881,52 @@ fn timing_formulas_match_java_across_the_grid() {
 /// untested formula — but the grid now also drives `SHOTS_BONUS`, which the
 /// shot branch scales by and the grade branch does **not**. That asymmetry is
 /// the only thing separating two branches that otherwise both land on 2 — until
-/// an S- or R-grade weapon moves the grade branch's start.
+/// an S80 or S84 weapon moves the grade branch's start.
 #[test]
 fn heal_amount_matches_java_across_the_grid() {
     use gameserver::data::item_data::kinds::CrystalType;
-    // No weapon, a sub-S grade, both S arms that `getCrystalTypePlus()` folds,
-    // and R.
+    // No weapon, a sub-S grade, plain S, both S arms Essence compares raw, and
+    // R.
     const HEAL_WEAPONS: &[Option<CrystalType>] = &[
         None,
         Some(CrystalType::A),
         Some(CrystalType::S),
+        Some(CrystalType::S80),
         Some(CrystalType::S84),
         Some(CrystalType::R95),
     ];
     let mut cases = 0usize;
-    for &power in &[0.0, 25.0, 340.0, 5_000.0] {
-        for &m_atk in &[1.0, 60.0, 900.0, 6_000.0] {
-            for &mp_consume in &[0, 12, 90] {
-                for &(sps, bss) in &[(false, false), (true, false), (false, true)] {
-                    for &caster in CASTERS {
-                        for &shots_bonus in &[1.0, 1.028, 1.112] {
-                            for &mcrit in &[false, true] {
-                                for &weapon in HEAL_WEAPONS {
-                                    let ours = formulas::heal::calc_heal(
-                                        power,
-                                        m_atk,
-                                        mcrit,
-                                        sps,
-                                        bss,
-                                        mp_consume,
-                                        caster,
-                                        shots_bonus,
-                                        formulas::heal::weapon_grade_mul(weapon),
-                                    );
-                                    let theirs = java::heal_amount(
-                                        power,
-                                        m_atk,
-                                        mcrit,
-                                        sps,
-                                        bss,
-                                        mp_consume,
-                                        caster,
-                                        shots_bonus,
-                                        weapon,
-                                    );
-                                    assert!(
-                                        (ours - theirs).abs() <= theirs.abs() * 1e-12,
-                                        "heal diverged: ours {ours}, Java {theirs} — power {power}, \
-                                     mAtk {m_atk}, mpConsume {mp_consume}, sps {sps}, bss {bss}, \
-                                     caster {caster:?}, shots {shots_bonus}, crit {mcrit}, \
-                                     weapon {weapon:?}"
-                                    );
-                                    cases += 1;
-                                }
-                            }
+    for &m_atk in &[1.0, 60.0, 900.0, 6_000.0] {
+        for &mp_consume in &[0, 12, 90] {
+            for &(sps, bss) in &[(false, false), (true, false), (false, true)] {
+                for &caster in CASTERS {
+                    for &shots_bonus in &[1.0, 1.028, 1.112] {
+                        for &weapon in HEAL_WEAPONS {
+                            let ours = formulas::heal::calc_heal(
+                                m_atk,
+                                sps,
+                                bss,
+                                mp_consume,
+                                caster,
+                                shots_bonus,
+                                formulas::heal::weapon_grade_mul(weapon),
+                            );
+                            let theirs = java::heal_amount(
+                                m_atk,
+                                sps,
+                                bss,
+                                mp_consume,
+                                caster,
+                                shots_bonus,
+                                weapon,
+                            );
+                            assert!(
+                                (ours - theirs).abs() <= theirs.abs() * 1e-12,
+                                "heal diverged: ours {ours}, Java {theirs} — mAtk {m_atk}, \
+                                 mpConsume {mp_consume}, sps {sps}, bss {bss}, caster \
+                                 {caster:?}, shots {shots_bonus}, weapon {weapon:?}"
+                            );
+                            cases += 1;
                         }
                     }
                 }

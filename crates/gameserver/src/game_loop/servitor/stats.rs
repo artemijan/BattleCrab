@@ -291,7 +291,10 @@ pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
             &world.data,
             &petted,
             &buffs,
-            crate::model::npc_stats::NpcStatMods::default(),
+            crate::model::npc_stats::NpcStatMods {
+                playable: true,
+                ..Default::default()
+            },
         );
 
     // A pet's worn armour adds to its defences. Java runs pets through the same

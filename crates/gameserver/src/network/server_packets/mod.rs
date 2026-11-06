@@ -337,7 +337,8 @@ pub use skill::{
     magic_skill_launched, magic_skill_use, setup_gauge, setup_gauge_range, skill_cool_time,
 };
 pub use status::{
-    ex_item_score, relation_changed, status_update, status_update_type, status_update_visible,
+    ex_item_score, ex_regen_max, relation_changed, status_update, status_update_type,
+    status_update_visible,
 };
 pub use store_review::{
     MAX_ITEM_PER_PAGE, SearchItem, StatLine, ex_private_store_search_history,

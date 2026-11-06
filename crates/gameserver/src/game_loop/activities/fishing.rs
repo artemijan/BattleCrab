@@ -296,12 +296,32 @@ fn reel_in(world: &mut World, player: i32, win: bool, consume_bait: bool) {
                 .map(|p| p.level)
                 .unwrap_or(1);
             let fd = &world.data.fishing_data;
-            match fd.bait(bait).and_then(|b| b.pick_catch(roll)) {
-                Some(c) => {
-                    let lvl_mod = (level as f64).powf(2.2) * c.multiplier as f64;
-                    let xp = (fd.xp_rate_min * lvl_mod) as i64;
-                    let sp = (fd.sp_rate_min * lvl_mod) as i64;
-                    (c.item_id, xp, sp)
+            let rates = (
+                fd.xp_rate_min,
+                fd.xp_rate_max,
+                fd.sp_rate_min,
+                fd.sp_rate_max,
+            );
+            match fd
+                .bait(bait)
+                .and_then(|b| b.pick_catch(roll))
+                .map(|c| (c.item_id, c.multiplier))
+            {
+                Some((item_id, multiplier)) => {
+                    let lvl_mod = (level as f64).powf(2.2) * multiplier as f64;
+                    // `Rnd.get(min, max)` on each rate, times
+                    // `getMul(FISHING_EXP_SP_BONUS, 1)`.
+                    let bonus = crate::game_loop::helpers::stat_mul(
+                        world,
+                        player,
+                        crate::model::stats::Stat::FishingExpSpBonus,
+                    );
+                    let (xp_min, xp_max, sp_min, sp_max) = rates;
+                    let xp_rate = xp_min + world.roll_f64() * (xp_max - xp_min);
+                    let sp_rate = sp_min + world.roll_f64() * (sp_max - sp_min);
+                    let xp = (xp_rate * lvl_mod * bonus) as i64;
+                    let sp = (sp_rate * lvl_mod * bonus) as i64;
+                    (item_id, xp, sp)
                 }
                 None => (0, 0, 0),
             }

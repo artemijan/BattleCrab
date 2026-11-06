@@ -106,14 +106,18 @@ pub(super) fn build_item_search_result(world: &World, item_name: &str) -> String
 }
 
 /// Port of `DropSearchBoard`'s `_bbs_search_drop` branch: the paged drop/spoil
-/// list for one item, each row at the server's real-time rate (the herb /
-/// premium / stat-bonus factors stay ×1, like the `NpcViewMod` preview — exact
-/// for the stock rates).
+/// list for one item, each row at the server's real-time rate for the viewer —
+/// the config rates, their premium rates and their drop-bonus stats.
 pub(super) fn do_search_drop(world: &World, client_id: u32, params: &[&str]) {
+    use crate::game_loop::combat::death::{PremiumDropRate, premium_drop_mult};
+    use crate::model::stats::Stat;
     let (Some(item_id), Some(page)) = (
         params.get(1).and_then(|s| s.parse::<i32>().ok()),
         params.get(2).and_then(|s| s.parse::<i32>().ok()),
     ) else {
+        return;
+    };
+    let Some(player) = crate::game_loop::helpers::player_of(world, client_id) else {
         return;
     };
     let list = world
@@ -124,6 +128,13 @@ pub(super) fn do_search_drop(world: &World, client_id: u32, params: &[&str]) {
         .cloned()
         .unwrap_or_default();
     let rates = &world.cfg.rates;
+    let premium = world.cfg.premium.enabled
+        && crate::game_loop::admin::premium::has_premium_status(world, player);
+    let mul = |stat| crate::game_loop::helpers::stat_mul(world, player, stat);
+    // `BONUS_DROP_AMOUNT` and `BONUS_SPOIL_RATE` are read too, but no effect on
+    // this dist writes either, so both are 1.
+    let drop_amount_adena_effect_bonus = mul(Stat::BonusDropAdena);
+    let drop_rate_effect_bonus = mul(Stat::BonusDropRate);
 
     let mut pages = list.len() / 14;
     if pages == 0 {
@@ -136,47 +147,67 @@ pub(super) fn do_search_drop(world: &World, client_id: u32, params: &[&str]) {
     if !list.is_empty() {
         let end = (list.len() - 1).min(start + 14);
         for d in list.iter().take(end + 1).skip(start) {
-            let rate_chance = drop_rate(
-                rates.spoil_drop_chance_multiplier,
-                rates.raid_drop_chance_multiplier,
-                rates.death_drop_chance_multiplier,
-                d.is_spoil,
-                d.is_raid,
-            ) * if d.is_spoil {
-                1.0
+            let mut rate_chance = 1.0;
+            let mut rate_amount = 1.0;
+            if d.is_spoil {
+                rate_chance = rates.spoil_drop_chance_multiplier;
+                rate_amount = rates.spoil_drop_amount_multiplier;
+                if premium {
+                    rate_chance *= world.cfg.premium.rate_spoil_chance;
+                    rate_amount *= world.cfg.premium.rate_spoil_amount;
+                }
             } else {
-                rates
-                    .drop_chance_by_id
-                    .get(&d.item_id)
-                    .copied()
-                    .unwrap_or(1.0)
-            };
-            let rate_amount = drop_rate(
-                rates.spoil_drop_amount_multiplier,
-                rates.raid_drop_amount_multiplier,
-                rates.death_drop_amount_multiplier,
-                d.is_spoil,
-                d.is_raid,
-            ) * if d.is_spoil {
-                1.0
-            } else {
-                rates
-                    .drop_amount_by_id
-                    .get(&d.item_id)
-                    .copied()
-                    .unwrap_or(1.0)
-            };
-            let min = fmt_amount(d.min as f64 * rate_amount);
-            let max = fmt_amount(d.max as f64 * rate_amount);
+                let herb = world
+                    .data
+                    .item_data
+                    .get(d.item_id)
+                    .is_some_and(|t| t.ex_immediate_effect);
+                if let Some(&by_id) = rates.drop_chance_by_id.get(&d.item_id) {
+                    rate_chance *= by_id;
+                    if d.item_id == crate::data::item_data::ADENA_ID && rate_chance > 100.0 {
+                        rate_chance = 100.0;
+                    }
+                } else if herb {
+                    rate_chance *= rates.herb_drop_chance_multiplier;
+                } else if d.is_raid {
+                    rate_chance *= rates.raid_drop_chance_multiplier;
+                } else {
+                    rate_chance *= rates.death_drop_chance_multiplier;
+                }
+                if let Some(&by_id) = rates.drop_amount_by_id.get(&d.item_id) {
+                    rate_amount *= by_id;
+                } else if herb {
+                    rate_amount *= rates.herb_drop_amount_multiplier;
+                } else if d.is_raid {
+                    rate_amount *= rates.raid_drop_amount_multiplier;
+                } else {
+                    rate_amount *= rates.death_drop_amount_multiplier;
+                }
+                if premium {
+                    rate_chance *=
+                        premium_drop_mult(world, d.item_id, d.is_raid, PremiumDropRate::Chance);
+                    rate_amount *=
+                        premium_drop_mult(world, d.item_id, d.is_raid, PremiumDropRate::Amount);
+                }
+                if d.item_id == crate::data::item_data::ADENA_ID {
+                    rate_amount *= drop_amount_adena_effect_bonus;
+                }
+                rate_chance *= drop_rate_effect_bonus;
+                if d.item_id == crate::data::item_data::LCOIN_ID {
+                    rate_chance *= mul(Stat::BonusDropRateLcoin);
+                }
+            }
+            let min = java_double(d.min as f64 * rate_amount);
+            let max = java_double(d.max as f64 * rate_amount);
             result.push_str(&format!(
                 "<tr><td width=30>{lvl}</td>\
                  <td width=170><a action=\"bypass _bbs_npc_trace {npc}\">&@{npc};</a></td>\
                  <td width=80 align=CENTER>{min}-{max}</td>\
-                 <td width=50 align=CENTER>{chance:.2}%</td>\
+                 <td width=50 align=CENTER>{chance}%</td>\
                  <td width=50 align=CENTER>{kind}</td></tr>",
                 lvl = d.npc_level,
                 npc = d.npc_id,
-                chance = d.chance * rate_chance,
+                chance = chance_format(d.chance * rate_chance),
                 kind = if d.is_spoil { "Spoil" } else { "Drop" },
             ));
         }
@@ -196,27 +227,31 @@ pub(super) fn do_search_drop(world: &World, client_id: u32, params: &[&str]) {
     });
 }
 
-/// The `is_spoil`/`is_raid`/normal base-rate pick shared by the chance and
-/// amount branches (mirrors `NpcViewMod`'s drop-list preview).
-pub(super) fn drop_rate(spoil: f64, raid: f64, death: f64, is_spoil: bool, is_raid: bool) -> f64 {
-    if is_spoil {
-        spoil
-    } else if is_raid {
-        raid
+/// `StringBuilder.append(double)` — Java's `Double.toString`: a whole number
+/// keeps its `.0`, and from 10⁷ up (or under 10⁻³) it switches to `1.0E7`
+/// notation.
+pub(super) fn java_double(v: f64) -> String {
+    let a = v.abs();
+    if v == 0.0 || (1e-3..1e7).contains(&a) {
+        let s = format!("{v}");
+        if s.contains('.') { s } else { format!("{s}.0") }
     } else {
-        death
+        let s = format!("{v:E}");
+        let (mantissa, exp) = s.split_once('E').unwrap_or((&s, "0"));
+        if mantissa.contains('.') {
+            format!("{mantissa}E{exp}")
+        } else {
+            format!("{mantissa}.0E{exp}")
+        }
     }
 }
 
-/// Java prints `min * rate` / `max * rate` as a raw double; at stock (integer)
-/// rates that is a whole number — show it without the trailing `.0`, else keep
-/// two decimals.
-pub(super) fn fmt_amount(v: f64) -> String {
-    if v.fract() == 0.0 {
-        format!("{}", v as i64)
-    } else {
-        format!("{v:.2}")
-    }
+/// `new DecimalFormat("0.00##")`: two to four decimals, half-even.
+pub(super) fn chance_format(v: f64) -> String {
+    let s = format!("{v:.4}");
+    let (int, frac) = s.split_once('.').unwrap_or((&s, "0000"));
+    let frac = frac.trim_end_matches('0');
+    format!("{int}.{frac:0<2}")
 }
 
 /// Port of `DropSearchBoard`'s `_bbs_npc_trace` branch: pick a random live spawn
@@ -246,4 +281,28 @@ pub(super) fn do_npc_trace(world: &mut World, client_id: u32, params: &[&str]) {
     // `Radar.addMarker` sends the pair (showRadar=2, type=2) then (0, 1).
     send_to_client(world, client_id, sp::radar_control(2, 2, x, y, z));
     send_to_client(world, client_id, sp::radar_control(0, 1, x, y, z));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{chance_format, java_double};
+
+    /// `StringBuilder.append(double)`.
+    #[test]
+    fn java_double_keeps_the_trailing_zero_and_switches_to_e_notation() {
+        assert_eq!(java_double(1.0), "1.0");
+        assert_eq!(java_double(2.5), "2.5");
+        assert_eq!(java_double(0.0), "0.0");
+        assert_eq!(java_double(12_000_000.0), "1.2E7");
+        assert_eq!(java_double(10_000_000.0), "1.0E7");
+    }
+
+    /// `DecimalFormat("0.00##")`.
+    #[test]
+    fn chance_format_shows_two_to_four_decimals() {
+        assert_eq!(chance_format(70.0), "70.00");
+        assert_eq!(chance_format(0.5), "0.50");
+        assert_eq!(chance_format(0.123), "0.123");
+        assert_eq!(chance_format(0.000_12), "0.0001");
+    }
 }

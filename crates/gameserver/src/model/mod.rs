@@ -107,6 +107,10 @@ pub struct CastState {
     /// one (spent by `finishSkill` if the cast lands, not at use). `0`
     /// otherwise, which is every other cast.
     pub trigger_item_object_id: i32,
+    /// Java `SkillCaster._item` reduced to what the heal handlers ask of it:
+    /// `item.isPotion() || item.isElixir()` — the cast came from drinking a
+    /// potion or elixir, so the `ADDITIONAL_POTION_*` bonuses apply.
+    pub item_potion: bool,
 }
 
 /// The player's current AI intention beyond standing/moving (Java

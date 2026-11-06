@@ -262,6 +262,9 @@ pub enum ItemHandler {
     /// classes collapse to one variant: the only difference between them is
     /// an Olympiad-mode guard, and there's no Olympiad here.
     ItemSkills,
+    /// `handlers/items/Elixir` — `ItemSkills` behind the stat-point elixir
+    /// count (`ELIXIRS_AVAILABLE`, capped by `ELIXIR_USAGE_LIMIT`).
+    Elixir,
     /// `handlers/itemhandlers/Seed` — sow a manor seed on a monster: flags the
     /// mob with the seed, then casts the item's `<skills>` (the Sow skill).
     Seed,
@@ -400,6 +403,9 @@ pub enum EtcItemType {
     /// `POTION` — `ItemTemplate.isPotion()`, which the auto-play shortcut
     /// pages check.
     Potion,
+    /// `ELIXIR` — `ItemTemplate.isElixir()`. The heal handlers treat it as a
+    /// potion for the `ADDITIONAL_POTION_*` bonuses.
+    Elixir,
     /// `SCROLL` — `ItemTemplate.isScroll()`, read by the private store
     /// search.
     Scroll,
@@ -441,6 +447,7 @@ impl EtcItemType {
             Some("ELEMENTAL_ORB") => EtcItemType::ElementalOrb,
             Some("CASTLE_GUARD") => EtcItemType::CastleGuard,
             Some("POTION") => EtcItemType::Potion,
+            Some("ELIXIR") => EtcItemType::Elixir,
             Some("SCROLL") => EtcItemType::Scroll,
             Some("ENCHT_WP") => EtcItemType::EnchtWp,
             Some("ENCHT_AM") => EtcItemType::EnchtAm,

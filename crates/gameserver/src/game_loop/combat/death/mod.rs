@@ -52,7 +52,6 @@ pub(crate) use resurrect::do_revive_with;
 
 pub(crate) use resurrect::{award_raid_points, do_revive, handle_revive_answer, revive_request};
 
-#[cfg(test)]
 pub(crate) use rewards::{PremiumDropRate, premium_drop_mult};
 
 #[cfg(test)]

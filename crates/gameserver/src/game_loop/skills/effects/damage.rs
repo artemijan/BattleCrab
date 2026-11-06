@@ -475,6 +475,9 @@ pub(crate) fn apply_skill_damage(
         skill_sub_level,
         cast_range,
     } = hit;
+    let damage = crate::game_loop::combat::do_attack_multipliers(
+        world, caster_oid, target_oid, damage, is_dot,
+    );
     record_overhit(world, caster_oid, target_oid, damage, over_hit);
     // `Formulas.calcCounterAttack`, which Java runs from `reduceCurrentHp`
     // *before* the damage lands ("Counterattacks happen before damage
@@ -663,14 +666,17 @@ pub(crate) fn recompute_npc_buffed_stats(world: &mut World, target_oid: i32) {
     // one would quietly strip them back to the ordinary template values.
     // Same for the raid flag: a raid boss (or a raid boss's minion) recomputing
     // after a buff must keep its raid multipliers.
-    let champion_mods = crate::model::npc_stats::NpcStatMods::of(
-        &world.cfg,
-        world
-            .objects
-            .get_component::<crate::model::npc::Npc>(&target_oid)
-            .is_some_and(|n| n.champion),
-        t.is_raid() || crate::game_loop::npc::minions::is_raid_minion(world, target_oid),
-    );
+    let champion_mods = crate::model::npc_stats::NpcStatMods {
+        playable: crate::game_loop::helpers::is_playable(world, target_oid),
+        ..crate::model::npc_stats::NpcStatMods::of(
+            &world.cfg,
+            world
+                .objects
+                .get_component::<crate::model::npc::Npc>(&target_oid)
+                .is_some_and(|n| n.champion),
+            t.is_raid() || crate::game_loop::npc::minions::is_raid_minion(world, target_oid),
+        )
+    };
     let extra = crate::game_loop::servitor::ability_change_pump(world, target_oid)
         .into_iter()
         .chain(crate::game_loop::servitor::shared_passive_pumps(

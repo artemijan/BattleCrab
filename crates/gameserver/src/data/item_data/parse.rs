@@ -308,11 +308,7 @@ fn make_template(
         Some("RelicSummonCoupon") => ItemHandler::RelicSummonCoupon,
         Some("BlackCoupon") => ItemHandler::BlackCoupon,
         Some("MercTicket") => ItemHandler::MercTicket,
-        // `Elixir extends ItemSkills` and adds one guard — "not a pet" — which
-        // the port gets for free: an etc-item use always arrives from a player's
-        // own inventory. So it collapses onto `ItemSkills`, the same way
-        // `ItemSkillsTemplate` does above.
-        Some("Elixir") => ItemHandler::ItemSkills,
+        Some("Elixir") => ItemHandler::Elixir,
         _ => ItemHandler::None,
     };
 
