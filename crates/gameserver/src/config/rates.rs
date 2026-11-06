@@ -64,6 +64,9 @@ pub struct RatesConfig {
     /// above the monster and still get an event drop. **14**, inert only
     /// because no event drop is configured.
     pub event_item_max_level_lowest_difference: i32,
+    /// `BlessingChance` — the percent a blessing scroll takes on the item
+    /// (`Rnd.get(100) < BlessingChance`). **15**.
+    pub blessing_chance: f64,
     /// `BossDropEnable` — **False**; with it off the three keys below never
     /// apply. They describe an extra drop injected into every boss in a level
     /// band at `NpcData` load.
@@ -200,6 +203,7 @@ impl Default for RatesConfig {
             herb_drop_chance_multiplier: 1.0,
             drop_max_occurrences_raidboss: 1,
             event_item_max_level_lowest_difference: 14,
+            blessing_chance: 15.0,
             boss_drop_enable: false,
             boss_drop_min_level: 40,
             boss_drop_max_level: 999,
@@ -298,6 +302,7 @@ impl RatesConfig {
                 "EventItemMaxLevelLowestDifference",
                 14,
             ),
+            blessing_chance: f64::from(p.get_float("BlessingChance", 15.0)),
             boss_drop_enable: p.get_bool("BossDropEnable", false),
             boss_drop_min_level: p.get_int("BossDropMinLevel", 40),
             boss_drop_max_level: p.get_int("BossDropMaxLevel", 999),

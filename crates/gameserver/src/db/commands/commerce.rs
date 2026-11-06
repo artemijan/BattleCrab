@@ -684,6 +684,7 @@ pub(super) async fn store_exchange_item(db: &DatabaseConnection, owner_id: i32, 
         );
     }
     set_item_transmog(db, it.object_id, it.transmog_id).await;
+    set_item_blessed(db, it.object_id, it.blessed).await;
     warn_err(
         entity::item_special_abilities::Entity::delete_many()
             .filter(entity::item_special_abilities::Column::ObjectId.eq(it.object_id))
@@ -699,6 +700,27 @@ pub(super) async fn store_exchange_item(db: &DatabaseConnection, owner_id: i32, 
                     option_id: Set(option_id),
                     position: Set(position),
                 },
+            )
+            .exec(db)
+            .await,
+        );
+    }
+}
+
+/// `Item.setBlessed`: the item's `ItemVariables.BLESSED` row rewritten
+/// (`storeMe`), at once.
+pub(super) async fn set_item_blessed(db: &DatabaseConnection, object_id: i32, blessed: bool) {
+    warn_err(
+        entity::item_variables::Entity::delete_many()
+            .filter(entity::item_variables::Column::Id.eq(object_id))
+            .filter(entity::item_variables::Column::Var.eq(crate::db::queries::BLESSED_VAR))
+            .exec(db)
+            .await,
+    );
+    if blessed {
+        warn_err(
+            entity::item_variables::Entity::insert(
+                crate::db::queries::character_store::blessed_var_model(object_id),
             )
             .exec(db)
             .await,

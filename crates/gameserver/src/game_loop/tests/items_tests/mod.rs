@@ -1,4 +1,5 @@
 mod augment;
+mod blessing;
 mod combat_power;
 mod enchant;
 mod equip;

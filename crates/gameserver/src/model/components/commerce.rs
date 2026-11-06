@@ -131,6 +131,16 @@ pub struct EnchantRequest {
     pub processing: bool,
 }
 
+/// Java `BlessingItemRequest`: a blessing scroll's window is open. Not an
+/// item request (`isItemRequest` is false), so nothing else checks it.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct BlessingRequest {
+    /// `_blessScrollId`: the item id of the scroll that opened the window.
+    pub scroll_item_id: i32,
+    /// `_isProcessing`.
+    pub processing: bool,
+}
+
 /// Java `PrimeShopRequest`, as the limit shop holds it: a purchase is under
 /// way until `until_tick` (Java drops it a second after a success, at once
 /// on a refusal).

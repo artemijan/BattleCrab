@@ -11,12 +11,12 @@ use super::super::PetRow;
 use super::super::SkillBuffRow;
 use super::super::SkillReuseRow;
 use super::super::SummonRow;
-use super::TRANSMOG_VAR;
 use super::account::{
     load_account_var, load_account_vars, load_collection_favorites, load_collections,
     load_relic_collections, load_relics,
 };
 use super::character_store::delete_char;
+use super::{BLESSED_VAR, TRANSMOG_VAR};
 use commons::util::now_millis;
 use models::entity;
 
@@ -990,7 +990,18 @@ pub(super) async fn item_rows(
             _ => {}
         }
     }
-    // `ItemVariables.TRANSMOG_ID`, the one item variable the port reads.
+    // `ItemVariables.BLESSED`.
+    let blessed: std::collections::HashSet<i32> = entity::item_variables::Entity::find()
+        .filter(entity::item_variables::Column::Id.is_in(rows.iter().map(|r| r.object_id)))
+        .filter(entity::item_variables::Column::Var.eq(BLESSED_VAR))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|v| v.val.trim().eq_ignore_ascii_case("true"))
+        .map(|v| v.id)
+        .collect();
+    // `ItemVariables.TRANSMOG_ID`.
     let transmogs: std::collections::HashMap<i32, i32> = entity::item_variables::Entity::find()
         .filter(entity::item_variables::Column::Id.is_in(rows.iter().map(|r| r.object_id)))
         .filter(entity::item_variables::Column::Var.eq(TRANSMOG_VAR))
@@ -1026,6 +1037,7 @@ pub(super) async fn item_rows(
                 ensoul_options,
                 ensoul_special_option,
                 transmog_id: transmogs.get(&r.object_id).copied().unwrap_or(0),
+                blessed: blessed.contains(&r.object_id),
             }
         })
         .collect()

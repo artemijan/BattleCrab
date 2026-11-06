@@ -364,6 +364,12 @@ pub enum ScheduledTask {
     SendItemScore {
         object_id: i32,
     },
+    /// `RequestBlessOptionEnchant`'s answer for an item already blessed, 3 s
+    /// on: a success with no scroll, and the window opened again.
+    BlessOptionReopen {
+        object_id: i32,
+        scroll_item_id: i32,
+    },
     /// A `CallSkill` whose called skill has a `hitTime`: the trigger cast that
     /// lands once it has played out (`ThreadPool.schedule(() ->
     /// SkillCaster.triggerCast(...), hitTime)`).

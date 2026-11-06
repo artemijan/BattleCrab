@@ -480,13 +480,13 @@ pub struct StatPumpPending;
 
 /// Which `CombatPowerHolder` counter an equipped item was added to. Java
 /// picks it on each add and each remove from the item as it stands then, so
-/// an item ensouled while worn leaves from a different counter than it came
-/// into; the ledger keeps that drift. Blessing is not ported, so no item
-/// lands in `_blessCP`.
+/// an item ensouled or blessed while worn leaves from a different counter
+/// than it came into; the ledger keeps that drift.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CombatPowerBucket {
     Item,
     Ensoul,
+    Bless,
 }
 
 /// Java `Player._combatPowerHolder`: the Combat Power counters `ExItemScore`
@@ -497,6 +497,8 @@ pub struct CombatPower {
     pub item: i32,
     /// `_ensoulCP`.
     pub ensoul: i32,
+    /// `_blessCP`.
+    pub bless: i32,
     /// `_skillCP` — the `CombatPower` effects started on the player.
     pub skill: i32,
     /// `_relicEffectCP` and `_relicCollectionCP`, set whole by
@@ -516,6 +518,7 @@ impl CombatPower {
     /// `getTotalCombatPower`.
     pub fn total(&self) -> i32 {
         self.item
+            + self.bless
             + self.ensoul
             + self.relic_effect
             + self.relic_collection

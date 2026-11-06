@@ -135,6 +135,11 @@ pub mod sm_ids {
     pub const YOU_CANNOT_DESTROY_OR_CRYSTALLIZE_ITEMS_WHILE_ENCHANTING_ATTRIBUTES: i16 = 4148;
     /// `This item cannot be traded or sold.` (Java's trade/store/mail refusal.)
     pub const THIS_ITEM_CANNOT_BE_TRADED_OR_SOLD: i16 = 99;
+    /// `Another enchantment is in progress. Please complete the previous
+    /// task, then try again` — the blessing scroll's `hasItemRequest()`
+    /// refusal.
+    pub const ANOTHER_ENCHANTMENT_IS_IN_PROGRESS_PLEASE_COMPLETE_THE_PREVIOUS_TASK_THEN_TRY_AGAIN:
+        i16 = 2188;
     /// `This item cannot be destroyed.` (Java `RequestDestroyItem`.)
     pub const THIS_ITEM_CANNOT_BE_DESTROYED: i16 = 98;
     // Gatekeeper teleports (G15.5 tail).

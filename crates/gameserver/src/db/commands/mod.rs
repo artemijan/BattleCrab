@@ -808,6 +808,9 @@ pub(crate) async fn run(
             DbCommand::StoreExchangeItem { owner_id, item } => {
                 commerce::store_exchange_item(&db, owner_id, item).await
             }
+            DbCommand::SetItemBlessed { object_id, blessed } => {
+                commerce::set_item_blessed(&db, object_id, blessed).await
+            }
             DbCommand::SetItemTransmog {
                 object_id,
                 transmog_id,

@@ -181,7 +181,9 @@ pub use elemental_spirit::{
 };
 pub use enchant::{
     changed_enchant_target_item_probability_list, choose_inventory_item, enchant_result,
-    ex_changed_enchant_target_item_prob_list, ex_enchant_challenge_point_info,
+    ex_bless_option_cancel, ex_bless_option_enchant, ex_bless_option_prob_list,
+    ex_bless_option_put_item, ex_changed_enchant_target_item_prob_list,
+    ex_enchant_challenge_point_info, ex_open_bless_option_scroll,
     ex_put_enchant_scroll_item_result, ex_put_enchant_support_item_result,
     ex_put_enchant_target_item_result, ex_remove_enchant_support_item_result,
     ex_reset_enchant_challenge_point, ex_set_enchant_challenge_point,

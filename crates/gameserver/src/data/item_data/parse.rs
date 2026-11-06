@@ -321,6 +321,7 @@ fn make_template(
         Some("NicknameColor") => ItemHandler::NicknameColor,
         Some("ChallengePointsCoupon") => ItemHandler::ChallengePointsCoupon,
         Some("EnchantScrolls") => ItemHandler::EnchantScrolls,
+        Some("BlessingScrolls") => ItemHandler::BlessingScrolls,
         Some("Recipes") => ItemHandler::Recipes,
         Some("BeastSoulShot") => ItemHandler::BeastSoulShot,
         Some("BeastSpiritShot") => ItemHandler::BeastSpiritShot,

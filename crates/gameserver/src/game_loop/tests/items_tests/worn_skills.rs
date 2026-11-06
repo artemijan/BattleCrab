@@ -38,7 +38,7 @@ const SWORD: i32 = 91005;
 const AGATHION_A: i32 = 91006;
 const AGATHION_B: i32 = 91007;
 
-fn row(skill_id: i32, kind: ItemSkillType, value: i32) -> ItemSkill {
+pub(super) fn row(skill_id: i32, kind: ItemSkillType, value: i32) -> ItemSkill {
     ItemSkill {
         skill_id,
         level: 1,
@@ -48,7 +48,7 @@ fn row(skill_id: i32, kind: ItemSkillType, value: i32) -> ItemSkill {
     }
 }
 
-fn gear(item_id: i32, kind: ItemKind, body_part: i64) -> ItemTemplate {
+pub(super) fn gear(item_id: i32, kind: ItemKind, body_part: i64) -> ItemTemplate {
     ItemTemplate {
         item_id,
         name: format!("gear{item_id}"),
@@ -63,7 +63,7 @@ fn gear(item_id: i32, kind: ItemKind, body_part: i64) -> ItemTemplate {
     }
 }
 
-fn skill(id: i32, operate_type: OperateType) -> Skill {
+pub(super) fn skill(id: i32, operate_type: OperateType) -> Skill {
     Skill {
         id,
         level: 1,

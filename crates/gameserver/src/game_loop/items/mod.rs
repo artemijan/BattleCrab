@@ -4,6 +4,7 @@
 pub(crate) mod agathion;
 pub(crate) mod armor_sets;
 pub(crate) mod augment;
+pub(crate) mod blessing;
 mod conditions;
 pub(crate) mod cursed_weapon;
 pub mod enchant;

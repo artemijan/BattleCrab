@@ -322,6 +322,9 @@ pub enum ItemHandler {
     /// `handlers/itemhandlers/EnchantScrolls` — opens the enchant window for an
     /// enchant scroll (adds an `EnchantRequest` + `ChooseInventoryItem`).
     EnchantScrolls,
+    /// `handlers/items/BlessingScrolls` — opens the blessing window for a
+    /// blessing scroll.
+    BlessingScrolls,
     /// `handlers/itemhandlers/Recipes` — registers the recipe the item teaches
     /// into the player's dwarven/common recipe book (G15.7).
     Recipes,

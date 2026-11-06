@@ -277,14 +277,21 @@ pub(crate) fn handle_add_item(world: &mut World, client_id: u32, body: &[u8]) {
     };
     // Validate the instance: in inventory, not equipped/quest, count in range,
     // and not the full amount already offered.
-    let Some((item_id, held, enchant, transmog_id)) = world
+    let Some((item_id, held, enchant, transmog_id, blessed)) = world
         .objects
         .get_component::<Inventory>(&me)
         .and_then(|inv| {
             (inv.paperdoll_slot_of(pkt.object_id).is_none())
                 .then(|| {
-                    inv.by_object_id(pkt.object_id)
-                        .map(|it| (it.item_id, it.count, it.enchant_level, it.transmog_id))
+                    inv.by_object_id(pkt.object_id).map(|it| {
+                        (
+                            it.item_id,
+                            it.count,
+                            it.enchant_level,
+                            it.transmog_id,
+                            it.blessed,
+                        )
+                    })
                 })
                 .flatten()
         })
@@ -349,7 +356,11 @@ pub(crate) fn handle_add_item(world: &mut World, client_id: u32, body: &[u8]) {
         });
     }
     if let Some(t) = world.data.item_data.get(item_id) {
-        let inst = ItemInstance::detached(pkt.object_id, item_id, pkt.count, enchant);
+        // `TradeItem` copies the item's blessed state into the window.
+        let inst = ItemInstance {
+            blessed,
+            ..ItemInstance::detached(pkt.object_id, item_id, pkt.count, enchant)
+        };
         for send_type in [1, 2] {
             send(world, me, sp::trade_add(send_type, true, &inst, t));
         }

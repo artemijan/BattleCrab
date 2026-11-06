@@ -49,11 +49,16 @@
 //!   sweep, not inside the add or remove itself.
 //! - A class change removes every item skill and gives back only the worn
 //!   items' and dolls' passives; a worn item's actives return when it is
-//!   worn again.
+//!   worn again, its `ON_BLESSING` rows too.
+//! - `ON_BLESSING` rows count only on a blessed item. Equipping one adds the
+//!   rows its enchant reaches (unknown at that level, passive conditions
+//!   holding) with no reuse stamp, then the every-worn pass adds every
+//!   worn blessed item's rows whatever the enchant, the equipped item's
+//!   own included, so the enchant gate never shows. Taking the item off never
+//!   removes them: they stay until a class change or a relog, unless another
+//!   worn blessed item's passive row fails its conditions on an unequip.
 //!
 //! Unported halves, with the reason:
-//! - `ON_BLESSING` rows need the item's blessed state, which lands with the
-//!   blessing scrolls.
 //! - `ON_MAGIC_SKILL` has no rows on this datapack.
 //! - `Skill.isRemovedOnUnequipWeapon` is set on no skill on this datapack.
 
@@ -229,6 +234,27 @@ fn grant_enchant_row(
     is_active(&skill) && stamp_equip_reuse(world, oid, &skill)
 }
 
+/// One `ON_BLESSING` row of the equipped item's own pass: the
+/// [`grant_enchant_row`] gates with no reuse stamp.
+fn grant_blessing_row(
+    world: &World,
+    oid: i32,
+    added: &mut BTreeMap<i32, i32>,
+    (skill_id, level, value): (i32, i32, i32),
+    enchant: i32,
+) {
+    if skill_level(world, oid, skill_id) >= level || enchant < value {
+        return;
+    }
+    let Some(skill) = world.data.skill_data.get(skill_id, level) else {
+        return;
+    };
+    if is_passive(skill) && !passive_conditions_hold(world, oid, skill) {
+        return;
+    }
+    keep_higher(added, skill_id, level);
+}
+
 /// `Creature.addSkill(skill)` with no store.
 fn add_skill(world: &mut World, oid: i32, skill_id: i32, level: i32) {
     crate::game_loop::skills::add_unstored_skill(world, oid, skill_id, level);
@@ -341,19 +367,19 @@ fn give_skills_to_owner(world: &mut World, oid: i32, item_id: i32, enchant: i32)
 /// `ItemSkillsListener.notifyEquiped(slot, item, inventory)`, preceded by the
 /// `giveSkillsToOwner` the item's move into the paperdoll runs.
 pub(crate) fn on_equip(world: &mut World, oid: i32, item_oid: i32) {
-    let Some((item_id, enchant, slot)) =
-        world
-            .objects
-            .get_component::<Inventory>(&oid)
-            .and_then(|inv| {
-                inv.by_object_id(item_oid).map(|it| {
-                    (
-                        it.item_id,
-                        it.enchant_level,
-                        inv.paperdoll_slot_of(item_oid),
-                    )
-                })
+    let Some((item_id, enchant, blessed, slot)) = world
+        .objects
+        .get_component::<Inventory>(&oid)
+        .and_then(|inv| {
+            inv.by_object_id(item_oid).map(|it| {
+                (
+                    it.item_id,
+                    it.enchant_level,
+                    it.blessed,
+                    inv.paperdoll_slot_of(item_oid),
+                )
             })
+        })
     else {
         return;
     };
@@ -368,6 +394,11 @@ pub(crate) fn on_equip(world: &mut World, oid: i32, item_oid: i32) {
     if has_skills(world, item_id) {
         for row in rows(world, item_id, ItemSkillType::OnEnchant) {
             update_timestamp |= grant_enchant_row(world, oid, &mut added, row, enchant);
+        }
+        if blessed {
+            for row in rows(world, item_id, ItemSkillType::OnBlessing) {
+                grant_blessing_row(world, oid, &mut added, row, enchant);
+            }
         }
         for (skill_id, level) in normal_rows(world, item_id) {
             if skill_level(world, oid, skill_id) >= level {
@@ -388,19 +419,22 @@ pub(crate) fn on_equip(world: &mut World, oid: i32, item_oid: i32) {
         }
     }
     // "Must check all equipped items for enchant conditions."
-    let worn: Vec<(i32, i32)> = world
-        .objects
-        .get_component::<Inventory>(&oid)
-        .map(|inv| {
-            inv.equipped_items()
-                .iter()
-                .map(|it| (it.item_id, it.enchant_level))
-                .collect()
-        })
-        .unwrap_or_default();
-    for (worn_id, worn_enchant) in worn {
+    for (worn_id, worn_enchant, worn_blessed) in worn_items(world, oid) {
         for row in rows(world, worn_id, ItemSkillType::OnEnchant) {
             update_timestamp |= grant_enchant_row(world, oid, &mut added, row, worn_enchant);
+        }
+        // The blessing rows: known level and passive conditions only.
+        for (skill_id, level, _) in rows(world, worn_id, ItemSkillType::OnBlessing) {
+            if skill_level(world, oid, skill_id) >= level || !worn_blessed {
+                continue;
+            }
+            let Some(skill) = world.data.skill_data.get(skill_id, level) else {
+                continue;
+            };
+            if is_passive(skill) && !passive_conditions_hold(world, oid, skill) {
+                continue;
+            }
+            keep_higher(&mut added, skill_id, level);
         }
     }
     if fires_equip_rows(slot) {
@@ -415,6 +449,20 @@ pub(crate) fn on_equip(world: &mut World, oid: i32, item_oid: i32) {
     if update_timestamp {
         send_cool_time(world, oid);
     }
+}
+
+/// `(item id, enchant, blessed)` of every worn item.
+fn worn_items(world: &World, oid: i32) -> Vec<(i32, i32, bool)> {
+    world
+        .objects
+        .get_component::<Inventory>(&oid)
+        .map(|inv| {
+            inv.equipped_items()
+                .iter()
+                .map(|it| (it.item_id, it.enchant_level, it.blessed))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// `ItemSkillsListener.notifyUnequiped(slot, item, inventory)`. Takes the
@@ -498,17 +546,7 @@ pub(crate) fn on_unequip(world: &mut World, oid: i32, item: &ItemInstance) {
         }
     }
     // "Must check all equipped items for enchant conditions."
-    let worn: Vec<(i32, i32)> = world
-        .objects
-        .get_component::<Inventory>(&oid)
-        .map(|inv| {
-            inv.equipped_items()
-                .iter()
-                .map(|it| (it.item_id, it.enchant_level))
-                .collect()
-        })
-        .unwrap_or_default();
-    for (worn_id, worn_enchant) in worn {
+    for (worn_id, worn_enchant, worn_blessed) in worn_items(world, oid) {
         for (skill_id, level, value) in rows(world, worn_id, ItemSkillType::OnEnchant) {
             if worn_enchant < value {
                 continue;
@@ -517,6 +555,18 @@ pub(crate) fn on_unequip(world: &mut World, oid: i32, item: &ItemInstance) {
                 continue;
             };
             if is_passive(&skill) && !passive_conditions_hold(world, oid, &skill) {
+                removed.entry(skill_id).or_insert(true);
+                update = true;
+            }
+        }
+        if !worn_blessed {
+            continue;
+        }
+        for (skill_id, level, _) in rows(world, worn_id, ItemSkillType::OnBlessing) {
+            let Some(skill) = world.data.skill_data.get(skill_id, level) else {
+                continue;
+            };
+            if is_passive(skill) && !passive_conditions_hold(world, oid, skill) {
                 removed.entry(skill_id).or_insert(true);
                 update = true;
             }
@@ -584,6 +634,17 @@ pub(crate) fn on_enchant_success(world: &mut World, oid: i32, item_oid: i32) {
             refresh_skill_list(world, oid);
         }
     }
+}
+
+/// `RequestBlessOptionEnchant`'s success on a worn item: every
+/// `ON_BLESSING` row added with no check, then the skill list. The port
+/// also re-derives the passive stats Java's `addSkill` applies.
+pub(crate) fn on_blessing(world: &mut World, oid: i32, item_id: i32) {
+    for (skill_id, level, _) in rows(world, item_id, ItemSkillType::OnBlessing) {
+        add_skill(world, oid, skill_id, level);
+    }
+    refresh_skill_list(world, oid);
+    crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, oid);
 }
 
 /// `PlayerInventory.applyItemSkills`' item-skill half at enter-world: Java's
@@ -773,6 +834,19 @@ pub(crate) fn on_class_change(world: &mut World, oid: i32) {
         for skill_id in ids {
             remove_skill(world, oid, skill_id, false, true);
         }
+    }
+    // A blessing row outlives its item's unequip, so every one goes, worn
+    // or not.
+    let blessing_ids: std::collections::BTreeSet<i32> = world
+        .data
+        .item_data
+        .all()
+        .flat_map(|t| &t.typed_skills)
+        .filter(|s| s.kind == ItemSkillType::OnBlessing)
+        .map(|s| s.skill_id)
+        .collect();
+    for skill_id in blessing_ids {
+        remove_skill(world, oid, skill_id, false, true);
     }
     apply_item_skills(world, oid);
     refresh_skill_list(world, oid);

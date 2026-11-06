@@ -85,6 +85,29 @@ use crate::game_loop::moderation::punishment;
 const FIREWORK_SKILL: i32 = 5965;
 const FIREWORK_REUSE_MS: i32 = 1500;
 
+/// `broadcastSkillPacket(new MagicSkillUse(player, player, FIREWORK, ...))`:
+/// the firework an announced enchant (or blessing) plays.
+pub(super) fn broadcast_firework(world: &mut World, player: i32) {
+    if let (Some(p), Some(pos)) = (
+        world.objects.get_component::<crate::model::Player>(&player),
+        world
+            .objects
+            .get_component::<crate::model::components::space::Position>(&player),
+    ) {
+        let pkt = sp::magic_skill_use(
+            p,
+            pos,
+            (player, pos.x, pos.y, pos.z),
+            FIREWORK_SKILL,
+            1,
+            0,
+            -1,
+            FIREWORK_REUSE_MS,
+        );
+        crate::game_loop::net::broadcast::broadcast_including_self(world, player, &pkt);
+    }
+}
+
 /// Facts about an inventory item the enchant flow needs (item id + current
 /// enchant), or `None` if the object id isn't in the player's inventory.
 fn item_facts(world: &World, player: i32, object_id: i32) -> Option<(i32, i32)> {
@@ -868,24 +891,7 @@ fn apply_success(
             item_id,
             new_level,
         ));
-        if let (Some(p), Some(pos)) = (
-            world.objects.get_component::<crate::model::Player>(&player),
-            world
-                .objects
-                .get_component::<crate::model::components::space::Position>(&player),
-        ) {
-            let pkt = sp::magic_skill_use(
-                p,
-                pos,
-                (player, pos.x, pos.y, pos.z),
-                FIREWORK_SKILL,
-                1,
-                0,
-                -1,
-                FIREWORK_REUSE_MS,
-            );
-            crate::game_loop::net::broadcast::broadcast_including_self(world, player, &pkt);
-        }
+        broadcast_firework(world, player);
     }
 
     // A worn item's enchant glow and stat bonus refresh, after a worn

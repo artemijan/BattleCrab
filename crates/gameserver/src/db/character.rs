@@ -31,6 +31,8 @@ pub struct ItemRow {
     pub ensoul_special_option: i32,
     /// `item_variables` "transmogId", `0` when unset.
     pub transmog_id: i32,
+    /// `item_variables` "blessed".
+    pub blessed: bool,
 }
 
 /// One `character_friends` row joined with the friend's character row

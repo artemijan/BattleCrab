@@ -557,6 +557,8 @@ async fn shortcuts_and_macros_persist() {
     // The item's transmog look rides `item_variables`; the collection is
     // written by owner, the character's and the account's.
     save.items[0].transmog_id = 2;
+    // The blessed state rides `item_variables` too.
+    save.items[0].blessed = true;
     for (owner, item_ids) in [
         (loaded.object_id.to_string(), vec![4, 2]),
         ("acc".into(), vec![6]),
@@ -636,6 +638,7 @@ async fn shortcuts_and_macros_persist() {
             );
             assert_eq!(c.raidboss_points, 137, "raid points persisted");
             assert_eq!(c.items[0].transmog_id, 2, "the transmog look persisted");
+            assert!(c.items[0].blessed, "the blessed state persisted");
             assert_eq!(
                 c.transmogs,
                 vec![(false, 2), (false, 4), (true, 6)],
@@ -1822,6 +1825,7 @@ async fn mail_attachments_stay_out_of_the_senders_items() {
         ensoul_options: [0; 2],
         ensoul_special_option: 0,
         transmog_id: 0,
+        blessed: false,
     };
     cmd_tx
         .send(DbCommand::StoreMailItems {
@@ -1897,6 +1901,7 @@ async fn world_exchange_rows_survive_a_restart() {
         ensoul_options: [0; 2],
         ensoul_special_option: 0,
         transmog_id: 0,
+        blessed: false,
     };
     let row = |status: i32| db::WorldExchangeRow {
         world_exchange_id: 3,

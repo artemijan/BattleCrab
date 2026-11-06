@@ -47,8 +47,11 @@ pub(crate) fn warn_err<T>(res: Result<T, DbErr>) {
     }
 }
 /// `ItemVariables.TRANSMOG_ID`: the `item_variables` row the Transmog NPC
-/// writes, the one item variable the port keeps.
+/// writes.
 pub(crate) const TRANSMOG_VAR: &str = "transmogId";
+/// `ItemVariables.BLESSED`: the `item_variables` row a blessing scroll
+/// writes, `"true"` (`StatSet.getBoolean` reads it with `parseBoolean`).
+pub(crate) const BLESSED_VAR: &str = "blessed";
 
 /// The `items` locations a character's load reads and its save rewrites:
 /// the inventory, the warehouse, freight and the pet's bag. Java restores

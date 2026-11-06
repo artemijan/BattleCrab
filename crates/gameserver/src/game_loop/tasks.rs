@@ -104,6 +104,10 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::SendItemScore { object_id } => {
                 crate::game_loop::character::combat_power::send_now(world, object_id);
             }
+            ScheduledTask::BlessOptionReopen {
+                object_id,
+                scroll_item_id,
+            } => crate::game_loop::items::blessing::reopen(world, object_id, scroll_item_id),
             ScheduledTask::CallSkillCast {
                 caster,
                 target,

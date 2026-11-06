@@ -27,8 +27,9 @@
 //!   memory only, so the period restarts on every boot until the owner takes
 //!   the item back.
 //!
-//! The port's items carry no elemental attributes, appearance or blessing,
-//! so the lists write those as zeros and the name sort reads the plain name.
+//! The port's items carry no elemental attributes or appearance, so the lists
+//! write those as zeros. The name sort reads the English name, with
+//! `"Blessed "` before a blessed item's.
 
 use crate::data::item_data::{ADENA_ID, LCOIN_ID};
 use crate::db::{DbCommand, ItemRow, WorldExchangeRow};
@@ -314,7 +315,13 @@ pub(crate) fn handle_item_list(world: &mut World, client_id: u32, body: &[u8]) {
             .data
             .item_data
             .get(l.item.item_id)
-            .map_or_else(String::new, |t| t.name.clone())
+            .map_or_else(String::new, |t| {
+                if l.item.blessed {
+                    format!("Blessed {}", t.name)
+                } else {
+                    t.name.clone()
+                }
+            })
     };
     let sorted = we::sort_list(listings, sort, name);
     // A negative page past an empty list, or an unknown category with items
@@ -541,6 +548,7 @@ pub(crate) fn handle_buy_item(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     };
     let copy = ItemInstance {
+        blessed: l.item.blessed,
         augment_mineral: l.item.augment_mineral,
         augment_option1: l.item.augment_option1,
         augment_option2: l.item.augment_option2,

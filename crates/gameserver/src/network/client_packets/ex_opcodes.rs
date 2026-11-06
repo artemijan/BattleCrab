@@ -528,6 +528,14 @@ pub const EX_ITEM_RESTORE: u16 = 0x1FB;
 pub const EX_INZONE_RANKING_MY_INFO: u16 = 0x284;
 /// `RequestDungeonRankingList` (`d rankingId, c scope, c season`).
 pub const EX_INZONE_RANKING_LIST: u16 = 0x285;
+/// `RequestBlessOptionPutItem` (`d objectId`).
+pub const EX_BLESS_OPTION_PUT_ITEM: u16 = 0x1C4;
+/// `RequestBlessOptionEnchant` (`d scrollItemId, d itemObjectId`).
+pub const EX_BLESS_OPTION_ENCHANT: u16 = 0x1C5;
+/// `RequestBlessOptionCancel`.
+pub const EX_BLESS_OPTION_CANCEL: u16 = 0x1C6;
+/// `RequestBlessOptionProbList` (`d scrollId, d itemId`).
+pub const EX_BLESS_OPTION_PROB_LIST: u16 = 0x2CE;
 /// `ExPaybackList`.
 pub const EX_PAYBACK_LIST: u16 = 0x177;
 /// `ExPaybackGiveReward`.

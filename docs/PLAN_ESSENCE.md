@@ -1196,8 +1196,7 @@ Follows [protocol.md §5](essence/protocol.md#5-implementation-order-gates-and-r
     effect census is at 61 names, 2 learnable and 267 reachable.
   - Admin `//set<slot>` requests the delayed pump, since Java re-equips
     around the change.
-  - Left: the bless counter (`RequestBlessOptionEnchant` is not ported, so
-    no item is blessed), relic and Aden Lab counters (E10), and
+  - Left: relic and Aden Lab counters (E10), and
     `mode="PER"` (no dist carrier; it builds to nothing).
 
 ### E8 — Restorations (1 week)
@@ -4189,10 +4188,31 @@ re-runs the census line it closes):
          relic, VIP and Aden lab grants in `OptionSkills`. Each has its own
          restore in Java (or none, for augments), so they go with the
          subclass batch.
-     - 2a-5. Next: `BlessingScrolls`: the item's blessed state (item variable
-       `blessed`, the item-list `BLESSED` mask, blessed combat power), the
-       `ON_BLESSING` listener branches, the four `RequestBlessOption*`
-       packets with their answers, and `BlessingChance`.
+     - 2a-5. Done (E13.2a-5, 2026-11-06): `BlessingScrolls` (four dist
+       scrolls). With it, every live item handler in 2a is ported.
+       - The item's blessed state is persisted as the `blessed` item
+         variable, like the transmog look. It sets the item-list `BLESSED`
+         mask and its trailing byte, the world exchange's blessed short and
+         "Blessed " name sort, and the bless combat power counter.
+       - The handler, the four `RequestBlessOption*` packets, their five
+         answers and `BlessingChance` are ported. `BlessingRequest` is not
+         an item request, so only an open enchant window refuses a scroll.
+       - `ON_BLESSING` branches:
+         - Equipping applies the item's own rows. The every-worn pass then
+           adds every worn blessed item's rows whatever its enchant.
+         - Unequipping removes another worn blessed item's passive when its
+           conditions fail.
+         - A bless on a worn item adds every row.
+         - Taking the item off never removes its rows; a class change
+           does.
+       - Java quirks kept:
+         - Nothing checks that the item is blessable.
+         - A second scroll keeps the first request.
+         - An already blessed item gets a delayed reopen.
+         - A failure is answered with the success code.
+       - Still dropped: the private store and store-review lists build
+         their rows from `StoreItem`, which carries no blessed state (nor
+         augments). The trade window now copies it.
      - Data drift: the repo's `dist/` predates the Java folder in 19 item
        files, 2 skill files and the enchant item data/groups; for example,
        Heavenly Cloak 99504 has no skills in the repo copy. The census test

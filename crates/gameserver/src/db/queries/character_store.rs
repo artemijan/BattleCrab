@@ -446,6 +446,17 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
             .exec(&tx)
             .await?;
     }
+    // `ItemVariables.BLESSED`, the same way.
+    entity::item_variables::Entity::delete_many()
+        .filter(entity::item_variables::Column::Id.is_in(s.items.iter().map(|it| it.object_id)))
+        .filter(entity::item_variables::Column::Var.eq(super::BLESSED_VAR))
+        .exec(&tx)
+        .await?;
+    for it in s.items.iter().filter(|it| it.blessed) {
+        entity::item_variables::Entity::insert(blessed_var_model(it.object_id))
+            .exec(&tx)
+            .await?;
+    }
 
     // Soul crystal options, the same way (Java `Item.updateSpecialAbilities`).
     entity::item_special_abilities::Entity::delete_many()
@@ -1110,6 +1121,15 @@ pub(crate) async fn delete_char(db: &DatabaseConnection, char_id: i32) {
             .await
     {
         warn!("DB thread: delete_char couples failed: {e}");
+    }
+}
+
+/// The `item_variables` row of a blessed item.
+pub(crate) fn blessed_var_model(object_id: i32) -> entity::item_variables::ActiveModel {
+    entity::item_variables::ActiveModel {
+        id: Set(object_id),
+        var: Set(super::BLESSED_VAR.to_string()),
+        val: Set("true".to_string()),
     }
 }
 

@@ -1109,6 +1109,18 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::REQUEST_EX_ADD_ENCHANT_SCROLL_ITEM => {
             enchant::handle_add_scroll(world, client_id, ex_body)
         }
+        exop::EX_BLESS_OPTION_PUT_ITEM => {
+            crate::game_loop::items::blessing::handle_put_item(world, client_id, ex_body)
+        }
+        exop::EX_BLESS_OPTION_ENCHANT => {
+            crate::game_loop::items::blessing::handle_enchant(world, client_id, ex_body)
+        }
+        exop::EX_BLESS_OPTION_CANCEL => {
+            crate::game_loop::items::blessing::handle_cancel(world, client_id)
+        }
+        exop::EX_BLESS_OPTION_PROB_LIST => {
+            crate::game_loop::items::blessing::handle_prob_list(world, client_id, ex_body)
+        }
         exop::REQUEST_PLEDGE_BONUS_OPEN => {
             crate::game_loop::clans::reward::handle_bonus_open(world, client_id)
         }

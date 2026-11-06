@@ -243,6 +243,9 @@ pub struct ItemInstance {
     /// `Item.getTransmogId` reads it only with `TransmogEnabled`, which the
     /// readers here take as a parameter.
     pub transmog_id: i32,
+    /// `ItemVariables.BLESSED` (`item_variables` "blessed"): a blessing
+    /// scroll took on the item. Never cleared once set.
+    pub blessed: bool,
 }
 
 impl ItemInstance {
@@ -263,6 +266,7 @@ impl ItemInstance {
             ensoul_options: [0; 2],
             ensoul_special_option: 0,
             transmog_id: 0,
+            blessed: false,
         }
     }
 
@@ -296,6 +300,7 @@ impl ItemInstance {
             ensoul_options: r.ensoul_options,
             ensoul_special_option: r.ensoul_special_option,
             transmog_id: r.transmog_id,
+            blessed: r.blessed,
         }
     }
 
@@ -319,6 +324,7 @@ impl ItemInstance {
             ensoul_options: self.ensoul_options,
             ensoul_special_option: self.ensoul_special_option,
             transmog_id: self.transmog_id,
+            blessed: self.blessed,
         }
     }
 
@@ -1283,6 +1289,13 @@ impl Inventory {
                 i.item_id
             }
         })
+    }
+
+    /// `Item.setBlessed` on the instance `object_id`.
+    pub fn set_blessed(&mut self, object_id: i32, blessed: bool) {
+        if let Some(item) = self.items.iter_mut().find(|i| i.object_id == object_id) {
+            item.blessed = blessed;
+        }
     }
 
     /// `Item.setTransmogId` / `removeTransmog` (`0`) on the instance

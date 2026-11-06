@@ -58,6 +58,11 @@ pub(super) fn use_etc_item(world: &mut World, client_id: u32, object_id: i32, it
         ItemHandler::EnchantScrolls => {
             crate::game_loop::items::enchant::open(world, client_id, object_id, item_object_id)
         }
+        ItemHandler::BlessingScrolls => {
+            if let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) {
+                super::blessing::open(world, client_id, object_id, item_id);
+            }
+        }
         ItemHandler::Recipes => crate::game_loop::commerce::crafting::learn_recipe(
             world,
             client_id,

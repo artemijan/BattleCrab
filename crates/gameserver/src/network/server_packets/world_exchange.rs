@@ -31,7 +31,7 @@ fn write_listing(w: &mut PacketWriter, l: &Listing) {
     w.write_i32(souls.next().copied().unwrap_or(0));
     w.write_i32(souls.next().copied().unwrap_or(0));
     w.write_i32(item.ensoul_special_option);
-    w.write_i16(0); // blessed
+    w.write_i16(i16::from(item.blessed));
 }
 
 /// `WorldExchangeItemList`: `None` writes the empty list (category 0) with

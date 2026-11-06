@@ -970,6 +970,11 @@ pub enum DbCommand {
         owner_id: i32,
         item: ItemRow,
     },
+    /// `Item.setBlessed`: the item's `blessed` variable rewritten at once.
+    SetItemBlessed {
+        object_id: i32,
+        blessed: bool,
+    },
     /// `Item.setTransmogId` / `removeTransmog` (`0`): the item's
     /// `transmogId` variable rewritten at once.
     SetItemTransmog {

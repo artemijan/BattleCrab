@@ -5,8 +5,7 @@
 //! Java moves its counters as each item goes on or off and as an enchant
 //! changes under a worn item; the port recomputes on every stat refold and
 //! moves the counters by what changed since the last one. The relic counters
-//! are set whole by `relics`. Bless and Aden Lab counters are not ported and
-//! stay 0.
+//! are set whole by `relics`, the Aden Lab one by `aden_lab`.
 
 use crate::model::components::stats::{CombatPower, CombatPowerBucket};
 use crate::model::inventory::{Inventory, ItemInstance};
@@ -44,10 +43,13 @@ fn item_amount(world: &World, item: &ItemInstance) -> i32 {
     gear.wrapping_add(pow(1.2, item.enchant_level) as i32)
 }
 
-/// The counter an item goes into or leaves from as it stands now: `_ensoulCP`
-/// when it carries any soul crystal option.
+/// The counter an item goes into or leaves from as it stands now: `_blessCP`
+/// when it is blessed, else `_ensoulCP` when it carries any soul crystal
+/// option.
 fn bucket(item: &ItemInstance) -> CombatPowerBucket {
-    if item.ensoul_options.iter().any(|&o| o != 0) || item.ensoul_special_option != 0 {
+    if item.blessed {
+        CombatPowerBucket::Bless
+    } else if item.ensoul_options.iter().any(|&o| o != 0) || item.ensoul_special_option != 0 {
         CombatPowerBucket::Ensoul
     } else {
         CombatPowerBucket::Item
@@ -58,6 +60,7 @@ fn counter(cp: &mut CombatPower, bucket: CombatPowerBucket) -> &mut i32 {
     match bucket {
         CombatPowerBucket::Item => &mut cp.item,
         CombatPowerBucket::Ensoul => &mut cp.ensoul,
+        CombatPowerBucket::Bless => &mut cp.bless,
     }
 }
 
@@ -123,8 +126,8 @@ pub(crate) fn refresh(world: &mut World, oid: i32) {
     }
     for (item_oid, now, amount) in worn {
         match cp.worn.get(&item_oid).copied() {
-            // Unchanged — an ensoul since does not move it (Java only
-            // re-buckets on an add or remove).
+            // Unchanged — an ensoul or a blessing since does not move it
+            // (Java only re-buckets on an add or remove).
             Some((_, held)) if held == amount => continue,
             // `Item.setEnchantLevel` on a worn item: remove, then add.
             Some((_, held)) => *counter(cp, now) -= held,

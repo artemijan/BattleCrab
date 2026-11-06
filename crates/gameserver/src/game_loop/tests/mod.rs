@@ -597,6 +597,7 @@ fn item_row_at(
         ensoul_options: [0; 2],
         ensoul_special_option: 0,
         transmog_id: 0,
+        blessed: false,
     }
 }
 

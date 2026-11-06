@@ -1,10 +1,12 @@
 //! Enchant window server packets: `ChooseInventoryItem` (opens the enchant
 //! window for a scroll), the two `ExPutEnchant*ItemResult` acks, and
-//! `EnchantResult` (the success/fail outcome).
+//! `EnchantResult` (the success/fail outcome); and the blessing scroll
+//! window's five (`ExOpenBlessOptionScroll` and the `ExBlessOption*`
+//! answers).
 
 use commons::network::PacketWriter;
 
-use super::opcodes;
+use super::{ex, opcodes};
 
 /// `EnchantResult` result codes (Java `EnchantResult.*`).
 pub mod enchant_result {
@@ -192,5 +194,48 @@ pub fn enchant_result(
     w.write_i32(additional.0);
     w.write_i64(additional.1);
     w.write_i32(enchant_level);
+    w.into_bytes()
+}
+
+/// `ExOpenBlessOptionScroll` (0xFE:0x275): the scroll's item id and
+/// `(int) (BlessingChance * 100000f)`.
+pub fn ex_open_bless_option_scroll(scroll_item_id: i32, blessing_chance: f64) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_OPEN_BLESS_OPTION_SCROLL);
+    w.write_i32(scroll_item_id);
+    w.write_i32((blessing_chance * 100000.0) as i32);
+    w.into_bytes()
+}
+
+/// `ExBlessOptionPutItem` (0xFE:0x276): `1` takes the item, `0` refuses it.
+pub fn ex_bless_option_put_item(result: u8) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_BLESS_OPTION_PUT_ITEM);
+    w.write_u8(result);
+    w.into_bytes()
+}
+
+/// `ExBlessOptionEnchant` (0xFE:0x277): the scroll's item id and an
+/// [`enchant_result`] code.
+pub fn ex_bless_option_enchant(scroll_item_id: i32, result: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_BLESS_OPTION_ENCHANT);
+    w.write_i32(scroll_item_id);
+    w.write_i32(result);
+    w.into_bytes()
+}
+
+/// `ExBlessOptionCancel` (0xFE:0x278).
+pub fn ex_bless_option_cancel(result: u8) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_BLESS_OPTION_CANCEL);
+    w.write_u8(result);
+    w.into_bytes()
+}
+
+/// `ExBlessOptionProbList` (0xFE:0x3B5): the two ids echoed, then two zero
+/// ints.
+pub fn ex_bless_option_prob_list(scroll_id: i32, item_id: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_BLESS_OPTION_PROB_LIST);
+    w.write_i32(scroll_id);
+    w.write_i32(item_id);
+    w.write_i32(0);
+    w.write_i32(0);
     w.into_bytes()
 }

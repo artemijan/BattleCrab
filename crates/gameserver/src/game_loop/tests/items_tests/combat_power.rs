@@ -102,3 +102,32 @@ fn an_item_ensouled_while_worn_leaves_from_the_ensoul_counter() {
     settle(&mut world);
     assert_eq!(cp(&world), (2, 2, 0));
 }
+
+/// A blessed item counts as bless, ahead of its soul crystals; one blessed
+/// while worn leaves from the bless counter, the ensoul drift's twin.
+#[test]
+fn a_blessed_item_counts_in_the_bless_counter() {
+    let (mut world, _rx) = worn_world();
+    let bless = |world: &World| {
+        world
+            .objects
+            .get_component::<CombatPower>(&OID)
+            .unwrap()
+            .bless
+    };
+    {
+        let inv = world.objects.get_component_mut::<Inventory>(&OID).unwrap();
+        inv.set_blessed(SWORD, true);
+        inv.set_ensoul_options(SWORD, [1, 0], 0);
+    }
+    settle(&mut world);
+    assert_eq!((cp(&world), bless(&world)), ((2, 2, 0), 0), "moves nothing");
+
+    items::handle_use_item(&mut world, 1, &use_item_body(SWORD));
+    settle(&mut world);
+    assert_eq!((cp(&world), bless(&world)), ((1, 2, 0), -1));
+
+    items::handle_use_item(&mut world, 1, &use_item_body(SWORD));
+    settle(&mut world);
+    assert_eq!((cp(&world), bless(&world)), ((2, 2, 0), 0));
+}

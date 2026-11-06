@@ -30,14 +30,16 @@ fn ex(sub: i16) -> PacketWriter {
 const ITEM_MASK_AUGMENT_BONUS: u16 = 0x01;
 /// `ItemListType.SOUL_CRYSTAL` — the item carries soul crystal options.
 const ITEM_MASK_SOUL_CRYSTAL: u16 = 0x08;
+/// `ItemListType.BLESSED` — the item is blessed.
+const ITEM_MASK_BLESSED: u16 = 0x80;
 
 /// `AbstractItemPacket.writeItem` (Essence), shared by `ItemList`,
 /// `InventoryUpdate` and every store/trade/warehouse list: a short mask,
 /// object id, item id, T1, count, type2, customType1, equipped, body part, a
 /// short enchant level, mana, the protocol-270 zero byte, time, available, the
-/// short "locked", then the masked blocks. The augment and soul crystal blocks
-/// can be set today: elemental attributes, visual ids, pet evolve data and
-/// blessed items are not ported, so their bits stay clear.
+/// short "locked", then the masked blocks. The augment, soul crystal and
+/// blessed blocks can be set today: elemental attributes, visual ids and pet
+/// evolve data are not ported, so their bits stay clear.
 pub(crate) fn write_item_entry(
     w: &mut PacketWriter,
     item: &ItemInstance,
@@ -52,6 +54,9 @@ pub(crate) fn write_item_entry(
     }
     if ensouled {
         mask |= ITEM_MASK_SOUL_CRYSTAL;
+    }
+    if item.blessed {
+        mask |= ITEM_MASK_BLESSED;
     }
     w.write_i16(mask as i16);
     w.write_i32(item.object_id);
@@ -90,6 +95,9 @@ pub(crate) fn write_item_entry(
         if special != 0 {
             w.write_i32(special);
         }
+    }
+    if item.blessed {
+        w.write_u8(1);
     }
 }
 
@@ -1258,6 +1266,7 @@ mod tests {
             ensoul_options: [0; 2],
             ensoul_special_option: 0,
             transmog_id: 0,
+            blessed: false,
         }
     }
 
