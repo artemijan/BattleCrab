@@ -1876,6 +1876,22 @@ pub enum SkillEffect {
     UnsummonCubic {
         cubic_id: i32,
     },
+    /// `handlers/skill/effects/SummonAgathion.java` — the effected player's
+    /// agathion becomes NPC `npc_id`. Instant.
+    SummonAgathion {
+        npc_id: i32,
+    },
+    /// `handlers/skill/effects/UnsummonAgathion.java` — the caster's agathion
+    /// goes. Instant.
+    UnsummonAgathion,
+    /// `handlers/skill/effects/Ride.java` — the effected player mounts NPC
+    /// `npc_id` (`mount(npcId, 0, false)`: no feed clock). Instant.
+    Ride {
+        npc_id: i32,
+    },
+    /// `handlers/skill/effects/TakeCastleStart.java` — tells the defenders of
+    /// the castle under siege that the attackers began engraving. Instant.
+    TakeCastleStart,
     /// `handlers/effecthandlers/ConsumeBody.java` — decays the targeted corpse
     /// immediately (`Npc.endDecayTask`). Paired with `Sweeper` on skill 42 so
     /// the swept body vanishes at once. Instant.

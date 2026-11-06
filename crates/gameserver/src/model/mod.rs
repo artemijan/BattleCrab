@@ -595,6 +595,11 @@ pub struct Player {
     /// model shown in UserInfo/CharInfo. Equals `transform_id` on this dist (no
     /// template overrides `displayId`); 0 when not transformed.
     pub transform_display_id: i32,
+    /// `Player._agathionId` — the agathion NPC a `SummonAgathion` skill put
+    /// at the player's side, 0 for none. Shown in `ExUserInfoCubic` and
+    /// `ExCharInfo`; cleared by `UnsummonAgathion`, death and the olympiad
+    /// port. Transient (Java does not store it).
+    pub agathion_id: i32,
 
     /// `Player._privateStoreType` (Java `PrivateStoreType`): 0 none, 1 sell,
     /// 3 buy, … The CharInfo/UserInfo store byte; a non-zero value makes the

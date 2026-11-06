@@ -425,13 +425,11 @@ pub struct SkillGaps {
 /// Adding an entry is therefore a deliberate act with a test behind it, which
 /// is the property the census was built for; what changes is only that the
 /// running server can now tell a decision from an unrecorded gap.
-pub const RECORDED_OUT_OF_SCOPE: &[(i32, &str)] = &[
-    // `OpSweeper` — Sweeper (42), deliberate: Java's cast condition re-runs
-    // the whole per-corpse sweep that `effects::sweep` already does at apply
-    // time, with the right per-corpse messages. Gating the cast on it too
-    // would double every one of them.
-    (42, "OpSweeper: Sweeper — enforced at apply time instead"),
-];
+///
+/// Empty since E13.1d ported its last entry, `OpSweeper` on Sweeper (42): the
+/// Essence target is every Java handler, so a new entry needs a reason Java
+/// itself gives.
+pub const RECORDED_OUT_OF_SCOPE: &[(i32, &str)] = &[];
 
 /// `StatUp`'s `<stat>`: one name or a `,` list, each Java's
 /// `Stat.valueOf("STAT_" + name)`. `None` for a name that would throw, which
@@ -453,7 +451,7 @@ pub(crate) fn stat_up_stats(names: &str) -> Option<Vec<crate::model::stats::Stat
 }
 
 /// The recorded reason skill `id` is out of scope, if it is on
-/// [`RECORDED_OUT_OF_SCOPE`]. A linear scan over fourteen entries, called once per
+/// [`RECORDED_OUT_OF_SCOPE`]. A linear scan over a short list, called once per
 /// learnable carrier of a reachable gap at boot.
 pub fn recorded_reason(id: i32) -> Option<&'static str> {
     RECORDED_OUT_OF_SCOPE
@@ -878,6 +876,13 @@ pub(crate) enum EffectScope {
     Channeling,
     Start,
     End,
+    /// `<petEffects>` (Einhasad's Pendant 50341). Java's
+    /// `EffectScope.findByXmlNodeName` does not know it, so `SkillData` hands
+    /// the block to `parseInfo` and its effects never exist. The port drops
+    /// it the same way, and it is not a gap.
+    Pet,
+    /// Any other `<*Effects>` block: not a Java scope either, but one nobody
+    /// has looked at yet, so it is recorded as a dropped scope.
     Other,
 }
 
@@ -891,6 +896,7 @@ impl EffectScope {
             "channelingEffects" => Self::Channeling,
             "startEffects" => Self::Start,
             "endEffects" => Self::End,
+            "petEffects" => Self::Pet,
             _ => Self::Other,
         }
     }
@@ -1377,12 +1383,13 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         | "CanChangeVitalItemCount"
         | "BuildAdvanceBase" => Some(SkillCondition::Constant { passes: true }),
         // `OpCheckAccountType` is `return false`. The rest read state that is
-        // pinned here: `getAgathionId() != 0` with no agathions; a
-        // `ControllableAirShip` to refuel; a mentee; a fortress under siege
+        // pinned here: a `ControllableAirShip` to refuel; a mentee; a fortress under siege
         // (`OpCheckFlag`, whose own "unsuitable terms" line is the generic one
         // every refusal already sends); and an instance of a given template.
-        "OpCheckAccountType" | "OpNeedAgathion" | "CanRefuelAirship" | "TargetMyMentee"
-        | "OpCheckFlag" | "OpInstantzone" => Some(SkillCondition::Constant { passes: false }),
+        "OpNeedAgathion" => Some(SkillCondition::NeedAgathion),
+        "OpSweeper" => Some(SkillCondition::OpSweeper),
+        "OpCheckAccountType" | "CanRefuelAirship" | "TargetMyMentee" | "OpCheckFlag"
+        | "OpInstantzone" => Some(SkillCondition::Constant { passes: false }),
         // `caster.getInstanceId() == 0` — nobody is ever in an instance.
         "OpNotInstantzone" => Some(SkillCondition::Constant { passes: true }),
         "SoulSaved" => Some(SkillCondition::SoulSaved {
@@ -1477,6 +1484,10 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
             skill_level: num("skillLevel").unwrap_or(-1),
         }),
         "OpNotAffectedBySkill" => Some(SkillCondition::NotAffectedBySkill {
+            skill_id: num("skillId").unwrap_or(-1),
+            skill_level: num("skillLevel").unwrap_or(-1),
+        }),
+        "TargetNotAffectedBySkill" => Some(SkillCondition::TargetNotAffectedBySkill {
             skill_id: num("skillId").unwrap_or(-1),
             skill_level: num("skillLevel").unwrap_or(-1),
         }),

@@ -51,6 +51,28 @@ pub fn ex_user_info_abnormal_visual_effect(
     w.into_bytes()
 }
 
+/// Port of `serverpackets/ExUserInfoCubic` — the owner's own view of their
+/// agathion and cubics (`UserInfo` carries neither). The agathion id is
+/// followed by an empty sub-agathion list; with no agathion both are 0.
+pub fn ex_user_info_cubic(object_id: i32, agathion_id: i32, cubics: &[i32]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_USER_INFO_CUBIC);
+    w.write_i32(object_id);
+    if agathion_id > 0 {
+        w.write_i32(agathion_id);
+        w.write_i32(0); // sub-agathion count
+    } else {
+        w.write_i32(0);
+        w.write_i32(0);
+    }
+    w.write_i32(cubics.len() as i32);
+    for &id in cubics {
+        w.write_i32(id);
+    }
+    w.into_bytes()
+}
+
 /// `CommonSkill.CRYSTALLIZE`.
 const CRYSTALLIZE_SKILL_ID: i32 = 248;
 /// `CommonSkill.CREATE_DWARVEN`, the skill behind `hasDwarvenCraft()`.

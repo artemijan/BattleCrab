@@ -70,6 +70,12 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
     // would still be on screen at the death dialog.
     crate::game_loop::space::water::stop_water_task(world, player_oid);
 
+    // `Player.doDie`: `if (_agathionId != 0) setAgathionId(0);` — the field
+    // only, with no packet; the client catches up on the next `CharInfo`.
+    if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
+        p.agathion_id = 0;
+    }
+
     // `Player.doDie`'s reputation block: a player killer takes the PvP/PK
     // consequences (counters, karma) for this death.
     if world.objects.has_component::<Player>(&killer_oid) {

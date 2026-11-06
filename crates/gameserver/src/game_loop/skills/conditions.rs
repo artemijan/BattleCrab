@@ -387,6 +387,11 @@ fn eval(
         skill::condition::SkillCondition::CanSummonCubic => {
             ok(!helpers::is_dead(world, caster) && can_summon(world, caster))
         }
+        skill::condition::SkillCondition::OpSweeper => op_sweeper(world, caster, target),
+        skill::condition::SkillCondition::NeedAgathion => ok(world
+            .objects
+            .get_component::<crate::model::Player>(&caster)
+            .is_some_and(|p| p.agathion_id != 0)),
         skill::condition::SkillCondition::CanSummonSiegeGolem
         | skill::condition::SkillCondition::BuildCamp => ok(siege_deployable(world, caster)),
         // ---- the narrow ones (PLAN_G34: the off-chronicle tail) -----------
@@ -533,15 +538,21 @@ fn eval(
                     e.skill_id == *skill_id && (*skill_level <= 0 || e.skill_level >= *skill_level)
                 })
             })),
-        // `getBuffInfoBySkillId` → none, or below `skill_level` when set.
         skill::condition::SkillCondition::NotAffectedBySkill {
             skill_id,
             skill_level,
-        } => ok(world
-            .objects
-            .get_component::<components::skills::Buffs>(&caster)
-            .and_then(|b| b.0.iter().find(|e| e.skill_id == *skill_id))
-            .is_none_or(|e| *skill_level > 0 && e.skill_level < *skill_level)),
+        } => ok(not_affected_by_skill(
+            world,
+            caster,
+            *skill_id,
+            *skill_level,
+        )),
+        // `(target == null) || !target.isCreature()` refuses.
+        skill::condition::SkillCondition::TargetNotAffectedBySkill {
+            skill_id,
+            skill_level,
+        } => ok(crate::game_loop::npc::is_creature(world, target)
+            && not_affected_by_skill(world, target, *skill_id, *skill_level)),
         // `caster.asPlayer()` — a non-player caster has no pools and fails.
         skill::condition::SkillCondition::ClassPoints { pool, amount, less } => {
             use skill::condition::PointPool;
@@ -1024,6 +1035,75 @@ fn can_transform(world: &World, caster: i32) -> Result<(), Refusal> {
 /// `isTeleportProtected()` is narrowed away rather than dropped:
 /// `PlayerTeleportProtection` is **0** on this dist, so that window never arms.
 /// `isInAirShip()` has no Interlude analogue.
+/// `getBuffInfoBySkillId(skill_id)` → none, or below `skill_level` when that
+/// is positive — `OpNotAffectedBySkill` on the caster,
+/// `TargetNotAffectedBySkill` on the target.
+fn not_affected_by_skill(world: &World, oid: i32, skill_id: i32, skill_level: i32) -> bool {
+    world
+        .objects
+        .get_component::<components::skills::Buffs>(&oid)
+        .and_then(|b| b.0.iter().find(|e| e.skill_id == skill_id))
+        .is_none_or(|e| skill_level > 0 && e.skill_level < skill_level)
+}
+
+/// `OpSweeperSkillCondition.canUse`. Java walks `getTargetsAffected`; the one
+/// carrier (Sweeper 42) is `SINGLE`, so that is the cast target. A live or
+/// non-monster target leaves the answer false with no line of its own. On a
+/// spoiled corpse every check sends its own line as it fails — no priority
+/// rights, too old (`isOldCorpse` against
+/// `CorpseConsumeSkillAllowedTimeBeforeDecay`), then YOUR_INVENTORY_IS_FULL
+/// and the skill's weight line; an unspoiled corpse sends "the target is not
+/// spoiled".
+fn op_sweeper(world: &World, caster: i32, target: i32) -> Result<(), Refusal> {
+    use crate::model::npc::Npc;
+    let refuse = |lines: Vec<RefusalLine>| Err(Refusal(Some(RefusalLine::Lines(lines))));
+    if !is_player(world, caster) {
+        return Err(Refusal(None));
+    }
+    let Some(npc) = world.objects.get_component::<Npc>(&target) else {
+        return Err(Refusal(None));
+    };
+    let attackable =
+        crate::game_loop::npc::npc_template(world, target).is_some_and(|t| t.is_attackable_class());
+    if !attackable || !helpers::is_dead(world, target) {
+        return Err(Refusal(None));
+    }
+    if npc.spoiler_object_id == 0 {
+        return refuse(vec![RefusalLine::Sm(
+            sm_ids::SWEEPER_FAILED_TARGET_NOT_SPOILED,
+        )]);
+    }
+    if !crate::game_loop::skills::effects::is_spoil_owner(world, caster, npc.spoiler_object_id) {
+        return refuse(vec![RefusalLine::Sm(
+            sm_ids::THERE_ARE_NO_PRIORITY_RIGHTS_ON_A_SWEEPER,
+        )]);
+    }
+    // `DecayTaskManager.getRemainingTime` answers `Long.MAX_VALUE` for a
+    // creature with no decay pending (`decay_at_tick == 0` here), which is
+    // never "old".
+    let ticks_left = match npc.decay_at_tick {
+        0 => u64::MAX,
+        at => at.saturating_sub(world.tick),
+    };
+    let min_ticks =
+        crate::scheduler::ms_to_ticks(world.cfg.npc.corpse_consume_skill_allowed_time_before_decay);
+    if ticks_left < min_ticks {
+        return refuse(vec![RefusalLine::Sm(
+            sm_ids::THE_CORPSE_IS_TOO_OLD_THE_SKILL_CANNOT_BE_USED,
+        )]);
+    }
+    let loot = npc.sweep_items.clone().unwrap_or_default();
+    if !crate::game_loop::skills::effects::sweep_fits(world, caster, &loot) {
+        return refuse(vec![
+            RefusalLine::Sm(sm_ids::YOUR_INVENTORY_IS_FULL),
+            RefusalLine::Sm(
+                sm_ids::WEIGHT_AND_VOLUME_LIMIT_HAVE_BEEN_EXCEEDED_THAT_SKILL_IS_CURRENTLY_UNAVAILABLE,
+            ),
+        ]);
+    }
+    Ok(())
+}
+
 fn can_summon(world: &World, caster: i32) -> bool {
     if crate::game_loop::combat::spawn_protection::is_protected(world, caster) {
         return false;

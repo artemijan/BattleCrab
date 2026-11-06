@@ -467,6 +467,7 @@ impl Player {
             trade_refusal: false,
             transform_id: 0,
             transform_display_id: 0,
+            agathion_id: 0,
             store_type: 0,
             spawn_protect_end_tick: 0,
         };

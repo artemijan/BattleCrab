@@ -1,6 +1,7 @@
 //! Gear equip/unequip handlers (`UseItem`, `RequestUnEquipItem`) and the
 //! `EtcItem` "use" dispatch (`ExtractableItems` for pack/box items).
 
+pub(crate) mod agathion;
 pub(crate) mod armor_sets;
 pub(crate) mod augment;
 mod conditions;

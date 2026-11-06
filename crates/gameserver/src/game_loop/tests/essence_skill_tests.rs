@@ -3669,3 +3669,310 @@ fn blink_swap_trades_places() {
     assert_eq!((pos(&world, PLAYER).x, pos(&world, PLAYER).y), (it.x, it.y));
     assert_eq!((pos(&world, MOB).x, pos(&world, MOB).y), (me.x, me.y));
 }
+
+// ---- E13.1d: agathions, Ride, TakeCastleStart, the last conditions -------
+
+/// The E13.1d carriers parse onto their variants, and `<petEffects>` (no
+/// Java `EffectScope`) builds nothing.
+#[test]
+fn agathion_ride_and_castle_effects_parse() {
+    assert!(matches!(
+        skill(3268, 1).effects.as_slice(),
+        [SkillEffect::SummonAgathion { npc_id }] if *npc_id > 0
+    ));
+    assert!(matches!(
+        skill(3267, 1).effects.as_slice(),
+        [SkillEffect::UnsummonAgathion]
+    ));
+    assert!(matches!(
+        skill(40140, 1).effects.as_slice(),
+        [SkillEffect::Ride { npc_id: 15955 }]
+    ));
+    // Seal of Ruler announces as the cast starts, then engraves.
+    assert!(matches!(
+        skill(19034, 1).start_effects.as_slice(),
+        [SkillEffect::TakeCastleStart]
+    ));
+    assert!(
+        skill(87371, 2)
+            .conditions
+            .contains(&SkillCondition::TargetNotAffectedBySkill {
+                skill_id: 87373,
+                skill_level: -1,
+            })
+    );
+    assert!(skill(42, 1).conditions.contains(&SkillCondition::OpSweeper));
+    // Einhasad's Pendant: only its `<petEffects>` mention MaxHp.
+    let pendant = skill(50341, 1);
+    let all = pendant.effects.iter().chain(&pendant.self_effects);
+    assert!(all.clone().all(|e| !format!("{e:?}").contains("MaxHp")));
+}
+
+/// The agathion id `ExUserInfoCubic` carries for `oid`, if one was sent.
+fn sent_agathion(out: &[Vec<u8>], oid: i32) -> Option<i32> {
+    out.iter()
+        .filter(|p| is_ex(p, server_packets::opcodes::EX_USER_INFO_CUBIC))
+        .find(|p| i32::from_le_bytes(p[3..7].try_into().unwrap()) == oid)
+        .map(|p| i32::from_le_bytes(p[7..11].try_into().unwrap()))
+}
+
+fn agathion_of(world: &World, oid: i32) -> i32 {
+    world
+        .objects
+        .get_component::<Player>(&oid)
+        .unwrap()
+        .agathion_id
+}
+
+/// `SummonAgathion` sets the id and shows it, `OpNeedAgathion` then passes,
+/// `UnsummonAgathion` takes it back, and death clears it silently.
+#[test]
+fn an_agathion_comes_and_goes() {
+    let (mut world, mut rx) = world();
+    let need = [SkillCondition::NeedAgathion];
+    assert!(!check_for_test(&world, PLAYER, PLAYER, &need));
+
+    let summon = carrier(
+        &mut world,
+        99_401,
+        SkillEffect::SummonAgathion { npc_id: 1594 },
+    );
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &summon);
+    assert_eq!(agathion_of(&world, PLAYER), 1594);
+    assert_eq!(sent_agathion(&drain(&mut rx), PLAYER), Some(1594));
+    assert!(check_for_test(&world, PLAYER, PLAYER, &need));
+
+    let unsummon = carrier(&mut world, 99_402, SkillEffect::UnsummonAgathion);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &unsummon);
+    assert_eq!(agathion_of(&world, PLAYER), 0);
+    assert_eq!(sent_agathion(&drain(&mut rx), PLAYER), Some(0));
+    // Nothing to unsummon: no packet.
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &unsummon);
+    assert_eq!(sent_agathion(&drain(&mut rx), PLAYER), None);
+
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &summon);
+    crate::game_loop::combat::death::player_do_die(&mut world, PLAYER, PLAYER);
+    assert_eq!(agathion_of(&world, PLAYER), 0);
+}
+
+/// `Ride` is `mount(npcId, 0, false)`: the wyvern's mount type, no feed clock.
+#[test]
+fn ride_mounts_the_wyvern_without_a_feed_clock() {
+    let (mut world, _rx) = world();
+    world
+        .data
+        .categories
+        .insert_for_test("WYVERN_GROUP", &[15955]);
+    let ride = carrier(&mut world, 99_403, SkillEffect::Ride { npc_id: 15955 });
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &ride);
+    let p = world.objects.get_component::<Player>(&PLAYER).unwrap();
+    assert!(p.is_mounted());
+    assert_eq!((p.mount_npc_id, p.mount_type), (15955, 2));
+    assert_eq!(p.mount_feed, 0);
+}
+
+/// `TakeCastleStart` tells the defenders — not the attackers — while the
+/// siege on the effected's castle is in progress, and nobody otherwise.
+#[test]
+fn take_castle_start_warns_the_defenders() {
+    use crate::model::siege::{Siege, SiegeClan, SiegeClanType};
+    const CASTLE: i32 = 1;
+    let (mut world, mut rx) = world();
+    let mut other_rx = ingame_caster(&mut world, 2, OTHER, 100, 0);
+    insert_siege_zone(&mut world, CASTLE, -5000, 5000, -5000, 5000);
+    for (clan_id, oid) in [(71, OTHER), (72, PLAYER)] {
+        let mut clan = test_clan(clan_id, oid);
+        clan.members.push(clan_member(oid, "m"));
+        world.clans.insert(clan_id, clan);
+        world
+            .objects
+            .get_component_mut::<Player>(&oid)
+            .unwrap()
+            .clan_id = clan_id;
+    }
+    let mut siege = Siege::new(CASTLE);
+    siege.clans = vec![
+        SiegeClan {
+            clan_id: 71,
+            kind: SiegeClanType::Defender,
+        },
+        SiegeClan {
+            clan_id: 72,
+            kind: SiegeClanType::Attacker,
+        },
+    ];
+    world.sieges.insert(CASTLE, siege);
+    let seal = carrier(&mut world, 99_404, SkillEffect::TakeCastleStart);
+    let started = sm_ids::THE_OPPOSING_CLAN_HAS_STARTED_S1;
+
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &seal);
+    assert!(
+        !has_sm(&drain(&mut other_rx), started),
+        "no siege in progress"
+    );
+
+    world.sieges.get_mut(&CASTLE).unwrap().in_progress = true;
+    drain(&mut rx);
+    apply_skill_effects(&mut world, PLAYER, PLAYER, &seal);
+    assert!(
+        has_sm(&drain(&mut other_rx), started),
+        "the defender hears it"
+    );
+    assert!(!has_sm(&drain(&mut rx), started), "the attacker does not");
+}
+
+/// `OpSweeper` on a spoiled corpse: someone else's spoil is refused with "no
+/// priority rights"; no room for the loot sends both inventory lines; and the
+/// effect itself stays silent when the loot does not fit.
+#[test]
+fn op_sweeper_speaks_and_the_sweep_stays_quiet() {
+    let (mut world, mut rx) = world();
+    spawn_targeted_monster(&mut world, &mut rx, MOB, 50);
+    world
+        .objects
+        .get_component_mut::<crate::model::components::stats::Vitals>(&MOB)
+        .unwrap()
+        .dead = true;
+    {
+        let npc = world
+            .objects
+            .get_component_mut::<crate::model::npc::Npc>(&MOB)
+            .unwrap();
+        npc.spoiler_object_id = OTHER;
+        npc.sweep_items = Some(vec![(57, 1)]);
+    }
+    let cond = [SkillCondition::OpSweeper];
+    let sweeper = Skill {
+        id: 42,
+        level: 1,
+        conditions: cond.to_vec(),
+        effects: vec![SkillEffect::Sweeper],
+        ..Default::default()
+    };
+    let check = |world: &World| {
+        refusal_sms(&crate::game_loop::skills::conditions::check_cast(
+            world, PLAYER, &sweeper, MOB,
+        ))
+    };
+    assert_eq!(
+        check(&world),
+        [sm_ids::THERE_ARE_NO_PRIORITY_RIGHTS_ON_A_SWEEPER]
+    );
+
+    world
+        .objects
+        .get_component_mut::<crate::model::npc::Npc>(&MOB)
+        .unwrap()
+        .spoiler_object_id = PLAYER;
+    assert!(check_for_test(&world, PLAYER, MOB, &cond));
+
+    // A full bag: no slot for a line the sweeper does not already hold.
+    let limit = crate::game_loop::stats::weight::inventory_limit(&world, PLAYER);
+    for i in 0..limit {
+        give_item(&mut world, PLAYER, 0x5000_0000 + i, 1, 1);
+    }
+    assert_eq!(
+        check(&world),
+        [
+            sm_ids::YOUR_INVENTORY_IS_FULL,
+            sm_ids::WEIGHT_AND_VOLUME_LIMIT_HAVE_BEEN_EXCEEDED_THAT_SKILL_IS_CURRENTLY_UNAVAILABLE,
+        ]
+    );
+    drain(&mut rx);
+    apply_skill_effects(&mut world, PLAYER, MOB, &sweeper);
+    assert!(
+        !has_sm(&drain(&mut rx), sm_ids::YOUR_INVENTORY_IS_FULL),
+        "Java's effect is silent"
+    );
+    assert!(
+        world
+            .objects
+            .get_component::<crate::model::npc::Npc>(&MOB)
+            .unwrap()
+            .sweep_items
+            .is_some(),
+        "the loot stays on the corpse"
+    );
+}
+
+/// `TargetNotAffectedBySkill`: refused once the target carries the buff, and
+/// for a target that is no creature.
+#[test]
+fn target_not_affected_by_skill_reads_the_target() {
+    let (mut world, mut rx) = world();
+    spawn_targeted_monster(&mut world, &mut rx, MOB, 50);
+    let cond = [SkillCondition::TargetNotAffectedBySkill {
+        skill_id: PIRATE_TRANSFORMATION,
+        skill_level: -1,
+    }];
+    assert!(check_for_test(&world, PLAYER, MOB, &cond));
+    give_flag_buff(&mut world, MOB, PIRATE_TRANSFORMATION, 0);
+    assert!(!check_for_test(&world, PLAYER, MOB, &cond));
+    // The caster's own buffs are not what it reads.
+    assert!(!check_for_test(&world, MOB, MOB, &cond));
+    assert!(check_for_test(&world, MOB, PLAYER, &cond));
+    assert!(!check_for_test(&world, PLAYER, 0, &cond), "no target");
+}
+
+fn option_skill_level(world: &World, oid: i32, skill_id: i32) -> Option<i32> {
+    world
+        .objects
+        .get_component::<crate::model::components::skills::OptionSkills>(&oid)
+        .and_then(|o| o.0.get(&skill_id).copied())
+}
+
+/// `AgathionData`: Agathion Aries worn in the first slot gives its four main
+/// skills at +0; an enchant with no row takes them away and coming back gives
+/// them again; taking it off removes them.
+#[test]
+fn a_worn_agathion_gives_its_skills() {
+    use crate::model::inventory::{Inventory, OpenSlots};
+    const ARIES: i32 = 90895;
+    const ARIES_OID: i32 = 0x4800_0101;
+    const MAIN: [i32; 4] = [51030, 51031, 51032, 51033];
+    let (mut world, _rx) = world();
+    world.data.item_data = dist::items_owned();
+    world.data.agathions = crate::data::agathion_data::AgathionData::load_from(
+        crate::data::DIST_GAME,
+        dist::items(),
+        dist::skills(),
+    );
+    for id in MAIN {
+        world.data.skill_data.insert_for_test(skill(id, 1));
+    }
+    give_item(&mut world, PLAYER, ARIES_OID, ARIES, 1);
+    let changed = {
+        let World { objects, data, .. } = &mut world;
+        objects
+            .get_component_mut::<Inventory>(&PLAYER)
+            .unwrap()
+            .equip_item(&data.item_data, ARIES_OID, OpenSlots::BEFORE_ENTER_WORLD)
+    };
+    crate::game_loop::items::finish_equip_change(&mut world, CID, PLAYER, &changed);
+    for id in MAIN {
+        assert_eq!(
+            option_skill_level(&world, PLAYER, id),
+            Some(1),
+            "skill {id}"
+        );
+    }
+
+    crate::game_loop::items::agathion::set_item_enchant(&mut world, PLAYER, ARIES_OID, 1);
+    assert_eq!(
+        option_skill_level(&world, PLAYER, MAIN[0]),
+        None,
+        "+1 has no row"
+    );
+    crate::game_loop::items::agathion::set_item_enchant(&mut world, PLAYER, ARIES_OID, 0);
+    assert_eq!(option_skill_level(&world, PLAYER, MAIN[0]), Some(1));
+
+    let changed = world
+        .objects
+        .get_component_mut::<Inventory>(&PLAYER)
+        .unwrap()
+        .unequip_item(ARIES_OID);
+    crate::game_loop::items::finish_equip_change(&mut world, CID, PLAYER, &changed);
+    for id in MAIN {
+        assert_eq!(option_skill_level(&world, PLAYER, id), None, "skill {id}");
+    }
+}

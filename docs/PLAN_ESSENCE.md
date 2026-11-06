@@ -4077,8 +4077,34 @@ re-runs the census line it closes):
          aborts the listeners after an earlier return; instant effects are
          never asked `canStart`, so `BlinkSwap` ignores line of sight and
          `TransferHate` (E13.1c-2) lost its effect-range gate.
-   - 1d. `SummonAgathion`/`UnsummonAgathion` (+ `AgathionData`), `Ride`,
-     `TakeCastleStart`, the `petEffects` scopes, and the two conditions.
+   - 1d. Done (E13.1d, 2026-11-06): `SummonAgathion`/`UnsummonAgathion`
+     with `AgathionData`, `Ride`, `TakeCastleStart`, the `petEffects` scope,
+     and the conditions `OpSweeper`, `TargetNotAffectedBySkill` and
+     `OpNeedAgathion`. Every skill census category is now 0 (effects 4 → 0,
+     reachable 86 → 0), and `RECORDED_OUT_OF_SCOPE` is empty.
+     - The agathion is `Player.agathion_id`, shown by the new
+       `ExUserInfoCubic` (0x15A) and `ExCharInfo`. Cubic changes send the
+       same pair now, through the extracted `broadcast_char_info`. Death and
+       both olympiad clears reset the id.
+     - `AgathionData` (64 items, 539 rows) gives the main skills from the
+       first agathion slot and the sub skills from any slot, as
+       `OptionSkills`. It hooks the equip/unequip change, a destroyed worn
+       item, the login apply and both enchant paths
+       (`items::agathion::set_item_enchant`).
+     - `Ride` is `mounts::mount(npcId, type, useFood = false)`, now split
+       from `mount_player`. The siege gate belongs to the `Summon` overload
+       only, so the wyvern manager and `//ride` lost it, and `//ride` lost
+       its feed clock.
+     - `TakeCastleStart` announces through the new
+       `siege::announce_to_player`, defenders only. `engrave` now uses the
+       same helper, so the approval-pending clans stop hearing it.
+     - `OpSweeper` is a real cast condition sending Java's lines (not
+       spoiled / no priority rights / too old / inventory full + weight).
+       The `Sweeper` effect is silent, as in Java. The spoil owner is
+       `isInLooterParty`, so the command channel counts, and the slot count
+       is one per loot line.
+     - `<petEffects>` is not a Java `EffectScope`, so its effects are never
+       built (`EffectScope::Pet`).
 2. The handler lists above: actions, daily missions, items, bypasses,
    voiced/admin commands, chat channels, conditions.
 3. The main-opcode requests and the root `clientpackets` stragglers (pledge

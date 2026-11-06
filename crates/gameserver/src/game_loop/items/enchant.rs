@@ -831,9 +831,7 @@ fn apply_success(
     } else {
         current
     };
-    if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
-        inv.set_item_enchant(item_oid, new_level);
-    }
+    super::agathion::set_item_enchant(world, player, item_oid, new_level);
     let item_id = target_tpl.item_id;
     send(
         world,
@@ -985,9 +983,7 @@ fn apply_failure(
             );
             0
         };
-        if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
-            inv.set_item_enchant(item_oid, new_level);
-        }
+        super::agathion::set_item_enchant(world, player, item_oid, new_level);
         send(
             world,
             client_id,

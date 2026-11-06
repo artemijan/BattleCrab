@@ -157,15 +157,13 @@ pub(crate) fn engrave(world: &mut World, player_oid: i32, artifact_oid: i32, sid
         .castle(castle_id)
         .map(|c| c.name.clone())
         .unwrap_or_default();
-    let params = [SmParam::Text(clan_name), SmParam::Text(castle_name)];
-    for oid in super::registered_online_members(world, castle_id) {
-        crate::game_loop::helpers::send_sm_to_player(
-            world,
-            oid,
-            sm_ids::CLAN_S1_HAS_SUCCEEDED_IN_S2,
-            &params,
-        );
-    }
+    super::announce_to_player(
+        world,
+        castle_id,
+        sm_ids::CLAN_S1_HAS_SUCCEEDED_IN_S2,
+        &[SmParam::Text(clan_name), SmParam::Text(castle_name)],
+        true,
+    );
 }
 
 /// `Siege.teleportPlayer(NotOwner, TOWN)`: send every player standing in the

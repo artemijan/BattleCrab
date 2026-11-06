@@ -1094,6 +1094,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // `applyItemSkills`' soul crystal half; its stats land with the passive
     // pump below.
     crate::game_loop::items::ensoul::apply_equipped(world, object_id);
+    // …and its agathion half.
+    crate::game_loop::items::agathion::apply_equipped(world, object_id);
     // Java `EnterWorld`'s clan-notice popup: an enabled notice greets every
     // member at login (`data/html/clanNotice.htm`).
     show_clan_notice_at_login(world, client_id, object_id);

@@ -1015,9 +1015,8 @@ mod tests {
     /// of the report, so it is asserted against the real dist rather than left
     /// to the log to state.
     ///
-    /// On Interlude the one survivor was a recorded G34 out-of-scope decision: **42 Sweeper**
-    /// (`OpSweeper` — enforced at *apply* time by `effects::sweep` with the
-    /// right per-corpse messages; gating the cast too would double them).
+    /// The last survivor was **42 Sweeper**'s `OpSweeper`, once a recorded
+    /// decision and ported as a cast condition in E13.1d, so none is left.
     ///
     /// **173 Acrobatics used to be the second**, on the grounds that
     /// `SafeFallHeight` fed a stat with no consumer. Fall damage landed with
@@ -1060,7 +1059,7 @@ mod tests {
         reachable.sort();
         assert_eq!(
             reachable,
-            vec!["condition/conditions/OpSweeper [42]",],
+            Vec::<String>::new(),
             "the set of parser gaps reachable from a skill tree changed"
         );
     }

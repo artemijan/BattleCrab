@@ -738,7 +738,7 @@ pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
     let Some(pet_npc_id) = npc::npc_id_of(world, pet) else {
         return;
     };
-    let Some(mount_type) = mount_type_of(world, pet_npc_id) else {
+    let Some(mount_type) = crate::game_loop::admin::mounts::mount_type_of(world, pet_npc_id) else {
         return; // `!pet.isMountable()`
     };
 
@@ -817,21 +817,6 @@ pub(crate) fn mount(world: &mut World, client_id: u32, object_id: i32) {
         // hp/exp/fed deltas since its summon.
         crate::game_loop::servitor::sync_pet_row(world, object_id);
         crate::game_loop::servitor::unsummon_servitor(world, object_id);
-    }
-}
-
-/// Java `MountType.findByNpcId` — the pet template's mount category
-/// (`STRIDER` / `WYVERN_GROUP` / `WOLF_GROUP`), `None` for an unrideable pet.
-fn mount_type_of(world: &World, npc_id: i32) -> Option<u8> {
-    let c = &world.data.categories;
-    if c.contains("STRIDER", npc_id) {
-        Some(1)
-    } else if c.contains("WYVERN_GROUP", npc_id) {
-        Some(2)
-    } else if c.contains("WOLF_GROUP", npc_id) {
-        Some(3)
-    } else {
-        None
     }
 }
 

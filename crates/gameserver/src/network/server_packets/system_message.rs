@@ -414,6 +414,10 @@ pub mod sm_ids {
     pub const YOU_DO_NOT_HAVE_THE_AUTHORITY_TO_CANCEL_MERCENARY_POSITIONING: i16 = 654;
     pub const THERE_ARE_NO_PRIORITY_RIGHTS_ON_A_SWEEPER: i16 = 683;
     pub const THE_CORPSE_IS_TOO_OLD_THE_SKILL_CANNOT_BE_USED: i16 = 1247;
+    /// `checkInventorySlotsAndWeight(…, true, true)`'s skill line after
+    /// YOUR_INVENTORY_IS_FULL — the `OpSweeper` refusal.
+    pub const WEIGHT_AND_VOLUME_LIMIT_HAVE_BEEN_EXCEEDED_THAT_SKILL_IS_CURRENTLY_UNAVAILABLE: i16 =
+        1123;
     /// `Player.onActionRequest` — the spawn-protection window ending.
     pub const YOU_ARE_NO_LONGER_PROTECTED_FROM_AGGRESSIVE_MONSTERS: i16 = 3108;
     /// `calcShldUse`'s two messages to a shielding player: a block, and a
@@ -1165,6 +1169,8 @@ pub mod sm_ids {
     pub const THAT_IS_AN_INCORRECT_TARGET: i16 = 144;
     /// "Clan $s1 has succeeded in $s2!" — `Castle.engrave`.
     pub const CLAN_S1_HAS_SUCCEEDED_IN_S2: i16 = 285;
+    /// "The opposing clan has started $s1." — the `TakeCastleStart` effect.
+    pub const THE_OPPOSING_CLAN_HAS_STARTED_S1: i16 = 287;
     pub const YOU_CANNOT_RECOMMEND_YOURSELF: i16 = 829;
     pub const YOU_HAVE_RECOMMENDED_C1_YOU_HAVE_S2_RECOMMENDATIONS_LEFT: i16 = 830;
     pub const YOU_HAVE_BEEN_RECOMMENDED_BY_C1: i16 = 831;

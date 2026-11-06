@@ -201,22 +201,26 @@ fn affected(map: &GapMap, scope: &BTreeSet<i32>) -> BTreeSet<i32> {
 const EFFECTS: &[(&str, usize)] = &[];
 
 /// `<effect-scope>` names with at least one **learnable** skill behind them —
-/// the work list, worst first. Category totals: 2 name(s), 0 learnable
-/// skill(s) affected, 1 reachable. `startEffects` (E10.6c, the flag's
-/// `TakeFortStart`) took 4 → 2 names, reachable 3 → 1.
+/// the work list, worst first. Category totals: 0 name(s), 0 learnable
+/// skill(s) affected, 0 reachable. `startEffects` (E10.6c, the flag's
+/// `TakeFortStart`) took 4 → 2 names, reachable 3 → 1; E13.1d closed the last
+/// two, `petEffects/MaxHp|MaxMp` (Einhasad's Pendant), by dropping
+/// `<petEffects>` as Java does — it is no `EffectScope`, so Java's parser
+/// never builds its effects.
 const EFFECT_SCOPES: &[(&str, usize)] = &[];
 
 /// `<condition>` names with at least one **learnable** skill behind them —
-/// the work list, worst first. Category totals: 2 name(s), 1 learnable
-/// skill(s) affected, 1 reachable (Essence: `OpSweeper`; `CanTakeFort` went
-/// with E10.6c, the orc fortress capture, reachable 3 → 1).
+/// the work list, worst first. Category totals: 0 name(s), 0 learnable
+/// skill(s) affected, 0 reachable. `CanTakeFort` went with E10.6c, the orc
+/// fortress capture, reachable 3 → 1; E13.1d ported the last two,
+/// `TargetNotAffectedBySkill` and `OpSweeper`.
 ///
-/// **G34 S1 took this from 111 names / 215 learnable skills down to this.**
-/// The single learnable hold-out is `OpSweeper`, left out on purpose: Java's
-/// version re-runs the skill's whole affect-scope sweep and asks each corpse
-/// about spoil ownership, corpse age and the sweeper's free inventory — all
-/// of which `effects::sweep` already does at *apply* time with the right
-/// per-corpse messages. Gating the cast on it too would double every one.
+/// **G34 S1 took this from 111 names / 215 learnable skills down to one.**
+/// That one, `OpSweeper`, had been left out on purpose: the apply-time sweep
+/// sent the refusal lines itself. Java's `Sweeper` effect is silent, though,
+/// and its cast condition is what speaks (each line, then "cannot be used due
+/// to unsuitable terms"), so E13.1d ported the condition and silenced the
+/// effect instead.
 ///
 /// 60 → 55 names at row 18: `CanSummonPet` (the collar gate, a different
 /// chain from `CanSummon`'s servitor one), `OpMainjob`, `CannotUseInTransform`,
@@ -229,7 +233,7 @@ const EFFECT_SCOPES: &[(&str, usize)] = &[];
 /// `OpCompanion` (Blessed Scroll of Resurrection (Pet)), `OpAlignment` (the
 /// race-village scrolls) and `OpSkill` (the Ancient Books). Reachable
 /// 916 → 734.
-const CONDITIONS: &[(&str, usize)] = &[("conditions/OpSweeper", 1)];
+const CONDITIONS: &[(&str, usize)] = &[];
 
 /// `<targetType>` names with at least one **learnable** skill behind them —
 /// the work list, worst first. Category totals: 0 name(s), 0 learnable
@@ -306,10 +310,11 @@ fn datapack_skill_coverage_census() {
         // HpCpHeal, ModifyVital, TransferHate) 22 → 13, 94 → 89; E13.1c-3's
         // last combat effects (AttackAttributeAdd, StatBonusSkillCritical,
         // the two Exceeding*AttackSpeed, Disarmor, DamageEnabledByClass,
-        // ConvertItem, Compelling, BlinkSwap) 13 → 4, 89 → 86.
-        ("effect", &gaps.effects, EFFECTS, 4, 0, 86),
-        ("effect-scope", &gaps.effect_scopes, EFFECT_SCOPES, 2, 0, 1),
-        ("condition", &gaps.conditions, CONDITIONS, 2, 1, 1),
+        // ConvertItem, Compelling, BlinkSwap) 13 → 4, 89 → 86; E13.1d's
+        // agathions, `Ride` and `TakeCastleStart` 4 → 0, 86 → 0.
+        ("effect", &gaps.effects, EFFECTS, 0, 0, 0),
+        ("effect-scope", &gaps.effect_scopes, EFFECT_SCOPES, 0, 0, 0),
+        ("condition", &gaps.conditions, CONDITIONS, 0, 0, 0),
         ("targetType", &gaps.target_types, TARGET_TYPES, 0, 0, 0),
         ("affectScope", &gaps.affect_scopes, AFFECT_SCOPES, 0, 0, 0),
         (

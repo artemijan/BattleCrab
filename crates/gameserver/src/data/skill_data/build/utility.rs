@@ -188,6 +188,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             .map(|side| vec![skill::effects::SkillEffect::TakeCastle { side }])
             .unwrap_or_default(),
         "TakeFortStart" => vec![skill::effects::SkillEffect::TakeFortStart],
+        "TakeCastleStart" => vec![skill::effects::SkillEffect::TakeCastleStart],
         "TakeFort" => vec![skill::effects::SkillEffect::TakeFort],
         "Flag" => vec![skill::effects::SkillEffect::PvpFlag],
         // `CallRandomSkill.java` — `id,level;id,level`. A bad number

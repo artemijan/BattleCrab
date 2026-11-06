@@ -165,6 +165,13 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "UnsummonCubic" => vec![skill::effects::SkillEffect::UnsummonCubic {
             cubic_id: cx.int_param("cubicId", -1),
         }],
+        "SummonAgathion" => vec![skill::effects::SkillEffect::SummonAgathion {
+            npc_id: cx.int_param("npcId", 0),
+        }],
+        "UnsummonAgathion" => vec![skill::effects::SkillEffect::UnsummonAgathion],
+        "Ride" => vec![skill::effects::SkillEffect::Ride {
+            npc_id: cx.int_param("npcId", 0),
+        }],
         "SummonCubic" => vec![skill::effects::SkillEffect::SummonCubic {
             cubic_id: param("cubicId").unwrap_or(-1.0) as i32,
             cubic_level: param("cubicLvl").unwrap_or(0.0) as i32,

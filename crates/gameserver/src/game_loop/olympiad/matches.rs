@@ -217,6 +217,15 @@ pub(crate) fn handle_countdown(world: &mut World, arena: usize, step: usize) {
                     crate::network::server_packets::ex_olympiad_mode(mode),
                 );
                 strip_buffs(world, oid);
+                // `removals`: "Remove Agathion" — cleared, then
+                // `broadcastUserInfo()` (no `ExUserInfoCubic`).
+                let had_agathion = world
+                    .objects
+                    .get_component_mut::<crate::model::Player>(&oid)
+                    .is_some_and(|p| std::mem::take(&mut p.agathion_id) > 0);
+                if had_agathion {
+                    crate::game_loop::character::player_info::broadcast_user_info(world, oid);
+                }
             }
         }
         Fight => {
@@ -371,6 +380,14 @@ fn resolve_match(world: &mut World, m: &OlympiadMatch, result: &MatchResult) {
             // port back): `clearSouls()` then `clearCharges()`.
             crate::game_loop::skills::effects::souls::clear_souls(world, oid);
             crate::game_loop::skills::effects::clear_charges(world, oid);
+            // `if (player.getAgathionId() > 0) player.setAgathionId(0);` —
+            // silently.
+            if let Some(p) = world
+                .objects
+                .get_component_mut::<crate::model::Player>(&oid)
+            {
+                p.agathion_id = 0;
+            }
             // `playerStatusBack`: the HUD leaves olympiad mode.
             send_to_player(
                 world,

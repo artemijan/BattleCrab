@@ -101,6 +101,11 @@ pub enum SkillCondition {
     CanSummon,
     /// `CanSummonCubic`.
     CanSummonCubic,
+    /// `OpNeedAgathion` — a player caster with an agathion out.
+    NeedAgathion,
+    /// `OpSweeper` — the spoiled corpse the cast lands on can be swept by
+    /// this player right now (owner, age, room for the loot).
+    OpSweeper,
     /// `CanSummonSiegeGolem`.
     CanSummonSiegeGolem,
     /// `CanUseInBattlefield`, `OpSiegeHammer` **and** `CanUseSwoopCannon` —
@@ -250,6 +255,9 @@ pub enum SkillCondition {
     /// `OpNotAffectedBySkill` — the inverse: no buff from the skill, or (with
     /// a positive `skill_level`) only a lower level of it.
     NotAffectedBySkill { skill_id: i32, skill_level: i32 },
+    /// `TargetNotAffectedBySkill` — the same test on the cast target, which
+    /// must be a creature.
+    TargetNotAffectedBySkill { skill_id: i32, skill_level: i32 },
     /// `DeathPoints`, `AssassinationPoints`, `BeastPoints`, `LightPoints` and
     /// `WolfPoints`: the player caster's class pool is at least `amount`, or
     /// at most `amount` when `less` is set.

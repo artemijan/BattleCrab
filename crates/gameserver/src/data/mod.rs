@@ -5,6 +5,7 @@
 pub mod action_data;
 pub mod aden_lab_data;
 pub mod admin_data;
+pub mod agathion_data;
 pub mod armor_set_data;
 pub mod attendance_reward_data;
 pub mod buy_list_data;
@@ -266,6 +267,8 @@ pub struct GameData {
     pub skill_data: SkillData,
     pub npc_data: NpcData,
     pub cubic_data: CubicData,
+    /// `AgathionData.xml` — see [`agathion_data`].
+    pub agathions: agathion_data::AgathionData,
     pub fishing_data: FishingData,
     /// Pet templates (collar → npc, food, hunger) — see [`pet_data::PetData`].
     pub pet_data: pet_data::PetData,
@@ -538,6 +541,7 @@ impl GameData {
             npc_data.remove_random_craft_materials();
         }
         let cubic_data = CubicData::load_from(file_path);
+        let agathions = agathion_data::AgathionData::load_from(file_path, &item_data, &skill_data);
         let fishing_data = FishingData::load_from(file_path);
         let mission_level = mission_level::MissionLevelData::load_from(file_path);
         let hunt_pass =
@@ -587,6 +591,7 @@ impl GameData {
             skill_data,
             npc_data,
             cubic_data,
+            agathions,
             fishing_data,
             pet_data: pet_data::PetData::load_from(file_path),
             pet_types: pet_type_data::PetTypeData::load_from(file_path),
@@ -709,6 +714,7 @@ impl GameData {
             skill_data: SkillData::empty(),
             npc_data: NpcData::empty(),
             cubic_data: CubicData::empty(),
+            agathions: Default::default(),
             fishing_data: FishingData::empty(),
             pet_data: Default::default(),
             pet_types: Default::default(),

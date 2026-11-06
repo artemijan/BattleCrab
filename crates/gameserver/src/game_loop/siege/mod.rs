@@ -401,6 +401,62 @@ fn broadcast_sm(world: &World, message_id: i16, castle_id: i32) {
     world.broadcast_to_all_online(&pkt);
 }
 
+/// `Siege.announceToPlayer(message, bothSides)`: the online members of the
+/// defender clans (the owner is one of them), then the attackers' when
+/// `both_sides`. Clans still waiting for the owner's approval hear nothing.
+pub(crate) fn announce_to_player(
+    world: &World,
+    castle_id: i32,
+    message_id: i16,
+    params: &[SmParam],
+    both_sides: bool,
+) {
+    use crate::model::siege::SiegeClanType;
+    let Some(siege) = world.sieges.get(&castle_id) else {
+        return;
+    };
+    let defenders = siege
+        .clans
+        .iter()
+        .filter(|c| matches!(c.kind, SiegeClanType::Owner | SiegeClanType::Defender));
+    let attackers = siege
+        .clans
+        .iter()
+        .filter(|c| both_sides && c.kind == SiegeClanType::Attacker);
+    for clan in defenders.chain(attackers) {
+        for oid in super::clans::online_members(world, clan.clan_id) {
+            send_sm_to_player(world, oid, message_id, params);
+        }
+    }
+}
+
+/// `TakeCastleStart.instant`: the effector must be a player; the castle is
+/// the one whose grounds the **effected** stands on, and only a siege in
+/// progress there announces "The opposing clan has started $s1." with the
+/// skill's name (level 1, `addSkillName(id)`) — to the defenders only.
+pub(crate) fn take_castle_start(world: &World, effector: i32, effected: i32, skill_id: i32) {
+    if !world.objects.has_component::<Player>(&effector) {
+        return;
+    }
+    let Some(castle_id) = crate::game_loop::space::position::maybe_position(world, effected)
+        .and_then(|p| world.data.zone_data.siege_castle_at(p.x, p.y, p.z))
+    else {
+        return;
+    };
+    if world.sieges.get(&castle_id).is_some_and(|s| s.in_progress) {
+        announce_to_player(
+            world,
+            castle_id,
+            sm_ids::THE_OPPOSING_CLAN_HAS_STARTED_S1,
+            &[SmParam::SkillName {
+                id: skill_id,
+                level: 1,
+            }],
+            false,
+        );
+    }
+}
+
 /// Every online member of every clan registered on `castle_id`'s siege — the
 /// attacker and defender loops `Siege.endSiege` runs back to back.
 fn registered_online_members(world: &World, castle_id: i32) -> Vec<i32> {

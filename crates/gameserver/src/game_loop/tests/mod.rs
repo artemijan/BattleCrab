@@ -736,6 +736,22 @@ fn own_castle(world: &mut World, castle_id: i32) {
     let p = world.objects.get_component_mut::<Player>(&100).unwrap();
     p.clan_id = clan_id;
 }
+/// The lines a refused cast condition sends of its own, in order — empty for
+/// a pass or a silent refusal.
+fn refusal_sms(r: &Result<(), crate::game_loop::skills::conditions::Refusal>) -> Vec<i16> {
+    use crate::game_loop::skills::conditions::RefusalLine;
+    fn flat(line: &RefusalLine, out: &mut Vec<i16>) {
+        match line {
+            RefusalLine::Sm(id) | RefusalLine::SmSkillName(id) => out.push(*id),
+            RefusalLine::Lines(lines) => lines.iter().for_each(|l| flat(l, out)),
+        }
+    }
+    let mut out = Vec::new();
+    if let Err(crate::game_loop::skills::conditions::Refusal(Some(line))) = r {
+        flat(line, &mut out);
+    }
+    out
+}
 /// Whether any packet is a `SystemMessage` with the given id.
 fn has_sm(out: &[Vec<u8>], id: i16) -> bool {
     out.iter()
@@ -971,6 +987,7 @@ async fn character_create_inserts_into_real_schema() {
         npc_data: crate::data::NpcData::empty(),
         cubic_data: crate::data::CubicData::empty(),
         fishing_data: crate::data::FishingData::empty(),
+        agathions: Default::default(),
         pet_data: Default::default(),
         pet_types: Default::default(),
         pet_acquire_list: Default::default(),

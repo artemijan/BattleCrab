@@ -76,7 +76,8 @@ pub(crate) use dispel::{
     dispel_all, dispel_by_category, dispel_by_skill_id, dispel_by_slot_myself,
 };
 pub(crate) use gathering::{
-    apply_consume_body, apply_harvesting, apply_sow, apply_spoil, apply_sweeper,
+    apply_consume_body, apply_harvesting, apply_sow, apply_spoil, apply_sweeper, is_spoil_owner,
+    sweep_fits,
 };
 #[cfg(test)]
 pub(crate) use gathering::{calc_harvest_success, calc_sow_success};
@@ -1126,6 +1127,9 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::TakeCastle { side } => {
                 crate::game_loop::siege::engrave(world, caster_oid, target_oid, *side);
             }
+            SkillEffect::TakeCastleStart => {
+                crate::game_loop::siege::take_castle_start(world, caster_oid, target_oid, skill.id);
+            }
             SkillEffect::TakeFortStart => {
                 crate::game_loop::siege::fort_capture::take_fort_start(world, caster_oid);
             }
@@ -1192,6 +1196,22 @@ pub(crate) fn apply_skill_effects(
             SkillEffect::AssistOwnerCast { .. } | SkillEffect::AssistOwnerAttack { .. } => {}
             SkillEffect::UnsummonCubic { cubic_id } => {
                 crate::game_loop::skills::cubic::unsummon_cubic(world, caster_oid, *cubic_id);
+            }
+            SkillEffect::SummonAgathion { npc_id } => {
+                crate::game_loop::skills::cubic::summon_agathion(world, target_oid, *npc_id);
+            }
+            SkillEffect::UnsummonAgathion => {
+                crate::game_loop::skills::cubic::unsummon_agathion(world, caster_oid);
+            }
+            SkillEffect::Ride { npc_id } => {
+                // `if (!effected.isPlayer()) return; mount(_npcId, 0, false)`;
+                // the mount type is `MountType.findByNpcId`, NONE for an id
+                // in no mount category.
+                if world.objects.has_component::<crate::model::Player>(&target_oid) {
+                    let mount_type =
+                        crate::game_loop::admin::mounts::mount_type_of(world, *npc_id).unwrap_or(0);
+                    crate::game_loop::admin::mounts::mount(world, target_oid, *npc_id, mount_type, false);
+                }
             }
             SkillEffect::Sow => {
                 apply_sow(world, caster_oid, target_oid);

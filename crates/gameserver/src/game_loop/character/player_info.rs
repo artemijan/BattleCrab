@@ -198,6 +198,12 @@ pub(crate) fn broadcast_user_info(world: &mut World, object_id: i32) {
         return;
     };
     send_to_player(world, object_id, pkt);
+    broadcast_char_info(world, object_id);
+}
+
+/// `Player.broadcastCharInfo()` — the coalesced `CharInfo` alone, for the
+/// changes the owner learns of by another packet (`ExUserInfoCubic`).
+pub(crate) fn broadcast_char_info(world: &mut World, object_id: i32) {
     // `if (_broadcastCharInfoTask == null) { schedule(50ms) }`.
     let pending = world
         .objects
