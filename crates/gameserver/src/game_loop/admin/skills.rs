@@ -1,5 +1,4 @@
-//! Skill and buff commands: `AdminSkill` (ported against Java) and
-//! `AdminBuffs`.
+//! `AdminSkill`, ported against Java.
 //!
 //! **`AdminSkill` is one if-chain over the raw command** ([`admin_skill`]),
 //! in Java's order. `startsWith` arms catch longer words, so `//remove_skills`
@@ -36,17 +35,14 @@ use crate::game_loop::clans;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers;
 use crate::game_loop::helpers::player_name_or_empty;
+use crate::game_loop::helpers::send_sm_bare_to_client;
 use crate::game_loop::helpers::send_to_client;
-use crate::game_loop::helpers::{nth_arg, send_sm_bare_to_client};
 use crate::model::Player;
 use crate::model::class_names;
-use crate::model::components::skills::{Buffs, SkillBook};
+use crate::model::components::skills::SkillBook;
 use crate::network::server_packets::SmParam;
 use crate::network::server_packets::sm_ids;
 use crate::world::World;
-
-use super::guard::{self, Guard, OrReject};
-use crate::game_loop::skills::skill_by_id;
 
 use super::{send_message, send_sys_message};
 
@@ -223,7 +219,7 @@ fn send_acquire_skill_list(world: &World, player: i32) {
 }
 
 /// `Player.addSkill(skill, true)`: learned, stored, its passive applied.
-fn learn_skill(world: &mut World, player: i32, id: i32, level: i32) {
+pub(super) fn learn_skill(world: &mut World, player: i32, id: i32, level: i32) {
     if let Some(book) = world.objects.get_component_mut::<SkillBook>(&player) {
         book.0.insert(id, level);
     }
@@ -232,7 +228,7 @@ fn learn_skill(world: &mut World, player: i32, id: i32, level: i32) {
 
 /// `Player.removeSkill(skill)`: forgotten, its effects stopped, its
 /// shortcuts dropped.
-fn forget_skill(world: &mut World, player: i32, id: i32) {
+pub(super) fn forget_skill(world: &mut World, player: i32, id: i32) {
     if let Some(book) = world.objects.get_component_mut::<SkillBook>(&player) {
         book.0.remove(&id);
     }
@@ -390,7 +386,11 @@ fn race_skills_page(world: &mut World, client_id: u32, race: crate::enums::Race)
 /// `PageBuilder.build()` with `DefaultPageHandler` and `ButtonsStyle`: the
 /// page's rows and the pager (empty for one page). A page past the end is
 /// clamped to the last.
-fn page_of<T>(items: &[T], page: i32, bypass: &str) -> (std::ops::Range<usize>, String, i32) {
+pub(super) fn page_of<T>(
+    items: &[T],
+    page: i32,
+    bypass: &str,
+) -> (std::ops::Range<usize>, String, i32) {
     let len = items.len();
     let pages = (len / PAGE_LIMIT + usize::from(!len.is_multiple_of(PAGE_LIMIT))) as i32;
     let page = page.max(0);
@@ -945,249 +945,4 @@ pub(crate) fn refresh_skill_list(world: &World, target: i32) {
         return;
     };
     send_to_client(world, cid, packet);
-}
-
-/// `AdminBuffs`'s `//buff <skillId> [level]` — apply a skill's effects to the
-/// target (any creature) or self, exactly as a cast would (reuses the cast
-/// effect pipeline, so buffs/heals broadcast correctly).
-pub(super) fn admin_buff(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(skill_id) = nth_arg::<i32>(args, 0) else {
-        send_sys_message(world, client_id, "Usage: //buff <skillId> [level]");
-        return;
-    };
-    let level = nth_arg::<i32>(args, 1).unwrap_or(1).max(1);
-    let Some(skill) = skill_by_id(world, skill_id, level) else {
-        send_sys_message(
-            world,
-            client_id,
-            &format!("Skill {skill_id} level {level} does not exist."),
-        );
-        return;
-    };
-    let target = target::current(world, object_id).unwrap_or(object_id);
-    crate::game_loop::skills::effects::apply_skill_effects(world, object_id, target, &skill);
-}
-
-/// `AdminBuffs`'s `//getbuffs` — the target's active buffs as the `getbuffs.htm`
-/// window (Java `showBuffs`), each row carrying an `X` cancel button.
-pub(super) fn admin_getbuffs(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    show_buffs(world, client_id, object_id, args, false);
-}
-
-/// `AdminBuffs`'s `//getbuffs_ps` — the passive page of the same window.
-pub(super) fn admin_getbuffs_ps(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    show_buffs(world, client_id, object_id, args, true);
-}
-
-/// Entries per page (Java `PageBuilder.newBuilder(effects, 3, pageLink)`).
-///
-/// Three is not a typo. Java pages *buffs*, and renders one row per
-/// `AbstractEffect` **inside** each one, so a page of three buffs can be a
-/// dozen rows. This port keeps its existing one-row-per-buff table — it has no
-/// per-effect display model — so its pages are shorter than Java's. The page
-/// *size* matches; the rows per page do not, and that is a pre-existing
-/// difference in the row shape, not something pagination introduced.
-const BUFF_PAGE_SIZE: usize = 3;
-
-/// Render `getbuffs.htm` for the target (Java `showBuffs`): a table of the
-/// active (or passive) effects with per-row `admin_stopbuff` buttons, paged.
-fn show_buffs(world: &mut World, client_id: u32, object_id: i32, args: &[&str], passive: bool) {
-    // Java: `//getbuffs <playername>` wins over the target; otherwise **any
-    // Creature** target is valid — which is what the `Buffs` button on the
-    // shift-click NPC window relies on. Resolving this as `target_player`
-    // (player target, else self) silently showed the *GM's own* buffs whenever
-    // an NPC was selected.
-    let target = match args.first() {
-        Some(name) => match super::find_online_player(world, name) {
-            Some(oid) => oid,
-            None => {
-                send_sys_message(
-                    world,
-                    client_id,
-                    &format!("The player {name} is not online."),
-                );
-                return;
-            }
-        },
-        None => target::current(world, object_id)
-            .filter(|oid| {
-                world.objects.has_component::<Player>(oid)
-                    || world.objects.has_component::<crate::model::npc::Npc>(oid)
-            })
-            // Java answers THAT_IS_AN_INCORRECT_TARGET with nothing selected;
-            // this port's admin commands consistently fall back to self, as
-            // does the `//buff` that fills this window.
-            .unwrap_or(object_id),
-    };
-    let name = world
-        .objects
-        .get_component::<Player>(&target)
-        .map(|p| p.name.clone())
-        .or_else(|| {
-            let npc = world
-                .objects
-                .get_component::<crate::model::npc::Npc>(&target)?;
-            Some(npc.template(world)?.name.clone())
-        })
-        .unwrap_or_default();
-    // The pager link always carries the target's name (Java's `pageLink` uses
-    // `target.getName()`), so a page button works even when the GM opened the
-    // window off a selection rather than by typing a name.
-    let name_for_link = name.clone();
-    let now = world.tick;
-    // `//getbuffs <name> <page>` — the pager appends the page to a link that
-    // always carries the target's name, as Java's `pageLink` does.
-    let page: i32 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(0);
-    let total = world
-        .objects
-        .get_component::<Buffs>(&target)
-        .map(|b| b.0.iter().filter(|x| x.passive == passive).count())
-        .unwrap_or(0);
-    let pages = total.div_ceil(BUFF_PAGE_SIZE) as i32;
-    // Java's clamp tests `>`, not `>=` (see `flags::show_ave_menu`): a
-    // hand-typed page equal to the count runs off the end and lists nothing.
-    // No pager button can reach it — they only link 0..pages-1.
-    let current = if page > pages { pages - 1 } else { page.max(0) };
-    let start = (BUFF_PAGE_SIZE as i32 * current).max(0) as usize;
-    let mut rows = String::new();
-    if let Some(buffs) = world.objects.get_component::<Buffs>(&target) {
-        for b in buffs
-            .0
-            .iter()
-            .filter(|x| x.passive == passive)
-            .skip(start)
-            .take(BUFF_PAGE_SIZE)
-        {
-            let skill = world.data.skill_data.get(b.skill_id, b.skill_level);
-            let sname = skill
-                .map(|s| s.name.clone())
-                .unwrap_or_else(|| format!("Skill {}", b.skill_id));
-            let time = if passive {
-                "P".to_string()
-            } else {
-                format!("{}s", b.expires_at_tick.saturating_sub(now) / 10)
-            };
-            rows.push_str(&format!(
-                "<tr><td>{sname} Lv {}</td><td>{time}</td>\
-                 <td><button value=\"X\" action=\"bypass -h admin_stopbuff {target} {}\" \
-                 width=30 height=21 back=\"L2UI_ct1.button_df\" fore=\"L2UI_ct1.button_df\"></td></tr>",
-                b.skill_level, b.skill_id
-            ));
-        }
-    }
-    let r: Vec<(&str, String)> = vec![
-        ("targetName", name),
-        ("targetObjId", target.to_string()),
-        ("buffs", rows),
-        // Java fills `%effectSize%` from the *whole* list, not the page.
-        ("effectSize", total.to_string()),
-        (
-            "buffsText",
-            if passive {
-                "Hide Passives".into()
-            } else {
-                "Show Passives".into()
-            },
-        ),
-        (
-            "passives",
-            if passive { String::new() } else { "_ps".into() },
-        ),
-        (
-            "pages",
-            if pages > 1 {
-                format!(
-                    "<table width=280 cellspacing=0><tr>{}</tr></table>",
-                    super::spawn::default_pager(
-                        &format!(
-                            "bypass -h admin_getbuffs{} {name_for_link}",
-                            if passive { "_ps" } else { "" }
-                        ),
-                        current,
-                        pages - 1,
-                    )
-                )
-            } else {
-                // Java: `if (result.getPages() > 0) … else replace("%pages%", "")`.
-                String::new()
-            },
-        ),
-    ];
-    super::menu::show_admin_html_replace(world, client_id, "getbuffs.htm", &r);
-}
-
-/// `AdminBuffs`'s `//areacancel <radius>` — clear every timed buff from all
-/// players within `radius` (Java `Creature::stopAllEffects`).
-pub(super) fn admin_areacancel(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(radius) = nth_arg::<i32>(args, 0) else {
-        send_sys_message(world, client_id, "Usage: //areacancel <radius>");
-        return;
-    };
-    for oid in super::creatures_in_range(world, object_id, radius, true, false) {
-        crate::game_loop::skills::effects::expire_active_buffs(world, oid);
-    }
-    send_sys_message(
-        world,
-        client_id,
-        &format!("All effects canceled within radius {radius}"),
-    );
-}
-
-/// `AdminBuffs`'s `//removereuse [name]` — clear all skill reuse timers for the
-/// targeted or named player and resend `SkillCoolTime`.
-pub(super) fn admin_removereuse(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let result = removereuse(world, client_id, object_id, args);
-    guard::finish(world, client_id, result);
-}
-
-fn removereuse(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) -> Guard<()> {
-    // The two lookups refuse differently: a named player who is offline gets
-    // free text, an unresolved selection gets INVALID_TARGET.
-    let target = match args.first() {
-        Some(name) => super::find_online_player(world, name)
-            .or_msg(format!("The player {name} is not online."))?,
-        None => target::current_player(world, object_id).or_sm(sm_ids::INVALID_TARGET)?,
-    };
-    if let Some(reuses) = world
-        .objects
-        .get_component_mut::<crate::model::components::skills::Reuses>(&target)
-    {
-        reuses.0.clear();
-    }
-    if let Some(cid) = helpers::client_for_player(world, target)
-        && let Some(reuses) = world
-            .objects
-            .get_component::<crate::model::components::skills::Reuses>(&target)
-    {
-        let packet = crate::network::server_packets::skill_cool_time(reuses, world.tick);
-        send_to_client(world, cid, packet);
-    }
-    let name = player_name_or_empty(world, target);
-    send_sys_message(
-        world,
-        client_id,
-        &format!("Skill reuse was removed from {name}."),
-    );
-    Ok(())
-}
-
-/// `AdminBuffs`'s `//stopbuff <skillId>` — remove a single buff from the target
-/// (reuses the buff-expiry path: stat revert + rebroadcast).
-pub(super) fn admin_stopbuff(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(skill_id) = nth_arg::<i32>(args, 0) else {
-        send_sys_message(world, client_id, "Usage: //stopbuff <skillId>");
-        return;
-    };
-    let target = target::current(world, object_id).unwrap_or(object_id);
-    crate::game_loop::skills::effects::handle_buff_expire(world, target, skill_id);
-    send_sys_message(world, client_id, &format!("Removed buff {skill_id}."));
-}
-
-/// `AdminBuffs`'s `//stopallbuffs` (confirmDlg) — remove every timed buff from
-/// the target (passive grade-penalty pumps are kept). Each removal reverts its
-/// stat contribution through the buff-expiry path.
-pub(super) fn admin_stopallbuffs(world: &mut World, client_id: u32, object_id: i32) {
-    let target = target::current(world, object_id).unwrap_or(object_id);
-    let count = crate::game_loop::skills::effects::expire_active_buffs(world, target);
-    send_sys_message(world, client_id, &format!("Removed {count} buff(s)."));
 }

@@ -22,6 +22,7 @@ use crate::network::server_packets::{self, sm_ids};
 use crate::session::ClientSession;
 use crate::world::World;
 
+mod buffs;
 mod castle;
 mod character;
 pub(crate) mod cursed_weapons;
@@ -515,17 +516,18 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_sett1" | "admin_sett2" | "admin_sett3" | "admin_sett4" | "admin_sett5"
         | "admin_sett6" | "admin_setj1" | "admin_setj2" | "admin_setj3" | "admin_setj4"
         | "admin_setj5" | "admin_setj6" => admin_enchant(world, client_id, object_id, full),
-        // Apply a skill's effects (buff) to the target.
-        "admin_buff" => admin_buff(world, client_id, object_id, &args),
-        // List the target's active buffs.
-        "admin_getbuffs" => admin_getbuffs(world, client_id, object_id, &args),
-        "admin_getbuffs_ps" => admin_getbuffs_ps(world, client_id, object_id, &args),
-        // Clear buffs in a radius / clear a player's skill reuse timers.
-        "admin_areacancel" => admin_areacancel(world, client_id, object_id, &args),
-        "admin_removereuse" => admin_removereuse(world, client_id, object_id, &args),
-        // Remove one / all buffs from the target.
-        "admin_stopbuff" => admin_stopbuff(world, client_id, object_id, &args),
-        "admin_stopallbuffs" => admin_stopallbuffs(world, client_id, object_id),
+        // `AdminBuffs`, one chain over the raw command.
+        "admin_buff"
+        | "admin_getbuffs"
+        | "admin_getbuffs_ps"
+        | "admin_stopbuff"
+        | "admin_stopallbuffs"
+        | "admin_viewblockedeffects"
+        | "admin_viewskilleffects"
+        | "admin_viewskilleffects_ps"
+        | "admin_areacancel"
+        | "admin_removereuse"
+        | "admin_switch_gm_buffs" => buffs::admin_buffs(world, client_id, object_id, full),
         // `AdminEditChar`.
         "admin_current_player" => admin_current_player(world, client_id, object_id, full),
         "admin_character_info" => admin_character_info(world, client_id, object_id, full),
@@ -836,16 +838,14 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_show_quests" => admin_show_quests(world, client_id, object_id),
         "admin_setcharquest" => admin_setcharquest(world, client_id, &args),
         // Tail polish: tradeoff / cond overrides / quest info / clan halls /
-        // reload / gm-buff switch.
+        // reload.
         "admin_tradeoff" => admin_tradeoff(world, client_id, object_id, full),
         "admin_quest_info" => admin_quest_info(world, client_id, &args),
         "admin_clanhall" => admin_clanhall(world, client_id, object_id, &args),
         "admin_reload" => admin_reload(world, client_id, &args),
-        "admin_switch_gm_buffs" => admin_switch_gm_buffs(world, client_id),
 
         "admin_clan_changeleader" => admin_clan_changeleader(world, client_id, object_id, &args),
         "admin_bbs" => admin_bbs(world, client_id, object_id),
-        "admin_viewblockedeffects" => admin_viewblockedeffects(world, client_id, object_id),
 
         "admin_unban_menu" => admin_ban_menu(world, client_id, full, true),
         "admin_force_peti" => {

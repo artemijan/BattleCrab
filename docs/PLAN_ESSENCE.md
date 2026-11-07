@@ -5006,7 +5006,23 @@ re-runs the census line it closes):
        - Port choices: class pages by id, a skill with no level 1 skipped;
          `//setskill` stores the skill; `//give_all_skills` skips the
          tree's `removeSkill` entries.
-     - Next: 2d-10b, `AdminBuffs`.
+     - 2d-10b. Done (E13.2d-10b, 2026-11-07): all 11 `AdminBuffs`
+       commands follow Java, as one chain in the new `admin/buffs.rs`
+       (`//viewblockedeffects` and `//switch_gm_buffs` moved out of
+       `gm_util`).
+       - The `getbuff_skills.htm` and `getbuff_effects.htm` windows, seven
+         rows a page, with Java's row markup and pager links by object id.
+         `//stopbuff`, `//stopallbuffs` and `//viewblockedeffects` take an
+         object id; `//getbuffs` takes a name or an object id.
+       - `//stopallbuffs` and `//areacancel` are `stopAllEffects` (the
+         irreplaceable-buff filter of `dispel_all`). `//switch_gm_buffs`
+         swaps the GM kits when exactly one is configured.
+       - Messages, `THAT_IS_AN_INCORRECT_TARGET` and the caught exception
+         text (`null` / `For input string`) are Java's.
+       - Port choices: buff order, then passives by id; passives are the
+         known passive skills plus passive entries; `//viewskilleffects`
+         names effects by port variant, so stat effects read `StatModifier`.
+     - Next: 2d-11, `AdminMenu`, `AdminHeal`, `AdminKill` and `AdminRes`.
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

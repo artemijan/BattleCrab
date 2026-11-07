@@ -168,6 +168,7 @@ fn admin_buff_applies_skill_to_self() {
     let (mut world, ..) = admin_world();
     world.data.skill_data = dist::skills_owned();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8201, 100);
+    world.objects.add_components(&8201, TargetRef(Some(8201)));
     drain(&mut gm_rx);
 
     let before = pbuffs(&world, 8201);
@@ -181,6 +182,7 @@ fn admin_buff_rejects_unknown_skill() {
     let (mut world, ..) = admin_world();
     world.data.skill_data = dist::skills_owned();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8202, 100);
+    world.objects.add_components(&8202, TargetRef(Some(8202)));
     drain(&mut gm_rx);
 
     on_packet(&mut world, 1, build_admin("buff 99999999 1"));
@@ -198,6 +200,7 @@ fn admin_getbuffs_lists_active_buffs() {
     world.data.skill_data = dist::skills_owned();
     world.data.root = crate::data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8401, 100);
+    world.objects.add_components(&8401, TargetRef(Some(8401)));
     drain(&mut gm_rx);
 
     on_packet(&mut world, 1, build_admin("buff 1068 1")); // Might
@@ -209,7 +212,10 @@ fn admin_getbuffs_lists_active_buffs() {
         .iter()
         .find_map(|p| decode_npc_html(p))
         .expect("getbuffs html");
-    assert!(!html.contains("My text is missing"), "getbuffs.htm found");
+    assert!(
+        !html.contains("My text is missing"),
+        "getbuff_skills.htm found"
+    );
     assert!(
         html.contains("admin_stopbuff 8401 1068"),
         "buff row carries a cancel button"
@@ -222,21 +228,28 @@ fn admin_getbuffs_lists_active_buffs() {
     );
 }
 
-/// `//getbuffs` pages at 3 buffs (Java `PageBuilder.newBuilder(effects, 3, …)`),
-/// and the pager links carry the target's name so a page button works even when
-/// the window was opened off a selection.
+/// `//getbuffs` pages at 7 skills (Java `PAGE_LIMIT`), and the pager links
+/// carry the target's object id.
 #[test]
-fn admin_getbuffs_pages_at_three() {
+fn admin_getbuffs_pages_at_seven() {
     let (mut world, ..) = admin_world();
     world.data.skill_data = dist::skills_owned();
     world.data.root = crate::data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8402, 100);
-    drain(&mut gm_rx);
-
-    // Four buffs → two pages.
-    for id in [1068, 1204, 1085, 1077] {
-        on_packet(&mut world, 1, build_admin(&format!("buff {id} 1")));
-    }
+    world.objects.add_components(&8402, TargetRef(Some(8402)));
+    let tick = world.tick;
+    // Eight buffs → two pages.
+    let buffs = [1068, 1204, 1085, 1077, 1040, 1035, 1036, 1045]
+        .into_iter()
+        .map(|skill_id| model::skill::active_buff::ActiveBuff {
+            skill_id,
+            abnormal_type: format!("T{skill_id}"),
+            abnormal_level: 1,
+            expires_at_tick: tick + 1000,
+            ..test_buff()
+        })
+        .collect();
+    world.objects.add_components(&8402, Buffs(buffs));
     drain(&mut gm_rx);
 
     let page = |world: &mut World, rx: &mut _, arg: &str| -> String {
@@ -249,24 +262,29 @@ fn admin_getbuffs_pages_at_three() {
 
     let first = page(&mut world, &mut gm_rx, "getbuffs");
     let rows = |h: &str| h.matches("admin_stopbuff").count();
-    assert_eq!(rows(&first), 3, "page one holds three buffs: {first}");
+    assert_eq!(rows(&first), 7, "page one holds seven skills: {first}");
     assert!(
-        first.contains("admin_getbuffs "),
-        "a pager appears past one page"
+        first.contains("Total skill count: 8"),
+        "the count is the whole list: {first}"
+    );
+    // Two pages: `PageBuilder` hands the handler `pages - 1`, so the strip
+    // offers only the current page (Java's quirk).
+    assert!(
+        first.contains("<table width=280 cellspacing=0><tr><td>1</td></tr></table>"),
+        "a pager appears past one page: {first}"
     );
 
-    // Page two holds the remainder. The link the pager builds is what a GM
-    // would click, so drive it rather than a hand-made command.
-    let second = page(&mut world, &mut gm_rx, "getbuffs P8402 1");
-    assert_eq!(rows(&second), 1, "page two holds the fourth: {second}");
+    let second = page(&mut world, &mut gm_rx, "getbuffs 8402 1");
+    assert_eq!(rows(&second), 1, "page two holds the eighth: {second}");
 }
 
-/// `//stopbuff <id>` removes that one buff.
+/// `//stopbuff <objectId> <skillId>` removes that one buff.
 #[test]
 fn admin_stopbuff_removes_one() {
     let (mut world, ..) = admin_world();
     world.data.skill_data = dist::skills_owned();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8501, 100);
+    world.objects.add_components(&8501, TargetRef(Some(8501)));
     drain(&mut gm_rx);
 
     on_packet(&mut world, 1, build_admin("buff 1068 1"));
@@ -276,7 +294,7 @@ fn admin_stopbuff_removes_one() {
             .is_some_and(|b| b.0.iter().any(|x| x.skill_id == 1068))
     };
     assert!(has(&world), "Might applied");
-    on_packet(&mut world, 1, build_admin("stopbuff 1068"));
+    on_packet(&mut world, 1, build_admin("stopbuff 8501 1068"));
     assert!(!has(&world), "Might removed by //stopbuff");
 }
 
@@ -286,13 +304,14 @@ fn admin_stopallbuffs_clears_after_confirm() {
     let (mut world, ..) = admin_world();
     world.data.skill_data = dist::skills_owned();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8502, 100);
+    world.objects.add_components(&8502, TargetRef(Some(8502)));
     drain(&mut gm_rx);
 
     on_packet(&mut world, 1, build_admin("buff 1068 1"));
     assert!(pbuffs(&world, 8502) >= 1, "a buff is active");
 
     // confirmDlg="true": prompts first, no clear yet.
-    on_packet(&mut world, 1, build_admin("stopallbuffs"));
+    on_packet(&mut world, 1, build_admin("stopallbuffs 8502"));
     assert!(pbuffs(&world, 8502) >= 1, "not cleared until confirmed");
 
     on_packet(
@@ -515,6 +534,7 @@ fn getbuffs_follows_an_npc_target_and_a_name_argument() {
     world.data.npc_data.insert_for_test(t);
     add_test_npc(&mut world, NPC_OID, 30001, "Monster", 5, 100, 0, 0);
     let mut gm_rx = ingame_player_access(&mut world, 1, 8410, 100);
+    world.objects.add_components(&8410, TargetRef(Some(8410)));
     // A buff on the GM (so a self-resolution would be visibly wrong) and one
     // on the mob.
     on_packet(&mut world, 1, build_admin("buff 1068 1")); // Might, on self
@@ -622,6 +642,7 @@ fn give_clan_skills_refuses_with_javas_two_distinct_messages() {
 #[test]
 fn stop_all_buffs_clears_timed_buffs_and_keeps_passives() {
     let (mut world, ..) = admin_world();
+    world.data.skill_data = dist::skills_owned();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7831, 100);
     let entry = |skill_id: i32, passive: bool| model::skill::active_buff::ActiveBuff {
         displayed: !passive,
@@ -644,7 +665,7 @@ fn stop_all_buffs_clears_timed_buffs_and_keeps_passives() {
 
     // confirmDlg="true" in the datapack: the command only prompts, and the
     // DlgAnswer is what actually runs it.
-    on_packet(&mut world, 1, build_admin("stopallbuffs"));
+    on_packet(&mut world, 1, build_admin("stopallbuffs 7831"));
     on_packet(
         &mut world,
         1,

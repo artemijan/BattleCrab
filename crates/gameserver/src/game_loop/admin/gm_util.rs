@@ -710,40 +710,9 @@ pub(super) fn admin_bbs(world: &mut World, client_id: u32, object_id: i32) {
     crate::game_loop::community_board::open_home_for_admin(world, client_id, object_id);
 }
 
-/// `AdminBuffs`' `//viewblockedeffects` — list the abnormal slots currently
-/// blocked on the target by live `BlockAbnormalSlot` effects.
-pub(super) fn admin_viewblockedeffects(world: &mut World, client_id: u32, object_id: i32) {
-    let Some(target) = target::current(world, object_id).or(Some(object_id)) else {
-        return;
-    };
-    let mut blocked: Vec<String> = Vec::new();
-    if let Some(buffs) = world
-        .objects
-        .get_component::<crate::model::components::skills::Buffs>(&target)
-    {
-        for b in buffs.0.iter() {
-            if let Some(skill) = world.data.skill_data.get(b.skill_id, b.skill_level) {
-                for eff in &skill.effects {
-                    if let crate::model::skill::effects::SkillEffect::BlockAbnormalSlot { slots } =
-                        eff
-                    {
-                        blocked.extend(slots.iter().cloned());
-                    }
-                }
-            }
-        }
-    }
-    let text = if blocked.is_empty() {
-        "No abnormal slots are blocked on the target.".to_string()
-    } else {
-        format!("Blocked abnormal slots: {}.", blocked.join(", "))
-    };
-    send_sys_message(world, client_id, &text);
-}
-
 // ---------------------------------------------------------------------------
 // Tail polish: tradeoff, quest_info, clanhall, reload,
-// switch_gm_buffs
+// (AdminBuffs moved to buffs.rs)
 // ---------------------------------------------------------------------------
 
 /// `AdminAdmin`'s `//tradeoff` — reads `command.substring(15)`: `on` or
@@ -1065,13 +1034,6 @@ fn admin_reload_html(world: &World, client_id: u32, root: &str, path: Option<&st
         None => "File or Directory does not exist.".to_string(),
     };
     send_sys_message(world, client_id, &msg);
-}
-
-/// `//switch_gm_buffs` — Java swaps the GM special-skill tree for the aura
-/// variant only when `GmGiveSpecialSkills != GmGiveSpecialAuraSkills`; both
-/// default False on this dist, so Java answers exactly this.
-pub(super) fn admin_switch_gm_buffs(world: &World, client_id: u32) {
-    send_sys_message(world, client_id, "There is nothing to switch.");
 }
 
 /// `AdminAdmin.showConfigPage` — `//config_server`, the three-row live-rates

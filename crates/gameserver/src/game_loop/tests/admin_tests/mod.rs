@@ -1,6 +1,7 @@
 //! GM command tests, split to mirror the `game_loop::admin` modules they
 //! exercise; the helpers more than one area needs live here.
 
+mod buffs;
 mod castle;
 mod character;
 mod cursed_weapons;

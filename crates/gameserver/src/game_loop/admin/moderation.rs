@@ -608,7 +608,7 @@ pub(super) fn format_expiration(expiration: i64) -> String {
 
 /// Java `GMAudit.logAction(gm, action, target, params)`, written whatever
 /// `GMAudit` says.
-fn log_action(world: &World, gm: i32, action: &str, target: &str, params: &str) {
+pub(super) fn log_action(world: &World, gm: i32, action: &str, target: &str, params: &str) {
     audit::record(
         audit::Category::GmAudit,
         json!({
