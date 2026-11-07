@@ -20,7 +20,6 @@ mod world;
 use super::*;
 use crate::game_loop;
 use crate::game_loop::admin;
-use crate::game_loop::character::inventory;
 use crate::game_loop::space::position::set_position;
 
 /// The html body of the most recent `NpcHtmlMessage` in `packets`, if any.

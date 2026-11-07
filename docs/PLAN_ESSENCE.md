@@ -4960,8 +4960,29 @@ re-runs the census line it closes):
          deleting one of two `Others` spawns removes the file; the
          temporary-spawn line has two spaces and is sent before the id and
          count are checked.
-     - Next: 2d-9, the item handlers: `AdminCreateItem`,
-       `AdminDestroyItems`, `AdminEnchant`.
+     - 2d-9. Done (E13.2d-9, 2026-11-07): `AdminCreateItem` and
+       `AdminDestroyItems` follow Java (`AdminEnchant` was already Java's).
+       - `AdminCreateItem` is one chain over the raw command:
+         `//itemcreate`, `//create_item <id> <count> [enchant]` (three
+         tokens read, the rest ignored), `//create_coin` (`Adena`,
+         `AncientAdena`, `LCoin`, case-sensitive), `//give_item_target`
+         ("Invalid target." first), `//give_item_to_all` (every other
+         player, "N players rewarded with X"), `//delete_item` and the new
+         `//use_item` (equip toggle or item handler on the owner's behalf,
+         then the owner's item list).
+       - `AdminDestroyItems` sends one `InventoryUpdate` and no message;
+         worn gear goes only for the `all` forms.
+       - Dropped: the port-only `//delete_quest_item`, and the port's own
+         lines ("Gave item …", "Destroyed N item(s).", "Unknown coin
+         name.").
+       - Kept quirks: the enchant form's "not enchantable" line also for an
+         enchant of 0; `//give_item_to_all` and `//delete_item` send their
+         owner no `InventoryUpdate`; a parse error in `//give_item_to_all`,
+         `//delete_item` or `//use_item` answers nothing; `//delete_item` on
+         protected loot answers "Item deleted." and deletes nothing.
+       - Gap: a negative `//delete_item` count is clamped instead of growing
+         the stack.
+     - Next: 2d-10, the skill handlers: `AdminSkill`, `AdminBuffs`.
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

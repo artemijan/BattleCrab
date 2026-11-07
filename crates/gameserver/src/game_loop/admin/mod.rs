@@ -359,30 +359,22 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // transform sub-page, not the main GM menu (Java
         // `AdminHtml.showAdminHtml(activeChar, "transform.htm")`).
         "admin_transform_menu" => show_admin_html(world, client_id, "transform.htm"),
-        // Create an item on the GM.
-        "admin_create_item" => admin_create_item(world, client_id, object_id, &args),
-        // Create a named coin (adena/alt currencies) on the GM.
-        "admin_create_coin" => admin_create_coin(world, client_id, object_id, &args),
-        // Item / enchant HTML menus.
-        "admin_itemcreate" => admin_item_menu(world, client_id, "itemcreation.htm"),
+        // `AdminCreateItem`.
+        "admin_itemcreate"
+        | "admin_create_item"
+        | "admin_create_coin"
+        | "admin_give_item_target"
+        | "admin_give_item_to_all"
+        | "admin_delete_item"
+        | "admin_use_item" => admin_create_item(world, client_id, object_id, full),
         "admin_enchant" | "admin_agathion" | "admin_talisman" | "admin_jewels" => {
             admin_enchant(world, client_id, object_id, full)
         }
-        // Wipe the GM's own inventory (equipped included only for the `all` forms).
-        "admin_destroy_all_items" | "admin_destroyallitems" => {
-            admin_destroy_items(world, client_id, object_id, true)
-        }
-        "admin_destroy_items" | "admin_destroyitems" => {
-            admin_destroy_items(world, client_id, object_id, false)
-        }
-        // Destroy part or all of one stack, by the item's object id.
-        "admin_delete_item" => admin_delete_item(world, client_id, &args),
-        // Custom: destroy by item (template) id, on the target or a named player.
-        "admin_delete_quest_item" => admin_delete_quest_item(world, client_id, object_id, &args),
-        // Give an item to the targeted player.
-        "admin_give_item_target" => admin_give_item_target(world, client_id, object_id, &args),
-        // Give an item to every online player.
-        "admin_give_item_to_all" => admin_give_item_to_all(world, client_id, &args),
+        // `AdminDestroyItems`.
+        "admin_destroy_items"
+        | "admin_destroy_all_items"
+        | "admin_destroyitems"
+        | "admin_destroyallitems" => admin_destroy_items(world, object_id, full),
         "admin_kick" | "admin_kick_non_gm" => admin_kick(world, client_id, full),
         // Add/remove exp/sp to the targeted player (Java requires a target).
         "admin_add_exp_sp" | "admin_remove_exp_sp" | "admin_add_exp_sp_to_character" => {

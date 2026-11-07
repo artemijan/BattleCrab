@@ -56,10 +56,10 @@ fn admin_delete_item_trims_a_stack_by_object_id() {
     assert_eq!(inv(&world).count_of(57), 0, "stack destroyed outright");
 }
 
-/// `//delete_item` on an object id nobody online owns reports it and changes
-/// nothing (Java's "Item doesn't have owner." / "Player is not online.").
+/// `//delete_item` on an id that is no object throws in Java (`findObject`
+/// is `null`): nothing is answered and nothing changes.
 #[test]
-fn admin_delete_item_rejects_unowned_object_id() {
+fn admin_delete_item_on_no_object_answers_nothing() {
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0300..0x4000_0400;
@@ -70,8 +70,8 @@ fn admin_delete_item_rejects_unowned_object_id() {
     on_packet(&mut world, 1, build_admin("delete_item 123456789 1"));
     assert_eq!(
         count_system_messages(&drain(&mut gm_rx)),
-        1,
-        "one message, no destruction"
+        0,
+        "the throw answers nothing"
     );
     assert_eq!(
         world
@@ -82,60 +82,6 @@ fn admin_delete_item_rejects_unowned_object_id() {
         50,
         "inventory untouched"
     );
-}
-
-/// `//delete_quest_item <itemId> [count] [charName]`: no count clears the lot,
-/// a count trims, and a trailing name overrides the target.
-#[test]
-fn admin_delete_quest_item_by_template_id() {
-    let (mut world, ..) = admin_world();
-    world.data.item_data = dist::items_owned();
-    world.id_pool = 0x4000_0400..0x4000_0500;
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7213, 100);
-    let _p_rx = ingame_player_access(&mut world, 2, 7214, 0);
-    let pname = world
-        .objects
-        .get_component::<Player>(&7214)
-        .unwrap()
-        .name
-        .clone();
-    world.objects.add_components(&7213, TargetRef(Some(7214)));
-    inventory::add_inventory_item(&mut world, 7214, 57, 10);
-    drain(&mut gm_rx);
-
-    let held = |w: &World, oid: i32| {
-        w.objects
-            .get_component::<Inventory>(&oid)
-            .map(|i| i.count_of(57))
-            .unwrap_or(0)
-    };
-    assert_eq!(held(&world, 7214), 10, "target stocked");
-
-    // A count trims the target's stack.
-    on_packet(&mut world, 1, build_admin("delete_quest_item 57 4"));
-    assert_eq!(held(&world, 7214), 6, "4 destroyed off the target");
-
-    // No count clears whatever is left.
-    on_packet(&mut world, 1, build_admin("delete_quest_item 57"));
-    assert_eq!(held(&world, 7214), 0, "no count = all of it");
-
-    // A trailing name wins over the target: stock the GM, aim at the player.
-    inventory::add_inventory_item(&mut world, 7213, 57, 8);
-    assert_eq!(held(&world, 7213), 8, "GM stocked");
-    on_packet(
-        &mut world,
-        1,
-        build_admin(&format!("delete_quest_item 57 3 {pname}")),
-    );
-    assert_eq!(held(&world, 7213), 8, "named player, not the GM");
-    on_packet(&mut world, 1, build_admin("delete_quest_item 57 3"));
-    assert_eq!(held(&world, 7213), 8, "still the target, not the GM");
-
-    // An unheld id reports and destroys nothing.
-    drain(&mut gm_rx);
-    on_packet(&mut world, 1, build_admin("delete_quest_item 2716"));
-    assert_eq!(count_system_messages(&drain(&mut gm_rx)), 1, "one message");
-    assert_eq!(held(&world, 7213), 8, "nothing destroyed");
 }
 
 /// `//create_item` with a bogus id answers "does not exist" and adds nothing.
@@ -194,7 +140,8 @@ fn admin_setew_without_weapon_is_silent() {
     );
 }
 
-/// `//create_coin adena <n>` gives adena (item 57) to the GM.
+/// `//create_coin Adena <n>` gives adena (item 57) to the GM; the names are
+/// case-sensitive, and an unknown one with a count says nothing.
 #[test]
 fn admin_create_coin_gives_adena() {
     let (mut world, ..) = admin_world();
@@ -203,6 +150,8 @@ fn admin_create_coin_gives_adena() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 8911, 100);
     drain(&mut gm_rx);
     on_packet(&mut world, 1, build_admin("create_coin adena 100"));
+    assert_eq!(count_system_messages(&drain(&mut gm_rx)), 0);
+    on_packet(&mut world, 1, build_admin("create_coin Adena 100"));
     let inv = world.objects.get_component::<Inventory>(&8911).unwrap();
     assert_eq!(inv.count_of(57), 100, "adena added");
 }
@@ -269,4 +218,134 @@ fn admin_agathion_page_fills_every_slot() {
     let html = last_admin_html(&drain(&mut gm_rx)).expect("enchantAgathion.htm");
     assert!(!html.contains("%ag"), "every slot filled: {html}");
     assert!(html.contains("L2UI_CT1.Windows.Windows_DF_TooltipBG"));
+}
+
+/// `AdminCreateItem` and `AdminDestroyItems`, against Java.
+mod against_java {
+    use super::*;
+
+    fn texts(pkts: &[Vec<u8>]) -> Vec<String> {
+        pkts.iter().filter_map(|p| system_message_text(p)).collect()
+    }
+
+    fn setup(oid: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+        let (mut world, ..) = admin_world();
+        world.data.item_data = dist::items_owned();
+        world.id_pool = 0x4100_0000..0x4100_1000;
+        let mut gm_rx = ingame_player_access(&mut world, 1, oid, 100);
+        drain(&mut gm_rx);
+        (world, gm_rx)
+    }
+
+    fn gm(world: &mut World, cmd: &str) {
+        crate::game_loop::admin::use_admin_command(world, 1, cmd, false);
+    }
+
+    fn held(world: &World, oid: i32, item_id: i32) -> i64 {
+        world
+            .objects
+            .get_component::<Inventory>(&oid)
+            .map_or(0, |i| i.count_of(item_id))
+    }
+
+    /// `//create_item <id> <count> <enchant> …` reads three tokens; a stackable
+    /// item takes no enchant and says so, and the GM line names the target.
+    #[test]
+    fn create_item_reads_three_tokens() {
+        let (mut world, mut gm_rx) = setup(8601);
+        gm(&mut world, "admin_create_item 57 5 3 junk");
+        assert_eq!(held(&world, 8601, 57), 5);
+        let name = world.data.item_data.get(57).unwrap().name.clone();
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            vec![
+                "This item is not enchantable, no enchant applied.".to_owned(),
+                format!("You have spawned 5 {name}(57) in P8601 inventory."),
+            ]
+        );
+        gm(&mut world, "admin_create_item 57 x");
+        assert_eq!(texts(&drain(&mut gm_rx)), vec!["Specify a valid number."]);
+    }
+
+    /// The enchant form enchants an enchantable item.
+    #[test]
+    fn create_item_with_an_enchant() {
+        let (mut world, mut gm_rx) = setup(8602);
+        world.cfg.character.over_enchant_protection = false;
+        let id = world
+            .data
+            .item_data
+            .all()
+            .find(|t| t.is_enchantable() && !t.is_stackable)
+            .map(|t| t.item_id)
+            .unwrap();
+        gm(&mut world, &format!("admin_create_item {id} 1 4"));
+        drain(&mut gm_rx);
+        let inv = world.objects.get_component::<Inventory>(&8602).unwrap();
+        assert_eq!(inv.first_of_item(id).map(|i| i.enchant_level), Some(4));
+    }
+
+    /// `//give_item_target` refuses a non-player target before reading the
+    /// arguments, and tells the target about the gift.
+    #[test]
+    fn give_item_target() {
+        let (mut world, mut gm_rx) = setup(8603);
+        gm(&mut world, "admin_give_item_target 57 3");
+        assert_eq!(texts(&drain(&mut gm_rx)), vec!["Invalid target."]);
+        let mut p_rx = ingame_player_access(&mut world, 2, 8604, 0);
+        drain(&mut p_rx);
+        world.objects.add_components(&8603, TargetRef(Some(8604)));
+        gm(&mut world, "admin_give_item_target 57 3");
+        assert_eq!(held(&world, 8604, 57), 3);
+        let name = world.data.item_data.get(57).unwrap().name.clone();
+        assert_eq!(
+            texts(&drain(&mut p_rx)),
+            vec![format!("Admin spawned 3 {name} in your inventory.")]
+        );
+    }
+
+    /// `//give_item_to_all` skips the GM, tells each player, and counts them.
+    #[test]
+    fn give_item_to_all() {
+        let (mut world, mut gm_rx) = setup(8605);
+        let mut p_rx = ingame_player_access(&mut world, 2, 8606, 0);
+        drain(&mut p_rx);
+        gm(&mut world, "admin_give_item_to_all 57 2");
+        assert_eq!(held(&world, 8605, 57), 0);
+        assert_eq!(held(&world, 8606, 57), 2);
+        let name = world.data.item_data.get(57).unwrap().name.clone();
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            vec![format!("1 players rewarded with {name}")]
+        );
+        gm(&mut world, "admin_give_item_to_all 99999999");
+        assert_eq!(texts(&drain(&mut gm_rx)), vec!["This item doesn't exist."]);
+    }
+
+    /// `//delete_item` with nothing after it throws (`substring(18)`).
+    #[test]
+    fn delete_item_without_arguments_answers_nothing() {
+        let (mut world, mut gm_rx) = setup(8607);
+        gm(&mut world, "admin_delete_item");
+        assert!(texts(&drain(&mut gm_rx)).is_empty());
+    }
+
+    /// `//destroy_items` keeps worn gear and answers no message;
+    /// `//destroy_all_items` takes it too.
+    #[test]
+    fn destroy_items() {
+        let (mut world, mut gm_rx) = setup(8608);
+        let weapon = item_row(50100, 1, 1, model::inventory::PaperdollSlot::RHand);
+        world
+            .objects
+            .add_components(&8608, Inventory::from_rows(&[weapon]));
+        gm(&mut world, "admin_create_item 57 10");
+        drain(&mut gm_rx);
+        gm(&mut world, "admin_destroy_items");
+        assert!(texts(&drain(&mut gm_rx)).is_empty());
+        assert_eq!(held(&world, 8608, 57), 0);
+        assert_eq!(held(&world, 8608, 1), 1, "the worn weapon stays");
+        gm(&mut world, "admin_destroy_all_items");
+        assert_eq!(held(&world, 8608, 1), 0);
+    }
 }
