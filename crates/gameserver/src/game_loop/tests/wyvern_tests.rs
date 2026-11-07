@@ -716,7 +716,7 @@ fn mounting_and_dismounting_resend_the_visual_effects() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 8980, 100);
 
     // Hide: the GM is invisible and their client knows to draw STEALTH.
-    on_packet(&mut world, 1, build_admin("hide"));
+    on_packet(&mut world, 1, build_admin("hide on"));
     drain(&mut gm_rx);
 
     let stealth_packet = |pkts: &[Vec<u8>]| {

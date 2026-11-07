@@ -704,19 +704,6 @@ fn broadcast_packet(world: &World, packet: Vec<u8>) {
 // Panel commands (category-4 sweep)
 // ---------------------------------------------------------------------------
 
-/// `AdminEffects`' `//play_sounds [page]` — the jukebox pages
-/// (`songs/songs.htm`, `songs/songs2.htm`, …); each button fires the already-
-/// wired `//play_sound <name>`.
-pub(super) fn admin_play_sounds(world: &World, client_id: u32, args: &[&str]) {
-    let page = args.first().copied().unwrap_or("");
-    let file = if page.is_empty() {
-        "songs/songs.htm".to_string()
-    } else {
-        format!("songs/songs{page}.htm")
-    };
-    super::menu::show_admin_html(world, client_id, &file);
-}
-
 /// `//bbs` — open the community board home for the GM (Java routes it into
 /// the CB parse loop).
 pub(super) fn admin_bbs(world: &mut World, client_id: u32, object_id: i32) {

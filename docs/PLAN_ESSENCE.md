@@ -4828,8 +4828,42 @@ re-runs the census line it closes):
          - `//skill_test` sends a reuse delay of 0.
          - Ending the competition clears running games instead of
            waiting for them.
-     - Next: 2d-6, `flags.rs` and `effects.rs` against Java (`AdminInvul`,
-       `AdminUndying`, `AdminHide`, `AdminEffects`).
+     - 2d-6. Done (E13.2d-6, 2026-11-07): `AdminInvul`, `AdminHide` and
+       `AdminEffects` follow Java. Essence has no separate `AdminUndying`;
+       `AdminInvul` carries both pairs.
+       - `AdminInvul`:
+         - The four commands match the whole command exactly.
+         - The target hears its new state. The GM is told only when it is
+           someone else.
+         - `//setundying` reaches any creature.
+         - An invulnerable target counts as undying, so a toggle makes it
+           mortal.
+       - `//hide on|off` is `Player.setHiding`: silence, invulnerability
+         and invisibility together, with Java's "Currently, …" and usage
+         lines.
+       - All 36 `AdminEffects` commands go through one `startsWith` chain
+         with Java's `menu` tail. The old per-command arms and the
+         `_menu` list are gone.
+       - Kept quirks:
+         - The prefixes overlap. `//para_all_menu` paralyzes the target
+           alone, and `//invis_menu x` hides.
+         - `//para`, `//bighead` and `//setteam` act only on a target.
+         - `//setinvis` toggles any creature.
+         - An unknown sky state, an unknown abnormal name (case-sensitive)
+           and a bad social id do nothing.
+         - `//event_trigger` and `//atmosphere` need every token.
+         - The `//ave_abnormal` pager is `ButtonsStyle`, handed
+           `pages - 1`, so the last page has no button.
+       - The port-only messages are gone from para, bighead, teams and
+         targetable.
+       - `//play_sound` cuts the command at 17 and sends the type-1
+         `PlaySound`.
+       - Gaps:
+         - Toggled visuals live in the admin list, so a buff's visual is
+           not stopped.
+         - `//para` does not abort the target's current action.
+     - Next: 2d-7, `teleport.rs` against Java (`AdminTeleport`,
+       `AdminGmSpeed`, `AdminSuperHaste`).
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

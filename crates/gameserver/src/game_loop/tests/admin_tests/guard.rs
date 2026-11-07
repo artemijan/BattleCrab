@@ -687,7 +687,7 @@ fn a_hidden_gm_is_described_only_to_a_gm() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 7911, 100);
     let mut watcher_rx = ingame_player_access(&mut world, 2, 7912, 100);
     let mut player_rx = ingame_player_access(&mut world, 3, 7913, 0);
-    on_packet(&mut world, 1, build_admin("hide"));
+    on_packet(&mut world, 1, build_admin("hide on"));
     drain(&mut gm_rx);
     drain(&mut watcher_rx);
     drain(&mut player_rx);

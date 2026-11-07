@@ -62,7 +62,6 @@ use castle::*;
 use character::*;
 use cursed_weapons::*;
 use editchar::*;
-use effects::*;
 use flags::*;
 use gm_util::*;
 use grand_boss::*;
@@ -522,15 +521,11 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // Despawn the targeted NPC.
         "admin_delete" => admin_delete(world, client_id, object_id),
         "admin_target" => admin_target(world, client_id, object_id, full),
-        // Invulnerability / undying toggles (self or targeted player).
-        "admin_invul" => toggle_flag(world, client_id, object_id, GmFlag::Invul),
-        "admin_setinvul" => toggle_flag_on_target(world, client_id, object_id, GmFlag::Invul),
-        "admin_undying" => toggle_flag(world, client_id, object_id, GmFlag::Undying),
-        "admin_setundying" => toggle_flag_on_target(world, client_id, object_id, GmFlag::Undying),
-        // Toggle the GM's visibility to other players.
-        "admin_hide" => admin_hide(world, client_id, object_id),
-        // Toggle an abnormal visual effect on the target (or a radius).
-        "admin_ave_abnormal" => admin_ave_abnormal(world, client_id, object_id, &args),
+        // `AdminInvul` and `AdminHide`.
+        "admin_invul" | "admin_setinvul" | "admin_undying" | "admin_setundying" => {
+            admin_invul(world, client_id, object_id, full)
+        }
+        "admin_hide" => admin_hide(world, client_id, object_id, full),
         // Toggle message-refusal (chat block) mode.
         "admin_silence" => admin_silence(world, client_id, object_id),
         // Grant / remove a skill on the targeted player (or self).
@@ -812,49 +807,43 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // AdminPathNode.
         "admin_path_find" => admin_path_find(world, client_id, object_id),
 
-        "admin_social" | "admin_social_menu" => admin_social(world, client_id, object_id, &args),
-        // Java's branch is `startsWith("admin_effect")`, so the Effects
-        // panel's "Effect" button (`admin_effect_menu $qbox`) runs the same
-        // MagicSkillUse; the `_menu` tail only adds the re-served panel below.
-        "admin_effect" | "admin_npc_use_skill" | "admin_effect_menu" => {
-            admin_effect(world, client_id, object_id, &args)
-        }
-        "admin_earthquake" | "admin_earthquake_menu" => {
-            admin_earthquake(world, client_id, object_id, &args)
-        }
-        "admin_atmosphere" | "admin_atmosphere_menu" => admin_atmosphere(world, client_id, &args),
-        "admin_play_sound" => admin_play_sound(world, client_id, object_id, &args),
-        // AdminEffects' G19 tail (see effects.rs).
-        "admin_setteam" => admin_setteam(world, client_id, object_id, &args, false),
-        "admin_setteam_close" => admin_setteam(world, client_id, object_id, &args, true),
-        "admin_clearteams" => admin_clearteams(world, client_id, object_id),
-        "admin_settargetable" => admin_settargetable(world, client_id, object_id),
-        "admin_para" | "admin_para_menu" => {
-            admin_para(world, client_id, object_id, &args, true, false)
-        }
-        "admin_unpara" | "admin_unpara_menu" => {
-            admin_para(world, client_id, object_id, &args, false, false)
-        }
-        "admin_para_all" | "admin_para_all_menu" => {
-            admin_para(world, client_id, object_id, &args, true, true)
-        }
-        "admin_unpara_all" | "admin_unpara_all_menu" => {
-            admin_para(world, client_id, object_id, &args, false, true)
-        }
-        "admin_bighead" => admin_bighead(world, client_id, object_id, true),
-        "admin_shrinkhead" => admin_bighead(world, client_id, object_id, false),
-        "admin_playmovie" => admin_playmovie(world, client_id, &args),
-        "admin_event_trigger" => admin_event_trigger(world, client_id, object_id, &args),
-        "admin_set_displayeffect" | "admin_set_displayeffect_menu" => {
-            admin_set_displayeffect(world, client_id, object_id, &args)
-        }
-        // `AdminEffects`' invisibility family: `//invis` *sets* hidden,
-        // `//vis` *sets* visible (never toggles), `//setinvis` toggles the
-        // targeted player, and the gm_menu "Invis" button toggles + re-serves
-        // the panel.
-        "admin_invis" | "admin_invisible" => set_hidden(world, client_id, object_id, true),
-        "admin_vis" | "admin_visible" => set_hidden(world, client_id, object_id, false),
-        "admin_setinvis" => admin_setinvis(world, client_id, object_id),
+        // `AdminEffects`: all 36 commands through Java's `startsWith` chain.
+        "admin_invis"
+        | "admin_invisible"
+        | "admin_setinvis"
+        | "admin_vis"
+        | "admin_visible"
+        | "admin_invis_menu"
+        | "admin_earthquake"
+        | "admin_earthquake_menu"
+        | "admin_bighead"
+        | "admin_shrinkhead"
+        | "admin_unpara_all"
+        | "admin_para_all"
+        | "admin_unpara"
+        | "admin_para"
+        | "admin_unpara_all_menu"
+        | "admin_para_all_menu"
+        | "admin_unpara_menu"
+        | "admin_para_menu"
+        | "admin_clearteams"
+        | "admin_setteam_close"
+        | "admin_setteam"
+        | "admin_social"
+        | "admin_effect"
+        | "admin_npc_use_skill"
+        | "admin_effect_menu"
+        | "admin_ave_abnormal"
+        | "admin_social_menu"
+        | "admin_play_sounds"
+        | "admin_play_sound"
+        | "admin_atmosphere"
+        | "admin_atmosphere_menu"
+        | "admin_set_displayeffect"
+        | "admin_set_displayeffect_menu"
+        | "admin_event_trigger"
+        | "admin_settargetable"
+        | "admin_playmovie" => effects::admin_effects(world, client_id, object_id, full),
         // `AdminPunishment` console + `AdminMenu` ban wrappers + `//force_peti`.
         "admin_ban_menu" => admin_ban_menu(world, client_id, full, false),
         // Category-4 sweep: spawns / clans / panels.
@@ -913,7 +902,6 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_spawn_reload" => admin_spawn_reload(world, client_id),
         "admin_clan_changeleader" => admin_clan_changeleader(world, client_id, object_id, &args),
         "admin_add_clan_skill" => admin_add_clan_skill(world, client_id, object_id, &args),
-        "admin_play_sounds" => admin_play_sounds(world, client_id, &args),
         "admin_bbs" => admin_bbs(world, client_id, object_id),
         "admin_viewblockedeffects" => admin_viewblockedeffects(world, client_id, object_id),
 
@@ -937,51 +925,9 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
                 ),
             }
         }
-
-        "admin_invis_menu" => admin_invis_menu(world, client_id, object_id),
         _ => return false,
     }
-    show_effects_main_page(world, client_id, command);
     true
-}
-
-/// The `AdminEffects` commands carrying the `_menu` suffix — the ones the
-/// Effects panel's buttons fire. Java ends its handler with
-/// `if (command.contains("menu")) showMainPage(activeChar, command);`, but that
-/// tail belongs to `AdminEffects` alone; the port has a single dispatcher for
-/// every handler, so the set is spelled out instead of matched on the
-/// substring (`//invis_menu` re-serves `gm_menu.htm` from its own branch and
-/// must not be overwritten, and other handlers have `_menu` commands of their
-/// own).
-const EFFECTS_PANEL_MENU_COMMANDS: &[&str] = &[
-    "admin_earthquake_menu",
-    "admin_para_menu",
-    "admin_unpara_menu",
-    "admin_para_all_menu",
-    "admin_unpara_all_menu",
-    "admin_effect_menu",
-    "admin_social_menu",
-    "admin_atmosphere_menu",
-    "admin_set_displayeffect_menu",
-];
-
-/// Java `AdminEffects.showMainPage` — after an Effects-panel `*_menu` command
-/// the panel is served again, so the GM keeps clicking instead of being left
-/// staring at the world. Social gets its own sub-page (`social.htm`);
-/// everything else returns to `effects_menu.htm`.
-///
-/// Without this the panel vanished on every button press, and "Social" never
-/// opened its page at all.
-fn show_effects_main_page(world: &mut World, client_id: u32, command: &str) {
-    if !EFFECTS_PANEL_MENU_COMMANDS.contains(&command) {
-        return;
-    }
-    let file = if command.contains("social") {
-        "social.htm"
-    } else {
-        "effects_menu.htm"
-    };
-    show_admin_html(world, client_id, file);
 }
 
 /// EditChar target = the current target if it's a player, else the GM.

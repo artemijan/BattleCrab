@@ -119,7 +119,7 @@ fn admin_hide_sends_stealth_visual() {
     on_packet(
         &mut world,
         1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("hide")].concat(),
+        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("hide on")].concat(),
     );
     assert_eq!(
         ave_effect_count(&drain(&mut rx)),
@@ -130,7 +130,7 @@ fn admin_hide_sends_stealth_visual() {
     on_packet(
         &mut world,
         1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("hide")].concat(),
+        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("hide off")].concat(),
     );
     assert_eq!(
         ave_effect_count(&drain(&mut rx)),
@@ -223,7 +223,7 @@ fn admin_hide_toggles_visibility() {
     drain(&mut gm_rx);
     drain(&mut obs_rx);
 
-    on_packet(&mut world, 1, build_admin("hide"));
+    on_packet(&mut world, 1, build_admin("hide on"));
     assert!(
         world
             .objects
@@ -238,7 +238,7 @@ fn admin_hide_toggles_visibility() {
         "observer got DeleteObject for the hidden GM"
     );
 
-    on_packet(&mut world, 1, build_admin("hide"));
+    on_packet(&mut world, 1, build_admin("hide off"));
     assert!(
         !world
             .objects
@@ -601,6 +601,11 @@ fn admin_setteam_sets_the_aura_color() {
     world.data.root = crate::data::DIST_GAME.to_string();
     let mut rx = ingame_player_access(&mut world, 1, 6491, 100);
     drain(&mut rx);
+    // Java's single-target form needs a target (null → the usage line).
+    world.objects.add_components(
+        &6491,
+        crate::model::components::combat::TargetRef(Some(6491)),
+    );
 
     on_packet(
         &mut world,
@@ -674,6 +679,11 @@ fn admin_para_blocks_actions_until_unpara() {
     drain(&mut rx);
 
     assert!(!is_blocked_from_actions(&world, 6492));
+    // Java's `//para` needs a target (a null one throws into an empty catch).
+    world.objects.add_components(
+        &6492,
+        crate::model::components::combat::TargetRef(Some(6492)),
+    );
     on_packet(
         &mut world,
         1,
@@ -1081,7 +1091,8 @@ fn ave_menu_pager_is_the_numbered_default_handler() {
         page0.len()
     );
 
-    // The final page is reachable and populated.
+    // The final page is reachable by hand and populated, but Java hands the
+    // pager `pages - 1`, so no page — this one included — draws a "14".
     on_packet(&mut world, 1, build_admin("ave_abnormal 13"));
     let last = drain(&mut rx)
         .iter()
@@ -1093,8 +1104,10 @@ fn ave_menu_pager_is_the_numbered_default_handler() {
         "the last page holds the tail of the enum"
     );
     assert!(
-        last.contains("<td>14</td>") && last.contains("admin_ave_abnormal 0"),
-        "and pages back to the first"
+        !last.contains(">14<")
+            && !last.contains("value=\"14\"")
+            && last.contains("admin_ave_abnormal 0"),
+        "no 14th page entry; the pager still reaches the first"
     );
 }
 
@@ -1238,4 +1251,185 @@ fn effect_menu_without_a_skill_id_answers_the_usage_line() {
             .is_some_and(|h| h.contains("Effects Menu")),
         "the panel still comes back"
     );
+}
+
+// --- E13.2d-6: AdminInvul, AdminHide and AdminEffects against Java ---
+
+mod against_java {
+    use super::*;
+    use crate::model::components::combat::TargetRef;
+
+    fn texts(pkts: &[Vec<u8>]) -> Vec<String> {
+        pkts.iter().filter_map(|p| system_message_text(p)).collect()
+    }
+
+    fn gm(world: &mut World, cmd: &str) {
+        crate::game_loop::admin::use_admin_command(world, 1, cmd, false);
+    }
+
+    fn flags(world: &World, oid: i32) -> AdminFlags {
+        world
+            .objects
+            .get_component::<AdminFlags>(&oid)
+            .copied()
+            .unwrap_or_default()
+    }
+
+    fn setup() -> (
+        World,
+        UnboundedReceiver<bytes::Bytes>,
+        UnboundedReceiver<bytes::Bytes>,
+    ) {
+        let (mut world, ..) = admin_world();
+        world.data.root = crate::data::DIST_GAME.to_string();
+        let mut gm_rx = ingame_player_access(&mut world, 1, 7951, 100);
+        let mut user = ingame_player_access(&mut world, 2, 7952, 0);
+        drain(&mut gm_rx);
+        drain(&mut user);
+        (world, gm_rx, user)
+    }
+
+    /// `AdminInvul` matches the whole command; the target hears its state and
+    /// the GM is told when it is someone else. An invulnerable target counts
+    /// as undying, so `//setundying` makes it "mortal".
+    #[test]
+    fn invul_and_undying() {
+        let (mut world, mut gm_rx, mut user) = setup();
+        gm(&mut world, "admin_invul x");
+        assert!(!flags(&world, 7951).invul, "exact switch");
+        gm(&mut world, "admin_invul");
+        assert!(flags(&world, 7951).invul);
+        assert_eq!(texts(&drain(&mut gm_rx)), vec!["You are now invulnerable."]);
+
+        gm(&mut world, "admin_setinvul");
+        assert_eq!(texts(&drain(&mut gm_rx)), vec!["You must target a player."]);
+        world.objects.add_components(&7951, TargetRef(Some(7952)));
+        gm(&mut world, "admin_setinvul");
+        assert!(flags(&world, 7952).invul);
+        assert_eq!(texts(&drain(&mut user)), vec!["You are now invulnerable."]);
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            vec!["You made P7952 invulnerable."]
+        );
+
+        gm(&mut world, "admin_setundying");
+        assert!(!flags(&world, 7952).undying, "invul reads as undying");
+        assert_eq!(texts(&drain(&mut user)), vec!["You are now mortal."]);
+        assert_eq!(texts(&drain(&mut gm_rx)), vec!["You made P7952 mortal."]);
+    }
+
+    /// `//hide on|off` is `setHiding`: silence, invulnerability and
+    /// invisibility together, and "Currently, …" for the state in force.
+    #[test]
+    fn hide_sets_all_three() {
+        let (mut world, mut gm_rx, _user) = setup();
+        gm(&mut world, "admin_hide");
+        assert_eq!(texts(&drain(&mut gm_rx)), vec!["//hide [on|off]"]);
+        gm(&mut world, "admin_hide on");
+        let f = flags(&world, 7951);
+        assert!(f.hidden && f.invul && f.silence);
+        assert_eq!(texts(&drain(&mut gm_rx)), vec!["Now, you cannot be seen."]);
+        gm(&mut world, "admin_hide on");
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            vec!["Currently, you cannot be seen."]
+        );
+        gm(&mut world, "admin_hide off");
+        let f = flags(&world, 7951);
+        assert!(!f.hidden && !f.invul && !f.silence);
+        assert_eq!(texts(&drain(&mut gm_rx)), vec!["Now, you can be seen."]);
+    }
+
+    /// The prefixes overlap as Java's chain does: `//para_all_menu` paralyzes
+    /// the target alone and re-shows the effects panel; `//para` and
+    /// `//bighead` with no target do nothing; `//social_menu` with no id
+    /// opens `social.htm` without the usage line.
+    #[test]
+    fn effects_chain_and_menu_tail() {
+        let (mut world, mut gm_rx, _user) = setup();
+        gm(&mut world, "admin_para");
+        assert!(!flags(&world, 7951).paralyzed);
+        assert!(drain(&mut gm_rx).is_empty());
+
+        world.objects.add_components(&7951, TargetRef(Some(7952)));
+        gm(&mut world, "admin_para_all_menu");
+        assert!(flags(&world, 7952).paralyzed, "the target, not everyone");
+        assert!(!flags(&world, 7951).paralyzed);
+        let html = last_admin_html(&drain(&mut gm_rx)).unwrap();
+        assert!(html.contains("admin_para_all_menu") || html.contains("Effects"));
+        gm(&mut world, "admin_unpara_all_menu");
+        assert!(!flags(&world, 7952).paralyzed);
+        drain(&mut gm_rx);
+
+        world.objects.add_components(&7951, TargetRef(None));
+        gm(&mut world, "admin_bighead");
+        assert!(drain(&mut gm_rx).is_empty(), "no target, no message");
+
+        gm(&mut world, "admin_social_menu");
+        let pkts = drain(&mut gm_rx);
+        assert!(texts(&pkts).is_empty(), "no usage line from a menu");
+        assert!(last_admin_html(&pkts).is_some(), "social.htm");
+
+        gm(&mut world, "admin_social");
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            vec!["Usage: //social <social_id> [player_name|radius]"]
+        );
+    }
+
+    /// Silent and strict branches: an unknown sky state, `//settargetable`
+    /// and an unknown abnormal name send nothing; `//event_trigger` needs its
+    /// flag; `//atmosphere` needs a duration.
+    #[test]
+    fn effects_strict_branches() {
+        let (mut world, mut gm_rx, _user) = setup();
+        gm(&mut world, "admin_atmosphere sky green 5");
+        assert!(drain(&mut gm_rx).is_empty());
+        gm(&mut world, "admin_atmosphere sky day");
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            vec!["Usage: //atmosphere <signsky dawn|dusk>|<sky day|night|red> <duration>"]
+        );
+        gm(&mut world, "admin_settargetable");
+        assert!(flags(&world, 7951).untargetable);
+        assert!(drain(&mut gm_rx).is_empty());
+        gm(&mut world, "admin_ave_abnormal stealth");
+        assert!(drain(&mut gm_rx).is_empty(), "valueOf is case-sensitive");
+        gm(&mut world, "admin_event_trigger 5");
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            vec!["Usage: //event_trigger id [true | false]"]
+        );
+        gm(&mut world, "admin_play_sound");
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            vec!["Usage: //play_sound <soundname>"]
+        );
+        gm(&mut world, "admin_play_sound Music.a b");
+        assert_eq!(texts(&drain(&mut gm_rx)), vec!["Playing Music.a b."]);
+    }
+
+    /// `//setinvis` toggles any creature and names it.
+    #[test]
+    fn setinvis_on_an_npc() {
+        let (mut world, mut gm_rx, _user) = setup();
+        gm(&mut world, "admin_setinvis");
+        let pkts = drain(&mut gm_rx);
+        assert!(
+            pkts.iter()
+                .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
+                    && sm_id(p) == server_packets::sm_ids::INVALID_TARGET)
+        );
+        add_test_npc(&mut world, NPC_OID, 30001, "Monster", 5, 100, 0, 0);
+        world
+            .objects
+            .add_components(&7951, TargetRef(Some(NPC_OID)));
+        gm(&mut world, "admin_setinvis");
+        assert!(flags(&world, NPC_OID).hidden);
+        let line = texts(&drain(&mut gm_rx)).pop().unwrap();
+        assert!(
+            line.starts_with("You've made ") && line.ends_with(" invisible."),
+            "{line}"
+        );
+    }
 }
