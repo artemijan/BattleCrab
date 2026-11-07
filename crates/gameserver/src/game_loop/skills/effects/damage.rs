@@ -233,7 +233,7 @@ fn attribute_mod_of(
 /// Players read their rebuilt `StatModifiers`; NPCs keep none, so their
 /// active buffs are folded on read (the abnormal-flags pattern) — which is
 /// what lets Day of Doom's −50s bite a mob.
-fn element_stat(
+pub(crate) fn element_stat(
     world: &World,
     oid: i32,
     element: crate::model::stats::Element,

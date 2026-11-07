@@ -4424,7 +4424,7 @@ re-runs the census line it closes):
        - The snoop follows what the snooped player receives
          (`CreatureSay.runImpl`), including announcements, and forwards the
          line before the `Snoop`.
-       - Not ported yet: `SHOWDROPLIST` (2c-4), the castle-war mercenary
+       - Not ported yet: the castle-war mercenary
          silence (batch 7), the hidden Olympiad and transformation names
          `getVisibleName` returns, mentoring's whisper bit (batch 6), and
          `setHiding`'s silence mode (2d, with `AdminHide`).
@@ -4459,14 +4459,32 @@ re-runs the census line it closes):
          commands it doesn't know, as Java does.
        - The test parser for `CreatureSay` reads the whisper mask only for a
          player sender, as Java writes it.
-     - 2c-4. Next: the voiced and chat leftovers that need systems of their
-       own. `Lang` (`MultiLangEnable`, with the multilingual html and
-       messages), `OfflinePlay` (offline auto-play and its `S1_3` branch),
-       `ChangePassword` (the login-server password change), `Say2`'s
-       `SHOWDROPLIST` (`NpcDropListUtil`, `ExMonsterDropList`), and
-       Essence's `canLogout` (item requests, the subclass lock, event
-       registration). All three handlers are off on this dist.
-     - 2c-5. The NPC classes' `onBypassFeedback` overrides the port lacks:
+     - 2c-4. Done (E13.2c-4, 2026-11-07): the client drop window and
+       Essence's `NpcViewMod`. Quirks are in `game_loop/npc/view.rs`.
+       - `NpcDropListUtil`: `getDropList` (death drops, then each group's
+         lines with the group chance folded, sorted by item id),
+         `getDropRates` (config, premium, then the drop-bonus stats) and
+         `sendMonsterDropList`. A line with no item template or a zero rate
+         is left out.
+       - `ExMonsterDropList` (`EX_UI_FEATURES` sub 0x01): the NPC id plus
+         1 000 000, a Drop tab and a Spoil tab, the chance as `0.####%`.
+       - `Say2`'s `UI_EVENT=SHOWDROPLIST;<npcId>` opens it for the targeted
+         NPC when the id matches, for a GM or with `AltGameViewNpc`.
+       - `NpcViewMod dropList` now opens that window whatever its scope, and
+         the info window has the single "Show Drop" button. The old
+         community-board drop page and its paging are gone.
+       - The info window's attribute block reads the NPC's attack element
+         (the first strongest power) and its six resistances. The respawn
+         line keeps `Spawn`'s `max(1, delay ∓ random)` and the raid
+         multipliers Java applies to every NPC.
+     - 2c-5. Next: the voiced leftovers that need systems of their own.
+       `ChangePassword` (`AllowChangePassword`: the game's `ChangePassword`
+       to the login server and its `ChangePasswordResponse`), `OfflinePlay`
+       (offline auto-play and its `S1_3` branch), `Lang` (`MultiLangEnable`,
+       with the multilingual html and messages), and Essence's `canLogout`
+       (item requests, the subclass lock, event registration). All three
+       handlers are off on this dist.
+     - 2c-6. The NPC classes' `onBypassFeedback` overrides the port lacks:
        `Doorman`, `SchemeBuffer`, `CommissionManager`, `FortManager`,
        `Fisherman` (`FishSkillList`) and `FortLogistics`. Then drop the
        `validateHtmlAction` stand-ins in `FrostLordCastleZone`,

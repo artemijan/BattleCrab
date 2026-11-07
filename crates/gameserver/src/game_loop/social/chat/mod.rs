@@ -32,7 +32,7 @@
 //!   (`CreatureSay.runImpl`). A cycle of GMs snooping each other recurses
 //!   forever in Java; the port stops at a GM already in the chain.
 //!
-//! Not ported yet: `SHOWDROPLIST` (PLAN E13.2c-3), the castle-war mercenary
+//! Not ported yet: the castle-war mercenary
 //! silence (batch 7), the Olympiad hidden names and transformation names that
 //! `getVisibleName` returns, and mentoring's whisper bit (batch 6).
 
@@ -74,6 +74,31 @@ const GENERAL_CHAT_RANGE: i32 = 1250;
 
 /// `Say2.UI_EVENT_PREFIX`: a client UI request riding on `MSNCHAT`.
 const UI_EVENT_PREFIX: &str = "UI_EVENT=";
+const UI_EVENT_SHOW_DROP_LIST: &str = "SHOWDROPLIST";
+
+/// `Say2.onUiEvent`: `SHOWDROPLIST;<npcId>` — for a GM, or anyone with
+/// `AltGameViewNpc` — opens the drop window of the targeted NPC when its id
+/// matches (a fake player excluded). Every other event is ignored.
+fn on_ui_event(world: &World, client_id: u32, oid: i32, event: &str) {
+    let mut args = event.split(';');
+    if args.next() != Some(UI_EVENT_SHOW_DROP_LIST)
+        || !(helpers::is_gm(world, oid) || world.cfg.npc.alt_game_view_npc)
+    {
+        return;
+    }
+    let Some(npc_id) = args.next().and_then(|a| a.trim().parse::<i32>().ok()) else {
+        return;
+    };
+    // "Only the drops of the targeted NPC can be requested."
+    let Some(target) = crate::game_loop::combat::target::current(world, oid) else {
+        return;
+    };
+    if crate::game_loop::npc::npc_id_of(world, target) == Some(npc_id)
+        && !crate::game_loop::npc::fake_player::is_fake_player(world, target)
+    {
+        crate::game_loop::npc::view::send_monster_drop_list(world, client_id, oid, target);
+    }
+}
 
 pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(sender_oid) = world.player_oid(client_id) else {
@@ -84,10 +109,14 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
     };
 
     // "Client UI events are sent as chat messages and are never shown as
-    // chat." `SHOWDROPLIST` (the drop window) is the one event Java answers;
-    // it lands with `NpcDropListUtil` (PLAN E13.2c-3). Every other event is
-    // ignored, as in Java.
+    // chat."
     if pkt.chat_type == ChatType::MsnChat.client_id() && pkt.text.starts_with(UI_EVENT_PREFIX) {
+        on_ui_event(
+            world,
+            client_id,
+            sender_oid,
+            &pkt.text[UI_EVENT_PREFIX.len()..],
+        );
         return;
     }
 

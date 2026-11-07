@@ -671,38 +671,71 @@ fn npc_view_verbs_fall_back_to_the_current_target() {
     );
 }
 
-/// The drop page is a **community-board** html (Java `Util.sendCBHtml`), each
-/// row carrying the item's own icon and a `DecimalFormat("0.00##")` chance.
-/// All three were wrong: it went out as an `NpcHtmlMessage`, every row used
-/// the question-mark placeholder icon, and chances were truncated to two
-/// decimals (so a 0.0123% drop read "0.01").
+/// `ExMonsterDropList` rows as `(tab, item, min, max, chance text)`, with the
+/// NPC id the packet carries (less the client's 1 000 000 offset).
+pub(super) fn decode_monster_drop_list(
+    pkt: &[u8],
+) -> Option<(i32, Vec<(u8, i32, i64, i64, String)>)> {
+    if pkt[0] != server_packets::opcodes::EX
+        || i16::from_le_bytes([pkt[1], pkt[2]]) != server_packets::opcodes::EX_UI_FEATURES
+        || pkt[3] != 0x01
+    {
+        return None;
+    }
+    let mut r = commons::network::PacketReader::new(&pkt[4..]);
+    let npc_id = r.read_i32().unwrap() - 1_000_000;
+    let n = r.read_i32().unwrap();
+    let mut rows = Vec::new();
+    for _ in 0..n {
+        let tab = r.read_u8().unwrap();
+        let item = r.read_i32().unwrap();
+        let min = r.read_i64().unwrap();
+        let max = r.read_i64().unwrap();
+        let len = r.read_i16().unwrap() as usize;
+        let units: Vec<u16> = (0..len).map(|_| r.read_i16().unwrap() as u16).collect();
+        for _ in 0..4 {
+            assert_eq!(r.read_i32().unwrap(), 0, "no daily/weekly limits");
+        }
+        rows.push((tab, item, min, max, String::from_utf16(&units).unwrap()));
+    }
+    assert_eq!(r.remaining(), 0);
+    Some((npc_id, rows))
+}
+
+/// Essence's `dropList` opens the client drop window whatever its scope token:
+/// the Drop tab (death drops and the group's lines, chance folded, sorted by
+/// item id) then the Spoil tab, at the viewer's rates, chances as
+/// `0.####` plus `%`. A line whose item has no template is left out.
 #[test]
-fn npc_view_drop_page_uses_board_channel_real_icons_and_java_chance_format() {
+fn npc_view_drop_list_opens_the_client_drop_window() {
     let (mut world, ..) = admin_world();
     world.data.root = crate::data::DIST_GAME.to_string();
-    world.cfg.rates.death_drop_chance_multiplier = 1.0;
-    world.cfg.rates.death_drop_amount_multiplier = 1.0;
-    // The real item catalogue, so the rows carry real `<set name="icon">`
-    // values (the synthetic test data has none).
     world.data.item_data = dist::items_owned();
+    let rates = &mut world.cfg.rates;
+    rates.death_drop_chance_multiplier = 2.0;
+    rates.death_drop_amount_multiplier = 1.5;
+    rates.spoil_drop_chance_multiplier = 1.0;
+    rates.spoil_drop_amount_multiplier = 1.0;
+    rates.drop_chance_by_id.clear();
+    rates.drop_amount_by_id.clear();
+    let holder = |item_id, min, max, chance| crate::data::npc_data::DropHolder {
+        item_id,
+        min,
+        max,
+        chance,
+    };
     let mut t = crate::data::npc_data::default_template(30001);
-    t.name = "Test Mob".into();
     t.type_name = "Monster".into();
-    // Adena (57) has a real `<set name="icon">` in the dist item data.
     t.drop_list_death = vec![
-        crate::data::npc_data::DropHolder {
-            item_id: 57,
-            min: 1,
-            max: 1,
-            chance: 0.0123,
-        },
-        crate::data::npc_data::DropHolder {
-            item_id: 57,
-            min: 10,
-            max: 20,
-            chance: 1.5,
-        },
+        holder(1864, 1, 1, 0.0123),
+        holder(57, 10, 21, 60.0),
+        holder(999_999, 1, 1, 50.0),
     ];
+    t.drop_groups = vec![crate::data::npc_data::DropGroup {
+        chance: 50.0,
+        items: vec![holder(1865, 2, 2, 10.0)],
+    }];
+    t.drop_list_spoil = vec![holder(1866, 1, 3, 12.5)];
     world.data.npc_data.insert_for_test(t);
     add_test_npc(&mut world, NPC_OID, 30001, "Monster", 5, 100, 0, 0);
     let mut rx = ingame_player_access(&mut world, 1, 3001, 70);
@@ -710,41 +743,74 @@ fn npc_view_drop_page_uses_board_channel_real_icons_and_java_chance_format() {
     handle_request_bypass_to_server(
         &mut world,
         1,
-        &bypass_body(&format!("NpcViewMod dropList DROP {NPC_OID}")),
+        &bypass_body(&format!("NpcViewMod dropList SPOIL {NPC_OID} 3")),
     );
 
-    let pkts = drain(&mut rx);
-    assert!(
-        pkts.iter().all(|p| decode_npc_html(p).is_none()),
-        "the drop list must not go out as an NPC dialog"
-    );
-    let board: Vec<_> = pkts
+    let (npc_id, rows) = drain(&mut rx)
         .iter()
-        .filter(|p| p[0] == server_packets::opcodes::SHOW_BOARD)
-        .collect();
-    assert_eq!(board.len(), 3, "sendCBHtml sends three ShowBoard chunks");
-    let html = {
-        let mut r = commons::network::PacketReader::new(&board[0][2..]);
-        for _ in 0..8 {
-            r.read_string().unwrap();
-        }
-        r.read_string().unwrap()
+        .find_map(|p| decode_monster_drop_list(p))
+        .expect("the drop window");
+    assert_eq!(npc_id, 30001);
+    assert_eq!(
+        rows,
+        vec![
+            (1, 57, 15, 31, "100%".to_string()),
+            (1, 1864, 1, 1, "0.0246%".to_string()),
+            (1, 1865, 3, 3, "10%".to_string()),
+            (2, 1866, 1, 3, "12.5%".to_string()),
+        ]
+    );
+}
+
+/// `Say2`'s `UI_EVENT=SHOWDROPLIST;<npcId>` on `MSNCHAT`: the drop window of
+/// the targeted NPC when the id matches, for a GM or with `AltGameViewNpc`.
+/// It is never said as chat.
+#[test]
+fn show_drop_list_answers_for_the_targeted_npc() {
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    let mut t = crate::data::npc_data::default_template(30001);
+    t.type_name = "Monster".into();
+    t.drop_list_death = vec![crate::data::npc_data::DropHolder {
+        item_id: 57,
+        min: 1,
+        max: 1,
+        chance: 50.0,
+    }];
+    world.data.npc_data.insert_for_test(t);
+    add_test_npc(&mut world, NPC_OID, 30001, "Monster", 5, 100, 0, 0);
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let ui = |world: &mut World, text: &str| {
+        game_loop::social::chat::handle_say2(
+            world,
+            1,
+            &say2_body(text, crate::enums::ChatType::MsnChat.client_id(), None),
+        )
     };
-    assert!(html.contains("Test Mob"), "%name% substituted");
-    let adena_icon = world.data.item_data.icon(57).to_string();
-    assert_ne!(adena_icon, "icon.etc_question_mark_i00", "dist has an icon");
-    assert!(
-        html.contains(&adena_icon),
-        "the item's own icon is used, got: {html}"
-    );
-    assert!(
-        html.contains("0.0123%"),
-        "4-decimal chance kept (0.00## ), got: {html}"
-    );
-    assert!(
-        html.contains("1.50%"),
-        "trailing zeros trimmed only to 2 decimals, got: {html}"
-    );
+    let windows = |rx: &mut UnboundedReceiver<bytes::Bytes>| {
+        drain(rx)
+            .iter()
+            .filter_map(|p| decode_monster_drop_list(p))
+            .count()
+    };
+
+    // Not targeted yet.
+    world.cfg.npc.alt_game_view_npc = true;
+    ui(&mut world, "UI_EVENT=SHOWDROPLIST;30001");
+    assert_eq!(windows(&mut rx), 0);
+
+    crate::game_loop::combat::target::set_target(&mut world, 1, 3001, Some(NPC_OID));
+    drain(&mut rx);
+    ui(&mut world, "UI_EVENT=SHOWDROPLIST;30002");
+    assert_eq!(windows(&mut rx), 0, "another npc id");
+    ui(&mut world, "UI_EVENT=SHOWDROPLIST; 30001 ");
+    assert_eq!(windows(&mut rx), 1);
+
+    // A plain player without `AltGameViewNpc`.
+    world.cfg.npc.alt_game_view_npc = false;
+    ui(&mut world, "UI_EVENT=SHOWDROPLIST;30001");
+    assert_eq!(windows(&mut rx), 0);
+    assert!(world.clients.contains_key(&1));
 }
 
 /// `Action` on a talkable NPC outside `INTERACTION_DISTANCE`: the second
