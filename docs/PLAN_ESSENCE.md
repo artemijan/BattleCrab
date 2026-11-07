@@ -5183,7 +5183,16 @@ re-runs the census line it closes):
          because the port derives its GM list from the access level.
        - One `handler_nfe` in `admin/mod.rs` replaces the per-module
          copies.
-     - Next: 2d-18, `AdminGmChat`, `AdminHtml` and `AdminHwid`.
+     - 2d-18. Done (E13.2d-18, 2026-11-07): `AdminGmChat`, `AdminHtml`
+       and `AdminHwid` against Java.
+       - `//gmchat`, `//gmchat_menu`, `//snoop`, `//html` and
+         `//loadhtml` were already Java's: the 13/18/12-character
+         offsets, the menu page after any `gmchat_menu`, the fallback to
+         the target, "My text is missing" and the uncached reload.
+       - `//hwid` builds its page with `setHtml(getHtm(…))`, so a missing
+         `charhwinfo.htm` is now the handler's `NullPointerException`
+         line, not the "text is missing" page.
+     - Next: 2d-19, `AdminInstanceZone`, `AdminKick` and `AdminLogin`.
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

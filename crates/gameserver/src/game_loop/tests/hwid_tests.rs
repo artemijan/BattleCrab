@@ -115,3 +115,34 @@ fn on_hwid_received_kicks_a_fingerprint_banned_after_login() {
         "kicked once the fingerprint matched"
     );
 }
+
+/// **`//hwid` fills `charhwinfo.htm`, and a missing file is Java's
+/// `setHtml(null)` NPE.**
+#[test]
+fn admin_hwid_shows_the_page_or_throws() {
+    use crate::model::components::combat::TargetRef;
+    let (mut world, ..) = admin_world();
+    world.data.root = crate::data::DIST_GAME.to_string();
+    let mut gm_rx = ingame_player_access(&mut world, 1, 7980, 100);
+    let _p = ingame_player_access(&mut world, 2, 7981, 0);
+    set_hwid(&mut world, 2, "MAC-7");
+    world.objects.add_components(&7980, TargetRef(Some(7981)));
+    drain(&mut gm_rx);
+
+    on_packet(&mut world, 1, build_admin("hwid"));
+    let html = drain(&mut gm_rx)
+        .iter()
+        .find_map(|p| decode_npc_html(p))
+        .expect("charhwinfo.htm");
+    assert!(html.contains("MAC-7") && !html.contains("%macAddress%"));
+
+    world.data.root = "/nonexistent/".to_string();
+    on_packet(&mut world, 1, build_admin("hwinfo"));
+    assert_eq!(
+        drain(&mut gm_rx)
+            .iter()
+            .filter_map(|p| system_message_text(p))
+            .collect::<Vec<_>>(),
+        vec!["Exception during execution of  'admin_hwinfo': java.lang.NullPointerException: Cannot invoke \"String.length()\" because \"html\" is null".to_string()]
+    );
+}

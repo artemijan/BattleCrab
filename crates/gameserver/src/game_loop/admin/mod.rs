@@ -422,7 +422,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_reset_petitions" => super::moderation::petition::reset_petitions(world, object_id),
         // IP tools (Java `AdminEditChar`).
         "admin_snoop" => admin_snoop(world, client_id, object_id, full),
-        "admin_hwid" | "admin_hwinfo" => admin_hwid(world, client_id, object_id),
+        "admin_hwid" | "admin_hwinfo" => admin_hwid(world, client_id, object_id, full),
         "admin_repair" | "admin_restore" => admin_repair_char(world, full),
         "admin_fakechat" => {
             crate::game_loop::npc::fake_player::admin_fakechat(world, client_id, full)

@@ -365,7 +365,11 @@ pub(super) fn admin_snoop(world: &mut World, client_id: u32, object_id: i32, ful
 /// `AdminHwid`'s `//hwid` and `//hwinfo`: `charhwinfo.htm` for the targeted
 /// player's client hardware. Without a player target, a client or its
 /// hardware report, nothing happens.
-pub(super) fn admin_hwid(world: &mut World, client_id: u32, object_id: i32) {
+///
+/// Kept from Java: the page goes through `setHtml(getHtm(…))`, not
+/// `setFile`, so a missing `charhwinfo.htm` is the handler's
+/// `NullPointerException` line rather than the "text is missing" page.
+pub(super) fn admin_hwid(world: &mut World, client_id: u32, object_id: i32, full: &str) {
     let Some(player) = target::current_player(world, object_id) else {
         return;
     };
@@ -387,7 +391,20 @@ pub(super) fn admin_hwid(world: &mut World, client_id: u32, object_id: i32) {
         ("vgaName", hw.vga_name.clone()),
         ("vgaDriverVersion", hw.vga_driver_version.clone()),
     ];
-    super::menu::show_admin_html_replace(world, client_id, "charhwinfo.htm", &replacements);
+    let path = format!("{}data/html/admin/charhwinfo.htm", world.data.root);
+    let Some(mut content) = crate::data::htm_cache::read_htm_for_client(world, client_id, &path)
+    else {
+        return super::handler_exception(
+            world,
+            client_id,
+            full,
+            "java.lang.NullPointerException: Cannot invoke \"String.length()\" because \"html\" is null",
+        );
+    };
+    for (token, value) in &replacements {
+        content = content.replace(&format!("%{token}%"), value);
+    }
+    super::menu::send_admin_html_content(world, client_id, &content);
 }
 
 /// `AdminRepairChar`'s `//repair <name>` and `//restore <name>`: the
