@@ -54,6 +54,7 @@ mod points;
 pub(crate) mod premium;
 mod quest_scripts;
 mod quests;
+mod reload;
 mod skills;
 pub(crate) mod spawn;
 pub(crate) mod teleport;
@@ -776,7 +777,9 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_removefence"
         | "admin_listfence"
         | "admin_gofence" => fence::admin_fence(world, client_id, object_id, full),
-        "admin_reload" => admin_reload(world, client_id, &args),
+        "admin_reload" | "admin_reload_menu" | "admin_reload_menu_page" => {
+            reload::admin_reload(world, client_id, object_id, full)
+        }
 
         "admin_bbs" => admin_bbs(world, client_id, object_id),
 

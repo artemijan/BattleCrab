@@ -841,6 +841,20 @@ pub(crate) fn reload_script(world: &mut World, script: std::sync::Arc<dyn QuestS
     script.on_grand_bosses_loaded(&mut ctx);
 }
 
+/// Java `ScriptManager.reloadAllScripts`: every script unloaded, then the
+/// whole script list executed again, scripts unloaded earlier included, each
+/// constructor running its load hooks.
+pub(crate) fn reload_all_scripts(world: &mut World) {
+    for script in world.quests.all() {
+        unload_script(world, script.name());
+    }
+    let mut registry = crate::scripts::build_registry();
+    registry.add_new_quest_hooks(&world.data.new_quests);
+    world.quests = std::sync::Arc::new(registry);
+    notify_load(world);
+    notify_grand_bosses_loaded(world);
+}
+
 /// Every script's [`QuestScript::on_grand_bosses_loaded`], once the
 /// `grandboss_data` rows are in.
 pub(crate) fn notify_grand_bosses_loaded(world: &mut World) {

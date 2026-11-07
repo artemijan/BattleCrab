@@ -5272,7 +5272,29 @@ re-runs the census line it closes):
          `setHtml(getHtm)`, so a missing page is the NPE.
          `menu::send_admin_htm` now takes the item id, and
          `menu::send_admin_file` is the `setFile` form.
-     - Next: 2d-23, `AdminReload` alone (1039 lines of Java).
+     - 2d-23. Done (E13.2d-23, 2026-11-08): `AdminReload`'s command
+       and data tables against Java (`admin/reload.rs`).
+       - All 98 types and the `reload_menu` / `reload_menu_page` pager are
+         ported: 16 buttons a page, Prev/Next, the value box, the NPE on a
+         missing `reload.htm`, the NFE on a bad page.
+       - Each type re-reads its data the way boot does. Then "<gm>:
+         Reloaded …." goes to every GM, and the WARNING line follows. An
+         unknown type is only the usage line.
+       - Kept: `item` also re-reads the HP bonus, `skill` the skill trees.
+         `npc` rebuilds the AI skill buckets. `quest` reloads by name, by
+         id (NFE on overflow) or, with no value, every script.
+       - The datasets with no port loader (appearance, beautyshop,
+         characterstyles, combination, crystalizable, dynamicexprate,
+         elementalattribute, equipmentupgrade, petskill, primeshop,
+         raiddropannounce, secondaryauth, shuttle) and the compiled
+         master handlers only answer.
+       - The world-side types (castle, clanhall, crest, cw, door, fence,
+         instance, spawn, staticobject, walker, zone) re-read their tables
+         only for now.
+     - Next: 2d-24, those world-side reloads as Java does them: doors
+       respawn, fences replaced, zones rebuilt, cursed weapons restored,
+       instance names, templates and re-entry times, crests from the
+       database.
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to
