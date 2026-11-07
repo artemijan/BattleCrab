@@ -31,9 +31,9 @@ impl PunishmentType {
     }
 
     /// Java `PunishmentType.getByName` — `None` for an unknown name (the load
-    /// skips such a row, like Java's `type != null` guard).
+    /// skips such a row, like Java's `type != null` guard). Case is ignored.
     pub fn from_name(name: &str) -> Option<Self> {
-        Some(match name {
+        Some(match name.to_ascii_uppercase().as_str() {
             "BAN" => PunishmentType::Ban,
             "CHAT_BAN" => PunishmentType::ChatBan,
             "PARTY_BAN" => PunishmentType::PartyBan,
@@ -101,8 +101,9 @@ impl PunishmentAffect {
         }
     }
 
+    /// `getByName`: without regard to case.
     pub fn from_name(name: &str) -> Option<Self> {
-        Some(match name {
+        Some(match name.to_ascii_uppercase().as_str() {
             "ACCOUNT" => PunishmentAffect::Account,
             "CHARACTER" => PunishmentAffect::Character,
             "IP" => PunishmentAffect::Ip,

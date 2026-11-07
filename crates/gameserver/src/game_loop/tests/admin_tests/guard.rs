@@ -500,6 +500,10 @@ fn punishment_console_add_info_remove() {
         .unwrap()
         .name
         .clone();
+    // `CharInfoTable`: the names the server knows, offline or not.
+    world
+        .char_ids_by_name
+        .insert(victim_name.to_lowercase(), 7502);
     on_packet(
         &mut world,
         1,
@@ -538,7 +542,7 @@ fn punishment_console_add_info_remove() {
     on_packet(
         &mut world,
         1,
-        build_admin("punishment_remove 7502 CHARACTER JAIL"),
+        build_admin(&format!("punishment_remove {victim_name} CHARACTER JAIL")),
     );
     on_packet(
         &mut world,

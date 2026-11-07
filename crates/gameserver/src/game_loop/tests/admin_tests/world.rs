@@ -4,10 +4,11 @@
 
 use super::*;
 
-/// A GM's `//serverinfo` runs and answers with server-info text lines.
+/// `//serverinfo` fills every field of `serverinfo.htm`.
 #[test]
 fn admin_serverinfo_runs_for_gm() {
     let (mut world, ..) = admin_world();
+    world.data.root = crate::data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 5001, 100);
     drain(&mut gm_rx);
 
@@ -20,8 +21,17 @@ fn admin_serverinfo_runs_for_gm() {
         ]
         .concat(),
     );
-    let pkts = drain(&mut gm_rx);
-    assert_eq!(count_system_messages(&pkts), 3, "three server-info lines");
+    let html = drain(&mut gm_rx)
+        .iter()
+        .find_map(|p| decode_npc_html(p))
+        .expect("serverinfo.htm");
+    assert!(html.contains("Server Info"));
+    assert!(
+        !html.contains("%usedMem%") && !html.contains("%onlineAll%") && !html.contains("%gcol%"),
+        "every field filled: {html}"
+    );
+    let slots = format!("1/{}", world.cfg.server.maximum_online_users);
+    assert!(html.contains(&slots), "one player in the slots");
 }
 
 /// `//instancelist id=<t>` (G27) serves the real detail html with the live

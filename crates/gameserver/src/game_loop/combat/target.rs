@@ -240,7 +240,13 @@ fn cursed_weapon_blocks_attack(world: &World, attacker: i32, target: i32) -> boo
 /// - Otherwise it follows them.
 ///
 /// The `Action` packet's own `ActionFailed` closes every branch.
-fn player_click(world: &mut World, client_id: u32, object_id: i32, target: i32, interact: bool) {
+pub(in crate::game_loop) fn player_click(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    target: i32,
+    interact: bool,
+) {
     if crate::game_loop::abnormal::is_control_blocked(world, object_id) {
         return;
     }

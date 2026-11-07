@@ -105,8 +105,12 @@ pub use server::ServerConfig;
 /// defaults via `Default` (notably ×1 rates).
 #[derive(Debug, Clone, Default)]
 pub struct CombatConfig {
-    /// `Server.ini`. Carried here so the game loop can reach the scheduled
-    /// restart settings; the network half is read once at boot in `main`.
+    /// `ipconfig.xml`'s server addresses (Java `GAME_SERVER_HOSTS`), which
+    /// `//punishment_add` refuses to ban.
+    pub game_server_hosts: Vec<String>,
+    /// `Server.ini`: the restart settings, `MaximumOnlineUsers` and the server
+    /// list fields the game loop reads. The network half is read once at boot
+    /// in `main`.
     pub server: ServerConfig,
     pub character: CharacterConfig,
     pub npc: NpcConfig,
@@ -457,7 +461,8 @@ impl Config {
     /// The runtime bundle the game thread keeps on `World`.
     pub fn combat(&self) -> CombatConfig {
         CombatConfig {
-            server: ServerConfig::default(),
+            game_server_hosts: self.ip_config.hosts().to_vec(),
+            server: self.server.clone(),
             character: self.character.clone(),
             npc: self.npc.clone(),
             rates: self.rates.clone(),

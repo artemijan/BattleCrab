@@ -294,7 +294,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_admin5" | "admin_admin6" | "admin_admin7" => {
             admin_admin(world, client_id, command)
         }
-        "admin_serverinfo" => admin_serverinfo(world, client_id),
+        "admin_serverinfo" => admin_serverinfo(world, client_id, full),
         // `AdminManor` — the manor status page (`game_menu.htm`'s "Manor info").
         "admin_manor" => admin_manor(world, client_id),
         // Instances (G27) — the `AdminInstance` panel: overview, template list /
@@ -414,8 +414,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_give_item_target" => admin_give_item_target(world, client_id, object_id, &args),
         // Give an item to every online player.
         "admin_give_item_to_all" => admin_give_item_to_all(world, client_id, &args),
-        // Disconnect a player (named or targeted).
-        "admin_kick" => admin_kick(world, client_id, object_id, &args),
+        "admin_kick" | "admin_kick_non_gm" => admin_kick(world, client_id, full),
         // Add/remove exp/sp to the targeted player (Java requires a target).
         "admin_add_exp_sp" => admin_add_exp_sp(world, client_id, object_id, &args),
         "admin_remove_exp_sp" => admin_remove_exp_sp(world, client_id, object_id, &args),
@@ -423,26 +422,27 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // Add N levels to / set the level of the targeted player (or self).
         "admin_add_level" => admin_change_level(world, client_id, object_id, &args, false),
         "admin_set_level" => admin_change_level(world, client_id, object_id, &args, true),
-        // Broadcast a message to all online GMs.
-        "admin_gmchat" => admin_gmchat(world, client_id, object_id, &args),
-        // Set a player's access level (persisted).
-        "admin_changelvl" => admin_changelvl(world, client_id, object_id, &args),
-        // Deactivate the caller's own GM access for this session.
-        "admin_gm" => admin_gm(world, client_id, object_id),
-        // Disconnect the targeted player.
-        "admin_character_disconnect" => admin_character_disconnect(world, client_id, object_id),
-        // Jail / release a player (Java `AdminPunishment`, G31).
-        "admin_jail" => admin_jail(world, client_id, object_id, &args),
-        "admin_unjail" => admin_unjail(world, client_id, &args),
-        // Ban / chat-ban / party-ban (Java `AdminPunishment`, G31 slice 2).
-        "admin_ban_char" | "admin_ban" => admin_ban_char(world, client_id, object_id, &args),
-        "admin_unban_char" | "admin_unban" => admin_unban_char(world, client_id, &args),
-        "admin_ban_acc" => admin_ban_acc(world, client_id, object_id, &args),
-        "admin_unban_acc" => admin_unban_acc(world, client_id, &args),
-        "admin_ban_chat" | "admin_chatban" => admin_ban_chat(world, client_id, object_id, &args),
-        "admin_unban_chat" | "admin_chatunban" => admin_unban_chat(world, client_id, &args),
-        "admin_ban_party" | "admin_partyban" => admin_ban_party(world, client_id, object_id, &args),
-        "admin_unban_party" | "admin_partyunban" => admin_unban_party(world, client_id, &args),
+        "admin_gmchat" | "admin_gmchat_menu" => admin_gmchat(world, client_id, object_id, full),
+        "admin_changelvl" => admin_changelvl(world, client_id, object_id, full),
+        "admin_gm" => admin_gm(world, client_id, object_id, full),
+        // `AdminDisconnect` matches the whole command.
+        "admin_character_disconnect" if full == "admin_character_disconnect" => {
+            admin_character_disconnect(world, client_id, object_id)
+        }
+        "admin_character_disconnect" => {}
+        "admin_punishment"
+        | "admin_punishment_add"
+        | "admin_punishment_remove"
+        | "admin_ban_acc"
+        | "admin_unban_acc"
+        | "admin_ban_hwid"
+        | "admin_unban_hwid"
+        | "admin_ban_chat"
+        | "admin_unban_chat"
+        | "admin_ban_char"
+        | "admin_unban_char"
+        | "admin_jail"
+        | "admin_unjail" => admin_punishment(world, client_id, object_id, full),
         // Petitions (Java `AdminPetition`, G31 slice 3).
         "admin_view_petitions" => super::moderation::petition::send_pending_list(world, object_id),
         "admin_view_petition" => {
@@ -461,16 +461,13 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
             }
         }
         "admin_reset_petitions" => super::moderation::petition::reset_petitions(world, object_id),
-        // Login-ban relay + IP tools (Java `AdminEditChar`/login link, G31 slice 4).
-        "admin_login_ban" => admin_login_ban(world, client_id, &args),
-        "admin_login_unban" => admin_login_unban(world, client_id, &args),
+        // IP tools (Java `AdminEditChar`).
         "admin_find_ip" => admin_find_ip(world, client_id, &args),
         "admin_find_dualbox" => admin_find_dualbox(world, client_id, &args, false),
         "admin_tracert" => admin_tracert(world, client_id, object_id, &args),
-        "admin_snoop" => admin_snoop(world, client_id, object_id, &args),
-        "admin_hwid" | "admin_hwinfo" => admin_hwid(world, client_id, object_id, &args),
-        // Repair a broken offline character (Java `AdminRepairChar`, G33).
-        "admin_repair" | "admin_restore" => admin_repair_char(world, client_id, &args),
+        "admin_snoop" => admin_snoop(world, client_id, object_id, full),
+        "admin_hwid" | "admin_hwinfo" => admin_hwid(world, client_id, object_id),
+        "admin_repair" | "admin_restore" => admin_repair_char(world, full),
         "admin_fakechat" => {
             crate::game_loop::npc::fake_player::admin_fakechat(world, client_id, &args)
         }
@@ -525,8 +522,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_summon" => admin_summon(world, client_id, object_id, &args),
         // Despawn the targeted NPC.
         "admin_delete" => admin_delete(world, client_id, object_id),
-        // Target a player by name.
-        "admin_target" => admin_target(world, client_id, object_id, &args),
+        "admin_target" => admin_target(world, client_id, object_id, full),
         // Invulnerability / undying toggles (self or targeted player).
         "admin_invul" => toggle_flag(world, client_id, object_id, GmFlag::Invul),
         "admin_setinvul" => toggle_flag_on_target(world, client_id, object_id, GmFlag::Invul),
@@ -673,15 +669,13 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // `AdminInstanceZone` — the per-character reuse view and its clear.
         "admin_instancezone" => admin_instancezone(world, client_id, object_id, &args),
         "admin_instancezone_clear" => admin_instancezone_clear(world, client_id, object_id, &args),
-        "admin_kick_non_gm" => admin_kick_non_gm(world, client_id),
-        "admin_gmchat_menu" => show_admin_html(world, client_id, "gm_menu.htm"),
         // --- AdminMenu action buttons — delegate to the underlying handlers ---
         "admin_char_manage" => admin_character_info(world, client_id, object_id, &args, false),
         "admin_goto_char_menu" => admin_goto_char(world, client_id, object_id, &args),
         "admin_recall_char_menu" => admin_recall(world, client_id, object_id, &args),
         "admin_recall_party_menu" => admin_recall_party(world, client_id, object_id, &args),
         "admin_recall_clan_menu" => admin_recall_clan(world, client_id, object_id, &args),
-        "admin_kick_menu" => admin_kick(world, client_id, object_id, &args),
+        "admin_kick_menu" => admin_kick_menu(world, client_id, full),
         "admin_kill_menu" => admin_kill(world, client_id, object_id, &args, false),
         "admin_teleport_character_to_menu" => show_admin_html(world, client_id, "teleports.htm"),
 
@@ -883,10 +877,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // and no per-client tracert is recorded in this port.
         "admin_strict_find_dualbox" => admin_find_dualbox(world, client_id, &args, true),
         // `AdminPunishment` console + `AdminMenu` ban wrappers + `//force_peti`.
-        "admin_punishment" => admin_punishment(world, client_id, object_id, &args),
-        "admin_punishment_add" => admin_punishment_add(world, client_id, object_id, &args),
-        "admin_punishment_remove" => admin_punishment_remove(world, client_id, &args),
-        "admin_ban_menu" => admin_ban_menu(world, client_id, object_id, &args),
+        "admin_ban_menu" => admin_ban_menu(world, client_id, full, false),
         // Category-4 sweep: spawns / clans / panels.
         // Server control (`AdminShutdown` / `AdminLogin`).
         "admin_server_shutdown" => admin_server_shutdown(world, client_id, object_id, full, false),
@@ -938,7 +929,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_bbs" => admin_bbs(world, client_id, object_id),
         "admin_viewblockedeffects" => admin_viewblockedeffects(world, client_id, object_id),
 
-        "admin_unban_menu" => admin_unban_menu(world, client_id, &args),
+        "admin_unban_menu" => admin_ban_menu(world, client_id, full, true),
         "admin_force_peti" => {
             let text = args.join(" ");
             match target::current_player(world, object_id) {

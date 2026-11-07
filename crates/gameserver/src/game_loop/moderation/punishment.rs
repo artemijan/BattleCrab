@@ -87,6 +87,9 @@ pub(crate) fn start_punishment(
     if world.punishments.has_punishment(&key, affect, ptype) {
         return false;
     }
+    if ptype == PunishmentType::Ban {
+        ban_access_level(world, &key, affect, -1);
+    }
     let id = world.punishments.alloc_id();
     let task = Punishment {
         id,
@@ -123,9 +126,36 @@ pub(crate) fn stop_punishment(
     let Some(task) = world.punishments.remove(key, affect, ptype) else {
         return false;
     };
+    if ptype == PunishmentType::Ban {
+        ban_access_level(world, key, affect, 0);
+    }
     let _ = world.db.send(DbCommand::DeletePunishment { id: task.id });
     end_effect(world, &task);
     true
+}
+
+/// `PunishmentManager.startPunishment`/`stopPunishment`'s BAN side: an
+/// account's access level goes to the login server, a character's to the
+/// database (`-1` to ban, `0` to lift). The other affects have none.
+fn ban_access_level(world: &World, key: &str, affect: PunishmentAffect, level: i32) {
+    match affect {
+        PunishmentAffect::Account => {
+            let _ =
+                world
+                    .login
+                    .link
+                    .send(crate::loginlink::LoginLinkCommand::SetAccountAccessLevel {
+                        account: key.to_string(),
+                        level,
+                    });
+        }
+        PunishmentAffect::Character => {
+            if let Ok(char_id) = key.parse::<i32>() {
+                let _ = world.db.send(DbCommand::SetAccessLevel { char_id, level });
+            }
+        }
+        PunishmentAffect::Ip | PunishmentAffect::Hwid => {}
+    }
 }
 
 /// A punishment's onStart effect on every affected online player (Java handler
@@ -155,49 +185,8 @@ fn end_effect(world: &mut World, task: &Punishment) {
 }
 
 // ---------------------------------------------------------------------------
-// Jail (Java `JailHandler`) — the type-specific wrappers stay for the admin
-// layer and the login re-apply.
+// Jail (Java `JailHandler`).
 // ---------------------------------------------------------------------------
-
-/// `//jail <name> [minutes]` for an online character (CHARACTER/JAIL).
-/// `minutes == 0` jails forever.
-pub(crate) fn jail_character(
-    world: &mut World,
-    char_id: i32,
-    minutes: i64,
-    reason: String,
-    punished_by: String,
-) -> bool {
-    start_punishment(
-        world,
-        char_id.to_string(),
-        PunishmentAffect::Character,
-        PunishmentType::Jail,
-        expiration_from_minutes(minutes),
-        reason,
-        punished_by,
-    )
-}
-
-/// `//unjail <name>` — drop a character's jail.
-pub(crate) fn unjail_character(world: &mut World, char_id: i32) -> bool {
-    stop_punishment(
-        world,
-        &char_id.to_string(),
-        PunishmentAffect::Character,
-        PunishmentType::Jail,
-    )
-}
-
-/// `minutes > 0` → absolute expiry stamp; `0` → forever (Java's `admin_
-/// punishment_add`: `exp * 60 * 1000` added to now, `0` left as-is).
-pub(crate) fn expiration_from_minutes(minutes: i64) -> i64 {
-    if minutes > 0 {
-        commons::util::now_millis() + minutes * 60_000
-    } else {
-        0
-    }
-}
 
 /// The online players a punishment currently affects (Java handler's per-affect
 /// player lookup). For CHARACTER it is the one object id; for ACCOUNT/IP it is
@@ -351,20 +340,6 @@ fn remove_chatban_from_player(world: &mut World, player_oid: i32) {
         "Your Chat ban has been lifted",
     );
     refresh_etc_status(world, player_oid);
-}
-
-/// Drop a character-affect punishment of `ptype` (the `//un*` commands).
-pub(crate) fn stop_character_punishment(
-    world: &mut World,
-    char_id: i32,
-    ptype: PunishmentType,
-) -> bool {
-    stop_punishment(
-        world,
-        &char_id.to_string(),
-        PunishmentAffect::Character,
-        ptype,
-    )
 }
 
 // ---------------------------------------------------------------------------

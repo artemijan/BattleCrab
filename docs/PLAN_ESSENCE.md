@@ -4691,7 +4691,36 @@ re-runs the census line it closes):
        `NPC_GENERAL`. The text is the command past its sixteenth
        character, spacing kept. The target is checked before the usage
        line.
-     - Next: 2d-2, the audit of the existing handlers.
+     - 2d-2. Done (E13.2d-2, 2026-11-07): the moderation handlers follow
+       Java: `AdminKick`, `AdminDisconnect`, `AdminGmChat`,
+       `AdminChangeAccessLevel`, `AdminGm`, `AdminTarget`,
+       `AdminPunishment`, `AdminHwid`, `AdminRepairChar`,
+       `AdminServerInfo`, and `AdminMenu`'s kick and ban buttons.
+       - Their lines, silences and parsing are Java's, quirks included:
+         `//kick_non_gm <name>` also kicks the name, `//gmchat`'s text is
+         read from a fixed offset, `//changelvl` splits on single spaces,
+         and a GM may snoop on themselves.
+       - The punishment shortcuts are permanent and go through
+         `punishment_add`/`punishment_remove`, with Java's reasons.
+         `//ban_hwid` and `//unban_hwid` are new.
+       - CHARACTER keys are resolved through the offline name table. The
+         expiration is digits or `-1`. Loopback and game-server addresses
+         are refused for IP bans. The info page prints dates and the name.
+         Adds and removes go to the GM audit.
+       - A BAN sets the access level: an account's goes to the login
+         server, a character's to the database. `getByName` ignores case.
+       - `//changelvl` reaches offline characters, and negative levels ban.
+       - `//hwid` and `//serverinfo` are pages. The JVM figures are
+         replaced by process ones.
+       - `//repair` says nothing and also runs for online characters.
+       - Dropped as non-Java: `//ban`, `//unban`, `//chatban`,
+         `//chatunban`, `//partyban`, `//partyunban`, `//ban_party`,
+         `//unban_party`, `//login_ban` and `//login_unban`.
+       - `Config::combat` now carries the loaded `Server.ini`. Before
+         this, the game loop read the defaults.
+     - Next: 2d-3, the audit of `character.rs` (`AdminEditChar` and
+       friends), then `gm_util`, `spawn`, `editchar`, `items`, `skills`
+       and the rest by the count of lines Java does not have.
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

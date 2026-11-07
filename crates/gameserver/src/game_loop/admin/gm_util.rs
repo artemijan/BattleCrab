@@ -454,24 +454,6 @@ pub(super) fn admin_stats(world: &mut World, client_id: u32) {
     );
 }
 
-/// `AdminKick`'s `//kick_non_gm` — disconnect every online non-GM player.
-pub(super) fn admin_kick_non_gm(world: &mut World, client_id: u32) {
-    let targets: Vec<i32> = world
-        .in_game_player_oids()
-        .filter(|oid| {
-            !world
-                .objects
-                .get_component::<Player>(oid)
-                .is_some_and(|p| p.is_gm(&world.data))
-        })
-        .collect();
-    let n = targets.len();
-    for oid in targets {
-        helpers::disconnect_player(world, oid);
-    }
-    send_sys_message(world, client_id, &format!("Kicked {n} non-GM player(s)."));
-}
-
 /// The `AdminMenu` character-panel convention: the button carries the name of
 /// the character already chosen on the previous page, so the name argument wins
 /// and the GM's own selection is only a fallback for a blank QuickBox.

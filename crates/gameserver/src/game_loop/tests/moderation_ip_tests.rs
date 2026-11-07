@@ -1,6 +1,6 @@
-//! G31 slice 4: the login-ban relay (Java `setAccountAccesslevel` →
-//! `ChangeAccessLevel`) and the editchar IP tools (`find_ip`/`find_dualbox`/
-//! `tracert`).
+//! The account ban's login-server relay (`PunishmentManager.startPunishment`
+//! → `ChangeAccessLevel`), `AdminRepairChar`, and the editchar IP tools
+//! (`find_ip`/`find_dualbox`/`tracert`).
 
 use super::*;
 
@@ -16,41 +16,46 @@ fn drain_link(rx: &mut UnboundedReceiver<LoginLinkCommand>) -> Vec<LoginLinkComm
     out
 }
 
+/// A GM command and its confirmation.
+fn confirmed(world: &mut World, client_id: u32, cmd: &str) {
+    on_packet(world, client_id, build_admin(cmd));
+    on_packet(
+        world,
+        client_id,
+        [
+            vec![cop::DLG_ANSWER],
+            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
+        ]
+        .concat(),
+    );
+}
+
+/// `//ban_acc`: the account's access level goes to the login server as `-1`
+/// and its players are disconnected; `//unban_acc` sends `0`.
 #[test]
-fn login_ban_relays_access_level_and_kicks_the_account() {
+fn an_account_ban_relays_the_access_level_and_kicks_the_account() {
     let (mut world, _db_tx, _db_rx, mut link_rx) = admin_world();
     // The session accounts are all "bob" (the test session fixture).
     let _gm = ingame_player_access(&mut world, 1, 7401, 100);
     let _victim = ingame_player_access(&mut world, 2, 7402, 0);
     drain_link(&mut link_rx);
 
-    on_packet(&mut world, 1, build_admin("login_ban bob"));
-
-    // A ChangeAccessLevel(-1) was relayed to the login server.
-    let cmds = drain_link(&mut link_rx);
+    confirmed(&mut world, 1, "ban_acc bob");
     assert!(
-        cmds.iter().any(|c| matches!(
+        drain_link(&mut link_rx).iter().any(|c| matches!(
             c,
             LoginLinkCommand::SetAccountAccessLevel { account, level }
                 if account == "bob" && *level == -1
         )),
-        "login ban relayed"
+        "the ban is relayed"
     );
-    // The online character on that account was dropped.
     assert!(
         world.clients.get(&2).is_none(),
-        "victim on the banned account disconnected"
+        "a player on the banned account is disconnected"
     );
-}
 
-#[test]
-fn login_unban_relays_a_zero_access_level() {
-    let (mut world, _db_tx, _db_rx, mut link_rx) = admin_world();
-    let _gm = ingame_player_access(&mut world, 1, 7401, 100);
-    drain_link(&mut link_rx);
-
-    on_packet(&mut world, 1, build_admin("login_unban bob"));
-
+    let _gm2 = ingame_player_access(&mut world, 3, 7403, 100);
+    confirmed(&mut world, 3, "unban_acc bob");
     assert!(drain_link(&mut link_rx).iter().any(|c| matches!(
         c,
         LoginLinkCommand::SetAccountAccessLevel { account, level }
@@ -92,31 +97,33 @@ fn find_dualbox_reports_ips_at_or_above_the_threshold() {
 
 // --- AdminRepairChar (G33 tail) ---------------------------------------------
 
+/// `//repair <name>` queues the database repair for any character, online or
+/// not, and says nothing; a missing or extra name does nothing.
 #[test]
-fn repair_queues_a_db_command_only_for_an_offline_character() {
+fn repair_queues_the_db_command_by_name() {
     use crate::db::DbCommand;
     let (mut world, _tx, mut db_rx, _link) = admin_world();
-    let _gm = ingame_player_access(&mut world, 1, 7401, 100);
-    drain_db(&mut db_rx);
-
-    // Offline target → a RepairCharacter command is queued.
-    on_packet(&mut world, 1, build_admin("repair Ghost"));
-    assert!(
-        drain_db(&mut db_rx).iter().any(|c| matches!(
-            c,
-            DbCommand::RepairCharacter { char_name } if char_name == "Ghost"
-        )),
-        "offline repair queued"
-    );
-
-    // Online target → guarded, nothing queued (autosave would overwrite it).
+    let mut gm = ingame_player_access(&mut world, 1, 7401, 100);
     let _victim = ingame_player_access(&mut world, 2, 7402, 0); // name "P7402"
     drain_db(&mut db_rx);
-    on_packet(&mut world, 1, build_admin("repair P7402"));
+    drain(&mut gm);
+
+    for name in ["Ghost", "P7402"] {
+        on_packet(&mut world, 1, build_admin(&format!("repair {name}")));
+        assert!(
+            drain_db(&mut db_rx).iter().any(|c| matches!(
+                c,
+                DbCommand::RepairCharacter { char_name } if char_name == name
+            )),
+            "{name} repaired"
+        );
+    }
+    assert_eq!(count_system_messages(&drain(&mut gm)), 0);
+
+    on_packet(&mut world, 1, build_admin("repair Ghost extra"));
     assert!(
         !drain_db(&mut db_rx)
             .iter()
-            .any(|c| matches!(c, DbCommand::RepairCharacter { .. })),
-        "online character is not repaired"
+            .any(|c| matches!(c, DbCommand::RepairCharacter { .. }))
     );
 }
