@@ -14,6 +14,7 @@ mod guard;
 mod items;
 mod life;
 mod moderation;
+mod points;
 mod shutdown;
 mod skills;
 mod spawn;

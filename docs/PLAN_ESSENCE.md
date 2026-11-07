@@ -5219,8 +5219,36 @@ re-runs the census line it closes):
          walk and its "Exception: " lines). The one kept deviation is
          `//msg`, which sends the message without Java's empty
          parameter block.
-     - Next: 2d-21, `AdminPcCafePoints`, `AdminPetition` and
-       `AdminPrimePoints`.
+     - 2d-21. Done (E13.2d-21, 2026-11-08): `AdminPcCafePoints`,
+       `AdminPetition` and `AdminPrimePoints` against Java.
+       - The points commands use Java's `int` arithmetic: an `increase`
+         that goes negative lands on the maximum, sums wrap, and a
+         `decrease` floors at zero. `rewardOnline` caps at
+         `Integer.MAX_VALUE`, skips players already there, and counts
+         only players with a connection. Its range form is
+         `getVisibleObjectsInRange` (3×3 regions, same instance, 3D, no
+         GM). `//primepoints set` reports the typed value.
+       - Both menus are `setHtml(getHtm(...))`, so a missing page is the
+         NPE (`menu::send_admin_htm`, now shared with `//hwid`).
+       - `AdminPetition` is one `admin_petition` with Java's id parse
+         (-1 when missing), its `equals`/`startsWith` order and its
+         SystemMessages: in consultation 390, in process 407, accept
+         refused 388, reject refused 393, then the list.
+       - `//view_petition` fills `petition.htm`. The pending list is
+         Java's table (Main/Back, row colours, submit time, online
+         colours, the doubled type, "There is more pending petition..."
+         after 11 rows).
+       - Kept: `//force_peti` takes `substring(15)`, keeping the
+         command's last `i`. It has no already-pending check and submits
+         as OTHER.
+       - `submitPetition` is shared with `RequestPetition` and broadcasts
+         as the petitioner, before the petitioner's receipts, as Java
+         does.
+       - Deviations: the pending list goes in id order, not `HashMap`
+         order. Petition ids come from a private counter, not
+         `IdManager`.
+     - Next: 2d-22, `AdminQuest` and `AdminServerInfo`; then 2d-23,
+       `AdminReload` alone (1039 lines of Java).
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

@@ -402,24 +402,15 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_unban_char"
         | "admin_jail"
         | "admin_unjail" => admin_punishment(world, client_id, object_id, full),
-        // Petitions (Java `AdminPetition`, G31 slice 3).
-        "admin_view_petitions" => super::moderation::petition::send_pending_list(world, object_id),
-        "admin_view_petition" => {
-            if let Some(id) = args.first().and_then(|a| a.parse().ok()) {
-                super::moderation::petition::view_petition(world, object_id, id);
-            }
+        // Petitions (Java `AdminPetition`).
+        "admin_view_petitions"
+        | "admin_view_petition"
+        | "admin_accept_petition"
+        | "admin_reject_petition"
+        | "admin_reset_petitions"
+        | "admin_force_peti" => {
+            super::moderation::petition::admin_petition(world, client_id, object_id, full)
         }
-        "admin_accept_petition" => {
-            if let Some(id) = args.first().and_then(|a| a.parse().ok()) {
-                super::moderation::petition::accept_petition(world, object_id, id);
-            }
-        }
-        "admin_reject_petition" => {
-            if let Some(id) = args.first().and_then(|a| a.parse().ok()) {
-                super::moderation::petition::reject_petition(world, object_id, id);
-            }
-        }
-        "admin_reset_petitions" => super::moderation::petition::reset_petitions(world, object_id),
         // IP tools (Java `AdminEditChar`).
         "admin_snoop" => admin_snoop(world, client_id, object_id, full),
         "admin_hwid" | "admin_hwinfo" => admin_hwid(world, client_id, object_id, full),
@@ -458,9 +449,9 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_top_spawn_count"
         | "admin_circlespawn" => spawn::admin_spawn(world, client_id, object_id, full),
         // PC-cafe loyalty points (target player or self) + the pccafe.htm menu.
-        "admin_pccafepoints" => admin_pccafepoints(world, client_id, object_id, &args),
+        "admin_pccafepoints" => admin_pccafepoints(world, client_id, object_id, full),
         // Prime (NCoin) points — account-scoped — + the primepoints.htm menu.
-        "admin_primepoints" => admin_primepoints(world, client_id, object_id, &args),
+        "admin_primepoints" => admin_primepoints(world, client_id, object_id, full),
         // Premium account management (menu + add/info/remove by account name).
         "admin_premium_menu"
         | "admin_premium_add1"
@@ -784,25 +775,6 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
 
         "admin_bbs" => admin_bbs(world, client_id, object_id),
 
-        "admin_force_peti" => {
-            let text = args.join(" ");
-            match target::current_player(world, object_id) {
-                _ if text.is_empty() => {
-                    send_sys_message(world, client_id, "Usage: //force_peti text")
-                }
-                Some(target) => {
-                    if !super::moderation::petition::force_petition(world, object_id, target, &text)
-                    {
-                        send_sys_message(world, client_id, "That player already has a petition.");
-                    }
-                }
-                None => helpers::send_sm_bare_to_client(
-                    world,
-                    client_id,
-                    sm_ids::THAT_IS_AN_INCORRECT_TARGET,
-                ),
-            }
-        }
         _ => return false,
     }
     true

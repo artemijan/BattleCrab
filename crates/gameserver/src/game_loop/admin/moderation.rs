@@ -391,20 +391,7 @@ pub(super) fn admin_hwid(world: &mut World, client_id: u32, object_id: i32, full
         ("vgaName", hw.vga_name.clone()),
         ("vgaDriverVersion", hw.vga_driver_version.clone()),
     ];
-    let path = format!("{}data/html/admin/charhwinfo.htm", world.data.root);
-    let Some(mut content) = crate::data::htm_cache::read_htm_for_client(world, client_id, &path)
-    else {
-        return super::handler_exception(
-            world,
-            client_id,
-            full,
-            "java.lang.NullPointerException: Cannot invoke \"String.length()\" because \"html\" is null",
-        );
-    };
-    for (token, value) in &replacements {
-        content = content.replace(&format!("%{token}%"), value);
-    }
-    super::menu::send_admin_html_content(world, client_id, &content);
+    super::menu::send_admin_htm(world, client_id, full, "charhwinfo.htm", &replacements);
 }
 
 /// `AdminRepairChar`'s `//repair <name>` and `//restore <name>`: the
