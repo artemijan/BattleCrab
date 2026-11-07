@@ -196,28 +196,6 @@ impl<'w> QuestCtx<'w> {
             .contains(category, self.player_class_id())
     }
 
-    /// The player's last folk NPC (`Player._lastFolkNpc`) when it is still
-    /// within `Npc.INTERACTION_DISTANCE` (2D), the check
-    /// `Player.processScriptEvent` makes.
-    pub fn last_folk_npc_in_range(&self) -> Option<i32> {
-        let npc = self
-            .world
-            .objects
-            .get_component::<crate::model::components::player::LastFolkNpc>(&self.player)
-            .map(|n| n.0)?;
-        (self
-            .world
-            .objects
-            .has_component::<crate::model::npc::Npc>(&npc)
-            && crate::geo::distance::within_2d(
-                self.world,
-                self.player,
-                npc,
-                crate::game_loop::combat::target::INTERACTION_DISTANCE,
-            ))
-        .then_some(npc)
-    }
-
     /// `player.getName()`.
     pub fn player_name(&self) -> String {
         self.world

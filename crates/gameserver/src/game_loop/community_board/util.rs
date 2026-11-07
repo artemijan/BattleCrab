@@ -1,7 +1,6 @@
 //! Shared board plumbing: busy/zone/reputation gates, adena and item
 //! charges, html loading and the custom-page renderer.
 
-use super::render_scheme_names;
 use super::send_cb_html;
 use crate::game_loop::character::inventory;
 use crate::game_loop::client::user_commands::in_combat;
@@ -44,7 +43,7 @@ pub(super) fn serve_page(
 }
 
 /// Port of `HomeBoard`'s post-build custom substitution: inject the navigation
-/// panel, the `%errorMessage%` banner, and the `%schemenames%` scheme buttons.
+/// panel and the `%errorMessage%` banner.
 pub(super) fn finalize_custom(
     world: &World,
     object_id: i32,
@@ -57,13 +56,8 @@ pub(super) fn finalize_custom(
         "data/html/CommunityBoard/Custom/navigation.html",
     )
     .unwrap_or_default();
-    let mut html = html
-        .replace("%navigation%", &navigation)
-        .replace("%errorMessage%", error_message);
-    if html.contains("%schemenames%") {
-        html = html.replace("%schemenames%", &render_scheme_names(world, object_id));
-    }
-    html
+    html.replace("%navigation%", &navigation)
+        .replace("%errorMessage%", error_message)
 }
 
 /// The `_bbs*` commands `HomeBoard.CUSTOM_COMMANDS` guards behind the combat
@@ -80,7 +74,7 @@ pub(super) fn is_custom_action(command: &str) -> bool {
             | "_bbsbuff"
             | "_bbsheal"
             | "_bbsdelevel"
-    ) || c.starts_with("_bbs_buff_scheme")
+    )
 }
 
 /// The command word up to the first `;` or space (`_bbsteleport;1 2 3` →

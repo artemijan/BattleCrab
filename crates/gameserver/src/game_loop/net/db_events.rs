@@ -169,11 +169,12 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
                     .into_iter()
                     .filter(|id| world.data.scheme_buffer.contains(*id))
                     .collect();
-                world
-                    .buffer_schemes
-                    .entry(object_id)
-                    .or_default()
-                    .push((scheme_name, skills));
+                crate::game_loop::npc::scheme_buffer::set_scheme_in_memory(
+                    world,
+                    object_id,
+                    &scheme_name,
+                    skills,
+                );
             }
             info!(
                 "GameLoop: loaded buffer schemes for {} characters.",

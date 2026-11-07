@@ -219,6 +219,7 @@ mod resurrection_tests;
 mod revenge_tests;
 mod reward_effect_tests;
 mod sayune_tests;
+mod scheme_buffer_tests;
 mod script_hook_tests;
 mod sell_buffs_tests;
 mod servitor_tests;

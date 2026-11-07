@@ -35,6 +35,15 @@
 //!
 //! Not kept: the error page's stack trace (the port has no exception to
 //! print).
+//!
+//! The NPC classes' `onBypassFeedback` overrides not ported, because Essence
+//! never reaches them:
+//! - `Doorman` (and `FortDoorman`), `CommissionManager` and `FortLogistics`:
+//!   no NPC template has these types, so Java never creates one.
+//! - `FortManager`: its one NPC, the Orc Fortress gatekeeper (34146), has its
+//!   first talk taken by the `GateKeeper` script, which shows no page to the
+//!   owners. None of its bypasses is on any page, so validation drops them.
+//! - `Fisherman`'s `FishSkillList`: no page offers it.
 
 use crate::config::flood_protector::FloodAction;
 use crate::game_loop::combat::target::{INTERACTION_DISTANCE, can_interact};
@@ -410,8 +419,9 @@ fn handle_territory_status(world: &mut World, client_id: u32, npc_object_id: i32
 }
 
 /// `Npc.onBypassFeedback` as the NPC's class overrides it, for the
-/// `npc_<id>_<command>` form. `VillageMaster`, `Teleporter`, `RaceManager`
-/// and `PetManager` answer their own verbs first, without `canInteract`;
+/// `npc_<id>_<command>` form. `VillageMaster`, `Teleporter`, `RaceManager`,
+/// `PetManager` and `SchemeBuffer` answer their own verbs first, without
+/// `canInteract`;
 /// anything else reaches `Npc.onBypassFeedback`, which runs the handler table
 /// only when the NPC `canInteract`.
 fn npc_bypass(
@@ -547,6 +557,15 @@ fn npc_bypass(
             npc_object_id,
             command,
         ),
+        // `SchemeBuffer.onBypassFeedback`: the scheme buffer's pages.
+        _ if is_npc_type(world, npc_object_id, "SchemeBuffer")
+            && crate::game_loop::npc::scheme_buffer::bypass(
+                world,
+                client_id,
+                object_id,
+                npc_object_id,
+                command,
+            ) => {}
         _ => {
             if can_interact(world, object_id, npc_object_id)
                 && !use_bypass_handler(world, client_id, object_id, Some(npc_object_id), command)

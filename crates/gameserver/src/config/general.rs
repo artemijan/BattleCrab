@@ -373,11 +373,8 @@ pub struct GeneralConfig {
     /// `HtmlActionCacheDebug` (`Development.ini`, dist **False**) — verbose logging inside Java's
     /// `Util` html-action cache.
     ///
-    /// **No consumer: the port does not implement that cache.**
-    /// `validateHtmlAction` — the registry of which bypasses a player was
-    /// actually sent — is a recorded deviation in `game_loop::client::bypass`, which
-    /// re-checks interaction distance on every route instead. There is no
-    /// cache for this key to trace.
+    /// Read by nothing in Java outside `Config`, as here: the cache itself is
+    /// `game_loop::client::html_actions`.
     pub html_action_cache_debug: bool,
 
     // --- Ground-item persistence and the item write path ---

@@ -19,13 +19,8 @@
 //! range. Both are kept, so a teleport fires once (the player has left) and
 //! a refused one fires twice.
 //!
-//! Java only lets a bypass through when the page the player was shown held
-//! it, and the page's NPC is in range (`validateHtmlAction`). The port has
-//! no such registry (see `client/bypass.rs`), so both routes here require
-//! the player's last folk NPC to be in range and to be the NPC whose page
-//! offers the button: the crystal for its teleport, the agent for the
-//! passages of the page it would show now. The raid spawns are timer events
-//! only and cannot be reached by a bypass.
+//! A bypass reaches either route only once validation has passed it: the
+//! page the player was shown held it, and the page's NPC is in range.
 //!
 //! Times are UTC here (the server's zone in Java).
 //!
@@ -139,32 +134,6 @@ fn teleport_check(ctx: &mut QuestCtx, location_id: i32) {
     crate::game_loop::combat::death::teleport_player(ctx.world, player, to.0, to.1, to.2);
 }
 
-/// The `validateHtmlAction` stand-in: whether `origin`'s page offers
-/// `event`. The agent offers the inner passages while no crystal is out and
-/// the entrances while one is (`onFirstTalk`).
-fn page_offers(ctx: &QuestCtx, origin: i32, event: &str) -> bool {
-    let Some(origin_id) = crate::game_loop::npc::npc_id_of(ctx.world, origin) else {
-        return false;
-    };
-    let crystal_out = !ctx.world.npcs_with_id(CHARGED_CRYSTAL).is_empty();
-    match event {
-        "Crystal_Energy_Teleport" => origin_id == CHARGED_CRYSTAL,
-        "Crossroad" | "Northern_Secret_Passage" => origin_id == UNDERCOVER_AGENT && !crystal_out,
-        "The_north_eastern_entrance"
-        | "The_south_eastern_entrance"
-        | "The_north_western_entrance"
-        | "The_south_western_entrance" => origin_id == UNDERCOVER_AGENT && crystal_out,
-        _ => false,
-    }
-}
-
-/// `onEvent` for a bypass: the page check, then the event.
-fn handle_bypass_event(ctx: &mut QuestCtx, origin: i32, event: &str) {
-    if page_offers(ctx, origin, event) {
-        handle_event(ctx, event);
-    }
-}
-
 /// `onEvent`.
 fn handle_event(ctx: &mut QuestCtx, event: &str) {
     match event {
@@ -261,10 +230,8 @@ impl QuestScript for FrostLordCastleZone {
         schedule_raid(ctx, "FIRST_RAID_SPAWN", FIRST_RAID_TIME);
         schedule_raid(ctx, "SECOND_RAID_SPAWN", SECOND_RAID_TIME);
     }
-    /// The `Script` link route: its NPC is the in-range last folk NPC.
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        let origin = ctx.npc;
-        handle_bypass_event(ctx, origin, event);
+        handle_event(ctx, event);
         None
     }
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
@@ -273,9 +240,7 @@ impl QuestScript for FrostLordCastleZone {
     fn on_player_bypass(&self, ctx: &mut QuestCtx, command: &str) {
         if command.starts_with(SCRIPT_BYPASS) {
             let event = command.replace(SCRIPT_BYPASS, "");
-            if let Some(origin) = ctx.last_folk_npc_in_range() {
-                handle_bypass_event(ctx, origin, &event);
-            }
+            handle_event(ctx, &event);
         }
     }
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

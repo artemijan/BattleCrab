@@ -25,6 +25,7 @@ pub(crate) mod doors;
 pub(crate) mod fake_player;
 pub(crate) mod minions;
 pub(crate) mod say;
+pub(crate) mod scheme_buffer;
 pub(crate) mod spawn_scripts;
 pub(crate) mod support_magic;
 pub(crate) mod teleporter;

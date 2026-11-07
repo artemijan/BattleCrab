@@ -1365,6 +1365,7 @@ fn load_chat_window_html(
         "Warehouse" => Some("warehouse"),
         "Guard" => Some("guard"),
         "PetManager" => Some("petmanager"),
+        "SchemeBuffer" => Some("mods/SchemeBuffer"),
         t if crate::game_loop::npc::is_village_master_type(t) => Some("villagemaster"),
         _ => None,
     };

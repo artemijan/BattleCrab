@@ -21,9 +21,8 @@
 //! It is refused ("you cannot teleport right now") in combat, while casting,
 //! or where a teleport is refused anyway.
 //!
-//! The Ziggurats' events check the NPC the bypass came from, so each works
-//! only from the Ziggurat whose page offers it. This also stands in for
-//! Java's `validateHtmlAction`, which the port lacks.
+//! The Ziggurats' events look up the NPC the bypass came from, as Java
+//! does, so each works only from a Ziggurat that has the teleport.
 //!
 //! Times are UTC here (the server's zone in Java).
 //!

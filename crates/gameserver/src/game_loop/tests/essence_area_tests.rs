@@ -737,22 +737,15 @@ fn reggiesys_comes_on_tuesday_and_calls_glakias() {
     );
 }
 
-/// The agent's passages cost adena, need the agent in range and his page
-/// to offer them; the raid events can't be reached by a bypass.
+/// The agent's passages cost adena and need the agent in range. (Which page
+/// offers which passage is validation's business, and this harness passes
+/// every bypass it sends.)
 #[test]
-fn the_undercover_agent_sells_passages_from_his_page_only() {
+fn the_undercover_agent_sells_passages_in_range() {
     let (mut world, _rx) = setup();
     give_item(&mut world, ME, 0x7300_0001, 57, 150_000);
     let agent = spawn(&mut world, 34230);
     world.objects.add_components(&ME, LastFolkNpc(agent));
-
-    frost_bypass(&mut world, "The_north_eastern_entrance");
-    assert_eq!(adena(&world), 150_000, "not on this page");
-    frost_bypass(&mut world, "FIRST_RAID_SPAWN");
-    assert_eq!(
-        world.npcs_with_id(25942).len() + world.npcs_with_id(25943).len(),
-        0
-    );
 
     frost_bypass(&mut world, "Crossroad");
     assert_eq!(adena(&world), 50_000, "paid once");

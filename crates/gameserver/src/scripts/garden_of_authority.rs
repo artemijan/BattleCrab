@@ -17,10 +17,6 @@
 //! The cube zones have no id in the XML; they are listened to by name (Java
 //! looks them up by name and listens on the id it assigns them).
 //!
-//! Java only lets a bypass through when the page the player was shown held
-//! it (`validateHtmlAction`). The port has no such registry, so the
-//! teleports here need the bypass's NPC to be Phon.
-//!
 //! Times are UTC here (the server's zone in Java).
 //!
 //! Java quirks kept:
@@ -233,9 +229,6 @@ impl QuestScript for GardenOfAuthority {
         }
     }
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if crate::game_loop::npc::npc_id_of(ctx.world, ctx.npc) != Some(PHON) {
-            return None;
-        }
         match event {
             "Garden_of_Eva_tele" => teleport_check(ctx, PRIMEVAL_GARDEN),
             "Primeval_Garden_tele" => teleport_check(ctx, GARDEN_OF_EVA),

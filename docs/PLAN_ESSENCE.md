@@ -4637,13 +4637,39 @@ re-runs the census line it closes):
          `PrecautionaryRestartCpu` and `Memory` keys. CPU comes from
          `/proc/stat`, memory from the resident set, and the busy check
          matches Java's.
-     - 2c-11. Next: the NPC classes' `onBypassFeedback` overrides the port lacks:
-       `Doorman`, `SchemeBuffer`, `CommissionManager`, `FortManager`,
-       `Fisherman` (`FishSkillList`) and `FortLogistics`. Then drop the
-       `validateHtmlAction` stand-ins in `FrostLordCastleZone`,
-       `GardenOfAuthority`, `SevenSignsRBs` and `SevenSignsDungeons`, now
-       that validation is ported.
-   - 2d. Admin. Also check the existing admin handlers against Java: they
+     - 2c-11. Done (E13.2c-11, 2026-11-07): the `SchemeBuffer` NPC and
+       `SchemeBufferTable` (`game_loop::npc::scheme_buffer`,
+       `data::scheme_buffer`).
+       - Thiago (50008) has his pages: the manual lists by category, Heal,
+         Auto Buff (the fighter or mage group), Remove Buffs, and the
+         schemes. Schemes are created, edited by category and page, used on
+         the player or the summons, and deleted.
+       - The fee is `BufferStaticCostPerBuff` per skill, or the skills'
+         prices, in `BufferItemId`.
+       - The registry keeps Java's rules:
+         - The higher level wins across categories.
+         - Categories are matched without regard to case.
+         - The two auto-buff groups are left out of the tabs.
+       - Schemes are kept in case-insensitive order, with the scheme cap
+         applied at load too.
+       - The Java quirks are listed in the module doc: free manual buffs,
+         any existing skill selectable, level 1 on the edit page.
+       - The community board's `_bbs_buff_scheme_*` came from another
+         chronicle (Essence's `HomeBoard` has no schemes) and is gone.
+       - Not ported, because Essence never reaches them (recorded in
+         `client/bypass.rs`):
+         - `Doorman`, `FortDoorman`, `CommissionManager` and
+           `FortLogistics`: no templates.
+         - `FortManager`: the Orc Fortress gatekeeper's talk is the
+           script's, and no page carries its bypasses.
+         - `Fisherman`'s `FishSkillList`: on no page.
+       - The `validateHtmlAction` stand-ins are gone from
+         `FrostLordCastleZone`, `GardenOfAuthority` and `SevenSignsRBs`.
+         Frost Lord's bypass listener now runs the event with no NPC, as
+         Java's does. `SevenSignsDungeons` already looked up the NPC as
+         Java does, and only its doc changed.
+     - 2c is complete. Next: 2d.
+   - 2d. Next: admin. Also check the existing admin handlers against Java: they
      send `sendSysMessage` lines as plain messages without the
      `GMStartupBuilderHide` form, and `//targetsay` still uses General chat
      for NPCs. Then the missing handlers: `AdminAdenLab`, `AdminAugment`, `AdminCamera`,

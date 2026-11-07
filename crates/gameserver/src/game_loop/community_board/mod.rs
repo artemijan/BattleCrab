@@ -11,9 +11,6 @@
 //!     `_bbsbuff` (direct buff list);
 //!   - `_bbspremium` — buy account premium (reuses the `PremiumManager` store
 //!     also driving `//premium_*`);
-//!   - the scheme buffer (`_bbs_buff_scheme_create`/`_delete`/`_execute`),
-//!     backed by the `buffer_schemes` table + the `SchemeBufferSkills.xml`
-//!     available-buff levels;
 //!   - the `FavoriteBoard` (`_bbsgetfav`/`bbs_add_fav`/`_bbsdelfav_`) backed by
 //!     the `bbs_favorites` table, and the `HomepageBoard` (`_bbslink`) — the two
 //!     client-toolbar buttons that live outside `HomeBoard`;
@@ -172,9 +169,6 @@ pub(crate) fn handle_parse_command(world: &mut World, client_id: u32, command: &
         "_bbsteleport" => do_teleport(world, client_id, object_id, command),
         "_bbsbuff" => do_buff(world, client_id, object_id, command),
         "_bbspremium" => do_premium(world, client_id, object_id, command),
-        "_bbs_buff_scheme_create" | "_bbs_buff_scheme_delete" | "_bbs_buff_scheme_execute" => {
-            do_scheme(world, client_id, object_id, command)
-        }
         // `HomeBoard`'s merchant branches: open a multisell (`_bbsmultisell`
         // full / `_bbsexcmultisell` exchange) or the sell window (`_bbssell`),
         // re-rendering the accompanying Custom page when one is named.
@@ -257,7 +251,6 @@ mod drop_search;
 mod favorites;
 mod home;
 mod merchant;
-mod scheme;
 mod util;
 
 use crate::game_loop::clans;
@@ -268,9 +261,6 @@ use favorites::{add_favorite, del_favorite, show_favorites, show_homepage};
 pub(crate) use home::open_home_for_admin;
 use home::{show_home, show_shell};
 use merchant::{do_multisell, do_sell};
-#[cfg(test)]
-pub(crate) use scheme::apply_scheme;
-use scheme::{do_scheme, render_scheme_names};
 use util::{
     account_of, charge, charge_item, finalize_custom, first_token, is_busy, is_custom_action,
     read_html, reputation, serve_page,

@@ -11,10 +11,8 @@
 //!   Anakim's sanctum to the Dark Elven village and those in Lilith's to
 //!   Aden.
 //!
-//! The spirits' events check the NPC the bypass came from, standing in for
-//! Java's `validateHtmlAction`, which the port lacks: each works only from
-//! the spirit whose page offers it. The two `REMOVE_PLAYERS_FROM_ZONE_*`
-//! events are on no page and nothing schedules them.
+//! The two `REMOVE_PLAYERS_FROM_ZONE_*` events are on no page and nothing
+//! schedules them, so validation keeps them out of reach.
 //!
 //! # Java quirks kept
 //!
@@ -168,17 +166,6 @@ fn set_invul(ctx: &mut QuestCtx, boss: i32, on: bool) {
     ctx.set_abnormal_visual(npc, "INVINCIBILITY", on);
 }
 
-/// The page that offers each spirit event.
-fn page_offers(ctx: &QuestCtx, event: &str) -> bool {
-    let origin = ctx.npc_id;
-    match event {
-        "ANAKIM_ENTER" => origin == ANAKIM_GATEKEEPER_SPIRIT,
-        "LILITH_ENTER" => origin == LILITH_GATEKEEPER_SPIRIT,
-        "TELEPORT_OUT" => origin == GATEKEEPER_SPIRIT_OUT_TELEPORT,
-        _ => false,
-    }
-}
-
 /// `onEvent`.
 fn handle_event(ctx: &mut QuestCtx, event: &str) {
     match event {
@@ -241,9 +228,7 @@ impl QuestScript for SevenSignsRBs {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        if page_offers(ctx, event) {
-            handle_event(ctx, event);
-        }
+        handle_event(ctx, event);
         None
     }
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {

@@ -540,20 +540,15 @@ pub struct World {
     /// Java's lazy per-login load, so `//premium_*` works for any account.
     pub premium: HashMap<String, i64>,
 
-    /// Community-board buffer schemes, the in-memory mirror of `buffer_schemes`
-    /// (Java `SchemeBufferTable._schemesTable`): character object-id → its list
-    /// of `(scheme_name, skill_ids)`. Boot-loaded from the whole table
-    /// (`DbEvent::BufferSchemesLoaded`); create/delete write through immediately
-    /// (Java bulk-saves at shutdown — this port avoids the shutdown hook the same
-    /// way `premium` does). Scheme names are matched case-insensitively, like
-    /// Java's `TreeMap(CASE_INSENSITIVE_ORDER)`.
-    pub buffer_schemes: HashMap<i32, Vec<(String, Vec<i32>)>>,
+    /// `SchemeBufferTable._schemesTable`: character object id → its schemes
+    /// (`game_loop::npc::scheme_buffer`).
+    pub buffer_schemes: HashMap<i32, crate::game_loop::npc::scheme_buffer::PlayerSchemes>,
 
     /// Community-board favorites, the in-memory mirror of `bbs_favorites`
     /// (Java `FavoriteBoard`): character object-id (`playerId`) → its favorites,
     /// newest first (Java `ORDER BY favAddDate DESC`). Boot-loaded from the whole
     /// table (`DbEvent::FavoritesLoaded`); add/delete write through immediately,
-    /// mirroring `buffer_schemes` (Java re-queries the DB after each change).
+    /// (Java re-queries the DB after each change).
     pub bbs_favorites: HashMap<i32, Vec<Favorite>>,
 
     /// Next global `favId` to assign. `bbs_favorites.favId` is a table-wide
