@@ -511,6 +511,12 @@ fn debug_panel_geodata_toggle_draws_grid() {
         !admin::debug_draw::flags(&world, 7951).1,
         "geo flag cleared"
     );
+    // Java's erase is a one-shot task 1.6 s after the switch-off.
+    assert!(
+        drain(&mut gm_rx).iter().all(|p| p[0] != 0xFE),
+        "nothing erased yet"
+    );
+    advance_ticks(&mut world, 16);
     assert!(
         drain(&mut gm_rx).iter().filter(|p| p[0] == 0xFE).count() >= 42,
         "erase frames sent for every grid packet"

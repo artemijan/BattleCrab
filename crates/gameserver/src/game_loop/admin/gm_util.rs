@@ -13,7 +13,7 @@ use crate::game_loop::combat::target;
 use crate::game_loop::helpers::{send_sm_bare_to_client, send_sys_message};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
-use crate::game_loop::{clans, helpers, npc, skills};
+use crate::game_loop::{helpers, npc, skills};
 use crate::model::Player;
 use crate::model::components::player::AdminFlags;
 use crate::network::server_packets::{self, sm_ids};
@@ -526,7 +526,7 @@ pub(super) fn admin_debug(world: &mut World, client_id: u32, object_id: i32, ful
     let lower = full.to_lowercase();
     let mut st = lower.split(' ').filter(|t| !t.is_empty()).skip(1);
     let Some(sub) = st.next() else {
-        return show_debug_menu(world, client_id, object_id);
+        return show_debug_menu(world, client_id, object_id, full);
     };
     let state = st.next().map(|t| t == "on");
     let kind = match sub {
@@ -560,14 +560,14 @@ pub(super) fn admin_debug(world: &mut World, client_id: u32, object_id: i32, ful
         super::debug_draw::set_debug(world, client_id, object_id, kind, state.unwrap_or(!current));
     }
     if state.is_some() && full.contains("menu") {
-        show_debug_menu(world, client_id, object_id);
+        show_debug_menu(world, client_id, object_id, full);
     }
 }
 
 /// Java `AdminDebug.showMenu` — `debug.htm` with each `%token%` pair swapped
 /// for the live state (`Disable`+`… off` when active, `Enable`+`… on` when
 /// not).
-fn show_debug_menu(world: &World, client_id: u32, object_id: i32) {
+fn show_debug_menu(world: &World, client_id: u32, object_id: i32, full: &str) {
     let toggle = |on: bool, noun: &str| {
         if on {
             ("Disable", format!("{noun} off"))
@@ -581,9 +581,15 @@ fn show_debug_menu(world: &World, client_id: u32, object_id: i32) {
     let (geo_status, geo_cmd) = toggle(geo, "geodata");
     let (move_status, move_cmd) = toggle(movement, "movement");
     let path = format!("{}data/html/admin/debug.htm", world.data.root);
-    // Java's `content.replace` on a missing file throws; nothing is sent.
+    // Java's `content.replace` on a missing file throws out of the handler.
     let Some(mut content) = crate::data::htm_cache::read_htm_for_client(world, client_id, &path)
     else {
+        super::handler_exception(
+            world,
+            client_id,
+            full,
+            "java.lang.NullPointerException: Cannot invoke \"String.replace(java.lang.CharSequence, java.lang.CharSequence)\" because \"content\" is null",
+        );
         return;
     };
     for (token, value) in [
@@ -762,70 +768,6 @@ pub(super) fn admin_quest_info(world: &mut World, client_id: u32, args: &[&str])
         "<html><title>Quest scripts</title><body><table width=270>{rows}</table></body></html>"
     );
     super::menu::send_admin_html_content(world, client_id, &html);
-}
-
-/// `//clanhall [id [give|take]]` — list halls with owners; `give` hands the
-/// hall to the targeted player's clan, `take` frees it (the panel half of
-/// Java `AdminClanHall`; doors/teleport have their own commands).
-pub(super) fn admin_clanhall(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(hall_id) = helpers::nth_arg::<i32>(args, 0) else {
-        let mut halls: Vec<_> = world.clan_halls.values().collect();
-        halls.sort_by_key(|h| h.id);
-        let rows: String = halls
-            .iter()
-            .map(|h| {
-                let owner = if h.owner_id == 0 {
-                    "free".to_string()
-                } else {
-                    world
-                        .clans
-                        .get(&h.owner_id)
-                        .map(|c| c.name.clone())
-                        .unwrap_or_else(|| h.owner_id.to_string())
-                };
-                format!(
-                    "<tr><td>{}</td><td>{}</td><td>{owner}</td></tr>",
-                    h.id, h.name
-                )
-            })
-            .collect();
-        let html = format!(
-            "<html><title>Clan Halls</title><body><table width=270>\
-             <tr><td>Id</td><td>Name</td><td>Owner</td></tr>{rows}</table>\
-             <br>//clanhall &lt;id&gt; give|take</body></html>"
-        );
-        super::menu::send_admin_html_content(world, client_id, &html);
-        return;
-    };
-    if !world.clan_halls.contains_key(&hall_id) {
-        send_sys_message(world, client_id, "No such clan hall.");
-        return;
-    }
-    match args.get(1).copied() {
-        Some("give") => {
-            let clan_id =
-                target::current(world, object_id).and_then(|oid| clans::clan_of(world, oid));
-            let Some(clan_id) = clan_id else {
-                send_sys_message(world, client_id, "Target a member of the receiving clan.");
-                return;
-            };
-            clans::hall_auction::set_hall_owner(world, hall_id, clan_id);
-            send_sys_message(
-                world,
-                client_id,
-                &format!("Clan hall {hall_id} given to clan {clan_id}."),
-            );
-        }
-        Some("take") => {
-            clans::hall_auction::revoke_hall(world, hall_id);
-            send_sys_message(
-                world,
-                client_id,
-                &format!("Clan hall {hall_id} is now free."),
-            );
-        }
-        _ => send_sys_message(world, client_id, "Usage: //clanhall <id> give|take"),
-    }
 }
 
 /// `//reload <section>` — re-read a data section from disk (Java

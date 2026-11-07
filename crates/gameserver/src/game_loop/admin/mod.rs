@@ -27,6 +27,7 @@ mod castle;
 mod char_menu;
 mod character;
 mod clan;
+mod clan_hall;
 pub(crate) mod cursed_weapons;
 pub(crate) mod debug_draw;
 pub(crate) mod door_info;
@@ -834,7 +835,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_clan_changeleader"
         | "admin_clan_show_pending"
         | "admin_clan_force_pending" => clan::admin_clan(world, client_id, object_id, full),
-        "admin_clanhall" => admin_clanhall(world, client_id, object_id, &args),
+        "admin_clanhall" => clan_hall::admin_clanhall(world, client_id, object_id, full),
         "admin_reload" => admin_reload(world, client_id, &args),
 
         "admin_bbs" => admin_bbs(world, client_id, object_id),

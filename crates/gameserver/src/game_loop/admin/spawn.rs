@@ -1009,7 +1009,7 @@ pub(crate) fn next_prev_pager(bypass: &str, current: i32, pages: i32, page_prefi
 /// Java `AdminScan.parseInt`/`parseString`: the first `name=` followed by at
 /// least one non-space character, **anywhere** in the raw command (so a
 /// `page=` inside any other token still counts).
-fn scan_param<'a>(full: &'a str, name: &str) -> Option<&'a str> {
+pub(super) fn scan_param<'a>(full: &'a str, name: &str) -> Option<&'a str> {
     let key = format!("{name}=");
     let mut from = 0;
     while let Some(i) = full[from..].find(&key) {
@@ -1027,7 +1027,7 @@ fn scan_param<'a>(full: &'a str, name: &str) -> Option<&'a str> {
 }
 
 /// `parseInt(command, name, default)`: an unparsable value is the default.
-fn scan_int(full: &str, name: &str, default: i32) -> i32 {
+pub(super) fn scan_int(full: &str, name: &str, default: i32) -> i32 {
     scan_param(full, name)
         .and_then(|v| v.parse().ok())
         .unwrap_or(default)

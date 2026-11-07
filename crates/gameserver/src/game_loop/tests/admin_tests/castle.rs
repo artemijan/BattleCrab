@@ -737,3 +737,79 @@ fn pledge_setlevel_reopens_the_panel_except_when_the_parse_throws() {
     assert_eq!((clan.level, clan.exp), (5, 500_000));
     assert_eq!(clan.vars.get_int("CONTRIBUTION_7801"), 500_000);
 }
+
+/// Java `AdminClanHall`: `id=` opens the hall's page, every action lands back
+/// on it, `give` to a clanless target refuses and frees the hall anyway, an
+/// unknown hall says so twice before the list, and `cancelFunc` without a
+/// value is the handler's `NumberFormatException` line.
+#[test]
+fn clanhall_follows_java() {
+    use crate::model::clan_hall::{ClanHall, ClanHallGrade, ClanHallType};
+    let (mut world, ..) = admin_world();
+    world.data.root = crate::data::DIST_GAME.to_string();
+    let mut gm_rx = ingame_player_access(&mut world, 1, 7701, 100);
+    let _user = ingame_player_access(&mut world, 2, 7702, 0);
+    world.clan_halls.insert(
+        21,
+        ClanHall {
+            id: 21,
+            name: "Hall".into(),
+            grade: ClanHallGrade::B,
+            hall_type: ClanHallType::Auctionable,
+            min_bid: 0,
+            lease: 0,
+            deposit: 0,
+            npcs: Vec::new(),
+            doors: Vec::new(),
+            owner_restart: (0, 0, 0),
+            banish: (0, 0, 0),
+            owner_id: 900,
+            paid_until: 0,
+        },
+    );
+    drain(&mut gm_rx);
+
+    on_packet(&mut world, 1, build_admin("clanhall id=21"));
+    let html = last_admin_html(&drain(&mut gm_rx)).expect("detail page");
+    assert!(
+        html.contains("B Grade") && html.contains("30 square feet"),
+        "{html}"
+    );
+    assert!(html.contains("This Clan Hall doesn't have any Function yet."));
+
+    world
+        .objects
+        .add_components(&7701, model::components::combat::TargetRef(Some(7702)));
+    on_packet(&mut world, 1, build_admin("clanhall id=21 action=give"));
+    let pkts = drain(&mut gm_rx);
+    assert!(has_system_message(
+        &pkts,
+        server_packets::sm_ids::THAT_IS_AN_INCORRECT_TARGET
+    ));
+    assert_eq!(world.clan_halls[&21].owner_id, 0, "freed all the same");
+    assert!(last_admin_html(&pkts).is_some(), "back on the page");
+
+    on_packet(&mut world, 1, build_admin("clanhall id=99 action=take"));
+    let pkts = drain(&mut gm_rx);
+    assert_eq!(
+        pkts.iter()
+            .filter_map(|p| system_message_text(p))
+            .filter(|t| t == "Clan Hall with id 99 does not exist!")
+            .count(),
+        2
+    );
+    assert!(last_admin_html(&pkts).is_some_and(|h| h.contains("Clan Hall List")));
+
+    on_packet(
+        &mut world,
+        1,
+        build_admin("clanhall id=21 action=cancelFunc"),
+    );
+    assert_eq!(
+        drain(&mut gm_rx)
+            .iter()
+            .filter_map(|p| system_message_text(p))
+            .collect::<Vec<_>>(),
+        vec!["Exception during execution of  'admin_clanhall id=21 action=cancelFunc': java.lang.NumberFormatException: Cannot parse null string: null".to_string()]
+    );
+}

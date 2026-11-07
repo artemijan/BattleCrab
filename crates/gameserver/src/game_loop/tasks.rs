@@ -74,6 +74,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::DebugMoveTick { object_id } => {
                 admin::debug_draw::move_tick(world, object_id);
             }
+            ScheduledTask::DebugErase { object_id, kind } => {
+                admin::debug_draw::erase_tick(world, object_id, kind);
+            }
             ScheduledTask::SkillLaunch {
                 player_object_id,
                 cast_seq,

@@ -93,6 +93,12 @@ pub enum ScheduledTask {
     DebugMoveTick {
         object_id: i32,
     },
+    /// `AdminDebug`'s delayed erase after a switch-off (3.1 s doors, 1.6 s
+    /// geodata and movement).
+    DebugErase {
+        object_id: i32,
+        kind: crate::game_loop::admin::debug_draw::DebugErase,
+    },
     /// Java `Servitor.run()` — the 5-second summon-upkeep tick: lifetime
     /// countdown, periodic item consumption, the remain-time packet and the
     /// far-from-owner leash. Reschedules itself while the servitor lives.

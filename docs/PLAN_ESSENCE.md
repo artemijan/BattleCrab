@@ -5123,7 +5123,23 @@ re-runs the census line it closes):
          19034/19035/247 (+844/845), while Essence's
          `SkillData.getSiegeSkills` is 246 Seal of Ruler, 247, 326 for a
          noble, and 844/845.
-     - Next: 2d-15, `AdminClanHall`, `AdminDebug` and `AdminDisconnect`.
+     - 2d-15. Done (E13.2d-15, 2026-11-07): `AdminClanHall`, `AdminDebug`
+       and `AdminDisconnect` against Java.
+       - `//clanhall` is Java's `page=`/`id=`/`action=`/`actionVal=`
+         reader (`admin/clan_hall.rs`, sharing `spawn`'s `scan_param`).
+         It shows `clanhall_list.htm` (four a page) and
+         `clanhall_detail.htm` (grade, size, owner and functions with
+         Remove buttons), and every action lands back on the page:
+         doors, teleport inside/outside/here, give, take and cancelFunc.
+       - Kept: `give` frees the hall for a clanless target after its
+         refusal, an unknown hall answers twice before the list, and
+         `cancelFunc`'s bad value is the handler's NFE line.
+       - `//debug`'s switch-off erases on Java's delayed one-shot (3.1 s
+         doors, 1.6 s geodata and movement; `ScheduledTask::DebugErase`),
+         and a missing `debug.htm` is the handler's NPE line.
+       - `AdminDisconnect` was already Java's.
+     - Next: 2d-16, `AdminDoorControl`, `AdminEnchant` and
+       `AdminFakePlayers`.
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

@@ -7,9 +7,9 @@
 //! black line at z −16000, Java's erase idiom.
 //!
 //! Java erases a switched-off drawing on a one-shot task 3.1 s (doors) or
-//! 1.6 s (geodata, movement) later, so a beat already in flight cannot
-//! redraw over it; the port's beats check the flag first, so it erases at
-//! once.
+//! 1.6 s (geodata, movement) later, and so does the port: switching it back
+//! on inside that window draws, and the pending erase then wipes the new
+//! drawing, as Java's does.
 
 use crate::game_loop::helpers::{send_sys_message, send_to_client as send};
 use crate::game_loop::space::position::{pos_of, region_cell_of};
@@ -349,7 +349,7 @@ pub(super) fn set_debug(world: &mut World, client_id: u32, object_id: i32, kind:
                     ScheduledTask::DebugDoorTick { object_id },
                 );
             } else if !on && was {
-                clear_doors(world, client_id, object_id);
+                schedule_erase(world, object_id, DebugErase::Doors, 3100);
             }
             send_sys_message(
                 world,
@@ -370,7 +370,7 @@ pub(super) fn set_debug(world: &mut World, client_id: u32, object_id: i32, kind:
                     ScheduledTask::DebugGeoTick { object_id },
                 );
             } else if !on && was {
-                clear_geo_grid(world, client_id, object_id);
+                schedule_erase(world, object_id, DebugErase::Geo, 1600);
             }
             send_sys_message(
                 world,
@@ -395,7 +395,7 @@ pub(super) fn set_debug(world: &mut World, client_id: u32, object_id: i32, kind:
                     ScheduledTask::DebugMoveTick { object_id },
                 );
             } else if !on && was {
-                clear_move_line(world, client_id, object_id);
+                schedule_erase(world, object_id, DebugErase::Move, 1600);
             }
             send_sys_message(
                 world,
@@ -407,6 +407,34 @@ pub(super) fn set_debug(world: &mut World, client_id: u32, object_id: i32, kind:
             );
         }
         _ => {}
+    }
+}
+
+/// Which drawing a delayed erase wipes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DebugErase {
+    Doors,
+    Geo,
+    Move,
+}
+
+/// Java's `ThreadPool.schedule(… off …, delay)` after a switch-off.
+fn schedule_erase(world: &mut World, object_id: i32, kind: DebugErase, delay_ms: u64) {
+    world.scheduler.schedule(
+        world.tick + crate::scheduler::ms_to_ticks(delay_ms),
+        ScheduledTask::DebugErase { object_id, kind },
+    );
+}
+
+/// The delayed erase firing: wipe the drawing, whatever the flag says now.
+pub(crate) fn erase_tick(world: &mut World, object_id: i32, kind: DebugErase) {
+    let Some(client_id) = tick_client(world, object_id) else {
+        return;
+    };
+    match kind {
+        DebugErase::Doors => clear_doors(world, client_id, object_id),
+        DebugErase::Geo => clear_geo_grid(world, client_id, object_id),
+        DebugErase::Move => clear_move_line(world, client_id, object_id),
     }
 }
 
