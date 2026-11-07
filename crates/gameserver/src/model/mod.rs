@@ -536,10 +536,21 @@ pub struct Player {
     /// (`RequestPetitionFeedback`) needs it to attribute the rating. Transient.
     pub last_petition_gm_name: Option<String>,
     /// Java `Player._snoopListener`: GM object ids currently eavesdropping on
-    /// this player's chat (`//snoop`). Each of this player's outgoing chat lines
-    /// is mirrored to them via a `Snoop` packet. Transient (offline listeners
-    /// are skipped at send time).
+    /// this player (`//snoop`). Every `CreatureSay` this player **receives** is
+    /// mirrored to them with a `Snoop` packet (`CreatureSay.runImpl`).
+    /// Transient (offline listeners are skipped at send time).
     pub snoop_listeners: Vec<i32>,
+    /// Java `Player._messageRefusal` — the block-all half of
+    /// `BlockList.isBlocked`, toggled by `RequestBlock`'s all-block commands.
+    /// Distinct from the GM silence mode in `AdminFlags::silence`. Transient.
+    pub message_refusal: bool,
+    /// Java `Player._silenceModeExcluded`: the players this silenced GM has
+    /// whispered, who may whisper back while `SilenceModeExclude` is on.
+    /// Cleared on every `setSilenceMode`. Transient.
+    pub silence_mode_excluded: Vec<i32>,
+    /// Java `Player._whisperers`: everyone who has whispered this player. A
+    /// player below `MinimumChatLevel` may whisper them back. Transient.
+    pub whisperers: Vec<i32>,
     /// Java `Player._snoopedPlayer`: the players this (GM) character is snooping
     /// — kept so the relationship can be torn down. Transient.
     pub snooped: Vec<i32>,

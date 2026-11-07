@@ -16,6 +16,8 @@ pub(crate) fn send_to_client(world: &World, client_id: u32, packet: Vec<u8>) {
     }
     // `AbstractHtmlPacket.runImpl`: an html window records its actions.
     crate::game_loop::client::html_actions::on_sent(world, client_id, &packet);
+    // `CreatureSay.runImpl`: the line is passed to the receiver's snoopers.
+    crate::game_loop::social::chat::relay_to_snoopers(world, client_id, &packet);
     if let Some(cs) = world.clients.get(&client_id) {
         cs.send(packet);
     }
@@ -148,19 +150,27 @@ pub(crate) fn skill_list_packet(world: &World, object_id: i32) -> Option<Vec<u8>
     ))
 }
 
+/// Java `EtcStatusUpdate._mask` bit 0x01: `getMessageRefusal() ||
+/// isChatBanned() || isSilenceMode()` — the chat-block icon.
+pub(crate) fn chat_block_icon(world: &World, object_id: i32) -> bool {
+    use crate::model::components::player::AdminFlags;
+    world
+        .objects
+        .get_component::<Player>(&object_id)
+        .is_some_and(|p| p.message_refusal)
+        || crate::game_loop::moderation::punishment::is_chat_banned(world, object_id)
+        || world
+            .objects
+            .get_component::<AdminFlags>(&object_id)
+            .is_some_and(|f| f.silence)
+}
+
 /// Send a fresh `EtcStatusUpdate` to one player, built from their current state
 /// (weight penalty + silence/message-refusal), mirroring Java's
 /// `sendPacket(new EtcStatusUpdate(this))` which reads it all off the player.
 /// This is what redraws the chat-block icon.
 pub(crate) fn send_etc_status_update(world: &World, client_id: u32, object_id: i32) {
-    use crate::model::components::player::AdminFlags;
-    // Java `EtcStatusUpdate._mask` bit 0x01 = message-refusal OR chat-ban OR
-    // silence; the chat-block icon is the union.
-    let silence = world
-        .objects
-        .get_component::<AdminFlags>(&object_id)
-        .is_some_and(|f| f.silence)
-        || crate::game_loop::moderation::punishment::is_chat_banned(world, object_id);
+    let silence = chat_block_icon(world, object_id);
     let (charges, souls) = world
         .objects
         .get_component::<Player>(&object_id)

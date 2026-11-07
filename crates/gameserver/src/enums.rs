@@ -415,61 +415,56 @@ impl NpcInfoType {
 }
 
 /// Port of `enums/ChatType` — the `Say2` channel ids the client sends and
-/// `CreatureSay` echoes back. Only the channels the chat slice handles are
-/// listed; unknown ids are dropped by the handler (Java disconnects — see the
-/// G10 plan's deviations).
-///
-/// The variants are declared out of numeric order (they are grouped by the
-/// slice that introduced them), so the discriminants carry the ids and
-/// `Ordinalize` derives the lookup from them — a hand-written inverse would
-/// have to be re-sorted by hand every time a channel joins the list.
+/// `CreatureSay` echoes back. Every Java constant is here: `Say2` accepts any
+/// of them and only then looks for a handler, so a channel without one is
+/// dropped there rather than disconnecting the client.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Ordinalize)]
 #[repr(i32)]
-#[ordinalize(ordinal(pub const fn client_id, doc = "The `Say2`/`CreatureSay` channel id (Java `ChatType.getClientId()`, which on this chronicle is the ordinal)."))]
-#[ordinalize(from_ordinal(pub const fn from_client_id, doc = "Inverse of [`ChatType::client_id`] — `None` for a channel this port doesn't handle."))]
+#[ordinalize(ordinal(pub const fn client_id, doc = "The `Say2`/`CreatureSay` channel id (Java `ChatType.getClientId()`)."))]
+#[ordinalize(from_ordinal(pub const fn from_client_id, doc = "Java `ChatType.findByClientId` — `None` for an id no constant has."))]
 pub enum ChatType {
     General = 0,
     Shout = 1,
     Whisper = 2,
     Party = 3,
     Clan = 4,
-    /// Petitioner→GM line during a petition consultation (G31).
+    Gm = 5,
+    /// Petitioner→GM line during a petition consultation.
     PetitionPlayer = 6,
-    /// GM→petitioner line during a petition consultation (G31).
+    /// GM→petitioner line during a petition consultation.
     PetitionGm = 7,
     Trade = 8,
-    /// `ChatType.PARTYMATCH_ROOM` — chat inside a party matching room (G30).
-    PartyMatchRoom = 14,
-    /// `ChatType.PARTYROOM_COMMANDER` — the "Command Channel" chat line only
-    /// the CC leader may speak on; every channel member hears it.
-    PartyroomCommander = 15,
-    /// `ChatType.PARTYROOM_ALL` — the CC chat line any party leader in the
-    /// channel may speak on; every channel member hears it.
-    PartyroomAll = 16,
     Alliance = 9,
-    /// `ChatType.HERO_VOICE` — used server-side for the "Petition System"
-    /// broadcast to GMs (G31); also hero global chat.
-    HeroVoice = 17,
-    /// Server-wide announcements (`Broadcast.toAllOnlinePlayers(String)` →
-    /// `CreatureSay(ChatType.ANNOUNCEMENT, ...)`) — server-sent only (G28).
+    /// Server-wide announcements (`Broadcast.toAllOnlinePlayers(String)`).
     Announcement = 10,
-    /// Ferry announcements (`CreatureSay(ChatType.BOAT, ...)`) — server-sent only.
+    /// Ferry announcements.
     Boat = 11,
-    /// `ChatType.WORLD` — the server-wide channel handled by
-    /// `handlers/chathandlers/ChatWorld.java`: a minimum level, a daily point
-    /// quota and a per-speaker reuse window, then a broadcast to every online
-    /// player. Enabled on this dist (`WorldChatEnabled = True`).
-    ///
-    /// **Chronicle caveat:** the client half is Grand-Crusade-era —
-    /// `ExWorldChatCnt` is ex-opcode `0x175`, and the Interlude client's chat
-    /// selector has no World entry — so a stock Interlude client is not
-    /// expected to reach this. Ported because the dist ships it enabled and
-    /// the server half is chronicle-agnostic; the reachable consumer today is
-    /// `BanChatChannels`, which names `WORLD` and could not parse without it.
-    /// `ChatType.MPCC_ROOM` — server-sent only here: the Race event's
-    /// manager talks to the racers on it.
+    Friend = 12,
+    /// `MSNCHAT`: the client also sends its `UI_EVENT=` requests on it.
+    MsnChat = 13,
+    /// `PARTYMATCH_ROOM` — chat inside a party matching room.
+    PartyMatchRoom = 14,
+    /// `PARTYROOM_COMMANDER` — the command channel line only the channel
+    /// leader may speak on.
+    PartyroomCommander = 15,
+    /// `PARTYROOM_ALL` — the command channel line any party leader in the
+    /// channel may speak on.
+    PartyroomAll = 16,
+    /// `HERO_VOICE` — hero global chat, and the "Petition System" line to GMs.
+    HeroVoice = 17,
+    CriticalAnnounce = 18,
+    ScreenAnnounce = 19,
+    Battlefield = 20,
+    /// `MPCC_ROOM` — the Race event's manager talks to the racers on it.
     MpccRoom = 21,
+    NpcGeneral = 22,
+    NpcShout = 23,
+    NpcWhisper = 24,
+    /// `WORLD` — `ChatWorld`: a level, a daily quota and a reuse window.
     World = 25,
+    /// `UNIVERSAL` — `ChatUniversal`: premium accounts only, the world
+    /// chat's reuse window, no quota.
+    Universal = 29,
 }
 
 /// Port of `enums/FlyType`, written into `FlyToLocation` as its ordinal. Every
@@ -536,9 +531,8 @@ pub enum AdminTeleportType {
 mod tests {
     use super::*;
 
-    /// `ChatType`'s discriminants are the `Say2`/`CreatureSay` channel ids and
-    /// the variants are *not* declared in numeric order, so the ids are pinned
-    /// against Java here rather than left to be read off the declaration.
+    /// `ChatType`'s discriminants are the `Say2`/`CreatureSay` channel ids,
+    /// pinned against Java.
     #[test]
     fn chat_type_ids_match_java_and_round_trip() {
         let expected = [
@@ -547,25 +541,34 @@ mod tests {
             (ChatType::Whisper, 2),
             (ChatType::Party, 3),
             (ChatType::Clan, 4),
+            (ChatType::Gm, 5),
             (ChatType::PetitionPlayer, 6),
             (ChatType::PetitionGm, 7),
             (ChatType::Trade, 8),
             (ChatType::Alliance, 9),
             (ChatType::Announcement, 10),
             (ChatType::Boat, 11),
+            (ChatType::Friend, 12),
+            (ChatType::MsnChat, 13),
             (ChatType::PartyMatchRoom, 14),
             (ChatType::PartyroomCommander, 15),
             (ChatType::PartyroomAll, 16),
             (ChatType::HeroVoice, 17),
+            (ChatType::CriticalAnnounce, 18),
+            (ChatType::ScreenAnnounce, 19),
+            (ChatType::Battlefield, 20),
             (ChatType::MpccRoom, 21),
+            (ChatType::NpcGeneral, 22),
+            (ChatType::NpcShout, 23),
+            (ChatType::NpcWhisper, 24),
             (ChatType::World, 25),
+            (ChatType::Universal, 29),
         ];
         for (channel, id) in expected {
             assert_eq!(channel.client_id(), id, "{channel:?}");
             assert_eq!(ChatType::from_client_id(id), Some(channel));
         }
-        // The gaps Java fills with channels this port drops, plus either end.
-        for id in [i32::MIN, -1, 5, 12, 13, 18, 24, 26, i32::MAX] {
+        for id in [i32::MIN, -1, 26, 27, 28, 30, i32::MAX] {
             assert_eq!(ChatType::from_client_id(id), None, "{id}");
         }
     }

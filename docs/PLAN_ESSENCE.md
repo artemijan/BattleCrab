@@ -4394,13 +4394,51 @@ re-runs the census line it closes):
          `essence_area_tests::kerr_keeps_three_on_distinct_spots` fail on
          Friday after 22:00 (they read the wall clock). They fail the same
          on the previous commit.
-     - 2c-2. Next: `ChatUniversal`, `ChatPetition`'s jail and
-       not-in-consultation lines, `ExperienceGain` (`.expoff`/`.expon`, live
-       by default), and the config-gated `FindPvP`, `OfflinePlay`, `Lang`.
-       `Rebirth` waits for `RebirthManager` (batch 9); `CastleHandler` and
-       `ClanHandler` are commented out of Java's `MasterHandler`, so they are
-       never registered.
-     - 2c-3. The NPC classes' `onBypassFeedback` overrides the port lacks:
+     - 2c-2. Done (E13.2c-2, 2026-11-07): `Say2` and all fifteen
+       `handlers/chat/channels/*` handlers in Java's order, the snoop and
+       message refusal. Quirks are in `game_loop/social/chat/mod.rs`.
+       - `ChatType` has every Java constant. An unknown id or empty text
+         disconnects; a channel without a handler is dropped.
+       - `Say2`'s chat-ban notice is sm 966, and the minimum-level gates moved
+         into the handlers. A GM's petition line becomes `PETITION_GM`.
+       - Each handler's own chat-ban check (reached only by a `.` line) and
+         jail check (sm 147, GM escape) are ported. That gives party, clan,
+         match-room and command-channel chat the jail check they lacked.
+       - Party, clan and command-channel chat skip a member who blocks the
+         speaker; alliance chat does not.
+       - General chat measures 1250 in 3D within the instance. Voiced
+         commands run inside `ChatGeneral`, after the say filter, with Java's
+         command/params split.
+       - Shout and Trade use the map region's location id and the instance,
+         and the `GlobalChat` flood protector on the `GLOBAL` branch. Trade's
+         region branch reads `GlobalChat` (kept).
+       - Whisper: a silenced receiver reads as not online, then a jailed
+         receiver, a chat-banned receiver, an offline shop, the faction, the
+         level gate with the whisperers list, the block list, and the
+         silence-mode exclusions. The mask now carries the clan, alliance
+         and GM bits.
+       - `ChatUniversal` (premium, its own reuse map) and `ChatPetition`
+         (sm 745 outside a consultation) are new.
+       - Message refusal (`RequestBlock`'s all-block) is its own flag, apart
+         from the GM silence mode; the chat-block icon reads all three.
+       - The snoop follows what the snooped player receives
+         (`CreatureSay.runImpl`), including announcements, and forwards the
+         line before the `Snoop`.
+       - Not ported yet: `SHOWDROPLIST` (2c-3), the castle-war mercenary
+         silence (batch 7), the hidden Olympiad and transformation names
+         `getVisibleName` returns, mentoring's whisper bit (batch 6), and
+         `setHiding`'s silence mode (2d, with `AdminHide`).
+       - The n60 baseline file is gone from the scratchpad; runs now compare
+         against run 205.
+     - 2c-3. Next: the voiced commands. `VoicedCommandHandler`'s lookup (up
+       to the first space) and the registration gates in `MasterHandler`
+       apart from each handler's own checks, `ExperienceGain`
+       (`.expoff`/`.expon`, live by default), and the config-gated `FindPvP`,
+       `OfflinePlay`, `Lang`. Then `Say2`'s `SHOWDROPLIST` with
+       `NpcDropListUtil` and `ExMonsterDropList`. `Rebirth` waits for
+       `RebirthManager` (batch 9); `CastleHandler` and `ClanHandler` are
+       commented out of Java's `MasterHandler`, so they are never registered.
+     - 2c-4. The NPC classes' `onBypassFeedback` overrides the port lacks:
        `Doorman`, `SchemeBuffer`, `CommissionManager`, `FortManager`,
        `Fisherman` (`FishSkillList`) and `FortLogistics`. Then drop the
        `validateHtmlAction` stand-ins in `FrostLordCastleZone`,

@@ -246,6 +246,8 @@ pub struct World {
     /// still refused. Clearing it in `on_player_leave_world` would turn a
     /// logout into a way to skip the cooldown.
     pub world_chat_reuse: HashMap<i32, i64>,
+    /// `ChatUniversal.REUSE` — its own map, on the world chat's interval.
+    pub universal_chat_reuse: HashMap<i32, i64>,
     /// `SharedTeleportManager`: the locations shared through chat.
     pub shared_teleports: crate::model::shared_teleport::SharedTeleports,
     /// `WorldObject._triggerCastQueue`, per object being drained: the
@@ -806,6 +808,7 @@ impl World {
             item_mana_consuming: HashMap::new(),
             published_items: HashMap::new(),
             world_chat_reuse: HashMap::new(),
+            universal_chat_reuse: HashMap::new(),
             shared_teleports: Default::default(),
             trigger_casts: HashMap::new(),
             minions_placed: 0,
@@ -1216,8 +1219,9 @@ impl World {
         // One refcounted buffer rather than a `to_vec()` per recipient — this
         // fans out to every player on the server.
         let shared = bytes::Bytes::copy_from_slice(packet);
-        for cs in self.clients.values() {
+        for (&client_id, cs) in &self.clients {
             if matches!(cs, ClientSession::InGame(_)) {
+                crate::game_loop::social::chat::relay_to_snoopers(self, client_id, packet);
                 cs.send(shared.clone());
             }
         }

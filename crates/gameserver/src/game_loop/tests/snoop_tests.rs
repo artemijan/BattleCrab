@@ -36,26 +36,46 @@ fn snoop_mirrors_the_targets_chat_to_the_gm() {
     );
 }
 
+/// `CreatureSay.runImpl`: the snoop follows what the snooped player
+/// **receives**. Another player's line that reaches them is mirrored (the line
+/// itself, then a `Snoop` naming the snooped player); a line they never get is
+/// not.
 #[test]
-fn a_non_snooped_players_chat_reaches_no_snooper() {
+fn the_snoop_follows_what_the_snooped_player_hears() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 3001, 100);
     let _a = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     let _b = ingame_player(&mut world, 3, 3003, 0, 0, 0);
+    let _far = ingame_player(&mut world, 4, 3004, 50_000, 0, 0);
 
     on_packet(&mut world, 1, build_admin("snoop P3002"));
     drain(&mut gm_rx);
 
-    // 3003 is not snooped — its chat produces no Snoop packet.
+    // 3003 stands next to 3002: 3002 hears it, so the GM does too.
     on_packet(
         &mut world,
         3,
         [vec![cop::SAY2], say2_body("hello", 0, None)].concat(),
     );
-    assert!(
-        !has_opcode(&drain(&mut gm_rx), SNOOP_OPCODE),
-        "only the snooped player is mirrored"
+    let pkts: Vec<u8> = drain(&mut gm_rx).iter().map(|p| p[0]).collect();
+    let say = server_packets::opcodes::SAY2;
+    let at = pkts
+        .iter()
+        .position(|&o| o == SNOOP_OPCODE)
+        .expect("a Snoop");
+    assert_eq!(
+        pkts.get(at.wrapping_sub(1)),
+        Some(&say),
+        "the line comes first"
     );
+
+    // 3004 is out of 3002's earshot: nothing reaches the GM.
+    on_packet(
+        &mut world,
+        4,
+        [vec![cop::SAY2], say2_body("far", 0, None)].concat(),
+    );
+    assert!(!has_opcode(&drain(&mut gm_rx), SNOOP_OPCODE));
 }
 
 /// **`SnoopQuit` (0xB4) takes both halves of the link apart** — the GM stops

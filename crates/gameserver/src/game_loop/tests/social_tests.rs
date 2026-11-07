@@ -1080,8 +1080,8 @@ fn friend_login_logout_notifications() {
     );
 }
 
-/// A whisper to a player in silence mode is refused — the sender gets the
-/// refusal notice and nothing is delivered to the receiver.
+/// A whisper to a player in silence mode is refused — the sender is told the
+/// player is not online and nothing is delivered to the receiver.
 #[test]
 fn whisper_to_silenced_player_is_refused() {
     let (mut world, ..) = admin_world();
@@ -1103,10 +1103,11 @@ fn whisper_to_silenced_player_is_refused() {
         1,
         [vec![cop::SAY2], say2_body("hi", 2, Some("P6482"))].concat(),
     );
+    // `ChatWhisper`: a receiver in silence mode reads as not online.
     let sender_pkts = drain(&mut sender_rx);
     assert!(
-        has_system_message(&sender_pkts, 176),
-        "sender told: person in refusal mode"
+        has_system_message(&sender_pkts, 145),
+        "sender told: that player is not online"
     );
     assert!(
         drain(&mut recv_rx)

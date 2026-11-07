@@ -177,24 +177,25 @@ fn the_refund_tab_hides_rows_left_over_from_when_it_was_on() {
     );
 }
 
-/// **`TradeChat`/`GlobalChat` are not on/off switches.** Three values each:
-/// `on` is region-scoped, `global` is server-wide, and `gm` is region-scoped
-/// *only* for a GM — everyone else falls through and the
-/// line is dropped in silence, which is Java's own shape and the reason "off"
-/// has no spelling of its own.
+/// **`TradeChat`/`GlobalChat` are not on/off switches**, and `ChatTrade`
+/// reads both: its region branch (`on`, or `gm` for a GM) is keyed on
+/// **`GlobalChat`**, its server-wide branch on `TradeChat = global`. Anything
+/// else drops the line in silence.
 #[test]
 fn the_chat_scopes_route_by_region_globally_or_not_at_all() {
     // Two players in deliberately different map regions.
     let far = (-80_000, 250_000);
-    for (scope, is_gm, expect_heard) in [
-        (ChatScope::Region, false, false),
-        (ChatScope::Global, false, true),
-        (ChatScope::GmOnly, false, false),
-        (ChatScope::GmOnly, true, false),
-        (ChatScope::Off, false, false),
+    for (global, trade, is_gm, expect_heard) in [
+        (ChatScope::Region, ChatScope::Global, false, false),
+        (ChatScope::Off, ChatScope::Global, false, true),
+        (ChatScope::GmOnly, ChatScope::Global, false, true),
+        (ChatScope::GmOnly, ChatScope::Global, true, false),
+        (ChatScope::Off, ChatScope::Region, false, false),
+        (ChatScope::Off, ChatScope::Off, false, false),
     ] {
         let (mut world, _rx) = gated_world();
-        world.cfg.general.trade_chat = scope;
+        world.cfg.general.global_chat = global;
+        world.cfg.general.trade_chat = trade;
         let mut speaker_rx = ingame_player(&mut world, 1, 100, 83_400, 148_500, -3_400);
         let mut listener_rx = ingame_player(&mut world, 2, 101, far.0, far.1, 0);
         if is_gm {
@@ -226,7 +227,7 @@ fn the_chat_scopes_route_by_region_globally_or_not_at_all() {
             .any(|p| p[0] == server_packets::opcodes::SAY2);
         assert_eq!(
             heard, expect_heard,
-            "scope {scope:?}, gm {is_gm}: a far-region listener"
+            "GlobalChat {global:?}, TradeChat {trade:?}, gm {is_gm}: a far-region listener"
         );
     }
 }

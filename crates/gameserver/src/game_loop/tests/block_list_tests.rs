@@ -180,7 +180,8 @@ fn the_block_refusals_each_have_their_own_answer() {
 
 /// `ALLBLOCK`/`ALLUNBLOCK` drive message-refusal mode — the `isBlockAll` half
 /// of `isBlocked`, which blocks everyone while the list itself stays empty.
-/// That combination is the reason `is_blocked` exists.
+/// That combination is the reason `is_blocked` exists. It is not the GM
+/// silence mode, which stays off.
 #[test]
 fn all_block_blocks_everyone_without_touching_the_list() {
     let (mut world, ..) = test_world();
@@ -194,6 +195,13 @@ fn all_block_blocks_everyone_without_touching_the_list() {
     );
     assert!(
         world
+            .objects
+            .get_component::<Player>(&2001)
+            .unwrap()
+            .message_refusal
+    );
+    assert!(
+        !world
             .objects
             .get_component::<AdminFlags>(&2001)
             .is_some_and(|f| f.silence)
@@ -332,5 +340,5 @@ fn mail_is_refused_by_an_offline_addressees_block_list() {
     );
     // Message-refusal mode is a live flag, so an offline player cannot be in
     // it — which is exactly why mail uses `isInBlockList`, not `isBlocked`.
-    assert!(!world.objects.has_component::<AdminFlags>(&2002),);
+    assert!(!world.objects.has_component::<Player>(&2002));
 }

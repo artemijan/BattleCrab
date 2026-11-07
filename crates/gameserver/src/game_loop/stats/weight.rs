@@ -209,16 +209,12 @@ pub(crate) fn refresh_weight_penalty(world: &mut World, object_id: i32) {
     if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, object_id)
         && let Some(view) = crate::model::PlayerView::of_world(world, object_id)
     {
-        let flags = world
-            .objects
-            .get_component::<crate::model::components::player::AdminFlags>(&object_id)
-            .copied()
-            .unwrap_or_default();
+        let chat_block = crate::game_loop::helpers::chat_block_icon(world, object_id);
         let (charges, souls) = (view.p.charges, (view.p.light_souls, view.p.shadow_souls));
         send_to_client(
             world,
             client_id,
-            crate::network::enter_world::etc_status_update(charges, souls, level, flags.silence),
+            crate::network::enter_world::etc_status_update(charges, souls, level, chat_block),
         );
         crate::game_loop::character::player_info::send_user_info(world, object_id);
     }

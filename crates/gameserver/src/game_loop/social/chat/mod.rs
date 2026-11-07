@@ -1,18 +1,40 @@
-//! Port of `clientpackets/Say2` + the `handlers/chathandlers/*` scripts
-//! (General/Shout/Trade/Whisper/Party/Clan/Alliance/World/HeroVoice), plus the
-//! shift-click item link pair `RequestExRqItemLink`/`ExRpItemLink`.
+//! Port of `clientpackets/Say2` and the `handlers/chat/channels/*` handlers
+//! (General, Shout, Trade, Whisper, Party, Clan, Alliance, PartyMatchRoom,
+//! PartyRoomAll, PartyRoomCommander, HeroVoice, World, Universal, Petition),
+//! the GM snoop, and the shift-click item link pair
+//! `RequestExRqItemLink`/`ExRpItemLink`.
 //!
-//! The `handlers/chathandlers/*` scripts live in the **datapack**
-//! (`dist/game/data/scripts/`), not under `java/`, and `Say2` reaches them
-//! through `ChatHandler` rather than a switch — so a `java/`-only grep for a
-//! channel name finds nothing and reads the channel as unimplemented. That is
-//! how world chat sat unported behind an enabled config for so long.
+//! The handlers live in the datapack (`dist/game/data/scripts/handlers/chat/`),
+//! reached through `ChatHandler`, so a `java/`-only grep finds none of them.
 //!
-//! Every guard `Say2` and the handlers apply is now ported: the say filter and
-//! voiced commands landed with G33's `Custom/*.ini` audit, chat bans with G31,
-//! and the jail gate, the olympiad gate and the block-list filter with the
-//! 2026-08-07 sweep. See PLAN_G10_SOCIAL.md §2/§4 for the original scope, and
-//! `game_loop::block_list` for why `isBlocked` must never be read in halves.
+//! `Say2`'s order: the `UI_EVENT=` requests on `MSNCHAT`, an unknown channel or
+//! empty text (both disconnect), the length cap, L2Walker, the cursed weapon,
+//! the chat ban (every line but a `.` one), the Olympiad, the four-channel jail
+//! gate, a GM's petition line swapped to the GM side, `LogChat`, the item
+//! links, the say filter, then the handler. A channel with no handler is
+//! dropped.
+//!
+//! Quirks kept from Java:
+//! - Each handler repeats the chat-ban check, which only a `.` line reaches,
+//!   and only on a `BanChatChannels` channel; a banned player's `.` party line
+//!   is said.
+//! - Each handler also has a jail check with a GM escape and sm 147. On
+//!   Whisper, Shout, Trade and Hero voice it never fires, since `Say2`'s own
+//!   gate (no GM escape, a literal line) took every jailed speaker first.
+//! - Trade's region branch reads `GlobalChat`; only its server-wide branch
+//!   reads `TradeChat`. Its level gate is a literal 20 with no GM escape.
+//! - The share-location fee is paid before the `GlobalChat` flood protector
+//!   can refuse the line.
+//! - Universal refuses a speaker without premium with the L-Coin message.
+//! - A whisper to a player in silence mode reads as "not online"; a whisper to
+//!   an offline shop as "Player is in offline mode.".
+//! - The snoop follows what the snooped player receives, not what they say
+//!   (`CreatureSay.runImpl`). A cycle of GMs snooping each other recurses
+//!   forever in Java; the port stops at a GM already in the chain.
+//!
+//! Not ported yet: `SHOWDROPLIST` (PLAN E13.2c-3), the castle-war mercenary
+//! silence (batch 7), the Olympiad hidden names and transformation names that
+//! `getVisibleName` returns, and mentoring's whisper bit (batch 6).
 
 use crate::enums::ChatType;
 use crate::game_loop::character::faction;
@@ -20,13 +42,13 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers;
 use crate::model::Player;
-use crate::model::components::space::{Position, RegionCell};
+use crate::model::components::space::Position;
 use crate::model::inventory::{Inventory, ItemInstance};
 use crate::model::skill::effect_flag;
 use crate::network::client_packets as cp;
 use crate::network::server_packets::{self, sm_ids};
 use crate::session::ClientSession;
-use crate::world::{World, regions_adjacent};
+use crate::world::World;
 use commons::audit;
 use serde_json::json;
 use tracing::warn;
@@ -47,8 +69,11 @@ const MAX_CHAT_LENGTH_WITH_ITEM_LINK: usize = 500;
 /// `\x08\tType=1\tID=268501230\tColor=0\tUnderline=0\tTitle=Squire's Sword\x08`.
 const ITEM_LINK_MARKER: char = '\u{8}';
 
-/// `ChatGeneral`'s `forEachVisibleObjectInRange` radius.
-const GENERAL_CHAT_RANGE: f64 = 1250.0;
+/// `ChatGeneral`'s `forEachVisibleObjectInRange` radius (3D).
+const GENERAL_CHAT_RANGE: i32 = 1250;
+
+/// `Say2.UI_EVENT_PREFIX`: a client UI request riding on `MSNCHAT`.
+const UI_EVENT_PREFIX: &str = "UI_EVENT=";
 
 pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(sender_oid) = world.player_oid(client_id) else {
@@ -58,24 +83,40 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     };
 
-    // Java disconnects on an unknown type or empty text ("possible packet
-    // hack"); we log and drop instead (deliberate deviation — a malformed
-    // packet shouldn't kill the session).
-    let Some(chat_type) = ChatType::from_client_id(pkt.chat_type) else {
-        warn!(
-            "Say2: invalid chat type {} from object {sender_oid}.",
-            pkt.chat_type
-        );
-        return;
-    };
-    if pkt.text.is_empty() {
-        warn!("Say2: empty text from object {sender_oid}.");
+    // "Client UI events are sent as chat messages and are never shown as
+    // chat." `SHOWDROPLIST` (the drop window) is the one event Java answers;
+    // it lands with `NpcDropListUtil` (PLAN E13.2c-3). Every other event is
+    // ignored, as in Java.
+    if pkt.chat_type == ChatType::MsnChat.client_id() && pkt.text.starts_with(UI_EVENT_PREFIX) {
         return;
     }
-    // Java: "Allow higher limit if player shift some item (text is longer
-    // then)" — a line carrying an item link gets 500 chars instead of 105, and
-    // a GM is exempt from both caps. Without the item-link branch every
-    // shift-clicked link past the 105th character is swallowed as spam.
+
+    // Java `ChatType.findByClientId` → null: "Invalid type", ActionFailed and
+    // a disconnect.
+    let Some(mut chat_type) = ChatType::from_client_id(pkt.chat_type) else {
+        warn!(
+            "Say2: Invalid type: {} from object {sender_oid} text: {}",
+            pkt.chat_type, pkt.text
+        );
+        helpers::send_action_failed(world, client_id);
+        helpers::kick_client(world, client_id);
+        return;
+    };
+
+    // `player.isMercenary()` returns here; the castle-war mercenaries are
+    // PLAN E13 batch 7, and nobody is one until then.
+
+    // "sending empty text. Possible packet hack!": ActionFailed and a
+    // disconnect.
+    if pkt.text.is_empty() {
+        warn!("Say2: object {sender_oid} sending empty text. Possible packet hack!");
+        helpers::send_action_failed(world, client_id);
+        helpers::kick_client(world, client_id);
+        return;
+    }
+
+    // The length cap: 500 for a line carrying an item link, 105 otherwise, a
+    // GM exempt from both. Java counts UTF-16 units.
     let has_item_link = pkt.text.contains(ITEM_LINK_MARKER);
     let limit = if has_item_link {
         MAX_CHAT_LENGTH_WITH_ITEM_LINK
@@ -86,15 +127,14 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
         .objects
         .get_component::<Player>(&sender_oid)
         .is_some_and(|p| p.is_gm(&world.data));
-    if !is_gm && pkt.text.chars().count() > limit {
+    if !is_gm && pkt.text.encode_utf16().count() > limit {
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::KEYBOARD_INPUT_SPAM_WARNING);
         return;
     }
 
-    // `Config.L2WALKER_PROTECTION` — the L2Walker bot client drives the game by
-    // *whispering* its own verbs, so a whisper opening with one is taken as
-    // proof of an emulator. Java punishes with `DEFAULT_PUNISH` (`KICK` on this
-    // dist) and drops the line.
+    // `L2WalkerProtection`: a whisper opening with one of the L2Walker bot's
+    // verbs is taken as proof of an emulator. Java punishes with
+    // `DefaultPunish` and drops the line.
     if world.cfg.custom_misc.walker_protection
         && chat_type == ChatType::Whisper
         && crate::config::custom_misc::WALKER_COMMAND_LIST
@@ -109,10 +149,7 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     }
 
-    // Java `Say2`: the curse silences the two *broadcast* channels — a cursed
-    // wielder can't hide behind Trade or Shout to bait victims from off-screen.
-    // Ordinary/party/clan chat is untouched. Sits *after* the L2Walker check,
-    // as in Java, where the emulator kick precedes the cursed-weapon guard.
+    // A cursed weapon silences Trade and Shout.
     if matches!(chat_type, ChatType::Trade | ChatType::Shout)
         && world
             .objects
@@ -127,13 +164,11 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     }
 
-    // Java `Say2`: a chat-banned player can still use `.`-prefixed commands but
-    // no ordinary chat gets through (G31). The ban covers **every** channel —
-    // Java's `return` is unconditional — and only the *message* varies:
-    //   * under a `BlockChat` debuff (the bot-report punishment) the player is
-    //     told they were reported as an illegal-program user;
-    //   * otherwise the prohibition notice, but only on a `BanChatChannels`
-    //     channel. On any other channel the line vanishes silently.
+    // A chat-banned player's line is dropped on every channel unless it opens
+    // with `.`. Under a `BlockChat` debuff (the bot-report punishment) they are
+    // told they were reported; otherwise the prohibition notice, on a
+    // `BanChatChannels` channel only. A `.` line goes on to the handler, which
+    // runs its own ban check (see [`refuse_chat_banned`]).
     if !pkt.text.starts_with('.')
         && super::super::moderation::punishment::is_chat_banned(world, sender_oid)
     {
@@ -144,18 +179,12 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
                 sm_ids::YOU_HAVE_BEEN_REPORTED_AS_AN_ILLEGAL_PROGRAM_USER_SO_CHATTING_IS_NOT_ALLOWED,
             );
         } else if world.cfg.chat_filter.ban_chat_channels.contains(&chat_type) {
-            helpers::send_sm_bare_to_client(
-                world,
-                client_id,
-                sm_ids::CHATTING_IS_CURRENTLY_PROHIBITED,
-            );
+            helpers::send_sm_bare_to_client(world, client_id, sm_ids::CHAT_BAN_TIME_WILL_INCREASE);
         }
         return;
     }
 
-    // Java `Say2`: no chat at all while in a bout or sitting in the queue.
-    // Covers **every** channel, party and clan included, and has no GM escape
-    // hatch — a GM who registers is silenced like anyone else.
+    // No chat at all in a bout or in the queue, GM or not.
     if super::super::olympiad::in_match(world, sender_oid)
         || world.olympiad.is_registered(sender_oid)
     {
@@ -167,45 +196,9 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     }
 
-    // `Config.MINIMUM_CHAT_LEVEL` (**0** here, so inert). Three of Java's chat
-    // handlers open with the same test and **each sends a different system
-    // message** naming its own channel — `ChatGeneral`, `ChatShout` and
-    // `ChatWhisper`. Trade has no such gate; it has a hard-coded level 20 of
-    // its own, below.
-    //
-    // A GM is exempt, the same `isGM()` the scope branches read.
-    if let Some(sm) = match chat_type {
-        ChatType::General => Some(sm_ids::GENERAL_CHAT_CANNOT_BE_USED_BELOW_LEVEL_S1),
-        ChatType::Shout => Some(sm_ids::SHOUT_CHAT_CANNOT_BE_USED_BELOW_LEVEL_S1),
-        ChatType::Whisper => Some(sm_ids::WHISPER_CANNOT_BE_INITIATED_BELOW_LEVEL_S1),
-        _ => None,
-    } && let Some(p) = world.objects.get_component::<Player>(&sender_oid)
-        && p.level < world.cfg.general.minimum_chat_level
-        && !p.is_gm(&world.data)
-    {
-        helpers::send_sm_to_client(
-            world,
-            client_id,
-            sm,
-            &[server_packets::SmParam::Int(
-                world.cfg.general.minimum_chat_level,
-            )],
-        );
-        return;
-    }
-
-    // Java `Say2`'s jail gate, and note how it differs from the *other*
-    // `JailDisableChat` check in `world_chat` below — the two are not copies:
-    //
-    //   * this one covers **four channels only** (whisper, shout, trade, hero
-    //     voice). WORLD is absent, which is exactly why `ChatWorld` carries its
-    //     own check; ordinary, party and clan chat stay open to a prisoner on
-    //     both paths.
-    //   * it has **no GM escape**, where `ChatWorld`'s does — so a jailed GM
-    //     may use world chat but not a whisper.
-    //   * it answers with `sendMessage(String)`, a literal line, not a
-    //     `SystemMessage` — so the text is the server's rather than the
-    //     client's, and is reproduced verbatim here.
+    // `Say2`'s jail gate: four channels, no GM escape, a literal line. The
+    // handlers carry a second jail check with a GM escape and sm 147, which
+    // is the one the other channels meet (see [`refuse_jailed`]).
     if world.cfg.general.jail_disable_chat
         && matches!(
             chat_type,
@@ -224,30 +217,20 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     }
 
-    // Petition consultation chat (Java `Say2` → `sendActivePetitionMessage`,
-    // G31): route the line to both participants, don't broadcast it.
-    if matches!(chat_type, ChatType::PetitionPlayer | ChatType::PetitionGm) {
-        super::super::moderation::petition::send_active_petition_message(
-            world, sender_oid, &pkt.text,
-        );
-        return;
+    // A GM's petition line is the GM side of the consultation.
+    if chat_type == ChatType::PetitionPlayer && is_gm {
+        chat_type = ChatType::PetitionGm;
     }
 
-    let Some(p) = world.objects.get_component::<Player>(&sender_oid) else {
-        return;
-    };
-    let (sender_name, sender_level) = (p.name.clone(), p.level);
-
-    // Java `Say2` `Config.LOG_CHAT`, in the same position: after every filter
-    // (chat ban, curse, spam cap, L2Walker) and before the line is delivered,
-    // so the audit file holds what was actually said rather than what was
-    // attempted. Whisper records the addressee too, as Java's " to <target>".
+    // `LogChat`: after every filter and the petition swap, before the line is
+    // delivered. A whisper records the addressee too.
     if world.cfg.general.log_chat {
+        let name = helpers::player_name_or_empty(world, sender_oid);
         audit::record(
             audit::Category::Chat,
             json!({
                 "chat_type": format!("{chat_type:?}"),
-                "char_name": sender_name,
+                "char_name": name,
                 "oid": sender_oid,
                 "target": pkt.target,
                 "text": pkt.text,
@@ -255,419 +238,712 @@ pub(crate) fn handle_say2(world: &mut World, client_id: u32, body: &[u8]) {
         );
     }
 
-    // Java `Player.broadcastSnoop`: mirror the line to any GM snooping this
-    // speaker (G31). Fires for every chat channel the player originates.
-    broadcast_snoop(world, sender_oid, chat_type, &sender_name, &pkt.text);
-
-    // `ChatGeneral`: a `.`-prefixed line is a voiced command, not chat — the
-    // handler runs and the text is never broadcast. Java's `MasterHandler`
-    // registers each handler only when its `Custom/*.ini` flag is on, so an
-    // unregistered command falls through to being *said*; the gates below keep
-    // that shape.
-    //
-    // `.password` is deliberately absent: `handlers/voicedcommandhandlers/
-    // ChangePassword` needs `AllowChangePassword`, which is `False` on this
-    // dist, so Java never registers it either and the line is said aloud —
-    // which is what happens here too. Porting it would need the login server's
-    // account-password path, since the game server does not hold credentials.
-    if chat_type == ChatType::General
-        && let Some(rest) = pkt.text.strip_prefix('.')
-    {
-        // `ChatGeneral`: the first token past the `.` is the command and the
-        // text after it the params.
-        let command = rest.split_whitespace().next().unwrap_or("");
-        let params = rest
-            .find(command)
-            .map_or("", |i| rest[i + command.len()..].trim_start());
-        if use_voiced_command(world, client_id, sender_oid, command, params) {
-            return;
-        }
-    }
-
-    // Java `Say2`: `if ((_text.indexOf(8) >= 0) && !parseAndPublishItem(...))
-    // return;` — every item the speaker shift-clicked into the line is
-    // *published*, which is the sole gate `RequestExRqItemLink` checks before
-    // answering another player's click on the link. A line that links an item
-    // the speaker does not own is dropped whole.
+    // Every item the speaker shift-clicked into the line is published, the
+    // one gate `RequestExRqItemLink` checks. A link to an item the speaker
+    // does not own drops the whole line.
     if has_item_link && !parse_and_publish_item(world, sender_oid, &pkt.text) {
         return;
     }
 
-    // Java `Say2`: `if (Config.USE_SAY_FILTER) checkText();` — the last thing
-    // before the channel handler runs, so the *published* item links above are
-    // matched against the raw line but everyone hears the filtered one.
+    // `ON_PLAYER_CHAT` listeners may rewrite the line here; no script on this
+    // dist registers one.
+
+    // `UseChatFilter`: the published links above were matched against the
+    // raw line, everyone hears the filtered one.
     if let Some(filtered) = world.cfg.chat_filter.filter(&pkt.text) {
         pkt.text = filtered;
     }
 
-    // `Say2` reads the share flag and clears it for a whisper.
+    let text = pkt.text.as_str();
     let share = pkt.share_location;
     match chat_type {
-        ChatType::General => {
-            if share && !charge_share_location(world, client_id, sender_oid) {
-                return;
-            }
-            // ChatGeneral: everyone within 1250 units + the speaker.
-            let say = server_packets::creature_say(
-                sender_oid,
-                chat_type,
-                &sender_name,
-                &pkt.text,
-                None,
-                say_tail(world, sender_oid, chat_type, share),
-            );
-            let Some(&from_pos) = world.objects.get_component::<Position>(&sender_oid) else {
-                return;
-            };
-            let Some(&RegionCell(from_region)) =
-                world.objects.get_component::<RegionCell>(&sender_oid)
-            else {
-                return;
-            };
-            let mut listeners = Vec::new();
-            for cs in world.clients.values() {
-                let ClientSession::InGame(s) = cs else {
-                    continue;
-                };
-                let other_oid = s.player_object_id();
-                if other_oid == sender_oid {
-                    listeners.push(other_oid);
-                    continue;
-                }
-                // `ChatGeneral`: `!BlockList.isBlocked(player, activeChar)` —
-                // the *listener's* list decides, one way only.
-                if block_list::is_blocked(world, other_oid, sender_oid) {
-                    continue;
-                }
-                let Some(&RegionCell(other_region)) =
-                    world.objects.get_component::<RegionCell>(&other_oid)
-                else {
-                    continue;
-                };
-                if !regions_adjacent(from_region, other_region) {
-                    continue;
-                }
-                let Some(other_pos) = world.objects.get_component::<Position>(&other_oid) else {
-                    continue;
-                };
-                if from_pos.distance_2d(other_pos) <= GENERAL_CHAT_RANGE {
-                    listeners.push(other_oid);
-                }
-            }
-            // `FACTION_SPECIFIC_CHAT`: the other side hears the line
-            // scrambled (`ChatRandomizer`), the speaker never does.
-            let (heard, scrambled): (Vec<i32>, Vec<i32>) = if faction_chat(world) {
-                listeners.into_iter().partition(|&oid| {
-                    oid == sender_oid || !faction::opposed(world, sender_oid, oid)
-                })
-            } else {
-                (listeners, Vec::new())
-            };
-            if !scrambled.is_empty() {
-                let text = randomize(world, &pkt.text);
-                let say_random = server_packets::creature_say(
-                    sender_oid,
-                    chat_type,
-                    &sender_name,
-                    &text,
-                    None,
-                    say_tail(world, sender_oid, chat_type, share),
-                );
-                send_line(world, sender_oid, &say_random, share, &scrambled);
-            }
-            send_line(world, sender_oid, &say, share, &heard);
-        }
-        ChatType::Shout | ChatType::Trade => {
-            // `ChatTrade` alone has a **hard-coded** level gate before its
-            // scope branch — not `MinimumChatLevel`, a literal 20. Shout has
-            // none. Ported here rather than with the config gate above,
-            // because it is not configurable.
-            if chat_type == ChatType::Trade
-                && world
-                    .objects
-                    .get_component::<Player>(&sender_oid)
-                    .is_some_and(|p| p.level < TRADE_CHAT_MIN_LEVEL)
-            {
-                helpers::send_sm_to_client(
-                    world,
-                    client_id,
-                    sm_ids::TRADE_CHAT_CANNOT_BE_USED_BELOW_LEVEL_S1,
-                    &[server_packets::SmParam::Int(TRADE_CHAT_MIN_LEVEL)],
-                );
-                return;
-            }
-            if share && !charge_share_location(world, client_id, sender_oid) {
-                return;
-            }
-            // `GlobalChat` (Shout) / `TradeChat` (Trade) choose the audience.
-            // `Region` and a `gm`-scoped channel for a GM both
-            // land here; `Global` goes server-wide below; anything else
-            // matches no Java branch and the line is dropped in silence.
-            let scope = if chat_type == ChatType::Trade {
-                world.cfg.general.trade_chat
-            } else {
-                world.cfg.general.global_chat
-            };
-            let is_gm = world
-                .objects
-                .get_component::<Player>(&sender_oid)
-                .is_some_and(|p| p.is_gm(&world.data));
-            let region_scoped = match scope {
-                crate::config::general::ChatScope::Region => true,
-                crate::config::general::ChatScope::GmOnly => is_gm,
-                _ => false,
-            };
-            let server_wide = !region_scoped && scope == crate::config::general::ChatScope::Global;
-            if !region_scoped && !server_wide {
-                return;
-            }
-            // With `ON` (this dist): everyone whose position maps to the same
-            // map-region *tile group* (`MapRegionManager.getMapRegionLocId`),
-            // speaker included. Region identity = the region entry; two off-map
-            // players share Java's `0` bucket (both `None` here).
-            let say = server_packets::creature_say(
-                sender_oid,
-                chat_type,
-                &sender_name,
-                &pkt.text,
-                None,
-                say_tail(world, sender_oid, chat_type, share),
-            );
-            let Some(from_pos) = world.objects.get_component::<Position>(&sender_oid) else {
-                return;
-            };
-            let mut listeners = Vec::new();
-            let from_region = world
-                .data
-                .map_region
-                .region_at(from_pos.x, from_pos.y)
-                .map(|r| r.name.clone());
-            for cs in world.clients.values() {
-                let ClientSession::InGame(s) = cs else {
-                    continue;
-                };
-                let other_oid = s.player_object_id();
-                // **Shout and Trade differ here, and it is not an oversight.**
-                // `ChatShout`'s in-region branch tests *both* directions —
-                // `!isBlocked(player, activeChar) && !isBlocked(activeChar,
-                // player)` — so either party's list suppresses the line.
-                // `ChatTrade`'s otherwise-identical branch tests only the
-                // listener's. Collapsing them would silently change one.
-                if block_list::is_blocked(world, other_oid, sender_oid)
-                    || (chat_type == ChatType::Shout
-                        && block_list::is_blocked(world, sender_oid, other_oid))
-                {
-                    continue;
-                }
-                let Some(other_pos) = world.objects.get_component::<Position>(&other_oid) else {
-                    continue;
-                };
-                let other_region = world
-                    .data
-                    .map_region
-                    .region_at(other_pos.x, other_pos.y)
-                    .map(|r| r.name.clone());
-                // `FACTION_SPECIFIC_CHAT`: only the speaker's own side, and so
-                // nobody for a speaker of no side (themselves included).
-                if faction_chat(world) && !faction::same_side(world, sender_oid, other_oid) {
-                    continue;
-                }
-                if server_wide || from_region == other_region {
-                    listeners.push(other_oid);
-                }
-            }
-            send_line(world, sender_oid, &say, share, &listeners);
-        }
+        ChatType::General => chat_general(world, client_id, sender_oid, text, share),
+        ChatType::Shout => chat_shout(world, client_id, sender_oid, text, share),
+        ChatType::Trade => chat_trade(world, client_id, sender_oid, text, share),
         ChatType::Whisper => {
-            let target_name = pkt.target.as_deref().unwrap_or_default();
-            if whisper_fake_player(world, client_id, sender_oid, target_name, &pkt.text) {
-                return;
-            }
-            // World.getPlayer(name) — case-insensitive, so the reply must echo
-            // the name as stored, not as the sender typed it.
-            let receiver = super::super::party::find_player_by_name(world, target_name).and_then(
-                |(cid, oid)| {
-                    world
-                        .objects
-                        .get_component::<Player>(&oid)
-                        .map(|p| (cid, oid, p.name.clone()))
-                },
-            );
-            let Some((receiver_cid, receiver_oid, receiver_name)) = receiver else {
-                helpers::send_sm_bare_to_client(
-                    world,
-                    client_id,
-                    sm_ids::THAT_PLAYER_IS_NOT_ONLINE,
-                );
-                return;
-            };
-            // Java `ChatWhisper`: `BlockList.isBlocked(receiver, activeChar)`
-            // refuses the PM — the sender gets the refusal notice, nothing is
-            // delivered. **Both halves matter**: message-refusal mode (which is
-            // all this used to check) *and* the receiver having the sender on
-            // their ignore list. Java answers with the same message either way,
-            // so a blocked sender cannot tell which it was.
-            if faction_chat(world) && faction::opposed(world, sender_oid, receiver_oid) {
-                helpers::send_message(world, client_id, "Player belongs to the opposing faction.");
-                return;
-            }
-            if block_list::is_blocked(world, receiver_oid, sender_oid) {
-                helpers::send_sm_bare_to_client(
-                    world,
-                    client_id,
-                    sm_ids::THAT_PERSON_IS_IN_MESSAGE_REFUSAL_MODE,
-                );
-                return;
-            }
-            // Relation mask: bit 0x01 = sender on the receiver's friend list
-            // (wired with the friend system); other bits need clans/mentors.
-            let mask = whisper_relation_mask(world, sender_oid, receiver_oid);
-            helpers::send_to_client(
-                world,
-                receiver_cid,
-                server_packets::creature_say(
-                    sender_oid,
-                    chat_type,
-                    &sender_name,
-                    &pkt.text,
-                    Some((mask, sender_level)),
-                    player_say_tail(world, sender_oid, chat_type),
-                ),
-            );
-            helpers::send_to_client(
-                world,
-                client_id,
-                server_packets::creature_say(
-                    sender_oid,
-                    chat_type,
-                    &format!("->{receiver_name}"),
-                    &pkt.text,
-                    Some((mask, sender_level)),
-                    player_say_tail(world, sender_oid, chat_type),
-                ),
-            );
+            chat_whisper(world, client_id, sender_oid, pkt.target.as_deref(), text)
         }
-        ChatType::Party => {
-            // ChatParty — `party.broadcastCreatureSay` (speaker included).
-            let Some(members) = super::super::party::party_members(world, sender_oid) else {
-                helpers::send_sm_bare_to_client(world, client_id, sm_ids::YOU_ARE_NOT_IN_A_PARTY);
-                return;
-            };
-            if share && !charge_share_location(world, client_id, sender_oid) {
-                return;
-            }
-            let say = server_packets::creature_say(
-                sender_oid,
-                chat_type,
-                &sender_name,
-                &pkt.text,
-                None,
-                say_tail(world, sender_oid, chat_type, share),
-            );
-            send_line(world, sender_oid, &say, share, &members);
+        ChatType::Party => chat_party(world, client_id, sender_oid, text, share),
+        ChatType::Clan => chat_clan(world, client_id, sender_oid, text, share),
+        ChatType::Alliance => alliance_chat(world, client_id, sender_oid, text, share),
+        ChatType::PartyMatchRoom => {
+            chat_party_match_room(world, client_id, sender_oid, text, share)
         }
         ChatType::PartyroomCommander | ChatType::PartyroomAll => {
-            // ChatPartyRoomCommander / ChatPartyRoomAll: command channel chat.
-            // Commander (15) — only the CC leader may speak; All (16) — any
-            // party leader in the channel. Silently ignored otherwise (Java).
-            // Every CC member receives it (the block-list skip is the same
-            // absent-system gap as the other channels, see the module header).
-            let Some(party_id) =
-                super::super::party::command_channel::party_id_of(world, sender_oid)
-            else {
-                return;
-            };
-            let Some(cc_id) = super::super::party::command_channel::cc_id_of_party(world, party_id)
-            else {
-                return;
-            };
-            let may_speak = if chat_type == ChatType::PartyroomCommander {
+            chat_command_channel(world, client_id, sender_oid, chat_type, text, share)
+        }
+        ChatType::HeroVoice => hero_voice(world, client_id, sender_oid, text, share),
+        ChatType::World => world_chat(world, client_id, sender_oid, text, share),
+        ChatType::Universal => chat_universal(world, client_id, sender_oid, text, share),
+        ChatType::PetitionPlayer | ChatType::PetitionGm => {
+            chat_petition(world, client_id, sender_oid, chat_type, text)
+        }
+        _ => tracing::info!(
+            "No handler registered for ChatType: {} Player: {sender_oid}",
+            pkt.chat_type
+        ),
+    }
+}
+
+/// The handlers' own `isChatBanned() && BAN_CHAT_CHANNELS.contains(type)`.
+/// `Say2` has already dropped a banned speaker's line unless it opens with
+/// `.`, so this answers only those lines.
+fn refuse_chat_banned(world: &World, client_id: u32, oid: i32, chat_type: ChatType) -> bool {
+    if super::super::moderation::punishment::is_chat_banned(world, oid)
+        && world.cfg.chat_filter.ban_chat_channels.contains(&chat_type)
+    {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::CHAT_BAN_TIME_WILL_INCREASE);
+        return true;
+    }
+    false
+}
+
+/// The handlers' `JAIL_DISABLE_CHAT && isJailed() && !isGM()`: sm 147. On
+/// Whisper, Shout, Trade and Hero voice it is unreachable, since `Say2`'s own
+/// jail gate already took every jailed speaker there, GM or not.
+fn refuse_jailed(world: &World, client_id: u32, oid: i32) -> bool {
+    if world.cfg.general.jail_disable_chat
+        && world
+            .objects
+            .get_component::<Player>(&oid)
+            .is_some_and(|p| p.jailed && !p.is_gm(&world.data))
+    {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::CHATTING_IS_CURRENTLY_PROHIBITED);
+        return true;
+    }
+    false
+}
+
+/// `level < MinimumChatLevel && !isGM()`: the channel's own sm with the
+/// level. `MinimumChatLevel` is 0 on this dist.
+fn refuse_below_chat_level(world: &World, client_id: u32, oid: i32, sm: i16) -> bool {
+    let min = world.cfg.general.minimum_chat_level;
+    if world
+        .objects
+        .get_component::<Player>(&oid)
+        .is_some_and(|p| p.level < min && !p.is_gm(&world.data))
+    {
+        helpers::send_sm_to_client(world, client_id, sm, &[server_packets::SmParam::Int(min)]);
+        return true;
+    }
+    false
+}
+
+fn name_of(world: &World, oid: i32) -> String {
+    helpers::player_name_or_empty(world, oid)
+}
+
+fn say_packet(
+    world: &World,
+    oid: i32,
+    chat_type: ChatType,
+    name: &str,
+    text: &str,
+    share: bool,
+) -> Vec<u8> {
+    server_packets::creature_say(
+        oid,
+        chat_type,
+        name,
+        text,
+        None,
+        say_tail(world, oid, chat_type, share),
+    )
+}
+
+/// `ChatGeneral`'s voiced-command split: with more than one token the command
+/// is the first token past the `.` and the params everything after the
+/// separator that follows it (one character, as `substring(length + 2)`
+/// takes); with one token the command is the whole rest of the line and the
+/// params empty (Java passes the whisper target, which is null here).
+pub(crate) fn split_voiced(text: &str) -> (&str, &str) {
+    let java_ws = |c: char| matches!(c, ' ' | '\t' | '\n' | '\r' | '\u{c}');
+    let rest = &text[1..];
+    if text.split(java_ws).filter(|t| !t.is_empty()).count() > 1 {
+        let first = text.split(java_ws).find(|t| !t.is_empty()).unwrap_or("");
+        let command = &first[1..];
+        // `text.substring(command.length() + 2)`: past the `.`, the command
+        // and one separator.
+        let skip = 1 + command.len();
+        let params = text[skip..]
+            .char_indices()
+            .nth(1)
+            .map_or("", |(i, _)| &text[skip + i..]);
+        (command, params)
+    } else {
+        (rest, "")
+    }
+}
+
+/// Port of `handlers/chat/channels/ChatGeneral`: a `.` line runs a voiced
+/// command when one is registered and is never said; otherwise everyone
+/// within 1250 (3D, same instance) hears it, and the speaker.
+fn chat_general(world: &mut World, client_id: u32, oid: i32, text: &str, share: bool) {
+    if text.starts_with('.') {
+        let (command, params) = split_voiced(text);
+        if use_voiced_command(world, client_id, oid, command, params) {
+            return;
+        }
+    }
+    if refuse_chat_banned(world, client_id, oid, ChatType::General)
+        || refuse_below_chat_level(
+            world,
+            client_id,
+            oid,
+            sm_ids::GENERAL_CHAT_CANNOT_BE_USED_BELOW_LEVEL_S1,
+        )
+    {
+        return;
+    }
+    if share && !charge_share_location(world, client_id, oid) {
+        return;
+    }
+    // `getAppearance().getVisibleName()`: the Olympiad's hidden names and the
+    // transformations that rename a player are not ported, so it is the name.
+    let name = name_of(world, oid);
+    let say = say_packet(world, oid, ChatType::General, &name, text, share);
+    // `!BlockList.isBlocked(player, activeChar)`: the listener's list.
+    let listeners: Vec<i32> = helpers::visible_players_in_range(world, oid, GENERAL_CHAT_RANGE)
+        .into_iter()
+        .filter(|&p| !block_list::is_blocked(world, p, oid))
+        .collect();
+    // `FACTION_SPECIFIC_CHAT`: the other side hears the line scrambled.
+    let (heard, scrambled): (Vec<i32>, Vec<i32>) = if faction_chat(world) {
+        listeners
+            .into_iter()
+            .partition(|&p| !faction::opposed(world, oid, p))
+    } else {
+        (listeners, Vec::new())
+    };
+    if !scrambled.is_empty() {
+        let random = randomize(world, text);
+        let say_random = say_packet(world, oid, ChatType::General, &name, &random, share);
+        send_line(world, oid, &say_random, share, &scrambled);
+    }
+    send_line(world, oid, &say, share, &heard);
+    // `activeChar.sendPacket(cs)`: the speaker last.
+    send_line(world, oid, &say, share, &[oid]);
+}
+
+/// `MapRegionData.getMapRegionLocId`: the speaker's map region's location
+/// id, 0 off the map.
+fn map_region_loc_id(world: &World, oid: i32) -> i32 {
+    world
+        .objects
+        .get_component::<Position>(&oid)
+        .and_then(|pos| world.data.map_region.region_at(pos.x, pos.y))
+        .map_or(0, |r| r.loc_id)
+}
+
+fn online_players(world: &World) -> Vec<i32> {
+    world
+        .clients
+        .values()
+        .filter_map(|cs| match cs {
+            ClientSession::InGame(s) => Some(s.player_object_id()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The `ON` branch of `ChatShout` and `ChatTrade`: everyone on the speaker's
+/// map region in the same instance. Shout also drops a listener the speaker
+/// blocks; Trade reads the listener's list only.
+fn region_listeners(world: &World, oid: i32, both_ways: bool) -> Vec<i32> {
+    let region = map_region_loc_id(world, oid);
+    let instance = helpers::instance_of(world, oid);
+    online_players(world)
+        .into_iter()
+        .filter(|&p| {
+            map_region_loc_id(world, p) == region
+                && !block_list::is_blocked(world, p, oid)
+                && helpers::instance_of(world, p) == instance
+                && !(both_ways && block_list::is_blocked(world, oid, p))
+                && (!faction_chat(world) || faction::same_side(world, oid, p))
+        })
+        .collect()
+}
+
+/// The `GLOBAL` branch: every player but those who block the speaker, behind
+/// the `GlobalChat` flood protector (a GM is exempt).
+fn global_listeners(
+    world: &mut World,
+    client_id: u32,
+    oid: i32,
+    refusal: &str,
+) -> Option<Vec<i32>> {
+    let is_gm = helpers::is_gm(world, oid);
+    if !is_gm
+        && !super::super::client::flood::gate(
+            world,
+            client_id,
+            crate::config::flood_protector::FloodAction::GlobalChat,
+        )
+    {
+        helpers::send_message(world, client_id, refusal);
+        return None;
+    }
+    Some(
+        online_players(world)
+            .into_iter()
+            .filter(|&p| {
+                !block_list::is_blocked(world, p, oid)
+                    && (!faction_chat(world) || faction::same_side(world, oid, p))
+            })
+            .collect(),
+    )
+}
+
+/// `DEFAULT_GLOBAL_CHAT == ON || (== GM && isGM())`.
+fn region_scoped(world: &World, oid: i32) -> bool {
+    use crate::config::general::ChatScope;
+    match world.cfg.general.global_chat {
+        ChatScope::Region => true,
+        ChatScope::GmOnly => helpers::is_gm(world, oid),
+        _ => false,
+    }
+}
+
+/// Port of `handlers/chat/channels/ChatShout` (`!`).
+fn chat_shout(world: &mut World, client_id: u32, oid: i32, text: &str, share: bool) {
+    if refuse_chat_banned(world, client_id, oid, ChatType::Shout)
+        || refuse_jailed(world, client_id, oid)
+        || refuse_below_chat_level(
+            world,
+            client_id,
+            oid,
+            sm_ids::SHOUT_CHAT_CANNOT_BE_USED_BELOW_LEVEL_S1,
+        )
+    {
+        return;
+    }
+    if share && !charge_share_location(world, client_id, oid) {
+        return;
+    }
+    let say = say_packet(
+        world,
+        oid,
+        ChatType::Shout,
+        &name_of(world, oid),
+        text,
+        share,
+    );
+    let listeners = if region_scoped(world, oid) {
+        region_listeners(world, oid, true)
+    } else if world.cfg.general.global_chat == crate::config::general::ChatScope::Global {
+        // The fee above is already paid when the flood protector refuses.
+        match global_listeners(world, client_id, oid, "Do not spam shout channel.") {
+            Some(l) => l,
+            None => return,
+        }
+    } else {
+        return;
+    };
+    send_line(world, oid, &say, share, &listeners);
+}
+
+/// Port of `handlers/chat/channels/ChatTrade` (`+`). Two quirks kept: the
+/// level gate is a literal 20 with no GM escape, and the region branch reads
+/// **`GlobalChat`**, not `TradeChat` (only the `GLOBAL` branch reads
+/// `TradeChat`), so `TradeChat = OFF` with `GlobalChat = ON` still sends trade
+/// lines to the region.
+fn chat_trade(world: &mut World, client_id: u32, oid: i32, text: &str, share: bool) {
+    if refuse_chat_banned(world, client_id, oid, ChatType::Trade)
+        || refuse_jailed(world, client_id, oid)
+    {
+        return;
+    }
+    if world
+        .objects
+        .get_component::<Player>(&oid)
+        .is_some_and(|p| p.level < TRADE_CHAT_MIN_LEVEL)
+    {
+        helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::TRADE_CHAT_CANNOT_BE_USED_BELOW_LEVEL_S1,
+            &[server_packets::SmParam::Int(TRADE_CHAT_MIN_LEVEL)],
+        );
+        return;
+    }
+    if share && !charge_share_location(world, client_id, oid) {
+        return;
+    }
+    let say = say_packet(
+        world,
+        oid,
+        ChatType::Trade,
+        &name_of(world, oid),
+        text,
+        share,
+    );
+    let listeners = if region_scoped(world, oid) {
+        region_listeners(world, oid, false)
+    } else if world.cfg.general.trade_chat == crate::config::general::ChatScope::Global {
+        match global_listeners(world, client_id, oid, "Do not spam trade channel.") {
+            Some(l) => l,
+            None => return,
+        }
+    } else {
+        return;
+    };
+    send_line(world, oid, &say, share, &listeners);
+}
+
+/// `World.getPlayer(name)`: an online player or an offline shop, by name in
+/// any case.
+fn player_by_name(world: &World, name: &str) -> Option<i32> {
+    super::super::party::find_player_by_name(world, name)
+        .map(|(_, oid)| oid)
+        .or_else(|| {
+            world.offline_traders.keys().copied().find(|oid| {
                 world
-                    .command_channels
-                    .get(&cc_id)
-                    .is_some_and(|cc| cc.is_leader(sender_oid))
-            } else {
-                world
-                    .parties
-                    .get(&party_id)
-                    .is_some_and(|p| p.is_leader(sender_oid))
-            };
-            if !may_speak {
-                return;
-            }
-            // The location is shared for free here: Java passes the flag on
-            // without the fee or the place check.
-            let say = server_packets::creature_say(
-                sender_oid,
-                chat_type,
-                &sender_name,
-                &pkt.text,
-                None,
-                say_tail(world, sender_oid, chat_type, share),
-            );
-            let members = super::super::party::command_channel::cc_members(world, cc_id);
-            send_line(world, sender_oid, &say, share, &members);
-        }
-        ChatType::PartyMatchRoom => {
-            // ChatPartyMatchRoom — `CreatureSay` to every member of the room the
-            // speaker is in (speaker included), G30. The location is shared
-            // for free, as in Java.
-            let say = server_packets::creature_say(
-                sender_oid,
-                chat_type,
-                &sender_name,
-                &pkt.text,
-                None,
-                say_tail(world, sender_oid, chat_type, share),
-            );
-            if let Some(room_id) = world.matching_rooms.room_id_of(sender_oid) {
-                let mut members = world
-                    .matching_rooms
-                    .get(room_id)
-                    .map(|r| r.all_members())
-                    .unwrap_or_default();
-                if faction_chat(world) {
-                    members.retain(|&oid| faction::same_side(world, sender_oid, oid));
-                }
-                send_line(world, sender_oid, &say, share, &members);
-            }
-        }
-        ChatType::Clan => {
-            // ChatClan — `clan.broadcastToOnlineMembers` (speaker included).
-            let clan_id = clan_of_or_zero(world, sender_oid);
-            if clan_id != 0 && world.clans.contains_key(&clan_id) {
-                if share && !charge_share_location(world, client_id, sender_oid) {
-                    return;
-                }
-                let say = server_packets::creature_say(
-                    sender_oid,
-                    chat_type,
-                    &sender_name,
-                    &pkt.text,
-                    None,
-                    say_tail(world, sender_oid, chat_type, share),
-                );
-                let members = clan_member_ids(world, &[clan_id]);
-                send_line(world, sender_oid, &say, share, &members);
-            } else {
-                helpers::send_sm_bare_to_client(world, client_id, sm_ids::YOU_ARE_NOT_IN_A_CLAN);
-            }
-        }
-        ChatType::Alliance => {
-            alliance_chat(world, client_id, sender_oid, &sender_name, &pkt.text, share)
-        }
-        ChatType::World => world_chat(world, client_id, sender_oid, &sender_name, &pkt.text, share),
-        ChatType::HeroVoice => {
-            hero_voice(world, client_id, sender_oid, &sender_name, &pkt.text, share)
-        }
-        // Server-sent only (ferry announcements / event announcements) or handled
-        // before the match (petition consultation chat); a client never
-        // legitimately originates these here, so drop them.
-        ChatType::Boat
-        | ChatType::Announcement
-        | ChatType::MpccRoom
-        | ChatType::PetitionPlayer
-        | ChatType::PetitionGm => {}
+                    .objects
+                    .get_component::<Player>(oid)
+                    .is_some_and(|p| p.name.eq_ignore_ascii_case(name))
+            })
+        })
+}
+
+/// Java `Player.isSilenceMode(playerObjId)`: a silenced player refuses
+/// whispers, except from those they whispered while `SilenceModeExclude` is on.
+fn is_silence_mode_for(world: &World, oid: i32, from: i32) -> bool {
+    let silence = world
+        .objects
+        .get_component::<crate::model::components::player::AdminFlags>(&oid)
+        .is_some_and(|f| f.silence);
+    if world.cfg.character.silence_mode_exclude && silence {
+        return world
+            .objects
+            .get_component::<Player>(&oid)
+            .is_some_and(|p| !p.silence_mode_excluded.contains(&from));
+    }
+    silence
+}
+
+/// Port of `handlers/chat/channels/ChatWhisper` (`"`).
+fn chat_whisper(world: &mut World, client_id: u32, oid: i32, target: Option<&str>, text: &str) {
+    if refuse_chat_banned(world, client_id, oid, ChatType::Whisper)
+        || refuse_jailed(world, client_id, oid)
+    {
+        return;
+    }
+    let Some(target) = target else {
+        return;
+    };
+    if whisper_fake_player(world, client_id, oid, target, text) {
+        return;
+    }
+    let receiver = player_by_name(world, target);
+    let Some(receiver) = receiver.filter(|&r| !is_silence_mode_for(world, r, oid)) else {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::THAT_PLAYER_IS_NOT_ONLINE);
+        return;
+    };
+    let sender_gm = helpers::is_gm(world, oid);
+    let (receiver_name, receiver_jailed) = world
+        .objects
+        .get_component::<Player>(&receiver)
+        .map_or((String::new(), false), |p| (p.name.clone(), p.jailed));
+    if world.cfg.general.jail_disable_chat && receiver_jailed && !sender_gm {
+        helpers::send_message(world, client_id, "Player is in jail.");
+        return;
+    }
+    if super::super::moderation::punishment::is_chat_banned(world, receiver) {
+        helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::THAT_PERSON_IS_IN_MESSAGE_REFUSAL_MODE,
+        );
+        return;
+    }
+    let Some(receiver_cid) = helpers::client_for_player(world, receiver) else {
+        helpers::send_message(world, client_id, "Player is in offline mode.");
+        return;
+    };
+    if faction_chat(world) && faction::opposed(world, oid, receiver) {
+        helpers::send_message(world, client_id, "Player belongs to the opposing faction.");
+        return;
+    }
+    // A player below `MinimumChatLevel` may answer a whisper but not start one.
+    let min = world.cfg.general.minimum_chat_level;
+    if world
+        .objects
+        .get_component::<Player>(&oid)
+        .is_some_and(|p| p.level < min && !p.whisperers.contains(&receiver) && !sender_gm)
+    {
+        helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::WHISPER_CANNOT_BE_INITIATED_BELOW_LEVEL_S1,
+            &[server_packets::SmParam::Int(min)],
+        );
+        return;
+    }
+    if block_list::is_blocked(world, receiver, oid) {
+        helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::THAT_PERSON_IS_IN_MESSAGE_REFUSAL_MODE,
+        );
+        return;
+    }
+    // A silenced sender lets the receiver whisper back.
+    let sender_silenced = world
+        .objects
+        .get_component::<crate::model::components::player::AdminFlags>(&oid)
+        .is_some_and(|f| f.silence);
+    if world.cfg.character.silence_mode_exclude
+        && sender_silenced
+        && let Some(p) = world.objects.get_component_mut::<Player>(&oid)
+    {
+        p.silence_mode_excluded.push(receiver);
+    }
+    if let Some(p) = world.objects.get_component_mut::<Player>(&receiver)
+        && !p.whisperers.contains(&oid)
+    {
+        p.whisperers.push(oid);
+    }
+    let (sender_name, sender_level) = world
+        .objects
+        .get_component::<Player>(&oid)
+        .map_or((String::new(), 0), |p| (p.name.clone(), p.level));
+    let mask = whisper_relation_mask(world, oid, receiver);
+    let tail = player_say_tail(world, oid, ChatType::Whisper);
+    helpers::send_to_client(
+        world,
+        receiver_cid,
+        server_packets::creature_say(
+            oid,
+            ChatType::Whisper,
+            &sender_name,
+            text,
+            Some((mask, sender_level)),
+            tail,
+        ),
+    );
+    helpers::send_to_client(
+        world,
+        client_id,
+        server_packets::creature_say(
+            oid,
+            ChatType::Whisper,
+            &format!("->{receiver_name}"),
+            text,
+            Some((mask, sender_level)),
+            tail,
+        ),
+    );
+}
+
+/// Port of `handlers/chat/channels/ChatParty` (`#`): the party's members who
+/// do not block the speaker, the speaker included.
+fn chat_party(world: &mut World, client_id: u32, oid: i32, text: &str, share: bool) {
+    let Some(members) = super::super::party::party_members(world, oid) else {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::YOU_ARE_NOT_IN_A_PARTY);
+        return;
+    };
+    if refuse_chat_banned(world, client_id, oid, ChatType::Party)
+        || refuse_jailed(world, client_id, oid)
+    {
+        return;
+    }
+    if share && !charge_share_location(world, client_id, oid) {
+        return;
+    }
+    let say = say_packet(
+        world,
+        oid,
+        ChatType::Party,
+        &name_of(world, oid),
+        text,
+        share,
+    );
+    let listeners: Vec<i32> = members
+        .into_iter()
+        .filter(|&m| !block_list::is_blocked(world, m, oid))
+        .collect();
+    send_line(world, oid, &say, share, &listeners);
+}
+
+/// Port of `handlers/chat/channels/ChatClan` (`@`): the clan's online members
+/// who do not block the speaker (`broadcastCSToOnlineMembers`).
+fn chat_clan(world: &mut World, client_id: u32, oid: i32, text: &str, share: bool) {
+    let clan_id = clan_of_or_zero(world, oid);
+    if clan_id == 0 || !world.clans.contains_key(&clan_id) {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::YOU_ARE_NOT_IN_A_CLAN);
+        return;
+    }
+    if refuse_chat_banned(world, client_id, oid, ChatType::Clan)
+        || refuse_jailed(world, client_id, oid)
+    {
+        return;
+    }
+    if share && !charge_share_location(world, client_id, oid) {
+        return;
+    }
+    let say = say_packet(
+        world,
+        oid,
+        ChatType::Clan,
+        &name_of(world, oid),
+        text,
+        share,
+    );
+    let listeners: Vec<i32> = clan_member_ids(world, &[clan_id])
+        .into_iter()
+        .filter(|&m| !block_list::is_blocked(world, m, oid))
+        .collect();
+    send_line(world, oid, &say, share, &listeners);
+}
+
+/// Port of `handlers/chat/channels/ChatPartyMatchRoom`: every member of the
+/// speaker's matching room, no block list. The location rides along without
+/// the fee or the place check, as in Java.
+fn chat_party_match_room(world: &mut World, client_id: u32, oid: i32, text: &str, share: bool) {
+    let Some(room_id) = world.matching_rooms.room_id_of(oid) else {
+        return;
+    };
+    if refuse_chat_banned(world, client_id, oid, ChatType::PartyMatchRoom)
+        || refuse_jailed(world, client_id, oid)
+    {
+        return;
+    }
+    let say = say_packet(
+        world,
+        oid,
+        ChatType::PartyMatchRoom,
+        &name_of(world, oid),
+        text,
+        share,
+    );
+    let mut members = world
+        .matching_rooms
+        .get(room_id)
+        .map(|r| r.all_members())
+        .unwrap_or_default();
+    if faction_chat(world) {
+        members.retain(|&m| faction::same_side(world, oid, m));
+    }
+    send_line(world, oid, &say, share, &members);
+}
+
+/// Ports of `ChatPartyRoomCommander` (only the command channel's leader) and
+/// `ChatPartyRoomAll` (any party leader in the channel). Anyone else is
+/// ignored in silence. Every channel member who does not block the speaker
+/// hears it; the location rides along free.
+fn chat_command_channel(
+    world: &mut World,
+    client_id: u32,
+    oid: i32,
+    chat_type: ChatType,
+    text: &str,
+    share: bool,
+) {
+    use super::super::party::command_channel;
+    let Some(party_id) = command_channel::party_id_of(world, oid) else {
+        return;
+    };
+    let Some(cc_id) = command_channel::cc_id_of_party(world, party_id) else {
+        return;
+    };
+    let may_speak = if chat_type == ChatType::PartyroomCommander {
+        world
+            .command_channels
+            .get(&cc_id)
+            .is_some_and(|cc| cc.is_leader(oid))
+    } else {
+        world
+            .parties
+            .get(&party_id)
+            .is_some_and(|p| p.is_leader(oid))
+    };
+    if !may_speak {
+        return;
+    }
+    if refuse_chat_banned(world, client_id, oid, chat_type) || refuse_jailed(world, client_id, oid)
+    {
+        return;
+    }
+    let say = say_packet(world, oid, chat_type, &name_of(world, oid), text, share);
+    let members: Vec<i32> = command_channel::cc_members(world, cc_id)
+        .into_iter()
+        .filter(|&m| !block_list::is_blocked(world, m, oid))
+        .collect();
+    send_line(world, oid, &say, share, &members);
+}
+
+/// Port of `handlers/chat/channels/ChatPetition`: a consultation line to both
+/// sides of the speaker's petition.
+fn chat_petition(world: &mut World, client_id: u32, oid: i32, chat_type: ChatType, text: &str) {
+    if refuse_chat_banned(world, client_id, oid, chat_type) || refuse_jailed(world, client_id, oid)
+    {
+        return;
+    }
+    if !world.petitions.is_player_in_consultation(oid) {
+        helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_ARE_NOT_IN_THE_GLOBAL_SUPPORT_CHAT,
+        );
+        return;
+    }
+    super::super::moderation::petition::send_active_petition_message(world, oid, text);
+}
+
+/// Port of `handlers/chat/channels/ChatUniversal`: premium accounts only,
+/// server-wide, behind the world chat's interval in a map of its own. No
+/// quota and no chat-ban check. Two quirks kept: a speaker without premium is
+/// told they lack L-Coins, and the reuse window exempts a GM where world
+/// chat's does not.
+fn chat_universal(world: &mut World, client_id: u32, oid: i32, text: &str, share: bool) {
+    if !super::super::admin::premium::has_premium_status(world, oid) {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::THERE_ARE_NOT_ENOUGH_L_COINS);
+        return;
+    }
+    let now = commons::util::now_millis();
+    world.universal_chat_reuse.retain(|_, until| *until >= now);
+    if refuse_jailed(world, client_id, oid) {
+        return;
+    }
+    if share && !share_location_allowed(world, client_id, oid) {
+        return;
+    }
+    let interval_secs = world.cfg.general.world_chat_interval_secs;
+    if interval_secs > 0
+        && !helpers::is_gm(world, oid)
+        && let Some(&until) = world.universal_chat_reuse.get(&oid)
+        && until > now
+    {
+        let remaining = ((until - now) / 1000) as i32;
+        helpers::send_sm_to_client(
+            world,
+            client_id,
+            sm_ids::YOU_HAVE_S1_SEC_UNTIL_YOU_ARE_ABLE_TO_USE_WORLD_CHAT,
+            &[server_packets::SmParam::Int(remaining)],
+        );
+        return;
+    }
+    if share {
+        pay_share_location(world, client_id, oid);
+    }
+    let say = say_packet(
+        world,
+        oid,
+        ChatType::Universal,
+        &name_of(world, oid),
+        text,
+        share,
+    );
+    // `activeChar.isNotBlocked(player)` reads the listener's list.
+    let listeners: Vec<i32> = online_players(world)
+        .into_iter()
+        .filter(|&p| block_list::is_not_blocked(world, p, oid))
+        .collect();
+    send_line(world, oid, &say, share, &listeners);
+    if interval_secs > 0 {
+        world
+            .universal_chat_reuse
+            .insert(oid, now + interval_secs * 1000);
     }
 }
 
@@ -717,24 +993,9 @@ pub(crate) fn world_chat_points(world: &World, player_oid: i32) -> i32 {
 /// the jail and quota checks, so an under-levelled character is told to level
 /// up rather than told their quota is spent.
 ///
-/// Two of Java's branches are deliberately absent:
-///
-/// * Its `isChatBanned() && BAN_CHAT_CHANNELS.contains(type)` branch is **dead
-///   code upstream** — `Say2` returns unconditionally for a chat-banned
-///   speaker long before dispatching to any handler, which is exactly what
-///   this port does above. Porting it would be unreachable code that reads
-///   like a live rule.
-///
 /// With `FACTION_SPECIFIC_CHAT`, the line goes to the speaker's side's player
 /// map only: nobody hears a speaker of no side.
-fn world_chat(
-    world: &mut World,
-    client_id: u32,
-    sender_oid: i32,
-    sender_name: &str,
-    text: &str,
-    share: bool,
-) {
+fn world_chat(world: &mut World, client_id: u32, sender_oid: i32, text: &str, share: bool) {
     // Java returns *silently* when the system is off — no notice to the
     // speaker, so the line simply vanishes.
     if !world.cfg.general.world_chat_enabled {
@@ -751,7 +1012,7 @@ fn world_chat(
     let Some(p) = world.objects.get_component::<Player>(&sender_oid) else {
         return;
     };
-    let (level, jailed, is_gm) = (p.level, p.jailed, p.is_gm(&world.data));
+    let level = p.level;
 
     let min_level = world.cfg.general.world_chat_min_level;
     if level < min_level {
@@ -766,11 +1027,9 @@ fn world_chat(
         return;
     }
 
-    // The second of Java's two `JailDisableChat` gates — `Say2`'s is up in
-    // `handle_say2`, over a different channel set and *without* the
-    // GM escape this one has. See the note there.
-    if world.cfg.general.jail_disable_chat && jailed && !is_gm {
-        helpers::send_sm_bare_to_client(world, client_id, sm_ids::CHATTING_IS_CURRENTLY_PROHIBITED);
+    if refuse_chat_banned(world, client_id, sender_oid, ChatType::World)
+        || refuse_jailed(world, client_id, sender_oid)
+    {
         return;
     }
 
@@ -818,13 +1077,13 @@ fn world_chat(
     // (`!player.getBlockList().isBlockAll() &&
     // !player.getBlockList().isInBlockList(this)`), so it is the listener's
     // list here exactly as on every other channel. The method name is the trap.
-    let say = server_packets::creature_say(
+    let say = say_packet(
+        world,
         sender_oid,
         ChatType::World,
-        sender_name,
+        &name_of(world, sender_oid),
         text,
-        None,
-        say_tail(world, sender_oid, ChatType::World, share),
+        share,
     );
     let audience: Vec<i32> = if faction_chat(world) {
         let mut side = Vec::new();
@@ -836,14 +1095,7 @@ fn world_chat(
         }
         side
     } else {
-        world
-            .clients
-            .values()
-            .filter_map(|cs| match cs {
-                ClientSession::InGame(s) => Some(s.player_object_id()),
-                _ => None,
-            })
-            .collect()
+        online_players(world)
     };
     let listeners: Vec<i32> = audience
         .into_iter()
@@ -869,23 +1121,10 @@ fn world_chat(
     }
 }
 
-/// Port of `handlers/chathandlers/ChatHeroVoice` — the hero channel (`%`):
-/// server-wide, heroes only, one line per ten seconds.
-///
-/// Java's chat-ban and jail branches are deliberately absent for the same
-/// reason as `world_chat`'s chat-ban branch: both are dead code upstream.
-/// `Say2` returns for a chat-banned speaker before dispatching to any handler,
-/// and its `JailDisableChat` gate already covers `HeroVoice` (see the note in
-/// `handle_say2`). With `FACTION_SPECIFIC_CHAT` only the speaker's own side
-/// hears it.
-fn hero_voice(
-    world: &mut World,
-    client_id: u32,
-    sender_oid: i32,
-    sender_name: &str,
-    text: &str,
-    share: bool,
-) {
+/// Port of `handlers/chat/channels/ChatHeroVoice` — the hero channel (`%`):
+/// server-wide, heroes only, one line per ten seconds. With
+/// `FACTION_SPECIFIC_CHAT` only the speaker's own side hears it.
+fn hero_voice(world: &mut World, client_id: u32, sender_oid: i32, text: &str, share: bool) {
     // `!activeChar.isHero() && !activeChar.isGM()`.
     let may_speak = world
         .objects
@@ -897,6 +1136,11 @@ fn hero_voice(
             client_id,
             sm_ids::ONLY_HEROES_CAN_ENTER_THE_HERO_CHANNEL,
         );
+        return;
+    }
+    if refuse_chat_banned(world, client_id, sender_oid, ChatType::HeroVoice)
+        || refuse_jailed(world, client_id, sender_oid)
+    {
         return;
     }
     // `canUseHeroVoice()` — the one chat channel this dist rate-limits
@@ -918,21 +1162,16 @@ fn hero_voice(
     // `!BlockList.isBlocked(player, activeChar)` — the *listener's* list, one
     // way only, speaker included (`World.getPlayers` is everyone). The
     // location is shared for free, as in Java.
-    let say = server_packets::creature_say(
+    let say = say_packet(
+        world,
         sender_oid,
         ChatType::HeroVoice,
-        sender_name,
+        &name_of(world, sender_oid),
         text,
-        None,
-        say_tail(world, sender_oid, ChatType::HeroVoice, share),
+        share,
     );
-    let listeners: Vec<i32> = world
-        .clients
-        .values()
-        .filter_map(|cs| match cs {
-            ClientSession::InGame(s) => Some(s.player_object_id()),
-            _ => None,
-        })
+    let listeners: Vec<i32> = online_players(world)
+        .into_iter()
         .filter(|&oid| !block_list::is_blocked(world, oid, sender_oid))
         .filter(|&oid| !faction_chat(world) || faction::same_side(world, sender_oid, oid))
         .collect();
@@ -963,40 +1202,29 @@ fn randomize(world: &mut World, text: &str) -> String {
 }
 
 /// Port of `handlers/chat/channels/ChatAlliance` — every online member of
-/// every clan in the speaker's alliance. The chat-ban branch is `Say2`'s,
-/// above; the jail one is the handler's own, with a GM escape.
-fn alliance_chat(
-    world: &mut World,
-    client_id: u32,
-    sender_oid: i32,
-    sender_name: &str,
-    text: &str,
-    share: bool,
-) {
+/// every clan in the speaker's alliance, with no block list.
+fn alliance_chat(world: &mut World, client_id: u32, sender_oid: i32, text: &str, share: bool) {
     let clan_id = clan_of_or_zero(world, sender_oid);
     let ally_id = world.clans.get(&clan_id).map_or(0, |c| c.ally_id);
     if ally_id == 0 {
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::YOU_ARE_NOT_IN_AN_ALLIANCE);
         return;
     }
-    let (jailed, is_gm) = world
-        .objects
-        .get_component::<Player>(&sender_oid)
-        .map_or((false, false), |p| (p.jailed, p.is_gm(&world.data)));
-    if world.cfg.general.jail_disable_chat && jailed && !is_gm {
-        helpers::send_sm_bare_to_client(world, client_id, sm_ids::CHATTING_IS_CURRENTLY_PROHIBITED);
+    if refuse_chat_banned(world, client_id, sender_oid, ChatType::Alliance)
+        || refuse_jailed(world, client_id, sender_oid)
+    {
         return;
     }
     if share && !charge_share_location(world, client_id, sender_oid) {
         return;
     }
-    let say = server_packets::creature_say(
+    let say = say_packet(
+        world,
         sender_oid,
         ChatType::Alliance,
-        sender_name,
+        &name_of(world, sender_oid),
         text,
-        None,
-        say_tail(world, sender_oid, ChatType::Alliance, share),
+        share,
     );
     let clans = super::super::clans::alliance::ally_clan_ids(world, ally_id);
     let members = clan_member_ids(world, &clans);
@@ -1101,9 +1329,6 @@ fn charge_share_location(world: &mut World, client_id: u32, sender_oid: i32) -> 
     true
 }
 
-/// The `CreatureSay` whisper-tail relation mask (receiver's view of the
-/// sender). Only the friend bit (0x01) is representable so far — the
-/// clan/mentor/ally bits need their systems.
 /// The `CreatureSay` tail for `sender` speaking on `chat_type`, `None` when the
 /// sender is not a player. Mentoring and character styles are not ported, so
 /// the mentee flag and the background are those of a player with none.
@@ -1174,12 +1399,33 @@ fn whisper_fake_player(
     true
 }
 
+/// `CreatureSay(sender, receiver, …)`'s relation mask, as the receiver sees
+/// the sender: 0x01 a friend on the receiver's list, 0x02 the same clan, 0x04
+/// mentor and mentee (mentoring is PLAN E13 batch 6, so never set yet), 0x08
+/// the same alliance, 0x10 a GM sender (the client then hides the level).
 fn whisper_relation_mask(world: &World, sender_oid: i32, receiver_oid: i32) -> u8 {
-    if helpers::is_friend(world, sender_oid, receiver_oid) {
-        0x01
-    } else {
-        0
+    let mut mask = 0;
+    if helpers::is_friend(world, receiver_oid, sender_oid) {
+        mask |= 0x01;
     }
+    let receiver_clan = clan_of_or_zero(world, receiver_oid);
+    if receiver_clan > 0 && receiver_clan == clan_of_or_zero(world, sender_oid) {
+        mask |= 0x02;
+    }
+    let ally = |oid| {
+        world
+            .clans
+            .get(&clan_of_or_zero(world, oid))
+            .map_or(0, |c| c.ally_id)
+    };
+    let receiver_ally = ally(receiver_oid);
+    if receiver_ally > 0 && receiver_ally == ally(sender_oid) {
+        mask |= 0x08;
+    }
+    if helpers::is_gm(world, sender_oid) {
+        mask |= 0x10;
+    }
+    mask
 }
 
 /// `SnoopQuit` (0xB4) — the GM closed a snoop window, so both halves of the
@@ -1211,23 +1457,63 @@ pub(crate) fn handle_snoop_quit(world: &mut World, client_id: u32, body: &[u8]) 
     }
 }
 
-/// Java `Player.broadcastSnoop`: send a `Snoop` line to every GM currently
-/// eavesdropping on `speaker` (`//snoop`). Offline listeners are skipped.
-fn broadcast_snoop(
-    world: &World,
-    speaker: i32,
-    chat_type: ChatType,
-    speaker_name: &str,
-    text: &str,
-) {
-    let listeners = match world.objects.get_component::<Player>(&speaker) {
-        Some(p) if !p.snoop_listeners.is_empty() => p.snoop_listeners.clone(),
+/// Java `CreatureSay.runImpl` → `Player.broadcastSnoop`: every `CreatureSay`
+/// a player **receives** (their own lines, other players', announcements) is
+/// passed to each GM snooping them, followed by a `Snoop` naming the snooped
+/// player. Called as the packet goes out (`helpers::send_to_client` and the
+/// world broadcast).
+///
+/// The forwarded line goes through the same step for the GM, so a GM who is
+/// snooped in turn passes it on. Java recurses forever on a cycle (two GMs
+/// snooping each other); the port stops at a GM already in the chain.
+pub(crate) fn relay_to_snoopers(world: &World, client_id: u32, packet: &[u8]) {
+    if packet.first() != Some(&server_packets::opcodes::SAY2) {
+        return;
+    }
+    let Some(receiver) = world.player_oid(client_id) else {
+        return;
+    };
+    relay_chain(world, receiver, packet, &mut vec![receiver]);
+}
+
+fn relay_chain(world: &World, receiver: i32, packet: &[u8], chain: &mut Vec<i32>) {
+    let (listeners, receiver_name) = match world.objects.get_component::<Player>(&receiver) {
+        Some(p) if !p.snoop_listeners.is_empty() => (p.snoop_listeners.clone(), p.name.clone()),
         _ => return,
     };
-    let snoop = server_packets::snoop(speaker, speaker_name, chat_type, speaker_name, text);
+    let Some((chat_type, speaker, text)) = decode_creature_say(packet) else {
+        return;
+    };
+    let snoop = server_packets::snoop(receiver, &receiver_name, chat_type, &speaker, &text);
     for gm in listeners {
-        helpers::send_to_player(world, gm, snoop.clone());
+        if chain.contains(&gm) {
+            continue;
+        }
+        let Some(cid) = helpers::client_for_player(world, gm) else {
+            continue;
+        };
+        if let Some(cs) = world.clients.get(&cid) {
+            cs.send(packet.to_vec());
+        }
+        chain.push(gm);
+        relay_chain(world, gm, packet, chain);
+        helpers::send_to_client(world, cid, snoop.clone());
     }
+}
+
+/// The channel, sender name and text of an outgoing `CreatureSay`. The
+/// system-message and `NpcString` forms carry no name or text (Java's null
+/// fields), so both come back empty for them.
+fn decode_creature_say(packet: &[u8]) -> Option<(ChatType, String, String)> {
+    let mut r = commons::network::PacketReader::new(packet.get(1..)?);
+    let _sender = r.read_i32()?;
+    let chat_type = ChatType::from_client_id(r.read_i32()?)?;
+    let name = r.read_string().unwrap_or_default();
+    if r.read_i32() == Some(-1) {
+        let text = r.read_string().unwrap_or_default();
+        return Some((chat_type, name, text));
+    }
+    Some((chat_type, String::new(), String::new()))
 }
 
 // ---------------------------------------------------------------------------

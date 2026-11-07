@@ -1045,6 +1045,12 @@ pub mod sm_ids {
     // Chat (G10)
     pub const THAT_PLAYER_IS_NOT_ONLINE: i16 = 145;
     pub const KEYBOARD_INPUT_SPAM_WARNING: i16 = 1078;
+    /// "If you try to chat before the prohibition is removed, the prohibition
+    /// time will increase even further. $s1 sec. of prohibition is left." Java
+    /// sends it bare, so the seconds are blank.
+    pub const CHAT_BAN_TIME_WILL_INCREASE: i16 = 966;
+    /// `ChatPetition`: the speaker has no consultation open.
+    pub const YOU_ARE_NOT_IN_THE_GLOBAL_SUPPORT_CHAT: i16 = 745;
     /// `Say2`'s olympiad gate — every channel, no GM exemption.
     pub const YOU_CANNOT_CHAT_WHILE_PARTICIPATING_IN_THE_OLYMPIAD: i16 = 4172;
     // World chat (`handlers/chathandlers/ChatWorld`). The quota line's text

@@ -126,18 +126,31 @@ pub(super) fn set_hidden(world: &mut World, client_id: u32, object_id: i32, hidd
     send_invisible_visual(world, client_id, object_id, hidden);
 }
 
-/// `AdminAdmin`'s `//silence` — toggle message-refusal (chat block) mode on the
-/// GM. Java `setSilenceMode` + the MESSAGE_REFUSAL/ACCEPTANCE_MODE system
-/// message; the whisper handler refuses PMs to a silenced player.
-pub(super) fn admin_silence(world: &mut World, client_id: u32, object_id: i32) {
+/// Java `Player.setSilenceMode`: the GM refuses whispers (`ChatWhisper`'s
+/// `isSilenceMode(id)`). Clears the whisper-back exclusions and redraws the
+/// chat-block icon.
+pub(crate) fn set_silence_mode(world: &mut World, client_id: u32, object_id: i32, on: bool) {
     let mut flags = world
         .objects
         .get_component::<AdminFlags>(&object_id)
         .copied()
         .unwrap_or_default();
-    flags.silence = !flags.silence;
-    let on = flags.silence;
+    flags.silence = on;
     world.objects.add_components(&object_id, flags);
+    if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
+        p.silence_mode_excluded.clear();
+    }
+    helpers::send_etc_status_update(world, client_id, object_id);
+}
+
+/// `AdminAdmin`'s `//silence` — toggle the GM's silence mode, then the
+/// MESSAGE_REFUSAL/ACCEPTANCE_MODE notice and the GM menu.
+pub(super) fn admin_silence(world: &mut World, client_id: u32, object_id: i32) {
+    let on = !world
+        .objects
+        .get_component::<AdminFlags>(&object_id)
+        .is_some_and(|f| f.silence);
+    set_silence_mode(world, client_id, object_id, on);
     send_sm_bare_to_client(
         world,
         client_id,
@@ -147,8 +160,6 @@ pub(super) fn admin_silence(world: &mut World, client_id: u32, object_id: i32) {
             server_packets::sm_ids::MESSAGE_ACCEPTANCE_MODE
         },
     );
-    // Java `setSilenceMode` → `EtcStatusUpdate`: redraw the chat-block icon.
-    helpers::send_etc_status_update(world, client_id, object_id);
     // Java re-shows the GM menu after toggling.
     super::menu::show_admin_html(world, client_id, "gm_menu.htm");
 }

@@ -81,6 +81,7 @@ mod champion_tests;
 mod character_config_tests;
 mod chase_parity_tests;
 mod chat_guard_tests;
+mod chat_parity_tests;
 mod clan_hall_tests;
 mod clans_tests;
 mod class_change_tests;

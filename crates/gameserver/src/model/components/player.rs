@@ -707,10 +707,10 @@ pub struct AdminFlags {
     pub undying: bool,
     /// `isInvisible` — hidden from other players (`//hide`).
     pub hidden: bool,
-    /// `isSilenceMode` — GM refuses incoming whispers/PMs. Set by
-    /// `GMStartupSilence` and `//silence`; honored in `chat.rs`'s `Whisper` arm,
-    /// which answers the sender `THAT_PERSON_IS_IN_MESSAGE_REFUSAL_MODE` and
-    /// delivers nothing.
+    /// `isSilenceMode` — the GM refuses whispers. Set by `GMStartupSilence`
+    /// and `//silence`; `ChatWhisper` answers the sender
+    /// `THAT_PLAYER_IS_NOT_ONLINE` and delivers nothing. Not message refusal
+    /// (`Player::message_refusal`), which blocks every channel.
     pub silence: bool,
     /// `isInDietMode` — weight overload is ignored. Set by `GMStartupDietMode`
     /// and `//diet`; read by [`crate::game_loop::stats::weight`], which reports penalty

@@ -8,12 +8,13 @@
 //! isBlocked(owner, target) = owner.isBlockAll() || owner.isInBlockList(target)
 //! ```
 //!
-//! `isBlockAll()` is `Player.getMessageRefusal()` — message-refusal / silence
-//! mode, which this port already had as [`AdminFlags::silence`] and which the
-//! whisper handler was already honouring. `isInBlockList` is the persisted list
-//! this module adds ([`World::block_lists`]). A player in refusal mode has an
-//! *empty* block list and still blocks everyone, which is exactly why
-//! [`is_blocked`] exists rather than callers reading either source directly.
+//! `isBlockAll()` is `Player.getMessageRefusal()` (`Player::message_refusal`),
+//! set by `RequestBlock`'s all-block commands. It is **not** the GM silence
+//! mode (`AdminFlags::silence`): that one only refuses whispers, through
+//! `isSilenceMode(id)` in `ChatWhisper`. `isInBlockList` is the persisted list
+//! ([`World::block_lists`]). A player in refusal mode has an *empty* block
+//! list and still blocks everyone, which is exactly why [`is_blocked`] exists
+//! rather than callers reading either source directly.
 //!
 //! **The list is the receiver's, never the speaker's.** Every call site passes
 //! the person who would *hear* the line as `owner`. The single exception is
@@ -28,7 +29,7 @@ use crate::game_loop::helpers::{
     is_friend, is_gm, send_message, send_sm_bare_to_client as send_sm, send_to_client,
 };
 use crate::game_loop::mail;
-use crate::model::components::player::AdminFlags;
+use crate::model::Player;
 use crate::network::server_packets::{self, sm_ids};
 use crate::world::World;
 
@@ -47,8 +48,8 @@ const ALLUNBLOCK: i32 = 4;
 pub(crate) fn is_blocked(world: &World, owner_oid: i32, target_oid: i32) -> bool {
     let block_all = world
         .objects
-        .get_component::<AdminFlags>(&owner_oid)
-        .is_some_and(|f| f.silence);
+        .get_component::<Player>(&owner_oid)
+        .is_some_and(|p| p.message_refusal);
     block_all || is_in_block_list(world, owner_oid, target_oid)
 }
 
@@ -230,9 +231,8 @@ fn send_list_to_owner(world: &World, client_id: u32, owner_oid: i32) {
     send_to_client(world, client_id, server_packets::block_list(&names));
 }
 
-/// Java `BlockList.setBlockAll` — message-refusal mode, the `isBlockAll()`
-/// half of `isBlocked`. Shares its flag with the GM `//silence` toggle, as
-/// Java shares `getMessageRefusal()`.
+/// `RequestBlock`'s all-block pair: the notice, then `BlockList.setBlockAll`
+/// → `Player.setMessageRefusal`, which redraws the chat-block icon.
 fn set_block_all(world: &mut World, client_id: u32, owner_oid: i32, on: bool) {
     send_sm(
         world,
@@ -243,13 +243,10 @@ fn set_block_all(world: &mut World, client_id: u32, owner_oid: i32, on: bool) {
             sm_ids::MESSAGE_ACCEPTANCE_MODE
         },
     );
-    let mut flags = world
-        .objects
-        .get_component::<AdminFlags>(&owner_oid)
-        .copied()
-        .unwrap_or_default();
-    flags.silence = on;
-    world.objects.add_components(&owner_oid, flags);
+    if let Some(p) = world.objects.get_component_mut::<Player>(&owner_oid) {
+        p.message_refusal = on;
+    }
+    crate::game_loop::helpers::send_etc_status_update(world, client_id, owner_oid);
 }
 
 // ---------------------------------------------------------------------------
