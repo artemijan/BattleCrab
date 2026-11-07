@@ -144,7 +144,13 @@ fn set_tele_mode(world: &mut World, object_id: i32, mode: AdminTeleportType) {
 /// change instance worlds when `instance` is not the one they stand in (0 is
 /// the open world, Java's `null`), then land, scattered when Java asks for the
 /// random offset.
-fn tele_to(world: &mut World, subject: i32, loc: (i32, i32, i32), scattered: bool, instance: i32) {
+pub(super) fn tele_to(
+    world: &mut World,
+    subject: i32,
+    loc: (i32, i32, i32),
+    scattered: bool,
+    instance: i32,
+) {
     if instance_of(world, subject) != instance {
         instances::leave(world, subject);
         if instance != 0 {
@@ -529,67 +535,6 @@ fn recall_npc_inner(world: &mut World, client_id: u32, gm: i32) -> Guard<()> {
     }
     let name = npc::npc_template_name(world, npc_id);
     send_sys_message(world, client_id, &format!("Created {name} on {target}."));
-    Ok(())
-}
-
-/// `AdminMenu`'s `admin_recall_char_menu <name>` — still the pre-audit
-/// shape (name or target, straight to the GM) until the AdminMenu batch.
-pub(super) fn admin_recall_char_menu(
-    world: &mut World,
-    client_id: u32,
-    object_id: i32,
-    args: &[&str],
-) {
-    let result = recall_char_menu(world, object_id, args);
-    guard::finish(world, client_id, result);
-}
-
-fn recall_char_menu(world: &mut World, object_id: i32, args: &[&str]) -> Guard<()> {
-    let target = match args.first() {
-        Some(name) => super::find_online_player(world, name),
-        None => target::current_player(world, object_id),
-    }
-    .or_msg("Usage: //recall <player name>")?;
-    crate::game_loop::combat::death::teleport_to_object(world, target, object_id);
-    Ok(())
-}
-
-/// `AdminMenu`'s `admin_goto_char_menu <name>` — the "Go To" button on
-/// `charinfo.htm` / `char_menu.htm` / `charmanage.htm`, which passes the already
-/// chosen character's name (`%name%` / `$qbox`). Java resolves that name via
-/// `World.getPlayer(name)` and never consults the GM's target; only the
-/// empty-name case (blank QuickBox) falls back to the current target. Mirrors
-/// Java `AdminMenu.teleportToCharacter`: a non-player resolves to
-/// `INVALID_TARGET`, self to `YOU_CANNOT_USE_THIS_ON_YOURSELF`, otherwise
-/// teleport + confirmation, and in the latter two cases the char-manage page is
-/// reopened (`showMainPage`).
-pub(super) fn admin_goto_char(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let result = goto_char(world, client_id, object_id, args);
-    // Java `showMainPage` runs on every path *except* the unresolved-target
-    // one, which returns straight out.
-    let reached_tail = result.is_ok();
-    guard::finish(world, client_id, result);
-    if reached_tail {
-        super::menu::show_admin_html(world, client_id, "charmanage.htm");
-    }
-}
-
-fn goto_char(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) -> Guard<()> {
-    let target = match args.first() {
-        Some(name) => super::find_online_player(world, name),
-        None => target::current_player(world, object_id),
-    }
-    .or_sm(sm_ids::INVALID_TARGET)?;
-    if target == object_id {
-        send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_USE_THIS_ON_YOURSELF);
-    } else if crate::game_loop::combat::death::teleport_to_object(world, object_id, target) {
-        let name = player_name_or_empty(world, target);
-        send_sys_message(
-            world,
-            client_id,
-            &format!("You're teleporting yourself to character {name}"),
-        );
-    }
     Ok(())
 }
 

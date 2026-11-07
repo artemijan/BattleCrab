@@ -50,7 +50,7 @@ use crate::model::skill::target::OperateType;
 use crate::network::server_packets::{self, sm_ids};
 use crate::world::World;
 
-use super::{send_message, send_sys_message};
+use super::send_sys_message;
 
 /// Java `Integer.parseInt`'s `NumberFormatException` message.
 fn nfe(token: &str) -> String {
@@ -115,13 +115,11 @@ pub(super) fn admin_buffs(world: &mut World, client_id: u32, gm: i32, full: &str
                 Some(p) => match p.parse() {
                     Ok(page) => page,
                     Err(_) => {
-                        send_message(
+                        super::handler_exception(
                             world,
                             client_id,
-                            &format!(
-                                "Exception during execution of  '{full}': java.lang.NumberFormatException: {}",
-                                nfe(p)
-                            ),
+                            full,
+                            &format!("java.lang.NumberFormatException: {}", nfe(p)),
                         );
                         return;
                     }

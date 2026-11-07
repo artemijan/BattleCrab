@@ -72,20 +72,6 @@ use crate::model::spawn_table::RuntimeSpawn;
 use crate::network::server_packets::sm_ids;
 use crate::world::World;
 
-/// `StringUtil.isNumeric`: non-empty and all digits.
-fn is_numeric(text: &str) -> bool {
-    !text.is_empty() && text.chars().all(|c| c.is_ascii_digit())
-}
-
-/// Java `String.split(" ")`: inner empty strings stay, trailing ones go.
-fn java_split(full: &str) -> Vec<&str> {
-    let mut parts: Vec<&str> = full.split(' ').collect();
-    while parts.last().is_some_and(|p| p.is_empty()) {
-        parts.pop();
-    }
-    parts
-}
-
 /// `AdminSpawn.onCommand`: the whole if-chain, in Java's order.
 pub(super) fn admin_spawn(world: &mut World, client_id: u32, object_id: i32, full: &str) {
     let show = |world: &World, page: &str| super::menu::show_admin_html(world, client_id, page);
@@ -569,8 +555,8 @@ fn spawn_command(world: &mut World, client_id: u32, object_id: i32, full: &str) 
     let Some(mut npc_id) = st.next().map(str::to_string) else {
         return false;
     };
-    if !is_numeric(&npc_id) {
-        let params = java_split(full);
+    if !commons::util::is_numeric(&npc_id) {
+        let params = commons::util::java_split(full, " ");
         let mut search = String::new();
         let mut found: Option<(i32, usize)> = None;
         for (i, param) in params.iter().enumerate().skip(1) {
@@ -624,7 +610,7 @@ fn spawn_monster(
     permanent: bool,
 ) -> bool {
     let (anchor, anchor_pos) = spawn_anchor(world, object_id);
-    let template = if is_numeric(monster_id) {
+    let template = if commons::util::is_numeric(monster_id) {
         monster_id
             .parse::<i32>()
             .ok()
@@ -695,7 +681,7 @@ fn circlespawn(world: &mut World, client_id: u32, object_id: i32, full: &str) ->
         None => 60,
     };
     let mut permanent = st.next().is_none_or(|t| t.eq_ignore_ascii_case("true"));
-    let template = if is_numeric(id_str) {
+    let template = if commons::util::is_numeric(id_str) {
         id_str
             .parse::<i32>()
             .ok()
@@ -746,8 +732,8 @@ fn circlespawn(world: &mut World, client_id: u32, object_id: i32, full: &str) ->
 /// else a template name. A failed lookup is npc 0 (the swallowed NPE).
 fn list_spawns(world: &mut World, client_id: u32, object_id: i32, full: &str) {
     let show_position = full.starts_with("admin_list_positions");
-    let params = java_split(full);
-    let has_index = params.len() > 2 && is_numeric(params[params.len() - 1]);
+    let params = commons::util::java_split(full, " ");
+    let has_index = params.len() > 2 && commons::util::is_numeric(params[params.len() - 1]);
     let search_end = if has_index {
         params.len() - 1
     } else {
@@ -759,14 +745,14 @@ fn list_spawns(world: &mut World, client_id: u32, object_id: i32, full: &str) {
         .join(" ")
         .trim()
         .to_string();
-    let npc_id = if is_numeric(&search) {
+    let npc_id = if commons::util::is_numeric(&search) {
         search.parse::<i32>().unwrap_or(0)
     } else {
         world.data.npc_data.get_by_name(&search).map_or(0, |t| t.id)
     };
     // The index is read after the lookup, so a name nothing matches (the NPE)
     // leaves it at -1.
-    let looked_up = is_numeric(&search) || npc_id != 0;
+    let looked_up = commons::util::is_numeric(&search) || npc_id != 0;
     let tele_index = if has_index && looked_up {
         params[params.len() - 1].parse::<i32>().unwrap_or(-1)
     } else {
@@ -895,7 +881,7 @@ fn find_npcs(
 fn top_spawn_count(world: &mut World, client_id: u32, full: &str) {
     let mut count = 5;
     if let Some(token) = full.split_whitespace().nth(1) {
-        if is_numeric(token) {
+        if commons::util::is_numeric(token) {
             count = token.parse::<i32>().unwrap_or(i32::MAX);
         }
         if count <= 0 {
@@ -1241,9 +1227,9 @@ pub(super) fn admin_delete(world: &mut World, client_id: u32, object_id: i32, fu
         }
         return;
     }
-    let split = java_split(full);
+    let split = commons::util::java_split(full, " ");
     let range = match split.get(1) {
-        Some(token) if is_numeric(token) => match token.parse::<i32>() {
+        Some(token) if commons::util::is_numeric(token) => match token.parse::<i32>() {
             Ok(range) => range,
             // `Integer.parseInt` throws past `i32`.
             Err(_) => return,
@@ -1318,7 +1304,7 @@ fn delete_group(world: &mut World, client_id: u32, target: i32) {
 /// `id - 1000000` (`//spawn_once`), announced before the id and count are
 /// checked.
 pub(super) fn admin_summon(world: &mut World, client_id: u32, full: &str) {
-    let data = java_split(full);
+    let data = commons::util::java_split(full, " ");
     let summon2 = data.first() == Some(&"admin_summon2");
     if data.len() < 2 {
         let usage = if summon2 {

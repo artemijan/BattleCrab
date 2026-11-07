@@ -38,7 +38,7 @@
 
 use regex::Regex;
 
-use super::moderation::{java_split, world_player, world_player_oids};
+use super::moderation::{world_player, world_player_oids};
 use crate::enums::Race;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::{
@@ -174,7 +174,7 @@ pub(super) fn admin_current_player(world: &mut World, client_id: u32, object_id:
 
 /// `//character_info [name]`.
 pub(super) fn admin_character_info(world: &mut World, client_id: u32, object_id: i32, full: &str) {
-    let data = java_split(full);
+    let data = commons::util::java_split(full, " ");
     if data.len() > 1 {
         let player = world_player(world, data[1]);
         show_character_info(world, client_id, object_id, player);
@@ -629,7 +629,7 @@ pub(super) fn admin_find_account(world: &mut World, client_id: u32, full: &str) 
 /// `//edit_character [name]` — `charedit.htm`. A named player is not made
 /// the target, and an unknown name shows nothing.
 pub(super) fn admin_edit_character(world: &mut World, client_id: u32, object_id: i32, full: &str) {
-    let data = java_split(full);
+    let data = commons::util::java_split(full, " ");
     let player = if data.len() > 1 {
         world_player(world, data[1])
     } else if let Some(t) = target_player(world, object_id) {
@@ -1269,7 +1269,7 @@ pub(super) fn admin_find_dualbox(world: &mut World, client_id: u32, full: &str, 
 
 /// `//tracert [name]` — the five hops the client reported with `EnterWorld`.
 pub(super) fn admin_tracert(world: &mut World, client_id: u32, object_id: i32, full: &str) {
-    let data = java_split(full);
+    let data = commons::util::java_split(full, " ");
     let player = if data.len() > 1 {
         world_player(world, data[1])
     } else {
@@ -1617,7 +1617,10 @@ pub(super) fn admin_set_vital(
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
     };
-    let Some(value) = java_split(full).get(1).and_then(|v| java_parse_double(v)) else {
+    let Some(value) = commons::util::java_split(full, " ")
+        .get(1)
+        .and_then(|v| java_parse_double(v))
+    else {
         send_sys_message(
             world,
             client_id,

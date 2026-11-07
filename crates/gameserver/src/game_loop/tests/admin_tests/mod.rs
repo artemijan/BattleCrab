@@ -3,6 +3,7 @@
 
 mod buffs;
 mod castle;
+mod char_menu;
 mod character;
 mod cursed_weapons;
 mod editchar;
@@ -10,6 +11,7 @@ mod effects;
 mod gm_util;
 mod guard;
 mod items;
+mod life;
 mod moderation;
 mod shutdown;
 mod skills;

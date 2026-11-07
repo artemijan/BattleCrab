@@ -24,6 +24,7 @@ use crate::world::World;
 
 mod buffs;
 mod castle;
+mod char_menu;
 mod character;
 pub(crate) mod cursed_weapons;
 pub(crate) mod debug_draw;
@@ -85,7 +86,6 @@ use premium::*;
 use quests::*;
 use skills::*;
 use spawn::*;
-use teleport::*;
 use transforms::*;
 use vitals::*;
 use world_cmds::*;
@@ -313,11 +313,9 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_event_stop"
         | "admin_event_stop_menu"
         | "admin_event_bypass" => events::admin_event(world, client_id, object_id, command, &args),
-        "admin_heal" => admin_heal(world, client_id, object_id, &args),
-        "admin_kill" => admin_kill(world, client_id, object_id, &args, false),
-        "admin_kill_monster" => admin_kill(world, client_id, object_id, &args, true),
-        "admin_res" => admin_res(world, client_id, object_id, &args),
-        "admin_res_monster" => admin_res_monster(world, client_id, object_id, &args),
+        "admin_heal" => admin_heal(world, client_id, object_id, full),
+        "admin_kill" | "admin_kill_monster" => admin_kill(world, client_id, object_id, full),
+        "admin_res" | "admin_res_monster" => admin_res(world, client_id, object_id, full),
         "admin_gmspeed" => teleport::admin_gmspeed(world, client_id, object_id, full),
         "admin_superhaste" | "admin_speed" | "admin_superhaste_menu" | "admin_speed_menu" => {
             teleport::admin_superhaste(world, client_id, object_id, full)
@@ -598,20 +596,18 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // `AdminInstanceZone` — the per-character reuse view and its clear.
         "admin_instancezone" => admin_instancezone(world, client_id, object_id, &args),
         "admin_instancezone_clear" => admin_instancezone_clear(world, client_id, object_id, &args),
-        // --- AdminMenu action buttons — delegate to the underlying handlers ---
+        // `AdminMenu`, one chain over the raw command.
         // `AdminMenu.showMainPage`, on an exact `equals`.
-        "admin_char_manage" => {
-            if full == "admin_char_manage" {
-                show_admin_html(world, client_id, "charmanage.htm");
-            }
-        }
-        "admin_goto_char_menu" => admin_goto_char(world, client_id, object_id, &args),
-        "admin_recall_char_menu" => admin_recall_char_menu(world, client_id, object_id, &args),
-        "admin_recall_party_menu" => admin_recall_party(world, client_id, object_id, &args),
-        "admin_recall_clan_menu" => admin_recall_clan(world, client_id, object_id, &args),
-        "admin_kick_menu" => admin_kick_menu(world, client_id, full),
-        "admin_kill_menu" => admin_kill(world, client_id, object_id, &args, false),
-        "admin_teleport_character_to_menu" => show_admin_html(world, client_id, "teleports.htm"),
+        "admin_char_manage"
+        | "admin_teleport_character_to_menu"
+        | "admin_recall_char_menu"
+        | "admin_recall_party_menu"
+        | "admin_recall_clan_menu"
+        | "admin_goto_char_menu"
+        | "admin_kick_menu"
+        | "admin_kill_menu"
+        | "admin_ban_menu"
+        | "admin_unban_menu" => char_menu::admin_menu(world, client_id, object_id, full),
 
         // --- AdminDoorControl / AdminZone / AdminShop / AdminClan (B6) ---
         "admin_open" => admin_door(world, client_id, object_id, true, false, &args),
@@ -795,7 +791,6 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_settargetable"
         | "admin_playmovie" => effects::admin_effects(world, client_id, object_id, full),
         // `AdminPunishment` console + `AdminMenu` ban wrappers + `//force_peti`.
-        "admin_ban_menu" => admin_ban_menu(world, client_id, full, false),
         // Category-4 sweep: spawns / clans / panels.
         // Server control (`AdminShutdown` / `AdminLogin`).
         "admin_server_shutdown" => admin_server_shutdown(world, client_id, object_id, full, false),
@@ -847,7 +842,6 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_clan_changeleader" => admin_clan_changeleader(world, client_id, object_id, &args),
         "admin_bbs" => admin_bbs(world, client_id, object_id),
 
-        "admin_unban_menu" => admin_ban_menu(world, client_id, full, true),
         "admin_force_peti" => {
             let text = args.join(" ");
             match target::current_player(world, object_id) {
@@ -899,6 +893,16 @@ fn target_display_name(world: &World, gm_object_id: i32) -> String {
         return "no-target".to_string();
     };
     maybe_object_name(world, target_id).unwrap_or(format!("object:{target_id}"))
+}
+
+/// `AdminCommandHandler`'s `catch (RuntimeException e)`: the command and the
+/// exception's `toString()`, as a plain message.
+pub(super) fn handler_exception(world: &World, client_id: u32, full: &str, exception: &str) {
+    send_message(
+        world,
+        client_id,
+        &format!("Exception during execution of  '{full}': {exception}"),
+    );
 }
 
 /// `World.getPlayer(name)` — case-insensitive scan over in-game players.

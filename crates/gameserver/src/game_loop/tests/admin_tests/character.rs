@@ -124,7 +124,8 @@ fn admin_heal_restores_targeted_player() {
     );
 }
 
-/// `//res` revives a dead targeted player and fully restores them.
+/// `//res` revives a dead targeted player with `doRevive`'s configured
+/// share (`RespawnRestoreHP`, 65% here).
 #[test]
 fn admin_res_revives_and_restores_target() {
     let (mut world, ..) = admin_world();
@@ -142,7 +143,11 @@ fn admin_res_revives_and_restores_target() {
 
     let v = pvit(&world, 7102);
     assert!(!v.dead, "victim revived");
-    assert_eq!(v.cur_hp, v.max_hp as f64, "victim fully restored");
+    assert_eq!(
+        v.cur_hp,
+        v.max_hp as f64 * world.cfg.character.respawn_restore_hp / 100.0,
+        "victim restored to the respawn share"
+    );
 }
 
 /// `//kick <name>` persists + despawns the target and drops their session.

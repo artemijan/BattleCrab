@@ -46,9 +46,8 @@ fn admin_recall_brings_player_to_gm() {
 }
 
 /// The Character panel's "Go To" button (`admin_goto_char_menu <name>`) sends
-/// the GM to the character already picked on the previous page — it must resolve
-/// the name argument (Java `World.getPlayer(command.substring(21))`) and never
-/// demand a live target, which is what the `//teleto` alias used to do.
+/// the GM to the character already picked on the previous page: Java
+/// `World.getPlayer(command.substring(21))`, never the GM's target.
 #[test]
 fn admin_goto_char_menu_uses_the_named_character_not_the_target() {
     use model::components::space::Position;
@@ -69,10 +68,10 @@ fn admin_goto_char_menu_uses_the_named_character_not_the_target() {
     );
     on_packet(&mut world, 1, build_admin("goto_char_menu P7306"));
     let pos = *world.objects.get_component::<Position>(&7305).unwrap();
-    assert_eq!(
-        (pos.x, pos.y, pos.z),
-        (1500, 1600, 1705),
-        "GM teleported to the named character (+5 collision adjustment)"
+    // `teleToLocation(loc, true, …)`: scattered by up to `MaxOffsetOnTeleport`.
+    assert!(
+        (pos.x - 1500).abs() <= 50 && (pos.y - 1600).abs() <= 50 && pos.z == 1705,
+        "GM teleported next to the named character: {pos:?}"
     );
 
     // A stale target must not win over the name argument either.
@@ -80,10 +79,9 @@ fn admin_goto_char_menu_uses_the_named_character_not_the_target() {
     world.objects.add_components(&7305, TargetRef(Some(7305)));
     on_packet(&mut world, 1, build_admin("goto_char_menu P7306"));
     let pos = *world.objects.get_component::<Position>(&7305).unwrap();
-    assert_eq!(
-        (pos.x, pos.y, pos.z),
-        (2500, 2600, 2705),
-        "the name argument beats the GM's own selection"
+    assert!(
+        (pos.x - 2500).abs() <= 50 && (pos.y - 2600).abs() <= 50 && pos.z == 2705,
+        "the name argument beats the GM's own selection: {pos:?}"
     );
 }
 
@@ -265,27 +263,30 @@ fn debug_panel_movement_toggle_draws_walk_line() {
 }
 
 /// `AdminMenu.teleportToCharacter` reopens `charmanage.htm` on every path but
-/// the unresolved target, which returns straight out. The self-target case is
-/// the counterexample that stops the tail from being read as "on success only".
+/// the offline name, which returns straight out. A bare button is
+/// `substring(21)` running off the end: nothing at all.
 #[test]
-fn goto_char_reopens_the_page_except_on_an_unresolved_target() {
-    use model::components::combat::TargetRef;
+fn goto_char_reopens_the_page_except_for_an_offline_name() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7811, 100);
     drain(&mut gm_rx);
 
-    // Nothing targeted → INVALID_TARGET and no page.
     on_packet(&mut world, 1, build_admin("goto_char_menu"));
+    assert!(drain(&mut gm_rx).is_empty(), "bare: nothing");
+
+    on_packet(&mut world, 1, build_admin("goto_char_menu Nobody"));
     let pkts = drain(&mut gm_rx);
     assert!(
-        has_system_message(&pkts, server_packets::sm_ids::INVALID_TARGET),
-        "INVALID_TARGET"
+        has_system_message(
+            &pkts,
+            server_packets::sm_ids::THAT_PLAYER_IS_NOT_CURRENTLY_ONLINE
+        ),
+        "THAT_PLAYER_IS_NOT_CURRENTLY_ONLINE"
     );
     assert!(!has_admin_html(&pkts), "no char-manage page");
 
-    // Targeting yourself is refused by message, but the page still re-opens.
-    world.objects.add_components(&7811, TargetRef(Some(7811)));
-    on_packet(&mut world, 1, build_admin("goto_char_menu"));
+    // Your own name is refused by message, but the page still re-opens.
+    on_packet(&mut world, 1, build_admin("goto_char_menu P7811"));
     let pkts = drain(&mut gm_rx);
     assert!(
         has_system_message(
@@ -296,7 +297,7 @@ fn goto_char_reopens_the_page_except_on_an_unresolved_target() {
     );
     assert!(
         has_admin_html(&pkts),
-        "the self-target refusal still re-opens charmanage.htm"
+        "the self refusal still re-opens charmanage.htm"
     );
 }
 

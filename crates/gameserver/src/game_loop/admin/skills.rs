@@ -49,15 +49,6 @@ use super::{send_message, send_sys_message};
 /// `AdminSkill.PAGE_LIMIT`: rows per class skill page.
 const PAGE_LIMIT: usize = 7;
 
-/// Java `String.split(" ")`: inner empty strings kept, trailing ones dropped.
-fn java_split(full: &str) -> Vec<&str> {
-    let mut parts: Vec<&str> = full.split(' ').collect();
-    while parts.len() > 1 && parts.last() == Some(&"") {
-        parts.pop();
-    }
-    parts
-}
-
 /// `activeChar.getTarget()` when it is a player.
 fn target_player(world: &World, gm: i32) -> Option<i32> {
     target::current(world, gm).filter(|t| world.objects.has_component::<Player>(t))
@@ -85,7 +76,7 @@ pub(super) fn admin_skill(world: &mut World, client_id: u32, object_id: i32, ful
     } else if full.starts_with("admin_skill_list") {
         add_skills_page(world, client_id);
     } else if full.starts_with("admin_skill_race") {
-        let split = java_split(full);
+        let split = commons::util::java_split(full, " ");
         if split.len() == 2 {
             if let Some(race) = crate::enums::Race::from_name(split[1]) {
                 race_skills_page(world, client_id, race);
@@ -94,7 +85,7 @@ pub(super) fn admin_skill(world: &mut World, client_id: u32, object_id: i32, ful
             add_skills_page(world, client_id);
         }
     } else if full.starts_with("admin_skill_class") {
-        let split = java_split(full);
+        let split = commons::util::java_split(full, " ");
         if split.len() > 1 {
             let page = match split.get(2).map(|p| p.parse::<i32>()) {
                 Some(Ok(page)) => page,
@@ -108,7 +99,7 @@ pub(super) fn admin_skill(world: &mut World, client_id: u32, object_id: i32, ful
             add_skills_page(world, client_id);
         }
     } else if full.starts_with("admin_skill_add_list") {
-        let split = java_split(full);
+        let split = commons::util::java_split(full, " ");
         if split.len() > 1 {
             let skill_id = match split.get(2).map(|p| p.parse::<i32>()) {
                 Some(Ok(id)) => id,
@@ -152,7 +143,7 @@ pub(super) fn admin_skill(world: &mut World, client_id: u32, object_id: i32, ful
     } else if full == "admin_remove_all_skills" {
         remove_all_skills(world, client_id, object_id);
     } else if full.starts_with("admin_add_clan_skill") {
-        let val = java_split(full);
+        let val = commons::util::java_split(full, " ");
         match (
             val.get(1).map(|v| v.parse::<i32>()),
             val.get(2).map(|v| v.parse::<i32>()),
@@ -167,7 +158,7 @@ pub(super) fn admin_skill(world: &mut World, client_id: u32, object_id: i32, ful
             ),
         }
     } else if full.starts_with("admin_setskill") {
-        let split = java_split(full);
+        let split = commons::util::java_split(full, " ");
         let (Some(Ok(id)), Some(Ok(level))) = (
             split.get(1).map(|v| v.parse::<i32>()),
             split.get(2).map(|v| v.parse::<i32>()),

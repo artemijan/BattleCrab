@@ -48,15 +48,6 @@ fn disconnect(world: &mut World, oid: i32) {
     }
 }
 
-/// Java `String.split(" ")`: single spaces, trailing empty parts dropped.
-pub(super) fn java_split(text: &str) -> Vec<&str> {
-    let mut parts: Vec<&str> = text.split(' ').collect();
-    while parts.len() > 1 && parts.last() == Some(&"") {
-        parts.pop();
-    }
-    parts
-}
-
 /// `AdminKick`'s `//kick <name>` and `//kick_non_gm`.
 ///
 /// Kept from Java: both start with `admin_kick`, so `//kick_non_gm <name>`
@@ -175,7 +166,7 @@ pub(super) fn admin_gmchat(world: &mut World, client_id: u32, object_id: i32, fu
 /// - An offline character is updated in the database by name, and only the
 ///   GM's line says whether that matched anyone.
 pub(super) fn admin_changelvl(world: &mut World, client_id: u32, object_id: i32, full: &str) {
-    let parts = java_split(full);
+    let parts = commons::util::java_split(full, " ");
     match parts.len() {
         2 => {
             let Ok(lvl) = parts[1].parse::<i32>() else {
@@ -397,7 +388,7 @@ pub(super) fn admin_hwid(world: &mut World, client_id: u32, object_id: i32) {
 /// repaired too (its next save writes over the position), and every item,
 /// warehouse ones included, goes to the inventory.
 pub(super) fn admin_repair_char(world: &mut World, full: &str) {
-    let parts = java_split(full);
+    let parts = commons::util::java_split(full, " ");
     if parts.len() != 2 {
         return;
     }

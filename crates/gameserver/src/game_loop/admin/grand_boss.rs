@@ -208,11 +208,7 @@ fn exec_exception_npe(world: &World, client_id: u32, command: &str, args: &[&str
     } else {
         format!("{command} {}", args.join(" "))
     };
-    send_sys_message(
-        world,
-        client_id,
-        &format!("Exception during execution of  '{full}': java.lang.NullPointerException"),
-    );
+    super::handler_exception(world, client_id, &full, "java.lang.NullPointerException");
 }
 
 /// As above for the `Integer.parseInt` `NumberFormatException` (unreachable via
@@ -220,12 +216,11 @@ fn exec_exception_npe(world: &World, client_id: u32, command: &str, args: &[&str
 /// non-numeric arg).
 fn exec_exception_nfe(world: &World, client_id: u32, command: &str, args: &[&str], bad: &str) {
     let full = format!("{command} {}", args.join(" "));
-    send_sys_message(
+    super::handler_exception(
         world,
         client_id,
-        &format!(
-            "Exception during execution of  '{full}': java.lang.NumberFormatException: For input string: \"{bad}\""
-        ),
+        &full,
+        &format!("java.lang.NumberFormatException: For input string: \"{bad}\""),
     );
 }
 

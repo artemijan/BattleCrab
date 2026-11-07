@@ -9,7 +9,6 @@
 //! rates panel and world chat. `//gmon`, `//set` and `//set_mod` do nothing,
 //! as in Java.
 
-use crate::game_loop::admin::find_online_player;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::{send_sm_bare_to_client, send_sys_message};
 use crate::game_loop::net::broadcast;
@@ -17,7 +16,6 @@ use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{clans, helpers, npc, skills};
 use crate::model::Player;
 use crate::model::components::player::AdminFlags;
-use crate::model::components::social::PartyRef;
 use crate::network::server_packets::{self, sm_ids};
 use crate::session::ClientSession;
 use crate::world::World;
@@ -611,87 +609,6 @@ pub(super) fn admin_stats(world: &mut World, client_id: u32) {
             world.tick
         ),
     );
-}
-
-/// The `AdminMenu` character-panel convention: the button carries the name of
-/// the character already chosen on the previous page, so the name argument wins
-/// and the GM's own selection is only a fallback for a blank QuickBox.
-fn resolve_named_or_target(world: &World, object_id: i32, args: &[&str]) -> Option<i32> {
-    match args.first() {
-        Some(name) => find_online_player(world, name),
-        None => target::current_player(world, object_id),
-    }
-}
-
-/// `AdminMenu`'s `//recall_party_menu <name>` — recall the named character's
-/// whole party to the GM. Like the "Go To" button, the Character panel passes
-/// the character chosen on the previous page (`$qbox`), and Java resolves it
-/// with `World.getPlayer(command.substring(24))`; only a blank name falls back
-/// to the GM's current target. A character with no party is simply recalled
-/// alone (Java sends "Player is not in party." and still teleports them).
-pub(super) fn admin_recall_party(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(target) = resolve_named_or_target(world, object_id, args) else {
-        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
-        return;
-    };
-    let Some(PartyRef(pid)) = world.objects.get_component::<PartyRef>(&target).copied() else {
-        send_sys_message(world, client_id, "Player is not in party.");
-        recall_all(world, object_id, &[target]);
-        return;
-    };
-    let members = world
-        .parties
-        .get(&pid)
-        .map(|p| p.members.clone())
-        .unwrap_or_default();
-    recall_all(world, object_id, &members);
-    send_sys_message(
-        world,
-        client_id,
-        &format!("Recalled {} party member(s).", members.len()),
-    );
-}
-
-/// `AdminMenu`'s `//recall_clan_menu <name>` — recall the named character's
-/// online clan members to the GM. Name resolution matches
-/// [`admin_recall_party`] (Java `command.substring(23)`), and a clanless
-/// character is recalled alone.
-pub(super) fn admin_recall_clan(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(target) = resolve_named_or_target(world, object_id, args) else {
-        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
-        return;
-    };
-    let Some(clan_id) = clans::clan_of(world, target) else {
-        send_sys_message(world, client_id, "Player is not in a clan.");
-        recall_all(world, object_id, &[target]);
-        return;
-    };
-    let members: Vec<i32> = world
-        .in_game_player_oids()
-        .filter(|oid| {
-            world
-                .objects
-                .get_component::<Player>(oid)
-                .map(|p| p.clan_id)
-                == Some(clan_id)
-        })
-        .collect();
-    recall_all(world, object_id, &members);
-    send_sys_message(
-        world,
-        client_id,
-        &format!("Recalled {} clan member(s).", members.len()),
-    );
-}
-
-/// Teleport each of `members` to the GM's position.
-fn recall_all(world: &mut World, gm_oid: i32, members: &[i32]) {
-    let Some(pos) = maybe_position(world, gm_oid) else {
-        return;
-    };
-    for &oid in members {
-        super::death::teleport_player(world, oid, pos.x, pos.y, pos.z);
-    }
 }
 
 /// Send one prebuilt packet to every online player (Java

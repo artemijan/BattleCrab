@@ -5022,7 +5022,28 @@ re-runs the census line it closes):
        - Port choices: buff order, then passives by id; passives are the
          known passive skills plus passive entries; `//viewskilleffects`
          names effects by port variant, so stat effects read `StatModifier`.
-     - Next: 2d-11, `AdminMenu`, `AdminHeal`, `AdminKill` and `AdminRes`.
+     - 2d-11. Done (E13.2d-11, 2026-11-07): `AdminHeal`, `AdminKill`,
+       `AdminRes` and all 10 `AdminMenu` commands follow Java.
+       - `AdminMenu` is one chain in the new `admin/char_menu.rs`. The name
+         buttons take the rest of the command and never fall back to the
+         GM's target (the quick-box convention is gone);
+         `//teleport_character_to_menu` teleports instead of opening
+         `teleports.htm`; the recall forms scatter, reopen the panel per
+         member and use Java's lines; `//kill_menu` opens `charmanage.htm`
+         or `main_menu.htm` and strips no effects.
+       - `//res` revives through `doRevive` with `restoreExp(100)`, to the
+         configured respawn share, and an NPC selection is revived too.
+         `//kill` and `//kill_monster` are one command; the kill strips
+         effects through `dispel_all`.
+       - The handler's uncaught-exception line is one helper
+         (`handler_exception`, a plain message), with Java's
+         `NullPointerException` / `NumberFormatException` /
+         `ArrayIndexOutOfBoundsException` text. `restore_exp` is split out
+         of `do_revive_with`.
+       - Dedup: the three admin `java_split` copies and `spawn`'s
+         `is_numeric` are gone in favour of `commons::util`.
+     - Next: 2d-12, `AdminTarget`, `AdminTargetSay`, `AdminRide` and
+       `AdminRepairChar`.
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to
