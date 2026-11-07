@@ -266,13 +266,24 @@ fn admin_add_exp_sp_without_target_is_invalid() {
     );
 }
 
-/// `//set_level N` sets the target's level; `//add_level N` adds to it.
+/// `//set_level N` sets the target's level and says by how much the exp
+/// moved; `//add_level N` adds to it, refuses past the top, and needs a
+/// target as much as `//set_level` does.
 #[test]
 fn admin_set_and_add_level() {
+    use model::components::combat::TargetRef;
     let (mut world, ..) = admin_world();
     world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME);
     let mut gm_rx = ingame_player_access(&mut world, 1, 7305, 100);
     drain(&mut gm_rx);
+    on_packet(&mut world, 1, build_admin("set_level 20"));
+    assert!(has_system_message(
+        &drain(&mut gm_rx),
+        server_packets::sm_ids::THAT_IS_AN_INCORRECT_TARGET
+    ));
+    on_packet(&mut world, 1, build_admin("add_level 5"));
+    assert!(drain(&mut gm_rx).is_empty(), "no target: nothing");
+    world.objects.add_components(&7305, TargetRef(Some(7305)));
 
     on_packet(&mut world, 1, build_admin("set_level 20"));
     assert_eq!(
@@ -287,18 +298,35 @@ fn admin_set_and_add_level() {
         25,
         "added 5"
     );
+    on_packet(&mut world, 1, build_admin("add_level 500"));
+    on_packet(&mut world, 1, build_admin("add_level x"));
+    assert_eq!(
+        world.objects.get_component::<Player>(&7305).unwrap().level,
+        25,
+        "past the top: refused"
+    );
+    assert!(
+        drain(&mut gm_rx)
+            .iter()
+            .filter_map(|p| system_message_text(p))
+            .any(|t| t == "Wrong Number Format")
+    );
 }
 
 /// `AdminLevel`'s accept range for `//set_level`: `1..=ExperienceData
 /// .getMaxLevel()`, narrowed to `MaxSubclassLevel` while a subclass is active.
 /// A value outside it is refused with the usage line and nothing changes;
-/// **inside** it, `setLevel`'s own clamp still applies — which is why asking
-/// for the top of the range (81) lands on 80.
+/// **inside** it, the exp is added, and the exp cap stops one point short of
+/// the top row — which is why asking for the top of the range (99) lands on
+/// 98.
 #[test]
 fn admin_set_level_refuses_past_the_cap_and_clamps_at_it() {
     let (mut world, ..) = admin_world();
     world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME);
     let mut gm_rx = ingame_player_access(&mut world, 1, 7306, 100);
+    world
+        .objects
+        .add_components(&7306, model::components::combat::TargetRef(Some(7306)));
     on_packet(&mut world, 1, build_admin("set_level 20"));
     drain(&mut gm_rx);
 
@@ -313,16 +341,16 @@ fn admin_set_level_refuses_past_the_cap_and_clamps_at_it() {
         "…and said so"
     );
 
-    on_packet(&mut world, 1, build_admin("set_level 81"));
+    on_packet(&mut world, 1, build_admin("set_level 99"));
     let p = world.objects.get_component::<Player>(&7306).unwrap();
     assert_eq!(
-        p.level, 80,
-        "the top of the range is accepted, then clamped by setLevel"
+        p.level, 98,
+        "the top of the range is accepted, then capped by the exp"
     );
     assert_eq!(
         p.exp,
-        world.data.experience.exp_for_level(80),
-        "and the exp that goes with the level it settled on, not the one asked for"
+        world.data.experience.exp_for_level(99) - 1,
+        "one point short of the row asked for"
     );
 
     // A subclass lowers the range itself, so the same value is now refused.
@@ -336,7 +364,7 @@ fn admin_set_level_refuses_past_the_cap_and_clamps_at_it() {
     on_packet(&mut world, 1, build_admin("set_level 80"));
     assert_eq!(
         world.objects.get_component::<Player>(&7306).unwrap().level,
-        80,
+        98,
         "refused: 80 is past MaxSubclassLevel"
     );
     on_packet(&mut world, 1, build_admin("set_level 70"));
@@ -959,5 +987,58 @@ fn find_character_with_an_empty_quick_box_uses_the_target() {
     assert!(
         !html.contains("P7310"),
         "and only them — not the whole roster: {html}"
+    );
+}
+
+/// `AdminExpSp`: `//add_exp_sp_to_character` reads its own suffix as the
+/// values, so it says the usage line before the page; the target hears what
+/// was added; two zeros say nothing.
+#[test]
+fn admin_exp_sp_quirks() {
+    use model::components::combat::TargetRef;
+    let (mut world, ..) = admin_world();
+    world.data.root = crate::data::DIST_GAME.to_string();
+    world.data.experience = crate::data::ExperienceData::load_from(crate::data::DIST_GAME);
+    let mut gm_rx = ingame_player_access(&mut world, 1, 7310, 100);
+    let mut user = ingame_player_access(&mut world, 2, 7311, 0);
+    drain(&mut gm_rx);
+    drain(&mut user);
+    let texts = |pkts: &[Vec<u8>]| -> Vec<String> {
+        pkts.iter().filter_map(|p| system_message_text(p)).collect()
+    };
+
+    on_packet(&mut world, 1, build_admin("add_exp_sp 10 0"));
+    let pkts = drain(&mut gm_rx);
+    assert_eq!(
+        pkts.iter()
+            .filter(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
+                && sm_id(p) == server_packets::sm_ids::INVALID_TARGET)
+            .count(),
+        2,
+        "once for the change, once for the page"
+    );
+    assert_eq!(texts(&pkts), ["Usage: //add_exp_sp exp sp"]);
+
+    world.objects.add_components(&7310, TargetRef(Some(7311)));
+    on_packet(&mut world, 1, build_admin("add_exp_sp_to_character"));
+    let pkts = drain(&mut gm_rx);
+    assert_eq!(texts(&pkts), ["Usage: //add_exp_sp exp sp"]);
+    assert!(last_admin_html(&pkts).is_some_and(|h| h.contains("P7311")));
+
+    on_packet(&mut world, 1, build_admin("add_exp_sp 0 0"));
+    assert!(texts(&drain(&mut gm_rx)).is_empty());
+
+    on_packet(&mut world, 1, build_admin("add_exp_sp 100 5"));
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        ["Added 100 xp and 5 sp to P7311."]
+    );
+    assert!(texts(&drain(&mut user)).contains(&"Admin is adding you 100 xp and 5 sp.".to_string()));
+
+    on_packet(&mut world, 1, build_admin("remove_exp_sp 1 9999999999"));
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        ["Usage: //remove_exp_sp exp sp"],
+        "the removed SP is an int"
     );
 }

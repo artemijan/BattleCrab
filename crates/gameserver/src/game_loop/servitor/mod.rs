@@ -15,7 +15,7 @@ mod ai;
 mod death;
 pub(crate) mod essence;
 pub(crate) mod evolve;
-mod exp;
+pub(crate) mod exp;
 mod feeding;
 mod lifetime;
 pub(crate) mod pet;

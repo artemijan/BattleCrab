@@ -450,8 +450,7 @@ pub(crate) fn level_for_exp(world: &World, exp: i64, max_level: i32) -> i32 {
 /// The exp paths cannot exceed it (their cap is `exp_for_level(max_level) - 1`,
 /// one point short of the row above), but `//set_level`, the community board's
 /// delevel and the subclass swap all set a level outright, so the clamp lives
-/// at Java's own funnel rather than at each caller. `//set_level` also asks for
-/// it directly, to pick the exp that goes with the level it will actually get.
+/// at Java's own funnel rather than at each caller.
 pub(crate) fn cap_level(world: &World, level: i32) -> i32 {
     let table_max = world.data.experience.max_level as i32;
     if table_max > 1 {

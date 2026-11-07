@@ -19,7 +19,6 @@ use tracing::warn;
 
 use crate::enums::AdminTeleportType;
 use crate::model::Player;
-use crate::model::inventory::PaperdollSlot;
 use crate::network::server_packets::{self, sm_ids};
 use crate::session::ClientSession;
 use crate::world::World;
@@ -398,7 +397,9 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_create_coin" => admin_create_coin(world, client_id, object_id, &args),
         // Item / enchant HTML menus.
         "admin_itemcreate" => admin_item_menu(world, client_id, "itemcreation.htm"),
-        "admin_enchant" => admin_item_menu(world, client_id, "enchant.htm"),
+        "admin_enchant" | "admin_agathion" | "admin_talisman" | "admin_jewels" => {
+            admin_enchant(world, client_id, object_id, full)
+        }
         // Wipe the GM's own inventory (equipped included only for the `all` forms).
         "admin_destroy_all_items" | "admin_destroyallitems" => {
             admin_destroy_items(world, client_id, object_id, true)
@@ -416,12 +417,12 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_give_item_to_all" => admin_give_item_to_all(world, client_id, &args),
         "admin_kick" | "admin_kick_non_gm" => admin_kick(world, client_id, full),
         // Add/remove exp/sp to the targeted player (Java requires a target).
-        "admin_add_exp_sp" => admin_add_exp_sp(world, client_id, object_id, &args),
-        "admin_remove_exp_sp" => admin_remove_exp_sp(world, client_id, object_id, &args),
-        "admin_add_exp_sp_to_character" => admin_add_exp_sp_menu(world, client_id, object_id),
+        "admin_add_exp_sp" | "admin_remove_exp_sp" | "admin_add_exp_sp_to_character" => {
+            admin_exp_sp(world, client_id, object_id, full)
+        }
         // Add N levels to / set the level of the targeted player (or self).
-        "admin_add_level" => admin_change_level(world, client_id, object_id, &args, false),
-        "admin_set_level" => admin_change_level(world, client_id, object_id, &args, true),
+        "admin_add_level" => admin_add_level(world, client_id, object_id, &args),
+        "admin_set_level" => admin_set_level(world, client_id, object_id, &args),
         "admin_gmchat" | "admin_gmchat_menu" => admin_gmchat(world, client_id, object_id, full),
         "admin_changelvl" => admin_changelvl(world, client_id, object_id, full),
         "admin_gm" => admin_gm(world, client_id, object_id, full),
@@ -563,37 +564,14 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
             admin_skill_menu(world, client_id, command, &args)
         }
         // Per-slot enchant (`AdminEnchant`): //set<slot> <0..127>.
-        "admin_seteh" => admin_set_enchant(world, client_id, object_id, PaperdollSlot::Head, &args),
-        "admin_setec" => {
-            admin_set_enchant(world, client_id, object_id, PaperdollSlot::Chest, &args)
-        }
-        "admin_seteg" => {
-            admin_set_enchant(world, client_id, object_id, PaperdollSlot::Gloves, &args)
-        }
-        "admin_setel" => admin_set_enchant(world, client_id, object_id, PaperdollSlot::Legs, &args),
-        "admin_seteb" => admin_set_enchant(world, client_id, object_id, PaperdollSlot::Feet, &args),
-        "admin_setew" => {
-            admin_set_enchant(world, client_id, object_id, PaperdollSlot::RHand, &args)
-        }
-        "admin_setes" => {
-            admin_set_enchant(world, client_id, object_id, PaperdollSlot::LHand, &args)
-        }
-        "admin_setle" => admin_set_enchant(world, client_id, object_id, PaperdollSlot::LEar, &args),
-        "admin_setre" => admin_set_enchant(world, client_id, object_id, PaperdollSlot::REar, &args),
-        "admin_setlf" => {
-            admin_set_enchant(world, client_id, object_id, PaperdollSlot::LFinger, &args)
-        }
-        "admin_setrf" => {
-            admin_set_enchant(world, client_id, object_id, PaperdollSlot::RFinger, &args)
-        }
-        "admin_seten" => admin_set_enchant(world, client_id, object_id, PaperdollSlot::Neck, &args),
-        "admin_setun" => {
-            admin_set_enchant(world, client_id, object_id, PaperdollSlot::Under, &args)
-        }
-        "admin_setba" => {
-            admin_set_enchant(world, client_id, object_id, PaperdollSlot::Cloak, &args)
-        }
-        "admin_setbe" => admin_set_enchant(world, client_id, object_id, PaperdollSlot::Belt, &args),
+        "admin_seteh" | "admin_setec" | "admin_seteg" | "admin_setel" | "admin_seteb"
+        | "admin_setew" | "admin_setes" | "admin_setle" | "admin_setre" | "admin_setlf"
+        | "admin_setrf" | "admin_seten" | "admin_setun" | "admin_setba" | "admin_setbe"
+        | "admin_seth1" | "admin_seth2" | "admin_setbr" | "admin_setbt" | "admin_setsb"
+        | "admin_seta1" | "admin_seta2" | "admin_seta3" | "admin_seta4" | "admin_seta5"
+        | "admin_sett1" | "admin_sett2" | "admin_sett3" | "admin_sett4" | "admin_sett5"
+        | "admin_sett6" | "admin_setj1" | "admin_setj2" | "admin_setj3" | "admin_setj4"
+        | "admin_setj5" | "admin_setj6" => admin_enchant(world, client_id, object_id, full),
         // Apply a skill's effects (buff) to the target.
         "admin_buff" => admin_buff(world, client_id, object_id, &args),
         // List the target's active buffs.

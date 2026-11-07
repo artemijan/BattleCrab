@@ -179,9 +179,9 @@ fn admin_setew_enchants_equipped_weapon() {
     );
 }
 
-/// `//setew` with no weapon equipped warns.
+/// `//setew` with no weapon equipped says nothing, as Java's does.
 #[test]
-fn admin_setew_without_weapon_warns() {
+fn admin_setew_without_weapon_is_silent() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8102, 100);
     drain(&mut gm_rx);
@@ -189,8 +189,8 @@ fn admin_setew_without_weapon_warns() {
     on_packet(&mut world, 1, build_admin("setew 10"));
     assert_eq!(
         count_system_messages(&drain(&mut gm_rx)),
-        1,
-        "no-item-in-slot line"
+        0,
+        "an empty slot says nothing"
     );
 }
 
@@ -205,4 +205,68 @@ fn admin_create_coin_gives_adena() {
     on_packet(&mut world, 1, build_admin("create_coin adena 100"));
     let inv = world.objects.get_component::<Inventory>(&8911).unwrap();
     assert_eq!(inv.count_of(57), 100, "adena added");
+}
+
+/// `AdminEnchant`'s value parsing: no value at all sets 0 and says so, a
+/// word is not a number, past 127 is refused; the GM and
+/// the owner both hear the change, by the item's name.
+#[test]
+fn admin_set_enchant_parses_like_java() {
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    let mut gm_rx = ingame_player_access(&mut world, 1, 8103, 100);
+    drain(&mut gm_rx);
+    let weapon = item_row(50001, 1, 1, model::inventory::PaperdollSlot::RHand);
+    world
+        .objects
+        .add_components(&8103, Inventory::from_rows(&[weapon]));
+    let enchant = |world: &World| {
+        world
+            .objects
+            .get_component::<Inventory>(&8103)
+            .unwrap()
+            .paperdoll_enchant_level(model::inventory::PaperdollSlot::RHand)
+    };
+    let texts = |pkts: &[Vec<u8>]| -> Vec<String> {
+        pkts.iter().filter_map(|p| system_message_text(p)).collect()
+    };
+    let name = world.data.item_data.get(1).unwrap().name.clone();
+
+    on_packet(&mut world, 1, build_admin("setew 7"));
+    assert_eq!(enchant(&world), 7);
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        [
+            format!("Changed enchantment of P8103's {name} from 0 to 7."),
+            format!("Admin has changed the enchantment of your {name} from 0 to 7."),
+        ]
+    );
+    on_packet(&mut world, 1, build_admin("setew 128"));
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        ["New enchant value can only be 0 - 127."]
+    );
+    on_packet(&mut world, 1, build_admin("setew x"));
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        ["Please specify a valid new enchant value."]
+    );
+    assert_eq!(enchant(&world), 7);
+    on_packet(&mut world, 1, build_admin("setew"));
+    assert_eq!(enchant(&world), 0);
+    assert_eq!(texts(&drain(&mut gm_rx))[0], "Auto-Set Enchant value to 0.");
+}
+
+/// `//agathion` fills the five agathion slots: a blank icon and enchant for
+/// an empty one.
+#[test]
+fn admin_agathion_page_fills_every_slot() {
+    let (mut world, ..) = admin_world();
+    world.data.root = crate::data::DIST_GAME.to_string();
+    let mut gm_rx = ingame_player_access(&mut world, 1, 8104, 100);
+    drain(&mut gm_rx);
+    on_packet(&mut world, 1, build_admin("agathion"));
+    let html = last_admin_html(&drain(&mut gm_rx)).expect("enchantAgathion.htm");
+    assert!(!html.contains("%ag"), "every slot filled: {html}");
+    assert!(html.contains("L2UI_CT1.Windows.Windows_DF_TooltipBG"));
 }

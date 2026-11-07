@@ -4718,9 +4718,28 @@ re-runs the census line it closes):
          `//unban_party`, `//login_ban` and `//login_unban`.
        - `Config::combat` now carries the loaded `Server.ini`. Before
          this, the game loop read the defaults.
-     - Next: 2d-3, the audit of `character.rs` (`AdminEditChar` and
-       friends), then `gm_util`, `spawn`, `editchar`, `items`, `skills`
-       and the rest by the count of lines Java does not have.
+     - 2d-3. Done (E13.2d-3, 2026-11-07): `AdminExpSp`, `AdminLevel`,
+       `AdminVitality` and `AdminEnchant` follow Java.
+       - `//add_exp_sp` and `//remove_exp_sp` read their values from fixed
+         offsets, so `//add_exp_sp_to_character` says the usage line
+         before its page. The removed SP is an `int`, and the page names
+         the class.
+       - `//add_level` needs a playable target and refuses past the top.
+         Its exp is synced into the level's row, and a pet target goes
+         through `PetStat.addLevel`.
+       - `//set_level` needs a player target. It moves the exp by the
+         difference, says how much, and fills HP, MP and CP.
+       - `//set_vitality` keeps the GM lines asked for in GitHub #8. The
+         target now hears Java's lines, and a value that is no number
+         sets 0.
+       - `AdminEnchant` gains the hair, brooch, jewel, bracelet, agathion
+         and talisman slots, and the `//agathion`, `//talisman` and
+         `//jewels` pages. Its value is parsed as Java's, an empty slot or
+         a second slot of a two-slot item says nothing, and no page
+         follows a slot command. The over-enchant caps apply to a non-GM,
+         and both sides hear the change by the item's name.
+     - Next: 2d-4, `AdminEditChar` (`editchar.rs` and the class, title,
+       colour, sex and subclass commands in `character.rs`).
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to
