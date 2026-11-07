@@ -435,4 +435,7 @@ fn path_find_reports_route_target_and_config() {
             .any(|p| contains_utf16(p, "PathFinding is disabled.")),
         "Config.PATHFINDING < 1 short-circuits"
     );
+    // Java's `command.equals`: anything after the command is nothing.
+    on_packet(&mut world, 1, build_admin("path_find x"));
+    assert!(drain(&mut rx).is_empty());
 }

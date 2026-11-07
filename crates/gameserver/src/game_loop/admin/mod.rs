@@ -684,7 +684,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
             missing_htmls::admin_next_missing_html(world, client_id, object_id)
         }
         // AdminPathNode.
-        "admin_path_find" => admin_path_find(world, client_id, object_id),
+        "admin_path_find" => admin_path_find(world, client_id, object_id, full),
 
         // `AdminEffects`: all 36 commands through Java's `startsWith` chain.
         "admin_invis"

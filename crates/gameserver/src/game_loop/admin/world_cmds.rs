@@ -278,7 +278,13 @@ pub(super) fn admin_buy(world: &mut World, client_id: u32, object_id: i32, args:
 /// `AdminPathNode`'s `//path_find` — run the cell pathfinder from the GM to
 /// their target and dump every node of the route, Java's `PathFinding.findPath`
 /// with `playable = true`.
-pub(super) fn admin_path_find(world: &mut World, client_id: u32, object_id: i32) {
+///
+/// Kept from Java: only the exact command acts (`command.equals`), so
+/// `//path_find x` does nothing.
+pub(super) fn admin_path_find(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    if full != "admin_path_find" {
+        return;
+    }
     if world.path_finding < 1 {
         send_sys_message(world, client_id, "PathFinding is disabled.");
         return;

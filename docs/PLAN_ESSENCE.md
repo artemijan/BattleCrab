@@ -5210,7 +5210,17 @@ re-runs the census line it closes):
          player as found. `//instancezone` on a non-player target shows
          nothing.
        - `AdminKick` was already Java's.
-     - Next: 2d-20, `AdminManor`, `AdminMessages` and `AdminPathNode`.
+     - 2d-20. Done (E13.2d-20, 2026-11-08): `AdminManor`,
+       `AdminMessages` and `AdminPathNode` against Java.
+       - `//path_find` acts only as the exact command (`equals`), so
+         trailing text does nothing.
+       - `AdminManor` and `AdminMessages` were already Java's (the
+         `startsWith("admin_msg ")` gate, `//msgx`'s whole-command quote
+         walk and its "Exception: " lines). The one kept deviation is
+         `//msg`, which sends the message without Java's empty
+         parameter block.
+     - Next: 2d-21, `AdminPcCafePoints`, `AdminPetition` and
+       `AdminPrimePoints`.
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to
