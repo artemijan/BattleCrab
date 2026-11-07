@@ -5065,7 +5065,42 @@ re-runs the census line it closes):
          `Reject::Abort` is reported as a plain message.
        - `AdminTarget`, `AdminTargetSay` (otherwise) and `AdminRepairChar`
          were already Java's.
-     - Next: 2d-13, `AdminRide`, `AdminTransform` and `AdminVitality`.
+     - 2d-13. Done (E13.2d-13, 2026-11-07): `AdminRide` and
+       `AdminTransform` are one Java if-chain each, over the raw command.
+       - The wyvern is Essence's 15955 everywhere (`//ride_wyvern`, the
+         wyvern manager, the tests), and the mount type comes from the
+         categories (`MountType.findByNpcId`).
+       - `//ride_horse` is transform 106, which Essence lacks, so it fails
+         silently; a transformed subject gets SM 2058. "Transform data
+         missing." is gone.
+       - `//unride` is Java's: untransform a horse, then untransform a bike
+         or else dismount, so an unmounted `//unride` runs the full
+         dismount (gauge, `Ride`, UserInfo). `mounts::dismount` keeps the
+         usual mounted guard for every other caller, over the unguarded
+         Java body.
+       - `Player.dismount()` gains its `!isGM()` sky exemption, the
+         `NoLandingZone` elevation skip and the `ActionFailed` after each
+         refusal.
+       - `transforms::transform` is `Creature.transform` with its gates (a
+         flying form east of `GRACIA_MAX_X`, a riding form in a siege), for
+         the admin rides, `//transform` and cursed weapons.
+       - `//transform` needs a selected player. A bare `//transform` on a
+         transformed target untransforms. "Unknown transformation ID" goes
+         to the target, and an id past `int` is the handler's NFE line.
+         `//transform_menu <x>` is a `//transform`. The SM names are
+         Essence's (`…RIDING_A_GUARDIAN`, `…WHILE_IN_THE_WATER`).
+       - `//untransform` is `stopTransformation(true)`, on the target or the
+         GM, with `INVALID_TARGET` for anyone not transformed.
+       - The wyvern manager sends SM 1249 to a non-strider rider.
+       - `AdminVitality` is Java's apart from the GitHub #8 feedback lines,
+         which stay pending the final report.
+       - Left for their own audits: the `Transformation` effect still calls
+         `apply_transform_state` without the `transform` gates, Rabbits
+         still uses transform 105 (absent on Essence), and `DispelBySlot`
+         skips Java's `hasAbnormalType` guard. The `pet_data` dist tests
+         still name Interlude pets.
+     - Next: 2d-14, `AdminAnnouncements`, `AdminChangeAccessLevel` and
+       `AdminClan`.
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

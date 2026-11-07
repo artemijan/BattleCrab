@@ -1,7 +1,24 @@
-//! `AdminRide` mount commands — `//ride_strider`/`//ride_wolf`/`//ride_wyvern`
-//! and `//unride`. Java's `//ride_horse`/`//ride_bike` are *transformations*
-//! (not mounts) and stay on the deferred transform subsystem, as does
-//! `AdminTransform`.
+//! `AdminRide`, ported against Java: one if-chain over the raw command
+//! ([`admin_ride`]), plus the mount mechanics every other rider path shares
+//! (`Player.mount`/`dismount`, the feed gauge).
+//!
+//! Java's quirks, kept as written:
+//!
+//! - **The subject is the GM's target only when it is another player**; any
+//!   other selection (none, yourself, an NPC) rides the GM.
+//! - **`isMounted() || hasSummon()` refuses every `//ride_*`**, the
+//!   transform-based horse and bike included.
+//! - **`//ride_horse` does nothing on this dist**: it is transform 106, which
+//!   Essence ships no template for, and `transform` fails silently. An already
+//!   transformed subject still gets
+//!   `YOU_ALREADY_POLYMORPHED_AND_CANNOT_POLYMORPH_AGAIN`.
+//! - **`//unride` untransforms a horse (106), then untransforms a bike
+//!   (20001) or else dismounts** — so it runs `dismount()` on anyone not on
+//!   the bike, mounted or not, transformed into something else or not. An
+//!   unmounted dismount still blanks the gauge and broadcasts `Ride` +
+//!   UserInfo.
+//! - **A GM is exempt from the sky check** (`!isGM() && z > 10000`), not
+//!   from the elevation check, which a `NoLandingZone` skips.
 //!
 //! A mount is durable state on the `Player` (`mount_type` + `mount_npc_id` +
 //! `mount_level`) that the UserInfo/CharInfo builders serialize, so it renders
@@ -14,7 +31,7 @@
 //! fields.
 
 use crate::game_loop::combat::target;
-use crate::game_loop::helpers::{send_sm_bare_to_client, send_sys_message};
+use crate::game_loop::helpers::{send_action_failed, send_sm_bare_to_client, send_sys_message};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::time::TICKS_PER_SECOND;
@@ -24,51 +41,79 @@ use crate::model::skill::target::OperateType;
 use crate::network::server_packets::{self, sm_ids};
 use crate::world::World;
 
-/// The fixed npc ids `AdminRide` mounts (Java `petRideId`), with their
-/// `MountType` ordinal (1 strider, 2 wyvern, 3 wolf).
-pub(super) enum Mount {
-    Strider,
-    Wolf,
-    Wyvern,
-}
-
-impl Mount {
-    fn npc_id(&self) -> i32 {
-        match self {
-            Mount::Strider => 12526,
-            Mount::Wolf => 16041,
-            Mount::Wyvern => 12621,
-        }
-    }
-
-    fn mount_type(&self) -> u8 {
-        match self {
-            Mount::Strider => 1,
-            Mount::Wyvern => 2,
-            Mount::Wolf => 3,
-        }
-    }
-}
+/// `AdminRide.PURPLE_MANED_HORSE_TRANSFORMATION_ID`.
+const PURPLE_MANED_HORSE_TRANSFORMATION_ID: i32 = 106;
+/// `AdminRide.JET_BIKE_TRANSFORMATION_ID`.
+const JET_BIKE_TRANSFORMATION_ID: i32 = 20001;
 
 /// Java `AdminRide.getRideTarget` — the current target if it's a *different*
-/// player, else the GM. Shared with [`super::transforms`], whose `//transform`
-/// commands pick their subject the same way.
-pub(super) fn ride_target(world: &World, object_id: i32) -> i32 {
+/// player, else the GM.
+fn ride_target(world: &World, object_id: i32) -> i32 {
     target::current(world, object_id)
         .filter(|&oid| oid != object_id && world.objects.has_component::<Player>(&oid))
         .unwrap_or(object_id)
 }
 
-/// `AdminRide`'s `//ride_strider|ride_wolf|ride_wyvern` — mount the ride target
-/// on the fixed creature. Refused if already mounted or with a summon out.
-pub(super) fn admin_ride(world: &mut World, client_id: u32, object_id: i32, mount: Mount) {
-    let target = ride_target(world, object_id);
-    if has_mount_or_summon(world, target) {
-        send_sys_message(world, client_id, "Target already have a summon.");
-        return;
+/// `AdminRide.onCommand`.
+pub(super) fn admin_ride(world: &mut World, client_id: u32, gm: i32, full: &str) {
+    let player = ride_target(world, gm);
+    if full.starts_with("admin_ride") {
+        if has_mount_or_summon(world, player) {
+            send_sys_message(world, client_id, "Target already have a summon.");
+            return;
+        }
+        let pet_ride_id = if full.starts_with("admin_ride_wyvern") {
+            15955
+        } else if full.starts_with("admin_ride_strider") {
+            12526
+        } else if full.starts_with("admin_ride_wolf") {
+            16041
+        } else if full.starts_with("admin_ride_horse") || full.starts_with("admin_ride_bike") {
+            let id = if full.starts_with("admin_ride_horse") {
+                PURPLE_MANED_HORSE_TRANSFORMATION_ID
+            } else {
+                JET_BIKE_TRANSFORMATION_ID
+            };
+            if transform_id(world, player) != 0 {
+                send_sm_bare_to_client(
+                    world,
+                    client_id,
+                    sm_ids::YOU_ALREADY_POLYMORPHED_AND_CANNOT_POLYMORPH_AGAIN,
+                );
+            } else {
+                super::transforms::transform(world, player, id);
+            }
+            return;
+        } else {
+            send_sys_message(
+                world,
+                client_id,
+                &format!("Command '{full}' not recognized"),
+            );
+            return;
+        };
+        // `player.mount(petRideId, 0, false)` — no feed clock; the mount type
+        // is `MountType.findByNpcId`, as in `setMount`.
+        let mount_type = mount_type_of(world, pet_ride_id).unwrap_or(0);
+        mount(world, player, pet_ride_id, mount_type, false);
+    } else if full.starts_with("admin_unride") {
+        if transform_id(world, player) == PURPLE_MANED_HORSE_TRANSFORMATION_ID {
+            super::transforms::remove_transform(world, player);
+        }
+        if transform_id(world, player) == JET_BIKE_TRANSFORMATION_ID {
+            super::transforms::remove_transform(world, player);
+        } else {
+            dismount_unchecked(world, player);
+        }
     }
-    // Java `player.mount(petRideId, 0, false)` — no feed clock.
-    self::mount(world, target, mount.npc_id(), mount.mount_type(), false);
+}
+
+/// `Creature.getTransformationId()`.
+fn transform_id(world: &World, oid: i32) -> i32 {
+    world
+        .objects
+        .get_component::<Player>(&oid)
+        .map_or(0, |p| p.transform_id)
 }
 
 /// Java `AdminRide`'s shared refusal gate — `player.isMounted() ||
@@ -183,10 +228,22 @@ fn stop_all_toggles(world: &mut World, target: i32) {
     });
 }
 
-/// Java `Player.dismount()` — refuse mid-air/over-water dismounts, then clear
-/// the mount, restore the class collision/speeds, and broadcast. No-op if not
-/// mounted. The `//unride*` commands route here through the transform module's
-/// combined dismount-or-untransform path.
+/// Java `Player.dismount()` behind the callers' usual `isMounted()` guard —
+/// a no-op if not mounted. Every rider path but `//unride` comes through here.
+pub(crate) fn dismount(world: &mut World, target: i32) {
+    if world
+        .objects
+        .get_component::<Player>(&target)
+        .is_some_and(Player::is_mounted)
+    {
+        dismount_unchecked(world, target);
+    }
+}
+
+/// Java `Player.dismount()` itself — refuse mid-air/over-water dismounts, then
+/// clear the mount, restore the class collision/speeds, and broadcast. Runs in
+/// full on a rider who is not mounted, as Java's does for `//unride`: the
+/// gauge blanks and `Ride` + UserInfo go out all the same.
 ///
 /// Java also clears the feed gauge and stops its task here; the port's task
 /// self-cancels on the next tick once `is_mounted()` is false, so only the
@@ -195,20 +252,18 @@ fn stop_all_toggles(world: &mut World, target: i32) {
 /// row carries it to the next save/summon). Java's `removeSkill(WYVERN_BREATH
 /// 4289)` here is dead even in Java: its own `setMount` grants only the
 /// noble's Strider Siege Assault, never 4289, so there is nothing to remove.
-pub(crate) fn dismount(world: &mut World, target: i32) {
-    if !world
-        .objects
-        .get_component::<Player>(&target)
-        .is_some_and(Player::is_mounted)
-    {
-        return;
-    }
+fn dismount_unchecked(world: &mut World, target: i32) {
     let Some(pos) = maybe_position(world, target) else {
         return;
     };
+    let was_mounted = world
+        .objects
+        .get_component::<Player>(&target)
+        .is_some_and(Player::is_mounted);
     // Java: with no water 300 below, a dismount hanging in the sky (z > 10000
-    // outside water) or more than 300 above the geodata floor is refused —
-    // land the wyvern first.
+    // outside water, GMs exempt) or more than 300 above the geodata floor
+    // (outside a `NoLandingZone`) is refused — land the wyvern first. Each
+    // refusal also sends `ActionFailed`.
     let water_below = world
         .data
         .zone_data
@@ -221,19 +276,23 @@ pub(crate) fn dismount(world: &mut World, target: i32) {
         // and Java then refuses a high-altitude dismount even in open sea.
         let swimming = crate::game_loop::space::water::is_drowning_task_active(world, target);
         let client = super::helpers::client_for_player(world, target);
-        if !swimming && pos.z > 10000 {
+        if !crate::game_loop::helpers::is_gm(world, target) && !swimming && pos.z > 10000 {
             if let Some(cid) = client {
                 send_sm_bare_to_client(
                     world,
                     cid,
                     sm_ids::YOU_ARE_NOT_ALLOWED_TO_DISMOUNT_IN_THIS_LOCATION,
                 );
+                send_action_failed(world, cid);
             }
             return;
         }
-        if world.geo.get_height(pos.x, pos.y, pos.z) + 300 < pos.z {
+        if !world.data.zone_data.in_no_landing_zone(pos.x, pos.y, pos.z)
+            && world.geo.get_height(pos.x, pos.y, pos.z) + 300 < pos.z
+        {
             if let Some(cid) = client {
                 send_sm_bare_to_client(world, cid, sm_ids::YOU_CANNOT_DISMOUNT_FROM_THIS_ELEVATION);
+                send_action_failed(world, cid);
             }
             return;
         }
@@ -278,7 +337,13 @@ pub(crate) fn dismount(world: &mut World, target: i32) {
         target,
         server_packets::setup_gauge_range(target, GAUGE_GREEN, 0, 0),
     );
-    super::transforms::restore_class_collision(world, target);
+    // Java's collision is derived (the mount template while mounted), so
+    // `setMount(0, 0)` restores it implicitly; the port's is stored, and only a
+    // rider who was mounted carries the mount's cylinder. Restoring it on an
+    // unmounted `//unride` would clobber a transform's.
+    if was_mounted {
+        super::transforms::restore_class_collision(world, target);
+    }
     crate::game_loop::helpers::recalculate_player_stats_and_vitals(world, target);
     broadcast_ride(world, target, false);
     crate::game_loop::character::player_info::broadcast_user_info(world, target);

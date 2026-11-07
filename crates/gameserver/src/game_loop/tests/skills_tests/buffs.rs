@@ -784,7 +784,7 @@ fn transformation_skill_polymorphs_and_reverts_on_expiry() {
     assert!(
         has_system_message(
             &refused,
-            server_packets::sm_ids::YOU_CANNOT_TRANSFORM_WHILE_RIDING_A_PET
+            server_packets::sm_ids::YOU_CANNOT_TRANSFORM_WHILE_RIDING_A_GUARDIAN
         ),
         "mounted refusal sent"
     );

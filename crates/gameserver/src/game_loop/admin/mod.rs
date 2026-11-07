@@ -342,22 +342,18 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_teleto"
         | "admin_instant_move"
         | "admin_sendhome" => teleport::admin_teleport(world, client_id, object_id, full),
-        // AdminRide — strider/wolf/wyvern are mounts; horse/bike are transforms.
-        "admin_ride_strider" => admin_ride(world, client_id, object_id, Mount::Strider),
-        "admin_ride_wolf" => admin_ride(world, client_id, object_id, Mount::Wolf),
-        "admin_ride_wyvern" => admin_ride(world, client_id, object_id, Mount::Wyvern),
-        "admin_ride_horse" => admin_ride_transform(world, client_id, object_id, 106),
-        "admin_ride_bike" => admin_ride_transform(world, client_id, object_id, 20001),
-        "admin_unride" | "admin_unride_strider" | "admin_unride_wolf" | "admin_unride_wyvern" => {
-            admin_dismount_or_untransform(world, object_id)
+        "admin_ride_horse"
+        | "admin_ride_bike"
+        | "admin_ride_wyvern"
+        | "admin_ride_strider"
+        | "admin_unride_wyvern"
+        | "admin_unride_strider"
+        | "admin_unride"
+        | "admin_ride_wolf"
+        | "admin_unride_wolf" => admin_ride(world, client_id, object_id, full),
+        "admin_transform" | "admin_untransform" | "admin_transform_menu" => {
+            admin_transform(world, client_id, object_id, full)
         }
-        // AdminTransform.
-        "admin_transform" => admin_transform(world, client_id, object_id, &args),
-        "admin_untransform" => admin_untransform(world, object_id),
-        // `AdminTransform`: the Effects panel's "Transform" button opens the
-        // transform sub-page, not the main GM menu (Java
-        // `AdminHtml.showAdminHtml(activeChar, "transform.htm")`).
-        "admin_transform_menu" => show_admin_html(world, client_id, "transform.htm"),
         // `AdminCreateItem`.
         "admin_itemcreate"
         | "admin_create_item"

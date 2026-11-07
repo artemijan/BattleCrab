@@ -610,12 +610,12 @@ mod tests {
     #[test]
     fn wyvern_ride_speeds_parse() {
         let d = dist::pets();
-        let wyvern = d.get(12621).expect("wyvern 12621 loads");
+        let wyvern = d.get(15955).expect("wyvern 15955 loads");
         let row = wyvern.level_row(1).expect("level 1 row");
-        assert_eq!(row.ride_run_spd, 250.0);
-        assert_eq!(row.ride_walk_spd, 250.0);
-        assert_eq!(row.ride_fast_swim_spd, 140.0);
-        assert_eq!(row.ride_slow_swim_spd, 140.0);
+        assert_eq!(row.ride_run_spd, 300.0);
+        assert_eq!(row.ride_walk_spd, 300.0);
+        assert_eq!(row.ride_fast_swim_spd, 190.0);
+        assert_eq!(row.ride_slow_swim_spd, 190.0);
         let top = wyvern.levels.keys().copied().max().unwrap();
         assert!(
             wyvern.level_row(top + 40).is_some(),

@@ -37,6 +37,7 @@ pub mod sm_ids {
     // Mounts / wyvern
     pub const YOU_CANNOT_DISMOUNT_FROM_THIS_ELEVATION: i16 = 1158;
     pub const YOU_ARE_NOT_ALLOWED_TO_DISMOUNT_IN_THIS_LOCATION: i16 = 1385;
+    pub const YOU_MAY_ONLY_RIDE_A_WYVERN_WHILE_YOU_ARE_RIDING_A_STRIDER: i16 = 1249;
     /// `$s1 has been unequipped.` — the mount disarm.
     pub const S1_HAS_BEEN_UNEQUIPPED: i16 = 417;
     /// `The equipment, +$s1 $s2, has been removed.` — enchanted variant.
@@ -1271,8 +1272,8 @@ pub mod sm_ids {
     pub const YOUR_SAYHA_S_GRACE_IS_FULLY_EXHAUSTED: i16 = 2317;
     // Transformation (G19): `ConditionPlayerCanTransform`'s cast refusals.
     pub const YOU_ALREADY_POLYMORPHED_AND_CANNOT_POLYMORPH_AGAIN: i16 = 2058;
-    pub const YOU_CANNOT_POLYMORPH_INTO_THE_DESIRED_FORM_IN_WATER: i16 = 2060;
-    pub const YOU_CANNOT_TRANSFORM_WHILE_RIDING_A_PET: i16 = 2063;
+    pub const YOU_CANNOT_TRANSFORM_WHILE_IN_THE_WATER: i16 = 2060;
+    pub const YOU_CANNOT_TRANSFORM_WHILE_RIDING_A_GUARDIAN: i16 = 2063;
     // Force/charges (G19): `FocusMomentum`/`GetMomentum`.
     pub const YOUR_FORCE_HAS_INCREASED_TO_LEVEL_S1: i16 = 323;
     pub const YOUR_FORCE_HAS_REACHED_MAXIMUM_CAPACITY: i16 = 324;

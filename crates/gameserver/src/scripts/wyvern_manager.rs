@@ -16,11 +16,12 @@
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::model::Player;
 use crate::model::components::space::Position;
+use crate::network::server_packets::sm_ids;
 
 pub struct WyvernManager;
 
 const CRYSTAL_B_GRADE: i32 = 1460;
-const WYVERN: i32 = 12621;
+const WYVERN: i32 = 15955;
 const WYVERN_FEE: i64 = 25;
 const STRIDER_LEVEL: i32 = 55;
 /// The strider species (incl. event ones) a wyvern can be exchanged for.
@@ -167,6 +168,16 @@ fn mount_wyvern(ctx: &mut QuestCtx) -> String {
             p.is_mounted() && p.mount_level >= STRIDER_LEVEL && STRIDERS.contains(&p.mount_npc_id)
         });
     if !riding_strider {
+        // `getMountType() != MountType.STRIDER` — a low-level strider rider
+        // gets the page alone, anyone else the message too.
+        let mount_type = ctx
+            .world
+            .objects
+            .get_component::<Player>(&ctx.player)
+            .map_or(0, |p| p.mount_type);
+        if mount_type != 1 {
+            ctx.send_sm(sm_ids::YOU_MAY_ONLY_RIDE_A_WYVERN_WHILE_YOU_ARE_RIDING_A_STRIDER);
+        }
         return replace_part(ctx, "wyvernmanager-05.html");
     }
     if !(is_owner_clan(ctx) && ctx.quest_items_count(CRYSTAL_B_GRADE) >= WYVERN_FEE) {

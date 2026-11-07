@@ -466,7 +466,7 @@ pub(crate) fn do_transform(world: &mut World, target: i32, item_id: i32) {
     {
         crate::game_loop::admin::transforms::remove_transform(world, target);
     }
-    crate::game_loop::admin::transforms::apply_transform(world, target, transform_id);
+    crate::game_loop::admin::transforms::transform(world, target, transform_id);
 }
 
 /// `CursedWeapon.giveSkill` — the weapon's own skill at Java's

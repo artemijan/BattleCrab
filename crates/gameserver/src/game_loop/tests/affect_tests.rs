@@ -872,12 +872,12 @@ fn hidden_place_passes_nothing_and_wyvern_object_reads_the_category() {
     let (mut world, _db, _l) = cast_test_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let (wyvern, mob, _far) = spawn_cluster(&mut world);
-    add_test_npc(&mut world, wyvern + 10, 12621, "Monster", 5, 50, 0, 0);
+    add_test_npc(&mut world, wyvern + 10, 15955, "Monster", 5, 50, 0, 0);
     let wyvern = wyvern + 10;
     world
         .data
         .categories
-        .insert_for_test("WYVERN_GROUP", &[12621]);
+        .insert_for_test("WYVERN_GROUP", &[15955]);
 
     for oid in [CASTER, wyvern, mob] {
         assert!(!passes_affect_object(

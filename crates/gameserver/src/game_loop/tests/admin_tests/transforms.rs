@@ -8,6 +8,7 @@ use super::*;
 #[test]
 fn admin_ride_and_unride() {
     let (mut world, ..) = admin_world();
+    world.data.categories = crate::data::CategoryData::load_from(crate::data::DIST_GAME);
     let mut gm_rx = ingame_player_access(&mut world, 1, 8920, 100);
     drain(&mut gm_rx);
 
@@ -47,12 +48,13 @@ fn admin_ride_and_unride() {
 }
 
 /// Java `AdminRide`'s `isMounted() || hasSummon()` gate runs before *every*
-/// `//ride_*` branch — including the transform-based `//ride_horse` — and
+/// `//ride_*` branch — including the transform-based `//ride_bike` — and
 /// `AdminTransform` refuses a mounted target with SM 2063: a strider rider
-/// can't stack a horse or a polymorph on top of the mount.
+/// can't stack a bike or a polymorph on top of the mount.
 #[test]
-fn admin_mounted_blocks_horse_and_transform() {
+fn admin_mounted_blocks_bike_and_transform() {
     let (mut world, ..) = admin_world();
+    world.data.categories = crate::data::CategoryData::load_from(crate::data::DIST_GAME);
     world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
     let mut gm_rx = ingame_player_access(&mut world, 1, 8925, 100);
     drain(&mut gm_rx);
@@ -68,17 +70,30 @@ fn admin_mounted_blocks_horse_and_transform() {
         "on the strider"
     );
 
-    on_packet(&mut world, 1, build_admin("ride_horse"));
+    drain(&mut gm_rx);
+    on_packet(&mut world, 1, build_admin("ride_bike"));
     {
         let p = world.objects.get_component::<Player>(&8925).unwrap();
-        assert_eq!(p.transform_id, 0, "horse refused while mounted");
+        assert_eq!(p.transform_id, 0, "bike refused while mounted");
         assert_eq!(p.mount_type, 1, "still on the strider");
     }
+    assert_eq!(
+        drain(&mut gm_rx)
+            .iter()
+            .filter_map(|p| system_message_text(p))
+            .collect::<Vec<_>>(),
+        vec!["Target already have a summon.".to_string()]
+    );
 
-    on_packet(&mut world, 1, build_admin("transform 106"));
+    set_target(&mut world, 1, 8925, Some(8925));
+    on_packet(&mut world, 1, build_admin("transform 20001"));
     let p = world.objects.get_component::<Player>(&8925).unwrap();
     assert_eq!(p.transform_id, 0, "//transform refused while mounted");
     assert_eq!(p.mount_type, 1, "mount untouched");
+    assert!(
+        ids_after_opcode(&drain(&mut gm_rx), server_packets::opcodes::SYSTEM_MESSAGE)
+            .contains(&server_packets::sm_ids::YOU_CANNOT_TRANSFORM_WHILE_RIDING_A_GUARDIAN),
+    );
 }
 
 /// `//transform` refuses **in water** (Java `player.isInWater()` → SM 2060).
@@ -114,7 +129,8 @@ fn admin_transform_refused_in_water() {
     );
     drain(&mut rx);
 
-    on_packet(&mut world, 1, build_admin("transform 106"));
+    set_target(&mut world, 1, 8925, Some(8925));
+    on_packet(&mut world, 1, build_admin("transform 20001"));
     assert_eq!(
         world
             .objects
@@ -126,7 +142,7 @@ fn admin_transform_refused_in_water() {
     );
     assert!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE)
-            .contains(&server_packets::sm_ids::YOU_CANNOT_POLYMORPH_INTO_THE_DESIRED_FORM_IN_WATER),
+            .contains(&server_packets::sm_ids::YOU_CANNOT_TRANSFORM_WHILE_IN_THE_WATER),
         "and says why"
     );
 }
@@ -190,7 +206,12 @@ fn admin_ride_bike_transforms_and_reverts() {
     );
 
     // Re-transforming while transformed is refused (Java polymorph message).
+    drain(&mut gm_rx);
     on_packet(&mut world, 1, build_admin("ride_horse"));
+    assert_eq!(
+        ids_after_opcode(&drain(&mut gm_rx), server_packets::opcodes::SYSTEM_MESSAGE),
+        vec![server_packets::sm_ids::YOU_ALREADY_POLYMORPHED_AND_CANNOT_POLYMORPH_AGAIN]
+    );
     assert_eq!(
         world
             .objects
@@ -292,7 +313,7 @@ fn dismount_skill_reverts_gm_ride_transform() {
 /// `storeSkills` never writes): a flush while transformed must not persist
 /// them, and rows a pre-filter flush already leaked into `character_skills`
 /// are dropped on restore. Before the fix an autosave during `//ride_bike`
-/// wrote Dismount 839 + Dissonance 5437 as learned rows, and 5437's passive
+/// wrote Dispel Transform 619 + Dissonance 5437 as learned rows, and 5437's passive
 /// (Accuracy -50, P./M. Atk -95%) then followed the character across every
 /// relog.
 #[test]
@@ -335,12 +356,12 @@ fn transform_skills_never_persist() {
     // Restore with rows a pre-filter flush leaked: they're dropped, learned
     // skills survive.
     let mut chr = dummy_char(8946, "Poisoned");
-    chr.skills = vec![(839, 1, 0), (5437, 2, 0), (1177, 1, 0)];
+    chr.skills = vec![(619, 1, 0), (5437, 2, 0), (1177, 1, 0)];
     Player::from_char(&world.data, &chr).spawn_into(&mut world);
     let book = world.objects.get_component::<SkillBook>(&8946).unwrap();
     assert!(
-        !book.0.contains_key(&839),
-        "stale Dismount dropped on restore"
+        !book.0.contains_key(&619),
+        "stale Dispel Transform dropped on restore"
     );
     assert!(
         !book.0.contains_key(&5437),
@@ -382,14 +403,11 @@ fn admin_transform_swaps_and_restores_the_action_bar() {
     // while proving nothing. Load the real one.
     world.data.action_data = crate::data::ActionData::load_from(crate::data::DIST_GAME);
 
-    // Transform 105 is one of the two forms a *player* can actually enter on
-    // this dist (the Rabbits event casts it), which is why it is the one worth
-    // pinning here rather than an admin-only id.
     let expected = world
         .data
         .transforms
-        .get(105)
-        .expect("transform 105 loaded")
+        .get(165)
+        .expect("transform 165 loaded")
         .template(false)
         .actions
         .clone();
@@ -406,7 +424,8 @@ fn admin_transform_swaps_and_restores_the_action_bar() {
     let mut gm_rx = ingame_player_access(&mut world, 1, 8931, 100);
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("transform 105"));
+    set_target(&mut world, 1, 8931, Some(8931));
+    on_packet(&mut world, 1, build_admin("transform 165"));
     let bars = basic_action_lists(&drain(&mut gm_rx));
     assert_eq!(
         bars.last(),
@@ -425,9 +444,8 @@ fn admin_transform_swaps_and_restores_the_action_bar() {
 
 /// Java `IStatFunction.calcWeaponBaseValue`: the transform's `<base>` values
 /// replace the equipped weapon's for every form *except* `COMBAT` and
-/// `MODE_CHANGE`, which keep the weapon. Both forms a player can enter on this
-/// dist are on the transform-wins side of that line (105 = NON_COMBAT,
-/// 20008 = RIDING_MODE).
+/// `MODE_CHANGE`, which keep the weapon (165 = NON_COMBAT against
+/// 300 = COMBAT).
 #[test]
 fn transform_base_replaces_the_weapon_only_for_non_combat_forms() {
     let (mut world, ..) = admin_world();
@@ -439,23 +457,23 @@ fn transform_base_replaces_the_weapon_only_for_non_combat_forms() {
     // assertion meaningless. Load the real templates.
     world.data.player_templates = dist::player_templates_owned();
 
-    let non_combat = world.data.transforms.get(105).expect("105 loaded");
+    let non_combat = world.data.transforms.get(165).expect("165 loaded");
     assert!(
         !non_combat.kind.weapon_overrides_base(),
-        "105 is NON_COMBAT — the transform's base wins"
+        "165 is NON_COMBAT — the transform's base wins"
     );
     let tf_p_atk = non_combat
         .template(false)
         .base
         .as_ref()
         .and_then(|b| b.p_atk)
-        .expect("105 carries <base pAtk=…>");
+        .expect("165 carries <base pAtk=…>");
 
     // A COMBAT form is the control: Java hands the weapon branch back to it.
-    let combat = world.data.transforms.get(1).expect("1 loaded");
+    let combat = world.data.transforms.get(300).expect("300 loaded");
     assert!(
         combat.kind.weapon_overrides_base(),
-        "transform 1 is COMBAT — the weapon wins"
+        "transform 300 is COMBAT — the weapon wins"
     );
 
     let mut gm_rx = ingame_player_access(&mut world, 1, 8932, 100);
@@ -489,7 +507,8 @@ fn transform_base_replaces_the_weapon_only_for_non_combat_forms() {
          (class {class_base_p_atk}, transform {tf_p_atk})"
     );
 
-    on_packet(&mut world, 1, build_admin("transform 105"));
+    set_target(&mut world, 1, 8932, Some(8932));
+    on_packet(&mut world, 1, build_admin("transform 165"));
     let transformed = world
         .objects
         .get_component::<CombatStats>(&8932)
@@ -513,7 +532,7 @@ fn transform_base_replaces_the_weapon_only_for_non_combat_forms() {
         "reverting restores the untransformed base"
     );
 
-    on_packet(&mut world, 1, build_admin("transform 1"));
+    on_packet(&mut world, 1, build_admin("transform 300"));
     assert_eq!(
         world
             .objects
@@ -522,5 +541,116 @@ fn transform_base_replaces_the_weapon_only_for_non_combat_forms() {
             .p_atk,
         naked_p_atk,
         "a COMBAT form ignores <base> and keeps the weapon/class value"
+    );
+}
+
+/// Java `AdminRide`'s `//unride` runs `dismount()` on anyone not on the bike,
+/// mounted or not: the gauge blanks and `Ride` goes out all the same.
+/// `//ride_horse` (transform 106, absent on Essence) fails silently.
+#[test]
+fn unride_dismounts_the_unmounted_and_ride_horse_is_silent() {
+    let (mut world, ..) = admin_world();
+    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
+    let mut gm_rx = ingame_player_access(&mut world, 1, 8950, 100);
+    drain(&mut gm_rx);
+
+    on_packet(&mut world, 1, build_admin("unride"));
+    assert!(
+        drain(&mut gm_rx)
+            .iter()
+            .any(|pk| pk[0] == server_packets::opcodes::RIDE),
+        "an unmounted //unride still broadcasts Ride"
+    );
+
+    on_packet(&mut world, 1, build_admin("ride_horse"));
+    let pkts = drain(&mut gm_rx);
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Player>(&8950)
+            .unwrap()
+            .transform_id,
+        0
+    );
+    assert!(
+        ids_after_opcode(&pkts, server_packets::opcodes::SYSTEM_MESSAGE).is_empty(),
+        "no template, no word"
+    );
+}
+
+/// Java `AdminTransform`: `//transform` needs a selected player; with no id it
+/// untransforms a transformed target; an unknown id is told to the *target*;
+/// `//untransform` on someone untransformed is `INVALID_TARGET`.
+#[test]
+fn transform_targets_and_answers_as_java() {
+    let (mut world, ..) = admin_world();
+    world.data.transforms = crate::data::TransformData::load_from(crate::data::DIST_GAME);
+    let mut gm_rx = ingame_player_access(&mut world, 1, 8951, 100);
+    let mut rx = ingame_player_access(&mut world, 2, 8952, 0);
+    drain(&mut gm_rx);
+    drain(&mut rx);
+
+    on_packet(&mut world, 1, build_admin("transform 165"));
+    assert_eq!(
+        ids_after_opcode(&drain(&mut gm_rx), server_packets::opcodes::SYSTEM_MESSAGE),
+        vec![server_packets::sm_ids::INVALID_TARGET],
+        "no target is not the GM"
+    );
+
+    set_target(&mut world, 1, 8951, Some(8952));
+    on_packet(&mut world, 1, build_admin("transform 99999"));
+    assert!(
+        drain(&mut gm_rx)
+            .iter()
+            .all(|p| system_message_text(p).is_none())
+    );
+    assert_eq!(
+        drain(&mut rx)
+            .iter()
+            .filter_map(|p| system_message_text(p))
+            .collect::<Vec<_>>(),
+        vec!["Unknown transformation ID: 99999".to_string()]
+    );
+
+    on_packet(&mut world, 1, build_admin("transform abc"));
+    assert_eq!(
+        drain(&mut gm_rx)
+            .iter()
+            .filter_map(|p| system_message_text(p))
+            .collect::<Vec<_>>(),
+        vec!["Usage: //transform <id>".to_string()]
+    );
+
+    on_packet(&mut world, 1, build_admin("transform 165"));
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Player>(&8952)
+            .unwrap()
+            .transform_id,
+        165
+    );
+    drain(&mut gm_rx);
+    on_packet(&mut world, 1, build_admin("transform 166"));
+    assert_eq!(
+        ids_after_opcode(&drain(&mut gm_rx), server_packets::opcodes::SYSTEM_MESSAGE),
+        vec![server_packets::sm_ids::YOU_ALREADY_POLYMORPHED_AND_CANNOT_POLYMORPH_AGAIN]
+    );
+    on_packet(&mut world, 1, build_admin("transform"));
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Player>(&8952)
+            .unwrap()
+            .transform_id,
+        0,
+        "a bare //transform on a transformed target untransforms"
+    );
+
+    drain(&mut gm_rx);
+    on_packet(&mut world, 1, build_admin("untransform"));
+    assert_eq!(
+        ids_after_opcode(&drain(&mut gm_rx), server_packets::opcodes::SYSTEM_MESSAGE),
+        vec![server_packets::sm_ids::INVALID_TARGET]
     );
 }

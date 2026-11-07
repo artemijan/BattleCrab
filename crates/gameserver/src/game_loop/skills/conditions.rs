@@ -1000,12 +1000,12 @@ fn can_transform(world: &World, caster: i32) -> Result<(), Refusal> {
         .is_some_and(|s| s.swimming)
     {
         return Err(Refusal(Some(RefusalLine::Sm(
-            sm_ids::YOU_CANNOT_POLYMORPH_INTO_THE_DESIRED_FORM_IN_WATER,
+            sm_ids::YOU_CANNOT_TRANSFORM_WHILE_IN_THE_WATER,
         ))));
     }
     if p.is_mounted() {
         return Err(Refusal(Some(RefusalLine::Sm(
-            sm_ids::YOU_CANNOT_TRANSFORM_WHILE_RIDING_A_PET,
+            sm_ids::YOU_CANNOT_TRANSFORM_WHILE_RIDING_A_GUARDIAN,
         ))));
     }
     // Java's `CanTransformSkillCondition` stops here: the
