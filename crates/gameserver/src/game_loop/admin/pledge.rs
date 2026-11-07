@@ -7,7 +7,6 @@
 
 use super::guard::{self, Guard, OrReject, Reject};
 use crate::game_loop::clans::clan_name_or_empty;
-use crate::game_loop::helpers::nth_arg;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::{clans, helpers};
 use crate::model::Player;
@@ -191,88 +190,6 @@ fn pledge_action(world: &mut World, client_id: u32, gm_object_id: i32, args: &[&
     Ok(())
 }
 
-/// `AdminClan`'s `//clan_show_pending` — the "Pen. leaders" button: one row per
-/// clan carrying a `new_leader_id` (stamped by the village master's delegated
-/// transfer, applied at the Wednesday reset), with a Force link that runs the
-/// transfer now.
-pub(super) fn admin_clan_show_pending(world: &mut World, client_id: u32) {
-    let mut clans: Vec<&crate::model::clan::Clan> = world
-        .clans
-        .values()
-        .filter(|c| c.new_leader_id != 0)
-        .collect();
-    // Java iterates `ClanTable.getClans()`; sort by id so the panel is stable.
-    clans.sort_by_key(|c| c.id);
-    let mut data = String::new();
-    for clan in clans {
-        // Java `getNewLeaderName()` reads the member roster, so a nominee who
-        // has left the clan renders blank — the same row Java would draw.
-        let new_leader = clan
-            .members
-            .iter()
-            .find(|m| m.char_id == clan.new_leader_id)
-            .map(|m| m.name.as_str())
-            .unwrap_or("");
-        data.push_str(&format!(
-            "<tr><td>{}</td><td>{new_leader}</td><td><a action=\"bypass -h admin_clan_force_pending {}\">Force</a></td></tr>",
-            clan.name, clan.id
-        ));
-    }
-    super::menu::show_admin_html_replace(world, client_id, "clanchanges.htm", &[("data", data)]);
-}
-
-/// `AdminClan`'s `//clan_force_pending <clanId>` — run a pending transfer at
-/// once instead of waiting for Wednesday. Java bails silently on a non-numeric
-/// argument, an unknown clan, or a nominee who is no longer a member.
-pub(super) fn admin_clan_force_pending(world: &mut World, client_id: u32, args: &[&str]) {
-    let Some(clan_id) = nth_arg::<i32>(args, 0) else {
-        return;
-    };
-    let Some(new_leader) = world
-        .clans
-        .get(&clan_id)
-        .filter(|c| c.new_leader_id != 0)
-        .filter(|c| c.members.iter().any(|m| m.char_id == c.new_leader_id))
-        .map(|c| c.new_leader_id)
-    else {
-        return;
-    };
-    clans::force_new_leader(world, clan_id, new_leader);
-    send_sys_message(world, client_id, "Task have been forcely executed.");
-}
-
 // ---------------------------------------------------------------------------
 // Category-4 sweep: `AdminClan` leader override + `AdminSkill` clan skill
 // ---------------------------------------------------------------------------
-
-/// `//clan_changeleader [name]` — make the (named or targeted) player their
-/// clan's leader immediately (Java `Clan.setNewLeader` via `AdminClan`).
-pub(super) fn admin_clan_changeleader(
-    world: &mut World,
-    client_id: u32,
-    object_id: i32,
-    args: &[&str],
-) {
-    let result = clan_changeleader(world, client_id, object_id, args);
-    guard::finish(world, client_id, result);
-}
-
-fn clan_changeleader(
-    world: &mut World,
-    client_id: u32,
-    object_id: i32,
-    args: &[&str],
-) -> Guard<()> {
-    let target = args
-        .first()
-        .and_then(|name| super::find_online_player(world, name))
-        .or_else(|| target::current_player(world, object_id))
-        .or_sm(sm_ids::INVALID_TARGET)?;
-    let clan_id = clans::clan_of(world, target).or_sm(sm_ids::THE_TARGET_MUST_BE_A_CLAN_MEMBER)?;
-    if clans::force_new_leader(world, clan_id, target) {
-        send_sys_message(world, client_id, "Clan leader changed.");
-    } else {
-        send_sys_message(world, client_id, "That player already leads the clan.");
-    }
-    Ok(())
-}

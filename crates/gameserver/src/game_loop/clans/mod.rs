@@ -62,9 +62,9 @@ pub(crate) use crests::refresh_clan_crest_on_members_for_test;
 
 pub(crate) use clan_skills::{
     add_clan_skill, apply_clan_advent, apply_clan_advent_on_login, apply_clan_skills_to_member,
-    apply_siege_skills_to_leader, clan_skill_pairs, force_new_leader, give_clan_skills,
+    apply_siege_skills_to_leader, clan_skill_pairs, give_clan_skills,
     grant_residential_skills_to_clan, online_members, remove_clan_advent,
-    remove_clan_skills_from_member, strip_residential_skills_from_clan,
+    remove_clan_skills_from_member, set_new_leader, strip_residential_skills_from_clan,
 };
 #[cfg(test)]
 pub(crate) use clan_skills::{give_residential_skills, remove_residential_skills};

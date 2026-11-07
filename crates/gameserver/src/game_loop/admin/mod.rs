@@ -26,6 +26,7 @@ mod buffs;
 mod castle;
 mod char_menu;
 mod character;
+mod clan;
 pub(crate) mod cursed_weapons;
 pub(crate) mod debug_draw;
 pub(crate) mod door_info;
@@ -429,7 +430,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
             admin_announce(world, client_id, object_id, command, &args)
         }
         "admin_announces" => crate::game_loop::social::announcements::admin_announces(
-            world, client_id, object_id, &args,
+            world, client_id, object_id, full, &args,
         ),
         // AdminSpawn: one if-chain over the raw command.
         "admin_show_spawns"
@@ -615,12 +616,9 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_zone_visual_clear" => admin_zone_visual_clear(world, client_id),
         "admin_buy" => admin_buy(world, client_id, object_id, &args),
         "admin_gmshop" => show_admin_html(world, client_id, "gmshops.htm"),
-        "admin_clan_info" => admin_clan_info(world, client_id, object_id),
         // AdminPledge — the Game panel's "Clan Related" buttons (create / info /
         // setlevel / dismiss / rep), plus AdminClan's pending-leader listing.
         "admin_pledge" => admin_pledge(world, client_id, object_id, &args),
-        "admin_clan_show_pending" => admin_clan_show_pending(world, client_id),
-        "admin_clan_force_pending" => admin_clan_force_pending(world, client_id, &args),
         // AdminGrandBoss — the Game panel's "Grand Boss Info" button. Status
         // display is live; the skip/respawn/minions/abort actions await the
         // grand-boss AI (G21).
@@ -832,10 +830,13 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // reload.
         "admin_tradeoff" => admin_tradeoff(world, client_id, object_id, full),
         "admin_quest_info" => admin_quest_info(world, client_id, &args),
+        "admin_clan_info"
+        | "admin_clan_changeleader"
+        | "admin_clan_show_pending"
+        | "admin_clan_force_pending" => clan::admin_clan(world, client_id, object_id, full),
         "admin_clanhall" => admin_clanhall(world, client_id, object_id, &args),
         "admin_reload" => admin_reload(world, client_id, &args),
 
-        "admin_clan_changeleader" => admin_clan_changeleader(world, client_id, object_id, &args),
         "admin_bbs" => admin_bbs(world, client_id, object_id),
 
         "admin_force_peti" => {
@@ -893,7 +894,7 @@ fn target_display_name(world: &World, gm_object_id: i32) -> String {
 
 /// `AdminCommandHandler`'s `catch (RuntimeException e)`: the command and the
 /// exception's `toString()`, as a plain message.
-pub(super) fn handler_exception(world: &World, client_id: u32, full: &str, exception: &str) {
+pub(crate) fn handler_exception(world: &World, client_id: u32, full: &str, exception: &str) {
     send_message(
         world,
         client_id,

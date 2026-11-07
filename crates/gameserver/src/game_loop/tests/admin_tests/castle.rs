@@ -544,7 +544,7 @@ fn clan_changeleader_swaps_leader() {
             level: 3,
             reputation_score: 0,
             castle_id: 0,
-            members: Vec::new(),
+            members: vec![clan_member(7602, "Old"), clan_member(7603, "New")],
             skills: Default::default(),
             warehouse: Default::default(),
             char_penalty_expiry_time: 0,
@@ -611,6 +611,37 @@ fn clan_changeleader_swaps_leader() {
             .clan_leader,
         "old leader unflagged"
     );
+    assert!(
+        has_system_message(
+            &drain(&mut new_rx),
+            server_packets::sm_ids::CLAN_LEADER_PRIVILEGES_HAVE_BEEN_TRANSFERRED_TO_C1
+        ),
+        "the clan is told"
+    );
+    assert!(
+        drain(&mut gm_rx)
+            .iter()
+            .all(|p| system_message_text(p).is_none()),
+        "Java says nothing to the GM"
+    );
+
+    // `//clan_info` by name, and Java's lookup failures.
+    on_packet(&mut world, 1, build_admin("clan_info Nobody"));
+    assert!(has_system_message(
+        &drain(&mut gm_rx),
+        server_packets::sm_ids::INCORRECT_NAME_PLEASE_TRY_AGAIN
+    ));
+    on_packet(&mut world, 1, build_admin("clan_info 999999"));
+    assert!(has_system_message(
+        &drain(&mut gm_rx),
+        server_packets::sm_ids::THAT_PLAYER_IS_NOT_ONLINE
+    ));
+    on_packet(&mut world, 1, build_admin("clan_info 7601"));
+    assert!(has_system_message(
+        &drain(&mut gm_rx),
+        server_packets::sm_ids::THE_TARGET_MUST_BE_A_CLAN_MEMBER
+    ));
+    drop((old_rx, new_rx));
 }
 
 /// Insert a minimal clan led by `leader_id` and enrol every `members` player.

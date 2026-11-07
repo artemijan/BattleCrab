@@ -5099,8 +5099,31 @@ re-runs the census line it closes):
          still uses transform 105 (absent on Essence), and `DispelBySlot`
          skips Java's `hasAbnormalType` guard. The `pet_data` dist tests
          still name Interlude pets.
-     - Next: 2d-14, `AdminAnnouncements`, `AdminChangeAccessLevel` and
-       `AdminClan`.
+     - 2d-14. Done (E13.2d-14, 2026-11-07): `AdminAnnouncements`,
+       `AdminChangeAccessLevel` and `AdminClan` against Java.
+       - `//announces` speaks through `sendSysMessage`. A number past
+         `int` (every subcommand and `list`'s page) and an edit of an
+         event line (`UnsupportedOperationException`) are the handler's
+         exception line, not silence.
+       - `//changelvl <name> <level>` with a bad level is the handler's
+         NFE line.
+       - `AdminClan` is one switch in `admin/clan.rs`. The subject is an
+         object id, a name or the selection, each with Java's SM. Clan
+         info fills the castle, clan hall, fortress (`OrcFortess`),
+         reputation and ally. `//clan_changeleader` is silent to the GM
+         and refuses an academy member to their face. Pending rows name
+         the nominee from the name table.
+       - `clans::set_new_leader` is `Clan.setNewLeader`. It has no
+         same-leader early return. It dismounts a flying ex-leader, moves
+         the siege skills and the privileges (stored for both, online or
+         not), clears the stored nominee, broadcasts the clan status and
+         tells the clan. It replaces `force_new_leader` for the daily
+         reset too.
+       - Left for the siege audit: the port's leader siege skills are
+         19034/19035/247 (+844/845), while Essence's
+         `SkillData.getSiegeSkills` is 246 Seal of Ruler, 247, 326 for a
+         noble, and 844/845.
+     - Next: 2d-15, `AdminClanHall`, `AdminDebug` and `AdminDisconnect`.
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

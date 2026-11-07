@@ -25,7 +25,12 @@
 //! - `add` multiplies the seconds by 1000 in `int`, wrapping as Java does,
 //!   and checks the 10 s minimum after that.
 //! - Editing an event line with parameters stops at Java's `setType`, which
-//!   throws for one, so nothing changes and nothing is said.
+//!   throws `UnsupportedOperationException` for one: nothing changes, and the
+//!   handler answers its exception line.
+//! - A number that passes `isNumeric` but not `parseInt` (past `int`) throws
+//!   the same way, in every subcommand and in `list`'s page; a missing or
+//!   non-numeric one is the syntax line.
+//! - Every line to the GM is `sendSysMessage`.
 //! - An event's stop removes only the last line it added.
 //!
 //! The ids of new rows count up from the highest one loaded (the table's
@@ -37,7 +42,7 @@ use commons::util::{is_numeric, java_split};
 
 use crate::db::{AnnouncementRow, DbCommand};
 use crate::enums::ChatType;
-use crate::game_loop::helpers::{self, send_message};
+use crate::game_loop::helpers::{self, send_sys_message};
 use crate::network::server_packets;
 use crate::scheduler::{ScheduledTask, ms_to_ticks};
 use crate::world::World;
@@ -343,17 +348,37 @@ fn fill_page(html: String, a: &Announcement) -> String {
 const ADD_SYNTAX: &str = "Syntax: //announces add <type> <delay> <repeat> <text>";
 
 /// The next token, as a number when `StringUtil.isNumeric` holds and
-/// `Integer.parseInt` takes it; `Err` holds whether to say the syntax line
-/// (a bad token) or nothing (Java's parse throwing).
-fn number(token: Option<&&str>) -> Result<i32, bool> {
+/// `Integer.parseInt` takes it; `Err` holds the token `parseInt` threw on, or
+/// `None` for the syntax line (missing or not numeric).
+fn number<'a>(token: Option<&&'a str>) -> Result<i32, Option<&'a str>> {
     match token {
-        Some(t) if is_numeric(t) => t.parse().map_err(|_| false),
-        _ => Err(true),
+        Some(t) if is_numeric(t) => t.parse().map_err(|_| Some(*t)),
+        _ => Err(None),
+    }
+}
+
+/// What a `number` failure says: the syntax line, or `AdminCommandHandler`'s
+/// exception line for a `NumberFormatException` that left the handler.
+fn number_failed(world: &World, client_id: u32, full: &str, syntax: &str, err: Option<&str>) {
+    match err {
+        None => send_sys_message(world, client_id, syntax),
+        Some(t) => crate::game_loop::admin::handler_exception(
+            world,
+            client_id,
+            full,
+            &format!("java.lang.NumberFormatException: For input string: \"{t}\""),
+        ),
     }
 }
 
 /// `AdminAnnouncements`' `//announces <add|edit|remove|restart|show|list>`.
-pub(crate) fn admin_announces(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
+pub(crate) fn admin_announces(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    full: &str,
+    args: &[&str],
+) {
     let gm_name = helpers::player_name_or_empty(world, object_id);
     let mut st = args.iter();
     match st.next().copied().unwrap_or("") {
@@ -364,33 +389,30 @@ pub(crate) fn admin_announces(world: &mut World, client_id: u32, object_id: i32,
                 return;
             };
             let kind = AnnouncementType::find_by_name(type_token);
-            let syntax = |world: &World, say: bool| {
-                if say {
-                    send_message(world, client_id, ADD_SYNTAX);
-                }
-            };
+            let syntax =
+                |world: &World, err| number_failed(world, client_id, full, ADD_SYNTAX, err);
             let init_delay = match number(st.next()) {
                 Ok(v) => v.wrapping_mul(1000),
-                Err(say) => return syntax(world, say),
+                Err(err) => return syntax(world, err),
             };
             let delay = match number(st.next()) {
                 Ok(v) => v.wrapping_mul(1000),
-                Err(say) => return syntax(world, say),
+                Err(err) => return syntax(world, err),
             };
             if delay < 10 * 1000 && kind.is_auto() {
-                send_message(world, client_id, "Delay cannot be less then 10 seconds!");
+                send_sys_message(world, client_id, "Delay cannot be less then 10 seconds!");
                 return;
             }
             let mut repeat = match number(st.next()) {
                 Ok(v) => v,
-                Err(say) => return syntax(world, say),
+                Err(err) => return syntax(world, err),
             };
             if repeat == 0 {
                 repeat = -1;
             }
             let words: Vec<&str> = st.copied().collect();
             if words.is_empty() {
-                return syntax(world, true);
+                return syntax(world, None);
             }
             let id = world.announcements.next_id;
             world.announcements.next_id += 1;
@@ -415,33 +437,34 @@ pub(crate) fn admin_announces(world: &mut World, client_id: u32, object_id: i32,
             });
             world.announcements.entries.insert(id, a);
             restart(world, id);
-            send_message(
+            send_sys_message(
                 world,
                 client_id,
                 "Announcement has been successfully added!",
             );
-            list(world, client_id, None);
+            list(world, client_id, full, None);
         }
-        "edit" => edit(world, client_id, gm_name, st.as_slice()),
+        "edit" => edit(world, client_id, full, gm_name, st.as_slice()),
         "remove" => {
-            let Some(id) = st.next().filter(|t| is_numeric(t)) else {
-                send_message(
-                    world,
-                    client_id,
-                    "Syntax: //announces remove <announcement id>",
-                );
-                return;
-            };
-            let Ok(id) = id.parse::<i32>() else {
-                return;
+            let id = match number(st.next()) {
+                Ok(id) => id,
+                Err(err) => {
+                    return number_failed(
+                        world,
+                        client_id,
+                        full,
+                        "Syntax: //announces remove <announcement id>",
+                        err,
+                    );
+                }
             };
             let text = if delete(world, id) {
                 "Announcement has been successfully removed!"
             } else {
                 "Announcement does not exist!"
             };
-            send_message(world, client_id, text);
-            list(world, client_id, None);
+            send_sys_message(world, client_id, text);
+            list(world, client_id, full, None);
         }
         "restart" => {
             let Some(token) = st.next() else {
@@ -455,23 +478,24 @@ pub(crate) fn admin_announces(world: &mut World, client_id: u32, object_id: i32,
                 for id in autos {
                     restart(world, id);
                 }
-                send_message(
+                send_sys_message(
                     world,
                     client_id,
                     "Auto announcements has been successfully restarted.",
                 );
                 return;
             };
-            if !is_numeric(token) {
-                send_message(
-                    world,
-                    client_id,
-                    "Syntax: //announces show <announcement id>",
-                );
-                return;
-            }
-            let Ok(id) = token.parse::<i32>() else {
-                return;
+            let id = match number(Some(token)) {
+                Ok(id) => id,
+                Err(err) => {
+                    return number_failed(
+                        world,
+                        client_id,
+                        full,
+                        "Syntax: //announces show <announcement id>",
+                        err,
+                    );
+                }
             };
             let text = match world.announcements.entries.get(&id) {
                 Some(a) if a.auto.is_some() => {
@@ -481,45 +505,45 @@ pub(crate) fn admin_announces(world: &mut World, client_id: u32, object_id: i32,
                 Some(_) => "This option has effect only on auto announcements!",
                 None => "Announcement does not exist!",
             };
-            send_message(world, client_id, text);
+            send_sys_message(world, client_id, text);
         }
         "show" => {
-            let Some(id) = st.next().filter(|t| is_numeric(t)) else {
-                send_message(
-                    world,
-                    client_id,
-                    "Syntax: //announces show <announcement id>",
-                );
-                return;
-            };
-            let Ok(id) = id.parse::<i32>() else {
-                return;
+            let id = match number(st.next()) {
+                Ok(id) => id,
+                Err(err) => {
+                    return number_failed(
+                        world,
+                        client_id,
+                        full,
+                        "Syntax: //announces show <announcement id>",
+                        err,
+                    );
+                }
             };
             if let Some(a) = world.announcements.entries.get(&id) {
                 let html = fill_page(admin_html(world, client_id, "announces-show.htm"), a);
                 crate::game_loop::community_board::send_cb_html(world, client_id, &html);
                 return;
             }
-            send_message(world, client_id, "Announcement does not exist!");
-            list(world, client_id, None);
+            send_sys_message(world, client_id, "Announcement does not exist!");
+            list(world, client_id, full, None);
         }
-        "list" => list(world, client_id, st.next().copied()),
+        "list" => list(world, client_id, full, st.next().copied()),
         _ => {}
     }
 }
 
 /// `//announces edit <id> [<type> <initial> <delay> <repeat> [text]]`.
-fn edit(world: &mut World, client_id: u32, gm_name: String, args: &[&str]) {
+fn edit(world: &mut World, client_id: u32, full: &str, gm_name: String, args: &[&str]) {
     let mut st = args.iter();
-    let Some(id) = st.next().filter(|t| is_numeric(t)) else {
-        send_message(world, client_id, "Syntax: //announces edit <id>");
-        return;
-    };
-    let Ok(id) = id.parse::<i32>() else {
-        return;
+    let id = match number(st.next()) {
+        Ok(id) => id,
+        Err(err) => {
+            return number_failed(world, client_id, full, "Syntax: //announces edit <id>", err);
+        }
     };
     let Some(current) = world.announcements.entries.get(&id).map(|a| a.kind) else {
-        send_message(world, client_id, "Announcement does not exist!");
+        send_sys_message(world, client_id, "Announcement does not exist!");
         return;
     };
     let Some(type_token) = st.next() else {
@@ -531,7 +555,7 @@ fn edit(world: &mut World, client_id: u32, gm_name: String, args: &[&str]) {
     let kind = AnnouncementType::find_by_name(type_token);
     match current {
         AnnouncementType::AutoNormal | AnnouncementType::AutoCritical if !kind.is_auto() => {
-            send_message(
+            send_sys_message(
                 world,
                 client_id,
                 "Announce type can be changed only to AUTO_NORMAL or AUTO_CRITICAL!",
@@ -541,7 +565,7 @@ fn edit(world: &mut World, client_id: u32, gm_name: String, args: &[&str]) {
         AnnouncementType::Normal | AnnouncementType::Critical
             if !matches!(kind, AnnouncementType::Normal | AnnouncementType::Critical) =>
         {
-            send_message(
+            send_sys_message(
                 world,
                 client_id,
                 "Announce type can be changed only to NORMAL or CRITICAL!",
@@ -550,26 +574,22 @@ fn edit(world: &mut World, client_id: u32, gm_name: String, args: &[&str]) {
         }
         _ => {}
     }
-    let syntax = |world: &World, say: bool| {
-        if say {
-            send_message(world, client_id, ADD_SYNTAX);
-        }
-    };
+    let syntax = |world: &World, err| number_failed(world, client_id, full, ADD_SYNTAX, err);
     let init_delay = match number(st.next()) {
         Ok(v) => v,
-        Err(say) => return syntax(world, say),
+        Err(err) => return syntax(world, err),
     };
     let delay = match number(st.next()) {
         Ok(v) => v,
-        Err(say) => return syntax(world, say),
+        Err(err) => return syntax(world, err),
     };
     if delay < 10 && kind.is_auto() {
-        send_message(world, client_id, "Delay cannot be less then 10 seconds!");
+        send_sys_message(world, client_id, "Delay cannot be less then 10 seconds!");
         return;
     }
     let mut repeat = match number(st.next()) {
         Ok(v) => v,
-        Err(say) => return syntax(world, say),
+        Err(err) => return syntax(world, err),
     };
     if repeat == 0 {
         repeat = -1;
@@ -581,7 +601,13 @@ fn edit(world: &mut World, client_id: u32, gm_name: String, args: &[&str]) {
         .get_mut(&id)
         .expect("checked above");
     if a.event.is_some() {
-        // `EventAnnouncement.setType` throws.
+        // `EventAnnouncement.setType` throws, out of the handler.
+        crate::game_loop::admin::handler_exception(
+            world,
+            client_id,
+            full,
+            "java.lang.UnsupportedOperationException",
+        );
         return;
     }
     if !words.is_empty() {
@@ -599,23 +625,29 @@ fn edit(world: &mut World, client_id: u32, gm_name: String, args: &[&str]) {
         row: a.row(),
     };
     let _ = world.db.send(cmd);
-    send_message(
+    send_sys_message(
         world,
         client_id,
         "Announcement has been successfully edited!",
     );
-    list(world, client_id, None);
+    list(world, client_id, full, None);
 }
 
 /// `//announces list [page=<n>]`: eight to a page.
-fn list(world: &World, client_id: u32, page_token: Option<&str>) {
+fn list(world: &World, client_id: u32, full: &str, page_token: Option<&str>) {
     const PER_PAGE: usize = 8;
     const BYPASS: &str = "bypass admin_announces list";
-    let page = page_token
-        .map(|t| t.replace("page=", ""))
-        .filter(|t| is_numeric(t))
-        .and_then(|t| t.parse::<i32>().ok())
-        .unwrap_or(0);
+    let mut page = 0;
+    if let Some(token) = page_token.map(|t| t.replace("page=", ""))
+        && is_numeric(&token)
+    {
+        match token.parse::<i32>() {
+            Ok(p) => page = p,
+            Err(_) => {
+                return number_failed(world, client_id, full, "", Some(&token));
+            }
+        }
+    }
     let all: Vec<&Announcement> = world.announcements.entries.values().collect();
     let pages = all.len().div_ceil(PER_PAGE) as i32;
     let pager = if pages > 1 {

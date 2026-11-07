@@ -246,7 +246,19 @@ fn editing_restarting_and_event_lines() {
         1,
         build_admin(&format!("announces edit {ev} NORMAL 0 10 0 x")),
     );
-    assert!(texts(&drain(&mut rx)).is_empty());
+    assert_eq!(
+        texts(&drain(&mut rx)),
+        vec![format!(
+            "Exception during execution of  'admin_announces edit {ev} NORMAL 0 10 0 x': java.lang.UnsupportedOperationException"
+        )]
+    );
+
+    // Past `int`: `isNumeric` holds, `parseInt` throws out of the handler.
+    on_packet(&mut world, 1, build_admin("announces remove 99999999999"));
+    assert_eq!(
+        texts(&drain(&mut rx)),
+        vec!["Exception during execution of  'admin_announces remove 99999999999': java.lang.NumberFormatException: For input string: \"99999999999\"".to_string()]
+    );
     assert_eq!(world.announcements.entries[&ev].content, "event");
 
     on_packet(&mut world, 1, build_admin("announces list"));

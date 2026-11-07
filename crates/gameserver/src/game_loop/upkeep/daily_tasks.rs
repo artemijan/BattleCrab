@@ -158,7 +158,7 @@ fn reset_world_chat_points(world: &mut World) {
 /// never fires).
 ///
 /// This is the delivery half of the delegated transfer stamped by the village
-/// master's `change_clan_leader` bypass; `clans::force_new_leader` is the port's
+/// master's `change_clan_leader` bypass; `clans::set_new_leader` is the port's
 /// `Clan.setNewLeader`, so it also clears the stamp and persists the row.
 fn clan_leader_apply(world: &mut World) {
     let pending: Vec<(i32, i32)> = world
@@ -170,7 +170,7 @@ fn clan_leader_apply(world: &mut World) {
         .collect();
     let applied = pending.len();
     for (clan_id, new_leader) in pending {
-        crate::game_loop::clans::force_new_leader(world, clan_id, new_leader);
+        crate::game_loop::clans::set_new_leader(world, clan_id, new_leader);
     }
     if applied > 0 {
         tracing::info!("DailyResetManager: {applied} clan leader(s) have been updated.");

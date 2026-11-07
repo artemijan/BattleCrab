@@ -152,6 +152,14 @@ fn changelvl_follows_java() {
         texts(&drain(&mut gm_rx)),
         ["Usage: //changelvl <target_new_level> | <player_name> <new_level>"]
     );
+    // The three-part form parses outside Java's `try`.
+    gm(&mut world, "changelvl Someone abc");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        [
+            "Exception during execution of  'admin_changelvl Someone abc': java.lang.NumberFormatException: For input string: \"abc\""
+        ]
+    );
 
     world.objects.add_components(&7601, TargetRef(Some(7602)));
     gm(&mut world, "changelvl 999");

@@ -162,7 +162,7 @@ pub(super) fn admin_gmchat(world: &mut World, client_id: u32, object_id: i32, fu
 /// - The command is split on single spaces, so a doubled space is an extra
 ///   part and the command does nothing.
 /// - A bad level in the two-part form is the usage line; in the three-part
-///   form it is an exception, logged and nothing said.
+///   form it escapes the handler, which answers its exception line.
 /// - An offline character is updated in the database by name, and only the
 ///   GM's line says whether that matched anyone.
 pub(super) fn admin_changelvl(world: &mut World, client_id: u32, object_id: i32, full: &str) {
@@ -185,7 +185,15 @@ pub(super) fn admin_changelvl(world: &mut World, client_id: u32, object_id: i32,
         3 => {
             let name = parts[1];
             let Ok(lvl) = parts[2].parse::<i32>() else {
-                tracing::warn!("//changelvl: For input string: \"{}\"", parts[2]);
+                super::handler_exception(
+                    world,
+                    client_id,
+                    full,
+                    &format!(
+                        "java.lang.NumberFormatException: For input string: \"{}\"",
+                        parts[2]
+                    ),
+                );
                 return;
             };
             if let Some(player) = world_player(world, name) {

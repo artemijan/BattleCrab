@@ -240,7 +240,14 @@ pub(crate) fn apply_siege_skills_to_leader(world: &mut World, clan_id: i32, memb
     if clan.leader_id != member_oid || clan.level < SIEGE_CLAN_MIN_LEVEL {
         return;
     }
-    let has_castle = clan.castle_id > 0;
+    for id in siege_skill_ids(clan.castle_id > 0) {
+        apply_clan_skill_to_member(world, member_oid, id, 1);
+    }
+    refresh_skill_list(world, member_oid);
+}
+
+/// The siege skill set [`apply_siege_skills_to_leader`] grants.
+fn siege_skill_ids(has_castle: bool) -> Vec<i32> {
     let mut ids = vec![
         19034, // Imprint of Light
         19035, // Imprint of Darkness
@@ -250,8 +257,17 @@ pub(crate) fn apply_siege_skills_to_leader(world: &mut World, clan_id: i32, memb
         ids.push(844); // Outpost Construction
         ids.push(845); // Outpost Demolition
     }
-    for id in ids {
-        apply_clan_skill_to_member(world, member_oid, id, 1);
+    ids
+}
+
+/// Java `SiegeManager.removeSiegeSkills(player)`: the same set, taken away.
+fn remove_siege_skills(world: &mut World, clan_id: i32, member_oid: i32) {
+    let has_castle = world.clans.get(&clan_id).is_some_and(|c| c.castle_id > 0);
+    let ids = siege_skill_ids(has_castle);
+    if let Some(c) = world.objects.get_component_mut::<ClanSkills>(&member_oid) {
+        for id in &ids {
+            c.0.remove(id);
+        }
     }
     refresh_skill_list(world, member_oid);
 }
@@ -360,46 +376,105 @@ pub(crate) fn strip_residential_skills_from_clan(
     }
 }
 
-/// Java `Clan.setNewLeader` as `//clan_changeleader` forces it: swap the
-/// leader id, move the full-privilege mask, refresh both players' flags and
-/// UserInfo, tell the clan, and persist. (The player-initiated deliberate
-/// transfer flow stays unported; this is the GM override.)
-pub(crate) fn force_new_leader(world: &mut World, clan_id: i32, new_leader: i32) -> bool {
+/// Java `Clan.setNewLeader(member)`: hand the clan to `new_leader`, a member.
+/// There is no "already the leader" check — handing the clan to its own
+/// leader runs the whole body, privileges and siege skills off and on again.
+///
+/// - The ex-leader, if online, is dismounted when flying, loses the siege
+///   skills (clan level `SiegeClanMinLevel`+) and every privilege; offline,
+///   their `clan_privs` column is zeroed.
+/// - The leader and the cleared pending nominee are stored.
+/// - Both get their pledge class re-derived; the ex-leader's item
+///   restrictions are rechecked, and the new leader, if online, gets every
+///   privilege and the siege skills, else the column gets the full mask.
+/// - Then the clan status goes out, and SM
+///   `CLAN_LEADER_PRIVILEGES_HAVE_BEEN_TRANSFERRED_TO_C1` to the clan.
+///
+/// The port's `StorePlayer` does not write `clan_privs`, so an online
+/// member's new mask is stored here too, where Java's next store would.
+pub(crate) fn set_new_leader(world: &mut World, clan_id: i32, new_leader: i32) {
     let Some(old_leader) = world.clans.get(&clan_id).map(|c| c.leader_id) else {
-        return false;
+        return;
     };
-    if old_leader == new_leader {
-        return false;
+    let clan_level = world.clans.get(&clan_id).map_or(0, |c| c.level);
+    if world.objects.has_component::<Player>(&old_leader) {
+        if world
+            .objects
+            .get_component::<Player>(&old_leader)
+            .is_some_and(Player::is_flying)
+        {
+            crate::game_loop::admin::mounts::dismount(world, old_leader);
+        }
+        if clan_level >= SIEGE_CLAN_MIN_LEVEL {
+            remove_siege_skills(world, clan_id, old_leader);
+        }
+        if let Some(p) = world.objects.get_component_mut::<Player>(&old_leader) {
+            p.clan_privs = 0;
+        }
+        crate::game_loop::character::player_info::broadcast_user_info(world, old_leader);
     }
+    let _ = world.db.send(DbCommand::UpdateCharClan {
+        char_id: old_leader,
+        clan_id,
+        clan_privs: 0,
+    });
+    let had_nominee = world
+        .clans
+        .get(&clan_id)
+        .is_some_and(|c| c.new_leader_id != 0);
     if let Some(c) = world.clans.get_mut(&clan_id) {
         c.leader_id = new_leader;
         c.new_leader_id = 0;
+    }
+    if had_nominee {
+        let _ = world.db.send(DbCommand::UpdateClanNewLeader {
+            clan_id,
+            new_leader_id: 0,
+        });
     }
     let _ = world.db.send(DbCommand::UpdateClanLeader {
         clan_id,
         leader_id: new_leader,
     });
-    for (oid, is_leader) in [(old_leader, false), (new_leader, true)] {
-        // Java `Clan.setNewLeader` re-derives **both** ranks through
-        // `setPledgeClass(calculatePledgeClass(...))` — the handover moves the
-        // crown, and with it the pledge class the clan-rank gear is gated on.
-        let pledge_class = world
+    let pledge_class_of = |world: &World, oid: i32| {
+        world
             .clans
             .get(&clan_id)
-            .map_or(0, |c| c.pledge_class_of(oid));
-        if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
-            p.clan_leader = is_leader;
-            p.clan_privs = if is_leader { i32::MAX } else { 0 };
+            .map_or(0, |c| c.pledge_class_of(oid))
+    };
+    if world.objects.has_component::<Player>(&old_leader) {
+        let pledge_class = pledge_class_of(world, old_leader);
+        if let Some(p) = world.objects.get_component_mut::<Player>(&old_leader) {
+            p.clan_leader = false;
             p.pledge_class = pledge_class;
         }
-        if world.objects.has_component::<Player>(&oid) {
-            // `setPledgeClass` → `checkItemRestriction()`, which Java also
-            // spells out for the ex-leader on the line after the handover.
-            crate::game_loop::items::check_item_restriction(world, oid);
-            crate::game_loop::character::player_info::broadcast_user_info(world, oid);
-        }
+        crate::game_loop::character::player_info::broadcast_user_info(world, old_leader);
+        crate::game_loop::items::check_item_restriction(world, old_leader);
     }
-    let name = helpers::player_name_or_empty(world, new_leader);
+    if world.objects.has_component::<Player>(&new_leader) {
+        let pledge_class = pledge_class_of(world, new_leader);
+        if let Some(p) = world.objects.get_component_mut::<Player>(&new_leader) {
+            p.clan_leader = true;
+            p.pledge_class = pledge_class;
+            p.clan_privs = crate::model::clan::ALL_CLAN_PRIVILEGES;
+        }
+        if clan_level >= SIEGE_CLAN_MIN_LEVEL {
+            apply_siege_skills_to_leader(world, clan_id, new_leader);
+        }
+        crate::game_loop::character::player_info::broadcast_user_info(world, new_leader);
+    }
+    let _ = world.db.send(DbCommand::UpdateCharClan {
+        char_id: new_leader,
+        clan_id,
+        clan_privs: crate::model::clan::ALL_CLAN_PRIVILEGES,
+    });
+    super::ranks::broadcast_clan_status(world, clan_id);
+    let name = world
+        .clans
+        .get(&clan_id)
+        .and_then(|c| c.member(new_leader))
+        .map(|m| m.name.clone())
+        .unwrap_or_default();
     for oid in online_members(world, clan_id) {
         helpers::send_sm_to_player(
             world,
@@ -408,7 +483,6 @@ pub(crate) fn force_new_leader(world: &mut World, clan_id: i32, new_leader: i32)
             &[SmParam::Text(name.clone())],
         );
     }
-    true
 }
 
 /// Java `Clan.addNewSkill` for one skill: store it on the clan, persist it, and
