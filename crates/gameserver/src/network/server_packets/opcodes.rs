@@ -199,6 +199,8 @@ pub const PARTY_ROOM_INFO: u8 = 0x9D;
 
 /// Extended packets: opcode 0xFE + a 2-byte little-endian sub-opcode.
 pub const EX: u8 = 0xFE;
+/// `ExColosseumFenceInfo` (`ServerPackets.EX_COLOSSEUM_FENCE_INFO(0xFE, 0x03)`).
+pub const EX_COLOSSEUM_FENCE_INFO: i16 = 0x03;
 /// `ExWorldChatCnt` — the speaker's remaining world-chat quota for the day.
 ///
 /// The highest sub-opcode the port sends, and a Grand-Crusade-era one: a stock

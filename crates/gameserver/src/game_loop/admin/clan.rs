@@ -74,7 +74,7 @@ pub(super) fn admin_clan(world: &mut World, client_id: u32, gm: i32, full: &str)
                 return;
             }
             let Ok(clan_id) = token.parse::<i32>() else {
-                super::handler_exception(world, client_id, full, &nfe(token));
+                super::handler_nfe(world, client_id, full, token);
                 return;
             };
             let Some(nominee) = world
@@ -90,10 +90,6 @@ pub(super) fn admin_clan(world: &mut World, client_id: u32, gm: i32, full: &str)
         }
         _ => {}
     }
-}
-
-fn nfe(token: &str) -> String {
-    format!("java.lang.NumberFormatException: For input string: \"{token}\"")
 }
 
 /// `AdminClan.getPlayer`.
@@ -114,7 +110,7 @@ fn get_player(
     };
     if commons::util::is_numeric(val) {
         let Ok(oid) = val.parse::<i32>() else {
-            super::handler_exception(world, client_id, full, &nfe(val));
+            super::handler_nfe(world, client_id, full, val);
             return None;
         };
         let player = Some(oid).filter(|o| world.objects.has_component::<Player>(o));

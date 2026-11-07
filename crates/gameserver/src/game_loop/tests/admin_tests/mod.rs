@@ -8,6 +8,7 @@ mod character;
 mod cursed_weapons;
 mod editchar;
 mod effects;
+mod fence;
 mod gm_util;
 mod guard;
 mod items;

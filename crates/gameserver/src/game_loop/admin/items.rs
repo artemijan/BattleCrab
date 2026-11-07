@@ -304,7 +304,7 @@ fn id_and_count(world: &World, client_id: u32, full: &str, val: &str) -> Option<
         return Some((0, 0));
     }
     let Ok(id) = st[0].parse::<i32>() else {
-        nfe(world, client_id, full, st[0]);
+        super::handler_nfe(world, client_id, full, st[0]);
         return None;
     };
     let num = match st.get(1) {
@@ -312,7 +312,7 @@ fn id_and_count(world: &World, client_id: u32, full: &str, val: &str) -> Option<
         Some(n) => match n.parse::<i64>() {
             Ok(num) => num,
             Err(_) => {
-                nfe(world, client_id, full, n);
+                super::handler_nfe(world, client_id, full, n);
                 return None;
             }
         },
@@ -355,16 +355,6 @@ fn java_class(world: &World, oid: i32) -> Option<String> {
             template.type_name
         )
     })
-}
-
-/// An uncaught `parseInt`/`parseLong` failure, as the handler reports it.
-fn nfe(world: &World, client_id: u32, full: &str, token: &str) {
-    super::handler_exception(
-        world,
-        client_id,
-        full,
-        &format!("java.lang.NumberFormatException: For input string: \"{token}\""),
-    );
 }
 
 /// `command.substring(begin)` past the end, as the handler reports it.
@@ -437,7 +427,7 @@ fn delete_item(world: &mut World, client_id: u32, val: &str, full: &str) {
 /// applies it at once.
 fn use_item(world: &mut World, client_id: u32, val: &str, full: &str) {
     let Ok(item_oid) = val.parse::<i32>() else {
-        return nfe(world, client_id, full, val);
+        return super::handler_nfe(world, client_id, full, val);
     };
     let Some(owner) = item_owner_or_throw(world, client_id, full, item_oid) else {
         return;

@@ -36,6 +36,7 @@ pub mod ensoul_data;
 pub mod experience;
 pub mod experience_loss_data;
 pub mod fake_player_data;
+pub mod fence_data;
 pub mod fishing_data;
 pub mod henna_combination_data;
 pub mod henna_data;

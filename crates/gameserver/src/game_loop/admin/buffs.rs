@@ -342,7 +342,8 @@ fn show_buffs(world: &World, client_id: u32, gm: i32, target: i32, page: i32, pa
         "bypass admin_getbuffs{}{target}",
         if passive { "_ps " } else { " " }
     );
-    let (range, pager, pages) = super::skills::page_of(&skills, page, &page_link);
+    let (range, pager, pages) =
+        super::skills::page_of(&skills, page, &page_link, super::skills::PAGE_LIMIT);
     let mut sb = String::new();
     for &(id, level, time) in &skills[range] {
         let Some(skill) = world.data.skill_data.get(id, level) else {
@@ -456,7 +457,8 @@ fn view_skill_effects(
         "bypass admin_viewskilleffects{}{object_id} {skill_id} {skill_level}",
         if passive { "_ps " } else { " " }
     );
-    let (range, pager, pages) = super::skills::page_of(&infos, page, &page_link);
+    let (range, pager, pages) =
+        super::skills::page_of(&infos, page, &page_link, super::skills::PAGE_LIMIT);
     let mut sb = String::new();
     if let Some(skill) = skill {
         for &time in &infos[range] {

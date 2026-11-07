@@ -34,6 +34,7 @@ pub(crate) mod door_info;
 mod editchar;
 pub(crate) mod effects;
 mod events;
+mod fence;
 pub(crate) mod flags;
 mod geo_editor;
 mod gm_util;
@@ -644,90 +645,35 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_full_vitality" => admin_vitality(world, client_id, object_id, "full", &args),
         "admin_empty_vitality" => admin_vitality(world, client_id, object_id, "empty", &args),
         "admin_get_vitality" => admin_vitality(world, client_id, object_id, "get", &args),
-        // AdminGeodata read-only queries.
-        "admin_geo_pos" => admin_geo_pos(world, client_id, object_id, false),
-        "admin_geo_spawn_pos" => admin_geo_pos(world, client_id, object_id, true),
-        "admin_geo_can_move" | "admin_geo_can_see" => {
-            admin_geo_can_see(world, client_id, object_id)
-        }
-        // AdminGeodata editor: tile/cell info, NSWE editing, the cell panels
-        // and the region export. The `//en`/`//dn`/… aliases are the panel's
-        // own buttons — they carry `<geoX> <geoY>` and re-open it on the edited
-        // cell, which is Java's `!actualCommand.contains("geo")` branch.
-        "admin_geomap" => admin_geomap(world, client_id, object_id),
-        "admin_geocell" => admin_geocell(world, client_id, object_id),
-        "admin_geoenablenorth" | "admin_en" => geo_editor::admin_geo_nswe(
-            world,
-            client_id,
-            object_id,
-            crate::geo::NSWE_NORTH,
-            true,
-            &args,
-            command == "admin_en",
-        ),
-        "admin_geoenablesouth" | "admin_es" => geo_editor::admin_geo_nswe(
-            world,
-            client_id,
-            object_id,
-            crate::geo::NSWE_SOUTH,
-            true,
-            &args,
-            command == "admin_es",
-        ),
-        "admin_geoenableeast" | "admin_ee" => geo_editor::admin_geo_nswe(
-            world,
-            client_id,
-            object_id,
-            crate::geo::NSWE_EAST,
-            true,
-            &args,
-            command == "admin_ee",
-        ),
-        "admin_geoenablewest" | "admin_ew" => geo_editor::admin_geo_nswe(
-            world,
-            client_id,
-            object_id,
-            crate::geo::NSWE_WEST,
-            true,
-            &args,
-            command == "admin_ew",
-        ),
-        "admin_geodisablenorth" | "admin_dn" => geo_editor::admin_geo_nswe(
-            world,
-            client_id,
-            object_id,
-            crate::geo::NSWE_NORTH,
-            false,
-            &args,
-            command == "admin_dn",
-        ),
-        "admin_geodisablesouth" | "admin_ds" => geo_editor::admin_geo_nswe(
-            world,
-            client_id,
-            object_id,
-            crate::geo::NSWE_SOUTH,
-            false,
-            &args,
-            command == "admin_ds",
-        ),
-        "admin_geodisableeast" | "admin_de" => geo_editor::admin_geo_nswe(
-            world,
-            client_id,
-            object_id,
-            crate::geo::NSWE_EAST,
-            false,
-            &args,
-            command == "admin_de",
-        ),
-        "admin_geodisablewest" | "admin_dw" => geo_editor::admin_geo_nswe(
-            world,
-            client_id,
-            object_id,
-            crate::geo::NSWE_WEST,
-            false,
-            &args,
-            command == "admin_dw",
-        ),
+        // AdminGeodata.
+        "admin_geo_pos"
+        | "admin_geo_spawn_pos"
+        | "admin_geo_can_move"
+        | "admin_geo_can_see"
+        | "admin_geogrid"
+        | "admin_geomap"
+        | "admin_geomap_reload"
+        | "admin_geocell"
+        | "admin_geosave"
+        | "admin_geosaveall"
+        | "admin_geoenablenorth"
+        | "admin_en"
+        | "admin_geodisablenorth"
+        | "admin_dn"
+        | "admin_geoenablesouth"
+        | "admin_es"
+        | "admin_geodisablesouth"
+        | "admin_ds"
+        | "admin_geoenableeast"
+        | "admin_ee"
+        | "admin_geodisableeast"
+        | "admin_de"
+        | "admin_geoenablewest"
+        | "admin_ew"
+        | "admin_geodisablewest"
+        | "admin_dw"
+        | "admin_geoedit"
+        | "admin_ge" => geo_editor::admin_geodata(world, client_id, object_id, full),
         "admin_forge" => pforge::admin_forge(world, client_id),
         "admin_forge_values" => pforge::admin_forge_values(world, client_id, &args),
         "admin_forge_send" => pforge::admin_forge_send(world, client_id, object_id, &args),
@@ -738,11 +684,6 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_next_missing_html" => {
             missing_htmls::admin_next_missing_html(world, client_id, object_id)
         }
-        "admin_geosave" => geo_editor::admin_geosave(world, client_id, object_id),
-        "admin_geosaveall" => geo_editor::admin_geosaveall(world, client_id),
-        "admin_geogrid" => debug_draw::admin_geogrid(world, client_id, object_id, &args),
-        "admin_geoedit" => geo_editor::admin_geoedit(world, client_id, object_id),
-        "admin_ge" => geo_editor::admin_ge(world, client_id, object_id, &args),
         // AdminPathNode.
         "admin_path_find" => admin_path_find(world, client_id, object_id),
 
@@ -834,6 +775,11 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_clan_show_pending"
         | "admin_clan_force_pending" => clan::admin_clan(world, client_id, object_id, full),
         "admin_clanhall" => clan_hall::admin_clanhall(world, client_id, object_id, full),
+        "admin_addfence"
+        | "admin_setfencestate"
+        | "admin_removefence"
+        | "admin_listfence"
+        | "admin_gofence" => fence::admin_fence(world, client_id, object_id, full),
         "admin_reload" => admin_reload(world, client_id, &args),
 
         "admin_bbs" => admin_bbs(world, client_id, object_id),
@@ -898,6 +844,17 @@ pub(crate) fn handler_exception(world: &World, client_id: u32, full: &str, excep
         world,
         client_id,
         &format!("Exception during execution of  '{full}': {exception}"),
+    );
+}
+
+/// An uncaught `Integer.parseInt` failure on `token`, as the handler reports
+/// it.
+pub(crate) fn handler_nfe(world: &World, client_id: u32, full: &str, token: &str) {
+    handler_exception(
+        world,
+        client_id,
+        full,
+        &format!("java.lang.NumberFormatException: For input string: \"{token}\""),
     );
 }
 

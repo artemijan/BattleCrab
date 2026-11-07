@@ -10,6 +10,7 @@
 pub(crate) mod boats;
 pub(crate) mod effect_zones;
 pub(crate) mod falling;
+pub(crate) mod fences;
 pub(crate) mod instances;
 pub(crate) mod observation;
 pub(crate) mod position;

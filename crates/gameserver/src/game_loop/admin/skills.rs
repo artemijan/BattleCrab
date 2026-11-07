@@ -51,7 +51,7 @@ use crate::world::World;
 use super::{send_message, send_sys_message};
 
 /// `AdminSkill.PAGE_LIMIT`: rows per class skill page.
-const PAGE_LIMIT: usize = 7;
+pub(super) const PAGE_LIMIT: usize = 7;
 
 /// `activeChar.getTarget()` when it is a player.
 fn target_player(world: &World, gm: i32) -> Option<i32> {
@@ -77,7 +77,7 @@ pub(super) fn admin_skill(world: &mut World, client_id: u32, object_id: i32, ful
         if let Some(val) = full.get(20..) {
             match val.parse::<i32>() {
                 Ok(page) => remove_skills_page(world, client_id, object_id, page, full),
-                Err(_) => nfe(world, client_id, full, val),
+                Err(_) => super::handler_nfe(world, client_id, full, val),
             }
         }
     } else if full.starts_with("admin_skill_list") {
@@ -102,7 +102,7 @@ pub(super) fn admin_skill(world: &mut World, client_id: u32, object_id: i32, ful
             };
             let page = match split.get(2).map(|p| (p, p.parse::<i32>())) {
                 Some((_, Ok(page))) => page,
-                Some((p, Err(_))) => return nfe(world, client_id, full, p),
+                Some((p, Err(_))) => return super::handler_nfe(world, client_id, full, p),
                 None => 0,
             };
             class_skills_page(world, client_id, class_id, page);
@@ -118,12 +118,12 @@ pub(super) fn admin_skill(world: &mut World, client_id: u32, object_id: i32, ful
             };
             let skill_id = match split.get(2).map(|p| (p, p.parse::<i32>())) {
                 Some((_, Ok(id))) => id,
-                Some((p, Err(_))) => return nfe(world, client_id, full, p),
+                Some((p, Err(_))) => return super::handler_nfe(world, client_id, full, p),
                 None => 1,
             };
             let page = match split.get(3).map(|p| (p, p.parse::<i32>())) {
                 Some((_, Ok(page))) => page,
-                Some((p, Err(_))) => return nfe(world, client_id, full, p),
+                Some((p, Err(_))) => return super::handler_nfe(world, client_id, full, p),
                 None => 0,
             };
             class_skill_levels_page(world, client_id, class_id, skill_id, page);
@@ -188,7 +188,7 @@ pub(super) fn admin_skill(world: &mut World, client_id: u32, object_id: i32, ful
             };
             match token.parse::<i32>() {
                 Ok(v) => *value = v,
-                Err(_) => return nfe(world, client_id, full, token),
+                Err(_) => return super::handler_nfe(world, client_id, full, token),
             }
         }
         set_skill(world, client_id, object_id, values[0], values[1]);
@@ -200,16 +200,6 @@ pub(super) fn admin_skill(world: &mut World, client_id: u32, object_id: i32, ful
 /// Java's `Race` and `PlayerClass`, as `Enum.valueOf` names them.
 const RACE_ENUM: &str = "org.l2jmobius.gameserver.entity.actor.enums.creature.Race";
 const PLAYER_CLASS_ENUM: &str = "org.l2jmobius.gameserver.entity.actor.enums.player.PlayerClass";
-
-/// An uncaught `Integer.parseInt` failure, as the command handler reports it.
-fn nfe(world: &World, client_id: u32, full: &str, token: &str) {
-    super::handler_exception(
-        world,
-        client_id,
-        full,
-        &format!("java.lang.NumberFormatException: For input string: \"{token}\""),
-    );
-}
 
 /// An uncaught `Enum.valueOf` miss, as the command handler reports it.
 fn no_enum_constant(world: &World, client_id: u32, full: &str, enum_name: &str, name: &str) {
@@ -435,16 +425,21 @@ fn race_skills_page(world: &mut World, client_id: u32, race: crate::enums::Race)
     );
 }
 
-/// `PageBuilder.build()` with `DefaultPageHandler` and `ButtonsStyle`: the
-/// page's rows and the pager (empty for one page). A page past the end is
-/// clamped to the last.
+/// `PageBuilder.build()` with `DefaultPageHandler` and `ButtonsStyle`, `limit`
+/// rows a page: the page's rows and the pager (empty for one page). A page
+/// past the end is clamped to the last.
+///
+/// Java draws the pager before the clamp and hands it `pages - 1`, so the
+/// last page never gets a button, and the clamp tests `>` (a typed page equal
+/// to the count lists nothing).
 pub(super) fn page_of<T>(
     items: &[T],
     page: i32,
     bypass: &str,
+    limit: usize,
 ) -> (std::ops::Range<usize>, String, i32) {
     let len = items.len();
-    let pages = (len / PAGE_LIMIT + usize::from(!len.is_multiple_of(PAGE_LIMIT))) as i32;
+    let pages = len.div_ceil(limit) as i32;
     let page = page.max(0);
     let pager = if pages > 1 {
         super::spawn::default_pager(bypass, page, pages - 1)
@@ -452,8 +447,8 @@ pub(super) fn page_of<T>(
         String::new()
     };
     let current = if page > pages { pages - 1 } else { page };
-    let start = (PAGE_LIMIT as i32 * current).max(0) as usize;
-    let range = start.min(len)..(start + PAGE_LIMIT).min(len);
+    let start = (limit as i32 * current).max(0) as usize;
+    let range = start.min(len)..(start + limit).min(len);
     (range, pager, pages)
 }
 
@@ -481,6 +476,7 @@ fn class_skills_page(world: &mut World, client_id: u32, class_id: i32, page: i32
         &skills,
         page,
         &format!("bypass admin_skill_class {class_enum}"),
+        PAGE_LIMIT,
     );
     let mut body = String::new();
     for (id, name, icon) in &skills[range] {
@@ -536,6 +532,7 @@ fn class_skill_levels_page(
         &skills,
         page,
         &format!("bypass admin_skill_add_list {class_enum} {skill_id}"),
+        PAGE_LIMIT,
     );
     let mut body = String::new();
     for (level, name, icon) in &skills[range] {

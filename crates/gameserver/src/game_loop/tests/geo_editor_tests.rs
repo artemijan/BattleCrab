@@ -182,42 +182,183 @@ fn cell_panel_buttons_edit_and_reopen() {
     );
 }
 
-/// **The long forms edit the GM's own cell and report in text.** Java only
+/// **The long forms edit silently, the GM's own cell by default.** Java only
 /// re-opens the panel for the short aliases (`!actualCommand.contains("geo")`),
-/// so `//geodisablenorth` typed in the command bar stays a chat-level tool.
+/// and says nothing for the long ones.
 #[test]
 fn long_form_edits_own_cell_without_the_panel() {
     let (mut world, mut rx, (gx, gy)) = geo_world(0);
     drain(&mut rx);
 
-    on_packet(&mut world, 1, build_admin("geodisablenorth"));
-    let pkts = drain(&mut rx);
+    on_packet(&mut world, 1, build_admin("geodisablesouth"));
     assert!(
-        !world.geo.check_nearest_nswe(gx, gy, 0, NSWE_NORTH),
+        !world
+            .geo
+            .check_nearest_nswe(gx, gy, 0, crate::geo::NSWE_SOUTH),
         "the GM's own cell is the default target"
     );
-    assert!(
-        pkts.iter()
-            .all(|p| p[0] != server_packets::opcodes::SHOW_BOARD),
-        "no panel for the long form"
-    );
-    assert!(
-        pkts.iter().any(|p| contains_utf16(p, "north disabled")),
-        "the edit is reported in chat"
-    );
+    assert!(drain(&mut rx).is_empty(), "no panel and no message");
 
-    // And it takes an explicit cell like Java's optional geoX/geoY pair.
+    // One number is geoX; geoY stays the GM's own.
     on_packet(
         &mut world,
         1,
-        build_admin(&format!("geodisableeast {} {gy}", gx + 5)),
+        build_admin(&format!("geodisableeast {}", gx + 5)),
     );
     assert!(
         !world
             .geo
             .check_nearest_nswe(gx + 5, gy, 0, crate::geo::NSWE_EAST),
-        "explicit coordinates are honoured"
+        "a lone number is the geoX"
     );
+    drain(&mut rx);
+
+    // A bad number is the handler's line.
+    on_packet(&mut world, 1, build_admin("geoenablewest x"));
+    assert_eq!(
+        drain(&mut rx)
+            .iter()
+            .filter_map(|p| system_message_text(p))
+            .collect::<Vec<_>>(),
+        vec!["Exception during execution of  'admin_geoenablewest x': java.lang.NumberFormatException: For input string: \"x\"".to_string()]
+    );
+}
+
+/// **`//geodisablenorth` defaults its geoX to `getGeoY(getX())`**, Java's
+/// slip: for the GM at x = 100 that is a cell in another region, here one
+/// with no geodata, and the GM's own cell keeps its north exit.
+#[test]
+fn geodisablenorth_defaults_to_the_wrong_column() {
+    let (mut world, mut rx, (gx, gy)) = geo_world(0);
+    drain(&mut rx);
+    on_packet(&mut world, 1, build_admin("geodisablenorth"));
+    assert_eq!(
+        drain(&mut rx)
+            .iter()
+            .filter_map(|p| system_message_text(p))
+            .collect::<Vec<_>>(),
+        vec!["There is no geodata at this position.".to_string()]
+    );
+    assert!(world.geo.check_nearest_nswe(gx, gy, 0, NSWE_NORTH));
+}
+
+/// **`//ge` follows Java's throws**: one number is a
+/// `NoSuchElementException`, a bad one a `NumberFormatException`.
+#[test]
+fn cell_panel_throws_like_java() {
+    let (mut world, mut rx, (gx, _)) = geo_world(0);
+    drain(&mut rx);
+    on_packet(&mut world, 1, build_admin(&format!("ge {gx}")));
+    on_packet(&mut world, 1, build_admin("ge a 1"));
+    assert_eq!(
+        drain(&mut rx)
+            .iter()
+            .filter_map(|p| system_message_text(p))
+            .collect::<Vec<_>>(),
+        vec![
+            format!("Exception during execution of  'admin_ge {gx}': java.util.NoSuchElementException"),
+            "Exception during execution of  'admin_ge a 1': java.lang.NumberFormatException: For input string: \"a\"".to_string(),
+        ]
+    );
+}
+
+/// **`//geo_can_move` is a sight test with its own words, and
+/// `//geo_can_see` refuses with the system message.** A closed fence
+/// between the GM and the target blocks the line.
+#[test]
+fn can_move_and_can_see_answer_like_java() {
+    let (mut world, mut rx, _) = geo_world(0);
+    let _other = ingame_player_access(&mut world, 2, 7971, 0);
+    {
+        let pos = world.objects.get_component_mut::<Position>(&7971).unwrap();
+        pos.x = 100;
+        pos.y = 600;
+        pos.z = 0;
+    }
+    world.objects.add_components(&7970, TargetRef(Some(7971)));
+    drain(&mut rx);
+    on_packet(&mut world, 1, build_admin("geo_can_move"));
+    on_packet(&mut world, 1, build_admin("geo_can_see"));
+    assert_eq!(
+        drain(&mut rx)
+            .iter()
+            .filter_map(|p| system_message_text(p))
+            .collect::<Vec<_>>(),
+        vec![
+            "Can move beeline.".to_string(),
+            "Can see target.".to_string()
+        ]
+    );
+
+    crate::game_loop::space::fences::spawn_fence(
+        &mut world,
+        (100, 350, 0),
+        None,
+        (100, 100, 1),
+        0,
+        crate::model::fence::FenceState::Closed,
+    );
+    drain(&mut rx);
+    on_packet(&mut world, 1, build_admin("geo_can_move"));
+    on_packet(&mut world, 1, build_admin("geo_can_see"));
+    let pkts = drain(&mut rx);
+    assert_eq!(
+        pkts.iter()
+            .filter_map(|p| system_message_text(p))
+            .collect::<Vec<_>>(),
+        vec!["Can not move beeline!".to_string()]
+    );
+    assert!(has_system_message(
+        &pkts,
+        server_packets::sm_ids::CANNOT_SEE_TARGET
+    ));
+}
+
+/// **`//geomap_reload` reads the tile again and drops its edits.**
+#[test]
+fn geomap_reload_rereads_the_tile() {
+    let (mut world, mut rx, (gx, gy)) = geo_world(0);
+    let dir = std::env::temp_dir().join(format!("l2r-georeload-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    world.geoedit_path = dir.to_string_lossy().to_string();
+    on_packet(&mut world, 1, build_admin("geosave"));
+    // An engine reading from where the tile was just written.
+    let mut engine = crate::geo::GeoEngine::load(&dir);
+    engine.set_region(
+        20,
+        18,
+        synthetic_region(|x, _y| if x == 10 { (0, 0) } else { (0, NSWE_ALL) }),
+    );
+    world.geo = std::sync::Arc::new(engine);
+    on_packet(&mut world, 1, build_admin("geodisablesouth"));
+    assert!(
+        !world
+            .geo
+            .check_nearest_nswe(gx, gy, 0, crate::geo::NSWE_SOUTH)
+    );
+    drain(&mut rx);
+
+    on_packet(&mut world, 1, build_admin("geomap_reload"));
+    on_packet(&mut world, 1, build_admin("geomap_reload 1_2"));
+    on_packet(&mut world, 1, build_admin("geomap_reload 20"));
+    assert_eq!(
+        drain(&mut rx)
+            .iter()
+            .filter_map(|p| system_message_text(p))
+            .collect::<Vec<_>>(),
+        vec![
+            "GeoMap: 20_18 reloaded successfully.".to_string(),
+            "Failed to reload GeoMap: 1_2".to_string(),
+            "Could not parse geomap_reload command parameters.".to_string(),
+        ]
+    );
+    assert!(
+        world
+            .geo
+            .check_nearest_nswe(gx, gy, 0, crate::geo::NSWE_SOUTH),
+        "the edit went with the reload"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// **`//geosave` writes a real region file with the runtime edits in it.**
@@ -232,7 +373,7 @@ fn geosave_writes_the_edited_region() {
     world.geoedit_path = dir.to_string_lossy().to_string();
     drain(&mut rx);
 
-    on_packet(&mut world, 1, build_admin("geodisablenorth"));
+    on_packet(&mut world, 1, build_admin("geodisablesouth"));
     drain(&mut rx);
     on_packet(&mut world, 1, build_admin("geosave"));
     assert!(
@@ -246,7 +387,7 @@ fn geosave_writes_the_edited_region() {
         .expect("the exported region reloads");
     let (local_x, local_y) = (gx % 2048, gy % 2048);
     assert!(
-        !written.check_nearest_nswe(local_x, local_y, 0, NSWE_NORTH),
+        !written.check_nearest_nswe(local_x, local_y, 0, crate::geo::NSWE_SOUTH),
         "the edit survived the round trip through the file"
     );
     assert!(

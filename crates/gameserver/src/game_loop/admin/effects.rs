@@ -825,22 +825,12 @@ fn toggle_ave(world: &mut World, target: i32, ave: i16) {
 
 /// The `//ave_abnormal` list: `ave_abnormal.htm` with a button per
 /// `AbnormalVisualEffect`, paged by `PageBuilder` in `ButtonsStyle`.
-///
-/// Ported as Java builds it: the pager is drawn before the page is clamped
-/// and is handed `pages - 1`, so the last page never gets a button, and the
-/// clamp tests `>` (a typed page equal to the count lists nothing).
 fn show_ave_menu(world: &World, client_id: u32, page: i32) {
     let all = crate::model::skill::abnormal::ABNORMAL_VISUAL_EFFECTS;
-    let pages = all.len().div_ceil(AVE_PAGE_SIZE) as i32;
-    let pager = if pages > 1 {
-        buttons_pager("bypass -h admin_ave_abnormal", page, pages - 1)
-    } else {
-        String::new()
-    };
-    let current = if page > pages { pages - 1 } else { page };
-    let start = (AVE_PAGE_SIZE as i32 * current).max(0) as usize;
+    let (range, pager, pages) =
+        super::skills::page_of(all, page, "bypass -h admin_ave_abnormal", AVE_PAGE_SIZE);
     let mut body = String::new();
-    for (name, id) in all.iter().skip(start).take(AVE_PAGE_SIZE) {
+    for (name, id) in &all[range] {
         body.push_str(&format!(
             "<button action=\"bypass admin_ave_abnormal {name}\" align=left icon=teleport>\
              {name}({id})</button>"
@@ -857,41 +847,4 @@ fn show_ave_menu(world: &World, client_id: u32, page: i32) {
         "ave_abnormal.htm",
         &[("pages", pages_html), ("abnormals", body)],
     );
-}
-
-/// `DefaultPageHandler.apply` in `ButtonsStyle` (40×15 buttons, the current
-/// page as plain text, two pages either side and the two at each end).
-fn buttons_pager(bypass: &str, current: i32, pages: i32) -> String {
-    const OFFSET: i32 = 2;
-    const SEP: &str = "<td align=center> | </td>";
-    let entry = |i: i32| {
-        if current == i {
-            format!("<td>{}</td>", i + 1)
-        } else {
-            format!(
-                "<td><button action=\"{bypass} {i}\" value=\"{}\" width=\"40\" height=\"15\" \
-                 back=\"L2UI_CT1.Button_DF_Down\" fore=\"L2UI_CT1.Button_DF\"></td>",
-                i + 1
-            )
-        }
-    };
-    let start = (current - OFFSET).max(0);
-    let finish = (current + OFFSET + 1).min(pages);
-    let mut sb = String::new();
-    if start > OFFSET {
-        for i in 0..OFFSET {
-            sb.push_str(&entry(i));
-        }
-        sb.push_str(SEP);
-    }
-    for i in start..finish {
-        sb.push_str(&entry(i));
-    }
-    if pages > finish {
-        sb.push_str(SEP);
-        for i in pages - OFFSET..pages {
-            sb.push_str(&entry(i));
-        }
-    }
-    sb
 }

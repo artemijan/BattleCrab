@@ -285,6 +285,11 @@ pub struct World {
     pub door_regions: HashMap<(i32, i32), Vec<i32>>,
     /// Region cell → static-object (town map/throne) object ids.
     pub static_regions: HashMap<(i32, i32), Vec<i32>>,
+    /// Region cell → spawned fence object ids (`game_loop::space::fences`).
+    pub fence_regions: HashMap<(i32, i32), Vec<i32>>,
+    /// Java `FenceData._fences`: the fences the data knows, which a reload
+    /// empties without taking them out of the world.
+    pub fences: BTreeSet<i32>,
     /// Next transient NPC object id (see `model::npc::FIRST_NPC_OBJECT_ID`).
     pub next_npc_object_id: i32,
     /// Persistent object-id block `[start, end)` reserved from the DB
@@ -836,6 +841,8 @@ impl World {
             spawn_table: Default::default(),
             door_regions: HashMap::new(),
             static_regions: HashMap::new(),
+            fence_regions: HashMap::new(),
+            fences: BTreeSet::new(),
             next_npc_object_id: crate::game_loop::npc::FIRST_NPC_OBJECT_ID,
             id_pool: 0..0,
             login: LoginState::new(link),
@@ -1307,6 +1314,19 @@ impl World {
         for dx in -1..=1 {
             for dy in -1..=1 {
                 if let Some(ids) = self.door_regions.get(&(region.0 + dx, region.1 + dy)) {
+                    out.extend_from_slice(ids);
+                }
+            }
+        }
+        out
+    }
+
+    /// Fence ids visible from a region's 3×3 block.
+    pub fn fences_visible_from(&self, region: (i32, i32)) -> Vec<i32> {
+        let mut out = Vec::new();
+        for dx in -1..=1 {
+            for dy in -1..=1 {
+                if let Some(ids) = self.fence_regions.get(&(region.0 + dx, region.1 + dy)) {
                     out.extend_from_slice(ids);
                 }
             }

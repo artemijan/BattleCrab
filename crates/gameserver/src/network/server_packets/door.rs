@@ -92,6 +92,26 @@ fn damage_grade(current_hp: i32, max_hp: i32) -> i32 {
     ((6.0 - (ratio * 6.0).ceil()) as i32).clamp(0, 6)
 }
 
+/// Port of `serverpackets/ExColosseumFenceInfo`: a fence (or one of its
+/// stacked height copies) and its client state.
+pub fn ex_colosseum_fence_info(
+    object_id: i32,
+    client_state: i32,
+    (x, y, z): (i32, i32, i32),
+    width: i32,
+    length: i32,
+) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_COLOSSEUM_FENCE_INFO);
+    w.write_i32(object_id);
+    w.write_i32(client_state);
+    w.write_i32(x);
+    w.write_i32(y);
+    w.write_i32(z);
+    w.write_i32(width);
+    w.write_i32(length);
+    w.into_bytes()
+}
+
 #[cfg(test)]
 mod tests {
     use super::damage_grade;

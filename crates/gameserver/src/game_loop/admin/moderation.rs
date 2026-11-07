@@ -264,7 +264,9 @@ fn online_change(world: &mut World, client_id: u32, player: i32, lvl: i32) {
 }
 
 /// `AdminGm`'s `//gm`: the GM drops to level 0 for this session, without
-/// touching the database.
+/// touching the database. Java's `AdminData.deleteGm` has no counterpart:
+/// the port's GM list is every in-game player whose level is a GM one, so
+/// the level change takes them off it.
 pub(super) fn admin_gm(world: &mut World, client_id: u32, object_id: i32, full: &str) {
     if full != "admin_gm" || !super::helpers::is_gm(world, object_id) {
         return;

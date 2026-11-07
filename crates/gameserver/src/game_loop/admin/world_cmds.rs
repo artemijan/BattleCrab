@@ -11,13 +11,12 @@
 
 use crate::data::zone_data::ZoneKind;
 use crate::game_loop::helpers::send_to_client;
-use crate::game_loop::helpers::{nth_arg, send_sm_bare_to_client, send_sys_message};
+use crate::game_loop::helpers::{nth_arg, send_sys_message};
 use crate::game_loop::npc::doors;
 use crate::game_loop::space::position::maybe_position;
 use crate::model::components::space::ZoneFlags;
 
 use crate::model::door::Door;
-use crate::network::server_packets;
 use crate::network::trade;
 use crate::world::World;
 
@@ -273,88 +272,6 @@ pub(super) fn admin_buy(world: &mut World, client_id: u32, object_id: i32, args:
             crate::game_loop::servitor::active_pet_collar(world, object_id),
             world.cfg.transmog.enabled,
         ),
-    );
-}
-
-/// `AdminGeodata`'s read-only queries: `//geo_pos` / `//geo_spawn_pos` (report
-/// the GM's geo coordinates + height) and `//geo_can_move` / `//geo_can_see`
-/// (line-of-sight from the GM to the current target).
-pub(super) fn admin_geo_pos(world: &mut World, client_id: u32, object_id: i32, spawn: bool) {
-    let Some(pos) = maybe_position(world, object_id) else {
-        return;
-    };
-    let geo = &world.geo;
-    let (gx, gy) = (geo.get_geo_x(pos.x), geo.get_geo_y(pos.y));
-    if !geo.has_geo_pos(gx, gy) {
-        send_sys_message(world, client_id, "There is no geodata at this position.");
-        return;
-    }
-    let gz = if spawn {
-        geo.get_spawn_height(pos.x, pos.y, pos.z)
-    } else {
-        geo.get_height(pos.x, pos.y, pos.z)
-    };
-    send_sys_message(
-        world,
-        client_id,
-        &format!(
-            "WorldX: {}, WorldY: {}, WorldZ: {}, GeoX: {gx}, GeoY: {gy}, GeoZ: {gz}",
-            pos.x, pos.y, pos.z
-        ),
-    );
-}
-
-pub(super) fn admin_geo_can_see(world: &mut World, client_id: u32, object_id: i32) {
-    let Some(target) = target::current(world, object_id) else {
-        send_sm_bare_to_client(world, client_id, server_packets::sm_ids::INVALID_TARGET);
-        return;
-    };
-    let (Some(a), Some(b)) = (
-        maybe_position(world, object_id),
-        maybe_position(world, target),
-    ) else {
-        return;
-    };
-    let visible = world.geo.can_see_target(a.x, a.y, a.z, b.x, b.y, b.z);
-    send_sys_message(
-        world,
-        client_id,
-        if visible {
-            "Can see target."
-        } else {
-            "Cannot see target."
-        },
-    );
-}
-
-/// `AdminGeodata`'s `//geomap` — the geodata tile (region file) the GM stands in
-/// plus that tile's world bounds.
-pub(super) fn admin_geomap(world: &mut World, client_id: u32, object_id: i32) {
-    let Some(pos) = maybe_position(world, object_id) else {
-        return;
-    };
-    let ((tx, ty), (min_x, min_y), (max_x, max_y)) = world.geo.geomap_tile(pos.x, pos.y);
-    send_sys_message(
-        world,
-        client_id,
-        &format!("GeoMap: {tx}_{ty} ({min_x},{min_y} to {max_x},{max_y})"),
-    );
-}
-
-/// `AdminGeodata`'s `//geocell` — the geo cell (geoX/geoY), its nearest Z and
-/// the cell-center world coords at the GM's position.
-pub(super) fn admin_geocell(world: &mut World, client_id: u32, object_id: i32) {
-    let Some(pos) = maybe_position(world, object_id) else {
-        return;
-    };
-    let geo = &world.geo;
-    let (gx, gy) = (geo.get_geo_x(pos.x), geo.get_geo_y(pos.y));
-    let gz = geo.get_nearest_z(gx, gy, pos.z);
-    let (wx, wy) = (geo.get_world_x(gx), geo.get_world_y(gy));
-    send_sys_message(
-        world,
-        client_id,
-        &format!("GeoCell: {gx}, {gy}. XYZ ({wx}, {wy}, {gz})"),
     );
 }
 

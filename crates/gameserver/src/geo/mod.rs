@@ -9,11 +9,12 @@
 //! these queries (G12). Runtime NSWE editing (the `//geoenable*`/
 //! `//geodisable*` admin commands) layers over the immutable regions through
 //! the override map, and [`GeoEngine::save_region`] writes those edits back
-//! out in the `.l2j` on-disk format. Not ported: fence checks (no fences
-//! exist on the Rust side).
+//! out in the `.l2j` on-disk format. Closed fences block the same three
+//! queries right after the doors ([`fences`]).
 
 pub mod distance;
 pub mod doors;
+pub mod fences;
 pub mod line;
 pub mod path;
 pub mod region;
@@ -67,6 +68,9 @@ pub struct GeoEngine {
     /// Door collision polygons + open flags (registered at boot before the
     /// engine is shared; open flags are atomics, flipped through `&self`).
     pub doors: doors::DoorGrid,
+    /// Fence collision boxes (Java `FenceData`), added and removed at runtime
+    /// through `&self`.
+    pub fences: fences::FenceGrid,
     /// Runtime NSWE edits (admin `//geoenable*`/`//geodisable*`), keyed by
     /// `(geo_x, geo_y, nearest_z)` → the cell's overridden NSWE bits. The base
     /// regions are immutable (mmap/shared), so edits layer on top here.
@@ -74,6 +78,13 @@ pub struct GeoEngine {
     /// unedited engine never touches the lock.
     nswe_overrides: std::sync::RwLock<std::collections::HashMap<(i32, i32, i32), u8>>,
     has_overrides: std::sync::atomic::AtomicBool,
+    /// `//geomap_reload`: regions read again from disk, by region index, in
+    /// place of the boot ones. [`has_reloads`](Self::has_reloads) gates the
+    /// lookup so an engine never reloaded never touches the lock.
+    reloaded: std::sync::RwLock<std::collections::HashMap<usize, Region>>,
+    has_reloads: std::sync::atomic::AtomicBool,
+    /// `GeoEngineConfig.GEODATA_PATH`, where a reload reads from.
+    geodata_path: std::path::PathBuf,
 }
 
 impl GeoEngine {
@@ -82,8 +93,12 @@ impl GeoEngine {
         Self {
             regions: (0..GEO_REGIONS).map(|_| None).collect(),
             doors: doors::DoorGrid::default(),
+            fences: fences::FenceGrid::default(),
             nswe_overrides: std::sync::RwLock::new(std::collections::HashMap::new()),
             has_overrides: std::sync::atomic::AtomicBool::new(false),
+            reloaded: std::sync::RwLock::new(std::collections::HashMap::new()),
+            has_reloads: std::sync::atomic::AtomicBool::new(false),
+            geodata_path: std::path::PathBuf::new(),
         }
     }
 
@@ -99,8 +114,8 @@ impl GeoEngine {
                 return ov;
             }
         }
-        self.region(geo_x, geo_y)
-            .map_or(NSWE_ALL, |r| r.nearest_nswe(geo_x, geo_y, world_z))
+        self.region(geo_x, geo_y, |r| r.nearest_nswe(geo_x, geo_y, world_z))
+            .unwrap_or(NSWE_ALL)
     }
 
     /// Admin `//geoenable<dir>` — OR `nswe` into the nearest cell's flags.
@@ -134,7 +149,10 @@ impl GeoEngine {
     pub fn loaded_tiles(&self) -> Vec<(i32, i32)> {
         (0..GEO_REGIONS_X)
             .flat_map(|x| (0..GEO_REGIONS_Y).map(move |y| (x, y)))
-            .filter(|&(x, y)| self.regions[(x * GEO_REGIONS_Y + y) as usize].is_some())
+            .filter(|&(x, y)| {
+                self.region_at((x * GEO_REGIONS_Y + y) as usize, |_| ())
+                    .is_some()
+            })
             .collect()
     }
 
@@ -148,7 +166,6 @@ impl GeoEngine {
         if !(0..GEO_REGIONS_X).contains(&tile_x) || !(0..GEO_REGIONS_Y).contains(&tile_y) {
             return None;
         }
-        let region = self.regions[(tile_x * GEO_REGIONS_Y + tile_y) as usize].as_ref()?;
         let (min_x, min_y) = (tile_x * REGION_CELLS_X, tile_y * REGION_CELLS_Y);
         let edits: std::collections::HashMap<(i32, i32, i32), u8> = self
             .nswe_overrides
@@ -161,7 +178,9 @@ impl GeoEngine {
             })
             .map(|(&k, &v)| (k, v))
             .collect();
-        Some(region.save_to_file(&dir.join(format!("{tile_x}_{tile_y}.l2j")), &edits))
+        self.region_at((tile_x * GEO_REGIONS_Y + tile_y) as usize, |region| {
+            region.save_to_file(&dir.join(format!("{tile_x}_{tile_y}.l2j")), &edits)
+        })
     }
 
     /// Admin `//geomap` — the geodata tile (region file) coords a world position
@@ -186,6 +205,7 @@ impl GeoEngine {
     /// simply stay `None`); a corrupt file is skipped with a warning.
     pub fn load(geodata_path: &Path) -> Self {
         let mut engine = Self::empty();
+        engine.geodata_path = geodata_path.to_path_buf();
         let mut loaded = 0;
         for region_x in TILE_X_MIN..=TILE_X_MAX {
             for region_y in TILE_Y_MIN..=TILE_Y_MAX {
@@ -212,12 +232,61 @@ impl GeoEngine {
         self.regions[(region_x * GEO_REGIONS_Y + region_y) as usize] = Some(region);
     }
 
-    fn region(&self, geo_x: i32, geo_y: i32) -> Option<&Region> {
+    /// Java `GeoEngine.reloadRegion`: read `{x}_{y}.l2j` again from the
+    /// geodata directory over the region in memory. The region's runtime NSWE
+    /// edits go with it (Java's `Region.load` rebuilds its blocks from the
+    /// file). `false` for a missing file, an index outside the grid (Java's
+    /// caught `IndexOutOfBoundsException`) or a file that does not load.
+    pub fn reload_region(&self, region_x: i32, region_y: i32) -> bool {
+        let file = self.geodata_path.join(format!("{region_x}_{region_y}.l2j"));
+        if !file.exists() {
+            warn!("GeoEngine: Cannot reload, file not found for region {region_x}_{region_y}");
+            return false;
+        }
+        let idx = (region_x * GEO_REGIONS_Y) + region_y;
+        if !(0..GEO_REGIONS as i32).contains(&idx) {
+            warn!("GeoEngine: Failed to reload region {region_x}_{region_y}!");
+            return false;
+        }
+        let region = match Region::load(&file) {
+            Ok(r) => r,
+            Err(e) => {
+                warn!("GeoEngine: Failed to reload region {region_x}_{region_y}! {e}");
+                return false;
+            }
+        };
+        let (cx, cy) = (idx / GEO_REGIONS_Y, idx % GEO_REGIONS_Y);
+        let (min_x, min_y) = (cx * REGION_CELLS_X, cy * REGION_CELLS_Y);
+        self.nswe_overrides
+            .write()
+            .unwrap()
+            .retain(|&(gx, gy, _), _| {
+                !((min_x..min_x + REGION_CELLS_X).contains(&gx)
+                    && (min_y..min_y + REGION_CELLS_Y).contains(&gy))
+            });
+        self.reloaded.write().unwrap().insert(idx as usize, region);
+        self.has_reloads
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        info!("GeoEngine: Reloaded region {region_x}_{region_y} from bytes.");
+        true
+    }
+
+    /// The region at a grid index, a reloaded one first.
+    fn region_at<R>(&self, idx: usize, f: impl FnOnce(&Region) -> R) -> Option<R> {
+        if self.has_reloads.load(std::sync::atomic::Ordering::Relaxed)
+            && let Some(r) = self.reloaded.read().unwrap().get(&idx)
+        {
+            return Some(f(r));
+        }
+        self.regions.get(idx)?.as_ref().map(f)
+    }
+
+    fn region<R>(&self, geo_x: i32, geo_y: i32, f: impl FnOnce(&Region) -> R) -> Option<R> {
         if geo_x < 0 || geo_y < 0 {
             return None;
         }
         let idx = (geo_x / REGION_CELLS_X) * GEO_REGIONS_Y + (geo_y / REGION_CELLS_Y);
-        self.regions.get(idx as usize)?.as_ref()
+        self.region_at(idx as usize, f)
     }
 
     // --- Coordinate transforms (`GeoData`) ---
@@ -241,7 +310,7 @@ impl GeoEngine {
     // --- Cell queries (`GeoData`, `NullRegion` behaviour when unloaded) ---
 
     pub fn has_geo_pos(&self, geo_x: i32, geo_y: i32) -> bool {
-        self.region(geo_x, geo_y).is_some()
+        self.region(geo_x, geo_y, |_| ()).is_some()
     }
 
     pub fn check_nearest_nswe(&self, geo_x: i32, geo_y: i32, world_z: i32, nswe: u8) -> bool {
@@ -254,23 +323,25 @@ impl GeoEngine {
                 return (ov & nswe) == nswe;
             }
         }
-        self.region(geo_x, geo_y)
-            .is_none_or(|r| r.check_nearest_nswe(geo_x, geo_y, world_z, nswe))
+        self.region(geo_x, geo_y, |r| {
+            r.check_nearest_nswe(geo_x, geo_y, world_z, nswe)
+        })
+        .unwrap_or(true)
     }
 
     pub fn get_nearest_z(&self, geo_x: i32, geo_y: i32, world_z: i32) -> i32 {
-        self.region(geo_x, geo_y)
-            .map_or(world_z, |r| r.nearest_z(geo_x, geo_y, world_z))
+        self.region(geo_x, geo_y, |r| r.nearest_z(geo_x, geo_y, world_z))
+            .unwrap_or(world_z)
     }
 
     pub fn get_next_lower_z(&self, geo_x: i32, geo_y: i32, world_z: i32) -> i32 {
-        self.region(geo_x, geo_y)
-            .map_or(world_z, |r| r.next_lower_z(geo_x, geo_y, world_z))
+        self.region(geo_x, geo_y, |r| r.next_lower_z(geo_x, geo_y, world_z))
+            .unwrap_or(world_z)
     }
 
     pub fn get_next_higher_z(&self, geo_x: i32, geo_y: i32, world_z: i32) -> i32 {
-        self.region(geo_x, geo_y)
-            .map_or(world_z, |r| r.next_higher_z(geo_x, geo_y, world_z))
+        self.region(geo_x, geo_y, |r| r.next_higher_z(geo_x, geo_y, world_z))
+            .unwrap_or(world_z)
     }
 
     /// Java `checkNearestNsweAntiCornerCut`: a diagonal step also requires
@@ -354,9 +425,12 @@ impl GeoEngine {
     /// Java `canSeeTarget(x, y, z, tx, ty, tz)` — line of sight along the
     /// geo-cell bee line, allowing sight over obstacles up to 48 units above
     /// the line. Closed doors occlude first (`checkIfDoorsBetween`, the
-    /// double-face variant); fence checks are not ported (none exist yet).
+    /// double-face variant), then closed fences (`checkIfFenceBetween`).
     pub fn can_see_target(&self, x: i32, y: i32, z: i32, tx: i32, ty: i32, tz: i32) -> bool {
         if self.doors.check_doors_between(x, y, z, tx, ty, tz, true) {
+            return false;
+        }
+        if self.fences.check_fence_between(x, y, z, tx, ty, tz, 0) {
             return false;
         }
         let mut geo_x = self.get_geo_x(x);
@@ -533,6 +607,12 @@ impl GeoEngine {
         {
             return (x, y, self.get_height(x, y, nearest_from_z));
         }
+        if self
+            .fences
+            .check_fence_between(x, y, nearest_from_z, tx, ty, nearest_to_z, 0)
+        {
+            return (x, y, self.get_height(x, y, nearest_from_z));
+        }
 
         let mut line = LinePointIterator::new(geo_x, geo_y, t_geo_x, t_geo_y);
         line.advance(); // first point is our own cell
@@ -567,8 +647,8 @@ impl GeoEngine {
         }
     }
 
-    /// Java `canMoveToTarget` (fence checks omitted): can a character walk
-    /// the straight cell line from one location to the other? Closed doors
+    /// Java `canMoveToTarget`: can a character walk the straight cell line
+    /// from one location to the other? Closed doors and fences
     /// block (this is also the path worker's postfilter, so routes never
     /// thread a closed door).
     pub fn can_move_to_target(&self, x: i32, y: i32, z: i32, tx: i32, ty: i32, tz: i32) -> bool {
@@ -582,6 +662,12 @@ impl GeoEngine {
         if self
             .doors
             .check_doors_between(x, y, nearest_from_z, tx, ty, nearest_to_z, false)
+        {
+            return false;
+        }
+        if self
+            .fences
+            .check_fence_between(x, y, nearest_from_z, tx, ty, nearest_to_z, 0)
         {
             return false;
         }

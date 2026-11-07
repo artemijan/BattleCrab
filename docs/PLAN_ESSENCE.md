@@ -5152,7 +5152,38 @@ re-runs the census line it closes):
        - `AdminEnchant` was already Java's. The page loop's carried
          `currentEnch` cannot show: a slot's template and item are
          present together.
-     - Next: 2d-17, `AdminFence`, `AdminGeodata` and `AdminGm`.
+     - 2d-17. Done (E13.2d-17, 2026-11-07): `AdminFence`, `AdminGeodata`
+       and `AdminGm` against Java.
+       - Fences are ported whole. `FenceData.xml` spawns at boot
+         (`space/fences.rs`), each fence draws with
+         `ExColosseumFenceInfo` (plus one copy per height), and the
+         visibility deltas carry it in and out (only the base drawing is
+         forgotten, Java's quirk). A closed state blocks `canSeeTarget`,
+         `getValidLocation` and `canMoveToTarget` through the geo
+         `FenceGrid` (Java's `checkIfFenceBetween`, its either-coordinate
+         `crossLinePart` and start-z test kept).
+       - The port's geo queries carry no instance, so a fence placed
+         inside an instance never blocks.
+       - `//addfence`, `//setfencestate` ("mustr"), `//removefence`
+         (always back on page 0), `//listfence` (NFE on a bad page) and
+         `//gofence` (any object) as Java has them. `skills::page_of`
+         now takes the page size; the `buttons_pager` copy is gone.
+       - `AdminGeodata` is one chain (`geo_editor::admin_geodata`).
+         `//geo_spawn_pos` reports `getHeight` and `//geo_can_move` is a
+         sight test with "Can (not) move beeline", both as in Java.
+         `//geo_can_see` refuses with `CANNOT_SEE_TARGET` and uses the
+         object check (door or artefact always seen, same instance).
+         `//dn`'s `getGeoY(getX())` default is kept, the long-form edits
+         are silent, one number is geoX, `//ge` throws
+         NoSuchElement/NFE/NPE like Java, and `//geosaveall` sweeps
+         Java's shifted tile range.
+       - `//geomap_reload` is new: the engine reads the tile again into
+         a gated overlay and drops that tile's edits.
+       - `AdminGm` was already Java's; `deleteGm` has nothing to do,
+         because the port derives its GM list from the access level.
+       - One `handler_nfe` in `admin/mod.rs` replaces the per-module
+         copies.
+     - Next: 2d-18, `AdminGmChat`, `AdminHtml` and `AdminHwid`.
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to
