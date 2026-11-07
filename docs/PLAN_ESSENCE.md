@@ -5138,8 +5138,21 @@ re-runs the census line it closes):
          doors, 1.6 s geodata and movement; `ScheduledTask::DebugErase`),
          and a missing `debug.htm` is the handler's NPE line.
        - `AdminDisconnect` was already Java's.
-     - Next: 2d-16, `AdminDoorControl`, `AdminEnchant` and
-       `AdminFakePlayers`.
+     - 2d-16. Done (E13.2d-16, 2026-11-07): `AdminDoorControl`,
+       `AdminEnchant` and `AdminFakePlayers` against Java.
+       - `AdminDoorControl` is one chain (`admin_door_control`), and
+         `//showdoors` goes through it. The id is the command past its
+         11th (12th) character, and Java's logging `catch` makes a bad,
+         doubled-space or trailing id silent. `//openall`/`//closeall`
+         say nothing, and only the exact commands act.
+       - `//fakechat` reads the command past its 15th character, split on
+         single spaces, so an empty word stays in the text. A bare
+         command is the handler's SIOOBE line, and every line is
+         `sendSysMessage`.
+       - `AdminEnchant` was already Java's. The page loop's carried
+         `currentEnch` cannot show: a slot's template and item are
+         present together.
+     - Next: 2d-17, `AdminFence`, `AdminGeodata` and `AdminGm`.
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

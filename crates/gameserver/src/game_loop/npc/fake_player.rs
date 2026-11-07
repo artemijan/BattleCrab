@@ -305,29 +305,47 @@ pub(crate) fn send_chat(world: &World, player_oid: i32, fpc_name: &str, message:
 }
 
 /// `AdminFakePlayers`' `//fakechat <player> <fpcName> <message…>` — a whisper
-/// to `player` that seems to come from the fake player. Java joins the words
-/// with a trailing space, and reports the message sent even when the fake
-/// player stands nowhere (so nothing went out).
-pub(crate) fn admin_fakechat(world: &mut World, client_id: u32, args: &[&str]) {
-    if args.len() < 3 {
-        helpers::send_message(
+/// to `player` that seems to come from the fake player.
+///
+/// Kept from Java: the words are the command past its 15th character split
+/// on single spaces (so a doubled space is an empty word, kept in the text),
+/// joined with a trailing space; a bare `//fakechat` throws out of the
+/// handler; and the message is reported sent even when the fake player
+/// stands nowhere (so nothing went out). Every line is `sendSysMessage`.
+pub(crate) fn admin_fakechat(world: &mut World, client_id: u32, full: &str) {
+    let Some(rest) = full.get(15..) else {
+        let len = full.encode_utf16().count();
+        crate::game_loop::admin::handler_exception(
+            world,
+            client_id,
+            full,
+            &format!(
+                "java.lang.StringIndexOutOfBoundsException: begin 15, end {len}, length {len}"
+            ),
+        );
+        return;
+    };
+    let words = commons::util::java_split(rest, " ");
+    if words.len() < 3 {
+        helpers::send_sys_message(
             world,
             client_id,
             "Usage: //fakechat playername fpcname message",
         );
         return;
     }
-    let Some((_, player_oid)) = crate::game_loop::party::find_player_by_name(world, args[0]) else {
-        helpers::send_message(world, client_id, "Player not found.");
+    let Some((_, player_oid)) = crate::game_loop::party::find_player_by_name(world, words[0])
+    else {
+        helpers::send_sys_message(world, client_id, "Player not found.");
         return;
     };
-    let Some(fpc_name) = proper_name(world, args[1]) else {
-        helpers::send_message(world, client_id, "Fake player not found.");
+    let Some(fpc_name) = proper_name(world, words[1]) else {
+        helpers::send_sys_message(world, client_id, "Fake player not found.");
         return;
     };
-    let message: String = args[2..].iter().map(|w| format!("{w} ")).collect();
+    let message: String = words[2..].iter().map(|w| format!("{w} ")).collect();
     send_chat(world, player_oid, &fpc_name, &message);
-    helpers::send_message(world, client_id, "Your message has been sent.");
+    helpers::send_sys_message(world, client_id, "Your message has been sent.");
 }
 
 /// Java `Player.isProcessingRequest()`.

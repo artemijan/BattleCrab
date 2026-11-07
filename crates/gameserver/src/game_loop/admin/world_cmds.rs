@@ -26,44 +26,34 @@ use crate::data::item_data::ADENA_ID;
 use crate::game_loop::combat::target;
 use crate::game_loop::space::position;
 
-/// `AdminDoorControl`'s `//open`/`//close [doorId]` and `//openall`/`//closeall`
-/// — toggle one door (by template id, or the targeted door) or every door.
-pub(super) fn admin_door(
-    world: &mut World,
-    client_id: u32,
-    object_id: i32,
-    open: bool,
-    all: bool,
-    args: &[&str],
-) {
-    if all {
+/// `AdminDoorControl.onCommand`. Java wraps the whole body in a `catch`
+/// that only logs, so a bad or doubled-space door id does nothing and says
+/// nothing; `//openall`/`//closeall` are silent too, and only the exact
+/// commands count (`//openall x` does nothing). The id is the command past
+/// its 11th (`//close`: 12th) character.
+pub(super) fn admin_door_control(world: &mut World, client_id: u32, gm: i32, full: &str) {
+    if let Some(rest) = full.strip_prefix("admin_open ") {
+        if let Ok(door_id) = rest.parse::<i32>() {
+            doors::open_close_by_door_id(world, door_id, true);
+        }
+    } else if let Some(rest) = full.strip_prefix("admin_close ") {
+        if let Ok(door_id) = rest.parse::<i32>() {
+            doors::open_close_by_door_id(world, door_id, false);
+        }
+    } else if full == "admin_closeall" || full == "admin_openall" {
+        let open = full == "admin_openall";
         let door_oids: Vec<i32> = world.door_regions.values().flatten().copied().collect();
         for oid in door_oids {
             toggle(world, oid, open);
         }
-        send_sys_message(
-            world,
-            client_id,
-            if open {
-                "All doors opened."
-            } else {
-                "All doors closed."
-            },
-        );
-        return;
+    } else if full == "admin_open" || full == "admin_close" {
+        match target::current(world, gm).filter(|oid| world.objects.has_component::<Door>(oid)) {
+            Some(door) => toggle(world, door, full == "admin_open"),
+            None => send_sys_message(world, client_id, "Incorrect target."),
+        }
+    } else if full.contains("admin_showdoors") {
+        super::debug_draw::admin_showdoors(world, client_id, gm, full);
     }
-    if let Some(door_id) = nth_arg::<i32>(args, 0) {
-        doors::open_close_by_door_id(world, door_id, open);
-        return;
-    }
-    // No id → the targeted door.
-    let Some(target) =
-        target::current(world, object_id).filter(|oid| world.objects.has_component::<Door>(oid))
-    else {
-        send_sys_message(world, client_id, "Incorrect target.");
-        return;
-    };
-    toggle(world, target, open);
 }
 
 fn toggle(world: &mut World, door_oid: i32, open: bool) {

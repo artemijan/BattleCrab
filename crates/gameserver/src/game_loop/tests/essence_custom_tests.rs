@@ -1069,16 +1069,29 @@ fn fakechat_whispers_as_the_fake_player() {
     let evi = evi_beside_me(&mut world);
     let me = crate::game_loop::helpers::object_name(&world, ME);
     drain(&mut rx);
-    game_loop::npc::fake_player::admin_fakechat(&mut world, 1, &[&me, "evi", "hello", "there"]);
+    game_loop::npc::fake_player::admin_fakechat(
+        &mut world,
+        1,
+        &format!("admin_fakechat {me} evi hello  there"),
+    );
     let sent = drain(&mut rx);
     let w = fpc_whispers(&sent);
     assert_eq!(
         w,
-        vec![(evi, "Evi".to_string(), "hello there ".to_string())]
+        vec![(evi, "Evi".to_string(), "hello  there ".to_string())],
+        "the doubled space is an empty word, kept"
     );
     assert!(texts(&sent).contains(&"Your message has been sent.".to_string()));
-    game_loop::npc::fake_player::admin_fakechat(&mut world, 1, &[&me, "nobody", "x"]);
+    game_loop::npc::fake_player::admin_fakechat(
+        &mut world,
+        1,
+        &format!("admin_fakechat {me} nobody x"),
+    );
     assert!(texts(&drain(&mut rx)).contains(&"Fake player not found.".to_string()));
+    game_loop::npc::fake_player::admin_fakechat(&mut world, 1, "admin_fakechat");
+    assert!(texts(&drain(&mut rx)).contains(
+        &"Exception during execution of  'admin_fakechat': java.lang.StringIndexOutOfBoundsException: begin 15, end 14, length 14".to_string()
+    ));
 }
 
 /// Every announcement line in `sent`.

@@ -424,7 +424,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_hwid" | "admin_hwinfo" => admin_hwid(world, client_id, object_id),
         "admin_repair" | "admin_restore" => admin_repair_char(world, full),
         "admin_fakechat" => {
-            crate::game_loop::npc::fake_player::admin_fakechat(world, client_id, &args)
+            crate::game_loop::npc::fake_player::admin_fakechat(world, client_id, full)
         }
         // Broadcast a message to every online player.
         "admin_announce" | "admin_announce_crit" | "admin_announce_screen" => {
@@ -576,7 +576,6 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_msgx" => admin_msgx(world, client_id, full),
         "admin_html" => admin_html(world, client_id, full),
         "admin_loadhtml" => admin_loadhtml(world, client_id, full),
-        "admin_showdoors" => debug_draw::admin_showdoors(world, client_id, object_id, full),
         "admin_debug" => admin_debug(world, client_id, object_id, full),
         "admin_stats" => admin_stats(world, client_id),
         // `AdminAdmin`'s live-rates panel and its setter.
@@ -608,10 +607,9 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_unban_menu" => char_menu::admin_menu(world, client_id, object_id, full),
 
         // --- AdminDoorControl / AdminZone / AdminShop / AdminClan (B6) ---
-        "admin_open" => admin_door(world, client_id, object_id, true, false, &args),
-        "admin_close" => admin_door(world, client_id, object_id, false, false, &args),
-        "admin_openall" => admin_door(world, client_id, object_id, true, true, &args),
-        "admin_closeall" => admin_door(world, client_id, object_id, false, true, &args),
+        "admin_open" | "admin_close" | "admin_openall" | "admin_closeall" | "admin_showdoors" => {
+            admin_door_control(world, client_id, object_id, full)
+        }
         "admin_zones" | "admin_zone_check" => admin_zones(world, client_id, object_id),
         "admin_zone_visual" => admin_zone_visual(world, client_id, object_id, &args),
         "admin_zone_visual_clear" => admin_zone_visual_clear(world, client_id),
