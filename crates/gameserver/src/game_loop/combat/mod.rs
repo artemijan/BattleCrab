@@ -43,6 +43,7 @@ mod damage;
 pub(crate) mod damage_message;
 pub(crate) mod death;
 pub(crate) mod duel;
+pub(crate) mod find_pvp;
 mod intent;
 pub(crate) mod object_click;
 pub mod pvp;

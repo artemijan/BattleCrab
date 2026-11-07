@@ -49,10 +49,11 @@ pub(crate) fn handle_voiced(world: &mut World, client_id: u32, player_oid: i32, 
             world.auto_potion_players.insert(player_oid);
             send_message(world, client_id, "Auto potions is enabled.");
         }
-        _ => {
+        "apoff" | "potionoff" => {
             world.auto_potion_players.remove(&player_oid);
             send_message(world, client_id, "Auto potions is disabled.");
         }
+        _ => {}
     }
 }
 

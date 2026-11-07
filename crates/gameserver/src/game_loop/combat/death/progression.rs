@@ -98,6 +98,13 @@ pub(crate) fn add_hunting_points(world: &mut World, player_oid: i32, exp: f64, u
     crate::game_loop::clans::reward::add_hunting_points(world, player_oid, final_exp);
 }
 
+/// `PlayerStat.addExpAndSp`. Nothing for an access level without `gainExp`.
+/// The message follows what `addExp` and `addSp` report: exp blocked (an
+/// `.expoff` player) but SP added gives "acquired S1 SP", the reverse "acquired
+/// S1 XP", and otherwise the bonus line whenever either amount is positive.
+/// Quirk kept: `addExp` reports success for a player already at the cap and
+/// `addSp(0)` does too, so a capped player or an exp-only award still gets the
+/// four-part line.
 pub(crate) fn add_exp_and_sp(
     world: &mut World,
     player_oid: i32,
@@ -105,6 +112,9 @@ pub(crate) fn add_exp_and_sp(
     sp: f64,
     use_bonuses: bool,
 ) {
+    if !can_gain_exp(world, player_oid) {
+        return;
+    }
     let (bonus_exp, bonus_sp) = if use_bonuses {
         (
             crate::game_loop::character::vitality::exp_bonus_multiplier(world, player_oid),
@@ -114,81 +124,103 @@ pub(crate) fn add_exp_and_sp(
         (1.0, 1.0)
     };
     let (base_exp, base_sp) = (exp, sp);
-    let (mut add_exp, mut add_sp) = (exp * bonus_exp, sp * bonus_sp);
+    let (mut add_exp_value, mut add_sp_value) = (exp * bonus_exp, sp * bonus_sp);
 
     // Java `PlayerStat.addExpAndSp`: a nearby pet takes its cut **out of the
     // owner's award**, not on top of it — hunting with a pet costs the player
     // exp. The split happens after the bonuses, so the pet shares them.
-    let (owner_ratio, pet_exp, pet_sp) =
-        crate::game_loop::servitor::split_exp_with_pet(world, player_oid, add_exp, add_sp);
+    let (owner_ratio, pet_exp, pet_sp) = crate::game_loop::servitor::split_exp_with_pet(
+        world,
+        player_oid,
+        add_exp_value,
+        add_sp_value,
+    );
     if pet_exp > 0.0 || pet_sp > 0.0 {
         crate::game_loop::servitor::add_pet_exp(world, player_oid, pet_exp, pet_sp);
     }
-    add_exp *= owner_ratio;
-    add_sp *= owner_ratio;
+    add_exp_value *= owner_ratio;
+    add_sp_value *= owner_ratio;
 
-    let (exp, sp) = (add_exp.round() as i64, add_sp.round() as i64);
-
-    // `PlayableStat.addExp` notifies `ON_PLAYABLE_EXP_CHANGED` first, with the
-    // full `finalExp` before any level cap trims it — `SoulEating`'s hook.
-    crate::game_loop::skills::effects::souls::on_exp_gained(world, player_oid, exp);
-
-    let max_level = world.data.experience.max_level as i32;
-    let cap = exp_cap(world, player_oid);
-    let sp_ceiling = world.cfg.character.sp_ceiling();
-    let (old_level, new_exp) = {
-        let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
-            return;
-        };
-        p.exp = (p.exp + exp.max(0)).min(cap);
-        // `PlayableStat.addExpAndSp`'s SP ceiling: at `MAX_SP` the gain is
-        // dropped, and a gain that would cross it is trimmed to land exactly
-        // on it. A negative `MaxSp` is Java's "unlimited" sentinel, which
-        // `sp_ceiling` has already turned into `i64::MAX`.
-        p.sp = p.sp.saturating_add(sp.max(0)).min(sp_ceiling);
-        (p.level, p.exp)
-    };
-    if exp > 0 || sp > 0 {
+    let (exp, sp) = (add_exp_value.round() as i64, add_sp_value.round() as i64);
+    let exp_added = add_exp(world, player_oid, exp);
+    let sp_added = add_sp(world, player_oid, sp);
+    if !exp_added && sp_added {
+        helpers::send_sm_to_player(
+            world,
+            player_oid,
+            sm_ids::YOU_HAVE_ACQUIRED_S1_SP,
+            &[SmParam::Long(sp)],
+        );
+    } else if exp_added && !sp_added {
+        helpers::send_sm_to_player(
+            world,
+            player_oid,
+            sm_ids::YOU_HAVE_ACQUIRED_S1_XP,
+            &[SmParam::Long(exp)],
+        );
+    } else if exp > 0 || sp > 0 {
         helpers::send_sm_to_player(
             world,
             player_oid,
             sm_ids::YOU_HAVE_ACQUIRED_S1_XP_BONUS_S2_AND_S3_SP_BONUS_S4,
             &[
                 SmParam::Long(exp),
-                SmParam::Long((add_exp - base_exp).round() as i64),
+                SmParam::Long((add_exp_value - base_exp).round() as i64),
                 SmParam::Long(sp),
-                SmParam::Long((add_sp - base_sp).round() as i64),
+                SmParam::Long((add_sp_value - base_sp).round() as i64),
             ],
         );
     }
-
-    // `PlayerStat.addExp`'s "Set new karma" block, which runs on the **uncapped**
-    // amount that was asked for, not on what the level cap let through.
-    reduce_karma_for_exp(world, player_oid, exp);
-
-    let new_level = level_for_exp(world, new_exp, max_level);
-    apply_level_change(world, player_oid, old_level, new_level);
-    on_levels_gained(world, player_oid, old_level, new_level);
 }
 
-/// `PlayerStat.addExp` alone, as `getStat().addExp(value)` calls it: the
-/// exp-changed hook, the cap, the karma block and the level change, with no
-/// acquisition message, no bonuses and no pet share.
-pub(crate) fn add_exp(world: &mut World, player_oid: i32, exp: i64) {
+/// `AccessLevel.canGainExp` of the player's access level.
+fn can_gain_exp(world: &World, player_oid: i32) -> bool {
+    world
+        .objects
+        .get_component::<Player>(&player_oid)
+        .is_some_and(|p| world.data.admin.access_level(p.access_level).gain_exp)
+}
+
+/// `PlayerStat.addExp`, as `getStat().addExp(value)` calls it: the access
+/// level's `gainExp`, then `PlayableStat.addExp` — the `ON_PLAYABLE_EXP_CHANGED`
+/// listeners (`SoulEating`'s hook, then `.expoff`'s, which terminates for a
+/// living player: a dead one still gains), the cap, the level change — and the
+/// karma block. False when nothing was let through.
+///
+/// Quirks kept: an amount that would take the exp below zero, and a gain for a
+/// player already one point short of the cap, change nothing but still report
+/// success and still run the karma block, on the amount asked for. A negative
+/// amount otherwise lowers the exp.
+pub(crate) fn add_exp(world: &mut World, player_oid: i32, exp: i64) -> bool {
+    if !can_gain_exp(world, player_oid) {
+        return false;
+    }
     crate::game_loop::skills::effects::souls::on_exp_gained(world, player_oid, exp);
+    if crate::game_loop::social::chat::exp_gain_off(world, player_oid)
+        && !helpers::is_dead(world, player_oid)
+    {
+        return false;
+    }
     let max_level = world.data.experience.max_level as i32;
     let cap = exp_cap(world, player_oid);
-    let (old_level, new_exp) = {
+    let changed = {
         let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) else {
-            return;
+            return false;
         };
-        p.exp = (p.exp + exp.max(0)).min(cap);
-        (p.level, p.exp)
+        if p.exp + exp < 0 || (exp > 0 && p.exp == cap) {
+            None
+        } else {
+            p.exp = (p.exp + exp).min(cap);
+            Some((p.level, p.exp))
+        }
     };
     reduce_karma_for_exp(world, player_oid, exp);
-    let new_level = level_for_exp(world, new_exp, max_level);
-    apply_level_change(world, player_oid, old_level, new_level);
-    on_levels_gained(world, player_oid, old_level, new_level);
+    if let Some((old_level, new_exp)) = changed {
+        let new_level = level_for_exp(world, new_exp, max_level);
+        apply_level_change(world, player_oid, old_level, new_level);
+        on_levels_gained(world, player_oid, old_level, new_level);
+    }
+    true
 }
 
 /// `PlayableStat.addSp` alone: up to `MAX_SP`. False — nothing added — for

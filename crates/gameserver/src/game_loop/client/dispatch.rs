@@ -1901,10 +1901,14 @@ fn dispatch_dlg_answer(world: &mut World, client_id: u32, body: &[u8]) {
         || oid.is_some_and(|oid| {
             crate::game_loop::siege::handle_mercenary_confirm(world, oid, answer.answer == 1)
         })
-        // `.offline`'s "Do you wish to exit the game?" — matched by the
-        // echoed message id, as Java's `DlgAnswer` does.
-        || (answer.message_id == server_packets::sm_ids::DO_YOU_WISH_TO_EXIT_THE_GAME as i32
-            && crate::game_loop::commerce::offline_trade::handle_exit_game_answer(world, client_id, answer.answer == 1));
+        // `.offline`'s "Do you wish to exit and continue trading?", the first
+        // `S1_3` owner Java's `DlgAnswer` asks.
+        || crate::game_loop::commerce::offline_trade::handle_offline_trade_answer(
+            world,
+            client_id,
+            answer.message_id,
+            answer.answer == 1,
+        );
     // `.engage`'s "… is asking to engage you", an `S1_3` claimed by the
     // pending `USER_ENGAGE` action.
     // `DoorClick`'s "Would you like to open/close the gate?".

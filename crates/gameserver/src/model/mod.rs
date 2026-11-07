@@ -544,6 +544,9 @@ pub struct Player {
     /// `BlockList.isBlocked`, toggled by `RequestBlock`'s all-block commands.
     /// Distinct from the GM silence mode in `AdminFlags::silence`. Transient.
     pub message_refusal: bool,
+    /// Java `PlayerAction.OFFLINE_TRADE`: `.offline`'s confirmation is open,
+    /// so the next `S1_3` answer is its. Transient.
+    pub offline_trade_dialog: bool,
     /// Java `Player._silenceModeExcluded`: the players this silenced GM has
     /// whispered, who may whisper back while `SilenceModeExclude` is on.
     /// Cleared on every `setSilenceMode`. Transient.

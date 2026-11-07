@@ -305,8 +305,23 @@ fn an_unattended_shop_takes_no_damage() {
     assert!(!world.offline_traders.contains_key(&5001));
 }
 
-/// **The `.offline` command**: it asks for confirmation, and only the "yes"
-/// reply hands the player over to offline mode. Without a store it refuses.
+/// `.offline` as a general-chat line.
+fn say_offline(world: &mut World) {
+    chat::handle_say2(
+        world,
+        1,
+        &say2_body(
+            ".offline",
+            crate::enums::ChatType::General.client_id(),
+            None,
+        ),
+    );
+}
+
+/// **The `.offline` command**: it asks "Do you wish to exit and continue
+/// trading?" as an `S1_3`, and only the "yes" reply hands the player over to
+/// offline mode. Without a store it refuses. A "no" uses the dialog up, so a
+/// later "yes" is no longer its.
 #[test]
 fn the_offline_command_confirms_before_detaching() {
     let (mut world, _db_tx, ..) = test_world();
@@ -348,23 +363,34 @@ fn the_offline_command_confirms_before_detaching() {
         .expect("the exit-game confirmation");
     assert_eq!(
         i32::from_le_bytes([dlg[1], dlg[2], dlg[3], dlg[4]]),
-        server_packets::sm_ids::DO_YOU_WISH_TO_EXIT_THE_GAME as i32
+        server_packets::S1_3_MESSAGE_ID
     );
     assert!(world.clients.contains_key(&1), "asking is not leaving");
+    let s1_3 = server_packets::S1_3_MESSAGE_ID;
 
-    // "No" changes nothing.
+    // "No" changes nothing, and uses the dialog up.
     on_packet(
         &mut world,
         1,
-        [vec![cop::DLG_ANSWER], dlg_answer_body(125, 0, 0)].concat(),
+        [vec![cop::DLG_ANSWER], dlg_answer_body(s1_3, 0, 0)].concat(),
     );
     assert!(world.clients.contains_key(&1), "answer 0 is a no-op");
-
-    // "Yes" hands over to offline mode.
     on_packet(
         &mut world,
         1,
-        [vec![cop::DLG_ANSWER], dlg_answer_body(125, 1, 0)].concat(),
+        [vec![cop::DLG_ANSWER], dlg_answer_body(s1_3, 1, 0)].concat(),
+    );
+    assert!(
+        world.clients.contains_key(&1),
+        "no dialog is pending any more"
+    );
+
+    // Asked again, "Yes" hands over to offline mode.
+    say_offline(&mut world);
+    on_packet(
+        &mut world,
+        1,
+        [vec![cop::DLG_ANSWER], dlg_answer_body(s1_3, 1, 0)].concat(),
     );
     assert!(!world.clients.contains_key(&1), "the client detached");
     assert!(
@@ -544,10 +570,15 @@ fn teleporting_an_offline_shop_completes_without_a_client() {
     drain(&mut rx);
 
     // Detach: the shop stands, the session is gone.
+    say_offline(&mut world);
     on_packet(
         &mut world,
         1,
-        [vec![cop::DLG_ANSWER], dlg_answer_body(125, 1, 0)].concat(),
+        [
+            vec![cop::DLG_ANSWER],
+            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
+        ]
+        .concat(),
     );
     assert!(!world.clients.contains_key(&1), "detached");
     assert!(world.offline_traders.contains_key(&5001));

@@ -578,7 +578,7 @@ fn npc_bypass(
 ///
 /// `SkillList` and `Wear` are registered too, but no html in the dist emits
 /// either, so validation drops them before they get here. `Rebirth` waits for
-/// `RebirthManager` (E13 batch 9), `FindPvP` for E13.2c-2, and
+/// `RebirthManager` (E13 batch 9), and
 /// `ReleaseAttribute` for the item attributes of E13 batch 4.
 fn use_bypass_handler(
     world: &mut World,
@@ -784,6 +784,10 @@ fn use_bypass_handler(
                 world, client_id, object_id, sell_buff, rest,
             );
         }
+        // `FindPvP`: `!target.isNpc()` returns early.
+        ("FindPvP", Some(npc)) => {
+            crate::game_loop::combat::find_pvp::handle_bypass(world, client_id, object_id, npc)
+        }
         // A handler that needs an NPC, with none: Java's dereference throws.
         _ => {}
     }
@@ -800,8 +804,8 @@ fn voice_command(world: &mut World, client_id: u32, object_id: i32, command: &st
         return;
     }
     let (vc, params) = match command[7..].find(' ').map(|i| i + 7) {
-        Some(end) => (command[7..end].trim(), command[end..].trim()),
-        None => (command[7..].trim(), ""),
+        Some(end) => (command[7..end].trim(), Some(command[end..].trim())),
+        None => (command[7..].trim(), None),
     };
     if !vc.is_empty() {
         crate::game_loop::social::chat::use_voiced_command(world, client_id, object_id, vc, params);
@@ -859,6 +863,7 @@ fn canonical_handler_verb(verb: &str) -> Option<&'static str> {
         "sellbuffbuyskill",
         "sellbuffstart",
         "sellbuffstop",
+        "FindPvP",
     ];
     HANDLER_VERBS
         .iter()

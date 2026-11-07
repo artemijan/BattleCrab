@@ -316,6 +316,7 @@ pub mod sm_ids {
     /// "You resisted $c1's magic." — shown to a *player target* that resisted
     /// an incoming spell. Params: `[Text(casterName)]`.
     pub const YOU_RESISTED_C1_S_MAGIC: i16 = 159;
+    pub const YOU_HAVE_ACQUIRED_S1_XP: i16 = 45;
     pub const YOU_HAVE_ACQUIRED_S1_SP: i16 = 331;
     pub const YOUR_SP_HAS_DECREASED_BY_S1: i16 = 538;
     pub const YOUR_XP_HAS_DECREASED_BY_S1: i16 = 539;

@@ -355,8 +355,8 @@ fn say_packet(
 /// is the first token past the `.` and the params everything after the
 /// separator that follows it (one character, as `substring(length + 2)`
 /// takes); with one token the command is the whole rest of the line and the
-/// params empty (Java passes the whisper target, which is null here).
-pub(crate) fn split_voiced(text: &str) -> (&str, &str) {
+/// params absent (Java passes the whisper target, which is null here).
+pub(crate) fn split_voiced(text: &str) -> (&str, Option<&str>) {
     let java_ws = |c: char| matches!(c, ' ' | '\t' | '\n' | '\r' | '\u{c}');
     let rest = &text[1..];
     if text.split(java_ws).filter(|t| !t.is_empty()).count() > 1 {
@@ -369,9 +369,9 @@ pub(crate) fn split_voiced(text: &str) -> (&str, &str) {
             .char_indices()
             .nth(1)
             .map_or("", |(i, _)| &text[skip + i..]);
-        (command, params)
+        (command, Some(params))
     } else {
-        (rest, "")
+        (rest, None)
     }
 }
 
@@ -1736,93 +1736,264 @@ fn handle_voiced_banking(world: &mut World, client_id: u32, player_oid: i32, com
     }
 }
 
-/// `VoicedCommandHandler.getHandler(command).onCommand(...)`: run a voiced
-/// command, from a `.`-prefixed general-chat line or the `voice .<command>`
-/// bypass. `false` when no handler is registered for it (Java's `vch ==
-/// null`), in which case a chat line is said aloud.
+/// The voiced handlers `MasterHandler` registers, each with its command list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum VoicedHandler {
+    ExperienceGain,
+    Wedding,
+    Banking,
+    ChatAdmin,
+    Offline,
+    Online,
+    Premium,
+    AutoPotion,
+}
+
+/// `VoicedCommandHandler.getHandler`: the handler registered for the command
+/// up to its first space. `MasterHandler` registers a handler only when its
+/// config allows it; `ExperienceGain` always. `Lang` (`MultiLangEnable`),
+/// `ChangePassword` (`AllowChangePassword`) and `OfflinePlay`
+/// (`EnableOfflinePlayCommand`) are all off on this dist and not ported yet
+/// (PLAN E13.2c-4), and `CastleHandler` and `ClanHandler` are commented out of
+/// `MasterHandler`.
+fn voiced_handler(world: &World, command: &str) -> Option<VoicedHandler> {
+    let key = command.split(' ').next().unwrap_or("");
+    let cfg = &world.cfg;
+    let handler = match key {
+        "expoff" | "expon" => VoicedHandler::ExperienceGain,
+        "engage" | "divorce" | "gotolove" => VoicedHandler::Wedding,
+        "bank" | "withdraw" | "deposit" => VoicedHandler::Banking,
+        "banchat" | "chatban" | "unbanchat" | "chatunban" => VoicedHandler::ChatAdmin,
+        "offline" | "offlinetrade" | "offline_trade" => VoicedHandler::Offline,
+        "online" => VoicedHandler::Online,
+        "premium" => VoicedHandler::Premium,
+        "apon" | "apoff" | "potionon" | "potionoff" => VoicedHandler::AutoPotion,
+        _ => return None,
+    };
+    let registered = match handler {
+        VoicedHandler::ExperienceGain => true,
+        VoicedHandler::Wedding => cfg.wedding.enabled,
+        VoicedHandler::Banking => cfg.banking.enabled,
+        VoicedHandler::ChatAdmin => cfg.custom_npc.chat_admin,
+        VoicedHandler::Offline => {
+            cfg.offline_trade.enable_offline_command && cfg.offline_trade.any_enabled()
+        }
+        VoicedHandler::Online => cfg.custom_misc.online_command,
+        VoicedHandler::Premium => cfg.premium.enabled,
+        VoicedHandler::AutoPotion => cfg.auto_potions.enabled,
+    };
+    registered.then_some(handler)
+}
+
+/// `VoicedCommandHandler.getHandler(command).onCommand(command, player,
+/// params)`, from a `.` general-chat line or the `voice .<command>` bypass.
+/// `false` when no handler is registered (Java's `vch == null`), in which case
+/// a chat line is said aloud.
+///
+/// The handler gets the command as typed, so `.online ` (a trailing space)
+/// finds `Online`, whose `command.equals("online")` then does nothing: the
+/// line is still swallowed. `params` is Java's null when absent.
 pub(crate) fn use_voiced_command(
     world: &mut World,
     client_id: u32,
     sender_oid: i32,
     command: &str,
-    params: &str,
+    params: Option<&str>,
 ) -> bool {
-    match command {
-        "offline" => {
-            super::super::commerce::offline_trade::handle_voiced_offline(world, client_id);
-            true
+    let Some(handler) = voiced_handler(world, command) else {
+        return false;
+    };
+    match handler {
+        VoicedHandler::ExperienceGain => experience_gain(world, client_id, sender_oid, command),
+        VoicedHandler::Wedding => {
+            super::super::character::wedding::handle_voiced(world, client_id, sender_oid, command)
         }
-        // `handlers/voicedcommandhandlers/Premium` — the account panel.
-        // Gated on the same `EnablePremiumSystem` Java gates it on, so with
-        // the system off the line falls through and is said aloud.
-        "premium" if world.cfg.premium.enabled => {
-            super::super::admin::premium::show_premium_panel(world, client_id, sender_oid);
-            true
+        VoicedHandler::Banking => handle_voiced_banking(world, client_id, sender_oid, command),
+        VoicedHandler::ChatAdmin => {
+            handle_voiced_chat_admin(world, client_id, sender_oid, command, params)
         }
-        "online" if world.cfg.custom_misc.online_command => {
-            handle_voiced_online(world, client_id);
-            true
+        VoicedHandler::Offline => {
+            if command == "offline" {
+                super::super::commerce::offline_trade::handle_voiced_offline(world, client_id);
+            }
         }
-        "bank" | "deposit" | "withdraw" if world.cfg.banking.enabled => {
-            handle_voiced_banking(world, client_id, sender_oid, command);
-            true
+        VoicedHandler::Online => {
+            if command == "online" {
+                handle_voiced_online(world, client_id);
+            }
         }
-        "apon" | "apoff" | "potionon" | "potionoff" if world.cfg.auto_potions.enabled => {
-            super::super::automation::potions::handle_voiced(world, client_id, sender_oid, command);
-            true
+        VoicedHandler::Premium => {
+            if command.starts_with("premium") {
+                super::super::admin::premium::show_premium_panel(world, client_id, sender_oid);
+            }
         }
-        "sellbuff" | "sellbuffs" if world.cfg.sell_buffs.enabled => {
-            super::super::commerce::sell_buffs::send_sell_menu(world, client_id, sender_oid);
-            true
+        VoicedHandler::AutoPotion => {
+            super::super::automation::potions::handle_voiced(world, client_id, sender_oid, command)
         }
-        // `handlers/chat/commands/voiced/Wedding`, registered with
-        // `AllowWedding`.
-        "engage" | "divorce" | "gotolove" if world.cfg.wedding.enabled => {
-            super::super::character::wedding::handle_voiced(world, client_id, sender_oid, command);
-            true
+    }
+    true
+}
+
+/// `PlayerVariables` key of `.expoff`.
+pub(crate) const EXPOFF: &str = "EXPOFF";
+
+/// Java `getVariables().getBoolean("EXPOFF", false)`.
+pub(crate) fn exp_gain_off(world: &World, oid: i32) -> bool {
+    helpers::player_var(world, oid, EXPOFF).is_some_and(|v| v.eq_ignore_ascii_case("true"))
+}
+
+/// Port of `handlers/chat/commands/voiced/ExperienceGain`. `.expoff` turns
+/// exp gain off and says so; `.expon` turns it back on. Either is silent when
+/// already in that state. The flag is the `EXPOFF` variable, which `EnterWorld`
+/// reads back at login; [`exp_gain_off`] is what `PlayableStat.addExp`'s
+/// listener consults.
+fn experience_gain(world: &mut World, client_id: u32, oid: i32, command: &str) {
+    if command == "expoff" {
+        if !exp_gain_off(world, oid) {
+            helpers::set_player_var(world, oid, EXPOFF, "true");
+            helpers::send_message(world, client_id, "Experience gain is disabled.");
         }
-        // `handlers/voicedcommandhandlers/ChatAdmin` — the `.`-prefixed
-        // twins of `//chatban`/`//unban_chat`. Java gates them on the very
-        // same access-table entry as the `//` form, so a player typing them
-        // gets nothing (the handler returns false and the line is dropped).
-        "banchat" | "chatban" | "unbanchat" | "chatunban" if world.cfg.custom_npc.chat_admin => {
-            handle_voiced_chat_admin(world, client_id, sender_oid, command, params);
-            true
-        }
-        _ => false,
+    } else if command == "expon" && exp_gain_off(world, oid) {
+        helpers::set_player_var(world, oid, EXPOFF, "false");
+        helpers::send_message(world, client_id, "Experience gain is enabled.");
     }
 }
 
-/// `ChatAdmin.useVoicedCommand` — `.banchat` / `.unbanchat` and their aliases,
-/// routed into the same punishment code the `//` commands use. Java checks
-/// `AdminData.hasAccess(command, …)` first and simply returns on failure, so an
-/// ordinary player's `.banchat` does nothing at all — no message, no chat.
+/// `Player.sendSysMessage`: with `GMStartupBuilderHide` a `SYS` line on
+/// general chat, otherwise an ordinary message.
+fn send_sys_message(world: &World, client_id: u32, text: &str) {
+    if world.cfg.general.gm_startup_builder_hide {
+        helpers::send_to_client(
+            world,
+            client_id,
+            server_packets::creature_say(0, ChatType::General, "SYS", text, None, None),
+        );
+    } else {
+        helpers::send_message(world, client_id, text);
+    }
+}
+
+/// Port of `handlers/chat/commands/voiced/ChatAdmin` — `.banchat name
+/// [minutes]` and `.unbanchat name`, behind the access-table entry of the
+/// command as typed (`banchat`, not `admin_banchat`). Quirks kept: a ban of 0
+/// minutes is announced as "forever" but expires at once (`now + 0`), and a
+/// target the voiced command's own access entry covers is a "moderator".
 fn handle_voiced_chat_admin(
     world: &mut World,
     client_id: u32,
     sender_oid: i32,
     command: &str,
-    params: &str,
+    params: Option<&str>,
 ) {
-    let access_level = world
-        .objects
-        .get_component::<Player>(&sender_oid)
-        .map_or(0, |p| p.access_level);
-    // The access table keys the `//` names; `.banchat` maps onto `admin_banchat`
-    // exactly as Java's shared `VOICED_COMMANDS` list does.
+    use crate::model::punishment::{PunishmentAffect, PunishmentType};
+    let access = |world: &World, oid: i32| {
+        world
+            .objects
+            .get_component::<Player>(&oid)
+            .map_or(0, |p| p.access_level)
+    };
     if !world
         .data
         .admin
-        .has_access(&format!("admin_{command}"), access_level)
+        .has_access(command, access(world, sender_oid))
     {
         return;
     }
-    let args: Vec<&str> = params.split_whitespace().collect();
-    match command {
-        "banchat" | "chatban" => {
-            super::super::admin::moderation::admin_ban_chat(world, client_id, sender_oid, &args)
+    let ban = matches!(command, "banchat" | "chatban");
+    if !ban && !matches!(command, "unbanchat" | "chatunban") {
+        return;
+    }
+    let Some(params) = params else {
+        let usage = if ban {
+            "Usage: .banchat name [minutes]"
+        } else {
+            "Usage: .unbanchat name"
+        };
+        send_sys_message(world, client_id, usage);
+        return;
+    };
+    let mut tokens = params.split_whitespace();
+    let Some(name) = tokens.next() else {
+        return;
+    };
+    let Some(target) = super::super::mail::char_id_by_name(world, name).filter(|&id| id > 0) else {
+        send_sys_message(world, client_id, "Player not found!");
+        return;
+    };
+    let Some(target_name) = world
+        .objects
+        .get_component::<Player>(&target)
+        .map(|p| p.name.clone())
+    else {
+        send_sys_message(world, client_id, "Player not online!");
+        return;
+    };
+    let banned = super::super::moderation::punishment::is_chat_banned(world, target);
+    let me = helpers::player_name_or_empty(world, sender_oid);
+    let no_chat = crate::model::skill::abnormal::abnormal_visual_client_id("NO_CHAT");
+    if ban {
+        let minutes = tokens
+            .next()
+            .filter(|t| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit()))
+            .and_then(|t| t.parse::<i32>().ok())
+            .unwrap_or(0);
+        if banned {
+            send_sys_message(world, client_id, "Player is already punished!");
+            return;
         }
-        _ => super::super::admin::moderation::admin_unban_chat(world, client_id, &args),
+        if target == sender_oid {
+            send_sys_message(world, client_id, "You can't ban yourself!");
+            return;
+        }
+        if helpers::is_gm(world, target) {
+            send_sys_message(world, client_id, "You can't ban a GM!");
+            return;
+        }
+        if world.data.admin.has_access(command, access(world, target)) {
+            send_sys_message(world, client_id, "You can't ban moderator!");
+            return;
+        }
+        super::super::moderation::punishment::start_punishment(
+            world,
+            target.to_string(),
+            PunishmentAffect::Character,
+            PunishmentType::ChatBan,
+            commons::util::now_millis() + i64::from(minutes) * 1000 * 60,
+            "Chat banned by moderator".into(),
+            me.clone(),
+        );
+        let text = if minutes > 0 {
+            format!("Player {target_name} chat banned for {minutes} minutes.")
+        } else {
+            format!("Player {target_name} chat banned forever.")
+        };
+        send_sys_message(world, client_id, &text);
+        helpers::send_message_to_player(world, target, &format!("Chat banned by moderator {me}"));
+        if let Some(ave) = no_chat {
+            super::super::admin::effects::set_admin_visual(world, target, ave, true);
+            super::super::admin::flags::push_admin_visuals(world, target);
+        }
+    } else {
+        if !banned {
+            send_sys_message(world, client_id, "Player is not chat banned!");
+            return;
+        }
+        super::super::moderation::punishment::stop_punishment(
+            world,
+            &target.to_string(),
+            PunishmentAffect::Character,
+            PunishmentType::ChatBan,
+        );
+        send_sys_message(
+            world,
+            client_id,
+            &format!("Player {target_name} chat unbanned."),
+        );
+        helpers::send_message_to_player(world, target, &format!("Chat unbanned by moderator {me}"));
+        if let Some(ave) = no_chat {
+            super::super::admin::effects::set_admin_visual(world, target, ave, false);
+            super::super::admin::flags::push_admin_visuals(world, target);
+        }
     }
 }
 fn get_used_world_chat(world: &World, player_oid: i32) -> i32 {

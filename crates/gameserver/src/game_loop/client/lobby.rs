@@ -1217,6 +1217,11 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // Java `EnterWorld`'s `onTransaction(player, true, false)`: this character
     // is back for real, so whatever offline-shop rows it left behind go away.
     crate::game_loop::commerce::offline_trade::on_enter_world(world, object_id);
+    // "Check if expoff is enabled." — the variable itself is what the exp
+    // path reads, so only the reminder is left to send.
+    if crate::game_loop::social::chat::exp_gain_off(world, object_id) {
+        crate::game_loop::helpers::send_message(world, client_id, "Experience gain is disabled.");
+    }
     // `PcCafePointsManager.run(player)` — arm the retail-like PA-point timer.
     crate::game_loop::character::pc_cafe::on_enter_world(world, object_id);
     // Java `EnterWorld`'s inventory sweep: every *worn* shadow item spends a

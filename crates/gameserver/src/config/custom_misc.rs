@@ -17,6 +17,7 @@ pub const WALKER_BOT_PROTECTION_CONFIG_FILE: &str = "config/Custom/WalkerBotProt
 pub const CUSTOM_MAIL_MANAGER_CONFIG_FILE: &str = "config/Custom/CustomMailManager.ini";
 pub const SCHEME_BUFFER_CONFIG_FILE: &str = "config/Custom/SchemeBuffer.ini";
 pub const SAYUNE_FOR_ALL_CONFIG_FILE: &str = "config/Custom/SayuneForAll.ini";
+pub const FIND_PVP_CONFIG_FILE: &str = "config/Custom/FindPvP.ini";
 pub const CLIENT_UI_FEATURES_CONFIG_FILE: &str = "config/Custom/ClientUiFeatures.ini";
 pub const STARTING_LOCATION_CONFIG_FILE: &str = "config/Custom/StartingLocation.ini";
 pub const STARTING_TITLE_CONFIG_FILE: &str = "config/Custom/StartingTitle.ini";
@@ -438,7 +439,7 @@ impl BossAnnouncementsConfig {
 }
 
 /// `Custom/OnlineInfo.ini` + `Custom/PrivateStoreRange.ini` +
-/// `Custom/WalkerBotProtection.ini` — one key each.
+/// `Custom/WalkerBotProtection.ini` + `Custom/FindPvP.ini` — one key each.
 #[derive(Debug, Clone)]
 pub struct CustomMiscConfig {
     /// `EnableOnlineCommand` — the `.online` player count.
@@ -465,6 +466,9 @@ pub struct CustomMiscConfig {
     /// Awakened alternative, so this is the only way into a Sayune jump. False
     /// on this dist.
     pub free_jumps_for_all: bool,
+    /// `FindPvP.ini`'s `EnableFindPvP` — the `FindPvP` bypass. False on this
+    /// dist.
+    pub find_pvp: bool,
 }
 
 impl Default for CustomMiscConfig {
@@ -479,6 +483,7 @@ impl Default for CustomMiscConfig {
             buffer_item_id: 57,
             buffer_static_cost_per_buff: -1,
             free_jumps_for_all: false,
+            find_pvp: false,
         }
     }
 }
@@ -491,6 +496,7 @@ impl CustomMiscConfig {
         let walker = PropertiesParser::load_rel(root, WALKER_BOT_PROTECTION_CONFIG_FILE);
         let buffer = PropertiesParser::load_rel(root, SCHEME_BUFFER_CONFIG_FILE);
         let sayune = PropertiesParser::load_rel(root, SAYUNE_FOR_ALL_CONFIG_FILE);
+        let find_pvp = PropertiesParser::load_rel(root, FIND_PVP_CONFIG_FILE);
         Self {
             online_command: online.get_bool("EnableOnlineCommand", d.online_command),
             shop_min_range_from_player: shop
@@ -504,6 +510,7 @@ impl CustomMiscConfig {
             buffer_static_cost_per_buff: buffer
                 .get_int("BufferStaticCostPerBuff", d.buffer_static_cost_per_buff),
             free_jumps_for_all: sayune.get_bool("FreeJumpsForAll", d.free_jumps_for_all),
+            find_pvp: find_pvp.get_bool("EnableFindPvP", d.find_pvp),
         }
     }
 }

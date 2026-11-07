@@ -166,11 +166,13 @@ pub(crate) fn marry(world: &mut World, couple_id: i32) {
 
 /// The voiced commands, registered with `AllowWedding`.
 pub(crate) fn handle_voiced(world: &mut World, client_id: u32, object_id: i32, command: &str) {
-    match command {
-        "engage" => engage(world, object_id),
-        "divorce" => divorce(world, object_id),
-        "gotolove" => go_to_love(world, client_id, object_id),
-        _ => {}
+    // `command.startsWith(...)`, so `.engage now` still engages.
+    if command.starts_with("engage") {
+        engage(world, object_id);
+    } else if command.starts_with("divorce") {
+        divorce(world, object_id);
+    } else if command.starts_with("gotolove") {
+        go_to_love(world, client_id, object_id);
     }
 }
 

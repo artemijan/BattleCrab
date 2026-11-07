@@ -42,7 +42,7 @@ fn is_pk(world: &World, oid: i32) -> bool {
         .is_some_and(|p| p.reputation < 0)
 }
 
-fn flag_of(world: &World, oid: i32) -> u8 {
+pub(crate) fn flag_of(world: &World, oid: i32) -> u8 {
     world
         .objects
         .get_component::<PvpState>(&oid)
@@ -542,6 +542,17 @@ fn set_flag_lasts(world: &mut World, object_id: i32, ticks: u64) {
     if st.flag == 0 {
         update_pvp_flag(world, object_id, 1);
     }
+}
+
+/// `setPvpFlagLasts(now + ticks)` + `startPvPFlag()`: unlike
+/// [`set_flag_lasts`], the flag goes to 1 even when it was blinking.
+pub(crate) fn start_pvp_flag(world: &mut World, object_id: i32, ticks: u64) {
+    let expires = world.tick + ticks;
+    let Some(st) = world.objects.get_component_mut::<PvpState>(&object_id) else {
+        return;
+    };
+    st.expires_tick = expires;
+    update_pvp_flag(world, object_id, 1);
 }
 
 /// Java `Player.updatePvPFlag(value)`: set the flag byte (if changed) and

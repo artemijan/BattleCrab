@@ -120,6 +120,7 @@ async fn user_info_test() {
         message_refusal: false,
         silence_mode_excluded: Vec::new(),
         whisperers: Vec::new(),
+        offline_trade_dialog: false,
         snooped: Vec::new(),
         gm_hidden: false,
         quest_zone_id: 0,

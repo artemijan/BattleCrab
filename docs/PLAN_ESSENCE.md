@@ -4424,21 +4424,49 @@ re-runs the census line it closes):
        - The snoop follows what the snooped player receives
          (`CreatureSay.runImpl`), including announcements, and forwards the
          line before the `Snoop`.
-       - Not ported yet: `SHOWDROPLIST` (2c-3), the castle-war mercenary
+       - Not ported yet: `SHOWDROPLIST` (2c-4), the castle-war mercenary
          silence (batch 7), the hidden Olympiad and transformation names
          `getVisibleName` returns, mentoring's whisper bit (batch 6), and
          `setHiding`'s silence mode (2d, with `AdminHide`).
        - The n60 baseline file is gone from the scratchpad; runs now compare
          against run 205.
-     - 2c-3. Next: the voiced commands. `VoicedCommandHandler`'s lookup (up
-       to the first space) and the registration gates in `MasterHandler`
-       apart from each handler's own checks, `ExperienceGain`
-       (`.expoff`/`.expon`, live by default), and the config-gated `FindPvP`,
-       `OfflinePlay`, `Lang`. Then `Say2`'s `SHOWDROPLIST` with
-       `NpcDropListUtil` and `ExMonsterDropList`. `Rebirth` waits for
-       `RebirthManager` (batch 9); `CastleHandler` and `ClanHandler` are
-       commented out of Java's `MasterHandler`, so they are never registered.
-     - 2c-4. The NPC classes' `onBypassFeedback` overrides the port lacks:
+     - 2c-3. Done (E13.2c-3, 2026-11-07): the voiced commands and
+       `FindPvP`. Quirks are in `game_loop/social/chat/mod.rs`,
+       `combat/find_pvp.rs` and `combat/death/progression.rs`.
+       - `VoicedCommandHandler`'s registry: the key is the command up to its
+         first space, and a handler exists only when `MasterHandler`'s config
+         gate registered it. A registered command is swallowed even when its
+         handler ignores it (`.online ` with a trailing space). Each handler
+         gets the command as typed and Java's null params.
+       - `ExperienceGain` (`.expoff`/`.expon`, always registered) is the
+         `EXPOFF` variable. `PlayableStat.addExp` stops for a living player
+         with it on, and `EnterWorld` repeats the reminder.
+       - `PlayerStat.addExp`/`addExpAndSp` are in Java's order. An access
+         level without `gainExp` gains nothing. The message follows what was
+         added: "acquired S1 SP" (331), "acquired S1 XP" (45, new) or the
+         bonus line. `addExp`'s "success" at the cap or below zero is kept.
+       - `ChatAdmin` (`.banchat`/`.unbanchat`) has its usage lines, refusals,
+         the `NO_CHAT` visual and `sendSysMessage`'s `SYS` form.
+       - `.offline` in Essence's form: the prisoner refusal, then
+         `PlayerAction.OFFLINE_TRADE` with the `S1_3` "Do you wish to exit and
+         continue trading?". `DlgAnswer` answers it first among the `S1_3`
+         owners, with `canLogout` and the vehicle check now included. The old
+         `DO_YOU_WISH_TO_EXIT_THE_GAME` path is gone.
+       - `FindPvP` (`Custom/FindPvP.ini`, off on this dist) is in full: the
+         busiest flagged spot, the clan/ally outnumber refusal, the ±150
+         teleport, spawn protection and the flag.
+       - `Wedding` matches with `startsWith` and `AutoPotion` ignores
+         commands it doesn't know, as Java does.
+       - The test parser for `CreatureSay` reads the whisper mask only for a
+         player sender, as Java writes it.
+     - 2c-4. Next: the voiced and chat leftovers that need systems of their
+       own. `Lang` (`MultiLangEnable`, with the multilingual html and
+       messages), `OfflinePlay` (offline auto-play and its `S1_3` branch),
+       `ChangePassword` (the login-server password change), `Say2`'s
+       `SHOWDROPLIST` (`NpcDropListUtil`, `ExMonsterDropList`), and
+       Essence's `canLogout` (item requests, the subclass lock, event
+       registration). All three handlers are off on this dist.
+     - 2c-5. The NPC classes' `onBypassFeedback` overrides the port lacks:
        `Doorman`, `SchemeBuffer`, `CommissionManager`, `FortManager`,
        `Fisherman` (`FishSkillList`) and `FortLogistics`. Then drop the
        `validateHtmlAction` stand-ins in `FrostLordCastleZone`,

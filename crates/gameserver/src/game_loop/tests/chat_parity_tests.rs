@@ -331,8 +331,8 @@ fn petition_chat_outside_a_consultation() {
 /// or more split at the first separator and keep the rest as written.
 #[test]
 fn the_voiced_split_follows_java() {
-    assert_eq!(chat::split_voiced(".online"), ("online", ""));
-    assert_eq!(chat::split_voiced(".online "), ("online ", ""));
-    assert_eq!(chat::split_voiced(".bank  12"), ("bank", " 12"));
-    assert_eq!(chat::split_voiced(". x"), ("", "x"));
+    assert_eq!(chat::split_voiced(".online"), ("online", None));
+    assert_eq!(chat::split_voiced(".online "), ("online ", None));
+    assert_eq!(chat::split_voiced(".bank  12"), ("bank", Some(" 12")));
+    assert_eq!(chat::split_voiced(". x"), ("", Some("x")));
 }

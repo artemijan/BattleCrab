@@ -257,6 +257,7 @@ mod user_command_tests;
 mod vip_tests;
 mod visibility_tests;
 mod vitality_tests;
+mod voiced_command_tests;
 mod walker_tests;
 mod water_tests;
 mod weight_tests;
@@ -2224,7 +2225,8 @@ fn parse_creature_say(pkt: &[u8]) -> (i32, i32, String, String, Option<(u8, u8)>
     let name = r.read_string().unwrap();
     assert_eq!(r.read_i32().unwrap(), -1, "NpcString id slot");
     let text = r.read_string().unwrap();
-    let tail = (ty == crate::enums::ChatType::Whisper.client_id())
+    // Java writes the mask only for a player (or fake player) sender.
+    let tail = (ty == crate::enums::ChatType::Whisper.client_id() && oid != 0)
         .then(|| r.read_u8().map(|mask| (mask, r.read_u8().unwrap_or(0))))
         .flatten();
     // The Essence sender tail: one 0 byte for a non-player, else rank,
