@@ -25,7 +25,8 @@ fn admin_teleport_moves_gm_to_coords() {
     );
 }
 
-/// `//recall <name>` brings the named online player to the GM's location.
+/// `//recall <name>` brings the named online player to the GM's location,
+/// scattered by the teleport offset (Java `teleToLocation(loc, true, …)`).
 #[test]
 fn admin_recall_brings_player_to_gm() {
     let (mut world, ..) = admin_world();
@@ -37,10 +38,10 @@ fn admin_recall_brings_player_to_gm() {
     set_position(&mut world, 7105, (500, 600, 700));
     on_packet(&mut world, 1, build_admin("recall P7106"));
     let pos = *world.objects.get_component::<Position>(&7106).unwrap();
-    assert_eq!(
-        (pos.x, pos.y, pos.z),
-        (500, 600, 705),
-        "recalled to GM position + 5 collision adjustment"
+    let offset = world.cfg.character.teleport_offset();
+    assert!(
+        (pos.x - 500).abs() <= offset && (pos.y - 600).abs() <= offset && pos.z == 705,
+        "recalled to the GM's position, within the offset: {pos:?}"
     );
 }
 
@@ -163,11 +164,10 @@ fn teleto_mode_words_arm_the_click_to_move_latch() {
     );
 }
 
-/// A bare `//teleto` keeps its teleport-to-target meaning — only the three mode
-/// words are latches, so the alias the char-management pages use is not
-/// swallowed by the new arm.
+/// A bare `//teleto` does nothing in Java: only the three mode words have an
+/// arm, and `admin_teleto` is not `startsWith("admin_teleport")`.
 #[test]
-fn bare_teleto_still_teleports_to_the_target() {
+fn bare_teleto_does_nothing() {
     use crate::enums::AdminTeleportType;
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8922, 100);
@@ -179,7 +179,8 @@ fn bare_teleto_still_teleports_to_the_target() {
 
     on_packet(&mut world, 1, build_admin("teleto"));
     let pos = *world.objects.get_component::<Position>(&8922).unwrap();
-    assert_eq!((pos.x, pos.y), (2500, 2600), "teleported to the target");
+    assert_ne!((pos.x, pos.y), (2500, 2600), "not teleported to the target");
+    assert!(drain(&mut gm_rx).is_empty(), "and nothing is said");
     assert_eq!(
         world
             .objects
@@ -348,12 +349,14 @@ fn admin_teleportto_moves_the_gm_to_a_named_player() {
     );
     assert_eq!(gm_pos(&world), start, "still put");
 
-    // A real name: the GM lands on them.
+    // A real name: the GM lands on them, within the teleport offset.
     on_packet(&mut world, 1, build_admin("teleportto Wanda"));
-    assert_eq!(
-        gm_pos(&world),
-        (50_000, 60_000),
-        "the GM is moved onto the named player"
+    let (x, y) = gm_pos(&world);
+    let offset = world.cfg.character.teleport_offset();
+    assert!(
+        (x - 50_000).abs() <= offset && (y - 60_000).abs() <= offset,
+        "the GM is moved onto the named player: {:?}",
+        (x, y)
     );
 }
 
@@ -393,4 +396,224 @@ fn admin_instancezone_draws_the_reuse_page_for_a_named_player() {
             .expect("page redrawn")
             .contains("Character Instances")
     );
+}
+
+/// The `AdminTeleport` if-chain, `AdminGmSpeed` and `AdminSuperHaste` against
+/// Java: arm order, `substring` cuts and the quirks the module doc lists.
+mod against_java {
+    use super::*;
+
+    fn texts(pkts: &[Vec<u8>]) -> Vec<String> {
+        pkts.iter().filter_map(|p| system_message_text(p)).collect()
+    }
+
+    fn gm(world: &mut World, cmd: &str) {
+        crate::game_loop::admin::use_admin_command(world, 1, cmd, false);
+    }
+
+    fn pos(world: &World, oid: i32) -> (i32, i32, i32) {
+        let p = world.objects.get_component::<Position>(&oid).unwrap();
+        (p.x, p.y, p.z)
+    }
+
+    /// The coordinate arm catches every `admin_teleport…` the earlier arms
+    /// missed: bad numbers, `//teleport_to_character` with an argument and a
+    /// bare `//teleportto` all answer "Wrong coordinates!". Floats truncate.
+    #[test]
+    fn coordinate_arm_catches_the_misses() {
+        let (mut world, ..) = admin_world();
+        let mut gm_rx = ingame_player_access(&mut world, 1, 8301, 100);
+        drain(&mut gm_rx);
+        for cmd in [
+            "admin_teleport 1 x",
+            "admin_teleport 1",
+            "admin_teleport_to_character x",
+            "admin_teleportto",
+            "admin_teleport 1 2 z",
+        ] {
+            gm(&mut world, cmd);
+            assert_eq!(
+                texts(&drain(&mut gm_rx)),
+                vec!["Wrong coordinates!"],
+                "{cmd}"
+            );
+        }
+        gm(&mut world, "admin_teleport 100.9 200.2 300.7");
+        assert_eq!(pos(&world, 8301), (100, 200, 305));
+    }
+
+    /// `//move_to`: bare is `teleports.htm`, a bad token is the usage line plus
+    /// the page, too few tokens is "Wrong or no Coordinates given.", and the
+    /// success line echoes the raw argument text.
+    #[test]
+    fn move_to_outcomes() {
+        let (mut world, ..) = admin_world();
+        world.data.root = crate::data::DIST_GAME.to_string();
+        let mut gm_rx = ingame_player_access(&mut world, 1, 8302, 100);
+        drain(&mut gm_rx);
+        gm(&mut world, "admin_move_to");
+        assert!(last_admin_html(&drain(&mut gm_rx)).is_some());
+        gm(&mut world, "admin_move_to x 2");
+        let pkts = drain(&mut gm_rx);
+        assert_eq!(texts(&pkts), vec!["Usage: //move_to <x> <y> <z>"]);
+        assert!(last_admin_html(&pkts).is_some());
+        gm(&mut world, "admin_move_to 1 2");
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            vec!["Wrong or no Coordinates given."]
+        );
+        gm(&mut world, "admin_move_to 10  20 30");
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            vec!["You have been teleported to 10  20 30"]
+        );
+        assert_eq!(pos(&world, 8302), (10, 20, 35));
+    }
+
+    /// `//teleport_character <x> <y> <z>` never moves anyone (Java NPEs on
+    /// the `null` GM); its target guards and the bare form still answer.
+    #[test]
+    fn teleport_character_never_teleports() {
+        let (mut world, ..) = admin_world();
+        let mut gm_rx = ingame_player_access(&mut world, 1, 8303, 100);
+        let _other = ingame_player_access(&mut world, 2, 8304, 0);
+        drain(&mut gm_rx);
+        let before = pos(&world, 8304);
+        gm(&mut world, "admin_teleport_character 1 2 3");
+        assert_eq!(
+            ids_after_opcode(&drain(&mut gm_rx), server_packets::opcodes::SYSTEM_MESSAGE),
+            vec![server_packets::sm_ids::INVALID_TARGET]
+        );
+        world.objects.add_components(&8303, TargetRef(Some(8304)));
+        gm(&mut world, "admin_teleport_character 1 2 3");
+        assert_eq!(pos(&world, 8304), before, "the target is not moved");
+        assert!(drain(&mut gm_rx).is_empty());
+        gm(&mut world, "admin_teleport_character");
+        let pkts = drain(&mut gm_rx);
+        assert_eq!(texts(&pkts), vec!["Wrong or no Coordinates given."]);
+        let html = last_admin_html(&pkts).expect("the Teleport Character window");
+        assert!(html.contains("The character you will teleport is P8304."));
+    }
+
+    /// `//recall`: exactly one argument (`split(" ")` keeps inner empties),
+    /// a jailed player is refused, the recalled player is told, and an
+    /// unknown name goes to the database.
+    #[test]
+    fn recall_outcomes() {
+        use crate::db::DbCommand;
+        let (mut world, _tx, mut db_rx, _link) = admin_world();
+        let mut gm_rx = ingame_player_access(&mut world, 1, 8305, 100);
+        let mut other_rx = ingame_player_access(&mut world, 2, 8306, 0);
+        drain(&mut gm_rx);
+        drain(&mut other_rx);
+        gm(&mut world, "admin_recall  P8306");
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            vec!["Usage: //recall <playername>"]
+        );
+
+        world
+            .objects
+            .get_component_mut::<Player>(&8306)
+            .unwrap()
+            .jailed = true;
+        gm(&mut world, "admin_recall P8306 ");
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            vec!["Sorry, player P8306 is in Jail."]
+        );
+        world
+            .objects
+            .get_component_mut::<Player>(&8306)
+            .unwrap()
+            .jailed = false;
+        gm(&mut world, "admin_recall p8306");
+        assert_eq!(texts(&drain(&mut gm_rx)), vec!["You have recalled P8306"]);
+        assert!(texts(&drain(&mut other_rx)).contains(&"Admin is teleporting you.".to_string()));
+
+        drain_db(&mut db_rx);
+        let (x, y, z) = pos(&world, 8305);
+        gm(&mut world, "admin_recall Ghost");
+        assert!(drain_db(&mut db_rx).iter().any(|c| matches!(
+            c,
+            DbCommand::SetOfflinePosition { char_name, x: cx, y: cy, z: cz, .. }
+                if char_name == "Ghost" && (*cx, *cy, *cz) == (x, y, z)
+        )));
+        crate::game_loop::admin::teleport::offline_position_set(
+            &mut world,
+            1,
+            "Ghost",
+            (1, 2, 3),
+            Some(1),
+        );
+        crate::game_loop::admin::teleport::offline_position_set(
+            &mut world,
+            1,
+            "Ghost",
+            (1, 2, 3),
+            Some(0),
+        );
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            vec![
+                "Player's [Ghost] position is now set to (1,2,3).",
+                "Character not found or position unaltered."
+            ]
+        );
+    }
+
+    /// `//go*` with a bad offset is the usage line; `//sendhome` with two
+    /// names is its usage line, and an unknown name is THAT_PLAYER_IS_NOT_ONLINE.
+    #[test]
+    fn go_and_sendhome_usage() {
+        let (mut world, ..) = admin_world();
+        let mut gm_rx = ingame_player_access(&mut world, 1, 8307, 100);
+        drain(&mut gm_rx);
+        gm(&mut world, "admin_gonorth x");
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            vec!["Usage: //go<north|south|east|west|up|down> [offset] (default 150)"]
+        );
+        gm(&mut world, "admin_sendhome a b");
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            vec!["Usage: //sendhome <playername>"]
+        );
+        gm(&mut world, "admin_sendhome Nobody");
+        assert_eq!(
+            ids_after_opcode(&drain(&mut gm_rx), server_packets::opcodes::SYSTEM_MESSAGE),
+            vec![server_packets::sm_ids::THAT_PLAYER_IS_NOT_ONLINE]
+        );
+    }
+
+    /// `//gmspeed` reports Java's `Double.toString` with the literal `0`
+    /// appended: `3` is "[300.00]%".
+    #[test]
+    fn gmspeed_message_is_java_double() {
+        let (mut world, ..) = admin_world();
+        let mut gm_rx = ingame_player_access(&mut world, 1, 8308, 100);
+        drain(&mut gm_rx);
+        gm(&mut world, "admin_gmspeed 3");
+        assert!(
+            texts(&drain(&mut gm_rx)).contains(&"[P8308] speed is [300.00]% fast.".to_string())
+        );
+        gm(&mut world, "admin_gmspeed x");
+        assert_eq!(texts(&drain(&mut gm_rx)), vec!["//gmspeed [0...10]"]);
+    }
+
+    /// `//superhaste` parse failures answer the usage line by `sendMessage`.
+    #[test]
+    fn superhaste_usage() {
+        let (mut world, ..) = admin_world();
+        let mut gm_rx = ingame_player_access(&mut world, 1, 8309, 100);
+        drain(&mut gm_rx);
+        for cmd in ["admin_superhaste", "admin_speed x", "admin_superhaste 2 x"] {
+            gm(&mut world, cmd);
+            assert_eq!(
+                texts(&drain(&mut gm_rx)),
+                vec!["Usage: //superhaste <Effect level (0-4)> <Time in seconds>"],
+                "{cmd}"
+            );
+        }
+    }
 }

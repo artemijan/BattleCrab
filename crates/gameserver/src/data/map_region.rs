@@ -133,7 +133,7 @@ impl MapRegionData {
         self.regions.iter().find(|r| r.tiles.contains(&tile))
     }
 
-    fn region_by_name(&self, name: &str) -> Option<&MapRegion> {
+    pub fn region_by_name(&self, name: &str) -> Option<&MapRegion> {
         self.regions.iter().find(|r| r.name == name)
     }
 

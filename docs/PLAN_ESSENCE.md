@@ -4862,8 +4862,44 @@ re-runs the census line it closes):
          - Toggled visuals live in the admin list, so a buff's visual is
            not stopped.
          - `//para` does not abort the target's current action.
-     - Next: 2d-7, `teleport.rs` against Java (`AdminTeleport`,
-       `AdminGmSpeed`, `AdminSuperHaste`).
+     - 2d-7. Done (E13.2d-7, 2026-11-07): `AdminTeleport`, `AdminGmSpeed`
+       and `AdminSuperHaste` follow Java.
+       - All 22 `AdminTeleport` commands go through one if-chain over the
+         raw command, in Java's order, with its `substring` cuts.
+       - Teleports to a player, `//recall` and `//sendhome` are scattered
+         and change instance the way Java's `teleToLocation(loc, true,
+         instance)` does. `//sendhome` uses the race's home-town region
+         by name.
+       - `//recall` wants exactly one argument and refuses a jailed
+         player. The recalled player hears "Admin is teleporting you.". An
+         unknown name updates the offline row (new
+         `DbCommand::SetOfflinePosition`), and the GM gets Java's line for
+         the update count.
+       - `//teleport` parses floats, and a missing `z` is the geodata height.
+         Every miss of the earlier arms answers "Wrong coordinates!".
+       - `//show_moves_other` opens `teleports/OtherLocations.htm`.
+         `//show_teleport` is the inline Teleport Character page.
+       - `//recall_npc` re-creates the NPC at the GM ("Created X on <oid>.").
+         A raid keeps its HP and MP; a grand boss or a minion is
+         `INVALID_TARGET`.
+       - `//gmspeed` uses Java's `Double.toString` in its line.
+         `//superhaste` takes an optional time (new
+         `apply_skill_effects_timed`), and every parse failure is the
+         `sendMessage` usage line.
+       - Kept quirks:
+         - `//teleport_character <x> <y> <z>` never moves anyone.
+         - A bare `//teleto` does nothing.
+         - An unknown `//go` direction teleports in place.
+       - Gaps:
+         - The heading stays the mover's.
+         - A recalled NPC has no respawn (this belongs to the spawn audit).
+         - The port sends no buff-end system messages anywhere (`S1_HAS_WORN_OFF`,
+           `THE_EFFECT_OF_S1_HAS_BEEN_REMOVED`), so `//superhaste 0` is
+           silent. This is a skills-wide gap.
+       - `admin_recall_char_menu` keeps its old shape until the AdminMenu
+         audit.
+     - Next: 2d-8, `spawn.rs` against Java (`AdminSpawn`, `AdminDelete`,
+       `AdminScan`, `AdminSummon`).
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

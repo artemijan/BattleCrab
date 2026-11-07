@@ -656,7 +656,7 @@ pub(crate) fn exit_to(world: &mut World, player: i32, loc: (i32, i32, i32)) {
 /// `Instance.removePlayer` for the player's current instance: drop them, run
 /// the leave hook and arm the empty-destroy timer when they were the last.
 /// `None` when they were in no instance, else where the template sends them.
-fn leave(world: &mut World, player: i32) -> Option<Option<(i32, i32, i32)>> {
+pub(crate) fn leave(world: &mut World, player: i32) -> Option<Option<(i32, i32, i32)>> {
     let instance_id = instance_of(world, player);
     if instance_id == 0 {
         return None;

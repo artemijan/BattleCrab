@@ -447,6 +447,19 @@ pub(crate) fn apply_skill_effects(
     target_oid: i32,
     skill: &Skill,
 ) {
+    apply_skill_effects_timed(world, caster_oid, target_oid, skill, None);
+}
+
+/// Java `Skill.applyEffects(effector, effected, instant, abnormalTime)`: as
+/// [`apply_skill_effects`], with the buff's duration (seconds) overridden when
+/// `abnormal_time` is positive (`BuffInfo.setAbnormalTime` ignores the rest).
+pub(crate) fn apply_skill_effects_timed(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+    abnormal_time: Option<i32>,
+) {
     // `applyEffects`' first gate: a `ResistSkill` on the effected drops the
     // whole application.
     if is_ignoring_skill_effects(world, target_oid, skill.id, skill.level) {
@@ -1486,7 +1499,7 @@ pub(crate) fn apply_skill_effects(
         }
     }
 
-    if apply_continuous_effects(world, caster_oid, target_oid, skill, None) {
+    if apply_continuous_effects(world, caster_oid, target_oid, skill, abnormal_time) {
         dam_over_time_crit_burst(world, caster_oid, target_oid, skill, mcrit);
         share_with_servitor(world, caster_oid, target_oid, skill);
     }

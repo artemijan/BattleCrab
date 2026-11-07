@@ -1122,3 +1122,31 @@ pub(super) async fn repair_character(db: &DatabaseConnection, char_name: String)
         );
     }
 }
+
+/// `AdminTeleport.changeCharacterPosition`'s statement. `updated` is
+/// `getUpdateCount()`, `None` for the `SQLException` branch.
+pub(super) async fn set_offline_position(
+    db: &DatabaseConnection,
+    event_tx: &EventTx,
+    client_id: u32,
+    char_name: String,
+    (x, y, z): (i32, i32, i32),
+) {
+    let updated = entity::characters::Entity::update_many()
+        .col_expr(entity::characters::Column::X, x.into())
+        .col_expr(entity::characters::Column::Y, y.into())
+        .col_expr(entity::characters::Column::Z, z.into())
+        .filter(entity::characters::Column::CharName.eq(&char_name))
+        .exec(db)
+        .await
+        .ok()
+        .map(|r| r.rows_affected);
+    let _ = event_tx.send(DbEvent::OfflinePositionSet {
+        client_id,
+        char_name,
+        x,
+        y,
+        z,
+        updated,
+    });
+}

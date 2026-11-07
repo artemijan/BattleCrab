@@ -17,7 +17,6 @@ use commons::audit;
 use serde_json::json;
 use tracing::warn;
 
-use crate::enums::AdminTeleportType;
 use crate::model::Player;
 use crate::network::server_packets::{self, sm_ids};
 use crate::session::ClientSession;
@@ -51,7 +50,7 @@ pub(crate) mod premium;
 mod quests;
 mod skills;
 pub(crate) mod spawn;
-mod teleport;
+pub(crate) mod teleport;
 pub(crate) mod transforms;
 pub(crate) mod vitals;
 mod world_cmds;
@@ -318,29 +317,32 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_kill_monster" => admin_kill(world, client_id, object_id, &args, true),
         "admin_res" => admin_res(world, client_id, object_id, &args),
         "admin_res_monster" => admin_res_monster(world, client_id, object_id, &args),
-        "admin_gmspeed" => admin_gmspeed(world, client_id, object_id, &args),
-        // Super-haste movement buff (self).
-        "admin_superhaste" | "admin_speed" => admin_superhaste(world, client_id, object_id, &args),
-        "admin_superhaste_menu" | "admin_speed_menu" => {
-            show_admin_html(world, client_id, "gm_menu.htm")
+        "admin_gmspeed" => teleport::admin_gmspeed(world, client_id, object_id, full),
+        "admin_superhaste" | "admin_speed" | "admin_superhaste_menu" | "admin_speed_menu" => {
+            teleport::admin_superhaste(world, client_id, object_id, full)
         }
-        // Directional self-nudge.
-        "admin_gonorth" => admin_go(world, client_id, object_id, "north", &args),
-        "admin_gosouth" => admin_go(world, client_id, object_id, "south", &args),
-        "admin_goeast" => admin_go(world, client_id, object_id, "east", &args),
-        "admin_gowest" => admin_go(world, client_id, object_id, "west", &args),
-        "admin_goup" => admin_go(world, client_id, object_id, "up", &args),
-        "admin_godown" => admin_go(world, client_id, object_id, "down", &args),
-        // Move GM to coords / send a player home / teleport a player to coords.
-        "admin_walk" => admin_walk(world, client_id, object_id, &args),
-        "admin_sendhome" => admin_sendhome(world, client_id, object_id, &args),
-        "admin_teleport_character" => admin_teleport_character(world, client_id, object_id, &args),
-        "admin_recall_npc" => admin_recall_npc(world, client_id, object_id),
-        // Teleport HTML menus — `admin_tele` is the "Additional Movement
-        // Options" window (`move.htm`), NOT a coordinate teleport.
-        "admin_show_moves" | "admin_show_moves_other" | "admin_show_teleport" | "admin_tele" => {
-            admin_teleport_menu(world, client_id, command)
-        }
+        // AdminTeleport: one if-chain over the raw command.
+        "admin_show_moves"
+        | "admin_show_moves_other"
+        | "admin_show_teleport"
+        | "admin_teleport_to_character"
+        | "admin_teleportto"
+        | "admin_teleport"
+        | "admin_move_to"
+        | "admin_teleport_character"
+        | "admin_recall"
+        | "admin_walk"
+        | "admin_recall_npc"
+        | "admin_gonorth"
+        | "admin_gosouth"
+        | "admin_goeast"
+        | "admin_gowest"
+        | "admin_goup"
+        | "admin_godown"
+        | "admin_tele"
+        | "admin_teleto"
+        | "admin_instant_move"
+        | "admin_sendhome" => teleport::admin_teleport(world, client_id, object_id, full),
         // AdminRide — strider/wolf/wyvern are mounts; horse/bike are transforms.
         "admin_ride_strider" => admin_ride(world, client_id, object_id, Mount::Strider),
         "admin_ride_wolf" => admin_ride(world, client_id, object_id, Mount::Wolf),
@@ -357,40 +359,6 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // transform sub-page, not the main GM menu (Java
         // `AdminHtml.showAdminHtml(activeChar, "transform.htm")`).
         "admin_transform_menu" => show_admin_html(world, client_id, "transform.htm"),
-        // "Teleport" main-menu button: coords → teleport, empty → teleports.htm.
-        "admin_move_to" => admin_move_to(world, client_id, object_id, &args),
-        // Self-teleport to explicit coordinates.
-        "admin_teleport" => admin_teleport_coords(world, client_id, object_id, &args),
-        // Bring a player to the GM.
-        "admin_recall" => admin_recall(world, client_id, object_id, &args),
-        // Send the GM to a *named* player (`//teleto` uses the current target).
-        "admin_teleportto" => admin_teleportto(world, client_id, object_id, &args),
-        // "Additional Movement Options" click-to-move latches (`move.htm`'s
-        // "Move:" row). `//instant_move` is a command of its own; the other
-        // three ride on `//teleto <word>`, which otherwise teleports the GM to
-        // its target.
-        "admin_instant_move" => {
-            admin_teleto_mode(world, client_id, object_id, AdminTeleportType::Demonic)
-        }
-        // Only the `//teleto` spelling carries the mode words in Java; the two
-        // aliases are the plain teleport-to-character forms.
-        "admin_teleto" => match args.first().copied() {
-            Some("sayune") => {
-                admin_teleto_mode(world, client_id, object_id, AdminTeleportType::Sayune)
-            }
-            Some("charge") => {
-                admin_teleto_mode(world, client_id, object_id, AdminTeleportType::Charge)
-            }
-            Some("end") => {
-                admin_teleto_mode(world, client_id, object_id, AdminTeleportType::Normal)
-            }
-            // Send the GM to the current target.
-            _ => admin_teleto(world, client_id, object_id),
-        },
-        // `AdminMenu`'s target-based jump. Its `AdminTeleport` namesake
-        // `//teleportto <name>` is a *different* command — by name, dispatched
-        // above — and this arm used to answer for both.
-        "admin_teleport_to_character" => admin_teleto(world, client_id, object_id),
         // Create an item on the GM.
         "admin_create_item" => admin_create_item(world, client_id, object_id, &args),
         // Create a named coin (adena/alt currencies) on the GM.
@@ -656,7 +624,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
             }
         }
         "admin_goto_char_menu" => admin_goto_char(world, client_id, object_id, &args),
-        "admin_recall_char_menu" => admin_recall(world, client_id, object_id, &args),
+        "admin_recall_char_menu" => admin_recall_char_menu(world, client_id, object_id, &args),
         "admin_recall_party_menu" => admin_recall_party(world, client_id, object_id, &args),
         "admin_recall_clan_menu" => admin_recall_clan(world, client_id, object_id, &args),
         "admin_kick_menu" => admin_kick_menu(world, client_id, full),

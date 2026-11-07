@@ -46,6 +46,16 @@ pub enum DbEvent {
     },
     /// `ExIsCharNameCreatable` result: -1 = creatable, else a failure code.
     NameCreatable { client_id: u32, result: i32 },
+    /// Answer to [`DbCommand::SetOfflinePosition`](crate::db::DbCommand::SetOfflinePosition):
+    /// the update count, `None` when the statement failed.
+    OfflinePositionSet {
+        client_id: u32,
+        char_name: String,
+        x: i32,
+        y: i32,
+        z: i32,
+        updated: Option<u64>,
+    },
     /// A reserved object-id block `[start, end)` for the game thread's
     /// runtime allocations (loot items). One is pushed unprompted at boot.
     IdBlock { start: i64, end: i64 },

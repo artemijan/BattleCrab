@@ -50,6 +50,20 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
                 server_packets::ex_is_char_name_creatable(result),
             );
         }
+        DbEvent::OfflinePositionSet {
+            client_id,
+            char_name,
+            x,
+            y,
+            z,
+            updated,
+        } => crate::game_loop::admin::teleport::offline_position_set(
+            world,
+            client_id,
+            &char_name,
+            (x, y, z),
+            updated,
+        ),
         DbEvent::IdBlock { start, end } => {
             world.id_pool = start..end;
         }

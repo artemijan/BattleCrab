@@ -1170,5 +1170,17 @@ pub enum DbCommand {
     RepairCharacter {
         char_name: String,
     },
+    /// `AdminTeleport.changeCharacterPosition` (`//recall <name>` on an
+    /// **offline** character): `UPDATE characters SET x=?, y=?, z=? WHERE
+    /// char_name=?`. The update count comes back as
+    /// [`DbEvent::OfflinePositionSet`](crate::db::DbEvent::OfflinePositionSet)
+    /// so the GM gets Java's line for each outcome.
+    SetOfflinePosition {
+        client_id: u32,
+        char_name: String,
+        x: i32,
+        y: i32,
+        z: i32,
+    },
     Shutdown,
 }
