@@ -479,8 +479,14 @@ pub(super) fn admin_server_shutdown(
         shutdown_form(world, client_id);
         return;
     }
-    // `Integer.parseInt` past `int` throws out of the handler: nothing.
+    // `Integer.parseInt` past `int` throws out of the handler.
     let Ok(seconds) = val.parse::<i32>() else {
+        super::handler_exception(
+            world,
+            client_id,
+            full,
+            &format!("java.lang.NumberFormatException: For input string: \"{val}\""),
+        );
         return;
     };
     let name = crate::game_loop::helpers::player_name_or_empty(world, object_id);

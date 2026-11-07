@@ -254,11 +254,17 @@ pub(super) fn admin_online(world: &mut World, client_id: u32, full: &str) {
 ///
 /// With nothing targeted Java's `obj.isCreature()` throws a
 /// `NullPointerException` the `catch` (which only takes
-/// `StringIndexOutOfBoundsException`) lets through, so nothing is said or
-/// sent. A static object or a non-creature is `INVALID_TARGET`; a bare
+/// `StringIndexOutOfBoundsException`) lets through to the command handler's
+/// exception line. A static object or a non-creature is `INVALID_TARGET`; a bare
 /// `//targetsay` is the usage line, and `//targetsay ` says an empty line.
 pub(super) fn admin_targetsay(world: &mut World, client_id: u32, object_id: i32, full: &str) {
     let Some(target) = target::current(world, object_id) else {
+        super::handler_exception(
+            world,
+            client_id,
+            full,
+            "java.lang.NullPointerException: Cannot invoke \"org.l2jmobius.gameserver.entity.WorldObject.isCreature()\" because \"obj\" is null",
+        );
         return;
     };
     // The port's static objects carry no vitals, so they fail the creature
@@ -312,8 +318,8 @@ pub(super) fn admin_msg(world: &mut World, client_id: u32, full: &str) {
 /// Ported as written:
 /// * the tokens are `command.split(" ")`, so a doubled space is an empty
 ///   token, which matches no prefix and adds nothing;
-/// * an id past `int` passes `isNumeric` and then throws out of the handler
-///   uncaught: nothing is sent;
+/// * an id past `int` passes `isNumeric` and then throws to the command
+///   handler's exception line;
 /// * each `str:` takes the next `'…'` pair in the **whole command** rather
 ///   than its own token, so `str:'two words'` works and two `str:`s walk the
 ///   quotes in order;
@@ -334,6 +340,15 @@ pub(super) fn admin_msgx(world: &mut World, client_id: u32, full: &str) {
         return;
     }
     let Ok(id) = tokens[1].parse::<i32>() else {
+        super::handler_exception(
+            world,
+            client_id,
+            full,
+            &format!(
+                "java.lang.NumberFormatException: For input string: \"{}\"",
+                tokens[1]
+            ),
+        );
         return;
     };
     let parse = |v: &str| {

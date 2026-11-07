@@ -5042,8 +5042,30 @@ re-runs the census line it closes):
          of `do_revive_with`.
        - Dedup: the three admin `java_split` copies and `spawn`'s
          `is_numeric` are gone in favour of `commons::util`.
-     - Next: 2d-12, `AdminTarget`, `AdminTargetSay`, `AdminRide` and
-       `AdminRepairChar`.
+     - 2d-12. Done (E13.2d-12, 2026-11-07): an exception that leaves a
+       Java handler is `AdminCommandHandler`'s `Exception during execution
+       of  '…'` line, not silence. The audited handlers that claimed
+       otherwise now send it, with Java's exception text:
+       - `AdminSkill`: a bad number in `//remove_skills`, `//setskill`,
+         `//skill_class` and `//skill_add_list`, a missing `//setskill`
+         argument, an unknown race or class (`No enum constant …`, the
+         class resolved before the page), and a negative remove page
+         (`ArrayIndexOutOfBoundsException` on its first row, with Java's
+         `int` wrap). This corrects the 2d-10a quirk note.
+       - `AdminCreateItem`: `//delete_item` and `//use_item` past the end
+         (`begin n, end m, length m`), their bad numbers and
+         `//give_item_to_all`'s, and a missing item (`NullPointerException`)
+         or another kind of object (`ClassCastException`, by the object's
+         Java class).
+       - `//targetsay` with nothing selected, `//shutdown`/`//restart` past
+         `int`, `//msgx` past `int`, and `//teleport_character <x> <y> <z>`
+         (a bad coordinate, or the `null` GM's `NullPointerException`; a
+         missing one is caught).
+       - `//pledge setlevel`'s abort carries Java's line, and
+         `Reject::Abort` is reported as a plain message.
+       - `AdminTarget`, `AdminTargetSay` (otherwise) and `AdminRepairChar`
+         were already Java's.
+     - Next: 2d-13, `AdminRide`, `AdminTransform` and `AdminVitality`.
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

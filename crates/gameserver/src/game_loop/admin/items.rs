@@ -3,10 +3,12 @@
 //!
 //! **`AdminCreateItem` is one if-chain over the raw command**
 //! ([`admin_create_item`]), in Java's order, each arm reading
-//! `command.substring(n)` (the prefix's length for the first four). An arm whose `substring` would run past the end
-//! throws out of the handler and answers nothing; `//create_item`,
-//! `//create_coin` and `//give_item_target` catch it, but their prefix is
-//! exactly `n` long, so their usage lines are never sent.
+//! `command.substring(n)` (the prefix's length for the first four). An arm
+//! whose `substring` would run past the end throws to the command handler,
+//! which prints its `Exception during execution of  '…'` line, as do the
+//! bad numbers and missing items of the arms with no `catch`;
+//! `//create_item`, `//create_coin` and `//give_item_target` catch it, but
+//! their prefix is exactly `n` long, so their usage lines are never sent.
 //!
 //! Java's quirks, kept as written:
 //!
@@ -119,17 +121,17 @@ pub(super) fn admin_create_item(world: &mut World, client_id: u32, object_id: i3
         }
         super::menu::show_admin_html(world, client_id, "itemcreation.htm");
     } else if let Some(val) = full.strip_prefix("admin_give_item_to_all") {
-        give_item_to_all(world, client_id, object_id, val);
+        give_item_to_all(world, client_id, object_id, val, full);
     } else if full.starts_with("admin_delete_item") {
-        // `substring(18)` past the end throws: nothing is answered.
-        if let Some(val) = full.get(18..) {
-            delete_item(world, client_id, val);
+        match full.get(18..) {
+            Some(val) => delete_item(world, client_id, val, full),
+            None => sioobe(world, client_id, full, 18),
         }
-    } else if full.starts_with("admin_use_item")
-        && let Some(val) = full.get(15..)
-    {
-        // The last arm, so a too-short command falling through is the throw.
-        use_item(world, client_id, val);
+    } else if full.starts_with("admin_use_item") {
+        match full.get(15..) {
+            Some(val) => use_item(world, client_id, val, full),
+            None => sioobe(world, client_id, full, 15),
+        }
     }
 }
 
@@ -234,19 +236,10 @@ fn coin_id(name: &str) -> i32 {
 
 /// `//give_item_to_all <id> [count]`: every other player with a live client
 /// gets the item (no `InventoryUpdate`) and a line. A token that is not a
-/// number throws, so nothing is answered.
-fn give_item_to_all(world: &mut World, client_id: u32, object_id: i32, val: &str) {
-    let st: Vec<&str> = val.split_whitespace().collect();
-    let (id, num) = match st.len() {
-        2 => match (st[0].parse::<i32>(), st[1].parse::<i64>()) {
-            (Ok(id), Ok(num)) => (id, num),
-            _ => return,
-        },
-        1 => match st[0].parse::<i32>() {
-            Ok(id) => (id, 1),
-            Err(_) => return,
-        },
-        _ => (0, 0),
+/// number throws to the command handler.
+fn give_item_to_all(world: &mut World, client_id: u32, object_id: i32, val: &str, full: &str) {
+    let Some((id, num)) = id_and_count(world, client_id, full, val) else {
+        return;
     };
     let Some(template) = world.data.item_data.get(id) else {
         send_sys_message(world, client_id, "This item doesn't exist.");
@@ -302,6 +295,91 @@ fn item_owner(world: &World, item_oid: i32) -> Option<i32> {
         })
 }
 
+/// The `StringTokenizer` id and count of `//give_item_to_all` and
+/// `//delete_item`: two tokens are both, one is the id with a count of 1,
+/// anything else is id 0 and count 0. A bad number throws to the handler.
+fn id_and_count(world: &World, client_id: u32, full: &str, val: &str) -> Option<(i32, i64)> {
+    let st: Vec<&str> = val.split_whitespace().collect();
+    if st.len() != 1 && st.len() != 2 {
+        return Some((0, 0));
+    }
+    let Ok(id) = st[0].parse::<i32>() else {
+        nfe(world, client_id, full, st[0]);
+        return None;
+    };
+    let num = match st.get(1) {
+        None => 1,
+        Some(n) => match n.parse::<i64>() {
+            Ok(num) => num,
+            Err(_) => {
+                nfe(world, client_id, full, n);
+                return None;
+            }
+        },
+    };
+    Some((id, num))
+}
+
+/// `(Item) World.findObject(id)` then `getOwnerId()`, with Java's throws: no
+/// object is the `NullPointerException`, another kind of object the
+/// `ClassCastException`.
+fn item_owner_or_throw(world: &World, client_id: u32, full: &str, item_oid: i32) -> Option<i32> {
+    if let Some(owner) = item_owner(world, item_oid) {
+        return Some(owner);
+    }
+    const ITEM: &str = "org.l2jmobius.gameserver.entity.item.instance.Item";
+    let exception = match java_class(world, item_oid) {
+        Some(class) => format!(
+            "java.lang.ClassCastException: class {class} cannot be cast to class {ITEM} ({class} and {ITEM} are in unnamed module of loader 'app')"
+        ),
+        None => format!(
+            "java.lang.NullPointerException: Cannot invoke \"{ITEM}.getOwnerId()\" because \"item\" is null"
+        ),
+    };
+    super::handler_exception(world, client_id, full, &exception);
+    None
+}
+
+/// The Java class of a world object that is not an item: a player, or an
+/// NPC by its template type. `None` for no object.
+fn java_class(world: &World, oid: i32) -> Option<String> {
+    if world.objects.has_component::<Player>(&oid) {
+        return Some("org.l2jmobius.gameserver.entity.actor.Player".into());
+    }
+    let template = crate::game_loop::npc::npc_template(world, oid)?;
+    Some(if template.type_name == "Npc" {
+        "org.l2jmobius.gameserver.entity.actor.Npc".into()
+    } else {
+        format!(
+            "org.l2jmobius.gameserver.entity.actor.instance.{}",
+            template.type_name
+        )
+    })
+}
+
+/// An uncaught `parseInt`/`parseLong` failure, as the handler reports it.
+fn nfe(world: &World, client_id: u32, full: &str, token: &str) {
+    super::handler_exception(
+        world,
+        client_id,
+        full,
+        &format!("java.lang.NumberFormatException: For input string: \"{token}\""),
+    );
+}
+
+/// `command.substring(begin)` past the end, as the handler reports it.
+fn sioobe(world: &World, client_id: u32, full: &str, begin: usize) {
+    let len = full.encode_utf16().count();
+    super::handler_exception(
+        world,
+        client_id,
+        full,
+        &format!(
+            "java.lang.StringIndexOutOfBoundsException: begin {begin}, end {len}, length {len}"
+        ),
+    );
+}
+
 /// `GMViewItemList(1, player)` to the GM.
 fn send_gm_item_list(world: &World, client_id: u32, owner: i32) {
     let limit = crate::game_loop::stats::weight::inventory_limit(world, owner);
@@ -315,20 +393,11 @@ fn send_gm_item_list(world: &World, client_id: u32, owner: i32) {
 /// `//delete_item <objectId> [count]`: destroy from the owner's inventory
 /// (a count of 0 is the whole stack), answer the owner's item list and
 /// "Item deleted.". The owner gets no `InventoryUpdate`.
-fn delete_item(world: &mut World, client_id: u32, val: &str) {
-    let st: Vec<&str> = val.split_whitespace().collect();
-    let (item_oid, mut num) = match st.len() {
-        2 => match (st[0].parse::<i32>(), st[1].parse::<i64>()) {
-            (Ok(id), Ok(num)) => (id, num),
-            _ => return,
-        },
-        1 => match st[0].parse::<i32>() {
-            Ok(id) => (id, 1),
-            Err(_) => return,
-        },
-        _ => (0, 0),
+fn delete_item(world: &mut World, client_id: u32, val: &str, full: &str) {
+    let Some((item_oid, mut num)) = id_and_count(world, client_id, full, val) else {
+        return;
     };
-    let Some(owner) = item_owner(world, item_oid) else {
+    let Some(owner) = item_owner_or_throw(world, client_id, full, item_oid) else {
         return;
     };
     if owner <= 0 {
@@ -366,11 +435,11 @@ fn delete_item(world: &mut World, client_id: u32, val: &str) {
 /// The use goes through the port's equip entry, which queues the change
 /// while the owner is mid-swing or casting; Java's `useEquippableItem`
 /// applies it at once.
-fn use_item(world: &mut World, client_id: u32, val: &str) {
+fn use_item(world: &mut World, client_id: u32, val: &str, full: &str) {
     let Ok(item_oid) = val.parse::<i32>() else {
-        return;
+        return nfe(world, client_id, full, val);
     };
-    let Some(owner) = item_owner(world, item_oid) else {
+    let Some(owner) = item_owner_or_throw(world, client_id, full, item_oid) else {
         return;
     };
     if owner <= 0 {

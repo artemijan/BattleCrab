@@ -791,8 +791,54 @@ mod against_java {
         let (mut world, mut gm_rx) = setup(8701);
         gm(&mut world, "admin_remove_skills");
         gm(&mut world, "admin_skill_index");
-        gm(&mut world, "admin_setskill 1");
         assert!(drain(&mut gm_rx).is_empty());
+    }
+
+    /// The uncaught throws reach the command handler's line.
+    #[test]
+    fn uncaught_throws_reach_the_handler() {
+        let (mut world, mut gm_rx) = setup(8709);
+        world.objects.add_components(&8709, TargetRef(Some(8709)));
+        let cases = [
+            (
+                "admin_setskill 1",
+                "java.lang.ArrayIndexOutOfBoundsException: Index 2 out of bounds for length 2",
+            ),
+            (
+                "admin_setskill",
+                "java.lang.ArrayIndexOutOfBoundsException: Index 1 out of bounds for length 1",
+            ),
+            (
+                "admin_setskill x 1",
+                "java.lang.NumberFormatException: For input string: \"x\"",
+            ),
+            (
+                "admin_remove_skills x",
+                "java.lang.NumberFormatException: For input string: \"x\"",
+            ),
+            (
+                "admin_skill_class NOPE x",
+                "java.lang.IllegalArgumentException: No enum constant org.l2jmobius.gameserver.entity.actor.enums.player.PlayerClass.NOPE",
+            ),
+        ];
+        for (cmd, exception) in cases {
+            gm(&mut world, cmd);
+            assert_eq!(
+                texts(&drain(&mut gm_rx)),
+                [format!(
+                    "Exception during execution of  '{cmd}': {exception}"
+                )],
+                "{cmd}"
+            );
+        }
+        // A negative page throws on its first row.
+        gm(&mut world, "admin_remove_skills -1");
+        let lines = texts(&drain(&mut gm_rx));
+        assert_eq!(lines.len(), 1);
+        assert!(
+            lines[0].starts_with("Exception during execution of  'admin_remove_skills -1': java.lang.ArrayIndexOutOfBoundsException: Index -30 out of bounds for length "),
+            "{lines:?}"
+        );
     }
 
     /// `//add_skill` with no player target: `INVALID_TARGET` from the command
@@ -878,7 +924,13 @@ mod against_java {
             "{page}"
         );
         gm(&mut world, "admin_skill_race NOPE");
-        assert!(drain(&mut gm_rx).is_empty(), "valueOf throws");
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            [
+                "Exception during execution of  'admin_skill_race NOPE': java.lang.IllegalArgumentException: No enum constant org.l2jmobius.gameserver.entity.actor.enums.creature.Race.NOPE"
+            ],
+            "valueOf throws"
+        );
         gm(&mut world, &format!("admin_skill_class {fighter}"));
         let page = html(&drain(&mut gm_rx)).unwrap();
         assert!(page.contains("admin_skill_add_list"), "{page}");

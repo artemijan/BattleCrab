@@ -59,7 +59,7 @@ fn admin_delete_item_trims_a_stack_by_object_id() {
 /// `//delete_item` on an id that is no object throws in Java (`findObject`
 /// is `null`): nothing is answered and nothing changes.
 #[test]
-fn admin_delete_item_on_no_object_answers_nothing() {
+fn admin_delete_item_on_no_object_is_the_handlers_npe() {
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4000_0300..0x4000_0400;
@@ -68,10 +68,15 @@ fn admin_delete_item_on_no_object_answers_nothing() {
     drain(&mut gm_rx);
 
     on_packet(&mut world, 1, build_admin("delete_item 123456789 1"));
+    let texts: Vec<String> = drain(&mut gm_rx)
+        .iter()
+        .filter_map(|p| system_message_text(p))
+        .collect();
     assert_eq!(
-        count_system_messages(&drain(&mut gm_rx)),
-        0,
-        "the throw answers nothing"
+        texts,
+        [
+            "Exception during execution of  'admin_delete_item 123456789 1': java.lang.NullPointerException: Cannot invoke \"org.l2jmobius.gameserver.entity.item.instance.Item.getOwnerId()\" because \"item\" is null"
+        ]
     );
     assert_eq!(
         world
@@ -324,10 +329,44 @@ mod against_java {
 
     /// `//delete_item` with nothing after it throws (`substring(18)`).
     #[test]
-    fn delete_item_without_arguments_answers_nothing() {
+    fn delete_item_and_use_item_throws() {
         let (mut world, mut gm_rx) = setup(8607);
-        gm(&mut world, "admin_delete_item");
-        assert!(texts(&drain(&mut gm_rx)).is_empty());
+        let cases = [
+            (
+                "admin_delete_item",
+                "java.lang.StringIndexOutOfBoundsException: begin 18, end 17, length 17",
+            ),
+            (
+                "admin_use_item",
+                "java.lang.StringIndexOutOfBoundsException: begin 15, end 14, length 14",
+            ),
+            (
+                "admin_use_item x",
+                "java.lang.NumberFormatException: For input string: \"x\"",
+            ),
+            (
+                "admin_delete_item 1 y",
+                "java.lang.NumberFormatException: For input string: \"y\"",
+            ),
+            (
+                "admin_give_item_to_all z",
+                "java.lang.NumberFormatException: For input string: \"z\"",
+            ),
+            (
+                "admin_use_item 8607",
+                "java.lang.ClassCastException: class org.l2jmobius.gameserver.entity.actor.Player cannot be cast to class org.l2jmobius.gameserver.entity.item.instance.Item (org.l2jmobius.gameserver.entity.actor.Player and org.l2jmobius.gameserver.entity.item.instance.Item are in unnamed module of loader 'app')",
+            ),
+        ];
+        for (cmd, exception) in cases {
+            gm(&mut world, cmd);
+            assert_eq!(
+                texts(&drain(&mut gm_rx)),
+                [format!(
+                    "Exception during execution of  '{cmd}': {exception}"
+                )],
+                "{cmd}"
+            );
+        }
     }
 
     /// `//destroy_items` keeps worn gear and answers no message;

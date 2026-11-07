@@ -472,7 +472,8 @@ mod against_java {
     }
 
     /// `//teleport_character <x> <y> <z>` never moves anyone (Java NPEs on
-    /// the `null` GM); its target guards and the bare form still answer.
+    /// the `null` GM, which the handler reports); its target guards, a bad
+    /// coordinate and the bare form answer too.
     #[test]
     fn teleport_character_never_teleports() {
         let (mut world, ..) = admin_world();
@@ -488,7 +489,21 @@ mod against_java {
         world.objects.add_components(&8303, TargetRef(Some(8304)));
         gm(&mut world, "admin_teleport_character 1 2 3");
         assert_eq!(pos(&world, 8304), before, "the target is not moved");
-        assert!(drain(&mut gm_rx).is_empty());
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            [
+                "Exception during execution of  'admin_teleport_character 1 2 3': java.lang.NullPointerException: Cannot invoke \"org.l2jmobius.gameserver.entity.actor.Player.sendSysMessage(String)\" because \"activeChar\" is null"
+            ]
+        );
+        gm(&mut world, "admin_teleport_character 1 b 3");
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            [
+                "Exception during execution of  'admin_teleport_character 1 b 3': java.lang.NumberFormatException: For input string: \"b\""
+            ]
+        );
+        gm(&mut world, "admin_teleport_character 1 2");
+        assert!(drain(&mut gm_rx).is_empty(), "a missing one is caught");
         gm(&mut world, "admin_teleport_character");
         let pkts = drain(&mut gm_rx);
         assert_eq!(texts(&pkts), vec!["Wrong or no Coordinates given."]);

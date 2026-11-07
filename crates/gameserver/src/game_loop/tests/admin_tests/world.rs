@@ -1146,7 +1146,17 @@ fn admin_targetsay_speaks_for_the_target() {
     drain(&mut user);
 
     on_packet(&mut world, 1, build_admin("targetsay hi"));
-    assert!(drain(&mut gm).is_empty(), "no target: nothing at all");
+    let texts: Vec<String> = drain(&mut gm)
+        .iter()
+        .filter_map(|p| system_message_text(p))
+        .collect();
+    assert_eq!(
+        texts,
+        [
+            "Exception during execution of  'admin_targetsay hi': java.lang.NullPointerException: Cannot invoke \"org.l2jmobius.gameserver.entity.WorldObject.isCreature()\" because \"obj\" is null"
+        ],
+        "no target: the handler's exception line"
+    );
 
     world.objects.add_components(&7401, TargetRef(Some(7402)));
     on_packet(&mut world, 1, build_admin("targetsay  two  spaces"));

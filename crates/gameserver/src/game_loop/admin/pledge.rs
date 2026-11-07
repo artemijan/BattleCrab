@@ -133,11 +133,10 @@ fn pledge_action(world: &mut World, client_id: u32, gm_object_id: i32, args: &[&
         "setlevel" => {
             let cid = clan_id.or_msg("Target player has no clan!")?;
             // Java calls Integer.parseInt(param) unguarded here (unlike `rep`'s
-            // try/catch): a non-numeric param throws a NumberFormatException that
-            // the AdminCommandHandler dispatcher catches — so there is no "Level
-            // incorrect." message and no showMainPage. Emulate that abort.
+            // try/catch): a non-numeric param throws to the command handler's
+            // exception line, with no "Level incorrect." and no showMainPage.
             let level = param.parse::<i32>().ok().or_abort(format!(
-                "Exception during execution of 'admin_pledge {}': invalid number.",
+                "Exception during execution of  'admin_pledge {}': java.lang.NumberFormatException: For input string: \"{param}\"",
                 args.join(" ")
             ))?;
             // Java: `0..=ClanLevelData.getMaxLevel()`, and the clan exp set to

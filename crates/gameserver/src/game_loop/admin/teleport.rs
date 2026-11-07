@@ -17,9 +17,10 @@
 //!
 //! - **`//teleport_character <x> <y> <z>` never teleports.** The coordinate
 //!   form calls `teleportCharacter(player, loc, null)`, whose first statement
-//!   is `activeChar.sendSysMessage(...)` on that `null`. The NPE escapes the
-//!   handler, so after the target guards (`INVALID_TARGET`,
-//!   `YOU_CANNOT_USE_THIS_ON_YOURSELF`) nothing happens. Only the bare
+//!   is `activeChar.sendSysMessage(...)` on that `null`. The NPE reaches the
+//!   command handler, so after the target guards (`INVALID_TARGET`,
+//!   `YOU_CANNOT_USE_THIS_ON_YOURSELF`) all the GM gets is its exception
+//!   line. Only the bare
 //!   command's `substring(25)` failure answers anything ("Wrong or no
 //!   Coordinates given." plus the Teleport Character window).
 //! - **A bare `//teleto` (or any word but the three mode words) does
@@ -107,7 +108,7 @@ pub(super) fn admin_teleport(world: &mut World, client_id: u32, object_id: i32, 
                 send_sys_message(world, client_id, "Wrong or no Coordinates given.");
                 show_teleport_char_window(world, client_id, object_id);
             }
-            Some(_) => teleport_character_guards(world, client_id, object_id),
+            Some(coords) => teleport_character_coords(world, client_id, object_id, coords, full),
         },
         _ if full.starts_with("admin_teleportto ") => {
             let player = full.get(17..).and_then(|name| world_player(world, name));
@@ -209,16 +210,45 @@ fn move_to(world: &mut World, client_id: u32, object_id: i32, val: &str) {
 }
 
 /// `teleportCharacter(activeChar, coords)` up to the point where Java's
-/// `teleportCharacter(player, loc, null)` throws (see the module doc): only
-/// the two target guards are observable.
-fn teleport_character_guards(world: &mut World, client_id: u32, object_id: i32) {
+/// `teleportCharacter(player, loc, null)` throws (see the module doc): the
+/// two target guards, then a missing coordinate is caught silently and a bad
+/// one or a full set reaches the command handler's exception line.
+fn teleport_character_coords(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    coords: &str,
+    full: &str,
+) {
     let Some(player) = target::current_player(world, object_id) else {
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
     };
     if player == object_id {
         send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_USE_THIS_ON_YOURSELF);
+        return;
     }
+    let mut st = coords.split_whitespace();
+    for _ in 0..3 {
+        let Some(token) = st.next() else {
+            return;
+        };
+        if token.parse::<i32>().is_err() {
+            super::handler_exception(
+                world,
+                client_id,
+                full,
+                &format!("java.lang.NumberFormatException: For input string: \"{token}\""),
+            );
+            return;
+        }
+    }
+    super::handler_exception(
+        world,
+        client_id,
+        full,
+        "java.lang.NullPointerException: Cannot invoke \"org.l2jmobius.gameserver.entity.actor.Player.sendSysMessage(String)\" because \"activeChar\" is null",
+    );
 }
 
 /// `admin_teleport`: `StringTokenizer(command, " ")`, `(int) Float.parseFloat`

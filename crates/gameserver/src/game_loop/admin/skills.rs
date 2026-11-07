@@ -6,10 +6,14 @@
 //!
 //! Java's quirks, kept as written:
 //!
-//! - **Arms that throw answer nothing**: `//remove_skills` and
-//!   `//skill_index` with nothing after them, a bad number in
-//!   `//remove_skills`, `//setskill`, `//skill_class` or `//skill_add_list`,
-//!   and an unknown race or class name.
+//! - **Arms that run off the end answer nothing**: `//remove_skills` and
+//!   `//skill_index` with nothing after them (their `catch` takes only
+//!   `StringIndexOutOfBoundsException`).
+//! - **Everything else that throws reaches the command handler**, whose
+//!   `Exception during execution of  '…'` line carries Java's exception
+//!   text: a bad number in `//remove_skills`, `//setskill`, `//skill_class`
+//!   or `//skill_add_list`, a missing `//setskill` argument, and an unknown
+//!   race or class name. The class name is resolved before the page number.
 //! - **A non-player target gets `INVALID_TARGET` twice** from `//add_skill`
 //!   and `//add_clan_skill`: once from the command, once from the page it
 //!   reopens.
@@ -69,17 +73,21 @@ pub(super) fn admin_skill(world: &mut World, client_id: u32, object_id: i32, ful
     if full == "admin_show_skills" {
         show_main_page(world, client_id, object_id);
     } else if full.starts_with("admin_remove_skills") {
-        // `substring(20)` past the end is caught; a bad number throws.
-        if let Some(Ok(page)) = full.get(20..).map(str::parse::<i32>) {
-            remove_skills_page(world, client_id, object_id, page);
+        // `substring(20)` past the end is caught; a bad number is not.
+        if let Some(val) = full.get(20..) {
+            match val.parse::<i32>() {
+                Ok(page) => remove_skills_page(world, client_id, object_id, page, full),
+                Err(_) => nfe(world, client_id, full, val),
+            }
         }
     } else if full.starts_with("admin_skill_list") {
         add_skills_page(world, client_id);
     } else if full.starts_with("admin_skill_race") {
         let split = commons::util::java_split(full, " ");
         if split.len() == 2 {
-            if let Some(race) = crate::enums::Race::from_name(split[1]) {
-                race_skills_page(world, client_id, race);
+            match crate::enums::Race::from_name(split[1]) {
+                Some(race) => race_skills_page(world, client_id, race),
+                None => no_enum_constant(world, client_id, full, RACE_ENUM, split[1]),
             }
         } else {
             add_skills_page(world, client_id);
@@ -87,33 +95,38 @@ pub(super) fn admin_skill(world: &mut World, client_id: u32, object_id: i32, ful
     } else if full.starts_with("admin_skill_class") {
         let split = commons::util::java_split(full, " ");
         if split.len() > 1 {
-            let page = match split.get(2).map(|p| p.parse::<i32>()) {
-                Some(Ok(page)) => page,
-                Some(Err(_)) => return,
+            // Java evaluates `Enum.valueOf` before the page's `parseInt`.
+            let Some(class_id) = class_names::class_id_by_name(split[1]) else {
+                no_enum_constant(world, client_id, full, PLAYER_CLASS_ENUM, split[1]);
+                return;
+            };
+            let page = match split.get(2).map(|p| (p, p.parse::<i32>())) {
+                Some((_, Ok(page))) => page,
+                Some((p, Err(_))) => return nfe(world, client_id, full, p),
                 None => 0,
             };
-            if let Some(class_id) = class_names::class_id_by_name(split[1]) {
-                class_skills_page(world, client_id, class_id, page);
-            }
+            class_skills_page(world, client_id, class_id, page);
         } else {
             add_skills_page(world, client_id);
         }
     } else if full.starts_with("admin_skill_add_list") {
         let split = commons::util::java_split(full, " ");
         if split.len() > 1 {
-            let skill_id = match split.get(2).map(|p| p.parse::<i32>()) {
-                Some(Ok(id)) => id,
-                Some(Err(_)) => return,
+            let Some(class_id) = class_names::class_id_by_name(split[1]) else {
+                no_enum_constant(world, client_id, full, PLAYER_CLASS_ENUM, split[1]);
+                return;
+            };
+            let skill_id = match split.get(2).map(|p| (p, p.parse::<i32>())) {
+                Some((_, Ok(id))) => id,
+                Some((p, Err(_))) => return nfe(world, client_id, full, p),
                 None => 1,
             };
-            let page = match split.get(3).map(|p| p.parse::<i32>()) {
-                Some(Ok(page)) => page,
-                Some(Err(_)) => return,
+            let page = match split.get(3).map(|p| (p, p.parse::<i32>())) {
+                Some((_, Ok(page))) => page,
+                Some((p, Err(_))) => return nfe(world, client_id, full, p),
                 None => 0,
             };
-            if let Some(class_id) = class_names::class_id_by_name(split[1]) {
-                class_skill_levels_page(world, client_id, class_id, skill_id, page);
-            }
+            class_skill_levels_page(world, client_id, class_id, skill_id, page);
         } else {
             add_skills_page(world, client_id);
         }
@@ -159,16 +172,53 @@ pub(super) fn admin_skill(world: &mut World, client_id: u32, object_id: i32, ful
         }
     } else if full.starts_with("admin_setskill") {
         let split = commons::util::java_split(full, " ");
-        let (Some(Ok(id)), Some(Ok(level))) = (
-            split.get(1).map(|v| v.parse::<i32>()),
-            split.get(2).map(|v| v.parse::<i32>()),
-        ) else {
-            return;
-        };
-        set_skill(world, client_id, object_id, id, level);
+        let mut values = [0; 2];
+        for (i, value) in values.iter_mut().enumerate() {
+            let Some(token) = split.get(i + 1) else {
+                return super::handler_exception(
+                    world,
+                    client_id,
+                    full,
+                    &format!(
+                        "java.lang.ArrayIndexOutOfBoundsException: Index {} out of bounds for length {}",
+                        i + 1,
+                        split.len()
+                    ),
+                );
+            };
+            match token.parse::<i32>() {
+                Ok(v) => *value = v,
+                Err(_) => return nfe(world, client_id, full, token),
+            }
+        }
+        set_skill(world, client_id, object_id, values[0], values[1]);
     } else if full.starts_with("admin_cast") {
         cast(world, client_id, object_id, full);
     }
+}
+
+/// Java's `Race` and `PlayerClass`, as `Enum.valueOf` names them.
+const RACE_ENUM: &str = "org.l2jmobius.gameserver.entity.actor.enums.creature.Race";
+const PLAYER_CLASS_ENUM: &str = "org.l2jmobius.gameserver.entity.actor.enums.player.PlayerClass";
+
+/// An uncaught `Integer.parseInt` failure, as the command handler reports it.
+fn nfe(world: &World, client_id: u32, full: &str, token: &str) {
+    super::handler_exception(
+        world,
+        client_id,
+        full,
+        &format!("java.lang.NumberFormatException: For input string: \"{token}\""),
+    );
+}
+
+/// An uncaught `Enum.valueOf` miss, as the command handler reports it.
+fn no_enum_constant(world: &World, client_id: u32, full: &str, enum_name: &str, name: &str) {
+    super::handler_exception(
+        world,
+        client_id,
+        full,
+        &format!("java.lang.IllegalArgumentException: No enum constant {enum_name}.{name}"),
+    );
 }
 
 /// `AdminSkill.showMainPage`: `charskills.htm` for the GM's player target.
@@ -247,8 +297,9 @@ fn skill_name(world: &World, id: i32, level: i32) -> Option<String> {
 ///
 /// Java's paging is kept: the links pass the 0-based page, and a page past
 /// the end is clamped to the page count, one past the last, which lists
-/// nothing. A negative page throws.
-fn remove_skills_page(world: &mut World, client_id: u32, gm: i32, page: i32) {
+/// nothing. A negative page throws on its first row (`full` is the command,
+/// for the handler's line).
+fn remove_skills_page(world: &mut World, client_id: u32, gm: i32, page: i32, full: &str) {
     let Some(player) = target_player(world, gm) else {
         send_sm_bare_to_client(world, client_id, sm_ids::THAT_IS_AN_INCORRECT_TARGET);
         return;
@@ -264,13 +315,23 @@ fn remove_skills_page(world: &mut World, client_id: u32, gm: i32, page: i32) {
         max_pages += 1;
     }
     let page = page.min(max_pages);
-    if page < 0 {
-        return;
-    }
-    let start = PER_PAGE * page;
+    // Java's `int` arithmetic: a negative page wraps rather than panics, and
+    // the row loop then reads `skills[start]` and throws.
+    let start = PER_PAGE.wrapping_mul(page);
     let mut end = len;
-    if end - start > PER_PAGE {
-        end = start + PER_PAGE;
+    if end.wrapping_sub(start) > PER_PAGE {
+        end = start.wrapping_add(PER_PAGE);
+    }
+    if start < 0 && start < end {
+        super::handler_exception(
+            world,
+            client_id,
+            full,
+            &format!(
+                "java.lang.ArrayIndexOutOfBoundsException: Index {start} out of bounds for length {len}"
+            ),
+        );
+        return;
     }
 
     let mut html = String::new();
@@ -584,7 +645,7 @@ fn remove_skill(world: &mut World, client_id: u32, gm: i32, id: i32) {
         }
         None => send_sys_message(world, client_id, "Error: there is no such skill."),
     }
-    remove_skills_page(world, client_id, gm, 0);
+    remove_skills_page(world, client_id, gm, 0, "");
 }
 
 /// `AdminSkill.adminGetSkills`: the GM swaps their skills for the target's,

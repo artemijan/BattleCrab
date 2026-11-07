@@ -50,7 +50,8 @@ pub(crate) enum Reject {
     SmWith(i16, Vec<SmParam>),
     /// Java `Player.sendMessage(String)` — free text through `S1_TEXT`.
     Msg(String),
-    /// An exception that escaped the handler into Java's `AdminCommandHandler`.
+    /// An exception that escaped the handler into Java's `AdminCommandHandler`,
+    /// carrying that handler's whole `Exception during execution of  '…'` line.
     ///
     /// Distinct from [`Reject::Msg`] because the dispatcher catching a throw
     /// also skips whatever the command would have run afterwards — a menu
@@ -106,9 +107,9 @@ pub(crate) fn report(world: &World, client_id: u32, reject: Reject) {
     match reject {
         Reject::Sm(id) => helpers::send_sm_to_client(world, client_id, id, &[]),
         Reject::SmWith(id, params) => helpers::send_sm_to_client(world, client_id, id, &params),
-        Reject::Msg(text) | Reject::Abort(text) => {
-            crate::game_loop::helpers::send_sys_message(world, client_id, &text)
-        }
+        Reject::Msg(text) => crate::game_loop::helpers::send_sys_message(world, client_id, &text),
+        // `AdminCommandHandler`'s line is `player.sendMessage`.
+        Reject::Abort(text) => crate::game_loop::helpers::send_message(world, client_id, &text),
         Reject::Silent => {}
     }
 }
