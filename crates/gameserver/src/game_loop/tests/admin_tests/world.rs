@@ -176,15 +176,29 @@ fn admin_announce_reaches_all_players() {
     drain(&mut u2);
 
     on_packet(&mut world, 1, build_admin("announce server restart soon"));
-    assert_eq!(
-        count_system_messages(&drain(&mut u1)),
-        1,
-        "player 1 got the announce"
-    );
-    assert_eq!(
-        count_system_messages(&drain(&mut u2)),
-        1,
-        "player 2 got the announce"
+    for rx in [&mut u1, &mut u2] {
+        let says: Vec<_> = drain(rx)
+            .iter()
+            .filter(|p| p[0] == server_packets::opcodes::SAY2)
+            .map(|p| parse_creature_say(p))
+            .collect();
+        assert_eq!(says.len(), 1);
+        assert_eq!(says[0].1, crate::enums::ChatType::Announcement as i32);
+        assert_eq!(says[0].3, "server restart soon");
+    }
+    // `//announce_crit` is the critical type; the GM gets the menu back.
+    drain(&mut gm_rx);
+    on_packet(&mut world, 1, build_admin("announce_crit now"));
+    let say = drain(&mut u1)
+        .iter()
+        .find(|p| p[0] == server_packets::opcodes::SAY2)
+        .map(|p| parse_creature_say(p))
+        .unwrap();
+    assert_eq!(say.1, crate::enums::ChatType::CriticalAnnounce as i32);
+    assert!(
+        drain(&mut gm_rx)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)
     );
 }
 
@@ -1096,5 +1110,106 @@ fn find_dualbox_sends_the_panel_not_chat_lines() {
             .filter_map(|p| system_message_text(p))
             .all(|t| !t.contains("=== Dualbox")),
         "and not as chat lines"
+    );
+}
+
+/// `//worldchat shout` says the words on world chat, each followed by a
+/// space, to everyone who does not block the GM; `see`/`set` read and change
+/// the target's count; anything else lists the commands.
+#[test]
+fn admin_worldchat_shouts_and_reads_the_count() {
+    let (mut world, ..) = admin_world();
+    let mut gm_rx = ingame_player_access(&mut world, 1, 7601, 100);
+    let mut u1 = ingame_player_access(&mut world, 2, 7602, 0);
+    let mut u2 = ingame_player_access(&mut world, 3, 7603, 0);
+    world.block_lists.entry(7603).or_default().insert(7601);
+    drain(&mut gm_rx);
+    drain(&mut u1);
+    drain(&mut u2);
+
+    on_packet(&mut world, 1, build_admin("worldchat shout hi all"));
+    let say = drain(&mut u1)
+        .iter()
+        .find(|p| p[0] == server_packets::opcodes::SAY2)
+        .map(|p| parse_creature_say(p))
+        .expect("the shout");
+    assert_eq!(say.0, 7601);
+    assert_eq!(say.1, crate::enums::ChatType::World as i32);
+    assert_eq!(say.3, "hi all ");
+    assert!(
+        !drain(&mut u2)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::SAY2)
+    );
+
+    for oid in [7601, 7602] {
+        world
+            .objects
+            .get_component_mut::<Player>(&oid)
+            .unwrap()
+            .level = 99;
+    }
+    set_target(&mut world, 1, 7601, Some(7602));
+    drain(&mut gm_rx);
+    on_packet(&mut world, 1, build_admin("worldchat set 3"));
+    on_packet(&mut world, 1, build_admin("worldchat see"));
+    on_packet(&mut world, 1, build_admin("worldchat"));
+    let points = crate::game_loop::social::chat::world_chat_points(&world, 7602);
+    let lines: Vec<String> = drain(&mut gm_rx)
+        .iter()
+        .filter_map(|p| system_message_text(p))
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            format!("P7602: times used changed from {points} to 3"),
+            format!("P7602: has used world chat 3 times out of maximum {points} times."),
+            "Possible commands:".to_string(),
+            " - Send message: //worldchat shout <text>".to_string(),
+            " - See your target's points: //worldchat see".to_string(),
+            " - Change your target's points: //worldchat set <times used>".to_string(),
+        ]
+    );
+}
+
+/// The shutdown countdown announces with system message 1 and the seconds
+/// left; the abort is an announcement naming the mode.
+#[test]
+fn shutdown_countdown_and_abort_speak_as_java() {
+    let (mut world, ..) = admin_world();
+    let mut gm_rx = ingame_player_access(&mut world, 1, 7611, 100);
+    let mut u1 = ingame_player_access(&mut world, 2, 7612, 0);
+    drain(&mut gm_rx);
+    drain(&mut u1);
+
+    on_packet(&mut world, 1, build_admin("server_restart 100"));
+    // The admin command confirmation.
+    on_packet(
+        &mut world,
+        1,
+        [
+            vec![cop::DLG_ANSWER],
+            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
+        ]
+        .concat(),
+    );
+    let out = drain(&mut u1);
+    let sm = out
+        .iter()
+        .find(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE)
+        .expect("the countdown line");
+    assert_eq!(i16::from_le_bytes([sm[1], sm[2]]), 1);
+    assert_eq!(sm[3..], [1, 1, 100, 0, 0, 0]);
+
+    on_packet(&mut world, 1, build_admin("server_abort"));
+    let say = drain(&mut u1)
+        .iter()
+        .find(|p| p[0] == server_packets::opcodes::SAY2)
+        .map(|p| parse_creature_say(p))
+        .expect("the abort announcement");
+    assert_eq!(say.1, crate::enums::ChatType::Announcement as i32);
+    assert_eq!(
+        say.3,
+        "Server aborts restarting and continues normal operation!"
     );
 }

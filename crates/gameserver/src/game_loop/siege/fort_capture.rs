@@ -264,7 +264,8 @@ fn update_owner_in_db(world: &mut World, now: i64) {
         .get(&owner)
         .map(|c| c.name.clone())
         .unwrap_or_default();
-    world.broadcast_to_all_online(&sp::system_message_with(
+    // `World.getPlayers().forEach(sendPacket)`: each in its own language.
+    world.send_to_all_online(&sp::system_message_with(
         sm_ids::S1_IS_VICTORIOUS_IN_THE_FORTRESS_BATTLE_OF_S2,
         &[
             SmParam::Text(clan_name),

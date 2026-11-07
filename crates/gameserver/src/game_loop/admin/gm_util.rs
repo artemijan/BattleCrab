@@ -71,22 +71,106 @@ pub(super) fn admin_diet(world: &mut World, client_id: u32, object_id: i32, args
     );
 }
 
-/// `AdminAdmin`'s `//worldchat shout <message>` — broadcast to every online
-/// player. Java uses `ChatType.WORLD`; the port's `ChatType` has no WORLD, so
-/// this sends the message as a system-message text line (the same simplification
-/// as `//announce`).
+/// `AdminAdmin`'s `//worldchat`: `shout <text>` says it on world chat to
+/// everyone online who does not block the GM (each word followed by a space,
+/// as Java's builder leaves it, and with no quota or level check), `see`
+/// and `set <times used>` read and change the target's count, anything else
+/// lists the three.
 pub(super) fn admin_worldchat(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    match args.first().copied() {
-        Some("shout") => {
-            let text = args[1..].join(" ");
-            if text.is_empty() {
-                send_message(world, client_id, "Usage: //worldchat shout <message>");
+    use crate::game_loop::social::chat;
+    match args.first().copied().unwrap_or("") {
+        "shout" => {
+            let text: String = args[1..].iter().map(|t| format!("{t} ")).collect();
+            let name = helpers::player_name_or_empty(world, object_id);
+            let say = chat::say_packet(
+                world,
+                object_id,
+                crate::enums::ChatType::World,
+                &name,
+                &text,
+                false,
+            );
+            let listeners: Vec<i32> = world
+                .in_game_player_oids()
+                .filter(|&p| chat::block_list::is_not_blocked(world, p, object_id))
+                .collect();
+            for p in listeners {
+                helpers::send_to_player(world, p, say.clone());
+            }
+        }
+        sub @ ("see" | "set") => {
+            let Some(target) = target::current_player(world, object_id) else {
+                send_sm_bare_to_client(world, client_id, sm_ids::THAT_IS_AN_INCORRECT_TARGET);
+                return;
+            };
+            let min = world.cfg.general.world_chat_min_level;
+            let (level, name) = world
+                .objects
+                .get_component::<Player>(&target)
+                .map(|p| (p.level, p.name.clone()))
+                .unwrap_or_default();
+            if level < min {
+                send_message(
+                    world,
+                    client_id,
+                    &format!("Your target's level is below the minimum: {min}"),
+                );
                 return;
             }
-            let name = helpers::player_name_or_empty(world, object_id);
-            broadcast_text(world, &format!("{name}: {text}"));
+            let points = chat::world_chat_points(world, target);
+            if sub == "see" {
+                let used = chat::get_used_world_chat(world, target);
+                send_message(
+                    world,
+                    client_id,
+                    &format!(
+                        "{name}: has used world chat {used} times out of maximum {points} times."
+                    ),
+                );
+                return;
+            }
+            // `StringUtil.isNumeric`: digits only.
+            let Some(value) = args
+                .get(1)
+                .filter(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()))
+            else {
+                send_message(
+                    world,
+                    client_id,
+                    "Incorrect syntax, use: //worldchat set <times used>",
+                );
+                return;
+            };
+            // Java prints the maximum as the "from" value.
+            send_message(
+                world,
+                client_id,
+                &format!("{name}: times used changed from {points} to {value}"),
+            );
+            let Ok(used) = value.parse::<i32>() else {
+                return; // `Integer.parseInt` throws past i32.
+            };
+            helpers::set_player_var_int(
+                world,
+                target,
+                crate::model::components::player::WORLD_CHAT_USED,
+                used,
+            );
+            if world.cfg.general.world_chat_enabled {
+                let left = chat::world_chat_points_left(world, target);
+                helpers::send_to_player(world, target, server_packets::ex_world_chat_cnt(left));
+            }
         }
-        _ => send_message(world, client_id, "Usage: //worldchat shout <message>"),
+        _ => {
+            for line in [
+                "Possible commands:",
+                " - Send message: //worldchat shout <text>",
+                " - See your target's points: //worldchat see",
+                " - Change your target's points: //worldchat set <times used>",
+            ] {
+                send_message(world, client_id, line);
+            }
+        }
     }
 }
 
@@ -165,34 +249,47 @@ pub(super) fn admin_msg(world: &mut World, client_id: u32, args: &[&str]) {
     send_sm_bare_to_client(world, client_id, id);
 }
 
-/// `AdminAnnouncements`'s `//announce_crit` / `//announce_screen <message>` —
-/// broadcast to all players. `//announce_screen` puts the text on everyone's
-/// screen as an `ExShowScreenMessage` (top-centre, 10 s); `//announce_crit` /
-/// `//announces` fall back to the ordinary system-message text line.
-pub(super) fn admin_announce_variant(
+/// `AdminAnnouncements`'s `//announce`, `//announce_crit` and
+/// `//announce_screen <text>`: everyone online gets an `ANNOUNCEMENT` (or
+/// `CRITICAL_ANNOUNCE`) line, or the text on screen for ten seconds, and the
+/// GM gets `gm_menu.htm` back. Java appends the GM's name on the chat forms
+/// only.
+pub(super) fn admin_announce(
     world: &mut World,
     client_id: u32,
     object_id: i32,
+    cmd: &str,
     args: &[&str],
-    screen: bool,
 ) {
     if args.is_empty() {
-        send_message(world, client_id, "Usage: //announce_screen <message>");
+        send_message(
+            world,
+            client_id,
+            "Syntax: //announce <text to announce here>",
+        );
         return;
     }
     let text = args.join(" ");
-    if screen {
-        // `ExShowScreenMessage(text, TOP_CENTER, 10000)`.
+    if cmd == "admin_announce_screen" {
+        // `broadcastToAllOnlinePlayersOnScreen`: `ExShowScreenMessage(text,
+        // 10000)`, top centre.
         broadcast_packet(
             world,
             server_packets::ex_show_screen_message(&text, 2, 10_000),
         );
     } else {
-        // Java appends the name on the `//announce`/`//announce_crit` branch
-        // only — `announce_screen` returns before reaching it.
         let text = with_announcer_name(world, object_id, text);
-        broadcast_text(world, &text);
+        let chat = if cmd == "admin_announce_crit" {
+            crate::enums::ChatType::CriticalAnnounce
+        } else {
+            crate::enums::ChatType::Announcement
+        };
+        broadcast_packet(
+            world,
+            server_packets::creature_say(0, chat, "", &text, None, None),
+        );
     }
+    super::menu::show_admin_html(world, client_id, "gm_menu.htm");
 }
 
 /// `Config.GM_ANNOUNCER_NAME` (**False** here): Java's
@@ -459,17 +556,6 @@ fn recall_all(world: &mut World, gm_oid: i32, members: &[i32]) {
     for &oid in members {
         super::death::teleport_player(world, oid, pos.x, pos.y, pos.z);
     }
-}
-
-/// Broadcast a plain text line to every online player as a `$s1` system message.
-fn broadcast_text(world: &World, text: &str) {
-    broadcast_packet(
-        world,
-        server_packets::system_message_with(
-            sm_ids::S1_TEXT,
-            &[server_packets::SmParam::Text(text.to_string())],
-        ),
-    );
 }
 
 /// Send one prebuilt packet to every online player (Java

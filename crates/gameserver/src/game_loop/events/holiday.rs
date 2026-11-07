@@ -206,8 +206,10 @@ pub(crate) fn handle_santa_spawn(world: &mut World) {
     }
     world.holiday.santa = santa_oid;
     world.holiday.santa_tree = tree_oid;
+    // `World.getPlayers().forEach(p -> p.sendPacket(new
+    // ExShowScreenMessage(...)))`: each in its own language.
     let pkt = sp::ex_show_screen_message_npc_string_effect(MSG_SANTA_ARRIVED, 2, 10000, true, &[]);
-    world.broadcast_to_all_online(&pkt);
+    world.send_to_all_online(&pkt);
     crate::game_loop::time::schedule_in_ms(
         world,
         delay_to(DESPAWN_PATTERN, now),

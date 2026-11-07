@@ -455,12 +455,13 @@ const SHUTDOWN_MARKS: &[u64] = &[
     540, 480, 420, 360, 300, 240, 180, 120, 60, 30, 10, 5, 4, 3, 2, 1,
 ];
 
-fn announce_all(world: &World, text: &str) {
-    let packet = server_packets::system_message_with(
-        server_packets::sm_ids::S1_TEXT,
-        &[server_packets::SmParam::Text(text.to_string())],
-    );
-    world.broadcast_to_all_online(&packet);
+/// `Shutdown.sendServerQuit`: "The server will be shut down in $s1 sec.
+/// Please find a safe place to log out." (1) to everyone.
+fn send_server_quit(world: &World, seconds: u64) {
+    world.broadcast_to_all_online(&server_packets::system_message_with(
+        server_packets::sm_ids::THE_SERVER_WILL_BE_SHUT_DOWN_IN_S1_SEC_PLEASE_FIND_A_SAFE_PLACE_TO_LOG_OUT,
+        &[server_packets::SmParam::Int(seconds as i32)],
+    ));
 }
 
 /// `//server_shutdown [sec]` / `//server_restart [sec]` — start the countdown
@@ -488,19 +489,25 @@ pub(crate) fn begin_shutdown(world: &mut World, seconds: i32, restart: bool) {
     let secs = seconds.max(0) as u64;
     let deadline = world.tick + secs * 10;
     world.pending_shutdown = Some((deadline, restart));
-    announce_all(
-        world,
-        &format!(
-            "The server will be coming down in {secs} seconds! Please find a safe place to log out."
-        ),
-    );
+    // Java sends it from `startShutdown` off the marks and from the
+    // countdown's first second on one: once at the start either way.
+    send_server_quit(world, secs);
     schedule_shutdown_tick(world);
 }
 
 /// `//server_abort` — cancel a running countdown (Java `Shutdown.abort`).
 pub(super) fn admin_server_abort(world: &mut World, client_id: u32) {
-    if world.pending_shutdown.take().is_some() {
-        announce_all(world, "Server aborts and continues normal operation.");
+    if let Some((_, restart)) = world.pending_shutdown.take() {
+        // `MODE_TEXT[_shutdownMode]`.
+        let mode = if restart {
+            "restarting"
+        } else {
+            "shutting down"
+        };
+        crate::game_loop::helpers::announce_to_all_online(
+            world,
+            &format!("Server aborts {mode} and continues normal operation!"),
+        );
     } else {
         send_message(world, client_id, "No shutdown is in progress.");
     }
@@ -530,7 +537,6 @@ pub(crate) fn server_shutdown_tick(world: &mut World) {
         return; // aborted — stale beat
     };
     if world.tick >= deadline {
-        announce_all(world, "The server is shutting down now.");
         if let Some(signal) = &world.shutdown_signal {
             signal.request();
         }
@@ -541,12 +547,7 @@ pub(crate) fn server_shutdown_tick(world: &mut World) {
         return;
     }
     let remaining = deadline.saturating_sub(world.tick) / 10;
-    announce_all(
-        world,
-        &format!(
-            "The server will be coming down in {remaining} second(s)! Please find a safe place to log out."
-        ),
-    );
+    send_server_quit(world, remaining);
     schedule_shutdown_tick(world);
 }
 

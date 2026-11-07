@@ -362,7 +362,7 @@ fn name_of(world: &World, oid: i32) -> String {
     helpers::player_name_or_empty(world, oid)
 }
 
-fn say_packet(
+pub(crate) fn say_packet(
     world: &World,
     oid: i32,
     chat_type: ChatType,
@@ -2115,7 +2115,7 @@ fn handle_voiced_chat_admin(
         }
     }
 }
-fn get_used_world_chat(world: &World, player_oid: i32) -> i32 {
+pub(crate) fn get_used_world_chat(world: &World, player_oid: i32) -> i32 {
     helpers::player_var_int(
         world,
         player_oid,

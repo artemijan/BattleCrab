@@ -4565,18 +4565,50 @@ re-runs the census line it closes):
          `//reload localisations` is ported. `CheckHtmlEncoding` is off when
          multilingual support is on.
        - `commons::util::java_split` replaces the two private copies.
-     - 2c-8. Next: the all-online broadcast cache. About 60 sites loop over
-       the in-game clients by hand; check each against Java's
-       `World.broadcastToAllOnlinePlayers` (one packet written for the first
-       recipient) and move the ones that match onto
-       `world.broadcast_to_all_online`.
-     - 2c-9. The NPC classes' `onBypassFeedback` overrides the port lacks:
+     - 2c-8. Done (E13.2c-8, 2026-11-07): the all-online sends against Java.
+       - The port's own loops over the in-game players all match Java: each
+         is a zone send or one packet per player, which Java writes per
+         client too. The 51 `broadcast_to_all_online` calls were checked
+         against their Java sources. Two are `World.getPlayers().forEach(
+         sendPacket)` in Java, so each client gets them in its own language:
+         the fortress victory line and the Santa banner. They now go
+         through the new `World::send_to_all_online`.
+       - Mismatches found along the way and fixed:
+         - The castle siege end played an extra sound.
+         - Its winner line now names the castle as text (Java's
+           `addString`), not as a castle id.
+         - The boss spawn banner now shows for 10 s, not 5.
+       - Admin sends that were not Java's:
+         - `//announce`, `//announce_crit` and `//announce_screen` are one
+           handler. They send `ANNOUNCEMENT` and `CRITICAL_ANNOUNCE` chat
+           lines (not system message text), use Java's syntax line, and
+           return `gm_menu.htm`.
+         - `//worldchat` has `shout` (world chat to everyone who does not
+           block the GM, each word followed by a space), `see`, `set`, and
+           the help lines.
+         - The shutdown countdown sends system message 1 with the seconds.
+           The abort is an announcement naming the mode, and nothing is sent
+           at zero.
+     - 2c-9. Next: `AnnouncementsTable`. This covers the stored
+       announcements (`announcements` table), the login and auto
+       announcements, and `//announces` (add, edit, remove, list, restart).
+       `//announces` is routed nowhere now. The long-time events' entries
+       already go through `long_time_event`.
+     - 2c-10. `Shutdown` beyond its messages:
+       - The login server status goes `DOWN` at 60 s and is restored on
+         abort.
+       - `PrecautionaryRestartManager`'s enable and abort hooks.
+       - `abort` refuses once the countdown has finished.
+     - 2c-11. The NPC classes' `onBypassFeedback` overrides the port lacks:
        `Doorman`, `SchemeBuffer`, `CommissionManager`, `FortManager`,
        `Fisherman` (`FishSkillList`) and `FortLogistics`. Then drop the
        `validateHtmlAction` stand-ins in `FrostLordCastleZone`,
        `GardenOfAuthority`, `SevenSignsRBs` and `SevenSignsDungeons`, now
        that validation is ported.
-   - 2d. Admin: `AdminAdenLab`, `AdminAugment`, `AdminCamera`,
+   - 2d. Admin. Also check the existing admin handlers against Java: they
+     send `sendSysMessage` lines as plain messages without the
+     `GMStartupBuilderHide` form, and `//targetsay` still uses General chat
+     for NPCs. Then the missing handlers: `AdminAdenLab`, `AdminAugment`, `AdminCamera`,
      `AdminElement`, `AdminFightCalculator`, `AdminFortSiege`, `AdminGoto`,
      `AdminHelp`, `AdminOlympiad`, `AdminRegions`, `AdminZoneBuild`.
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,

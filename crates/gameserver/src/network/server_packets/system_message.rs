@@ -9,6 +9,8 @@ use super::opcodes;
 /// ~6800 — added as handlers need them; the zero-parameter welcome message
 /// keeps using `enter_world::system_message`).
 pub mod sm_ids {
+    // `Shutdown.sendServerQuit`.
+    pub const THE_SERVER_WILL_BE_SHUT_DOWN_IN_S1_SEC_PLEASE_FIND_A_SAFE_PLACE_TO_LOG_OUT: i16 = 1;
     // Class transfer (Essence `setPlayerClass`, `UseItem`).
     pub const CONGRATULATIONS_YOU_VE_COMPLETED_THE_CLASS_CHANGE: i16 = 1308;
     pub const CONGRATULATIONS_YOU_VE_COMPLETED_YOUR_THIRD_CLASS_TRANSFER_QUEST: i16 = 1606;

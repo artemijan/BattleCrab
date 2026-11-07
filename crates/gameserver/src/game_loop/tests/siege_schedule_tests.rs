@@ -446,3 +446,43 @@ fn a_participant_standing_in_the_siege_zone_earns_fame_until_they_leave() {
     advance_world(&mut world, 3001);
     assert_eq!(fame(&world), 125, "…but earns again once it stands up");
 }
+
+/// `Siege.endSiege`'s announcements: "The $s1 siege has finished." and the
+/// winner line with the castle's name as text, and no sound (Java plays one
+/// at the start only).
+#[test]
+fn ending_a_siege_names_the_winner_and_plays_no_sound() {
+    let (mut world, _db, _l) = schedule_world();
+    let mut rx = ingame_player(&mut world, 1, 5001, 100, 200, 0);
+    let mut clan = test_clan(77, 5001);
+    clan.castle_id = 1;
+    world.clans.insert(77, clan);
+    world.sieges.get_mut(&1).unwrap().in_progress = true;
+    drain(&mut rx);
+
+    crate::game_loop::siege::end_siege(&mut world, 1);
+    let out = drain(&mut rx);
+    assert!(
+        !out.iter()
+            .any(|p| p[0] == crate::network::server_packets::opcodes::PLAY_SOUND)
+    );
+    let win = out
+        .iter()
+        .find(|p| {
+            p[0] == crate::network::server_packets::opcodes::SYSTEM_MESSAGE
+                && i16::from_le_bytes([p[1], p[2]])
+                    == crate::network::server_packets::sm_ids::CLAN_S1_IS_VICTORIOUS_OVER_S2_S_CASTLE_SIEGE
+        })
+        .expect("the winner line");
+    let utf16 = |s: &str| -> Vec<u8> { s.encode_utf16().flat_map(u16::to_le_bytes).collect() };
+    // Two text params: the clan, then the castle's name.
+    let expected = [
+        vec![2u8, 0],
+        utf16("Clan77"),
+        vec![0, 0, 0],
+        utf16("Gludio"),
+        vec![0, 0],
+    ]
+    .concat();
+    assert_eq!(win[3..], expected[..]);
+}

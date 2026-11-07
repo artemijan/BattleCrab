@@ -252,3 +252,30 @@ fn the_language_is_stored_and_checked_on_load() {
     let off = MultilingualConfig::default();
     assert_eq!(lang::resolve(&off, Some("el")), (None, false));
 }
+
+/// Where Java sends one packet to each player in turn
+/// (`World.getPlayers().forEach(sendPacket)`), each client gets it in its
+/// own language, unlike a broadcast.
+#[test]
+fn a_send_to_each_player_is_written_per_language() {
+    let (mut world, ..) = test_world();
+    let mut el = ingame_player(&mut world, 1, 5001, 100, 200, 0);
+    let mut en = ingame_player(&mut world, 2, 5002, 150, 200, 0);
+    enable(&mut world);
+    say(&mut world, 1, ".lang el");
+    drain(&mut el);
+    drain(&mut en);
+
+    world.send_to_all_online(&server_packets::system_message_with(
+        crate::network::enter_world::SM_WELCOME,
+        &[],
+    ));
+    assert_eq!(
+        texts(&drain(&mut el)),
+        ["Καλωσόρισες στον κόσμο του Lineage II."]
+    );
+    assert!(has_system_message(
+        &drain(&mut en),
+        crate::network::enter_world::SM_WELCOME
+    ));
+}

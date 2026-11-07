@@ -1239,6 +1239,19 @@ impl World {
         }
     }
 
+    /// `World.getPlayers().forEach(p -> p.sendPacket(packet))`: what
+    /// [`broadcast_to_all_online`](Self::broadcast_to_all_online) sends, but
+    /// written for each client on its own, so each gets it in its own
+    /// language. Java does this in a few places instead of the broadcast.
+    pub fn send_to_all_online(&self, packet: &[u8]) {
+        for (&client_id, cs) in &self.clients {
+            if matches!(cs, ClientSession::InGame(_)) {
+                crate::game_loop::social::chat::relay_to_snoopers(self, client_id, packet);
+                cs.send(packet.to_vec());
+            }
+        }
+    }
+
     /// Object ids of every NPC whose region cell lies in `region`'s 3×3
     /// surrounding block (the NPC half of Java's
     /// `World.forEachVisibleObject`), via the `npc_regions` index.

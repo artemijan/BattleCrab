@@ -180,8 +180,8 @@ fn the_announcer_name_is_appended_only_when_set_and_never_on_screen() {
     on_packet(&mut world, 1, build_admin("announce hello"));
     let saw = drain(&mut other_rx)
         .iter()
-        .filter_map(|p| sm_text(p))
-        .any(|t| t.contains("[P7307]"));
+        .filter(|p| p[0] == server_packets::opcodes::SAY2)
+        .any(|p| parse_creature_say(p).3 == "hello [P7307]");
     assert!(saw, "the announcer's name rides along");
 
     // …and the screen variant does not carry it.

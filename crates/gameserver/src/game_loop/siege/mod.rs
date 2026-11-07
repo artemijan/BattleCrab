@@ -331,8 +331,8 @@ pub(crate) fn end_siege(world: &mut World, castle_id: i32) {
         c.first_mid_victory = false;
     }
 
+    // No sound here: Java plays one at the start only.
     broadcast_sm(world, sm_ids::THE_S1_SIEGE_HAS_FINISHED, castle_id);
-    world.broadcast_to_all_online(&server_packets::play_sound("systemmsg_eu.18"));
 
     // The winner is whoever owns the castle at the end (an attacker only owns it
     // if they captured it mid-siege via `capture`).
@@ -343,10 +343,15 @@ pub(crate) fn end_siege(world: &mut World, castle_id: i32) {
         .map(|c| (c.id, c.name.clone()))
     {
         Some((owner_id, owner_name)) => {
-            // "Clan <owner> is victorious over <castle>'s castle siege!"
+            // "Clan <owner> is victorious over <castle>'s castle siege!",
+            // the castle as Java's `addString(_castle.getName())`.
+            let castle_name = world
+                .castle(castle_id)
+                .map(|c| c.name.clone())
+                .unwrap_or_default();
             let pkt = server_packets::system_message_with(
                 sm_ids::CLAN_S1_IS_VICTORIOUS_OVER_S2_S_CASTLE_SIEGE,
-                &[SmParam::Text(owner_name), SmParam::CastleName(castle_id)],
+                &[SmParam::Text(owner_name), SmParam::Text(castle_name)],
             );
             world.broadcast_to_all_online(&pkt);
             // Java: owner unchanged (`clan.getId() == _firstOwnerClanId`) → the

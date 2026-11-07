@@ -474,7 +474,9 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
             crate::game_loop::npc::fake_player::admin_fakechat(world, client_id, &args)
         }
         // Broadcast a message to every online player.
-        "admin_announce" => admin_announce(world, client_id, object_id, &args),
+        "admin_announce" | "admin_announce_crit" | "admin_announce_screen" => {
+            admin_announce(world, client_id, object_id, command, &args)
+        }
         // Spawn NPC(s) at the anchor (target or GM).
         "admin_spawn" | "admin_spawn_monster" | "admin_spawn_once" => {
             admin_spawn(world, client_id, object_id, &args)
@@ -650,10 +652,6 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_online" => admin_online(world, client_id),
         "admin_targetsay" => admin_targetsay(world, client_id, object_id, &args),
         "admin_msg" => admin_msg(world, client_id, &args),
-        "admin_announce_screen" => admin_announce_variant(world, client_id, object_id, &args, true),
-        "admin_announce_crit" | "admin_announces" => {
-            admin_announce_variant(world, client_id, object_id, &args, false)
-        }
         "admin_html" | "admin_loadhtml" => admin_html(world, client_id, &args),
         "admin_showdoors" => admin_showdoors(world, client_id, object_id),
         "admin_debug" => admin_debug(world, client_id, object_id, &args),
