@@ -507,9 +507,10 @@ pub enum ScheduledTask {
         player_oid: i32,
         seq: u64,
     },
-    /// `DecayTaskManager`'s ten minutes for a corpse in a timed hunting zone
-    /// (`Creature.onDecay` → town). `seq` must match `TimedHuntingCorpse`.
-    TimedHuntingDecay {
+    /// `DecayTaskManager`'s clock for a player's corpse (`Creature.onDecay`:
+    /// to town from a timed hunting zone, or disconnected with
+    /// `DisconnectAfterDeath`). `seq` must match `PlayerCorpse`.
+    PlayerDecay {
         player_oid: i32,
         seq: u64,
     },

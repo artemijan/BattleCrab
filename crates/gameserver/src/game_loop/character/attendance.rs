@@ -42,10 +42,9 @@
 //!   fires: a reward taken in between still gets the notice.
 //! - The daily reset clears `ATTENDANCE_DATE` whether the attendance is on or
 //!   not; in real-days mode that starts a new cycle at the next read.
-//!
-//! Not ported: offline play. Its `OfflinePlayDisconnectSameAccount` is False
-//! on this dist, so the account's other characters always hear of a reward
-//! with `AttendanceRewardsShareAccount`.
+//! - The sharing runs unless both `OfflineDisconnectSameAccount` and
+//!   `OfflinePlayDisconnectSameAccount` are on, though either alone already
+//!   keeps that kind of character out of the world at login.
 
 use commons::network::PacketReader;
 use commons::util::{civil_from_days, civil_from_millis, days_from_civil};
@@ -451,7 +450,10 @@ fn give_day(world: &mut World, client_id: u32, oid: i32, day: i32) {
 /// With `AttendanceRewardsShareAccount`, every character of the account in
 /// the world, this one too, takes the new progress and its list.
 fn share_with_account(world: &mut World, oid: i32, index: i32, now: i64) {
-    if !world.cfg.attendance.share_account {
+    if !world.cfg.attendance.share_account
+        || (world.cfg.offline_trade.disconnect_same_account
+            && world.cfg.offline_play.disconnect_same_account)
+    {
         return;
     }
     let Some(account) = world

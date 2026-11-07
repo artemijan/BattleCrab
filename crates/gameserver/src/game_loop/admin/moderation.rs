@@ -651,8 +651,14 @@ pub(super) fn admin_tracert(world: &mut World, client_id: u32, object_id: i32, a
         return;
     };
     let name = player_name_or_empty(world, target);
-    match player_ip(world, target) {
+    // An offline player's session reaches no one: detached, or none for one
+    // restored at boot.
+    let offline_play = crate::game_loop::automation::offline_play::offline_play(world, target);
+    match player_ip(world, target).filter(|_| offline_play.is_none()) {
         Some(ip) => send_message(world, client_id, &format!("{name} — IP {ip}")),
+        None if offline_play == Some(crate::model::OfflinePlay::Detached) => {
+            send_message(world, client_id, "Client is detached.")
+        }
         None => send_message(world, client_id, "Client is null."),
     }
 }

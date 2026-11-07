@@ -206,21 +206,7 @@ pub(crate) fn handle_logout(world: &mut World, client_id: u32) {
             let Some(ClientSession::InGame(s)) = world.clients.remove(&client_id) else {
                 unreachable!("checked above");
             };
-            // The team events: drop a logging-out participant + forfeit if a
-            // team emptied (Java's `onPlayerLogout` listener). No-op off-event.
-            let oid = s.player_object_id();
-            crate::game_loop::events::tvt::on_player_logout(
-                world,
-                &crate::game_loop::events::ctf::CTF,
-                oid,
-            );
-            crate::game_loop::events::tvt::on_player_logout(
-                world,
-                &crate::game_loop::events::tvt::TVT,
-                oid,
-            );
-            crate::game_loop::events::deathmatch::on_player_logout(world, s.player_object_id());
-            store_and_remove_player(world, s.player_object_id());
+            leave_world(world, s.player_object_id());
             info!("GameLoop: '{}' logged out.", s.account());
             // Dropping the session closes the socket after the queued packet
             // is flushed; the resulting `Disconnected` event runs the login
@@ -278,23 +264,16 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
             let oid = s.player_object_id();
             // Java `GameClient.onDisconnection`: the account logout is sent
             // either way, but a player already in offline mode is *not*
-            // deleted. The session is gone before the socket event in the
-            // port's own offline path, so this only guards a redundant event.
+            // deleted. An offline shop's session is gone before the socket
+            // event, so that only guards a redundant event. An offline
+            // player keeps its detached session, so the client is not
+            // forgotten either.
+            if crate::game_loop::automation::offline_play::is_offline_play(world, oid) {
+                release_login_account(world, client_id);
+                return;
+            }
             if !crate::game_loop::commerce::offline_trade::is_offline_trader(world, oid) {
-                // The team events: same participant-drop / forfeit on an
-                // unexpected disconnect.
-                crate::game_loop::events::tvt::on_player_logout(
-                    world,
-                    &crate::game_loop::events::ctf::CTF,
-                    oid,
-                );
-                crate::game_loop::events::tvt::on_player_logout(
-                    world,
-                    &crate::game_loop::events::tvt::TVT,
-                    oid,
-                );
-                crate::game_loop::events::deathmatch::on_player_logout(world, oid);
-                store_and_remove_player(world, oid);
+                leave_world(world, oid);
             }
         }
         Some(ClientSession::Entering(s)) => {
@@ -396,6 +375,24 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
     world.clients.remove(&client_id);
     world.hwids.remove(&client_id); // Java `GameClient` hardware info dies with the connection (G31).
     world.protocol_versions.remove(&client_id); // same lifetime — it is the connection's, not the character's.
+    release_login_account(world, client_id);
+    debug!(
+        "GameLoop: client {client_id} disconnected ({} online).",
+        world.clients.len()
+    );
+}
+
+/// Java `Player.isInOfflineMode()` (`_client == null || isDetached()`) for a
+/// player in the world: an offline shop, which has no session, or an
+/// offline player, whose session reaches no one.
+pub(crate) fn is_in_offline_mode(world: &World, oid: i32) -> bool {
+    crate::game_loop::commerce::offline_trade::is_offline_trader(world, oid)
+        || crate::game_loop::automation::offline_play::is_offline_play(world, oid)
+}
+
+/// `LoginServerThread.sendLogout`: the account this client played leaves the
+/// login server's in-game list.
+pub(crate) fn release_login_account(world: &mut World, client_id: u32) {
     let account = world
         .login
         .accounts_in_gameserver
@@ -410,10 +407,45 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
             .link
             .send(LoginLinkCommand::PlayerLogout { account });
     }
-    debug!(
-        "GameLoop: client {client_id} disconnected ({} online).",
-        world.clients.len()
+}
+
+/// The team events' `onPlayerLogout` listeners (a participant dropped, a
+/// team left empty forfeits; nothing off-event), then `storeMe` and
+/// `deleteMe`. The session, if any, is already gone.
+fn leave_world(world: &mut World, oid: i32) {
+    crate::game_loop::events::tvt::on_player_logout(
+        world,
+        &crate::game_loop::events::ctf::CTF,
+        oid,
     );
+    crate::game_loop::events::tvt::on_player_logout(
+        world,
+        &crate::game_loop::events::tvt::TVT,
+        oid,
+    );
+    crate::game_loop::events::deathmatch::on_player_logout(world, oid);
+    store_and_remove_player(world, oid);
+}
+
+/// `Disconnection.of(player).storeAndDelete()`, or `storeAndDeleteWith(packet)`
+/// with one, for a player removed by the server: its session (detached or
+/// connected) is dropped after the packet, and an offline shop stops being
+/// one. Does nothing for a player not in the world.
+pub(crate) fn store_and_delete(world: &mut World, oid: i32, packet: Option<Vec<u8>>) {
+    if !world.objects.has_component::<crate::model::Player>(&oid) {
+        return;
+    }
+    if let Some(client_id) = world.clients.client_of_player(oid)
+        && let Some(s) = world.clients.remove(&client_id)
+    {
+        if let Some(packet) = packet {
+            s.send(packet);
+        }
+        world.hwids.remove(&client_id);
+        world.protocol_versions.remove(&client_id);
+    }
+    world.offline_traders.remove(&oid);
+    leave_world(world, oid);
 }
 
 /// One login-link event: registration, auth response, kick, char-count ask.
@@ -505,9 +537,12 @@ pub(crate) fn on_characters_loaded(
     }
     // Java `CharSelectionInfo.loadCharacterSelectInfo`'s
     // `OFFLINE_DISCONNECT_SAME_ACCOUNT` branch: seeing the list for an account
-    // evicts that account's unattended shops. Off on this dist.
+    // evicts that account's unattended shops, and its
+    // `OFFLINE_PLAY_DISCONNECT_SAME_ACCOUNT` one its offline players. Both off
+    // on this dist.
     let ids: Vec<i32> = chars.iter().map(|c| c.object_id).collect();
     crate::game_loop::commerce::offline_trade::on_character_list(world, &ids);
+    crate::game_loop::automation::offline_play::on_character_list(world, &ids);
     let s = match world.clients.remove(&client_id) {
         Some(ClientSession::Authenticated(s)) => s.into_lobby(chars),
         Some(ClientSession::InLobby(mut s)) => {

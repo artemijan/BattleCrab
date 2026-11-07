@@ -135,6 +135,64 @@ pub(super) async fn clear_offline_trader(db: &DatabaseConnection, char_id: i32) 
     );
 }
 
+/// `storeOfflinePlay`: `REMOVE_PLAYER`, then one `SAVE_PLAYER` per entry.
+pub(super) async fn store_offline_play(
+    db: &DatabaseConnection,
+    char_id: i32,
+    entries: Vec<(i32, i32)>,
+) {
+    remove_offline_play(db, char_id).await;
+    for (r#type, id) in entries {
+        warn_err(
+            entity::character_offline_play::Entity::insert(
+                entity::character_offline_play::ActiveModel {
+                    char_id: Set(char_id),
+                    r#type: Set(r#type),
+                    id: Set(id),
+                },
+            )
+            .exec(db)
+            .await,
+        );
+    }
+}
+
+/// `removeOfflinePlay`: `DELETE FROM character_offline_play WHERE charId=?`.
+pub(super) async fn remove_offline_play(db: &DatabaseConnection, char_id: i32) {
+    warn_err(
+        entity::character_offline_play::Entity::delete_many()
+            .filter(entity::character_offline_play::Column::CharId.eq(char_id))
+            .exec(db)
+            .await,
+    );
+}
+
+/// `storeOfflineGroups`: one `SAVE_GROUP_MEMBER` per row.
+pub(super) async fn store_offline_play_groups(db: &DatabaseConnection, rows: Vec<(i32, i32, i32)>) {
+    for (leader_id, char_id, r#type) in rows {
+        warn_err(
+            entity::character_offline_play_group::Entity::insert(
+                entity::character_offline_play_group::ActiveModel {
+                    leader_id: Set(leader_id),
+                    char_id: Set(char_id),
+                    r#type: Set(r#type),
+                },
+            )
+            .exec(db)
+            .await,
+        );
+    }
+}
+
+/// `TRUNCATE TABLE character_offline_play_group`.
+pub(super) async fn clear_offline_play_groups(db: &DatabaseConnection) {
+    warn_err(
+        entity::character_offline_play_group::Entity::delete_many()
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn store_manor(
     db: &DatabaseConnection,
     castle_id: i32,

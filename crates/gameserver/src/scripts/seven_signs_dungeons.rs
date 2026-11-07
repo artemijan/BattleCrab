@@ -129,10 +129,20 @@ fn screen_message(npc_string: i32) -> Vec<u8> {
     sp::ex_show_screen_message_npc_string_effect(npc_string, TOP_CENTER, 10_000, true, &[])
 }
 
-/// `hasOtherDialog`: here only a pending admin confirmation.
+/// `hasOtherDialog`: a pending admin confirmation, `.engage`'s, `.offline`'s
+/// or `.offlineplay`'s. `ADMIN_SAVE_ZONE` belongs to `//zone_build`, not
+/// ported yet (PLAN E13.2d).
 fn has_other_dialog(world: &World, client_id: u32) -> bool {
     match world.clients.get(&client_id) {
-        Some(crate::session::ClientSession::InGame(s)) => s.has_admin_confirm(),
+        Some(crate::session::ClientSession::InGame(s)) => {
+            s.has_admin_confirm()
+                || crate::game_loop::character::wedding::state(world, s.player_object_id())
+                    .engage_dialog
+                || world
+                    .objects
+                    .get_component::<crate::model::Player>(&s.player_object_id())
+                    .is_some_and(|p| p.offline_trade_dialog || p.offline_play_dialog)
+        }
         _ => false,
     }
 }
@@ -142,7 +152,7 @@ fn offer_teleport(world: &mut World, oid: i32) {
     let Some(client_id) = crate::game_loop::helpers::client_for_player(world, oid) else {
         return;
     };
-    if crate::game_loop::commerce::offline_trade::is_offline_trader(world, oid)
+    if crate::game_loop::net::is_in_offline_mode(world, oid)
         || has_other_dialog(world, client_id)
         || crate::game_loop::space::teleport_list::scripted_teleport_refused(world, oid)
     {

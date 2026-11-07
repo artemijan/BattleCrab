@@ -1908,6 +1908,14 @@ fn dispatch_dlg_answer(world: &mut World, client_id: u32, body: &[u8]) {
             client_id,
             answer.message_id,
             answer.answer == 1,
+        )
+        // `.offlineplay`'s "Do you wish to exit and continue auto play?", the
+        // next one.
+        || crate::game_loop::automation::offline_play::handle_answer(
+            world,
+            client_id,
+            answer.message_id,
+            answer.answer == 1,
         );
     // `.engage`'s "… is asking to engage you", an `S1_3` claimed by the
     // pending `USER_ENGAGE` action.

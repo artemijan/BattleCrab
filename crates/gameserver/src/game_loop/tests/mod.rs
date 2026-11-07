@@ -182,6 +182,7 @@ mod npc_regen_tests;
 mod npc_tests;
 mod object_click_tests;
 mod observation_tests;
+mod offline_play_tests;
 mod offline_trade_tests;
 mod olympiad_tests;
 mod onhit_tests;

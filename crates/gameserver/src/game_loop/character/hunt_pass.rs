@@ -20,8 +20,9 @@
 //!   nothing for the stretch before; a logout while on charges nothing.
 //! - The premium track can be bought again, at the full price.
 //! - The account check counts characters, so it refuses with an offline
-//!   shop of the same account up. `OfflinePlayDisconnectSameAccount` is off
-//!   here (the offline-play system is not ported), so the check always runs.
+//!   shop or player of the same account up. It is skipped only when both
+//!   `OfflineDisconnectSameAccount` and `OfflinePlayDisconnectSameAccount`
+//!   are on.
 //!
 //! Not kept:
 //! - Java stores the row as a character loads, after a reward and at the
@@ -323,6 +324,11 @@ pub(crate) fn handle_buy_premium_at(world: &mut World, client_id: u32, body: &[u
 /// The account check both reward requests open with: refused while another
 /// character of the account is in the world.
 fn account_shared(world: &World, client_id: u32, oid: i32) -> bool {
+    if world.cfg.offline_trade.disconnect_same_account
+        && world.cfg.offline_play.disconnect_same_account
+    {
+        return false;
+    }
     let Some(account) = world
         .objects
         .get_component::<Player>(&oid)

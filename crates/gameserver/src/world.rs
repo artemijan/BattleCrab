@@ -173,6 +173,11 @@ pub struct World {
     /// enumerate players through `clients` — read this as a second source of
     /// subjects. See `game_loop::commerce::offline_trade`.
     pub offline_traders: HashMap<i32, crate::game_loop::commerce::offline_trade::OfflineTrader>,
+    /// `AntiFeedManager`'s `OFFLINE_PLAY` event: offline players counted per
+    /// client address. A real counter, unlike the in-game cap's, because Java
+    /// frees a slot on any login from the address. See
+    /// `game_loop::automation::offline_play`.
+    pub offline_play_ips: HashMap<String, i32>,
     /// Every in-world object — players and NPCs — as entities in one
     /// `bevy_ecs` world, keyed by object id (stage 2 phase 6; the `Player`/
     /// `Npc` residual-core components are the kind markers). The `InGame`
@@ -798,6 +803,7 @@ impl World {
             inventory_blocked: std::collections::HashSet::new(),
             siege_fame_armed: std::collections::HashSet::new(),
             offline_traders: HashMap::new(),
+            offline_play_ips: HashMap::new(),
             objects: EntityStore::new(),
             npc_regions: rustc_hash::FxHashMap::default(),
             npcs_by_id: rustc_hash::FxHashMap::default(),

@@ -89,6 +89,9 @@ pub(super) fn shutdown_flush(world: &mut World) {
     // realtime storing off; with it on (this dist) the rows are already current
     // and Java skips the sweep entirely.
     offline_trade::store_offliners(world);
+    // `Shutdown` → `OfflinePlayTable.storeOfflineGroups()`, before the players
+    // are disconnected (their parties are still standing here).
+    crate::game_loop::automation::offline_play::store_offline_groups(world);
     // `Shutdown` → `BotReportTable.saveReportedCharData()`.
     bot_report::save_reports(world);
     // `DBSpawnManager.updateDb` — every living raid boss's current HP/MP, so a

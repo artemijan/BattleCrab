@@ -4,7 +4,7 @@
 use super::super::CharData;
 use super::super::ItemRow;
 use super::super::NpcRespawnRow;
-use super::super::OfflineTraderRow;
+use super::super::{OfflinePlayRow, OfflineTraderRow};
 use super::CreateResult;
 use super::rows::{
     BirthdayMatch, ClanHallBidRow, ClanHallRow, CursedWeaponRow, CustomMailRow, GroundItemRow,
@@ -65,6 +65,12 @@ pub enum DbEvent {
     /// unprompted at boot (before `ClansLoaded`), like the other restores; the
     /// game thread applies the config gates and `OfflineMaxDays`.
     OfflineTradersLoaded { traders: Vec<OfflineTraderRow> },
+    /// `OfflinePlayTable`'s two tables, pushed unprompted at boot after the
+    /// shops; the game thread applies the config gates.
+    OfflinePlayersLoaded {
+        players: Vec<OfflinePlayRow>,
+        groups: Vec<(i32, Vec<(i32, i32)>)>,
+    },
     /// The whole `account_premium` table (Java `PremiumManager` cache),
     /// pushed unprompted at boot. `(account_name lowercase, enddate millis)`.
     PremiumLoaded { entries: Vec<(String, i64)> },

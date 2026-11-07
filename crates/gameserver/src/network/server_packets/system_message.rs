@@ -26,6 +26,12 @@ pub mod sm_ids {
         7426;
     /// `Clan leader privileges have been transferred to $c1.`
     pub const CLAN_LEADER_PRIVILEGES_HAVE_BEEN_TRANSFERRED_TO_C1: i16 = 1798;
+    /// `You may not log out from this location.` — `.offlineplay` on a boat
+    /// or in a peace zone.
+    pub const YOU_MAY_NOT_LOG_OUT_FROM_THIS_LOCATION: i16 = 778;
+    /// `60 min. have passed after the death of your character, so you were
+    /// disconnected from the game.` — `DisconnectAfterDeath`.
+    pub const SIXTY_MIN_HAVE_PASSED_AFTER_THE_DEATH_OF_YOUR_CHARACTER_SO_YOU_WERE_DISCONNECTED_FROM_THE_GAME: i16 = 5256;
     // Mounts / wyvern
     pub const YOU_CANNOT_DISMOUNT_FROM_THIS_ELEVATION: i16 = 1158;
     pub const YOU_ARE_NOT_ALLOWED_TO_DISMOUNT_IN_THIS_LOCATION: i16 = 1385;

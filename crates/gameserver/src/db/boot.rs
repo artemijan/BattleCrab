@@ -31,6 +31,7 @@ use super::load_manor_production;
 use super::load_mdt_bets;
 use super::load_mdt_history;
 use super::load_npc_respawns;
+use super::load_offline_players;
 use super::load_offline_traders;
 use super::load_olympiad;
 use super::load_premium;
@@ -205,6 +206,11 @@ pub(crate) async fn send_boot_events(
     let _ = event_tx.send(DbEvent::OfflineTradersLoaded {
         traders: load_offline_traders(db).await,
     });
+
+    // `OfflinePlayTable.restoreOfflinePlayers`, which `GameServer` runs right
+    // after the shops.
+    let (players, groups) = load_offline_players(db).await;
+    let _ = event_tx.send(DbEvent::OfflinePlayersLoaded { players, groups });
 
     // `GrandBossManager.init` — likewise unprompted, before `ClansLoaded`.
     let _ = event_tx.send(DbEvent::GrandBossesLoaded {

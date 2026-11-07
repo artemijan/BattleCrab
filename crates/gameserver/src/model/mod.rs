@@ -205,6 +205,18 @@ pub struct SubClass {
     pub sp: i64,
 }
 
+/// An offline player's client (Java `Player._offlinePlay` with its
+/// `GameClient`). Either way the port holds a session that reaches no one, so
+/// the client-id paths auto play drives keep working.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OfflinePlay {
+    /// `startOfflinePlay`: the client is detached (`isOnlineInt() == 2`).
+    Detached,
+    /// `OfflinePlayTable.restoreOfflinePlayers`: no client at all
+    /// (`isOnlineInt() == 0`).
+    Restored,
+}
+
 /// The player residual core component: identity, class/appearance,
 /// progression counters, and the few flags nothing sweeps — everything
 /// system-shaped lives in the extracted components (`model/components.rs`;
@@ -547,6 +559,12 @@ pub struct Player {
     /// Java `PlayerAction.OFFLINE_TRADE`: `.offline`'s confirmation is open,
     /// so the next `S1_3` answer is its. Transient.
     pub offline_trade_dialog: bool,
+    /// Java `PlayerAction.OFFLINE_PLAY`: `.offlineplay`'s confirmation is
+    /// open. Transient.
+    pub offline_play_dialog: bool,
+    /// Java `Player._offlinePlay`, with what became of the client: `None` for
+    /// everyone else. Transient.
+    pub offline_play: Option<OfflinePlay>,
     /// Java `Player._silenceModeExcluded`: the players this silenced GM has
     /// whispered, who may whisper back while `SilenceModeExclude` is on.
     /// Cleared on every `setSilenceMode`. Transient.

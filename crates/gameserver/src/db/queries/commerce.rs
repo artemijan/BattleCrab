@@ -96,6 +96,57 @@ pub(crate) async fn load_offline_traders(db: &DatabaseConnection) -> Vec<Offline
     }
     out
 }
+/// One offline player to restore: the character and its
+/// `character_offline_play` `(type, id)` entries.
+#[derive(Debug, Clone)]
+pub struct OfflinePlayRow {
+    pub char: CharData,
+    pub entries: Vec<(i32, i32)>,
+}
+
+/// `restoreOfflinePlayers`' reads: `LOAD_PLAYER_IDS` and each character's
+/// `LOAD_PLAYER` rows, then `LOAD_GROUP_LEADER_IDS` with each leader's
+/// `LOAD_GROUP_MEMBERS` `(charId, type)`. A character that no longer exists
+/// is dropped, as `Player.load` failing lands in Java's catch block.
+pub(crate) async fn load_offline_players(
+    db: &DatabaseConnection,
+) -> (Vec<OfflinePlayRow>, Vec<(i32, Vec<(i32, i32)>)>) {
+    use models::sea_orm::QueryOrder;
+    let rows = entity::character_offline_play::Entity::find()
+        .order_by_asc(entity::character_offline_play::Column::CharId)
+        .all(db)
+        .await
+        .unwrap_or_default();
+    let mut players: Vec<OfflinePlayRow> = Vec::new();
+    let mut char_ids: Vec<i32> = rows.iter().map(|r| r.char_id).collect();
+    char_ids.dedup();
+    for char_id in char_ids {
+        let Some(char) = load_character(db, char_id).await else {
+            warn!("DB thread: offline player for missing character {char_id}; skipped.");
+            continue;
+        };
+        let entries = rows
+            .iter()
+            .filter(|r| r.char_id == char_id)
+            .map(|r| (r.r#type, r.id))
+            .collect();
+        players.push(OfflinePlayRow { char, entries });
+    }
+    let members = entity::character_offline_play_group::Entity::find()
+        .order_by_asc(entity::character_offline_play_group::Column::LeaderId)
+        .all(db)
+        .await
+        .unwrap_or_default();
+    let mut groups: Vec<(i32, Vec<(i32, i32)>)> = Vec::new();
+    for m in members {
+        match groups.last_mut() {
+            Some((leader, list)) if *leader == m.leader_id => list.push((m.char_id, m.r#type)),
+            _ => groups.push((m.leader_id, vec![(m.char_id, m.r#type)])),
+        }
+    }
+    (players, groups)
+}
+
 /// `ClanTable`'s boot restore: every `clan_data` row + its member roster
 /// from `characters WHERE clanid=?` (Java `Clan.restore`).
 /// `SELECT * FROM buylists` — the stock counters `BuyListData.load` restores

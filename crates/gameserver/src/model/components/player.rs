@@ -361,10 +361,10 @@ pub struct TimedHuntingTask {
     pub seq: u64,
 }
 
-/// The generation of the last death in a timed hunting zone, matched by its
-/// `TimedHuntingDecay` firing.
+/// The generation of the last death `DecayTaskManager` holds a corpse clock
+/// for, matched by its `PlayerDecay` firing. Gone on revive (`cancel`).
 #[derive(Component, Debug, Clone, Copy)]
-pub struct TimedHuntingCorpse(pub u64);
+pub struct PlayerCorpse(pub u64);
 
 /// The daily mission entries (`character_daily_rewards`), keyed by mission
 /// id. Java reads them per handler into a cache; here they load and save

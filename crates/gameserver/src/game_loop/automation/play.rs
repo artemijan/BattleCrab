@@ -202,6 +202,7 @@ pub(crate) fn start_auto_play(world: &mut World, player_oid: i32) {
 }
 
 /// `stopAutoPlay`: leave the pool; the summons go back to their owner.
+/// `setAutoPlaying(false)` drops an offline player's stored rows.
 pub(crate) fn stop_auto_play(world: &mut World, player_oid: i32) {
     let mut s = settings(world, player_oid);
     if !s.active {
@@ -209,6 +210,11 @@ pub(crate) fn stop_auto_play(world: &mut World, player_oid: i32) {
     }
     s.active = false;
     store(world, player_oid, s);
+    if world.cfg.offline_play.restore_offliners
+        && super::offline_play::is_offline_play(world, player_oid)
+    {
+        super::offline_play::remove_offline_play(world, player_oid);
+    }
     if let Some(refs) = world
         .objects
         .get_component::<crate::model::components::summons::SummonRef>(&player_oid)
@@ -236,7 +242,9 @@ pub(crate) fn stop_and_send(world: &mut World, player_oid: i32) {
     super::auto_shortcuts::restore_auto_shortcut_visual(world, player_oid);
 }
 
-/// `AutoPlayTaskManager.AutoPlay.run` — one pass over the pool.
+/// `AutoPlayTaskManager.AutoPlay.run` — one pass over the pool. Java's
+/// `!isOnline() || (isInOfflineMode() && !isOfflinePlay())` stop is a player
+/// with no session: an offline shop. An offline player keeps one.
 pub(crate) fn tick(world: &mut World) {
     let active: Vec<i32> = world
         .in_game_player_oids()
@@ -370,7 +378,9 @@ fn keep_at_target(world: &mut World, player_oid: i32, creature: i32) {
         .get_component::<crate::model::components::summons::SummonRef>(&player_oid)
         .copied()
         .unwrap_or_default();
-    // Pet attack, then servitor attack, each on its action.
+    // Pet attack, then servitor attack, each on its action; an offline
+    // player's summons attack without it.
+    let offline_play = super::offline_play::is_offline_play(world, player_oid);
     for (summon, action) in [
         (refs.pet, PET_ATTACK_ACTION),
         (refs.servitor, SUMMON_ATTACK_ACTION),
@@ -378,7 +388,10 @@ fn keep_at_target(world: &mut World, player_oid: i32, creature: i32) {
         let Some(summon) = summon else {
             continue;
         };
-        if actions.contains(&action) && attackable && summon_is_free(world, summon) {
+        if (offline_play || actions.contains(&action))
+            && attackable
+            && summon_is_free(world, summon)
+        {
             crate::game_loop::servitor::summon_set_attack(world, summon, creature);
         }
     }

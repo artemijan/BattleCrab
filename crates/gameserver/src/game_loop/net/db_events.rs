@@ -209,6 +209,12 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             // `GameServer.main`'s `OfflineTraderTable.restoreOfflineTraders()`.
             crate::game_loop::commerce::offline_trade::restore_offline_traders(world, traders);
         }
+        DbEvent::OfflinePlayersLoaded { players, groups } => {
+            // `GameServer.main`'s `OfflinePlayTable.restoreOfflinePlayers()`.
+            crate::game_loop::automation::offline_play::restore_offline_players(
+                world, players, groups,
+            );
+        }
         DbEvent::GrandBossesLoaded { bosses } => {
             // Java skips rows whose NPC template is missing (`NpcData
             // .getTemplate(bossId) != null`); the datapack lives here on the

@@ -193,6 +193,14 @@ pub fn revive(object_id: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `ExFieldDieLimitTime` (0xFE:0x333): the client's clock until a corpse is
+/// disconnected (`DisconnectAfterDeath`), `0` to clear it on revive.
+pub fn ex_field_die_limit_time(seconds: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_FIELD_DIE_LIMIT_TIME);
+    w.write_i32(seconds);
+    w.into_bytes()
+}
+
 /// Port of `serverpackets/AutoAttackStart` — combat stance begins.
 pub fn auto_attack_start(object_id: i32) -> Vec<u8> {
     let mut w = PacketWriter::new();

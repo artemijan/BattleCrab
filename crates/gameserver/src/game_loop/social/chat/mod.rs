@@ -1777,14 +1777,14 @@ enum VoicedHandler {
     Premium,
     AutoPotion,
     ChangePassword,
+    OfflinePlay,
 }
 
 /// `VoicedCommandHandler.getHandler`: the handler registered for the command
 /// up to its first space. `MasterHandler` registers a handler only when its
-/// config allows it; `ExperienceGain` always. `Lang` (`MultiLangEnable`) and
-/// `OfflinePlay` (`EnableOfflinePlayCommand`) are off on this dist and not
-/// ported yet (PLAN E13.2c-5), and `CastleHandler` and `ClanHandler` are commented out of
-/// `MasterHandler`.
+/// config allows it; `ExperienceGain` always. `Lang` (`MultiLangEnable`) is
+/// off on this dist and not ported yet (PLAN E13.2c-7), and `CastleHandler`
+/// and `ClanHandler` are commented out of `MasterHandler`.
 fn voiced_handler(world: &World, command: &str) -> Option<VoicedHandler> {
     let key = command.split(' ').next().unwrap_or("");
     let cfg = &world.cfg;
@@ -1798,6 +1798,7 @@ fn voiced_handler(world: &World, command: &str) -> Option<VoicedHandler> {
         "premium" => VoicedHandler::Premium,
         "apon" | "apoff" | "potionon" | "potionoff" => VoicedHandler::AutoPotion,
         "changepassword" => VoicedHandler::ChangePassword,
+        "offlineplay" => VoicedHandler::OfflinePlay,
         _ => return None,
     };
     let registered = match handler {
@@ -1812,6 +1813,7 @@ fn voiced_handler(world: &World, command: &str) -> Option<VoicedHandler> {
         VoicedHandler::Premium => cfg.premium.enabled,
         VoicedHandler::AutoPotion => cfg.auto_potions.enabled,
         VoicedHandler::ChangePassword => cfg.custom_misc.allow_change_password,
+        VoicedHandler::OfflinePlay => cfg.offline_play.enable_command,
     };
     registered.then_some(handler)
 }
@@ -1862,6 +1864,9 @@ pub(crate) fn use_voiced_command(
             super::super::automation::potions::handle_voiced(world, client_id, sender_oid, command)
         }
         VoicedHandler::ChangePassword => change_password(world, client_id, sender_oid, params),
+        VoicedHandler::OfflinePlay => super::super::automation::offline_play::handle_voiced(
+            world, client_id, sender_oid, command,
+        ),
     }
     true
 }

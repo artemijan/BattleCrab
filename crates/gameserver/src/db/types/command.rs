@@ -307,6 +307,23 @@ pub enum DbCommand {
     ClearOfflineTrader {
         char_id: i32,
     },
+    /// `OfflinePlayTable.storeOfflinePlay` — replace one character's
+    /// `character_offline_play` rows with these `(type, id)` entries.
+    StoreOfflinePlay {
+        char_id: i32,
+        entries: Vec<(i32, i32)>,
+    },
+    /// `OfflinePlayTable.removeOfflinePlay` — drop one character's rows.
+    RemoveOfflinePlay {
+        char_id: i32,
+    },
+    /// `OfflinePlayTable.storeOfflineGroups` — `(leaderId, charId, type)`
+    /// rows added to `character_offline_play_group`.
+    StoreOfflinePlayGroups {
+        rows: Vec<(i32, i32, i32)>,
+    },
+    /// `restoreOfflinePlayers`' `TRUNCATE TABLE character_offline_play_group`.
+    ClearOfflinePlayGroups,
     /// `CastleManorManager.storeMe` for one castle — replace both manor tables'
     /// rows for it (all four period lists) in one shot. Java rewrites every
     /// castle's rows after the daily rollover; the port stores the castle it

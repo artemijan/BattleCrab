@@ -68,12 +68,16 @@ pub(crate) fn tick(world: &mut World) {
     for player_oid in players {
         // Java drops (not skips) anyone dead, offline, or in the Olympiad
         // without `AutoPotionsInOlympiad` — so re-enabling means typing `.apon`
-        // again.
+        // again. Offline is `isOnlineInt() == 0`: no session, or an offline
+        // player restored at boot, which has no client. A detached one (2)
+        // stays.
         let alive = world
             .objects
             .get_component::<Vitals>(&player_oid)
             .is_some_and(|v| !v.dead);
-        let online = client_for_player(world, player_oid).is_some();
+        let online = client_for_player(world, player_oid).is_some()
+            && super::offline_play::offline_play(world, player_oid)
+                != Some(crate::model::OfflinePlay::Restored);
         let in_oly = world.olympiad.in_competition.contains(&player_oid);
         if !alive || !online || (!world.cfg.auto_potions.in_olympiad && in_oly) {
             world.auto_potion_players.remove(&player_oid);

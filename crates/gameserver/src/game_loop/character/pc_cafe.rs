@@ -161,7 +161,7 @@ pub(crate) fn give_retail_point(world: &mut World, player_object_id: i32) {
     // Java's `isOnlineInt() == 0` / `isInOfflineMode()` pair: an offline-shop
     // character is still in the world but must not earn.
     if client_for_player(world, player_object_id).is_none()
-        || world.offline_traders.contains_key(&player_object_id)
+        || crate::game_loop::net::is_in_offline_mode(world, player_object_id)
     {
         return;
     }

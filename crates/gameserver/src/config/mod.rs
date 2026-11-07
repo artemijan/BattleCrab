@@ -28,6 +28,7 @@ pub mod ipconfig;
 pub mod magic_lamp;
 pub mod network;
 pub mod npc;
+pub mod offline_play;
 pub mod offline_trade;
 pub mod orc_fortress;
 pub mod premium;
@@ -73,6 +74,7 @@ pub use hunt_pass::HuntPassConfig;
 pub use ipconfig::IpConfig;
 pub use magic_lamp::MagicLampConfig;
 pub use npc::NpcConfig;
+pub use offline_play::OfflinePlayConfig;
 pub use offline_trade::OfflineTradeConfig;
 pub use premium::PremiumConfig;
 pub use relic_system::RelicSystemConfig;
@@ -125,6 +127,8 @@ pub struct CombatConfig {
     pub feature: FeatureConfig,
     /// `Custom/OfflineTrade.ini` — the offline-shop lifecycle.
     pub offline_trade: OfflineTradeConfig,
+    /// `Custom/OfflinePlay.ini` — `.offlineplay` and its boot restore.
+    pub offline_play: OfflinePlayConfig,
     /// `Custom/DualboxCheck.ini` — the per-IP participation caps.
     pub dualbox: DualboxConfig,
     /// `Custom/ChampionMonsters.ini` — the champion-monster lottery and its
@@ -222,6 +226,7 @@ pub struct Config {
     pub community_board: CommunityBoardConfig,
     pub premium: PremiumConfig,
     pub offline_trade: OfflineTradeConfig,
+    pub offline_play: OfflinePlayConfig,
     pub dualbox: DualboxConfig,
     pub champion: ChampionConfig,
     pub banking: BankingConfig,
@@ -331,6 +336,7 @@ impl Config {
         let community_board = CommunityBoardConfig::load_from(root);
         let premium = PremiumConfig::load_from(root);
         let offline_trade = OfflineTradeConfig::load_from(root);
+        let offline_play = OfflinePlayConfig::load_from(root);
         let dualbox = DualboxConfig::load_from(root);
         let champion = ChampionConfig::load_from(root);
         let banking = BankingConfig::load_from(root);
@@ -387,6 +393,7 @@ impl Config {
             community_board,
             premium,
             offline_trade,
+            offline_play,
             dualbox,
             champion,
             banking,
@@ -455,6 +462,7 @@ impl Config {
             premium: self.premium.clone(),
             feature: self.feature.clone(),
             offline_trade: self.offline_trade.clone(),
+            offline_play: self.offline_play.clone(),
             dualbox: self.dualbox.clone(),
             champion: self.champion.clone(),
             banking: self.banking.clone(),

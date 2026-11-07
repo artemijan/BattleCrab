@@ -21,6 +21,7 @@
 //! - `resurrect` — revive requests/answers, the restore percentages, pet
 //!   revive, and raid points.
 
+mod decay;
 pub(crate) mod payment;
 mod player_death;
 mod progression;
@@ -28,6 +29,7 @@ mod restart;
 mod resurrect;
 mod rewards;
 
+pub(crate) use decay::handle_player_decay;
 #[cfg(test)]
 pub(crate) use player_death::apply_death_exp_penalty_ex;
 

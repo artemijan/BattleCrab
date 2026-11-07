@@ -420,11 +420,16 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
     let Some(mut chr) = s.char_at(slot).cloned() else {
         return;
     };
+    let account = s.account().to_string();
+    let ip = s.addr.ip().to_string();
+    let play_ok1 = s.play_ok1();
+    // "Disconnect offline trader": the character may still stand in the world
+    // as an offline shop or player; it leaves before anything else is
+    // checked, whether or not this login goes on.
+    let evicted = crate::game_loop::automation::offline_play::evict_on_select(world, chr.object_id);
     // Java `CharacterSelect`'s ban gate (G31): a BAN on the chosen char id /
     // account / IP / HWID refuses entry — Java closes the connection
     // (`ServerClose`), which this port does by dropping the session.
-    let account = s.account().to_string();
-    let ip = s.addr.ip().to_string();
     let hwid = world.hwids.get(&client_id).map(|h| h.mac_address.clone());
     if crate::game_loop::moderation::punishment::is_banned(
         world,
@@ -440,24 +445,46 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
         world.clients.remove(&client_id); // close(ServerClose)
         return;
     }
-    // `Config.DUALBOX_CHECK_MAX_PLAYERS_PER_IP` (2 here) —
+    // "Selected character is banned (compatibility with previous versions)".
+    if chr.access_level < 0 {
+        world.clients.remove(&client_id); // close(ServerClose)
+        return;
+    }
+    // The per-IP caps, for access levels below 100: the premium offline-play
+    // cap, tried against the character just taken out of the world (see
+    // `automation::offline_play`), then `DUALBOX_CHECK_MAX_PLAYERS_PER_IP` —
     // `AntiFeedManager.tryAddClient(GAME_ID, …)`: only so many characters from
     // one address may be *in game* at once. Java answers with
     // `html/mods/IPRestriction.htm` and returns, leaving the player at the
     // character list rather than closing the connection.
     //
-    // Like the TvT cap, the count is derived from the live session list rather
-    // than kept in a parallel counter — a crashed client cannot leak a slot.
-    let max_per_ip = world.cfg.dualbox.max_players_per_ip;
-    if max_per_ip > 0 {
-        let limit = max_per_ip + world.cfg.dualbox.whitelist.get(&ip).copied().unwrap_or(0);
-        let in_game = world
-            .clients
-            .values()
-            .filter(|cs| matches!(cs, ClientSession::InGame(_)))
-            .filter(|cs| cs.addr().ip().to_string() == ip)
-            .count();
-        if in_game as i32 >= limit {
+    // Like the TvT cap, the in-game count is derived from the live session
+    // list rather than kept in a parallel counter — a crashed client cannot
+    // leak a slot. Offline players are not counted: `startOfflinePlay` takes
+    // them off `GAME_ID`, and one restored at boot never had a client.
+    if chr.access_level < 100 {
+        let mut refused =
+            crate::game_loop::automation::offline_play::premium_cap_refuses(world, evicted, &ip);
+        let max_per_ip = world.cfg.dualbox.max_players_per_ip;
+        if refused.is_none() && max_per_ip > 0 {
+            let allowance = max_per_ip + world.cfg.dualbox.whitelist.get(&ip).copied().unwrap_or(0);
+            let in_game = world
+                .clients
+                .values()
+                .filter_map(|cs| match cs {
+                    ClientSession::InGame(s) => Some((cs, s.player_object_id())),
+                    _ => None,
+                })
+                .filter(|&(_, oid)| {
+                    !crate::game_loop::automation::offline_play::is_offline_play(world, oid)
+                })
+                .filter(|(cs, _)| cs.addr().ip().to_string() == ip)
+                .count();
+            if in_game as i32 >= allowance {
+                refused = Some(world.cfg.dualbox.limit_shown(Some(&ip), max_per_ip));
+            }
+        }
+        if let Some(limit) = refused {
             // No recipient: this fires at character select, before the
             // player is in the world — Java's `getHtm(null, path)` case, so
             // no `GMDebugHtmlPaths` line either way.
@@ -529,7 +556,6 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
     drop_invalid_quest_states(world, &mut bundle, chr.object_id);
     // A character that logged out in a timed hunting zone comes back outside.
     crate::game_loop::space::timed_hunting::relocate_on_select(world, &mut bundle);
-    let play_ok1 = s.play_ok1();
     // `PrisonManager.loadPrisoner`: a prisoner, or a PK sentenced now, comes
     // back at the labyrinth's entrance.
     crate::game_loop::character::prison::load_on_select(
@@ -1203,6 +1229,10 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     // The Leona's Dungeon and Letter Collector scripts' login listeners.
     crate::game_loop::events::leonas_dungeon::on_enter_world(world, object_id);
     crate::game_loop::events::letter_collector::on_enter_world(world, object_id);
+    // The `OfflinePlay` handler's login listener, with `EnterWorld`'s
+    // `removePlayer(OFFLINE_PLAY, player)` (nothing reads the count between
+    // the two).
+    crate::game_loop::automation::offline_play::on_enter_world(world, client_id);
     crate::game_loop::siege::orc_fortress::on_enter_world(
         world,
         object_id,

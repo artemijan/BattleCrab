@@ -180,7 +180,11 @@ pub(super) fn admin_character_info(
     // and falls back to "N/A"/"Unknown" when there is none (client null or
     // detached), telling the GM which case it was. An offline trader is the
     // port's detached client — its session is gone but the `Player` stays.
-    let (ip, hwid, protocol) = match helpers::client_for_player(world, target) {
+    // An offline player keeps a session that reaches no one: detached, or
+    // none for one restored at boot.
+    let offline_play = crate::game_loop::automation::offline_play::offline_play(world, target);
+    let live = helpers::client_for_player(world, target).filter(|_| offline_play.is_none());
+    let (ip, hwid, protocol) = match live {
         Some(cid) => (
             world
                 .clients
@@ -203,7 +207,8 @@ pub(super) fn admin_character_info(
                 .to_string(),
         ),
         None => {
-            let detached = super::super::commerce::offline_trade::is_offline_trader(world, target);
+            let detached = super::super::commerce::offline_trade::is_offline_trader(world, target)
+                || offline_play == Some(crate::model::OfflinePlay::Detached);
             send_message(
                 world,
                 client_id,

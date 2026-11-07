@@ -41,11 +41,12 @@ pub(crate) use queries::clans::{
     load_clan_notices, load_clan_wars, load_clans, load_crests, load_recruit_applicants,
     load_recruit_clans, load_recruit_waiting,
 };
-pub use queries::commerce::OfflineTraderRow;
+pub use queries::commerce::{OfflinePlayRow, OfflineTraderRow};
 pub(crate) use queries::commerce::{
     load_black_coupon, load_buy_list_stock, load_clan_dungeon_ranking, load_gacha_history,
     load_gacha_warehouse, load_item_auctions, load_item_transactions, load_leonas_ranking,
-    load_mable_game, load_offline_traders, load_revenge_history, load_world_exchange,
+    load_mable_game, load_offline_players, load_offline_traders, load_revenge_history,
+    load_world_exchange,
 };
 pub(crate) use queries::minigames::{load_mdt_bets, load_mdt_history};
 pub(crate) use queries::olympiad::{load_hero_counts, load_hero_diary, load_heroes, load_olympiad};

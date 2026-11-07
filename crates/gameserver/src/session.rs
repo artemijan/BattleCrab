@@ -299,6 +299,32 @@ impl Session<InGame> {
         self.state.pending_admin_confirm.take()
     }
 
+    /// A session with no client behind it, for a player Java holds with
+    /// `_client == null` that must still act through the client-id paths (an
+    /// offline player restored at boot). Its queue has no reader, so every
+    /// send is dropped. The id counts down from `u32::MAX`, apart from the
+    /// connection ids, which count up from 1.
+    pub fn without_client(account: String, player_object_id: i32) -> Self {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static NEXT_ID: AtomicU32 = AtomicU32::new(u32::MAX);
+        let (tx, _) = tokio::sync::mpsc::unbounded_channel();
+        Session {
+            client_id: NEXT_ID.fetch_sub(1, Ordering::Relaxed),
+            out: OutboundTx::new(tx, false, 0),
+            addr: SocketAddr::from(([0, 0, 0, 0], 0)),
+            flood: FloodProtectors::new(),
+            probes: ProbeLog::default(),
+            state: InGame {
+                account,
+                session_key: SessionKey::new(0, 0, 0, 0),
+                player_object_id,
+                account_chars: Vec::new(),
+                pending_admin_confirm: None,
+                html_actions: Default::default(),
+            },
+        }
+    }
+
     /// `RequestRestart`: back to the character-selection lifecycle (Java
     /// `client.setConnectionState(ConnectionState.AUTHENTICATED)`); the
     /// character list is re-loaded through the normal `Authenticated → InLobby`

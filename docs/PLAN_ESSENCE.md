@@ -4494,13 +4494,46 @@ re-runs the census line it closes):
          far), the attack stance with `GMRestartFighting`, and an event
          registration or participation. The subclass lock spans one call on
          the game thread, so it is never seen.
-     - 2c-6. Next: `OfflinePlay` (`EnableOfflinePlayCommand`, off on this
-       dist). `.offlineplay` and its `S1_3` branch, `Player.startOfflinePlay`
-       (the dualbox limits, name colour, abnormal effect, detached client),
-       `OfflinePlayTable`'s store and boot restore, and the places that read
-       `isOfflinePlay` (character select, the auto-play and auto-use loops,
-       decay, attendance, hunt pass, `Guardian`, shutdown).
-     - 2c-7. `Lang` (`MultiLangEnable`, off on this dist): the per-player
+     - 2c-6. Done (E13.2c-6, 2026-11-07): `OfflinePlay` and
+       `DisconnectAfterDeath`.
+       - `.offlineplay` (`Custom/OfflinePlay.ini`'s
+         `EnableOfflinePlayCommand`, off on this dist): Java's refusals, the
+         `S1_3` confirmation and its `DlgAnswer` re-check, then
+         `startOfflinePlay`. That covers the two per-IP caps (a real
+         `OFFLINE_PLAY` count, freed by any login from the address),
+         `LeaveWorld`, the name colour, one abnormal effect and the stored
+         rows. The login announcement is sent when one is configured.
+       - An offline player keeps a session that reaches no one: the detached
+         one, or a clientless one (`Session::without_client`, ids counting
+         down from `u32::MAX`) for a player restored at boot. Auto play and
+         auto use go on through the client-id paths. The socket closing only
+         tells the login server. `Player.offline_play` tells detached from
+         restored for the `isOnlineInt()` readers (auto potions, the arena).
+       - `OfflinePlayTable`: the store, the removal (auto play stopping,
+         character select), the boot restore with the settings and the
+         `AssistLeader` parties, and the groups stored at shutdown.
+       - `CharacterSelect` now removes a character still in the world (an
+         offline shop or player) before anything else. Then come the
+         access-below-0 close, the premium offline-play cap, and the in-game
+         cap (offline players not counted, Java's `getLimit` in the html).
+         `CharSelectionInfo` removes the account's offline players with
+         `OfflinePlayDisconnectSameAccount`.
+       - `net::is_in_offline_mode` (a shop or an offline player) for PC café
+         points, shadow-item mana, the arena roster, the catacomb offer
+         (whose `hasOtherDialog` now also counts `.engage`, `.offline` and
+         `.offlineplay`), and the admin client lines. Offline players' pets
+         and servitors attack without the action. The attendance sharing and
+         the hunt pass account check are skipped only with both
+         `…DisconnectSameAccount` switches on.
+       - `DisconnectAfterDeath` (on in this dist) was missing. It now sends
+         `ExFieldDieLimitTime(3600)` on death and `(0)` on revive, and the
+         corpse is disconnected with "60 min. have passed…" (5256). The
+         timed-zone corpse clock moved into the same task (`PlayerDecay`).
+         `OfflinePlayLogoutOnDeath`'s ten seconds ride on the same two gates.
+       - `net::store_and_delete` (`Disconnection.storeAndDelete[With]`) and
+         `net::spawn_stored` (the shops' boot spawn, now shared) are new. The
+         logout tail and the login-server logout lost their duplicate copies.
+     - 2c-7. Next: `Lang` (`MultiLangEnable`, off on this dist): the per-player
        language and the multilingual html and messages.
      - 2c-8. The NPC classes' `onBypassFeedback` overrides the port lacks:
        `Doorman`, `SchemeBuffer`, `CommissionManager`, `FortManager`,

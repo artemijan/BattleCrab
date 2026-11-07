@@ -31,7 +31,9 @@ const REUSE_MARGIN_TIME: i64 = 3;
 const SPOIL: i32 = 254;
 
 /// `AutoUseTaskManager.AutoUse.run` — one pass over the pool. A player with
-/// nothing switched on, or gone, leaves it.
+/// nothing switched on, or gone, leaves it. Gone is Java's `!isOnline() ||
+/// (isInOfflineMode() && !isOfflinePlay())`: no session, an offline shop. An
+/// offline player keeps one.
 pub(crate) fn tick(world: &mut World) {
     let mut pool: Vec<i32> = world.auto_use_players.iter().copied().collect();
     pool.sort_unstable();

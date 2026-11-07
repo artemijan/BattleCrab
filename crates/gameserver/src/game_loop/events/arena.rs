@@ -342,12 +342,16 @@ fn is_fishing(world: &World, player: i32) -> bool {
 }
 
 /// Registrants no longer online (Java's `isOnlineInt() != 1` sweep at the top
-/// of `TeleportToArena`).
+/// of `TeleportToArena`): gone, or in offline mode (an offline shop or
+/// player, whose client is detached or null).
 pub(crate) fn offline(world: &World, roster: &[i32]) -> Vec<i32> {
     roster
         .iter()
         .copied()
-        .filter(|p| world.objects.get_component::<Player>(p).is_none())
+        .filter(|&p| {
+            world.objects.get_component::<Player>(&p).is_none()
+                || crate::game_loop::net::is_in_offline_mode(world, p)
+        })
         .collect()
 }
 

@@ -7,7 +7,7 @@ use crate::data::timed_hunting_zone_data::TimedHuntingZoneData;
 use crate::game_loop::combat::death::handle_appearing;
 use crate::game_loop::helpers::{player_var, set_player_var};
 use crate::game_loop::space::timed_hunting;
-use crate::model::components::player::{TimedHuntingCorpse, TimedHuntingTask};
+use crate::model::components::player::{PlayerCorpse, TimedHuntingTask};
 use crate::model::components::space::ZoneFlags;
 use crate::network::server_packets::{opcodes, sm_ids};
 
@@ -256,7 +256,7 @@ fn a_death_inside_offers_only_the_restart_place_and_restarts_at_the_entrance() {
         out.iter()
             .any(|p| is_ex(p, opcodes::EX_TIME_RESTRICT_FIELD_DIE_LIMIT_TIME))
     );
-    assert!(world.objects.has_component::<TimedHuntingCorpse>(&PLAYER));
+    assert!(world.objects.has_component::<PlayerCorpse>(&PLAYER));
 
     // Any type without a case of its own lands back at the entrance.
     handle_request_restart_point(&mut world, 1, &0i32.to_le_bytes());
@@ -277,10 +277,10 @@ fn restart_place_leaves_for_town_and_the_corpse_clock_too() {
     crate::game_loop::combat::death::player_do_die(&mut world, PLAYER, 0);
     let seq = world
         .objects
-        .get_component::<TimedHuntingCorpse>(&PLAYER)
+        .get_component::<PlayerCorpse>(&PLAYER)
         .unwrap()
         .0;
-    timed_hunting::handle_decay(&mut world, PLAYER, seq);
+    crate::game_loop::death::handle_player_decay(&mut world, PLAYER, seq);
     assert!(!in_timed_zone_geometry(&world));
     assert!(!world.objects.has_component::<TimedHuntingTask>(&PLAYER));
 }

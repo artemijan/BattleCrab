@@ -5,6 +5,33 @@ use crate::db;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::world::World;
 use tracing::info;
+/// `Player.load` + `spawnMe` + `restoreEffects` for a character brought back
+/// at boot with no client (an offline shop or player): the same bundle
+/// character select builds, `prepare` run on it before the spawn, and the
+/// post-spawn wiring enter-world does minus everything that talks to a
+/// client. The stat pumps must run or the player stands with raw base stats.
+/// Java's `PlayerAutoSaveTaskManager` sweeps `World.getPlayers()`, so the
+/// player joins the autosave rotation.
+pub(crate) fn spawn_stored(
+    world: &mut World,
+    char: &db::CharData,
+    prepare: impl FnOnce(&mut crate::model::PlayerData),
+) {
+    let object_id = char.object_id;
+    let mut bundle = crate::model::Player::from_char(&world.data, char);
+    bundle.restore_reuses(char, world.tick, commons::util::now_millis());
+    bundle.restore_buffs(char);
+    prepare(&mut bundle);
+    let pending_buffs = std::mem::take(&mut bundle.pending_buffs);
+    bundle.spawn_into(world);
+    crate::game_loop::stats::weight::refresh_weight_penalty(world, object_id);
+    crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, object_id);
+    crate::game_loop::skills::effects::restore_persisted_buffs(world, object_id, &pending_buffs);
+    crate::game_loop::space::zones::revalidate_zone(world, object_id, true);
+    let due = world.tick + world.cfg.character.character_data_store_interval_ticks;
+    world.player_autosave_due.insert(object_id, due);
+}
+
 /// Take the player out of the world and persist them — Java
 /// `Disconnection.storeMe().deleteMe()`. Shared by restart, logout, and
 /// unexpected disconnects. Scheduled tasks holding the dead object id no-op.

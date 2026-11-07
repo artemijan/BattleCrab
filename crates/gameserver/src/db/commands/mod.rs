@@ -310,6 +310,16 @@ pub(crate) async fn run(
             DbCommand::ClearOfflineTrader { char_id } => {
                 commerce::clear_offline_trader(&db, char_id).await
             }
+            DbCommand::StoreOfflinePlay { char_id, entries } => {
+                commerce::store_offline_play(&db, char_id, entries).await
+            }
+            DbCommand::RemoveOfflinePlay { char_id } => {
+                commerce::remove_offline_play(&db, char_id).await
+            }
+            DbCommand::StoreOfflinePlayGroups { rows } => {
+                commerce::store_offline_play_groups(&db, rows).await
+            }
+            DbCommand::ClearOfflinePlayGroups => commerce::clear_offline_play_groups(&db).await,
             DbCommand::StoreManor {
                 castle_id,
                 production,

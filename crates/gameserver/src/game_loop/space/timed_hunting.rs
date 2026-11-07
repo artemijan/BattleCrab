@@ -19,7 +19,7 @@ use crate::game_loop::helpers::{
 };
 use crate::model::components::player::{
     HUNTING_ZONE_ENTRY, HUNTING_ZONE_REMAIN_REFILL, HUNTING_ZONE_TIME, LAST_HUNTING_ZONE_ID,
-    TimedHuntingCorpse, TimedHuntingTask,
+    TimedHuntingTask,
 };
 use crate::model::components::space::ZoneFlags;
 use crate::network::server_packets::{self as sp, SmParam, sm_ids};
@@ -29,8 +29,6 @@ use commons::network::PacketReader;
 
 /// A minute: the countdown's beat.
 const MINUTE_TICKS: u64 = 600;
-/// `DecayTaskManager`'s 600 s for a corpse in a timed zone.
-const DECAY_TICKS: u64 = 6000;
 /// `ExTimedHuntingZoneLeave`'s 3 s before the exit packet.
 const EXIT_DELAY_TICKS: u64 = 30;
 /// `GlobalVariablesManager.IS_EVEN_WEEK` / `NEXT_EVEN_WEEK_SWAP`.
@@ -469,37 +467,9 @@ pub(crate) fn on_teleported(world: &mut World, oid: i32) {
     }
 }
 
-/// `Player.doDie`'s timed-zone branch: the corpse clock and its packet.
-pub(crate) fn on_death(world: &mut World, oid: i32) {
-    if !in_timed_hunting_zone(world, oid) {
-        return;
-    }
-    let seq = world.next_request_seq();
-    world.objects.add_components(&oid, TimedHuntingCorpse(seq));
-    world.scheduler.schedule(
-        world.tick + DECAY_TICKS,
-        ScheduledTask::TimedHuntingDecay {
-            player_oid: oid,
-            seq,
-        },
-    );
-    send_to_player(world, oid, sp::ex_time_restrict_field_die_limit_time());
-}
-
-/// `Creature.onDecay` for a player still lying in a timed zone: back to
-/// town. A revive in between leaves nothing to decay.
-pub(crate) fn handle_decay(world: &mut World, oid: i32, seq: u64) {
-    if !world
-        .objects
-        .get_component::<TimedHuntingCorpse>(&oid)
-        .is_some_and(|c| c.0 == seq)
-    {
-        return;
-    }
-    world.objects.remove_component::<TimedHuntingCorpse>(&oid);
-    if !helpers::is_dead(world, oid) || !in_timed_hunting_zone(world, oid) {
-        return;
-    }
+/// `Creature.onDecay` for a player lying in a timed zone: the zone's task
+/// stops and the corpse goes to town.
+pub(crate) fn decay_to_town(world: &mut World, oid: i32) {
     stop_task(world, oid);
     to_town(world, oid);
 }

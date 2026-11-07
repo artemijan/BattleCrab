@@ -125,8 +125,9 @@ pub(crate) fn on_mana_tick(world: &mut World, player_oid: i32, item_oid: i32) {
         return;
     }
     // "if ((player == null) || player.isInOfflineMode()) continue" — an
-    // offline shop's wares don't burn down while their owner is away.
-    let offline = world.offline_traders.contains_key(&player_oid);
+    // offline shop's or player's gear doesn't burn down while its owner is
+    // away.
+    let offline = crate::game_loop::net::is_in_offline_mode(world, player_oid);
     if offline || helpers::client_for_player(world, player_oid).is_none() {
         return;
     }

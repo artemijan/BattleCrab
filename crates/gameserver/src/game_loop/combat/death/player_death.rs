@@ -205,9 +205,9 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
     }
     crate::game_loop::events::deathmatch::on_player_death(world, player_oid, killer_oid);
 
-    // `Player.doDie`'s tail: a corpse in a timed hunting zone is sent to town
-    // after ten minutes, and the client shows the clock.
-    crate::game_loop::space::timed_hunting::on_death(world, player_oid);
+    // `Player.doDie`'s tail: the corpse clock of a timed hunting zone, or of
+    // `DisconnectAfterDeath`.
+    super::decay::on_player_death(world, player_oid);
 
     // `Instance.onDeath`: a corpse in an instance is expelled after
     // `EjectDeadPlayerTime` minutes unless it is resurrected first.

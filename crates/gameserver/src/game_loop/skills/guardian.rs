@@ -265,7 +265,8 @@ fn think_combat(world: &mut World, npc_oid: i32) {
         return;
     };
     // `!isOnline() && !isOfflinePlay()` → `deleteMe`. A logged-out owner is
-    // gone from the world here.
+    // gone from the world here; an offline shop or player is still in it and
+    // online.
     if helpers::player(world, owner).is_none() {
         delete_guardian(world, npc_oid);
         return;

@@ -212,20 +212,7 @@ pub(crate) fn enter_offline_mode(world: &mut World, client_id: u32) -> bool {
 /// `net::on_disconnect` that still applies when the body stays behind.
 fn release_account(world: &mut World, client_id: u32) {
     world.hwids.remove(&client_id);
-    let account = world
-        .login
-        .accounts_in_gameserver
-        .iter()
-        .find(|(_, id)| **id == client_id)
-        .map(|(a, _)| a.clone());
-    if let Some(account) = account {
-        world.login.accounts_in_gameserver.remove(&account);
-        world.login.waiting.remove(&account);
-        let _ = world
-            .login
-            .link
-            .send(crate::loginlink::LoginLinkCommand::PlayerLogout { account });
-    }
+    crate::game_loop::net::release_login_account(world, client_id);
 }
 
 /// Java `OfflineTraderTable.removeTrader` + `Disconnection.storeMe().deleteMe()`
@@ -532,25 +519,18 @@ fn restore_one(world: &mut World, row: db::OfflineTraderRow, store_type: u8) -> 
         return false; // already in the world (shouldn't happen at boot)
     }
 
-    // Same construction as character-select → enter-world: the bundle carries
-    // every child collection, and the store byte rides `Player.store_type`.
-    let mut bundle = Player::from_char(&world.data, &row.char);
-    bundle.restore_reuses(&row.char, world.tick, now_millis());
-    bundle.restore_buffs(&row.char);
-    bundle.player.store_type = store_type;
-    if world.cfg.offline_trade.set_name_color {
-        bundle.player.name_color = world.cfg.offline_trade.name_color;
-    }
-    let pending_buffs = std::mem::take(&mut bundle.pending_buffs);
-    bundle.spawn_into(world);
-
-    // The same post-spawn wiring enter-world does, minus everything that talks
-    // to a client: the stat pumps must run or the shop stands with raw base
-    // stats, and `restoreEffects` is in Java's restore path too.
-    crate::game_loop::stats::weight::refresh_weight_penalty(world, object_id);
-    crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, object_id);
-    crate::game_loop::skills::effects::restore_persisted_buffs(world, object_id, &pending_buffs);
-    crate::game_loop::space::zones::revalidate_zone(world, object_id, true);
+    // The store byte rides `Player.store_type`.
+    let name_color = world
+        .cfg
+        .offline_trade
+        .set_name_color
+        .then_some(world.cfg.offline_trade.name_color);
+    crate::game_loop::net::spawn_stored(world, &row.char, |bundle| {
+        bundle.player.store_type = store_type;
+        if let Some(color) = name_color {
+            bundle.player.name_color = color;
+        }
+    });
 
     // Re-open the store from the stored lines.
     match store_type {
@@ -628,10 +608,6 @@ fn restore_one(world: &mut World, row: db::OfflineTraderRow, store_type: u8) -> 
             start_time_millis: row.time,
         },
     );
-    // Java's `PlayerAutoSaveTaskManager` sweeps `World.getPlayers()`, offline
-    // shops included, so the restored player joins the autosave rotation.
-    let due = world.tick + world.cfg.character.character_data_store_interval_ticks;
-    world.player_autosave_due.insert(object_id, due);
     true
 }
 
