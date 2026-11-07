@@ -75,6 +75,9 @@ pub struct NewCharacter {
 #[derive(Debug, Clone)]
 pub struct PlayerSnapshot {
     pub object_id: i32,
+    /// `characters.char_name` — Java `storeCharBase` writes it every save,
+    /// which is how `//changename` reaches the database.
+    pub name: String,
     pub level: i32,
     pub max_hp: i32,
     pub cur_hp: f64,
@@ -137,6 +140,7 @@ impl PlayerSnapshot {
     ) -> Self {
         Self {
             object_id: p.object_id,
+            name: p.name.clone(),
             level: p.level,
             max_hp: vitals.max_hp,
             cur_hp: vitals.cur_hp,

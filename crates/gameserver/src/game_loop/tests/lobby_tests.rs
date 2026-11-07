@@ -179,7 +179,7 @@ fn restart_then_reenter_world() {
         out_rx.try_recv().unwrap()[0],
         server_packets::opcodes::CHAR_SELECTED
     );
-    handle_enter_world(&mut world, 1);
+    handle_enter_world(&mut world, 1, &[]);
     assert!(
         world.objects.has_component::<Player>(&5001),
         "player re-entered the world"
@@ -210,7 +210,7 @@ fn enter_world_sends_the_essence_packets_and_no_quest_list() {
     handle_character_select(&mut world, 1, &w.into_bytes());
     while out_rx.try_recv().is_ok() {}
 
-    handle_enter_world(&mut world, 1);
+    handle_enter_world(&mut world, 1, &[]);
     let burst = drain(&mut out_rx);
     for (sub, name) in [
         (0x1CA, "ExEnterWorld"),
@@ -403,7 +403,7 @@ fn enter_world_exchanges_char_info_with_nearby_players_only() {
     let mut far_rx = ingame_player(&mut world, 2, 6002, 10_000, 10_000, 0);
     let mut new_rx = entering_player(&mut world, 3, 6003, 0, 0, 0);
 
-    handle_enter_world(&mut world, 3);
+    handle_enter_world(&mut world, 3, &[]);
 
     // The nearby player learns about the newcomer — CharInfo then the paired
     // RelationChanged (Java `sendInfo`), and nothing more.
@@ -450,7 +450,7 @@ fn enter_world_replays_the_saved_key_layout() {
     let mut w = PacketWriter::new();
     w.write_i32(0);
     handle_character_select(&mut world, 1, &w.into_bytes());
-    handle_enter_world(&mut world, 1);
+    handle_enter_world(&mut world, 1, &[]);
 
     let ui = find_ex_opcode(&mut out_rx, server_packets::opcodes::EX_UI_SETTING)
         .expect("the enter-world burst carries ExUISetting");

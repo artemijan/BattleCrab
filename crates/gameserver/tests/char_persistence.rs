@@ -51,6 +51,7 @@ fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
         store_items: true,
         base: db::PlayerSnapshot {
             object_id: c.object_id,
+            name: c.name.clone(),
             level: c.level,
             max_hp: c.max_hp,
             cur_hp: c.cur_hp,

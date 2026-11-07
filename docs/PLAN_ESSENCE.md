@@ -4738,8 +4738,48 @@ re-runs the census line it closes):
          a second slot of a two-slot item says nothing, and no page
          follows a slot command. The over-enchant caps apply to a non-GM,
          and both sides hear the change by the item's name.
-     - Next: 2d-4, `AdminEditChar` (`editchar.rs` and the class, title,
-       colour, sex and subclass commands in `character.rs`).
+     - 2d-4. Done (E13.2d-4, 2026-11-07): all 37 `AdminEditChar`
+       commands live in `editchar.rs` and read Java's `substring` offsets.
+       - The quest editor moves to `quests.rs` (`AdminShowQuests`). The
+         port-only `//setsubclass` and `//changesubclass` and the
+         quick-box name fallback are gone.
+       - The commands act on the target, as Java's do. Kept quirks:
+         - With nothing targeted, `//setreputation` and `//setpk` print
+           their usage line, and `//partyinfo` does nothing.
+         - `//setnoble` and `//current_player` match on an exact `equals`.
+         - `//rec` and `//setfame` report the number typed.
+         - An offline `//remove_clan_penalty` runs Java's malformed SQL
+           and only logs.
+       - `EnterWorld`'s route trace is read. It is kept per connection
+         for `//tracert` and `//strict_find_dualbox`, and sent to the
+         login server as `PlayerTracert`.
+       - The character lists:
+         - They sort by a new `Player.uptime` and page through Java's
+           `PageBuilder` form.
+         - `charinfo` and `charedit` carry every Java field, including
+           regen through the port's own formula.
+         - `//find_account` lists the session's account characters.
+       - `//setclass` runs Java's appearance rules, disarm, effect and
+         skill wipe, reward and save.
+       - `//settitle` gets `Creature.setTitle`'s icon and length rules.
+       - `//changename` checks offline names and fixes the name table.
+         The periodic save now writes `char_name`.
+       - `//set_hp`, `//set_mp` and `//set_cp` take any creature through
+         a port of `setCurrentHp` and its siblings. Zero HP no longer
+         kills.
+       - `//summon_setlvl` goes through new pet `addExp(long)` and
+         `removeExp` ports.
+       - `//setparam` matches Java's `Stat` names and values (208 of 242
+         modelled).
+       - `EnableFameSystem` is loaded.
+       - Gaps:
+         - A fixed stat on an NPC is stored but not read (NPC stats come
+           from buffs).
+         - The panels' `%ai%` is derived from sit, cast, follow and move
+           state.
+     - Next: 2d-5, `gm_util.rs` against Java (`AdminAdmin`, `AdminOnline`,
+       `AdminTargetSay`, `AdminMessages`, `AdminAnnouncements`,
+       `AdminHtml`, `AdminDebug`, `AdminTest`).
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

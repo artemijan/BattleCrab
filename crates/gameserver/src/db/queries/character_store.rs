@@ -334,6 +334,7 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
     // their stored values, which is what the old UPDATE's column list did.
     entity::characters::ActiveModel {
         char_id: Unchanged(char_id),
+        char_name: Set(b.name.clone()),
         level: Set(Some(b.level)),
         max_hp: Set(Some(b.max_hp)),
         cur_hp: Set(Some(b.cur_hp.into())),

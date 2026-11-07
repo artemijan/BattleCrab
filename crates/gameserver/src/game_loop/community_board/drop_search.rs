@@ -197,8 +197,8 @@ pub(super) fn do_search_drop(world: &World, client_id: u32, params: &[&str]) {
                     rate_chance *= mul(Stat::BonusDropRateLcoin);
                 }
             }
-            let min = java_double(d.min as f64 * rate_amount);
-            let max = java_double(d.max as f64 * rate_amount);
+            let min = crate::game_loop::helpers::java_double(d.min as f64 * rate_amount);
+            let max = crate::game_loop::helpers::java_double(d.max as f64 * rate_amount);
             result.push_str(&format!(
                 "<tr><td width=30>{lvl}</td>\
                  <td width=170><a action=\"bypass _bbs_npc_trace {npc}\">&@{npc};</a></td>\
@@ -225,25 +225,6 @@ pub(super) fn do_search_drop(world: &World, client_id: u32, params: &[&str]) {
         html.replace("%searchResult%", &result)
             .replace("%pages%", &pages_html)
     });
-}
-
-/// `StringBuilder.append(double)` — Java's `Double.toString`: a whole number
-/// keeps its `.0`, and from 10⁷ up (or under 10⁻³) it switches to `1.0E7`
-/// notation.
-pub(super) fn java_double(v: f64) -> String {
-    let a = v.abs();
-    if v == 0.0 || (1e-3..1e7).contains(&a) {
-        let s = format!("{v}");
-        if s.contains('.') { s } else { format!("{s}.0") }
-    } else {
-        let s = format!("{v:E}");
-        let (mantissa, exp) = s.split_once('E').unwrap_or((&s, "0"));
-        if mantissa.contains('.') {
-            format!("{mantissa}E{exp}")
-        } else {
-            format!("{mantissa}.0E{exp}")
-        }
-    }
 }
 
 /// `new DecimalFormat("0.00##")`: two to four decimals, half-even.
@@ -285,7 +266,8 @@ pub(super) fn do_npc_trace(world: &mut World, client_id: u32, params: &[&str]) {
 
 #[cfg(test)]
 mod tests {
-    use super::{chance_format, java_double};
+    use super::chance_format;
+    use crate::game_loop::helpers::java_double;
 
     /// `StringBuilder.append(double)`.
     #[test]

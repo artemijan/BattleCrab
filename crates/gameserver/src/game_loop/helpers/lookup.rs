@@ -428,6 +428,25 @@ pub(crate) fn instance_of(world: &World, object_id: i32) -> i32 {
         .map_or(0, |i| i.0)
 }
 
+/// `StringBuilder.append(double)` — Java's `Double.toString`: a whole number
+/// keeps its `.0`, and from 10⁷ up (or under 10⁻³) it switches to `1.0E7`
+/// notation.
+pub(crate) fn java_double(v: f64) -> String {
+    let a = v.abs();
+    if v == 0.0 || (1e-3..1e7).contains(&a) {
+        let s = format!("{v}");
+        if s.contains('.') { s } else { format!("{s}.0") }
+    } else {
+        let s = format!("{v:E}");
+        let (mantissa, exp) = s.split_once('E').unwrap_or((&s, "0"));
+        if mantissa.contains('.') {
+            format!("{mantissa}E{exp}")
+        } else {
+            format!("{mantissa}.0E{exp}")
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::game_loop::helpers::format_amount;

@@ -68,6 +68,17 @@ pub fn player_logout(account: &str) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `PlayerTracert` (0x07): account, the PC's address, then hops one to four.
+pub fn player_tracert(account: &str, hops: &[String; 5]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(0x07);
+    w.write_string(account);
+    for hop in hops {
+        w.write_string(hop);
+    }
+    w.into_bytes()
+}
+
 /// `ChangeAccessLevel` (0x04, G31): set an account's access level on the login
 /// server — a negative level bans it (`LoginController.setAccountAccessLevel`),
 /// so the login server refuses that account's next login.

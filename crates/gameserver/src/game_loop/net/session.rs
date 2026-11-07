@@ -375,6 +375,7 @@ pub(crate) fn on_disconnect(world: &mut World, client_id: u32) {
     world.clients.remove(&client_id);
     world.hwids.remove(&client_id); // Java `GameClient` hardware info dies with the connection (G31).
     world.protocol_versions.remove(&client_id); // same lifetime — it is the connection's, not the character's.
+    world.client_traces.remove(&client_id);
     release_login_account(world, client_id);
     debug!(
         "GameLoop: client {client_id} disconnected ({} online).",
@@ -443,6 +444,7 @@ pub(crate) fn store_and_delete(world: &mut World, oid: i32, packet: Option<Vec<u
         }
         world.hwids.remove(&client_id);
         world.protocol_versions.remove(&client_id);
+        world.client_traces.remove(&client_id);
     }
     world.offline_traders.remove(&oid);
     leave_world(world, oid);

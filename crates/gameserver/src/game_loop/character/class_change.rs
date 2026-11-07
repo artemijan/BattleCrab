@@ -39,10 +39,10 @@ const CLASS_KIND_CATEGORIES: [(&str, ClassKind); 6] = [
 
 /// The player's [`ClassKind`], read from the base class each call.
 ///
-/// Java caches the flags in `Player.restore` and never recomputes them, so an
-/// admin `//setclass` across lines keeps the old flag until relog. Every
-/// player-facing transfer stays inside one line, where the cache and this
-/// read agree.
+/// Java caches the flags in `Player.restore`; only `//setclass` rewrites them,
+/// from the new class. Every player-facing transfer stays inside one line,
+/// and `//setclass` on the base slot moves the base class with it, so the
+/// cache and this read agree.
 pub(crate) fn class_kind(world: &World, oid: i32) -> Option<ClassKind> {
     let base = world.objects.get_component::<Player>(&oid)?.base_class_id;
     CLASS_KIND_CATEGORIES

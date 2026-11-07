@@ -9,7 +9,7 @@ use serde_json::json;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::{
-    disconnect_player, nth_arg, send_message, send_sm_bare_to_client, send_sm_to_client,
+    disconnect_player, send_message, send_sm_bare_to_client, send_sm_to_client,
 };
 use crate::model::Player;
 use crate::model::punishment::{PunishmentAffect, PunishmentType};
@@ -17,10 +17,10 @@ use crate::network::server_packets::{self, sm_ids};
 use crate::session::ClientSession;
 use crate::world::World;
 
-use super::{find_online_player, send_sys_message};
+use super::send_sys_message;
 
 /// Java `World.getPlayers()`: every in-game player and every unattended shop.
-fn world_player_oids(world: &World) -> Vec<i32> {
+pub(super) fn world_player_oids(world: &World) -> Vec<i32> {
     world
         .in_game_player_oids()
         .chain(world.offline_traders.keys().copied())
@@ -28,7 +28,7 @@ fn world_player_oids(world: &World) -> Vec<i32> {
 }
 
 /// Java `World.getPlayer(name)`: case-blind, offline shops included.
-fn world_player(world: &World, name: &str) -> Option<i32> {
+pub(super) fn world_player(world: &World, name: &str) -> Option<i32> {
     world_player_oids(world).into_iter().find(|oid| {
         world
             .objects
@@ -49,7 +49,7 @@ fn disconnect(world: &mut World, oid: i32) {
 }
 
 /// Java `String.split(" ")`: single spaces, trailing empty parts dropped.
-fn java_split(text: &str) -> Vec<&str> {
+pub(super) fn java_split(text: &str) -> Vec<&str> {
     let mut parts: Vec<&str> = text.split(' ').collect();
     while parts.len() > 1 && parts.last() == Some(&"") {
         parts.pop();
@@ -323,138 +323,11 @@ pub(super) fn admin_target(world: &mut World, client_id: u32, object_id: i32, fu
     }
 }
 
-// --- IP tools (Java `AdminEditChar` find_ip/find_dualbox/tracert) -----------
-
 /// A player's live client IP (`Player.getIPAddress`), or `None` when offline.
 fn player_ip(world: &World, object_id: i32) -> Option<String> {
     super::helpers::client_for_player(world, object_id)
         .and_then(|cid| world.clients.get(&cid))
         .map(|cs| cs.addr().ip().to_string())
-}
-
-/// Every online player's `(object_id, ip)` (the IP tools' shared scan).
-fn online_ips(world: &World) -> Vec<(i32, String)> {
-    world
-        .clients
-        .values()
-        .filter_map(|cs| match cs {
-            ClientSession::InGame(s) => Some((s.player_object_id(), cs.addr().ip().to_string())),
-            _ => None,
-        })
-        .collect()
-}
-
-/// The online characters connected from `ip` (Java `findCharactersPerIp`).
-pub(crate) fn characters_from_ip(world: &World, ip: &str) -> Vec<i32> {
-    online_ips(world)
-        .into_iter()
-        .filter(|(_, pip)| pip == ip)
-        .map(|(oid, _)| oid)
-        .collect()
-}
-
-/// IPs with `threshold` or more online characters, most-populous first (Java
-/// `findDualbox`).
-pub(crate) fn dualbox_ips(world: &World, threshold: usize) -> Vec<(String, usize)> {
-    let mut counts: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
-    for (_, ip) in online_ips(world) {
-        *counts.entry(ip).or_default() += 1;
-    }
-    let mut hits: Vec<(String, usize)> = counts
-        .into_iter()
-        .filter(|(_, c)| *c >= threshold)
-        .collect();
-    hits.sort_by_key(|b| std::cmp::Reverse(b.1));
-    hits
-}
-
-/// `AdminEditChar`'s `//find_ip <ip>` — list the online characters connected
-/// from a given IP.
-pub(super) fn admin_find_ip(world: &mut World, client_id: u32, args: &[&str]) {
-    let Some(ip) = args.first() else {
-        send_sys_message(world, client_id, "Usage: //find_ip <a.b.c.d>");
-        return;
-    };
-    let matches = characters_from_ip(world, ip);
-    send_sys_message(world, client_id, &format!("=== Characters from {ip} ==="));
-    if matches.is_empty() {
-        send_sys_message(world, client_id, "None online.");
-        return;
-    }
-    for oid in matches {
-        if let Some(p) = world.objects.get_component::<Player>(&oid) {
-            send_sys_message(world, client_id, &format!("{} (Lv {})", p.name, p.level));
-        }
-    }
-}
-
-/// `AdminEditChar`'s `//find_dualbox [n]` — IPs with `n` or more online
-/// characters (default 2). Java's default `multibox` is 2.
-///
-/// The result is the **`dualbox.htm` panel**, not chat lines: Java fills
-/// `%multibox%` and `%results%` and sends the page, where each IP is an
-/// `admin_find_ip` link and the footer buttons re-run the search at 2/3/4/5.
-/// Printing the hits to system chat (what this did) threw away both the links
-/// and the buttons (GitHub #6).
-///
-/// `strict` is the `//strict_find_dualbox` variant. Java groups by a wider key
-/// there (`IpPack`, i.e. IP plus the client's hardware hashes); the port has no
-/// hardware id, so the two searches find the same thing — but the panel still
-/// has to say which one it is, or its footer buttons send the GM back to the
-/// other command.
-pub(super) fn admin_find_dualbox(world: &mut World, client_id: u32, args: &[&str], strict: bool) {
-    let threshold = nth_arg::<usize>(args, 0).filter(|&n| n >= 1).unwrap_or(2);
-    let hits = dualbox_ips(world, threshold);
-    // Java's row: `<a action="bypass -h admin_find_ip <ip>"><ip> (<count>)</a><br1>`.
-    let results: String = hits
-        .iter()
-        .map(|(ip, count)| {
-            format!("<a action=\"bypass -h admin_find_ip {ip}\">{ip} ({count})</a><br1>")
-        })
-        .collect();
-    super::menu::show_admin_html_replace(
-        world,
-        client_id,
-        "dualbox.htm",
-        &[
-            ("multibox", threshold.to_string()),
-            ("results", results),
-            // `%strict%` picks which command the footer buttons re-run.
-            (
-                "strict",
-                if strict {
-                    "strict_".to_string()
-                } else {
-                    String::new()
-                },
-            ),
-        ],
-    );
-}
-
-/// `AdminEditChar`'s `//tracert <name>` — show a player's connecting IP (Java
-/// dumps the client's route trace; the port has only the peer address, so it
-/// reports that — a documented simplification).
-pub(super) fn admin_tracert(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let target = match args.first() {
-        Some(name) => find_online_player(world, name),
-        None => target::current_player(world, object_id),
-    };
-    let Some(target) = target else {
-        send_sys_message(world, client_id, "Usage: //tracert <player name>");
-        return;
-    };
-    let name = player_name_or_empty(world, target);
-    // An offline player's session reaches no one: detached, or none for one
-    // restored at boot.
-    let offline_play = crate::game_loop::automation::offline_play::offline_play(world, target);
-    match player_ip(world, target).filter(|_| offline_play.is_none()) {
-        Some(ip) => send_sys_message(world, client_id, &format!("{name} — IP {ip}")),
-        None if offline_play == Some(crate::model::OfflinePlay::Detached) => {
-            send_sys_message(world, client_id, "Client is detached.")
-        }
-        None => send_sys_message(world, client_id, "Client is null."),
-    }
 }
 
 /// `AdminGmChat`'s `//snoop [name]`: the player's chat is mirrored to the GM

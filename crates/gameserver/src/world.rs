@@ -154,6 +154,11 @@ pub struct World {
     /// [`World::hwids`], for the same reason: it belongs to the connection,
     /// not the character.
     pub protocol_versions: HashMap<u32, i32>,
+    /// Per-connection route trace from `EnterWorld` (Java
+    /// `GameClient._trace`, `int[5][4]`), keyed by client id. Read by
+    /// `//tracert` and `//strict_find_dualbox`; cleared on disconnect with
+    /// [`World::protocol_versions`].
+    pub client_traces: HashMap<u32, [[u8; 4]; 5]>,
     /// Players whose inventory refreshes are suppressed (Java
     /// `Player._inventoryDisable`), by object id.
     ///
@@ -800,6 +805,7 @@ impl World {
             clients: ClientTable::new(),
             hwids: HashMap::new(),
             protocol_versions: HashMap::new(),
+            client_traces: HashMap::new(),
             inventory_blocked: std::collections::HashSet::new(),
             siege_fame_armed: std::collections::HashSet::new(),
             offline_traders: HashMap::new(),

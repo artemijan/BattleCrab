@@ -627,6 +627,9 @@ pub struct CharacterConfig {
     /// to zero. The port paid castle-zone fame with no clamp at all, so players
     /// accumulated fame Java would have zeroed.
     pub max_personal_fame_points: i32,
+    /// `EnableFameSystem` (Java `FAME_SYSTEM_ENABLED`) — `//setfame` refuses
+    /// with it off.
+    pub fame_system_enabled: bool,
     /// `FortressZoneFameTaskFrequency` / `FortressZoneFameAquirePoints` — the
     /// castle-zone fame pair's fortress twin (`FortSiege.startFameTask`).
     /// Fortresses are off-chronicle here, and the award is **0** besides.
@@ -867,6 +870,7 @@ impl Default for CharacterConfig {
             auto_learn_fs_skills: true,
             allow_transform_without_quest: false,
             max_personal_fame_points: 100_000,
+            fame_system_enabled: true,
             fortress_zone_fame_task_frequency: 300,
             fortress_zone_fame_acquire_points: 0,
             max_bonus_exp: 0.0,
@@ -1307,6 +1311,7 @@ impl CharacterConfig {
             ),
             max_personal_fame_points: p
                 .get_int("MaxPersonalFamePoints", d.max_personal_fame_points),
+            fame_system_enabled: p.get_bool("EnableFameSystem", d.fame_system_enabled),
             fortress_zone_fame_task_frequency: p.get_int(
                 "FortressZoneFameTaskFrequency",
                 d.fortress_zone_fame_task_frequency,

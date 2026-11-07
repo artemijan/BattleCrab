@@ -300,6 +300,58 @@ pub(crate) fn regen_player(
     if vitals.cur_hp >= hp_cap && vitals.cur_mp >= mp_cap && pvitals.cur_cp >= cp_cap {
         return None;
     }
+    let (hp_regen, mp_regen, cp_regen) = player_regen_rates(
+        p,
+        base,
+        mods,
+        move_type,
+        data,
+        (hall_hp_mult, hall_mp_mult),
+        mother_tree,
+        cfg_mult,
+    );
+    let mut updates = Vec::new();
+    if vitals.cur_hp < hp_cap {
+        vitals.cur_hp = (vitals.cur_hp + hp_regen).min(vitals.max_hp as f64);
+        updates.push((
+            server_packets::status_update_type::CUR_HP,
+            vitals.cur_hp as i32,
+        ));
+    }
+    if vitals.cur_mp < mp_cap {
+        vitals.cur_mp = (vitals.cur_mp + mp_regen).min(vitals.max_mp as f64);
+        updates.push((
+            server_packets::status_update_type::CUR_MP,
+            vitals.cur_mp as i32,
+        ));
+    }
+    if pvitals.cur_cp < cp_cap {
+        pvitals.cur_cp = (pvitals.cur_cp + cp_regen).min(pvitals.max_cp as f64);
+        updates.push((
+            server_packets::status_update_type::CUR_CP,
+            pvitals.cur_cp as i32,
+        ));
+    }
+    if updates.is_empty() {
+        None
+    } else {
+        Some(updates)
+    }
+}
+
+/// `RegenHPFinalizer`/`RegenMPFinalizer`/`RegenCPFinalizer` for a player:
+/// the HP, MP and CP each regen tick restores.
+#[allow(clippy::too_many_arguments)]
+fn player_regen_rates(
+    p: &Player,
+    base: &BaseStats,
+    mods: &StatModifiers,
+    move_type: MoveType,
+    data: &GameData,
+    (hall_hp_mult, hall_mp_mult): (f64, f64),
+    mother_tree: (f64, f64),
+    cfg_mult: (f64, f64, f64),
+) -> (f64, f64, f64) {
     // Borrow, don't clone — the template carries six level tables and a
     // stat map, and this runs per wounded player per regen tick. The static
     // default only exists to keep the `None` arm allocation-free too.
@@ -321,50 +373,49 @@ pub(crate) fn regen_player(
         let add = mods.add.get(&stat).copied().unwrap_or(0.0);
         (mul * base_value) + add + mods.move_type_value(stat, move_type)
     };
-
-    let mut updates = Vec::new();
-    if vitals.cur_hp < hp_cap {
-        let regen = finalize(
+    (
+        finalize(
             Stat::RegenerateHpRate,
             (t.base_hp_regen(p.level) * cfg_mult.0 * level_mod * con_bonus * hall_hp_mult
                 + mother_tree.0)
                 * movement,
-        );
-        vitals.cur_hp = (vitals.cur_hp + regen).min(vitals.max_hp as f64);
-        updates.push((
-            server_packets::status_update_type::CUR_HP,
-            vitals.cur_hp as i32,
-        ));
-    }
-    if vitals.cur_mp < mp_cap {
-        let regen = finalize(
+        ),
+        finalize(
             Stat::RegenerateMpRate,
             (t.base_mp_regen(p.level) * cfg_mult.1 * level_mod * men_bonus * hall_mp_mult
                 + mother_tree.1)
                 * movement,
-        );
-        vitals.cur_mp = (vitals.cur_mp + regen).min(vitals.max_mp as f64);
-        updates.push((
-            server_packets::status_update_type::CUR_MP,
-            vitals.cur_mp as i32,
-        ));
-    }
-    if pvitals.cur_cp < cp_cap {
-        let regen = finalize(
+        ),
+        finalize(
             Stat::RegenerateCpRate,
             t.base_cp_regen(p.level) * cfg_mult.2 * level_mod * con_bonus * movement,
-        );
-        pvitals.cur_cp = (pvitals.cur_cp + regen).min(pvitals.max_cp as f64);
-        updates.push((
-            server_packets::status_update_type::CUR_CP,
-            pvitals.cur_cp as i32,
-        ));
-    }
-    if updates.is_empty() {
-        None
-    } else {
-        Some(updates)
-    }
+        ),
+    )
+}
+
+/// `PlayerStat.getHpRegen()`/`getMpRegen()`/`getCpRegen()` — the rates the
+/// next regen tick would apply, for the GM character panel. `None` for an
+/// object without the player stat set.
+pub(crate) fn player_regen(world: &World, object_id: i32) -> Option<(f64, f64, f64)> {
+    let (hall_hp_mult, hall_mp_mult) = clan_hall_regen_mult(world, object_id);
+    let (castle_hp_mult, castle_mp_mult) = castle_regen_mult(world, object_id);
+    let p = world.objects.get_component::<Player>(&object_id)?;
+    let base = world.objects.get_component::<BaseStats>(&object_id)?;
+    let mods = world.objects.get_component::<StatModifiers>(&object_id)?;
+    Some(player_regen_rates(
+        p,
+        base,
+        mods,
+        move_type_of(world, object_id),
+        &world.data,
+        (hall_hp_mult * castle_hp_mult, hall_mp_mult * castle_mp_mult),
+        mother_tree_regen_bonus(world, object_id),
+        (
+            world.cfg.npc.hp_regen_multiplier,
+            world.cfg.npc.mp_regen_multiplier,
+            world.cfg.npc.cp_regen_multiplier,
+        ),
+    ))
 }
 
 /// `CreatureStatus.doRegeneration` for NPCs — the half that was never ported.

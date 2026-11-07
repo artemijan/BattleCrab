@@ -4,6 +4,7 @@
 mod castle;
 mod character;
 mod cursed_weapons;
+mod editchar;
 mod effects;
 mod guard;
 mod items;

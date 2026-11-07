@@ -1,8 +1,8 @@
-//! Life-state commands — `AdminHeal`/`AdminRes`, the `//set_hp`/`//set_mp`/
-//! `//set_cp` EditChar vitals, and `AdminKill`. All operate on the current
+//! Life-state commands — `AdminHeal`/`AdminRes` and `AdminKill`, and the
+//! `setCurrentHp` family the `//set_hp` commands write through. All operate on the current
 //! target (or the GM) and push the resulting `StatusUpdate`.
 
-use crate::game_loop::admin::{find_online_player, target_player};
+use crate::game_loop::admin::find_online_player;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::{nth_arg, send_sm_bare_to_client, send_sys_message};
 use crate::game_loop::net::broadcast;
@@ -182,58 +182,69 @@ fn full_restore(world: &mut World, target: i32) {
     super::party::notify_party_vitals(world, target);
 }
 
-/// The vitals `//editchar` can set directly.
-#[derive(Clone, Copy)]
-pub(super) enum Vital {
-    Hp,
-    Mp,
-    Cp,
-}
-
-/// `//set_hp`/`//set_mp`/`//set_cp <n>` — set a vital on the target player (or
-/// self), clamped to its max, with a `StatusUpdate`.
-pub(super) fn set_vital(
+/// `CreatureStatus.setCurrentHp`/`setCurrentMp`/`PlayerStatus.setCurrentCp`:
+/// nothing for the dead; at or past the max the pool fills, below it takes
+/// the value as given — HP and MP may go negative, CP floors at 0 — and
+/// nothing dies of it. A changed gauge is broadcast.
+pub(super) fn set_current_vital(
     world: &mut World,
-    client_id: u32,
-    object_id: i32,
-    vital: Vital,
-    args: &[&str],
+    target: i32,
+    vital: super::editchar::Vital,
+    value: f64,
 ) {
-    let Some(value) = nth_arg::<f64>(args, 0) else {
-        send_sys_message(world, client_id, "Usage: //set_hp <value>");
-        return;
-    };
-    let target = target_player(world, object_id);
-    let update = {
-        match vital {
-            Vital::Hp | Vital::Mp => {
-                let Some(v) = world.objects.get_component_mut::<Vitals>(&target) else {
-                    return;
-                };
-                match vital {
-                    Vital::Hp => {
-                        v.cur_hp = value.clamp(0.0, v.max_hp as f64);
-                        v.dead = v.cur_hp < 0.5;
-                        (sut::CUR_HP, v.cur_hp as i32)
-                    }
-                    _ => {
-                        v.cur_mp = value.clamp(0.0, v.max_mp as f64);
-                        (sut::CUR_MP, v.cur_mp as i32)
-                    }
-                }
+    use super::editchar::Vital;
+    let is_player = world.objects.has_component::<Player>(&target);
+    let update = match vital {
+        Vital::Hp | Vital::Mp => {
+            let Some(v) = world.objects.get_component_mut::<Vitals>(&target) else {
+                return;
+            };
+            if v.dead {
+                return;
             }
-            Vital::Cp => {
-                let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&target) else {
-                    return;
-                };
-                pv.cur_cp = value.clamp(0.0, pv.max_cp as f64);
-                (sut::CUR_CP, pv.cur_cp as i32)
+            let (cur, max, kind) = match vital {
+                Vital::Hp => (&mut v.cur_hp, v.max_hp, sut::CUR_HP),
+                _ => (&mut v.cur_mp, v.max_mp, sut::CUR_MP),
+            };
+            let old = *cur as i64;
+            *cur = if value >= max as f64 {
+                max as f64
+            } else {
+                value
+            };
+            (old as f64 != *cur).then_some((kind, *cur as i32))
+        }
+        Vital::Cp => {
+            if world
+                .objects
+                .get_component::<Vitals>(&target)
+                .is_some_and(|v| v.dead)
+            {
+                return;
             }
+            let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&target) else {
+                return;
+            };
+            let old = pv.cur_cp as i32;
+            let new = value.max(0.0);
+            pv.cur_cp = if new >= pv.max_cp as f64 {
+                pv.max_cp as f64
+            } else {
+                new
+            };
+            (f64::from(old) != pv.cur_cp).then_some((sut::CUR_CP, pv.cur_cp as i32))
         }
     };
+    let Some(update) = update else {
+        return;
+    };
     let packet = server_packets::status_update(target, &[update]);
-    super::helpers::send_to_player(world, target, packet);
-    super::party::notify_party_vitals(world, target);
+    if is_player {
+        super::helpers::send_to_player(world, target, packet);
+        super::party::notify_party_vitals(world, target);
+    } else {
+        broadcast::broadcast_from(world, target, &packet);
+    }
 }
 
 /// `AdminKill`'s `//kill [name|radius]` — kill the current target (player or

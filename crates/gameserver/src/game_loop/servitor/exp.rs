@@ -273,3 +273,137 @@ pub(crate) fn add_pet_level(world: &mut World, owner_oid: i32, pet_oid: i32, val
     }
     send_pet_info(world, owner_oid, pet_oid, PetInfoKind::Default);
 }
+
+/// `PlayableStat`'s level scan, shared by `addExp` and `removeExp`: the first
+/// level from the species' floor whose exp the pet has not reached, less one.
+/// Kept from Java: a pet past every row ends on the floor level, not the top.
+/// `None` is a missing row, where Java's `getExpForLevel` throws.
+fn pet_level_for_exp(
+    t: &crate::data::pet_data::PetTemplate,
+    exp: i64,
+    max_level: i32,
+) -> Option<i32> {
+    let min = t.min_level();
+    let mut level = min;
+    for tmp in min..=max_level {
+        if exp >= t.levels.get(&tmp)?.exp {
+            continue;
+        }
+        level = tmp - 1;
+        break;
+    }
+    Some(level)
+}
+
+/// The pet's species row, its exp and level, and the max pet level.
+fn pet_stat(
+    world: &World,
+    pet_oid: i32,
+) -> Option<(crate::model::components::summons::PetOf, i32, i32)> {
+    let pet = world
+        .objects
+        .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+        .copied()?;
+    let npc_id = npc_template_id(world, pet_oid)?;
+    Some((pet, npc_id, i32::from(world.data.experience.max_pet_level)))
+}
+
+/// Set the pet's exp, then move its level to what the exp is worth.
+fn settle_pet_exp(
+    world: &mut World,
+    owner_oid: i32,
+    pet_oid: i32,
+    npc_id: i32,
+    exp: i64,
+    max_level: i32,
+) {
+    if let Some(p) = world
+        .objects
+        .get_component_mut::<crate::model::components::summons::PetOf>(&pet_oid)
+    {
+        p.exp = exp;
+    }
+    let Some(t) = world.data.pet_data.get(npc_id) else {
+        return;
+    };
+    let min = t.min_level();
+    let Some(level) = pet_level_for_exp(t, exp, max_level) else {
+        return;
+    };
+    let current = world
+        .objects
+        .get_component::<crate::model::components::summons::PetOf>(&pet_oid)
+        .map_or(level, |p| p.level);
+    if level != current && level >= min {
+        add_pet_level(world, owner_oid, pet_oid, level - current);
+    }
+}
+
+/// `PlayableStat.addExp(long)` on a pet, the overload `//summon_setlvl` calls:
+/// no rate, no `BONUS_EXP_PET`, no starving check and no "acquired" line —
+/// those belong to `PetStat.addExp(int)` and `addExpAndSp`. The exp stops one
+/// short of the top level's row.
+pub(crate) fn add_pet_exp_raw(world: &mut World, owner_oid: i32, pet_oid: i32, amount: i64) {
+    let Some((pet, npc_id, max_level)) = pet_stat(world, pet_oid) else {
+        return;
+    };
+    let Some(cap) = world
+        .data
+        .pet_data
+        .get(npc_id)
+        .and_then(|t| t.levels.get(&max_level))
+        .map(|l| l.exp)
+    else {
+        return;
+    };
+    if pet.exp + amount < 0 || (amount > 0 && pet.exp == cap - 1) {
+        return;
+    }
+    let value = if pet.exp + amount >= cap {
+        cap - 1 - pet.exp
+    } else {
+        amount
+    };
+    settle_pet_exp(
+        world,
+        owner_oid,
+        pet_oid,
+        npc_id,
+        pet.exp + value,
+        max_level,
+    );
+}
+
+/// `PlayableStat.removeExp` on a pet: without `Delevel` (or at
+/// `DelevelMinimum` and below) the exp stops at the current level's floor,
+/// and it never goes under 1.
+pub(crate) fn remove_pet_exp(world: &mut World, owner_oid: i32, pet_oid: i32, amount: i64) {
+    let Some((pet, npc_id, max_level)) = pet_stat(world, pet_oid) else {
+        return;
+    };
+    let Some(floor) = world
+        .data
+        .pet_data
+        .get(npc_id)
+        .and_then(|t| t.levels.get(&pet.level))
+        .map(|l| l.exp)
+    else {
+        return;
+    };
+    let cfg = &world.cfg.character;
+    let mut value = amount;
+    if pet.exp - value < floor && (!cfg.player_delevel || pet.level <= cfg.delevel_minimum) {
+        value = pet.exp - floor;
+    }
+    if pet.exp - value < 0 {
+        value = pet.exp - 1;
+    }
+    settle_pet_exp(
+        world,
+        owner_oid,
+        pet_oid,
+        npc_id,
+        pet.exp - value,
+        max_level,
+    );
+}

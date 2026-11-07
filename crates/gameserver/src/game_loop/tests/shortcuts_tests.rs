@@ -381,7 +381,7 @@ fn enter_world_sends_macros_and_shortcut_panel() {
         .clients
         .insert(1, ClientSession::Entering(Box::new(s)));
 
-    handle_enter_world(&mut world, 1);
+    handle_enter_world(&mut world, 1, &[]);
     let packets = drain(&mut rx);
     let pos = |op: u8| {
         packets

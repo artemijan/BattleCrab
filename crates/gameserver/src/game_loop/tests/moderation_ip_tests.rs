@@ -1,10 +1,8 @@
 //! The account ban's login-server relay (`PunishmentManager.startPunishment`
-//! → `ChangeAccessLevel`), `AdminRepairChar`, and the editchar IP tools
-//! (`find_ip`/`find_dualbox`/`tracert`).
+//! → `ChangeAccessLevel`) and `AdminRepairChar`.
 
 use super::*;
 
-use crate::game_loop::admin::moderation::{characters_from_ip, dualbox_ips};
 use crate::loginlink::LoginLinkCommand;
 
 /// Drain the pending game→login commands.
@@ -61,38 +59,6 @@ fn an_account_ban_relays_the_access_level_and_kicks_the_account() {
         LoginLinkCommand::SetAccountAccessLevel { account, level }
             if account == "bob" && *level == 0
     )));
-}
-
-#[test]
-fn find_ip_lists_only_matching_players() {
-    // The test session fixture connects everyone from 127.0.0.1.
-    let (mut world, ..) = admin_world();
-    let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let _b = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-
-    let mut hits = characters_from_ip(&world, "127.0.0.1");
-    hits.sort_unstable();
-    assert_eq!(hits, vec![3001, 3002], "both share the fixture IP");
-    assert!(
-        characters_from_ip(&world, "10.0.0.9").is_empty(),
-        "a different IP matches nobody"
-    );
-}
-
-#[test]
-fn find_dualbox_reports_ips_at_or_above_the_threshold() {
-    let (mut world, ..) = admin_world();
-    let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    let _b = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-
-    // Two clients share 127.0.0.1 → a dualbox at threshold 2.
-    assert_eq!(
-        dualbox_ips(&world, 2),
-        vec![("127.0.0.1".to_string(), 2)],
-        "shared IP reported"
-    );
-    // Threshold 3 is above the pair → nothing.
-    assert!(dualbox_ips(&world, 3).is_empty());
 }
 
 // --- AdminRepairChar (G33 tail) ---------------------------------------------

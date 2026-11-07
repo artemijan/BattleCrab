@@ -698,7 +698,7 @@ fn filter_skills_on_select(world: &World, chr: &mut crate::db::CharData) {
 /// Port of `EnterWorld.runImpl` (minimal): register the player in the world and
 /// send `UserInfo` so the character appears with correct stats. The long tail of
 /// enter-world packets (inventory, skills, shortcuts, quests, …) is deferred.
-pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
+pub(crate) fn handle_enter_world(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(ClientSession::Entering(s)) = world.clients.remove(&client_id) else {
         // Not in the entering state; ignore (Java gates by ENTERING).
         if let Some(cs) = world.clients.remove(&client_id) {
@@ -707,6 +707,24 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         return;
     };
     let (mut session, mut bundle) = s.into_ingame();
+    // `readImpl`'s route trace — five hops of four unsigned bytes — goes to
+    // the login server (`sendClientTracert`, the `accounts` hop columns) and
+    // stays on the connection (`setClientTracert`) for `//tracert` and
+    // `//strict_find_dualbox`. A body short of the twenty bytes reads the
+    // missing ones as 0.
+    let mut trace = [[0u8; 4]; 5];
+    for (i, b) in body.iter().take(20).enumerate() {
+        trace[i / 4][i % 4] = *b;
+    }
+    let hops = trace.map(|h| format!("{}.{}.{}.{}", h[0], h[1], h[2], h[3]));
+    let _ = world
+        .login
+        .link
+        .send(crate::loginlink::LoginLinkCommand::PlayerTracert {
+            account: bundle.player.account.clone(),
+            hops,
+        });
+    world.client_traces.insert(client_id, trace);
     // From here `client.getPlayer()` answers, and with it the player's
     // language every packet is written in.
     session.recipient = crate::data::localisation::Recipient::of(

@@ -441,6 +441,7 @@ pub mod sm_ids {
     /// perfect block.
     pub const YOU_VE_BLOCKED_THE_ATTACK: i16 = 111;
     pub const YOUR_EXCELLENT_SHIELD_DEFENSE_WAS_A_SUCCESS: i16 = 1281;
+    pub const YOUR_REPUTATION_HAS_BEEN_CHANGED_TO_S1: i16 = 1282;
     pub const NOTHING_HAPPENED: i16 = 61;
     /// `RequestEventBalthusToken` with no coins banked.
     pub const NO_SIBI_S_COINS_AVAILABLE: i16 = 3850;

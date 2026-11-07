@@ -48,6 +48,7 @@ mod pforge;
 mod pledge;
 mod points;
 pub(crate) mod premium;
+mod quests;
 mod skills;
 pub(crate) mod spawn;
 mod teleport;
@@ -82,6 +83,7 @@ use mounts::*;
 use pledge::*;
 use points::*;
 use premium::*;
+use quests::*;
 use skills::*;
 use spawn::*;
 use teleport::*;
@@ -95,7 +97,6 @@ use world_cmds::*;
 // resolving (a child's `super` now points at this module).
 use crate::game_loop::combat::{death, target};
 use crate::game_loop::space::position::region_cell_of;
-use crate::game_loop::space::visibility;
 use crate::game_loop::{clans, helpers, party};
 /// Java `AdminCommandHandler.useAdminCommand`. `full` is the whole command
 /// string *including* the `admin_` prefix, e.g. `"admin_heal 100"`.
@@ -463,9 +464,6 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         }
         "admin_reset_petitions" => super::moderation::petition::reset_petitions(world, object_id),
         // IP tools (Java `AdminEditChar`).
-        "admin_find_ip" => admin_find_ip(world, client_id, &args),
-        "admin_find_dualbox" => admin_find_dualbox(world, client_id, &args, false),
-        "admin_tracert" => admin_tracert(world, client_id, object_id, &args),
         "admin_snoop" => admin_snoop(world, client_id, object_id, full),
         "admin_hwid" | "admin_hwinfo" => admin_hwid(world, client_id, object_id),
         "admin_repair" | "admin_restore" => admin_repair_char(world, full),
@@ -583,42 +581,44 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // Remove one / all buffs from the target.
         "admin_stopbuff" => admin_stopbuff(world, client_id, object_id, &args),
         "admin_stopallbuffs" => admin_stopallbuffs(world, client_id, object_id),
-        // EditChar field setters (target player or self).
-        "admin_setreputation" => {
-            set_int_field(world, client_id, object_id, IntField::Reputation, &args)
-        }
-        "admin_nokarma" => set_field_value(world, client_id, object_id, IntField::Reputation, 0),
-        "admin_setfame" => set_int_field(world, client_id, object_id, IntField::Fame, &args),
-        "admin_setpk" => set_int_field(world, client_id, object_id, IntField::Pk, &args),
-        "admin_setpvp" => set_int_field(world, client_id, object_id, IntField::Pvp, &args),
-        // Fill the targeted pet's food bar.
+        // `AdminEditChar`.
+        "admin_current_player" => admin_current_player(world, client_id, object_id, full),
+        "admin_character_info" => admin_character_info(world, client_id, object_id, full),
+        "admin_character_list" => admin_character_list(world, client_id),
+        "admin_show_characters" => admin_show_characters(world, client_id, full),
+        "admin_find_character" => admin_find_character(world, client_id, full),
+        "admin_find_ip" => admin_find_ip(world, client_id, full),
+        "admin_find_account" => admin_find_account(world, client_id, full),
+        "admin_edit_character" => admin_edit_character(world, client_id, object_id, full),
+        "admin_setreputation" => admin_setreputation(world, client_id, object_id, full),
+        "admin_nokarma" => admin_nokarma(world, client_id, object_id),
+        "admin_setpk" => admin_setpk(world, client_id, object_id, full),
+        "admin_setpvp" => admin_setpvp(world, client_id, object_id, full),
+        "admin_setfame" => admin_setfame(world, client_id, object_id, full),
+        "admin_rec" => admin_rec(world, client_id, object_id, full),
+        "admin_setclass" => admin_setclass(world, client_id, object_id, full),
+        "admin_settitle" => admin_settitle(world, client_id, object_id, full),
+        "admin_changename" => admin_changename(world, client_id, object_id, full),
+        "admin_setsex" => admin_setsex(world, object_id),
+        "admin_setcolor" => admin_setcolor(world, client_id, object_id, full, false),
+        "admin_settcolor" => admin_setcolor(world, client_id, object_id, full, true),
         "admin_fullfood" => admin_fullfood(world, client_id, object_id),
-        "admin_settitle" => admin_set_title(world, client_id, object_id, &args),
-        "admin_setcolor" => admin_set_color(world, client_id, object_id, &args, false),
-        "admin_settcolor" => admin_set_color(world, client_id, object_id, &args, true),
-        "admin_setsex" => admin_set_sex(world, client_id, object_id),
-        "admin_set_hp" => set_vital(world, client_id, object_id, Vital::Hp, &args),
-        "admin_set_mp" => set_vital(world, client_id, object_id, Vital::Mp, &args),
-        "admin_set_cp" => set_vital(world, client_id, object_id, Vital::Cp, &args),
-        "admin_setclass" => admin_setclass(world, client_id, object_id, &args),
-        "admin_setsubclass" => admin_setsubclass(world, client_id, object_id, &args),
-        "admin_changesubclass" => admin_changesubclass(world, client_id, object_id, &args),
-
-        // AdminEditChar breadth — info/search, rename, party, pvp-flag, clan penalty.
-        "admin_current_player" => admin_character_info(world, client_id, object_id, &args, true),
-        "admin_character_info" => admin_character_info(world, client_id, object_id, &args, false),
-        "admin_character_list" | "admin_show_characters" => {
-            admin_character_list(world, client_id, &args)
-        }
-        "admin_find_character" => admin_find_character(world, client_id, object_id, &args),
-        "admin_find_account" => admin_find_account(world, client_id, &args),
-        "admin_edit_character" => admin_edit_character(world, client_id, object_id),
-        "admin_changename" => admin_changename(world, client_id, object_id, &args),
+        "admin_remove_clan_penalty" => admin_remove_clan_penalty(world, client_id, full),
+        "admin_find_dualbox" => admin_find_dualbox(world, client_id, full, false),
+        "admin_strict_find_dualbox" => admin_find_dualbox(world, client_id, full, true),
+        "admin_tracert" => admin_tracert(world, client_id, object_id, full),
+        "admin_summon_info" => admin_summon_info(world, client_id, object_id),
+        "admin_unsummon" => admin_unsummon(world, client_id, object_id),
+        "admin_summon_setlvl" => admin_summon_setlvl(world, client_id, object_id, full),
+        "admin_show_pet_inv" => admin_show_pet_inv(world, client_id, object_id, full),
+        "admin_partyinfo" => admin_partyinfo(world, client_id, object_id, full),
+        "admin_setnoble" => admin_setnoble(world, client_id, object_id, full),
+        "admin_set_hp" => admin_set_vital(world, client_id, object_id, full, Vital::Hp),
+        "admin_set_mp" => admin_set_vital(world, client_id, object_id, full, Vital::Mp),
+        "admin_set_cp" => admin_set_vital(world, client_id, object_id, full, Vital::Cp),
         "admin_set_pvp_flag" => admin_set_pvp_flag(world, client_id, object_id),
-        "admin_partyinfo" => admin_partyinfo(world, client_id, object_id, &args),
-        "admin_remove_clan_penalty" => admin_remove_clan_penalty(world, client_id, &args),
-        "admin_setparam" => admin_setparam(world, client_id, object_id, &args, true),
-        "admin_unsetparam" => admin_setparam(world, client_id, object_id, &args, false),
+        "admin_setparam" => admin_setparam(world, client_id, object_id, full),
+        "admin_unsetparam" => admin_unsetparam(world, client_id, object_id, full),
 
         // --- AdminAdmin / GM utility & comms (B5) ---
         "admin_gmliston" => admin_gmlist(world, client_id, true),
@@ -648,7 +648,12 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_instancezone" => admin_instancezone(world, client_id, object_id, &args),
         "admin_instancezone_clear" => admin_instancezone_clear(world, client_id, object_id, &args),
         // --- AdminMenu action buttons — delegate to the underlying handlers ---
-        "admin_char_manage" => admin_character_info(world, client_id, object_id, &args, false),
+        // `AdminMenu.showMainPage`, on an exact `equals`.
+        "admin_char_manage" => {
+            if full == "admin_char_manage" {
+                show_admin_html(world, client_id, "charmanage.htm");
+            }
+        }
         "admin_goto_char_menu" => admin_goto_char(world, client_id, object_id, &args),
         "admin_recall_char_menu" => admin_recall(world, client_id, object_id, &args),
         "admin_recall_party_menu" => admin_recall_party(world, client_id, object_id, &args),
@@ -691,7 +696,6 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // AdminAdmin hero commands — the Game panel's "Set Hero" / "Give
         // unclaimed Hero" buttons.
         "admin_sethero" => admin_sethero(world, client_id, object_id),
-        "admin_setnoble" => admin_setnoble(world, client_id, object_id),
         "admin_givehero" => admin_givehero(world, client_id, object_id),
         // AdminCastle — the Game panel's "Castle" button (siege actions deferred).
         "admin_castlemanage" => admin_castlemanage(world, client_id, object_id, &args),
@@ -845,15 +849,6 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_invis" | "admin_invisible" => set_hidden(world, client_id, object_id, true),
         "admin_vis" | "admin_visible" => set_hidden(world, client_id, object_id, false),
         "admin_setinvis" => admin_setinvis(world, client_id, object_id),
-        // `AdminEditChar` pet/summon subcommands + `//rec` (category-4 sweep).
-        "admin_rec" => admin_rec(world, client_id, object_id, &args),
-        "admin_unsummon" => admin_unsummon(world, client_id, object_id),
-        "admin_summon_info" => admin_summon_info(world, client_id, object_id),
-        "admin_summon_setlvl" => admin_summon_setlvl(world, client_id, object_id, &args),
-        "admin_show_pet_inv" => admin_show_pet_inv(world, client_id, object_id, &args),
-        // Strict = plain dualbox grouping: Java narrows by IP+tracert pack,
-        // and no per-client tracert is recorded in this port.
-        "admin_strict_find_dualbox" => admin_find_dualbox(world, client_id, &args, true),
         // `AdminPunishment` console + `AdminMenu` ban wrappers + `//force_peti`.
         "admin_ban_menu" => admin_ban_menu(world, client_id, full, false),
         // Category-4 sweep: spawns / clans / panels.
@@ -1028,26 +1023,6 @@ pub(super) fn quick_box_npc_id(world: &World, object_id: i32, words: &[&str]) ->
         .objects
         .get_component::<crate::model::npc::Npc>(&target)
         .map(|npc| npc.npc_id)
-}
-
-/// The character a quick-box command acts on: the name the GM typed, or — when
-/// they left the box empty — the name of the player they have targeted.
-/// Lowercased, since every caller matches case-insensitively.
-pub(super) fn quick_box_player_name(
-    world: &World,
-    object_id: i32,
-    words: &[&str],
-) -> Option<String> {
-    let typed = words.join(" ");
-    let typed = typed.trim();
-    if !typed.is_empty() {
-        return Some(typed.to_lowercase());
-    }
-    let target = target::current_player(world, object_id)?;
-    world
-        .objects
-        .get_component::<Player>(&target)
-        .map(|p| p.name.to_lowercase())
 }
 
 /// Java `target.getName()` for the GM-audit record, with Java's `"no-target"`

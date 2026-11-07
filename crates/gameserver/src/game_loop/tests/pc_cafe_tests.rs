@@ -126,7 +126,7 @@ fn logging_in_arms_the_timer() {
     world.cfg.premium.pc_cafe_enabled = true;
     world.cfg.premium.pc_cafe_retail_like = true;
 
-    handle_enter_world(&mut world, CID);
+    handle_enter_world(&mut world, CID, &[]);
     assert!(
         world
             .scheduler

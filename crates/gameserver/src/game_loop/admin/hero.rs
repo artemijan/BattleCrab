@@ -5,7 +5,7 @@
 //! target can never claim — Java's own outcome on a server with no crowned hero.
 
 use crate::game_loop::combat::target;
-use crate::game_loop::helpers::{send_message, send_sm_bare_to_client, send_sys_message};
+use crate::game_loop::helpers::{send_sm_bare_to_client, send_sys_message};
 use crate::model::Player;
 use crate::model::components::skills::SkillBook;
 use crate::network::server_packets::sm_ids;
@@ -127,29 +127,6 @@ pub(crate) fn set_hero(world: &mut World, target: i32, hero: bool) {
     }
     super::skills::refresh_skill_list(world, target);
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
-}
-
-/// `//setnoble` — toggle the target's nobless (Java `AdminEditChar`'s
-/// `admin_setnoble`, which flips `setNoble(!isNoble())` on the target or self).
-pub(super) fn admin_setnoble(world: &mut World, client_id: u32, gm_object_id: i32) {
-    // Java reuses the same target resolution as the hero commands.
-    let Some(target) = hero_target(world, gm_object_id) else {
-        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
-        return;
-    };
-    let now = world
-        .objects
-        .get_component::<Player>(&target)
-        .is_some_and(|p| p.is_noble);
-    set_noble(world, target, !now);
-    let msg = if now {
-        "You are no longer a noblesse."
-    } else {
-        "You are now a noblesse."
-    };
-    if let Some(cid) = crate::game_loop::helpers::client_for_player(world, target) {
-        send_message(world, cid, msg);
-    }
 }
 
 /// Java `Player.setNoble`: grant the noble skill tree when turning nobless on

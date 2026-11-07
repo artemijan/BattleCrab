@@ -418,6 +418,9 @@ impl Player {
             reco_give_seq: 0,
             pc_cafe_seq: 0,
             online_time_seq: 0,
+            uptime: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_millis() as i64),
             clan_id: c.clan_id,
             clan_privs: c.clan_privs,
             clan_leader: false, // fixed up at enter-world from World.clans

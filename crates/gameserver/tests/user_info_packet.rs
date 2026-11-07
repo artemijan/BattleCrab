@@ -77,6 +77,7 @@ async fn user_info_test() {
         faction: 0,
         pc_cafe_seq: 0,
         online_time_seq: 0,
+        uptime: 0,
         prime_points: 0,
         fame: 0,
         // The golden packet below was captured with recom-left/have = 0.

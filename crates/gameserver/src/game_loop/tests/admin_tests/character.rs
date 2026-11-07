@@ -3,7 +3,7 @@
 
 use super::*;
 
-/// `//show_characters` and `//character_info` render HTML windows (Java
+/// `//character_list` and `//character_info` render HTML windows (Java
 /// `listCharacters`/`showCharacterInfo`), not text lines: the regression the
 /// user flagged.
 #[test]
@@ -13,13 +13,13 @@ fn admin_editchar_info_commands_use_html() {
     let mut rx = ingame_player_access(&mut world, 1, 6432, 100);
     drain(&mut rx);
 
-    // //show_characters → charlist.htm (with the caller's own row).
+    // //character_list → charlist.htm (with the caller's own row).
     on_packet(
         &mut world,
         1,
         [
             vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("show_characters"),
+            build_cmd_body("character_list"),
         ]
         .concat(),
     );
@@ -551,7 +551,7 @@ fn admin_editchar_field_setters() {
     assert!(p(&world).is_female, "gender flipped");
 }
 
-/// `//set_hp <n>` sets the caster's current HP (clamped to max).
+/// `//set_hp <n>` sets the target's current HP (clamped to max).
 #[test]
 fn admin_set_hp_sets_current_hp() {
     let (mut world, ..) = admin_world();
@@ -562,6 +562,14 @@ fn admin_set_hp_sets_current_hp() {
         v.cur_hp = 500.0;
         v.dead = false;
     }
+    // Java acts on the target only.
+    on_packet(&mut world, 1, build_admin("set_hp 100"));
+    assert_eq!(
+        pvit(&world, 8303).cur_hp,
+        500.0,
+        "nothing targeted, nothing set"
+    );
+    set_target(&mut world, 1, 8303, Some(8303));
 
     on_packet(&mut world, 1, build_admin("set_hp 100"));
     assert_eq!(pvit(&world, 8303).cur_hp, 100.0, "HP set to 100");
@@ -585,6 +593,7 @@ fn admin_setclass_changes_class() {
             .class_id,
         0
     );
+    set_target(&mut world, 1, 8701, Some(8701));
 
     on_packet(&mut world, 1, build_admin("setclass 1"));
     let p = world.objects.get_component::<Player>(&8701).unwrap();
@@ -606,6 +615,7 @@ fn admin_setclass_grants_advanced_class_skills() {
     drain(&mut gm_rx);
     // Warlord's 2nd-class skills gate at getLevel 40.
     set_level(&mut world, 8703, 40);
+    set_target(&mut world, 1, 8703, Some(8703));
 
     on_packet(&mut world, 1, build_admin("setclass 3")); // Warlord (2nd class)
 
@@ -805,6 +815,7 @@ fn setclass_drops_a_dye_the_new_class_cannot_wear() {
     world
         .objects
         .add_components(&7140, HennaSlots([Some(dye_id), None, None, None]));
+    set_target(&mut world, 1, 7140, Some(7140));
     on_packet(
         &mut world,
         1,
@@ -955,39 +966,23 @@ fn vitality_commands_report_the_outcome() {
     );
 }
 
-/// The main menu's "Find" button is `admin_find_character $qbox`. An empty box
-/// with a player targeted searches for *them*, the same quick-box fallback
-/// `//list_spawns` uses; with nothing targeted it still answers with Java's
-/// usage line and the full character list.
+/// The main menu's "Find" button is `admin_find_character $qbox`. An empty
+/// box sends the command with its trailing space, and Java's
+/// `substring(21)` is then the empty string, which every name contains: the
+/// whole roster is listed.
 #[test]
-fn find_character_with_an_empty_quick_box_uses_the_target() {
+fn find_character_with_an_empty_quick_box_lists_everyone() {
     let (mut world, ..) = admin_world();
     world.data.root = crate::data::DIST_GAME.to_string();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7310, 100);
     let _victim_rx = ingame_player_access(&mut world, 2, 7311, 0);
     set_target(&mut world, 1, 7310, Some(7311));
-    assert_eq!(current(&world, 7310), Some(7311), "target selected");
     drain(&mut gm_rx);
 
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("find_character"),
-        ]
-        .concat(),
-    );
-
+    crate::game_loop::admin::use_admin_command(&mut world, 1, "admin_find_character ", false);
     let html = last_admin_html(&drain(&mut gm_rx)).expect("charfind page");
-    assert!(
-        html.contains("P7311"),
-        "the targeted player is the search result: {html}"
-    );
-    assert!(
-        !html.contains("P7310"),
-        "and only them — not the whole roster: {html}"
-    );
+    assert!(html.contains("P7311") && html.contains("P7310"), "{html}");
+    assert!(html.contains("Found 2 characters."), "two found: {html}");
 }
 
 /// `AdminExpSp`: `//add_exp_sp_to_character` reads its own suffix as the

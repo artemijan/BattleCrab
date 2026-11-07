@@ -104,7 +104,7 @@ pub(crate) fn on_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
         cop::CHARACTER_DELETE => lobby::handle_character_delete(world, client_id, body),
         cop::CHARACTER_RESTORE => lobby::handle_character_restore(world, client_id, body),
         cop::CHARACTER_SELECT => lobby::handle_character_select(world, client_id, body),
-        cop::ENTER_WORLD => lobby::handle_enter_world(world, client_id),
+        cop::ENTER_WORLD => lobby::handle_enter_world(world, client_id, body),
         // Boats (G24.5): board / step off a ferry — boatId + (x, y, z).
         cop::REQUEST_GET_ON_VEHICLE => {
             crate::game_loop::space::boats::handle_get_on_off_vehicle(world, client_id, body, true)

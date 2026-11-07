@@ -84,6 +84,12 @@ pub enum LoginLinkCommand {
         account: String,
         level: i32,
     },
+    /// `LoginServerThread.sendClientTracert`: the route trace a client sends
+    /// with `EnterWorld` — the PC's address and four hops, dotted.
+    PlayerTracert {
+        account: String,
+        hops: [String; 5],
+    },
     /// `AdminLogin`'s runtime `ServerStatus` updates (`//server_gm_only`,
     /// `//server_max_player`, `//server_list_age`, `//server_list_type`).
     ServerStatus {
@@ -279,6 +285,7 @@ async fn session(
                     LoginLinkCommand::SetAccountAccessLevel { account, level } => {
                         packets::change_access_level(&account, level)
                     }
+                    LoginLinkCommand::PlayerTracert { account, hops } => packets::player_tracert(&account, &hops),
                     LoginLinkCommand::ServerStatus { attrs } => packets::server_status(&attrs),
                     LoginLinkCommand::ChangePassword { account, character, old_pass, new_pass } => {
                         packets::change_password(&account, &character, &old_pass, &new_pass)
