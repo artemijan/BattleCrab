@@ -27,6 +27,7 @@ pub(crate) mod minions;
 pub(crate) mod say;
 pub(crate) mod scheme_buffer;
 pub(crate) mod spawn_scripts;
+pub(crate) mod spawn_table;
 pub(crate) mod support_magic;
 pub(crate) mod teleporter;
 pub mod view;
@@ -1164,6 +1165,8 @@ pub(crate) fn despawn_npc(world: &mut World, npc_oid: i32, region: (i32, i32)) {
         crate::game_loop::quests::dispatch::notify_npc_despawn(world, npc_oid, npc_id);
     }
     crate::game_loop::quests::timers::stop_timer_holders(world, npc_oid);
+    // `Npc.onDecay` → `Spawn.decreaseCount`, on decay and `deleteMe` alike.
+    spawn_table::decrease_count(world, npc_oid);
     world.objects.despawn(&npc_oid);
     if let Some(npc_id) = npc_id
         && let Some(ids) = world.npcs_by_id.get_mut(&npc_id)

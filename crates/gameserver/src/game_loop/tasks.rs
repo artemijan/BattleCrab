@@ -487,6 +487,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             } => {
                 npc::handle_npc_respawn(world, spawn_idx, group_idx, npc_idx);
             }
+            ScheduledTask::RuntimeSpawnRespawn { spawn_id } => {
+                npc::spawn_table::handle_respawn(world, spawn_id);
+            }
             ScheduledTask::RequestTimeout { object_id, seq } => {
                 party::handle_request_timeout(world, object_id, seq);
             }

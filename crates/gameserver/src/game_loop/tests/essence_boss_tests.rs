@@ -548,7 +548,10 @@ fn respawnall_brings_the_script_bosses_back() {
         .iter()
         .filter_map(|p| system_message_text(p))
         .collect();
-    assert!(texts.iter().any(|t| t.contains("respawned")), "{texts:?}");
+    assert!(
+        texts.iter().any(|t| t == "NPC respawn completed!"),
+        "{texts:?}"
+    );
     the_one(&world, ZAKEN);
 }
 

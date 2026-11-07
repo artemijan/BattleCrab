@@ -4898,8 +4898,50 @@ re-runs the census line it closes):
            silent. This is a skills-wide gap.
        - `admin_recall_char_menu` keeps its old shape until the AdminMenu
          audit.
-     - Next: 2d-8, `spawn.rs` against Java (`AdminSpawn`, `AdminDelete`,
-       `AdminScan`, `AdminSummon`).
+     - 2d-8a. Done (E13.2d-8a, 2026-11-07): runtime `Spawn` objects and
+       `AdminSpawn` against Java.
+       - New `world.spawn_table` (`model::spawn_table`,
+         `game_loop::npc::spawn_table`) ports Java's `Spawn`:
+         - The fields are amount, respawn window, instance, `_doRespawn`,
+           the spawned NPCs and the scheduled count.
+         - `init` arms respawn only for a positive delay.
+         - Every NPC leaving the world, by decay or delete, runs
+           `decreaseCount` from `despawn_npc`. While respawn is on, that
+           schedules `ScheduledTask::RuntimeSpawnRespawn`.
+       - `SpawnData.addNewSpawn` writes `data/spawns/Others/<tileX>_<tileY>.xml`
+         as Java does: a new file, or the line added before `</group>`. The
+         directory is set only by the game loop, so test worlds never write.
+       - All 22 `AdminSpawn` commands go through one if-chain over the raw
+         command:
+         - The spawn commands are permanent outside an instance, and
+           `//spawn_once` is not. `//spawnat` always writes the file.
+         - The name search takes the longest run of matching words.
+         - New `//circlespawn` and `//spawn_misc`.
+         - `//list_spawns` covers static and runtime spawns, with Java's
+           `Spawn.toString()` lines and scattered teleports.
+         - `//topspawncount` and `//spawn_debug_print` print as Java does;
+           `//spawn_debug_print` goes to the server log.
+         - `//unspawnall` and `//respawnall` send the SM 1278 broadcast,
+           delete the DB bosses' rows, stop and drop spawns, reload the
+           scripts and tell the GMs.
+       - `//recall_npc` re-creates the NPC as a permanent spawn with the old
+         respawn delay.
+       - Dropped:
+         - The quick-box target fallback (`quick_box_npc_id`,
+           `resolve_npc_id`). Java has none.
+         - The port-only `//spawnnight` and `//spawnday`, which have no
+           handler in Java.
+       - Kept quirks:
+         - An unknown npc opens `spawns.htm` with fake players off and
+           answers `YOUR_TARGET_CANNOT_BE_FOUND` with them on.
+         - A count of 0 registers the spawn and answers
+           `YOUR_TARGET_CANNOT_BE_FOUND`.
+         - `//spawn_reload` does not re-read files.
+         - An NPC waiting on its respawn timer survives `//unspawnall`.
+       - Gap: a respawned runtime NPC gets a fresh object id, where Java
+         reuses the `Npc`.
+     - Next: 2d-8b, `AdminDelete` (`SpawnData.deleteSpawn`, group and range
+       deletes), `AdminScan`, `AdminSummon`.
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

@@ -207,6 +207,11 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
     world.path_finding = path_finding;
     world.path_cfg = path_cfg;
     world.geoedit_path = geoedit_path;
+    world.spawn_table.xml_dir = Some(std::path::PathBuf::from(format!(
+        "{}{}/Others",
+        world.data.root,
+        crate::data::spawn_data::SPAWNS_DIR
+    )));
     world.cfg = cfg;
     world.localisations = Arc::new(crate::data::localisation::Localisations::load(
         &world.data.root,

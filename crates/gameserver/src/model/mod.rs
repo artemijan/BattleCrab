@@ -40,6 +40,7 @@ pub mod shared_teleport;
 pub mod shortcut;
 pub mod siege;
 pub mod skill;
+pub mod spawn_table;
 pub mod static_object;
 pub mod stats;
 pub mod wedding;

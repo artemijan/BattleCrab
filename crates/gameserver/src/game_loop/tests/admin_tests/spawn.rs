@@ -48,8 +48,8 @@ fn list_spawns_finds_a_territory_spawned_npc() {
     );
 }
 
-/// `goSpawn` is `//list_spawns <id> 1` — the teleport form. It has to land the
-/// GM on the spawn it just listed.
+/// `goSpawn` is `//list_spawns <id> 1` — the teleport form. It lands the GM on
+/// the spawn it just listed, scattered (`teleToLocation(loc, true)`).
 #[test]
 fn gospawn_teleports_to_the_listed_spawn() {
     let (mut world, ..) = admin_world();
@@ -76,51 +76,11 @@ fn gospawn_teleports_to_the_listed_spawn() {
         .objects
         .get_component::<crate::model::components::space::Position>(&7206)
         .expect("gm position");
-    assert_eq!(
-        (pos.x, pos.y),
-        (54_321, 65_432),
-        "goSpawn put the GM on the spawn"
+    let offset = world.cfg.character.teleport_offset();
+    assert!(
+        (pos.x - 54_321).abs() <= offset && (pos.y - 65_432).abs() <= offset,
+        "goSpawn put the GM on the spawn: {pos:?}"
     );
-}
-
-/// **`//spawnnight` / `//spawnday`** (GitHub #1) — the two buttons
-/// `data/html/admin/spawn.htm` ships. Java registers no handler for either, so
-/// they are dead there; here they force the `DayNightSpawns` phase.
-#[test]
-fn spawnnight_and_spawnday_force_the_phase() {
-    const DAY_MOB: i32 = 24052;
-    const NIGHT_MOB: i32 = 24055;
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7204, 100);
-    drain(&mut gm_rx);
-    for npc_id in [DAY_MOB, NIGHT_MOB] {
-        register_npc_kind(&mut world, npc_id, "Monster");
-    }
-    world
-        .data
-        .spawn_data
-        .spawns
-        .push(day_night_test_template(DAY_MOB, NIGHT_MOB));
-
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::SEND_BYPASS_BUILD_CMD],
-            build_cmd_body("spawnnight"),
-        ]
-        .concat(),
-    );
-    assert_eq!(npc_count(&mut world, NIGHT_MOB), 1, "night half is up");
-    assert_eq!(npc_count(&mut world, DAY_MOB), 0, "day half is not");
-
-    on_packet(
-        &mut world,
-        1,
-        [vec![cop::SEND_BYPASS_BUILD_CMD], build_cmd_body("spawnday")].concat(),
-    );
-    assert_eq!(npc_count(&mut world, DAY_MOB), 1, "they traded places");
-    assert_eq!(npc_count(&mut world, NIGHT_MOB), 0);
 }
 
 /// **`//respawnall` has to make the NPCs visible** (GitHub #2). The boot spawn
@@ -256,18 +216,26 @@ fn admin_delete_without_npc_target_warns() {
     );
 }
 
-/// `//spawn` with an unknown NPC id is refused.
+/// `//spawn` with an unknown NPC id: with fake players off the null
+/// template's NPE lands in the command's `catch` (spawns.htm); with them on,
+/// `new Spawn(null)` answers YOUR_TARGET_CANNOT_BE_FOUND.
 #[test]
 fn admin_spawn_rejects_unknown_npc() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7602, 100);
     drain(&mut gm_rx);
 
+    world.cfg.fake_players.enabled = false;
+    on_packet(&mut world, 1, build_admin("spawn 99999"));
+    let pkts = drain(&mut gm_rx);
+    assert_eq!(count_system_messages(&pkts), 0);
+    assert!(last_admin_html(&pkts).is_some(), "spawns.htm");
+
+    world.cfg.fake_players.enabled = true;
     on_packet(&mut world, 1, build_admin("spawn 99999"));
     assert_eq!(
-        count_system_messages(&drain(&mut gm_rx)),
-        1,
-        "does-not-exist line"
+        ids_after_opcode(&drain(&mut gm_rx), server_packets::opcodes::SYSTEM_MESSAGE),
+        vec![server_packets::sm_ids::YOUR_TARGET_CANNOT_BE_FOUND]
     );
 }
 
@@ -321,8 +289,8 @@ fn admin_spawnat_creates_npc_at_coords() {
 }
 
 /// `//spawn` with no arguments must not panic (it used to index `args[0]` on an
-/// empty token list, killing the game thread) — it answers with the spawns menu
-/// and the "doesnt exist" message like an unknown id does.
+/// empty token list, killing the game thread) — it answers with the spawns menu,
+/// Java's `catch`.
 #[test]
 fn admin_spawn_without_args_does_not_panic() {
     let (mut world, ..) = admin_world();
@@ -331,10 +299,8 @@ fn admin_spawn_without_args_does_not_panic() {
 
     on_packet(&mut world, 1, build_admin("spawn"));
     let pkts = drain(&mut gm_rx);
-    assert!(
-        pkts.iter().any(|p| contains_utf16(p, "doesnt exist")),
-        "GM is told the (missing) NPC doesnt exist instead of the server dying"
-    );
+    assert!(last_admin_html(&pkts).is_some(), "spawns.htm");
+    assert_eq!(count_system_messages(&pkts), 0);
 }
 
 // --- `//scan` (AdminScan) ---------------------------------------------------
@@ -713,11 +679,11 @@ fn list_spawns_with_an_empty_quick_box_uses_the_target() {
     );
 }
 
-/// `goSpawn` on an empty quick box is `//list_spawns  1` — the tele index
-/// arrives as the *only* token. It is still an index, not an npc id (no
-/// template is numbered 1), so the npc comes from the target.
+/// `goSpawn` on an empty quick box is `//list_spawns 1`. Java has no target
+/// fallback: the lone `1` is the search, npc 1, which has no spawn and no
+/// NPC in the world.
 #[test]
-fn gospawn_with_an_empty_quick_box_uses_the_target() {
+fn gospawn_with_an_empty_quick_box_ignores_the_target() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7208, 100);
     drain(&mut gm_rx);
@@ -742,17 +708,18 @@ fn gospawn_with_an_empty_quick_box_uses_the_target() {
         .objects
         .get_component::<crate::model::components::space::Position>(&7208)
         .expect("gm position");
-    assert_eq!(
-        (pos.x, pos.y),
-        (250, 260),
-        "goSpawn on an empty box went to the target's spawn"
-    );
+    assert_ne!((pos.x, pos.y), (250, 260), "not moved to the target");
+    let texts: Vec<String> = drain(&mut gm_rx)
+        .iter()
+        .filter_map(|p| system_message_text(p))
+        .collect();
+    assert_eq!(texts, vec!["The specified teleport target does not exist."]);
 }
 
-/// The same fallback on the "Spawn" button: an empty quick box with a mob
-/// selected spawns another of that mob.
+/// The "Spawn" button on an empty quick box is a bare `//spawn_monster`:
+/// spawns.htm, and the target is not copied.
 #[test]
-fn spawn_with_an_empty_quick_box_clones_the_target() {
+fn spawn_with_an_empty_quick_box_does_not_clone_the_target() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7209, 100);
     drain(&mut gm_rx);
@@ -773,9 +740,162 @@ fn spawn_with_an_empty_quick_box_clones_the_target() {
         .concat(),
     );
 
-    assert_eq!(
-        world.npcs_by_id.get(&npc_id).map_or(0, Vec::len),
-        2,
-        "a second copy of the targeted mob was spawned"
-    );
+    assert_eq!(world.npcs_by_id.get(&npc_id).map_or(0, Vec::len), 1);
+    assert!(last_admin_html(&drain(&mut gm_rx)).is_some(), "spawns.htm");
+}
+
+/// `AdminSpawn` against Java: runtime `Spawn` objects, their respawn, the
+/// `addNewSpawn` file, name search, `//circlespawn` and the world sweeps.
+mod against_java {
+    use super::*;
+
+    fn texts(pkts: &[Vec<u8>]) -> Vec<String> {
+        pkts.iter().filter_map(|p| system_message_text(p)).collect()
+    }
+
+    fn gm(world: &mut World, cmd: &str) {
+        crate::game_loop::admin::use_admin_command(world, 1, cmd, false);
+    }
+
+    fn count(world: &World, npc_id: i32) -> usize {
+        world.npcs_by_id.get(&npc_id).map_or(0, Vec::len)
+    }
+
+    fn setup(oid: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+        let (mut world, ..) = admin_world();
+        world.data.npc_data = dist::npcs_owned();
+        let mut gm_rx = ingame_player_access(&mut world, 1, oid, 100);
+        set_position(&mut world, oid, (100, 200, 300));
+        drain(&mut gm_rx);
+        (world, gm_rx)
+    }
+
+    /// A spawn with a positive respawn puts its NPC back after a delete;
+    /// `//spawn_once` stops its respawn, so its NPC stays gone.
+    #[test]
+    fn spawn_respawns_and_spawn_once_does_not() {
+        let (mut world, mut gm_rx) = setup(8401);
+        gm(&mut world, "admin_spawn 30001 1 5");
+        assert_eq!(texts(&drain(&mut gm_rx)).len(), 1, "Created … on …");
+        let first = world.npcs_by_id[&30001][0];
+        crate::game_loop::npc::despawn_npc_by_oid(&mut world, first);
+        assert_eq!(count(&world, 30001), 0);
+        advance_ticks(&mut world, 60);
+        assert_eq!(count(&world, 30001), 1, "respawned after 5 s");
+
+        gm(&mut world, "admin_spawn_once 30002");
+        let once = world.npcs_by_id[&30002][0];
+        crate::game_loop::npc::despawn_npc_by_oid(&mut world, once);
+        advance_ticks(&mut world, 700);
+        assert_eq!(count(&world, 30002), 0, "a one-off spawn stays gone");
+    }
+
+    /// A count of 0 registers the spawn and answers
+    /// YOUR_TARGET_CANNOT_BE_FOUND (the `getLastSpawn()` NPE).
+    #[test]
+    fn a_zero_count_is_the_broadcast_npe() {
+        let (mut world, mut gm_rx) = setup(8402);
+        gm(&mut world, "admin_spawn 30001 0");
+        assert_eq!(
+            ids_after_opcode(&drain(&mut gm_rx), server_packets::opcodes::SYSTEM_MESSAGE),
+            vec![server_packets::sm_ids::YOUR_TARGET_CANNOT_BE_FOUND]
+        );
+        assert_eq!(world.spawn_table.spawns.len(), 1);
+    }
+
+    /// A permanent spawn is written into its tile's file under
+    /// `data/spawns/Others`, and the next one lands before `</group>`.
+    #[test]
+    fn a_permanent_spawn_is_written_to_its_tile_file() {
+        let (mut world, _gm_rx) = setup(8403);
+        let dir = std::env::temp_dir().join(format!("l2r_spawn_xml_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        world.spawn_table.xml_dir = Some(dir.clone());
+        gm(&mut world, "admin_spawn 30001 2 30");
+        gm(&mut world, "admin_spawn 30002");
+        let content = std::fs::read_to_string(dir.join("20_18.xml")).expect("tile file");
+        let _ = std::fs::remove_dir_all(&dir);
+        let first = content.find(
+            "<npc id=\"30001\" count=\"2\" x=\"100\" y=\"200\" z=\"300\" respawnTime=\"30sec\" />",
+        );
+        let second = content
+            .find("<npc id=\"30002\" x=\"100\" y=\"200\" z=\"300\" respawnTime=\"60sec\" />");
+        assert!(first.is_some() && second.is_some(), "{content}");
+        assert!(
+            first < second && second < content.find("</group>"),
+            "{content}"
+        );
+        assert!(content.starts_with("<?xml"), "{content}");
+    }
+
+    /// The name search takes the longest run of words naming a template and
+    /// reads the count after it.
+    #[test]
+    fn spawn_by_a_multi_word_name() {
+        let (mut world, _gm_rx) = setup(8404);
+        let (id, name) = world
+            .data
+            .npc_data
+            .get(30001)
+            .map(|t| (t.id, t.name.clone()))
+            .unwrap();
+        gm(&mut world, &format!("admin_spawn_once {name} 2"));
+        assert_eq!(count(&world, id), 2, "{name} x2");
+    }
+
+    /// `//circlespawn`: `count` NPCs around the GM, Java's line with no space
+    /// before the name, and the usage line on a missing number.
+    #[test]
+    fn circlespawn_outcomes() {
+        let (mut world, mut gm_rx) = setup(8405);
+        let name = world.data.npc_data.get(30001).unwrap().name.clone();
+        gm(&mut world, "admin_circlespawn 30001 4 100 0");
+        assert_eq!(count(&world, 30001), 4);
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            vec![format!("Spawn circle created: 4{name}")]
+        );
+        gm(&mut world, "admin_circlespawn 30001 4");
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            vec!["Us: //circlespawn <npcId|name> <quantity> <radio> [respawn] [permanent]"]
+        );
+        gm(&mut world, "admin_circlespawn nobody_here 4 100");
+        assert_eq!(texts(&drain(&mut gm_rx)), vec!["NPC not found."]);
+    }
+
+    /// `//unspawnall` tells everyone the NPC server is down, clears the world
+    /// and drops the spawns it stopped; the GMs hear it is done.
+    #[test]
+    fn unspawnall_clears_the_world() {
+        let (mut world, mut gm_rx) = setup(8406);
+        gm(&mut world, "admin_spawn 30001 1 5");
+        drain(&mut gm_rx);
+        gm(&mut world, "admin_unspawnall");
+        let pkts = drain(&mut gm_rx);
+        assert!(
+            ids_after_opcode(&pkts, server_packets::opcodes::SYSTEM_MESSAGE)
+                .contains(&server_packets::sm_ids::THE_NPC_SERVER_IS_NOT_OPERATING_AT_THIS_TIME)
+        );
+        assert!(texts(&pkts).contains(&"NPC unspawn completed!".to_string()));
+        assert_eq!(count(&world, 30001), 0);
+        assert!(world.spawn_table.spawns.is_empty());
+        advance_ticks(&mut world, 60);
+        assert_eq!(count(&world, 30001), 0, "and it does not come back");
+    }
+
+    /// `//topspawncount 0` ends silently; the default lists five.
+    #[test]
+    fn top_spawn_count_lines() {
+        let (mut world, mut gm_rx) = setup(8407);
+        gm(&mut world, "admin_spawn_once 30001 3");
+        drain(&mut gm_rx);
+        gm(&mut world, "admin_topspawncount 0");
+        assert!(drain(&mut gm_rx).is_empty());
+        gm(&mut world, "admin_top_spawn_count");
+        let name = world.data.npc_data.get(30001).unwrap().name.clone();
+        let lines = texts(&drain(&mut gm_rx));
+        assert_eq!(lines[0], "Top 5 spawn count.");
+        assert!(lines.contains(&format!("{name} (30001): 3")), "{lines:?}");
+    }
 }

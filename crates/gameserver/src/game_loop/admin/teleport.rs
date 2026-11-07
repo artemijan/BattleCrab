@@ -35,9 +35,8 @@
 //!
 //! Port gaps: teleports keep the mover's own heading where Java adopts the
 //! destination's (`teleportToCharacter` lands facing the way the player
-//! faces). `//recall_npc` re-creates the NPC at the GM but cannot give the new
-//! spawn a respawn of its own, because runtime spawns have no spawn-table line
-//! (the AdminSpawn audit owns that).
+//! faces). The old spawn line of a `//recall_npc`'d static NPC stays in its
+//! file until the AdminDelete audit ports `SpawnData.deleteSpawn`.
 
 use super::guard::{self, Guard, OrReject};
 use super::moderation::world_player;
@@ -50,11 +49,13 @@ use crate::game_loop::helpers::{
 };
 use crate::game_loop::npc;
 use crate::game_loop::npc::minions::MinionOf;
+use crate::game_loop::npc::spawn_table;
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::space::{instances, position};
 use crate::model::Player;
 use crate::model::components::stats::{Speeds, Vitals};
 use crate::model::npc::Npc;
+use crate::model::spawn_table::RuntimeSpawn;
 use crate::network::server_packets::{self, sm_ids};
 use crate::world::World;
 
@@ -472,23 +473,23 @@ fn recall_npc_inner(world: &mut World, client_id: u32, gm: i32) -> Guard<()> {
     }
     let gm_pos = position::maybe_position(world, gm).or_silent()?;
     let instance = instance_of(world, gm);
-    let vitals = world
-        .objects
-        .get_component::<Vitals>(&target)
-        .map(|v| (v.cur_hp, v.cur_mp));
-    npc::despawn_npc_by_oid(world, target);
-    let spawned = npc::spawn_npc_at_in(
-        world,
-        npc_id,
-        gm_pos.x,
-        gm_pos.y,
-        gm_pos.z,
-        gm_pos.heading,
-        instance,
-    )
-    .or_silent()?;
-    npc::introduce_npc(world, spawned);
     if raid {
+        let vitals = world
+            .objects
+            .get_component::<Vitals>(&target)
+            .map(|v| (v.cur_hp, v.cur_mp));
+        npc::despawn_npc_by_oid(world, target);
+        let spawned = npc::spawn_npc_at_in(
+            world,
+            npc_id,
+            gm_pos.x,
+            gm_pos.y,
+            gm_pos.z,
+            gm_pos.heading,
+            instance,
+        )
+        .or_silent()?;
+        npc::introduce_npc(world, spawned);
         if let (Some((hp, mp)), Some(v)) =
             (vitals, world.objects.get_component_mut::<Vitals>(&spawned))
         {
@@ -497,6 +498,34 @@ fn recall_npc_inner(world: &mut World, client_id: u32, gm: i32) -> Guard<()> {
         }
         crate::game_loop::boss_respawn::persist_alive(world, npc_id, spawned);
         return Ok(());
+    }
+    // `respawnTime = spawn.getRespawnDelay() / 1000`, then `deleteMe`,
+    // `stopRespawn` and `deleteSpawn` on the old spawn.
+    let old_spawn = spawn_table::spawn_of(world, target);
+    let respawn_secs = match old_spawn.and_then(|id| world.spawn_table.spawns.get(&id)) {
+        Some(s) => (s.respawn_delay_ms() / 1000) as i32,
+        None => world
+            .objects
+            .get_component::<Npc>(&target)
+            .map_or(0, |n| n.respawn_secs),
+    };
+    npc::despawn_npc_by_oid(world, target);
+    if let Some(id) = old_spawn {
+        spawn_table::stop_respawn(world, id);
+        spawn_table::remove_spawn(world, id);
+    }
+    let mut spawn = RuntimeSpawn::new(
+        npc_id,
+        (gm_pos.x, gm_pos.y, gm_pos.z),
+        gm_pos.heading,
+        1,
+        respawn_secs,
+    );
+    spawn.instance_id = instance;
+    let sid = spawn_table::add_new_spawn(world, spawn);
+    spawn_table::init(world, sid);
+    if respawn_secs <= 0 {
+        spawn_table::stop_respawn(world, sid);
     }
     let name = npc::npc_template_name(world, npc_id);
     send_sys_message(world, client_id, &format!("Created {name} on {target}."));

@@ -444,20 +444,29 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_announces" => crate::game_loop::social::announcements::admin_announces(
             world, client_id, object_id, &args,
         ),
-        // Spawn NPC(s) at the anchor (target or GM).
-        "admin_spawn" | "admin_spawn_monster" | "admin_spawn_once" => {
-            admin_spawn(world, client_id, object_id, &args)
-        }
-        // Spawn one NPC at explicit coordinates.
-        "admin_spawnat" => admin_spawnat(world, client_id, object_id, &args),
-        // Spawn/NPC HTML menus.
-        "admin_show_spawns" | "admin_show_npcs" | "admin_spawn_debug_menu" => {
-            admin_spawn_menu(world, client_id, command)
-        }
-        // "Spawn by Level" List buttons → Monster-type NPCs of that level.
-        "admin_spawn_index" => admin_spawn_index(world, client_id, &args),
-        // A–Z letter buttons → Folk-type NPCs whose name starts with the letter.
-        "admin_npc_index" => admin_npc_index(world, client_id, &args),
+        // AdminSpawn: one if-chain over the raw command.
+        "admin_show_spawns"
+        | "admin_spawnat"
+        | "admin_spawn"
+        | "admin_spawn_monster"
+        | "admin_spawn_index"
+        | "admin_unspawnall"
+        | "admin_respawnall"
+        | "admin_spawn_reload"
+        | "admin_spawn_misc"
+        | "admin_spawnmisc"
+        | "admin_npc_index"
+        | "admin_spawn_once"
+        | "admin_show_npcs"
+        | "admin_instance_spawns"
+        | "admin_list_spawns"
+        | "admin_list_positions"
+        | "admin_spawn_debug_menu"
+        | "admin_spawn_debug_print"
+        | "admin_spawn_debug_print_menu"
+        | "admin_topspawncount"
+        | "admin_top_spawn_count"
+        | "admin_circlespawn" => spawn::admin_spawn(world, client_id, object_id, full),
         // PC-cafe loyalty points (target player or self) + the pccafe.htm menu.
         "admin_pccafepoints" => admin_pccafepoints(world, client_id, object_id, &args),
         // Prime (NCoin) points — account-scoped — + the primepoints.htm menu.
@@ -469,15 +478,6 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_premium_add3"
         | "admin_premium_info"
         | "admin_premium_remove" => admin_premium(world, client_id, object_id, command, &args),
-        // Spawn-line inspection + teleport-to-index (`goSpawn`/`goPosition`).
-        "admin_list_spawns" => admin_list_spawns(world, client_id, object_id, &args, false),
-        "admin_list_positions" => admin_list_spawns(world, client_id, object_id, &args, true),
-        "admin_top_spawn_count" | "admin_topspawncount" => {
-            admin_top_spawn_count(world, client_id, &args)
-        }
-        "admin_spawn_debug_print" | "admin_spawn_debug_print_menu" => {
-            admin_spawn_debug_print(world, client_id, object_id)
-        }
         // List NPCs visible from the GM.
         "admin_scan" => admin_scan(world, client_id, object_id, &args),
         // Delete an NPC by object id (the scan list's Delete links).
@@ -611,8 +611,6 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // `AdminLogin`'s Server Management Menu — the page the `//server_*`
         // buttons sit on.
         "admin_server_login" => admin_server_login(world, client_id),
-        // `AdminSpawn`'s per-instance NPC listing.
-        "admin_instance_spawns" => admin_instance_spawns(world, client_id, &args),
         // `AdminInstanceZone` — the per-character reuse view and its clear.
         "admin_instancezone" => admin_instancezone(world, client_id, object_id, &args),
         "admin_instancezone_clear" => admin_instancezone_clear(world, client_id, object_id, &args),
@@ -863,11 +861,6 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_reload" => admin_reload(world, client_id, &args),
         "admin_switch_gm_buffs" => admin_switch_gm_buffs(world, client_id),
 
-        "admin_spawnnight" => admin_spawn_phase(world, client_id, true),
-        "admin_spawnday" => admin_spawn_phase(world, client_id, false),
-        "admin_unspawnall" => admin_unspawnall(world, client_id),
-        "admin_respawnall" => admin_respawnall(world, client_id),
-        "admin_spawn_reload" => admin_spawn_reload(world, client_id),
         "admin_clan_changeleader" => admin_clan_changeleader(world, client_id, object_id, &args),
         "admin_add_clan_skill" => admin_add_clan_skill(world, client_id, object_id, &args),
         "admin_bbs" => admin_bbs(world, client_id, object_id),
@@ -915,44 +908,6 @@ pub(super) fn target_player(world: &World, object_id: i32) -> i32 {
 // the one place that convention lives, so every admin command taking an npc or
 // a character name behaves the same way.
 // ---------------------------------------------------------------------------
-
-/// Resolve an admin "Id/Name" token to an npc id. All-digit tokens are npc ids
-/// (Java `monsterId.matches("[0-9]*")`); anything else is a name — `_` maps to
-/// a space and lookup is case-insensitive (Java `getTemplateByName`). Returns
-/// `None` when the id/name is unknown (Java's null-template → `spawns.htm`).
-pub(super) fn resolve_npc_id(world: &World, token: &str) -> Option<i32> {
-    if !token.is_empty() && token.bytes().all(|b| b.is_ascii_digit()) {
-        let id = token.parse::<i32>().ok()?;
-        return world.data.npc_data.get(id).map(|_| id);
-    }
-    world
-        .data
-        .npc_data
-        .get_by_name(&token.replace('_', " "))
-        .map(|t| t.id)
-}
-
-/// The npc a quick-box command acts on: the `<npcId|name>` the GM typed, or —
-/// when they left the box empty — the npc they have targeted. An id or name no
-/// template matches falls back the same way, so a typo with a target selected
-/// still does something useful rather than nothing.
-///
-/// `words` is the id/name part of the command only — callers strip the trailing
-/// count/tele-index arguments first.
-pub(super) fn quick_box_npc_id(world: &World, object_id: i32, words: &[&str]) -> Option<i32> {
-    let typed = words.join(" ");
-    let typed = typed.trim();
-    if !typed.is_empty()
-        && let Some(id) = resolve_npc_id(world, typed)
-    {
-        return Some(id);
-    }
-    let target = target::current_npc(world, object_id)?;
-    world
-        .objects
-        .get_component::<crate::model::npc::Npc>(&target)
-        .map(|npc| npc.npc_id)
-}
 
 /// Java `target.getName()` for the GM-audit record, with Java's `"no-target"`
 /// sentinel when nothing is selected. Players answer with their character name;

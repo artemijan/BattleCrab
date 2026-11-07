@@ -568,6 +568,11 @@ pub enum ScheduledTask {
         group_idx: usize,
         npc_idx: usize,
     },
+    /// `RespawnTaskManager` → `Spawn.respawnNpc` for a runtime spawn
+    /// (`world.spawn_table`).
+    RuntimeSpawnRespawn {
+        spawn_id: u32,
+    },
     /// A leader-requested clan dissolution came due (`ClanTable.
     /// scheduleRemoveClan`): destroy the clan if `dissolving_expiry_time` is
     /// still set (a `recover_clan` zeroes it → no-op). Re-armed at boot from
