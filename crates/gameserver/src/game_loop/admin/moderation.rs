@@ -391,7 +391,7 @@ pub(super) fn admin_hwid(world: &mut World, client_id: u32, object_id: i32, full
         ("vgaName", hw.vga_name.clone()),
         ("vgaDriverVersion", hw.vga_driver_version.clone()),
     ];
-    super::menu::send_admin_htm(world, client_id, full, "charhwinfo.htm", &replacements);
+    super::menu::send_admin_htm(world, client_id, full, 1, "charhwinfo.htm", &replacements);
 }
 
 /// `AdminRepairChar`'s `//repair <name>` and `//restore <name>`: the
@@ -507,7 +507,8 @@ pub(super) fn admin_serverinfo(world: &World, client_id: u32, full: &str) {
         ("colcount", "0".to_string()),
         ("coltime", "0".to_string()),
     ];
-    super::menu::show_admin_html_replace(world, client_id, "serverinfo.htm", &replacements);
+    // `new NpcHtmlMessage()`: item 0, unlike the other admin pages.
+    super::menu::send_admin_htm(world, client_id, full, 0, "serverinfo.htm", &replacements);
 }
 
 /// Java's `os.name`.

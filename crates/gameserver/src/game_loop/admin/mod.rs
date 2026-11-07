@@ -52,6 +52,7 @@ mod pforge;
 mod pledge;
 mod points;
 pub(crate) mod premium;
+mod quest_scripts;
 mod quests;
 mod skills;
 pub(crate) mod spawn;
@@ -755,12 +756,16 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // states, `AdminQuest`'s `//show_quests` lists the scripts registered
         // on the current **target**.
         "admin_charquestmenu" => admin_charquestmenu(world, client_id, object_id, &args),
-        "admin_show_quests" => admin_show_quests(world, client_id, object_id),
+        "admin_quest_reload"
+        | "admin_script_load"
+        | "admin_script_unload"
+        | "admin_script_dir"
+        | "admin_show_quests"
+        | "admin_quest_info" => quest_scripts::admin_quest(world, client_id, object_id, full),
         "admin_setcharquest" => admin_setcharquest(world, client_id, &args),
         // Tail polish: tradeoff / cond overrides / quest info / clan halls /
         // reload.
         "admin_tradeoff" => admin_tradeoff(world, client_id, object_id, full),
-        "admin_quest_info" => admin_quest_info(world, client_id, &args),
         "admin_clan_info"
         | "admin_clan_changeleader"
         | "admin_clan_show_pending"

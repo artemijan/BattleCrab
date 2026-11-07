@@ -214,29 +214,138 @@ impl QuestRegistry {
         self.by_name.get(name).map(|&i| self.scripts[i].clone())
     }
 
+    /// Every NPC id script `idx` registers a listener on (Java
+    /// `getRegisteredIds(ListenerRegisterType.NPC)`), sorted: the `addXId`
+    /// hooks registered per NPC template, plus the first-talk NPCs the
+    /// `NewQuestData` entry adds.
+    fn npc_ids(&self, idx: usize) -> std::collections::BTreeSet<i32> {
+        let s = &self.scripts[idx];
+        let mut ids: std::collections::BTreeSet<i32> = [
+            s.aggro_enter_npcs(),
+            s.attack_npcs(),
+            s.kill_npcs(),
+            s.creature_death_npcs(),
+            s.creature_see_npcs(),
+            s.move_finished_npcs(),
+            s.start_npcs(),
+            s.spell_finished_npcs(),
+            s.skill_see_npcs(),
+            s.spawn_npcs(),
+            s.talk_npcs(),
+            s.despawn_npcs(),
+            s.summon_spawn_npcs(),
+        ]
+        .into_iter()
+        .flatten()
+        .copied()
+        .collect();
+        ids.extend(
+            self.first_talk
+                .iter()
+                .filter(|(_, v)| v.contains(&idx))
+                .map(|(&npc, _)| npc),
+        );
+        ids
+    }
+
     /// The scripts that register any hook on `npc_id`, sorted and deduped —
     /// `//show_quests`' listing for an NPC target. Java gets the same set by
     /// walking every `EventType`'s listeners on the spawned NPC and collecting
     /// their owning quests into a `TreeSet` (alphabetical, one entry per
     /// quest however many hooks it registers).
     pub fn scripts_for_npc(&self, npc_id: i32) -> Vec<&'static str> {
-        let first_talk = self.first_talk.get(&npc_id);
-        let mut v: Vec<&'static str> = self
-            .scripts
-            .iter()
-            .enumerate()
-            .filter(|&(idx, s)| {
-                s.start_npcs().contains(&npc_id)
-                    || s.talk_npcs().contains(&npc_id)
-                    || first_talk.is_some_and(|v| v.contains(&idx))
-                    || s.kill_npcs().contains(&npc_id)
-                    || s.attack_npcs().contains(&npc_id)
-            })
-            .map(|(_, s)| s.name())
+        let mut v: Vec<&'static str> = (0..self.scripts.len())
+            .filter(|&idx| self.npc_ids(idx).contains(&npc_id))
+            .map(|idx| self.scripts[idx].name())
             .collect();
         v.sort_unstable();
         v.dedup();
         v
+    }
+
+    /// The scripts with player-wide listeners (`Containers.Players()`), sorted
+    /// — `//show_quests`' listing for a player target.
+    pub fn global_player_scripts(&self) -> Vec<&'static str> {
+        let mut v: Vec<&'static str> = self
+            .global_events
+            .iter()
+            .map(|&i| self.scripts[i].name())
+            .collect();
+        v.sort_unstable();
+        v.dedup();
+        v
+    }
+
+    /// `//quest_info`'s view of script `name`: its listener `EventType`s in
+    /// `EventType` order, and its NPC ids (see [`Self::npc_ids`]). The event
+    /// types are the ones the registry can tell from the hook lists; the
+    /// per-script global and instance listeners carry no type here.
+    pub fn listener_info(&self, name: &str) -> Option<(Vec<&'static str>, Vec<i32>)> {
+        let &idx = self.by_name.get(name)?;
+        let s = &self.scripts[idx];
+        let first_talk = self.first_talk.values().any(|v| v.contains(&idx));
+        let types = [
+            (
+                "ON_ATTACKABLE_AGGRO_RANGE_ENTER",
+                !s.aggro_enter_npcs().is_empty(),
+            ),
+            ("ON_ATTACKABLE_ATTACK", !s.attack_npcs().is_empty()),
+            ("ON_ATTACKABLE_KILL", !s.kill_npcs().is_empty()),
+            ("ON_CREATURE_DEATH", !s.creature_death_npcs().is_empty()),
+            ("ON_CREATURE_SEE", !s.creature_see_npcs().is_empty()),
+            (
+                "ON_CREATURE_ZONE_ENTER",
+                !s.enter_zone_ids().is_empty() || !s.enter_zone_names().is_empty(),
+            ),
+            ("ON_CREATURE_ZONE_EXIT", !s.exit_zone_ids().is_empty()),
+            ("ON_NPC_FIRST_TALK", first_talk),
+            ("ON_NPC_MOVE_FINISHED", !s.move_finished_npcs().is_empty()),
+            ("ON_NPC_QUEST_START", !s.start_npcs().is_empty()),
+            ("ON_NPC_SKILL_FINISHED", !s.spell_finished_npcs().is_empty()),
+            ("ON_NPC_SKILL_SEE", !s.skill_see_npcs().is_empty()),
+            ("ON_NPC_SPAWN", !s.spawn_npcs().is_empty()),
+            ("ON_NPC_TALK", !s.talk_npcs().is_empty()),
+            ("ON_NPC_DESPAWN", !s.despawn_npcs().is_empty()),
+            ("ON_PLAYER_ITEM_ADD", !s.item_add_ids().is_empty()),
+            ("ON_PLAYER_SUMMON_SPAWN", !s.summon_spawn_npcs().is_empty()),
+        ]
+        .into_iter()
+        .filter(|&(_, has)| has)
+        .map(|(t, _)| t)
+        .collect();
+        Some((types, self.npc_ids(idx).into_iter().collect()))
+    }
+
+    /// Java `ScriptManager.removeScript` plus `unregisterMe` on every listener
+    /// of `name`: the registry rebuilt without it.
+    pub fn without(
+        &self,
+        name: &str,
+        new_quests: &crate::data::new_quest_data::NewQuestData,
+    ) -> Self {
+        let scripts = self
+            .scripts
+            .iter()
+            .filter(|s| s.name() != name)
+            .cloned()
+            .collect();
+        let mut r = Self::new(scripts);
+        r.add_new_quest_hooks(new_quests);
+        r
+    }
+
+    /// The registry rebuilt with `script` registered last, as a script the
+    /// engine executes again registers after the others.
+    pub fn with(
+        &self,
+        script: Arc<dyn QuestScript>,
+        new_quests: &crate::data::new_quest_data::NewQuestData,
+    ) -> Self {
+        let mut scripts = self.scripts.clone();
+        scripts.push(script);
+        let mut r = Self::new(scripts);
+        r.add_new_quest_hooks(new_quests);
+        r
     }
 
     /// Every registered script's name, sorted — the `//quest_info` listing.

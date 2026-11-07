@@ -86,6 +86,11 @@ pub(crate) fn cancel_shared(world: &mut World, event: &str) {
         .retain(|(_, e, _, player), _| !(e == event && *player == 0));
 }
 
+/// `TimerExecutor.cancelAllTimers` for `script`: every holder it started.
+pub(crate) fn cancel_all_timers(world: &mut World, script: &str) {
+    world.script_timers.0.retain(|(s, ..), _| *s != script);
+}
+
 /// `TimerHolder.cancelTask` for every holder bound to `oid` as its NPC or
 /// its player (`Npc.stopTimerHolders` on decay, `Player.deleteMe`'s loop).
 pub(crate) fn stop_timer_holders(world: &mut World, oid: i32) {

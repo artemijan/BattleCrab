@@ -68,6 +68,7 @@ pub(super) fn send_admin_htm(
     world: &World,
     client_id: u32,
     full: &str,
+    item_id: i32,
     path: &str,
     replacements: &[(&str, String)],
 ) -> bool {
@@ -85,8 +86,34 @@ pub(super) fn send_admin_htm(
     for (token, value) in replacements {
         content = content.replace(&format!("%{token}%"), value);
     }
-    send_admin_html_content(world, client_id, &content);
+    send_to_client(
+        world,
+        client_id,
+        server_packets::npc_html_message_item(0, item_id, &content),
+    );
     true
+}
+
+/// Java `NpcHtmlMessage(0, 1).setFile(gm, "data/html/admin/<path>")` and its
+/// replaces. A missing page is `setFile`'s own "My Text is missing" page
+/// (capital T, unlike [`show_admin_html`]'s `AdminHtml` one).
+pub(super) fn send_admin_file(
+    world: &World,
+    client_id: u32,
+    path: &str,
+    replacements: &[(&str, String)],
+) {
+    let rel = format!("data/html/admin/{path}");
+    let mut content = crate::data::htm_cache::read_htm_for_client(
+        world,
+        client_id,
+        format!("{}{rel}", world.data.root),
+    )
+    .unwrap_or_else(|| format!("<html><body>My Text is missing:<br>{rel}</body></html>"));
+    for (token, value) in replacements {
+        content = content.replace(&format!("%{token}%"), value);
+    }
+    send_admin_html_content(world, client_id, &content);
 }
 
 /// Send fully-built admin HTML through the same `NpcHtmlMessage(0, 1)` channel

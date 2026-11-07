@@ -818,6 +818,29 @@ pub(crate) fn notify_load(world: &mut World) {
     }
 }
 
+/// Java `Quest.unload()`: the quest timers and the timer executor's holders
+/// are cancelled and the script leaves the registry with all its listeners.
+/// No port script has an `onSave` to run first.
+pub(crate) fn unload_script(world: &mut World, name: &str) {
+    world
+        .objects
+        .for_each_mut::<&mut QuestTimerSeqs>(|mut t| t.0.retain(|(q, _), _| *q != name));
+    super::timers::cancel_all_timers(world, name);
+    world.quests = std::sync::Arc::new(world.quests.without(name, &world.data.new_quests));
+}
+
+/// Java `Quest.reload()`: unload, then the engine runs the script file again.
+/// The new instance registers after every other script and its constructor
+/// runs again, so `onLoad` and the grand-boss status read repeat (spawns
+/// they make happen a second time, as in Java).
+pub(crate) fn reload_script(world: &mut World, script: std::sync::Arc<dyn QuestScript>) {
+    unload_script(world, script.name());
+    world.quests = std::sync::Arc::new(world.quests.with(script.clone(), &world.data.new_quests));
+    let mut ctx = QuestCtx::new(world, 0, 0, 0, script.clone());
+    script.on_load(&mut ctx);
+    script.on_grand_bosses_loaded(&mut ctx);
+}
+
 /// Every script's [`QuestScript::on_grand_bosses_loaded`], once the
 /// `grandboss_data` rows are in.
 pub(crate) fn notify_grand_bosses_loaded(world: &mut World) {

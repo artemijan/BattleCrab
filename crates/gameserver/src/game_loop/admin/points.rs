@@ -346,6 +346,7 @@ fn show_primepoints_menu(world: &World, client_id: u32, object_id: i32, full: &s
         world,
         client_id,
         full,
+        1,
         "primepoints.htm",
         &[("points", points), ("targetName", name)],
     )
@@ -388,6 +389,7 @@ fn show_pccafe_menu(world: &World, client_id: u32, object_id: i32, full: &str) -
         world,
         client_id,
         full,
+        1,
         "pccafe.htm",
         &[("points", points), ("targetName", name)],
     )

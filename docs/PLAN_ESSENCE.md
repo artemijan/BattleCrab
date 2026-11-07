@@ -5247,8 +5247,32 @@ re-runs the census line it closes):
        - Deviations: the pending list goes in id order, not `HashMap`
          order. Petition ids come from a private counter, not
          `IdManager`.
-     - Next: 2d-22, `AdminQuest` and `AdminServerInfo`; then 2d-23,
-       `AdminReload` alone (1039 lines of Java).
+     - 2d-22. Done (E13.2d-22, 2026-11-08): `AdminQuest` and
+       `AdminServerInfo` against Java.
+       - `AdminQuest` is one `admin_quest` (`admin/quest_scripts.rs`)
+         over all six commands, in Java's `startsWith` order.
+       - Unload cancels the script's quest timers and timer-executor
+         holders, then rebuilds the registry without it. Reload and
+         `//script_load` register it again, last, and rerun `onLoad` and
+         the grand-boss read, as a re-executed constructor does.
+       - `findScript` takes an all-digit name as a quest id; overflow is
+         the NFE.
+       - `//script_dir` lists `data/scripts` as `showDir` does: shortened
+         quest names, the `..` link, "Wrong path.", the 17200 cut.
+       - `//quest_info` has Java's rows and its running counter. It needs
+         the trailing space, so the bare command does nothing.
+       - `//show_quests` covers every NPC-type hook. A player target lists
+         the player-wide scripts.
+       - Kept: `//script_unload` with no name prints the `//script_load`
+         usage. The item count is followed by ":" with no space.
+       - Deviations: event types are listed in `EventType` order. There
+         is no Timers block. A script file with no compiled script behind
+         it fails to load.
+       - `//serverinfo` is `new NpcHtmlMessage()` (item 0) with
+         `setHtml(getHtm)`, so a missing page is the NPE.
+         `menu::send_admin_htm` now takes the item id, and
+         `menu::send_admin_file` is the `setFile` form.
+     - Next: 2d-23, `AdminReload` alone (1039 lines of Java).
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

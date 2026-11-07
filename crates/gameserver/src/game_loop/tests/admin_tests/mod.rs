@@ -15,6 +15,7 @@ mod items;
 mod life;
 mod moderation;
 mod points;
+mod quest_scripts;
 mod shutdown;
 mod skills;
 mod spawn;
