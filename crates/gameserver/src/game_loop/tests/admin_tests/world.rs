@@ -1206,3 +1206,77 @@ fn admin_targetsay_speaks_for_the_target() {
     );
     assert_eq!(text, "hello");
 }
+
+/// **`AdminLogin` answers in Java's words**, acts on the exact commands
+/// only, and `//server_list_age` stores into the server type (Java's slip).
+#[test]
+fn admin_login_follows_java() {
+    use crate::loginlink::LoginLinkCommand;
+    let (mut world, _db, _db_rx, mut link_rx) = admin_world();
+    world.data.root = crate::data::DIST_GAME.to_string();
+    world.cfg.server.server_list_type = 0x40;
+    world.cfg.server.server_list_age = 0;
+    let mut gm_rx = ingame_player_access(&mut world, 1, 7812, 100);
+    drain(&mut gm_rx);
+    for cmd in [
+        "server_gm_only x",
+        "server_gm_only",
+        "server_all",
+        "server_max_player",
+        "server_max_player x",
+        "server_max_player 42",
+        "server_list_type",
+        "server_list_type normal relax",
+        "server_list_type 3",
+        "server_list_age y",
+        "server_list_age 0",
+        "server_list_age 15",
+    ] {
+        on_packet(&mut world, 1, build_admin(cmd));
+    }
+    assert_eq!(
+        drain(&mut gm_rx)
+            .iter()
+            .filter_map(|p| system_message_text(p))
+            .collect::<Vec<_>>(),
+        vec![
+            "Server is now GM only",
+            "Server is not GM only anymore",
+            "Format is server_max_player <max>",
+            "Max players must be a number.",
+            "maxPlayer set to 42",
+            "Format is server_list_type <normal/relax/test/nolabel/restricted/event/free>",
+            "Server Type changed to Normal+Relax",
+            "Server Type is already Normal+Relax",
+            "Age must be a number",
+            "Server Age is already 0",
+            "Server Age changed to 15",
+        ]
+    );
+    assert_eq!(
+        world.cfg.server.server_list_type, 15,
+        "the age went into the type"
+    );
+    assert!(!world.cfg.general.server_gm_only);
+    let mut reconfigured = Vec::new();
+    while let Ok(cmd) = link_rx.try_recv() {
+        if let LoginLinkCommand::Reconfigure {
+            gmonly,
+            server_list_type,
+            max_players,
+        } = cmd
+        {
+            reconfigured.push((gmonly, server_list_type, max_players));
+        }
+    }
+    assert_eq!(
+        reconfigured,
+        vec![
+            (Some(true), None, None),
+            (Some(false), None, None),
+            (None, None, Some(42)),
+            (None, Some(3), None),
+            (None, Some(15), None),
+        ]
+    );
+}

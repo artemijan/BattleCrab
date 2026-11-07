@@ -268,30 +268,29 @@ fn kv_int(args: &[&str], key: &str) -> Option<i32> {
 // ---------------------------------------------------------------------------
 
 /// `//instancezone [playername]` — the reuse ("re-enter") times a character is
-/// holding, as a page with a Clear button per row. Falls back to the current
-/// **target** when no name is given, and to the GM themself when there is no
-/// target either.
+/// holding, as a page with a Clear button per row: the named player, else the
+/// target, else the GM.
+///
+/// Kept from Java: a target that is not a player shows nothing at all.
 pub(super) fn admin_instancezone(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let subject = match args.first() {
-        Some(name) if !name.trim().is_empty() => {
-            match super::find_online_player(world, name.trim()) {
-                Some(oid) => oid,
-                None => {
-                    send_sys_message(
-                        world,
-                        client_id,
-                        &format!("The player {name} is not online"),
-                    );
-                    send_sys_message(world, client_id, "Usage: //instancezone [playername]");
-                    return;
-                }
+        Some(name) => match super::find_online_player(world, name) {
+            Some(oid) => oid,
+            None => {
+                send_sys_message(
+                    world,
+                    client_id,
+                    &format!("The player {name} is not online"),
+                );
+                send_sys_message(world, client_id, "Usage: //instancezone [playername]");
+                return;
             }
-        }
-        // No name: Java uses the target if it is a player, and otherwise falls
-        // through to `display(activeChar, activeChar)`.
-        _ => {
-            crate::game_loop::combat::target::current_player(world, object_id).unwrap_or(object_id)
-        }
+        },
+        None => match crate::game_loop::combat::target::current(world, object_id) {
+            Some(t) if world.objects.has_component::<crate::model::Player>(&t) => t,
+            Some(_) => return,
+            None => object_id,
+        },
     };
     display_instance_times(world, client_id, subject);
 }
@@ -299,24 +298,44 @@ pub(super) fn admin_instancezone(world: &mut World, client_id: u32, object_id: i
 /// `//instancezone_clear <playername> <instanceId>` — drop one reuse entry,
 /// tell the GM and the player, and redraw the GM's own page. The name is
 /// `InstanceNames.xml`'s, Java's `"null"` when it has none.
+///
+/// Kept from Java: every failure is "Failed clearing instance time: " with
+/// the exception's message (`null` for a missing word, the
+/// `NumberFormatException`'s for a bad id, and for an offline player the
+/// `NullPointerException` of `player.getName()`, after the reuse row went
+/// unchanged), then the usage line.
 pub(super) fn admin_instancezone_clear(
     world: &mut World,
     client_id: u32,
     object_id: i32,
     args: &[&str],
 ) {
-    let usage = "Usage: //instancezone_clear <playername> [instanceId]";
-    let (Some(name), Some(template_id)) = (args.first(), nth_arg::<i32>(args, 1)) else {
-        send_sys_message(world, client_id, "Failed clearing instance time: ");
-        send_sys_message(world, client_id, usage);
-        return;
+    let fail = |world: &World, message: &str| {
+        send_sys_message(
+            world,
+            client_id,
+            &format!("Failed clearing instance time: {message}"),
+        );
+        send_sys_message(
+            world,
+            client_id,
+            "Usage: //instancezone_clear <playername> [instanceId]",
+        );
     };
-    // Java resolves the player first and throws (into the same message pair)
-    // when they are offline.
-    let Some(target) = super::find_online_player(world, name.trim()) else {
-        send_sys_message(world, client_id, "Failed clearing instance time: ");
-        send_sys_message(world, client_id, usage);
-        return;
+    let Some(name) = args.first() else {
+        return fail(world, "null");
+    };
+    let player = super::find_online_player(world, name);
+    let template_id = match args.get(1).map(|t| (t, t.parse::<i32>())) {
+        None => return fail(world, "null"),
+        Some((_, Ok(id))) => id,
+        Some((t, Err(_))) => return fail(world, &format!("For input string: \"{t}\"")),
+    };
+    let Some(target) = player else {
+        return fail(
+            world,
+            "Cannot invoke \"org.l2jmobius.gameserver.entity.actor.Player.getName()\" because \"player\" is null",
+        );
     };
     let instance_name = world
         .data
@@ -325,10 +344,11 @@ pub(super) fn admin_instancezone_clear(
         .unwrap_or("null")
         .to_string();
     crate::game_loop::space::instances::delete_instance_time(world, target, template_id);
+    let player_name = crate::game_loop::helpers::player_name_or_empty(world, target);
     send_sys_message(
         world,
         client_id,
-        &format!("Instance zone {instance_name} cleared for player {name}"),
+        &format!("Instance zone {instance_name} cleared for player {player_name}"),
     );
     if let Some(cid) = crate::game_loop::helpers::client_for_player(world, target) {
         send_message(

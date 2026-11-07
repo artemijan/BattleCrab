@@ -388,73 +388,124 @@ pub(super) fn admin_server_abort(world: &mut World, object_id: i32) {
     crate::game_loop::upkeep::shutdown::abort(world, Some((&name, object_id)));
 }
 
-/// `AdminLogin`'s `ServerStatus` toggles — pushed straight over the login
-/// link. `//server_gm_only`/`//server_all` flip the listing status,
-/// `//server_max_player <n>`, `//server_list_age <0|15|18>`, and
-/// `//server_list_type <n>` set their attributes (Java's named-type parsing
-/// accepts the numeric bitmask here).
-pub(super) fn admin_server_status(world: &mut World, client_id: u32, cmd: &str, args: &[&str]) {
+/// `AdminLogin.onCommand`.
+///
+/// Java's quirks, kept as written:
+///
+/// - **`//server_gm_only`, `//server_all` and `//server_login` act only as
+///   the exact command**; the other three take anything after their name.
+/// - **`//server_max_player` echoes the number as typed.**
+/// - **`//server_list_type` reads a number first**, else the named types
+///   (`normal`, `relax`, … as in `ServerListType`), and redraws the page
+///   either way.
+/// - **`//server_list_age` compares against `ServerListAge` but stores into
+///   `ServerListType`**, and sends the typed age raw, not mapped to the
+///   15/18 codes. `ServerListAge` never changes, so "already" only answers
+///   the configured age.
+pub(super) fn admin_login(world: &mut World, client_id: u32, full: &str) {
     use crate::loginlink::{LoginLinkCommand, status};
-    let attrs: Vec<(i32, i32)> = match cmd {
-        "admin_server_gm_only" => vec![(status::SERVER_LIST_STATUS, status::STATUS_GM_ONLY)],
-        "admin_server_all" => vec![(status::SERVER_LIST_STATUS, status::STATUS_AUTO)],
-        "admin_server_max_player" => {
-            let Some(n) = nth_arg::<i32>(args, 0) else {
-                send_sys_message(world, client_id, "Format: //server_max_player <number>");
-                return;
-            };
-            vec![(status::MAX_PLAYERS, n)]
-        }
-        "admin_server_list_age" => {
-            let age = match nth_arg::<i32>(args, 0) {
-                Some(15) => status::SERVER_AGE_15,
-                Some(18) => status::SERVER_AGE_18,
-                Some(0) => status::SERVER_AGE_ALL,
-                _ => {
-                    send_sys_message(world, client_id, "Format: //server_list_age <0|15|18>");
-                    return;
-                }
-            };
-            vec![(status::SERVER_AGE, age)]
-        }
-        "admin_server_list_type" => {
-            let Some(n) = nth_arg::<i32>(args, 0) else {
-                send_sys_message(world, client_id, "Format: //server_list_type <type mask>");
-                return;
-            };
-            vec![(status::SERVER_TYPE, n)]
-        }
-        _ => return,
+    let tokens: Vec<&str> = full.split_whitespace().collect();
+    let push = |world: &World, attr: i32, value: i32| {
+        let _ = world.login.link.send(LoginLinkCommand::ServerStatus {
+            attrs: vec![(attr, value)],
+        });
     };
-    // Java's `setServerStatus`/`setMaxPlayer` keep the pushed value on the
-    // `LoginServerThread`, which is where `//server_login`'s page reads it
-    // back from. Remember it here for the same reason.
-    for &(attr, value) in &attrs {
-        match attr {
-            status::SERVER_LIST_STATUS => world.login.server_status = value,
-            status::MAX_PLAYERS => world.login.max_players = value,
-            _ => {}
+    let reconfigure = |world: &World, gmonly, server_list_type, max_players| {
+        let _ = world.login.link.send(LoginLinkCommand::Reconfigure {
+            gmonly,
+            server_list_type,
+            max_players,
+        });
+    };
+    if full == "admin_server_gm_only" || full == "admin_server_all" {
+        let gm_only = full == "admin_server_gm_only";
+        crate::game_loop::upkeep::shutdown::set_server_status(
+            world,
+            if gm_only {
+                status::STATUS_GM_ONLY
+            } else {
+                status::STATUS_AUTO
+            },
+        );
+        world.cfg.general.server_gm_only = gm_only;
+        reconfigure(world, Some(gm_only), None, None);
+        send_sys_message(
+            world,
+            client_id,
+            if gm_only {
+                "Server is now GM only"
+            } else {
+                "Server is not GM only anymore"
+            },
+        );
+        admin_server_login(world, client_id);
+    } else if full.starts_with("admin_server_max_player") {
+        if tokens.len() > 1 {
+            match tokens[1].parse::<i32>() {
+                Ok(n) => {
+                    push(world, status::MAX_PLAYERS, n);
+                    world.login.max_players = n;
+                    reconfigure(world, None, None, Some(n));
+                    send_sys_message(world, client_id, &format!("maxPlayer set to {}", tokens[1]));
+                    admin_server_login(world, client_id);
+                }
+                Err(_) => send_sys_message(world, client_id, "Max players must be a number."),
+            }
+        } else {
+            send_sys_message(world, client_id, "Format is server_max_player <max>");
         }
+    } else if full.starts_with("admin_server_list_type") {
+        if tokens.len() > 1 {
+            let modes: Vec<&str> = tokens[1..].iter().map(|t| t.trim()).collect();
+            let new_type = modes[0]
+                .parse::<i32>()
+                .unwrap_or_else(|_| crate::config::server::server_type_id(&modes));
+            let text = if world.cfg.server.server_list_type != new_type {
+                world.cfg.server.server_list_type = new_type;
+                push(world, status::SERVER_TYPE, new_type);
+                reconfigure(world, None, Some(new_type), None);
+                format!("Server Type changed to {}", server_type_name(new_type))
+            } else {
+                format!("Server Type is already {}", server_type_name(new_type))
+            };
+            send_sys_message(world, client_id, &text);
+            admin_server_login(world, client_id);
+        } else {
+            send_sys_message(
+                world,
+                client_id,
+                "Format is server_list_type <normal/relax/test/nolabel/restricted/event/free>",
+            );
+        }
+    } else if full.starts_with("admin_server_list_age") {
+        if tokens.len() > 1 {
+            match tokens[1].parse::<i32>() {
+                Ok(age) => {
+                    let text = if world.cfg.server.server_list_age != age {
+                        world.cfg.server.server_list_type = age;
+                        reconfigure(world, None, Some(age), None);
+                        push(world, status::SERVER_AGE, age);
+                        format!("Server Age changed to {age}")
+                    } else {
+                        format!("Server Age is already {age}")
+                    };
+                    send_sys_message(world, client_id, &text);
+                    admin_server_login(world, client_id);
+                }
+                Err(_) => send_sys_message(world, client_id, "Age must be a number"),
+            }
+        } else {
+            send_sys_message(world, client_id, "Format is server_list_age <number>");
+        }
+    } else if full == "admin_server_login" {
+        admin_server_login(world, client_id);
     }
-    let _ = world
-        .login
-        .link
-        .send(LoginLinkCommand::ServerStatus { attrs });
-    send_sys_message(
-        world,
-        client_id,
-        "Server status updated on the login server.",
-    );
-    // Every branch of `AdminLogin` ends with `showMainPage(activeChar)` — the
-    // page is the panel these buttons live on, so it redraws with the value
-    // that just changed.
-    admin_server_login(world, client_id);
 }
 
 /// `AdminLogin.showMainPage` — `//server_login`, the Server Management Menu.
 /// `data/html/admin/login.htm` is the page the five `//server_*` commands
 /// above are buttons on; without this it was a file nothing served.
-pub(super) fn admin_server_login(world: &World, client_id: u32) {
+fn admin_server_login(world: &World, client_id: u32) {
     use crate::loginlink::status;
     // `ServerStatus.STATUS_STRING[_status]`.
     let status_name = match world.login.server_status {

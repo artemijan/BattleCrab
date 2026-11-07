@@ -633,3 +633,40 @@ mod against_java {
         }
     }
 }
+
+/// **`//instancezone_clear` reports Java's exception messages**, and a
+/// non-player target makes `//instancezone` show nothing.
+#[test]
+fn instancezone_failures_follow_java() {
+    use crate::model::components::combat::TargetRef;
+    let (mut world, ..) = admin_world();
+    let mut rx = ingame_player_access(&mut world, 1, 7405, 100);
+    drain(&mut rx);
+    for cmd in [
+        "instancezone_clear",
+        "instancezone_clear P7405",
+        "instancezone_clear P7405 x",
+        "instancezone_clear Nobody 136",
+    ] {
+        on_packet(&mut world, 1, build_admin(cmd));
+    }
+    let lines: Vec<String> = drain(&mut rx)
+        .iter()
+        .filter_map(|p| system_message_text(p))
+        .filter(|t| !t.starts_with("Usage"))
+        .collect();
+    assert_eq!(
+        lines,
+        vec![
+            "Failed clearing instance time: null",
+            "Failed clearing instance time: null",
+            "Failed clearing instance time: For input string: \"x\"",
+            "Failed clearing instance time: Cannot invoke \"org.l2jmobius.gameserver.entity.actor.Player.getName()\" because \"player\" is null",
+        ]
+    );
+
+    super::scan_npc(&mut world, 90001, 7405, 50, 0, 0);
+    world.objects.add_components(&7405, TargetRef(Some(90001)));
+    on_packet(&mut world, 1, build_admin("instancezone"));
+    assert!(drain(&mut rx).is_empty(), "an NPC target shows nothing");
+}

@@ -590,7 +590,6 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_skill_test" => admin_skill_test(world, client_id, object_id, &args),
         // `AdminLogin`'s Server Management Menu — the page the `//server_*`
         // buttons sit on.
-        "admin_server_login" => admin_server_login(world, client_id),
         // `AdminInstanceZone` — the per-character reuse view and its clear.
         "admin_instancezone" => admin_instancezone(world, client_id, object_id, &args),
         "admin_instancezone_clear" => admin_instancezone_clear(world, client_id, object_id, &args),
@@ -734,7 +733,8 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_server_all"
         | "admin_server_max_player"
         | "admin_server_list_age"
-        | "admin_server_list_type" => admin_server_status(world, client_id, command, &args),
+        | "admin_server_list_type"
+        | "admin_server_login" => admin_login(world, client_id, full),
         // Olympiad manual controls (`AdminAdmin`). `//endolympiad` is
         // `manualSelectHeroes`: the scheduled period end is cancelled and the
         // end task runs now.

@@ -5192,7 +5192,25 @@ re-runs the census line it closes):
        - `//hwid` builds its page with `setHtml(getHtm(…))`, so a missing
          `charhwinfo.htm` is now the handler's `NullPointerException`
          line, not the "text is missing" page.
-     - Next: 2d-19, `AdminInstanceZone`, `AdminKick` and `AdminLogin`.
+     - 2d-19. Done (E13.2d-19, 2026-11-07): `AdminInstanceZone`,
+       `AdminKick` and `AdminLogin` against Java.
+       - `AdminLogin` is one chain (`world_cmds::admin_login`) with
+         Java's lines. The gm-only, all and login commands act only as
+         the exact command. Max players echoes the number as typed, and
+         list type tries a number, then the named types
+         (`config::server::server_type_id`, now shared with the ini
+         parse).
+       - Kept: list age compares against `ServerListAge` but stores
+         into `ServerListType`, and sends the typed age unmapped.
+       - The gm-only flag, server type and max players also reach the
+         login link (`LoginLinkCommand::Reconfigure`), so a reconnect
+         registers with the live values, as Java's statics do.
+       - `//instancezone_clear` reports Java's exception messages (null,
+         the NFE's, the offline player's `getName()` NPE) and names the
+         player as found. `//instancezone` on a non-player target shows
+         nothing.
+       - `AdminKick` was already Java's.
+     - Next: 2d-20, `AdminManor`, `AdminMessages` and `AdminPathNode`.
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

@@ -95,6 +95,15 @@ pub enum LoginLinkCommand {
     ServerStatus {
         attrs: Vec<(i32, i32)>,
     },
+    /// `AdminLogin` changing the statics the link reads when it registers
+    /// again: `GeneralConfig.SERVER_GMONLY`, `ServerConfig.SERVER_LIST_TYPE`
+    /// and `_maxPlayer`. Nothing is sent, and it applies even while the link
+    /// is down.
+    Reconfigure {
+        gmonly: Option<bool>,
+        server_list_type: Option<i32>,
+        max_players: Option<i32>,
+    },
     /// `LoginServerThread.sendChangePassword` — the `.changepassword` voiced
     /// command.
     ChangePassword {
@@ -157,7 +166,7 @@ impl EventTx {
 /// world is fully populated. Mirrors Java running `LoginServerThread.start()`
 /// dead-last in `GameServer`, after `ClanTable`.
 pub async fn run(
-    cfg: LoginLinkConfig,
+    mut cfg: LoginLinkConfig,
     mut cmd_rx: CommandRx,
     event_tx: EventTx,
     ready: tokio::sync::oneshot::Receiver<()>,
@@ -175,7 +184,7 @@ pub async fn run(
         );
         match TcpStream::connect((cfg.host.as_str(), cfg.port)).await {
             Ok(stream) => {
-                if let Err(e) = session(&cfg, stream, &mut cmd_rx, &event_tx).await {
+                if let Err(e) = session(&mut cfg, stream, &mut cmd_rx, &event_tx).await {
                     warn!("LoginServerThread: Disconnected from Login: {e}");
                 } else {
                     info!("LoginServerThread: Login terminated the connection.");
@@ -188,7 +197,7 @@ pub async fn run(
 }
 
 async fn session(
-    cfg: &LoginLinkConfig,
+    cfg: &mut LoginLinkConfig,
     stream: TcpStream,
     cmd_rx: &mut CommandRx,
     event_tx: &EventTx,
@@ -271,6 +280,18 @@ async fn session(
                 }
             }
             Some(cmd) = cmd_rx.recv() => {
+                if let LoginLinkCommand::Reconfigure { gmonly, server_list_type, max_players } = cmd {
+                    if let Some(v) = gmonly {
+                        cfg.gmonly = v;
+                    }
+                    if let Some(v) = server_list_type {
+                        cfg.server_list_type = v;
+                    }
+                    if let Some(v) = max_players {
+                        cfg.max_players = v;
+                    }
+                    continue;
+                }
                 if !authed {
                     // Socket/crypto not ready — Java's sendPacket no-ops here too.
                     continue;
@@ -290,6 +311,7 @@ async fn session(
                     LoginLinkCommand::ChangePassword { account, character, old_pass, new_pass } => {
                         packets::change_password(&account, &character, &old_pass, &new_pass)
                     }
+                    LoginLinkCommand::Reconfigure { .. } => continue,
                 };
                 send(&mut write, &crypt, body).await?;
             }

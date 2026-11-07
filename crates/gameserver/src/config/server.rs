@@ -225,8 +225,13 @@ fn split_ints(s: &str, sep: char) -> Vec<i32> {
 
 /// Port of `Config.getServerTypeId` — comma-separated type names → bitmask.
 fn parse_server_type(types: &str) -> i32 {
+    server_type_id(&types.split(',').collect::<Vec<_>>())
+}
+
+/// `ServerConfig.getServerTypeId`: the named types OR-ed, unknown names 0.
+pub(crate) fn server_type_id(types: &[&str]) -> i32 {
     let mut server_type = 0;
-    for c_type in types.split(',') {
+    for c_type in types {
         server_type |= match c_type.trim().to_lowercase().as_str() {
             "normal" => 0x01,
             "relax" => 0x02,
