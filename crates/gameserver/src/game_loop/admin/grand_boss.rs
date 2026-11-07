@@ -7,7 +7,7 @@
 //! so those buttons throw an NPE the dispatcher catches; that outcome is
 //! reproduced here until the AI lands.
 
-use super::send_message;
+use super::send_sys_message;
 use crate::world::World;
 
 // Boss NPC ids (Java `AdminGrandBoss` constants).
@@ -41,7 +41,7 @@ pub(super) fn admin_grandboss(world: &mut World, client_id: u32, args: &[&str]) 
 /// Java `AdminGrandBoss.manageHtml`: render one boss's status page.
 fn manage_html(world: &mut World, client_id: u32, boss_id: i32) {
     if !PANEL_BOSSES.contains(&boss_id) {
-        send_message(world, client_id, "Wrong ID!");
+        send_sys_message(world, client_id, "Wrong ID!");
         return;
     }
 
@@ -173,7 +173,7 @@ pub(super) fn admin_grandboss_action(
     // "admin_grandboss_skip" → "grandboss_skip" for the usage line.
     let usage_name = command.strip_prefix("admin_").unwrap_or(command);
     let Some(id_str) = args.first() else {
-        send_message(world, client_id, &format!("Usage: //{usage_name} Id"));
+        send_sys_message(world, client_id, &format!("Usage: //{usage_name} Id"));
         return;
     };
     let Ok(id) = id_str.parse::<i32>() else {
@@ -195,7 +195,7 @@ pub(super) fn admin_grandboss_action(
         // that is dead upstream.
         exec_exception_npe(world, client_id, command, args);
     } else {
-        send_message(world, client_id, "Wrong ID!");
+        send_sys_message(world, client_id, "Wrong ID!");
     }
 }
 
@@ -208,7 +208,7 @@ fn exec_exception_npe(world: &World, client_id: u32, command: &str, args: &[&str
     } else {
         format!("{command} {}", args.join(" "))
     };
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("Exception during execution of  '{full}': java.lang.NullPointerException"),
@@ -220,7 +220,7 @@ fn exec_exception_npe(world: &World, client_id: u32, command: &str, args: &[&str
 /// non-numeric arg).
 fn exec_exception_nfe(world: &World, client_id: u32, command: &str, args: &[&str], bad: &str) {
     let full = format!("{command} {}", args.join(" "));
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!(

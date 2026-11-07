@@ -8,7 +8,7 @@ use crate::enums::AdminTeleportType;
 use crate::game_loop::admin::find_online_player;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::player_name_or_empty;
-use crate::game_loop::helpers::{nth_arg, send_message, send_sm_bare_to_client};
+use crate::game_loop::helpers::{nth_arg, send_sm_bare_to_client, send_sys_message};
 use crate::game_loop::npc;
 use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::space::position;
@@ -43,7 +43,7 @@ pub(super) fn admin_gmspeed(world: &mut World, client_id: u32, object_id: i32, a
         return;
     }
     let Some(mult) = nth_arg::<f64>(args, 0).filter(|b| (0.0..=10.0).contains(b)) else {
-        send_message(world, client_id, "//gmspeed [0...10]");
+        send_sys_message(world, client_id, "//gmspeed [0...10]");
         return;
     };
     // Java's `getTarget()` filtered by `isCreature()`; the port's creature
@@ -72,7 +72,7 @@ pub(super) fn admin_gmspeed(world: &mut World, client_id: u32, object_id: i32, a
         // Java `broadcastInfo()` for a non-player creature.
         crate::game_loop::npc::broadcast_npc_info(world, target);
     }
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("[{name}] speed is [{}0]% fast.", mult * 100.0),
@@ -97,14 +97,14 @@ pub(super) fn admin_move_to(world: &mut World, client_id: u32, object_id: i32, a
         match args.get(i) {
             // Fewer than three tokens → `NoSuchElementException`.
             None => {
-                send_message(world, client_id, "Wrong or no Coordinates given.");
+                send_sys_message(world, client_id, "Wrong or no Coordinates given.");
                 return;
             }
             // Non-numeric token → `NumberFormatException` (outer catch).
             Some(tok) => match tok.parse::<i32>() {
                 Ok(v) => *slot = v,
                 Err(_) => {
-                    send_message(world, client_id, "Usage: //move_to <x> <y> <z>");
+                    send_sys_message(world, client_id, "Usage: //move_to <x> <y> <z>");
                     super::menu::show_admin_html(world, client_id, "teleports.htm");
                     return;
                 }
@@ -112,7 +112,7 @@ pub(super) fn admin_move_to(world: &mut World, client_id: u32, object_id: i32, a
         }
     }
     super::death::teleport_player(world, object_id, coords[0], coords[1], coords[2]);
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("You have been teleported to {}", args.join(" ")),
@@ -137,7 +137,7 @@ pub(super) fn admin_teleport_coords(
         nth_arg::<i32>(args, 2),
     );
     let (Some(x), Some(y), Some(z)) = coords else {
-        send_message(world, client_id, "Usage: //teleport <x> <y> <z>");
+        send_sys_message(world, client_id, "Usage: //teleport <x> <y> <z>");
         return;
     };
     super::death::teleport_player(world, object_id, x, y, z);
@@ -209,7 +209,7 @@ pub(super) fn admin_teleportto(world: &mut World, client_id: u32, object_id: i32
     }
     let target_name = player_name_or_empty(world, target);
     super::death::teleport_to_object(world, object_id, target);
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("You have teleported to character {target_name}."),
@@ -245,7 +245,7 @@ pub(super) fn admin_teleto_mode(
         // Java's `admin_teleto end` arm only calls `setTeleMode(NORMAL)`.
         AdminTeleportType::Normal => return,
     };
-    send_message(world, client_id, msg);
+    send_sys_message(world, client_id, msg);
 }
 
 /// `AdminMenu`'s `admin_goto_char_menu <name>` — the "Go To" button on
@@ -284,7 +284,7 @@ fn goto_char(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) -
         // The confirmation stays gated on the teleport actually happening: a
         // target with no position is silently skipped, exactly as before.
         let name = player_name_or_empty(world, target);
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!("You're teleporting yourself to character {name}"),
@@ -317,7 +317,7 @@ pub(super) fn admin_go(
         "up" => pos.z += offset,
         "down" => pos.z -= offset,
         _ => {
-            send_message(
+            send_sys_message(
                 world,
                 client_id,
                 "Usage: //go<north|south|east|west|up|down> [offset]",
@@ -415,7 +415,7 @@ fn recall_npc(world: &mut World, client_id: u32, object_id: i32) -> Guard<()> {
     {
         npc::introduce_npc(world, spawned);
         let name = npc::npc_template_name(world, npc_id);
-        send_message(world, client_id, &format!("Recalled {name}."));
+        send_sys_message(world, client_id, &format!("Recalled {name}."));
     }
     Ok(())
 }
@@ -446,7 +446,7 @@ const SUPER_HASTE_ID: i32 = 7029;
 /// buff at the given level to the GM (level 0 removes it).
 pub(super) fn admin_superhaste(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let Some(level) = nth_arg::<i32>(args, 0).filter(|v| (0..=4).contains(v)) else {
-        send_message(world, client_id, "Usage: //superhaste <Effect level (0-4)>");
+        send_sys_message(world, client_id, "Usage: //superhaste <Effect level (0-4)>");
         return;
     };
     // Always clear any existing super-haste first (Java stopSkillEffects).
@@ -455,7 +455,7 @@ pub(super) fn admin_superhaste(world: &mut World, client_id: u32, object_id: i32
         return;
     }
     let Some(skill) = skill_by_id(world, SUPER_HASTE_ID, level) else {
-        send_message(world, client_id, "Super-haste skill not found.");
+        send_sys_message(world, client_id, "Super-haste skill not found.");
         return;
     };
     crate::game_loop::skills::effects::apply_skill_effects(world, object_id, object_id, &skill);

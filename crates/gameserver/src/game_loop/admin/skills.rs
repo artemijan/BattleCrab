@@ -13,7 +13,7 @@ use crate::model::components::skills::{Buffs, SkillBook};
 use crate::network::server_packets::sm_ids;
 use crate::world::World;
 
-use super::send_message;
+use super::{send_message, send_sys_message};
 use crate::game_loop::combat::target;
 
 /// `AdminSkill`'s `//add_skill <id> [level]` — grant a skill to the targeted
@@ -25,12 +25,12 @@ use crate::game_loop::combat::target;
 /// function body.)
 pub(super) fn admin_add_skill(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let Some(skill_id) = nth_arg::<i32>(args, 0) else {
-        send_message(world, client_id, "Usage: //add_skill <id> [level]");
+        send_sys_message(world, client_id, "Usage: //add_skill <id> [level]");
         return;
     };
     let level = nth_arg::<i32>(args, 1).unwrap_or(1).max(1);
     if world.data.skill_data.get(skill_id, level).is_none() {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!("Skill {skill_id} level {level} does not exist."),
@@ -63,7 +63,7 @@ pub(super) fn admin_add_skill(world: &mut World, client_id: u32, object_id: i32,
         );
     }
     let target_name = player_name_or_empty(world, target);
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("You gave the skill {skill_name} to {target_name}."),
@@ -76,7 +76,7 @@ pub(super) fn admin_add_skill(world: &mut World, client_id: u32, object_id: i32,
 /// player (or self).
 pub(super) fn admin_remove_skill(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let Some(skill_id) = nth_arg::<i32>(args, 0) else {
-        send_message(world, client_id, "Usage: //remove_skill <id>");
+        send_sys_message(world, client_id, "Usage: //remove_skill <id>");
         return;
     };
     let target = target::current_player(world, object_id).unwrap_or(object_id);
@@ -85,7 +85,7 @@ pub(super) fn admin_remove_skill(world: &mut World, client_id: u32, object_id: i
     }
     super::super::stats::passive_skills::refresh_conditioned_passives(world, target);
     refresh_skill_list(world, target);
-    send_message(world, client_id, &format!("Removed skill {skill_id}."));
+    send_sys_message(world, client_id, &format!("Removed skill {skill_id}."));
     show_char_skills(world, client_id, target);
 }
 
@@ -93,11 +93,11 @@ pub(super) fn admin_remove_skill(world: &mut World, client_id: u32, object_id: i
 /// themselves (Java always targets `activeChar`), then refresh their list.
 pub(super) fn admin_setskill(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let (Some(id), Some(level)) = (nth_arg::<i32>(args, 0), nth_arg::<i32>(args, 1)) else {
-        send_message(world, client_id, "Usage: //setskill <id> <level>");
+        send_sys_message(world, client_id, "Usage: //setskill <id> <level>");
         return;
     };
     if world.data.skill_data.get(id, level).is_none() {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!("No such skill found. Id: {id} Level: {level}"),
@@ -108,7 +108,7 @@ pub(super) fn admin_setskill(world: &mut World, client_id: u32, object_id: i32, 
         book.0.insert(id, level);
     }
     refresh_skill_list(world, object_id);
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("You added yourself skill {id} level {level}."),
@@ -130,7 +130,7 @@ fn give_all_skills(world: &mut World, client_id: u32, object_id: i32) -> Guard<(
     super::death::reward_skills(world, target);
     refresh_skill_list(world, target);
     let name = player_name_or_empty(world, target);
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("Gave available skills to {name}."),
@@ -179,7 +179,7 @@ fn give_clan_skills(
     }
     let count = clans::give_clan_skills(world, clan_id, include_squad);
     let clan_name = clan_name_or_empty(world, clan_id);
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("You gave {count} skills to {target_name}'s clan {clan_name}."),
@@ -211,7 +211,7 @@ fn remove_all_skills(world: &mut World, client_id: u32, object_id: i32) -> Guard
     clans::remove_clan_skills_from_member(world, target);
     refresh_skill_list(world, target);
     let name = player_name_or_empty(world, target);
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("You have removed all skills from {name}."),
@@ -249,7 +249,7 @@ fn get_skills(world: &mut World, client_id: u32, object_id: i32) -> Guard<()> {
     }
     refresh_skill_list(world, object_id);
     let name = player_name_or_empty(world, target);
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("You now have all the skills of {name}."),
@@ -292,7 +292,7 @@ fn reset_skills(world: &mut World, client_id: u32, object_id: i32) -> Guard<()> 
     }
     super::death::reward_skills(world, target);
     refresh_skill_list(world, target);
-    send_message(world, client_id, "Skills reset to class defaults.");
+    send_sys_message(world, client_id, "Skills reset to class defaults.");
     show_char_skills(world, client_id, target);
     Ok(())
 }
@@ -304,12 +304,12 @@ fn reset_skills(world: &mut World, client_id: u32, object_id: i32) -> Guard<()> 
 /// simplification — no cast bar for the admin path).
 pub(super) fn admin_cast(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let Some(id) = nth_arg::<i32>(args, 0) else {
-        send_message(world, client_id, "Usage: //cast <skillId> <skillLevel>");
+        send_sys_message(world, client_id, "Usage: //cast <skillId> <skillLevel>");
         return;
     };
     let level = nth_arg::<i32>(args, 1).unwrap_or_else(|| world.data.skill_data.max_level(id));
     let Some(skill) = skill_by_id(world, id, level) else {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!("Skill with id: {id}, level: {level} not found."),
@@ -317,7 +317,7 @@ pub(super) fn admin_cast(world: &mut World, client_id: u32, object_id: i32, args
         return;
     };
     let target = target::current(world, object_id).unwrap_or(object_id);
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("Admin casting {} ({id},{level})", skill.name),
@@ -433,12 +433,12 @@ pub(crate) fn refresh_skill_list(world: &World, target: i32) {
 /// effect pipeline, so buffs/heals broadcast correctly).
 pub(super) fn admin_buff(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let Some(skill_id) = nth_arg::<i32>(args, 0) else {
-        send_message(world, client_id, "Usage: //buff <skillId> [level]");
+        send_sys_message(world, client_id, "Usage: //buff <skillId> [level]");
         return;
     };
     let level = nth_arg::<i32>(args, 1).unwrap_or(1).max(1);
     let Some(skill) = skill_by_id(world, skill_id, level) else {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!("Skill {skill_id} level {level} does not exist."),
@@ -482,7 +482,7 @@ fn show_buffs(world: &mut World, client_id: u32, object_id: i32, args: &[&str], 
         Some(name) => match super::find_online_player(world, name) {
             Some(oid) => oid,
             None => {
-                send_message(
+                send_sys_message(
                     world,
                     client_id,
                     &format!("The player {name} is not online."),
@@ -601,13 +601,13 @@ fn show_buffs(world: &mut World, client_id: u32, object_id: i32, args: &[&str], 
 /// players within `radius` (Java `Creature::stopAllEffects`).
 pub(super) fn admin_areacancel(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let Some(radius) = nth_arg::<i32>(args, 0) else {
-        send_message(world, client_id, "Usage: //areacancel <radius>");
+        send_sys_message(world, client_id, "Usage: //areacancel <radius>");
         return;
     };
     for oid in super::creatures_in_range(world, object_id, radius, true, false) {
         crate::game_loop::skills::effects::expire_active_buffs(world, oid);
     }
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("All effects canceled within radius {radius}"),
@@ -644,7 +644,7 @@ fn removereuse(world: &mut World, client_id: u32, object_id: i32, args: &[&str])
         send_to_client(world, cid, packet);
     }
     let name = player_name_or_empty(world, target);
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("Skill reuse was removed from {name}."),
@@ -656,12 +656,12 @@ fn removereuse(world: &mut World, client_id: u32, object_id: i32, args: &[&str])
 /// (reuses the buff-expiry path: stat revert + rebroadcast).
 pub(super) fn admin_stopbuff(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let Some(skill_id) = nth_arg::<i32>(args, 0) else {
-        send_message(world, client_id, "Usage: //stopbuff <skillId>");
+        send_sys_message(world, client_id, "Usage: //stopbuff <skillId>");
         return;
     };
     let target = target::current(world, object_id).unwrap_or(object_id);
     crate::game_loop::skills::effects::handle_buff_expire(world, target, skill_id);
-    send_message(world, client_id, &format!("Removed buff {skill_id}."));
+    send_sys_message(world, client_id, &format!("Removed buff {skill_id}."));
 }
 
 /// `AdminBuffs`'s `//stopallbuffs` (confirmDlg) — remove every timed buff from
@@ -670,5 +670,5 @@ pub(super) fn admin_stopbuff(world: &mut World, client_id: u32, object_id: i32, 
 pub(super) fn admin_stopallbuffs(world: &mut World, client_id: u32, object_id: i32) {
     let target = target::current(world, object_id).unwrap_or(object_id);
     let count = crate::game_loop::skills::effects::expire_active_buffs(world, target);
-    send_message(world, client_id, &format!("Removed {count} buff(s)."));
+    send_sys_message(world, client_id, &format!("Removed {count} buff(s)."));
 }

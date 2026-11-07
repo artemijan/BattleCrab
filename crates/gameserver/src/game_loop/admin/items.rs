@@ -9,7 +9,7 @@ use crate::game_loop::helpers::send_to_client;
 use crate::model::inventory::{Inventory, ItemChange};
 use crate::world::World;
 
-use super::send_message;
+use super::{send_message, send_sys_message};
 use crate::game_loop::combat::target;
 /// `AdminCreateItem`'s `//create_item [id] [num]` — create `num` (default 1) of
 /// item `id` on the GM, then (always, exactly like Java) reopen
@@ -21,7 +21,7 @@ pub(super) fn admin_create_item(world: &mut World, client_id: u32, object_id: i3
     if matches!(args.len(), 1 | 2) {
         match parse_id_count(args) {
             Some((id, num)) => create_item(world, client_id, object_id, object_id, id, num),
-            None => send_message(world, client_id, "Specify a valid number."),
+            None => send_sys_message(world, client_id, "Specify a valid number."),
         }
     }
     super::menu::show_admin_html(world, client_id, "itemcreation.htm");
@@ -32,12 +32,12 @@ pub(super) fn admin_create_item(world: &mut World, client_id: u32, object_id: i3
 /// list + adena counter.
 fn create_item(world: &mut World, gm_client: u32, gm_oid: i32, target: i32, id: i32, num: i64) {
     let Some(template) = world.data.item_data.get(id) else {
-        send_message(world, gm_client, "This item doesn't exist.");
+        send_sys_message(world, gm_client, "This item doesn't exist.");
         return;
     };
     let name = template.name.clone();
     if num > 10 && !template.is_stackable {
-        send_message(
+        send_sys_message(
             world,
             gm_client,
             "This item does not stack - Creation aborted.",
@@ -66,7 +66,7 @@ fn create_item(world: &mut World, gm_client: u32, gm_oid: i32, target: i32, id: 
         send_to_client(world, tcid, adena);
     }
     let target_name = player_name_or_empty(world, target);
-    send_message(
+    send_sys_message(
         world,
         gm_client,
         &format!("You have spawned {num} {name}({id}) in {target_name} inventory."),
@@ -93,11 +93,11 @@ pub(super) fn admin_give_item_target(
     args: &[&str],
 ) {
     let (Some(item_id), count) = parse_item_args(args) else {
-        send_message(world, client_id, "Usage: //give_item_target <id> [count]");
+        send_sys_message(world, client_id, "Usage: //give_item_target <id> [count]");
         return;
     };
     if world.data.item_data.get(item_id).is_none() {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!("Item id {item_id} does not exist."),
@@ -115,11 +115,11 @@ pub(super) fn admin_give_item_target(
 /// player.
 pub(super) fn admin_give_item_to_all(world: &mut World, client_id: u32, args: &[&str]) {
     let (Some(item_id), count) = parse_item_args(args) else {
-        send_message(world, client_id, "Usage: //give_item_to_all <id> [count]");
+        send_sys_message(world, client_id, "Usage: //give_item_to_all <id> [count]");
         return;
     };
     if world.data.item_data.get(item_id).is_none() {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!("Item id {item_id} does not exist."),
@@ -131,7 +131,7 @@ pub(super) fn admin_give_item_to_all(world: &mut World, client_id: u32, args: &[
     for (cid, oid) in recipients {
         inventory::give_item_with_earned_message(world, cid, oid, item_id, count);
     }
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("Gave item {item_id} to {count_given} player(s)."),
@@ -142,11 +142,11 @@ pub(super) fn admin_give_item_to_all(world: &mut World, client_id: u32, args: &[
 /// (adena and the alt currencies) on the GM.
 pub(super) fn admin_create_coin(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let Some(name) = args.first() else {
-        send_message(world, client_id, "Usage: //create_coin <name> [amount]");
+        send_sys_message(world, client_id, "Usage: //create_coin <name> [amount]");
         return;
     };
     let Some(item_id) = coin_id(name) else {
-        send_message(world, client_id, "Unknown coin name.");
+        send_sys_message(world, client_id, "Unknown coin name.");
         return;
     };
     let count = nth_arg::<i64>(args, 1).unwrap_or(1).max(1);
@@ -204,7 +204,7 @@ pub(super) fn admin_destroy_items(
             .collect()
     };
     if changes.is_empty() {
-        send_message(world, client_id, "No items to destroy.");
+        send_sys_message(world, client_id, "No items to destroy.");
         return;
     }
     let changes_cnt = changes.len();
@@ -216,7 +216,7 @@ pub(super) fn admin_destroy_items(
         crate::game_loop::items::refresh_equip_state(world, client_id, object_id);
     }
     crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("Destroyed {} item(s).", changes_cnt),
@@ -238,7 +238,7 @@ pub(super) fn admin_destroy_items(
 /// an unknown id and an offline owner collapse into one message.
 pub(super) fn admin_delete_item(world: &mut World, client_id: u32, args: &[&str]) {
     let Some(item_oid) = nth_arg::<i32>(args, 0) else {
-        send_message(world, client_id, "Usage: //delete_item <objectId> [count]");
+        send_sys_message(world, client_id, "Usage: //delete_item <objectId> [count]");
         return;
     };
     let requested = nth_arg::<i64>(args, 1).unwrap_or(1);
@@ -249,7 +249,7 @@ pub(super) fn admin_delete_item(world: &mut World, client_id: u32, args: &[&str]
         Some((oid, stack.count))
     });
     let Some((owner, stack_count)) = owned else {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!("No online player owns item object {item_oid}."),
@@ -264,7 +264,7 @@ pub(super) fn admin_delete_item(world: &mut World, client_id: u32, args: &[&str]
     };
     let Some(change) = inventory::remove_inventory_item_change(world, owner, item_oid, count)
     else {
-        send_message(world, client_id, "Item could not be destroyed.");
+        send_sys_message(world, client_id, "Item could not be destroyed.");
         return;
     };
     // The owner's own client needs the InventoryUpdate; the GM gets the same
@@ -277,7 +277,7 @@ pub(super) fn admin_delete_item(world: &mut World, client_id: u32, args: &[&str]
         send_to_client(world, client_id, pkt);
     }
     crate::game_loop::character::player_info::broadcast_user_info(world, owner);
-    send_message(world, client_id, "Item deleted.");
+    send_sys_message(world, client_id, "Item deleted.");
 }
 
 /// `//delete_quest_item <itemId> [count] [charName]` — destroy items by their
@@ -304,7 +304,7 @@ pub(super) fn admin_delete_quest_item(
     args: &[&str],
 ) {
     let Some(item_id) = nth_arg::<i32>(args, 0) else {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             "Usage: //delete_quest_item <itemId> [count] [charName] (no count = all)",
@@ -324,7 +324,7 @@ pub(super) fn admin_delete_quest_item(
         Some(name) => match super::find_online_player(world, name) {
             Some(oid) => oid,
             None => {
-                send_message(world, client_id, &format!("Player '{name}' is not online."));
+                send_sys_message(world, client_id, &format!("Player '{name}' is not online."));
                 return;
             }
         },
@@ -337,7 +337,7 @@ pub(super) fn admin_delete_quest_item(
         .unwrap_or(0);
     let name = player_name_or_empty(world, target);
     if held <= 0 {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!("{name} holds no item {item_id}."),
@@ -353,7 +353,7 @@ pub(super) fn admin_delete_quest_item(
     // protocol rather than a bare removal.
     let changes = crate::game_loop::items::destroy_item_by_id(world, target, item_id, count);
     if changes.is_empty() {
-        send_message(world, client_id, "Item could not be destroyed.");
+        send_sys_message(world, client_id, "Item could not be destroyed.");
         return;
     }
     inventory::send_inventory_update(world, target, changes);
@@ -363,7 +363,7 @@ pub(super) fn admin_delete_quest_item(
         send_to_client(world, client_id, pkt);
     }
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!(

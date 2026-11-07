@@ -24,7 +24,7 @@ use crate::game_loop::space::position::maybe_position;
 use crate::world::World;
 use commons::network::PacketWriter;
 
-use super::{menu, send_message};
+use super::{menu, send_sys_message};
 
 /// Java's `validateOpCodes`: 1-3 opcodes, each bounded by the width its
 /// position implies — byte, then word, then dword. That is the client's
@@ -288,7 +288,7 @@ pub(super) fn admin_forge_values(world: &mut World, client_id: u32, args: &[&str
         opcodes.push((*tok).to_string());
     }
     if !validate_opcodes(&opcodes) {
-        send_message(world, client_id, "Invalid op codes!");
+        send_sys_message(world, client_id, "Invalid op codes!");
         show_values_usage(world, client_id);
         return;
     }
@@ -296,7 +296,7 @@ pub(super) fn admin_forge_values(world: &mut World, client_id: u32, args: &[&str
     if let Some(f) = &format
         && !validate_format(f)
     {
-        send_message(world, client_id, "Format invalid!");
+        send_sys_message(world, client_id, "Format invalid!");
         show_values_usage(world, client_id);
         return;
     }
@@ -304,7 +304,7 @@ pub(super) fn admin_forge_values(world: &mut World, client_id: u32, args: &[&str
 }
 
 fn show_values_usage(world: &mut World, client_id: u32) {
-    send_message(
+    send_sys_message(
         world,
         client_id,
         "Usage: //forge_values opcode1[ opcode2[ opcode3]] ;[ format]",
@@ -313,7 +313,7 @@ fn show_values_usage(world: &mut World, client_id: u32) {
 }
 
 fn show_send_usage(world: &mut World, client_id: u32) {
-    send_message(
+    send_sys_message(
         world,
         client_id,
         "Usage: //forge_send sc|sb|cs opcode1[;opcode2[;opcode3]][ format value1 ... valueN] ",
@@ -371,7 +371,7 @@ pub(super) fn admin_forge_send(world: &mut World, client_id: u32, gm_oid: i32, a
         return;
     };
     if !validate_method(method) {
-        send_message(world, client_id, "Invalid method!");
+        send_sys_message(world, client_id, "Invalid method!");
         show_send_usage(world, client_id);
         return;
     }
@@ -381,13 +381,13 @@ pub(super) fn admin_forge_send(world: &mut World, client_id: u32, gm_oid: i32, a
     };
     let opcodes: Vec<String> = op_arg.split(';').map(str::to_string).collect();
     if !validate_opcodes(&opcodes) {
-        send_message(world, client_id, "Invalid op codes!");
+        send_sys_message(world, client_id, "Invalid op codes!");
         show_send_usage(world, client_id);
         return;
     }
     let format = args.get(2).map(|f| (*f).to_string()).unwrap_or_default();
     if !validate_format(&format) {
-        send_message(world, client_id, "Format invalid!");
+        send_sys_message(world, client_id, "Format invalid!");
         show_send_usage(world, client_id);
         return;
     }
@@ -398,7 +398,7 @@ pub(super) fn admin_forge_send(world: &mut World, client_id: u32, gm_oid: i32, a
     // *inbound* packet was never shipped upstream, so this refuses for the
     // same reason rather than as a port deferral.
     if *method == "cs" {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             "Method 'cs' (client->server) is not implemented — it is unimplemented in Java too.",
@@ -408,7 +408,7 @@ pub(super) fn admin_forge_send(world: &mut World, client_id: u32, gm_oid: i32, a
     }
 
     let Some(bytes) = build_packet(world, gm_oid, &opcodes, &format, &values) else {
-        send_message(world, client_id, "Not enough values!");
+        send_sys_message(world, client_id, "Not enough values!");
         show_send_usage(world, client_id);
         return;
     };

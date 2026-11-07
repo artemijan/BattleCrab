@@ -4,7 +4,7 @@
 
 use crate::game_loop::admin::{find_online_player, target_player};
 use crate::game_loop::combat::target;
-use crate::game_loop::helpers::{nth_arg, send_message, send_sm_bare_to_client};
+use crate::game_loop::helpers::{nth_arg, send_sm_bare_to_client, send_sys_message};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::region_cell_of;
 use crate::model::Player;
@@ -28,7 +28,7 @@ pub(super) fn admin_heal(world: &mut World, client_id: u32, object_id: i32, args
             for oid in super::creatures_in_range(world, object_id, radius, true, true) {
                 heal_creature(world, oid);
             }
-            send_message(
+            send_sys_message(
                 world,
                 client_id,
                 &format!("Healed within {radius} unit radius."),
@@ -82,13 +82,13 @@ pub(super) fn admin_res(world: &mut World, client_id: u32, object_id: i32, args:
             return;
         }
         let Some(radius) = arg.parse::<i32>().ok() else {
-            send_message(world, client_id, "Enter a valid player name or radius.");
+            send_sys_message(world, client_id, "Enter a valid player name or radius.");
             return;
         };
         for oid in super::creatures_in_range(world, object_id, radius, true, false) {
             res_creature(world, oid);
         }
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!("Resurrected all players within a {radius} unit radius."),
@@ -106,7 +106,7 @@ pub(super) fn admin_res_monster(world: &mut World, client_id: u32, object_id: i3
         for oid in super::creatures_in_range(world, object_id, radius, false, true) {
             res_creature(world, oid);
         }
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!("Resurrected all non-players within a {radius} unit radius."),
@@ -200,7 +200,7 @@ pub(super) fn set_vital(
     args: &[&str],
 ) {
     let Some(value) = nth_arg::<f64>(args, 0) else {
-        send_message(world, client_id, "Usage: //set_hp <value>");
+        send_sys_message(world, client_id, "Usage: //set_hp <value>");
         return;
     };
     let target = target_player(world, object_id);
@@ -255,7 +255,7 @@ pub(super) fn admin_kill(
                 for oid in super::creatures_in_range(world, named, radius, true, false) {
                     kill_creature(world, oid, object_id);
                 }
-                send_message(
+                send_sys_message(
                     world,
                     client_id,
                     &format!("Killed all characters within a {radius} unit radius."),
@@ -266,7 +266,7 @@ pub(super) fn admin_kill(
             return;
         }
         let Some(radius) = arg.parse::<i32>().ok() else {
-            send_message(
+            send_sys_message(
                 world,
                 client_id,
                 if monster {
@@ -280,7 +280,7 @@ pub(super) fn admin_kill(
         for oid in super::creatures_in_range(world, object_id, radius, !monster, true) {
             kill_creature(world, oid, object_id);
         }
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!("Killed all characters within a {radius} unit radius."),

@@ -13,7 +13,7 @@
 use crate::game_loop::space::position::maybe_position;
 use crate::world::World;
 
-use super::send_message;
+use super::send_sys_message;
 
 /// Java's exclusion list, by this port's `type_name`. Monsters and artefacts
 /// are not talkable folk; broadcasting towers and fly-terrain objects are
@@ -109,7 +109,7 @@ pub(super) fn admin_geomap_missing_htmls(world: &mut World, client_id: u32, obje
         return;
     };
     let ((tx, ty), (min_x, min_y), (max_x, max_y)) = world.geo.geomap_tile(pos.x, pos.y);
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("GeoMap: {tx}_{ty} ({min_x},{min_y} to {max_x},{max_y})"),
@@ -120,7 +120,7 @@ pub(super) fn admin_geomap_missing_htmls(world: &mut World, client_id: u32, obje
 
 /// `//world_missing_htmls` — everything spawned.
 pub(super) fn admin_world_missing_htmls(world: &mut World, client_id: u32) {
-    send_message(world, client_id, "Missing htmls for the whole world.");
+    send_sys_message(world, client_id, "Missing htmls for the whole world.");
     let results = scan(world, None);
     report(world, client_id, &results);
 }
@@ -132,7 +132,7 @@ pub(super) fn admin_next_missing_html(world: &mut World, client_id: u32, object_
         return; // Java's loop simply finds nothing and returns
     };
     crate::game_loop::death::teleport_player(world, object_id, x, y, z);
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("NPC {npc_id} does not have a default html."),
@@ -141,13 +141,13 @@ pub(super) fn admin_next_missing_html(world: &mut World, client_id: u32, object_
 
 fn report(world: &mut World, client_id: u32, results: &[(i32, i32, i32, i32)]) {
     for &(npc_id, ..) in results {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!("NPC {npc_id} does not have a default html."),
         );
     }
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("Found {} results.", results.len()),

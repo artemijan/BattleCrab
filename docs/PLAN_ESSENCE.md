@@ -4669,12 +4669,29 @@ re-runs the census line it closes):
          Java's does. `SevenSignsDungeons` already looked up the NPC as
          Java does, and only its doc changed.
      - 2c is complete. Next: 2d.
-   - 2d. Next: admin. Also check the existing admin handlers against Java: they
-     send `sendSysMessage` lines as plain messages without the
-     `GMStartupBuilderHide` form, and `//targetsay` still uses General chat
-     for NPCs. Then the missing handlers: `AdminAdenLab`, `AdminAugment`, `AdminCamera`,
-     `AdminElement`, `AdminFightCalculator`, `AdminFortSiege`, `AdminGoto`,
-     `AdminHelp`, `AdminOlympiad`, `AdminRegions`, `AdminZoneBuild`.
+   - 2d. Admin. Sub-batches: 2d-1 the GM reply form; 2d-2.. the existing
+     handlers audited against Java one group at a time (the port has about
+     230 GM reply lines that are in no Java handler, so their text and
+     behaviour are the audit's to fix); then the missing handlers:
+     `AdminAdenLab`, `AdminAugment`, `AdminCamera`, `AdminElement`,
+     `AdminFightCalculator`, `AdminFortSiege`, `AdminGoto`, `AdminHelp`,
+     `AdminOlympiad`, `AdminRegions`, `AdminZoneBuild`.
+     - 2d-1. Done (E13.2d-1, 2026-11-07): `Player.sendSysMessage` is
+       `helpers::send_sys_message` (it moved out of chat). With
+       `GMStartupBuilderHide` it sends a `SYS` line on general chat;
+       otherwise it sends an ordinary message. Both forms are localised.
+       Every admin reply that Java sends with `sendSysMessage` now goes
+       through it. The script matched each port line to its Java template,
+       and the non-literal lines were picked by hand. The lines Java sends
+       with `sendMessage` stay plain: the unknown command, the missing
+       access rights, the lines sent to the target's client, and the
+       ones in castle, character, cursed weapons, editchar, effects,
+       instance, items, points, premium, skills and hero. `//targetsay`
+       is Java's: a player speaks on `GENERAL` and anything else on
+       `NPC_GENERAL`. The text is the command past its sixteenth
+       character, spacing kept. The target is checked before the usage
+       line.
+     - Next: 2d-2, the audit of the existing handlers.
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

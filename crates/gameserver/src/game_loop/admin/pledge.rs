@@ -14,7 +14,7 @@ use crate::model::Player;
 use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::world::World;
 
-use super::send_message;
+use super::send_sys_message;
 use crate::game_loop::combat::target;
 
 /// Re-show the Game panel (`game_menu.htm`) — Java `AdminPledge.showMainPage`,
@@ -59,7 +59,7 @@ fn pledge_action(world: &mut World, client_id: u32, gm_object_id: i32, args: &[&
     match action {
         "create" => {
             if clan_id.is_some() {
-                send_message(world, client_id, "Target player has clan!");
+                send_sys_message(world, client_id, "Target player has clan!");
             } else {
                 // Java: save the recreate cooldown, zero it so `createClan`'s
                 // expiry guard passes, then restore it if creation fails.
@@ -72,7 +72,7 @@ fn pledge_action(world: &mut World, client_id: u32, gm_object_id: i32, args: &[&
                     p.clan_create_expiry_time = 0;
                 }
                 match clans::create_clan(world, target, param) {
-                    Some(_) => send_message(
+                    Some(_) => send_sys_message(
                         world,
                         client_id,
                         &format!("Clan {param} created. Leader: {target_name}"),
@@ -81,7 +81,7 @@ fn pledge_action(world: &mut World, client_id: u32, gm_object_id: i32, args: &[&
                         if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
                             p.clan_create_expiry_time = penalty;
                         }
-                        send_message(
+                        send_sys_message(
                             world,
                             client_id,
                             "There was a problem while creating the clan.",
@@ -109,13 +109,13 @@ fn pledge_action(world: &mut World, client_id: u32, gm_object_id: i32, args: &[&
                 .get_component::<Player>(&target)
                 .is_some_and(|p| p.clan_id != 0);
             if still_in_clan {
-                send_message(
+                send_sys_message(
                     world,
                     client_id,
                     "There was a problem while destroying the clan.",
                 );
             } else {
-                send_message(world, client_id, "Clan disbanded.");
+                send_sys_message(world, client_id, "Clan disbanded.");
             }
         }
         "info" => {
@@ -147,13 +147,13 @@ fn pledge_action(world: &mut World, client_id: u32, gm_object_id: i32, args: &[&
                 let exp = world.data.clan_levels.level_exp(level);
                 clans::pledge_v3::set_exp(world, cid, gm_object_id, exp);
                 let name = clan_name_or_empty(world, cid);
-                send_message(
+                send_sys_message(
                     world,
                     client_id,
                     &format!("You set level {level} for clan {name}"),
                 );
             } else {
-                send_message(world, client_id, "Level incorrect.");
+                send_sys_message(world, client_id, "Level incorrect.");
             }
         }
         "rep" => {
@@ -172,7 +172,7 @@ fn pledge_action(world: &mut World, client_id: u32, gm_object_id: i32, args: &[&
                         } else {
                             ("remove", "from")
                         };
-                        send_message(
+                        send_sys_message(
                             world,
                             client_id,
                             &format!(
@@ -182,7 +182,7 @@ fn pledge_action(world: &mut World, client_id: u32, gm_object_id: i32, args: &[&
                         );
                     }
                 }
-                Err(_) => send_message(world, client_id, "Usage: //pledge <rep> <number>"),
+                Err(_) => send_sys_message(world, client_id, "Usage: //pledge <rep> <number>"),
             }
         }
         // Unknown action: Java's inner switch has no default, so it silently
@@ -239,7 +239,7 @@ pub(super) fn admin_clan_force_pending(world: &mut World, client_id: u32, args: 
         return;
     };
     clans::force_new_leader(world, clan_id, new_leader);
-    send_message(world, client_id, "Task have been forcely executed.");
+    send_sys_message(world, client_id, "Task have been forcely executed.");
 }
 
 // ---------------------------------------------------------------------------
@@ -271,9 +271,9 @@ fn clan_changeleader(
         .or_sm(sm_ids::INVALID_TARGET)?;
     let clan_id = clans::clan_of(world, target).or_sm(sm_ids::THE_TARGET_MUST_BE_A_CLAN_MEMBER)?;
     if clans::force_new_leader(world, clan_id, target) {
-        send_message(world, client_id, "Clan leader changed.");
+        send_sys_message(world, client_id, "Clan leader changed.");
     } else {
-        send_message(world, client_id, "That player already leads the clan.");
+        send_sys_message(world, client_id, "That player already leads the clan.");
     }
     Ok(())
 }
@@ -313,6 +313,6 @@ fn add_clan_skill(world: &mut World, client_id: u32, object_id: i32, args: &[&st
         .then_some(())
         .or_sm(sm_ids::THE_TARGET_MUST_BE_A_CLAN_MEMBER)?;
     clans::add_clan_skill(world, clan_id, skill_id, level);
-    send_message(world, client_id, "Clan skill added.");
+    send_sys_message(world, client_id, "Clan skill added.");
     Ok(())
 }

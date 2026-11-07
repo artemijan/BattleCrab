@@ -12,7 +12,7 @@
 use crate::data::npc_data::NpcTemplate;
 use crate::game_loop::character::inventory;
 use crate::game_loop::combat::target;
-use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
+use crate::game_loop::helpers::{send_sm_bare_to_client, send_sys_message};
 use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, npc};
@@ -40,7 +40,7 @@ pub(super) fn admin_spawn(world: &mut World, client_id: u32, object_id: i32, arg
     let Some(npc_id) = npc_id else {
         super::menu::show_admin_html(world, client_id, "spawns.htm");
         let token = args.first().copied().unwrap_or("");
-        send_message(world, client_id, &format!("NPC {token} doesnt exist"));
+        send_sys_message(world, client_id, &format!("NPC {token} doesnt exist"));
         return;
     };
     if disabled_fake_player(world, npc_id) {
@@ -70,7 +70,7 @@ pub(super) fn admin_spawn(world: &mut World, client_id: u32, object_id: i32, arg
             npc::introduce_npc(world, spawned);
         }
     }
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("Created {template_name} on {anchor}"),
@@ -86,7 +86,7 @@ pub(super) fn admin_spawnat(world: &mut World, client_id: u32, object_id: i32, a
         helpers::nth_arg::<i32>(args, 2),
         helpers::nth_arg::<i32>(args, 3),
     ) else {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             "Usage: //spawnat <npcId> <x> <y> <z> [heading]",
@@ -94,7 +94,7 @@ pub(super) fn admin_spawnat(world: &mut World, client_id: u32, object_id: i32, a
         return;
     };
     if world.data.npc_data.get(npc_id).is_none() {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!("NPC id {npc_id} does not exist."),
@@ -113,7 +113,7 @@ pub(super) fn admin_spawnat(world: &mut World, client_id: u32, object_id: i32, a
     });
     if let Some(spawned) = npc::spawn_npc_at(world, npc_id, x, y, z, heading) {
         npc::introduce_npc(world, spawned);
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!("Spawned NPC {npc_id} at {x},{y},{z}."),
@@ -286,7 +286,7 @@ pub(super) fn admin_list_spawns(
     };
     let npc_id = super::quick_box_npc_id(world, object_id, name_words);
     let Some(npc_id) = npc_id else {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             "Command format is //list_spawns <npcId|npc_name> [tele_index] \
@@ -327,14 +327,14 @@ pub(super) fn admin_list_spawns(
             Some((x, y, z)) => {
                 super::death::teleport_player(world, object_id, x, y, z);
             }
-            None => send_message(world, client_id, "No spawn found at that index."),
+            None => send_sys_message(world, client_id, "No spawn found at that index."),
         }
         return;
     }
 
     if entries.is_empty() {
         // Java `findNpcs`: `getClass().getSimpleName() + ": No current spawns found."`.
-        send_message(world, client_id, "AdminSpawn: No current spawns found.");
+        send_sys_message(world, client_id, "AdminSpawn: No current spawns found.");
         return;
     }
     let name = npc::npc_template_name(world, npc_id);
@@ -342,7 +342,7 @@ pub(super) fn admin_list_spawns(
         // Java line: `index + " - " + name + " (" + spawn + "): " + x + " " + y + " " + z`.
         // The `spawn` token is the Java `Spawn.toString()` (an internal handle),
         // omitted here as it has no faithful port.
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!("{} - {name}: {x} {y} {z}", i + 1),
@@ -362,10 +362,10 @@ pub(super) fn admin_top_spawn_count(world: &mut World, client_id: u32, args: &[&
     }
     let mut sorted: Vec<(i32, i32)> = counts.into_iter().collect();
     sorted.sort_by_key(|b| std::cmp::Reverse(b.1));
-    send_message(world, client_id, &format!("=== Top {top} spawns ==="));
+    send_sys_message(world, client_id, &format!("=== Top {top} spawns ==="));
     for (npc_id, count) in sorted.into_iter().take(top) {
         let name = npc::npc_template_name(world, npc_id);
-        send_message(world, client_id, &format!("  {count} x {name} ({npc_id})"));
+        send_sys_message(world, client_id, &format!("  {count} x {name} ({npc_id})"));
     }
 }
 
@@ -393,12 +393,12 @@ pub(super) fn admin_spawn_debug_print(world: &mut World, client_id: u32, object_
         z: 0,
         heading: 0,
     });
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("NPC {name} ({npc_id}) obj {target}"),
     );
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("Loc: {},{},{} heading {}", pos.x, pos.y, pos.z, pos.heading),
@@ -665,7 +665,7 @@ pub(super) fn admin_delete_npc_by_object_id(
 ) {
     // Java: no token after the command → usage message.
     if args.is_empty() {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             "Usage: //deletenpcbyobjectid objectId=<object_id>",
@@ -679,12 +679,12 @@ pub(super) fn admin_delete_npc_by_object_id(
     if target_oid == 0 {
         // Java sends this but does not return; it falls through to the
         // not-an-NPC branch below (findObject(0) == null).
-        send_message(world, client_id, "objectId is not set!");
+        send_sys_message(world, client_id, "objectId is not set!");
     }
     let Some(region) = position::region_cell_of(world, target_oid)
         .filter(|_| world.objects.has_component::<Npc>(&target_oid))
     else {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             "NPC does not exist or object_id does not belong to an NPC",
@@ -697,7 +697,7 @@ pub(super) fn admin_delete_npc_by_object_id(
         .map_or(0, |n| n.npc_id);
     let name = npc::npc_template_name(world, npc_id);
     npc::despawn_npc(world, target_oid, region);
-    send_message(world, client_id, &format!("{name} have been deleted."));
+    send_sys_message(world, client_id, &format!("{name} have been deleted."));
     // Java `processBypass` re-renders the scan list with the same parser —
     // the page and filter params ride along.
     admin_scan(world, client_id, object_id, args);
@@ -716,7 +716,7 @@ fn bypass_param<'a>(args: &[&'a str], key: &str) -> Option<&'a str> {
 /// `//create_item id count`; otherwise a one-off spawn of `id - 1000000`.
 pub(super) fn admin_summon(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let Some(id) = helpers::nth_arg::<i32>(args, 0) else {
-        send_message(world, client_id, "Incorrect format for command 'summon'");
+        send_sys_message(world, client_id, "Incorrect format for command 'summon'");
         return;
     };
     let count = helpers::nth_arg::<i64>(args, 1).unwrap_or(1);
@@ -726,7 +726,7 @@ pub(super) fn admin_summon(world: &mut World, client_id: u32, object_id: i32, ar
     if id < 1_000_000 {
         inventory::give_item_with_earned_message(world, client_id, object_id, id, count);
     } else {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             "This is only a temporary spawn. The mob(s) will NOT respawn.",
@@ -740,11 +740,11 @@ pub(super) fn admin_summon(world: &mut World, client_id: u32, object_id: i32, ar
 /// `AdminDelete`'s `//delete` — despawn the targeted NPC.
 pub(super) fn admin_delete(world: &mut World, client_id: u32, object_id: i32) {
     let Some(target) = target::current(world, object_id) else {
-        send_message(world, client_id, "Select an NPC first.");
+        send_sys_message(world, client_id, "Select an NPC first.");
         return;
     };
     if !world.objects.has_component::<Npc>(&target) {
-        send_message(world, client_id, "Target is not an NPC.");
+        send_sys_message(world, client_id, "Target is not an NPC.");
         return;
     }
     npc::despawn_npc_by_oid(world, target);
@@ -771,7 +771,7 @@ pub(super) fn admin_unspawnall(world: &mut World, client_id: u32) {
     for (oid, region) in all {
         npc::despawn_npc(world, oid, region);
     }
-    send_message(world, client_id, &format!("{count} NPCs deleted."));
+    send_sys_message(world, client_id, &format!("{count} NPCs deleted."));
 }
 
 /// `//respawnall` — clear the world and re-run the boot spawn pass.
@@ -801,7 +801,7 @@ pub(super) fn admin_respawnall(world: &mut World, client_id: u32) {
     for oid in npc_object_ids(world) {
         npc::introduce_npc(world, oid);
     }
-    send_message(world, client_id, &format!("{spawned} NPCs respawned."));
+    send_sys_message(world, client_id, &format!("{spawned} NPCs respawned."));
 }
 
 /// Every live NPC's object id. Collected first because `introduce_npc` needs
@@ -831,7 +831,7 @@ fn npc_object_ids(world: &mut World) -> Vec<i32> {
 /// mode.
 pub(super) fn admin_spawn_phase(world: &mut World, client_id: u32, night: bool) {
     npc::spawn_scripts::on_day_night_change(world, night);
-    send_message(
+    send_sys_message(
         world,
         client_id,
         if night {
@@ -846,7 +846,7 @@ pub(super) fn admin_spawn_phase(world: &mut World, client_id: u32, night: bool) 
 pub(super) fn admin_spawn_reload(world: &mut World, client_id: u32) {
     let root = world.data.root.clone();
     world.data.spawn_data = crate::data::SpawnData::load_from(&root);
-    send_message(world, client_id, "Spawn data reloaded from disk.");
+    send_sys_message(world, client_id, "Spawn data reloaded from disk.");
     admin_respawnall(world, client_id);
 }
 
@@ -860,7 +860,7 @@ pub(super) fn admin_spawn_reload(world: &mut World, client_id: u32) {
 /// "not an instance", not to name a number.
 pub(super) fn admin_instance_spawns(world: &mut World, client_id: u32, args: &[&str]) {
     let Some(instance_id) = helpers::nth_arg::<i32>(args, 0) else {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             "Usage //instance_spawns <instance_number>",
@@ -868,11 +868,11 @@ pub(super) fn admin_instance_spawns(world: &mut World, client_id: u32, args: &[&
         return;
     };
     if instance_id <= 0 {
-        send_message(world, client_id, "Invalid instance number.");
+        send_sys_message(world, client_id, "Invalid instance number.");
         return;
     }
     let Some(instance) = world.instances.get(instance_id) else {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!("Cannot find instance {instance_id}"),

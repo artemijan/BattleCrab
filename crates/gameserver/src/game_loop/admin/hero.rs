@@ -5,7 +5,7 @@
 //! target can never claim — Java's own outcome on a server with no crowned hero.
 
 use crate::game_loop::combat::target;
-use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
+use crate::game_loop::helpers::{send_message, send_sm_bare_to_client, send_sys_message};
 use crate::model::Player;
 use crate::model::components::skills::SkillBook;
 use crate::network::server_packets::sm_ids;
@@ -52,7 +52,7 @@ pub(super) fn admin_settruehero(world: &mut World, client_id: u32, gm_object_id:
     p.true_hero = !p.true_hero;
     let now = p.true_hero;
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
-    send_message(
+    send_sys_message(
         world,
         client_id,
         if now {
@@ -75,7 +75,7 @@ pub(super) fn admin_givehero(world: &mut World, client_id: u32, gm_object_id: i3
         .get_component::<Player>(&target)
         .is_some_and(|p| p.is_hero)
     {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             "This player has already claimed the hero status.",
@@ -85,7 +85,7 @@ pub(super) fn admin_givehero(world: &mut World, client_id: u32, gm_object_id: i3
     // Java: `!Hero.isUnclaimedHero(objectId)` → cannot claim. Anyone off the
     // current Olympiad crown lands here.
     if !world.olympiad.is_unclaimed_hero(target) {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             "This player cannot claim the hero status.",

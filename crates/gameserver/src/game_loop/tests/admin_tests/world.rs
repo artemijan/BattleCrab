@@ -1121,3 +1121,66 @@ fn admin_worldchat_shouts_and_reads_the_count() {
         ]
     );
 }
+
+/// `//targetsay`: a player speaks on `GENERAL`, an NPC on `NPC_GENERAL`, the
+/// text as typed past the command; no text is the usage line, and no target
+/// is `INVALID_TARGET` first.
+#[test]
+fn admin_targetsay_speaks_for_the_target() {
+    use model::components::combat::TargetRef;
+    let (mut world, ..) = admin_world();
+    let mut gm = ingame_player_access(&mut world, 1, 7401, 100);
+    let mut user = ingame_player_access(&mut world, 2, 7402, 0);
+    drain(&mut gm);
+    drain(&mut user);
+
+    on_packet(&mut world, 1, build_admin("targetsay hi"));
+    let sms = drain(&mut gm);
+    assert!(
+        sms.iter()
+            .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
+                && i16::from_le_bytes([p[1], p[2]]) == server_packets::sm_ids::INVALID_TARGET)
+    );
+
+    world.objects.add_components(&7401, TargetRef(Some(7402)));
+    on_packet(&mut world, 1, build_admin("targetsay  two  spaces"));
+    let say = drain(&mut user)
+        .into_iter()
+        .find(|p| p[0] == server_packets::opcodes::SAY2)
+        .expect("the player says it");
+    let (oid, kind, _, text, _) = parse_creature_say(&say);
+    assert_eq!(
+        (oid, kind),
+        (7402, crate::enums::ChatType::General.client_id())
+    );
+    assert_eq!(text, " two  spaces");
+    drain(&mut gm);
+
+    // The dist's `GMStartupBuilderHide=True`: GM replies as `SYS` lines.
+    world.cfg.general.gm_startup_builder_hide = true;
+    on_packet(&mut world, 1, build_admin("targetsay"));
+    let usage: Vec<String> = drain(&mut gm)
+        .iter()
+        .filter(|p| p[0] == server_packets::opcodes::SAY2)
+        .map(|p| parse_creature_say(p).3)
+        .collect();
+    assert_eq!(usage, ["Usage: //targetsay <text>"]);
+
+    let (x, y, z) = {
+        let p = *world.objects.get_component::<Position>(&7401).unwrap();
+        (p.x, p.y, p.z)
+    };
+    add_test_npc(&mut world, 7403, 30001, "Folk", 10, x + 50, y, z);
+    world.objects.add_components(&7401, TargetRef(Some(7403)));
+    on_packet(&mut world, 1, build_admin("targetsay hello"));
+    let say = drain(&mut gm)
+        .into_iter()
+        .find(|p| p[0] == server_packets::opcodes::SAY2)
+        .expect("the NPC says it");
+    let (oid, kind, _, text, _) = parse_creature_say(&say);
+    assert_eq!(
+        (oid, kind),
+        (7403, crate::enums::ChatType::NpcGeneral.client_id())
+    );
+    assert_eq!(text, "hello");
+}

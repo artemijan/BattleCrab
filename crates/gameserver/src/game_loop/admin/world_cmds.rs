@@ -12,7 +12,7 @@
 use crate::data::zone_data::ZoneKind;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_to_client;
-use crate::game_loop::helpers::{nth_arg, send_message, send_sm_bare_to_client};
+use crate::game_loop::helpers::{nth_arg, send_sm_bare_to_client, send_sys_message};
 use crate::game_loop::npc::doors;
 use crate::game_loop::space::position::maybe_position;
 use crate::model::components::space::ZoneFlags;
@@ -43,7 +43,7 @@ pub(super) fn admin_door(
         for oid in door_oids {
             toggle(world, oid, open);
         }
-        send_message(
+        send_sys_message(
             world,
             client_id,
             if open {
@@ -62,7 +62,7 @@ pub(super) fn admin_door(
     let Some(target) =
         target::current(world, object_id).filter(|oid| world.objects.has_component::<Door>(oid))
     else {
-        send_message(world, client_id, "Incorrect target.");
+        send_sys_message(world, client_id, "Incorrect target.");
         return;
     };
     toggle(world, target, open);
@@ -94,8 +94,8 @@ pub(super) fn admin_zones(world: &mut World, client_id: u32, object_id: i32) {
             names.push(label);
         }
     }
-    send_message(world, client_id, "=== Zones here ===");
-    send_message(
+    send_sys_message(world, client_id, "=== Zones here ===");
+    send_sys_message(
         world,
         client_id,
         &if names.is_empty() {
@@ -148,7 +148,7 @@ pub(super) fn admin_zone_visual(world: &mut World, client_id: u32, object_id: i3
             .find(|z| z.id == zone_id)
             .map(|z| z.territory.form.clone());
         let Some(form) = form else {
-            send_message(world, client_id, &format!("No zone with id {zone_id}."));
+            send_sys_message(world, client_id, &format!("No zone with id {zone_id}."));
             return;
         };
         border_points(&form, &mut points);
@@ -170,7 +170,7 @@ pub(super) fn admin_zone_visual(world: &mut World, client_id: u32, object_id: i3
         );
         world.zone_debug_items.push(oid);
     }
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("{} zone markers dropped.", world.zone_debug_items.len()),
@@ -187,7 +187,7 @@ pub(super) fn admin_zone_visual_clear(world: &mut World, client_id: u32) {
             crate::game_loop::items::ground_items::despawn_ground_item(world, oid, region);
         }
     }
-    send_message(world, client_id, &format!("{count} zone markers cleared."));
+    send_sys_message(world, client_id, &format!("{count} zone markers cleared."));
 }
 
 /// `ZoneForm.visualizeZone`, one arm per shape. `STEP` is Java's 10.
@@ -247,11 +247,11 @@ fn border_points(form: &crate::data::spawn_data::ZoneForm, out: &mut Vec<(i32, i
 /// (admin path skips the npc-allowed check Java also bypasses).
 pub(super) fn admin_buy(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let Some(list_id) = nth_arg::<i32>(args, 0) else {
-        send_message(world, client_id, "Please specify buylist.");
+        send_sys_message(world, client_id, "Please specify buylist.");
         return;
     };
     let Some(list) = world.data.buy_lists.get(list_id) else {
-        send_message(world, client_id, &format!("Buylist {list_id} not found."));
+        send_sys_message(world, client_id, &format!("Buylist {list_id} not found."));
         return;
     };
     let refund_items = crate::game_loop::commerce::shop::refund_items_of(world, object_id);
@@ -340,7 +340,7 @@ pub(super) fn admin_geo_pos(world: &mut World, client_id: u32, object_id: i32, s
     let geo = &world.geo;
     let (gx, gy) = (geo.get_geo_x(pos.x), geo.get_geo_y(pos.y));
     if !geo.has_geo_pos(gx, gy) {
-        send_message(world, client_id, "There is no geodata at this position.");
+        send_sys_message(world, client_id, "There is no geodata at this position.");
         return;
     }
     let gz = if spawn {
@@ -348,7 +348,7 @@ pub(super) fn admin_geo_pos(world: &mut World, client_id: u32, object_id: i32, s
     } else {
         geo.get_height(pos.x, pos.y, pos.z)
     };
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!(
@@ -370,7 +370,7 @@ pub(super) fn admin_geo_can_see(world: &mut World, client_id: u32, object_id: i3
         return;
     };
     let visible = world.geo.can_see_target(a.x, a.y, a.z, b.x, b.y, b.z);
-    send_message(
+    send_sys_message(
         world,
         client_id,
         if visible {
@@ -388,7 +388,7 @@ pub(super) fn admin_geomap(world: &mut World, client_id: u32, object_id: i32) {
         return;
     };
     let ((tx, ty), (min_x, min_y), (max_x, max_y)) = world.geo.geomap_tile(pos.x, pos.y);
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("GeoMap: {tx}_{ty} ({min_x},{min_y} to {max_x},{max_y})"),
@@ -405,7 +405,7 @@ pub(super) fn admin_geocell(world: &mut World, client_id: u32, object_id: i32) {
     let (gx, gy) = (geo.get_geo_x(pos.x), geo.get_geo_y(pos.y));
     let gz = geo.get_nearest_z(gx, gy, pos.z);
     let (wx, wy) = (geo.get_world_x(gx), geo.get_world_y(gy));
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("GeoCell: {gx}, {gy}. XYZ ({wx}, {wy}, {gz})"),
@@ -417,11 +417,11 @@ pub(super) fn admin_geocell(world: &mut World, client_id: u32, object_id: i32) {
 /// with `playable = true`.
 pub(super) fn admin_path_find(world: &mut World, client_id: u32, object_id: i32) {
     if world.path_finding < 1 {
-        send_message(world, client_id, "PathFinding is disabled.");
+        send_sys_message(world, client_id, "PathFinding is disabled.");
         return;
     }
     let Some(target) = target::current(world, object_id) else {
-        send_message(world, client_id, "No Target!");
+        send_sys_message(world, client_id, "No Target!");
         return;
     };
     let (Some(from), Some(to)) = (
@@ -438,11 +438,11 @@ pub(super) fn admin_path_find(world: &mut World, client_id: u32, object_id: i32)
         true,
     );
     let Some(path) = path else {
-        send_message(world, client_id, "No Route!");
+        send_sys_message(world, client_id, "No Route!");
         return;
     };
     for (x, y, z) in path {
-        send_message(world, client_id, &format!("x:{x} y:{y} z:{z}"));
+        send_sys_message(world, client_id, &format!("x:{x} y:{y} z:{z}"));
     }
 }
 
@@ -475,7 +475,7 @@ pub(super) fn admin_server_shutdown(
         return;
     };
     if !commons::util::is_numeric(val) {
-        send_message(world, client_id, usage);
+        send_sys_message(world, client_id, usage);
         shutdown_form(world, client_id);
         return;
     }
@@ -531,7 +531,7 @@ pub(super) fn admin_server_status(world: &mut World, client_id: u32, cmd: &str, 
         "admin_server_all" => vec![(status::SERVER_LIST_STATUS, status::STATUS_AUTO)],
         "admin_server_max_player" => {
             let Some(n) = nth_arg::<i32>(args, 0) else {
-                send_message(world, client_id, "Format: //server_max_player <number>");
+                send_sys_message(world, client_id, "Format: //server_max_player <number>");
                 return;
             };
             vec![(status::MAX_PLAYERS, n)]
@@ -542,7 +542,7 @@ pub(super) fn admin_server_status(world: &mut World, client_id: u32, cmd: &str, 
                 Some(18) => status::SERVER_AGE_18,
                 Some(0) => status::SERVER_AGE_ALL,
                 _ => {
-                    send_message(world, client_id, "Format: //server_list_age <0|15|18>");
+                    send_sys_message(world, client_id, "Format: //server_list_age <0|15|18>");
                     return;
                 }
             };
@@ -550,7 +550,7 @@ pub(super) fn admin_server_status(world: &mut World, client_id: u32, cmd: &str, 
         }
         "admin_server_list_type" => {
             let Some(n) = nth_arg::<i32>(args, 0) else {
-                send_message(world, client_id, "Format: //server_list_type <type mask>");
+                send_sys_message(world, client_id, "Format: //server_list_type <type mask>");
                 return;
             };
             vec![(status::SERVER_TYPE, n)]
@@ -571,7 +571,7 @@ pub(super) fn admin_server_status(world: &mut World, client_id: u32, cmd: &str, 
         .login
         .link
         .send(LoginLinkCommand::ServerStatus { attrs });
-    send_message(
+    send_sys_message(
         world,
         client_id,
         "Server status updated on the login server.",

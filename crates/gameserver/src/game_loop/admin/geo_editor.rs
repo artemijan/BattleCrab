@@ -23,7 +23,7 @@ use crate::geo;
 use crate::network::server_packets;
 use crate::world::World;
 
-use super::send_message;
+use super::send_sys_message;
 
 /// Java `AdminGeodata.getPlayerDirection`: 0 = north, 1 = east, 2 = south,
 /// 3 = west, from the GM's heading.
@@ -77,7 +77,7 @@ pub(super) fn admin_geoedit(world: &mut World, client_id: u32, object_id: i32) {
         return;
     };
     let Some(mut content) = read_admin_htm(world, client_id, "geoedit.htm") else {
-        send_message(world, client_id, "Missing data/html/admin/geoedit.htm.");
+        send_sys_message(world, client_id, "Missing data/html/admin/geoedit.htm.");
         return;
     };
     let direction = player_direction(pos.heading);
@@ -114,14 +114,14 @@ pub(super) fn admin_ge(world: &mut World, client_id: u32, object_id: i32, args: 
         return;
     }
     let (Some(gx), Some(gy)) = (nth_arg::<i32>(args, 0), nth_arg::<i32>(args, 1)) else {
-        send_message(world, client_id, "Usage: //ge <geoX> <geoY>");
+        send_sys_message(world, client_id, "Usage: //ge <geoX> <geoY>");
         return;
     };
     let Some(pos) = maybe_position(world, object_id) else {
         return;
     };
     let Some(mut content) = read_admin_htm(world, client_id, "geoedit_cell.htm") else {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             "Missing data/html/admin/geoedit_cell.htm.",
@@ -204,7 +204,7 @@ pub(super) fn admin_geo_nswe(
         _ => (world.geo.get_geo_x(pos.x), world.geo.get_geo_y(pos.y)),
     };
     if !world.geo.has_geo_pos(gx, gy) {
-        send_message(world, client_id, "There is no geodata at this position.");
+        send_sys_message(world, client_id, "There is no geodata at this position.");
         return;
     }
     if enable {
@@ -220,7 +220,7 @@ pub(super) fn admin_geo_nswe(
             &[&gx.to_string(), &gy.to_string()],
         );
     } else {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!(
@@ -250,7 +250,7 @@ fn dir_name(nswe: u8) -> &'static str {
 fn geoedit_dir(world: &World, client_id: u32) -> Option<std::path::PathBuf> {
     let dir = std::path::PathBuf::from(&world.geoedit_path);
     if std::fs::create_dir_all(&dir).is_err() {
-        send_message(world, client_id, "Could not create output directory.");
+        send_sys_message(world, client_id, "Could not create output directory.");
         return None;
     }
     Some(dir)
@@ -267,7 +267,7 @@ pub(super) fn admin_geosave(world: &mut World, client_id: u32, object_id: i32) {
     };
     let ((tx, ty), ..) = world.geo.geomap_tile(pos.x, pos.y);
     let message = save_one(&world.geo, tx, ty, &dir);
-    send_message(world, client_id, &message);
+    send_sys_message(world, client_id, &message);
 }
 
 /// One tile's save plus the line Java reports for it.
@@ -294,7 +294,7 @@ pub(super) fn admin_geosaveall(world: &mut World, client_id: u32) {
     };
     let geo = world.geo.clone();
     let tiles = geo.loaded_tiles();
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("Saving {} regions in the background...", tiles.len()),

@@ -12,7 +12,7 @@
 //! since G31.
 
 use crate::game_loop::admin::find_online_player;
-use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
+use crate::game_loop::helpers::{send_message, send_sm_bare_to_client, send_sys_message};
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, npc};
 use crate::model::components;
@@ -209,7 +209,7 @@ pub(super) fn admin_character_info(
         None => {
             let detached = super::super::commerce::offline_trade::is_offline_trader(world, target)
                 || offline_play == Some(crate::model::OfflinePlay::Detached);
-            send_message(
+            send_sys_message(
                 world,
                 client_id,
                 if detached {
@@ -337,7 +337,7 @@ pub(super) fn admin_find_character(
 ) {
     let Some(needle) = super::quick_box_player_name(world, object_id, args) else {
         // Java: empty name → usage sysmsg, then the full character list.
-        send_message(world, client_id, "Usage: //find_character <character_name>");
+        send_sys_message(world, client_id, "Usage: //find_character <character_name>");
         admin_character_list(world, client_id, &[]);
         return;
     };
@@ -372,7 +372,7 @@ pub(super) fn admin_find_character(
 /// account (Java also lists offline chars from the DB; online-only here).
 pub(super) fn admin_find_account(world: &mut World, client_id: u32, args: &[&str]) {
     let Some(name) = args.first() else {
-        send_message(world, client_id, "Usage: //find_account <player_name>");
+        send_sys_message(world, client_id, "Usage: //find_account <player_name>");
         return;
     };
     let Some(target) = find_online_player(world, name) else {
@@ -386,7 +386,7 @@ pub(super) fn admin_find_account(world: &mut World, client_id: u32, args: &[&str
     else {
         return;
     };
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("=== Account '{account}' (online) ==="),
@@ -395,7 +395,7 @@ pub(super) fn admin_find_account(world: &mut World, client_id: u32, args: &[&str
         if let Some(p) = world.objects.get_component::<Player>(&oid)
             && p.account == account
         {
-            send_message(world, client_id, &format!("  {} (Lv {})", p.name, p.level));
+            send_sys_message(world, client_id, &format!("  {} (Lv {})", p.name, p.level));
         }
     }
 }
@@ -445,7 +445,7 @@ pub(super) fn admin_edit_character(world: &mut World, client_id: u32, object_id:
 /// model) and rebroadcasts UserInfo/CharInfo.
 pub(super) fn admin_changename(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let Some(new_name) = args.first().map(|s| s.to_string()) else {
-        send_message(world, client_id, "Usage: //changename <new_name>");
+        send_sys_message(world, client_id, "Usage: //changename <new_name>");
         return;
     };
     let Some(target) = target::current_player(world, object_id) else {
@@ -453,7 +453,7 @@ pub(super) fn admin_changename(world: &mut World, client_id: u32, object_id: i32
         return;
     };
     if find_online_player(world, &new_name).is_some() {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!("Warning, player {new_name} already exists"),
@@ -466,7 +466,7 @@ pub(super) fn admin_changename(world: &mut World, client_id: u32, object_id: i32
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
     // CharInfo to nearby so the new name shows on other clients too.
     super::visibility::update_region(world, target);
-    send_message(world, client_id, &format!("Changed name to {new_name}"));
+    send_sys_message(world, client_id, &format!("Changed name to {new_name}"));
 }
 
 /// `//set_pvp_flag` — toggle the target playable's PvP flag (Java
@@ -548,7 +548,7 @@ pub(super) fn admin_setparam(
     set: bool,
 ) {
     let Some(stat) = args.first().and_then(|s| stat_from_name(s)) else {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             if set {
@@ -558,7 +558,7 @@ pub(super) fn admin_setparam(
             },
         );
         if !args.is_empty() {
-            send_message(world, client_id, "Couldn't find such stat!");
+            send_sys_message(world, client_id, "Couldn't find such stat!");
         }
         return;
     };
@@ -571,7 +571,7 @@ pub(super) fn admin_setparam(
         .unwrap_or(object_id);
     if set {
         let Some(value) = helpers::nth_arg::<f64>(args, 1) else {
-            send_message(world, client_id, "Syntax: //setparam <stat> <value>");
+            send_sys_message(world, client_id, "Syntax: //setparam <stat> <value>");
             return;
         };
         if let Some(m) = world
@@ -580,7 +580,7 @@ pub(super) fn admin_setparam(
         {
             m.fixed.insert(stat, value);
         }
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!("Fixed stat {} set to {value}.", args[0]),
@@ -592,7 +592,7 @@ pub(super) fn admin_setparam(
         {
             m.fixed.remove(&stat);
         }
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!("Fixed stat {} has been removed.", args[0]),
@@ -630,7 +630,7 @@ fn stat_from_name(name: &str) -> Option<crate::model::stats::Stat> {
 /// isn't tracked. Applies to an online target in memory.
 pub(super) fn admin_remove_clan_penalty(world: &mut World, client_id: u32, args: &[&str]) {
     let [kind, name] = args else {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             "Usage: //remove_clan_penalty join|create charname",
@@ -639,7 +639,7 @@ pub(super) fn admin_remove_clan_penalty(world: &mut World, client_id: u32, args:
     };
     let is_create = kind.eq_ignore_ascii_case("create");
     if !is_create {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             "The clan join penalty is not tracked in this build.",
@@ -647,13 +647,13 @@ pub(super) fn admin_remove_clan_penalty(world: &mut World, client_id: u32, args:
         return;
     }
     let Some(target) = find_online_player(world, name) else {
-        send_message(world, client_id, &format!("Player '{name}' is not online."));
+        send_sys_message(world, client_id, &format!("Player '{name}' is not online."));
         return;
     };
     if let Some(p) = world.objects.get_component_mut::<Player>(&target) {
         p.clan_create_expiry_time = 0;
     }
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("Clan penalty successfully removed to character: {name}"),
@@ -668,7 +668,7 @@ pub(super) fn admin_remove_clan_penalty(world: &mut World, client_id: u32, args:
 /// `setRecomHave` + `broadcastUserInfo` + both messages).
 pub(super) fn admin_rec(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let Some(val) = helpers::nth_arg::<i32>(args, 0) else {
-        send_message(world, client_id, "Usage: //rec number");
+        send_sys_message(world, client_id, "Usage: //rec number");
         return;
     };
     let Some(target) = target::current_player(world, object_id) else {
@@ -713,7 +713,7 @@ fn targeted_summon(world: &World, object_id: i32) -> Option<(i32, i32)> {
 /// `Summon.unSummon(owner)`).
 pub(super) fn admin_unsummon(world: &mut World, client_id: u32, object_id: i32) {
     let Some((_, owner)) = targeted_summon(world, object_id) else {
-        send_message(world, client_id, "Usable only with Pets/Summons");
+        send_sys_message(world, client_id, "Usable only with Pets/Summons");
         return;
     };
     // Capture a pet's state first (Java `unSummon` → `storeMe`); no-op for a
@@ -726,7 +726,7 @@ pub(super) fn admin_unsummon(world: &mut World, client_id: u32, object_id: i32) 
 /// (Java `gatherSummonInfo`).
 pub(super) fn admin_summon_info(world: &mut World, client_id: u32, object_id: i32) {
     let Some((summon_oid, owner)) = targeted_summon(world, object_id) else {
-        send_message(world, client_id, "Invalid target.");
+        send_sys_message(world, client_id, "Invalid target.");
         return;
     };
     let npc = world
@@ -795,7 +795,7 @@ pub(super) fn admin_summon_setlvl(
     args: &[&str],
 ) {
     let Some(level) = helpers::nth_arg::<i32>(args, 0) else {
-        send_message(world, client_id, "Usage: //summon_setlvl level");
+        send_sys_message(world, client_id, "Usage: //summon_setlvl level");
         return;
     };
     let Some((pet_oid, owner)) = targeted_summon(world, object_id).filter(|(oid, _)| {
@@ -803,7 +803,7 @@ pub(super) fn admin_summon_setlvl(
             .objects
             .has_component::<components::summons::PetOf>(oid)
     }) else {
-        send_message(world, client_id, "Usable only with Pets");
+        send_sys_message(world, client_id, "Usable only with Pets");
         return;
     };
     let npc_id = npc::npc_id_of(world, pet_oid).unwrap_or(0);
@@ -811,7 +811,7 @@ pub(super) fn admin_summon_setlvl(
         t.level_row(level)
             .map(|_| (t.exp_for_level(level), t.max_meal(level)))
     }) else {
-        send_message(world, client_id, "That species has no such level.");
+        send_sys_message(world, client_id, "That species has no such level.");
         return;
     };
     if let Some(p) = world
@@ -825,7 +825,7 @@ pub(super) fn admin_summon_setlvl(
     }
     crate::game_loop::servitor::recalculate_pet_stats(world, pet_oid);
     crate::game_loop::servitor::sync_collar_enchant(world, owner, pet_oid);
-    send_message(world, client_id, &format!("Pet level set to {level}."));
+    send_sys_message(world, client_id, &format!("Pet level set to {level}."));
 }
 
 /// `//show_pet_inv [ownerObjectId]` — `GMViewItemList` of the targeted pet's
@@ -849,7 +849,7 @@ pub(super) fn admin_show_pet_inv(world: &mut World, client_id: u32, object_id: i
                 })
         });
     let Some(pet_oid) = pet_oid else {
-        send_message(world, client_id, "Usable only with Pets");
+        send_sys_message(world, client_id, "Usable only with Pets");
         return;
     };
     let name = npc::npc_name_or_empty(world, pet_oid);
@@ -860,7 +860,7 @@ pub(super) fn admin_show_pet_inv(world: &mut World, client_id: u32, object_id: i
         .objects
         .get_component::<crate::model::inventory::Inventory>(&pet_oid)
     else {
-        send_message(world, client_id, "This pet carries no inventory.");
+        send_sys_message(world, client_id, "This pet carries no inventory.");
         return;
     };
     let pkt = crate::network::enter_world::gm_view_item_list(1, &name, inv, &world.data, limit);
@@ -1061,7 +1061,7 @@ pub(super) fn admin_setcharquest(world: &mut World, client_id: u32, args: &[&str
     let (Some(&name), Some(&quest), Some(&var), Some(&value)) =
         (args.first(), args.get(1), args.get(2), args.get(3))
     else {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             "Usage: //setcharquest <player> <quest> <var> <value>",
@@ -1069,7 +1069,7 @@ pub(super) fn admin_setcharquest(world: &mut World, client_id: u32, args: &[&str
         return;
     };
     let Some(target) = find_online_player(world, name) else {
-        send_message(world, client_id, &format!("Player '{name}' is not online."));
+        send_sys_message(world, client_id, &format!("Player '{name}' is not online."));
         return;
     };
     let Some(quests) = world
@@ -1081,7 +1081,7 @@ pub(super) fn admin_setcharquest(world: &mut World, client_id: u32, args: &[&str
     if var == "state" && value.eq_ignore_ascii_case("DELETE") {
         quests.0.remove(quest);
         refresh_quest_journal(world, target, quest);
-        send_message(world, client_id, &format!("Quest {quest} state removed."));
+        send_sys_message(world, client_id, &format!("Quest {quest} state removed."));
         return;
     }
     let st = quests.0.entry(quest.to_string()).or_default();
@@ -1091,7 +1091,7 @@ pub(super) fn admin_setcharquest(world: &mut World, client_id: u32, args: &[&str
             "STARTED" => crate::model::quest::state::STARTED,
             "COMPLETED" => crate::model::quest::state::COMPLETED,
             _ => {
-                send_message(
+                send_sys_message(
                     world,
                     client_id,
                     "State must be CREATED, STARTED, COMPLETED or DELETE.",
@@ -1103,7 +1103,7 @@ pub(super) fn admin_setcharquest(world: &mut World, client_id: u32, args: &[&str
         st.vars.insert(var.to_string(), value.to_string());
     }
     refresh_quest_journal(world, target, quest);
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("Quest {quest}: {var} = {value} set on {name}."),

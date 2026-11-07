@@ -10,7 +10,9 @@
 //! they are still gated correctly by the access table and reach the "not
 //! implemented" path rather than crashing.
 
-use crate::game_loop::helpers::{maybe_object_name, send_message, send_to_client};
+use crate::game_loop::helpers::{
+    maybe_object_name, send_message, send_sys_message, send_to_client,
+};
 use commons::audit;
 use serde_json::json;
 use tracing::warn;
@@ -197,7 +199,7 @@ pub(crate) fn use_admin_command(world: &mut World, client_id: u32, full: &str, u
 
     // A gated-but-unimplemented command (G13.C) lands on the `false` arm.
     if !dispatch(world, client_id, object_id, &command, full) {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!("Admin command '{display}' is not implemented yet."),
@@ -652,7 +654,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_diet" => admin_diet(world, client_id, object_id, &args),
         "admin_worldchat" => admin_worldchat(world, client_id, object_id, &args),
         "admin_online" => admin_online(world, client_id),
-        "admin_targetsay" => admin_targetsay(world, client_id, object_id, &args),
+        "admin_targetsay" => admin_targetsay(world, client_id, object_id, full),
         "admin_msg" => admin_msg(world, client_id, &args),
         "admin_html" | "admin_loadhtml" => admin_html(world, client_id, &args),
         "admin_showdoors" => admin_showdoors(world, client_id, object_id),
@@ -898,11 +900,11 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         // Olympiad manual controls (`AdminAdmin`).
         "admin_endolympiad" => {
             super::olympiad::handle_olympiad_end(world);
-            send_message(world, client_id, "Heroes formed.");
+            send_sys_message(world, client_id, "Heroes formed.");
         }
         "admin_saveolymp" => {
             super::olympiad::save_all(world);
-            send_message(world, client_id, "Olympiad system saved.");
+            send_sys_message(world, client_id, "Olympiad system saved.");
         }
         // Java `settruehero` is NOT a synonym for `sethero`: it toggles
         // `Player._trueHero`, a separate flag with its own `100 : 0` byte in
@@ -940,11 +942,13 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_force_peti" => {
             let text = args.join(" ");
             match target::current_player(world, object_id) {
-                _ if text.is_empty() => send_message(world, client_id, "Usage: //force_peti text"),
+                _ if text.is_empty() => {
+                    send_sys_message(world, client_id, "Usage: //force_peti text")
+                }
                 Some(target) => {
                     if !super::moderation::petition::force_petition(world, object_id, target, &text)
                     {
-                        send_message(world, client_id, "That player already has a petition.");
+                        send_sys_message(world, client_id, "That player already has a petition.");
                     }
                 }
                 None => helpers::send_sm_bare_to_client(

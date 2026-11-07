@@ -64,7 +64,7 @@ pub(super) fn admin_castlemanage(
         return;
     };
     let Some(idx) = resolve(world, param) else {
-        helpers::send_message(
+        helpers::send_sys_message(
             world,
             client_id,
             "Invalid parameters! Usage: //castlemanage <castleId[1-9] / castleName>",
@@ -141,7 +141,7 @@ fn switch_side(world: &mut World, client_id: u32, idx: usize) {
                 side: side.as_db().to_string(),
             });
         }
-        None => helpers::send_message(
+        None => helpers::send_sys_message(
             world,
             client_id,
             "You can't switch sides when is castle neutral!",
@@ -166,12 +166,12 @@ fn set_owner(world: &mut World, client_id: u32, gm_object_id: i32, idx: usize, r
         .get(&target_clan_id)
         .is_some_and(|c| c.castle_id > 0)
     {
-        helpers::send_message(world, client_id, "This clan already have castle!");
+        helpers::send_sys_message(world, client_id, "This clan already have castle!");
         show_castle_menu(world, client_id, idx);
         return;
     }
     if owner_clan(world, castle_id).is_some() {
-        helpers::send_message(
+        helpers::send_sys_message(
             world,
             client_id,
             "This castle is already taken by another clan!",
@@ -180,7 +180,7 @@ fn set_owner(world: &mut World, client_id: u32, gm_object_id: i32, idx: usize, r
         return;
     }
     let Some(side) = rest.first().and_then(|s| CastleSide::from_string(s)) else {
-        helpers::send_message(world, client_id, "Invalid parameters!!");
+        helpers::send_sys_message(world, client_id, "Invalid parameters!!");
         show_castle_menu(world, client_id, idx);
         return;
     };
@@ -229,7 +229,7 @@ fn take_castle(world: &mut World, client_id: u32, idx: usize) {
             // `removeOwner` also calls `removeCirclet(clan, residenceId)`.
             super::super::siege::treasury::remove_circlets_from_clan(world, clan_id, castle_id);
         }
-        None => helpers::send_message(world, client_id, "Error during removing castle!"),
+        None => helpers::send_sys_message(world, client_id, "Error during removing castle!"),
     }
     show_castle_menu(world, client_id, idx);
 }
@@ -268,7 +268,7 @@ fn show_reg_window(world: &mut World, client_id: u32, idx: usize) {
         .get(&castle_id)
         .map(|s| s.summary())
         .unwrap_or_default();
-    helpers::send_message(
+    helpers::send_sys_message(
         world,
         client_id,
         &format!("Siege registration for {name}: {summary}"),
@@ -368,7 +368,7 @@ fn start_siege(world: &mut World, client_id: u32, idx: usize) {
     {
         crate::game_loop::siege::start_siege(world, castle_id);
     } else {
-        helpers::send_message(
+        helpers::send_sys_message(
             world,
             client_id,
             "There is currently not registered any clan for castle siege!",
@@ -382,7 +382,7 @@ fn stop_siege(world: &mut World, client_id: u32, idx: usize) {
     if world.sieges.get(&castle_id).is_some_and(|s| s.in_progress) {
         crate::game_loop::siege::end_siege(world, castle_id);
     } else {
-        helpers::send_message(
+        helpers::send_sys_message(
             world,
             client_id,
             "Castle siege is not currently in progress!",

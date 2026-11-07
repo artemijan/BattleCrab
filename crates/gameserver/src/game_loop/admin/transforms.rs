@@ -17,7 +17,7 @@
 
 use super::mounts::ride_target;
 use crate::game_loop::admin::refresh_skill_list;
-use crate::game_loop::helpers::{nth_arg, send_message, send_sm_bare_to_client};
+use crate::game_loop::helpers::{nth_arg, send_sm_bare_to_client, send_sys_message};
 use crate::model::Player;
 use crate::model::components::skills::SkillBook;
 use crate::model::components::space::Collision;
@@ -27,11 +27,11 @@ use crate::world::World;
 /// given transform id.
 pub(super) fn admin_transform(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let Some(transform_id) = nth_arg::<i32>(args, 0) else {
-        send_message(world, client_id, "Usage: //transform <id>");
+        send_sys_message(world, client_id, "Usage: //transform <id>");
         return;
     };
     if world.data.transforms.get(transform_id).is_none() {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!("Transform {transform_id} does not exist."),
@@ -58,7 +58,7 @@ pub(super) fn admin_transform(world: &mut World, client_id: u32, object_id: i32,
         .get_component::<Player>(&target)
         .is_some_and(|p| p.transform_id != 0)
     {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             "You already polymorphed and cannot polymorph again.",
@@ -112,7 +112,7 @@ pub(super) fn admin_ride_transform(
 ) {
     let target = ride_target(world, object_id);
     if super::mounts::has_mount_or_summon(world, target) {
-        send_message(world, client_id, "Target already have a summon.");
+        send_sys_message(world, client_id, "Target already have a summon.");
         return;
     }
     if world
@@ -120,7 +120,7 @@ pub(super) fn admin_ride_transform(
         .get_component::<Player>(&target)
         .is_some_and(|p| p.transform_id != 0)
     {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             "You already polymorphed and cannot polymorph again.",
@@ -128,7 +128,7 @@ pub(super) fn admin_ride_transform(
         return;
     }
     if world.data.transforms.get(transform_id).is_none() {
-        send_message(world, client_id, "Transform data missing.");
+        send_sys_message(world, client_id, "Transform data missing.");
         return;
     }
     apply_transform(world, target, transform_id);

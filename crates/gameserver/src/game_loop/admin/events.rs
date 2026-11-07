@@ -3,7 +3,7 @@
 //! and `//event_bypass <name> <bypass>`, over every event script (a
 //! `QuestScript` with `is_event`).
 
-use super::send_message;
+use super::send_sys_message;
 use crate::game_loop::quests::dispatch::{EventCall, notify_event};
 use crate::world::World;
 
@@ -22,8 +22,8 @@ pub(super) fn admin_event(
     }
     if command.starts_with("admin_event_start") {
         match notify_event(world, client_id, object_id, name, EventCall::Start) {
-            Some(true) => send_message(world, client_id, &format!("Event {name} started.")),
-            Some(false) => send_message(
+            Some(true) => send_sys_message(world, client_id, &format!("Event {name} started.")),
+            Some(false) => send_sys_message(
                 world,
                 client_id,
                 &format!("There is problem starting {name} event."),
@@ -32,8 +32,8 @@ pub(super) fn admin_event(
         }
     } else if command.starts_with("admin_event_stop") {
         match notify_event(world, client_id, object_id, name, EventCall::Stop) {
-            Some(true) => send_message(world, client_id, &format!("Event {name} stopped.")),
-            Some(false) => send_message(
+            Some(true) => send_sys_message(world, client_id, &format!("Event {name} stopped.")),
+            Some(false) => send_sys_message(
                 world,
                 client_id,
                 &format!("There is problem with stoping {name} event."),

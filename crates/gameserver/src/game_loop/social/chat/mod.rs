@@ -1969,24 +1969,6 @@ fn experience_gain(world: &mut World, client_id: u32, oid: i32, command: &str) {
     }
 }
 
-/// `Player.sendSysMessage`: with `GMStartupBuilderHide` a `SYS` line on
-/// general chat, otherwise an ordinary message. Both localised.
-fn send_sys_message(world: &World, client_id: u32, text: &str) {
-    if world.cfg.general.gm_startup_builder_hide {
-        let text = match world.player_oid(client_id) {
-            Some(oid) => helpers::localised_message(world, oid, text),
-            None => text.to_string(),
-        };
-        helpers::send_to_client(
-            world,
-            client_id,
-            server_packets::creature_say(0, ChatType::General, "SYS", &text, None, None),
-        );
-    } else {
-        helpers::send_message(world, client_id, text);
-    }
-}
-
 /// Port of `handlers/chat/commands/voiced/ChatAdmin` — `.banchat name
 /// [minutes]` and `.unbanchat name`, behind the access-table entry of the
 /// command as typed (`banchat`, not `admin_banchat`). Quirks kept: a ban of 0
@@ -2023,7 +2005,7 @@ fn handle_voiced_chat_admin(
         } else {
             "Usage: .unbanchat name"
         };
-        send_sys_message(world, client_id, usage);
+        helpers::send_sys_message(world, client_id, usage);
         return;
     };
     let mut tokens = params.split_whitespace();
@@ -2031,7 +2013,7 @@ fn handle_voiced_chat_admin(
         return;
     };
     let Some(target) = super::super::mail::char_id_by_name(world, name).filter(|&id| id > 0) else {
-        send_sys_message(world, client_id, "Player not found!");
+        helpers::send_sys_message(world, client_id, "Player not found!");
         return;
     };
     let Some(target_name) = world
@@ -2039,7 +2021,7 @@ fn handle_voiced_chat_admin(
         .get_component::<Player>(&target)
         .map(|p| p.name.clone())
     else {
-        send_sys_message(world, client_id, "Player not online!");
+        helpers::send_sys_message(world, client_id, "Player not online!");
         return;
     };
     let banned = super::super::moderation::punishment::is_chat_banned(world, target);
@@ -2052,19 +2034,19 @@ fn handle_voiced_chat_admin(
             .and_then(|t| t.parse::<i32>().ok())
             .unwrap_or(0);
         if banned {
-            send_sys_message(world, client_id, "Player is already punished!");
+            helpers::send_sys_message(world, client_id, "Player is already punished!");
             return;
         }
         if target == sender_oid {
-            send_sys_message(world, client_id, "You can't ban yourself!");
+            helpers::send_sys_message(world, client_id, "You can't ban yourself!");
             return;
         }
         if helpers::is_gm(world, target) {
-            send_sys_message(world, client_id, "You can't ban a GM!");
+            helpers::send_sys_message(world, client_id, "You can't ban a GM!");
             return;
         }
         if world.data.admin.has_access(command, access(world, target)) {
-            send_sys_message(world, client_id, "You can't ban moderator!");
+            helpers::send_sys_message(world, client_id, "You can't ban moderator!");
             return;
         }
         super::super::moderation::punishment::start_punishment(
@@ -2081,7 +2063,7 @@ fn handle_voiced_chat_admin(
         } else {
             format!("Player {target_name} chat banned forever.")
         };
-        send_sys_message(world, client_id, &text);
+        helpers::send_sys_message(world, client_id, &text);
         helpers::send_message_to_player(world, target, &format!("Chat banned by moderator {me}"));
         if let Some(ave) = no_chat {
             super::super::admin::effects::set_admin_visual(world, target, ave, true);
@@ -2089,7 +2071,7 @@ fn handle_voiced_chat_admin(
         }
     } else {
         if !banned {
-            send_sys_message(world, client_id, "Player is not chat banned!");
+            helpers::send_sys_message(world, client_id, "Player is not chat banned!");
             return;
         }
         super::super::moderation::punishment::stop_punishment(
@@ -2098,7 +2080,7 @@ fn handle_voiced_chat_admin(
             PunishmentAffect::Character,
             PunishmentType::ChatBan,
         );
-        send_sys_message(
+        helpers::send_sys_message(
             world,
             client_id,
             &format!("Player {target_name} chat unbanned."),

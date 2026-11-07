@@ -11,7 +11,9 @@
 use crate::game_loop::admin::find_online_player;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::{nth_arg, object_name};
-use crate::game_loop::helpers::{send_message, send_sm_bare_to_client, send_to_client};
+use crate::game_loop::helpers::{
+    send_message, send_sm_bare_to_client, send_sys_message, send_to_client,
+};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::npc;
 use crate::game_loop::npc::is_creature;
@@ -81,7 +83,7 @@ pub(super) fn admin_social(world: &mut World, client_id: u32, object_id: i32, ar
                     &format!("{radius} units radius affected by your request."),
                 );
             } else {
-                send_message(world, client_id, "Incorrect parameter");
+                send_sys_message(world, client_id, "Incorrect parameter");
             }
         }
         1 => {
@@ -100,7 +102,7 @@ pub(super) fn admin_social(world: &mut World, client_id: u32, object_id: i32, ar
                 send_sm_bare_to_client(world, client_id, sm_ids::NOTHING_HAPPENED);
             }
         }
-        _ => send_message(
+        _ => send_sys_message(
             world,
             client_id,
             "Usage: //social <social_id> [player_name|radius]",
@@ -147,7 +149,7 @@ fn creatures_in_range(world: &World, center: &Position, radius: i32, exclude: i3
 /// plays the skill's animation toward the GM. Purely cosmetic (no effects run).
 pub(super) fn admin_effect(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let Some(skill_id) = nth_arg::<i32>(args, 0) else {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             "Usage: //effect skill [level | level hittime]",
@@ -189,7 +191,7 @@ pub(super) fn admin_effect(world: &mut World, client_id: u32, object_id: i32, ar
 pub(super) fn admin_earthquake(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let (Some(intensity), Some(duration)) = (nth_arg::<i32>(args, 0), nth_arg::<i32>(args, 1))
     else {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             "Usage: //earthquake <intensity> <duration>",
@@ -210,7 +212,7 @@ pub(super) fn admin_earthquake(world: &mut World, client_id: u32, object_id: i32
 pub(super) fn admin_atmosphere(world: &mut World, client_id: u32, args: &[&str]) {
     let usage = "Usage: //atmosphere <signsky dawn|dusk>|<sky day|night|red> <duration>";
     let (Some(&kind), Some(&state)) = (args.first(), args.get(1)) else {
-        send_message(world, client_id, usage);
+        send_sys_message(world, client_id, usage);
         return;
     };
     let duration = nth_arg::<i32>(args, 2).unwrap_or(0);
@@ -229,7 +231,7 @@ pub(super) fn admin_atmosphere(world: &mut World, client_id: u32, args: &[&str])
         None
     };
     let Some(packet) = packet else {
-        send_message(world, client_id, usage);
+        send_sys_message(world, client_id, usage);
         return;
     };
     world.broadcast_to_all_online(&packet);
@@ -239,12 +241,12 @@ pub(super) fn admin_atmosphere(world: &mut World, client_id: u32, args: &[&str])
 /// everyone who can see them.
 pub(super) fn admin_play_sound(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let Some(&sound) = args.first() else {
-        send_message(world, client_id, "Usage: //play_sound <soundname>");
+        send_sys_message(world, client_id, "Usage: //play_sound <soundname>");
         return;
     };
     let packet = server_packets::play_sound(sound);
     broadcast::broadcast_including_self(world, object_id, &packet);
-    send_message(world, client_id, &format!("Playing {sound}."));
+    send_sys_message(world, client_id, &format!("Playing {sound}."));
 }
 
 // ---------------------------------------------------------------------------
@@ -270,7 +272,7 @@ pub(super) fn admin_setteam(
         "red" => Some(2),
         _ => None,
     }) else {
-        send_message(world, client_id, "Usage: //setteam <none|blue|red>");
+        send_sys_message(world, client_id, "Usage: //setteam <none|blue|red>");
         return;
     };
     let targets: Vec<i32> = if close {
@@ -298,7 +300,7 @@ pub(super) fn admin_setteam(
             npc::introduce_npc(world, target);
         }
     }
-    send_message(world, client_id, &format!("Team set on {set} target(s)."));
+    send_sys_message(world, client_id, &format!("Team set on {set} target(s)."));
 }
 
 /// `//clearteams` — every visible player back to NONE.
@@ -317,7 +319,7 @@ pub(super) fn admin_clearteams(world: &mut World, client_id: u32, object_id: i32
             crate::game_loop::character::player_info::broadcast_user_info(world, target);
         }
     }
-    send_message(world, client_id, "Teams cleared.");
+    send_sys_message(world, client_id, "Teams cleared.");
 }
 
 fn players_in_radius(world: &World, origin: &Position, radius: f64) -> Vec<i32> {
@@ -338,7 +340,7 @@ pub(super) fn admin_settargetable(world: &mut World, client_id: u32, object_id: 
     flags.untargetable = !flags.untargetable;
     let off = flags.untargetable;
     world.objects.add_components(&object_id, flags);
-    send_message(
+    send_sys_message(
         world,
         client_id,
         if off {
@@ -390,7 +392,7 @@ pub(super) fn admin_para(
         // A `UserInfo` alone left the paralysis with no visual (GitHub #10).
         super::flags::push_admin_visuals(world, *target);
     }
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!(
@@ -408,7 +410,7 @@ pub(super) fn admin_bighead(world: &mut World, client_id: u32, object_id: i32, o
     let target = target::current(world, object_id).unwrap_or(object_id);
     set_admin_visual(world, target, ave, on);
     super::flags::push_admin_visuals(world, target);
-    send_message(
+    send_sys_message(
         world,
         client_id,
         if on { "Big head on." } else { "Big head off." },
@@ -547,7 +549,7 @@ const MOVIES: &[(i32, bool)] = &[
 pub(super) fn admin_playmovie(world: &mut World, client_id: u32, args: &[&str]) {
     let movie = nth_arg::<i32>(args, 0).filter(|&id| MOVIES.iter().any(|&(mid, _)| mid == id));
     let Some(movie_id) = movie else {
-        send_message(world, client_id, "Usage: //playmovie <id>");
+        send_sys_message(world, client_id, "Usage: //playmovie <id>");
         return;
     };
     let Some(object_id) = world.player_oid(client_id) else {
@@ -664,7 +666,7 @@ pub(super) fn admin_event_trigger(
         nth_arg::<i32>(args, 0),
         args.get(1).is_some_and(|v| v.eq_ignore_ascii_case("true")),
     ) else {
-        send_message(world, client_id, "Usage: //event_trigger id [true | false]");
+        send_sys_message(world, client_id, "Usage: //event_trigger id [true | false]");
         return;
     };
     let pkt = crate::network::enter_world::event_trigger(id, enabled);
@@ -682,7 +684,7 @@ pub(super) fn admin_set_displayeffect(
     args: &[&str],
 ) {
     let Some(state) = nth_arg::<i32>(args, 0) else {
-        send_message(world, client_id, "Usage: //set_displayeffect <id>");
+        send_sys_message(world, client_id, "Usage: //set_displayeffect <id>");
         return;
     };
     let Some(target) = target::current(world, object_id) else {

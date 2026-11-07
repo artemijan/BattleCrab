@@ -107,7 +107,7 @@ pub(crate) fn report(world: &World, client_id: u32, reject: Reject) {
         Reject::Sm(id) => helpers::send_sm_to_client(world, client_id, id, &[]),
         Reject::SmWith(id, params) => helpers::send_sm_to_client(world, client_id, id, &params),
         Reject::Msg(text) | Reject::Abort(text) => {
-            crate::game_loop::helpers::send_message(world, client_id, &text)
+            crate::game_loop::helpers::send_sys_message(world, client_id, &text)
         }
         Reject::Silent => {}
     }

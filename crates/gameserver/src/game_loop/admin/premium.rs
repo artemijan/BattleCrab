@@ -9,7 +9,7 @@
 use crate::game_loop::helpers::send_to_client;
 use crate::world::World;
 
-use super::send_message;
+use super::{send_message, send_sys_message};
 
 /// `Config.PREMIUM_SYSTEM_ENABLED` — now read from
 /// `config/Custom/PremiumSystem.ini` via [`crate::config::PremiumConfig`]
@@ -66,7 +66,7 @@ fn account_arg(world: &World, client_id: u32, object_id: i32, args: &[&str]) -> 
         .get_component::<crate::model::Player>(&target)
         .map(|p| p.account.clone())
         .or_else(|| {
-            send_message(world, client_id, "Please enter a valid account name.");
+            send_sys_message(world, client_id, "Please enter a valid account name.");
             None
         })
 }
@@ -104,7 +104,7 @@ fn add_premium(world: &mut World, client_id: u32, object_id: i32, months: i64, a
         return;
     }
     let enddate = add_premium_time(world, account, months * MONTH_MILLIS);
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!(
@@ -144,7 +144,7 @@ fn view_premium(world: &World, client_id: u32, object_id: i32, args: &[&str]) {
     }
     let expiration = get_premium_expiration(world, account);
     if expiration > 0 {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!(
@@ -153,7 +153,7 @@ fn view_premium(world: &World, client_id: u32, object_id: i32, args: &[&str]) {
             ),
         );
     } else {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!("Account {account} has no premium status."),
@@ -177,13 +177,13 @@ fn remove_premium(world: &mut World, client_id: u32, object_id: i32, args: &[&st
         let _ = world
             .db
             .send(crate::db::DbCommand::DeletePremium { account_name: key });
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!("Account {account} has no longer premium status."),
         );
     } else {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             &format!("Account {account} has no premium status."),

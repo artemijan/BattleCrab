@@ -95,6 +95,31 @@ pub(crate) fn send_message(world: &World, client_id: u32, text: &str) {
     );
 }
 
+/// `Player.sendSysMessage`: with `GMStartupBuilderHide` a `SYS` line on
+/// general chat, otherwise an ordinary message. Both localised.
+pub(crate) fn send_sys_message(world: &World, client_id: u32, text: &str) {
+    if world.cfg.general.gm_startup_builder_hide {
+        let text = match world.player_oid(client_id) {
+            Some(oid) => localised_message(world, oid, text),
+            None => text.to_string(),
+        };
+        send_to_client(
+            world,
+            client_id,
+            server_packets::creature_say(
+                0,
+                crate::enums::ChatType::General,
+                "SYS",
+                &text,
+                None,
+                None,
+            ),
+        );
+    } else {
+        send_message(world, client_id, text);
+    }
+}
+
 /// `SendMessageLocalisationData.getLocalisation(player, message)`: with
 /// `MultiLangEnable`, the player's `SendMessageLocalisation` entry for
 /// `text` (any language, `en` too). Every `sendMessage` text goes through it.

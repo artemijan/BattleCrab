@@ -10,7 +10,7 @@ use crate::model::Player;
 use crate::network::server_packets;
 use crate::world::World;
 
-use super::{menu::show_admin_html_replace, send_message, target_player};
+use super::{menu::show_admin_html_replace, send_message, send_sys_message, target_player};
 use crate::game_loop::helpers::player_name_or_empty;
 
 /// `Config.PC_CAFE_MAX_POINTS` — the stored-value ceiling, read from
@@ -37,7 +37,7 @@ pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i
         let Some(value_tok) = args.get(1) else { return };
         let Some(value) = value_tok.parse::<i32>().ok() else {
             show_pccafe_menu(world, client_id, object_id);
-            send_message(world, client_id, "Invalid Value!");
+            send_sys_message(world, client_id, "Invalid Value!");
             return;
         };
         let name = player_name_or_empty(world, target);
@@ -46,7 +46,7 @@ pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i
             "set" => {
                 if value > max_points(world) {
                     show_pccafe_menu(world, client_id, object_id);
-                    send_message(
+                    send_sys_message(
                         world,
                         client_id,
                         &format!("You cannot set more than {} PC points!", max_points(world)),
@@ -113,7 +113,7 @@ pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i
                 let range = nth_arg::<i32>(args, 2).unwrap_or(0);
                 let count = reward_online_pccafe(world, object_id, value, range);
                 if range <= 0 {
-                    send_message(
+                    send_sys_message(
                         world,
                         client_id,
                         &format!(
@@ -121,7 +121,7 @@ pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i
                         ),
                     );
                 } else {
-                    send_message(
+                    send_sys_message(
                         world,
                         client_id,
                         &format!(
@@ -182,7 +182,7 @@ pub(super) fn admin_primepoints(world: &mut World, client_id: u32, object_id: i3
         let Some(value_tok) = args.get(1) else { return };
         let Some(value) = value_tok.parse::<i32>().ok() else {
             show_primepoints_menu(world, client_id, object_id);
-            send_message(world, client_id, "Invalid Value!");
+            send_sys_message(world, client_id, "Invalid Value!");
             return;
         };
         let name = player_name_or_empty(world, target);
@@ -243,7 +243,7 @@ pub(super) fn admin_primepoints(world: &mut World, client_id: u32, object_id: i3
                 let range = nth_arg::<i32>(args, 2).unwrap_or(0);
                 let count = reward_online_prime(world, object_id, value, range);
                 if range <= 0 {
-                    send_message(
+                    send_sys_message(
                         world,
                         client_id,
                         &format!(
@@ -251,7 +251,7 @@ pub(super) fn admin_primepoints(world: &mut World, client_id: u32, object_id: i3
                         ),
                     );
                 } else {
-                    send_message(
+                    send_sys_message(
                         world,
                         client_id,
                         &format!(
@@ -361,7 +361,7 @@ fn points_of(world: &World, target: i32) -> i32 {
 /// pair; only the two message texts differ.
 fn announce(world: &World, client_id: u32, target: i32, to_target: &str, to_gm: &str) {
     send_player_message(world, target, to_target);
-    send_message(world, client_id, to_gm);
+    send_sys_message(world, client_id, to_gm);
 }
 
 fn send_player_message(world: &World, target: i32, text: &str) {

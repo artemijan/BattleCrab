@@ -6,7 +6,7 @@
 //! with reuse-time tracking.
 
 use super::menu::show_admin_html_replace;
-use super::send_message;
+use super::{send_message, send_sys_message};
 use crate::data::instance_data::InstanceTemplate;
 use crate::game_loop::helpers::nth_arg;
 use crate::game_loop::space::instances;
@@ -48,7 +48,7 @@ pub(super) fn admin_instance_list(world: &World, client_id: u32, args: &[&str]) 
 /// its detail page.
 pub(super) fn admin_instance_create(world: &mut World, client_id: u32, gm_oid: i32, args: &[&str]) {
     let Some(template_id) = nth_arg::<i32>(args, 0) else {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             "Usage: //instancecreate <templateId> [Alone|Party]",
@@ -56,7 +56,7 @@ pub(super) fn admin_instance_create(world: &mut World, client_id: u32, gm_oid: i
         return;
     };
     if world.data.instance_templates.get(template_id).is_none() {
-        send_message(world, client_id, "Wrong parameters! Please try again.");
+        send_sys_message(world, client_id, "Wrong parameters! Please try again.");
         return;
     }
     // Java's enter groups. Interlude has no command channels, so CommandChannel
@@ -65,7 +65,7 @@ pub(super) fn admin_instance_create(world: &mut World, client_id: u32, gm_oid: i
         "Alone" => vec![gm_oid],
         "Party" | "CommandChannel" => crate::game_loop::party::group_or_self(world, gm_oid),
         _ => {
-            send_message(
+            send_sys_message(
                 world,
                 client_id,
                 "Wrong enter group usage! Please use those values: Alone, Party or CommandChannel.",
@@ -75,7 +75,7 @@ pub(super) fn admin_instance_create(world: &mut World, client_id: u32, gm_oid: i
     };
 
     let Some(instance_id) = instances::create_from_template(world, template_id, gm_oid) else {
-        send_message(world, client_id, "Wrong parameters! Please try again.");
+        send_sys_message(world, client_id, "Wrong parameters! Please try again.");
         return;
     };
     for member in members {
@@ -86,7 +86,7 @@ pub(super) fn admin_instance_create(world: &mut World, client_id: u32, gm_oid: i
 fn check_instance_template_for(world: &World, id: i32, client_id: u32) -> Option<i32> {
     let t = world.instances.get(id).map(|i| i.template_id);
     if t.is_none() {
-        send_message(world, client_id, &format!("No instance {id}."));
+        send_sys_message(world, client_id, &format!("No instance {id}."));
     }
     t
 }
@@ -99,7 +99,7 @@ pub(super) fn admin_instance_teleport(
     args: &[&str],
 ) {
     let Some(id) = nth_arg::<i32>(args, 0) else {
-        send_message(world, client_id, "Usage: //instanceteleport <instanceId>");
+        send_sys_message(world, client_id, "Usage: //instanceteleport <instanceId>");
         return;
     };
     let Some(template_id) = check_instance_template_for(world, id, client_id) else {
@@ -113,7 +113,7 @@ pub(super) fn admin_instance_teleport(
 /// inside), then redraw its template detail page.
 pub(super) fn admin_instance_destroy(world: &mut World, client_id: u32, args: &[&str]) {
     let Some(id) = nth_arg::<i32>(args, 0) else {
-        send_message(world, client_id, "Usage: //instancedestroy <instanceId>");
+        send_sys_message(world, client_id, "Usage: //instancedestroy <instanceId>");
         return;
     };
     let Some(template_id) = check_instance_template_for(world, id, client_id) else {
@@ -138,7 +138,7 @@ pub(super) fn admin_instance_destroy(world: &mut World, client_id: u32, args: &[
         );
     }
     instances::destroy(world, id);
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("You destroyed Instance {id} with {count} players inside."),
@@ -277,12 +277,12 @@ pub(super) fn admin_instancezone(world: &mut World, client_id: u32, object_id: i
             match super::find_online_player(world, name.trim()) {
                 Some(oid) => oid,
                 None => {
-                    send_message(
+                    send_sys_message(
                         world,
                         client_id,
                         &format!("The player {name} is not online"),
                     );
-                    send_message(world, client_id, "Usage: //instancezone [playername]");
+                    send_sys_message(world, client_id, "Usage: //instancezone [playername]");
                     return;
                 }
             }
@@ -307,15 +307,15 @@ pub(super) fn admin_instancezone_clear(
 ) {
     let usage = "Usage: //instancezone_clear <playername> [instanceId]";
     let (Some(name), Some(template_id)) = (args.first(), nth_arg::<i32>(args, 1)) else {
-        send_message(world, client_id, "Failed clearing instance time: ");
-        send_message(world, client_id, usage);
+        send_sys_message(world, client_id, "Failed clearing instance time: ");
+        send_sys_message(world, client_id, usage);
         return;
     };
     // Java resolves the player first and throws (into the same message pair)
     // when they are offline.
     let Some(target) = super::find_online_player(world, name.trim()) else {
-        send_message(world, client_id, "Failed clearing instance time: ");
-        send_message(world, client_id, usage);
+        send_sys_message(world, client_id, "Failed clearing instance time: ");
+        send_sys_message(world, client_id, usage);
         return;
     };
     let instance_name = world
@@ -325,7 +325,7 @@ pub(super) fn admin_instancezone_clear(
         .unwrap_or("null")
         .to_string();
     crate::game_loop::space::instances::delete_instance_time(world, target, template_id);
-    send_message(
+    send_sys_message(
         world,
         client_id,
         &format!("Instance zone {instance_name} cleared for player {name}"),

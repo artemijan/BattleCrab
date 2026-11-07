@@ -44,14 +44,14 @@ fn add_exp_sp(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) 
             }
             // `AdminEditChar` uses the no-bonus overload.
             super::death::add_exp_and_sp(world, target, exp as f64, sp as f64, false);
-            helpers::send_message(
+            helpers::send_sys_message(
                 world,
                 client_id,
                 &format!("Added {exp} xp and {sp} sp to {name}."),
             );
         }
         (2, Some(_), Some(_)) => {} // both zero: Java no-ops the grant, still refreshes the menu.
-        _ => helpers::send_message(world, client_id, "Usage: //add_exp_sp exp sp"),
+        _ => helpers::send_sys_message(world, client_id, "Usage: //add_exp_sp exp sp"),
     }
     admin_add_exp_sp_menu(world, client_id, object_id);
     Ok(())
@@ -87,14 +87,14 @@ fn remove_exp_sp(world: &mut World, client_id: u32, object_id: i32, args: &[&str
                 );
             }
             super::death::remove_exp_and_sp(world, target, exp, sp);
-            helpers::send_message(
+            helpers::send_sys_message(
                 world,
                 client_id,
                 &format!("Removed {exp} xp and {sp} sp from {name}."),
             );
         }
         (2, Some(_), Some(_)) => {}
-        _ => helpers::send_message(world, client_id, "Usage: //remove_exp_sp exp sp"),
+        _ => helpers::send_sys_message(world, client_id, "Usage: //remove_exp_sp exp sp"),
     }
     admin_add_exp_sp_menu(world, client_id, object_id);
     Ok(())
@@ -138,7 +138,7 @@ pub(super) fn admin_change_level(
     set: bool,
 ) {
     let Some(value) = helpers::nth_arg::<i32>(args, 0) else {
-        helpers::send_message(
+        helpers::send_sys_message(
             world,
             client_id,
             if set {
@@ -174,7 +174,7 @@ pub(super) fn admin_change_level(
         max_level
     };
     if set && !(1..=max_level).contains(&value) {
-        helpers::send_message(
+        helpers::send_sys_message(
             world,
             client_id,
             &format!("You must specify level between 1 and {max_level}."),
@@ -230,7 +230,7 @@ pub(super) fn set_int_field(
     args: &[&str],
 ) {
     let Some(value) = helpers::nth_arg::<i32>(args, 0) else {
-        helpers::send_message(
+        helpers::send_sys_message(
             world,
             client_id,
             &format!("Usage: //set{} <value>", field.label().to_lowercase()),
@@ -262,7 +262,7 @@ pub(super) fn set_field_value(
         }
     }
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
-    helpers::send_message(
+    helpers::send_sys_message(
         world,
         client_id,
         &format!("{} set to {value}.", field.label()),
@@ -295,7 +295,7 @@ pub(super) fn admin_vitality(
     // Inert on this dist (`EnableVitality = True`), but a server that turns it
     // off should say so rather than silently set a pool nothing reads.
     if !world.cfg.character.enable_vitality {
-        helpers::send_message(
+        helpers::send_sys_message(
             world,
             client_id,
             "Vitality is not enabled on the server! (EnableVitality = False) \
@@ -307,7 +307,7 @@ pub(super) fn admin_vitality(
     // apart from a command that ran and had nothing to do.
     const ON: &str = "Vitality is enabled on the server.";
     let Some(target) = target::current_player(world, object_id) else {
-        helpers::send_message(
+        helpers::send_sys_message(
             world,
             client_id,
             &format!("{ON} Target not found or not a player - nothing was changed."),
@@ -319,7 +319,7 @@ pub(super) fn admin_vitality(
     // What each mode asks for, before the pool's own 0..=MAX_VITALITY_POINTS clamp.
     let requested = match mode {
         "get" => {
-            helpers::send_message(
+            helpers::send_sys_message(
                 world,
                 client_id,
                 &format!("{ON} Player vitality points: {before} (target: {name})"),
@@ -328,7 +328,7 @@ pub(super) fn admin_vitality(
         }
         "set" => {
             let Some(value) = helpers::nth_arg::<i32>(args, 0) else {
-                helpers::send_message(
+                helpers::send_sys_message(
                     world,
                     client_id,
                     &format!("{ON} Incorrect vitality - nothing was changed."),
@@ -356,7 +356,7 @@ pub(super) fn admin_vitality(
     } else {
         format!("vitality already {after} - nothing changed{clamped}")
     };
-    helpers::send_message(world, client_id, &format!("{ON} {name}: {outcome}."));
+    helpers::send_sys_message(world, client_id, &format!("{ON} {name}: {outcome}."));
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
 }
 
@@ -378,7 +378,7 @@ pub(super) fn admin_setclass(world: &mut World, client_id: u32, object_id: i32, 
         return;
     };
     if world.data.player_templates.get(class_id).is_none() {
-        helpers::send_message(
+        helpers::send_sys_message(
             world,
             client_id,
             &format!("Class id {class_id} does not exist."),
@@ -390,9 +390,9 @@ pub(super) fn admin_setclass(world: &mut World, client_id: u32, object_id: i32, 
     // `base_class_id` unconditionally, which — now that subclasses exist —
     // would rewrite the character's *base* class while standing on a subclass.
     if crate::game_loop::character::subclass::set_class_id(world, target, class_id) {
-        helpers::send_message(world, client_id, &format!("Class set to {class_id}."));
+        helpers::send_sys_message(world, client_id, &format!("Class set to {class_id}."));
     } else {
-        helpers::send_message(
+        helpers::send_sys_message(
             world,
             client_id,
             &format!("Class id {class_id} does not exist."),
@@ -408,7 +408,7 @@ pub(super) fn admin_set_title(world: &mut World, client_id: u32, object_id: i32,
         p.title = title;
     }
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
-    helpers::send_message(world, client_id, "Title changed.");
+    helpers::send_sys_message(world, client_id, "Title changed.");
 }
 
 /// `//setcolor`/`//settcolor <hex>` — set the target player's name/title color.
@@ -423,7 +423,7 @@ pub(super) fn admin_set_color(
         .first()
         .and_then(|s| i32::from_str_radix(s.trim_start_matches("0x"), 16).ok())
     else {
-        helpers::send_message(world, client_id, "Usage: //setcolor <hex, e.g. FF0000>");
+        helpers::send_sys_message(world, client_id, "Usage: //setcolor <hex, e.g. FF0000>");
         return;
     };
     let target = target_player(world, object_id);
@@ -435,7 +435,7 @@ pub(super) fn admin_set_color(
         }
     }
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
-    helpers::send_message(world, client_id, "Color changed.");
+    helpers::send_sys_message(world, client_id, "Color changed.");
 }
 
 /// `//setsex` — flip the target player's gender.
@@ -445,7 +445,7 @@ pub(super) fn admin_set_sex(world: &mut World, client_id: u32, object_id: i32) {
         p.is_female = !p.is_female;
     }
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
-    helpers::send_message(world, client_id, "Gender flipped.");
+    helpers::send_sys_message(world, client_id, "Gender flipped.");
 }
 
 /// `AdminEnchant`'s per-slot `//set<slot> <value>` — set the enchant level of
@@ -460,7 +460,7 @@ pub(super) fn admin_set_enchant(
     args: &[&str],
 ) {
     let Some(value) = helpers::nth_arg::<i32>(args, 0).filter(|v| (0..=127).contains(v)) else {
-        helpers::send_message(world, client_id, "Usage: //set<slot> <0..127>");
+        helpers::send_sys_message(world, client_id, "Usage: //set<slot> <0..127>");
         return;
     };
     let target = target::current_player(world, object_id).unwrap_or(object_id);
@@ -469,7 +469,7 @@ pub(super) fn admin_set_enchant(
         .get_component_mut::<Inventory>(&target)
         .and_then(|inv| inv.set_paperdoll_enchant(slot, value));
     let Some(item_oid) = changed else {
-        helpers::send_message(world, client_id, "No item equipped in that slot.");
+        helpers::send_sys_message(world, client_id, "No item equipped in that slot.");
         return;
     };
     let changes = inventory::modified_changes(world, target, &[item_oid]);
@@ -478,7 +478,7 @@ pub(super) fn admin_set_enchant(
     // its Combat Power; the delayed pump picks the new enchant up.
     crate::game_loop::stats::stat_pump::request(world, target);
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
-    helpers::send_message(world, client_id, &format!("Enchant set to +{value}."));
+    helpers::send_sys_message(world, client_id, &format!("Enchant set to +{value}."));
 }
 
 /// `//setsubclass <classId>` — add a subclass to the target (Java's
@@ -514,23 +514,23 @@ pub(super) fn admin_setsubclass(world: &mut World, client_id: u32, object_id: i3
                 s
             })
             .unwrap_or_default();
-        helpers::send_message(world, client_id, &listing);
+        helpers::send_sys_message(world, client_id, &listing);
         return;
     };
 
     match add_subclass(world, target, class_id) {
-        Ok(index) => helpers::send_message(
+        Ok(index) => helpers::send_sys_message(
             world,
             client_id,
             &format!("Added subclass {class_id} in slot {index}."),
         ),
         Err(AddError::SlotsFull) => {
-            helpers::send_message(world, client_id, "No free subclass slots.")
+            helpers::send_sys_message(world, client_id, "No free subclass slots.")
         }
         Err(AddError::AlreadyHave) => {
-            helpers::send_message(world, client_id, "That class is already held.")
+            helpers::send_sys_message(world, client_id, "That class is already held.")
         }
-        Err(AddError::UnknownClass) => helpers::send_message(
+        Err(AddError::UnknownClass) => helpers::send_sys_message(
             world,
             client_id,
             &format!("Class id {class_id} does not exist."),
@@ -546,7 +546,7 @@ pub(super) fn admin_changesubclass(
     args: &[&str],
 ) {
     let Some(index) = helpers::nth_arg::<i32>(args, 0) else {
-        helpers::send_message(
+        helpers::send_sys_message(
             world,
             client_id,
             "Usage: //changesubclass <index> (0 = base class)",
@@ -555,13 +555,13 @@ pub(super) fn admin_changesubclass(
     };
     let target = target_player(world, object_id);
     if crate::game_loop::character::subclass::set_active_class(world, target, index) {
-        helpers::send_message(
+        helpers::send_sys_message(
             world,
             client_id,
             &format!("Active class index is now {index}."),
         );
     } else {
-        helpers::send_message(
+        helpers::send_sys_message(
             world,
             client_id,
             "No such subclass slot (or it is already active).",

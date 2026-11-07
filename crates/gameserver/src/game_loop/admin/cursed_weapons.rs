@@ -17,7 +17,7 @@
 
 use crate::db::DbCommand;
 use crate::game_loop::character::inventory;
-use crate::game_loop::helpers::{send_message, send_to_client};
+use crate::game_loop::helpers::{send_message, send_sys_message, send_to_client};
 use crate::model::Player;
 use crate::model::components::space::Position;
 use crate::network::server_packets::{self, SmParam, sm_ids};
@@ -72,7 +72,7 @@ fn resolve(world: &World, arg: &str) -> Option<usize> {
 /// `//cw_info` — the plain-text status dump (Java `AdminCursedWeapons`,
 /// non-menu branch).
 pub(super) fn admin_cw_info(world: &mut World, client_id: u32) {
-    send_message(world, client_id, "====== Cursed Weapons: ======");
+    send_sys_message(world, client_id, "====== Cursed Weapons: ======");
     let now = now_millis();
     let lines: Vec<String> = {
         let mut out = Vec::new();
@@ -113,7 +113,7 @@ pub(super) fn admin_cw_info(world: &mut World, client_id: u32) {
                 server_packets::system_message_with(sm_ids::EMPTY_3, &[]),
             );
         } else {
-            send_message(world, client_id, &line);
+            send_sys_message(world, client_id, &line);
         }
     }
 }
@@ -205,7 +205,7 @@ pub(super) fn admin_cw_reload(world: &mut World) {
 /// holder, an un-grabbed drop is silent.
 pub(super) fn admin_cw_goto(world: &mut World, client_id: u32, gm_object_id: i32, args: &[&str]) {
     let Some(idx) = args.first().and_then(|a| resolve(world, a)) else {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             "Usage: //cw_remove|//cw_goto|//cw_add <itemid|name>",
@@ -232,7 +232,7 @@ pub(super) fn admin_cw_goto(world: &mut World, client_id: u32, gm_object_id: i32
 /// wielder / not-in-world cases the admin path reaches.
 pub(super) fn admin_cw_remove(world: &mut World, client_id: u32, args: &[&str]) {
     let Some(idx) = args.first().and_then(|a| resolve(world, a)) else {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             "Usage: //cw_remove|//cw_goto|//cw_add <itemid|name>",
@@ -248,7 +248,7 @@ pub(super) fn admin_cw_remove(world: &mut World, client_id: u32, args: &[&str]) 
 /// `setEndTime` + `reActivate`).
 pub(crate) fn admin_cw_add(world: &mut World, client_id: u32, gm_object_id: i32, args: &[&str]) {
     let Some(idx) = args.first().and_then(|a| resolve(world, a)) else {
-        send_message(
+        send_sys_message(
             world,
             client_id,
             "Usage: //cw_remove|//cw_goto|//cw_add <itemid|name>",
@@ -256,7 +256,7 @@ pub(crate) fn admin_cw_add(world: &mut World, client_id: u32, gm_object_id: i32,
         return;
     };
     if world.cursed_weapons[idx].is_active() {
-        send_message(world, client_id, "This cursed weapon is already active.");
+        send_sys_message(world, client_id, "This cursed weapon is already active.");
         // The panel that offered a "Give to Target" button for a weapon that is
         // already active is showing stale rows — this is exactly the case a
         // redraw exists for.
@@ -279,7 +279,7 @@ pub(crate) fn admin_cw_add(world: &mut World, client_id: u32, gm_object_id: i32,
         .get_component::<Player>(&target)
         .is_some_and(|p| p.cursed_weapon_equipped_id != 0)
     {
-        send_message(world, client_id, "Target already wields a cursed weapon.");
+        send_sys_message(world, client_id, "Target already wields a cursed weapon.");
         return;
     }
     activate(world, idx, target);

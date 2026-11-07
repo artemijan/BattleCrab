@@ -14,7 +14,7 @@
 //! fields.
 
 use crate::game_loop::combat::target;
-use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
+use crate::game_loop::helpers::{send_sm_bare_to_client, send_sys_message};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::time::TICKS_PER_SECOND;
@@ -64,7 +64,7 @@ pub(super) fn ride_target(world: &World, object_id: i32) -> i32 {
 pub(super) fn admin_ride(world: &mut World, client_id: u32, object_id: i32, mount: Mount) {
     let target = ride_target(world, object_id);
     if has_mount_or_summon(world, target) {
-        send_message(world, client_id, "Target already have a summon.");
+        send_sys_message(world, client_id, "Target already have a summon.");
         return;
     }
     // Java `player.mount(petRideId, 0, false)` — no feed clock.

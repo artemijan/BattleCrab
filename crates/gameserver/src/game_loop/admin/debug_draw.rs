@@ -6,7 +6,7 @@
 //! anchor. Clearing re-sends each drawing's name with a single zero-length
 //! black line at z −16000, Java's erase idiom.
 
-use crate::game_loop::helpers::{send_message, send_to_client as send};
+use crate::game_loop::helpers::{send_sys_message, send_to_client as send};
 use crate::game_loop::space::position::{pos_of, region_cell_of};
 use crate::model::components::space::DebugDraw;
 use crate::network::server_packets;
@@ -120,7 +120,7 @@ fn draw_doors(world: &mut World, client_id: u32, object_id: i32) {
     }
     for (door_id, pkt) in new_doors {
         send(world, client_id, pkt);
-        send_message(world, client_id, &format!("Found door {door_id}"));
+        send_sys_message(world, client_id, &format!("Found door {door_id}"));
         state_mut(world, object_id).shown_doors.push(door_id);
     }
     state_mut(world, object_id).door_anchor = (px, py, pz);
@@ -326,7 +326,7 @@ pub(super) fn set_debug(world: &mut World, client_id: u32, object_id: i32, kind:
             } else if !on && was {
                 clear_doors(world, client_id, object_id);
             }
-            send_message(
+            send_sys_message(
                 world,
                 client_id,
                 &format!(
@@ -347,7 +347,7 @@ pub(super) fn set_debug(world: &mut World, client_id: u32, object_id: i32, kind:
             } else if !on && was {
                 clear_geo_grid(world, client_id, object_id);
             }
-            send_message(
+            send_sys_message(
                 world,
                 client_id,
                 &format!(
@@ -368,7 +368,7 @@ pub(super) fn set_debug(world: &mut World, client_id: u32, object_id: i32, kind:
             } else if !on && was {
                 clear_move_line(world, client_id, object_id);
             }
-            send_message(
+            send_sys_message(
                 world,
                 client_id,
                 &format!(
