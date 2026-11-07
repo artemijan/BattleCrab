@@ -131,6 +131,7 @@ fn recv(rx: &std::sync::mpsc::Receiver<gameserver::events::GameEvent>) -> DbEven
             // clan tables), not part of any exchange.
             DbEvent::IdBlock { .. }
             | DbEvent::GlobalVariablesLoaded { .. }
+            | DbEvent::AnnouncementsLoaded { .. }
             | DbEvent::InstanceTimesLoaded { .. }
             | DbEvent::ClansLoaded { .. }
             | DbEvent::PremiumLoaded { .. }
@@ -2441,6 +2442,102 @@ async fn couples_survive_a_restart_unmarried() {
         ..couple(2)
     };
     assert_eq!(couples, [couple(1), married]);
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+    test_db.remove().await;
+}
+
+/// The boot read of `announcements`, from the shipped rows through the
+/// game thread's insert, update and delete.
+fn boot_announcements(
+    rx: &std::sync::mpsc::Receiver<gameserver::events::GameEvent>,
+) -> Vec<db::AnnouncementRow> {
+    loop {
+        if let gameserver::events::GameEvent::Db(DbEvent::AnnouncementsLoaded { rows }) =
+            rx.recv_timeout(Duration::from_secs(5)).expect("db event")
+        {
+            return rows;
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn announcements_load_store_and_delete() {
+    let test_db = commons::db::testing::TestDb::new("announcements").await;
+    let url = test_db.url.clone();
+    migrate(&url).await;
+
+    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
+    let shipped = boot_announcements(&event_rx);
+    assert_eq!(
+        shipped
+            .iter()
+            .map(|r| r.content.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "Thanks for using L2jMobius!",
+            "[=http://www.l2jmobius.org/=]"
+        ]
+    );
+    assert!(
+        shipped
+            .iter()
+            .all(|r| r.kind == 0 && r.author == "L2jMobius")
+    );
+    let auto = db::AnnouncementRow {
+        id: 3,
+        kind: 3,
+        initial: 5000,
+        delay: 60_000,
+        repeat: -1,
+        author: "GM".into(),
+        content: "auto".into(),
+    };
+    cmd_tx
+        .send(DbCommand::InsertAnnouncement {
+            row: auto.clone(),
+            auto: true,
+        })
+        .unwrap();
+    cmd_tx
+        .send(DbCommand::UpdateAnnouncement {
+            row: db::AnnouncementRow {
+                kind: 1,
+                content: "edited".into(),
+                author: "GM".into(),
+                // Not written for a plain one.
+                initial: 99,
+                ..shipped[0].clone()
+            },
+            auto: false,
+        })
+        .unwrap();
+    cmd_tx
+        .send(DbCommand::DeleteAnnouncement { id: shipped[1].id })
+        .unwrap();
+    cmd_tx.send(DbCommand::Shutdown).unwrap();
+    tokio::task::spawn_blocking(move || handle.join())
+        .await
+        .unwrap()
+        .unwrap();
+
+    let (cmd_tx, event_rx, handle, _) = boot_db_thread(&url);
+    let rows = boot_announcements(&event_rx);
+    assert_eq!(
+        rows,
+        [
+            db::AnnouncementRow {
+                kind: 1,
+                content: "edited".into(),
+                author: "GM".into(),
+                ..shipped[0].clone()
+            },
+            auto,
+        ]
+    );
     cmd_tx.send(DbCommand::Shutdown).unwrap();
     tokio::task::spawn_blocking(move || handle.join())
         .await

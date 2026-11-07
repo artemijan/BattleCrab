@@ -514,6 +514,11 @@ pub enum ScheduledTask {
         player_oid: i32,
         seq: u64,
     },
+    /// `AutoAnnouncement.run`; `generation` must match the entry's.
+    AutoAnnouncement {
+        id: i32,
+        generation: u32,
+    },
     /// `.lang`'s `NpcInfo` for an npc it deleted, a second later.
     LangNpcInfo {
         player_oid: i32,

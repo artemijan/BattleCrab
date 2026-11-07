@@ -1,7 +1,7 @@
 //! Port of `LongTimeEvent`, the date-ranged event base class, and the
 //! managers it drives: `EventDropManager`, `EventShrineManager`,
-//! `ItemDeletionInfoManager` and the `EventAnnouncement`s of
-//! `AnnouncementsTable`.
+//! `ItemDeletionInfoManager`, and its enter line in `AnnouncementsTable`
+//! (`game_loop::social::announcements`).
 //!
 //! Every `events/<Name>/config.xml` loads at boot, in [`init_all`], as each
 //! script's constructor does in Java. An event inside its `active` period
@@ -118,6 +118,9 @@ pub struct LongTimeEvent {
     pub spawns: Vec<EventSpawn>,
     pub drops: Vec<EventDrop>,
     pub destroy_items_on_end: Vec<i32>,
+    /// `_enterAnnounceId`: the last enter line it added to the
+    /// announcements.
+    pub enter_announce_id: Option<i32>,
 }
 
 impl LongTimeEvent {
@@ -125,17 +128,6 @@ impl LongTimeEvent {
     pub(crate) fn is_event_period(&self) -> bool {
         self.active
     }
-}
-
-/// A login announcement (Java `EventAnnouncement`): shown while its period
-/// holds.
-#[derive(Debug, Clone, PartialEq)]
-pub struct EventAnnouncement {
-    /// The owning event's index in [`LongTimeEvents::events`].
-    pub event: usize,
-    pub start: i64,
-    pub end: i64,
-    pub content: String,
 }
 
 /// Every event plus the managers they share.
@@ -148,8 +140,6 @@ pub struct LongTimeEvents {
     pub shrines_enabled: bool,
     /// `ItemDeletionInfoManager`: item id → deletion time, epoch seconds.
     pub item_deletion_dates: BTreeMap<i32, i32>,
-    /// `AnnouncementsTable`'s event entries.
-    pub announcements: Vec<EventAnnouncement>,
 }
 
 impl LongTimeEvents {
@@ -509,15 +499,12 @@ pub(crate) fn start_event(world: &mut World, idx: usize, now: i64, initialized: 
     }
     if !enter.is_empty() {
         crate::game_loop::helpers::announce_to_all_online(world, &enter);
-        world
-            .long_time_events
-            .announcements
-            .push(EventAnnouncement {
-                event: idx,
-                start,
-                end,
-                content: enter,
-            });
+        // `_enterAnnounceId`, never reset: a second start's line replaces it.
+        if let Some(id) =
+            crate::game_loop::social::announcements::add_event(world, start, end, &enter)
+        {
+            world.long_time_events.events[idx].enter_announce_id = Some(id);
+        }
     }
     crate::game_loop::time::schedule_in_ms(
         world,
@@ -552,10 +539,9 @@ pub(crate) fn stop_event(world: &mut World, idx: usize) {
     if !end_msg.is_empty() {
         crate::game_loop::helpers::announce_to_all_online(world, &end_msg);
     }
-    world
-        .long_time_events
-        .announcements
-        .retain(|a| a.event != idx);
+    if let Some(id) = world.long_time_events.events[idx].enter_announce_id {
+        crate::game_loop::social::announcements::delete(world, id);
+    }
     // The scripts that override `stopEvent`.
     if world.long_time_events.events[idx].script == "SecretShop" {
         crate::game_loop::events::secret_shop::on_event_stop(world);
@@ -585,27 +571,6 @@ pub(crate) fn destroy_items_on_end(world: &mut World, idx: usize) {
         }
         let _ = world.db.send(DbCommand::DeleteItemsByItemId { item_id });
     }
-}
-
-/// `AnnouncementsTable.showAnnouncements`' event pass for one login: each
-/// valid entry as an announcement line under the player's own name.
-pub(crate) fn login_announcements(world: &World, player_name: &str, now: i64) -> Vec<Vec<u8>> {
-    world
-        .long_time_events
-        .announcements
-        .iter()
-        .filter(|a| within(now, a.start, a.end))
-        .map(|a| {
-            crate::network::server_packets::creature_say(
-                0,
-                crate::enums::ChatType::Announcement,
-                player_name,
-                &a.content,
-                None,
-                None,
-            )
-        })
-        .collect()
 }
 
 /// The live drop lists, in registration order.

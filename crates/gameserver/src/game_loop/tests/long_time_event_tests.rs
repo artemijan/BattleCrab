@@ -121,13 +121,13 @@ fn a_current_event_starts_and_ends() {
     );
     let out = drain(&mut rx);
     assert!(out.iter().any(|p| p[0] == opcodes::SAY2));
-    let login = lte::login_announcements(&world, "Me", NOW);
+    let login = crate::game_loop::social::announcements::login_packets(&world, "Me", NOW);
     assert_eq!(login.len(), 1);
 
     lte::stop_event(&mut world, idx);
     assert!(!world.long_time_events.is_event_period("Test"));
     assert!(world.long_time_events.drops_live.is_empty());
-    assert!(lte::login_announcements(&world, "Me", NOW).is_empty());
+    assert!(crate::game_loop::social::announcements::login_packets(&world, "Me", NOW).is_empty());
     assert_eq!(inventory::count_of(&world, ME, 6391), 0);
     assert!(
         drain_db(&mut db_rx)

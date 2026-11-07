@@ -65,6 +65,9 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             // `loadDoorUpgrade` at castle load.
             crate::game_loop::siege::treasury::apply_door_upgrades_at_boot(world);
         }
+        DbEvent::AnnouncementsLoaded { rows } => {
+            crate::game_loop::social::announcements::load(world, rows);
+        }
         DbEvent::InstanceTimesLoaded { rows } => {
             info!(
                 "InstanceManager: Loaded instance reenter times for {} players.",

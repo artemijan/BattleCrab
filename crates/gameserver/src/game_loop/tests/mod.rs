@@ -57,6 +57,7 @@ mod achievement_box_tests;
 mod aden_lab_tests;
 mod admin_tests;
 mod affect_tests;
+mod announcements_tests;
 mod area_scripts_tests;
 mod armor_set_tests;
 mod attendance_tests;

@@ -129,11 +129,7 @@ pub(super) fn admin_worldchat(world: &mut World, client_id: u32, object_id: i32,
                 );
                 return;
             }
-            // `StringUtil.isNumeric`: digits only.
-            let Some(value) = args
-                .get(1)
-                .filter(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()))
-            else {
+            let Some(value) = args.get(1).filter(|v| commons::util::is_numeric(v)) else {
                 send_message(
                     world,
                     client_id,

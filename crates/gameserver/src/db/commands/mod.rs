@@ -356,6 +356,13 @@ pub(crate) async fn run(
             DbCommand::SaveGlobalVariable { var, value } => {
                 world::save_global_variable(&db, var, value).await
             }
+            DbCommand::InsertAnnouncement { row, auto } => {
+                world::save_announcement(&db, row, auto, true).await
+            }
+            DbCommand::UpdateAnnouncement { row, auto } => {
+                world::save_announcement(&db, row, auto, false).await
+            }
+            DbCommand::DeleteAnnouncement { id } => world::delete_announcement(&db, id).await,
             DbCommand::DeleteGlobalVariable { var } => {
                 world::delete_global_variable(&db, var).await
             }

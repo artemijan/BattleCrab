@@ -60,15 +60,15 @@ pub(crate) use queries::social::{
 };
 pub use queries::world::NpcRespawnRow;
 pub(crate) use queries::world::{
-    clear_ground_items, load_global_variables, load_grandboss_data, load_ground_items,
-    load_instance_times, load_next_id, load_npc_respawns, store_ground_items,
+    clear_ground_items, load_announcements, load_global_variables, load_grandboss_data,
+    load_ground_items, load_instance_times, load_next_id, load_npc_respawns, store_ground_items,
 };
 pub(crate) use queries::{item_row_model, warn_err};
 pub use types::command::DbCommand;
 pub use types::event::DbEvent;
 pub use types::rows::{
-    AchievementBoxRow, AdenLabRow, BirthdayDay, BirthdayMatch, BlackCouponRow, CharRankRow,
-    ClanDungeonRankingRow, ClanHallBidRow, ClanHallRow, ClanRankRow, CursedWeaponRow,
+    AchievementBoxRow, AdenLabRow, AnnouncementRow, BirthdayDay, BirthdayMatch, BlackCouponRow,
+    CharRankRow, ClanDungeonRankingRow, ClanHallBidRow, ClanHallRow, ClanRankRow, CursedWeaponRow,
     CustomMailRow, DailyMissionRow, FreightItemRow, GachaHistoryRow, GroundItemRow, HeroRankRow,
     HeroRow, HuntPassRow, ItemTransactionRow, MableRow, MailRow, ManorProcureRow,
     ManorProductionRow, OlyPlace, OlyRankRow, OlympiadEomRow, OlympiadNobleRow, PetRankRow, PetRow,

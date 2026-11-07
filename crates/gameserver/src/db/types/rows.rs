@@ -1,6 +1,19 @@
 //! The plain row structs the `queries` readers hand back — one per table
 //! shape, with no behaviour beyond what the loader needs.
 
+/// One `announcements` row (`Announcement`/`AutoAnnouncement`'s columns).
+#[derive(Debug, Clone, PartialEq)]
+pub struct AnnouncementRow {
+    pub id: i32,
+    /// `AnnouncementType` ordinal.
+    pub kind: i32,
+    pub initial: i64,
+    pub delay: i64,
+    pub repeat: i32,
+    pub author: String,
+    pub content: String,
+}
+
 /// One `itemsonground` row (Java `ItemsOnGroundManager`'s insert/select tuple).
 ///
 /// `drop_time_ms` carries Java's `-1 = protected` convention verbatim; the

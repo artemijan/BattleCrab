@@ -131,6 +131,28 @@ pub(crate) async fn load_instance_times(db: &DatabaseConnection, now: i64) -> Ve
         .map(|r| (r.char_id, r.instance_id, r.time))
         .collect()
 }
+/// `AnnouncementsTable.load`'s `SELECT * FROM announcements`.
+pub(crate) async fn load_announcements(
+    db: &DatabaseConnection,
+) -> Vec<super::super::AnnouncementRow> {
+    entity::announcements::Entity::find()
+        .order_by_asc(entity::announcements::Column::Id)
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| super::super::AnnouncementRow {
+            id: r.id,
+            kind: r.r#type,
+            initial: r.initial,
+            delay: r.delay,
+            repeat: r.repeat,
+            author: r.author,
+            content: r.content,
+        })
+        .collect()
+}
+
 /// `GlobalVariablesManager.restoreMe` — the whole `global_variables` table.
 pub(crate) async fn load_global_variables(db: &DatabaseConnection) -> Vec<(String, String)> {
     entity::global_variables::Entity::find()

@@ -121,6 +121,11 @@ pub fn generate_hex(size: usize) -> Vec<u8> {
     array
 }
 
+/// Java `StringUtil.isNumeric`: not empty, and digits only.
+pub fn is_numeric(text: &str) -> bool {
+    !text.is_empty() && text.chars().all(|c| c.is_ascii_digit())
+}
+
 /// Java `String.split` for a literal separator: the trailing empty pieces are
 /// dropped, so `";"` splits into nothing, while a string without the
 /// separator, the empty string included, is its own single piece.

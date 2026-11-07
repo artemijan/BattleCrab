@@ -48,7 +48,7 @@ mod pledge;
 mod points;
 pub(crate) mod premium;
 mod skills;
-mod spawn;
+pub(crate) mod spawn;
 mod teleport;
 pub(crate) mod transforms;
 pub(crate) mod vitals;
@@ -477,6 +477,9 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_announce" | "admin_announce_crit" | "admin_announce_screen" => {
             admin_announce(world, client_id, object_id, command, &args)
         }
+        "admin_announces" => crate::game_loop::social::announcements::admin_announces(
+            world, client_id, object_id, &args,
+        ),
         // Spawn NPC(s) at the anchor (target or GM).
         "admin_spawn" | "admin_spawn_monster" | "admin_spawn_once" => {
             admin_spawn(world, client_id, object_id, &args)

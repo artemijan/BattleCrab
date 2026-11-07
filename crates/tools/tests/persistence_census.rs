@@ -29,10 +29,6 @@ use std::path::Path;
 /// (through `crates/models/src/repo`), so they are not residue.
 const UNWRITTEN_TABLES: &[(&str, &str)] = &[
     ("airships", "Gracia airships — off-chronicle"),
-    (
-        "announcements",
-        "server announcements are config-driven here, not stored",
-    ),
     ("character_contacts", "the contact list is post-Interlude"),
     (
         "character_item_reuse_save",

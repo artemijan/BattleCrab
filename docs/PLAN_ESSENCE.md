@@ -4589,12 +4589,27 @@ re-runs the census line it closes):
          - The shutdown countdown sends system message 1 with the seconds.
            The abort is an announcement naming the mode, and nothing is sent
            at zero.
-     - 2c-9. Next: `AnnouncementsTable`. This covers the stored
-       announcements (`announcements` table), the login and auto
-       announcements, and `//announces` (add, edit, remove, list, restart).
-       `//announces` is routed nowhere now. The long-time events' entries
-       already go through `long_time_event`.
-     - 2c-10. `Shutdown` beyond its messages:
+     - 2c-9. Done (E13.2c-9, 2026-11-07): `AnnouncementsTable` and
+       `//announces` (`game_loop::social::announcements`).
+       - The `announcements` rows load at boot. A migration adds the two
+         rows Essence's `announcements.sql` ships.
+       - Entering players are sent the `NORMAL` lines, then `CRITICAL`, then
+         the event lines in their period, under the player's own name.
+       - `AUTO_NORMAL` and `AUTO_CRITICAL` rows run on a timer: `initial`,
+         then every `delay`, `repeat` times, each line to everyone online.
+       - The long-time events' enter lines now live in the same table, with
+         object ids (Java's `IdManager`), so the list shows them.
+       - `//announces` has `add`, `edit`, `remove`, `restart`, `show` and
+         `list` (eight to a page) on the community board pages, with Java's
+         messages and quirks:
+         - A stored `repeat` of 0 never fires.
+         - An edit does not restart the timer.
+         - The seconds wrap in `int` on add.
+         - An event line cannot be edited.
+         - A stored `EVENT` row is skipped on load.
+       - `commons::util::is_numeric` (`StringUtil.isNumeric`) replaces the
+         bypass parser's copy.
+     - 2c-10. Next: `Shutdown` beyond its messages:
        - The login server status goes `DOWN` at 60 s and is restored on
          abort.
        - `PrecautionaryRestartManager`'s enable and abort hooks.

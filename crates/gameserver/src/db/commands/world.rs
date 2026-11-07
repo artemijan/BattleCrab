@@ -93,6 +93,41 @@ pub(super) async fn delete_npc_respawn(db: &DatabaseConnection, npc_id: i32) {
     );
 }
 
+/// `Announcement.storeMe` (`type`, `content`, `author`) or, with `auto`,
+/// `AutoAnnouncement.storeMe` (also `initial`, `delay`, `repeat`), under the
+/// id the game thread gave it; `updateMe` likewise.
+pub(super) async fn save_announcement(
+    db: &DatabaseConnection,
+    row: super::super::AnnouncementRow,
+    auto: bool,
+    insert: bool,
+) {
+    use models::sea_orm::ActiveValue::NotSet;
+    let opt = |v: i64| if auto { Set(v) } else { NotSet };
+    let model = entity::announcements::ActiveModel {
+        id: Set(row.id),
+        r#type: Set(row.kind),
+        initial: opt(row.initial),
+        delay: opt(row.delay),
+        repeat: if auto { Set(row.repeat) } else { NotSet },
+        author: Set(row.author),
+        content: Set(row.content),
+    };
+    if insert {
+        warn_err(entity::announcements::Entity::insert(model).exec(db).await);
+    } else {
+        warn_err(entity::announcements::Entity::update(model).exec(db).await);
+    }
+}
+
+pub(super) async fn delete_announcement(db: &DatabaseConnection, id: i32) {
+    warn_err(
+        entity::announcements::Entity::delete_by_id(id)
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn delete_global_variable(db: &DatabaseConnection, var: String) {
     warn_err(
         entity::global_variables::Entity::delete_by_id(var)

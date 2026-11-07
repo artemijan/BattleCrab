@@ -198,11 +198,6 @@ fn come_here(world: &mut World, object_id: i32) {
     crate::game_loop::npc::ai::set_move_to_intention(world, target, pos.x, pos.y, pos.z);
 }
 
-/// Java `StringUtil.isNumeric`.
-fn is_numeric(text: &str) -> bool {
-    !text.is_empty() && text.chars().all(|c| c.is_ascii_digit())
-}
-
 /// `indexOf('_', from)` on a command, as a byte offset.
 fn underscore_from(command: &str, from: usize) -> Option<usize> {
     command.get(from..)?.find('_').map(|i| i + from)
@@ -215,7 +210,7 @@ fn npc_command(world: &mut World, client_id: u32, object_id: i32, command: &str)
         Some(end) => &command[4..end],
         None => &command[4..],
     };
-    if is_numeric(id) {
+    if commons::util::is_numeric(id) {
         let Ok(npc_object_id) = id.parse::<i32>() else {
             return bypass_error(world, client_id, object_id, command);
         };

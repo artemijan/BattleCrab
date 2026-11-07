@@ -1033,9 +1033,8 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         world.tick,
     ));
     session.send(ew::system_message(ew::SM_WELCOME));
-    // `AnnouncementsTable.showAnnouncements`: the event entries (the port has
-    // no normal or critical announcements).
-    for pkt in crate::game_loop::events::long_time_event::login_announcements(
+    // `AnnouncementsTable.showAnnouncements`.
+    for pkt in crate::game_loop::social::announcements::login_packets(
         world,
         &player.name,
         commons::util::now_millis(),

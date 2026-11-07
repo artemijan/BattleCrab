@@ -16,6 +16,10 @@ use super::rows::{
 pub enum DbEvent {
     /// `GlobalVariablesManager.restoreMe()` — the whole table, at boot.
     GlobalVariablesLoaded { entries: Vec<(String, String)> },
+    /// `AnnouncementsTable.load`, pushed unprompted at boot.
+    AnnouncementsLoaded {
+        rows: Vec<super::rows::AnnouncementRow>,
+    },
     /// The live `character_instance_time` rows, `(charId, instanceId, time)`,
     /// pushed unprompted at boot.
     InstanceTimesLoaded { rows: Vec<(i32, i32, i64)> },

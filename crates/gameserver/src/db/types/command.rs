@@ -375,6 +375,20 @@ pub enum DbCommand {
     },
     /// `GlobalVariablesManager.remove` — drop one `global_variables` row
     /// (Java's next `onSave` rewrites the table without it).
+    /// `Announcement.storeMe` / `AutoAnnouncement.storeMe`.
+    InsertAnnouncement {
+        row: super::rows::AnnouncementRow,
+        auto: bool,
+    },
+    /// `Announcement.updateMe` / `AutoAnnouncement.updateMe`.
+    UpdateAnnouncement {
+        row: super::rows::AnnouncementRow,
+        auto: bool,
+    },
+    /// `Announcement.deleteMe`.
+    DeleteAnnouncement {
+        id: i32,
+    },
     DeleteGlobalVariable {
         var: String,
     },

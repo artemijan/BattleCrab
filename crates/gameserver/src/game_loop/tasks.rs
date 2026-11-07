@@ -434,6 +434,9 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::PlayerDecay { player_oid, seq } => {
                 crate::game_loop::death::handle_player_decay(world, player_oid, seq);
             }
+            ScheduledTask::AutoAnnouncement { id, generation } => {
+                crate::game_loop::social::announcements::run_auto(world, id, generation);
+            }
             ScheduledTask::LangNpcInfo {
                 player_oid,
                 npc_oid,

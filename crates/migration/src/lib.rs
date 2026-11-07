@@ -27,6 +27,7 @@ mod m20261028_000001_salvation;
 mod m20261029_000001_paperdoll_37;
 mod m20261030_000001_drop_interlude_tables;
 mod m20261101_000001_essence;
+mod m20261107_000001_announcements_seed;
 
 pub struct Migrator;
 
@@ -43,6 +44,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261029_000001_paperdoll_37::Migration),
             Box::new(m20261030_000001_drop_interlude_tables::Migration),
             Box::new(m20261101_000001_essence::Migration),
+            Box::new(m20261107_000001_announcements_seed::Migration),
         ]
     }
 }

@@ -598,6 +598,8 @@ pub struct World {
     /// [`crate::game_loop::upkeep::global_vars`], which owns the typed accessors and
     /// the write-through to the DB.
     pub global_vars: HashMap<String, String>,
+    /// `AnnouncementsTable` (`game_loop::social::announcements`).
+    pub announcements: crate::game_loop::social::announcements::Announcements,
     /// Java `PurgeRankingManager._ranking`: per purge category, `(charId,
     /// points + keys * 1000000)` best first, as last read from the DB.
     pub purge_ranking: HashMap<i32, Vec<(i32, i32)>>,
@@ -903,6 +905,7 @@ impl World {
             next_command_channel_id: 1,
             channelized: HashMap::new(),
             global_vars: HashMap::new(),
+            announcements: Default::default(),
             purge_ranking: HashMap::new(),
             char_ranking: Default::default(),
             ranking_power: Default::default(),

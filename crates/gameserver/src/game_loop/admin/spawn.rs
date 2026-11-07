@@ -621,7 +621,7 @@ pub(super) fn default_pager(bypass: &str, current: i32, pages: i32) -> String {
 ///     one past the last real page — so a 3-page list reads "Page: 1/4" and
 ///     the last click lands on an empty page. The count and the target are
 ///     the real ones here.
-pub(super) fn next_prev_pager(bypass: &str, current: i32, pages: i32, page_prefix: &str) -> String {
+pub(crate) fn next_prev_pager(bypass: &str, current: i32, pages: i32, page_prefix: &str) -> String {
     let last = (pages - 1).max(0);
     let button = |target: i32, label: &str, disabled: bool| -> String {
         if disabled {
