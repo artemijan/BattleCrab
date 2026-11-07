@@ -5291,10 +5291,24 @@ re-runs the census line it closes):
        - The world-side types (castle, clanhall, crest, cw, door, fence,
          instance, spawn, staticobject, walker, zone) re-read their tables
          only for now.
-     - Next: 2d-24, those world-side reloads as Java does them: doors
-       respawn, fences replaced, zones rebuilt, cursed weapons restored,
-       instance names, templates and re-entry times, crests from the
-       database.
+     - 2d-24. Done (E13.2d-24, 2026-11-08): `AdminReload`'s world-side
+       types.
+       - `fence` removes every fence, including `//addfence` ones (Java's
+         `FenceData` holds both), and spawns the datapack's again.
+       - `crest`, `cw` and `instance` re-run their boot loads through new
+         DbCommands (`ReloadCrests`, `ReloadCursedWeapons`,
+         `ReloadInstanceTimes`). The re-entry times are cleared first, as
+         `_playerTimes.clear()` does. Crests go through one
+         `install_crests`, shared with `ClansLoaded`.
+       - Deviations: `door`, `staticobject`, `clanhall` and `zone` re-read
+         data only. Java spawns duplicate doors and static objects,
+         replaces the clan hall objects, and rebuilds the zones. `spawn`
+         replaces templates where Java appends a copy.
+       - Boot gaps found on the way: `CrestTable.load`'s cleanup of
+         unused crests and `CursedWeaponsManager.controlPlayers` aren't
+         ported, at boot or on reload. They belong with those managers'
+         audits.
+     - Next: 2d-25, `AdminShop`, `AdminShowQuests` and `AdminShutdown`.
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

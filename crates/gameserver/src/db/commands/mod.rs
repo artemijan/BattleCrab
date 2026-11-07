@@ -149,6 +149,21 @@ pub(crate) async fn run(
                 quest_names,
             } => characters::delete_quest_rows(&db, char_id, quest_names).await,
             DbCommand::ClearGroundItems => clear_ground_items(&db).await,
+            DbCommand::ReloadCrests => {
+                let _ = event_tx.send(DbEvent::CrestsReloaded {
+                    crests: super::load_crests(&db).await,
+                });
+            }
+            DbCommand::ReloadCursedWeapons => {
+                let _ = event_tx.send(DbEvent::CursedWeaponsLoaded {
+                    rows: super::load_cursed_weapons(&db).await,
+                });
+            }
+            DbCommand::ReloadInstanceTimes => {
+                let _ = event_tx.send(DbEvent::InstanceTimesLoaded {
+                    rows: super::load_instance_times(&db, commons::util::now_millis()).await,
+                });
+            }
             DbCommand::StorePlayer { save } => store_player(&db, &save).await,
             DbCommand::ReserveIds { count } => {
                 let (start, end) = reserve_ids(&mut next_id, count, ids.last_object_id);

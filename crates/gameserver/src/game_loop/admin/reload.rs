@@ -19,6 +19,16 @@
 //! `raiddropannounce`, `secondaryauth`, `shuttle` — and the master handlers
 //! (`effect`, `handler`, compiled in) only answer. `enchant` re-reads the
 //! enchant item data and groups; the item options aren't loaded here.
+//!
+//! The live-world types: `fence` removes every fence and spawns the
+//! datapack's again; `crest`, `cw` and `instance` re-read their tables
+//! through the DB thread, the same loads boot runs. `door`, `staticobject`,
+//! `clanhall` and `zone` re-read their data only (deviation): Java spawns a
+//! second set of doors and static objects next to the old ones, replaces the
+//! clan hall objects, and rebuilds and re-enters every zone, none of which
+//! the port's id-keyed world survives. `spawn` replaces the templates where
+//! Java appends a second copy, and `castle` and `walker` are data-only in
+//! Java too.
 
 use crate::data;
 use crate::game_loop::helpers::{self, send_message, send_sys_message};
@@ -247,14 +257,21 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, fu
             world.cfg = crate::config::Config::load_from(&root).combat();
             "Configs"
         }
-        "crest" => "Crests",
+        "crest" => {
+            let _ = world.db.send(crate::db::DbCommand::ReloadCrests);
+            "Crests"
+        }
         "crystalizable" => "item crystalization data",
         "cubic" => {
             world.data.cubic_data = data::CubicData::load_from(&root);
             "Cubic data"
         }
         "cw" => {
+            // `load()` re-parses the xml, then `restore()` overlays the
+            // table's rows: the answering `CursedWeaponsLoaded` rebuilds the
+            // weapons from the fresh config, as at boot.
             world.data.cursed_weapons = data::CursedWeaponData::load_from(&root);
+            let _ = world.db.send(crate::db::DbCommand::ReloadCursedWeapons);
             "Cursed Weapons"
         }
         "dailymission" => {
@@ -317,7 +334,16 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, fu
             );
             "Fake Player Chat data"
         }
-        "fence" => "Fence data",
+        "fence" => {
+            // `FenceData.load`: every fence it holds (the datapack's and the
+            // `//addfence` ones, which it spawns too) is removed, then the
+            // datapack's are spawned again.
+            for id in world.fences.iter().copied().collect::<Vec<_>>() {
+                crate::game_loop::space::fences::delete_me(world, id);
+            }
+            crate::game_loop::space::fences::spawn_at_boot(world);
+            "Fence data"
+        }
         "fishing" => {
             world.data.fishing_data = data::FishingData::load_from(&root);
             "Fishing data"
@@ -360,7 +386,9 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, fu
             "Initial Shortcut data"
         }
         "instance" => {
+            // Names and templates, then `restoreInstanceTimes` from the table.
             world.data.instance_templates = data::instance_data::InstanceData::load_from(&root);
+            let _ = world.db.send(crate::db::DbCommand::ReloadInstanceTimes);
             "Instances data"
         }
         "item" => {

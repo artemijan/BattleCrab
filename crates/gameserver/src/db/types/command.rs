@@ -76,6 +76,14 @@ pub enum DbCommand {
     /// `!SaveDroppedItem && ClearDroppedItemTable`, and for
     /// `EmptyDroppedItemTableAfterLoad`.
     ClearGroundItems,
+    /// `CrestTable.load` again (`//reload crest`): answers `CrestsReloaded`.
+    ReloadCrests,
+    /// `CursedWeaponsManager.restore` again (`//reload cw`): answers
+    /// `CursedWeaponsLoaded`, as the boot load does.
+    ReloadCursedWeapons,
+    /// `InstanceManager.restoreInstanceTimes` again (`//reload instance`):
+    /// answers `InstanceTimesLoaded`.
+    ReloadInstanceTimes,
     /// `Config.AUTODELETE_INVALID_QUEST_DATA`'s half of
     /// `Quest.restoreQuestStates`: delete the `character_quests` rows naming a
     /// quest the server no longer has. Java deletes the state row and the

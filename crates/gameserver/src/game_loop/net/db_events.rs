@@ -82,7 +82,11 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         DbEvent::AnnouncementsLoaded { rows } => {
             crate::game_loop::social::announcements::load(world, rows);
         }
+        DbEvent::CrestsReloaded { crests } => install_crests(world, crests),
         DbEvent::InstanceTimesLoaded { rows } => {
+            // Java `load()` clears `_playerTimes` before reading them, so a
+            // reload drops penalties that have since left the table.
+            world.instances.clear_reenter_penalties();
             info!(
                 "InstanceManager: Loaded instance reenter times for {} players.",
                 rows.iter()
@@ -624,8 +628,7 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             crate::game_loop::upkeep::ranking::start(world);
             crate::game_loop::clans::reward::init_announced_levels(world);
             world.clan_wars = wars;
-            world.next_crest_id = crests.iter().map(|c| c.id + 1).max().unwrap_or(1);
-            world.crests = crests.into_iter().map(|c| (c.id, c)).collect();
+            install_crests(world, crests);
             // `ClanEntryManager.load`: drop recruiting entries for clans
             // that no longer exist.
             world.recruit_clans = recruit_clans
@@ -664,4 +667,11 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             }
         }
     }
+}
+
+/// `CrestTable`'s table: the crests by id, and the next id one past the
+/// highest.
+fn install_crests(world: &mut World, crests: Vec<crate::model::clan::Crest>) {
+    world.next_crest_id = crests.iter().map(|c| c.id + 1).max().unwrap_or(1);
+    world.crests = crests.into_iter().map(|c| (c.id, c)).collect();
 }

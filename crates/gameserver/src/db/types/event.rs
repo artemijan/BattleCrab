@@ -23,6 +23,10 @@ pub enum DbEvent {
     /// The live `character_instance_time` rows, `(charId, instanceId, time)`,
     /// pushed unprompted at boot.
     InstanceTimesLoaded { rows: Vec<(i32, i32, i64)> },
+    /// `DbCommand::ReloadCrests`' answer: every `crests` row.
+    CrestsReloaded {
+        crests: Vec<crate::model::clan::Crest>,
+    },
     /// `ItemsOnGroundManager.load()` — every row of `itemsonground`, sent only
     /// when `SaveDroppedItem` is on (Java returns early otherwise).
     GroundItemsLoaded { items: Vec<GroundItemRow> },

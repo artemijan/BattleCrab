@@ -107,3 +107,72 @@ fn reload_types_answer_like_java() {
         ]
     );
 }
+
+/// **`//reload fence` takes every fence down and puts the datapack's back.**
+#[test]
+fn reload_fence_replaces_every_fence() {
+    let (mut world, mut rx) = reload_world();
+    crate::game_loop::space::fences::spawn_at_boot(&mut world);
+    on_packet(&mut world, 1, build_admin("addfence 200 100 1"));
+    assert_eq!(world.fences.len(), 2, "the demo fence and the GM's");
+    drain(&mut rx);
+    reload(&mut world, "fence");
+    assert_eq!(world.fences.len(), 1, "only the datapack's comes back");
+    let id = *world.fences.iter().next().unwrap();
+    assert_eq!(
+        world
+            .objects
+            .get_component::<crate::model::fence::Fence>(&id)
+            .and_then(|f| f.name.clone())
+            .as_deref(),
+        Some("demo")
+    );
+}
+
+/// **`crest`, `cw` and `instance` reload through the DB thread**, and the
+/// answers replace the tables.
+#[test]
+fn table_reloads_go_through_the_db() {
+    let (mut world, _tx, mut db_rx, _link) = admin_world();
+    world.data.root = crate::data::DIST_GAME.to_string();
+    let mut rx = ingame_player_access(&mut world, 1, 7990, 100);
+    drain(&mut rx);
+    drain_db(&mut db_rx);
+    for kind in ["crest", "cw", "instance"] {
+        reload(&mut world, kind);
+    }
+    let cmds = drain_db(&mut db_rx);
+    assert!(
+        cmds.iter()
+            .any(|c| matches!(c, crate::db::DbCommand::ReloadCrests))
+    );
+    assert!(
+        cmds.iter()
+            .any(|c| matches!(c, crate::db::DbCommand::ReloadCursedWeapons))
+    );
+    assert!(
+        cmds.iter()
+            .any(|c| matches!(c, crate::db::DbCommand::ReloadInstanceTimes))
+    );
+
+    world.crests.insert(
+        7,
+        crate::model::clan::Crest {
+            id: 7,
+            data: vec![],
+            kind: 1,
+        },
+    );
+    handle_db_event(
+        &mut world,
+        crate::db::DbEvent::CrestsReloaded {
+            crests: vec![crate::model::clan::Crest {
+                id: 3,
+                data: vec![1],
+                kind: 1,
+            }],
+        },
+    );
+    assert_eq!(world.crests.keys().copied().collect::<Vec<_>>(), vec![3]);
+    assert_eq!(world.next_crest_id, 4);
+}

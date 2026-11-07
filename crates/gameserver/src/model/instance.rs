@@ -52,6 +52,11 @@ pub struct InstanceManager {
 }
 
 impl InstanceManager {
+    /// `_playerTimes.clear()`, ahead of a reload of the re-entry times.
+    pub fn clear_reenter_penalties(&mut self) {
+        self.reenter.clear();
+    }
+
     /// `setReenterPenalty`: memory only.
     pub fn set_reenter_penalty(&mut self, player: i32, template_id: i32, time: i64) {
         self.reenter
