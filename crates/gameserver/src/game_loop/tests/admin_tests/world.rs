@@ -1127,14 +1127,14 @@ fn admin_worldchat_shouts_and_reads_the_count() {
             "Possible commands:".to_string(),
             " - Send message: //worldchat shout <text>".to_string(),
             " - See your target's points: //worldchat see".to_string(),
-            " - Change your target's points: //worldchat set <times used>".to_string(),
+            " - Change your target's points: //worldchat set <points>".to_string(),
         ]
     );
 }
 
 /// `//targetsay`: a player speaks on `GENERAL`, an NPC on `NPC_GENERAL`, the
-/// text as typed past the command; no text is the usage line, and no target
-/// is `INVALID_TARGET` first.
+/// text as typed past the command; no text is the usage line, and with no
+/// target Java's null dereference escapes the handler, so nothing is sent.
 #[test]
 fn admin_targetsay_speaks_for_the_target() {
     use model::components::combat::TargetRef;
@@ -1145,12 +1145,7 @@ fn admin_targetsay_speaks_for_the_target() {
     drain(&mut user);
 
     on_packet(&mut world, 1, build_admin("targetsay hi"));
-    let sms = drain(&mut gm);
-    assert!(
-        sms.iter()
-            .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
-                && i16::from_le_bytes([p[1], p[2]]) == server_packets::sm_ids::INVALID_TARGET)
-    );
+    assert!(drain(&mut gm).is_empty(), "no target: nothing at all");
 
     world.objects.add_components(&7401, TargetRef(Some(7402)));
     on_packet(&mut world, 1, build_admin("targetsay  two  spaces"));

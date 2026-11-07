@@ -170,6 +170,9 @@ pub enum ScheduledTask {
     OlympiadCompStart,
     /// Olympiad: the competition window closes (6 h later); schedule the next.
     OlympiadCompEnd,
+    /// Olympiad: ten minutes before the window closes, everyone online hears
+    /// that registration is over (Java `_scheduledRegistrationEnd`).
+    OlympiadRegistrationEnd,
     /// Olympiad: the weekly refresh — add weekly points + reset weekly matches.
     OlympiadWeeklyChange,
     /// Olympiad: the match-making sweep (Java `OlympiadGameManager`, every 30 s
@@ -1045,6 +1048,11 @@ impl Scheduler {
         let seq = self.next_seq;
         self.next_seq += 1;
         self.heap.push(Entry { fire_at, seq, task });
+    }
+
+    /// Java `ScheduledFuture.cancel(false)`: drop every queued copy of `task`.
+    pub fn cancel(&mut self, task: &ScheduledTask) {
+        self.heap.retain(|e| e.task != *task);
     }
 
     /// Pop every task due at or before `now`, in (fire_at, insertion) order.

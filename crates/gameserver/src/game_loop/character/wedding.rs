@@ -403,29 +403,6 @@ fn engage_answer(world: &mut World, object_id: i32, answer: i32) {
     }
 }
 
-/// `TimeUtil.formatDuration`.
-fn format_duration(millis: i64) -> String {
-    if millis < 1 {
-        return "0 milliseconds".to_string();
-    }
-    let mut rest = millis;
-    let mut parts = Vec::new();
-    for (unit, ms) in [
-        ("day", 24 * 60 * 60 * 1000),
-        ("hour", 60 * 60 * 1000),
-        ("minute", 60 * 1000),
-        ("second", 1000),
-        ("millisecond", 1),
-    ] {
-        let n = rest / ms;
-        rest %= ms;
-        if n > 0 {
-            parts.push(format!("{n} {unit}{}", if n > 1 { "s" } else { "" }));
-        }
-    }
-    parts.join(", ")
-}
-
 /// Whether a siege is running where `object_id` stands
 /// (`SiegeManager.getSiege(player).isInProgress()`).
 fn in_running_siege(world: &World, object_id: i32) -> bool {
@@ -581,7 +558,7 @@ fn go_to_love(world: &mut World, client_id: u32, object_id: i32) {
         object_id,
         &format!(
             "You will be teleported to your partner in {}.",
-            format_duration(i64::from(teleport_timer))
+            crate::game_loop::helpers::format_duration(i64::from(teleport_timer))
         ),
     );
     // `getAI().setIntentionIdle()`.
@@ -648,15 +625,4 @@ pub(crate) fn on_teleport(world: &mut World, object_id: i32, token: u64, to: (i3
 }
 
 #[cfg(test)]
-mod tests {
-    #[test]
-    fn format_duration_is_java_s() {
-        assert_eq!(super::format_duration(60_000), "1 minute");
-        assert_eq!(
-            super::format_duration(61_500),
-            "1 minute, 1 second, 500 milliseconds"
-        );
-        assert_eq!(super::format_duration(0), "0 milliseconds");
-        assert_eq!(super::format_duration(7_200_000), "2 hours");
-    }
-}
+mod tests {}

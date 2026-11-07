@@ -16,6 +16,9 @@
 	<admin command="tradeoff" description="Disable trade for character." accessLevel="100" />
 	<admin command="set_mod" description="Modify server configuration parameters." accessLevel="100" />
 	<admin command="checkolympiad" description="Check Olympiad period end and next weekly change." accessLevel="100" />
+	<admin command="olympiad_start" description="Start Olympiad competition now." accessLevel="100" />
+	<admin command="olympiad_stop" description="End Olympiad competition now." accessLevel="100" confirmDlg="true" />
+	<admin command="olympiad_participants" description="Set Olympiad minimum participants to start matches." accessLevel="100" />
 	<admin command="saveolymp" description="Save Olympiad nobles points." accessLevel="100" />
 	<admin command="sethero" description="Set player as hero." accessLevel="100" />
 	<admin command="settruehero" description="Set player as true hero." accessLevel="100" />

@@ -4777,9 +4777,59 @@ re-runs the census line it closes):
            from buffs).
          - The panels' `%ai%` is derived from sit, cast, follow and move
            state.
-     - Next: 2d-5, `gm_util.rs` against Java (`AdminAdmin`, `AdminOnline`,
+     - 2d-5. Done (E13.2d-5, 2026-11-07): `AdminAdmin`, `AdminOnline`,
        `AdminTargetSay`, `AdminMessages`, `AdminAnnouncements`,
-       `AdminHtml`, `AdminDebug`, `AdminTest`).
+       `AdminHtml`, `AdminDebug` and `AdminTest` follow Java.
+       - New commands:
+         - `//checkolympiad`: Java's info page.
+         - `//olympiad_start` and `//olympiad_stop` use new
+           `Olympiad.startCompetitionNow` and `endCompetitionNow` ports.
+         - `//olympiad_participants`.
+         - `//msgx`, which only the master level reaches.
+         - `//loadhtml`, which reads a file under the datapack root.
+         - `//set` and `//set_mod`, which do nothing.
+       - `dist/game/config/AdminCommands.xml` gets the three olympiad
+         rows from Java.
+       - The olympiad window:
+         - It now broadcasts `THE_OLYMPIAD_HAS_BEGUN` and
+           `THE_OLYMPIAD_IS_OVER`.
+         - It arms the registration-end notice ten minutes before the
+           close, cancels the match sweep when it closes, and saves.
+         - It records `_compStart` and `_compEnd`.
+         - `Scheduler::cancel` stands in for `ScheduledFuture.cancel`.
+         - `//endolympiad` cancels the scheduled period end first.
+       - Kept quirks:
+         - `//diet off` toggles (Java reads a second token).
+         - `//tradeoff` cuts the command at 15.
+         - `//config_server`, `//olympiad_start` and `//olympiad_stop`
+           match on an exact `equals`.
+         - `//targetsay` with nothing targeted sends nothing.
+         - `//debug` treats any word but `on` as off.
+         - `//skill_test` with an unknown id does nothing.
+         - `//saveolymp` replies in lower case.
+         - `//settruehero` sends no reply.
+       - Other fixes:
+         - `//setconfig` keeps rates at `float` precision and prints them
+           as Java's `Float.toString` does.
+         - `//gmliston` and `//gmlistoff` set the GM-list visibility.
+         - `//givehero` reads the hero table.
+         - `//online` prints Java's ten-line report.
+         - `//showdoors` is `AdminDoorControl`'s door drawing; the port's
+           text list is gone.
+         - The movement debugger keeps Java's anchor rules.
+       - The config, olympiad and debug pages are item-0
+         `NpcHtmlMessage`s, as in Java.
+       - Gaps:
+         - `//online` counts players with no connection under `N/A` and
+           reports `Max connected: 0` (Java raises it only from its GUI).
+         - `//msg` sends no empty parameter slots.
+         - The debug drawings are erased at once rather than 1.6–3.1 s
+           later.
+         - `//skill_test` sends a reuse delay of 0.
+         - Ending the competition clears running games instead of
+           waiting for them.
+     - Next: 2d-6, `flags.rs` and `effects.rs` against Java (`AdminInvul`,
+       `AdminUndying`, `AdminHide`, `AdminEffects`).
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

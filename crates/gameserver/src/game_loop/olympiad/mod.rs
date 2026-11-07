@@ -22,7 +22,7 @@ use crate::config::olympiad::OlympiadPeriod;
 use crate::db::{DbCommand, OlympiadEomRow, OlympiadNobleRow};
 use crate::game_loop::time::MILLIS_PER_DAY;
 use crate::model::olympiad::NobleStats;
-use crate::network::server_packets;
+use crate::network::server_packets::{self, sm_ids};
 use crate::scheduler::{ScheduledTask, ms_to_ticks};
 use crate::world::World;
 
@@ -31,6 +31,12 @@ use crate::world::World;
 /// How often the match-making sweep runs while the window is open (Java
 /// `OlympiadGameManager` fixed rate).
 const GAME_MANAGER_PERIOD_MS: i64 = 30_000;
+/// The registration-end notice goes out this long before the window closes
+/// (Java `getMillisToCompEnd() - 600000`).
+const REGISTRATION_END_LEAD_MS: i64 = 600_000;
+/// `getMillisToCompBegin`'s "already inside the window" answer, which a
+/// manual start lands in.
+const MANUAL_START_DELAY_MS: i64 = 10;
 /// Stadiums available for concurrent matches (Java one `OlympiadGameTask` per
 /// `OlympiadStadiumZone`; `zones/olympiad_stadium.xml` defines four).
 const NUM_ARENAS: usize = 4;
@@ -163,28 +169,44 @@ pub(crate) fn schedule_at_boot(world: &mut World) {
 }
 
 /// Arm the daily competition window (Java `Olympiad.init`): open it now if we're
-/// inside one, otherwise schedule the next start.
+/// inside one, otherwise schedule the next start. `_compStart` / `_compEnd`
+/// are recorded either way for `//checkolympiad`.
 fn arm_comp_schedule(world: &mut World, now: i64) {
     if in_comp_window(&world.cfg.olympiad, now) {
-        open_comp_window(world, now);
+        let end = window_end(&world.cfg.olympiad, now);
+        world.olympiad.comp_start_ms = end - world.cfg.olympiad.comp_period_ms;
+        world.olympiad.comp_end_ms = end;
+        open_comp_window(world, now, end);
     } else {
-        world.scheduler.schedule(
-            fire_at(world, next_comp_start_delay_ms(&world.cfg.olympiad, now)),
-            ScheduledTask::OlympiadCompStart,
-        );
+        schedule_next_comp_start(world, now);
     }
 }
 
-/// Open the window: registration/matches are allowed until it closes.
-fn open_comp_window(world: &mut World, now: i64) {
-    world.olympiad.in_comp_period = true;
-    world.olympiad.comp_end_tick = fire_at(world, window_end(&world.cfg.olympiad, now) - now);
+/// Java `setNewCompBegin` + the `updateCompStatus` schedule: the next
+/// competition-day 18:00, and the window it opens.
+fn schedule_next_comp_start(world: &mut World, now: i64) {
+    let delay = next_comp_start_delay_ms(&world.cfg.olympiad, now);
+    world.olympiad.comp_start_ms = now + delay;
+    world.olympiad.comp_end_ms = now + delay + world.cfg.olympiad.comp_period_ms;
     world
         .scheduler
-        .schedule(world.olympiad.comp_end_tick, ScheduledTask::OlympiadCompEnd);
+        .schedule(fire_at(world, delay), ScheduledTask::OlympiadCompStart);
+}
+
+/// Open the window until `end_ms` (Java `updateCompStatus`' start task):
+/// registration and matches are allowed until it closes, and everyone online
+/// hears it began. The registration-end notice is armed ten minutes before
+/// the close when there is that much window left.
+fn open_comp_window(world: &mut World, now: i64, end_ms: i64) {
+    world.olympiad.in_comp_period = true;
+    world.olympiad.comp_end_tick = fire_at(world, end_ms - now);
     world.broadcast_to_all_online(&server_packets::ex_olympiad_info(
         true,
         remaining_seconds(world),
+    ));
+    world.broadcast_to_all_online(&server_packets::system_message_with(
+        sm_ids::THE_OLYMPIAD_HAS_BEGUN,
+        &[],
     ));
     tracing::info!("Olympiad: competition window open.");
     // `OlympiadGameManager` starts sweeping for matches (Java scheduleAtFixedRate).
@@ -192,6 +214,16 @@ fn open_comp_window(world: &mut World, now: i64) {
         fire_at(world, GAME_MANAGER_PERIOD_MS),
         ScheduledTask::OlympiadGameManager,
     );
+    let reg_end = end_ms - now - REGISTRATION_END_LEAD_MS;
+    if reg_end > 0 {
+        world.scheduler.schedule(
+            fire_at(world, reg_end),
+            ScheduledTask::OlympiadRegistrationEnd,
+        );
+    }
+    world
+        .scheduler
+        .schedule(world.olympiad.comp_end_tick, ScheduledTask::OlympiadCompEnd);
 }
 
 /// `Olympiad.getRemainingTime()`: whole seconds until the window closes.
@@ -210,32 +242,94 @@ pub(crate) fn info_packet(world: &World) -> Vec<u8> {
     }
 }
 
-/// `OlympiadCompStart`: begin the day's competition window.
+/// `OlympiadCompStart`: begin the day's competition window, which runs to the
+/// recorded `_compEnd` (Java reads `getMillisToCompEnd` when the task fires).
 pub(crate) fn handle_comp_start(world: &mut World) {
+    if world.olympiad.period != 0 || !world.cfg.olympiad.enabled {
+        return;
+    }
+    let now = commons::util::now_millis();
+    let end = if world.olympiad.comp_end_ms > now {
+        world.olympiad.comp_end_ms
+    } else {
+        now + world.cfg.olympiad.comp_period_ms
+    };
+    open_comp_window(world, now, end);
+}
+
+/// `_scheduledRegistrationEnd`: the "registration period has ended" notice.
+pub(crate) fn handle_registration_end(world: &mut World) {
+    world.broadcast_to_all_online(&server_packets::system_message_with(
+        sm_ids::THE_OLYMPIAD_REGISTRATION_PERIOD_HAS_ENDED,
+        &[],
+    ));
+}
+
+/// `OlympiadCompEnd` (Java `endCompetition`): close the window and schedule
+/// the next one. Nothing happens in the validation period.
+///
+/// Java waits for the games in progress before it saves and re-inits; the
+/// port's games are cleared here (the stadium run is not instanced yet).
+pub(crate) fn handle_comp_end(world: &mut World) {
     if world.olympiad.period != 0 {
         return;
     }
-    open_comp_window(world, commons::util::now_millis());
-}
-
-/// `OlympiadCompEnd`: close the window and schedule the next one.
-pub(crate) fn handle_comp_end(world: &mut World) {
     world.olympiad.in_comp_period = false;
     world.broadcast_to_all_online(&server_packets::ex_olympiad_info(
         false,
         remaining_seconds(world),
+    ));
+    world.broadcast_to_all_online(&server_packets::system_message_with(
+        sm_ids::THE_OLYMPIAD_IS_OVER,
+        &[],
     ));
     // Java also clears the waiting lists (and any lingering games) at comp end.
     world.olympiad.non_class_registers.clear();
     world.olympiad.class_registers.clear();
     world.olympiad.matches.clear();
     world.olympiad.in_competition.clear();
+    world.scheduler.cancel(&ScheduledTask::OlympiadGameManager);
     tracing::info!("Olympiad: competition window closed.");
+    save_all(world);
+    schedule_next_comp_start(world, commons::util::now_millis());
+}
+
+/// `Olympiad.startCompetitionNow` (`//olympiad_start`): open a full-length
+/// window from now. Refused while one is open, in the validation period, or
+/// with the Olympiad disabled.
+pub(crate) fn start_competition_now(world: &mut World) -> bool {
+    if world.olympiad.in_comp_period || world.olympiad.period != 0 || !world.cfg.olympiad.enabled {
+        return false;
+    }
+    world.scheduler.cancel(&ScheduledTask::OlympiadCompStart);
     let now = commons::util::now_millis();
+    // Java backdates `_compStart` by a second so `getMillisToCompBegin` takes
+    // the "inside the window" branch and starts in 10 ms.
+    world.olympiad.comp_start_ms = now - 1000;
+    world.olympiad.comp_end_ms = now + world.cfg.olympiad.comp_period_ms;
     world.scheduler.schedule(
-        fire_at(world, next_comp_start_delay_ms(&world.cfg.olympiad, now)),
+        fire_at(world, MANUAL_START_DELAY_MS),
         ScheduledTask::OlympiadCompStart,
     );
+    true
+}
+
+/// `Olympiad.endCompetitionNow` (`//olympiad_stop`): close the open window.
+///
+/// Java sets `_skipCurrentCompWindow` so the re-init does not reopen the
+/// window it just closed. The port needs no flag: its next start is always a
+/// competition-day 18:00 strictly in the future, which is where Java's
+/// `setNewCompBegin` lands too.
+pub(crate) fn end_competition_now(world: &mut World) -> bool {
+    if !world.olympiad.in_comp_period {
+        return false;
+    }
+    world.scheduler.cancel(&ScheduledTask::OlympiadCompEnd);
+    world
+        .scheduler
+        .cancel(&ScheduledTask::OlympiadRegistrationEnd);
+    handle_comp_end(world);
+    true
 }
 
 /// `OlympiadWeeklyChange`: add the weekly points, reset the weekly match

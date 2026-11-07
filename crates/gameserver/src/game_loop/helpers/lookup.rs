@@ -447,8 +447,69 @@ pub(crate) fn java_double(v: f64) -> String {
     }
 }
 
+/// `StringBuilder.append(float)` — Java's `Float.toString`, the `float`
+/// sibling of [`java_double`].
+pub(crate) fn java_float(v: f32) -> String {
+    let a = v.abs();
+    if v == 0.0 || (1e-3..1e7).contains(&a) {
+        let s = format!("{v}");
+        if s.contains('.') { s } else { format!("{s}.0") }
+    } else {
+        let s = format!("{v:E}");
+        let (mantissa, exp) = s.split_once('E').unwrap_or((&s, "0"));
+        if mantissa.contains('.') {
+            format!("{mantissa}E{exp}")
+        } else {
+            format!("{mantissa}.0E{exp}")
+        }
+    }
+}
+
+/// `TimeUtil.formatDuration`.
+pub(crate) fn format_duration(millis: i64) -> String {
+    if millis < 1 {
+        return "0 milliseconds".to_string();
+    }
+    let mut rest = millis;
+    let mut parts = Vec::new();
+    for (unit, ms) in [
+        ("day", 24 * 60 * 60 * 1000),
+        ("hour", 60 * 60 * 1000),
+        ("minute", 60 * 1000),
+        ("second", 1000),
+        ("millisecond", 1),
+    ] {
+        let n = rest / ms;
+        rest %= ms;
+        if n > 0 {
+            parts.push(format!("{n} {unit}{}", if n > 1 { "s" } else { "" }));
+        }
+    }
+    parts.join(", ")
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn format_duration_is_java_s() {
+        assert_eq!(
+            crate::game_loop::helpers::format_duration(60_000),
+            "1 minute"
+        );
+        assert_eq!(
+            crate::game_loop::helpers::format_duration(61_500),
+            "1 minute, 1 second, 500 milliseconds"
+        );
+        assert_eq!(
+            crate::game_loop::helpers::format_duration(0),
+            "0 milliseconds"
+        );
+        assert_eq!(
+            crate::game_loop::helpers::format_duration(7_200_000),
+            "2 hours"
+        );
+    }
+
     use crate::game_loop::helpers::format_amount;
 
     #[test]

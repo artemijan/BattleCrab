@@ -621,22 +621,28 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_unsetparam" => admin_unsetparam(world, client_id, object_id, full),
 
         // --- AdminAdmin / GM utility & comms (B5) ---
-        "admin_gmliston" => admin_gmlist(world, client_id, true),
-        "admin_gmlistoff" => admin_gmlist(world, client_id, false),
-        // Java `//gmon` is intentionally empty.
-        "admin_gmon" => {}
-        "admin_diet" => admin_diet(world, client_id, object_id, &args),
+        "admin_gmliston" => admin_gmlist(world, client_id, object_id, true),
+        "admin_gmlistoff" => admin_gmlist(world, client_id, object_id, false),
+        // Java `//gmon`, `//set` and `//set_mod` are registered and empty.
+        "admin_gmon" | "admin_set" | "admin_set_mod" => {}
+        "admin_diet" => admin_diet(world, client_id, object_id, full),
         "admin_worldchat" => admin_worldchat(world, client_id, object_id, &args),
-        "admin_online" => admin_online(world, client_id),
+        "admin_online" => admin_online(world, client_id, full),
         "admin_targetsay" => admin_targetsay(world, client_id, object_id, full),
-        "admin_msg" => admin_msg(world, client_id, &args),
-        "admin_html" | "admin_loadhtml" => admin_html(world, client_id, &args),
-        "admin_showdoors" => admin_showdoors(world, client_id, object_id),
-        "admin_debug" => admin_debug(world, client_id, object_id, &args),
+        "admin_msg" => admin_msg(world, client_id, full),
+        "admin_msgx" => admin_msgx(world, client_id, full),
+        "admin_html" => admin_html(world, client_id, full),
+        "admin_loadhtml" => admin_loadhtml(world, client_id, full),
+        "admin_showdoors" => debug_draw::admin_showdoors(world, client_id, object_id, full),
+        "admin_debug" => admin_debug(world, client_id, object_id, full),
         "admin_stats" => admin_stats(world, client_id),
         // `AdminAdmin`'s live-rates panel and its setter.
-        "admin_config_server" => admin_config_server(world, client_id),
-        "admin_setconfig" => admin_setconfig(world, client_id, &args),
+        // `config_server` is an exact `equals` in Java.
+        "admin_config_server" if full == "admin_config_server" => {
+            admin_config_server(world, client_id)
+        }
+        "admin_config_server" => {}
+        "admin_setconfig" => admin_setconfig(world, client_id, full),
         // `AdminTest`'s `//skill_test <id>` — play a skill's animation.
         "admin_skill_test" => admin_skill_test(world, client_id, object_id, &args),
         // `AdminLogin`'s Server Management Menu — the page the `//server_*`
@@ -861,15 +867,24 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_server_max_player"
         | "admin_server_list_age"
         | "admin_server_list_type" => admin_server_status(world, client_id, command, &args),
-        // Olympiad manual controls (`AdminAdmin`).
+        // Olympiad manual controls (`AdminAdmin`). `//endolympiad` is
+        // `manualSelectHeroes`: the scheduled period end is cancelled and the
+        // end task runs now.
         "admin_endolympiad" => {
+            world
+                .scheduler
+                .cancel(&crate::scheduler::ScheduledTask::OlympiadEnd);
             super::olympiad::handle_olympiad_end(world);
             send_sys_message(world, client_id, "Heroes formed.");
         }
         "admin_saveolymp" => {
             super::olympiad::save_all(world);
-            send_sys_message(world, client_id, "Olympiad system saved.");
+            send_sys_message(world, client_id, "olympiad system saved.");
         }
+        "admin_checkolympiad" => show_olympiad_info(world, client_id),
+        "admin_olympiad_start" => admin_olympiad_start_stop(world, client_id, full, true),
+        "admin_olympiad_stop" => admin_olympiad_start_stop(world, client_id, full, false),
+        "admin_olympiad_participants" => admin_olympiad_participants(world, client_id, full),
         // Java `settruehero` is NOT a synonym for `sethero`: it toggles
         // `Player._trueHero`, a separate flag with its own `100 : 0` byte in
         // both CharInfo and UserInfo (`isTrueHero()`), and touches neither the
@@ -885,7 +900,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_setcharquest" => admin_setcharquest(world, client_id, &args),
         // Tail polish: tradeoff / cond overrides / quest info / clan halls /
         // reload / gm-buff switch.
-        "admin_tradeoff" => admin_tradeoff(world, client_id, object_id, &args),
+        "admin_tradeoff" => admin_tradeoff(world, client_id, object_id, full),
         "admin_quest_info" => admin_quest_info(world, client_id, &args),
         "admin_clanhall" => admin_clanhall(world, client_id, object_id, &args),
         "admin_reload" => admin_reload(world, client_id, &args),

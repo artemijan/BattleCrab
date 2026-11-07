@@ -114,7 +114,7 @@ fn target_player(world: &World, gm: i32) -> Option<i32> {
     target::current_player(world, gm)
 }
 
-fn is_creature(world: &World, oid: i32) -> bool {
+pub(super) fn is_creature(world: &World, oid: i32) -> bool {
     world
         .objects
         .has_component::<components::stats::Vitals>(&oid)
@@ -1586,7 +1586,7 @@ pub(super) enum Vital {
 }
 
 /// `Double.parseDouble`: Java trims, and takes a trailing `d`/`f`.
-fn java_parse_double(s: &str) -> Option<f64> {
+pub(super) fn java_parse_double(s: &str) -> Option<f64> {
     let s = s.trim();
     let s = s.strip_suffix(['d', 'D', 'f', 'F']).unwrap_or(s);
     match s {

@@ -601,7 +601,7 @@ fn char_name_exists(world: &World, client_id: u32, name: &str) -> bool {
 }
 
 /// `dd/MM/yyyy HH:mm:ss`, UTC as everywhere in the port.
-fn format_expiration(expiration: i64) -> String {
+pub(super) fn format_expiration(expiration: i64) -> String {
     let (year, month, day, hour, minute, second) = commons::util::civil_from_millis(expiration);
     format!("{day:02}/{month:02}/{year:04} {hour:02}:{minute:02}:{second:02}")
 }

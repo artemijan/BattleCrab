@@ -102,6 +102,11 @@ pub struct OlympiadState {
     /// The game tick at which the current competition window closes; the
     /// "registration closed" gate compares against it.
     pub comp_end_tick: u64,
+    /// Wall-clock start and end of the current or next competition window
+    /// (Java `_compStart` / `_compEnd`), shown on `//checkolympiad`. Zero
+    /// until the first window is scheduled.
+    pub comp_start_ms: i64,
+    pub comp_end_ms: i64,
     /// Persisted wall-clock milestones (Java `olympiad_data`): the current
     /// month's end, the validation-period end, and the next weekly refresh.
     /// Loaded/saved as-is; the window scheduler (a later slice) consumes them.

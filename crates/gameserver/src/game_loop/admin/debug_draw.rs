@@ -5,6 +5,11 @@
 //! re-renders when the GM has moved more than 15 units from the last frame's
 //! anchor. Clearing re-sends each drawing's name with a single zero-length
 //! black line at z −16000, Java's erase idiom.
+//!
+//! Java erases a switched-off drawing on a one-shot task 3.1 s (doors) or
+//! 1.6 s (geodata, movement) later, so a beat already in flight cannot
+//! redraw over it; the port's beats check the flag first, so it erases at
+//! once.
 
 use crate::game_loop::helpers::{send_sys_message, send_to_client as send};
 use crate::game_loop::space::position::{pos_of, region_cell_of};
@@ -280,7 +285,6 @@ fn draw_move_line(world: &mut World, client_id: u32, object_id: i32) {
             return;
         }
         st.last_path = Some(points.clone());
-        st.move_anchor = (px, py, pz);
     } else {
         let st = state_mut(world, object_id);
         if st.last_dest.is_some_and(|prev| !moved_over(prev, dest, 15)) {
@@ -288,8 +292,9 @@ fn draw_move_line(world: &mut World, client_id: u32, object_id: i32) {
         }
         st.last_dest = Some(dest);
         st.last_path = None;
-        st.move_anchor = (px, py, pz);
     }
+    // Java moves the anchor only when the GM is standing still, so while
+    // moving every beat is "moved over 15" and re-checks the path.
     send(
         world,
         client_id,
@@ -301,10 +306,30 @@ fn clear_move_line(world: &mut World, client_id: u32, object_id: i32) {
     let Some((px, py, _)) = pos_of(world, object_id) else {
         return;
     };
+    // Java keeps a drawn path while the GM is still walking it.
+    if state_mut(world, object_id).last_path.is_some() && is_moving(world, object_id) {
+        return;
+    }
     send(world, client_id, erase("DebugMove", px, py));
     let st = state_mut(world, object_id);
     st.last_dest = None;
     st.last_path = None;
+}
+
+fn is_moving(world: &World, object_id: i32) -> bool {
+    world
+        .objects
+        .has_component::<crate::model::components::space::Movement>(&object_id)
+}
+
+/// `AdminDoorControl`'s `//showdoors` — draw every visible door not drawn
+/// yet, or, when the command contains `off` anywhere, erase them all.
+pub(super) fn admin_showdoors(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    if full.contains("off") {
+        clear_doors(world, client_id, object_id);
+    } else {
+        draw_doors(world, client_id, object_id);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -358,6 +383,10 @@ pub(super) fn set_debug(world: &mut World, client_id: u32, object_id: i32, kind:
         }
         "movement" => {
             let was = state_mut(world, object_id).movement;
+            if on && !was && is_moving(world, object_id) {
+                send_sys_message(world, client_id, "Cannot start debugging while moving.");
+                return;
+            }
             state_mut(world, object_id).movement = on;
             if on && !was {
                 draw_move_line(world, client_id, object_id);
@@ -411,7 +440,7 @@ pub(crate) fn door_tick(world: &mut World, object_id: i32) {
 }
 
 pub(crate) fn geo_tick(world: &mut World, object_id: i32) {
-    let (_, geo, movement) = flags(world, object_id);
+    let (_, geo, _) = flags(world, object_id);
     let Some(client_id) = tick_client(world, object_id) else {
         return;
     };
@@ -420,7 +449,8 @@ pub(crate) fn geo_tick(world: &mut World, object_id: i32) {
     }
     // Java skips the geo redraw while the movement debugger holds a path.
     let anchor = state_mut(world, object_id).geo_anchor;
-    if !movement && pos_of(world, object_id).is_some_and(|p| moved_over(p, anchor, 15)) {
+    let holds_path = state_mut(world, object_id).last_path.is_some();
+    if !holds_path && pos_of(world, object_id).is_some_and(|p| moved_over(p, anchor, 15)) {
         draw_geo_grid(world, client_id, object_id);
     }
     world.scheduler.schedule(

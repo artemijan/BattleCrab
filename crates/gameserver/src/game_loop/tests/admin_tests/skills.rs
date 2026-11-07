@@ -728,9 +728,9 @@ fn admin_skill_test_plays_the_animation_at_the_gm() {
         "the targeted NPC casts it at the GM"
     );
 
-    // An unknown skill id is the usage line again, not a packet.
+    // An unknown skill id does nothing: no packet, no message.
     on_packet(&mut world, 1, build_admin("skill_test 999999"));
     let pkts = drain(&mut rx);
     assert!(!has_opcode(&pkts, server_packets::opcodes::MAGIC_SKILL_USE));
-    assert_eq!(count_system_messages(&pkts), 1);
+    assert_eq!(count_system_messages(&pkts), 0);
 }

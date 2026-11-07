@@ -50,17 +50,7 @@ pub(super) fn admin_settruehero(world: &mut World, client_id: u32, gm_object_id:
         return;
     };
     p.true_hero = !p.true_hero;
-    let now = p.true_hero;
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
-    send_sys_message(
-        world,
-        client_id,
-        if now {
-            "True hero status is now on."
-        } else {
-            "True hero status is now off."
-        },
-    );
 }
 
 /// `//givehero` (confirmDlg) — the Olympiad hero-claim path.
@@ -69,12 +59,9 @@ pub(super) fn admin_givehero(world: &mut World, client_id: u32, gm_object_id: i3
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
     };
-    // Java: `Hero.isHero(objectId)` → already claimed.
-    if world
-        .objects
-        .get_component::<Player>(&target)
-        .is_some_and(|p| p.is_hero)
-    {
+    // Java: `Hero.isHero(objectId)` — the hero table, not the player flag
+    // `//sethero` toggles.
+    if world.olympiad.is_hero(target) {
         send_sys_message(
             world,
             client_id,

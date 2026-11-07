@@ -302,6 +302,7 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             }
             ScheduledTask::OlympiadCompStart => olympiad::handle_comp_start(world),
             ScheduledTask::OlympiadCompEnd => olympiad::handle_comp_end(world),
+            ScheduledTask::OlympiadRegistrationEnd => olympiad::handle_registration_end(world),
             ScheduledTask::OlympiadWeeklyChange => olympiad::handle_weekly_change(world),
             ScheduledTask::OlympiadGameManager => olympiad::handle_game_manager(world),
             ScheduledTask::OlympiadCountdown { arena, step } => {

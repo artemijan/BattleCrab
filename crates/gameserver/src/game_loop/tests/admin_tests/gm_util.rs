@@ -1,0 +1,369 @@
+//! `AdminAdmin`, `AdminOnline`, `AdminTargetSay`, `AdminMessages`,
+//! `AdminHtml`, `AdminDebug` and `AdminTest` against Java: the token and
+//! `substring` quirks, the olympiad controls and the item-0 pages.
+
+use super::*;
+use crate::model::components::player::AdminFlags;
+
+fn texts(pkts: &[Vec<u8>]) -> Vec<String> {
+    pkts.iter().filter_map(|p| system_message_text(p)).collect()
+}
+
+/// A GM (client 1, `P7801`) and a player (client 2, `P7802`).
+fn setup() -> (
+    World,
+    UnboundedReceiver<bytes::Bytes>,
+    UnboundedReceiver<bytes::Bytes>,
+) {
+    let (mut world, ..) = admin_world();
+    world.data.root = crate::data::DIST_GAME.to_string();
+    let mut gm_rx = ingame_player_access(&mut world, 1, 7801, 100);
+    let mut user = ingame_player_access(&mut world, 2, 7802, 0);
+    drain(&mut gm_rx);
+    drain(&mut user);
+    (world, gm_rx, user)
+}
+
+fn gm(world: &mut World, cmd: &str) {
+    crate::game_loop::admin::use_admin_command(world, 1, cmd, false);
+}
+
+fn diet(world: &World) -> bool {
+    world
+        .objects
+        .get_component::<AdminFlags>(&7801)
+        .is_some_and(|f| f.diet)
+}
+
+/// The `NpcHtmlMessage` item id (the trailing int after the html).
+fn html_item_id(pkts: &[Vec<u8>]) -> Option<i32> {
+    let pkt = pkts
+        .iter()
+        .rev()
+        .find(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)?;
+    let mut r = commons::network::PacketReader::new(&pkt[1..]);
+    r.read_i32()?;
+    r.read_string()?;
+    r.read_i32()
+}
+
+/// `//diet off` runs out of tokens on Java's second `nextToken` and lands in
+/// the toggling `catch`; `//diet x off` turns it off; `//diet x y` changes
+/// nothing. The GM menu follows every time.
+#[test]
+fn diet_reads_a_second_token_for_off() {
+    let (mut world, mut gm_rx, _user) = setup();
+    gm(&mut world, "admin_diet on");
+    assert!(diet(&world));
+    assert_eq!(texts(&drain(&mut gm_rx)), vec!["Diet mode on."]);
+
+    gm(&mut world, "admin_diet off");
+    assert!(!diet(&world), "the catch toggled it off");
+    gm(&mut world, "admin_diet off");
+    assert!(diet(&world), "and back on");
+    drain(&mut gm_rx);
+
+    gm(&mut world, "admin_diet x off");
+    assert!(!diet(&world));
+    let pkts = drain(&mut gm_rx);
+    assert_eq!(texts(&pkts), vec!["Diet mode off."]);
+    assert!(last_admin_html(&pkts).is_some(), "gm_menu shown");
+
+    gm(&mut world, "admin_diet x y");
+    assert!(!diet(&world));
+    assert!(texts(&drain(&mut gm_rx)).is_empty());
+}
+
+/// `//tradeoff` cuts at 15: bare toggles, `on`/`off` set, a doubled space
+/// changes nothing. The messages end in a full stop.
+#[test]
+fn tradeoff_cuts_at_fifteen() {
+    let (mut world, mut gm_rx, _user) = setup();
+    let refusal = |w: &World| {
+        w.objects
+            .get_component::<Player>(&7801)
+            .unwrap()
+            .trade_refusal
+    };
+    gm(&mut world, "admin_tradeoff");
+    assert!(refusal(&world));
+    assert_eq!(texts(&drain(&mut gm_rx)), vec!["Trade refusal enabled."]);
+    gm(&mut world, "admin_tradeoff OFF");
+    assert!(!refusal(&world));
+    assert_eq!(texts(&drain(&mut gm_rx)), vec!["Trade refusal disabled."]);
+    gm(&mut world, "admin_tradeoff  on");
+    assert!(!refusal(&world));
+    assert!(texts(&drain(&mut gm_rx)).is_empty());
+}
+
+/// `//gmlistoff` hides the GM from `/gmlist`, `//gmliston` shows them.
+#[test]
+fn gmlist_toggles_visibility() {
+    let (mut world, mut gm_rx, _user) = setup();
+    gm(&mut world, "admin_gmlistoff");
+    assert!(
+        world
+            .objects
+            .get_component::<Player>(&7801)
+            .unwrap()
+            .gm_hidden
+    );
+    gm(&mut world, "admin_gmliston");
+    assert!(
+        !world
+            .objects
+            .get_component::<Player>(&7801)
+            .unwrap()
+            .gm_hidden
+    );
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec!["Removed from GM list.", "Registered into GM list."]
+    );
+}
+
+/// `//setconfig` stores a `float` and the panel prints it Java's way; a bad
+/// value is the usage line, and the panel (item id 0) follows either way.
+#[test]
+fn setconfig_keeps_float_precision() {
+    let (mut world, mut gm_rx, _user) = setup();
+    gm(&mut world, "admin_setconfig RateXp 0.1");
+    assert_eq!(world.cfg.rates.rate_xp, f64::from(0.1f32));
+    let pkts = drain(&mut gm_rx);
+    assert_eq!(texts(&pkts), vec!["Config parameter RateXp set to 0.1"]);
+    let html = last_admin_html(&pkts).unwrap();
+    assert!(html.contains("Rate EXP</font> = 0.1<"), "{html}");
+    assert_eq!(html_item_id(&pkts), Some(0));
+
+    gm(&mut world, "admin_setconfig RateSp 2");
+    assert!(
+        last_admin_html(&drain(&mut gm_rx))
+            .unwrap()
+            .contains("Rate SP</font> = 2.0<")
+    );
+
+    gm(&mut world, "admin_setconfig RateSp abc");
+    let pkts = drain(&mut gm_rx);
+    assert_eq!(texts(&pkts), vec!["Usage: //setconfig <parameter> <value>"]);
+    assert!(last_admin_html(&pkts).is_some());
+
+    // `config_server` is an exact `equals`.
+    gm(&mut world, "admin_config_server x");
+    assert!(drain(&mut gm_rx).is_empty());
+}
+
+/// `//olympiad_start` opens a full-length window on the next beat;
+/// `//olympiad_stop` closes it and arms the next competition day. A second
+/// start, or a stop with nothing running, is refused. Trailing text makes
+/// either do nothing.
+#[test]
+fn olympiad_start_and_stop_now() {
+    let (mut world, mut gm_rx, mut user) = setup();
+    world.olympiad.period = 0;
+    gm(&mut world, "admin_olympiad_start");
+    let pkts = drain(&mut gm_rx);
+    assert_eq!(texts(&pkts), vec!["Olympiad competition started."]);
+    assert!(last_admin_html(&pkts).unwrap().contains("Olympiad Info"));
+    advance_ticks(&mut world, 1);
+    assert!(world.olympiad.in_comp_period);
+    let now = commons::util::now_millis();
+    assert!(world.olympiad.comp_end_ms - now > world.cfg.olympiad.comp_period_ms - 5_000);
+    assert!(
+        drain(&mut user)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
+                && sm_id(p) == server_packets::sm_ids::THE_OLYMPIAD_HAS_BEGUN)
+    );
+    drain(&mut gm_rx);
+
+    gm(&mut world, "admin_olympiad_start");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec![
+            "Olympiad competition cannot be started (already running, disabled or validation period)."
+        ]
+    );
+    gm(&mut world, "admin_olympiad_stop now");
+    assert!(drain(&mut gm_rx).is_empty(), "exact equals");
+    assert!(world.olympiad.in_comp_period);
+
+    gm(&mut world, "admin_olympiad_stop");
+    assert!(!world.olympiad.in_comp_period);
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec!["Olympiad competition ended. Games in progress will finish first."]
+    );
+    assert!(
+        drain(&mut user)
+            .iter()
+            .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
+                && sm_id(p) == server_packets::sm_ids::THE_OLYMPIAD_IS_OVER)
+    );
+    let tasks = world.scheduler.pending_tasks_for_test();
+    assert!(!tasks.contains(&crate::scheduler::ScheduledTask::OlympiadCompEnd));
+    assert!(tasks.contains(&crate::scheduler::ScheduledTask::OlympiadCompStart));
+    assert!(world.olympiad.comp_start_ms > commons::util::now_millis());
+
+    gm(&mut world, "admin_olympiad_stop");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec!["Olympiad competition is not running."]
+    );
+}
+
+/// `//olympiad_participants` needs two numbers of at least 2.
+#[test]
+fn olympiad_participants() {
+    let (mut world, mut gm_rx, _user) = setup();
+    gm(&mut world, "admin_olympiad_participants 1 5");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec!["Minimum participants must be 2 or more."]
+    );
+    gm(&mut world, "admin_olympiad_participants 4");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec!["Usage: //olympiad_participants <class based> <non class based>"]
+    );
+    gm(&mut world, "admin_olympiad_participants 4 6");
+    let pkts = drain(&mut gm_rx);
+    assert_eq!(
+        texts(&pkts),
+        vec!["Olympiad minimum participants set to 4 (class based) and 6 (non class based)."]
+    );
+    assert_eq!(world.cfg.olympiad.classed_participants, 4);
+    assert_eq!(world.cfg.olympiad.nonclassed_participants, 6);
+    let html = last_admin_html(&pkts).unwrap();
+    assert!(html.contains("Class based:</td><td width=60><font color=\"LEVEL\">4<"));
+    assert!(html.contains("Not running"));
+    assert_eq!(html_item_id(&pkts), Some(0));
+}
+
+/// `//saveolymp`'s reply is lower-case in Java.
+#[test]
+fn saveolymp_message() {
+    let (mut world, mut gm_rx, _user) = setup();
+    gm(&mut world, "admin_saveolymp");
+    assert_eq!(texts(&drain(&mut gm_rx)), vec!["olympiad system saved."]);
+}
+
+/// `//settruehero` sends the GM nothing; `//givehero` asks the hero table,
+/// so a `//sethero` toggle does not count as claimed.
+#[test]
+fn hero_commands() {
+    use crate::model::components::combat::TargetRef;
+    let (mut world, mut gm_rx, _user) = setup();
+    world.objects.add_components(&7801, TargetRef(Some(7802)));
+    gm(&mut world, "admin_settruehero");
+    assert!(
+        world
+            .objects
+            .get_component::<Player>(&7802)
+            .unwrap()
+            .true_hero
+    );
+    assert!(texts(&drain(&mut gm_rx)).is_empty());
+
+    gm(&mut world, "admin_sethero");
+    assert!(
+        world
+            .objects
+            .get_component::<Player>(&7802)
+            .unwrap()
+            .is_hero
+    );
+    drain(&mut gm_rx);
+    gm(&mut world, "admin_givehero");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec!["This player cannot claim the hero status."]
+    );
+}
+
+/// `//online` prints Java's ten lines.
+#[test]
+fn online_report() {
+    let (mut world, mut gm_rx, _user) = setup();
+    gm(&mut world, "admin_online");
+    let lines = texts(&drain(&mut gm_rx));
+    assert_eq!(lines.len(), 10);
+    assert_eq!(lines[0], "Online Player Report");
+    assert_eq!(lines[1], "Total count: 2");
+    assert_eq!(lines[2], "Total online: 2");
+    assert_eq!(lines[3], "Total offline: 0");
+    assert_eq!(lines[4], "Max connected: 0");
+    assert_eq!(lines[8], "In instances: 0");
+}
+
+/// `//msg` needs its space; `//msgx` walks the quotes of the whole command
+/// for each `str:` and reports a bad number with Java's exception text.
+#[test]
+fn msg_and_msgx() {
+    let (mut world, mut gm_rx, _user) = setup();
+    gm(&mut world, "admin_msg");
+    assert!(drain(&mut gm_rx).is_empty());
+    gm(&mut world, "admin_msg x");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec!["Command format: //msg <SYSTEM_MSG_ID>"]
+    );
+
+    gm(&mut world, "admin_msgx 1983 str:'two words' item:abc");
+    let pkts = drain(&mut gm_rx);
+    assert_eq!(texts(&pkts)[0], "Exception: For input string: \"abc\"");
+    let sm = pkts
+        .iter()
+        .find(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE && sm_id(p) == 1983)
+        .expect("the message goes out");
+    let mut r = commons::network::PacketReader::new(&sm[3..]);
+    assert_eq!(r.read_u8(), Some(1), "one parameter");
+    assert_eq!(r.read_u8(), Some(0), "text");
+    assert_eq!(r.read_string().as_deref(), Some("two words"));
+
+    gm(&mut world, "admin_msgx 1983");
+    assert_eq!(texts(&drain(&mut gm_rx)).len(), 1, "usage");
+}
+
+/// `//loadhtml` reads a path under the datapack root; a missing one names
+/// the path as typed.
+#[test]
+fn loadhtml_reads_from_the_root() {
+    let (mut world, mut gm_rx, _user) = setup();
+    gm(&mut world, "admin_loadhtml data/html/admin/gm_menu.htm");
+    let html = last_admin_html(&drain(&mut gm_rx)).unwrap();
+    assert!(!html.contains("My text is missing"));
+    gm(&mut world, "admin_loadhtml nope.htm");
+    assert_eq!(
+        last_admin_html(&drain(&mut gm_rx)).unwrap(),
+        "<html><body>My text is missing:<br>nope.htm</body></html>"
+    );
+    gm(&mut world, "admin_loadhtml");
+    assert_eq!(texts(&drain(&mut gm_rx)), vec!["Usage: //loadhtml path"]);
+}
+
+/// `//debug`: any state word but `on` is off, the command is lower-cased,
+/// and an unknown switch is the usage line.
+#[test]
+fn debug_switches() {
+    let (mut world, mut gm_rx, _user) = setup();
+    gm(&mut world, "admin_debug PACKETS ON");
+    assert!(world.debug_packets);
+    gm(&mut world, "admin_debug packets yes");
+    assert!(!world.debug_packets, "anything but on is off");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec![
+            "Packet debugging on console is enabled.",
+            "Packet debugging on console is disabled."
+        ]
+    );
+    gm(&mut world, "admin_debug packets on menu");
+    let pkts = drain(&mut gm_rx);
+    assert_eq!(html_item_id(&pkts), Some(0), "the panel is a plain page");
+    gm(&mut world, "admin_debug sound");
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        vec!["Usage: //debug <parameter> <value>"]
+    );
+    world.debug_packets = false;
+}
