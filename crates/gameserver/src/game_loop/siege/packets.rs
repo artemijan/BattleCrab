@@ -15,7 +15,6 @@ use crate::db::DbCommand;
 use crate::game_loop::clans;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers::send_sm_bare_to_client as send_sm_to;
-use crate::game_loop::helpers::send_sm_to_client;
 use crate::game_loop::helpers::send_to_client;
 use crate::model::Player;
 use crate::model::siege::SiegeClanType;
@@ -87,13 +86,10 @@ fn send_register_outcome(world: &World, client_id: u32, castle_id: i32, outcome:
                 .find(|c| c.id == castle_id)
                 .map(|c| c.name.clone())
                 .unwrap_or_default();
-            send_sm_to_client(
+            crate::game_loop::helpers::send_message(
                 world,
                 client_id,
-                sm_ids::S1_TEXT,
-                &[SmParam::Text(format!(
-                    "You cannot register as a defender because {name} is owned by NPC."
-                ))],
+                &format!("You cannot register as a defender because {name} is owned by NPC."),
             );
         }
         other => {

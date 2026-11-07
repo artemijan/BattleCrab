@@ -434,6 +434,12 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
             ScheduledTask::PlayerDecay { player_oid, seq } => {
                 crate::game_loop::death::handle_player_decay(world, player_oid, seq);
             }
+            ScheduledTask::LangNpcInfo {
+                player_oid,
+                npc_oid,
+            } => {
+                crate::game_loop::social::lang::resend_npc_info(world, player_oid, npc_oid);
+            }
             ScheduledTask::TimedHuntingExit {
                 player_oid,
                 zone_id,

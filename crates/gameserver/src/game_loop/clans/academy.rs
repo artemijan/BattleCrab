@@ -289,13 +289,10 @@ pub(crate) fn handle_set_academy_master(world: &mut World, client_id: u32, body:
         let (s_app, s_spon) = links_of(world, sponsor);
         if a_spon != 0 || s_app != 0 || a_app != 0 || s_spon != 0 {
             // Java has no retail message here and sends plain text.
-            crate::game_loop::clans::send_to_member(
+            crate::game_loop::helpers::send_message_to_player(
                 world,
                 player_oid,
-                server_packets::system_message_with(
-                    sm_ids::S1_TEXT,
-                    &[SmParam::Text("Remove previous connections first.".into())],
-                ),
+                "Remove previous connections first.",
             );
             return;
         }

@@ -123,6 +123,9 @@ pub struct PlayerSnapshot {
     pub title: String,
     pub title_color: i32,
     pub faction: i32,
+    /// `characters.language` — Java writes `getLang()`, `NULL` with
+    /// `MultiLangEnable` off.
+    pub language: Option<String>,
 }
 
 impl PlayerSnapshot {
@@ -177,6 +180,7 @@ impl PlayerSnapshot {
             title: p.title.clone(),
             title_color: p.title_color,
             faction: p.faction,
+            language: p.lang.clone(),
         }
     }
 }

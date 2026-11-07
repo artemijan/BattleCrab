@@ -785,6 +785,23 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, args: &[&str]) {
             world.data.fishing_data = crate::data::FishingData::load_from(&root);
             "Fishing data reloaded."
         }
+        // `SystemMessageId`/`NpcStringId.loadLocalisations` and the two
+        // `*LocalisationData.load`, which read nothing with `MultiLangEnable`
+        // off. In-game clients take the new tables at once.
+        "localisations" => {
+            let tables =
+                std::sync::Arc::new(world.localisations.reload(&root, &world.cfg.multilingual));
+            crate::game_loop::social::lang::install_tables(world, tables);
+            let name = crate::game_loop::helpers::player_of(world, client_id)
+                .map(|oid| crate::game_loop::helpers::player_name_or_empty(world, oid))
+                .unwrap_or_default();
+            send_message(
+                world,
+                client_id,
+                &format!("{name}: Reloaded Localisation data."),
+            );
+            return;
+        }
         // `FakePlayerChatManager.load()`: re-read only with the fake players
         // and their chat on.
         "fakeplayerchat" => {

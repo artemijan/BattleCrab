@@ -21,7 +21,6 @@
 //! sit-on-arrival `NextAction`, which needs an AI next-action slot.
 
 use crate::game_loop::helpers::is_dead;
-use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
 use crate::model::Player;
@@ -97,13 +96,10 @@ pub(crate) fn sit_down(world: &mut World, object_id: i32) {
         .objects
         .has_component::<crate::model::components::combat::Casting>(&object_id)
     {
-        send_sm_to_player(
+        crate::game_loop::helpers::send_message_to_player(
             world,
             object_id,
-            server_packets::sm_ids::S1_TEXT,
-            &[server_packets::SmParam::Text(
-                "Cannot sit while casting.".into(),
-            )],
+            "Cannot sit while casting.",
         );
         return;
     }

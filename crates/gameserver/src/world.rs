@@ -178,6 +178,10 @@ pub struct World {
     /// frees a slot on any login from the address. See
     /// `game_loop::automation::offline_play`.
     pub offline_play_ips: HashMap<String, i32>,
+    /// The `data/lang` tables (`MultiLangEnable`). Shared with every client
+    /// whose language is not `en`, which rewrites its packets through them
+    /// as they are sent. See `data::localisation`.
+    pub localisations: std::sync::Arc<crate::data::localisation::Localisations>,
     /// Every in-world object — players and NPCs — as entities in one
     /// `bevy_ecs` world, keyed by object id (stage 2 phase 6; the `Player`/
     /// `Npc` residual-core components are the kind markers). The `InGame`
@@ -804,6 +808,7 @@ impl World {
             siege_fame_armed: std::collections::HashSet::new(),
             offline_traders: HashMap::new(),
             offline_play_ips: HashMap::new(),
+            localisations: std::sync::Arc::default(),
             objects: EntityStore::new(),
             npc_regions: rustc_hash::FxHashMap::default(),
             npcs_by_id: rustc_hash::FxHashMap::default(),
@@ -1223,12 +1228,13 @@ impl World {
     /// plausibly *see* belongs on a region broadcast instead.
     pub fn broadcast_to_all_online(&self, packet: &[u8]) {
         // One refcounted buffer rather than a `to_vec()` per recipient — this
-        // fans out to every player on the server.
-        let shared = bytes::Bytes::copy_from_slice(packet);
+        // fans out to every player on the server. `sendInBroadcast`: written
+        // for the first, as `game_loop::net::broadcast` explains.
+        let mut shared = crate::game_loop::net::broadcast::Shared::new(packet);
         for (&client_id, cs) in &self.clients {
             if matches!(cs, ClientSession::InGame(_)) {
                 crate::game_loop::social::chat::relay_to_snoopers(self, client_id, packet);
-                cs.send(shared.clone());
+                shared.send(cs);
             }
         }
     }

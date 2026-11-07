@@ -30,7 +30,6 @@ use crate::model::clan::{
     CS_DISMISS, CS_MANAGE_SIEGE, CS_MANOR_ADMIN, CS_OPEN_DOOR, CS_SET_FUNCTIONS, CS_TAXES,
     CS_USE_FUNCTIONS,
 };
-use crate::network::server_packets::SmParam;
 use crate::network::server_packets::sm_ids;
 
 /// The Lord's Crown and the two side cloaks.
@@ -275,11 +274,10 @@ fn castle_treasury(ctx: &QuestCtx) -> i64 {
 /// the player just gets the "deactivated" chat line.
 fn manor(ctx: &mut QuestCtx) -> Option<String> {
     if !ctx.world.cfg.general.allow_manor {
-        crate::game_loop::helpers::send_sm_to_client(
+        crate::game_loop::helpers::send_message(
             ctx.world,
             ctx.client_id,
-            sm_ids::S1_TEXT,
-            &[SmParam::Text("Manor system is deactivated.".to_string())],
+            "Manor system is deactivated.",
         );
         return None;
     }

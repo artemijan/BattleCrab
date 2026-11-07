@@ -122,6 +122,9 @@ pub struct CharData {
     pub title_color: i32,
     /// `characters.faction`: 1 Good, 2 Evil, else neither.
     pub faction: i32,
+    /// `characters.language`, as stored (`NULL` for a character that never
+    /// had one).
+    pub language: Option<String>,
     /// `character_transmogs` rows by item id: `true` for the account's rows,
     /// `false` for the character's; enter-world keeps the side
     /// `TransmogShareAccount` names.

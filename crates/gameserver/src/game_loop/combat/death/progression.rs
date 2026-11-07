@@ -700,13 +700,10 @@ pub(crate) fn reward_skills(world: &mut World, player_oid: i32) {
         if let Some(pkt) = crate::game_loop::client::shortcuts::init_packet(world, player_oid) {
             helpers::send_to_client(world, client_id, pkt);
         }
-        helpers::send_sm_to_client(
+        crate::game_loop::helpers::send_message(
             world,
             client_id,
-            sm_ids::S1_TEXT,
-            &[SmParam::Text(format!(
-                "You have learned {count} new skills."
-            ))],
+            &format!("You have learned {count} new skills."),
         );
     }
 }

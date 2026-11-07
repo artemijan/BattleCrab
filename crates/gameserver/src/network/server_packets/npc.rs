@@ -182,8 +182,13 @@ impl<'a> Blocks<'a> {
         masks::add_mask(&mut self.mask_bytes, ty.mask());
         match ty {
             T::Attackable | T::Relations => self.init_size += ty.block_length(),
-            T::Title => self.init_size += ty.block_length() + self.title.len() as i32 * 2,
-            T::Name => self.block_size += ty.block_length() + self.name.len() as i32 * 2,
+            // Java's `String.length()`: UTF-16 units.
+            T::Title => {
+                self.init_size += ty.block_length() + self.title.encode_utf16().count() as i32 * 2
+            }
+            T::Name => {
+                self.block_size += ty.block_length() + self.name.encode_utf16().count() as i32 * 2
+            }
             _ => self.block_size += ty.block_length(),
         }
     }
@@ -196,8 +201,13 @@ impl<'a> Blocks<'a> {
 /// Port of `serverpackets/NpcInfo` (masked, 5 mask bytes / "mask_bits_40").
 /// Component selection follows the Java constructor with the not-yet-modeled
 /// state at its defaults: no summon animation, no water/fly/transform,
-/// no clan, reputation 0, pvp flag 0. The localisation
-/// pass (`MULTILANG_ENABLE`) is skipped.
+/// no clan, reputation 0, pvp flag 0.
+/// `localisation` is the viewer's `NpcNameLocalisation` entry (`[name,
+/// title]`, see `data::localisation`): its name replaces the template's and
+/// turns NAME on, and a non-empty title turns TITLE on and replaces the
+/// template title inside the shown one (or is the whole title when that is
+/// empty). Java resizes its blocks by the difference, which is the same as
+/// sizing them with the strings it writes.
 /// `abnormal_visuals` are the mob's live `AbnormalVisualEffect` client ids
 /// (`abnormal::visual_effects`). Java adds the `ABNORMALS` component whenever
 /// that list is non-empty, and the block is a count plus one short each — the
@@ -215,6 +225,7 @@ pub fn npc_info(
     // `GeneralConfig::team_abnormal_effects`: with both set, a team shows as
     // an abnormal visual effect rather than the TEAM byte.
     team_aves: Option<[i16; 2]>,
+    localisation: Option<&[String; 2]>,
 ) -> Vec<u8> {
     let crate::model::npc::NpcView {
         npc,
@@ -240,12 +251,21 @@ pub fn npc_info(
 
     // A per-instance `setTitle` (an EffectPoint seal naming its caster) wins
     // over the template + level/aggression decoration.
-    let title = match &npc.title_override {
+    let mut title = match &npc.title_override {
         Some(custom) => custom.clone(),
         None => npc_title(t, cfg, champion_title),
     };
+    let localised_title = localisation.is_some_and(|l| !l[1].is_empty());
+    if let Some(l) = localisation.filter(|_| localised_title) {
+        title = if title.is_empty() {
+            l[1].clone()
+        } else {
+            title.replace(&t.title, &l[1])
+        };
+    }
+    let name = localisation.map_or(t.name.as_str(), |l| l[0].as_str());
 
-    let mut b = Blocks::new(&title, &t.name);
+    let mut b = Blocks::new(&title, name);
 
     b.add(T::Attackable);
     b.add(T::Relations);
@@ -352,6 +372,13 @@ pub fn npc_info(
     if status_mask != 0 {
         b.add(T::VisualState);
     }
+    // `writeImpl`'s localisation turns on what it writes.
+    if localisation.is_some() && !b.contains(T::Name) {
+        b.add(T::Name);
+    }
+    if localised_title && !b.contains(T::Title) {
+        b.add(T::Title);
+    }
 
     // One per NPC entering a player's 3×3 block, so a region crossing sends
     // a burst of them — sized up front.
@@ -425,7 +452,7 @@ pub fn npc_info(
         w.write_i32(vitals.max_mp);
     }
     if b.contains(T::Name) {
-        w.write_string(&t.name);
+        w.write_string(name);
     }
     if b.contains(T::TitleNpcStringId) {
         w.write_i32(v.npc.title_string.unwrap_or(-1));
@@ -895,6 +922,7 @@ mod tests {
                 &crate::config::ChampionConfig::default(),
                 &[],
                 None,
+                None,
                 None
             ),
             expected
@@ -966,6 +994,7 @@ mod tests {
                 &crate::config::ChampionConfig::default(),
                 &[],
                 None,
+                None,
                 None
             ),
             expected
@@ -996,6 +1025,7 @@ mod tests {
                 &[7],
                 None,
                 aves,
+                None,
             )
         };
         let with = build(Some([477, 29]));

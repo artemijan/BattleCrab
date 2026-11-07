@@ -7,7 +7,6 @@ use crate::game_loop::helpers::send_to_client;
 use crate::model::Player;
 use crate::model::clan;
 use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
 use crate::network::server_packets::sm_ids;
 use crate::world::World;
 use commons::network::PacketReader;
@@ -317,12 +316,7 @@ pub(crate) fn handle_request_set_ally_crest(world: &mut World, client_id: u32, b
     let clan_id = p.clan_id;
     let is_leader = p.clan_leader;
     if length < 0 {
-        send_sm_with(
-            world,
-            player,
-            sm_ids::S1_TEXT,
-            &[SmParam::Text("File transfer error.".to_string())],
-        );
+        crate::game_loop::helpers::send_message_to_player(world, player, "File transfer error.");
         return;
     }
     if length > 192 {

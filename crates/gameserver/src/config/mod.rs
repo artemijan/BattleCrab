@@ -26,6 +26,7 @@ pub mod hexid;
 pub mod hunt_pass;
 pub mod ipconfig;
 pub mod magic_lamp;
+pub mod multilingual;
 pub mod network;
 pub mod npc;
 pub mod offline_play;
@@ -73,6 +74,7 @@ pub use hexid::HexId;
 pub use hunt_pass::HuntPassConfig;
 pub use ipconfig::IpConfig;
 pub use magic_lamp::MagicLampConfig;
+pub use multilingual::MultilingualConfig;
 pub use npc::NpcConfig;
 pub use offline_play::OfflinePlayConfig;
 pub use offline_trade::OfflineTradeConfig;
@@ -129,6 +131,8 @@ pub struct CombatConfig {
     pub offline_trade: OfflineTradeConfig,
     /// `Custom/OfflinePlay.ini` — `.offlineplay` and its boot restore.
     pub offline_play: OfflinePlayConfig,
+    /// `Custom/MultilingualSupport.ini` — the player's language.
+    pub multilingual: MultilingualConfig,
     /// `Custom/DualboxCheck.ini` — the per-IP participation caps.
     pub dualbox: DualboxConfig,
     /// `Custom/ChampionMonsters.ini` — the champion-monster lottery and its
@@ -227,6 +231,7 @@ pub struct Config {
     pub premium: PremiumConfig,
     pub offline_trade: OfflineTradeConfig,
     pub offline_play: OfflinePlayConfig,
+    pub multilingual: MultilingualConfig,
     pub dualbox: DualboxConfig,
     pub champion: ChampionConfig,
     pub banking: BankingConfig,
@@ -337,6 +342,7 @@ impl Config {
         let premium = PremiumConfig::load_from(root);
         let offline_trade = OfflineTradeConfig::load_from(root);
         let offline_play = OfflinePlayConfig::load_from(root);
+        let multilingual = MultilingualConfig::load_from(root);
         let dualbox = DualboxConfig::load_from(root);
         let champion = ChampionConfig::load_from(root);
         let banking = BankingConfig::load_from(root);
@@ -394,6 +400,7 @@ impl Config {
             premium,
             offline_trade,
             offline_play,
+            multilingual,
             dualbox,
             champion,
             banking,
@@ -463,6 +470,7 @@ impl Config {
             feature: self.feature.clone(),
             offline_trade: self.offline_trade.clone(),
             offline_play: self.offline_play.clone(),
+            multilingual: self.multilingual.clone(),
             dualbox: self.dualbox.clone(),
             champion: self.champion.clone(),
             banking: self.banking.clone(),

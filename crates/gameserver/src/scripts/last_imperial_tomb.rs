@@ -379,10 +379,21 @@ fn player_event(ctx: &mut QuestCtx, inst: i32, event: &str) {
             {
                 c.height = 600.0;
             }
-            if let Some(pkt) =
-                crate::game_loop::space::visibility::npc_info_bytes(ctx.world, overhead)
-            {
-                broadcast(ctx, inst, &pkt);
+            // `broadcastPacket(world, new NpcInfo(overheadDummy))`: one packet
+            // each member writes in its own language.
+            let members: Vec<i32> = ctx
+                .world
+                .instances
+                .get(inst)
+                .map(|i| i.members.keys().copied().collect())
+                .unwrap_or_default();
+            for member in members {
+                let lang = crate::game_loop::social::lang::client_lang(ctx.world, member);
+                if let Some(pkt) =
+                    crate::game_loop::space::visibility::npc_info_plain(ctx.world, overhead, lang)
+                {
+                    crate::game_loop::helpers::send_to_player(ctx.world, member, pkt);
+                }
             }
             set_param(ctx, inst, "overheadDummy", overhead);
             let portrait_dummy1 =

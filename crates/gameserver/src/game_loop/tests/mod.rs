@@ -149,6 +149,7 @@ mod item_link_tests;
 mod item_mana_tests;
 mod items_tests;
 mod kelbim_fortress_tests;
+mod lang_tests;
 mod limit_shop_tests;
 mod live_gap_tests;
 mod lobby_tests;
@@ -865,6 +866,7 @@ fn dummy_char(object_id: i32, name: &str) -> CharData {
         title: String::new(),
         title_color: crate::model::DEFAULT_TITLE_COLOR,
         faction: 0,
+        language: None,
         transmogs: vec![],
         prime_points: 0,
         account_vars: vec![],

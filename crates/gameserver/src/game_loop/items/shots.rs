@@ -526,7 +526,7 @@ pub(crate) fn handle_request_auto_soul_shot(world: &mut World, client_id: u32, e
         return;
     }
     if !crate::game_loop::character::inventory::can_manipulate(world, oid, item_id) {
-        crate::game_loop::items::send_item_message(world, client_id, "Cannot use this item.");
+        crate::game_loop::helpers::send_message(world, client_id, "Cannot use this item.");
         return;
     }
     let action = world

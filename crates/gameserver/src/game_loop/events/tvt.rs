@@ -29,8 +29,7 @@ use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, skills};
 
 use super::arena::{
-    self, broadcast_screen, is_on_event, send_player_message, send_screen, set_frozen,
-    set_on_event, set_registered,
+    self, broadcast_screen, is_on_event, send_screen, set_frozen, set_on_event, set_registered,
 };
 
 use commons::util::rnd;
@@ -827,7 +826,11 @@ fn kick_player(world: &mut World, ev: &TeamEvent, player: i32, warning: bool) {
     tm(world, ev).blue_team.retain(|&p| p != player);
     tm(world, ev).red_team.retain(|&p| p != player);
     set_on_event(world, player, false);
-    send_player_message(world, player, "You have been kicked for been inactive.");
+    crate::game_loop::helpers::send_message_to_player(
+        world,
+        player,
+        "You have been kicked for been inactive.",
+    );
     if tr(world, ev).blue_team.is_empty() != tr(world, ev).red_team.is_empty() {
         manage_forfeit(world, ev);
     } else {

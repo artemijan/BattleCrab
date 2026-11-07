@@ -19,6 +19,9 @@ pub(crate) fn spawn_stored(
 ) {
     let object_id = char.object_id;
     let mut bundle = crate::model::Player::from_char(&world.data, char);
+    bundle.player.lang =
+        crate::game_loop::social::lang::resolve(&world.cfg.multilingual, char.language.as_deref())
+            .0;
     bundle.restore_reuses(char, world.tick, commons::util::now_millis());
     bundle.restore_buffs(char);
     prepare(&mut bundle);

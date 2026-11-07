@@ -33,7 +33,7 @@
 //! helper.
 
 use crate::game_loop::helpers;
-use crate::network::server_packets::{SmParam, sm_ids};
+use crate::network::server_packets::SmParam;
 use crate::world::World;
 
 /// Why a handler stopped early, and what the client should be told about it.
@@ -107,7 +107,7 @@ pub(crate) fn report(world: &World, client_id: u32, reject: Reject) {
         Reject::Sm(id) => helpers::send_sm_to_client(world, client_id, id, &[]),
         Reject::SmWith(id, params) => helpers::send_sm_to_client(world, client_id, id, &params),
         Reject::Msg(text) | Reject::Abort(text) => {
-            helpers::send_sm_to_client(world, client_id, sm_ids::S1_TEXT, &[SmParam::Text(text)])
+            crate::game_loop::helpers::send_message(world, client_id, &text)
         }
         Reject::Silent => {}
     }

@@ -208,6 +208,11 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
     world.path_cfg = path_cfg;
     world.geoedit_path = geoedit_path;
     world.cfg = cfg;
+    world.localisations = Arc::new(crate::data::localisation::Localisations::load(
+        &world.data.root,
+        &world.cfg.multilingual,
+        &world.cfg.world_exchange.default_lang,
+    ));
     crate::db::DELETE_COUPLES_WITH_CHARACTER.store(
         world.cfg.wedding.enabled,
         std::sync::atomic::Ordering::Relaxed,

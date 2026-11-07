@@ -459,6 +459,8 @@ impl Player {
             offline_trade_dialog: false,
             offline_play_dialog: false,
             offline_play: None,
+            // `setLang` needs the config; the callers apply it.
+            lang: None,
             snooped: Vec::new(),
             gm_hidden: false,
             quest_zone_id: -1,

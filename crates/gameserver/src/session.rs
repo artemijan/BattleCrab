@@ -51,6 +51,11 @@ pub struct Session<S> {
     /// logged for. On the connection for the same reason `flood` is: the cap
     /// must survive a bounce to character select and back, or it is not a cap.
     pub probes: ProbeLog,
+    /// The player's language when it is not `en`, with the tables its
+    /// packets are rewritten through on the way out — Java's
+    /// `client.getPlayer().getLang()` in `writeImpl`. Set at `EnterWorld` and
+    /// by `.lang`; `None` outside the game.
+    pub recipient: Option<crate::data::localisation::Recipient>,
     pub state: S,
 }
 
@@ -63,6 +68,17 @@ impl<S> Session<S> {
     /// recipient a cheap `Bytes` clone.
     pub fn send(&self, body: impl Into<bytes::Bytes>) {
         let body = body.into();
+        let body = match &self.recipient {
+            Some(r) => r.localise(body),
+            None => body,
+        };
+        self.send_as_is(body);
+    }
+
+    /// [`send`](Self::send) without the language rewrite: for a broadcast's
+    /// shared bytes, which Java writes once, for the first recipient, and
+    /// hands every other one as they are (`sendInBroadcast`).
+    pub fn send_as_is(&self, body: bytes::Bytes) {
         tracing::trace!(
             "client {} ← opcode 0x{:02x}{} ({} B)",
             self.client_id,
@@ -107,6 +123,7 @@ impl Session<Connecting> {
             addr,
             flood: FloodProtectors::new(),
             probes: ProbeLog::default(),
+            recipient: None,
             state: Connecting,
         }
     }
@@ -123,6 +140,7 @@ impl Session<Connecting> {
             addr: self.addr,
             flood: self.flood,
             probes: self.probes,
+            recipient: None,
             state: Authenticated {
                 account,
                 session_key,
@@ -144,6 +162,7 @@ impl Session<Authenticated> {
             addr: self.addr,
             flood: self.flood,
             probes: self.probes,
+            recipient: None,
             state: InLobby {
                 account: self.state.account,
                 session_key: self.state.session_key,
@@ -194,6 +213,7 @@ impl Session<InLobby> {
             addr: self.addr,
             flood: self.flood,
             probes: self.probes,
+            recipient: None,
             state: Entering {
                 account: self.state.account,
                 session_key: self.state.session_key,
@@ -257,6 +277,7 @@ impl Session<Entering> {
             addr: self.addr,
             flood: self.flood,
             probes: self.probes,
+            recipient: None,
             state: InGame {
                 account: self.state.account,
                 session_key: self.state.session_key,
@@ -314,6 +335,7 @@ impl Session<InGame> {
             addr: SocketAddr::from(([0, 0, 0, 0], 0)),
             flood: FloodProtectors::new(),
             probes: ProbeLog::default(),
+            recipient: None,
             state: InGame {
                 account,
                 session_key: SessionKey::new(0, 0, 0, 0),
@@ -336,6 +358,7 @@ impl Session<InGame> {
             addr: self.addr,
             flood: self.flood,
             probes: self.probes,
+            recipient: None,
             state: Authenticated {
                 account: self.state.account,
                 session_key: self.state.session_key,
@@ -449,6 +472,37 @@ impl ClientSession {
             ClientSession::InLobby(s) => s.send(body),
             ClientSession::Entering(s) => s.send(body),
             ClientSession::InGame(s) => s.send(body),
+        }
+    }
+
+    /// [`Session::send_as_is`] regardless of state.
+    pub fn send_as_is(&self, body: bytes::Bytes) {
+        match self {
+            ClientSession::Connecting(s) => s.send_as_is(body),
+            ClientSession::Authenticated(s) => s.send_as_is(body),
+            ClientSession::InLobby(s) => s.send_as_is(body),
+            ClientSession::Entering(s) => s.send_as_is(body),
+            ClientSession::InGame(s) => s.send_as_is(body),
+        }
+    }
+
+    /// The client's language rewrite, if its player's language is not `en`.
+    pub fn recipient(&self) -> Option<&crate::data::localisation::Recipient> {
+        match self {
+            ClientSession::Connecting(s) => s.recipient.as_ref(),
+            ClientSession::Authenticated(s) => s.recipient.as_ref(),
+            ClientSession::InLobby(s) => s.recipient.as_ref(),
+            ClientSession::Entering(s) => s.recipient.as_ref(),
+            ClientSession::InGame(s) => s.recipient.as_ref(),
+        }
+    }
+
+    /// The packet as this client would be written it: what a broadcast
+    /// shares with the rest once its first recipient has it.
+    pub fn localise(&self, body: bytes::Bytes) -> bytes::Bytes {
+        match self.recipient() {
+            Some(r) => r.localise(body),
+            None => body,
         }
     }
 
@@ -614,6 +668,7 @@ mod client_table_tests {
             addr: "127.0.0.1:0".parse().unwrap(),
             flood: FloodProtectors::new(),
             probes: ProbeLog::default(),
+            recipient: None,
             state: InGame {
                 account: String::new(),
                 session_key: SessionKey::new(0, 0, 0, 0),

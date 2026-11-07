@@ -155,9 +155,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     data.default_access_level = config.general.default_access_level;
     // `HtmCache.loadFile`'s content-affecting key, installed before any
-    // html is read.
+    // html is read. `MultilingualSupportConfig.load` turns it off.
     gameserver::data::htm_cache::set_html_settings(gameserver::data::htm_cache::HtmlSettings {
-        check_encoding: config.general.check_html_encoding,
+        check_encoding: config.general.check_html_encoding && !config.multilingual.enable,
     });
     // `HtmCache.getInstance()`: on `HtmCache = True` every html file is loaded
     // now, so no dialog open ever reads the disk on the game thread.

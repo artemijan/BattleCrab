@@ -367,6 +367,7 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         title: Set(Some(b.title.clone())),
         title_color: Set(b.title_color),
         faction: Set(b.faction),
+        language: Set(b.language.clone()),
         online: Set(Some(0)),
         last_access: Set(now_millis()),
         ..Default::default()

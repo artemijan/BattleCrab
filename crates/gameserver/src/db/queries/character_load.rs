@@ -211,6 +211,7 @@ async fn char_data_of(
             title: row.title.clone().unwrap_or_default(),
             title_color: row.title_color,
             faction: row.faction,
+            language: row.language.clone(),
             transmogs,
             // `characters.expBeforeDeath` → the live delta. Java's `restoreExp`
             // computes `(_expBeforeDeath - getExp())` at restore time, so the

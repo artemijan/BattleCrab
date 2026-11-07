@@ -539,6 +539,9 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
     // recompute. Panel shortcuts for changed skills are synced to match.
     filter_skills_on_select(world, &mut chr);
     let mut bundle = crate::model::Player::from_char(&world.data, &chr);
+    // `restore`'s `setLang(rset.getString("language"))`.
+    bundle.player.lang =
+        crate::game_loop::social::lang::resolve(&world.cfg.multilingual, chr.language.as_deref()).0;
     // Java `restoreEffects` (skill-reuse half): re-arm persisted cooldowns off
     // the current game tick before the bundle enters the world.
     bundle.restore_reuses(&chr, world.tick, commons::util::now_millis());
@@ -703,7 +706,13 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         }
         return;
     };
-    let (session, mut bundle) = s.into_ingame();
+    let (mut session, mut bundle) = s.into_ingame();
+    // From here `client.getPlayer()` answers, and with it the player's
+    // language every packet is written in.
+    session.recipient = crate::data::localisation::Recipient::of(
+        bundle.player.lang.as_deref(),
+        &world.localisations,
+    );
     // `new HuntPass(player)`: the season's end, computed as a character loads.
     crate::game_loop::character::hunt_pass::on_load(world);
     // Clan-leader flag comes from the live clan table (Java reads it off
@@ -1034,12 +1043,19 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
         session.send(pkt);
     }
     // `giveAvailableSkills` notice (only the `AutoLearnSkills` path shows it).
+    // `sendMessage`, localised by the player's language like any other.
     if world.cfg.character.auto_learn_skills && learned > 0 {
+        let text = format!("You have learned {learned} new skills.");
+        let text = if world.cfg.multilingual.enable {
+            world
+                .localisations
+                .send_message(player.lang.as_deref(), &text)
+        } else {
+            text
+        };
         session.send(server_packets::system_message_with(
             server_packets::sm_ids::S1_TEXT,
-            &[server_packets::SmParam::Text(format!(
-                "You have learned {learned} new skills."
-            ))],
+            &[server_packets::SmParam::Text(text)],
         ));
     }
 

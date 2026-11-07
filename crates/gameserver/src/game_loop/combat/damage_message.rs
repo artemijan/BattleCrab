@@ -147,7 +147,9 @@ fn player_damage_message(
         send_to_creature(world, target, popup);
         let mut params = vec![
             SmParam::PlayerName(name),
-            SmParam::Text(target_name(world, target)),
+            SmParam::Text(crate::game_loop::social::lang::creature_name_for(
+                world, attacker, target,
+            )),
             SmParam::Int(damage),
         ];
         let message = if spirit.damage != 0.0 {

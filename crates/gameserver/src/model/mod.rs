@@ -565,6 +565,9 @@ pub struct Player {
     /// Java `Player._offlinePlay`, with what became of the client: `None` for
     /// everyone else. Transient.
     pub offline_play: Option<OfflinePlay>,
+    /// Java `Player._lang`: one of `MultiLangAllowed` with `MultiLangEnable`,
+    /// `None` without (see `game_loop::social::lang`).
+    pub lang: Option<String>,
     /// Java `Player._silenceModeExcluded`: the players this silenced GM has
     /// whispered, who may whisper back while `SilenceModeExclude` is on.
     /// Cleared on every `setSilenceMode`. Transient.

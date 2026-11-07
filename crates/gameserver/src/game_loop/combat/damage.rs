@@ -1,4 +1,3 @@
-use super::attacker_display_name;
 use super::is_npc_oid;
 use super::refresh_attack_stance;
 use crate::game_loop::character::elemental_spirits::{self, SpiritHit};
@@ -1397,7 +1396,10 @@ pub(crate) fn player_receive_damage_ex(
     if let Some(client_id) =
         helpers::client_for_player(world, player_oid).filter(|_| attacker_is_other)
     {
-        let attacker_name = attacker_display_name(world, attacker_oid);
+        // Java adds both names as plain strings, the attacker's localised,
+        // and the popup.
+        let attacker_name =
+            crate::game_loop::social::lang::creature_name_for(world, player_oid, attacker_oid);
         let victim_name = world
             .objects
             .get_component::<crate::model::Player>(&player_oid)
@@ -1410,9 +1412,14 @@ pub(crate) fn player_receive_damage_ex(
             server_packets::system_message_with(
                 sm_ids::C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2,
                 &[
-                    SmParam::PlayerName(victim_name),
-                    attacker_name,
+                    SmParam::Text(victim_name),
+                    SmParam::Text(attacker_name),
                     SmParam::Int(full_value as i32),
+                    SmParam::Popup {
+                        target: player_oid,
+                        attacker: attacker_oid,
+                        damage: -(full_value as i32),
+                    },
                 ],
             ),
         );

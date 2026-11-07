@@ -4533,9 +4533,44 @@ re-runs the census line it closes):
        - `net::store_and_delete` (`Disconnection.storeAndDelete[With]`) and
          `net::spawn_stored` (the shops' boot spawn, now shared) are new. The
          logout tail and the login-server logout lost their duplicate copies.
-     - 2c-7. Next: `Lang` (`MultiLangEnable`, off on this dist): the per-player
-       language and the multilingual html and messages.
-     - 2c-8. The NPC classes' `onBypassFeedback` overrides the port lacks:
+     - 2c-7. Done (E13.2c-7, 2026-11-07): `Lang` and multilingual support
+       (`Custom/MultilingualSupport.ini`, off on this dist).
+       - `data::localisation` loads the five `data/lang/{lang}/` tables with
+         Java's quirks. A system message or npc string id the client strings
+         lack aborts that language's file; `el`'s first npc string, 25801,
+         does this, so no `el` npc strings load. The item names file is named
+         `ItemNameLocalisation.xml` in Java but shipped as `ItemNames…`, so
+         it never loads. The builders format the way Java does: `$s0`
+         aborts, a lone `$sN` returns `params[0]` or "null", list params
+         print as "[a, b]", and `int[]` params print as "[I@0".
+       - The player's language (`setLang`) is chosen at `EnterWorld` and for
+         a restored offliner, and stored in `characters.language`. The
+         session carries it. `Session::send` rewrites `SystemMessage`,
+         `NpcSay` and `ExShowScreenMessage` the way their `writeImpl` does.
+         The broadcast helpers write a packet once, in the first recipient's
+         language (Java's `sendInBroadcast` cache), through
+         `broadcast::Shared`. `NpcInfo` is built per viewer with the
+         localised name and title.
+       - Html is read from `data/lang/{lang}/` first. `sendMessage` text
+         goes through `SendMessageLocalisation`, and the raw `S1_TEXT` sites
+         were moved onto the helpers (the duplicate wrappers are gone). Also
+         localised: the damage lines' target and attacker names, the world
+         exchange name sort, the quest list labels, and Golden Wheel's ru/en
+         lines (nothing is sent for other languages, as in Java, where they
+         throw).
+       - `.lang` lists the allowed languages. `.lang <code>` sets one; a bad
+         code still resets to the default before the error page, as in Java.
+         After a set, every localised NPC in the world is deleted for the
+         player and its `NpcInfo` sent again a second later.
+         `//reload localisations` is ported. `CheckHtmlEncoding` is off when
+         multilingual support is on.
+       - `commons::util::java_split` replaces the two private copies.
+     - 2c-8. Next: the all-online broadcast cache. About 60 sites loop over
+       the in-game clients by hand; check each against Java's
+       `World.broadcastToAllOnlinePlayers` (one packet written for the first
+       recipient) and move the ones that match onto
+       `world.broadcast_to_all_online`.
+     - 2c-9. The NPC classes' `onBypassFeedback` overrides the port lacks:
        `Doorman`, `SchemeBuffer`, `CommissionManager`, `FortManager`,
        `Fisherman` (`FishSkillList`) and `FortLogistics`. Then drop the
        `validateHtmlAction` stand-ins in `FrostLordCastleZone`,
@@ -4550,7 +4585,10 @@ re-runs the census line it closes):
      port.
 3. The main-opcode requests and the root `clientpackets` stragglers (pledge
    war replies, nickname colour/emote, contacts, post fee, fortress info,
-   pledge create/ask-join, seed phase, hero words, …).
+   pledge create/ask-join, seed phase, hero words, …). Also
+   `ExSaveItemAnnounceSetting` and `ClientSettings`, with the
+   `ExItemAnnounce`/`ExRelicsAnnounce` names they hide ("Someone") and the
+   `ru` client's name form.
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

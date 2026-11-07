@@ -96,9 +96,11 @@ pub(crate) fn check_condition(
             world,
             object_id,
             sm_ids::S1_TEXT,
-            &[SmParam::Text(
-                "You cannot use this item in the event.".into(),
-            )],
+            &[SmParam::Text(crate::game_loop::helpers::localised_message(
+                world,
+                object_id,
+                "You cannot use this item in the event.",
+            ))],
         );
         return false;
     }
@@ -443,7 +445,9 @@ fn send_refusal(world: &World, object_id: i32, item_id: i32, message: &CondMessa
             world,
             object_id,
             sm_ids::S1_TEXT,
-            &[SmParam::Text(text.clone())],
+            &[SmParam::Text(crate::game_loop::helpers::localised_message(
+                world, object_id, text,
+            ))],
         ),
         CondMessage::Sm { id, add_name } => {
             let params: &[SmParam] = if *add_name {

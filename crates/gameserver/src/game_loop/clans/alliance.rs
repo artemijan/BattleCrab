@@ -184,11 +184,10 @@ pub(crate) fn handle_create_ally(world: &mut World, client_id: u32, player_oid: 
     refresh_ally_on_members(world, clan_id);
     // Java notes it does not know the right message id here and sends a plain
     // text line instead; ported as written.
-    send_sm_with(
+    crate::game_loop::helpers::send_message_to_player(
         world,
         player_oid,
-        sm_ids::S1_TEXT,
-        &[SmParam::Text(format!("Alliance {name} has been created."))],
+        &format!("Alliance {name} has been created."),
     );
     helpers::send_to_client(
         world,

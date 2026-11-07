@@ -450,13 +450,10 @@ fn end_consultation(world: &mut World, id: i32, end_state: PetitionState) {
     {
         if end_state == PetitionState::ResponderReject {
             // Java sends the petitioner a plain "rejected" line here.
-            send_sm(
+            crate::game_loop::helpers::send_message_to_player(
                 world,
                 petitioner,
-                sm_ids::S1_TEXT,
-                &[SmParam::Text(
-                    "Your petition was rejected. Please try again later.".to_string(),
-                )],
+                "Your petition was rejected. Please try again later.",
             );
         } else {
             send_sm(

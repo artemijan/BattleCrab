@@ -20,9 +20,11 @@
 //! - Progress saved under an earlier reward table keeps its old length; a
 //!   longer table then fails its list and claims past the end.
 //!
+//! - The level message is picked by the player's language (`en` without
+//!   one): the script registers `ru` and `en` strings, and any other language
+//!   finds no table, so the lookup throws and nothing is sent.
+//!
 //! Not kept:
-//! - Java picks the level message by the player's language; the port has no
-//!   language setting, so English (Java's default) always.
 //! - `reloadRewards` is only reachable from an admin command the port lacks.
 
 use std::collections::{BTreeMap, HashMap};
@@ -38,8 +40,19 @@ const SCRIPT: &str = "GoldenWheel";
 const REWARDS_FILE: &str = "data/scripts/events/GoldenWheel/rewards.xml";
 /// `GOLDEN_WHEEL_VAR`.
 pub(crate) const PROGRESS_VAR: &str = "GOLDEN_WHEEL_VAR";
-const MIN_LEVEL_MSG: &str = "Your level so low for be participant in this event";
-const MAX_LEVEL_MSG: &str = "Your level so high for be participant in this event";
+/// `addLocalString`'s `minLevel`/`maxLevel` by language.
+const LEVEL_MSGS: [(&str, &str, &str); 2] = [
+    (
+        "ru",
+        "Ваш уровень слишком низкий для участия в этом событии",
+        "Ваш уровень слишком большой для участия в этом событии",
+    ),
+    (
+        "en",
+        "Your level so low for be participant in this event",
+        "Your level so high for be participant in this event",
+    ),
+];
 
 /// An `ItemChanceHolder` of a payback row.
 #[derive(Debug, Clone, PartialEq)]
@@ -264,17 +277,26 @@ pub(crate) fn handle_list(world: &mut World, client_id: u32, body: &[u8]) {
     };
     let gw = &world.golden_wheel;
     let level = helpers::level_of(world, player).unwrap_or(0);
-    let local = gw.loaded;
+    // `getLocalString(player.getLang() == null ? "en" : player.getLang())`.
+    let lang = world
+        .objects
+        .get_component::<crate::model::Player>(&player)
+        .and_then(|p| p.lang.as_deref())
+        .unwrap_or("en");
+    let local = LEVEL_MSGS
+        .iter()
+        .find(|(l, _, _)| *l == lang)
+        .filter(|_| gw.loaded);
     let msg = if level < gw.min_level {
-        Some(MIN_LEVEL_MSG)
+        Some(local.map(|(_, min, _)| *min))
     } else if gw.max_level != -1 && level > gw.max_level {
-        Some(MAX_LEVEL_MSG)
+        Some(local.map(|(_, _, max)| *max))
     } else {
         None
     };
     if let Some(msg) = msg {
         // Without the strings Java throws on the lookup.
-        if local {
+        if let Some(msg) = msg {
             helpers::send_to_client(world, client_id, sp::ex_show_screen_message(msg, 2, 2000));
         }
         return;

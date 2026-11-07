@@ -514,6 +514,11 @@ pub enum ScheduledTask {
         player_oid: i32,
         seq: u64,
     },
+    /// `.lang`'s `NpcInfo` for an npc it deleted, a second later.
+    LangNpcInfo {
+        player_oid: i32,
+        npc_oid: i32,
+    },
     /// `ExTimedHuntingZoneLeave`'s exit packet, 3 s after the teleport out.
     TimedHuntingExit {
         player_oid: i32,

@@ -1271,10 +1271,22 @@ pub(crate) fn introduce_npc(world: &mut World, object_id: i32) {
     let Some(region) = region_cell_of(world, object_id) else {
         return;
     };
-    let Some(pkt) = visibility::npc_info_bytes(world, object_id) else {
+    let instance = instance_of(world, object_id);
+    // Java builds an `NpcInfo` per player, so a localised npc is written in
+    // each viewer's language.
+    if npc_template(world, object_id).is_some_and(|t| world.localisations.has_npc_name(t.id)) {
+        broadcast::for_each_near_region_in(world, region, instance, |cs| {
+            let lang = cs.recipient().map(|r| r.lang.as_str());
+            if let Some(pkt) = visibility::npc_info_bytes(world, object_id, lang) {
+                cs.send(pkt);
+            }
+        });
+        return;
+    }
+    let Some(pkt) = visibility::npc_info_bytes(world, object_id, None) else {
         return;
     };
-    broadcast::broadcast_near_region_in(world, region, instance_of(world, object_id), &pkt);
+    broadcast::broadcast_near_region_in(world, region, instance, &pkt);
 }
 
 pub(crate) fn set_npc_title(world: &mut World, npc_oid: i32, name: String) {
@@ -1366,14 +1378,24 @@ pub(crate) fn broadcast_npc_info(world: &World, npc_oid: i32) {
     if visibility::is_hidden(world, npc_oid) {
         return;
     }
-    let (Some(region), Some(pkt)) = (
-        region_cell_of(world, npc_oid),
-        visibility::npc_info_bytes(world, npc_oid),
-    ) else {
+    let Some(region) = region_cell_of(world, npc_oid) else {
         return;
     };
     let instance = instance_of(world, npc_oid);
-    broadcast::broadcast_near_region_in(world, region, instance, &pkt);
+    // Java builds an `NpcInfo` per player, so a localised npc is written in
+    // each viewer's language.
+    if npc_template(world, npc_oid).is_some_and(|t| world.localisations.has_npc_name(t.id)) {
+        broadcast::for_each_near_region_in(world, region, instance, |cs| {
+            let lang = cs.recipient().map(|r| r.lang.as_str());
+            if let Some(pkt) = visibility::npc_info_bytes(world, npc_oid, lang) {
+                cs.send(pkt);
+            }
+        });
+    } else if let Some(pkt) = visibility::npc_info_bytes(world, npc_oid, None) {
+        broadcast::broadcast_near_region_in(world, region, instance, &pkt);
+    } else {
+        return;
+    }
     // A fake player's store sign rides along.
     if let Some(sign) = fake_player::store_message_packet(world, npc_oid) {
         broadcast::broadcast_near_region_in(world, region, instance, &sign);

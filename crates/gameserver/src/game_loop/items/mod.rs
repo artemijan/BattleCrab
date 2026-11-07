@@ -37,7 +37,6 @@ pub(crate) use etc_item::use_item_by_object_id;
 pub(crate) use handlers::{
     handle_request_crystallize_item, handle_request_destroy_item, handle_request_item_list,
     handle_request_save_inventory_order, handle_request_un_equip_item, handle_use_item,
-    send_item_message,
 };
 pub(crate) use shots::{
     active_ruby, active_sapphire, auto_shots, handle_request_auto_soul_shot, recharge_shots,

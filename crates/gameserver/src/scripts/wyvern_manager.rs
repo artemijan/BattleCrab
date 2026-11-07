@@ -16,7 +16,6 @@
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::model::Player;
 use crate::model::components::space::Position;
-use crate::network::server_packets::{SmParam, sm_ids};
 
 pub struct WyvernManager;
 
@@ -124,13 +123,10 @@ impl QuestScript for WyvernManager {
                         && (manager_in_siege(ctx) || player_in_siege(ctx))
                     {
                         // Java `player.sendMessage(...)` — the plain-text SM.
-                        crate::game_loop::helpers::send_sm_to_client(
+                        crate::game_loop::helpers::send_message(
                             ctx.world,
                             ctx.client_id,
-                            sm_ids::S1_TEXT,
-                            &[SmParam::Text(
-                                "You cannot summon wyvern while in siege.".to_string(),
-                            )],
+                            "You cannot summon wyvern while in siege.",
                         );
                         return None;
                     }

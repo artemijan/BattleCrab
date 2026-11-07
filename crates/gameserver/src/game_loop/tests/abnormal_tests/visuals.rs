@@ -148,6 +148,7 @@ fn npc_info_carries_the_mobs_abnormal_visuals() {
             &abnormal::visual_effects(world, NPC_OID),
             None,
             world.cfg.general.team_abnormal_effects(),
+            None,
         )
     };
 
@@ -223,6 +224,7 @@ fn npc_info_carries_the_team_and_display_effect() {
             &[],
             None,
             world.cfg.general.team_abnormal_effects(),
+            None,
         )
     };
     let clean = build(&world);

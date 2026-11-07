@@ -29,7 +29,11 @@
 //!
 //! The port's items carry no elemental attributes or appearance, so the lists
 //! write those as zeros. The name sort reads the English name, with
-//! `"Blessed "` before a blessed item's.
+//! `"Blessed "` before a blessed item's, unless the player's language (or,
+//! with `MultiLangEnable` off, `WorldExchangeDefaultLanguage`) is not `en`
+//! and has item names (`data::localisation`, which never loads them on this
+//! datapack). Then it reads those: `""` for an item without one, and a blessed
+//! item's name after the "blessed" word, `null` when the file has none.
 
 use crate::data::item_data::{ADENA_ID, LCOIN_ID};
 use crate::db::{DbCommand, ItemRow, WorldExchangeRow};
@@ -310,8 +314,33 @@ pub(crate) fn handle_item_list(world: &mut World, client_id: u32, body: &[u8]) {
             }
         })
         .collect();
-    let name = |l: &Listing| {
+    // `ExWorldExchangeItemList`'s language and `sortList`'s choice of names.
+    let default_lang = world.cfg.world_exchange.default_lang.as_str();
+    let lang = if world.cfg.multilingual.enable {
         world
+            .objects
+            .get_component::<crate::model::Player>(&player)
+            .and_then(|p| p.lang.as_deref())
+            .unwrap_or(default_lang)
+    } else {
+        default_lang
+    };
+    let local_names = world
+        .localisations
+        .item_names(lang)
+        .filter(|_| lang != "en");
+    let name = |l: &Listing| match local_names {
+        // `getItemName(lang, id, isBlessed)`.
+        Some(names) => {
+            let name = names.get(&l.item.item_id).cloned().unwrap_or_default();
+            if l.item.blessed && names.contains_key(&l.item.item_id) {
+                let blessed = names.get(&-1).map_or("null", String::as_str);
+                format!("{blessed} {name}")
+            } else {
+                name
+            }
+        }
+        None => world
             .data
             .item_data
             .get(l.item.item_id)
@@ -321,7 +350,7 @@ pub(crate) fn handle_item_list(world: &mut World, client_id: u32, body: &[u8]) {
                 } else {
                     t.name.clone()
                 }
-            })
+            }),
     };
     let sorted = we::sort_list(listings, sort, name);
     // A negative page past an empty list, or an unknown category with items

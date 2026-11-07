@@ -92,11 +92,6 @@ const UNWRITTEN_COLUMNS: &[(&str, &str, &str)] = &[
     ("characters", "fame", "fame points arrive after Interlude"),
     (
         "characters",
-        "language",
-        "client language selection is post-Interlude",
-    ),
-    (
-        "characters",
         "onlinetime",
         "Essence writes it and reads it only back into Player; the clan bonus \
          counts its own in-memory minutes on the roster",

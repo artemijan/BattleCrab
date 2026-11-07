@@ -4,3 +4,4 @@
 
 pub(crate) mod chat;
 pub(in crate::game_loop) mod friends;
+pub(crate) mod lang;

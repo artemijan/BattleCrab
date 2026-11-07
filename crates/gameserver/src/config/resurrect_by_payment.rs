@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 
 use commons::config::PropertiesParser;
+use commons::util::java_split;
 
 pub const RESURRECT_BY_PAYMENT_CONFIG_FILE: &str = super::character::CHARACTER_CONFIG_FILE;
 
@@ -49,26 +50,13 @@ impl Default for ResurrectByPaymentConfig {
     }
 }
 
-/// `String.split`: Java drops the trailing empty pieces, except of an empty
-/// string, which splits into one empty piece.
-fn java_split(s: &str, sep: char) -> Vec<&str> {
-    if s.is_empty() {
-        return vec![""];
-    }
-    let mut parts: Vec<&str> = s.split(sep).collect();
-    while parts.last().is_some_and(|p| p.is_empty()) {
-        parts.pop();
-    }
-    parts
-}
-
 /// `level:times,count,percent/times,count,percent;…`, parsed as Java does:
 /// a level without exactly one `:` and a price with fewer than three values
 /// are skipped with a warning, as is a value that does not parse.
 fn parse_prices(key: &str, raw: &str) -> ResurrectPrices {
     let mut out = ResurrectPrices::new();
-    for time_data in java_split(raw, ';') {
-        let time_split = java_split(time_data, ':');
+    for time_data in java_split(raw, ";") {
+        let time_split = java_split(time_data, ":");
         if time_split.len() != 2 {
             tracing::warn!(
                 "[{key}]: invalid config property -> Level data cannot be parsed. Looking like not exist {}",
@@ -77,9 +65,9 @@ fn parse_prices(key: &str, raw: &str) -> ResurrectPrices {
             continue;
         }
         let mut prices = BTreeMap::new();
-        for data in java_split(time_split[1], '/') {
+        for data in java_split(time_split[1], "/") {
             let data = data.replace(' ', "");
-            let values = java_split(&data, ',');
+            let values = java_split(&data, ",");
             if values.len() < 3 {
                 tracing::warn!(
                     "[{key}]: invalid config property -> Times data cannot be parsed. Looking like not exist {}",

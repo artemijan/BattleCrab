@@ -1382,9 +1382,9 @@ pub fn obtained_item_sm(item_id: i32, count: i64) -> Vec<u8> {
     }
 }
 
-/// Port of `serverpackets/SystemMessage.writeImpl` (localisation branch
-/// skipped — `MULTILANG_ENABLE` is off by default): message id, parameter
-/// count, then each parameter as a type byte + payload.
+/// Port of `serverpackets/SystemMessage.writeImpl` (the localisation branch
+/// rewrites the packet as it is sent, see `data::localisation`): message id,
+/// parameter count, then each parameter as a type byte + payload.
 pub fn system_message_with(message_id: i16, params: &[SmParam]) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::SYSTEM_MESSAGE);

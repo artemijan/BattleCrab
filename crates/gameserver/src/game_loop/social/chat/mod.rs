@@ -1778,13 +1778,13 @@ enum VoicedHandler {
     AutoPotion,
     ChangePassword,
     OfflinePlay,
+    Lang,
 }
 
 /// `VoicedCommandHandler.getHandler`: the handler registered for the command
 /// up to its first space. `MasterHandler` registers a handler only when its
-/// config allows it; `ExperienceGain` always. `Lang` (`MultiLangEnable`) is
-/// off on this dist and not ported yet (PLAN E13.2c-7), and `CastleHandler`
-/// and `ClanHandler` are commented out of `MasterHandler`.
+/// config allows it; `ExperienceGain` always. `CastleHandler` and
+/// `ClanHandler` are commented out of `MasterHandler`.
 fn voiced_handler(world: &World, command: &str) -> Option<VoicedHandler> {
     let key = command.split(' ').next().unwrap_or("");
     let cfg = &world.cfg;
@@ -1799,6 +1799,7 @@ fn voiced_handler(world: &World, command: &str) -> Option<VoicedHandler> {
         "apon" | "apoff" | "potionon" | "potionoff" => VoicedHandler::AutoPotion,
         "changepassword" => VoicedHandler::ChangePassword,
         "offlineplay" => VoicedHandler::OfflinePlay,
+        "lang" => VoicedHandler::Lang,
         _ => return None,
     };
     let registered = match handler {
@@ -1814,6 +1815,7 @@ fn voiced_handler(world: &World, command: &str) -> Option<VoicedHandler> {
         VoicedHandler::AutoPotion => cfg.auto_potions.enabled,
         VoicedHandler::ChangePassword => cfg.custom_misc.allow_change_password,
         VoicedHandler::OfflinePlay => cfg.offline_play.enable_command,
+        VoicedHandler::Lang => cfg.multilingual.enable && cfg.multilingual.voiced_allow,
     };
     registered.then_some(handler)
 }
@@ -1867,6 +1869,9 @@ pub(crate) fn use_voiced_command(
         VoicedHandler::OfflinePlay => super::super::automation::offline_play::handle_voiced(
             world, client_id, sender_oid, command,
         ),
+        VoicedHandler::Lang => {
+            return super::lang::handle_voiced(world, client_id, sender_oid, params);
+        }
     }
     true
 }
@@ -1970,13 +1975,17 @@ fn experience_gain(world: &mut World, client_id: u32, oid: i32, command: &str) {
 }
 
 /// `Player.sendSysMessage`: with `GMStartupBuilderHide` a `SYS` line on
-/// general chat, otherwise an ordinary message.
+/// general chat, otherwise an ordinary message. Both localised.
 fn send_sys_message(world: &World, client_id: u32, text: &str) {
     if world.cfg.general.gm_startup_builder_hide {
+        let text = match world.player_oid(client_id) {
+            Some(oid) => helpers::localised_message(world, oid, text),
+            None => text.to_string(),
+        };
         helpers::send_to_client(
             world,
             client_id,
-            server_packets::creature_say(0, ChatType::General, "SYS", text, None, None),
+            server_packets::creature_say(0, ChatType::General, "SYS", &text, None, None),
         );
     } else {
         helpers::send_message(world, client_id, text);

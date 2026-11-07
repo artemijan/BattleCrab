@@ -253,13 +253,10 @@ pub(crate) fn handle_request_start_pledge_war(world: &mut World, client_id: u32,
             return;
         }
         if war.state == ClanWarState::Mutual {
-            send_sm_with(
+            crate::game_loop::helpers::send_message_to_player(
                 world,
                 player,
-                sm_ids::S1_TEXT,
-                &[SmParam::Text(format!(
-                    "You have already been at war with {target_name}."
-                ))],
+                &format!("You have already been at war with {target_name}."),
             );
             return;
         }
@@ -360,23 +357,15 @@ pub(crate) fn handle_request_stop_pledge_war(world: &mut World, client_id: u32, 
         return;
     };
     let Some(target) = by_name(world, &name) else {
-        send_sm_with(
-            world,
-            player,
-            sm_ids::S1_TEXT,
-            &[SmParam::Text("No such clan.".to_string())],
-        );
+        crate::game_loop::helpers::send_message_to_player(world, player, "No such clan.");
         return;
     };
     let target_id = target.id;
     if war_between(world, clan_id, target_id).is_none() {
-        send_sm_with(
+        crate::game_loop::helpers::send_message_to_player(
             world,
             player,
-            sm_ids::S1_TEXT,
-            &[SmParam::Text(
-                "You aren't at war with this clan.".to_string(),
-            )],
+            "You aren't at war with this clan.",
         );
         return;
     }
@@ -455,12 +444,7 @@ pub(crate) fn handle_request_surrender_pledge_war(world: &mut World, client_id: 
         return;
     }
     let Some(target) = by_name(world, &name) else {
-        send_sm_with(
-            world,
-            player,
-            sm_ids::S1_TEXT,
-            &[SmParam::Text("No such clan.".to_string())],
-        );
+        crate::game_loop::helpers::send_message_to_player(world, player, "No such clan.");
         return;
     };
     let target_id = target.id;

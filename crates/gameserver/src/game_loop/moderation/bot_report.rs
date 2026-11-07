@@ -111,11 +111,10 @@ enum Refusal {
 /// Java `handlers/playeractions/BotReport.useAction` — the button itself.
 pub(crate) fn handle_bot_report_action(world: &mut World, client_id: u32, player_oid: i32) {
     if !world.cfg.bot_report.enabled {
-        crate::game_loop::helpers::send_sm_to_player(
+        crate::game_loop::helpers::send_message_to_player(
             world,
             player_oid,
-            sm_ids::S1_TEXT,
-            &[SmParam::Text("This feature is disabled.".into())],
+            "This feature is disabled.",
         );
         return;
     }

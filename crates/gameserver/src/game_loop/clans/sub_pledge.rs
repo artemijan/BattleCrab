@@ -106,11 +106,10 @@ fn create_sub_pledge(
     // `Clan.createSubPledge`'s own reject: the clan leader can't also
     // captain a sub-unit ("Leader is not correct" — a plain message, no SM).
     if leader_id != 0 && leader_id == clan.leader_id {
-        send_sm_with(
+        crate::game_loop::helpers::send_message_to_player(
             world,
             player_oid,
-            sm_ids::S1_TEXT,
-            &[SmParam::Text("Leader is not correct".to_string())],
+            "Leader is not correct",
         );
         return;
     }
@@ -126,13 +125,10 @@ fn create_sub_pledge(
                 sm_ids::YOUR_CLAN_HAS_ALREADY_ESTABLISHED_A_CLAN_ACADEMY,
             );
         } else {
-            send_sm_with(
+            crate::game_loop::helpers::send_message_to_player(
                 world,
                 player_oid,
-                sm_ids::S1_TEXT,
-                &[SmParam::Text(
-                    "You can't create any more sub-units of this type".to_string(),
-                )],
+                "You can't create any more sub-units of this type",
             );
         }
         return;

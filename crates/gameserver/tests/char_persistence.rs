@@ -88,6 +88,7 @@ fn save_from(c: &gameserver::db::CharData) -> db::PlayerSaveData {
             title: c.title.clone(),
             title_color: c.title_color,
             faction: c.faction,
+            language: c.language.clone(),
         },
         items: c.items.clone(),
         skills: c.skills.clone(),

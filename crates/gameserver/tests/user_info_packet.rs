@@ -122,6 +122,7 @@ async fn user_info_test() {
         whisperers: Vec::new(),
         offline_trade_dialog: false,
         offline_play_dialog: false,
+        lang: None,
         offline_play: None,
         snooped: Vec::new(),
         gm_hidden: false,

@@ -141,6 +141,9 @@ pub(crate) fn order_quest_list(quests: &mut Vec<Arc<dyn QuestScript>>, enabled: 
 /// `QuestLink.showQuestChooseWindow`: one `<button>` per quest, colored and
 /// labeled by state (`<fstring>{questId}01/02/03</fstring>` — client-side
 /// strings). A single *available* quest short-circuits straight to it.
+/// With `MultiLangEnable` a label the player's language localises (that npc
+/// string, `en` included) is written out instead, formatted with an empty
+/// list as its one argument, so `$s1` reads `[]`.
 fn show_quest_choose_window(
     world: &mut World,
     client_id: u32,
@@ -157,13 +160,28 @@ fn show_quest_choose_window(
 
     let mut start_count = 0;
     let mut start_quest: Option<&'static str> = None;
+    let lang = world
+        .objects
+        .get_component::<crate::model::Player>(&player)
+        .and_then(|p| p.lang.clone())
+        .filter(|_| world.cfg.multilingual.enable);
+    let localisations = world.localisations.clone();
     for q in quests {
         let button = |sb: &mut String, color: &str, suffix: &str| {
+            let localised = lang.as_deref().and_then(|lang| {
+                let id = format!("{}{suffix}", q.id()).parse::<i32>().ok()?;
+                Some(
+                    localisations
+                        .npc_string(lang, id)?
+                        .format(&["[]".to_string()]),
+                )
+            });
+            let label =
+                localised.unwrap_or_else(|| format!("<fstring>{}{suffix}</fstring>", q.id()));
             sb.push_str(&format!(
                 "<font color=\"{color}\"><button icon=\"quest\" align=\"left\" \
-                 action=\"bypass npc_{npc_oid}_Script {}\"><fstring>{}{suffix}</fstring></button></font>",
+                 action=\"bypass npc_{npc_oid}_Script {}\">{label}</button></font>",
                 q.name(),
-                q.id(),
             ));
         };
         let qstate = world

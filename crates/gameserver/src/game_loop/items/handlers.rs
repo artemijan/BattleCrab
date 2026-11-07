@@ -8,11 +8,8 @@ use super::{cursed_weapon_blocks_equip, hand_slot_blocked};
 use crate::game_loop::character::inventory;
 use crate::game_loop::character::inventory::add_inventory_item;
 use crate::game_loop::helpers::send_action_failed;
-use crate::game_loop::helpers::send_to_client;
 use crate::model::inventory::Inventory;
 use crate::network::client_packets as cp;
-use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
 use crate::network::server_packets::sm_ids;
 use crate::world::World;
 /// Port of `clientpackets/RequestItemList.runImpl`: the client opened its
@@ -255,7 +252,7 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
             )
         })
     else {
-        send_item_message(world, client_id, "This item cannot be destroyed.");
+        crate::game_loop::helpers::send_message(world, client_id, "This item cannot be destroyed.");
         return;
     };
     // Java's whole refusal is one expression:
@@ -277,7 +274,11 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
             .get_component::<crate::model::Player>(&object_id)
             .is_some_and(|p| p.is_gm(&world.data));
         if (undestroyable && !is_gm) || super::cursed_weapon::is_cursed_item(world, item_id) {
-            send_item_message(world, client_id, "This item cannot be destroyed.");
+            crate::game_loop::helpers::send_message(
+                world,
+                client_id,
+                "This item cannot be destroyed.",
+            );
             return;
         }
     }
@@ -295,7 +296,7 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
         return;
     }
     if !inventory::can_manipulate(world, object_id, item_id) {
-        send_item_message(world, client_id, "You cannot use this item.");
+        crate::game_loop::helpers::send_message(world, client_id, "You cannot use this item.");
         return;
     }
     let count = pkt.count.min(held);
@@ -410,11 +411,19 @@ pub(crate) fn handle_request_crystallize_item(world: &mut World, client_id: u32,
     };
     let (Some(crystal_item), crystal_count) = (t.crystal_type.crystal_item_id(), t.crystal_count)
     else {
-        send_item_message(world, client_id, "This item cannot be crystallized.");
+        crate::game_loop::helpers::send_message(
+            world,
+            client_id,
+            "This item cannot be crystallized.",
+        );
         return;
     };
     if crystal_count <= 0 {
-        send_item_message(world, client_id, "This item cannot be crystallized.");
+        crate::game_loop::helpers::send_message(
+            world,
+            client_id,
+            "This item cannot be crystallized.",
+        );
         return;
     }
     let required = t.crystal_type.required_crystallize_level();
@@ -424,7 +433,7 @@ pub(crate) fn handle_request_crystallize_item(world: &mut World, client_id: u32,
         .and_then(|b| b.0.get(&CRYSTALLIZE_SKILL_ID).copied())
         .unwrap_or(0);
     if skill_level < required {
-        send_item_message(
+        crate::game_loop::helpers::send_message(
             world,
             client_id,
             "Your crystallization skill level is too low.",
@@ -453,15 +462,6 @@ pub(crate) fn handle_request_crystallize_item(world: &mut World, client_id: u32,
         changes.push(crate::model::inventory::ItemChange::Modified(*stack));
     }
     inventory::send_inventory_update(world, player_oid, changes);
-}
-
-/// Send a bare `$s1` system-message line to one client.
-pub(crate) fn send_item_message(world: &World, client_id: u32, text: &str) {
-    send_to_client(
-        world,
-        client_id,
-        server_packets::system_message_with(sm_ids::S1_TEXT, &[SmParam::Text(text.to_string())]),
-    );
 }
 
 /// Port of `clientpackets/RequestSaveInventoryOrder.runImpl`: persist the

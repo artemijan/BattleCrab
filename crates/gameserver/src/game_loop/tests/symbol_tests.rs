@@ -421,6 +421,7 @@ fn a_seal_is_titled_with_its_casters_name() {
             &[],
             None,
             world.cfg.general.team_abnormal_effects(),
+            None,
         );
         // The name rides as UTF-16LE somewhere inside a mixed packet, so look
         // for its byte sequence rather than decoding the whole buffer (whose

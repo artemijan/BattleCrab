@@ -226,23 +226,36 @@ fn send_npc_info(world: &World, session: &ClientSession, npc_id: i32) {
     if !visible_for(world, npc_id, session) {
         return;
     }
-    if let Some(pkt) = npc_info_bytes(world, npc_id) {
+    let lang = session.recipient().map(|r| r.lang.as_str());
+    if let Some(pkt) = npc_info_bytes(world, npc_id, lang) {
         session.send(pkt);
     }
 }
 
 /// One `NpcInfo` payload as refcountable `Bytes` — build once, send to any
-/// number of observers. A fake player is described by `FakePlayerInfo`
-/// instead (Java `Npc.sendInfo`/`broadcastInfo`'s `_isFakePlayer` branch).
-pub(crate) fn npc_info_bytes(world: &World, npc_id: i32) -> Option<bytes::Bytes> {
+/// number of observers of language `lang` (`None` for `en`). A fake player
+/// is described by `FakePlayerInfo` instead (Java
+/// `Npc.sendInfo`/`broadcastInfo`'s `_isFakePlayer` branch).
+pub(crate) fn npc_info_bytes(
+    world: &World,
+    npc_id: i32,
+    lang: Option<&str>,
+) -> Option<bytes::Bytes> {
     if let Some(pkt) = crate::game_loop::npc::fake_player::info_packet(world, npc_id) {
         return Some(bytes::Bytes::from(pkt));
     }
+    npc_info_plain(world, npc_id, lang).map(bytes::Bytes::from)
+}
+
+/// `new NpcInfo(npc)` as written for a viewer of language `lang`, whatever
+/// the npc (a fake player too).
+pub(crate) fn npc_info_plain(world: &World, npc_id: i32, lang: Option<&str>) -> Option<Vec<u8>> {
     let v = crate::model::npc::NpcView::of(&world.objects, npc_id)?;
     let t = v.npc.template(world)?;
     let visuals = crate::game_loop::abnormal::visual_effects(world, npc_id);
     let clan = npc_clan_block(world, npc_id);
-    Some(bytes::Bytes::from(server_packets::npc_info(
+    let localisation = lang.and_then(|l| world.localisations.npc_name(l, t.id));
+    Some(server_packets::npc_info(
         &v,
         t,
         &world.cfg.npc,
@@ -250,7 +263,8 @@ pub(crate) fn npc_info_bytes(world: &World, npc_id: i32) -> Option<bytes::Bytes>
         &visuals,
         clan,
         world.cfg.general.team_abnormal_effects(),
-    )))
+        localisation,
+    ))
 }
 
 /// The Clan Stronghold Device, named in `NpcInfo`'s clan gate.
@@ -781,18 +795,28 @@ pub(crate) fn update_npc_region(world: &mut World, npc_object_id: i32) {
     // The NpcInfo payload is identical for every gaining observer — build it
     // once and refcount it into each session (the `char_info_bytes` shape),
     // instead of re-running NpcView + visual effects + a 256-byte build per
-    // observer on the mass-combat hot path.
-    let info: Option<bytes::Bytes> = deltas
-        .iter()
-        .any(|&(_, _, appeared)| appeared)
-        .then(|| npc_info_bytes(world, npc_object_id))
-        .flatten();
+    // observer on the mass-combat hot path. A localised npc is built per
+    // observer, in its language, as Java builds every one.
+    let localised = crate::game_loop::npc::npc_id_of(world, npc_object_id)
+        .is_some_and(|id| world.localisations.has_npc_name(id));
+    let info: Option<bytes::Bytes> = (!localised
+        && deltas.iter().any(|&(_, _, appeared)| appeared))
+    .then(|| npc_info_bytes(world, npc_object_id, None))
+    .flatten();
     for (cid, player_id, appeared) in deltas {
         if appeared {
-            if let (Some(cs), Some(pkt)) = (world.clients.get(&cid), info.as_ref())
+            if let Some(cs) = world.clients.get(&cid)
                 && visible_for(world, npc_object_id, cs)
             {
-                cs.send(pkt.clone());
+                let pkt = if localised {
+                    let lang = cs.recipient().map(|r| r.lang.as_str());
+                    npc_info_bytes(world, npc_object_id, lang)
+                } else {
+                    info.clone()
+                };
+                if let Some(pkt) = pkt {
+                    cs.send(pkt);
+                }
             }
         } else {
             drop_target_if_pointing_at(world, player_id, npc_object_id);

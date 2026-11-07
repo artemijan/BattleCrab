@@ -377,7 +377,11 @@ fn kick_player(world: &mut World, player: i32, warning: bool) {
     world.events.deathmatch.scores.remove(&player);
     arena::set_on_event(world, player, false);
     arena::set_on_solo_event(world, player, false);
-    arena::send_player_message(world, player, "You have been kicked for been inactive.");
+    crate::game_loop::helpers::send_message_to_player(
+        world,
+        player,
+        "You have been kicked for been inactive.",
+    );
     broadcast_screen(
         world,
         instance_id,

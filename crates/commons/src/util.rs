@@ -121,6 +121,20 @@ pub fn generate_hex(size: usize) -> Vec<u8> {
     array
 }
 
+/// Java `String.split` for a literal separator: the trailing empty pieces are
+/// dropped, so `";"` splits into nothing, while a string without the
+/// separator, the empty string included, is its own single piece.
+pub fn java_split<'a>(s: &'a str, sep: &str) -> Vec<&'a str> {
+    if !s.contains(sep) {
+        return vec![s];
+    }
+    let mut parts: Vec<&str> = s.split(sep).collect();
+    while parts.last().is_some_and(|p| p.is_empty()) {
+        parts.pop();
+    }
+    parts
+}
+
 pub fn now_millis() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

@@ -462,7 +462,7 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
             .get_component::<crate::model::Player>(&player_oid)
             .is_some_and(|p| p.jailed)
     {
-        items::send_item_message(world, client_id, "You cannot drop items in Jail.");
+        crate::game_loop::helpers::send_message(world, client_id, "You cannot drop items in Jail.");
         return;
     }
     // `player.getPrivateStoreType() != PrivateStoreType.NONE` — a shop owner
@@ -556,7 +556,7 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     // `!player.getInventory().canManipulateWithItemId(item.getId())` — an
     // event's inventory block (CtF flag carriers) pins everything but adena.
     if !inventory::can_manipulate(world, player_oid, item_id) {
-        items::send_item_message(world, client_id, "You cannot use this item.");
+        crate::game_loop::helpers::send_message(world, client_id, "You cannot use this item.");
         return;
     }
     // "Do not drop items when casting known skills to avoid exploits." Java
@@ -581,7 +581,7 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
             Some(name) => format!("You cannot drop an item while casting {name}."),
             None => "You cannot drop an item while casting.".to_string(),
         };
-        items::send_item_message(world, client_id, &text);
+        crate::game_loop::helpers::send_message(world, client_id, &text);
         return;
     }
     let count = pkt.count;

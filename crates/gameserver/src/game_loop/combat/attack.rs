@@ -21,7 +21,6 @@ use crate::model::formulas;
 use crate::model::movement;
 use crate::model::movement::get_position;
 use crate::network::server_packets;
-use crate::network::server_packets::SmParam;
 use crate::network::server_packets::sm_ids;
 use crate::scheduler::ScheduledTask;
 use crate::scheduler::ms_to_ticks;
@@ -627,20 +626,6 @@ pub(crate) fn handle_attack_hit(
     }
     // The class point gains at the end of `onHitTarget`.
     crate::game_loop::character::class_points::on_hit_target(world, attacker, target);
-}
-
-/// How an attacker shows up in the *victim's* damage messages ($c2).
-pub(crate) fn attacker_display_name(world: &World, attacker: i32) -> SmParam {
-    if let Some(p) = world
-        .objects
-        .get_component::<crate::model::Player>(&attacker)
-    {
-        SmParam::PlayerName(p.name.clone())
-    } else if let Some(t) = npc::npc_template(world, attacker) {
-        SmParam::NpcName(t.id)
-    } else {
-        SmParam::Text(String::new())
-    }
 }
 
 /// `Creature.onAttackFinish`'s recharge, for a swing that was not aborted.

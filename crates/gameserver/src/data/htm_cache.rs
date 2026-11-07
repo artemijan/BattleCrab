@@ -291,11 +291,31 @@ pub fn read_htm_for(
     player_object_id: i32,
     path: impl AsRef<std::path::Path>,
 ) -> Option<String> {
-    let content = read_htm(&path);
+    // `player.getHtmlPrefix() + path` first, then the path itself "in case
+    // localisation does not exist". The prefix goes after the datapack root,
+    // where Java's cache key starts.
+    let path = path.as_ref();
+    let mut content = None;
+    let mut shown_path = path.to_path_buf();
+    if let Some(prefix) = crate::game_loop::social::lang::html_prefix(world, player_object_id) {
+        let full = path.to_string_lossy();
+        let root = world.data.root.as_str();
+        let localised = match full.strip_prefix(root) {
+            Some(rel) => format!("{root}{prefix}{rel}"),
+            None => format!("{prefix}{full}"),
+        };
+        content = read_htm(&localised);
+        if content.is_some() {
+            shown_path = localised.into();
+        }
+    }
+    if content.is_none() {
+        content = read_htm(path);
+    }
     if world.cfg.general.gm_debug_html_paths
         && crate::game_loop::helpers::is_gm(world, player_object_id)
     {
-        let shown = path.as_ref().to_string_lossy().into_owned();
+        let shown = shown_path.to_string_lossy().into_owned();
         // The port reads under the datapack root rather than Java's cache key,
         // so strip whatever prefix precedes `data/` instead of a fixed 5.
         let shown = match shown.find("data/") {

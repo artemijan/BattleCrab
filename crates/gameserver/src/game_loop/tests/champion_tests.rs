@@ -361,6 +361,7 @@ fn npc_info_carries_the_red_team_only_with_the_aura_on() {
             &[],
             None,
             world.cfg.general.team_abnormal_effects(),
+            None,
         )
     };
 
@@ -427,6 +428,7 @@ fn npc_info_title_survives_with_the_show_npc_decorations_on() {
         &[],
         None,
         world.cfg.general.team_abnormal_effects(),
+        None,
     );
     assert!(
         contains_utf16(&pkt, "Champion Lv 40"),

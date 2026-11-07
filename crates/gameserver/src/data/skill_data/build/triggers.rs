@@ -4,6 +4,7 @@ use super::super::value_at;
 use super::effect::Cx;
 use crate::model::skill;
 use crate::model::stats::Stat;
+use commons::util::java_split;
 
 pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     let &Cx {
@@ -201,7 +202,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             let raw = value_at(params, "triggerSkill", level).unwrap_or("");
             let mut skills = Vec::new();
             if !raw.is_empty() {
-                for entry in java_split(raw, ';') {
+                for entry in java_split(raw, ";") {
                     let mut parts = entry.split(',');
                     let id = parts.next().and_then(|p| p.parse::<i32>().ok());
                     let lvl = match parts.next() {
@@ -216,7 +217,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             }
             let mut delays = Vec::new();
             if !skills.is_empty() {
-                let pieces = java_split(value_at(params, "delay", level).unwrap_or(""), ';');
+                let pieces = java_split(value_at(params, "delay", level).unwrap_or(""), ";");
                 let parsed: Option<Vec<i32>> = pieces.iter().map(|p| p.parse().ok()).collect();
                 let Some(parsed) = parsed else {
                     return Some(Vec::new());
@@ -407,14 +408,4 @@ fn damage_trigger(cx: &Cx<'_>) -> Option<skill::effects::DamageTrigger> {
         skill_level_scale_to: cx.int_param("skillLevelScaleTo", 0),
         trigger_skills,
     })
-}
-
-/// Java `String.split(regex)` for a one-character separator: the trailing
-/// empty pieces are dropped, but an empty input still yields one `""`.
-fn java_split(raw: &str, sep: char) -> Vec<&str> {
-    let mut pieces: Vec<&str> = raw.split(sep).collect();
-    while pieces.len() > 1 && pieces.last() == Some(&"") {
-        pieces.pop();
-    }
-    pieces
 }

@@ -249,16 +249,6 @@ pub(crate) fn broadcast_screen(
     instances::broadcast_to_instance(world, instance_id, &pkt);
 }
 
-/// Java `player.sendMessage(...)` — the plain white chat line.
-pub(crate) fn send_player_message(world: &World, player: i32, text: &str) {
-    helpers::send_sm_to_player(
-        world,
-        player,
-        sp::sm_ids::S1_TEXT,
-        &[sp::SmParam::Text(text.to_string())],
-    );
-}
-
 /// `ExPVPMatchCCRecord(state, MapUtil.sortByValue(PLAYER_SCORES, true))` to the
 /// arena: (name, score) rows, highest score first.
 pub(crate) fn broadcast_scoreboard(

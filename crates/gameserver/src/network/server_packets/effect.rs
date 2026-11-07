@@ -42,9 +42,9 @@ pub fn ex_red_sky(duration: i32) -> Vec<u8> {
 /// `ExShowScreenMessage(String text, int position, int time)` — an on-screen
 /// banner of free text for `time` ms at `position` (`TOP_CENTER = 2`).
 ///
-/// The `MULTILANG_ENABLE` localisation branch is skipped (off by default), so
-/// this is the plain `writeImpl`: the fixed field block then, since
-/// `npcString == -1`, the raw text. `type = 2`, `sysMessageId = -1`, `size`,
+/// This is the plain `writeImpl` (the localisation branch rewrites the packet
+/// as it is sent, see `data::localisation`): the fixed field block then,
+/// since `npcString == -1`, the raw text. `type = 2`, `sysMessageId = -1`, `size`,
 /// `effect`, `fade`, and the three `unk`s are the `(text, time)` constructor's
 /// defaults (all 0/false). For a client-side string see
 /// [`ex_show_screen_message_npc_string`].

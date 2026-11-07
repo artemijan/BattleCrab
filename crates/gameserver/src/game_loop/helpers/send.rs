@@ -80,14 +80,33 @@ pub(crate) fn send_sm_bare_to_player(world: &World, player_object_id: i32, messa
 
 /// Java `Player.sendMessage(String)` — free text delivered as the `$s1` system
 /// message, the only way the client renders an arbitrary string as a message
-/// line.
+/// line. The text goes through [`localised_message`] first.
 pub(crate) fn send_message(world: &World, client_id: u32, text: &str) {
     send_sm_to_client(
         world,
         client_id,
         server_packets::sm_ids::S1_TEXT,
-        &[server_packets::SmParam::Text(text.to_string())],
+        &[server_packets::SmParam::Text(
+            match world.player_oid(client_id) {
+                Some(oid) => localised_message(world, oid, text),
+                None => text.to_string(),
+            },
+        )],
     );
+}
+
+/// `SendMessageLocalisationData.getLocalisation(player, message)`: with
+/// `MultiLangEnable`, the player's `SendMessageLocalisation` entry for
+/// `text` (any language, `en` too). Every `sendMessage` text goes through it.
+pub(crate) fn localised_message(world: &World, oid: i32, text: &str) -> String {
+    if !world.cfg.multilingual.enable {
+        return text.to_string();
+    }
+    let lang = world
+        .objects
+        .get_component::<crate::model::Player>(&oid)
+        .and_then(|p| p.lang.as_deref());
+    world.localisations.send_message(lang, text)
 }
 
 /// [`send_message`] to a player by object id; nothing when they are offline.
