@@ -237,3 +237,70 @@ fn find_pvp_refuses_an_outnumbering_clan() {
     );
     assert_eq!(pvp::flag_of(&world, 3001), 0);
 }
+
+/// `.changepassword`: the form without params, Java's refusals, then the
+/// request to the login server; its response comes back as a message.
+#[test]
+fn changepassword_validates_then_asks_the_login_server() {
+    use crate::loginlink::{LoginLinkCommand, LoginLinkEvent};
+    let (mut world, _db, _dbrx, mut link) = test_world();
+    world.cfg.custom_misc.allow_change_password = true;
+    world.data.root = crate::data::DIST_GAME.to_string();
+    let mut a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    while link.try_recv().is_ok() {}
+    drain(&mut a);
+
+    say(&mut world, 1, ".changepassword");
+    assert!(
+        drain(&mut a)
+            .iter()
+            .filter_map(|p| decode_npc_html(p))
+            .any(|h| h.contains("voice .changepassword $oldpass $newpass $repeatnewpass"))
+    );
+
+    for (line, text) in [
+        (
+            ".changepassword old new",
+            "Invalid password data! You have to fill all boxes.",
+        ),
+        (
+            ".changepassword old abc abd",
+            "The new password doesn't match with the repeated one!",
+        ),
+        (
+            ".changepassword old ab ab",
+            "The new password is shorter than 3 chars! Please try with a longer one.",
+        ),
+    ] {
+        say(&mut world, 1, line);
+        assert_eq!(texts(&drain(&mut a)), vec![text], "{line}");
+    }
+    assert!(link.try_recv().is_err(), "nothing sent yet");
+
+    say(&mut world, 1, ".changepassword old secret secret");
+    match link.try_recv() {
+        Ok(LoginLinkCommand::ChangePassword {
+            account,
+            character,
+            old_pass,
+            new_pass,
+        }) => {
+            assert_eq!(account, player(&world, 3001).account);
+            assert_eq!(character, "P3001");
+            assert_eq!((old_pass.as_str(), new_pass.as_str()), ("old", "secret"));
+        }
+        _ => panic!("no ChangePassword"),
+    }
+
+    crate::game_loop::net::handle_login_link_event(
+        &mut world,
+        LoginLinkEvent::ChangePasswordResponse {
+            character: "p3001".into(),
+            message: "You have successfully changed your password!".into(),
+        },
+    );
+    assert_eq!(
+        texts(&drain(&mut a)),
+        vec!["You have successfully changed your password!"]
+    );
+}

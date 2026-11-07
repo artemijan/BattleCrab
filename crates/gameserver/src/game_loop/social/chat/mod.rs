@@ -621,7 +621,7 @@ fn chat_trade(world: &mut World, client_id: u32, oid: i32, text: &str, share: bo
 
 /// `World.getPlayer(name)`: an online player or an offline shop, by name in
 /// any case.
-fn player_by_name(world: &World, name: &str) -> Option<i32> {
+pub(crate) fn player_by_name(world: &World, name: &str) -> Option<i32> {
     super::super::party::find_player_by_name(world, name)
         .map(|(_, oid)| oid)
         .or_else(|| {
@@ -1776,14 +1776,14 @@ enum VoicedHandler {
     Online,
     Premium,
     AutoPotion,
+    ChangePassword,
 }
 
 /// `VoicedCommandHandler.getHandler`: the handler registered for the command
 /// up to its first space. `MasterHandler` registers a handler only when its
-/// config allows it; `ExperienceGain` always. `Lang` (`MultiLangEnable`),
-/// `ChangePassword` (`AllowChangePassword`) and `OfflinePlay`
-/// (`EnableOfflinePlayCommand`) are all off on this dist and not ported yet
-/// (PLAN E13.2c-4), and `CastleHandler` and `ClanHandler` are commented out of
+/// config allows it; `ExperienceGain` always. `Lang` (`MultiLangEnable`) and
+/// `OfflinePlay` (`EnableOfflinePlayCommand`) are off on this dist and not
+/// ported yet (PLAN E13.2c-5), and `CastleHandler` and `ClanHandler` are commented out of
 /// `MasterHandler`.
 fn voiced_handler(world: &World, command: &str) -> Option<VoicedHandler> {
     let key = command.split(' ').next().unwrap_or("");
@@ -1797,6 +1797,7 @@ fn voiced_handler(world: &World, command: &str) -> Option<VoicedHandler> {
         "online" => VoicedHandler::Online,
         "premium" => VoicedHandler::Premium,
         "apon" | "apoff" | "potionon" | "potionoff" => VoicedHandler::AutoPotion,
+        "changepassword" => VoicedHandler::ChangePassword,
         _ => return None,
     };
     let registered = match handler {
@@ -1810,6 +1811,7 @@ fn voiced_handler(world: &World, command: &str) -> Option<VoicedHandler> {
         VoicedHandler::Online => cfg.custom_misc.online_command,
         VoicedHandler::Premium => cfg.premium.enabled,
         VoicedHandler::AutoPotion => cfg.auto_potions.enabled,
+        VoicedHandler::ChangePassword => cfg.custom_misc.allow_change_password,
     };
     registered.then_some(handler)
 }
@@ -1859,8 +1861,82 @@ pub(crate) fn use_voiced_command(
         VoicedHandler::AutoPotion => {
             super::super::automation::potions::handle_voiced(world, client_id, sender_oid, command)
         }
+        VoicedHandler::ChangePassword => change_password(world, client_id, sender_oid, params),
     }
     true
+}
+
+/// Port of `handlers/chat/commands/voiced/ChangePassword`. Without params it
+/// shows `data/html/mods/ChangePassword.htm` (a "404" page when missing),
+/// whose button sends `voice .changepassword $oldpass $newpass
+/// $repeatnewpass`. With params: all three fields, the repeat matching, and a
+/// new password of 3 to 30 chars, then the request goes to the login server,
+/// whose `ChangePasswordResponse` carries the outcome back as a message.
+fn change_password(world: &World, client_id: u32, oid: i32, params: Option<&str>) {
+    let Some(params) = params else {
+        let html = crate::data::htm_cache::read_htm_for_client(
+            world,
+            client_id,
+            format!("{}data/html/mods/ChangePassword.htm", world.data.root),
+        )
+        .unwrap_or_else(|| {
+            "<html><body><br><br><center><font color=LEVEL>404:</font> File Not Found</center></body></html>"
+                .to_string()
+        });
+        helpers::send_to_client(world, client_id, server_packets::npc_html_message(0, &html));
+        return;
+    };
+    // `StringTokenizer`'s delimiters.
+    let mut tokens = params
+        .split([' ', '\t', '\n', '\r', '\u{c}'])
+        .filter(|t| !t.is_empty());
+    let (Some(current), Some(new), Some(repeat)) = (tokens.next(), tokens.next(), tokens.next())
+    else {
+        helpers::send_message(
+            world,
+            client_id,
+            "Invalid password data! You have to fill all boxes.",
+        );
+        return;
+    };
+    if new != repeat {
+        helpers::send_message(
+            world,
+            client_id,
+            "The new password doesn't match with the repeated one!",
+        );
+        return;
+    }
+    // `String.length()` counts UTF-16 units.
+    let len = new.encode_utf16().count();
+    if len < 3 {
+        helpers::send_message(
+            world,
+            client_id,
+            "The new password is shorter than 3 chars! Please try with a longer one.",
+        );
+        return;
+    }
+    if len > 30 {
+        helpers::send_message(
+            world,
+            client_id,
+            "The new password is longer than 30 chars! Please try with a shorter one.",
+        );
+        return;
+    }
+    let Some(p) = world.objects.get_component::<Player>(&oid) else {
+        return;
+    };
+    let _ = world
+        .login
+        .link
+        .send(crate::loginlink::LoginLinkCommand::ChangePassword {
+            account: p.account.clone(),
+            character: p.name.clone(),
+            old_pass: current.to_string(),
+            new_pass: new.to_string(),
+        });
 }
 
 /// `PlayerVariables` key of `.expoff`.

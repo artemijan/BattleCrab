@@ -106,19 +106,32 @@ pub(crate) fn handle_net_event(world: &mut World, event: NetEvent) {
     }
 }
 
-/// Port of `Player.canLogout`: refuse a restart/logout while the player is
-/// fighting. Java also blocks on a pending item request, a subclass-change lock,
-/// and event registration — none of those systems are ported yet, so combat
-/// stance (`AttackStanceTaskManager.hasAttackStanceTask`) is the only guard.
-///
-/// `GMRestartFighting` (**True** here, and Java's own default) is the exemption:
-/// `!(isGM() && Config.GM_RESTART_FIGHTING)`, the access level like every other
-/// member of the GM-restriction family.
+/// Port of `Player.canLogout`, in Java's order:
+/// * `hasItemRequest()` — of the item requests, only the enchant window
+///   (`EnchantItemRequest`) exists in the port so far;
+/// * `isSubclassLocked()` — Java holds the lock across one `addSubClass` /
+///   `modifySubClass` / `setActiveClass` call, which on the single game
+///   thread no packet can interrupt, so it is never seen here;
+/// * the attack stance, with the `GMRestartFighting` exemption
+///   (`!(isGM() && GM_RESTART_FIGHTING)`);
+/// * `isRegisteredOnEvent()` — registered for, or taking part in, an event.
 pub(crate) fn can_logout(world: &World, object_id: i32) -> bool {
-    if !crate::game_loop::combat::has_attack_stance(world, object_id) {
-        return true;
+    if world
+        .objects
+        .has_component::<crate::model::components::commerce::EnchantRequest>(&object_id)
+    {
+        return false;
     }
-    world.cfg.general.gm_restart_fighting && crate::game_loop::helpers::is_gm(world, object_id)
+    if crate::game_loop::combat::has_attack_stance(world, object_id)
+        && !(world.cfg.general.gm_restart_fighting
+            && crate::game_loop::helpers::is_gm(world, object_id))
+    {
+        return false;
+    }
+    !world
+        .objects
+        .get_component::<crate::model::Player>(&object_id)
+        .is_some_and(|p| p.registered_on_event || p.on_event)
 }
 
 /// Port of `clientpackets/RequestRestart.runImpl`: save + leave the world, drop
@@ -421,6 +434,12 @@ pub(crate) fn handle_login_link_event(world: &mut World, event: LoginLinkEvent) 
         LoginLinkEvent::RequestCharacters { account } => {
             // Ask the DB thread; reply on the CharCount event.
             let _ = world.db.send(db::DbCommand::CountCharacters { account });
+        }
+        // `ChangePasswordResponse`: `World.getPlayer(character).sendMessage`.
+        LoginLinkEvent::ChangePasswordResponse { character, message } => {
+            if let Some(oid) = crate::game_loop::social::chat::player_by_name(world, &character) {
+                crate::game_loop::helpers::send_message_to_player(world, oid, &message);
+            }
         }
         LoginLinkEvent::Failed { reason } => {
             warn!("GameLoop: login-server registration failed (reason {reason}).");

@@ -764,8 +764,9 @@ impl Controller {
         })
     }
 
-    /// `ChangePassword.java`: verify against the stored hash, update, and
-    /// report the result to the GS hosting the account.
+    /// `ChangePassword.java`: the update only matches the current hash; when
+    /// it changes nothing, the stored hash tells a mismatch from a failed
+    /// write. A database error answers nothing, as Java's `catch` does.
     async fn change_password(
         &mut self,
         account: String,
@@ -786,30 +787,46 @@ impl Controller {
             character_name: character_name.clone(),
             message: message.to_string(),
         };
-
-        let stored = models::repo::accounts::find(&self.db, &account)
-            .await
-            .ok()
-            .flatten()
-            .and_then(|row| row.password)
-            .unwrap_or_default();
-
-        if hash_password(&current) != stored {
+        let current_hash = hash_password(&current);
+        let new_hash = hash_password(&new);
+        match models::repo::accounts::set_password_matching(
+            &self.db,
+            &account,
+            &new_hash,
+            &current_hash,
+        )
+        .await
+        {
+            Ok(true) => {
+                let _ = link.try_send(respond("You have successfully changed your password!"));
+                return;
+            }
+            Ok(false) => {}
+            Err(e) => {
+                warn!(
+                    "Error while changing password for account '{account}' requested by player '{character_name}': {e}"
+                );
+                return;
+            }
+        }
+        let stored = match models::repo::accounts::find(&self.db, &account).await {
+            Ok(row) => row.and_then(|row| row.password),
+            Err(e) => {
+                warn!(
+                    "Error while changing password for account '{account}' requested by player '{character_name}': {e}"
+                );
+                return;
+            }
+        };
+        if stored.as_deref() == Some(current_hash.as_str()) {
+            warn!(
+                "Password change failed for account '{account}' requested by player '{character_name}' (0 rows updated)."
+            );
+            let _ = link.try_send(respond("The password change was unsuccessful!"));
+        } else {
             let _ = link.try_send(respond(
                 "The typed current password doesn't match with your current one.",
             ));
-            return;
-        }
-
-        let updated =
-            models::repo::accounts::set_password(&self.db, &account, &hash_password(&new))
-                .await
-                .unwrap_or(false);
-        info!("The password for account {account} has been changed.");
-        if updated {
-            let _ = link.try_send(respond("You have successfully changed your password!"));
-        } else {
-            let _ = link.try_send(respond("The password change was unsuccessful!"));
         }
     }
 

@@ -305,6 +305,46 @@ fn logout_blocked_while_in_combat_stance() {
     assert!(out_rx.try_recv().is_err(), "no LeaveWorld");
 }
 
+/// `Player.canLogout`'s other refusals: an open enchant window
+/// (`hasItemRequest`) and an event registration or participation.
+#[test]
+fn logout_blocked_by_an_item_request_or_an_event() {
+    for setup in 0..3 {
+        let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
+        let mut out_rx = ingame_player(&mut world, 1, 5002, 100, 200, 0);
+        match setup {
+            0 => world.objects.add_components(
+                &5002,
+                model::components::commerce::EnchantRequest::default(),
+            ),
+            1 => {
+                world
+                    .objects
+                    .get_component_mut::<Player>(&5002)
+                    .unwrap()
+                    .registered_on_event = true
+            }
+            _ => {
+                world
+                    .objects
+                    .get_component_mut::<Player>(&5002)
+                    .unwrap()
+                    .on_event = true
+            }
+        }
+        handle_logout(&mut world, 1);
+        assert!(
+            matches!(world.clients.get(&1), Some(ClientSession::InGame(_))),
+            "case {setup}: still in game"
+        );
+        assert_eq!(
+            out_rx.try_recv().unwrap()[0],
+            server_packets::opcodes::ACTION_FAIL
+        );
+        assert!(out_rx.try_recv().is_err(), "case {setup}: no LeaveWorld");
+    }
+}
+
 /// The staggered periodic autosave (Java `PlayerAutoSaveTaskManager`): a due
 /// player is flushed once and rescheduled one interval out, and at most one
 /// player is flushed per sweep (SQL-flood throttle). The player stays in the

@@ -4477,14 +4477,32 @@ re-runs the census line it closes):
          (the first strongest power) and its six resistances. The respawn
          line keeps `Spawn`'s `max(1, delay ∓ random)` and the raid
          multipliers Java applies to every NPC.
-     - 2c-5. Next: the voiced leftovers that need systems of their own.
-       `ChangePassword` (`AllowChangePassword`: the game's `ChangePassword`
-       to the login server and its `ChangePasswordResponse`), `OfflinePlay`
-       (offline auto-play and its `S1_3` branch), `Lang` (`MultiLangEnable`,
-       with the multilingual html and messages), and Essence's `canLogout`
-       (item requests, the subclass lock, event registration). All three
-       handlers are off on this dist.
-     - 2c-6. The NPC classes' `onBypassFeedback` overrides the port lacks:
+     - 2c-5. Done (E13.2c-5, 2026-11-07): `ChangePassword` and Essence's
+       `canLogout`.
+       - `.changepassword` (`Custom/PasswordChange.ini`'s
+         `AllowChangePassword`, off on this dist): without params the
+         `mods/ChangePassword.htm` form (a 404 page when missing); with them
+         Java's three refusals (all fields, the repeat, 3 to 30 chars), then
+         `ChangePassword` (0x0B) to the login server.
+       - The game side now reads `ChangePasswordResponse` (0x06) and tells the
+         named player (an offline shop included) the message.
+       - The login server follows Essence's order: the update matches the
+         current hash, and only when it changes nothing does the stored hash
+         tell "doesn't match" from "unsuccessful". A database error answers
+         nothing. `accounts::set_password` became `set_password_matching`.
+       - `canLogout`: an open enchant window (the only item request ported so
+         far), the attack stance with `GMRestartFighting`, and an event
+         registration or participation. The subclass lock spans one call on
+         the game thread, so it is never seen.
+     - 2c-6. Next: `OfflinePlay` (`EnableOfflinePlayCommand`, off on this
+       dist). `.offlineplay` and its `S1_3` branch, `Player.startOfflinePlay`
+       (the dualbox limits, name colour, abnormal effect, detached client),
+       `OfflinePlayTable`'s store and boot restore, and the places that read
+       `isOfflinePlay` (character select, the auto-play and auto-use loops,
+       decay, attendance, hunt pass, `Guardian`, shutdown).
+     - 2c-7. `Lang` (`MultiLangEnable`, off on this dist): the per-player
+       language and the multilingual html and messages.
+     - 2c-8. The NPC classes' `onBypassFeedback` overrides the port lacks:
        `Doorman`, `SchemeBuffer`, `CommissionManager`, `FortManager`,
        `Fisherman` (`FishSkillList`) and `FortLogistics`. Then drop the
        `validateHtmlAction` stand-ins in `FrostLordCastleZone`,

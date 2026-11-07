@@ -79,6 +79,24 @@ pub fn change_access_level(account: &str, level: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `ChangePassword` (0x0B): the login server checks `old_pass` against the
+/// account and answers with `ChangePasswordResponse` for `character`.
+pub fn change_password(account: &str, character: &str, old_pass: &str, new_pass: &str) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(0x0B);
+    w.write_string(account);
+    w.write_string(character);
+    w.write_string(old_pass);
+    w.write_string(new_pass);
+    w.into_bytes()
+}
+
+/// `ChangePasswordResponse` (0x06): the character to tell and the message.
+pub fn read_change_password_response(after_opcode: &[u8]) -> Option<(String, String)> {
+    let mut r = PacketReader::new(after_opcode);
+    Some((r.read_string()?, r.read_string()?))
+}
+
 /// `PlayerAuthRequest` (0x05). Note the field order: playOk first, then loginOk.
 pub fn player_auth_request(account: &str, key: &SessionKey) -> Vec<u8> {
     let mut w = PacketWriter::new();

@@ -88,15 +88,40 @@ pub enum LoginLinkCommand {
     ServerStatus {
         attrs: Vec<(i32, i32)>,
     },
+    /// `LoginServerThread.sendChangePassword` — the `.changepassword` voiced
+    /// command.
+    ChangePassword {
+        account: String,
+        character: String,
+        old_pass: String,
+        new_pass: String,
+    },
 }
 
 /// Events the link reports to the game thread (LS → game).
 pub enum LoginLinkEvent {
-    Registered { server_id: i32, server_name: String },
-    PlayerAuthResponse { account: String, authed: bool },
-    KickPlayer { account: String },
-    RequestCharacters { account: String },
-    Failed { reason: u8 },
+    Registered {
+        server_id: i32,
+        server_name: String,
+    },
+    PlayerAuthResponse {
+        account: String,
+        authed: bool,
+    },
+    KickPlayer {
+        account: String,
+    },
+    RequestCharacters {
+        account: String,
+    },
+    /// `ChangePasswordResponse`: a message for the named character.
+    ChangePasswordResponse {
+        character: String,
+        message: String,
+    },
+    Failed {
+        reason: u8,
+    },
 }
 
 pub type CommandTx = tokio::sync::mpsc::UnboundedSender<LoginLinkCommand>;
@@ -230,7 +255,11 @@ async fn session(
                             let _ = event_tx.send(LoginLinkEvent::RequestCharacters { account });
                         }
                     }
-                    0x06 => {} // ChangePasswordResponse — ignored
+                    0x06 => { // ChangePasswordResponse
+                        if let Some((character, message)) = packets::read_change_password_response(body) {
+                            let _ = event_tx.send(LoginLinkEvent::ChangePasswordResponse { character, message });
+                        }
+                    }
                     other => warn!("LoginServerThread: Unknown opcode 0x{other:02X} from login."),
                 }
             }
@@ -250,6 +279,9 @@ async fn session(
                         packets::change_access_level(&account, level)
                     }
                     LoginLinkCommand::ServerStatus { attrs } => packets::server_status(&attrs),
+                    LoginLinkCommand::ChangePassword { account, character, old_pass, new_pass } => {
+                        packets::change_password(&account, &character, &old_pass, &new_pass)
+                    }
                 };
                 send(&mut write, &crypt, body).await?;
             }
