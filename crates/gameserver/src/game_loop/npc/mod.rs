@@ -365,6 +365,9 @@ pub(crate) fn spawn_one(
         chase_range,
         0,
     )?;
+    world
+        .objects
+        .add_components(&oid, crate::model::spawn_table::SpawnLineNpc);
     // `NpcSpawnTemplate.spawnNpc`: a leader brings its escort. Hooked here
     // rather than in `spawn_npc_entity` so a minion that itself declares
     // minions can't recurse — minions are placed through `spawn_npc_at`,

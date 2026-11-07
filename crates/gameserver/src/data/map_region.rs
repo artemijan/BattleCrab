@@ -284,6 +284,7 @@ fn parse_respawn_zones(path: &str) -> Vec<RespawnZone> {
                     out.push(RespawnZone {
                         name: p.name,
                         territory: Territory {
+                            name: None,
                             form,
                             min_z: p.min_z,
                             max_z: p.max_z,

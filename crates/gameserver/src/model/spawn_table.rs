@@ -77,11 +77,18 @@ impl RuntimeSpawn {
 pub struct SpawnTable {
     pub spawns: HashMap<u32, RuntimeSpawn>,
     pub next_id: u32,
-    /// `SpawnData.OTHER_XML_FOLDER` (`data/spawns/Others`) under the
-    /// datapack. `None` keeps `addNewSpawn` from touching disk, which is
-    /// what a world built outside the game loop (tests, tools) wants.
-    pub xml_dir: Option<std::path::PathBuf>,
+    /// The datapack's `data/spawns`: the static templates' files live under
+    /// it (`SpawnTemplate.file`) and `SpawnData.OTHER_XML_FOLDER` is its
+    /// `Others`. `None` keeps `addNewSpawn` and `deleteSpawn` from touching
+    /// disk, which is what a world built outside the game loop (tests, tools)
+    /// wants.
+    pub spawns_dir: Option<std::path::PathBuf>,
 }
+
+/// Marks an NPC placed by a static spawn line, so its `Npc::spawn_ref` is
+/// genuine (minions and script spawns carry a placeholder `(0, 0, 0)`).
+#[derive(Debug, Clone, Copy, bevy_ecs::component::Component)]
+pub struct SpawnLineNpc;
 
 /// Marks an NPC as spawned by the [`RuntimeSpawn`] with this id
 /// (Java `Npc.getSpawn()` for a runtime spawn).

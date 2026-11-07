@@ -531,6 +531,7 @@ fn finish_territory(pending: &mut Option<PendingTerritory>, group: &mut Option<S
     };
     if let Some(g) = group.as_mut() {
         g.territories.push(crate::data::spawn_data::Territory {
+            name: None,
             form,
             min_z: t.min_z,
             max_z: t.max_z,

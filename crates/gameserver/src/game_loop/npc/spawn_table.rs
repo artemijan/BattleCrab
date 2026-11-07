@@ -17,8 +17,15 @@
 //! [`add_new_spawn`] is `SpawnData.addNewSpawn`: it also writes the spawn into
 //! `data/spawns/Others/<tileX>_<tileY>.xml` (appended before `</group>`, or a
 //! new file), so the next boot loads it as an ordinary spawn line.
+//! [`delete_spawn`] is `SpawnData.deleteSpawn`, the text rewrite that takes a
+//! spawn back out of its file.
+//!
+//! Every NPC has a Java `Spawn` (script and minion spawns build one too), so
+//! [`npc_spawn`] answers for every NPC: its runtime spawn, its static spawn
+//! line, or a template-less spawn at the NPC's spawn point.
 
-use crate::model::spawn_table::{RuntimeSpawn, RuntimeSpawnRef};
+use crate::model::npc::Npc;
+use crate::model::spawn_table::{RuntimeSpawn, RuntimeSpawnRef, SpawnLineNpc};
 use crate::scheduler::{ScheduledTask, ms_to_ticks};
 use crate::world::World;
 
@@ -162,8 +169,8 @@ pub(crate) fn add_new_spawn(world: &mut World, spawn: RuntimeSpawn) -> u32 {
         ((spawn.loc.1 - WORLD_Y_MIN) >> 15) + TILE_Y_MIN,
     );
     let id = add_spawn(world, spawn);
-    if let Some(dir) = world.spawn_table.xml_dir.clone()
-        && let Err(e) = write_spawn_line(&dir, tile, &line)
+    if let Some(dir) = world.spawn_table.spawns_dir.clone()
+        && let Err(e) = write_spawn_line(&dir.join("Others"), tile, &line)
     {
         tracing::warn!("SpawnData: Could not store spawn in the spawn XML files: {e}");
     }
@@ -228,4 +235,219 @@ fn write_spawn_line(dir: &std::path::Path, (x, y): (i32, i32), line: &str) -> st
         )
     };
     std::fs::write(path, content)
+}
+
+/// `Npc.getSpawn()` as the delete paths read it: the runtime spawn, the static
+/// spawn line (`getNpcSpawnTemplate()`), the npc id (`getId()`) and the point
+/// (`getX/Y/Z()`).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct NpcSpawn {
+    pub runtime: Option<u32>,
+    pub line: Option<(usize, usize, usize)>,
+    pub npc_id: i32,
+    pub loc: (i32, i32, i32),
+}
+
+/// [`NpcSpawn`] for a live NPC.
+pub(crate) fn npc_spawn(world: &World, npc_oid: i32) -> Option<NpcSpawn> {
+    let npc = world.objects.get_component::<Npc>(&npc_oid)?;
+    if let Some(id) = spawn_of(world, npc_oid)
+        && let Some(spawn) = world.spawn_table.spawns.get(&id)
+    {
+        return Some(NpcSpawn {
+            runtime: Some(id),
+            line: None,
+            npc_id: spawn.npc_id,
+            loc: spawn.loc,
+        });
+    }
+    let line = world
+        .objects
+        .has_component::<SpawnLineNpc>(&npc_oid)
+        .then_some(npc.spawn_ref);
+    Some(NpcSpawn {
+        runtime: None,
+        line,
+        npc_id: npc.npc_id,
+        loc: npc.spawn_loc,
+    })
+}
+
+/// The territory lookup `AdminDelete` and `deleteSpawn` share: the group's
+/// territories, else the template's (`simpleTerritory`). Returns each
+/// territory's name (Java concatenates `getName()`, so an unnamed one reads
+/// `null`) and the `simpleTerritory` flag.
+pub(crate) fn spawn_territories(world: &World, spawn: &NpcSpawn) -> (Vec<String>, bool) {
+    let Some((s, g, _)) = spawn.line else {
+        return (Vec::new(), false);
+    };
+    let Some(template) = world.data.spawn_data.spawns.get(s) else {
+        return (Vec::new(), false);
+    };
+    let names = |list: &[crate::data::spawn_data::Territory]| -> Vec<String> {
+        list.iter()
+            .map(|t| t.name.clone().unwrap_or_else(|| "null".to_owned()))
+            .collect()
+    };
+    match template.groups.get(g) {
+        Some(group) if !group.territories.is_empty() => (names(&group.territories), false),
+        _ => (names(&template.territories), true),
+    }
+}
+
+/// `SpawnData.deleteSpawn`: drop a runtime spawn from the table, then rewrite
+/// the spawn's file without it: the template's own file for a spawn line,
+/// else `Others/<tileX>_<tileY>.xml`.
+///
+/// Java's rewrite, quirks included:
+///
+/// - Without territories it drops the first line holding the npc id and the
+///   point's x, y and z as **substrings** (a spawn line's point is
+///   `getSpawnLocation()`, so a `<locations>` line rolls one by chance), and a
+///   multi-line `<npc>` up to its `</npc>`.
+/// - With territories it drops from the first line holding a territory's
+///   quoted name up to `</group>` (or, for a template territory, up to the
+///   next `<territories>`).
+/// - It counts the lines before `</list>`; under 8, the file is deleted, even
+///   when other spawns were left in it.
+///
+/// A missing file is logged, as Java's `FileNotFoundException` is.
+pub(crate) fn delete_spawn(world: &mut World, spawn: &NpcSpawn) {
+    if let Some(id) = spawn.runtime {
+        remove_spawn(world, id);
+    }
+    let Some(dir) = world.spawn_table.spawns_dir.clone() else {
+        return;
+    };
+    let path = match spawn
+        .line
+        .and_then(|(s, _, _)| world.data.spawn_data.spawns.get(s))
+    {
+        Some(template) => dir.join(&template.file),
+        None => {
+            let x = ((spawn.loc.0 - WORLD_X_MIN) >> 15) + TILE_X_MIN;
+            let y = ((spawn.loc.1 - WORLD_Y_MIN) >> 15) + TILE_Y_MIN;
+            dir.join(format!("Others/{x}_{y}.xml"))
+        }
+    };
+    let (territories, simple) = spawn_territories(world, spawn);
+    let point = if territories.is_empty() {
+        let def = spawn.line.and_then(|(s, g, n)| {
+            world
+                .data
+                .spawn_data
+                .spawns
+                .get(s)?
+                .groups
+                .get(g)?
+                .npcs
+                .get(n)
+                .cloned()
+        });
+        match def {
+            Some(def) => match def.loc {
+                Some(loc) => Some((loc.x, loc.y, loc.z)),
+                None => {
+                    let roll = 100.0 * world.roll_f64();
+                    let mut cumulative = 0.0;
+                    def.locations.iter().find_map(|c| {
+                        cumulative += c.chance;
+                        (roll <= cumulative).then_some((c.loc.x, c.loc.y, c.loc.z))
+                    })
+                }
+            },
+            None => Some(spawn.loc),
+        }
+    } else {
+        None
+    };
+    if territories.is_empty() && point.is_none() {
+        tracing::warn!(
+            "SpawnData: Spawn {} could not be removed from the spawn XML files: no spawn location",
+            spawn.npc_id
+        );
+        return;
+    }
+    if let Err(e) = rewrite_without(&path, spawn.npc_id, point, &territories, simple) {
+        tracing::warn!(
+            "SpawnData: Spawn {} could not be removed from the spawn XML files: {e}",
+            spawn.npc_id
+        );
+    }
+}
+
+/// The line loop of [`delete_spawn`]: `point` set searches by id and point,
+/// otherwise by territory name.
+fn rewrite_without(
+    path: &std::path::Path,
+    npc_id: i32,
+    point: Option<(i32, i32, i32)>,
+    territories: &[String],
+    simple: bool,
+) -> std::io::Result<()> {
+    let content = std::fs::read_to_string(path)?;
+    let mut out = String::new();
+    let mut found = false;
+    let mut multi_line = false;
+    let mut last_line_found = false;
+    let mut line_count = 0;
+    let keys = point.map(|(x, y, z)| {
+        [
+            npc_id.to_string(),
+            x.to_string(),
+            y.to_string(),
+            z.to_string(),
+        ]
+    });
+    for line in content.lines() {
+        if !found {
+            match &keys {
+                Some(keys) => {
+                    if multi_line {
+                        if line.contains("</npc>") {
+                            found = true;
+                        }
+                        continue;
+                    }
+                    if keys.iter().all(|k| line.contains(k.as_str())) {
+                        if !line.contains("/>") && !line.contains("</npc>") {
+                            multi_line = true;
+                        } else {
+                            found = true;
+                        }
+                        continue;
+                    }
+                }
+                None => {
+                    if multi_line {
+                        if line.contains("</group>") || (simple && line.contains("<territories>")) {
+                            found = true;
+                        }
+                        continue;
+                    }
+                    if territories
+                        .iter()
+                        .any(|name| line.contains(&format!("\"{name}\"")))
+                    {
+                        multi_line = true;
+                        continue;
+                    }
+                }
+            }
+        }
+        out.push_str(line);
+        out.push('\n');
+        if line.contains("</list>") {
+            last_line_found = true;
+        }
+        if !last_line_found {
+            line_count += 1;
+        }
+    }
+    std::fs::write(path, out)?;
+    if line_count < 8 {
+        tracing::info!("SpawnData: Deleted empty file: {}", path.display());
+        std::fs::remove_file(path)?;
+    }
+    Ok(())
 }

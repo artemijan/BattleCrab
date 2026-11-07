@@ -415,6 +415,7 @@ fn tax_zone_npc_wears_owner_crest_when_display_is_on() {
         name: format!("test_tax_{castle_id}"),
         kind: ZoneKind::Tax,
         territory: Territory {
+            name: None,
             form: crate::data::spawn_data::ZoneForm::Cuboid {
                 x1: -500,
                 x2: 500,

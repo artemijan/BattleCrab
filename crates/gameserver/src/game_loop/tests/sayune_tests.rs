@@ -61,6 +61,7 @@ fn sayune_zone(map_id: i32) -> Zone {
         name: format!("Sayune_{map_id}"),
         kind: ZoneKind::Sayune,
         territory: Territory {
+            name: None,
             form: crate::data::spawn_data::ZoneForm::Cuboid {
                 x1: -100,
                 x2: 100,

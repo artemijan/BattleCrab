@@ -72,6 +72,7 @@ fn register_zone(
         name: name.into(),
         kind,
         territory: Territory {
+            name: None,
             form: ZoneForm::Cuboid {
                 x1,
                 x2,

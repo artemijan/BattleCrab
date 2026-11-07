@@ -640,6 +640,7 @@ fn register_hq_zones(world: &mut World) {
             name: name.into(),
             kind: ZoneKind::Peace,
             territory: Territory {
+                name: None,
                 form: ZoneForm::Cuboid {
                     x1,
                     x2,

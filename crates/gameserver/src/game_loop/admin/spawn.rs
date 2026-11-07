@@ -1,5 +1,5 @@
-//! NPC spawn commands: `AdminSpawn` (ported against Java), `AdminScan`,
-//! `AdminSummon` and `AdminDelete`.
+//! NPC spawn commands: `AdminSpawn`, `AdminScan`, `AdminSummon` and
+//! `AdminDelete`, all ported against Java.
 //!
 //! **`AdminSpawn` is one if-chain over the raw command** ([`admin_spawn`]),
 //! in Java's order. The order carries behaviour: `startsWith("admin_spawn")`
@@ -41,8 +41,22 @@
 //! lines have no `Spawn` object once their NPC is gone) and every runtime
 //! spawn of the id. Java's `Spawn.toString()` heading is the spawn's own for
 //! a runtime spawn and the NPC's current heading for a static line.
+//!
+//! The delete paths (`//delete`, `//delete_group`, `//deleteNpcByObjectId`)
+//! end in `SpawnData.deleteSpawn` (`spawn_table::delete_spawn`), which
+//! rewrites the spawn's file, or in `DatabaseSpawnManager.deleteSpawn` for a
+//! database boss. Java's quirks, kept as written:
+//!
+//! - **`//delete` on a territory spawn asks for `//delete_group`.** The
+//!   re-dispatch goes through the confirm dialog and reads the GM's target
+//!   again, also from `//delete <range>`.
+//! - **`//delete_group` takes the whole group**, and cuts the file from the
+//!   territory's name line to `</group>`, leaving the lines before it.
+//! - **A file left with under 8 lines is deleted**, so deleting one of two
+//!   spawns in an `Others` tile file removes both.
+//! - **`//scan`'s pager drops the filter**: its bypass is the bare
+//!   `admin_scan` plus `page=`.
 
-use crate::game_loop::character::inventory;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::{
     instance_of, send_message, send_message_to_player, send_sm_bare_to_client, send_sys_message,
@@ -910,155 +924,6 @@ const SCAN_DEFAULT_RADIUS: i32 = 1000;
 /// `PageBuilder.newBuilder(…, 15, …)` — scan rows per page.
 const SCAN_PAGE_SIZE: usize = 15;
 
-/// `AdminScan`'s `//scan` (`processBypass` + `sendNpcList`) — list the NPCs
-/// within `radius` of the GM, 15 to a page.
-///
-/// The range is **3D** (`World.getVisibleObjectsInRange` measures
-/// `calculateDistance3D`) and defaults to 1000: on a stacked map (Tower of
-/// Insolence stairs, Cruma floors) the NPCs of the floors above/below are
-/// horizontally on top of the GM but hundreds of z away, and it is exactly the
-/// 3D metric that keeps them (and their hundreds of rows) out of the list.
-/// The earlier port dumped every NPC of the 3×3 region block into one
-/// unpaginated html — past `setHtml`'s 17 200-char clip, that dialog crashed
-/// the client.
-///
-/// Bypass params (Java `BypassParser`): `id=` exact npc id, `name=` name
-/// prefix (case-insensitive), `radius=`/`range=`, `page=`.
-pub(super) fn admin_scan(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let id = bypass_param(args, "id")
-        .and_then(|v| v.parse::<i32>().ok())
-        .unwrap_or(0);
-    let name = bypass_param(args, "name").map(str::to_owned);
-    let radius = bypass_param(args, "radius")
-        .or_else(|| bypass_param(args, "range"))
-        .and_then(|v| v.parse::<i32>().ok())
-        .unwrap_or(SCAN_DEFAULT_RADIUS);
-    // `PageBuilder.currentPage` clamps negatives to 0.
-    let page = bypass_param(args, "page")
-        .and_then(|v| v.parse::<i32>().ok())
-        .unwrap_or(0)
-        .max(0);
-
-    let (Some(region), Some(gm_pos)) = (
-        position::region_cell_of(world, object_id),
-        maybe_position(world, object_id),
-    ) else {
-        return;
-    };
-    let gm_instance = helpers::instance_of(world, object_id);
-
-    struct Row {
-        oid: i32,
-        npc_id: i32,
-        name: String,
-        x: i32,
-        y: i32,
-        z: i32,
-        dist_2d: f64,
-    }
-    let mut list: Vec<Row> = Vec::new();
-    for oid in world.npcs_visible_from(region) {
-        let Some(npc) = world.objects.get_component::<Npc>(&oid) else {
-            continue;
-        };
-        let Some(pos) = maybe_position(world, oid) else {
-            continue;
-        };
-        let npc_id = npc.npc_id;
-        if helpers::instance_of(world, oid) != gm_instance {
-            continue;
-        }
-        if crate::geo::distance::dist3d_xyz(pos.x, pos.y, pos.z, gm_pos.x, gm_pos.y, gm_pos.z)
-            > radius as f64
-        {
-            continue;
-        }
-        let tname = npc::npc_template_name(world, npc_id);
-        // `processBypass`'s condition: id beats name beats everything.
-        if id > 0 {
-            if npc_id != id {
-                continue;
-            }
-        } else if let Some(n) = &name
-            && !tname.to_lowercase().starts_with(&n.to_lowercase())
-        {
-            continue;
-        }
-        list.push(Row {
-            oid,
-            npc_id,
-            name: tname,
-            x: pos.x,
-            y: pos.y,
-            z: pos.z,
-            dist_2d: crate::geo::distance::distance_2d_xy(pos.x, pos.y, gm_pos.x, gm_pos.y),
-        });
-    }
-
-    // `createBypassBuilder`: the filter params survive paging and deletes.
-    let mut filter_params = String::new();
-    if id > 0 {
-        filter_params.push_str(&format!(" id={id}"));
-    } else if let Some(n) = &name {
-        filter_params.push_str(&format!(" name={n}"));
-    }
-    if radius > SCAN_DEFAULT_RADIUS {
-        filter_params.push_str(&format!(" radius={radius}"));
-    }
-
-    // `PageBuilder.build()`: pages = ceil(n / 15); the pager renders only past
-    // one page; a `page` beyond the end is clamped to the last page.
-    let pages = (list.len() / SCAN_PAGE_SIZE
-        + usize::from(!list.len().is_multiple_of(SCAN_PAGE_SIZE))) as i32;
-    let pager = if pages > 1 {
-        next_prev_pager(
-            &format!("bypass -h admin_scan{filter_params}"),
-            page,
-            pages,
-            " page=",
-        )
-    } else {
-        String::new()
-    };
-    let current = if page > pages { pages - 1 } else { page };
-    let start = (SCAN_PAGE_SIZE as i32 * current).max(0) as usize;
-
-    let mut rows = String::new();
-    for row in list.iter().skip(start).take(SCAN_PAGE_SIZE) {
-        let name = if row.name.is_empty() {
-            "No name NPC"
-        } else {
-            &row.name
-        };
-        rows.push_str(&format!(
-            "<tr><td width=\"45\">{}</td>\
-             <td><a action=\"bypass -h admin_move_to {} {} {}\">{name}</a></td>\
-             <td width=\"60\">{}</td>\
-             <td width=\"54\"><a action=\"bypass -h admin_deleteNpcByObjectId{filter_params} page={page} objectId={}\"><font color=\"LEVEL\">Delete</font></a></td></tr>",
-            row.npc_id,
-            row.x,
-            row.y,
-            row.z,
-            helpers::format_amount(row.dist_2d.round() as i64),
-            row.oid,
-        ));
-    }
-
-    // Java wraps the pager whenever the list is non-empty (`getPages() > 0`),
-    // even when the pager itself stayed empty at a single page.
-    let pages_html = if pages > 0 {
-        format!("<center><table width=\"100%\" cellspacing=0><tr>{pager}</tr></table></center>")
-    } else {
-        String::new()
-    };
-    super::menu::show_admin_html_replace(
-        world,
-        client_id,
-        "scan.htm",
-        &[("data", rows), ("pages", pages_html)],
-    );
-}
-
 /// `DefaultPageHandler` (offset 2) + `ButtonsStyle` — `PageBuilder`'s *default*
 /// pager, the numbered strip `1 | 2 3 4 | 9 10`: the two pages either side of
 /// the current one, plus the first two and last two when they fall outside that
@@ -1151,100 +1016,352 @@ pub(crate) fn next_prev_pager(bypass: &str, current: i32, pages: i32, page_prefi
     s
 }
 
-/// `AdminScan`'s `//deleteNpcByObjectId objectId=<id>` — the scan list's
-/// **Delete** links. Port of `AdminScan.useAdminCommand`'s
-/// `admin_deletenpcbyobjectid` case: resolve the object id (a `key=value` bypass
-/// param), despawn the NPC if it is one, message the GM, then re-render the scan
-/// list. Runtime spawns carry no persisted respawn here, so `deleteMe` maps to
-/// [`despawn_npc`] with no spawn-table bookkeeping (documented module note).
-pub(super) fn admin_delete_npc_by_object_id(
-    world: &mut World,
-    client_id: u32,
-    object_id: i32,
-    args: &[&str],
-) {
-    // Java: no token after the command → usage message.
-    if args.is_empty() {
-        send_sys_message(
-            world,
-            client_id,
-            "Usage: //deletenpcbyobjectid objectId=<object_id>",
-        );
-        return;
+/// Java `AdminScan.parseInt`/`parseString`: the first `name=` followed by at
+/// least one non-space character, **anywhere** in the raw command (so a
+/// `page=` inside any other token still counts).
+fn scan_param<'a>(full: &'a str, name: &str) -> Option<&'a str> {
+    let key = format!("{name}=");
+    let mut from = 0;
+    while let Some(i) = full[from..].find(&key) {
+        let start = from + i + key.len();
+        let value = full[start..]
+            .split(char::is_whitespace)
+            .next()
+            .unwrap_or("");
+        if !value.is_empty() {
+            return Some(value);
+        }
+        from = start;
     }
-    // `BypassParser.getInt("objectId", 0)` over the `key=value` tokens.
-    let target_oid = bypass_param(args, "objectId")
-        .and_then(|v| v.parse::<i32>().ok())
-        .unwrap_or(0);
-    if target_oid == 0 {
-        // Java sends this but does not return; it falls through to the
-        // not-an-NPC branch below (findObject(0) == null).
-        send_sys_message(world, client_id, "objectId is not set!");
+    None
+}
+
+/// `parseInt(command, name, default)`: an unparsable value is the default.
+fn scan_int(full: &str, name: &str, default: i32) -> i32 {
+    scan_param(full, name)
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(default)
+}
+
+/// `AdminScan`: `//scan` and `//deleteNpcByObjectId`.
+pub(super) fn admin_scan(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    let mut st = full.split_whitespace();
+    let actual = st.next().unwrap_or("").to_ascii_lowercase();
+    match actual.as_str() {
+        "admin_scan" => scan_list(world, client_id, object_id, full),
+        "admin_deletenpcbyobjectid" => {
+            if st.next().is_none() {
+                send_sys_message(
+                    world,
+                    client_id,
+                    "Usage: //deletenpcbyobjectid objectId=<object_id>",
+                );
+                return;
+            }
+            let target = scan_int(full, "objectId", 0);
+            if target == 0 {
+                send_sys_message(world, client_id, "objectId is not set or invalid!");
+                return;
+            }
+            let Some(spawn) = spawn_table::npc_spawn(world, target) else {
+                send_sys_message(
+                    world,
+                    client_id,
+                    "NPC does not exist or object_id does not belong to an NPC",
+                );
+                return;
+            };
+            let name = npc::npc_template_name(world, npc_name_id(world, target));
+            delete_npc_spawn(world, target, &spawn);
+            send_message(world, client_id, &format!("{name} has been deleted."));
+        }
+        _ => {}
     }
-    let Some(region) = position::region_cell_of(world, target_oid)
-        .filter(|_| world.objects.has_component::<Npc>(&target_oid))
-    else {
-        send_sys_message(
-            world,
-            client_id,
-            "NPC does not exist or object_id does not belong to an NPC",
-        );
+}
+
+/// The template id `Npc.getName()` reads.
+fn npc_name_id(world: &World, npc_oid: i32) -> i32 {
+    world
+        .objects
+        .get_component::<Npc>(&npc_oid)
+        .map_or(0, |n| n.npc_id)
+}
+
+/// `World.getVisibleObjectsInRange(gm, Npc.class, range)`: the NPCs of the
+/// GM's 3×3 region block, in the GM's instance, within `range` in 3D.
+fn npcs_in_range(world: &World, object_id: i32, range: i32) -> Vec<i32> {
+    let (Some(region), Some(gm_pos)) = (
+        position::region_cell_of(world, object_id),
+        maybe_position(world, object_id),
+    ) else {
+        return Vec::new();
+    };
+    let gm_instance = helpers::instance_of(world, object_id);
+    world
+        .npcs_visible_from(region)
+        .into_iter()
+        .filter(|&oid| {
+            world.objects.has_component::<Npc>(&oid)
+                && helpers::instance_of(world, oid) == gm_instance
+                && maybe_position(world, oid).is_some_and(|p| {
+                    crate::geo::distance::dist3d_xyz(p.x, p.y, p.z, gm_pos.x, gm_pos.y, gm_pos.z)
+                        <= range as f64
+                })
+        })
+        .collect()
+}
+
+/// `AdminScan.processBypass` + `sendNpcList`: the NPCs within `radius` of the
+/// GM (3D, `World.getVisibleObjectsInRange`), 15 to a page.
+///
+/// The params are `id=`, else `name=` (a case-blind name prefix), `radius=`
+/// (falling back to `range=`, then 1000) and `page=`. Java's pager bypass is
+/// the bare `bypass -h admin_scan` plus ` page=N`, so paging drops the filter
+/// and radius, and the **Delete** links carry only the object id.
+fn scan_list(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    let id = scan_int(full, "id", 0);
+    let name = scan_param(full, "name").map(str::to_lowercase);
+    let radius = scan_int(full, "radius", scan_int(full, "range", SCAN_DEFAULT_RADIUS));
+    // `PageBuilder.currentPage` clamps negatives to 0.
+    let page = scan_int(full, "page", 0).max(0);
+
+    let Some(gm_pos) = maybe_position(world, object_id) else {
         return;
     };
-    let npc_id = world
-        .objects
-        .get_component::<Npc>(&target_oid)
-        .map_or(0, |n| n.npc_id);
-    let name = npc::npc_template_name(world, npc_id);
-    npc::despawn_npc(world, target_oid, region);
-    send_sys_message(world, client_id, &format!("{name} have been deleted."));
-    // Java `processBypass` re-renders the scan list with the same parser —
-    // the page and filter params ride along.
-    admin_scan(world, client_id, object_id, args);
+    let mut rows_data = Vec::new();
+    for oid in npcs_in_range(world, object_id, radius) {
+        let npc_id = npc_name_id(world, oid);
+        let tname = npc::npc_template_name(world, npc_id);
+        let keep = if id > 0 {
+            npc_id == id
+        } else if let Some(n) = &name {
+            tname.to_lowercase().starts_with(n.as_str())
+        } else {
+            true
+        };
+        if !keep {
+            continue;
+        }
+        let Some(pos) = maybe_position(world, oid) else {
+            continue;
+        };
+        rows_data.push((oid, npc_id, tname, pos));
+    }
+
+    // `PageBuilder.build()`: the pager only past one page; a `page` beyond
+    // the end is clamped to the last page (`page == pages` stays, and lists
+    // nothing).
+    let count = rows_data.len();
+    let pages =
+        (count / SCAN_PAGE_SIZE + usize::from(!count.is_multiple_of(SCAN_PAGE_SIZE))) as i32;
+    let pager = if pages > 1 {
+        next_prev_pager("bypass -h admin_scan", page, pages, " page=")
+    } else {
+        String::new()
+    };
+    let current = if page > pages { pages - 1 } else { page };
+    let start = (SCAN_PAGE_SIZE as i32 * current).max(0) as usize;
+
+    let mut rows = String::new();
+    for (oid, npc_id, tname, pos) in rows_data.iter().skip(start).take(SCAN_PAGE_SIZE) {
+        let label = if tname.is_empty() {
+            "No name NPC"
+        } else {
+            tname.as_str()
+        };
+        let dist = crate::geo::distance::distance_2d_xy(pos.x, pos.y, gm_pos.x, gm_pos.y);
+        rows.push_str(&format!(
+            "<tr><td width=\"45\">{npc_id}</td>\
+             <td><a action=\"bypass -h admin_move_to {} {} {}\">{label}</a></td>\
+             <td width=\"60\">{}</td>\
+             <td width=\"54\"><a action=\"bypass -h admin_deleteNpcByObjectId objectId={oid}\"><font color=\"LEVEL\">Delete</font></a></td></tr>",
+            pos.x,
+            pos.y,
+            pos.z,
+            helpers::format_amount(dist.round() as i64),
+        ));
+    }
+    let pages_html = if pages > 1 {
+        format!("<center><table width=\"100%\" cellspacing=0><tr>{pager}</tr></table></center>")
+    } else {
+        String::new()
+    };
+    super::menu::show_admin_html_replace(
+        world,
+        client_id,
+        "scan.htm",
+        &[("pages", pages_html), ("data", rows)],
+    );
 }
 
-/// Extract a `key=value` bypass parameter (Java `BypassParser`). The key is
-/// matched case-insensitively; the first match wins.
-fn bypass_param<'a>(args: &[&'a str], key: &str) -> Option<&'a str> {
-    args.iter().find_map(|tok| {
-        let (k, v) = tok.split_once('=')?;
-        k.eq_ignore_ascii_case(key).then_some(v)
-    })
+/// The delete every `AdminDelete`/`AdminScan` path runs on an NPC and its
+/// spawn: `deleteMe`, `stopRespawn`, then `DatabaseSpawnManager.deleteSpawn`
+/// when the npc id is a database spawn, else `SpawnData.deleteSpawn`.
+///
+/// A static spawn line's `stopRespawn` has nothing to stop here: removing
+/// the NPC schedules no respawn, only a decay does.
+fn delete_npc_spawn(world: &mut World, npc_oid: i32, spawn: &spawn_table::NpcSpawn) {
+    npc::despawn_npc_by_oid(world, npc_oid);
+    if let Some(id) = spawn.runtime {
+        spawn_table::stop_respawn(world, id);
+    }
+    if let Some(spawn_ref) = world.boss_spawn_refs.remove(&spawn.npc_id) {
+        // `DatabaseSpawnManager.deleteSpawn(spawn, true)`: forget the boss,
+        // cancel its respawn, drop its row, `SpawnTable.removeSpawn`.
+        world
+            .scheduler
+            .cancel(&crate::scheduler::ScheduledTask::BossRespawn { spawn_ref });
+        let _ = world.db.send(crate::db::DbCommand::DeleteNpcRespawn {
+            npc_id: spawn.npc_id,
+        });
+        if let Some(id) = spawn.runtime {
+            spawn_table::remove_spawn(world, id);
+        }
+    } else {
+        spawn_table::delete_spawn(world, spawn);
+    }
 }
 
-/// `AdminSummon`'s `//summon <id> [count]` — Java delegates: `id < 1000000` is
-/// `//create_item id count`; otherwise a one-off spawn of `id - 1000000`.
-pub(super) fn admin_summon(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(id) = helpers::nth_arg::<i32>(args, 0) else {
+/// `AdminDelete`: `//delete [range]` and `//delete_group`. Any command holding
+/// `group` is the group delete; `//delete <n>` with an all-digit `n` deletes
+/// every NPC within `n` (3D), otherwise the target.
+///
+/// A target spawned in a territory is not deleted by `//delete`: Java
+/// re-dispatches `admin_delete_group` (through its confirm dialog), which
+/// reads the GM's **target** again, also from the range form.
+pub(super) fn admin_delete(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    if full.contains("group") {
+        match target::current(world, object_id).filter(|t| world.objects.has_component::<Npc>(t)) {
+            Some(target) => delete_group(world, client_id, target),
+            None => send_sys_message(world, client_id, "Incorrect target."),
+        }
+        return;
+    }
+    let split = java_split(full);
+    let range = match split.get(1) {
+        Some(token) if is_numeric(token) => match token.parse::<i32>() {
+            Ok(range) => range,
+            // `Integer.parseInt` throws past `i32`.
+            Err(_) => return,
+        },
+        _ => 0,
+    };
+    if range > 0 {
+        for oid in npcs_in_range(world, object_id, range) {
+            if world.objects.has_component::<Npc>(&oid) {
+                delete_npc(world, client_id, oid);
+            }
+        }
+        return;
+    }
+    match target::current(world, object_id).filter(|t| world.objects.has_component::<Npc>(t)) {
+        Some(target) => delete_npc(world, client_id, target),
+        None => send_sys_message(world, client_id, "Incorrect target."),
+    }
+}
+
+/// `AdminDelete.deleteNpc`.
+fn delete_npc(world: &mut World, client_id: u32, target: i32) {
+    let Some(spawn) = spawn_table::npc_spawn(world, target) else {
+        return;
+    };
+    if spawn_table::spawn_territories(world, &spawn).0.is_empty() {
+        let name = npc::npc_template_name(world, npc_name_id(world, target));
+        delete_npc_spawn(world, target, &spawn);
+        send_sys_message(world, client_id, &format!("Deleted {name} from {target}."));
+    } else {
+        super::use_admin_command(world, client_id, "admin_delete_group", true);
+    }
+}
+
+/// `AdminDelete.deleteGroup`: a territory spawn's NPC, its spawn, and every
+/// NPC of its group. Java's group is never null for a spawn line (bare
+/// `<npc>` children get a default group), so the template-only branch never
+/// runs and the group's NPCs go in both territory cases.
+fn delete_group(world: &mut World, client_id: u32, target: i32) {
+    let Some(spawn) = spawn_table::npc_spawn(world, target) else {
+        return;
+    };
+    if spawn_table::spawn_territories(world, &spawn).0.is_empty() {
+        send_sys_message(world, client_id, "Incorrect target.");
+        return;
+    }
+    let name = npc::npc_template_name(world, npc_name_id(world, target));
+    delete_npc_spawn(world, target, &spawn);
+    // `NpcSpawnTemplate.despawn` for every line of the group.
+    if let Some((s, g, _)) = spawn.line {
+        let mut group = Vec::new();
+        world
+            .objects
+            .for_each_mut::<(&Npc, &crate::model::spawn_table::SpawnLineNpc)>(|(n, _)| {
+                if (n.spawn_ref.0, n.spawn_ref.1) == (s, g) {
+                    group.push(n.object_id);
+                }
+            });
+        for oid in group {
+            npc::despawn_npc_by_oid(world, oid);
+        }
+    }
+    send_sys_message(
+        world,
+        client_id,
+        &format!("Deleted {name} group from {target}."),
+    );
+}
+
+/// `AdminSummon`: `//summon <id> [count]` and `//summon2 [count] <id>`. An id
+/// under 1 000 000 is `//create_item id count`; above, a temporary spawn of
+/// `id - 1000000` (`//spawn_once`), announced before the id and count are
+/// checked.
+pub(super) fn admin_summon(world: &mut World, client_id: u32, full: &str) {
+    let data = java_split(full);
+    let summon2 = data.first() == Some(&"admin_summon2");
+    if data.len() < 2 {
+        let usage = if summon2 {
+            "Usage: //summon2 [count] <id>"
+        } else {
+            "Usage: //summon <id> [count]"
+        };
+        send_sys_message(world, client_id, usage);
+        return;
+    }
+    let (id_token, count_token) = if summon2 {
+        (data.get(2), Some(&data[1]))
+    } else {
+        (Some(&data[1]), data.get(2))
+    };
+    let mut id = 0;
+    let mut count = 1;
+    let parsed = (|| -> Option<()> {
+        if summon2 {
+            count = count_token?.parse::<i64>().ok()?;
+            if let Some(t) = id_token {
+                id = t.parse::<i32>().ok()?;
+            }
+        } else {
+            id = id_token?.parse::<i32>().ok()?;
+            if let Some(t) = count_token {
+                count = t.parse::<i64>().ok()?;
+            }
+        }
+        Some(())
+    })();
+    if parsed.is_none() {
         send_sys_message(world, client_id, "Incorrect format for command 'summon'");
         return;
-    };
-    let count = helpers::nth_arg::<i64>(args, 1).unwrap_or(1);
-    if id <= 0 || count <= 0 {
-        return;
     }
-    if id < 1_000_000 {
-        inventory::give_item_with_earned_message(world, client_id, object_id, id, count);
+    let sub = if id < 1_000_000 {
+        "admin_create_item"
     } else {
         send_sys_message(
             world,
             client_id,
-            "This is only a temporary spawn. The mob(s) will NOT respawn.",
+            "This is only a temporary spawn.  The mob(s) will NOT respawn.",
         );
-        let full = format!("admin_spawn_once {} {count}", id - 1_000_000);
-        admin_spawn(world, client_id, object_id, &full);
-    }
-}
-
-/// `AdminDelete`'s `//delete` — despawn the targeted NPC.
-pub(super) fn admin_delete(world: &mut World, client_id: u32, object_id: i32) {
-    let Some(target) = target::current(world, object_id) else {
-        send_sys_message(world, client_id, "Select an NPC first.");
-        return;
+        id -= 1_000_000;
+        "admin_spawn_once"
     };
-    if !world.objects.has_component::<Npc>(&target) {
-        send_sys_message(world, client_id, "Target is not an NPC.");
-        return;
+    if id > 0 && count > 0 {
+        super::use_admin_command(world, client_id, &format!("{sub} {id} {count}"), true);
     }
-    npc::despawn_npc_by_oid(world, target);
 }

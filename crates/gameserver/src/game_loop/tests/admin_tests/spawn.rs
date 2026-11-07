@@ -810,10 +810,10 @@ mod against_java {
         let (mut world, _gm_rx) = setup(8403);
         let dir = std::env::temp_dir().join(format!("l2r_spawn_xml_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        world.spawn_table.xml_dir = Some(dir.clone());
+        world.spawn_table.spawns_dir = Some(dir.clone());
         gm(&mut world, "admin_spawn 30001 2 30");
         gm(&mut world, "admin_spawn 30002");
-        let content = std::fs::read_to_string(dir.join("20_18.xml")).expect("tile file");
+        let content = std::fs::read_to_string(dir.join("Others/20_18.xml")).expect("tile file");
         let _ = std::fs::remove_dir_all(&dir);
         let first = content.find(
             "<npc id=\"30001\" count=\"2\" x=\"100\" y=\"200\" z=\"300\" respawnTime=\"30sec\" />",
@@ -897,5 +897,262 @@ mod against_java {
         let lines = texts(&drain(&mut gm_rx));
         assert_eq!(lines[0], "Top 5 spawn count.");
         assert!(lines.contains(&format!("{name} (30001): 3")), "{lines:?}");
+    }
+}
+
+/// `AdminDelete`, `AdminScan`'s delete and `AdminSummon`, against Java.
+mod delete_against_java {
+    use super::*;
+    use crate::data::spawn_data::{NpcSpawnDef, SpawnGroup, SpawnTemplate};
+
+    fn texts(pkts: &[Vec<u8>]) -> Vec<String> {
+        pkts.iter().filter_map(|p| system_message_text(p)).collect()
+    }
+
+    fn gm(world: &mut World, cmd: &str) {
+        crate::game_loop::admin::use_admin_command(world, 1, cmd, false);
+    }
+
+    fn count(world: &World, npc_id: i32) -> usize {
+        world.npcs_by_id.get(&npc_id).map_or(0, Vec::len)
+    }
+
+    fn setup(oid: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+        let (mut world, ..) = admin_world();
+        world.data.npc_data = dist::npcs_owned();
+        let mut gm_rx = ingame_player_access(&mut world, 1, oid, 100);
+        set_position(&mut world, oid, (100, 200, 300));
+        drain(&mut gm_rx);
+        (world, gm_rx)
+    }
+
+    fn temp_dir(tag: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("l2r_{tag}_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+
+    /// `//delete` on a runtime spawn: the NPC goes, its respawn with it, and
+    /// the Others file loses the line. Two spawns in one file leave 7 lines
+    /// before `</list>`, so Java deletes the whole file.
+    #[test]
+    fn delete_removes_the_spawn_and_its_file_line() {
+        let (mut world, mut gm_rx) = setup(8501);
+        let dir = temp_dir("delete_spawn");
+        world.spawn_table.spawns_dir = Some(dir.clone());
+        gm(&mut world, "admin_spawn 30001 1 60");
+        gm(&mut world, "admin_spawn 30002");
+        let file = dir.join("Others/20_18.xml");
+        assert!(file.exists());
+        let target = world.npcs_by_id[&30001][0];
+        set_target(&mut world, 1, 8501, Some(target));
+        drain(&mut gm_rx);
+
+        gm(&mut world, "admin_delete");
+        let name = world
+            .data
+            .npc_data
+            .get(30001)
+            .map(|t| t.name.clone())
+            .unwrap();
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            vec![format!("Deleted {name} from {target}.")]
+        );
+        let gone = !file.exists();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(gone, "under 8 lines left: the file is deleted");
+        assert_eq!(world.spawn_table.spawns.len(), 1);
+        advance_ticks(&mut world, 700);
+        assert_eq!(count(&world, 30001), 0, "no respawn");
+    }
+
+    /// No NPC target: "Incorrect target.", for both forms.
+    #[test]
+    fn delete_without_an_npc_target() {
+        let (mut world, mut gm_rx) = setup(8502);
+        gm(&mut world, "admin_delete");
+        gm(&mut world, "admin_delete_group");
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            vec!["Incorrect target.", "Incorrect target."]
+        );
+    }
+
+    /// `//delete <range>` deletes every NPC within the range (3D), one line
+    /// each; a non-numeric argument falls back to the target.
+    #[test]
+    fn delete_in_range() {
+        let (mut world, mut gm_rx) = setup(8503);
+        gm(&mut world, "admin_spawn_once 30001 3");
+        drain(&mut gm_rx);
+        gm(&mut world, "admin_delete x");
+        assert_eq!(texts(&drain(&mut gm_rx)), vec!["Incorrect target."]);
+        gm(&mut world, "admin_delete 500");
+        assert_eq!(texts(&drain(&mut gm_rx)).len(), 3);
+        assert_eq!(count(&world, 30001), 0);
+    }
+
+    /// A spawn line in a group territory: `//delete` re-dispatches
+    /// `//delete_group`, which deletes the whole group and cuts the file from
+    /// the territory's name to `</group>`.
+    #[test]
+    fn delete_on_a_territory_spawn_deletes_the_group() {
+        let (mut world, mut gm_rx) = setup(8504);
+        let dir = temp_dir("delete_group");
+        world.spawn_table.spawns_dir = Some(dir.clone());
+        let mut territory = test_territory();
+        territory.name = Some("t_group".into());
+        world.data.spawn_data.spawns.push(SpawnTemplate {
+            name: Some("g".into()),
+            file: "test/group.xml".into(),
+            ai: None,
+            spawn_by_default: true,
+            parameters: Default::default(),
+            territories: Vec::new(),
+            banned_territories: Vec::new(),
+            groups: vec![SpawnGroup {
+                name: None,
+                spawn_by_default: true,
+                territories: vec![territory],
+                banned_territories: Vec::new(),
+                npcs: vec![NpcSpawnDef {
+                    npc_id: 30001,
+                    count: 2,
+                    loc: None,
+                    respawn_secs: 60,
+                    respawn_random_secs: 0,
+                    respawn_pattern: None,
+                    chase_range: 0,
+                    db_save: false,
+                    locations: Vec::new(),
+                    minions: Vec::new(),
+                }],
+            }],
+        });
+        let idx = world.data.spawn_data.spawns.len() - 1;
+        std::fs::create_dir_all(dir.join("test")).unwrap();
+        let file = dir.join("test/group.xml");
+        std::fs::write(
+            &file,
+            "<?xml version=\"1.0\"?>\n<list>\n\t<spawn name=\"g\">\n\t\t<group>\n\t\t\t<territories>\n\t\t\t\t<territory name=\"t_group\" minZ=\"-1000\" maxZ=\"1000\">\n\t\t\t\t\t<node x=\"-500\" y=\"-500\" />\n\t\t\t\t</territory>\n\t\t\t</territories>\n\t\t\t<npc id=\"30001\" count=\"2\" respawnTime=\"60sec\" />\n\t\t</group>\n\t\t<group>\n\t\t\t<npc id=\"30002\" x=\"1\" y=\"2\" z=\"3\" />\n\t\t</group>\n\t</spawn>\n</list>\n",
+        )
+        .unwrap();
+        let a = crate::game_loop::npc::spawn_one(&mut world, idx, 0, 0).unwrap();
+        crate::game_loop::npc::spawn_one(&mut world, idx, 0, 0).unwrap();
+        set_target(&mut world, 1, 8504, Some(a));
+        drain(&mut gm_rx);
+
+        // The re-dispatch goes through `delete_group`'s confirm dialog.
+        gm(&mut world, "admin_delete");
+        let pkts = drain(&mut gm_rx);
+        assert_eq!(pkts.len(), 1);
+        assert_eq!(pkts[0][0], server_packets::opcodes::CONFIRM_DLG);
+        on_packet(
+            &mut world,
+            1,
+            [
+                vec![cop::DLG_ANSWER],
+                dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
+            ]
+            .concat(),
+        );
+        let name = world
+            .data
+            .npc_data
+            .get(30001)
+            .map(|t| t.name.clone())
+            .unwrap();
+        let content = std::fs::read_to_string(&file).unwrap_or_default();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            vec![format!("Deleted {name} group from {a}.")]
+        );
+        assert_eq!(count(&world, 30001), 0, "the whole group");
+        assert!(!content.contains("t_group"), "{content}");
+        assert!(
+            content.contains("\t\t\t<territories>\n\t\t<group>\n\t\t\t<npc id=\"30002\""),
+            "cut from the name line through </group>: {content}"
+        );
+    }
+
+    /// `//deleteNpcByObjectId`: the usage line, the zero id, a non-NPC, and a
+    /// plain message (not a list re-render) on success.
+    #[test]
+    fn delete_npc_by_object_id() {
+        let (mut world, mut gm_rx) = setup(8505);
+        gm(&mut world, "admin_spawn_once 30001");
+        let npc = world.npcs_by_id[&30001][0];
+        drain(&mut gm_rx);
+        gm(&mut world, "admin_deleteNpcByObjectId");
+        gm(&mut world, "admin_deleteNpcByObjectId objectId=x");
+        gm(&mut world, "admin_deleteNpcByObjectId objectId=8505");
+        gm(
+            &mut world,
+            &format!("admin_deleteNpcByObjectId objectId={npc}"),
+        );
+        let pkts = drain(&mut gm_rx);
+        let name = world
+            .data
+            .npc_data
+            .get(30001)
+            .map(|t| t.name.clone())
+            .unwrap();
+        assert_eq!(
+            texts(&pkts),
+            vec![
+                "Usage: //deletenpcbyobjectid objectId=<object_id>".to_owned(),
+                "objectId is not set or invalid!".to_owned(),
+                "NPC does not exist or object_id does not belong to an NPC".to_owned(),
+                format!("{name} has been deleted."),
+            ]
+        );
+        assert!(pkts.iter().all(|p| decode_npc_html(p).is_none()));
+        assert_eq!(count(&world, 30001), 0);
+    }
+
+    /// `//scan`'s Delete link carries only the object id, and its pager
+    /// drops the filter.
+    #[test]
+    fn scan_links_carry_no_filter() {
+        let (mut world, mut gm_rx) = setup(8506);
+        world.data.root = crate::data::DIST_GAME.to_string();
+        gm(&mut world, "admin_spawn_once 30001 20");
+        drain(&mut gm_rx);
+        gm(&mut world, "admin_scan id=30001 radius=2000");
+        let html = drain(&mut gm_rx)
+            .iter()
+            .find_map(|p| decode_npc_html(p))
+            .unwrap();
+        assert_eq!(html.matches("admin_move_to").count(), 15, "{html}");
+        assert!(html.contains("bypass -h admin_scan page=1"), "{html}");
+        assert!(!html.contains("id=30001"), "{html}");
+        assert!(
+            html.contains("bypass -h admin_deleteNpcByObjectId objectId="),
+            "{html}"
+        );
+    }
+
+    /// `//summon`: the usage lines, the parse error, and a temporary spawn
+    /// announced (two spaces) before `//spawn_once` places it.
+    #[test]
+    fn summon_against_java() {
+        let (mut world, mut gm_rx) = setup(8507);
+        gm(&mut world, "admin_summon");
+        gm(&mut world, "admin_summon2");
+        gm(&mut world, "admin_summon x");
+        gm(&mut world, "admin_summon 1000000");
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            vec![
+                "Usage: //summon <id> [count]",
+                "Usage: //summon2 [count] <id>",
+                "Incorrect format for command 'summon'",
+                "This is only a temporary spawn.  The mob(s) will NOT respawn.",
+            ]
+        );
+        gm(&mut world, "admin_summon2 2 1030001");
+        assert_eq!(count(&world, 30001), 2);
     }
 }

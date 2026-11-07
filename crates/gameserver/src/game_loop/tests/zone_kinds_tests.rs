@@ -22,6 +22,7 @@ fn zone_at_origin(kind: ZoneKind, mother_tree: Option<MotherTreeParams>) -> Zone
         name: format!("test_{kind:?}"),
         kind,
         territory: Territory {
+            name: None,
             form: crate::data::spawn_data::ZoneForm::Cuboid {
                 x1: -1000,
                 x2: 1000,

@@ -700,6 +700,7 @@ fn served_html(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Option<String> {
 }
 fn test_territory() -> Territory {
     Territory {
+        name: None,
         form: crate::data::spawn_data::ZoneForm::Cuboid {
             x1: -500,
             x2: 500,
@@ -2794,6 +2795,7 @@ fn insert_zone(
         name: format!("test_{kind:?}"),
         kind,
         territory: Territory {
+            name: None,
             form: crate::data::spawn_data::ZoneForm::Cuboid { x1, x2, y1, y2 },
             min_z: -1000,
             max_z: 1000,
@@ -2939,6 +2941,7 @@ fn insert_siege_zone(world: &mut World, castle_id: i32, x1: i32, x2: i32, y1: i3
         name: format!("test_siege_{castle_id}"),
         kind: crate::data::zone_data::ZoneKind::Siege,
         territory: Territory {
+            name: None,
             form: crate::data::spawn_data::ZoneForm::Cuboid { x1, x2, y1, y2 },
             min_z: -1000,
             max_z: 1000,
@@ -2965,6 +2968,7 @@ fn insert_hq_zone(world: &mut World, castle_id: i32, x1: i32, x2: i32, y1: i32, 
         name: format!("test_hq_{castle_id}"),
         kind: crate::data::zone_data::ZoneKind::Hq,
         territory: Territory {
+            name: None,
             form: crate::data::spawn_data::ZoneForm::Cuboid { x1, x2, y1, y2 },
             min_z: -1000,
             max_z: 1000,

@@ -28,6 +28,7 @@ fn siege_zone(castle_id: i32) -> Zone {
         name: format!("test_siege_{castle_id}"),
         kind: ZoneKind::Siege,
         territory: Territory {
+            name: None,
             form: crate::data::spawn_data::ZoneForm::Cuboid {
                 x1: -2000,
                 x2: 2000,

@@ -1284,6 +1284,7 @@ fn a_territory_spawn_avoids_its_banned_territory() {
     let (mut world, ..) = admin_world();
     register_npc_kind(&mut world, 90302, "Folk");
     let square = |x1: i32, x2: i32| Territory {
+        name: None,
         form: ZoneForm::Cuboid {
             x1,
             x2,

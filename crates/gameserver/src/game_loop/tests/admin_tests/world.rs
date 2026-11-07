@@ -864,6 +864,7 @@ fn zone_visual_outlines_the_zone_and_clears_it_again() {
         name: "test_visual".into(),
         kind: ZoneKind::Peace,
         territory: Territory {
+            name: None,
             form: crate::data::spawn_data::ZoneForm::Cuboid {
                 x1: -100,
                 x2: 100,

@@ -207,8 +207,8 @@ fn run(shutdown: Shutdown, ch: GameThreadChannels) {
     world.path_finding = path_finding;
     world.path_cfg = path_cfg;
     world.geoedit_path = geoedit_path;
-    world.spawn_table.xml_dir = Some(std::path::PathBuf::from(format!(
-        "{}{}/Others",
+    world.spawn_table.spawns_dir = Some(std::path::PathBuf::from(format!(
+        "{}{}",
         world.data.root,
         crate::data::spawn_data::SPAWNS_DIR
     )));

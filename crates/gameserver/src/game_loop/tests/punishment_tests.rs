@@ -64,6 +64,7 @@ fn add_jail_zone(world: &mut World) {
         name: "test_jail".into(),
         kind: ZoneKind::Jail,
         territory: Territory {
+            name: None,
             form: ZoneForm::Cuboid {
                 x1: JAIL_IN.0 - 2000,
                 x2: JAIL_IN.0 + 2000,

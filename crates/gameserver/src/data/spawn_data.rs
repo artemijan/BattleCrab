@@ -123,6 +123,9 @@ pub struct FixedLoc {
 /// Java `SpawnTerritory` wrapping a `ZoneForm`.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Territory {
+    /// `<territory name="…">` (Java `SpawnTerritory.getName`), which
+    /// `SpawnData.deleteSpawn` matches in the file. Zones leave it unset.
+    pub name: Option<String>,
     pub form: ZoneForm,
     pub min_z: i32,
     pub max_z: i32,
@@ -400,6 +403,7 @@ fn parse_file(path: &std::path::Path, rel_path: &str, out: &mut Vec<SpawnTemplat
             }
             "territory" | "banned_territory" => {
                 cur_territory = Some(PendingTerritory {
+                    name: attr_str(&e, "name"),
                     banned: e.name().as_ref() == "banned_territory",
                     shape: attr_str(&e, "shape").unwrap_or_else(|| "NPoly".to_string()),
                     min_z: attr_i32(&e, "minZ").unwrap_or(0),
@@ -541,6 +545,7 @@ fn last_npc<'a>(
 /// A `<territory>` (or `<banned_territory>`) mid-parse, before its `<node>`
 /// children are complete.
 struct PendingTerritory {
+    name: Option<String>,
     banned: bool,
     shape: String,
     min_z: i32,
@@ -557,6 +562,7 @@ fn finish_territory(
     in_group: bool,
 ) {
     let Some(PendingTerritory {
+        name,
         banned,
         shape,
         min_z,
@@ -572,7 +578,12 @@ fn finish_territory(
     let Some(form) = build_zone_form(&shape, xs, ys, rad) else {
         return;
     };
-    let territory = Territory { form, min_z, max_z };
+    let territory = Territory {
+        name,
+        form,
+        min_z,
+        max_z,
+    };
     if in_group {
         if let Some(g) = group.as_mut() {
             if banned {
@@ -693,6 +704,7 @@ mod tests {
     fn npoly_containment() {
         // A 100×100 square as an NPoly.
         let t = Territory {
+            name: None,
             form: ZoneForm::NPoly {
                 xs: vec![0, 100, 100, 0],
                 ys: vec![0, 0, 100, 100],

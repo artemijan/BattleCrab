@@ -12,6 +12,7 @@ const CASTLE: i32 = 5;
 
 fn cuboid() -> Territory {
     Territory {
+        name: None,
         form: crate::data::spawn_data::ZoneForm::Cuboid {
             x1: -500,
             x2: 500,

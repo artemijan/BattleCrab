@@ -632,6 +632,7 @@ fn castle_regen_multiplier_keeps_javas_integer_division() {
         name: "gludio_castle".into(),
         kind: ZoneKind::Castle,
         territory: Territory {
+            name: None,
             form: ZoneForm::Cuboid {
                 x1: -100,
                 x2: 100,

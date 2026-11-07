@@ -479,15 +479,12 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_premium_info"
         | "admin_premium_remove" => admin_premium(world, client_id, object_id, command, &args),
         // List NPCs visible from the GM.
-        "admin_scan" => admin_scan(world, client_id, object_id, &args),
-        // Delete an NPC by object id (the scan list's Delete links).
-        "admin_deletenpcbyobjectid" => {
-            admin_delete_npc_by_object_id(world, client_id, object_id, &args)
-        }
-        // Create item / one-off spawn by combined id.
-        "admin_summon" => admin_summon(world, client_id, object_id, &args),
-        // Despawn the targeted NPC.
-        "admin_delete" => admin_delete(world, client_id, object_id),
+        // `AdminScan`: the list and its Delete links.
+        "admin_scan" | "admin_deletenpcbyobjectid" => admin_scan(world, client_id, object_id, full),
+        // `AdminSummon`.
+        "admin_summon" | "admin_summon2" => admin_summon(world, client_id, full),
+        // `AdminDelete`.
+        "admin_delete" | "admin_delete_group" => admin_delete(world, client_id, object_id, full),
         "admin_target" => admin_target(world, client_id, object_id, full),
         // `AdminInvul` and `AdminHide`.
         "admin_invul" | "admin_setinvul" | "admin_undying" | "admin_setundying" => {

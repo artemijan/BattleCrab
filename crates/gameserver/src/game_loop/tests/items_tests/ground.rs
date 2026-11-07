@@ -391,6 +391,7 @@ fn drop_inside_a_no_item_drop_zone_is_refused() {
         name: "test_no_drop".into(),
         kind: crate::data::zone_data::ZoneKind::Condition,
         territory: Territory {
+            name: None,
             form: crate::data::spawn_data::ZoneForm::Cuboid {
                 x1: -1000,
                 x2: 1000,

@@ -915,7 +915,12 @@ fn parse_file(
                             } else {
                                 (p.min_z.min(p.max_z), p.min_z.max(p.max_z))
                             };
-                            Territory { form, min_z, max_z }
+                            Territory {
+                                name: None,
+                                form,
+                                min_z,
+                                max_z,
+                            }
                         },
                         castle_id: p.castle_id,
                         fort_id: p.fort_id,
@@ -1217,6 +1222,7 @@ mod tests {
             name: "test_peace".into(),
             kind: ZoneKind::Peace,
             territory: Territory {
+                name: None,
                 form: ZoneForm::Cuboid {
                     x1: 0,
                     x2: 1000,

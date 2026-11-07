@@ -793,6 +793,7 @@ fn a_headquarters_needs_an_hq_zone() {
             name: name.into(),
             kind,
             territory: Territory {
+                name: None,
                 form: crate::data::spawn_data::ZoneForm::Cuboid {
                     x1,
                     x2,

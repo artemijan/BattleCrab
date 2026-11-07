@@ -4940,8 +4940,28 @@ re-runs the census line it closes):
          - An NPC waiting on its respawn timer survives `//unspawnall`.
        - Gap: a respawned runtime NPC gets a fresh object id, where Java
          reuses the `Npc`.
-     - Next: 2d-8b, `AdminDelete` (`SpawnData.deleteSpawn`, group and range
-       deletes), `AdminScan`, `AdminSummon`.
+     - 2d-8b. Done (E13.2d-8b, 2026-11-07): `AdminDelete`, `AdminScan`
+       and `AdminSummon` follow Java.
+       - `SpawnData.deleteSpawn` is `spawn_table::delete_spawn`: the text
+         rewrite of the spawn's file (the template's own, or
+         `Others/<tile>.xml`), by id and point, or by territory name to
+         `</group>`. A file left under 8 lines is deleted. Database bosses
+         go through `DatabaseSpawnManager.deleteSpawn` instead.
+       - Static spawn-line NPCs carry `SpawnLineNpc`, so `Npc::spawn_ref`
+         is trusted only for them. `SpawnTable.spawns_dir` (`data/spawns`)
+         replaces `xml_dir`. `Territory` keeps its `name`.
+       - `//delete [range]`, `//delete_group` (the whole group),
+         `//deleteNpcByObjectId` (Java's lines, a plain message, no list
+         re-render), `//scan` (regex params, bare pager bypass, id-only
+         Delete links), `//summon` and `//summon2` (dispatched through
+         `//create_item` and `//spawn_once` with the confirm flag).
+       - Kept quirks: `//delete` on a territory spawn re-dispatches
+         `//delete_group` through its confirm dialog on the GM's target;
+         deleting one of two `Others` spawns removes the file; the
+         temporary-spawn line has two spaces and is sent before the id and
+         count are checked.
+     - Next: 2d-9, the item handlers: `AdminCreateItem`,
+       `AdminDestroyItems`, `AdminEnchant`.
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to
