@@ -373,56 +373,6 @@ fn debug_menu_renders_and_packet_toggle_works() {
 // Category-4 sweep: punishment console, clan leader override, spawn controls
 // ---------------------------------------------------------------------------
 
-/// **`//server_shutdown` runs a real countdown** — announce on start, marks
-/// while ticking, and the final beat requests the game-thread stop
-/// (`shutdown_signal`; a test world's `None` just skips the request).
-/// `//server_abort` cancels a pending countdown.
-#[test]
-fn server_shutdown_countdown_and_abort() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7801, 100);
-    drain(&mut gm_rx);
-
-    on_packet(&mut world, 1, build_admin("server_shutdown 30"));
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
-    );
-    assert!(world.pending_shutdown.is_some(), "countdown armed");
-    assert!(
-        count_system_messages(&drain(&mut gm_rx)) >= 1,
-        "start announcement"
-    );
-
-    // Run past the 10s / 5..1s marks and the deadline.
-    advance_ticks(&mut world, 320);
-    assert!(
-        count_system_messages(&drain(&mut gm_rx)) >= 5,
-        "mark announcements fired while ticking"
-    );
-
-    on_packet(&mut world, 1, build_admin("server_shutdown 60"));
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
-    );
-    on_packet(&mut world, 1, build_admin("server_abort"));
-    assert!(
-        world.pending_shutdown.is_none(),
-        "abort clears the countdown"
-    );
-}
-
 /// **`//server_gm_only` pushes a `ServerStatus` over the login link.**
 #[test]
 fn server_gm_only_sends_server_status() {
@@ -1169,47 +1119,5 @@ fn admin_worldchat_shouts_and_reads_the_count() {
             " - See your target's points: //worldchat see".to_string(),
             " - Change your target's points: //worldchat set <times used>".to_string(),
         ]
-    );
-}
-
-/// The shutdown countdown announces with system message 1 and the seconds
-/// left; the abort is an announcement naming the mode.
-#[test]
-fn shutdown_countdown_and_abort_speak_as_java() {
-    let (mut world, ..) = admin_world();
-    let mut gm_rx = ingame_player_access(&mut world, 1, 7611, 100);
-    let mut u1 = ingame_player_access(&mut world, 2, 7612, 0);
-    drain(&mut gm_rx);
-    drain(&mut u1);
-
-    on_packet(&mut world, 1, build_admin("server_restart 100"));
-    // The admin command confirmation.
-    on_packet(
-        &mut world,
-        1,
-        [
-            vec![cop::DLG_ANSWER],
-            dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0),
-        ]
-        .concat(),
-    );
-    let out = drain(&mut u1);
-    let sm = out
-        .iter()
-        .find(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE)
-        .expect("the countdown line");
-    assert_eq!(i16::from_le_bytes([sm[1], sm[2]]), 1);
-    assert_eq!(sm[3..], [1, 1, 100, 0, 0, 0]);
-
-    on_packet(&mut world, 1, build_admin("server_abort"));
-    let say = drain(&mut u1)
-        .iter()
-        .find(|p| p[0] == server_packets::opcodes::SAY2)
-        .map(|p| parse_creature_say(p))
-        .expect("the abort announcement");
-    assert_eq!(say.1, crate::enums::ChatType::Announcement as i32);
-    assert_eq!(
-        say.3,
-        "Server aborts restarting and continues normal operation!"
     );
 }

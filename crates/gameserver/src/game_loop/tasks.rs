@@ -56,8 +56,11 @@ pub(crate) fn apply_due_tasks(world: &mut World) {
     for task in world.drain_due_tasks() {
         match task {
             ScheduledTask::Noop { .. } => {}
-            ScheduledTask::ServerShutdownTick => {
-                admin::server_shutdown_tick(world);
+            ScheduledTask::ServerShutdownTick { thread } => {
+                super::upkeep::shutdown::step(world, thread);
+            }
+            ScheduledTask::PrecautionaryRestartCheck => {
+                super::upkeep::shutdown::precautionary_check(world);
             }
             ScheduledTask::ServerRestartSchedule => {
                 restart::handle_server_restart_schedule(world);

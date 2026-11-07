@@ -1041,6 +1041,25 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32) {
     ) {
         session.send(pkt);
     }
+    if world.cfg.server.server_restart_schedule_enabled
+        && world.cfg.server.server_restart_schedule_message
+    {
+        session.send(crate::network::server_packets::creature_say(
+            0,
+            crate::enums::ChatType::Battlefield,
+            "[SERVER]",
+            &format!(
+                "Next restart is scheduled at {}.",
+                world
+                    .shutdown
+                    .next_restart_time
+                    .as_deref()
+                    .unwrap_or("unknown")
+            ),
+            None,
+            None,
+        ));
+    }
     // `giveAvailableSkills` notice (only the `AutoLearnSkills` path shows it).
     // `sendMessage`, localised by the player's language like any other.
     if world.cfg.character.auto_learn_skills && learned > 0 {

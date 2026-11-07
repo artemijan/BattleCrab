@@ -73,7 +73,6 @@ pub(crate) use flags::apply_gm_startup;
 // `SkillList` resends aren't admin-only either: the cursed-weapon login restore
 // (`game_loop::items::cursed_weapon`) grants a skill outside any GM command.
 pub(crate) use skills::refresh_skill_list;
-pub(crate) use world_cmds::{begin_shutdown, server_shutdown_tick};
 
 use instance::*;
 use items::*;
@@ -888,9 +887,9 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_ban_menu" => admin_ban_menu(world, client_id, object_id, &args),
         // Category-4 sweep: spawns / clans / panels.
         // Server control (`AdminShutdown` / `AdminLogin`).
-        "admin_server_shutdown" => admin_server_shutdown(world, client_id, &args, false),
-        "admin_server_restart" => admin_server_shutdown(world, client_id, &args, true),
-        "admin_server_abort" => admin_server_abort(world, client_id),
+        "admin_server_shutdown" => admin_server_shutdown(world, client_id, object_id, full, false),
+        "admin_server_restart" => admin_server_shutdown(world, client_id, object_id, full, true),
+        "admin_server_abort" => admin_server_abort(world, object_id),
         "admin_server_gm_only"
         | "admin_server_all"
         | "admin_server_max_player"

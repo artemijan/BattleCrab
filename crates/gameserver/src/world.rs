@@ -326,9 +326,8 @@ pub struct World {
     /// The game thread's shutdown handle (`//server_shutdown`); `None` only in
     /// tests, where requesting it is a no-op.
     pub shutdown_signal: Option<crate::game_loop::Shutdown>,
-    /// A running `//server_shutdown|restart` countdown: (deadline tick,
-    /// restart?). Cleared by `//server_abort`.
-    pub pending_shutdown: Option<(u64, bool)>,
+    /// `Shutdown`'s and `PrecautionaryRestartManager`'s statics.
+    pub shutdown: crate::game_loop::upkeep::shutdown::ShutdownState,
     /// Combat/AI/reward config keys (`Player.ini`/`NPC.ini`/`Rates.ini`).
     /// Defaults (Java's, rates ×1) unless boot replaces it — same pattern as
     /// `geo`/`path_finding`.
@@ -846,7 +845,7 @@ impl World {
             path_seq: 0,
             debug_packets: false,
             shutdown_signal: None,
-            pending_shutdown: None,
+            shutdown: Default::default(),
             cfg: crate::config::CombatConfig::default(),
             quests: std::sync::Arc::new(quests),
             script_timers: Default::default(),
@@ -1028,6 +1027,12 @@ impl World {
             ClientSession::InGame(s) => Some(s.player_object_id()),
             _ => None,
         }
+    }
+
+    /// `World.getPlayers().size()`: every in-game session plus the offline
+    /// shops still standing, which `World` keeps too.
+    pub fn world_player_count(&self) -> usize {
+        self.in_game_player_oids().count() + self.offline_traders.len()
     }
 
     /// Object ids of every in-game player — Java `World.getPlayers()`.

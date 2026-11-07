@@ -34,6 +34,7 @@ pub mod status {
     pub const SERVER_AGE: i32 = 0x05;
 
     pub const STATUS_AUTO: i32 = 0x00;
+    pub const STATUS_DOWN: i32 = 0x04;
     pub const STATUS_GM_ONLY: i32 = 0x05;
     pub const ON: i32 = 0x01;
     pub const OFF: i32 = 0x00;

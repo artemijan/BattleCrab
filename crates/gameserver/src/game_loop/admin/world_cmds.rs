@@ -450,105 +450,73 @@ pub(super) fn admin_path_find(world: &mut World, client_id: u32, object_id: i32)
 // `AdminShutdown` + `AdminLogin` (category-4 sweep)
 // ---------------------------------------------------------------------------
 
-/// Java's `Shutdown` countdown announce marks (seconds).
-const SHUTDOWN_MARKS: &[u64] = &[
-    540, 480, 420, 360, 300, 240, 180, 120, 60, 30, 10, 5, 4, 3, 2, 1,
-];
-
-/// `Shutdown.sendServerQuit`: "The server will be shut down in $s1 sec.
-/// Please find a safe place to log out." (1) to everyone.
-fn send_server_quit(world: &World, seconds: u64) {
-    world.broadcast_to_all_online(&server_packets::system_message_with(
-        server_packets::sm_ids::THE_SERVER_WILL_BE_SHUT_DOWN_IN_S1_SEC_PLEASE_FIND_A_SAFE_PLACE_TO_LOG_OUT,
-        &[server_packets::SmParam::Int(seconds as i32)],
-    ));
-}
-
-/// `//server_shutdown [sec]` / `//server_restart [sec]` — start the countdown
-/// (Java `Shutdown.startShutdown`). The final tick requests the game thread's
-/// graceful stop, which runs the save-all path `main` already wires; under
-/// systemd a "restart" is the same stop with the service manager bringing the
-/// process back (Java's dedicated restart exit code isn't needed).
+/// `AdminShutdown`'s `//server_shutdown` and `//server_restart`: the text
+/// after the command word and one character (`substring(22)` and
+/// `substring(21)`) must be all digits. With nothing after the command it
+/// shows the form; with anything else, the usage line and the form.
 pub(super) fn admin_server_shutdown(
     world: &mut World,
     client_id: u32,
-    args: &[&str],
+    object_id: i32,
+    full: &str,
     restart: bool,
 ) {
-    let Some(secs) = nth_arg::<u64>(args, 0) else {
-        send_message(world, client_id, "Usage: //server_shutdown <seconds>");
-        return;
-    };
-    begin_shutdown(world, secs as i32, restart);
-}
-
-/// `Shutdown.startShutdown(null, seconds, restart)` — the countdown itself,
-/// shared by `//server_shutdown`, the scheduled restart and the watchdog, so
-/// all three announce alike and all three are cancelled by `//server_abort`.
-pub(crate) fn begin_shutdown(world: &mut World, seconds: i32, restart: bool) {
-    let secs = seconds.max(0) as u64;
-    let deadline = world.tick + secs * 10;
-    world.pending_shutdown = Some((deadline, restart));
-    // Java sends it from `startShutdown` off the marks and from the
-    // countdown's first second on one: once at the start either way.
-    send_server_quit(world, secs);
-    schedule_shutdown_tick(world);
-}
-
-/// `//server_abort` — cancel a running countdown (Java `Shutdown.abort`).
-pub(super) fn admin_server_abort(world: &mut World, client_id: u32) {
-    if let Some((_, restart)) = world.pending_shutdown.take() {
-        // `MODE_TEXT[_shutdownMode]`.
-        let mode = if restart {
-            "restarting"
-        } else {
-            "shutting down"
-        };
-        crate::game_loop::helpers::announce_to_all_online(
-            world,
-            &format!("Server aborts {mode} and continues normal operation!"),
-        );
+    let (word, usage) = if restart {
+        ("admin_server_restart", "Usage: //server_restart <seconds>")
     } else {
-        send_message(world, client_id, "No shutdown is in progress.");
-    }
-}
-
-/// Schedule the next countdown beat: the next Java announce mark, or the
-/// deadline itself.
-fn schedule_shutdown_tick(world: &mut World) {
-    let Some((deadline, _)) = world.pending_shutdown else {
+        (
+            "admin_server_shutdown",
+            "Usage: //server_shutdown <seconds>",
+        )
+    };
+    // `substring(len + 1)` throws past the end, which shows the form alone.
+    let Some(val) = full.get(word.len() + 1..) else {
+        shutdown_form(world, client_id);
         return;
     };
-    let remaining = deadline.saturating_sub(world.tick) / 10;
-    let next_mark = SHUTDOWN_MARKS
-        .iter()
-        .copied()
-        .find(|&m| m < remaining)
-        .unwrap_or(0);
-    let fire_at = deadline.saturating_sub(next_mark * 10).max(world.tick + 1);
-    world
-        .scheduler
-        .schedule(fire_at, crate::scheduler::ScheduledTask::ServerShutdownTick);
-}
-
-/// The countdown beat — announce the mark, or stop the server at 0.
-pub(crate) fn server_shutdown_tick(world: &mut World) {
-    let Some((deadline, restart)) = world.pending_shutdown else {
-        return; // aborted — stale beat
-    };
-    if world.tick >= deadline {
-        if let Some(signal) = &world.shutdown_signal {
-            signal.request();
-        }
-        tracing::info!(
-            "GM {} requested — stopping the game thread (save-all runs on exit).",
-            if restart { "restart" } else { "shutdown" }
-        );
+    if !commons::util::is_numeric(val) {
+        send_message(world, client_id, usage);
+        shutdown_form(world, client_id);
         return;
     }
-    let remaining = deadline.saturating_sub(world.tick) / 10;
-    send_server_quit(world, remaining);
-    schedule_shutdown_tick(world);
+    // `Integer.parseInt` past `int` throws out of the handler: nothing.
+    let Ok(seconds) = val.parse::<i32>() else {
+        return;
+    };
+    let name = crate::game_loop::helpers::player_name_or_empty(world, object_id);
+    crate::game_loop::upkeep::shutdown::start(world, Some((&name, object_id)), seconds, restart);
+}
+
+/// `AdminShutdown.sendHtmlForm`: `shutdown.htm` with the players in the
+/// world (offline traders included), the memory in use (the process's
+/// resident set for the JVM's used heap) and the game time as `h:mm a`.
+fn shutdown_form(world: &World, client_id: u32) {
+    let t = crate::game_loop::upkeep::game_time::game_time_minutes();
+    let (h, m) = (t / 60, t % 60);
+    let time = format!(
+        "{}:{m:02} {}",
+        if h % 12 == 0 { 12 } else { h % 12 },
+        if h < 12 { "AM" } else { "PM" }
+    );
+    super::menu::show_admin_html_replace(
+        world,
+        client_id,
+        "shutdown.htm",
+        &[
+            ("count", world.world_player_count().to_string()),
+            (
+                "used",
+                crate::game_loop::upkeep::shutdown::process_memory_bytes().to_string(),
+            ),
+            ("time", time),
+        ],
+    );
+}
+
+/// `//server_abort`: `Shutdown.abort(player)`.
+pub(super) fn admin_server_abort(world: &mut World, object_id: i32) {
+    let name = crate::game_loop::helpers::player_name_or_empty(world, object_id);
+    crate::game_loop::upkeep::shutdown::abort(world, Some((&name, object_id)));
 }
 
 /// `AdminLogin`'s `ServerStatus` toggles — pushed straight over the login

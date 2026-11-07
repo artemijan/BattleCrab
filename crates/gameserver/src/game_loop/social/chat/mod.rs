@@ -1705,12 +1705,7 @@ const ADENA_ITEM_ID: i32 = 57;
 /// session, which includes an offline shop still standing (`World.getPlayers`
 /// keeps them, and so does the port's `clients` map plus `offline_traders`).
 fn handle_voiced_online(world: &World, client_id: u32) {
-    let count = world
-        .clients
-        .values()
-        .filter(|cs| matches!(cs, ClientSession::InGame(_)))
-        .count()
-        + world.offline_traders.len();
+    let count = world.world_player_count();
     let text = if count > 1 {
         format!("There are {count} players online!")
     } else {

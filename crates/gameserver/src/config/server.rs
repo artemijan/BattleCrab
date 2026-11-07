@@ -20,14 +20,6 @@
 //!   send. With no fingerprint to compare, and both keys off, they are inert
 //!   in Java too. (`EnableHardwareInfo` — the key that reads like their
 //!   switch — is itself assigned and read nowhere outside `Config.java`.)
-//! * **`PrecautionaryRestartCpu`** (True) and **`PrecautionaryRestartMemory`**
-//!   (False) — read only by `PrecautionaryRestartManager`, which `GameServer`
-//!   creates only `if (Config.PRECAUTIONARY_RESTART_ENABLED)`. That key is
-//!   **False** on this dist, so the manager never starts and neither value is
-//!   ever read. The three keys that *are* fields below
-//!   (`PrecautionaryRestartEnabled`/`Percentage`/`Delay`) are carried so that
-//!   switching it on is a change in one place rather than a hunt — the same
-//!   treatment `config::pvp` gives the anti-feed block.
 //! * **`PrecautionaryRestartChecks`** (True) — assigned to a `Config` field
 //!   that nothing outside `Config.java` reads, in Java as much as here.
 
@@ -133,6 +125,8 @@ pub struct ServerConfig {
 
     // Precautionary restart.
     pub precautionary_restart_enabled: bool,
+    pub precautionary_restart_cpu: bool,
+    pub precautionary_restart_memory: bool,
     pub precautionary_restart_percentage: i32,
     pub precautionary_restart_delay: i32,
 }
@@ -156,7 +150,14 @@ impl ServerConfig {
             .split(',')
             .map(|s| s.trim().to_string())
             .collect();
-        let server_restart_days = split_ints(p.get_string("ServerRestartDays", "").trim(), ',');
+        // Java keeps a day only when the piece is all digits: " 2" is dropped.
+        let server_restart_days = p
+            .get_string("ServerRestartDays", "")
+            .trim()
+            .split(',')
+            .filter(|d| commons::util::is_numeric(d))
+            .filter_map(|d| d.parse::<i32>().ok())
+            .collect();
 
         Self {
             gameserver_hostname: p.get_string("GameserverHostname", "0.0.0.0"),
@@ -206,6 +207,8 @@ impl ServerConfig {
             server_restart_days,
 
             precautionary_restart_enabled: p.get_bool("PrecautionaryRestartEnabled", false),
+            precautionary_restart_cpu: p.get_bool("PrecautionaryRestartCpu", true),
+            precautionary_restart_memory: p.get_bool("PrecautionaryRestartMemory", false),
             precautionary_restart_percentage: p.get_int("PrecautionaryRestartPercentage", 95),
             precautionary_restart_delay: p.get_int("PrecautionaryRestartDelay", 60) * 1000,
         }

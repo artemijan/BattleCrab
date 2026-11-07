@@ -7,6 +7,7 @@ mod cursed_weapons;
 mod effects;
 mod guard;
 mod items;
+mod shutdown;
 mod skills;
 mod spawn;
 mod teleport;

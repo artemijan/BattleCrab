@@ -4609,12 +4609,35 @@ re-runs the census line it closes):
          - A stored `EVENT` row is skipped on load.
        - `commons::util::is_numeric` (`StringUtil.isNumeric`) replaces the
          bypass parser's copy.
-     - 2c-10. Next: `Shutdown` beyond its messages:
-       - The login server status goes `DOWN` at 60 s and is restored on
-         abort.
-       - `PrecautionaryRestartManager`'s enable and abort hooks.
-       - `abort` refuses once the countdown has finished.
-     - 2c-11. The NPC classes' `onBypassFeedback` overrides the port lacks:
+     - 2c-10. Done (E13.2c-10, 2026-11-07): `Shutdown`,
+       `ServerRestartManager` and `PrecautionaryRestartManager`
+       (`game_loop::upkeep::shutdown`, `upkeep::restart`).
+       - The countdown steps once a second over Java's static fields. It
+         sends the marks, sets the login server status `DOWN` at 60 s or
+         less, and stops the server at zero.
+       - An abort restores the status (`GM_ONLY` or `AUTO`) when it was
+         `DOWN`, then sets `AUTO`. Once the countdown has finished, an abort
+         only logs.
+       - Java's quirks are kept:
+         - The abort line reads "Server aborts aborting ...".
+         - A second countdown runs beside the first, over the same seconds.
+         - A later abort announces again.
+       - `//server_shutdown` and `//server_restart` parse the rest of the
+         command as Java's `substring` does. With no seconds they show
+         `shutdown.htm` (players, memory, game time); with bad seconds, the
+         usage line and the form.
+       - The scheduled restart follows Java's single mutating calendar:
+         - It is lenient, so "25:00" is 01:00 the next day.
+         - A bad entry drops the whole schedule.
+         - It is armed once, with no re-arm.
+         - Entering players get "[SERVER] Next restart is scheduled at ...".
+         - `ServerRestartDays` keeps only all-digit pieces.
+         - Times are UTC.
+       - The precautionary restart is ported, with the
+         `PrecautionaryRestartCpu` and `Memory` keys. CPU comes from
+         `/proc/stat`, memory from the resident set, and the busy check
+         matches Java's.
+     - 2c-11. Next: the NPC classes' `onBypassFeedback` overrides the port lacks:
        `Doorman`, `SchemeBuffer`, `CommissionManager`, `FortManager`,
        `Fisherman` (`FishSkillList`) and `FortLogistics`. Then drop the
        `validateHtmlAction` stand-ins in `FrostLordCastleZone`,

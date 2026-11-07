@@ -62,12 +62,14 @@ pub enum ScheduledTask {
     Noop {
         object_id: i32,
     },
-    /// The `//server_shutdown|restart` countdown beat (announce marks + the
-    /// final `Shutdown::request`).
-    ServerShutdownTick,
-    /// `ServerRestartManager`'s scheduled restart moment: begin the countdown
-    /// and re-arm for the next slot.
+    /// One second of a `Shutdown` countdown thread.
+    ServerShutdownTick {
+        thread: u32,
+    },
+    /// `ServerRestartManager`'s `ServerRestartTask`.
     ServerRestartSchedule,
+    /// `PrecautionaryRestartManager`'s fixed-rate check.
+    PrecautionaryRestartCheck,
     /// `Player.dismount()`'s 1.5 s post-dismount `broadcastUserInfo()`, armed
     /// only when there is water below — the client needs the swim speeds once
     /// the rider has actually gone under.
