@@ -485,34 +485,27 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_hide" => admin_hide(world, client_id, object_id, full),
         // Toggle message-refusal (chat block) mode.
         "admin_silence" => admin_silence(world, client_id, object_id),
-        // Grant / remove a skill on the targeted player (or self).
-        "admin_add_skill" => admin_add_skill(world, client_id, object_id, &args),
-        "admin_remove_skill" => admin_remove_skill(world, client_id, object_id, &args),
-        // Add a skill to the GM themselves.
-        "admin_setskill" => admin_setskill(world, client_id, object_id, &args),
-        // Grant / strip / reset / copy a player's whole skill set.
-        "admin_give_all_skills" | "admin_give_all_skills_fs" => {
-            admin_give_all_skills(world, client_id, object_id)
-        }
-        "admin_give_clan_skills" => admin_give_clan_skills(world, client_id, object_id, false),
-        "admin_give_all_clan_skills" => admin_give_clan_skills(world, client_id, object_id, true),
-        "admin_remove_all_skills" => admin_remove_all_skills(world, client_id, object_id),
-        "admin_reset_skills" => admin_reset_skills(world, client_id, object_id),
-        "admin_get_skills" => admin_get_skills(world, client_id, object_id),
-        // Cast a skill's effects onto the current target (or self).
-        "admin_cast" | "admin_castnow" => admin_cast(world, client_id, object_id, &args),
-        // `//show_skills` opens the target's char-skills window (Java
-        // `showMainPage` → `charskills.htm`), not the skill catalog.
-        "admin_show_skills" => {
-            let target = target::current(world, object_id)
-                .filter(|oid| world.objects.has_component::<Player>(oid))
-                .unwrap_or(object_id);
-            show_char_skills(world, client_id, target)
-        }
-        // Skill catalog HTML menus (browse skills to add).
-        "admin_skill_list" | "admin_skill_index" | "admin_remove_skills" => {
-            admin_skill_menu(world, client_id, command, &args)
-        }
+        // `AdminSkill`.
+        "admin_show_skills"
+        | "admin_remove_skills"
+        | "admin_skill_list"
+        | "admin_skill_race"
+        | "admin_skill_class"
+        | "admin_skill_add_list"
+        | "admin_skill_index"
+        | "admin_add_skill"
+        | "admin_remove_skill"
+        | "admin_get_skills"
+        | "admin_reset_skills"
+        | "admin_give_all_skills"
+        | "admin_give_all_skills_fs"
+        | "admin_give_clan_skills"
+        | "admin_give_all_clan_skills"
+        | "admin_remove_all_skills"
+        | "admin_add_clan_skill"
+        | "admin_setskill"
+        | "admin_cast"
+        | "admin_castnow" => admin_skill(world, client_id, object_id, full),
         // Per-slot enchant (`AdminEnchant`): //set<slot> <0..127>.
         "admin_seteh" | "admin_setec" | "admin_seteg" | "admin_setel" | "admin_seteb"
         | "admin_setew" | "admin_setes" | "admin_setle" | "admin_setre" | "admin_setlf"
@@ -851,7 +844,6 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_switch_gm_buffs" => admin_switch_gm_buffs(world, client_id),
 
         "admin_clan_changeleader" => admin_clan_changeleader(world, client_id, object_id, &args),
-        "admin_add_clan_skill" => admin_add_clan_skill(world, client_id, object_id, &args),
         "admin_bbs" => admin_bbs(world, client_id, object_id),
         "admin_viewblockedeffects" => admin_viewblockedeffects(world, client_id, object_id),
 

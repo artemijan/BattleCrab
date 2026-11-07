@@ -48,6 +48,11 @@ pub fn root(class_id: i32) -> i32 {
     }
 }
 
+/// Every class id, in enum order (`PlayerClass.values()`).
+pub fn all_classes() -> impl Iterator<Item = i32> {
+    CLASSES.iter().map(|c| c.1)
+}
+
 /// Every root class id, in enum order.
 pub fn root_classes() -> impl Iterator<Item = i32> {
     CLASSES.iter().filter(|c| c.4.is_none()).map(|c| c.1)

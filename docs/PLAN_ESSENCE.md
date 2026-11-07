@@ -4982,7 +4982,31 @@ re-runs the census line it closes):
          protected loot answers "Item deleted." and deletes nothing.
        - Gap: a negative `//delete_item` count is clamped instead of growing
          the stack.
-     - Next: 2d-10, the skill handlers: `AdminSkill`, `AdminBuffs`.
+     - 2d-10a. Done (E13.2d-10a, 2026-11-07): all 20 `AdminSkill`
+       commands follow Java, as one chain over the raw command.
+       - New: the skill browser (`//skill_list`, `//skill_race`,
+         `//skill_class`, `//skill_add_list`) over `PlayerClass` and the
+         complete class trees, with `Race::name`, `class_names::all_classes`
+         and Java's `DefaultPageHandler`.
+       - `//get_skills` and `//reset_skills` swap through one server-wide
+         saved set (`World.admin_saved_skills`, Java's `static`).
+         `//remove_all_skills` stops the effects and sends no page.
+         `//add_clan_skill` moved here from the pledge commands, with
+         Java's range check and its doubled clan-skill message.
+         `//cast` casts; `//castnow` resolves a forced target and activates
+         the skill on each affected creature.
+       - `give_clan_skills` is Java's grant and counts the skills granted;
+         the port's residence self-heal and re-apply pass are gone.
+       - `default_pager` takes Java's `pages - 1` and uses
+         `L2UI_CT1.Button_DF_Down` for its back image.
+       - Kept quirks: the throwing arms answer nothing; `INVALID_TARGET`
+         twice from `//add_skill` and `//add_clan_skill`;
+         `//remove_skill` refreshes the GM's skill list; every class-page
+         row is dark.
+       - Port choices: class pages by id, a skill with no level 1 skipped;
+         `//setskill` stores the skill; `//give_all_skills` skips the
+         tree's `removeSkill` entries.
+     - Next: 2d-10b, `AdminBuffs`.
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

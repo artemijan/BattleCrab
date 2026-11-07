@@ -114,6 +114,7 @@ fn admin_add_and_remove_skill() {
     let (mut world, ..) = admin_world();
     world.data.skill_data = dist::skills_owned();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8001, 100);
+    world.objects.add_components(&8001, TargetRef(Some(8001)));
     drain(&mut gm_rx);
 
     on_packet(&mut world, 1, build_admin("add_skill 1177 1"));
@@ -150,6 +151,7 @@ fn admin_add_skill_rejects_unknown() {
     let (mut world, ..) = admin_world();
     world.data.skill_data = dist::skills_owned();
     let mut gm_rx = ingame_player_access(&mut world, 1, 8002, 100);
+    world.objects.add_components(&8002, TargetRef(Some(8002)));
     drain(&mut gm_rx);
 
     on_packet(&mut world, 1, build_admin("add_skill 99999999 1"));
@@ -684,7 +686,7 @@ fn admin_remove_skills_generates_the_targets_own_skill_list() {
     }
     drain(&mut gm_rx);
 
-    on_packet(&mut world, 1, build_admin("remove_skills"));
+    on_packet(&mut world, 1, build_admin("remove_skills 0"));
     let html = raw_html(&mut gm_rx).expect("an html page was sent");
     assert!(
         html.contains("admin_remove_skill 1177"),
@@ -733,4 +735,184 @@ fn admin_skill_test_plays_the_animation_at_the_gm() {
     let pkts = drain(&mut rx);
     assert!(!has_opcode(&pkts, server_packets::opcodes::MAGIC_SKILL_USE));
     assert_eq!(count_system_messages(&pkts), 0);
+}
+
+/// `AdminSkill`, against Java.
+mod against_java {
+    use super::*;
+    use model::components::combat::TargetRef;
+    use server_packets::sm_ids;
+
+    fn texts(pkts: &[Vec<u8>]) -> Vec<String> {
+        pkts.iter().filter_map(|p| system_message_text(p)).collect()
+    }
+
+    fn gm(world: &mut World, cmd: &str) {
+        crate::game_loop::admin::use_admin_command(world, 1, cmd, false);
+    }
+
+    fn setup(oid: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
+        let (mut world, ..) = admin_world();
+        world.data.root = crate::data::DIST_GAME.to_string();
+        world.data.skill_data = dist::skills_owned();
+        let mut gm_rx = ingame_player_access(&mut world, 1, oid, 100);
+        drain(&mut gm_rx);
+        (world, gm_rx)
+    }
+
+    fn html(pkts: &[Vec<u8>]) -> Option<String> {
+        pkts.iter().find_map(|p| decode_npc_html(p))
+    }
+
+    /// The arms whose `substring` runs past the end answer nothing.
+    #[test]
+    fn bare_page_commands_answer_nothing() {
+        let (mut world, mut gm_rx) = setup(8701);
+        gm(&mut world, "admin_remove_skills");
+        gm(&mut world, "admin_skill_index");
+        gm(&mut world, "admin_setskill 1");
+        assert!(drain(&mut gm_rx).is_empty());
+    }
+
+    /// `//add_skill` with no player target: `INVALID_TARGET` from the command
+    /// and again from the page it reopens.
+    #[test]
+    fn add_skill_without_a_target_says_invalid_target_twice() {
+        let (mut world, mut gm_rx) = setup(8702);
+        gm(&mut world, "admin_add_skill 1177 1");
+        assert_eq!(
+            ids_after_opcode(&drain(&mut gm_rx), server_packets::opcodes::SYSTEM_MESSAGE),
+            vec![sm_ids::INVALID_TARGET, sm_ids::INVALID_TARGET]
+        );
+    }
+
+    /// `//get_skills` swaps the GM's skills for the target's and
+    /// `//reset_skills` gives them back; on yourself it is refused.
+    #[test]
+    fn get_and_reset_skills() {
+        let (mut world, mut gm_rx) = setup(8703);
+        let _p_rx = ingame_player(&mut world, 2, 8704, 0, 0, 0);
+        let set = |world: &mut World, oid: i32, skills: &[(i32, i32)]| {
+            let book = world.objects.get_component_mut::<SkillBook>(&oid).unwrap();
+            book.0 = skills.iter().copied().collect();
+        };
+        set(&mut world, 8703, &[(1177, 1)]);
+        set(&mut world, 8704, &[(1184, 1)]);
+        world.objects.add_components(&8703, TargetRef(Some(8703)));
+        gm(&mut world, "admin_get_skills");
+        assert_eq!(
+            ids_after_opcode(&drain(&mut gm_rx), server_packets::opcodes::SYSTEM_MESSAGE),
+            vec![sm_ids::YOU_CANNOT_USE_THIS_ON_YOURSELF]
+        );
+
+        world.objects.add_components(&8703, TargetRef(Some(8704)));
+        gm(&mut world, "admin_get_skills");
+        let book = |world: &World, oid: i32| {
+            let mut v: Vec<i32> = world
+                .objects
+                .get_component::<SkillBook>(&oid)
+                .unwrap()
+                .0
+                .keys()
+                .copied()
+                .collect();
+            v.sort_unstable();
+            v
+        };
+        assert_eq!(book(&world, 8703), vec![1184]);
+        assert!(world.admin_saved_skills.is_some());
+        drain(&mut gm_rx);
+
+        gm(&mut world, "admin_reset_skills");
+        assert_eq!(book(&world, 8703), vec![1177], "the GM's own back");
+        assert_eq!(book(&world, 8704), vec![1184], "the target's copy back");
+        assert!(
+            texts(&drain(&mut gm_rx)).contains(&"You now have all your skills back.".to_owned())
+        );
+        gm(&mut world, "admin_reset_skills");
+        assert!(
+            texts(&drain(&mut gm_rx))
+                .contains(&"You must get the skills of someone in order to do this.".to_owned())
+        );
+    }
+
+    /// `//skill_list` lists the races of `PlayerClass` by enum name, and a race
+    /// page lists its classes by enum name.
+    #[test]
+    fn race_and_class_pages() {
+        let (mut world, mut gm_rx) = setup(8705);
+        world.data = dist::game_data_owned();
+        world.data.root = crate::data::DIST_GAME.to_string();
+        gm(&mut world, "admin_skill_list");
+        let page = html(&drain(&mut gm_rx)).unwrap();
+        assert!(
+            page.contains("bypass admin_skill_race DARK_ELF\">Dark Elf</Button>"),
+            "{page}"
+        );
+        gm(&mut world, "admin_skill_race HUMAN");
+        let page = html(&drain(&mut gm_rx)).unwrap();
+        let fighter = crate::model::class_names::class_name(0).unwrap();
+        assert!(
+            page.contains(&format!("bypass admin_skill_class {fighter}\"")),
+            "{page}"
+        );
+        gm(&mut world, "admin_skill_race NOPE");
+        assert!(drain(&mut gm_rx).is_empty(), "valueOf throws");
+        gm(&mut world, &format!("admin_skill_class {fighter}"));
+        let page = html(&drain(&mut gm_rx)).unwrap();
+        assert!(page.contains("admin_skill_add_list"), "{page}");
+        assert!(!page.contains("%skilllist%"), "{page}");
+    }
+
+    /// `//setskill` teaches the GM and names the skill.
+    #[test]
+    fn setskill() {
+        let (mut world, mut gm_rx) = setup(8706);
+        gm(&mut world, "admin_setskill 1177 1");
+        let name = world.data.skill_data.get(1177, 1).unwrap().name.clone();
+        assert!(
+            texts(&drain(&mut gm_rx))
+                .contains(&format!("You added yourself skill {name}(1177) level 1"))
+        );
+        gm(&mut world, "admin_setskill 1177 999");
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            vec!["No such skill found. Id: 1177 Level: 999"]
+        );
+    }
+
+    /// `//cast`'s lines: no arguments, a bad number, an unknown skill.
+    #[test]
+    fn cast_lines() {
+        let (mut world, mut gm_rx) = setup(8707);
+        gm(&mut world, "admin_cast");
+        gm(&mut world, "admin_cast x");
+        gm(&mut world, "admin_cast 99999999 1");
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            vec![
+                "Skill Id and level are not specified.",
+                "Usage: //cast <skillId> <skillLevel>",
+                "Failed casting: For input string: \"x\"",
+                "Usage: //cast <skillId> <skillLevel>",
+                "Skill with id: 99999999, level: 1 not found.",
+            ]
+        );
+    }
+
+    /// `//add_clan_skill` with a bad token is the usage line; on a non-leader
+    /// it is `S1_IS_NOT_A_CLAN_LEADER`.
+    #[test]
+    fn add_clan_skill_guards() {
+        let (mut world, mut gm_rx) = setup(8708);
+        gm(&mut world, "admin_add_clan_skill x 1");
+        assert_eq!(
+            texts(&drain(&mut gm_rx)),
+            vec!["Usage: //add_clan_skill <skill_id> <level>"]
+        );
+        world.objects.add_components(&8708, TargetRef(Some(8708)));
+        gm(&mut world, "admin_add_clan_skill 370 1");
+        let ids = ids_after_opcode(&drain(&mut gm_rx), server_packets::opcodes::SYSTEM_MESSAGE);
+        assert_eq!(ids.first(), Some(&sm_ids::S1_IS_NOT_A_CLAN_LEADER));
+    }
 }

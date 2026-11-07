@@ -275,6 +275,9 @@ pub struct World {
     /// npc id → its `dbSave` spawn definition, for the death/respawn writes
     /// (Java's `DBSpawnManager._spawns`).
     pub boss_spawn_refs: HashMap<i32, (usize, usize, usize)>,
+    /// `AdminSkill.adminSkills`: the skill set `//get_skills` saved, one slot
+    /// for the whole server (Java's field is `static`).
+    pub admin_saved_skills: Option<Vec<(i32, i32)>>,
     /// Java `SpawnTable`'s runtime spawns (`game_loop::npc::spawn_table`).
     pub spawn_table: crate::model::spawn_table::SpawnTable,
     /// Region cell → door object ids in it — same shape as `npc_regions`
@@ -829,6 +832,7 @@ impl World {
             minions_placed: 0,
             pending_boss_spawns: Vec::new(),
             boss_spawn_refs: HashMap::new(),
+            admin_saved_skills: None,
             spawn_table: Default::default(),
             door_regions: HashMap::new(),
             static_regions: HashMap::new(),

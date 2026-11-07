@@ -98,6 +98,45 @@ impl Race {
             _ => return None,
         })
     }
+
+    /// Java `name()`, the inverse of [`Race::from_name`].
+    pub fn name(self) -> &'static str {
+        const NAMES: [&str; 32] = [
+            "HUMAN",
+            "ELF",
+            "DARK_ELF",
+            "ORC",
+            "DWARF",
+            "KAMAEL",
+            "ERTHEIA",
+            "ANIMAL",
+            "BEAST",
+            "BUG",
+            "CASTLE_GUARD",
+            "CONSTRUCT",
+            "DEMONIC",
+            "DIVINE",
+            "DRAGON",
+            "ELEMENTAL",
+            "ETC",
+            "FAIRY",
+            "GIANT",
+            "HUMANOID",
+            "MERCENARY",
+            "NONE",
+            "PLANT",
+            "SIEGE_WEAPON",
+            "UNDEAD",
+            "FRIEND",
+            "UNK_26",
+            "UNK_27",
+            "UNK_28",
+            "UNK_29",
+            "SYLPH",
+            "HIGH_ELF",
+        ];
+        NAMES[self.ordinal() as usize]
+    }
 }
 
 /// Port of `enums/InventorySlot` — the client's 60 equip-slot components, in

@@ -620,6 +620,10 @@ fn inner_rhythm_discounts_a_real_cast_driven_through_the_admin_command() {
             let v = world.objects.get_component_mut::<Vitals>(&OID).unwrap();
             v.cur_mp = max as f64;
         }
+        // Java's `//add_skill` needs a player target: the GM targets themself.
+        world
+            .objects
+            .add_components(&OID, crate::model::components::combat::TargetRef(Some(OID)));
         crate::game_loop::admin::use_admin_command(
             &mut world,
             1,

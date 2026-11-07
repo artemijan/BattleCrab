@@ -931,6 +931,10 @@ const SCAN_PAGE_SIZE: usize = 15;
 ///
 /// Java's `IBypassFormatter` here is `DefaultFormatter`, which appends
 /// `" " + page` to the bypass.
+///
+/// `pages` is what `PageBuilder` hands the handler: the page count **minus
+/// one**. So the window and the trailing run stop one page short, and with two
+/// pages only the first is offered (Java's quirk, kept).
 pub(super) fn default_pager(bypass: &str, current: i32, pages: i32) -> String {
     const SEP: &str = "<td align=center> | </td>";
     const OFFSET: i32 = 2;
@@ -940,7 +944,7 @@ pub(super) fn default_pager(bypass: &str, current: i32, pages: i32) -> String {
         } else {
             format!(
                 "<td><button action=\"{bypass} {i}\" value=\"{}\" width=\"40\" height=\"15\" \
-                 back=\"L2UI_CT1.Button_DF\" fore=\"L2UI_CT1.Button_DF\"></td>",
+                 back=\"L2UI_CT1.Button_DF_Down\" fore=\"L2UI_CT1.Button_DF\"></td>",
                 i + 1
             )
         }
