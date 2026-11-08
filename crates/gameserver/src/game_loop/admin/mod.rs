@@ -66,7 +66,6 @@ mod zone;
 // The command bodies and the small enums the dispatch table names live in the
 // modules above; glob them in so `dispatch` reads as one flat routing table.
 use character::*;
-use cursed_weapons::*;
 use editchar::*;
 use flags::*;
 use gm_util::*;
@@ -619,12 +618,12 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_grandboss_minions"
         | "admin_grandboss_abort" => admin_grandboss_action(world, client_id, command, &args),
         // AdminCursedWeapons — the Game panel's "Cursed Weapons" buttons.
-        "admin_cw_info" => admin_cw_info(world, client_id),
-        "admin_cw_info_menu" => admin_cw_info_menu(world, client_id),
-        "admin_cw_reload" => admin_cw_reload(world),
-        "admin_cw_add" => admin_cw_add(world, client_id, object_id, &args),
-        "admin_cw_remove" => admin_cw_remove(world, client_id, &args),
-        "admin_cw_goto" => admin_cw_goto(world, client_id, object_id, &args),
+        "admin_cw_info" => cursed_weapons::admin_cw_info(world, client_id),
+        "admin_cw_info_menu" => cursed_weapons::admin_cw_info_menu(world, client_id),
+        "admin_cw_reload" => cursed_weapons::admin_cw_reload(world),
+        "admin_cw_add" => cursed_weapons::admin_cw_add(world, client_id, object_id, &args),
+        "admin_cw_remove" => cursed_weapons::admin_cw_remove(world, client_id, &args),
+        "admin_cw_goto" => cursed_weapons::admin_cw_goto(world, client_id, object_id, &args),
         // AdminAdmin hero commands — the Game panel's "Set Hero" / "Give
         // unclaimed Hero" buttons.
         "admin_sethero" => admin_sethero(world, client_id, object_id),

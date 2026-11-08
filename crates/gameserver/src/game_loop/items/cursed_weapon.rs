@@ -27,12 +27,12 @@ use crate::network::server_packets::{self, SmParam, sm_ids};
 use crate::scheduler::ScheduledTask;
 use crate::world::World;
 
-use crate::game_loop::admin::cursed_weapons::{activate, end_of_life, idx_by_item, now_millis};
+use crate::game_loop::admin::cursed_weapons::{activate, end_of_life, idx_by_item};
 use crate::game_loop::character::inventory;
 use crate::game_loop::items::ground_items::{DropSource, despawn_ground_item, spawn_ground_item};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::npc::npc_template;
-use crate::game_loop::space::position::region_cell_of;
+use commons::util::now_millis;
 
 /// `CursedWeaponsManager.load()`'s first half: the `CursedWeapons.xml` config
 /// as runtime weapons, each with `skill_max_level` resolved off the loaded
@@ -190,8 +190,8 @@ pub(crate) fn try_pickup(
         // the weapon already held gets a **full stage bonus** — Java sets its
         // count to `stageKills - 1` and then calls `increaseKills`, so the very
         // next increment trips the stage boundary and levels the skill — and
-        // the newly grabbed one is erased (`setPlayer` + `endOfLife`, which for
-        // a non-activated weapon just destroys the item and resets it).
+        // the newly grabbed one is erased (`setPlayer` + `endOfLife`: the
+        // disappearance announced, the row dropped, the state reset).
         let held_id = world
             .objects
             .get_component::<Player>(&player_oid)
@@ -200,7 +200,8 @@ pub(crate) fn try_pickup(
             world.cursed_weapons[held].nb_kills = world.cursed_weapons[held].stage_kills - 1;
             increase_kills(world, held);
         }
-        world.cursed_weapons[idx].reset();
+        world.cursed_weapons[idx].player_id = player_oid;
+        end_of_life(world, idx);
         let _ = client_id;
         return;
     }
@@ -613,24 +614,12 @@ pub(crate) fn handle_expiry(world: &mut World, item_id: i32) {
     let Some(idx) = idx_by_item(world, item_id) else {
         return;
     };
-    let (active, dropped, end_time, ground_oid) = {
+    let (active, end_time) = {
         let cw = &world.cursed_weapons[idx];
-        (
-            cw.is_active(),
-            cw.is_dropped,
-            cw.end_time,
-            cw.dropped_item_oid,
-        )
+        (cw.is_active(), cw.end_time)
     };
     if !active || now_millis() < end_time {
         return; // already gone, or a superseded (re-armed) timer
-    }
-    if dropped {
-        // Despawn the un-grabbed ground item; `end_of_life` then announces +
-        // clears the DB row + resets state (its non-activated branch).
-        if let Some(region) = region_cell_of(world, ground_oid) {
-            despawn_ground_item(world, ground_oid, region);
-        }
     }
     end_of_life(world, idx);
 }

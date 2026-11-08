@@ -5447,7 +5447,26 @@ re-runs the census line it closes):
        - Gaps for the siege audit: `saveSiegeClan`'s mercenary reset (no
          player mercenaries here), Gludio's level 3–4 rule, and the port's
          extra "registration over" step in `checkIfCanRegister`.
-     - Next: 2d-32, the re-audits continued (`cursed_weapons` first).
+     - 2d-32. Done (E13.2d-32, 2026-11-08): the `AdminCursedWeapons`
+       re-audit.
+       - A missing name is the caught exception's usage line and then
+         "Unknown cursed weapon ID."; an unknown one is the second line
+         alone. `//cw_add` and `//cw_remove` no longer redraw the panel,
+         which Java leaves alone.
+       - `//cw_add` is Java's `addItem` → `CursedWeaponsManager.activate` →
+         `setEndTime` + `reActivate`: a wielder given a second weapon gets
+         the "cannot own two" branch (a full stage on the held one, the new
+         one erased), and `reActivate` then flags the erased weapon active
+         with no wielder until its clock runs out. The new end time is
+         saved only by the shutdown save.
+       - `endOfLife` is Java's whole method: besides the wielder (online or
+         offline), it destroys the weapon from the bag it sits in and
+         decays it from the ground, so `//cw_remove` on a drop now takes it
+         away; the pickup's "cannot own two" branch announces the
+         disappearance and drops the row, as Java's `endOfLife` does there.
+       - `admin::cursed_weapons` no longer re-exports `now_millis`.
+       - Gap: `CursedWeapon.activate`'s mounted branch isn't ported.
+     - Next: 2d-33, the re-audits continued (`pforge` first).
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to
