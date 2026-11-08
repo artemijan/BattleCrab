@@ -5402,7 +5402,23 @@ re-runs the census line it closes):
          which the skill table folds into `stay_after_death` (no Essence
          instance uses them). A second death re-arms the eject without
          cancelling the first task.
-     - Next: 2d-29, the re-audits continued (`pledge` first).
+     - 2d-29. Done (E13.2d-29, 2026-11-08): `AdminPledge`, rewritten on
+       Essence's handler.
+       - The target is the targeted player, else the GM. No action is "Not
+         allowed Action on Clan"; every action but `create` needs a clan
+         leader (`S1_IS_NOT_A_CLAN_LEADER`). `create` asks for a name.
+         `info <name>` shows any clan by name, and an unknown name sends
+         nothing. `setlevel` and `rep` answer a missing or bad number with
+         "Level/Points incorrect." and the usage line. New `arena <stage>`
+         sets the clan's Monster Arena stage (`MA_C<clanId>`). An unknown
+         action is "Clan action not allowed.".
+       - Java's panel exits are kept: the successes of `create`, `dismiss`,
+         `info` and `setlevel` leave it closed, the failures and `rep`
+         reopen it, and `arena` falls through into "Clan command not
+         allowed." and the panel.
+       - `guard`'s `SmWith`, `Msg` and `Abort` rejections, used only by the
+         old body, are gone.
+     - Next: 2d-30, the re-audits continued (`premium` first).
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

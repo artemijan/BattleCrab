@@ -685,57 +685,85 @@ fn seed_clan(world: &mut World, clan_id: i32, leader_id: i32, members: &[i32]) {
     }
 }
 
-/// `AdminPledge` re-shows the Game panel after every branch **except** the one
-/// where `Integer.parseInt` throws past it into `AdminCommandHandler`. Both
-/// halves are asserted together: a bad level prints the exception line and
-/// leaves the panel closed, while a merely out-of-range level prints "Level
-/// incorrect." and still re-opens it. The pair is what keeps a refactor from
-/// quietly collapsing the two exits into one.
+/// `AdminPledge` (Essence): a bad or out-of-range level is "Level
+/// incorrect." with the usage line and the panel; a set level leaves the
+/// panel closed. Anyone but a clan leader is "S1 is not a clan leader.", and
+/// `arena` falls through into "Clan command not allowed." and the panel.
 #[test]
-fn pledge_setlevel_reopens_the_panel_except_when_the_parse_throws() {
+fn pledge_follows_java() {
     use model::components::combat::TargetRef;
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7801, 100);
     let _member_rx = ingame_player_access(&mut world, 2, 7802, 0);
+    let _plain_rx = ingame_player_access(&mut world, 3, 7803, 0);
     seed_clan(&mut world, 700, 7802, &[7802]);
-    world.objects.add_components(&7801, TargetRef(Some(7802)));
+    let texts = |pkts: &[Vec<u8>]| -> Vec<String> {
+        pkts.iter().filter_map(|p| system_message_text(p)).collect()
+    };
+
+    // Not a leader (the target has no clan at all).
+    world.objects.add_components(&7801, TargetRef(Some(7803)));
     drain(&mut gm_rx);
-
-    // Non-numeric level → Java's NumberFormatException path: message, no panel.
-    on_packet(&mut world, 1, build_admin("pledge setlevel abc"));
+    on_packet(&mut world, 1, build_admin("pledge setlevel 5"));
     let pkts = drain(&mut gm_rx);
     assert!(
-        count_system_messages(&pkts) >= 1,
-        "the exception line is printed"
+        pkts.iter()
+            .any(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE
+                && i16::from_le_bytes([p[1], p[2]])
+                    == server_packets::sm_ids::S1_IS_NOT_A_CLAN_LEADER)
     );
-    assert!(
-        !has_admin_html(&pkts),
-        "the throw unwinds past showMainPage — no Game panel"
-    );
+    assert!(has_admin_html(&pkts));
 
-    // Numeric but out of range → ordinary refusal: message AND the panel.
-    on_packet(&mut world, 1, build_admin("pledge setlevel 99"));
-    let pkts = drain(&mut gm_rx);
-    assert!(
-        count_system_messages(&pkts) >= 1,
-        "\"Level incorrect.\" is printed"
-    );
-    assert!(
-        has_admin_html(&pkts),
-        "an ordinary refusal still re-opens the Game panel"
-    );
-    assert_eq!(
-        world.clans.get(&700).unwrap().level,
-        3,
-        "neither refusal changed the clan"
-    );
+    world.objects.add_components(&7801, TargetRef(Some(7802)));
+    for bad in ["abc", "99"] {
+        on_packet(
+            &mut world,
+            1,
+            build_admin(&format!("pledge setlevel {bad}")),
+        );
+        let pkts = drain(&mut gm_rx);
+        assert_eq!(
+            texts(&pkts),
+            [
+                "Level incorrect.",
+                "Usage: //pledge <setlevel|rep> <number>"
+            ]
+        );
+        assert!(has_admin_html(&pkts));
+    }
+    assert_eq!(world.clans.get(&700).unwrap().level, 3);
 
     // In range: the level, and the clan exp set to the level's, credited to
-    // the GM.
+    // the GM; the panel stays closed.
     on_packet(&mut world, 1, build_admin("pledge setlevel 5"));
+    let pkts = drain(&mut gm_rx);
+    assert!(!has_admin_html(&pkts));
     let clan = world.clans.get(&700).unwrap();
     assert_eq!((clan.level, clan.exp), (5, 500_000));
     assert_eq!(clan.vars.get_int("CONTRIBUTION_7801"), 500_000);
+
+    on_packet(&mut world, 1, build_admin("pledge arena 3"));
+    let pkts = drain(&mut gm_rx);
+    assert_eq!(
+        texts(&pkts),
+        [
+            "You set 3 Monster Arena stage for clan Tail",
+            "Clan command not allowed."
+        ]
+    );
+    assert!(has_admin_html(&pkts));
+    assert_eq!(
+        crate::game_loop::upkeep::global_vars::get_i64(&world, "MA_C700", 0),
+        3
+    );
+
+    on_packet(&mut world, 1, build_admin("pledge"));
+    assert_eq!(texts(&drain(&mut gm_rx)), ["Not allowed Action on Clan"]);
+    on_packet(&mut world, 1, build_admin("pledge info Nobody"));
+    assert!(
+        drain(&mut gm_rx).is_empty(),
+        "no clan by that name: nothing"
+    );
 }
 
 /// Java `AdminClanHall`: `id=` opens the hall's page, every action lands back

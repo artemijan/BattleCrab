@@ -85,7 +85,6 @@ pub(crate) use skills::refresh_skill_list;
 use items::*;
 use moderation::*;
 use mounts::*;
-use pledge::*;
 use points::*;
 use premium::*;
 use skills::*;
@@ -612,7 +611,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         "admin_exc_multisell" => admin_multisell(world, client_id, object_id, full, true),
         // AdminPledge — the Game panel's "Clan Related" buttons (create / info /
         // setlevel / dismiss / rep), plus AdminClan's pending-leader listing.
-        "admin_pledge" => admin_pledge(world, client_id, object_id, &args),
+        "admin_pledge" => pledge::admin_pledge(world, client_id, object_id, &args),
         // AdminGrandBoss — the Game panel's "Grand Boss Info" button. Status
         // display is live; the skip/respawn/minions/abort actions await the
         // grand-boss AI (G21).
