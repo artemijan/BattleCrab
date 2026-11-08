@@ -567,7 +567,11 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, fu
             world.data.sayune = data::sayune_data::SayuneData::load_from(&root);
             "Sayune data"
         }
-        "secondaryauth" => "Secondary Auth data",
+        "secondaryauth" => {
+            world.data.secondary_auth =
+                data::secondary_auth_data::SecondaryAuthData::load_from(&root);
+            "Secondary Auth data"
+        }
         "sets" => {
             world.data.armor_sets = data::armor_set_data::ArmorSetData::load_from(&root);
             "Armor sets data"

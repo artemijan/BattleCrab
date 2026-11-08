@@ -411,6 +411,10 @@ pub(crate) fn handle_character_select(world: &mut World, client_id: u32, body: &
     let Some(slot) = cp::session::read_char_slot(body) else {
         return;
     };
+    // The second password, after the flood gate.
+    if super::secondary_auth::blocks_character_select(world, client_id) {
+        return;
+    }
     let ClientSession::InLobby(s) = (match world.clients.get(&client_id) {
         Some(cs) => cs,
         None => return,
@@ -1398,6 +1402,7 @@ pub(crate) fn handle_auth_login(world: &mut World, client_id: u32, body: &[u8]) 
         .login
         .accounts_in_gameserver
         .insert(account.clone(), client_id);
+    super::secondary_auth::on_account_set(world, client_id, &account);
     let key = SessionKey::new(pkt.login_key1, pkt.login_key2, pkt.play_key1, pkt.play_key2);
     world.login.waiting.insert(
         account.clone(),

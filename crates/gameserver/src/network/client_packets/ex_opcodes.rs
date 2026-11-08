@@ -674,3 +674,9 @@ pub const EX_REQUEST_COMMISSION_BUY_INFO: u16 = 0xA1;
 pub const EX_REQUEST_COMMISSION_BUY_ITEM: u16 = 0xA2;
 /// `RequestCommissionRegisteredItem`.
 pub const EX_REQUEST_COMMISSION_REGISTERED_ITEM: u16 = 0xA3;
+/// `RequestEx2ndPasswordCheck`.
+pub const EX_2ND_PASSWORD_CHECK: u16 = 0xA9;
+/// `RequestEx2ndPasswordVerify`.
+pub const EX_2ND_PASSWORD_VERIFY: u16 = 0xAA;
+/// `RequestEx2ndPasswordReq`.
+pub const EX_2ND_PASSWORD_REQ: u16 = 0xAB;

@@ -48,6 +48,12 @@ pub enum DbEvent {
         count: u8,
         del_times: Vec<i64>,
     },
+    /// The `secauth_pwd` and `secauth_wte` rows of a client's account.
+    SecondaryAuthLoaded {
+        client_id: u32,
+        password: Option<String>,
+        wrong_attempts: Option<i32>,
+    },
     /// `ExIsCharNameCreatable` result: -1 = creatable, else a failure code.
     NameCreatable { client_id: u32, result: i32 },
     /// Answer to [`DbCommand::SetOfflinePosition`](crate::db::DbCommand::SetOfflinePosition):

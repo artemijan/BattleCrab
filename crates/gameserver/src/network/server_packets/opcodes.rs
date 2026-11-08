@@ -792,3 +792,9 @@ pub const EX_MOVE_TO_LOCATION_IN_SHUTTLE: i16 = 0xD2;
 pub const EX_STOP_MOVE_LOCATION_IN_SHUTTLE: i16 = 0xD3;
 /// `ExCloseCommission`.
 pub const EX_CLOSE_COMMISSION: i16 = 0x115;
+/// `Ex2ndPasswordCheck`.
+pub const EX_2ND_PASSWORD_CHECK: i16 = 0x108;
+/// `Ex2ndPasswordVerify`.
+pub const EX_2ND_PASSWORD_VERIFY: i16 = 0x109;
+/// `Ex2ndPasswordAck`.
+pub const EX_2ND_PASSWORD_ACK: i16 = 0x10A;

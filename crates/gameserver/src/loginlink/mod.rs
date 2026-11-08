@@ -104,6 +104,20 @@ pub enum LoginLinkCommand {
         server_list_type: Option<i32>,
         max_players: Option<i32>,
     },
+    /// `LoginServerThread.sendTempBan`: ban the account until `expires_at`
+    /// (epoch ms) and its address with it.
+    TempBan {
+        account: String,
+        ip: String,
+        expires_at: i64,
+    },
+    /// `LoginServerThread.sendMail`: a mail template and its arguments. The
+    /// login server reads and drops it, as Java's does.
+    SendMail {
+        account: String,
+        mail_id: String,
+        args: Vec<String>,
+    },
     /// `LoginServerThread.sendChangePassword` — the `.changepassword` voiced
     /// command.
     ChangePassword {
@@ -310,6 +324,12 @@ async fn session(
                     LoginLinkCommand::ServerStatus { attrs } => packets::server_status(&attrs),
                     LoginLinkCommand::ChangePassword { account, character, old_pass, new_pass } => {
                         packets::change_password(&account, &character, &old_pass, &new_pass)
+                    }
+                    LoginLinkCommand::TempBan { account, ip, expires_at } => {
+                        packets::temp_ban(&account, &ip, expires_at)
+                    }
+                    LoginLinkCommand::SendMail { account, mail_id, args } => {
+                        packets::send_mail(&account, &mail_id, &args)
                     }
                     LoginLinkCommand::Reconfigure { .. } => continue,
                 };

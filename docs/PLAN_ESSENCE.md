@@ -6078,7 +6078,22 @@ re-runs the census line it closes):
        duration type, or a missing voucher or extension item.
      - SKIP(census): the rest of `ItemCommissionManager` (listing,
        register, buy, delete, expiry, boot load) cannot run.
-   - Next: 3q, the 2nd password (0xA9–0xAB).
+   - 3q. Done (E13.3q, 2026-11-08): the second password
+     (`game_loop::client::secondary_auth`).
+     - `config/SecondaryAuth.xml` loads (`data::secondary_auth_data`, and
+       `//reload secondaryauth`). The dist has it off.
+     - With it on, `AuthLogin` gives the client a state loaded from
+       `secauth_pwd` and `secauth_wte`. Character select opens the dialog
+       until the password is verified.
+     - Requests 0xA9–0xAB check, verify, set and change the password:
+       Base64(SHA-1), six to eight digits, not forbidden.
+     - The wrong attempts carry over. At the limit the login link sends
+       `TempBan` and `SendMail` (new link commands), and the client closes
+       on the ban answer.
+     - Quirks kept: a client from before a reload that turned it on has no
+       state, so its requests and select do nothing; a forced save or change
+       ends the session with `LeaveWorld`.
+   - Next: 3r, mentoring (0xB7–0xBB).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

@@ -1204,3 +1204,36 @@ pub(super) async fn check_pet_name(
         exists,
     });
 }
+
+/// `SecondaryPasswordAuth.loadPassword`: `secauth_pwd` is the hash and
+/// `secauth_wte` the wrong attempts. A count that does not parse is Java's
+/// `NumberFormatException`, which ends the read there.
+pub(super) async fn load_secondary_auth(
+    db: &DatabaseConnection,
+    event_tx: &EventTx,
+    client_id: u32,
+    account: String,
+) {
+    let rows = entity::account_gsdata::Entity::find()
+        .filter(entity::account_gsdata::Column::AccountName.eq(account))
+        .filter(entity::account_gsdata::Column::Var.like("secauth_%"))
+        .all(db)
+        .await
+        .unwrap_or_default();
+    let (mut password, mut wrong_attempts) = (None, None);
+    for row in rows {
+        match row.var.as_str() {
+            "secauth_pwd" => password = Some(row.value),
+            "secauth_wte" => match row.value.parse() {
+                Ok(n) => wrong_attempts = Some(n),
+                Err(_) => break,
+            },
+            _ => {}
+        }
+    }
+    let _ = event_tx.send(DbEvent::SecondaryAuthLoaded {
+        client_id,
+        password,
+        wrong_attempts,
+    });
+}

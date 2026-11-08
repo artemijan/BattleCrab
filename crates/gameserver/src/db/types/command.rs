@@ -784,6 +784,12 @@ pub enum DbCommand {
         var: String,
         value: String,
     },
+    /// `SecondaryPasswordAuth.loadPassword`: the account's `secauth_%`
+    /// rows, answered by [`DbEvent::SecondaryAuthLoaded`](super::DbEvent).
+    LoadSecondaryAuth {
+        client_id: u32,
+        account: String,
+    },
     /// Delete one `account_gsdata` row (Java `AccountVariables.remove`).
     DeleteAccountVar {
         account_name: String,

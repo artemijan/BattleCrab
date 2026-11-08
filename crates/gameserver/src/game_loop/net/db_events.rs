@@ -32,6 +32,16 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             };
             send_to_client(world, client_id, body);
         }
+        DbEvent::SecondaryAuthLoaded {
+            client_id,
+            password,
+            wrong_attempts,
+        } => crate::game_loop::client::secondary_auth::on_loaded(
+            world,
+            client_id,
+            password,
+            wrong_attempts,
+        ),
         DbEvent::CharCount {
             account,
             count,

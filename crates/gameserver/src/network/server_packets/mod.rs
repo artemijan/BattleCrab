@@ -74,6 +74,7 @@ mod recipe;
 mod relics;
 mod residence;
 mod revenge;
+mod secondary_auth;
 mod secret_shop;
 mod shortcut;
 mod shuttle;
@@ -359,6 +360,11 @@ pub use residence::{
 pub use revenge::{
     ex_pvpbook_share_revenge_killer_location, ex_pvpbook_share_revenge_list,
     ex_pvpbook_share_revenge_new_revenge_info,
+};
+pub use secondary_auth::{
+    PASSWORD_ACK_SUCCESS, PASSWORD_ACK_WRONG_PATTERN, PASSWORD_CHECK_NEW, PASSWORD_CHECK_OK,
+    PASSWORD_CHECK_PROMPT, PASSWORD_VERIFY_BAN, PASSWORD_VERIFY_OK, PASSWORD_VERIFY_WRONG,
+    ex_2nd_password_ack, ex_2nd_password_check, ex_2nd_password_verify,
 };
 pub use secret_shop::{
     FestivalBmItem, ex_festival_bm_all_item_info, ex_festival_bm_game, ex_festival_bm_info,

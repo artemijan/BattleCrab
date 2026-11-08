@@ -698,6 +698,9 @@ pub(crate) async fn run(
                 var,
                 value,
             } => characters::store_account_var(&db, account_name, var, value).await,
+            DbCommand::LoadSecondaryAuth { client_id, account } => {
+                characters::load_secondary_auth(&db, &event_tx, client_id, account).await
+            }
             DbCommand::DeleteAccountVar { account_name, var } => {
                 characters::delete_account_var(&db, account_name, var).await
             }

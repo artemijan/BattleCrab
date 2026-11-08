@@ -228,6 +228,9 @@ pub struct World {
     /// G31), keyed by client id — reported by `RequestHardWareInfo`, read by the
     /// HWID punishment matching and `//hwid`. Cleared on disconnect.
     pub hwids: HashMap<u32, crate::network::client_packets::session::HardwareInfo>,
+    /// The clients' second password states (`GameClient._secondaryAuth`),
+    /// keyed by client id. Cleared on disconnect.
+    pub secondary_auth: crate::game_loop::client::secondary_auth::SecondaryAuths,
     /// Per-connection client protocol version (Java
     /// `GameClient._protocolVersion`), keyed by client id. Reported by the
     /// handshake, read only by `//charinfo`. Cleared on disconnect alongside
@@ -910,6 +913,7 @@ impl World {
             scheduler: Scheduler::new(),
             clients: ClientTable::new(),
             hwids: HashMap::new(),
+            secondary_auth: HashMap::new(),
             protocol_versions: HashMap::new(),
             client_traces: HashMap::new(),
             inventory_blocked: std::collections::HashSet::new(),

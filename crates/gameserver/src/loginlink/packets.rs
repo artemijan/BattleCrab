@@ -102,6 +102,30 @@ pub fn change_password(account: &str, character: &str, old_pass: &str, new_pass:
     w.into_bytes()
 }
 
+/// `SendMail` (0x09): the account, the mail template and its arguments.
+pub fn send_mail(account: &str, mail_id: &str, args: &[String]) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(0x09);
+    w.write_string(account);
+    w.write_string(mail_id);
+    w.write_u8(args.len() as u8);
+    for a in args {
+        w.write_string(a);
+    }
+    w.into_bytes()
+}
+
+/// `TempBan` (0x0A): the account, its address, the ban's end and no reason.
+pub fn temp_ban(account: &str, ip: &str, expires_at: i64) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(0x0A);
+    w.write_string(account);
+    w.write_string(ip);
+    w.write_i64(expires_at);
+    w.write_u8(0);
+    w.into_bytes()
+}
+
 /// `ChangePasswordResponse` (0x06): the character to tell and the message.
 pub fn read_change_password_response(after_opcode: &[u8]) -> Option<(String, String)> {
     let mut r = PacketReader::new(after_opcode);

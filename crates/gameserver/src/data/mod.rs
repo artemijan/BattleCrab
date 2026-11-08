@@ -79,6 +79,7 @@ pub mod residence_function_data;
 pub mod route_data;
 pub mod sayune_data;
 pub mod scheme_buffer;
+pub mod secondary_auth_data;
 pub mod sell_buff_data;
 pub mod shuttle_data;
 pub mod siege_data;
@@ -307,6 +308,8 @@ pub struct GameData {
     pub limit_shop: limit_shop_data::LimitShopData,
     /// The prime shop — see [`prime_shop_data`].
     pub prime_shop: prime_shop_data::PrimeShopData,
+    /// The second password settings — see [`secondary_auth_data`].
+    pub secondary_auth: secondary_auth_data::SecondaryAuthData,
     /// Per-template AI skill buckets — see [`NpcAiSkillIndex`].
     pub npc_ai_skills: NpcAiSkillIndex,
     pub spawn_data: SpawnData,
@@ -622,6 +625,7 @@ impl GameData {
             class_list: class_list_data::ClassListData::load_from(file_path),
             limit_shop,
             prime_shop,
+            secondary_auth: secondary_auth_data::SecondaryAuthData::load_from(file_path),
             npc_ai_skills,
             spawn_data: SpawnData::load_from(file_path),
             hit_condition_bonus: HitConditionBonusData::load_from(file_path),
@@ -741,6 +745,7 @@ impl GameData {
             class_list: Default::default(),
             limit_shop: Default::default(),
             prime_shop: Default::default(),
+            secondary_auth: Default::default(),
             npc_ai_skills: NpcAiSkillIndex::default(),
             spawn_data: SpawnData::empty(),
             hit_condition_bonus: HitConditionBonusData::default(),

@@ -223,6 +223,7 @@ mod reward_effect_tests;
 mod sayune_tests;
 mod scheme_buffer_tests;
 mod script_hook_tests;
+mod secondary_auth_tests;
 mod sell_buffs_tests;
 mod servitor_tests;
 mod shared_zone_tests;
@@ -1024,6 +1025,7 @@ async fn character_create_inserts_into_real_schema() {
         class_list: Default::default(),
         limit_shop: Default::default(),
         prime_shop: Default::default(),
+        secondary_auth: Default::default(),
         npc_ai_skills: Default::default(),
         spawn_data: crate::data::SpawnData::empty(),
         hit_condition_bonus: crate::data::HitConditionBonusData::default(),

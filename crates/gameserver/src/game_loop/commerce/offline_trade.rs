@@ -212,6 +212,7 @@ pub(crate) fn enter_offline_mode(world: &mut World, client_id: u32) -> bool {
 /// `net::on_disconnect` that still applies when the body stays behind.
 fn release_account(world: &mut World, client_id: u32) {
     world.hwids.remove(&client_id);
+    world.secondary_auth.remove(&client_id);
     crate::game_loop::net::release_login_account(world, client_id);
 }
 

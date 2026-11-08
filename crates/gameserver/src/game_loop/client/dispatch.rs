@@ -704,6 +704,11 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_MOVE_TO_LOCATION_IN_AIRSHIP => {
             crate::game_loop::space::boats::handle_move_in_airship(world, client_id, ex_body)
         }
+        exop::EX_2ND_PASSWORD_CHECK => super::secondary_auth::handle_check(world, client_id),
+        exop::EX_2ND_PASSWORD_VERIFY => {
+            super::secondary_auth::handle_verify(world, client_id, ex_body)
+        }
+        exop::EX_2ND_PASSWORD_REQ => super::secondary_auth::handle_req(world, client_id, ex_body),
         exop::EX_REQUEST_COMMISSION_ITEM_LIST | exop::EX_REQUEST_COMMISSION_REGISTERED_ITEM => {
             crate::game_loop::commerce::commission::handle_closed_request(
                 world, client_id, ex_body, 0,
