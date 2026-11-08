@@ -798,3 +798,7 @@ pub const EX_2ND_PASSWORD_CHECK: i16 = 0x108;
 pub const EX_2ND_PASSWORD_VERIFY: i16 = 0x109;
 /// `Ex2ndPasswordAck`.
 pub const EX_2ND_PASSWORD_ACK: i16 = 0x10A;
+/// `ExMentorList`.
+pub const EX_MENTOR_LIST: i16 = 0x11E;
+/// `ListMenteeWaiting`.
+pub const EX_MENTEE_WAITING_LIST: i16 = 0x120;

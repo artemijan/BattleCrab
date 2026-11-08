@@ -52,6 +52,7 @@ mod mable_game;
 mod magic_lamp;
 mod mail;
 mod manor;
+mod mentoring;
 mod monster_drop_list;
 mod movement;
 mod multisell;
@@ -262,6 +263,7 @@ pub use manor::{
     ex_set_compass_zone_code, ex_show_crop_info, ex_show_crop_setting, ex_show_manor_default_info,
     ex_show_seed_info, ex_show_seed_setting, ex_ui_setting, show_mini_map,
 };
+pub use mentoring::{ex_mentor_list_empty, list_mentee_waiting_empty};
 pub use monster_drop_list::{
     MONSTER_DROP_TAB_DROP, MONSTER_DROP_TAB_SPOIL, MonsterDropRow, ex_monster_drop_list,
 };

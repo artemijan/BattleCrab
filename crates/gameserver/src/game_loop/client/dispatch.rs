@@ -704,6 +704,23 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_MOVE_TO_LOCATION_IN_AIRSHIP => {
             crate::game_loop::space::boats::handle_move_in_airship(world, client_id, ex_body)
         }
+        exop::EX_MENTOR_ADD => crate::game_loop::social::mentoring::handle_confirm_mentee_add(
+            world, client_id, ex_body,
+        ),
+        exop::EX_MENTOR_CANCEL => {
+            crate::game_loop::social::mentoring::handle_mentor_cancel(world, client_id, ex_body)
+        }
+        exop::EX_MENTOR_LIST => {
+            crate::game_loop::social::mentoring::handle_mentor_list(world, client_id)
+        }
+        exop::EX_REQUEST_MENTOR_ADD => {
+            crate::game_loop::social::mentoring::handle_mentee_add(world, client_id, ex_body)
+        }
+        exop::EX_MENTEE_WAITING_LIST => {
+            crate::game_loop::social::mentoring::handle_mentee_waiting_list(
+                world, client_id, ex_body,
+            )
+        }
         exop::EX_2ND_PASSWORD_CHECK => super::secondary_auth::handle_check(world, client_id),
         exop::EX_2ND_PASSWORD_VERIFY => {
             super::secondary_auth::handle_verify(world, client_id, ex_body)

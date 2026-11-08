@@ -182,7 +182,8 @@ pub(crate) fn handle_answer(world: &mut World, client_id: u32, body: &[u8]) {
 }
 
 /// The `TradeStart` relation mask (Java's constructor): 0x01 friend, 0x02 same
-/// clan, 0x04 mentor or mentee (mentoring is not ported), 0x08 same alliance,
+/// clan, 0x04 mentor or mentee (never set: Essence forms no mentoring contract,
+/// see `social::mentoring`), 0x08 same alliance,
 /// and [`sp::TRADE_MASK_GM`] for a GM partner, whose level is then hidden.
 fn trade_mask(world: &World, viewer: i32, partner: i32) -> u8 {
     let player = |oid| world.objects.get_component::<crate::model::Player>(&oid);

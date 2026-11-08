@@ -1429,7 +1429,8 @@ fn whisper_fake_player(
 
 /// `CreatureSay(sender, receiver, …)`'s relation mask, as the receiver sees
 /// the sender: 0x01 a friend on the receiver's list, 0x02 the same clan, 0x04
-/// mentor and mentee (mentoring is PLAN E13 batch 6, so never set yet), 0x08
+/// mentor and mentee (never set: Essence forms no mentoring contract, see
+/// `social::mentoring`), 0x08
 /// the same alliance, 0x10 a GM sender (the client then hides the level).
 fn whisper_relation_mask(world: &World, sender_oid: i32, receiver_oid: i32) -> u8 {
     let mut mask = 0;

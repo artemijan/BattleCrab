@@ -165,6 +165,7 @@ mod mana_restore_tests;
 mod manager_event_tests;
 mod manor_tests;
 mod melee_variants_tests;
+mod mentoring_tests;
 mod mercenary_tests;
 mod minion_tests;
 mod misc_tests;

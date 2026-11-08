@@ -6093,7 +6093,18 @@ re-runs the census line it closes):
      - Quirks kept: a client from before a reload that turned it on has no
        state, so its requests and select do nothing; a forced save or change
        ends the session with `LeaveWorld`.
-   - Next: 3r, mentoring (0xB7–0xBB).
+   - 3r. Done (E13.3r, 2026-11-08): mentoring
+     (`game_loop::social::mentoring`).
+     - In Essence `ConfirmMenteeAdd.validate` returns `false`, so no
+       contract ever forms. Requests 0xB7–0xBB run as Java runs them in that
+       state:
+       - a decline sends SM 3700 and SM 3699 when the mentor is online;
+       - `ExMentorList` (0x11E) is type 0 with no rows;
+       - `ListMenteeWaiting` (0x120) is 1 and no candidates;
+       - an offer and a cancel do nothing.
+     - SKIP(census): `MentorManager`, `character_mentees`, the buffs and the
+       penalty. The chat and trade mentoring bits stay unset.
+   - Next: 3s, shape shifting (0xC7–0xCA).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

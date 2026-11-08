@@ -680,3 +680,13 @@ pub const EX_2ND_PASSWORD_CHECK: u16 = 0xA9;
 pub const EX_2ND_PASSWORD_VERIFY: u16 = 0xAA;
 /// `RequestEx2ndPasswordReq`.
 pub const EX_2ND_PASSWORD_REQ: u16 = 0xAB;
+/// `ConfirmMenteeAdd`.
+pub const EX_MENTOR_ADD: u16 = 0xB7;
+/// `RequestMentorCancel`.
+pub const EX_MENTOR_CANCEL: u16 = 0xB8;
+/// `RequestMentorList`.
+pub const EX_MENTOR_LIST: u16 = 0xB9;
+/// `RequestMenteeAdd`.
+pub const EX_REQUEST_MENTOR_ADD: u16 = 0xBA;
+/// `RequestMenteeWaitingList`.
+pub const EX_MENTEE_WAITING_LIST: u16 = 0xBB;
