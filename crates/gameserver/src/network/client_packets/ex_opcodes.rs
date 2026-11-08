@@ -21,6 +21,16 @@ pub const EX_GET_BOSS_RECORD: u16 = 0x3D;
 pub const EX_CHANGE_NICKNAME_COLOR: u16 = 0x4C;
 /// `RequestResetNickname` — clear the title and its colour.
 pub const EX_REQUEST_RESET_NICKNAME: u16 = 0x4D;
+/// `AnswerCoupleAction` — the answer to `ExAskCoupleAction`.
+pub const EX_ANSWER_COUPLE_ACTION: u16 = 0x7A;
+/// `RequestSeedPhase` — the Gracia seed map.
+pub const EX_SEED_PHASE: u16 = 0x60;
+/// `RequestPostItemFee` — the attachment fee preview.
+pub const EX_POST_ITEM_FEE: u16 = 0x6D;
+/// `BrEventRankerList` — an event's top rankers.
+pub const EX_BR_LOAD_EVENT_TOP_RANKERS_REQ: u16 = 0x7B;
+/// `RequestAddExpandQuestAlarm` — a quest's kill counters.
+pub const EX_QUEST_NPC_LOG_LIST: u16 = 0x7D;
 pub const REQUEST_KEY_MAPPING: u16 = 0x21;
 /// `RequestExRqItemLink` — a reader clicked a shift-clicked item link in a
 /// chat line; the body is that item's object id. Answered with

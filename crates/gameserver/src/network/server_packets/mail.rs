@@ -190,3 +190,10 @@ pub fn ex_unread_mail_count(count: i32) -> Vec<u8> {
     w.write_i32(count);
     w.into_bytes()
 }
+
+/// `ExPostItemFee` (0xFE:0xB6): the fee.
+pub fn ex_post_item_fee(fee: i64) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_POST_ITEM_FEE);
+    w.write_i64(fee);
+    w.into_bytes()
+}

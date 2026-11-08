@@ -294,38 +294,10 @@ fn social_action(world: &mut World, client_id: u32, object_id: i32, option: i32)
             }
         }
         // 16/17/18 — Exchange Bows, High Five, Couple Dance: Java's
-        // `useCoupleSocial`. Ported up to its fake player branch; the
-        // player-partner negotiation (`ExAskCoupleAction` →
-        // `RequestAnswerCoupleAction`) is not yet.
-        16..=18 => use_couple_social(world, client_id, object_id),
+        // `useCoupleSocial`, which negotiates with the partner.
+        16..=18 => super::couple_action::use_couple_social(world, client_id, object_id, option),
         other => {
             warn!("player_actions: SocialAction with unknown option {other}");
-        }
-    }
-}
-
-/// Java `SocialAction.useCoupleSocial`'s opening: no target is
-/// `INVALID_TARGET`; a talkable fake player is asked and denies it 10 s later.
-fn use_couple_social(world: &mut World, client_id: u32, object_id: i32) {
-    use crate::game_loop::npc::fake_player;
-    let Some(target) = crate::game_loop::combat::target::current(world, object_id) else {
-        send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
-        return;
-    };
-    let name = crate::game_loop::helpers::maybe_object_name(world, target).unwrap_or_default();
-    if fake_player::talkable_name(world, &name).is_some() {
-        crate::game_loop::helpers::send_sm_to_player(
-            world,
-            object_id,
-            sm_ids::YOU_HAVE_REQUESTED_A_COUPLE_ACTION_WITH_C1,
-            &[crate::network::server_packets::SmParam::Text(name)],
-        );
-        if !fake_player::is_processing_request(world, object_id) {
-            fake_player::block_request_and_deny(
-                world,
-                object_id,
-                crate::model::components::social::FakePlayerRequest::CoupleAction,
-            );
         }
     }
 }
@@ -377,9 +349,15 @@ fn can_make_social_action(world: &World, object_id: i32) -> bool {
         && !world
             .objects
             .has_component::<components::combat::Casting>(&object_id)
-        && !world
-            .objects
-            .has_component::<components::combat::Intent>(&object_id)
+        && ai_idle(world, object_id)
+}
+
+/// `getAI().getIntention() == IDLE`, read as its parts (see
+/// [`can_make_social_action`]).
+pub(super) fn ai_idle(world: &World, object_id: i32) -> bool {
+    !world
+        .objects
+        .has_component::<components::combat::Intent>(&object_id)
         && !world
             .objects
             .has_component::<components::space::Movement>(&object_id)

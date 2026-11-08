@@ -5781,9 +5781,29 @@ re-runs the census line it closes):
        first request and resent unchanged after that.
      - Fish ranking (0x18), boss record (0x3D) and change name (0x38) only
        log in Java, so they are claimed silently.
-   - Next: 3d, seed phase (0x60), post item fee (0x6D), couple action
-     (0x7A), event top rankers (0x7B), quest npc log (0x7D) and the post
-     contact list (0x84–0x87).
+   - 3d. Done (E13.3d, 2026-11-08): the couple socials and four small
+     requests.
+     - `useCoupleSocial` now runs the player branch: distance 15–125, the
+       asker's and the partner's checks in Java's order, then
+       `CoupleRequest` on the asker and `ExAskCoupleAction` to the partner.
+       If either side is busy, the ask waits for the asker's walk to end
+       (`PendingCoupleAsk`, fired from the movement tick's arrivals).
+     - `AnswerCoupleAction` (0x7A) handles cancel, approve and refuse.
+       Approve faces the pair with `ExRotation` and plays the social on
+       both. Java quirks kept: only an answer clears the ask, and an
+       out-of-range approval returns before the clear. The clan-hall-siege
+       checks are left out because nothing ever sets that flag.
+     - `RequestSeedPhase` (0x60): the static seed map.
+     - `RequestPostItemFee` (0x6D): the fee, capped at 100 000.
+     - `BrEventRankerList` (0x7B): Java's zeroed reply.
+     - `RequestAddExpandQuestAlarm` (0x7D): `sendNpcLogList`, sent even when
+       the list is empty.
+     - `ai_idle` is split out of `can_make_social_action` for the couple
+       check.
+   - Next: 3e, the post contact list (0x84–0x87): `ContactList` restore,
+     add/remove with their checks and `character_contacts` rows,
+     `ExShowContactList`, `ExConfirmAddingContact`, and
+     `RequestExFriendListExtended`'s `FriendList`.
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

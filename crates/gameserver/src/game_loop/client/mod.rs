@@ -10,6 +10,7 @@
 
 pub(in crate::game_loop) mod actions;
 pub(in crate::game_loop) mod bypass;
+pub(in crate::game_loop) mod couple_action;
 pub(in crate::game_loop) mod dispatch;
 pub(crate) mod flood;
 pub(crate) mod html_actions;

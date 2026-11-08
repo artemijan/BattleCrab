@@ -26,7 +26,7 @@ pub(crate) use expiry::{handle_expiry, schedule_all_expiries, schedule_expiry};
 pub(crate) use read::{
     handle_delete_received_post, handle_delete_sent_post, handle_received_post, handle_sent_post,
 };
-pub(crate) use send::handle_send_post;
+pub(crate) use send::{handle_post_item_fee, handle_send_post};
 pub(crate) use store::{
     char_id_by_name, char_name_by_id, delete_message, on_character_created, on_character_deleted,
     on_loaded, persist_attachments, persist_flags, persist_message,

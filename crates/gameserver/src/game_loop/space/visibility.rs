@@ -887,6 +887,8 @@ pub(crate) fn movement_tick(world: &mut World) {
     // closed on its target swing immediately: the chase destination is already
     // shortened to attack range, so arrival means "in range".
     for id in &outcome.arrived {
+        // A player's deferred couple ask (`NextAction(ARRIVED, MOVE_TO)`).
+        crate::game_loop::client::couple_action::on_player_arrived(world, *id);
         if let Some(ai) = world
             .objects
             .get_component_mut::<crate::model::npc::NpcAi>(id)

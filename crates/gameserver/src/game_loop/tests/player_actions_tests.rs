@@ -578,3 +578,173 @@ fn the_real_action_data_binds_all_eight_tactical_rows() {
         assert_eq!(row.option, option, "id {id} is /targettacticalsign{option}");
     }
 }
+
+// ---------------------------------------------------------------------------
+// Couple socials (`useCoupleSocial` / `AnswerCoupleAction`)
+// ---------------------------------------------------------------------------
+
+mod couple {
+    use super::*;
+    use crate::game_loop::client::couple_action::{handle_answer_couple_action, use_couple_social};
+    use crate::model::components::social::{CoupleRequest, PendingCoupleAsk};
+    use crate::network::server_packets::sm_ids;
+
+    const ASKER: i32 = 7101;
+    const PARTNER: i32 = 7102;
+    const HIGH_FIVE: i32 = 17;
+
+    fn couple_world(
+        dx: i32,
+    ) -> (
+        World,
+        UnboundedReceiver<bytes::Bytes>,
+        UnboundedReceiver<bytes::Bytes>,
+    ) {
+        let (mut world, ..) = test_world();
+        let mut a = ingame_player(&mut world, 1, ASKER, 0, 0, 0);
+        let mut b = ingame_player(&mut world, 2, PARTNER, dx, 0, 0);
+        crate::game_loop::combat::target::set_target(&mut world, 1, ASKER, Some(PARTNER));
+        drain(&mut a);
+        drain(&mut b);
+        (world, a, b)
+    }
+
+    fn asks(pkts: &[Vec<u8>]) -> Vec<(i32, i32)> {
+        pkts.iter()
+            .filter(|p| {
+                p[0] == opcodes::EX
+                    && i16::from_le_bytes([p[1], p[2]]) == opcodes::EX_ASK_COUPLE_ACTION
+            })
+            .map(|p| {
+                let mut r = commons::network::PacketReader::new(&p[3..]);
+                (r.read_i32().unwrap(), r.read_i32().unwrap())
+            })
+            .collect()
+    }
+
+    fn answer(world: &mut World, client_id: u32, action: i32, ans: i32, asker: i32) {
+        let mut body = action.to_le_bytes().to_vec();
+        body.extend(ans.to_le_bytes());
+        body.extend(asker.to_le_bytes());
+        handle_answer_couple_action(world, client_id, &body);
+    }
+
+    fn sms(pkts: &[Vec<u8>]) -> Vec<i16> {
+        pkts.iter().filter_map(|p| sysmsg_id(p)).collect()
+    }
+
+    /// An idle pair 50 apart: the asker is told, the partner asked, and an
+    /// approval faces them and plays the social on both.
+    #[test]
+    fn an_approved_ask_plays_on_both() {
+        let (mut world, mut a, mut b) = couple_world(50);
+        use_couple_social(&mut world, 1, ASKER, HIGH_FIVE);
+        assert_eq!(
+            sms(&drain(&mut a)),
+            vec![sm_ids::YOU_HAVE_REQUESTED_A_COUPLE_ACTION_WITH_C1]
+        );
+        assert_eq!(asks(&drain(&mut b)), vec![(HIGH_FIVE, ASKER)]);
+
+        answer(&mut world, 2, HIGH_FIVE, 1, ASKER);
+        let out = drain(&mut a);
+        let socials: Vec<i32> = out.iter().filter_map(|p| social_id_of(p)).collect();
+        assert_eq!(socials, vec![HIGH_FIVE, HIGH_FIVE]);
+        assert!(!world.objects.has_component::<CoupleRequest>(&ASKER));
+        let heading = |oid| {
+            world
+                .objects
+                .get_component::<Position>(&oid)
+                .unwrap()
+                .heading
+        };
+        assert_eq!(heading(ASKER), 0, "east, toward the partner");
+        assert_eq!(
+            heading(PARTNER),
+            32767,
+            "west: 180 × 182.044444444, truncated"
+        );
+    }
+
+    /// Too close or too far is refused before anything is asked; a refusal
+    /// names the answerer to the asker, and a cancel says denied.
+    #[test]
+    fn range_and_the_other_answers() {
+        let (mut world, mut a, _b) = couple_world(10);
+        use_couple_social(&mut world, 1, ASKER, HIGH_FIVE);
+        assert_eq!(
+            sms(&drain(&mut a)),
+            vec![sm_ids::THE_REQUEST_CANNOT_BE_COMPLETED_BECAUSE_THE_TARGET_DOES_NOT_MEET_LOCATION_REQUIREMENTS]
+        );
+
+        let (mut world, mut a, _b) = couple_world(50);
+        use_couple_social(&mut world, 1, ASKER, HIGH_FIVE);
+        drain(&mut a);
+        answer(&mut world, 2, 16, 1, ASKER);
+        assert!(drain(&mut a).is_empty(), "another social is no answer");
+        answer(&mut world, 2, HIGH_FIVE, -1, ASKER);
+        assert_eq!(
+            sms(&drain(&mut a)),
+            vec![sm_ids::C1_IS_SET_TO_REFUSE_COUPLE_ACTIONS_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION]
+        );
+        assert!(!world.objects.has_component::<CoupleRequest>(&ASKER));
+
+        use_couple_social(&mut world, 1, ASKER, HIGH_FIVE);
+        drain(&mut a);
+        answer(&mut world, 2, HIGH_FIVE, 0, ASKER);
+        assert_eq!(
+            sms(&drain(&mut a)),
+            vec![sm_ids::THE_COUPLE_ACTION_REQUEST_HAS_BEEN_DENIED]
+        );
+    }
+
+    /// A partner with an ask of their own is "already participating"; a
+    /// chaotic asker is refused with their own name.
+    #[test]
+    fn the_partner_and_asker_checks() {
+        let (mut world, mut a, _b) = couple_world(50);
+        world.objects.add_components(
+            &PARTNER,
+            CoupleRequest {
+                social_id: 16,
+                partner: ASKER,
+            },
+        );
+        use_couple_social(&mut world, 1, ASKER, HIGH_FIVE);
+        assert_eq!(
+            sms(&drain(&mut a)),
+            vec![sm_ids::C1_IS_ALREADY_PARTICIPATING_IN_A_COUPLE_ACTION_AND_CANNOT_BE_REQUESTED_FOR_ANOTHER_COUPLE_ACTION]
+        );
+        world.objects.remove_component::<CoupleRequest>(&PARTNER);
+        world
+            .objects
+            .get_component_mut::<Player>(&ASKER)
+            .unwrap()
+            .reputation = -1;
+        use_couple_social(&mut world, 1, ASKER, HIGH_FIVE);
+        assert_eq!(
+            sms(&drain(&mut a)),
+            vec![sm_ids::C1_IS_IN_A_CHAOTIC_STATE_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION]
+        );
+        assert!(!world.objects.has_component::<CoupleRequest>(&ASKER));
+    }
+
+    /// A walking asker's ask waits for the walk to end.
+    #[test]
+    fn a_walking_askers_ask_waits_for_arrival() {
+        let (mut world, mut a, mut b) = couple_world(50);
+        world
+            .objects
+            .get_component_mut::<Speeds>(&ASKER)
+            .unwrap()
+            .run_spd = 100.0;
+        handle_move_to_location(&mut world, 1, &move_body((0, 10, 0), (0, 0, 0), 1));
+        assert!(world.objects.has_component::<Movement>(&ASKER));
+        use_couple_social(&mut world, 1, ASKER, HIGH_FIVE);
+        drain(&mut a);
+        assert!(asks(&drain(&mut b)).is_empty());
+        assert!(world.objects.has_component::<PendingCoupleAsk>(&ASKER));
+        crate::game_loop::client::couple_action::on_player_arrived(&mut world, ASKER);
+        assert_eq!(asks(&drain(&mut b)), vec![(HIGH_FIVE, ASKER)]);
+        assert!(!world.objects.has_component::<PendingCoupleAsk>(&ASKER));
+    }
+}

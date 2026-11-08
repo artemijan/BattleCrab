@@ -249,6 +249,16 @@ pub fn social_action(object_id: i32, action_id: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `ExAskCoupleAction` (0xFE:0xBF): `actionId`, the asker's object id.
+pub fn ex_ask_couple_action(asker: i32, social_id: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_ASK_COUPLE_ACTION);
+    w.write_i32(social_id);
+    w.write_i32(asker);
+    w.into_bytes()
+}
+
 /// `ExMagicAttackInfo` types (Java's `ExMagicAttackInfo` constants).
 pub mod magic_attack_info {
     pub const RESISTED: i32 = 4;

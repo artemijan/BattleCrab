@@ -263,6 +263,14 @@ pub const EX_PREMIUM_MANAGER_SHOW_HTML: i16 = 0x21C;
 pub const EX_SHOW_FORTRESS_INFO: i16 = 0x15;
 /// `ExShowAgitInfo` — every clan hall and its owner.
 pub const EX_SHOW_AGIT_INFO: i16 = 0x16;
+/// `ExAskCoupleAction` — "X asks you for a couple action".
+pub const EX_ASK_COUPLE_ACTION: i16 = 0xBF;
+/// `ExShowSeedMapInfo` — the Gracia seeds' states on the map.
+pub const EX_SHOW_SEED_MAP_INFO: i16 = 0xA2;
+/// `ExPostItemFee` — the fee for the items being attached to a letter.
+pub const EX_POST_ITEM_FEE: i16 = 0xB6;
+/// `ExBrLoadEventTopRankers` — an event's top rankers (always empty).
+pub const EX_BR_LOAD_EVENT_TOP_RANKERS_ACK: i16 = 0xC1;
 pub const EX_SHOW_SEED_INFO: i16 = 0x23;
 pub const EX_SHOW_CROP_INFO: i16 = 0x24;
 pub const EX_SHOW_MANOR_DEFAULT_INFO: i16 = 0x25;

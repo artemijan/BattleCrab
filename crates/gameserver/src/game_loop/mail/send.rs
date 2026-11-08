@@ -361,3 +361,36 @@ fn move_to_attachments(
         // item has.
         .insert_instance(catalog, dst_oid, item_id, moved, enchant, -1);
 }
+
+/// `RequestPostItemFee` (0xD0:0x6D): `count`, then per item an id and a
+/// count. 10 000 for a count below 1, 100 for one, else `count × 10`; a
+/// total below 0 or above 100 000 is 100 000. Java does this in `readImpl`,
+/// so a short body (a read past the end) sends nothing.
+pub(crate) fn handle_post_item_fee(world: &mut World, client_id: u32, body: &[u8]) {
+    let mut r = commons::network::PacketReader::new(body);
+    let Some(total) = r.read_i32() else {
+        return;
+    };
+    let mut fee: i64 = 0;
+    for _ in 0..total.max(0) {
+        let (Some(_), Some(count)) = (r.read_i32(), r.read_i64()) else {
+            return;
+        };
+        fee = fee.wrapping_add(match count {
+            ..1 => 10_000,
+            1 => 100,
+            n => n.wrapping_mul(10),
+        });
+    }
+    if !(0..=100_000).contains(&fee) {
+        fee = 100_000;
+    }
+    if world.player_oid(client_id).is_none() {
+        return;
+    }
+    crate::game_loop::helpers::send_to_client(
+        world,
+        client_id,
+        crate::network::server_packets::ex_post_item_fee(fee),
+    );
+}

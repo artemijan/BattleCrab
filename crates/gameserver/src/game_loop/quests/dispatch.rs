@@ -1084,3 +1084,23 @@ pub(crate) fn with_player_quest<R>(
     let mut ctx = QuestCtx::new(world, client_id, player, 0, script);
     f(&mut ctx)
 }
+
+/// `RequestAddExpandQuestAlarm` (0xD0:0x7D): `Quest.sendNpcLogList` for the
+/// quest id, while the player holds the quest — sent even when the list is
+/// empty, unlike the kill tail.
+pub(crate) fn handle_add_expand_quest_alarm(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(quest_id) = commons::network::PacketReader::new(body).read_i32() else {
+        return;
+    };
+    let Some(player) = world.player_oid(client_id) else {
+        return;
+    };
+    let Some(script) = world.quests.by_id(quest_id) else {
+        return;
+    };
+    let mut ctx = QuestCtx::new(world, client_id, player, 0, script.clone());
+    if ctx.has_qs() {
+        let log = script.npc_log_list(&mut ctx);
+        ctx.send(server_packets::ex_quest_npc_log_list(script.id(), &log));
+    }
+}

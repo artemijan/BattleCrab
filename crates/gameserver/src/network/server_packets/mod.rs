@@ -146,10 +146,10 @@ pub use collection::{
 };
 pub use combat::{
     AttackHit, DieOptions, DiePayment, SOCIAL_ACTION_LEVEL_UP, attack, auto_attack_start,
-    auto_attack_stop, change_wait_type, damage_pop_up, dice, die, ex_damage_pop_up,
-    ex_duel_ask_start, ex_duel_end, ex_duel_ready, ex_duel_start, ex_duel_update_user_info,
-    ex_field_die_limit_time, ex_magic_attack_info, magic_attack_info, revive, social_action,
-    wait_type,
+    auto_attack_stop, change_wait_type, damage_pop_up, dice, die, ex_ask_couple_action,
+    ex_damage_pop_up, ex_duel_ask_start, ex_duel_end, ex_duel_ready, ex_duel_start,
+    ex_duel_update_user_info, ex_field_die_limit_time, ex_magic_attack_info, magic_attack_info,
+    revive, social_action, wait_type,
 };
 pub use command_channel::{
     MpccRoomListView, MpccRoomMemberView, PartyMemberInfoView, ex_ask_join_mpcc, ex_close_mpcc,
@@ -242,8 +242,8 @@ pub use mable_game::{
 pub use magic_lamp::{ex_magic_lamp_info, ex_magic_lamp_result};
 pub use mail::{
     MESSAGE_FEE, MESSAGE_FEE_PER_SLOT, MailListView, ex_change_post_state, ex_notice_post_arrived,
-    ex_notice_post_sent, ex_reply_post_item_list, ex_reply_received_post, ex_reply_sent_post,
-    ex_show_received_post_list, ex_show_sent_post_list, ex_unread_mail_count,
+    ex_notice_post_sent, ex_post_item_fee, ex_reply_post_item_list, ex_reply_received_post,
+    ex_reply_sent_post, ex_show_received_post_list, ex_show_sent_post_list, ex_unread_mail_count,
 };
 pub use manor::{
     CropInfoEntry, CropSettingEntry, ManorDefaultEntry, SeedInfoEntry, SeedSettingEntry,
@@ -315,11 +315,12 @@ pub use random_craft::{
     ex_craft_random_lock_slot, ex_craft_random_make, ex_craft_random_refresh,
 };
 pub use ranking::{
-    OlyMyRanking, OlyRankingQuery, RankRequester, ex_olympiad_hero_and_legend_info,
-    ex_olympiad_my_ranking_info, ex_olympiad_ranking_info, ex_pet_ranking_list,
-    ex_pet_ranking_my_info, ex_pledge_ranking_list, ex_pledge_ranking_my_info, ex_pvp_ranking_list,
-    ex_pvp_ranking_my_info, ex_ranking_buff_zone_npc_info, ex_ranking_buff_zone_npc_position,
-    ex_ranking_char_history, ex_ranking_char_info, ex_ranking_char_rankers,
+    OlyMyRanking, OlyRankingQuery, RankRequester, ex_br_load_event_top_rankers,
+    ex_olympiad_hero_and_legend_info, ex_olympiad_my_ranking_info, ex_olympiad_ranking_info,
+    ex_pet_ranking_list, ex_pet_ranking_my_info, ex_pledge_ranking_list, ex_pledge_ranking_my_info,
+    ex_pvp_ranking_list, ex_pvp_ranking_my_info, ex_ranking_buff_zone_npc_info,
+    ex_ranking_buff_zone_npc_position, ex_ranking_char_history, ex_ranking_char_info,
+    ex_ranking_char_rankers,
 };
 pub use recipe::{
     recipe_book_item_list, recipe_item_make_info, recipe_shop_item_info, recipe_shop_manage_list,
@@ -334,6 +335,7 @@ pub use relics::{
 };
 pub use residence::{
     ex_castle_state, ex_show_agit_info, ex_show_castle_info, ex_show_fortress_info,
+    ex_show_seed_map_info,
 };
 pub use revenge::{
     ex_pvpbook_share_revenge_killer_location, ex_pvpbook_share_revenge_list,

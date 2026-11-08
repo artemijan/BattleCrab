@@ -1633,3 +1633,69 @@ fn net_ping_answers_and_the_empty_requests_stay_quiet() {
     );
     assert!(drain(&mut rx).is_empty());
 }
+
+fn ex_request(sub: u16, body: &[u8]) -> Vec<u8> {
+    let mut p = vec![crate::network::client_packets::opcodes::EX_PACKET];
+    p.extend(sub.to_le_bytes());
+    p.extend(body);
+    p
+}
+
+/// The seed map, the post fee preview, the empty event rankers, and a
+/// quest log for an unknown or unheld quest (nothing).
+#[test]
+fn seed_map_post_fee_rankers_and_quest_log() {
+    use crate::network::client_packets::ex_opcodes as exop;
+    let (mut world, ..) = test_world();
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    drain(&mut rx);
+    let ints = |p: &[u8]| -> Vec<i32> {
+        p[3..]
+            .chunks(4)
+            .map(|c| i32::from_le_bytes(c.try_into().unwrap()))
+            .collect()
+    };
+
+    on_packet(&mut world, 1, ex_request(exop::EX_SEED_PHASE, &[]));
+    let out = drain(&mut rx);
+    assert_eq!(ints(&out[0]), vec![2, 1, 2771, 2, 2766]);
+
+    // Three items: one of 1 (100), one of 0 (10 000), one of 7 (70).
+    let mut body = 3i32.to_le_bytes().to_vec();
+    for count in [1i64, 0, 7] {
+        body.extend(57i32.to_le_bytes());
+        body.extend(count.to_le_bytes());
+    }
+    on_packet(&mut world, 1, ex_request(exop::EX_POST_ITEM_FEE, &body));
+    let out = drain(&mut rx);
+    assert_eq!(
+        i64::from_le_bytes(out[0][3..11].try_into().unwrap()),
+        10_170
+    );
+    let mut body = 1i32.to_le_bytes().to_vec();
+    body.extend(57i32.to_le_bytes());
+    body.extend(20_000i64.to_le_bytes());
+    on_packet(&mut world, 1, ex_request(exop::EX_POST_ITEM_FEE, &body));
+    let out = drain(&mut rx);
+    assert_eq!(
+        i64::from_le_bytes(out[0][3..11].try_into().unwrap()),
+        100_000,
+        "capped"
+    );
+
+    let body: Vec<u8> = [5i32, 1, 9].iter().flat_map(|v| v.to_le_bytes()).collect();
+    on_packet(
+        &mut world,
+        1,
+        ex_request(exop::EX_BR_LOAD_EVENT_TOP_RANKERS_REQ, &body),
+    );
+    let out = drain(&mut rx);
+    assert_eq!(ints(&out[0]), vec![5, 1, 0, 0, 0]);
+
+    on_packet(
+        &mut world,
+        1,
+        ex_request(exop::EX_QUEST_NPC_LOG_LIST, &255i32.to_le_bytes()),
+    );
+    assert!(drain(&mut rx).is_empty());
+}

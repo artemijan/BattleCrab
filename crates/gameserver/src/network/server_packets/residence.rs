@@ -61,6 +61,19 @@ pub fn ex_show_castle_info(world: &World) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// `ExShowSeedMapInfo.STATIC_PACKET` (0xFE:0xA2): two seeds, Destruction
+/// with sysmsg 2771 (Java's `2770 + 1`, the state manager commented out)
+/// and Infinity with 2766.
+pub fn ex_show_seed_map_info() -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_SHOW_SEED_MAP_INFO);
+    for v in [2, 1, 2771, 2, 2766] {
+        w.write_i32(v);
+    }
+    w.into_bytes()
+}
+
 /// `ExShowAgitInfo` (0xFE:0x16): per hall in `ClanHallData`'s map order, the
 /// residence id, the owner clan's name and leader's name ("" unowned), and
 /// the hall type's client value. Java dereferences the owner's clan without

@@ -934,6 +934,38 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_WRITE_HERO_WORDS => {
             crate::game_loop::olympiad::handle_write_hero_words(world, client_id, ex_body)
         }
+        exop::EX_ANSWER_COUPLE_ACTION => {
+            super::couple_action::handle_answer_couple_action(world, client_id, ex_body)
+        }
+        exop::EX_SEED_PHASE => {
+            if world.player_oid(client_id).is_some() {
+                crate::game_loop::helpers::send_to_client(
+                    world,
+                    client_id,
+                    server_packets::ex_show_seed_map_info(),
+                );
+            }
+        }
+        exop::EX_POST_ITEM_FEE => {
+            crate::game_loop::mail::handle_post_item_fee(world, client_id, ex_body)
+        }
+        // `BrEventRankerList`: answered on the client, player or not.
+        exop::EX_BR_LOAD_EVENT_TOP_RANKERS_REQ => {
+            let mut r = commons::network::PacketReader::new(ex_body);
+            if let (Some(event_id), Some(day), Some(_)) = (r.read_i32(), r.read_i32(), r.read_i32())
+            {
+                crate::game_loop::helpers::send_to_client(
+                    world,
+                    client_id,
+                    server_packets::ex_br_load_event_top_rankers(event_id, day),
+                );
+            }
+        }
+        exop::EX_QUEST_NPC_LOG_LIST => {
+            crate::game_loop::quests::dispatch::handle_add_expand_quest_alarm(
+                world, client_id, ex_body,
+            )
+        }
         exop::EX_SHOW_AGIT_INFO => {
             crate::game_loop::clans::hall_auction::handle_all_agit_info(world, client_id)
         }

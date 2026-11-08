@@ -649,3 +649,13 @@ pub fn ex_ranking_buff_zone_npc_position(place: Option<(i32, i32, i32)>) -> Vec<
     w.write_i32(z);
     w.into_bytes()
 }
+
+/// `ExBrLoadEventTopRankers` (0xFE:0xC1): event id, day, then count, best
+/// score and own score, which Java leaves at 0 ("TODO").
+pub fn ex_br_load_event_top_rankers(event_id: i32, day: i32) -> Vec<u8> {
+    let mut w = ex(opcodes::EX_BR_LOAD_EVENT_TOP_RANKERS_ACK);
+    for v in [event_id, day, 0, 0, 0] {
+        w.write_i32(v);
+    }
+    w.into_bytes()
+}

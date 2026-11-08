@@ -38,6 +38,24 @@ pub enum RequestKind {
     FakePlayer,
 }
 
+/// Java `Player._multiSocialAction` / `_multiSocialTarget`: the couple
+/// social this player asked `partner` for, until the answer clears it (only
+/// the answer does, so an unanswered ask stays).
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CoupleRequest {
+    pub social_id: i32,
+    pub partner: i32,
+}
+
+/// The `NextAction(ARRIVED, MOVE_TO, …)` a couple ask waits on while either
+/// side is busy: `ExAskCoupleAction` goes to `partner` when this player's
+/// walk ends.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PendingCoupleAsk {
+    pub social_id: i32,
+    pub partner: i32,
+}
+
 /// Which request a fake player turns down, for its deny message
 /// (`scheduleDeny` in each Java packet).
 #[derive(Debug, Clone, PartialEq, Eq)]
