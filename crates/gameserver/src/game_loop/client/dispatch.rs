@@ -701,6 +701,27 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
                 world, client_id, ex_body,
             )
         }
+        exop::EX_REQUEST_BASE_ATTRIBUTE_CANCEL => {
+            crate::game_loop::items::attribute::handle_remove_item_attribute(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_CHOOSE_INVENTORY_ATTRIBUTE_ITEM => {
+            crate::game_loop::items::attribute::handle_enchant_item_attribute(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_CHANGE_ATTRIBUTE_ITEM => {
+            crate::game_loop::items::attribute::handle_change_attribute_target(
+                world, client_id, ex_body,
+            )
+        }
+        exop::EX_REQUEST_CHANGE_ATTRIBUTE => {
+            crate::game_loop::items::attribute::handle_change_attribute(world, client_id, ex_body)
+        }
+        exop::EX_CHANGE_ATTRIBUTE_CANCEL => {
+            crate::game_loop::items::attribute::handle_change_attribute_cancel(world, client_id)
+        }
         exop::EX_REQUEST_CRYSTALITEM_CANCEL => {
             crate::game_loop::items::crystallize::handle_crystallize_cancel(world, client_id)
         }

@@ -5998,8 +5998,23 @@ re-runs the census line it closes):
      - The dist's `ElementalAttributeData.xml` is empty, and no item uses
        the `EnchantAttribute` or `ChangeAttributeCrystal` handlers. Admin
        commands and multisell are the only ways an item gets an attribute.
-   - Next: 3l, the attribute requests (0x23, 0x32, 0xB3–0xB5). 0x32 only
-     answers the `EnchantAttribute` handler, which no item uses.
+   - 3l. Done (E13.3l, 2026-11-08): the attribute requests.
+     - `RequestExRemoveItemAttribute` (0x23): the grade's adena fee, the
+       four removal messages and `ExBaseAttributeCancelResult`. It reads the
+       attribute as an int cut to a byte, prices S to R99 (0 otherwise), and
+       sends the messages with Java's missing and doubled parameters.
+     - `ReleaseAttribute` and `ExShowBaseAttributeCancelWindow`: the window
+       prices S, S80 and S84 and keeps its last price for any other grade.
+       No dist html emits the bypass, so the window cannot open.
+     - The change group (0xB3–0xB5): `ExChangeAttributeInfo` with every
+       element but the current one (and a 0 object id). The change takes one
+       of whatever id the client names before checking anything, then moves
+       the attack attribute, or stops where Java throws.
+     - `RequestExEnchantItemAttribute` (0x32) returns at once: the request it
+       needs comes only from the `EnchantAttribute` handler, and no item uses
+       it.
+     - `SmParam::ElementName` (`TYPE_ELEMENT_NAME`, 9).
+   - Next: 3m, shuttles (0x7F–0x82) and airships (0x20, 0x35).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

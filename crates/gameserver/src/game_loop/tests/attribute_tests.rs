@@ -13,6 +13,7 @@ use crate::model::skill::effects::{SkillEffect, StatModifierEffect};
 use crate::model::skill::target::{OperateType, TargetType};
 use crate::model::skill::{BuffSlot, Skill};
 use crate::model::stats::{Element, Stat, StatModifierType};
+use crate::network::server_packets::sm_ids;
 
 const CASTER: i32 = 2001;
 const CID: u32 = 1;
@@ -383,4 +384,173 @@ fn template_attributes_parse_and_lead() {
     let item = crate::model::inventory::ItemInstance::from_row(&row);
     assert_eq!(item.defence_attribute(necklace, Element::Wind), 20);
     assert_eq!(item.defence_attribute(necklace, Element::Fire), 0);
+}
+
+/// A player wearing a fire weapon (Short Sword, no grade) and a water/fire
+/// chest (Wooden Breastplate), with adena and two potions.
+fn attributed_player(world: &mut World, oid: i32) -> UnboundedReceiver<bytes::Bytes> {
+    use crate::model::inventory::PaperdollSlot;
+    world.data.item_data = dist::items_owned();
+    let mut rx = ingame_player(world, 1, oid, 0, 0, 0);
+    let mut sword = item_row(60001, 1, 1, PaperdollSlot::RHand);
+    sword.elementals.set(Element::Fire, 150);
+    let mut chest = item_row(60002, 23, 1, PaperdollSlot::Chest);
+    chest.elementals.set(Element::Water, 30);
+    let adena = item_row_at(60003, 57, 100_000, "INVENTORY", 0);
+    let potions = item_row_at(60004, 1060, 2, "INVENTORY", 0);
+    world
+        .objects
+        .add_components(&oid, Inventory::from_rows(&[sword, chest, adena, potions]));
+    drain(&mut rx);
+    rx
+}
+
+fn elementals_of(world: &World, oid: i32, item: i32) -> Vec<(Element, i32)> {
+    world
+        .objects
+        .get_component::<Inventory>(&oid)
+        .unwrap()
+        .by_object_id(item)
+        .unwrap()
+        .elementals
+        .iter()
+        .collect()
+}
+
+fn ints(values: &[i32]) -> Vec<u8> {
+    values.iter().flat_map(|v| v.to_le_bytes()).collect()
+}
+
+/// `RequestExRemoveItemAttribute`: a no-grade item costs nothing. The
+/// armor's message names the removed element's opposite and that one's
+/// opposite, the weapon's only the item. An element the item lacks is
+/// ignored.
+#[test]
+fn removing_an_attribute_clears_it_and_reports() {
+    let (mut world, ..) = admin_world();
+    let mut rx = attributed_player(&mut world, 8301);
+    use crate::network::client_packets::ex_opcodes as exop;
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(exop::EX_REQUEST_BASE_ATTRIBUTE_CANCEL, &ints(&[60002, 2])),
+    );
+    assert!(drain(&mut rx).is_empty(), "the chest has no wind");
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(exop::EX_REQUEST_BASE_ATTRIBUTE_CANCEL, &ints(&[60002, 1])),
+    );
+    let out = drain(&mut rx);
+    assert!(elementals_of(&world, 8301, 60002).is_empty());
+    assert!(has_sm(
+        &out,
+        sm_ids::S2_POWER_HAS_BEEN_REMOVED_FROM_S1_S3_RESISTANCE_IS_DECREASED
+    ));
+    let result = out
+        .iter()
+        .find(|p| {
+            is_ex(
+                p,
+                crate::network::server_packets::opcodes::EX_BASE_ATTRIBUTE_CANCEL_RESULT,
+            )
+        })
+        .expect("cancel result");
+    assert_eq!(&result[3..], &ints(&[1, 60002, 1])[..]);
+
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(exop::EX_REQUEST_BASE_ATTRIBUTE_CANCEL, &ints(&[60001, 0])),
+    );
+    let out = drain(&mut rx);
+    assert!(elementals_of(&world, 8301, 60001).is_empty());
+    assert!(has_sm(&out, sm_ids::S1_S_S2_ATTRIBUTE_HAS_BEEN_REMOVED));
+    assert_eq!(
+        world
+            .objects
+            .get_component::<Inventory>(&8301)
+            .unwrap()
+            .adena(),
+        100_000,
+        "no grade, no fee"
+    );
+}
+
+/// `RequestChangeAttributeItem`: one of the named item goes first, then the
+/// weapon's attack attribute moves to the new element at the same value.
+/// Without that item it is the illegal-action path and nothing changes.
+/// `SendChangeAttributeTargetItem` marks every other element.
+#[test]
+fn changing_an_attribute_moves_it_for_one_crystal() {
+    let (mut world, ..) = admin_world();
+    let mut rx = attributed_player(&mut world, 8302);
+    use crate::network::client_packets::ex_opcodes as exop;
+    use crate::network::server_packets::opcodes;
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(exop::EX_CHANGE_ATTRIBUTE_ITEM, &ints(&[1060, 60001])),
+    );
+    let out = drain(&mut rx);
+    let info = out
+        .iter()
+        .find(|p| is_ex(p, opcodes::EX_CHANGE_ATTRIBUTE_INFO))
+        .expect("change info");
+    assert_eq!(&info[3..], &ints(&[1060, 0b11_1110, 0])[..]);
+
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(exop::EX_REQUEST_CHANGE_ATTRIBUTE, &ints(&[1060, 60001, 3])),
+    );
+    let out = drain(&mut rx);
+    assert_eq!(elementals_of(&world, 8302, 60001), [(Element::Earth, 150)]);
+    assert!(has_sm(
+        &out,
+        sm_ids::S1_S_S2_ATTRIBUTE_HAS_SUCCESSFULLY_CHANGED_TO_S3_ATTRIBUTE
+    ));
+    assert!(
+        out.iter()
+            .any(|p| is_ex(p, opcodes::EX_CHANGE_ATTRIBUTE_OK))
+    );
+    let inv = world.objects.get_component::<Inventory>(&8302).unwrap();
+    assert_eq!(inv.count_of(1060), 1);
+
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(exop::EX_REQUEST_CHANGE_ATTRIBUTE, &ints(&[9999, 60001, 0])),
+    );
+    let out = drain(&mut rx);
+    assert!(has_sm(&out, sm_ids::INCORRECT_ITEM_COUNT_2));
+    assert!(
+        out.iter()
+            .any(|p| is_ex(p, opcodes::EX_CHANGE_ATTRIBUTE_FAIL))
+    );
+    assert_eq!(elementals_of(&world, 8302, 60001), [(Element::Earth, 150)]);
+}
+
+/// The cancel window lists the items holding an attribute of their own with
+/// the window's price: 0 for the ungraded ones here.
+#[test]
+fn the_cancel_window_lists_attributed_items() {
+    let (mut world, ..) = admin_world();
+    let mut rx = attributed_player(&mut world, 8303);
+    crate::game_loop::items::attribute::show_cancel_window(&world, 1, 8303);
+    let out = drain(&mut rx);
+    let window = out
+        .iter()
+        .find(|p| {
+            is_ex(
+                p,
+                crate::network::server_packets::opcodes::EX_SHOW_BASE_ATTRIBUTE_CANCEL_WINDOW,
+            )
+        })
+        .expect("window");
+    let mut expected = ints(&[2, 60001]);
+    expected.extend(0i64.to_le_bytes());
+    expected.extend(ints(&[60002]));
+    expected.extend(0i64.to_le_bytes());
+    assert_eq!(&window[3..], &expected[..]);
 }

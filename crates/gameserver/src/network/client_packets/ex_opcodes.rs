@@ -622,3 +622,13 @@ pub const EX_BLESS_OPTION_PROB_LIST: u16 = 0x2CE;
 pub const EX_PAYBACK_LIST: u16 = 0x177;
 /// `ExPaybackGiveReward`.
 pub const EX_PAYBACK_GIVE_REWARD: u16 = 0x178;
+/// `RequestExRemoveItemAttribute`.
+pub const EX_REQUEST_BASE_ATTRIBUTE_CANCEL: u16 = 0x23;
+/// `RequestExEnchantItemAttribute`.
+pub const EX_CHOOSE_INVENTORY_ATTRIBUTE_ITEM: u16 = 0x32;
+/// `SendChangeAttributeTargetItem`.
+pub const EX_CHANGE_ATTRIBUTE_ITEM: u16 = 0xB3;
+/// `RequestChangeAttributeItem`.
+pub const EX_REQUEST_CHANGE_ATTRIBUTE: u16 = 0xB4;
+/// `RequestChangeAttributeCancel`.
+pub const EX_CHANGE_ATTRIBUTE_CANCEL: u16 = 0xB5;

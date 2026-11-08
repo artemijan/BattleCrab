@@ -591,9 +591,10 @@ fn npc_bypass(
 /// `ScriptLink` does for its event form.
 ///
 /// `SkillList` and `Wear` are registered too, but no html in the dist emits
-/// either, so validation drops them before they get here. `Rebirth` waits for
-/// `RebirthManager` (E13 batch 9), and
-/// `ReleaseAttribute` for the item attributes of E13 batch 4.
+/// either, so validation drops them before they get here. No html emits
+/// `ReleaseAttribute` either; it is ported all the same, since its window
+/// is the one the attribute cancel request answers. `Rebirth` waits for
+/// `RebirthManager` (E13 batch 9).
 fn use_bypass_handler(
     world: &mut World,
     client_id: u32,
@@ -759,6 +760,10 @@ fn use_bypass_handler(
                 warn!("Bypass: bad multisell command [{command}].");
             }
         }
+        // `ReleaseAttribute`: the attribute cancel window.
+        ("ReleaseAttribute", Some(_)) => {
+            crate::game_loop::items::attribute::show_cancel_window(world, client_id, object_id)
+        }
         // `PetExtractWindow`: the pet extraction window.
         ("pet_extract_window", Some(_)) => {
             send_to_client(world, client_id, server_packets::show_pet_extract_system())
@@ -862,6 +867,7 @@ fn canonical_handler_verb(verb: &str) -> Option<&'static str> {
         "SupportMagicServitor",
         "pet_extract_window",
         "UpgradeEquipment",
+        "ReleaseAttribute",
         "player_help",
         "NpcViewMod",
         "voice",

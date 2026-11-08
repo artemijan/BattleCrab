@@ -59,6 +59,9 @@ pub enum SmParam {
     InstanceName(i32),
     /// `TYPE_BYTE` (20) — `addByte`, one byte on the wire.
     Byte(i32),
+    /// `TYPE_ELEMENT_NAME` (9) — `addAttribute`, an attribute's client id
+    /// as one byte.
+    ElementName(i32),
     /// `TYPE_POPUP_ID` (16) — the floating damage number over a head.
     Popup {
         target: i32,

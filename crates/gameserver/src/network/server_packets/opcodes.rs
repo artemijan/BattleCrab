@@ -762,3 +762,13 @@ pub const EX_REQUEST_INVITE_PARTY: i16 = 0x2DF;
 pub const EX_GET_PLEDGE_CREST_PRESET: i16 = 0x335;
 /// `ExPartyRoomAnnounce`.
 pub const EX_PARTY_ROOM_ANNOUNCE: i16 = 0x3BE;
+/// `ExShowBaseAttributeCancelWindow`.
+pub const EX_SHOW_BASE_ATTRIBUTE_CANCEL_WINDOW: i16 = 0x75;
+/// `ExBaseAttributeCancelResult`.
+pub const EX_BASE_ATTRIBUTE_CANCEL_RESULT: i16 = 0x76;
+/// `ExChangeAttributeInfo`.
+pub const EX_CHANGE_ATTRIBUTE_INFO: i16 = 0x117;
+/// `ExChangeAttributeOk`.
+pub const EX_CHANGE_ATTRIBUTE_OK: i16 = 0x118;
+/// `ExChangeAttributeFail`.
+pub const EX_CHANGE_ATTRIBUTE_FAIL: i16 = 0x119;

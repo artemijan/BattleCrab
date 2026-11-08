@@ -364,6 +364,13 @@ pub mod sm_ids {
     /// soul crystal extraction's, 351 `Player.destroyItem`'s.
     pub const INCORRECT_ITEM_COUNT: i16 = 347;
     pub const INCORRECT_ITEM_COUNT_2: i16 = 351;
+    pub const ATTRIBUTE_ITEM_USAGE_HAS_BEEN_CANCELLED: i16 = 2145;
+    pub const S1_S_S2_ATTRIBUTE_HAS_BEEN_REMOVED: i16 = 2176;
+    pub const S1_S2_S_S3_ATTRIBUTE_HAS_BEEN_REMOVED: i16 = 2177;
+    pub const S2_POWER_HAS_BEEN_REMOVED_FROM_S1_S3_RESISTANCE_IS_DECREASED: i16 = 3152;
+    pub const YOU_DO_NOT_HAVE_ENOUGH_FUNDS_TO_CANCEL_THIS_ATTRIBUTE: i16 = 3156;
+    pub const S3_POWER_HAS_BEEN_REMOVED_FROM_S1_S2_S4_RESISTANCE_IS_DECREASED: i16 = 3160;
+    pub const S1_S_S2_ATTRIBUTE_HAS_SUCCESSFULLY_CHANGED_TO_S3_ATTRIBUTE: i16 = 3668;
     /// The limit shop's level gate.
     pub const YOUR_LEVEL_CANNOT_PURCHASE_THIS_ITEM: i16 = 6129;
     // Special craft (`RequestPurchaseLimitCraftItem`).
@@ -1483,6 +1490,10 @@ pub fn system_message_with(message_id: i16, params: &[SmParam]) -> Vec<u8> {
             }
             SmParam::Byte(v) => {
                 w.write_u8(20);
+                w.write_u8(*v as u8);
+            }
+            SmParam::ElementName(v) => {
+                w.write_u8(9);
                 w.write_u8(*v as u8);
             }
             SmParam::SkillName { id, level } => {
