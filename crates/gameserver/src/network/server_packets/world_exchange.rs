@@ -8,8 +8,7 @@ use crate::data::item_data::ItemData;
 use crate::model::world_exchange::Listing;
 
 /// `getItemInfo`, shared by the item and settle lists. Unlike `ItemInfo`,
-/// an item with no attack attribute writes type 0, not −2. The visual id is
-/// not ported and writes 0.
+/// an item with no attack attribute writes type 0, not −2.
 fn write_listing(w: &mut PacketWriter, l: &Listing, items: &ItemData) {
     let item = &l.item;
     w.write_i64(l.id);
@@ -31,7 +30,7 @@ fn write_listing(w: &mut PacketWriter, l: &Listing, items: &ItemData) {
     for value in attributes {
         w.write_i16(value);
     }
-    w.write_i32(0); // visual id
+    w.write_i32(item.visual_id);
     // `ItemInfo`'s soul crystal lists hold the filled slots only, in order.
     let mut souls = item.ensoul_options.iter().filter(|&&o| o != 0);
     w.write_i32(souls.next().copied().unwrap_or(0));

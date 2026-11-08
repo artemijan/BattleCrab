@@ -6104,7 +6104,30 @@ re-runs the census line it closes):
        - an offer and a cancel do nothing.
      - SKIP(census): `MentorManager`, `character_mentees`, the buffs and the
        penalty. The chat and trade mentoring bits stay unset.
-   - Next: 3s, shape shifting (0xC7–0xCA).
+   - 3s. Done (E13.3s, 2026-11-08): shape shifting
+     (`game_loop::items::appearance`, `data::appearance_data`).
+     - `AppearanceStones.xml` loads: the restore scroll 94041 and the fixed
+       emerald weapon stone 94042. The `Appearance` item handler opens the
+       window, and requests 0xC7–0xCA check the target and the extraction
+       item, change, restore and cancel as Java does.
+     - The look is `ItemInstance::visual_id` with its fixed stone, stored as
+       the `visualId` and `visualAppearanceStoneId` item variables. The item
+       lists (`VISUAL_ID` mask), the paperdoll, `ExUserInfoEquipSlot`, the
+       shortcuts, the lobby, the world exchange list and its copy all show it.
+     - `ItemInstance::is_dropable` is all of `Item.isDropable`: transmog,
+       augment (`AltAllowAugmentTrade`), look, and the sealed leg, by which
+       a "Sealed" item drops on a karma death. The ground drop and the PK
+       drop use it.
+     - `helpers::has_item_request` is Java's `hasItemRequest` (enchant or
+       appearance window). The ten sites that read the enchant window
+       alone now use it, and the enchant scroll handler sends its "another
+       enchantment" line.
+     - Quirks kept: a fixed stone with no row for the weapon spends itself
+       for nothing; an open enchant window opens the stone's window with no
+       request.
+     - SKIP(census): the race leg of `getVisualId`, the visual set skills,
+       the lifetimes. No dist stone uses any of them.
+   - Next: 3t, beauty shop (0xCD–0xE4).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

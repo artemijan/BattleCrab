@@ -2,6 +2,7 @@
 //! `EtcItem` "use" dispatch (`ExtractableItems` for pack/box items).
 
 pub(crate) mod agathion;
+pub(crate) mod appearance;
 pub(crate) mod armor_sets;
 pub(crate) mod attribute;
 pub(crate) mod augment;

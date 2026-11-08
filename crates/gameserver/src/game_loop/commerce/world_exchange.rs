@@ -576,11 +576,13 @@ pub(crate) fn handle_buy_item(world: &mut World, client_id: u32, body: &[u8]) {
     );
 
     // `createItem`: the seller's copy, without the soul crystals.
+    // `setVisualId(old, false)` copies the look, not the stone.
     let Some(copy_oid) = world.alloc_object_id() else {
         return;
     };
     let copy = ItemInstance {
         blessed: l.item.blessed,
+        visual_id: l.item.visual_id,
         augment_mineral: l.item.augment_mineral,
         augment_option1: l.item.augment_option1,
         augment_option2: l.item.augment_option2,

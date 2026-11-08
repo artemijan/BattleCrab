@@ -743,6 +743,7 @@ pub(super) async fn store_exchange_item(db: &DatabaseConnection, owner_id: i32, 
     }
     set_item_transmog(db, it.object_id, it.transmog_id).await;
     set_item_blessed(db, it.object_id, it.blessed).await;
+    set_item_visual(db, it.object_id, it.visual_id, it.visual_stone_id).await;
     warn_err(
         entity::item_elementals::Entity::delete_many()
             .filter(entity::item_elementals::Column::ItemId.eq(it.object_id))
@@ -800,6 +801,31 @@ pub(super) async fn set_item_blessed(db: &DatabaseConnection, object_id: i32, bl
             .exec(db)
             .await,
         );
+    }
+}
+
+/// `Item.getVariables().storeMe()` after an appearance change: the item's
+/// `visualId` and `visualAppearanceStoneId` rows rewritten at once.
+pub(super) async fn set_item_visual(
+    db: &DatabaseConnection,
+    object_id: i32,
+    visual_id: i32,
+    stone_id: i32,
+) {
+    warn_err(
+        entity::item_variables::Entity::delete_many()
+            .filter(entity::item_variables::Column::Id.eq(object_id))
+            .filter(entity::item_variables::Column::Var.is_in([
+                crate::db::queries::VISUAL_ID_VAR,
+                crate::db::queries::VISUAL_STONE_VAR,
+            ]))
+            .exec(db)
+            .await,
+    );
+    for row in
+        crate::db::queries::character_store::visual_var_models(object_id, visual_id, stone_id)
+    {
+        warn_err(entity::item_variables::Entity::insert(row).exec(db).await);
     }
 }
 

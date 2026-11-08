@@ -107,8 +107,7 @@ pub(crate) fn handle_net_event(world: &mut World, event: NetEvent) {
 }
 
 /// Port of `Player.canLogout`, in Java's order:
-/// * `hasItemRequest()` — of the item requests, only the enchant window
-///   (`EnchantItemRequest`) exists in the port so far;
+/// * `hasItemRequest()` ([`crate::game_loop::helpers::has_item_request`]);
 /// * `isSubclassLocked()` — Java holds the lock across one `addSubClass` /
 ///   `modifySubClass` / `setActiveClass` call, which on the single game
 ///   thread no packet can interrupt, so it is never seen here;
@@ -116,10 +115,7 @@ pub(crate) fn handle_net_event(world: &mut World, event: NetEvent) {
 ///   (`!(isGM() && GM_RESTART_FIGHTING)`);
 /// * `isRegisteredOnEvent()` — registered for, or taking part in, an event.
 pub(crate) fn can_logout(world: &World, object_id: i32) -> bool {
-    if world
-        .objects
-        .has_component::<crate::model::components::commerce::EnchantRequest>(&object_id)
-    {
+    if crate::game_loop::helpers::has_item_request(world, object_id) {
         return false;
     }
     if crate::game_loop::combat::has_attack_stance(world, object_id)

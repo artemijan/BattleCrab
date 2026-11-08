@@ -384,8 +384,14 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
                 it.enchant_level,
                 t.map(|t| t.is_stackable).unwrap_or(false),
                 t.map(|t| t.is_quest_item).unwrap_or(false),
-                t.map(|t| t.is_dropable() && !it.transmog_locked(t, world.cfg.transmog.enabled))
-                    .unwrap_or(false),
+                t.is_some_and(|t| {
+                    it.is_dropable(
+                        t,
+                        world.cfg.transmog.enabled,
+                        world.cfg.character.alt_allow_augment_trade,
+                        false,
+                    )
+                }),
             )
         })
     else {
@@ -499,12 +505,9 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     {
         return;
     }
-    // `player.hasItemRequest()` — an enchant window is open, so the inventory
+    // `player.hasItemRequest()` — an item window is open, so the inventory
     // is pinned until it resolves.
-    if world
-        .objects
-        .has_component::<crate::model::components::commerce::EnchantRequest>(&player_oid)
-    {
+    if crate::game_loop::helpers::has_item_request(world, player_oid) {
         send_to_client(world, client_id, server_packets::system_message_with( server_packets::sm_ids::YOU_CANNOT_DESTROY_OR_CRYSTALLIZE_ITEMS_WHILE_ENCHANTING_ATTRIBUTES, &[], ));
         return;
     }

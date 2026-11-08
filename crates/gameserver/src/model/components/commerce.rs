@@ -131,6 +131,18 @@ pub struct EnchantRequest {
     pub processing: bool,
 }
 
+/// An open appearance window (Java `ShapeShiftingItemRequest`, an item
+/// request). Added by the `Appearance` item handler, removed by the cancel,
+/// a refusal or the change. Object ids, `0` for none.
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct ShapeShiftRequest {
+    /// `_appearanceStone`: the stone used to open the window.
+    pub stone_oid: i32,
+    /// `_appearanceExtractItem`: the item whose look is taken, set by
+    /// `RequestExTryToPutShapeShiftingEnchantSupportItem`.
+    pub extract_oid: i32,
+}
+
 /// Java `BlessingItemRequest`: a blessing scroll's window is open. Not an
 /// item request (`isItemRequest` is false), so nothing else checks it.
 #[derive(Component, Debug, Clone, Copy, Default)]

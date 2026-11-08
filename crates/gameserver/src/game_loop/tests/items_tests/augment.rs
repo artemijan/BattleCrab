@@ -231,6 +231,7 @@ fn augment_options_apply_while_the_item_is_equipped() {
         enchant_limit: 0,
         gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     };
     world.data.item_data.insert_for_test(template);
     world.data.item_data.set_item_stats_for_test(

@@ -802,3 +802,11 @@ pub const EX_2ND_PASSWORD_ACK: i16 = 0x10A;
 pub const EX_MENTOR_LIST: i16 = 0x11E;
 /// `ListMenteeWaiting`.
 pub const EX_MENTEE_WAITING_LIST: i16 = 0x120;
+/// `ExChooseShapeShiftingItem`.
+pub const EX_CHOOSE_SHAPE_SHIFTING_ITEM: i16 = 0x12C;
+/// `ExPutShapeShiftingTargetItemResult`.
+pub const EX_PUT_SHAPE_SHIFTING_TARGET_ITEM_RESULT: i16 = 0x12D;
+/// `ExPutShapeShiftingExtractionItemResult`.
+pub const EX_PUT_SHAPE_SHIFTING_EXTRACTION_ITEM_RESULT: i16 = 0x12E;
+/// `ExShapeShiftingResult`.
+pub const EX_SHAPE_SHIFTING_RESULT: i16 = 0x12F;

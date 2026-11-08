@@ -132,6 +132,7 @@ fn items_tests_template() -> crate::data::item_data::template::ItemTemplate {
         enchant_limit: 0,
         gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     }
 }
 
@@ -459,4 +460,43 @@ fn the_non_droppable_lists_survive_a_pk_death() {
     // Emptying the lists is what an operator editing `PVP.ini` does, and it
     // has to reach the filter.
     assert_eq!(kill_with_lists(false), (0, 3), "unlisted, everything drops");
+}
+
+/// `Item.isDropable` on a karma death: a "Sealed" item drops though its
+/// template does not, and an item an appearance stone changed stays.
+#[test]
+fn a_sealed_item_drops_and_a_changed_look_stays_on_a_pk_death() {
+    let (mut world, _db, _l) = drop_world();
+    let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 0, 0);
+    let _k = ingame_caster(&mut world, KILLER_CID, KILLER, 50, 0);
+    let mut sealed = items_tests_template();
+    sealed.item_id = LOOT_ITEM;
+    sealed.additional_name = "Sealed".into();
+    sealed.trade_flags.dropable = false;
+    world.data.item_data.insert_for_test(sealed);
+    let mut looked = items_tests_template();
+    looked.item_id = LOOT_ITEM + 1;
+    world.data.item_data.insert_for_test(looked);
+
+    pk_victim(&mut world, 0);
+    give(&mut world, VICTIM, LOOT_ITEM, 1, 0x6300_0000);
+    give(&mut world, VICTIM, LOOT_ITEM + 1, 1, 0x6300_0001);
+    world
+        .objects
+        .get_component_mut::<Inventory>(&VICTIM)
+        .unwrap()
+        .set_visual(0x6300_0001, 94026, 0);
+
+    kill_by_player(&mut world);
+
+    let kept: Vec<i32> = world
+        .objects
+        .get_component::<Inventory>(&VICTIM)
+        .unwrap()
+        .items()
+        .iter()
+        .map(|it| it.item_id)
+        .collect();
+    assert_eq!(kept, [LOOT_ITEM + 1], "the sealed item dropped");
+    assert_eq!(ground_item_count(&world), 1);
 }

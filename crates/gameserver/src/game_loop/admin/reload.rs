@@ -13,10 +13,9 @@
 //! value reloads every compiled script. The menu's `npc $value` button sends
 //! a value the `npc` case ignores.
 //!
-//! The types with no data in this port — `appearance`, `beautyshop`,
-//! `characterstyles`, `combination`, `crystalizable`, `dynamicexprate`,
-//! `elementalattribute`, `equipmentupgrade`, `petskill`, `primeshop`,
-//! `raiddropannounce`, `secondaryauth`, `shuttle` — and the master handlers
+//! The types with no data in this port — `beautyshop`, `characterstyles`,
+//! `combination`, `crystalizable`, `dynamicexprate`, `elementalattribute`,
+//! `equipmentupgrade`, `petskill`, `raiddropannounce` — and the master handlers
 //! (`effect`, `handler`, compiled in) only answer. `enchant` re-reads the
 //! enchant item data and groups; the item options aren't loaded here.
 //!
@@ -202,7 +201,11 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, fu
             );
             "Agathion data"
         }
-        "appearance" => "appearance item data",
+        "appearance" => {
+            world.data.appearance =
+                data::appearance_data::AppearanceData::load_from(&root, &world.data.item_data);
+            "appearance item data"
+        }
         "attendance" => {
             world.data.attendance_rewards =
                 data::attendance_reward_data::AttendanceRewardData::load_from(

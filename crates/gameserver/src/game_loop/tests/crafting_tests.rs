@@ -70,6 +70,7 @@ fn etc_template(item_id: i32, name: &str, stackable: bool, handler: ItemHandler)
         enchant_limit: 0,
         gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     }
 }
 

@@ -313,6 +313,13 @@ pub struct ItemInstance {
     /// `ItemVariables.BLESSED` (`item_variables` "blessed"): a blessing
     /// scroll took on the item. Never cleared once set.
     pub blessed: bool,
+    /// `ItemVariables.VISUAL_ID` (`item_variables` "visualId"): the look an
+    /// appearance stone put on the item, `0` for none. See
+    /// [`crate::game_loop::items::appearance`].
+    pub visual_id: i32,
+    /// `ItemVariables.VISUAL_APPEARANCE_STONE_ID`: the fixed stone that put
+    /// the look, `0` for none.
+    pub visual_stone_id: i32,
     /// `Item._elementals` (`item_elementals`).
     pub elementals: Elementals,
 }
@@ -336,6 +343,8 @@ impl ItemInstance {
             ensoul_special_option: 0,
             transmog_id: 0,
             blessed: false,
+            visual_id: 0,
+            visual_stone_id: 0,
             elementals: Elementals::default(),
         }
     }
@@ -371,6 +380,8 @@ impl ItemInstance {
             ensoul_special_option: r.ensoul_special_option,
             transmog_id: r.transmog_id,
             blessed: r.blessed,
+            visual_id: r.visual_id,
+            visual_stone_id: r.visual_stone_id,
             elementals: r.elementals,
         }
     }
@@ -396,6 +407,8 @@ impl ItemInstance {
             ensoul_special_option: self.ensoul_special_option,
             transmog_id: self.transmog_id,
             blessed: self.blessed,
+            visual_id: self.visual_id,
+            visual_stone_id: self.visual_stone_id,
             elementals: self.elementals,
         }
     }
@@ -409,6 +422,32 @@ impl ItemInstance {
         transmog: bool,
     ) -> bool {
         transmog && template.is_equipable() && self.transmog_id > 0
+    }
+
+    /// `Item.isDropable`, in Java's order:
+    /// - an undroppable template drops only when sealed and the owner died
+    ///   with negative reputation (`karma_death`);
+    /// - an equipable item with a transmog look (`transmog` is
+    ///   `TransmogEnabled`) does not drop;
+    /// - an augmented item drops by `AltAllowAugmentTrade`;
+    /// - otherwise it drops unless an appearance stone changed its look.
+    pub fn is_dropable(
+        &self,
+        template: &item_data::template::ItemTemplate,
+        transmog: bool,
+        allow_augment_trade: bool,
+        karma_death: bool,
+    ) -> bool {
+        if !template.is_dropable() {
+            return template.is_sealed() && karma_death;
+        }
+        if self.transmog_locked(template, transmog) {
+            return false;
+        }
+        if self.is_augmented() {
+            return allow_augment_trade;
+        }
+        self.visual_id == 0
     }
 
     /// `Item.getAttackAttribute`: weapons only; the template's first
@@ -1409,6 +1448,15 @@ impl Inventory {
         })
     }
 
+    /// An appearance change on the instance `object_id`: its look
+    /// (`VISUAL_ID`) and the fixed stone that put it, `0` for none.
+    pub fn set_visual(&mut self, object_id: i32, visual_id: i32, stone_id: i32) {
+        if let Some(item) = self.items.iter_mut().find(|i| i.object_id == object_id) {
+            item.visual_id = visual_id;
+            item.visual_stone_id = stone_id;
+        }
+    }
+
     /// `Item.setBlessed` on the instance `object_id`.
     pub fn set_blessed(&mut self, object_id: i32, blessed: bool) {
         if let Some(item) = self.items.iter_mut().find(|i| i.object_id == object_id) {
@@ -1424,10 +1472,10 @@ impl Inventory {
         }
     }
 
-    /// `getPaperdollItemVisualId` — always 0 (appearance stones are a later
-    /// milestone).
-    pub fn paperdoll_visual_id(&self, _slot: PaperdollSlot) -> i32 {
-        0
+    /// `getPaperdollItemVisualId`: the worn item's appearance look, 0 when
+    /// the slot is empty or the look unchanged.
+    pub fn paperdoll_visual_id(&self, slot: PaperdollSlot) -> i32 {
+        self.paperdoll_item(slot).map_or(0, |i| i.visual_id)
     }
 
     /// `getPaperdollAugmentation` — the option ids of the item equipped in

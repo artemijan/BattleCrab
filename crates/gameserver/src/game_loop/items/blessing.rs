@@ -45,7 +45,7 @@ use crate::game_loop::helpers::{
     send_to_player,
 };
 use crate::game_loop::moderation::punishment;
-use crate::model::components::commerce::{BlessingRequest, EnchantRequest};
+use crate::model::components::commerce::BlessingRequest;
 use crate::model::inventory::Inventory;
 use crate::network::server_packets::{self as sp, enchant_result, sm_ids};
 use crate::scheduler::{ScheduledTask, ms_to_ticks};
@@ -61,7 +61,7 @@ pub(crate) fn open(world: &mut World, client_id: u32, player: i32, scroll_item_i
     {
         return false;
     }
-    if world.objects.has_component::<EnchantRequest>(&player) {
+    if crate::game_loop::helpers::has_item_request(world, player) {
         send_sm_bare_to_client(
             world,
             client_id,

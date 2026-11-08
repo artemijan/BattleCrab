@@ -235,6 +235,9 @@ pub struct ItemTemplate {
     /// `<set name="is_magic_weapon">` (Java `Weapon._isMagicWeapon`; false for
     /// non-weapons) — splits the fighter/mage enchant rate groups.
     pub is_magic_weapon: bool,
+    /// `<set name="isAppearanceable">` (Java `_isAppearanceable`, default
+    /// false): an appearance stone may change or take this item's look.
+    pub is_appearanceable: bool,
     /// `<set name="immediate_effect">` / `<set name="ex_immediate_effect">`
     /// (Java `ItemTemplate.hasImmediateEffect`/`hasExImmediateEffect`, both
     /// default false). Either one makes `ItemSkillsTemplate` fire the item's
@@ -354,11 +357,16 @@ impl ItemTemplate {
         self.enchant_enabled
     }
 
-    /// `Item.isDropable` — droppable on the ground and by a death drop.
-    /// (Java also refuses augmented / visual-transformed items; neither is a
-    /// state this port carries on the ground-drop path.)
+    /// `ItemTemplate.isDropable`: the template's flag. The instance's
+    /// `Item.isDropable` is [`crate::model::inventory::ItemInstance::is_dropable`].
     pub fn is_dropable(&self) -> bool {
         self.trade_flags.dropable
+    }
+
+    /// `ItemTemplate.isSealed`: `additionalName` is exactly "Sealed". Java
+    /// also reads `<set name="is_sealed">`, which no dist item sets.
+    pub fn is_sealed(&self) -> bool {
+        self.additional_name == "Sealed"
     }
 
     /// `Item.isTradeable` — may change owner (trade, private store, mail).

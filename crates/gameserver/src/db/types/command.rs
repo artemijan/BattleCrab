@@ -1091,6 +1091,13 @@ pub enum DbCommand {
         object_id: i32,
         blessed: bool,
     },
+    /// An appearance change's `storeMe`: the item's `visualId` and
+    /// `visualAppearanceStoneId` variables rewritten at once.
+    SetItemVisual {
+        object_id: i32,
+        visual_id: i32,
+        stone_id: i32,
+    },
     /// `Item.setTransmogId` / `removeTransmog` (`0`): the item's
     /// `transmogId` variable rewritten at once.
     SetItemTransmog {

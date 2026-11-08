@@ -31,6 +31,8 @@ const ITEM_MASK_AUGMENT_BONUS: u16 = 0x01;
 /// `ItemListType.ELEMENTAL_ATTRIBUTE` — the item has an attack attribute or
 /// a defence one above 0.
 const ITEM_MASK_ELEMENTAL_ATTRIBUTE: u16 = 0x02;
+/// `ItemListType.VISUAL_ID` — an appearance stone changed the item's look.
+const ITEM_MASK_VISUAL_ID: u16 = 0x04;
 /// `ItemListType.SOUL_CRYSTAL` — the item carries soul crystal options.
 const ITEM_MASK_SOUL_CRYSTAL: u16 = 0x08;
 /// `ItemListType.BLESSED` — the item is blessed.
@@ -40,9 +42,9 @@ const ITEM_MASK_BLESSED: u16 = 0x80;
 /// `InventoryUpdate` and every store/trade/warehouse list: a short mask,
 /// object id, item id, T1, count, type2, customType1, equipped, body part, a
 /// short enchant level, mana, the protocol-270 zero byte, time, available, the
-/// short "locked", then the masked blocks. The augment, attribute, soul
-/// crystal and blessed blocks can be set today: visual ids and pet evolve
-/// data are not ported, so their bits stay clear.
+/// short "locked", then the masked blocks. The augment, attribute, visual
+/// id, soul crystal and blessed blocks can be set today: pet evolve data is
+/// not ported, so its bit stays clear.
 pub(crate) fn write_item_entry(
     w: &mut PacketWriter,
     item: &ItemInstance,
@@ -59,6 +61,9 @@ pub(crate) fn write_item_entry(
     }
     if attributed {
         mask |= ITEM_MASK_ELEMENTAL_ATTRIBUTE;
+    }
+    if item.visual_id > 0 {
+        mask |= ITEM_MASK_VISUAL_ID;
     }
     if ensouled {
         mask |= ITEM_MASK_SOUL_CRYSTAL;
@@ -91,6 +96,9 @@ pub(crate) fn write_item_entry(
         for value in attributes {
             w.write_i16(value);
         }
+    }
+    if item.visual_id > 0 {
+        w.write_i32(item.visual_id);
     }
     if ensouled {
         // `writeItemEnsoulOptions`: each list is Java's non-null entries in
@@ -945,11 +953,23 @@ pub fn ex_user_info_equip_slot(
     inventory: &crate::model::inventory::Inventory,
     transmog: bool,
 ) -> Vec<u8> {
+    // Java's `addAll=true` constructor: every slot component is in the mask.
+    ex_user_info_equip_slots(object_id, inventory, transmog, &InventorySlot::VALUES)
+}
+
+/// `ExUserInfoEquipSlot` built with `addAll=false` and then
+/// `addComponentType` for each of `slots`: the same packet with only those
+/// blocks.
+pub fn ex_user_info_equip_slots(
+    object_id: i32,
+    inventory: &crate::model::inventory::Inventory,
+    transmog: bool,
+    slots: &[InventorySlot],
+) -> Vec<u8> {
     let mut w = ex(0x159);
     w.write_i32(object_id);
     w.write_i16(InventorySlot::VALUES.len() as i16);
-    // Java's `addAll=true` constructor: every slot component is in the mask.
-    let masks = masks::build_mask::<8>(InventorySlot::VALUES.iter().map(|s| s.mask()));
+    let masks = masks::build_mask::<8>(slots.iter().map(|s| s.mask()));
     w.write_bytes(&masks);
     for slot in InventorySlot::VALUES {
         // Match Java `writeImpl`: only write a block for slots set in the mask,
@@ -1281,6 +1301,8 @@ mod tests {
             ensoul_special_option: 0,
             transmog_id: 0,
             blessed: false,
+            visual_id: 0,
+            visual_stone_id: 0,
             elementals: Default::default(),
         }
     }

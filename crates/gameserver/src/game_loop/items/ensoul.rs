@@ -26,7 +26,7 @@ use crate::game_loop::combat::has_attack_stance;
 use crate::game_loop::helpers::{is_dead, player_of, send_sm_bare_to_client, send_to_client};
 use crate::game_loop::items::item_mana;
 use crate::game_loop::stats::passive_skills::refresh_conditioned_passives;
-use crate::model::components::commerce::{EnchantRequest, Trade};
+use crate::model::components::commerce::Trade;
 use crate::model::components::player::FishingSession;
 use crate::model::components::skills::{OptionSkills, SkillBook};
 use crate::model::inventory::{Inventory, ItemChange, ItemInstance};
@@ -414,7 +414,7 @@ pub(crate) fn handle_request_item_ensoul(world: &mut World, client_id: u32, body
         return refuse(world, sm_ids::CANNOT_USE_THE_SOUL_CRYSTAL_SYSTEM_WHILE_DEAD);
     }
     if world.objects.has_component::<Trade>(&player_oid)
-        || world.objects.has_component::<EnchantRequest>(&player_oid)
+        || crate::game_loop::helpers::has_item_request(world, player_oid)
     {
         return refuse(
             world,

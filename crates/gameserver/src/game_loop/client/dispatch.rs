@@ -704,6 +704,18 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_MOVE_TO_LOCATION_IN_AIRSHIP => {
             crate::game_loop::space::boats::handle_move_in_airship(world, client_id, ex_body)
         }
+        exop::EX_TRY_TO_PUT_SHAPE_SHIFTING_TARGET_ITEM => {
+            crate::game_loop::items::appearance::handle_put_target(world, client_id, ex_body)
+        }
+        exop::EX_TRY_TO_PUT_SHAPE_SHIFTING_EXTRACTION_ITEM => {
+            crate::game_loop::items::appearance::handle_put_extract(world, client_id, ex_body)
+        }
+        exop::EX_CANCEL_SHAPE_SHIFTING => {
+            crate::game_loop::items::appearance::handle_cancel(world, client_id)
+        }
+        exop::EX_REQUEST_SHAPE_SHIFTING => {
+            crate::game_loop::items::appearance::handle_shape_shift(world, client_id, ex_body)
+        }
         exop::EX_MENTOR_ADD => crate::game_loop::social::mentoring::handle_confirm_mentee_add(
             world, client_id, ex_body,
         ),

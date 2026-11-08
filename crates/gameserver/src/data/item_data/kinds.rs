@@ -397,6 +397,9 @@ pub enum ItemHandler {
     NicknameColor,
     /// `handlers/items/ChallengePointsCoupon` — adds enchant challenge points.
     ChallengePointsCoupon,
+    /// `handlers/items/Appearance` — opens the appearance window for a stone
+    /// ([`crate::game_loop::items::appearance`]).
+    Appearance,
 }
 
 /// `<set name="etcitem_type">`, narrowed to the enchant-scroll kinds and the

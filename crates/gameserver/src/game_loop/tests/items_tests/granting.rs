@@ -84,6 +84,7 @@ fn extractable_pack_item_unpacks_into_its_contents() {
         enchant_limit: 0,
         gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     for item_id in [15230, 15270] {
         world.data.item_data.insert_for_test(ItemTemplate {
@@ -138,6 +139,7 @@ fn extractable_pack_item_unpacks_into_its_contents() {
             enchant_limit: 0,
             gear_score: 0,
             is_magic_weapon: false,
+            is_appearanceable: false,
         });
     }
     {
@@ -251,6 +253,7 @@ fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
         enchant_limit: 0,
         gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     world.data.item_data.insert_for_test(ItemTemplate {
         attributes: Default::default(),
@@ -304,6 +307,7 @@ fn extractable_pack_item_splits_non_stackable_multi_count_capsule() {
         enchant_limit: 0,
         gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     {
         let World { objects, data, .. } = &mut world;
@@ -440,6 +444,7 @@ fn extractable_pack_item_blocked_when_inventory_is_over_80_percent() {
         enchant_limit: 0,
         gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
 
     {
@@ -552,6 +557,7 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
         enchant_limit: 0,
         gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     world.data.item_data.insert_for_test(ItemTemplate {
         attributes: Default::default(),
@@ -605,6 +611,7 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
         enchant_limit: 0,
         gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     {
         let World { objects, data, .. } = &mut world;
@@ -747,6 +754,7 @@ fn item_skill_give_item_random_grants_one_weighted_group() {
         enchant_limit: 0,
         gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     world.data.item_data.insert_for_test(ItemTemplate {
         attributes: Default::default(),
@@ -800,6 +808,7 @@ fn item_skill_give_item_random_grants_one_weighted_group() {
         enchant_limit: 0,
         gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     {
         let World { objects, data, .. } = &mut world;
@@ -912,6 +921,7 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
         enchant_limit: 0,
         gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     world.data.item_data.insert_for_test(ItemTemplate {
         attributes: Default::default(),
@@ -965,6 +975,7 @@ fn item_skill_give_item_random_rolls_enchant_on_created_item() {
         enchant_limit: 0,
         gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     {
         let World { objects, data, .. } = &mut world;

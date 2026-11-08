@@ -17,7 +17,7 @@ use super::account::{
     load_relic_collections, load_relics,
 };
 use super::character_store::delete_char;
-use super::{BLESSED_VAR, TRANSMOG_VAR};
+use super::{BLESSED_VAR, TRANSMOG_VAR, VISUAL_ID_VAR, VISUAL_STONE_VAR};
 use commons::util::now_millis;
 use models::entity;
 
@@ -1078,6 +1078,25 @@ pub(super) async fn item_rows(
         .into_iter()
         .filter_map(|v| v.val.trim().parse().ok().map(|t| (v.id, t)))
         .collect();
+    // `ItemVariables.VISUAL_ID` and `VISUAL_APPEARANCE_STONE_ID`.
+    let mut visuals: std::collections::HashMap<i32, (i32, i32)> = std::collections::HashMap::new();
+    for v in entity::item_variables::Entity::find()
+        .filter(entity::item_variables::Column::Id.is_in(rows.iter().map(|r| r.object_id)))
+        .filter(entity::item_variables::Column::Var.is_in([VISUAL_ID_VAR, VISUAL_STONE_VAR]))
+        .all(db)
+        .await
+        .unwrap_or_default()
+    {
+        let Ok(n) = v.val.trim().parse::<i32>() else {
+            continue;
+        };
+        let entry = visuals.entry(v.id).or_default();
+        if v.var == VISUAL_ID_VAR {
+            entry.0 = n;
+        } else {
+            entry.1 = n;
+        }
+    }
     // Java `Item.restoreAttributes`' elementals: `SELECT elemType,elemValue
     // ... WHERE itemId=?` with no order, which the `(itemId, elemType)` key
     // returns by type; a -1 type or value is skipped, as is a type no
@@ -1132,6 +1151,8 @@ pub(super) async fn item_rows(
                 ensoul_special_option,
                 transmog_id: transmogs.get(&r.object_id).copied().unwrap_or(0),
                 blessed: blessed.contains(&r.object_id),
+                visual_id: visuals.get(&r.object_id).map_or(0, |v| v.0),
+                visual_stone_id: visuals.get(&r.object_id).map_or(0, |v| v.1),
                 elementals: elementals.get(&r.object_id).copied().unwrap_or_default(),
             }
         })

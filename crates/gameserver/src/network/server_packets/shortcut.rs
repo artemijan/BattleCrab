@@ -5,9 +5,8 @@ use commons::network::PacketWriter;
 use super::opcodes;
 
 /// The ITEM-arm tail shared by `ShortCutInit` and `ShortCutRegister`. An item
-/// still in the bag gets its three augmentation options and its visual id
-/// (appearance is unported, so 0); one that is gone gets three zeros, a dword
-/// shorter, as Java writes it.
+/// still in the bag gets its three augmentation options and its visual id;
+/// one that is gone gets three zeros, a dword shorter, as Java writes it.
 fn write_shortcut_item_tail(
     w: &mut PacketWriter,
     inventory: &crate::model::inventory::Inventory,
@@ -18,7 +17,7 @@ fn write_shortcut_item_tail(
             for option in item.augment_options() {
                 w.write_i32(option);
             }
-            w.write_i32(0); // visual id
+            w.write_i32(item.visual_id);
         }
         None => {
             for _ in 0..3 {

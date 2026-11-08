@@ -690,3 +690,11 @@ pub const EX_MENTOR_LIST: u16 = 0xB9;
 pub const EX_REQUEST_MENTOR_ADD: u16 = 0xBA;
 /// `RequestMenteeWaitingList`.
 pub const EX_MENTEE_WAITING_LIST: u16 = 0xBB;
+/// `RequestExTryToPutShapeShiftingTargetItem`.
+pub const EX_TRY_TO_PUT_SHAPE_SHIFTING_TARGET_ITEM: u16 = 0xC7;
+/// `RequestExTryToPutShapeShiftingEnchantSupportItem`.
+pub const EX_TRY_TO_PUT_SHAPE_SHIFTING_EXTRACTION_ITEM: u16 = 0xC8;
+/// `RequestExCancelShape_Shifting_Item`.
+pub const EX_CANCEL_SHAPE_SHIFTING: u16 = 0xC9;
+/// `RequestShapeShiftingItem`.
+pub const EX_REQUEST_SHAPE_SHIFTING: u16 = 0xCA;

@@ -78,6 +78,7 @@ fn item_skill_potion_heals_and_enforces_reuse() {
         enchant_limit: 0,
         gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     if let Some(vitals) = world.objects.get_component_mut::<Vitals>(&3001) {
         vitals.max_hp = 100;
@@ -214,6 +215,7 @@ fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
         enchant_limit: 0,
         gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     if let Some(vitals) = world.objects.get_component_mut::<Vitals>(&3001) {
         vitals.cur_hp = 100.0;
@@ -346,6 +348,7 @@ fn skill_reduce_on_success_item_is_spent_only_when_the_cast_lands() {
         enchant_limit: 0,
         gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     // The finish phase re-checks HP (`cur_hp <= hp_consume` aborts), and the
     // bare fixture player starts at 0.

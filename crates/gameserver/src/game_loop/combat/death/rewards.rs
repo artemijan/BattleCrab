@@ -1373,12 +1373,16 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
                         i.count,
                         i.enchant_level,
                         i.mana_left,
-                        // `isDropable`'s transmog leg, per instance.
-                        world
-                            .data
-                            .item_data
-                            .get(i.item_id)
-                            .is_some_and(|t| i.transmog_locked(t, world.cfg.transmog.enabled)),
+                        // `isDropable`, per instance: the victim is dead, so a
+                        // sealed item drops with negative reputation.
+                        world.data.item_data.get(i.item_id).is_some_and(|t| {
+                            i.is_dropable(
+                                t,
+                                world.cfg.transmog.enabled,
+                                world.cfg.character.alt_allow_augment_trade,
+                                reputation < 0,
+                            )
+                        }),
                     )
                 })
                 .collect()
@@ -1390,7 +1394,7 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
 
     let mut dropped = 0;
     let mut dropped_equipped = false;
-    for (obj_id, item_id, count, enchant, mana_left, transmog_locked) in candidates {
+    for (obj_id, item_id, count, enchant, mana_left, dropable) in candidates {
         if limit > 0 && dropped >= limit {
             break;
         }
@@ -1412,8 +1416,7 @@ pub(crate) fn on_die_drop_item(world: &mut World, victim_oid: i32, killer_oid: i
         if item_id == ADENA_ID
             || t.is_quest_item
             || t.type2 == item_data::TYPE2_QUEST
-            || !t.is_dropable()
-            || transmog_locked
+            || !dropable
             || t.is_time_limited()
             || crate::game_loop::items::item_mana::is_shadow_item(mana_left)
             // `PVP.ini`'s two lists (`KARMA_LIST_NONDROPPABLE_ITEMS` and its

@@ -336,6 +336,7 @@ fn make_template(
         Some("ChallengePointsCoupon") => ItemHandler::ChallengePointsCoupon,
         Some("EnchantScrolls") => ItemHandler::EnchantScrolls,
         Some("BlessingScrolls") => ItemHandler::BlessingScrolls,
+        Some("Appearance") => ItemHandler::Appearance,
         Some("Recipes") => ItemHandler::Recipes,
         Some("BeastSoulShot") => ItemHandler::BeastSoulShot,
         Some("BeastSpiritShot") => ItemHandler::BeastSpiritShot,
@@ -467,6 +468,7 @@ fn make_template(
                 .get("is_magic_weapon")
                 .map(|v| v == "true")
                 .unwrap_or(false),
+        is_appearanceable: attrs.get("isAppearanceable").is_some_and(|v| v == "true"),
         immediate_effect: attrs
             .get("immediate_effect")
             .map(|v| v == "true")

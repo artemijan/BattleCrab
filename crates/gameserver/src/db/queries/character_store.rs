@@ -479,6 +479,22 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
             .exec(&tx)
             .await?;
     }
+    // The appearance variables, the same way.
+    entity::item_variables::Entity::delete_many()
+        .filter(entity::item_variables::Column::Id.is_in(s.items.iter().map(|it| it.object_id)))
+        .filter(
+            entity::item_variables::Column::Var
+                .is_in([super::VISUAL_ID_VAR, super::VISUAL_STONE_VAR]),
+        )
+        .exec(&tx)
+        .await?;
+    for it in &s.items {
+        for row in visual_var_models(it.object_id, it.visual_id, it.visual_stone_id) {
+            entity::item_variables::Entity::insert(row)
+                .exec(&tx)
+                .await?;
+        }
+    }
 
     // Soul crystal options, the same way (Java `Item.updateSpecialAbilities`).
     entity::item_special_abilities::Entity::delete_many()
@@ -1163,6 +1179,27 @@ pub(crate) async fn delete_char(db: &DatabaseConnection, char_id: i32) {
     {
         warn!("DB thread: delete_char couples failed: {e}");
     }
+}
+
+/// The `item_variables` rows of an item's appearance: the look and the
+/// stone, each only when set.
+pub(crate) fn visual_var_models(
+    object_id: i32,
+    visual_id: i32,
+    stone_id: i32,
+) -> Vec<entity::item_variables::ActiveModel> {
+    [
+        (super::VISUAL_ID_VAR, visual_id),
+        (super::VISUAL_STONE_VAR, stone_id),
+    ]
+    .into_iter()
+    .filter(|&(_, v)| v != 0)
+    .map(|(var, v)| entity::item_variables::ActiveModel {
+        id: Set(object_id),
+        var: Set(var.to_string()),
+        val: Set(v.to_string()),
+    })
+    .collect()
 }
 
 /// The `item_variables` row of a blessed item.

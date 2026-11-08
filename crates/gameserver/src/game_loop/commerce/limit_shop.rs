@@ -20,7 +20,7 @@ use crate::data::limit_shop_data::LimitShopProduct;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers;
 use crate::game_loop::time::MILLIS_PER_DAY;
-use crate::model::components::commerce::{EnchantRequest, PrimeShopRequest};
+use crate::model::components::commerce::PrimeShopRequest;
 use crate::network::server_packets as sp;
 use crate::network::server_packets::sm_ids;
 use crate::world::World;
@@ -130,7 +130,7 @@ pub(crate) fn handle_list(world: &mut World, client_id: u32, body: &[u8]) {
 /// `player.hasItemRequest() || player.hasRequest(PrimeShopRequest.class)`:
 /// an enchant window is open, or a purchase is under way.
 pub(crate) fn has_shop_request(world: &World, oid: i32) -> bool {
-    world.objects.has_component::<EnchantRequest>(&oid)
+    helpers::has_item_request(world, oid)
         || world
             .objects
             .get_component::<PrimeShopRequest>(&oid)

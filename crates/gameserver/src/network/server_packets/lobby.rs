@@ -201,17 +201,23 @@ pub fn char_selection_info(
         // Per-character paperdoll (Java `CharacterInfoHolder`), read from the
         // `items` rows loaded alongside the character.
         let inv = crate::model::inventory::Inventory::from_rows(&c.items);
-        // `restoreVisibleInventory`: a transmog look replaces the item id
-        // and is the visual id.
+        // `restoreVisibleInventory`: a transmog look replaces the item id.
+        // The visual id is `getInt(VISUAL_ID, transmog ? TRANSMOG_ID : 0)`:
+        // an appearance look first, else the transmog one.
         for slot in super::PAPERDOLL_ITEM_SLOTS {
             let item_id = inv.paperdoll_display_id(slot, ctx.transmog);
             w.write_i32(item_id);
         }
         for slot in CHAR_SELECT_PAPERDOLL_VISUAL_ORDER {
-            let visual_id = inv
-                .paperdoll_item(slot)
-                .filter(|i| ctx.transmog && i.transmog_id > 0)
-                .map_or(0, |i| i.transmog_id);
+            let visual_id = inv.paperdoll_item(slot).map_or(0, |i| {
+                if i.visual_id != 0 {
+                    i.visual_id
+                } else if ctx.transmog {
+                    i.transmog_id
+                } else {
+                    0
+                }
+            });
             w.write_i32(visual_id);
         }
         for slot in CHAR_SELECT_ENCHANT_ORDER {

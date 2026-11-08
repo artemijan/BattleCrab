@@ -223,12 +223,9 @@ pub(crate) fn handle_deposit(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player_oid) = player_of(world, client_id) else {
         return;
     };
-    // Java `player.hasItemRequest()` — depositing while an enchant window is
+    // Java `player.hasItemRequest()` — depositing while an item window is
     // open is the classic scroll-duplication exploit and punishes.
-    if world
-        .objects
-        .has_component::<crate::model::components::commerce::EnchantRequest>(&player_oid)
-    {
+    if crate::game_loop::helpers::has_item_request(world, player_oid) {
         crate::game_loop::moderation::punishment::illegal_action(
             world,
             player_oid,
@@ -636,12 +633,9 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
     let Some(player_oid) = player_of(world, client_id) else {
         return;
     };
-    // Java `player.hasItemRequest()` — freighting while an enchant window is
+    // Java `player.hasItemRequest()` — freighting while an item window is
     // open punishes (the same scroll-duplication exploit as the deposit).
-    if world
-        .objects
-        .has_component::<crate::model::components::commerce::EnchantRequest>(&player_oid)
-    {
+    if crate::game_loop::helpers::has_item_request(world, player_oid) {
         crate::game_loop::moderation::punishment::illegal_action(
             world,
             player_oid,

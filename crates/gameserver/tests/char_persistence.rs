@@ -1852,6 +1852,8 @@ async fn mail_attachments_stay_out_of_the_senders_items() {
         ensoul_special_option: 0,
         transmog_id: 0,
         blessed: false,
+        visual_id: 0,
+        visual_stone_id: 0,
     };
     cmd_tx
         .send(DbCommand::StoreMailItems {
@@ -1934,6 +1936,8 @@ async fn world_exchange_rows_survive_a_restart() {
         ensoul_special_option: 0,
         transmog_id: 0,
         blessed: false,
+        visual_id: 0,
+        visual_stone_id: 0,
     };
     let row = |status: i32| db::WorldExchangeRow {
         world_exchange_id: 3,

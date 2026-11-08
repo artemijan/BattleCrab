@@ -774,7 +774,7 @@ pub(super) fn send_equip_line(
 /// line per weapon it took off), is destroyed, and a fresh one of the new id
 /// is made with the same enchant, put on, and announced.
 ///
-/// Refused: a dead player, one with an enchant window open
+/// Refused: a dead player, one with an item window open
 /// (`hasItemRequest`), no weapon, an augmented weapon, a `change_weapon_id`
 /// of 0 or -1, or when nothing that came off was a weapon. The attack
 /// attribute Java carries across is not modelled on items here yet.
@@ -782,9 +782,7 @@ pub(crate) fn convert_weapon(world: &mut World, target: i32) {
     use crate::data::item_data::kinds::ItemKind;
     if !world.objects.has_component::<crate::model::Player>(&target)
         || crate::game_loop::helpers::is_alike_dead(world, target)
-        || world
-            .objects
-            .has_component::<crate::model::components::commerce::EnchantRequest>(&target)
+        || crate::game_loop::helpers::has_item_request(world, target)
     {
         return;
     }

@@ -146,6 +146,9 @@ fn run_handler(
             crate::game_loop::items::enchant::open(world, client_id, object_id, item_object_id)
         }
         ItemHandler::BlessingScrolls => super::blessing::open(world, client_id, object_id, item_id),
+        ItemHandler::Appearance => {
+            super::appearance::use_stone(world, client_id, object_id, item_object_id, item_id)
+        }
         ItemHandler::Recipes => crate::game_loop::commerce::crafting::learn_recipe(
             world,
             client_id,

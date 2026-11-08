@@ -46,7 +46,6 @@ use crate::data::random_craft_data::RandomCraftDeck;
 use crate::db::RandomCraftRow;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{send_sm_to_player, send_to_client, send_to_player};
-use crate::model::components::commerce::EnchantRequest;
 use crate::model::components::player::{RandomCraft, RandomCraftSlot};
 use crate::network::server_packets::{self as sp, SmParam, sm_ids};
 use crate::world::World;
@@ -112,7 +111,7 @@ fn send_random_info(world: &World, client_id: u32, oid: i32) {
 
 /// `hasItemRequest() || hasRequest(RandomCraftRequest.class)`.
 fn busy(world: &World, oid: i32) -> bool {
-    world.objects.has_component::<EnchantRequest>(&oid)
+    crate::game_loop::helpers::has_item_request(world, oid)
         || craft(world, oid).is_none_or(|rc| rc.request_held)
 }
 

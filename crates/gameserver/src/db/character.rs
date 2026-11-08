@@ -33,6 +33,10 @@ pub struct ItemRow {
     pub transmog_id: i32,
     /// `item_variables` "blessed".
     pub blessed: bool,
+    /// `item_variables` "visualId", `0` when unset.
+    pub visual_id: i32,
+    /// `item_variables` "visualAppearanceStoneId", `0` when unset.
+    pub visual_stone_id: i32,
     /// `item_elementals`, in `elemType` order.
     pub elementals: crate::model::inventory::Elementals,
 }

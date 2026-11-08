@@ -901,6 +901,11 @@ pub(crate) async fn run(
             DbCommand::SetItemBlessed { object_id, blessed } => {
                 commerce::set_item_blessed(&db, object_id, blessed).await
             }
+            DbCommand::SetItemVisual {
+                object_id,
+                visual_id,
+                stone_id,
+            } => commerce::set_item_visual(&db, object_id, visual_id, stone_id).await,
             DbCommand::SetItemTransmog {
                 object_id,
                 transmog_id,

@@ -52,6 +52,10 @@ pub(crate) const TRANSMOG_VAR: &str = "transmogId";
 /// `ItemVariables.BLESSED`: the `item_variables` row a blessing scroll
 /// writes, `"true"` (`StatSet.getBoolean` reads it with `parseBoolean`).
 pub(crate) const BLESSED_VAR: &str = "blessed";
+/// `ItemVariables.VISUAL_ID`: the look an appearance stone put on the item.
+pub(crate) const VISUAL_ID_VAR: &str = "visualId";
+/// `ItemVariables.VISUAL_APPEARANCE_STONE_ID`: the fixed stone that put it.
+pub(crate) const VISUAL_STONE_VAR: &str = "visualAppearanceStoneId";
 
 /// The `items` locations a character's load reads and its save rewrites:
 /// the inventory, the warehouse, freight and the pet's bag. Java restores

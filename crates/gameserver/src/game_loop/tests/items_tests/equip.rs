@@ -68,6 +68,7 @@ fn equip_click_during_cast_is_deferred_to_cast_end() {
             enchant_limit: 0,
             gear_score: 0,
             is_magic_weapon: false,
+            is_appearanceable: false,
         });
     {
         let World { objects, data, .. } = &mut world;
@@ -183,6 +184,7 @@ fn equip_swap_resends_ex_user_info_equip_slot_with_correct_slots() {
                 enchant_limit: 0,
                 gear_score: 0,
                 is_magic_weapon: false,
+                is_appearanceable: false,
             });
     }
     {
@@ -337,6 +339,7 @@ fn destroying_an_equipped_quest_item_repaints_the_paperdoll() {
         enchant_limit: 0,
         gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     {
         let World { objects, data, .. } = &mut world;
@@ -451,6 +454,7 @@ fn equipping_gear_updates_combat_stats() {
         enchant_limit: 0,
         gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     };
     // Weapon P.Atk 500 (well above the class base of 100, so equip must raise
     // P.Atk); chest armor P.Def 30 (class base P.Def is 0, so it must appear).
@@ -658,6 +662,7 @@ fn enchanting_gear_raises_attack_and_defence() {
         enchant_limit: 0,
         gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     };
 
     world
@@ -819,6 +824,7 @@ fn equipping_gear_updates_max_hp_mp() {
         enchant_limit: 0,
         gear_score: 0,
         is_magic_weapon: false,
+        is_appearanceable: false,
     });
     world.data.item_data.set_item_stats_for_test(
         520,

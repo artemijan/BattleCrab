@@ -614,6 +614,8 @@ fn item_row_at(
         ensoul_special_option: 0,
         transmog_id: 0,
         blessed: false,
+        visual_id: 0,
+        visual_stone_id: 0,
     }
 }
 
@@ -1026,6 +1028,7 @@ async fn character_create_inserts_into_real_schema() {
         class_list: Default::default(),
         limit_shop: Default::default(),
         prime_shop: Default::default(),
+        appearance: Default::default(),
         secondary_auth: Default::default(),
         npc_ai_skills: Default::default(),
         spawn_data: crate::data::SpawnData::empty(),
