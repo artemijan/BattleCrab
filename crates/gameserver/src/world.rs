@@ -51,6 +51,71 @@ pub fn regions_adjacent(a: (i32, i32), b: (i32, i32)) -> bool {
     (a.0 - b.0).abs() <= 1 && (a.1 - b.1).abs() <= 1
 }
 
+/// Java `World`'s fixed region grid. The tiles 11..=28 × 10..=26 around
+/// tile (20, 18) bound the world; `OFFSET_X/Y` re-base the `>> SHIFT_BY`
+/// cells onto array indices, and Z is cut into sixteen 2000-unit layers.
+pub const TILE_SIZE: i32 = 32768;
+pub const WORLD_X_MIN: i32 = (11 - 20) * TILE_SIZE;
+pub const WORLD_Y_MIN: i32 = (10 - 18) * TILE_SIZE;
+pub const WORLD_X_MAX: i32 = (28 - 20 + 1) * TILE_SIZE;
+pub const WORLD_Y_MAX: i32 = (26 - 18 + 1) * TILE_SIZE;
+pub const WORLD_Z_MIN: i32 = -16000;
+pub const WORLD_Z_MAX: i32 = 16000;
+pub const Z_REGION_SIZE: i32 = 2000;
+pub const OFFSET_X: i32 = (WORLD_X_MIN >> REGION_SHIFT).abs();
+pub const OFFSET_Y: i32 = (WORLD_Y_MIN >> REGION_SHIFT).abs();
+pub const REGIONS_X: i32 = (WORLD_X_MAX >> REGION_SHIFT) + OFFSET_X;
+pub const REGIONS_Y: i32 = (WORLD_Y_MAX >> REGION_SHIFT) + OFFSET_Y;
+pub const REGIONS_Z: i32 = (WORLD_Z_MIN.abs() + WORLD_Z_MAX.abs()) / Z_REGION_SIZE;
+
+/// Java `World.calculateRegionZ`: below the floor is layer 0, above the
+/// ceiling the top layer, otherwise `(z - WORLD_Z_MIN) / Z_REGION_SIZE` —
+/// so exactly `WORLD_Z_MAX` is layer 16, one past the array.
+pub fn region_z(z: i32) -> i32 {
+    if z < WORLD_Z_MIN {
+        0
+    } else if z > WORLD_Z_MAX {
+        REGIONS_Z - 1
+    } else {
+        (z - WORLD_Z_MIN) / Z_REGION_SIZE
+    }
+}
+
+/// Java `World.getRegion(x, y, z)`: the region's array indices, or `None`
+/// where Java's lookup throws `ArrayIndexOutOfBoundsException` (the array
+/// is `[REGIONS_X + 1][REGIONS_Y + 1][REGIONS_Z]`).
+pub fn world_region(x: i32, y: i32, z: i32) -> Option<(i32, i32, i32)> {
+    let r = (
+        (x >> REGION_SHIFT) + OFFSET_X,
+        (y >> REGION_SHIFT) + OFFSET_Y,
+        region_z(z),
+    );
+    ((0..=REGIONS_X).contains(&r.0)
+        && (0..=REGIONS_Y).contains(&r.1)
+        && (0..REGIONS_Z).contains(&r.2))
+    .then_some(r)
+}
+
+/// Java `WorldRegion.getSurroundingRegions`: the 3×3×3 block, x outermost
+/// and z innermost, clipped to `< REGIONS_X/Y/Z` — so the last x and y
+/// rows of the array are in no region's list, their own included.
+pub fn surrounding_regions((rx, ry, rz): (i32, i32, i32)) -> Vec<(i32, i32, i32)> {
+    let mut out = Vec::with_capacity(27);
+    for sx in rx - 1..=rx + 1 {
+        for sy in ry - 1..=ry + 1 {
+            for sz in rz - 1..=rz + 1 {
+                if (0..REGIONS_X).contains(&sx)
+                    && (0..REGIONS_Y).contains(&sy)
+                    && (0..REGIONS_Z).contains(&sz)
+                {
+                    out.push((sx, sy, sz));
+                }
+            }
+        }
+    }
+    out
+}
+
 /// A client that finished `AuthLogin` and is awaiting the login server's
 /// `PlayerAuthResponse` (Java `LoginServerThread.WaitingClient`).
 pub struct WaitingClient {

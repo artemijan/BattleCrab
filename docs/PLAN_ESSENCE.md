@@ -5657,7 +5657,17 @@ re-runs the census line it closes):
        `data/zones/<name>-<millis>.xml` (`ScriptZone`, `NPoly`, first z
        ∓ 1000) and runs `//zone_build_clear`; a failed write reports
        Java's `FileNotFoundException` text.
-     - Next: 2d-47, `AdminRegions` together with 2f (3D world regions).
+     - 2d-47. Done (E13.2d-47, 2026-11-08): `AdminRegions`, the last of
+       the missing handlers (`AdminElement` waits for batch 4). `world.rs`
+       now has Java's region grid: the tile bounds, `OFFSET_X/Y` (144,
+       128), `REGIONS_X/Y/Z` (288, 272, 16), `region_z`
+       (`calculateRegionZ`: exactly 16000 is layer 16, past the array),
+       `world_region` (`getRegion`'s indices, `None` where Java throws) and
+       `surrounding_regions` (the 3×3×3 block, clipped below
+       `REGIONS_X/Y/Z`). `//region` draws those boxes (own region orange);
+       any command containing `clear` erases. The knownlists still run on
+       the 2D cells — 2f moves them onto these functions.
+     - Next: 2f, 3D world regions.
    - 2f. 3D world regions: `RegionCell` and `npc_regions` keyed by
      `(x >> 11, y >> 11, calculateRegionZ(z))`, `regions_adjacent` over the
      3×3×3 block with Java's grid-edge clipping, so the knownlists and

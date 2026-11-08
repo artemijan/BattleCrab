@@ -942,3 +942,105 @@ fn zone_builder_follows_java() {
     assert!(texts(&drain(&mut gm_rx)).contains(&"No path entries to save.".to_string()));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn regions_follow_java() {
+    use crate::model::components::space::Position;
+    use crate::world as w;
+    // The grid: 288 × 272 cells, 16 layers; exactly 16000 is past the array.
+    assert_eq!(
+        (
+            w::OFFSET_X,
+            w::OFFSET_Y,
+            w::REGIONS_X,
+            w::REGIONS_Y,
+            w::REGIONS_Z
+        ),
+        (144, 128, 288, 272, 16)
+    );
+    assert_eq!(
+        (
+            w::region_z(-20000),
+            w::region_z(-16000),
+            w::region_z(15999),
+            w::region_z(16000),
+            w::region_z(16001)
+        ),
+        (0, 0, 15, 16, 15)
+    );
+    assert_eq!(w::world_region(1000, 2000, -3000), Some((144, 128, 6)));
+    assert_eq!(w::world_region(1000, 2000, 16000), None);
+    assert_eq!(w::surrounding_regions((0, 0, 0)).len(), 8);
+    assert!(
+        w::surrounding_regions((w::REGIONS_X, 5, 5))
+            .iter()
+            .all(|r| r.0 < w::REGIONS_X)
+    );
+    assert_eq!(w::surrounding_regions((10, 10, 5))[0], (9, 9, 4));
+
+    let (mut world, mut gm_rx, _user) = setup();
+    if let Some(p) = world.objects.get_component_mut::<Position>(&7801) {
+        (p.x, p.y, p.z) = (1000, 2000, -3000);
+    }
+    let int_at = |p: &[u8], at: usize| i32::from_le_bytes(p[at..at + 4].try_into().unwrap());
+    gm(&mut world, "admin_showregions");
+    let out = drain(&mut gm_rx);
+    let pkt = out
+        .iter()
+        .find(|p| p.len() > 47 && p[0] == server_packets::opcodes::EX)
+        .unwrap();
+    // 27 boxes of 12 lines; the first box (143, 127, 5) is green.
+    assert_eq!(int_at(pkt, 47), 27 * 12);
+    assert_eq!(
+        (int_at(pkt, 54), int_at(pkt, 58), int_at(pkt, 62)),
+        (0, 255, 0)
+    );
+    assert_eq!(
+        (int_at(pkt, 70), int_at(pkt, 74), int_at(pkt, 78)),
+        (-2048, -2048, -6000)
+    );
+    assert_eq!(
+        *pkt,
+        server_packets::ex_server_primitive("DebugRegion", 1000, 2000, -16000, &{
+            let mut lines = Vec::new();
+            for r in w::surrounding_regions((144, 128, 6)) {
+                let (x0, y0, z0) = ((r.0 - 144) << 11, (r.1 - 128) << 11, -16000 + r.2 * 2000);
+                let (x1, y1, z1) = (x0 + 2048, y0 + 2048, z0 + 2000);
+                let c = if r == (144, 128, 6) {
+                    0xFFC800
+                } else {
+                    0x00FF00
+                };
+                for z in [z0, z1] {
+                    lines.push((c, (x0, y0, z), (x1, y0, z)));
+                    lines.push((c, (x1, y0, z), (x1, y1, z)));
+                    lines.push((c, (x1, y1, z), (x0, y1, z)));
+                    lines.push((c, (x0, y1, z), (x0, y0, z)));
+                }
+                for (x, y) in [(x0, y0), (x1, y0), (x1, y1), (x0, y1)] {
+                    lines.push((c, (x, y, z0), (x, y, z1)));
+                }
+            }
+            lines
+        })
+    );
+    // `clear` anywhere in the command erases.
+    gm(&mut world, "admin_region clear");
+    let out = drain(&mut gm_rx);
+    assert_eq!(
+        out,
+        vec![server_packets::ex_server_primitive(
+            "DebugRegion",
+            1000,
+            2000,
+            -16000,
+            &[(0, (1000, 2000, -16000), (1000, 2000, -16000))]
+        )]
+    );
+    // Out of the grid: nothing.
+    if let Some(p) = world.objects.get_component_mut::<Position>(&7801) {
+        p.z = 16000;
+    }
+    gm(&mut world, "admin_region");
+    assert!(drain(&mut gm_rx).is_empty());
+}

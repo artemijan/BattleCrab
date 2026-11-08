@@ -62,6 +62,7 @@ mod points;
 pub(crate) mod premium;
 mod quest_scripts;
 mod quests;
+mod regions;
 mod reload;
 mod skills;
 pub(crate) mod spawn;
@@ -460,6 +461,16 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_zone_build_clear" => {
             zone_build::admin_zone_build(world, client_id, object_id, full)
         }
+        "admin_region"
+        | "admin_regions"
+        | "admin_show_region"
+        | "admin_show_regions"
+        | "admin_showregion"
+        | "admin_showregions"
+        | "admin_region_clear"
+        | "admin_regions_clear"
+        | "admin_regionclear"
+        | "admin_regionsclear" => regions::admin_regions(world, client_id, object_id, full),
         "admin_goto" => goto::admin_goto(world, client_id, object_id, full),
         "admin_help" => help::admin_help(world, client_id, full),
         "admin_commands" => help::admin_commands(world, client_id, full),
