@@ -15,6 +15,7 @@ const SWORD_ID: i32 = 8202;
 
 fn weapon_template(item_id: i32, name: &str, radius: i32, angle: i32) -> ItemTemplate {
     ItemTemplate {
+        attributes: Default::default(),
         additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),

@@ -515,6 +515,155 @@ fn set_enchant(world: &mut World, client_id: u32, object_id: i32, ench: i32, slo
     }
 }
 
+/// `AdminElement`'s slot commands.
+const ELEMENT_SLOTS: [(&str, PaperdollSlot); 7] = {
+    use PaperdollSlot::*;
+    [
+        ("admin_setlh", Head),
+        ("admin_setlc", Chest),
+        ("admin_setlg", Gloves),
+        ("admin_setlb", Feet),
+        ("admin_setll", Legs),
+        ("admin_setlw", RHand),
+        ("admin_setls", LHand),
+    ]
+};
+
+const ELEMENT_USAGE: &str =
+    "Usage: //setlh/setlc/setlg/setlb/setll/setlw/setls <element> <value>[0-450]";
+const ELEMENT_USAGE_CAUGHT: &str =
+    "Usage: //setlh/setlc/setlg/setlb/setll/setlw/setls <element>[0-5] <value>[0-450]";
+
+/// `AttributeType.findByName`, case-insensitive; `Some(None)` is `NONE`.
+fn attribute_by_name(name: &str) -> Option<Option<crate::model::stats::Element>> {
+    use crate::model::stats::Element;
+    if name.eq_ignore_ascii_case("NONE") {
+        return Some(None);
+    }
+    Element::ALL
+        .into_iter()
+        .find(|e| format!("{e:?}").eq_ignore_ascii_case(name))
+        .map(Some)
+}
+
+/// `AttributeHolder.toString`: the type's name and `+value`.
+fn attribute_text(element: crate::model::stats::Element, value: i32) -> String {
+    format!("{} +{value}", format!("{element:?}").to_uppercase())
+}
+
+/// `AdminElement`: `//setl<slot> <element> <value>` sets the item in that
+/// slot of the target (or the GM, with no target) to the value of the
+/// element; 0 clears it and `NONE` clears every element.
+///
+/// Kept from Java:
+/// - A missing word or a value that is not a number answers the usage with
+///   `[0-5]`, an unknown element or a value outside 0..450 the one without.
+/// - An empty slot, or one the item does not sit in itself, says nothing.
+/// - The report reads the element again after the change: once the item has
+///   ever held an attribute (Java's map exists), a cleared element or `NONE`
+///   finds nothing there and throws. The change stays made, but the caught
+///   usage line replaces the inventory update and both reports.
+/// - The unequip and re-equip around the change are a stat refold here.
+pub(super) fn admin_element(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    let Some(slot) = ELEMENT_SLOTS
+        .iter()
+        .find(|(code, _)| full.starts_with(code))
+        .map(|(_, slot)| *slot)
+    else {
+        return;
+    };
+    // `String.split(" ")` drops trailing empty strings.
+    let mut args: Vec<&str> = full.split(' ').collect();
+    while args.last() == Some(&"") {
+        args.pop();
+    }
+    let parsed = (|| {
+        let element = attribute_by_name(args.get(1)?);
+        let value: i32 = args.get(2)?.parse().ok()?;
+        Some((element, value))
+    })();
+    let Some((element, value)) = parsed else {
+        helpers::send_sys_message(world, client_id, ELEMENT_USAGE_CAUGHT);
+        return;
+    };
+    let Some(element) = element.filter(|_| (0..=450).contains(&value)) else {
+        helpers::send_sys_message(world, client_id, ELEMENT_USAGE);
+        return;
+    };
+    set_element(world, client_id, object_id, element, value, slot);
+}
+
+/// `AdminElement.setElement`.
+fn set_element(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    element: Option<crate::model::stats::Element>,
+    value: i32,
+    slot: PaperdollSlot,
+) {
+    let Some(player) = enchant_target(world, object_id) else {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
+        return;
+    };
+    let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) else {
+        return;
+    };
+    let Some((item_oid, item_id)) = inv.paperdoll_item(slot).and_then(|item| {
+        (inv.paperdoll_slot_of(item.object_id) == Some(slot as usize))
+            .then_some((item.object_id, item.item_id))
+    }) else {
+        return;
+    };
+    let Some(elementals) = inv.elementals_mut(item_oid) else {
+        return;
+    };
+    let read = |e: &crate::model::inventory::Elementals| {
+        element.and_then(|el| e.get(el).map(|v| attribute_text(el, v)))
+    };
+    let old = read(elementals).unwrap_or_else(|| "None".to_string());
+    match element {
+        None => elementals.clear(),
+        Some(el) if value < 1 => elementals.remove(el),
+        Some(el) => elementals.set(el, value),
+    }
+    let current = match (elementals.is_allocated(), read(elementals)) {
+        (false, _) => Some("None".to_string()),
+        (true, now) => now,
+    };
+    crate::game_loop::stats::stat_pump::request(world, player);
+    let Some(current) = current else {
+        helpers::send_sys_message(world, client_id, ELEMENT_USAGE_CAUGHT);
+        return;
+    };
+    let changes = inventory::modified_changes(world, player, &[item_oid]);
+    inventory::send_inventory_update(world, player, changes);
+    let item_name = world
+        .data
+        .item_data
+        .get(item_id)
+        .map(|t| t.name.clone())
+        .unwrap_or_default();
+    let name = helpers::player_name_or_empty(world, player);
+    helpers::send_sys_message(
+        world,
+        client_id,
+        &format!("Changed elemental power of {name}'s {item_name} from {old} to {current}."),
+    );
+    if player != object_id
+        && let Some(pcid) = helpers::client_for_player(world, player)
+    {
+        let gm = helpers::player_name_or_empty(world, object_id);
+        helpers::send_message(
+            world,
+            pcid,
+            &format!(
+                "{gm} has changed the elemental power of your {item_name} from {old} to {current}."
+            ),
+        );
+    }
+}
+
 /// `AdminEnchant.showMainPage`: 1 is `enchant.htm`; 2, 3 and 4 the agathion,
 /// talisman and jewel pages with each slot's icon and enchant (a blank for
 /// an empty slot or a zero); 0 nothing.

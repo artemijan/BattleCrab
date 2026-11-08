@@ -5963,8 +5963,43 @@ re-runs the census line it closes):
        picks a new leader from that set's hash order. It also leaves a
        leader outside the level band out of their own room. The port's
        registry holds the leader apart.
-   - Next: 3k, the attribute change and cancel group (0x23, 0x32,
-     0xB3–0xB5).
+   - 3k. Done (E13.3k, 2026-11-08): item attributes, the core the
+     attribute requests stand on.
+     - Storage: `ItemInstance.elementals` (`Elementals`, Java's
+       `LinkedHashMap` in insertion order) is loaded from `item_elementals`
+       and written by the full save and the exchange item store. Mail
+       attachments now load through `item_rows`; they had dropped augments,
+       soul crystals and attributes.
+     - Templates: `<stat type="windRes">` and the other attribute stats
+       become `ItemTemplate.attributes` (`addFunctionTemplate`). Only
+       Procella's Old Necklace Lv. 1 and Lv. 4 have any.
+     - `getAttackAttribute` (weapons; the template's first attribute, else
+       the item's) and `getDefenceAttribute` (armor; template first) are
+       ported. They feed:
+       - `ItemInfo`'s `ELEMENTAL_ATTRIBUTE` mask bit and block;
+       - multisell, which now shows the paired item's real block, checks the
+         echo against the window's snapshot, and under
+         `maintainEnchantment` carries the attack attribute onto a weapon
+         product and the defences onto any other;
+       - the world exchange lists, where no attack attribute is type 0, not
+         −2.
+     - `AttributeFinalizer`'s playable half: the active weapon's own and
+       template value of the element adds to power, every worn armor's adds
+       to res.
+       - `getAttackElement` takes the weapon's attribute before the
+         strongest power. It is shared now; the NPC view had its own copy.
+       - `calcAttributeBonus` cuts both sides to `int`.
+       - `GMViewCharacterInfo` writes the real element and values.
+     - `AdminElement` (`//setlh`, `setlc`, `setll`, `setlg`, `setlb`,
+       `setlw`, `setls`), quirks kept:
+       - clearing an element the item ever held throws in Java's report;
+       - its usage line replaces the update and the reports;
+       - the unequip and re-equip around the change are a stat refold.
+     - The dist's `ElementalAttributeData.xml` is empty, and no item uses
+       the `EnchantAttribute` or `ChangeAttributeCrystal` handlers. Admin
+       commands and multisell are the only ways an item gets an attribute.
+   - Next: 3l, the attribute requests (0x23, 0x32, 0xB3–0xB5). 0x32 only
+     answers the `EnchantAttribute` handler, which no item uses.
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

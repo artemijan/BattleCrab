@@ -97,11 +97,10 @@ pub(crate) fn send_npc_view(world: &World, client_id: u32, npc_object_id: i32) {
     set("%accuracy%", &stats.accuracy.to_string());
     set("%speed%", &(speeds.move_speed() as i64).to_string());
     let element_value = |el: Element, defence: bool| {
-        (crate::game_loop::skills::effects::damage::element_stat(world, npc_object_id, el, defence)
-            as i32)
+        crate::game_loop::skills::effects::damage::element_value(world, npc_object_id, el, defence)
             .to_string()
     };
-    let attack = attack_element(world, npc_object_id);
+    let attack = crate::game_loop::skills::effects::damage::attack_element(world, npc_object_id);
     set("%attributeatktype%", attack.map_or("NONE", element_name));
     set(
         "%attributeatkvalue%",
@@ -286,27 +285,6 @@ fn drop_list_buttons(t: &NpcTemplate, npc_object_id: i32) -> String {
          back=\"L2UI_CT1.Button_DF_Calculator_Down\" fore=\"L2UI_CT1.Button_DF_Calculator\"></td>\
          </tr></table>"
     )
-}
-
-/// `CreatureStat.getAttackElement` for an NPC (no weapon instance): the first
-/// element whose `(int)` attack power beats every earlier one, `NONE` when all
-/// are 0.
-fn attack_element(world: &World, npc_object_id: i32) -> Option<Element> {
-    let mut best = None;
-    let mut best_value = 0;
-    for el in Element::ALL {
-        let v = crate::game_loop::skills::effects::damage::element_stat(
-            world,
-            npc_object_id,
-            el,
-            false,
-        ) as i32;
-        if v > best_value {
-            best = Some(el);
-            best_value = v;
-        }
-    }
-    best
 }
 
 /// `AttributeType.name()`.

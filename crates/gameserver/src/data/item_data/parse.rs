@@ -58,6 +58,7 @@ pub(super) fn parse_file(
     let mut in_stats = false;
     let mut cur_stat_type: Option<String> = None;
     let mut cur_stats = ItemStats::default();
+    let mut cur_attributes = crate::model::inventory::Elementals::default();
     let mut cur_conditions: Vec<ItemCondition> = Vec::new();
     let mut conds = CondBuilder::default();
 
@@ -78,6 +79,7 @@ pub(super) fn parse_file(
                 cur_typed_skills.clear();
                 cur_conditions.clear();
                 cur_stats = ItemStats::default();
+                cur_attributes.clear();
             }
             Event::Start(e) if e.name().as_ref() == "stats" => {
                 in_stats = true;
@@ -100,6 +102,9 @@ pub(super) fn parse_file(
                         "sDef" => cur_stats.shield_def = Some(val as i32),
                         "rShld" => cur_stats.shield_rate = Some(val as i32),
                         _ => {
+                            if let Some(el) = attribute_from_xml(ty) {
+                                cur_attributes.set(el, val as i32);
+                            }
                             if let Some(stat) = stat_from_xml(ty) {
                                 cur_stats.bonuses.push((stat, val));
                             }
@@ -205,6 +210,7 @@ pub(super) fn parse_file(
                     );
                     template.additional_name = std::mem::take(&mut cur_additional_name);
                     template.typed_skills = std::mem::take(&mut cur_typed_skills);
+                    template.attributes = cur_attributes;
                     out.insert(item_id, template);
                     let stats = std::mem::take(&mut cur_stats);
                     if !stats.bonuses.is_empty()
@@ -349,6 +355,7 @@ fn make_template(
 
     ItemTemplate {
         additional_name: String::new(),
+        attributes: Default::default(),
         item_id,
         name,
         kind,
@@ -492,6 +499,21 @@ fn make_template(
             .and_then(|v| v.parse().ok())
             .unwrap_or(0),
     }
+}
+
+/// `addFunctionTemplate`'s attribute stats: the element of a `*Power` or
+/// `*Res` stat.
+fn attribute_from_xml(name: &str) -> Option<crate::model::stats::Element> {
+    use crate::model::stats::Element;
+    Some(match name {
+        "firePower" | "fireRes" => Element::Fire,
+        "waterPower" | "waterRes" => Element::Water,
+        "windPower" | "windRes" => Element::Wind,
+        "earthPower" | "earthRes" => Element::Earth,
+        "holyPower" | "holyRes" => Element::Holy,
+        "darkPower" | "darkRes" => Element::Dark,
+        _ => return None,
+    })
 }
 
 /// Map an item `<stat type="..">` name to the engine [`Stat`] it feeds.

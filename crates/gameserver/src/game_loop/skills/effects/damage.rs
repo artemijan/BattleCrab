@@ -207,29 +207,63 @@ fn attribute_mod_of(
     target_oid: i32,
     skill_element: Option<(crate::model::stats::Element, f64)>,
 ) -> f64 {
-    use crate::model::stats::Element;
-    let (attack, element) = match skill_element {
-        Some((el, value)) => (element_stat(world, caster_oid, el, false) + value, el),
-        None => {
-            let mut best: Option<(Element, f64)> = None;
-            for el in Element::ALL {
-                let v = element_stat(world, caster_oid, el, false);
-                if v > best.map_or(0.0, |(_, b)| b) {
-                    best = Some((el, v));
-                }
-            }
-            match best {
-                Some((el, v)) => (v, el),
-                None => return 1.0,
-            }
+    // Java reads every side as `int` (`getAttackElementValue`), the skill's
+    // own `attributeValue` included.
+    let (attack, defence) =
+        match skill_element.or_else(|| attack_element(world, caster_oid).map(|el| (el, 0.0))) {
+            Some((el, value)) => (
+                element_value(world, caster_oid, el, false) + value as i32,
+                element_value(world, target_oid, el, true),
+            ),
+            // `getAttackElementValue(NONE)`: 0 on both sides.
+            None => (0, 0),
+        };
+    formulas::land_rate::calc_attribute_bonus(f64::from(attack), f64::from(defence))
+}
+
+/// `CreatureStat.getAttackElementValue` / `getDefenseElementValue`: the
+/// element stat cut to `int`.
+pub(crate) fn element_value(
+    world: &World,
+    oid: i32,
+    element: crate::model::stats::Element,
+    defence: bool,
+) -> i32 {
+    element_stat(world, oid, element, defence) as i32
+}
+
+/// `CreatureStat.getAttackElement`: the active weapon's attack attribute
+/// first; otherwise the first element whose `(int)` power beats every earlier
+/// one, `NONE` when all are 0.
+pub(crate) fn attack_element(world: &World, oid: i32) -> Option<crate::model::stats::Element> {
+    if let Some(weapon) = world
+        .objects
+        .get_component::<crate::model::inventory::Inventory>(&oid)
+        .and_then(|inv| inv.paperdoll_item(crate::model::inventory::PaperdollSlot::RHand))
+        && let Some((el, _)) = world
+            .data
+            .item_data
+            .get(weapon.item_id)
+            .and_then(|t| weapon.attack_attribute(t))
+    {
+        return Some(el);
+    }
+    let mut best = None;
+    let mut best_value = 0;
+    for el in crate::model::stats::Element::ALL {
+        let v = element_value(world, oid, el, false);
+        if v > best_value {
+            best = Some(el);
+            best_value = v;
         }
-    };
-    let defence = element_stat(world, target_oid, element, true);
-    formulas::land_rate::calc_attribute_bonus(attack, defence)
+    }
+    best
 }
 
 /// One element stat (`*_POWER` / `*_RES`) read the `AttributeFinalizer` way:
-/// template base (NPCs — players have none), then the merged modifiers.
+/// template base (NPCs — players have none), plus for a creature with an
+/// inventory the active weapon's own and template attribute of the element
+/// (power), or every worn armor's (res); then the merged modifiers.
 /// Players read their rebuilt `StatModifiers`; NPCs keep none, so their
 /// active buffs are folded on read (the abnormal-flags pattern) — which is
 /// what lets Day of Doom's −50s bite a mob.
@@ -251,7 +285,8 @@ pub(crate) fn element_stat(
                 }
             }
         })
-        .unwrap_or(0.0);
+        .unwrap_or(0.0)
+        + f64::from(equipment_attribute(world, oid, element, defence));
     if let Some(mods) = world
         .objects
         .get_component::<components::stats::StatModifiers>(&oid)
@@ -277,6 +312,40 @@ pub(crate) fn element_stat(
         }
     }
     base * mul + add
+}
+
+/// `AttributeFinalizer`'s playable term: the item's own value of the element
+/// plus its template's, summed over the active weapon for power and over the
+/// worn armor for res. Neither side checks the other's kind, as in Java.
+fn equipment_attribute(
+    world: &World,
+    oid: i32,
+    element: crate::model::stats::Element,
+    defence: bool,
+) -> i32 {
+    use crate::model::inventory::{Inventory, ItemInstance, PaperdollSlot};
+    let Some(inv) = world.objects.get_component::<Inventory>(&oid) else {
+        return 0;
+    };
+    let data = &world.data.item_data;
+    let held = |item: &ItemInstance| {
+        item.elementals.get(element).unwrap_or(0)
+            + data
+                .get(item.item_id)
+                .and_then(|t| t.attributes.get(element))
+                .unwrap_or(0)
+    };
+    if !defence {
+        return inv.paperdoll_item(PaperdollSlot::RHand).map_or(0, held);
+    }
+    inv.equipped_items()
+        .into_iter()
+        .filter(|item| {
+            data.get(item.item_id)
+                .is_some_and(|t| t.kind == crate::data::item_data::kinds::ItemKind::Armor)
+        })
+        .map(held)
+        .sum()
 }
 
 /// The caster's magic attack — the `mAtk` term of every magic formula

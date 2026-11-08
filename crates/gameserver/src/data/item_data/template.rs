@@ -271,6 +271,11 @@ pub struct ItemTemplate {
     /// special (mystic) soul crystal slot, 0 or 1.
     #[serde(default)]
     pub ensoul_special_slots: i32,
+    /// `ItemTemplate._elementals`: every `<stat type="firePower">`/`"fireRes">`
+    /// … through `setAttributes`, power and res alike keyed by element only
+    /// (`addFunctionTemplate`). Empty is Java's `null`.
+    #[serde(default)]
+    pub attributes: crate::model::inventory::Elementals,
 }
 
 #[cfg(test)]

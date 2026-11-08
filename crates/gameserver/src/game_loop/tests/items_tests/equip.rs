@@ -17,6 +17,7 @@ fn equip_click_during_cast_is_deferred_to_cast_end() {
         .data
         .item_data
         .insert_for_test(crate::data::item_data::template::ItemTemplate {
+            attributes: Default::default(),
             additional_name: String::new(),
             trade_flags: Default::default(),
             pre_conditions: Vec::new(),
@@ -131,6 +132,7 @@ fn equip_swap_resends_ex_user_info_equip_slot_with_correct_slots() {
             .data
             .item_data
             .insert_for_test(crate::data::item_data::template::ItemTemplate {
+                attributes: Default::default(),
                 additional_name: String::new(),
                 trade_flags: Default::default(),
                 pre_conditions: Vec::new(),
@@ -283,6 +285,7 @@ fn destroying_an_equipped_quest_item_repaints_the_paperdoll() {
     let (mut world, ..) = cast_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     world.data.item_data.insert_for_test(ItemTemplate {
+        attributes: Default::default(),
         additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
@@ -397,6 +400,7 @@ fn equipping_gear_updates_combat_stats() {
     let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
 
     let template = |item_id: i32, kind: ItemKind, body_part: i64| ItemTemplate {
+        attributes: Default::default(),
         additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
@@ -602,6 +606,7 @@ fn enchanting_gear_raises_attack_and_defence() {
     let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
 
     let template = |item_id: i32, kind: ItemKind, body_part: i64| ItemTemplate {
+        attributes: Default::default(),
         additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
@@ -763,6 +768,7 @@ fn equipping_gear_updates_max_hp_mp() {
 
     // A necklace granting +100 Max MP.
     world.data.item_data.insert_for_test(ItemTemplate {
+        attributes: Default::default(),
         additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),

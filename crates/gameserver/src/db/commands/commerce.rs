@@ -744,6 +744,23 @@ pub(super) async fn store_exchange_item(db: &DatabaseConnection, owner_id: i32, 
     set_item_transmog(db, it.object_id, it.transmog_id).await;
     set_item_blessed(db, it.object_id, it.blessed).await;
     warn_err(
+        entity::item_elementals::Entity::delete_many()
+            .filter(entity::item_elementals::Column::ItemId.eq(it.object_id))
+            .exec(db)
+            .await,
+    );
+    for (element, value) in it.elementals.iter() {
+        warn_err(
+            entity::item_elementals::Entity::insert(entity::item_elementals::ActiveModel {
+                item_id: Set(it.object_id),
+                elem_type: Set(element.index() as i32),
+                elem_value: Set(value),
+            })
+            .exec(db)
+            .await,
+        );
+    }
+    warn_err(
         entity::item_special_abilities::Entity::delete_many()
             .filter(entity::item_special_abilities::Column::ObjectId.eq(it.object_id))
             .exec(db)

@@ -28,6 +28,9 @@ fn ex(sub: i16) -> PacketWriter {
 
 /// `ItemListType.AUGMENT_BONUS` — the item carries three augmentation options.
 const ITEM_MASK_AUGMENT_BONUS: u16 = 0x01;
+/// `ItemListType.ELEMENTAL_ATTRIBUTE` — the item has an attack attribute or
+/// a defence one above 0.
+const ITEM_MASK_ELEMENTAL_ATTRIBUTE: u16 = 0x02;
 /// `ItemListType.SOUL_CRYSTAL` — the item carries soul crystal options.
 const ITEM_MASK_SOUL_CRYSTAL: u16 = 0x08;
 /// `ItemListType.BLESSED` — the item is blessed.
@@ -37,9 +40,9 @@ const ITEM_MASK_BLESSED: u16 = 0x80;
 /// `InventoryUpdate` and every store/trade/warehouse list: a short mask,
 /// object id, item id, T1, count, type2, customType1, equipped, body part, a
 /// short enchant level, mana, the protocol-270 zero byte, time, available, the
-/// short "locked", then the masked blocks. The augment, soul crystal and
-/// blessed blocks can be set today: elemental attributes, visual ids and pet
-/// evolve data are not ported, so their bits stay clear.
+/// short "locked", then the masked blocks. The augment, attribute, soul
+/// crystal and blessed blocks can be set today: visual ids and pet evolve
+/// data are not ported, so their bits stay clear.
 pub(crate) fn write_item_entry(
     w: &mut PacketWriter,
     item: &ItemInstance,
@@ -48,9 +51,14 @@ pub(crate) fn write_item_entry(
 ) {
     let augmented = item.is_augmented();
     let ensouled = item.ensoul_options != [0; 2] || item.ensoul_special_option != 0;
+    let attributes = item.attribute_block(template);
+    let attributed = attributes[0] >= 0 || attributes[2..].iter().any(|&d| d > 0);
     let mut mask = 0;
     if augmented {
         mask |= ITEM_MASK_AUGMENT_BONUS;
+    }
+    if attributed {
+        mask |= ITEM_MASK_ELEMENTAL_ATTRIBUTE;
     }
     if ensouled {
         mask |= ITEM_MASK_SOUL_CRYSTAL;
@@ -76,6 +84,12 @@ pub(crate) fn write_item_entry(
     if augmented {
         for option in item.augment_options() {
             w.write_i32(option);
+        }
+    }
+    if attributed {
+        // `writeItemElemental`.
+        for value in attributes {
+            w.write_i16(value);
         }
     }
     if ensouled {
@@ -1267,6 +1281,7 @@ mod tests {
             ensoul_special_option: 0,
             transmog_id: 0,
             blessed: false,
+            elementals: Default::default(),
         }
     }
 

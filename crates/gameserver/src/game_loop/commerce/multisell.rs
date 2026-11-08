@@ -174,14 +174,16 @@ fn inventory_rows(world: &World, player: i32, list: &MultisellList) -> Vec<Prepa
     };
     let mut rows = Vec::new();
     for item in inv.items() {
-        let equippable = world.data.item_data.get(item.item_id).is_some_and(|t| {
+        let Some(template) = world.data.item_data.get(item.item_id).filter(|t| {
             matches!(
                 t.kind,
                 crate::data::item_data::kinds::ItemKind::Weapon
                     | crate::data::item_data::kinds::ItemKind::Armor
             )
-        });
-        if !equippable || inv.paperdoll_slot_of(item.object_id).is_some() {
+        }) else {
+            continue;
+        };
+        if inv.paperdoll_slot_of(item.object_id).is_some() {
             continue;
         }
         for (entry_index, entry) in list.entries.iter().enumerate() {
@@ -190,6 +192,7 @@ fn inventory_rows(world: &World, player: i32, list: &MultisellList) -> Vec<Prepa
                     entry_index,
                     item_object_id: item.object_id,
                     enchant_level: item.enchant_level,
+                    attributes: item.attribute_block(template),
                     augment_options: item.augment_options(),
                     ensoul_options: item.ensoul_options,
                     ensoul_special_option: item.ensoul_special_option,
@@ -198,6 +201,41 @@ fn inventory_rows(world: &World, player: i32, list: &MultisellList) -> Vec<Prepa
         }
     }
     rows
+}
+
+/// `maintainEnchantment`'s attribute carry, from the row's `ItemInfo`
+/// snapshot: a weapon product takes the attack attribute when its power is
+/// above 0, any other the defences above 0, each through `setAttribute`.
+fn carry_attributes(world: &mut World, player: i32, oid: i32, product_id: i32, block: &[i16; 8]) {
+    use crate::model::stats::Element;
+    let weapon = world
+        .data
+        .item_data
+        .get(product_id)
+        .is_some_and(|t| t.kind == crate::data::item_data::kinds::ItemKind::Weapon);
+    let Some(elementals) = world
+        .objects
+        .get_component_mut::<Inventory>(&player)
+        .and_then(|inv| inv.elementals_mut(oid))
+    else {
+        return;
+    };
+    if weapon {
+        if block[1] > 0
+            && let Some(&element) = usize::try_from(block[0])
+                .ok()
+                .and_then(|i| Element::ALL.get(i))
+        {
+            elementals.set(element, i32::from(block[1]));
+        }
+    } else {
+        for element in Element::ALL {
+            let value = block[2 + element.index()];
+            if value > 0 {
+                elementals.set(element, i32::from(value));
+            }
+        }
+    }
 }
 
 /// Each row's `itemEnchantment` for the window, parallel to `rows`: the paired
@@ -347,8 +385,7 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
 
     // Java's `itemEnchantment` guard: a row bound to one item instance can only
     // be exchanged once at a time, and the client must echo that item's stats
-    // back as the window showed them. The port tracks no attributes, so the
-    // only valid echo is "none": attack type -2, every value 0.
+    // back as the window showed them, attributes included.
     //
     // **Java's soul crystal match is one-way, kept:** every option on the item
     // has to be among those echoed, but extra echoed options pass, and the
@@ -362,7 +399,7 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
     if row.item_object_id != 0
         && (pkt.amount > 1
             || pkt.enchant_level != row.enchant_level
-            || pkt.attributes != sp::NO_ATTRIBUTES
+            || pkt.attributes != row.attributes
             || pkt.augment_options != row.augment_options
             || !subset(&row.ensoul_options, &pkt.ensoul_options)
             || !subset(&[row.ensoul_special_option], &pkt.ensoul_special_options))
@@ -618,6 +655,7 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
                         inv.set_augmentation(*oid, src.augment_mineral, src.augment_options());
                     }
                 }
+                carry_attributes(world, player, *oid, product.id, &row.attributes);
                 // `addSpecialAbility` for each echoed option: the regular ones
                 // at positions 0, 1, …, the special ones all at 0, so the last
                 // special wins.

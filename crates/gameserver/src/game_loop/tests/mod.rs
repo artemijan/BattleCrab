@@ -590,6 +590,7 @@ fn item_row_at(
     loc_data: i32,
 ) -> crate::db::ItemRow {
     crate::db::ItemRow {
+        elementals: Default::default(),
         object_id,
         item_id,
         count,

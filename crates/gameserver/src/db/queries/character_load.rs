@@ -1078,6 +1078,33 @@ pub(super) async fn item_rows(
         .into_iter()
         .filter_map(|v| v.val.trim().parse().ok().map(|t| (v.id, t)))
         .collect();
+    // Java `Item.restoreAttributes`' elementals: `SELECT elemType,elemValue
+    // ... WHERE itemId=?` with no order, which the `(itemId, elemType)` key
+    // returns by type; a -1 type or value is skipped, as is a type no
+    // element has.
+    let mut elementals: std::collections::HashMap<i32, crate::model::inventory::Elementals> =
+        std::collections::HashMap::new();
+    for e in entity::item_elementals::Entity::find()
+        .filter(entity::item_elementals::Column::ItemId.is_in(rows.iter().map(|r| r.object_id)))
+        .order_by_asc(entity::item_elementals::Column::ItemId)
+        .order_by_asc(entity::item_elementals::Column::ElemType)
+        .all(db)
+        .await
+        .unwrap_or_default()
+    {
+        if e.elem_value == -1 {
+            continue;
+        }
+        if let Some(&element) = usize::try_from(e.elem_type)
+            .ok()
+            .and_then(|i| crate::model::stats::Element::ALL.get(i))
+        {
+            elementals
+                .entry(e.item_id)
+                .or_default()
+                .set(element, e.elem_value);
+        }
+    }
     rows.into_iter()
         .map(|r| {
             let (augment_mineral, augment_option1, augment_option2, augment_option3) = variations
@@ -1105,6 +1132,7 @@ pub(super) async fn item_rows(
                 ensoul_special_option,
                 transmog_id: transmogs.get(&r.object_id).copied().unwrap_or(0),
                 blessed: blessed.contains(&r.object_id),
+                elementals: elementals.get(&r.object_id).copied().unwrap_or_default(),
             }
         })
         .collect()

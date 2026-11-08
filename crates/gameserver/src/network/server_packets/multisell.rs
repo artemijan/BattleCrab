@@ -23,7 +23,8 @@ use crate::model::inventory::ItemInstance;
 
 /// The elemental block of an item with no attributes, as `MultiSellList`
 /// writes it and the client echoes it: attack type `AttributeType.NONE` (-2),
-/// then power and the six defences at 0.
+/// then power and the six defences at 0. The block of an item whose
+/// template is missing.
 pub const NO_ATTRIBUTES: [i16; 8] = [-2, 0, 0, 0, 0, 0, 0, 0];
 
 /// Port of `serverpackets/MultiSellList`. `index` is the first **row** of this
@@ -77,7 +78,7 @@ pub fn multi_sell_list(
         w.write_u8(entry.stackable as u8);
         // Echoed back by `MultiSellChoose`.
         w.write_i16(info.map_or(0, |i| i.enchant_level) as i16);
-        write_item_info(&mut w, info.as_ref());
+        write_item_info(&mut w, info.as_ref(), items);
         w.write_i16(entry.products.len() as i16);
         w.write_i16(entry.ingredients.len() as i16);
 
@@ -104,7 +105,7 @@ pub fn multi_sell_list(
                     .map(|c| (c * 1_000_000.0) as i32)
                     .unwrap_or(0),
             );
-            write_item_info(&mut w, display.as_ref());
+            write_item_info(&mut w, display.as_ref(), items);
         }
 
         for ingredient in &entry.ingredients {
@@ -121,7 +122,7 @@ pub fn multi_sell_list(
             let display = info.filter(|_| same_kind(ingredient.id));
             w.write_i64(list.ingredient_count_taxed(ingredient, tax_rate));
             w.write_i16(display_enchant(ingredient.enchant_level, display.as_ref()));
-            write_item_info(&mut w, display.as_ref());
+            write_item_info(&mut w, display.as_ref(), items);
         }
     }
     w.into_bytes()
@@ -138,7 +139,7 @@ fn display_enchant(own: i16, display: Option<&ItemInstance>) -> i16 {
 
 /// `writeItemAugment`, `writeItemElemental` and `writeItemEnsoulOptions` for
 /// one `ItemInfo`, or their null forms, then Essence's trailing 0 byte.
-fn write_item_info(w: &mut PacketWriter, info: Option<&ItemInstance>) {
+fn write_item_info(w: &mut PacketWriter, info: Option<&ItemInstance>, items: &ItemData) {
     let Some(item) = info else {
         for _ in 0..3 {
             w.write_i32(0);
@@ -154,7 +155,10 @@ fn write_item_info(w: &mut PacketWriter, info: Option<&ItemInstance>) {
     for option in item.augment_options() {
         w.write_i32(option);
     }
-    for value in NO_ATTRIBUTES {
+    let attributes = items
+        .get(item.item_id)
+        .map_or(NO_ATTRIBUTES, |t| item.attribute_block(t));
+    for value in attributes {
         w.write_i16(value);
     }
     let regular: Vec<i32> = item

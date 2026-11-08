@@ -210,9 +210,76 @@ impl OpenSlots {
     };
 }
 
-/// A stored item, as it lives in `Inventory.items` (Java: `Item`). Elemental
-/// attributes and enchant-effect ids are later milestones — every item reports
-/// "none" for those until then.
+/// Java `Item._elementals`: the item's own attributes, a `LinkedHashMap` by
+/// `AttributeType` in insertion order (at most one per element). Fixed-size
+/// so [`ItemInstance`] stays `Copy`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Elementals {
+    entries: [(u8, i32); 6],
+    len: u8,
+    /// Java's `_elementals != null`: the map is made by the first
+    /// `applyAttribute` and never dropped, only emptied. `AdminElement`'s
+    /// report tells the two apart.
+    #[serde(skip)]
+    allocated: bool,
+}
+
+impl Elementals {
+    /// The (element, value) pairs in insertion order.
+    pub fn iter(&self) -> impl Iterator<Item = (crate::model::stats::Element, i32)> + '_ {
+        self.entries[..self.len as usize]
+            .iter()
+            .map(|&(e, v)| (crate::model::stats::Element::ALL[e as usize], v))
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    /// `_elementals != null`.
+    pub fn is_allocated(&self) -> bool {
+        self.allocated
+    }
+
+    /// `getAttribute(type)`.
+    pub fn get(&self, element: crate::model::stats::Element) -> Option<i32> {
+        self.iter().find(|&(e, _)| e == element).map(|(_, v)| v)
+    }
+
+    /// `applyAttribute`: an element already there takes the new value in its
+    /// place, a new one goes last.
+    pub fn set(&mut self, element: crate::model::stats::Element, value: i32) {
+        self.allocated = true;
+        let i = element.index() as u8;
+        if let Some(slot) = self.entries[..self.len as usize]
+            .iter_mut()
+            .find(|(e, _)| *e == i)
+        {
+            slot.1 = value;
+            return;
+        }
+        self.entries[self.len as usize] = (i, value);
+        self.len += 1;
+    }
+
+    /// `clearAttribute(type)`.
+    pub fn remove(&mut self, element: crate::model::stats::Element) {
+        let i = element.index() as u8;
+        let n = self.len as usize;
+        if let Some(pos) = self.entries[..n].iter().position(|(e, _)| *e == i) {
+            self.entries.copy_within(pos + 1..n, pos);
+            self.len -= 1;
+        }
+    }
+
+    /// `clearAllAttributes`.
+    pub fn clear(&mut self) {
+        self.len = 0;
+    }
+}
+
+/// A stored item, as it lives in `Inventory.items` (Java: `Item`).
+/// Enchant-effect ids are a later milestone.
 #[derive(Debug, Clone, Copy)]
 pub struct ItemInstance {
     pub object_id: i32,
@@ -246,6 +313,8 @@ pub struct ItemInstance {
     /// `ItemVariables.BLESSED` (`item_variables` "blessed"): a blessing
     /// scroll took on the item. Never cleared once set.
     pub blessed: bool,
+    /// `Item._elementals` (`item_elementals`).
+    pub elementals: Elementals,
 }
 
 impl ItemInstance {
@@ -267,6 +336,7 @@ impl ItemInstance {
             ensoul_special_option: 0,
             transmog_id: 0,
             blessed: false,
+            elementals: Elementals::default(),
         }
     }
 
@@ -301,6 +371,7 @@ impl ItemInstance {
             ensoul_special_option: r.ensoul_special_option,
             transmog_id: r.transmog_id,
             blessed: r.blessed,
+            elementals: r.elementals,
         }
     }
 
@@ -325,6 +396,7 @@ impl ItemInstance {
             ensoul_special_option: self.ensoul_special_option,
             transmog_id: self.transmog_id,
             blessed: self.blessed,
+            elementals: self.elementals,
         }
     }
 
@@ -337,6 +409,52 @@ impl ItemInstance {
         transmog: bool,
     ) -> bool {
         transmog && template.is_equipable() && self.transmog_id > 0
+    }
+
+    /// `Item.getAttackAttribute`: weapons only; the template's first
+    /// attribute when the template has any (the item's own are then never
+    /// read), otherwise the item's first.
+    pub fn attack_attribute(
+        &self,
+        template: &item_data::template::ItemTemplate,
+    ) -> Option<(crate::model::stats::Element, i32)> {
+        if template.kind != ItemKind::Weapon {
+            None
+        } else if !template.attributes.is_empty() {
+            template.attributes.iter().next()
+        } else {
+            self.elementals.iter().next()
+        }
+    }
+
+    /// `Item.getDefenceAttribute`: armor only; the template's value for the
+    /// element when the template has any attribute, otherwise the item's.
+    pub fn defence_attribute(
+        &self,
+        template: &item_data::template::ItemTemplate,
+        element: crate::model::stats::Element,
+    ) -> i32 {
+        if template.kind != ItemKind::Armor {
+            0
+        } else if !template.attributes.is_empty() {
+            template.attributes.get(element).unwrap_or(0)
+        } else {
+            self.elementals.get(element).unwrap_or(0)
+        }
+    }
+
+    /// `ItemInfo`'s attribute fields, as `writeItemElemental` writes them:
+    /// the attack type's client id (−2 for none), its power, then the six
+    /// defences.
+    pub fn attribute_block(&self, template: &item_data::template::ItemTemplate) -> [i16; 8] {
+        let mut block = [0i16; 8];
+        (block[0], block[1]) = self
+            .attack_attribute(template)
+            .map_or((-2, 0), |(e, v)| (e.index() as i16, v as i16));
+        for e in crate::model::stats::Element::ALL {
+            block[2 + e.index()] = self.defence_attribute(template, e) as i16;
+        }
+        block
     }
 
     /// Java `Item.isAugmented` — has a variation attached.
@@ -1342,6 +1460,15 @@ impl Inventory {
                 item.augment_option3,
             ] = options;
         }
+    }
+
+    /// An item's own attributes, to set or clear (`setAttribute`,
+    /// `clearAttribute`, `clearAllAttributes`).
+    pub fn elementals_mut(&mut self, object_id: i32) -> Option<&mut Elementals> {
+        self.items
+            .iter_mut()
+            .find(|i| i.object_id == object_id)
+            .map(|i| &mut i.elementals)
     }
 
     /// Set an item's soul crystal options outright, slot by slot (`0` = empty).

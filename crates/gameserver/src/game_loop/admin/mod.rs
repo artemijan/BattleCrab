@@ -530,6 +530,9 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_sett1" | "admin_sett2" | "admin_sett3" | "admin_sett4" | "admin_sett5"
         | "admin_sett6" | "admin_setj1" | "admin_setj2" | "admin_setj3" | "admin_setj4"
         | "admin_setj5" | "admin_setj6" => admin_enchant(world, client_id, object_id, full),
+        // `AdminElement`: //setl<slot> <element> <0..450>.
+        "admin_setlh" | "admin_setlc" | "admin_setll" | "admin_setlg" | "admin_setlb"
+        | "admin_setlw" | "admin_setls" => admin_element(world, client_id, object_id, full),
         // `AdminBuffs`, one chain over the raw command.
         "admin_buff"
         | "admin_getbuffs"
@@ -1075,6 +1078,21 @@ fn send_character_info(world: &mut World, client_id: u32, target: i32) {
         crate::game_loop::stats::weight::max_load(world, target),
     );
     let open_slots = crate::model::inventory::OpenSlots::of_player(view.p.entered_world, view.mods);
+    let attributes = {
+        use crate::game_loop::skills::effects::damage::{attack_element, element_value};
+        use crate::model::stats::Element;
+        let mut block = [0i16; 8];
+        if let Some(el) = attack_element(world, target) {
+            block[0] = el.index() as i16;
+            block[1] = element_value(world, target, el, false) as i16;
+        } else {
+            block[0] = -2;
+        }
+        for el in Element::ALL {
+            block[2 + el.index()] = element_value(world, target, el, true) as i16;
+        }
+        block
+    };
     let pkt = server_packets::gm_view_character_info(
         &view,
         exp_percent,
@@ -1082,6 +1100,7 @@ fn send_character_info(world: &mut World, client_id: u32, target: i32) {
         is_gm,
         open_slots,
         world.cfg.transmog.enabled,
+        attributes,
     );
     send_to_client(world, client_id, pkt);
 }

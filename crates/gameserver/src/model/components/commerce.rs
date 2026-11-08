@@ -217,8 +217,10 @@ pub struct PreparedRow {
     /// window and echoed back by the client on the choose.
     pub enchant_level: i32,
     /// The rest of Java's `ItemInfo` snapshot that `MultiSellChoose` checks
-    /// the echo against: the augment options and the soul crystal options,
-    /// taken when the window opened (zeros when unpaired).
+    /// the echo against: the attribute block (`ItemInstance::attribute_block`),
+    /// the augment options and the soul crystal options, taken when the window
+    /// opened (zeros when unpaired).
+    pub attributes: [i16; 8],
     pub augment_options: [i32; 3],
     pub ensoul_options: [i32; 2],
     pub ensoul_special_option: i32,

@@ -1833,6 +1833,7 @@ async fn mail_attachments_stay_out_of_the_senders_items() {
         _ => panic!("expected CharactersLoaded"),
     };
     let attachment = db::ItemRow {
+        elementals: Default::default(),
         object_id: 0x7000_0001,
         item_id: 57,
         count: 1000,
@@ -1909,6 +1910,12 @@ async fn world_exchange_rows_survive_a_restart() {
     let url = test_db.url.clone();
     migrate(&url).await;
     let item = |object_id: i32, loc: &str, option: i32| db::ItemRow {
+        elementals: {
+            let mut e = gameserver::model::inventory::Elementals::default();
+            e.set(gameserver::model::stats::Element::Holy, 40);
+            e.set(gameserver::model::stats::Element::Fire, 10);
+            e
+        },
         object_id,
         item_id: 1060,
         count: 4,
@@ -1989,6 +1996,14 @@ async fn world_exchange_rows_survive_a_restart() {
     assert_eq!(
         (items[0].object_id, items[0].augment_option1, items[0].count),
         (0x7000_0001, 9, 4)
+    );
+    // Loaded in `elemType` order, as the table's key reads back.
+    assert_eq!(
+        items[0].elementals.iter().collect::<Vec<_>>(),
+        [
+            (gameserver::model::stats::Element::Fire, 10),
+            (gameserver::model::stats::Element::Holy, 40)
+        ]
     );
     cmd_tx.send(DbCommand::Shutdown).unwrap();
     tokio::task::spawn_blocking(move || handle.join())

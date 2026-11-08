@@ -22,6 +22,7 @@ const SHIELD_ID: i32 = 7700;
 
 pub(super) fn gear(item_id: i32, kind: ItemKind, body_part: i64) -> ItemTemplate {
     ItemTemplate {
+        attributes: Default::default(),
         additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),

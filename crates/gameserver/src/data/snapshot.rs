@@ -53,6 +53,7 @@ const LAYOUT_SOURCES: &[&str] = &[
     "src/model/castle.rs",
     "src/model/clan_hall.rs",
     "src/model/cursed_weapon.rs",
+    "src/model/inventory.rs",
     "src/model/movement.rs",
     "src/model/shortcut.rs",
     "src/model/siege.rs",

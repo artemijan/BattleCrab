@@ -4,11 +4,13 @@
 use commons::network::PacketWriter;
 
 use super::{ex, opcodes};
+use crate::data::item_data::ItemData;
 use crate::model::world_exchange::Listing;
 
-/// `getItemInfo`, shared by the item and settle lists. The port's items have
-/// no elemental attributes, appearance or blessing, so those write zeros.
-fn write_listing(w: &mut PacketWriter, l: &Listing) {
+/// `getItemInfo`, shared by the item and settle lists. Unlike `ItemInfo`,
+/// an item with no attack attribute writes type 0, not −2. The visual id is
+/// not ported and writes 0.
+fn write_listing(w: &mut PacketWriter, l: &Listing, items: &ItemData) {
     let item = &l.item;
     w.write_i64(l.id);
     w.write_i64(l.price);
@@ -20,10 +22,14 @@ fn write_listing(w: &mut PacketWriter, l: &Listing) {
         w.write_i32(option);
     }
     w.write_i32(-1); // IntensiveItemClassID
-    w.write_i16(0); // attack attribute type
-    w.write_i16(0); // attack attribute value
-    for _ in 0..6 {
-        w.write_i16(0); // defence attributes
+    let mut attributes = items
+        .get(item.item_id)
+        .map_or([0; 8], |t| item.attribute_block(t));
+    if attributes[0] == -2 {
+        attributes[0] = 0;
+    }
+    for value in attributes {
+        w.write_i16(value);
     }
     w.write_i32(0); // visual id
     // `ItemInfo`'s soul crystal lists hold the filled slots only, in order.
@@ -40,6 +46,7 @@ pub fn world_exchange_item_list(
     category: i32,
     page: i32,
     listings: Option<&[&Listing]>,
+    items: &ItemData,
 ) -> Vec<u8> {
     let mut w = ex(opcodes::EX_WORLD_EXCHANGE_ITEM_LIST);
     let Some(listings) = listings else {
@@ -54,19 +61,19 @@ pub fn world_exchange_item_list(
     w.write_i32(page);
     w.write_i32(listings.len() as i32);
     for l in listings {
-        write_listing(&mut w, l);
+        write_listing(&mut w, l, items);
     }
     w.into_bytes()
 }
 
 /// `WorldExchangeSettleList`: the registered, sold and expired listings,
 /// then a zero.
-pub fn world_exchange_settle_list(bids: &[Vec<&Listing>; 3]) -> Vec<u8> {
+pub fn world_exchange_settle_list(bids: &[Vec<&Listing>; 3], items: &ItemData) -> Vec<u8> {
     let mut w = ex(opcodes::EX_WORLD_EXCHANGE_SETTLE_LIST);
     for list in bids {
         w.write_i32(list.len() as i32);
         for l in list {
-            write_listing(&mut w, l);
+            write_listing(&mut w, l, items);
         }
     }
     w.write_i32(0);

@@ -253,7 +253,10 @@ fn send_settle_list(world: &World, client_id: u32, player: i32) {
     send(
         world,
         client_id,
-        sp::world_exchange_settle_list(&world.world_exchange.player_bids(player)),
+        sp::world_exchange_settle_list(
+            &world.world_exchange.player_bids(player),
+            &world.data.item_data,
+        ),
     );
 }
 
@@ -362,7 +365,7 @@ pub(crate) fn handle_item_list(world: &mut World, client_id: u32, body: &[u8]) {
     send(
         world,
         client_id,
-        sp::world_exchange_item_list(category, page, page_items),
+        sp::world_exchange_item_list(category, page, page_items, &world.data.item_data),
     );
 }
 
@@ -659,7 +662,11 @@ pub(crate) fn handle_settle_list(world: &mut World, client_id: u32) {
     let Some(player) = player_of(world, client_id) else {
         return;
     };
-    send(world, client_id, sp::world_exchange_item_list(0, 0, None));
+    send(
+        world,
+        client_id,
+        sp::world_exchange_item_list(0, 0, None, &world.data.item_data),
+    );
     send_settle_list(world, client_id, player);
 }
 

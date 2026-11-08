@@ -31,6 +31,7 @@ pub fn gm_view_character_info(
     is_gm: bool,
     open_slots: crate::model::inventory::OpenSlots,
     transmog: bool,
+    attributes: [i16; 8],
 ) -> Vec<u8> {
     let PlayerView {
         p,
@@ -164,12 +165,10 @@ pub fn gm_view_character_info(
     w.write_u8(u8::from(p.is_hero));
     w.write_i32(p.name_color);
     w.write_i32(p.title_color);
-    // Attribute attack/defence — no elemental system on this dist, so the
-    // attack type is "none" (-2) and every defence is 0, matching `UserInfo`.
-    w.write_i16(-2);
-    w.write_i16(0);
-    for _ in 0..6 {
-        w.write_i16(0);
+    // `getAttackElement`'s client id (−2 for none) and value, then the six
+    // defences.
+    for value in attributes {
+        w.write_i16(value);
     }
     w.write_i32(p.fame);
     w.write_i32(p.vitality_points);

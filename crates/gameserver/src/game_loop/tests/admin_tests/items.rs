@@ -449,3 +449,57 @@ fn augment_follows_java() {
     gm(&mut world, "admin_augment 1 01 1");
     assert_eq!(opts(&world), [0, 2, 0]);
 }
+
+/// `AdminElement`: `//setlw fire 150` gives the worn weapon the attribute and
+/// reports it; clearing it once the item has held one throws in Java's
+/// report, which the caught usage line replaces; a bad element or value
+/// answers the plain usage, a missing word the caught one.
+#[test]
+fn admin_setlw_sets_and_clears_a_weapon_attribute() {
+    use crate::model::stats::Element;
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    let mut gm_rx = ingame_player_access(&mut world, 1, 8103, 100);
+    drain(&mut gm_rx);
+    let weapon = item_row(50001, 1, 1, model::inventory::PaperdollSlot::RHand);
+    world
+        .objects
+        .add_components(&8103, Inventory::from_rows(&[weapon]));
+    let fire = |world: &World| {
+        world
+            .objects
+            .get_component::<Inventory>(&8103)
+            .unwrap()
+            .by_object_id(50001)
+            .unwrap()
+            .elementals
+            .get(Element::Fire)
+    };
+    let mut said = |world: &mut World, cmd: &str| {
+        on_packet(world, 1, build_admin(cmd));
+        drain(&mut gm_rx)
+            .iter()
+            .filter_map(|p| system_message_text(p))
+            .collect::<Vec<_>>()
+    };
+    const CAUGHT: &str =
+        "Usage: //setlh/setlc/setlg/setlb/setll/setlw/setls <element>[0-5] <value>[0-450]";
+    const PLAIN: &str =
+        "Usage: //setlh/setlc/setlg/setlb/setll/setlw/setls <element> <value>[0-450]";
+
+    assert_eq!(
+        said(&mut world, "setlw fire 150"),
+        ["Changed elemental power of P8103's Short Sword from None to FIRE +150."]
+    );
+    assert_eq!(fire(&world), Some(150));
+    assert_eq!(
+        said(&mut world, "setlw FIRE 200"),
+        ["Changed elemental power of P8103's Short Sword from FIRE +150 to FIRE +200."]
+    );
+    assert_eq!(said(&mut world, "setlw ice 10"), [PLAIN]);
+    assert_eq!(said(&mut world, "setlw fire 451"), [PLAIN]);
+    assert_eq!(said(&mut world, "setlw fire"), [CAUGHT]);
+    assert_eq!(fire(&world), Some(200), "the rejected ones change nothing");
+    assert_eq!(said(&mut world, "setlw fire 0"), [CAUGHT]);
+    assert_eq!(fire(&world), None, "cleared before the report threw");
+}

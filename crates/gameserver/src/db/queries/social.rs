@@ -44,34 +44,16 @@ pub(crate) async fn load_mail(
 
     let mut by_message: std::collections::HashMap<i32, Vec<ItemRow>> =
         std::collections::HashMap::new();
-    for r in entity::items::Entity::find()
+    // Attachments hang off the message through `loc_data`, restored like any
+    // other item (`Item.restoreAttributes`, the soul crystal options, the
+    // item variables).
+    let attachments = entity::items::Entity::find()
         .filter(entity::items::Column::Loc.eq("MAIL"))
         .all(db)
         .await
-        .unwrap_or_default()
-    {
-        // Attachments hang off the message through `loc_data`.
-        let message_id = r.loc_data.unwrap_or(0);
-        by_message.entry(message_id).or_default().push(ItemRow {
-            object_id: r.object_id,
-            item_id: r.item_id.unwrap_or(0),
-            count: r.count,
-            enchant_level: r.enchant_level.unwrap_or(0),
-            loc: "MAIL".to_string(),
-            loc_data: message_id,
-            custom_type1: r.custom_type1.unwrap_or(0),
-            custom_type2: r.custom_type2.unwrap_or(0),
-            mana_left: r.mana_left,
-            time: r.time as i32,
-            augment_mineral: 0,
-            augment_option1: 0,
-            augment_option2: 0,
-            augment_option3: 0,
-            ensoul_options: [0; 2],
-            ensoul_special_option: 0,
-            transmog_id: 0,
-            blessed: false,
-        });
+        .unwrap_or_default();
+    for row in super::character_load::item_rows(db, attachments).await {
+        by_message.entry(row.loc_data).or_default().push(row);
     }
     (messages, by_message.into_iter().collect())
 }

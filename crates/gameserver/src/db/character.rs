@@ -33,6 +33,8 @@ pub struct ItemRow {
     pub transmog_id: i32,
     /// `item_variables` "blessed".
     pub blessed: bool,
+    /// `item_elementals`, in `elemType` order.
+    pub elementals: crate::model::inventory::Elementals,
 }
 
 /// One `character_friends` row joined with the friend's character row

@@ -437,6 +437,26 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
         .await?;
     }
 
+    // Elementals, the same way (Java `Item.updateItemElements`: the item's
+    // rows deleted, each attribute inserted).
+    entity::item_elementals::Entity::delete_many()
+        .filter(
+            entity::item_elementals::Column::ItemId.is_in(s.items.iter().map(|it| it.object_id)),
+        )
+        .exec(&tx)
+        .await?;
+    for it in &s.items {
+        for (element, value) in it.elementals.iter() {
+            entity::item_elementals::Entity::insert(entity::item_elementals::ActiveModel {
+                item_id: Set(it.object_id),
+                elem_type: Set(element.index() as i32),
+                elem_value: Set(value),
+            })
+            .exec(&tx)
+            .await?;
+        }
+    }
+
     // `ItemVariables.TRANSMOG_ID`, the same way (Java `ItemVariables.storeMe`).
     entity::item_variables::Entity::delete_many()
         .filter(entity::item_variables::Column::Id.is_in(s.items.iter().map(|it| it.object_id)))

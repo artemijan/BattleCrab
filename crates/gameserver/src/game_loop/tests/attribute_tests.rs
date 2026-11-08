@@ -327,3 +327,60 @@ fn an_elemental_buff_reaches_plain_auto_attacks() {
          ({fiery} vs {plain})"
     );
 }
+
+/// `AttributeFinalizer`'s playable half and `ItemInfo`'s attribute block: the
+/// worn weapon's own attribute is its power, worn armor's are res, and
+/// `getAttackElement` takes the weapon's element before any stronger buffed
+/// power.
+#[test]
+fn equipment_attributes_feed_the_stats_and_item_info() {
+    use crate::game_loop::skills::effects::damage::{attack_element, element_value};
+    use crate::model::inventory::PaperdollSlot;
+    let (mut world, ..) = admin_world();
+    world.data.item_data = dist::items_owned();
+    let _rx = ingame_player(&mut world, 1, 8201, 0, 0, 0);
+    let mut sword = item_row(50101, 1, 1, PaperdollSlot::RHand);
+    sword.elementals.set(Element::Fire, 150);
+    let mut chest = item_row(50102, 23, 1, PaperdollSlot::Chest);
+    chest.elementals.set(Element::Water, 30);
+    chest.elementals.set(Element::Fire, 20);
+    world
+        .objects
+        .add_components(&8201, Inventory::from_rows(&[sword, chest]));
+
+    assert_eq!(element_value(&world, 8201, Element::Fire, false), 150);
+    assert_eq!(element_value(&world, 8201, Element::Water, true), 30);
+    assert_eq!(element_value(&world, 8201, Element::Fire, true), 20);
+    set_add_modifier(&mut world, 8201, Stat::HolyPower, 200.0);
+    assert_eq!(attack_element(&world, 8201), Some(Element::Fire));
+
+    let block = |oid: i32| {
+        let inv = world.objects.get_component::<Inventory>(&8201).unwrap();
+        let item = inv.by_object_id(oid).unwrap();
+        let t = world.data.item_data.get(item.item_id).unwrap();
+        let mut w = commons::network::PacketWriter::new();
+        crate::network::enter_world::write_item_entry(&mut w, item, t, true);
+        let b = w.into_bytes();
+        let mask = i16::from_le_bytes([b[0], b[1]]);
+        let shorts: Vec<i16> = (0..8)
+            .map(|i| i16::from_le_bytes([b[45 + 2 * i], b[46 + 2 * i]]))
+            .collect();
+        (mask & 0x02, shorts)
+    };
+    assert_eq!(block(50101), (0x02, vec![0, 150, 0, 0, 0, 0, 0, 0]));
+    assert_eq!(block(50102), (0x02, vec![-2, 0, 20, 30, 0, 0, 0, 0]));
+}
+
+/// `addFunctionTemplate`: Procella's Old Necklace's `windRes` stat is a
+/// template attribute, which its defence reads before the item's own.
+#[test]
+fn template_attributes_parse_and_lead() {
+    let items = dist::items_owned();
+    let necklace = items.get(91049).expect("Procella's Old Necklace Lv. 1");
+    assert_eq!(necklace.attributes.get(Element::Wind), Some(20));
+    let mut row = item_row(1, 91049, 1, crate::model::inventory::PaperdollSlot::Neck);
+    row.elementals.set(Element::Fire, 50);
+    let item = crate::model::inventory::ItemInstance::from_row(&row);
+    assert_eq!(item.defence_attribute(necklace, Element::Wind), 20);
+    assert_eq!(item.defence_attribute(necklace, Element::Fire), 0);
+}

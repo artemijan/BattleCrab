@@ -180,6 +180,7 @@ fn augment_options_apply_while_the_item_is_equipped() {
 
     // A plain weapon…
     let template = ItemTemplate {
+        attributes: Default::default(),
         additional_name: String::new(),
         trade_flags: Default::default(),
         pre_conditions: Vec::new(),
