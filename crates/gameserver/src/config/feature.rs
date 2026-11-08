@@ -113,6 +113,12 @@ pub struct FeatureConfig {
     /// else is Normal. Dist: Normal by day, Flowers by night.
     pub giran_day_effect: i32,
     pub giran_night_effect: i32,
+    /// `PkPenaltyList` — keep the PK penalty list. **False** on this dist:
+    /// both list windows come back empty.
+    pub pk_penalty_list: bool,
+    /// `PkPenaltyMinimumCount` — a character joins the list above this many
+    /// PKs.
+    pub pk_penalty_list_minimum_count: i32,
 }
 
 /// `FeatureConfig`'s `GiranDayEffect` / `GiranNightEffect` switch.
@@ -178,6 +184,8 @@ impl Default for FeatureConfig {
             clan_war_kill_message: false,
             giran_day_effect: 1,
             giran_night_effect: 1,
+            pk_penalty_list: false,
+            pk_penalty_list_minimum_count: 9,
             fortress_blood_oath_count: 1,
             fortress_update_frequency: 360,
             fortress_max_own_time: 168,
@@ -340,6 +348,9 @@ impl FeatureConfig {
             fortress_max_own_time: p.get_int("FortressMaximumOwnTime", d.fortress_max_own_time),
             giran_day_effect: giran_effect(&p.get_string("GiranDayEffect", "")),
             giran_night_effect: giran_effect(&p.get_string("GiranNightEffect", "")),
+            pk_penalty_list: p.get_bool("PkPenaltyList", d.pk_penalty_list),
+            pk_penalty_list_minimum_count: p
+                .get_int("PkPenaltyMinimumCount", d.pk_penalty_list_minimum_count),
         }
     }
 }

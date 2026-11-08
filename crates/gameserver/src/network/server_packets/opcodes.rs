@@ -866,3 +866,7 @@ pub const EX_MERCENARY_CASTLEWAR_CASTLE_SIEGE_DEFENDER_LIST: i16 = 0x23B;
 pub const EX_PLEDGE_MERCENARY_MEMBER_LIST: i16 = 0x23C;
 /// `PvpBookList`.
 pub const EX_PVPBOOK_LIST: i16 = 0x23D;
+/// `ExPkPenaltyList`.
+pub const EX_PK_PENALTY_LIST: i16 = 0x27E;
+/// `ExPkPenaltyListOnlyLoc`.
+pub const EX_PK_PENALTY_LIST_ONLY_LOC: i16 = 0x27F;

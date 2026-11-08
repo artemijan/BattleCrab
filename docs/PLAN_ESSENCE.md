@@ -6233,7 +6233,16 @@ re-runs the census line it closes):
        siege's field (the Broadcasting Tower's `enterObserverMode`),
        refusing a summoner and an event player as Java does.
      - 0x191 and 0x192 have no handler in Java.
-   - Next: 3aa, the PK penalty list (0x1C2, 0x1C3).
+   - 3aa. Done (E13.3aa, 2026-11-09): the PK penalty list.
+     - `World._pkPlayers` and `_lastPkTime` with `addPkPlayer`'s 30-entry
+       push-out, hooked where Java calls `setPkKills` / `setReputation`
+       (PK and PvP kills, fake player kills, `PkCount`, the cursed weapons,
+       the karma burn-off, the prison, `//setpk`), at login and at logout.
+     - 0x1C2 / 0x1C3 answer `ExPkPenaltyList` / `ExPkPenaltyListOnlyLoc`,
+       empty on this dist (`PkPenaltyList = False`).
+     - Found unported on the way: the `KarmaCount` effect and the death's
+       "Karma reduction tempfix" in `Player.doDie`.
+   - Next: 3ab, the penalty items (0x1EA, 0x1EB).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

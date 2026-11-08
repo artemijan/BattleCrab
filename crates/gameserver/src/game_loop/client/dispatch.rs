@@ -716,6 +716,12 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
         exop::EX_NOTIFY_EXIT_BEAUTYSHOP => {
             crate::game_loop::character::beauty::handle_exit(world, client_id)
         }
+        exop::EX_PK_PENALTY_LIST => {
+            crate::game_loop::character::pk_penalty::handle_list(world, client_id);
+        }
+        exop::EX_PK_PENALTY_LIST_ONLY_LOC => {
+            crate::game_loop::character::pk_penalty::handle_list_only_loc(world, client_id);
+        }
         exop::EX_PVPBOOK_LIST => {
             crate::game_loop::character::revenge::handle_pvp_book_list(world, client_id)
         }

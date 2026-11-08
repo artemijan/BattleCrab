@@ -323,9 +323,12 @@ fn reduce_karma_for_exp(world: &mut World, player_oid: i32, exp: i64) {
     // their karma off stops at clean rather than going positive; the setter's
     // own `MAX_REPUTATION` ceiling sits above it.
     let max_reputation = world.cfg.pvp.max_reputation;
+    let mut before = 0;
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
+        before = p.reputation;
         p.reputation = (p.reputation + karma_lost).min(0).min(max_reputation);
     }
+    crate::game_loop::character::pk_penalty::on_reputation_set(world, player_oid, before);
     // The karma flag and name colour other clients draw come off the
     // reputation sign, so a PK crossing back to 0 has to be redrawn.
     crate::game_loop::combat::pvp::update_pvp_title_and_color(world, player_oid, false);

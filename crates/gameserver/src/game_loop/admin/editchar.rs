@@ -679,6 +679,7 @@ pub(super) fn admin_setpk(world: &mut World, client_id: u32, object_id: i32, ful
     p.pk_kills = pk;
     p.total_kills = pk;
     let name = p.name.clone();
+    crate::game_loop::character::pk_penalty::on_pk_kills_set(world, target);
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
     send_message_to_player(
         world,

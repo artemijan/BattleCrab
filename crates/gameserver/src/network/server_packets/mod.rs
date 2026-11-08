@@ -67,6 +67,7 @@ mod party;
 mod party_room;
 mod payback;
 mod pet_window;
+mod pk_penalty;
 mod player_trade;
 mod prime_shop;
 mod prison;
@@ -330,6 +331,7 @@ pub use pet_window::{
     ex_acquire_pet_skill_result, ex_pet_skill_list, result_pet_extract_system,
     show_pet_extract_system,
 };
+pub use pk_penalty::{PkPenaltyRow, ex_pk_penalty_list, ex_pk_penalty_list_only_loc};
 pub use player_trade::{
     TRADE_MASK_GM, send_trade_request, trade_add, trade_done, trade_press_ok, trade_start,
     trade_update,

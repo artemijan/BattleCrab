@@ -27,6 +27,7 @@ pub(crate) mod mable_game;
 pub(crate) mod magic_lamp;
 pub(crate) mod mission_level;
 pub(crate) mod pc_cafe;
+pub(crate) mod pk_penalty;
 pub(crate) mod player_info;
 pub(crate) mod premium_items;
 pub(crate) mod prison;

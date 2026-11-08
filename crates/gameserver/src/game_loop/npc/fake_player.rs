@@ -672,10 +672,12 @@ pub(crate) fn on_killed(world: &mut World, npc_oid: i32, killer_oid: i32) {
     if !lawful && !cfg.kill_pvp {
         return;
     }
+    let mut before = 0;
     if let Some(p) = world
         .objects
         .get_component_mut::<crate::model::Player>(&player)
     {
+        before = p.reputation;
         if lawful {
             p.reputation -= crate::game_loop::combat::pvp::calculate_karma_gain(p.pk_kills);
             p.pk_kills += 1;
@@ -683,6 +685,10 @@ pub(crate) fn on_killed(world: &mut World, npc_oid: i32, killer_oid: i32) {
             p.pvp_kills += 1;
             p.total_kills += 1;
         }
+    }
+    if lawful {
+        crate::game_loop::character::pk_penalty::on_reputation_set(world, player, before);
+        crate::game_loop::character::pk_penalty::on_pk_kills_set(world, player);
     }
     crate::game_loop::character::player_info::broadcast_user_info(world, player);
     if lawful {

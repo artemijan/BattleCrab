@@ -762,3 +762,7 @@ pub const EX_PLEDGE_MERCENARY_MEMBER_JOIN: u16 = 0x18F;
 pub const EX_PVPBOOK_LIST: u16 = 0x190;
 /// `ExCastleWarObserverStart`.
 pub const EX_CASTLEWAR_OBSERVER_START: u16 = 0x199;
+/// `RequestExPkPenaltyList`.
+pub const EX_PK_PENALTY_LIST: u16 = 0x1C2;
+/// `RequestExPkPenaltyListOnlyLoc`.
+pub const EX_PK_PENALTY_LIST_ONLY_LOC: u16 = 0x1C3;

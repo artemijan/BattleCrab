@@ -450,6 +450,7 @@ pub(crate) fn pk_count(world: &mut World, target_oid: i32, amount: i32) {
     };
     if p.pk_kills > 0 {
         p.pk_kills = (p.pk_kills + amount).max(0);
+        crate::game_loop::character::pk_penalty::on_pk_kills_set(world, target_oid);
         crate::game_loop::character::player_info::send_user_info(world, target_oid);
     }
 }

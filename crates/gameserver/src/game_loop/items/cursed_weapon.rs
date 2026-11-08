@@ -249,6 +249,7 @@ pub(crate) fn increase_kills(world: &mut World, idx: usize) {
         if let Some(p) = world.objects.get_component_mut::<Player>(&player_id) {
             p.pk_kills = nb_kills;
         }
+        crate::game_loop::character::pk_penalty::on_pk_kills_set(world, player_id);
         // Stage up: every `stageKills`-th kill, while a higher skill level
         // exists. Java's `_nbKills <= _stageKills * (_skillMaxLevel - 1)` is the
         // clamp — past it `giveSkill` would just re-grant the max level.
@@ -334,11 +335,15 @@ fn drop_from_wielder(world: &mut World, idx: usize, victim_oid: i32, killer_oid:
     // through the destroy protocol rather than a bare `remove_item`.
     crate::game_loop::items::destroy_item_by_id(world, victim_oid, item_id, 1);
     // Reset the wielder (Java does this in both `dropIt` and its caller).
+    let mut before = saved_rep;
     if let Some(p) = world.objects.get_component_mut::<Player>(&victim_oid) {
+        before = p.reputation;
         p.reputation = saved_rep;
         p.pk_kills = saved_pk;
         p.cursed_weapon_equipped_id = 0;
     }
+    crate::game_loop::character::pk_penalty::on_reputation_set(world, victim_oid, before);
+    crate::game_loop::character::pk_penalty::on_pk_kills_set(world, victim_oid);
     // `removeSkill()` — drop the weapon skill (with the passive stat pumps it
     // landed: taking only the book entry leaves the wielder with the cursed CP
     // bar) and revert the transform.

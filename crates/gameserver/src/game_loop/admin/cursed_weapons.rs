@@ -424,11 +424,15 @@ pub(crate) fn end_of_life(world: &mut World, idx: usize) {
     if is_activated && world.objects.has_component::<Player>(&player_id) {
         let target_client = super::helpers::client_for_player(world, player_id);
         // Restore reputation/pk-kills, clear the cursed-weapon flag.
+        let mut before = saved_rep;
         if let Some(p) = world.objects.get_component_mut::<Player>(&player_id) {
+            before = p.reputation;
             p.reputation = saved_rep;
             p.pk_kills = saved_pk;
             p.cursed_weapon_equipped_id = 0;
         }
+        crate::game_loop::character::pk_penalty::on_reputation_set(world, player_id, before);
+        crate::game_loop::character::pk_penalty::on_pk_kills_set(world, player_id);
         // removeSkill: drop the cursed-weapon skill + untransform. The skill is
         // a passive, so Java's `removeSkill` unmerges its stat pumps through
         // `EffectList.stopSkillEffects` — take the book entry alone and the

@@ -565,6 +565,10 @@ pub struct World {
     /// Java's static `Clan._mercenaryId`: the number the next castle war
     /// mercenary alias takes, shared by every clan.
     pub mercenary_next_id: i32,
+    /// `World._pkPlayers`, in join order (see `character::pk_penalty`).
+    pub pk_players: Vec<i32>,
+    /// `World._lastPkTime`.
+    pub last_pk_time: i32,
 
     /// The Grand Olympiad (G25): period state, the noble registry, and the two
     /// registration queues (Java `Olympiad` + `OlympiadManager`).
@@ -995,6 +999,10 @@ impl World {
             buy_list_stock: HashMap::new(),
             mercenaries: HashMap::new(),
             mercenary_next_id: 1,
+            pk_players: Vec::new(),
+            last_pk_time: crate::game_loop::character::pk_penalty::java_pk_time(
+                commons::util::now_millis(),
+            ),
             zone_debug_items: Vec::new(),
             olympiad: crate::model::olympiad::OlympiadState::default(),
             bot_reports: crate::game_loop::moderation::bot_report::BotReportTable::default(),

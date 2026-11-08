@@ -1290,6 +1290,7 @@ pub(crate) fn handle_enter_world(world: &mut World, client_id: u32, body: &[u8])
     crate::game_loop::clans::academy::notify_partner_on_login(world, object_id);
     // `updateMercenary`: a castle war mercenary takes the hiring clan again.
     crate::game_loop::siege::castle_war::on_enter_world(world, object_id);
+    crate::game_loop::character::pk_penalty::on_enter_world(world, object_id);
     // Re-apply Olympiad hero status to a crowned character.
     crate::game_loop::olympiad::on_enter_world(world, object_id);
     // `EnterWorld`: `player.updatePvpTitleAndColor(false)` — a returning player

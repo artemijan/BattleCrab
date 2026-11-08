@@ -203,6 +203,7 @@ mod party_room_tests;
 mod pc_cafe_tests;
 mod periodic_tests;
 mod petition_tests;
+mod pk_penalty_tests;
 mod player_actions_tests;
 mod player_click_tests;
 mod premium_rates_tests;

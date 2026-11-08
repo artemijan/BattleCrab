@@ -762,6 +762,11 @@ pub(crate) fn on_kill_update_pvp_reputation(world: &mut World, killer_oid: i32, 
             p.total_kills += 1;
         }
     }
+    // `setReputation` then `setPkKills`: the PK penalty list's two checks.
+    crate::game_loop::character::pk_penalty::on_reputation_set(world, killer_oid, killer_rep);
+    if !legitimate && (killer_rep > 0 && killer_pk == 0 || !faction_on || same_side) {
+        crate::game_loop::character::pk_penalty::on_pk_kills_set(world, killer_oid);
+    }
 
     if legitimate {
         // `updatePvpTitleAndColor(true)` — the `Custom/PvpTitleColor.ini`

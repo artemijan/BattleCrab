@@ -426,7 +426,9 @@ pub(crate) fn set_reputation(world: &mut World, oid: i32, value: i32) {
     if p.reputation == value {
         return;
     }
+    let before = p.reputation;
     p.reputation = value;
+    crate::game_loop::character::pk_penalty::on_reputation_set(world, oid, before);
     crate::game_loop::combat::pvp::update_pvp_title_and_color(world, oid, false);
     crate::game_loop::character::player_info::broadcast_user_info(world, oid);
 }
