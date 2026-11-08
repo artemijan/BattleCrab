@@ -209,9 +209,10 @@ pub(crate) fn handle_evolve_pet(world: &mut World, client_id: u32) {
 /// takes the old npc id + 2, its `Second` counterpart. The evolve row
 /// (`storeEvolvedPets`) is written before the summon, which then picks the
 /// species by it as every later summon will. The first stage also grants a
-/// random `PetTypes` stat skill and names the pet; the name only flags the
-/// collar (`Pet.setName` sets `customType2`), as `Npc.getName()` stays the
-/// template's.
+/// random `PetTypes` stat skill and names the pet `"<type prefix> <random
+/// name>"` (`PetDataTable.setPetName` too, the ranking's cache; the port's
+/// ranking reads `pets.name` itself). The name goes on the row before the
+/// summon, whose restore then flags the collar as `setName` would.
 fn do_evolve(world: &mut World, player: i32, pet: i32, target: i32) {
     let Some(collar) = world
         .objects
@@ -242,8 +243,17 @@ fn do_evolve(world: &mut World, player: i32, pet: i32, target: i32) {
     let Some(index) = world.data.pet_data.get(npc_id).map(|t| t.index) else {
         return;
     };
+    // `getNamePrefix(key) + " " + getRandomName()`.
+    let pet_types = &world.data.pet_types;
     let type_skill = if target == 1 {
-        world.data.pet_types.random_skill().map(|t| t.skill)
+        pet_types.random_skill().map(|t| {
+            let name = format!(
+                "{} {}",
+                pet_types.name_prefix(t.id).unwrap_or_default(),
+                pet_types.random_name().unwrap_or_default()
+            );
+            (t.skill, name)
+        })
     } else {
         None
     };
@@ -251,14 +261,12 @@ fn do_evolve(world: &mut World, player: i32, pet: i32, target: i32) {
         && let Some(row) = pets.0.get_mut(&collar)
     {
         row.evolve = Some((index, target));
-        if let Some((id, level)) = type_skill {
+        if let Some(((id, level), name)) = type_skill {
             let mut skills = PetSkills(std::mem::take(&mut row.skills));
             skills.add(id, level);
             row.skills = skills.0;
+            row.name = name;
         }
-    }
-    if type_skill.is_some() {
-        name_collar(world, player, collar);
     }
     if let Some(p) = world
         .objects
@@ -275,17 +283,19 @@ fn do_evolve(world: &mut World, player: i32, pet: i32, target: i32) {
     sync_collar_enchant(world, player, evolved);
 }
 
-/// `Pet.setName(name)` on a collar whose `customType2` is still 0: set it to
-/// 1 and send the collar's `InventoryUpdate`.
-fn name_collar(world: &mut World, player: i32, collar: i32) {
+/// `Pet.setName(name)`'s collar half: a collar whose `customType2` is
+/// `name == null ? 1 : 0` is set to `name != null ? 1 : 0` and its
+/// `InventoryUpdate` sent.
+pub(super) fn flag_collar_name(world: &mut World, player: i32, collar: i32, named: bool) {
+    let (from, to) = if named { (0, 1) } else { (1, 0) };
     let changed = world
         .objects
         .get_component_mut::<crate::model::inventory::Inventory>(&player)
         .filter(|inv| {
             inv.by_object_id(collar)
-                .is_some_and(|i| i.custom_type2 == 0)
+                .is_some_and(|i| i.custom_type2 == from)
         })
-        .and_then(|inv| inv.set_custom_type2(collar, 1));
+        .and_then(|inv| inv.set_custom_type2(collar, to));
     if let Some(item) = changed {
         inventory::send_inventory_update(
             world,

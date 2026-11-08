@@ -853,7 +853,8 @@ async fn store_player_tx(db: &DatabaseConnection, s: &PlayerSaveData) -> Result<
     for pet in &s.pets {
         entity::pets::Entity::insert(entity::pets::ActiveModel {
             item_obj_id: Set(pet.collar_object_id),
-            name: Set(Some(pet.name.clone())),
+            // An unnamed pet's name is Java's `null`.
+            name: Set((!pet.name.is_empty()).then(|| pet.name.clone())),
             level: Set(pet.level),
             cur_hp: Set(Some(pet.cur_hp.into())),
             cur_mp: Set(Some(pet.cur_mp.into())),

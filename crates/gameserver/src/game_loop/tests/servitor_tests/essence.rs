@@ -191,7 +191,7 @@ fn one_of_the_listed_items_pays_for_a_skill() {
 }
 
 /// The first stage: level 40, a fee item, a `First` species of the collar, a
-/// `PetTypes` stat skill and the collar flagged as named. The second stage
+/// `PetTypes` stat skill, a name from its type, and the collar flagged. The second stage
 /// takes the old npc id + 2. A re-summon finds the same species by the row.
 #[test]
 fn a_pet_evolves_twice_and_resummons_as_the_evolved_species() {
@@ -222,6 +222,25 @@ fn a_pet_evolves_twice_and_resummons_as_the_evolved_species() {
             .iter()
             .any(|&(id, _)| (49201..=49206).contains(&id)),
         "a stat skill from PetTypes: {skills:?}"
+    );
+    // Named `"<the skill's type prefix> <a given name>"`.
+    let name = world
+        .objects
+        .get_component::<crate::model::components::summons::PetName>(&first)
+        .unwrap()
+        .0
+        .clone();
+    let stat = skills[1..]
+        .iter()
+        .find(|&&(id, _)| (49201..=49206).contains(&id))
+        .unwrap();
+    assert!(
+        world
+            .data
+            .pet_types
+            .rank_name(&name)
+            .starts_with(&format!("{};{};", stat.0, stat.1)),
+        "{name}"
     );
     let collar_item = world
         .objects

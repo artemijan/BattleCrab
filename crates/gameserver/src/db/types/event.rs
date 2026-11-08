@@ -106,6 +106,13 @@ pub enum DbEvent {
     /// The reply to [`super::command::DbCommand::LoadOlympiadMyRanking`]:
     /// the noble's place this cycle and last, and its `heroes` row's
     /// `(count, legend_count)`.
+    /// The reply to [`super::command::DbCommand::CheckPetName`].
+    PetNameChecked {
+        client_id: u32,
+        pet_oid: i32,
+        name: String,
+        exists: bool,
+    },
     OlympiadMyRankingLoaded {
         client_id: u32,
         current: OlyPlace,

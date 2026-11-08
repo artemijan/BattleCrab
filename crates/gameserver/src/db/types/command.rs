@@ -856,6 +856,15 @@ pub enum DbCommand {
     /// class in `olympiad_nobles` and `olympiad_nobles_eom` (by points then
     /// wins, the first 500) and its `heroes` counts. Replies with
     /// [`super::event::DbEvent::OlympiadMyRankingLoaded`].
+    /// `PetNameTable.doesPetNameExist`: is `name` stored for a `pets` row
+    /// whose collar is of `collar_item_id`. Replies with
+    /// [`super::event::DbEvent::PetNameChecked`].
+    CheckPetName {
+        client_id: u32,
+        pet_oid: i32,
+        name: String,
+        collar_item_id: i32,
+    },
     LoadOlympiadMyRanking {
         client_id: u32,
         char_id: i32,

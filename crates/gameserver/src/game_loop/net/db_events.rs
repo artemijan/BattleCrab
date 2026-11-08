@@ -462,6 +462,16 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
         DbEvent::CharacterRankingLoaded { lists } => {
             crate::game_loop::upkeep::ranking::on_loaded(world, *lists);
         }
+        DbEvent::PetNameChecked {
+            client_id,
+            pet_oid,
+            name,
+            exists,
+        } => {
+            crate::game_loop::servitor::pet_name::on_pet_name_checked(
+                world, client_id, pet_oid, name, exists,
+            );
+        }
         DbEvent::OlympiadMyRankingLoaded {
             client_id,
             current,

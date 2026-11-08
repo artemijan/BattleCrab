@@ -718,8 +718,15 @@ pub mod sm_ids {
     pub const POSITIONING_CANNOT_BE_DONE_HERE_BECAUSE_THE_DISTANCE_BETWEEN_MERCENARIES_IS_TOO_SHORT:
         i16 = 657;
     // The pet-window orders (`handlers/playeractions/Pet*`).
-    /// "You do not have a pet."
-    pub const YOU_DO_NOT_HAVE_A_PET: i16 = 2312;
+    /// "You do not have a guardian."
+    pub const YOU_DO_NOT_HAVE_A_GUARDIAN: i16 = 2312;
+    // `RequestChangePetName`.
+    /// "The name is already in use by another guardian."
+    pub const THE_NAME_IS_ALREADY_IN_USE_BY_ANOTHER_GUARDIAN: i16 = 584;
+    /// "The guardian's name includes prohibited characters."
+    pub const THE_GUARDIAN_S_NAME_INCLUDES_PROHIBITED_CHARACTERS: i16 = 591;
+    /// "You cannot set a name for the guardian."
+    pub const YOU_CANNOT_SET_A_NAME_FOR_THE_GUARDIAN: i16 = 695;
     /// "Your pet uses $s1." — the baby pets' auto-heal announcement.
     pub const YOUR_PET_USES_S1: i16 = 1018;
     /// "When your pet's hunger gauge is at 0, you cannot use your pet."

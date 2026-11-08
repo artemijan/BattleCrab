@@ -738,6 +738,15 @@ pub(crate) async fn run(
             DbCommand::LoadCharacterRanking { since } => {
                 characters::load_character_ranking(&db, &event_tx, since).await
             }
+            DbCommand::CheckPetName {
+                client_id,
+                pet_oid,
+                name,
+                collar_item_id,
+            } => {
+                characters::check_pet_name(&db, &event_tx, client_id, pet_oid, name, collar_item_id)
+                    .await
+            }
             DbCommand::LoadOlympiadMyRanking {
                 client_id,
                 char_id,

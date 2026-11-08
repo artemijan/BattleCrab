@@ -1168,3 +1168,39 @@ pub(super) async fn set_offline_position(
         updated,
     });
 }
+
+/// `PetNameTable.doesPetNameExist` (`CHECK_PET_NAME`): a `pets` row with this
+/// name whose collar item is of the given id. Java answers `false` on a SQL
+/// error, as this does on a failed read.
+pub(super) async fn check_pet_name(
+    db: &DatabaseConnection,
+    event_tx: &EventTx,
+    client_id: u32,
+    pet_oid: i32,
+    name: String,
+    collar_item_id: i32,
+) {
+    let collars: Vec<i32> = entity::pets::Entity::find()
+        .filter(entity::pets::Column::Name.eq(name.as_str()))
+        .all(db)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|p| p.item_obj_id)
+        .collect();
+    let exists = !collars.is_empty()
+        && entity::items::Entity::find()
+            .filter(entity::items::Column::ObjectId.is_in(collars))
+            .filter(entity::items::Column::ItemId.eq(collar_item_id))
+            .one(db)
+            .await
+            .ok()
+            .flatten()
+            .is_some();
+    let _ = event_tx.send(DbEvent::PetNameChecked {
+        client_id,
+        pet_oid,
+        name,
+        exists,
+    });
+}

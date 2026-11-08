@@ -10,6 +10,7 @@ mod equipment;
 mod essence;
 mod feeding;
 mod persistence;
+mod pet_name;
 mod pet_summon;
 mod progression;
 mod pvp;

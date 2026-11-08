@@ -94,6 +94,12 @@ pub struct PetOf {
     pub exp_before_death: i64,
 }
 
+/// `Pet.getName()`: the pet's own name, restored from `pets.name` at summon
+/// and set by `RequestChangePetName` or the first evolve. Empty is Java's
+/// `null`: a pet never takes its template's name (`Summon` is no `Npc`).
+#[derive(Component, Debug, Clone, Default)]
+pub struct PetName(pub String);
+
 /// An Essence pet's skill map (`Creature._skills`; pet NPC templates carry
 /// none): restored from `pet_skills` at summon, grown by the skill window and
 /// the first evolve, stored back at unsummon. `(id, level)` in learn order; a

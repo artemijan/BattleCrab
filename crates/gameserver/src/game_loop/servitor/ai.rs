@@ -341,7 +341,12 @@ pub(crate) fn handle_pet_action(
     // `player.getPet() == null || !player.getPet().isPet()`. A skill-summoned
     // servitor is not a pet, and these buttons do not reach it.
     let Some(pet_oid) = pet_of(world, owner_oid) else {
-        helpers::send_sm_and_action_failed(world, client_id, sm_ids::YOU_DO_NOT_HAVE_A_PET, &[]);
+        helpers::send_sm_and_action_failed(
+            world,
+            client_id,
+            sm_ids::YOU_DO_NOT_HAVE_A_GUARDIAN,
+            &[],
+        );
         return;
     };
     // `Pet.isUncontrollable()` — the hunger gauge is at 0.

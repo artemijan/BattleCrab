@@ -20,6 +20,7 @@ mod feeding;
 mod lifetime;
 pub(crate) mod pet;
 pub(crate) mod pet_equip;
+pub(crate) mod pet_name;
 mod restore;
 mod shots;
 mod stats;
@@ -409,12 +410,16 @@ fn build_pet_info(
         PetInfoKind::Default => 1,
     });
     w.write_i32(-1); // NPCString id
-    // A servitor sends its name only when the template is server-side named;
-    // otherwise the client uses the template's own.
-    w.write_string(if template.server_side_name {
-        &template.name
-    } else {
-        ""
+    // A pet sends its own name (empty until named); a servitor sends its name
+    // only when the template is server-side named, otherwise the client uses
+    // the template's own.
+    let pet_name = world
+        .objects
+        .get_component::<crate::model::components::summons::PetName>(&servitor_oid);
+    w.write_string(match pet_name {
+        Some(n) if pet.is_some() => &n.0,
+        _ if template.server_side_name => &template.name,
+        _ => "",
     });
     w.write_i32(-1); // NPCString id
     w.write_string(&owner_name); // the title slot carries the owner's name

@@ -11,9 +11,9 @@ use super::send_pet_item_list;
 use super::set_summon_link;
 use super::start_feed;
 use crate::game_loop::character::inventory;
+use crate::game_loop::helpers;
 use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
-use crate::game_loop::{helpers, npc};
 
 use crate::model::components::stats::Vitals;
 use crate::model::components::summons::ServitorOf;
@@ -67,8 +67,12 @@ pub(crate) fn sync_pet_row(world: &mut World, owner_oid: i32) {
         .get_component::<Vitals>(&pet_oid)
         .map(|v| (v.cur_hp, v.cur_mp))
         .unwrap_or((0.0, 0.0));
-    // Java stores `getName()`, which for an unnamed pet is the template name.
-    let name = npc::npc_name_or_empty(world, pet_oid);
+    // Java stores `getName()`: the pet's own name, `null` until one is set.
+    let name = world
+        .objects
+        .get_component::<crate::model::components::summons::PetName>(&pet_oid)
+        .map(|n| n.0.clone())
+        .unwrap_or_default();
     // `Summon.unSummon` stores the skill map to `pet_skills`; the evolve row
     // is the collar's and outlives the pet.
     let skills = world
@@ -266,6 +270,15 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
         &pet_oid,
         crate::model::components::summons::PetSkills(skills),
     );
+    // `pet.setName(rset.getString("name"))`: only a restored pet calls it, so
+    // only it re-flags the collar.
+    let name = saved.as_ref().map(|r| r.name.clone()).unwrap_or_default();
+    if saved.is_some() {
+        super::essence::flag_collar_name(world, owner_oid, collar_object_id, !name.is_empty());
+    }
+    world
+        .objects
+        .add_components(&pet_oid, crate::model::components::summons::PetName(name));
     recalculate_pet_stats(world, pet_oid);
 
     // A fresh pet spawns full; a restored one keeps the vitals it was stored

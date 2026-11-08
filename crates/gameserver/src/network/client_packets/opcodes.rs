@@ -75,6 +75,8 @@ pub const REQUEST_SET_CASTLE_SIEGE_TIME: u8 = 0xAF;
 /// `RequestGetItemFromPet` — move an item from the pet's inventory back
 /// to the owner's.
 pub const REQUEST_GET_ITEM_FROM_PET: u8 = 0x2C;
+/// `RequestChangePetName` — name an unnamed pet.
+pub const CHANGE_PET_NAME: u8 = 0x93;
 /// `RequestPetUseItem` — the owner clicks an item in the pet's window.
 pub const REQUEST_PET_USE_ITEM: u8 = 0x94;
 /// `RequestGiveItemToPet` — move an item from the owner's inventory into

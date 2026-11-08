@@ -5754,10 +5754,23 @@ re-runs the census line it closes):
      `MoveWithDelta`, `RequestPledgeExtendedInfo` and `GameGuardReply`
      (its flag is never read, and no `GameGuardQuery` is ever sent) are
      claimed and do nothing. Main requests left: 1.
-   - Next: 3b, `RequestChangePetName` with the pet's own name, which the
-     port does not keep: Java's pet name is null until set (not the
-     template's, as `sync_pet_row` assumed), lives in `pets.name`, flips the
-     collar's `custom_type2`, and shows in the pet packets.
+   - 3b. Done (E13.3b, 2026-11-08): `RequestChangePetName` (0x93) and the
+     pet's own name. A `PetName` component holds Java's `Pet.getName()`:
+     empty (`null`) for a fresh pet, never the template's, since `Summon` is
+     no `Npc`. The summon restores it from the row, and so does `setName`'s
+     collar half (`custom_type2` set to whether it is named, with an
+     `InventoryUpdate`). `PetSummonInfo` writes it, the row stores it
+     (`NULL` when unset), and the first evolve now really names the pet
+     `"<type prefix> <given name>"`. `doesPetNameExist` is a
+     `CheckPetName` read against the species' collar id. The gates before it
+     run again when it answers; after it come length 3–16 (Java's plain
+     text) and then letters/digits plus `PetNameTemplate`. Sm 2312 is renamed
+     to Java's `YOU_DO_NOT_HAVE_A_GUARDIAN`; 584, 591 and 695 are added. No
+     pet template has a display id, so `ExPetInfo`'s name block never fires
+     for a pet. Main requests left: 0.
+   - Next: 3c, the first Ex stragglers from the census: hero words (0x05),
+     fish ranking (0x18), nickname color/reset (0x4C/0x4D), boss record
+     (0x3D), agit info (0x3B) and `RequestExChangeName` (0x38).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

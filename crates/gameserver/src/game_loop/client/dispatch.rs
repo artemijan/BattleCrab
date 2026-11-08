@@ -303,6 +303,9 @@ pub(crate) fn on_packet(world: &mut World, client_id: u32, data: Vec<u8>) {
         cop::REQUEST_GET_ITEM_FROM_PET => {
             crate::game_loop::servitor::handle_get_item_from_pet(world, client_id, body)
         }
+        cop::CHANGE_PET_NAME => {
+            crate::game_loop::servitor::pet_name::handle_change_pet_name(world, client_id, body)
+        }
         cop::REQUEST_PET_USE_ITEM => {
             crate::game_loop::servitor::handle_pet_use_item(world, client_id, body)
         }
