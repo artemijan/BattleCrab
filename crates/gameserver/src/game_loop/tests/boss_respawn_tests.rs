@@ -424,3 +424,92 @@ fn a_respawn_pattern_brings_the_boss_back_at_the_next_match() {
         "the next odd hour is at most 2 h away"
     );
 }
+
+/// The `(id, status)` pairs of the `ExRaidBossSpawnInfo` answering `ids`.
+fn spawn_info(
+    world: &mut World,
+    rx: &mut UnboundedReceiver<bytes::Bytes>,
+    ids: &[i32],
+) -> Vec<(i32, i32)> {
+    let mut body = (ids.len() as i32).to_le_bytes().to_vec();
+    for id in ids {
+        body.extend(id.to_le_bytes());
+    }
+    on_packet(
+        world,
+        1,
+        ex_packet(
+            crate::network::client_packets::ex_opcodes::EX_RAID_BOSS_SPAWN_INFO,
+            &body,
+        ),
+    );
+    let pkt = find_ex_opcode(
+        rx,
+        crate::network::server_packets::opcodes::EX_RAID_BOSS_SPAWN_INFO,
+    )
+    .unwrap();
+    let ints: Vec<i32> = pkt[3..]
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|&c| i32::from_le_bytes(c))
+        .collect();
+    assert_eq!(ints[0], 0);
+    assert_eq!(ints[1] as usize * 3, ints.len() - 2);
+    ints[2..].chunks(3).map(|e| (e[0], e[1])).collect()
+}
+
+/// **`RequestRaidBossSpawnInfo`**: a standing `dbSave` boss is alive, in
+/// combat with a hate list, dead once killed; an unknown id reads dead.
+/// A registered grand boss that is gone reads dead, but Baium asleep
+/// (status 0) reads alive.
+#[test]
+fn the_raid_boss_spawn_info_reads_each_status() {
+    const BAIUM: i32 = 29020;
+    let (mut world, _db, _l) = boss_world();
+    game_loop::npc::spawn_all(&mut world);
+    crate::game_loop::boss_respawn::resolve_boot(&mut world, Vec::new());
+    let mut rx = ingame_player(&mut world, 1, 7001, 0, 0, 0);
+    drain(&mut rx);
+    let oid = live_boss(&mut world).unwrap();
+
+    assert_eq!(
+        spawn_info(&mut world, &mut rx, &[BOSS_ID, 12345, BOSS_ID]),
+        [(12345, 0), (BOSS_ID, 1)],
+        "each id once, in HashMap order"
+    );
+    world
+        .objects
+        .get_component_mut::<model::npc::AggroList>(&oid)
+        .unwrap()
+        .0
+        .insert(7001, Default::default());
+    assert_eq!(spawn_info(&mut world, &mut rx, &[BOSS_ID]), [(BOSS_ID, 2)]);
+    world
+        .objects
+        .get_component_mut::<model::npc::AggroList>(&oid)
+        .unwrap()
+        .0
+        .clear();
+    crate::game_loop::npc::npc_do_die(&mut world, oid, 0);
+    assert_eq!(spawn_info(&mut world, &mut rx, &[BOSS_ID]), [(BOSS_ID, 0)]);
+
+    // A grand boss whose NPC is gone.
+    world.grand_boss_npcs.insert(BAIUM, 0x2100_0FFF);
+    let mut baium = crate::model::grand_boss::GrandBoss {
+        boss_id: BAIUM,
+        loc_x: 0,
+        loc_y: 0,
+        loc_z: 0,
+        heading: 0,
+        respawn_time: 0,
+        current_hp: 0.0,
+        current_mp: 0.0,
+        status: 0,
+    };
+    world.grand_bosses.insert(BAIUM, baium.clone());
+    assert_eq!(spawn_info(&mut world, &mut rx, &[BAIUM]), [(BAIUM, 1)]);
+    baium.status = 3;
+    world.grand_bosses.insert(BAIUM, baium);
+    assert_eq!(spawn_info(&mut world, &mut rx, &[BAIUM]), [(BAIUM, 0)]);
+}

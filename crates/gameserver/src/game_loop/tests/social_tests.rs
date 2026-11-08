@@ -1864,7 +1864,7 @@ fn friend_card_memos_and_inzone_hide() {
         r.read_i32();
         r.read_string();
         let (m, d) = (r.read_u8().unwrap(), r.read_u8().unwrap());
-        assert_eq!(r.read_i32(), Some(-1));
+        r.read_i32();
         (online, id, level, m, d, r.read_string().unwrap())
     };
     world
@@ -1873,6 +1873,12 @@ fn friend_card_memos_and_inzone_hide() {
         .unwrap()
         .create_date = "2021-11-05".into();
 
+    friends::handle_friend_detail_info(&mut world, 1, &strs(&["P3002"]));
+    assert!(
+        drain_db(&mut db)
+            .iter()
+            .any(|c| matches!(c, db::DbCommand::LoadFriendDetail { block: false, .. }))
+    );
     friends::handle_friend_detail_info(&mut world, 1, &strs(&["P3002"]));
     assert!(drain_db(&mut db).iter().any(|c| matches!(
         c,
@@ -1889,6 +1895,7 @@ fn friend_card_memos_and_inzone_hide() {
         "P3002".into(),
         None,
         Some(Some("old".into())),
+        false,
     );
     let (online, id, _, m, d, memo) = card(&drain(&mut rx));
     assert_eq!((online, id, m, d, memo.as_str()), (1, 3002, 11, 5, "old"));
@@ -1905,6 +1912,7 @@ fn friend_card_memos_and_inzone_hide() {
         "P3002".into(),
         None,
         Some(Some("old".into())),
+        false,
     );
     assert_eq!(card(&drain(&mut rx)).5, "hi");
 
@@ -1916,20 +1924,65 @@ fn friend_card_memos_and_inzone_hide() {
             &strs(&["P3002", "<a action=\"bypass x\">"]),
         ),
     );
-    friends::on_friend_detail_loaded(&mut world, 1, 3002, "P3002".into(), None, None);
+    friends::on_friend_detail_loaded(&mut world, 1, 3002, "P3002".into(), None, None, false);
     assert_eq!(card(&drain(&mut rx)).5, "");
 
+    let gone = db::FriendDetailRow {
+        level: 52,
+        class_id: 10,
+        clan_id: 0,
+        create_date: "2020-03-07".into(),
+        last_access: 1_700_000_000_000 - 90_000,
+    };
     friends::on_friend_detail_loaded(
         &mut world,
         1,
         4009,
         "Gone".into(),
-        Some((52, 10, 0, "2020-03-07".into())),
+        Some(gone.clone()),
         None,
+        false,
     );
     assert_eq!(card(&drain(&mut rx)), (0, 4009, 52, 3, 7, String::new()));
-    friends::on_friend_detail_loaded(&mut world, 1, -1, "Nobody".into(), None, None);
+    friends::on_friend_detail_loaded(&mut world, 1, -1, "Nobody".into(), None, None, false);
     assert!(drain(&mut rx).is_empty());
+
+    // The block card: the same packet, with the last access after the date.
+    let last_access = |out: &[Vec<u8>]| {
+        let pkt = out
+            .iter()
+            .find(|p| is_ex(p, server_packets::opcodes::EX_FRIEND_DETAIL_INFO))
+            .unwrap();
+        let memo_len = 2 * (card(out).5.encode_utf16().count() + 1);
+        i32::from_le_bytes(
+            pkt[pkt.len() - memo_len - 4..pkt.len() - memo_len]
+                .try_into()
+                .unwrap(),
+        )
+    };
+    friends::on_friend_detail_loaded(&mut world, 1, 3002, "P3002".into(), None, None, false);
+    assert_eq!(last_access(&drain(&mut rx)), -1);
+    world.forced_now_millis = Some(1_700_000_000_000);
+    on_packet(
+        &mut world,
+        1,
+        ex_request(exop::EX_BLOCK_DETAIL_INFO, &strs(&["P3002"])),
+    );
+    assert!(drain_db(&mut db).iter().any(|c| matches!(
+        c,
+        db::DbCommand::LoadFriendDetail {
+            friend_id: 3002,
+            block: true,
+            ..
+        }
+    )));
+    friends::on_friend_detail_loaded(&mut world, 1, 3002, "P3002".into(), None, None, true);
+    assert_eq!(last_access(&drain(&mut rx)), 1_700_000_000_000i64 as i32);
+    world.block_lists.entry(3001).or_default().insert(3002);
+    friends::on_friend_detail_loaded(&mut world, 1, 3002, "P3002".into(), None, None, true);
+    assert_eq!(last_access(&drain(&mut rx)), 0);
+    friends::on_friend_detail_loaded(&mut world, 1, 4009, "Gone".into(), Some(gone), None, true);
+    assert_eq!(last_access(&drain(&mut rx)), 90);
 
     for (flag, shown) in [(0u8, 0u8), (1, 1)] {
         on_packet(

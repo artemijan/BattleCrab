@@ -216,3 +216,75 @@ fn now_millis() -> i64 {
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0)
 }
+
+/// `RaidBossStatus.DEAD`, `ALIVE` and `COMBAT`, as ordinals.
+const RAID_DEAD: i32 = 0;
+const RAID_ALIVE: i32 = 1;
+const RAID_COMBAT: i32 = 2;
+/// `RequestRaidBossSpawnInfo.BAIUM`.
+const BAIUM: i32 = 29020;
+
+/// One boss's `RaidBossStatus`, as `RequestRaidBossSpawnInfo` reads it.
+///
+/// A grand boss registered with `GrandBossManager` (one that has spawned)
+/// is dead when its NPC is dead or gone, except Baium, which reads alive
+/// while his status is 0 (asleep). Any other id goes to
+/// `DatabaseSpawnManager`: its `dbSave` NPC's status, dead with none, and
+/// an unknown id reads dead too. A boss with a hate list is in combat
+/// (`raid_curse::in_combat`).
+fn raid_status(world: &World, boss_id: i32) -> i32 {
+    let in_combat = |oid: i32| super::raid_curse::in_combat(world, oid);
+    if let Some(&oid) = world.grand_boss_npcs.get(&boss_id) {
+        let spawned = npc_id_of(world, oid) == Some(boss_id);
+        return if !spawned || crate::game_loop::helpers::is_dead(world, oid) {
+            let baium_asleep = boss_id == BAIUM
+                && world
+                    .grand_bosses
+                    .get(&BAIUM)
+                    .is_some_and(|b| b.status == 0);
+            if baium_asleep { RAID_ALIVE } else { RAID_DEAD }
+        } else if in_combat(oid) {
+            RAID_COMBAT
+        } else {
+            RAID_ALIVE
+        };
+    }
+    let npc = world.npcs_with_id(boss_id).iter().copied().find(|oid| {
+        world
+            .objects
+            .get_component::<crate::model::npc::Npc>(oid)
+            .is_some_and(|n| is_db_saved(world, n.spawn_ref))
+    });
+    match npc {
+        Some(oid) if in_combat(oid) => RAID_COMBAT,
+        Some(oid) if !crate::game_loop::helpers::is_dead(world, oid) => RAID_ALIVE,
+        _ => RAID_DEAD,
+    }
+}
+
+/// `RequestRaidBossSpawnInfo` (0xD0:0x12B): `d count`, then each boss id.
+/// The answer lists each id once, in `HashMap` order.
+pub(crate) fn handle_raid_boss_spawn_info(world: &mut World, client_id: u32, body: &[u8]) {
+    let mut r = commons::network::PacketReader::new(body);
+    let Some(count) = r.read_i32() else {
+        return;
+    };
+    let mut ids = Vec::new();
+    for _ in 0..count.max(0) {
+        let Some(id) = r.read_i32() else {
+            return;
+        };
+        if !ids.contains(&id) {
+            ids.push(id);
+        }
+    }
+    let statuses: Vec<(i32, i32)> = crate::data::pet_data::java_hash_insertion_order(ids)
+        .into_iter()
+        .map(|id| (id, raid_status(world, id)))
+        .collect();
+    crate::game_loop::helpers::send_to_client(
+        world,
+        client_id,
+        crate::network::server_packets::ex_raid_boss_spawn_info(&statuses),
+    );
+}

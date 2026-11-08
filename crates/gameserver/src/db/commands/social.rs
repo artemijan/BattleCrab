@@ -432,26 +432,27 @@ pub(super) async fn remove_contact(db: &DatabaseConnection, char_id: i32, contac
 }
 
 /// `ExFriendDetailInfo`'s `CharInfoTable` reads (`getLevelById`,
-/// `getClassIdById`, `getClanIdById`, `getCharacterCreationDate`) and
-/// `getFriendMemo`'s `SELECT memo FROM character_friends`.
+/// `getClassIdById`, `getClanIdById`, `getCharacterCreationDate`, and for
+/// `ExBlockDetailInfo` `getLastAccessDelay`) and `getFriendMemo`'s
+/// `SELECT memo FROM character_friends`.
 pub(super) async fn load_friend_detail(
     db: &DatabaseConnection,
     event_tx: &EventTx,
     (client_id, owner_id, friend_id): (u32, i32, i32),
     name: String,
+    block: bool,
 ) {
     let row = entity::characters::Entity::find_by_id(friend_id)
         .one(db)
         .await
         .ok()
         .flatten()
-        .map(|c| {
-            (
-                c.level.unwrap_or(0),
-                c.classid.unwrap_or(0),
-                c.clanid.unwrap_or(0),
-                c.create_date,
-            )
+        .map(|c| crate::db::FriendDetailRow {
+            level: c.level.unwrap_or(0),
+            class_id: c.classid.unwrap_or(0),
+            clan_id: c.clanid.unwrap_or(0),
+            create_date: c.create_date,
+            last_access: c.last_access,
         });
     let memo = entity::character_friends::Entity::find()
         .filter(entity::character_friends::Column::CharId.eq(owner_id))
@@ -467,6 +468,7 @@ pub(super) async fn load_friend_detail(
         name,
         row,
         memo,
+        block,
     });
 }
 

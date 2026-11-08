@@ -46,6 +46,21 @@ pub fn ex_show_shared_location_teleport_ui(
     w.into_bytes()
 }
 
+/// `ExRaidBossSpawnInfo` (0xFE:0x1BC): a respawn factor of 0, then each
+/// boss id with its `RaidBossStatus` ordinal (`DEAD` 0, `ALIVE` 1, `COMBAT`
+/// 2) and a dead time of 0.
+pub fn ex_raid_boss_spawn_info(statuses: &[(i32, i32)]) -> Vec<u8> {
+    let mut w = super::ex(opcodes::EX_RAID_BOSS_SPAWN_INFO);
+    w.write_i32(0);
+    w.write_i32(statuses.len() as i32);
+    for &(id, status) in statuses {
+        w.write_i32(id);
+        w.write_i32(status);
+        w.write_i32(0);
+    }
+    w.into_bytes()
+}
+
 /// Port of `ExRaidTeleportInfo`: whether the day's free raid trip is spent
 /// (Java names it `_available`, but it is true within a day of the last one).
 pub fn ex_raid_teleport_info(available: bool) -> Vec<u8> {

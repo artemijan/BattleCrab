@@ -720,3 +720,17 @@ pub const EX_ENCHANT_CLOSE: u16 = 0xFA;
 pub const EX_ENCHANT_TRY: u16 = 0xFB;
 /// `RequestNewEnchantRetryToPutItems`.
 pub const EX_ENCHANT_RETRY_TO_PUT_ITEMS: u16 = 0xFC;
+/// `RequestFortressSiegeInfo`.
+pub const EX_SHOW_FORTRESS_SIEGE_INFO: u16 = 0x3C;
+/// `RequestFortressMapInfo`.
+pub const EX_SHOW_FORTRESS_MAP_INFO: u16 = 0x45;
+/// `RequestPVPMatchRecord`.
+pub const EX_REQUEST_PVPMATCH_RECORD: u16 = 0x46;
+/// `RequestAlchemySkillList`.
+pub const EX_ALCHEMY_SKILL_LIST: u16 = 0x102;
+/// `RequestBlockDetailInfo`.
+pub const EX_BLOCK_DETAIL_INFO: u16 = 0x129;
+/// `RequestRaidBossSpawnInfo`.
+pub const EX_RAID_BOSS_SPAWN_INFO: u16 = 0x12B;
+/// `RequestRaidServerInfo`.
+pub const EX_RAID_SERVER_INFO: u16 = 0x12C;

@@ -581,3 +581,98 @@ fn an_attacker_plants_a_headquarters_on_the_fortress() {
     assert!(fort(&world).flags.is_empty());
     assert!(!world.objects.has_component::<Npc>(&flag.1));
 }
+
+/// **The fortress windows**: `ExShowFortressInfo` lists the one fortress
+/// with its owner and owned time; `ExShowFortressSiegeInfo` comes only
+/// while the battle runs; `ExShowFortressMapInfo` gives five empty
+/// barracks, and an unknown fortress gets `ActionFailed`.
+#[test]
+fn the_fortress_windows_show_the_orc_fortress() {
+    use crate::network::client_packets::ex_opcodes as exop;
+    let (mut world, mut rx) = fort_world();
+    let clan = world.clans.keys().next().copied();
+    let now = at(12, 0);
+    world.forced_now_millis = Some(now);
+    {
+        let f = world.orc_fortress.as_mut().unwrap();
+        f.fort_type = 1;
+        f.last_owned_time = now - 30_000;
+        f.owner_clan_id = clan.unwrap_or(0);
+    }
+    let owner = clan.map_or_else(String::new, |c| world.clans[&c].name.clone());
+    drain(&mut rx);
+
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(exop::REQUEST_ALL_FORTRESS_INFO, &[]),
+    );
+    let pkt = find_ex_opcode(&mut rx, opcodes::EX_SHOW_FORTRESS_INFO).unwrap();
+    let mut r = PacketReader::new(&pkt[3..]);
+    assert_eq!(r.read_i32(), Some(1));
+    assert_eq!(r.read_i32(), Some(ORC_FORTRESS));
+    assert_eq!(r.read_string().unwrap(), owner);
+    assert_eq!(r.read_i32(), Some(0));
+    assert_eq!(r.read_i32(), Some(30));
+
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(exop::EX_SHOW_FORTRESS_SIEGE_INFO, &[]),
+    );
+    assert!(drain(&mut rx).is_empty());
+    world.orc_fortress.as_mut().unwrap().in_progress = true;
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(exop::EX_SHOW_FORTRESS_SIEGE_INFO, &[]),
+    );
+    let pkt = find_ex_opcode(&mut rx, opcodes::EX_SHOW_FORTRESS_SIEGE_INFO).unwrap();
+    let mut expected = vec![ORC_FORTRESS, 5];
+    expected.extend([0; 5]);
+    let ints = |p: &[u8]| -> Vec<i32> {
+        p[3..]
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|&c| i32::from_le_bytes(c))
+            .collect()
+    };
+    assert_eq!(ints(&pkt), expected);
+
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(exop::EX_SHOW_FORTRESS_MAP_INFO, &ORC_FORTRESS.to_le_bytes()),
+    );
+    let pkt = find_ex_opcode(&mut rx, opcodes::EX_SHOW_FORTRESS_MAP_INFO).unwrap();
+    let mut expected = vec![ORC_FORTRESS, 1, 5];
+    expected.extend([0; 5]);
+    assert_eq!(ints(&pkt), expected);
+
+    on_packet(
+        &mut world,
+        1,
+        ex_packet(exop::EX_SHOW_FORTRESS_MAP_INFO, &101i32.to_le_bytes()),
+    );
+    let out = drain(&mut rx);
+    assert_eq!(out.len(), 1);
+    assert_eq!(out[0], crate::network::server_packets::action_failed());
+}
+
+/// **The empty requests**: `RequestPVPMatchRecord`, `RequestRaidServerInfo`
+/// and, for every Essence class, `RequestAlchemySkillList` answer nothing.
+#[test]
+fn the_empty_requests_answer_nothing() {
+    use crate::network::client_packets::ex_opcodes as exop;
+    let (mut world, mut rx) = fort_world();
+    drain(&mut rx);
+    for op in [
+        exop::EX_REQUEST_PVPMATCH_RECORD,
+        exop::EX_RAID_SERVER_INFO,
+        exop::EX_ALCHEMY_SKILL_LIST,
+    ] {
+        on_packet(&mut world, 1, ex_packet(op, &[]));
+        assert!(drain(&mut rx).is_empty(), "{op:#x}");
+    }
+}

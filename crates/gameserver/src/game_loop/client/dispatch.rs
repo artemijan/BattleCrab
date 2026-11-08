@@ -1369,9 +1369,27 @@ pub(crate) fn on_ex_packet(world: &mut World, client_id: u32, body: &[u8]) {
             }
         }
         exop::REQUEST_ALL_FORTRESS_INFO => {
-            if let Some(cs @ ClientSession::InGame(_)) = world.clients.get(&client_id) {
-                cs.send(server_packets::ex_show_fortress_info());
-            }
+            crate::game_loop::siege::fort_info::handle_all_fortress_info(world, client_id)
+        }
+        exop::EX_SHOW_FORTRESS_SIEGE_INFO => {
+            crate::game_loop::siege::fort_info::handle_fortress_siege_info(world, client_id)
+        }
+        exop::EX_SHOW_FORTRESS_MAP_INFO => {
+            crate::game_loop::siege::fort_info::handle_fortress_map_info(world, client_id, ex_body)
+        }
+        // `RequestPVPMatchRecord` and `RequestRaidServerInfo` run nothing.
+        exop::EX_REQUEST_PVPMATCH_RECORD | exop::EX_RAID_SERVER_INFO => {}
+        // `RequestAlchemySkillList` answers an Ertheia only, and no Essence
+        // class is one. For one, `ExAlchemySkillList` would throw: the dist
+        // has no Alchemy Cube skill (17943).
+        exop::EX_ALCHEMY_SKILL_LIST => {}
+        exop::EX_BLOCK_DETAIL_INFO => {
+            crate::game_loop::social::friends::handle_block_detail_info(world, client_id, ex_body)
+        }
+        exop::EX_RAID_BOSS_SPAWN_INFO => {
+            crate::game_loop::npc::bosses::boss_respawn::handle_raid_boss_spawn_info(
+                world, client_id, ex_body,
+            )
         }
         exop::REQUEST_AUTO_SOULSHOT => {
             crate::game_loop::items::handle_request_auto_soul_shot(world, client_id, ex_body)

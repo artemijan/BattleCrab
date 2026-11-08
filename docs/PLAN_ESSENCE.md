@@ -6154,7 +6154,25 @@ re-runs the census line it closes):
        request; the reward comes before the takes, and `ExEnchantSucess`
        answers a failure too.
      - SKIP(census): the announce leg, as no dist pair announces.
-   - Next: 3v, alchemy (0x102).
+   - 3v. Done (E13.3v, 2026-11-08): the small info requests.
+     - Fortresses (`game_loop::siege::fort_info`): `ExShowFortressInfo`
+       now lists the forts loaded (the Orc Fortress, 122) with owner, siege
+       state and owned time, in place of the 21 unowned forts of another
+       chronicle. 0x3C sends `ExShowFortressSiegeInfo` while the battle
+       runs, 0x45 `ExShowFortressMapInfo` (an unknown id gets
+       `ActionFailed`). `Fort` carries `fortType` for `getFortSize`.
+     - Block detail (0x129): the friend card with the last access
+       (`ExBlockDetailInfo` writes `EX_FRIEND_DETAIL_INFO`). The friend
+       read now also carries `lastAccess`.
+     - Raid boss spawn info (0x12B): each id's `RaidBossStatus` from the
+       grand boss registry or the `dbSave` NPC, Baium asleep alive, an
+       unknown id dead, in `HashMap` order. An NPC's `isInCombat` is
+       `raid_curse::in_combat` (a hate list).
+     - 0x46 and 0x12C run nothing in Java. 0x102 answers an Ertheia only,
+       and would throw for one (no skill 17943 in the dist).
+     - SKIP(census): the fortress packets' commander legs, as
+       `FortSiege.ini` lists no Orc Fortress commanders.
+   - Next: 3w, upgrade system (0x138, 0x163).
 4. Item systems: attribute enchant/removal/change (with the
    `ReleaseAttribute` bypass, and `AdminElement` on top of it), compound (`RequestNewEnchant*`,
    `CombinationItemsData`), variation UI, blessing,

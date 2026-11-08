@@ -174,6 +174,9 @@ pub struct FriendDetail {
     pub ally_name: String,
     /// `createDate`'s month (1–12) and day.
     pub created: (u8, u8),
+    /// The last access: -1 on the friend card, `_lastAccessDelay` on the
+    /// block card.
+    pub last_access: i32,
     pub memo: String,
 }
 
@@ -196,7 +199,7 @@ pub fn ex_friend_detail_info(d: &FriendDetail) -> Vec<u8> {
     w.write_string(&d.ally_name);
     w.write_u8(d.created.0);
     w.write_u8(d.created.1);
-    w.write_i32(-1);
+    w.write_i32(d.last_access);
     w.write_string(&d.memo);
     w.into_bytes()
 }

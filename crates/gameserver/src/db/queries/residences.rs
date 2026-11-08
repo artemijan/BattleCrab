@@ -183,6 +183,7 @@ pub(crate) async fn load_forts(db: &DatabaseConnection) -> Vec<crate::model::for
             owner_clan_id: r.owner.max(0),
             siege_date: r.siege_date,
             last_owned_time: r.last_owned_time,
+            fort_type: r.fort_type,
             registered: rows
                 .iter()
                 .filter(|c| c.fort_id == r.id)

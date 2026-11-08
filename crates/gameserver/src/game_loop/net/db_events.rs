@@ -483,9 +483,10 @@ pub(crate) fn handle_db_event(world: &mut World, event: DbEvent) {
             name,
             row,
             memo,
+            block,
         } => {
             crate::game_loop::social::friends::on_friend_detail_loaded(
-                world, client_id, friend_id, name, row, memo,
+                world, client_id, friend_id, name, row, memo, block,
             );
         }
         DbEvent::PetNameChecked {

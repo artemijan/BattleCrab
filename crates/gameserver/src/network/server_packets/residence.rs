@@ -13,9 +13,6 @@ use super::opcodes;
 use crate::model::castle::TaxType;
 use crate::world::World;
 
-/// The twenty-one fortresses (`fort` table ids 101..=121).
-const FORT_IDS: std::ops::RangeInclusive<i32> = 101..=121;
-
 /// Port of `serverpackets/ExShowCastleInfo` — per castle: id, owner clan
 /// name, buy-tax percent, siege date (epoch seconds), siege-in-progress and
 /// castle-side bytes.
@@ -97,18 +94,48 @@ pub fn ex_show_agit_info(world: &World) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// Port of `serverpackets/ExShowFortressInfo` — per fort: id, owner clan
-/// name, siege-in-progress int, owned-time seconds.
-pub fn ex_show_fortress_info() -> Vec<u8> {
+/// `ExShowFortressInfo` (0xFE:0x15): per fortress, its id, the owner
+/// clan's name, whether its siege runs, and the seconds it has been owned.
+pub fn ex_show_fortress_info(forts: &[(i32, String, bool, i32)]) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(opcodes::EX);
     w.write_i16(opcodes::EX_SHOW_FORTRESS_INFO);
-    w.write_i32(FORT_IDS.count() as i32);
-    for id in FORT_IDS {
-        w.write_i32(id);
-        w.write_string(""); // owner clan name (unowned)
-        w.write_i32(0); // siege in progress
-        w.write_i32(0); // owned time
+    w.write_i32(forts.len() as i32);
+    for (id, owner, in_progress, owned_time) in forts {
+        w.write_i32(*id);
+        w.write_string(owner);
+        w.write_i32(i32::from(*in_progress));
+        w.write_i32(*owned_time);
+    }
+    w.into_bytes()
+}
+
+/// `ExShowFortressSiegeInfo` (0xFE:0x17) for a fortress with no commander
+/// spawns: the id, the barracks count, and a 0 for each barracks.
+pub fn ex_show_fortress_siege_info(fort_id: i32, size: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_SHOW_FORTRESS_SIEGE_INFO);
+    w.write_i32(fort_id);
+    w.write_i32(size);
+    for _ in 0..size {
+        w.write_i32(0);
+    }
+    w.into_bytes()
+}
+
+/// `ExShowFortressMapInfo` (0xFE:0x7E) for a fortress with no commander
+/// spawns: the id, whether its siege runs, the barracks count, and a 0 for
+/// each barracks.
+pub fn ex_show_fortress_map_info(fort_id: i32, in_progress: bool, size: i32) -> Vec<u8> {
+    let mut w = PacketWriter::new();
+    w.write_u8(opcodes::EX);
+    w.write_i16(opcodes::EX_SHOW_FORTRESS_MAP_INFO);
+    w.write_i32(fort_id);
+    w.write_i32(i32::from(in_progress));
+    w.write_i32(size);
+    for _ in 0..size {
+        w.write_i32(0);
     }
     w.into_bytes()
 }

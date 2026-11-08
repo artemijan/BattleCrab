@@ -137,8 +137,9 @@ pub(crate) fn on_skill_cast_near_raid(
 /// `Config.ALT_PARTY_RANGE`, the radius Java's visible-object scan uses.
 const PARTY_RANGE: f64 = 1500.0;
 
-/// A boss only curses while it is actually fighting (`isInCombat`).
-fn in_combat(world: &World, npc_oid: i32) -> bool {
+/// An NPC's `isInCombat`: the port keeps no attack stance on NPCs, so an
+/// NPC with a hate list is in combat. A boss only curses while it is.
+pub(crate) fn in_combat(world: &World, npc_oid: i32) -> bool {
     world
         .objects
         .get_component::<crate::model::npc::AggroList>(&npc_oid)

@@ -370,7 +370,7 @@ pub use relics::{
 };
 pub use residence::{
     ex_castle_state, ex_show_agit_info, ex_show_castle_info, ex_show_fortress_info,
-    ex_show_seed_map_info,
+    ex_show_fortress_map_info, ex_show_fortress_siege_info, ex_show_seed_map_info,
 };
 pub use revenge::{
     ex_pvpbook_share_revenge_killer_location, ex_pvpbook_share_revenge_list,
@@ -420,8 +420,8 @@ pub use system_message::{
 };
 pub use target::{my_target_selected, target_selected, target_unselected};
 pub use teleport::{
-    ex_raid_teleport_info, ex_show_shared_location_teleport_ui, ex_show_sharing_location_ui,
-    ex_show_teleport_ui, ex_teleport_favorites_list,
+    ex_raid_boss_spawn_info, ex_raid_teleport_info, ex_show_shared_location_teleport_ui,
+    ex_show_sharing_location_ui, ex_show_teleport_ui, ex_teleport_favorites_list,
 };
 pub use timed_hunting::{
     TimedHuntingZoneRow, ex_client_effect_info, ex_time_restrict_field_die_limit_time,

@@ -64,8 +64,8 @@ fn map_castle_and_fortress_info_requests_answered() {
     );
     assert_eq!(
         i32::from_le_bytes(pkt[3..7].try_into().unwrap()),
-        21,
-        "twenty-one forts"
+        0,
+        "no fort row loaded"
     );
 }
 

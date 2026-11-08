@@ -96,10 +96,20 @@ pub(crate) fn handle_friend_detail_info(world: &mut World, client_id: u32, body:
     let Some(name) = commons::network::PacketReader::new(body).read_string() else {
         return;
     };
-    request_friend_detail(world, client_id, name);
+    request_friend_detail(world, client_id, name, false);
 }
 
-fn request_friend_detail(world: &mut World, client_id: u32, name: String) {
+/// `RequestBlockDetailInfo` (0xD0:0x129): `name`. The same card as a
+/// friend's (`ExBlockDetailInfo` writes `EX_FRIEND_DETAIL_INFO`), with the
+/// last access where the friend's card has -1.
+pub(crate) fn handle_block_detail_info(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some(name) = commons::network::PacketReader::new(body).read_string() else {
+        return;
+    };
+    request_friend_detail(world, client_id, name, true);
+}
+
+fn request_friend_detail(world: &mut World, client_id: u32, name: String, block: bool) {
     let Some(owner_id) = world.player_oid(client_id) else {
         return;
     };
@@ -111,6 +121,7 @@ fn request_friend_detail(world: &mut World, client_id: u32, name: String) {
         owner_id,
         friend_id,
         name,
+        block,
     });
 }
 
@@ -133,7 +144,7 @@ pub(crate) fn handle_update_friend_memo(world: &mut World, client_id: u32, body:
         });
         set_friend_memo(world, owner_id, friend_id, &memo);
     }
-    request_friend_detail(world, client_id, name);
+    request_friend_detail(world, client_id, name, false);
 }
 
 /// `CharInfoTable.setFriendMemo`: a memo naming both "action" and "bypass"
@@ -180,14 +191,22 @@ fn month_day(date: &str) -> Option<(u8, u8)> {
     ))
 }
 
-/// The rest of `new ExFriendDetailInfo(player, name)` once the read answers.
+/// The rest of `new ExFriendDetailInfo(player, name)` (or, with `block`,
+/// `ExBlockDetailInfo`) once the read answers.
+///
+/// The block card's last access, as Java computes it: for a player in the
+/// world, 0 when the requester blocks them (or refuses all messages), else
+/// the epoch millis cast to `int` (a wrapped value). For a stored
+/// character, the seconds since its `lastAccess`.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn on_friend_detail_loaded(
     world: &mut World,
     client_id: u32,
     friend_id: i32,
     name: String,
-    row: Option<(i32, i32, i32, String)>,
+    row: Option<crate::db::FriendDetailRow>,
     memo_row: Option<Option<String>>,
+    block: bool,
 ) {
     let Some(owner_id) = world.player_oid(client_id) else {
         return;
@@ -213,6 +232,12 @@ pub(crate) fn on_friend_detail_loaded(
         let online = client_for_player(world, oid).is_some()
             && !world.offline_traders.contains_key(&oid)
             && p.offline_play.is_none();
+        let last_access =
+            if crate::game_loop::social::chat::block_list::is_blocked(world, owner_id, oid) {
+                0
+            } else {
+                world.now_millis() as i32
+            };
         Some((
             oid,
             p.level,
@@ -220,15 +245,25 @@ pub(crate) fn on_friend_detail_loaded(
             p.clan_id,
             p.create_date.clone(),
             online,
+            last_access,
         ))
     });
-    let (friend_id, level, class_id, clan_id, create_date, online) = match live {
+    let (friend_id, level, class_id, clan_id, create_date, online, last_access) = match live {
         Some(l) => l,
         None => {
-            let Some((level, class_id, clan_id, date)) = row else {
+            let Some(r) = row else {
                 return;
             };
-            (friend_id, level, class_id, clan_id, date, false)
+            let delay = ((world.now_millis() - r.last_access) / 1000) as i32;
+            (
+                friend_id,
+                r.level,
+                r.class_id,
+                r.clan_id,
+                r.create_date,
+                false,
+                delay,
+            )
         }
     };
     let Some(created) = month_day(&create_date) else {
@@ -251,6 +286,7 @@ pub(crate) fn on_friend_detail_loaded(
         ally_crest_id,
         ally_name,
         created,
+        last_access: if block { last_access } else { -1 },
         memo,
     });
     crate::game_loop::helpers::send_to_client(world, client_id, pkt);

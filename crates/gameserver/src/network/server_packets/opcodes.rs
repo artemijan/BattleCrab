@@ -840,3 +840,9 @@ pub const EX_ENCHANT_FAIL: i16 = 0x174;
 pub const EX_ENCHANT_RETRY_TO_PUT_ITEMS_OK: i16 = 0x175;
 /// `ExEnchantRetryToPutItemFail`.
 pub const EX_ENCHANT_RETRY_TO_PUT_ITEMS_FAIL: i16 = 0x176;
+/// `ExShowFortressSiegeInfo`.
+pub const EX_SHOW_FORTRESS_SIEGE_INFO: i16 = 0x17;
+/// `ExShowFortressMapInfo`.
+pub const EX_SHOW_FORTRESS_MAP_INFO: i16 = 0x7E;
+/// `ExRaidBossSpawnInfo`.
+pub const EX_RAID_BOSS_SPAWN_INFO: i16 = 0x1BC;

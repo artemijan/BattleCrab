@@ -13,6 +13,8 @@ pub struct Fort {
     pub siege_date: i64,
     /// `fort.lastOwnedTime`, epoch ms: when the owner took it, 0 for none.
     pub last_owned_time: i64,
+    /// `fort.fortType`: 0 for a small fortress.
+    pub fort_type: i32,
     /// `FortSiege._isInProgress`.
     pub in_progress: bool,
     /// `FortSiege._isInPreparation`: the last 20 minutes before the start.
@@ -46,4 +48,21 @@ pub struct Fort {
     pub start_task: u64,
     /// The last handle given out.
     pub start_task_handles: u64,
+}
+
+impl Fort {
+    /// `Fort.getFortSize`: the barracks, 3 for a small fortress, else 5.
+    pub fn fort_size(&self) -> i32 {
+        if self.fort_type == 0 { 3 } else { 5 }
+    }
+
+    /// `Fort.getOwnedTime`: seconds since the owner took it, 0 when never
+    /// owned.
+    pub fn owned_time(&self, now_ms: i64) -> i32 {
+        if self.last_owned_time == 0 {
+            0
+        } else {
+            ((now_ms - self.last_owned_time) / 1000) as i32
+        }
+    }
 }

@@ -456,9 +456,16 @@ pub(crate) async fn run(
                 owner_id,
                 friend_id,
                 name,
+                block,
             } => {
-                social::load_friend_detail(&db, &event_tx, (client_id, owner_id, friend_id), name)
-                    .await
+                social::load_friend_detail(
+                    &db,
+                    &event_tx,
+                    (client_id, owner_id, friend_id),
+                    name,
+                    block,
+                )
+                .await
             }
             DbCommand::UpdateFriendMemo {
                 owner_id,

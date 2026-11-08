@@ -1,6 +1,19 @@
 //! The plain row structs the `queries` readers hand back — one per table
 //! shape, with no behaviour beyond what the loader needs.
 
+/// The `characters` columns `ExFriendDetailInfo` and `ExBlockDetailInfo`
+/// read for a stored character.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FriendDetailRow {
+    pub level: i32,
+    pub class_id: i32,
+    pub clan_id: i32,
+    /// `createDate`, `YYYY-MM-DD`.
+    pub create_date: String,
+    /// `lastAccess`, epoch ms.
+    pub last_access: i64,
+}
+
 /// One `announcements` row (`Announcement`/`AutoAnnouncement`'s columns).
 #[derive(Debug, Clone, PartialEq)]
 pub struct AnnouncementRow {
