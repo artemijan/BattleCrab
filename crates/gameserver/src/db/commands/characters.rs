@@ -1046,6 +1046,24 @@ pub(super) async fn delete_char_var_for_all(db: &DatabaseConnection, var: String
     );
 }
 
+pub(super) async fn delete_skill_save_for_all(db: &DatabaseConnection, skill_id: i32) {
+    warn_err(
+        entity::character_skills_save::Entity::delete_many()
+            .filter(entity::character_skills_save::Column::SkillId.eq(skill_id))
+            .exec(db)
+            .await,
+    );
+}
+
+pub(super) async fn delete_item_reuse_for_all(db: &DatabaseConnection, item_id: i32) {
+    warn_err(
+        entity::character_item_reuse_save::Entity::delete_many()
+            .filter(entity::character_item_reuse_save::Column::ItemId.eq(item_id))
+            .exec(db)
+            .await,
+    );
+}
+
 pub(super) async fn reset_vitality(db: &DatabaseConnection, weekly: bool) {
     // Java `resetVitalityDaily`/`resetVitalityWeekly` — both the
     // `characters` and `character_subclasses` rows. `MAX/4` is added

@@ -1173,6 +1173,19 @@ pub enum DbCommand {
     DeleteCharVarForAll {
         var: String,
     },
+    /// Every `character_skills_save` row of `skill_id`, whatever its restore
+    /// type (Java `resetDailySkills`' offline DELETE; the online filter
+    /// dropped as for [`DbCommand::DeleteCharVarForAll`] — an online
+    /// player's live reuse is cleared in memory and the autosave rewrites
+    /// the rest).
+    DeleteSkillSaveForAll {
+        skill_id: i32,
+    },
+    /// Every `character_item_reuse_save` row of `item_id` (Java
+    /// `resetDailyItems`' offline DELETE, same online-filter note).
+    DeleteItemReuseForAll {
+        item_id: i32,
+    },
     /// The offline-population vitality refill (Java `DailyTaskManager
     /// .resetVitalityDaily`/`resetVitalityWeekly`, G33): `weekly` sets the pool
     /// to max, otherwise adds `MAX/4`. Online players are refilled in memory on

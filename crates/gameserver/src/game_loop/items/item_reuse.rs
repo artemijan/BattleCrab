@@ -34,7 +34,7 @@ fn remaining_of(world: &World, r: &ItemReuse) -> i64 {
 }
 
 /// Java `getItemRemainingReuseTime(itemObjId)`: -1 with no stamp.
-fn item_remaining(world: &World, oid: i32, item_oid: i32) -> i64 {
+pub(crate) fn item_remaining(world: &World, oid: i32, item_oid: i32) -> i64 {
     world
         .objects
         .get_component::<ItemReuses>(&oid)

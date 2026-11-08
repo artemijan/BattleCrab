@@ -5713,12 +5713,23 @@ re-runs the census line it closes):
        list; the next store rewrites them. The pet window stamps the owner
        and checks the pet, as Java does. `WeaponType::is_ranged` replaces
        two copies.
-     - Next: 2e-3, the auto-use task's item legs (`AutoUseTaskManager`:
-       the item, potion and pet-potion uses go through the handler, skip
-       on the item's own stamp only, stamp on success, and the first two
-       fire `OnItemUse`), and the daily-reset steps the port lacks:
-       `resetDailyItems` (`RESET_ITEMS` 49782, its reuse rows and stamps),
-       `resetDailySkills` (`RESET_SKILLS` 39199).
+     - 2e-3. Done (E13.2e-3, 2026-11-08): the auto-use task's item legs
+       and the two daily resets. `AutoUseTaskManager`'s supply items,
+       potion and pet potion now go through the item handler: skipped while
+       the item's own stamp runs (no group check, no message), stamped on a
+       true answer (no gauge), and `OnItemUse` for the first two only.
+       `AutoPotionTaskManager` calls the handler bare (no reuse, no event).
+       `resetDailySkills` (39199, every `character_skills_save` row of the
+       id whatever its restore type, then each online player's live reuse
+       of level 1, no packet) and `resetDailyItems` (49782, its
+       `character_item_reuse_save` rows, then the stamps on every carried
+       copy and the item list resent to anyone carrying one) run after the
+       henna reset. Java's offline-only filter is dropped as for the other
+       resets. `ExtractableItems` opens a `RESET_ITEMS` box without
+       spending it; inert on this dist, where 49782 is an `ItemSkills` box.
+     - 2e is complete. Next: 3. Still missing from `onReset`:
+       `resetMonsterArenaWeekly`, `resetDailyPouchExtract` (batch 5) and
+       `resetDailyPrimeShopData` (batch 8).
 3. The main-opcode requests and the root `clientpackets` stragglers (pledge
    war replies, nickname colour/emote, contacts, post fee, fortress info,
    pledge create/ask-join, seed phase, hero words, …). Also

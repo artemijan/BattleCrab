@@ -139,8 +139,7 @@ fn use_supply_items(world: &mut World, player_oid: i32) {
                 continue 'items;
             }
         }
-        // The item use path keeps the item's own reuse.
-        crate::game_loop::items::use_item_by_object_id(world, player_oid, item_object_id);
+        crate::game_loop::items::auto_use_item(world, player_oid, item_object_id, true);
     }
 }
 
@@ -158,7 +157,7 @@ fn use_potion(world: &mut World, player_oid: i32) {
         return;
     }
     let item_id = settings(world, player_oid).potion_item;
-    drink(world, player_oid, item_id, |s| s.potion_item = 0);
+    drink(world, player_oid, item_id, true, |s| s.potion_item = 0);
 }
 
 /// The pet's healing potion: a live, hurt pet at or under the window's pet
@@ -175,16 +174,23 @@ fn use_pet_potion(world: &mut World, player_oid: i32) {
         return;
     }
     let item_id = settings(world, player_oid).pet_potion_item;
-    drink(world, player_oid, item_id, |s| s.pet_potion_item = 0);
+    // Java fires no `OnItemUse` for the pet potion.
+    drink(world, player_oid, item_id, false, |s| s.pet_potion_item = 0);
 }
 
-fn drink(world: &mut World, player_oid: i32, item_id: i32, clear: fn(&mut AutoUseSettings)) {
+fn drink(
+    world: &mut World,
+    player_oid: i32,
+    item_id: i32,
+    notify: bool,
+    clear: fn(&mut AutoUseSettings),
+) {
     if item_id <= 0 {
         return;
     }
     match inventory::carried_item(world, player_oid, item_id) {
         Some(item_object_id) => {
-            crate::game_loop::items::use_item_by_object_id(world, player_oid, item_object_id)
+            crate::game_loop::items::auto_use_item(world, player_oid, item_object_id, notify)
         }
         None => forget(world, player_oid, clear),
     }

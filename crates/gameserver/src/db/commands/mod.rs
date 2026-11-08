@@ -949,6 +949,12 @@ pub(crate) async fn run(
             DbCommand::DeleteCharVarForAll { var } => {
                 characters::delete_char_var_for_all(&db, var).await
             }
+            DbCommand::DeleteSkillSaveForAll { skill_id } => {
+                characters::delete_skill_save_for_all(&db, skill_id).await
+            }
+            DbCommand::DeleteItemReuseForAll { item_id } => {
+                characters::delete_item_reuse_for_all(&db, item_id).await
+            }
             DbCommand::ResetVitality { weekly } => characters::reset_vitality(&db, weekly).await,
             DbCommand::RepairCharacter { char_name } => {
                 characters::repair_character(&db, char_name).await

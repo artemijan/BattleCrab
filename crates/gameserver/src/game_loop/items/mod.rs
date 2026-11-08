@@ -33,7 +33,7 @@ pub(crate) use equip::{
 };
 use etc_item::use_etc_item;
 
-pub(crate) use etc_item::use_item_by_object_id;
+pub(crate) use etc_item::{auto_use_item, use_item_handler};
 
 pub(crate) use handlers::{
     handle_request_crystallize_item, handle_request_destroy_item, handle_request_item_list,

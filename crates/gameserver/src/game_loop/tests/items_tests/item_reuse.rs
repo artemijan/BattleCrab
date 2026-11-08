@@ -225,3 +225,95 @@ fn the_useitem_mission_counts_listed_items() {
     items::handle_use_item(&mut world, 1, &use_item_body(9001));
     assert_eq!(progress(&world, 1), Some(1));
 }
+
+/// `resetDailySkills` / `resetDailyItems`: the stored rows go for everyone,
+/// the online player loses the live skill reuse and the box's stamps (only
+/// those), and gets the item list again.
+#[test]
+fn the_daily_reset_clears_the_reset_skill_and_item() {
+    use crate::model::components::skills::Reuses;
+    let (mut world, mut db_rx, _l) = cast_test_world();
+    world.data.item_data = dist::items_owned();
+    let mut rx = ingame_caster(&mut world, 1, OID, 0, 0);
+    world
+        .data
+        .skill_data
+        .insert_for_test(crate::model::skill::Skill {
+            id: 39199,
+            level: 1,
+            ..Default::default()
+        });
+    let key = world.data.skill_data.get(39199, 1).unwrap().reuse_key();
+    world
+        .objects
+        .get_component_mut::<Reuses>(&OID)
+        .unwrap()
+        .0
+        .insert(
+            key,
+            crate::model::SkillReuse {
+                skill_level: 1,
+                until_tick: world.tick + 1000,
+                total_ms: 100_000,
+            },
+        );
+    give(&mut world, 49782, 9201);
+    give(&mut world, DICE, 9001);
+    item_reuse::add_stamp(&mut world, OID, 9201, 49782, 86_400_000);
+    item_reuse::add_stamp(&mut world, OID, 9001, DICE, 5000);
+    drain(&mut rx);
+    drain_db(&mut db_rx);
+
+    crate::game_loop::upkeep::daily_tasks::run_reset(&mut world, false, false);
+
+    let db = drain_db(&mut db_rx);
+    assert!(
+        db.iter()
+            .any(|c| matches!(c, db::DbCommand::DeleteSkillSaveForAll { skill_id: 39199 }))
+    );
+    assert!(
+        db.iter()
+            .any(|c| matches!(c, db::DbCommand::DeleteItemReuseForAll { item_id: 49782 }))
+    );
+    assert!(
+        !world
+            .objects
+            .get_component::<Reuses>(&OID)
+            .unwrap()
+            .0
+            .contains_key(&key)
+    );
+    assert_eq!(item_reuse_left(&world, 9201), None);
+    assert_eq!(item_reuse_left(&world, 9001), Some(50), "other stamps stay");
+    assert!(
+        drain(&mut rx).iter().any(|p| p[0] == 0xFE
+            && i16::from_le_bytes([p[1], p[2]]) == server_packets::opcodes::EX_QUEST_ITEM_LIST),
+        "the item list again"
+    );
+}
+
+/// `ExtractableItems` opens a `RESET_ITEMS` box without spending it.
+#[test]
+fn a_reset_item_box_is_opened_without_being_spent() {
+    let (mut world, _rx) = reuse_world();
+    world.id_pool = 0x4D00_0000..0x4D00_0100;
+    let mut t = world.data.item_data.get(49782).unwrap().clone();
+    t.handler = crate::data::item_data::kinds::ItemHandler::ExtractableItems;
+    t.pre_conditions = Vec::new();
+    t.capsuled_items = vec![crate::data::item_data::template::CapsuledItem {
+        item_id: DICE,
+        min: 1,
+        max: 1,
+        chance: 100_000,
+    }];
+    world.data.item_data.insert_for_test(t);
+    give(&mut world, 49782, 9201);
+    items::handle_use_item(&mut world, 1, &use_item_body(9201));
+    let inv = world.objects.get_component::<Inventory>(&OID).unwrap();
+    assert_eq!(inv.count_of(49782), 1, "kept");
+    assert_eq!(inv.count_of(DICE), 1, "and opened");
+    assert!(
+        item_reuse_left(&world, 9201).is_some(),
+        "its day-long reuse runs"
+    );
+}

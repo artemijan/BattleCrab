@@ -17,29 +17,120 @@ use crate::network::server_packets::sm_ids;
 use crate::world::World;
 use tracing::warn;
 
-/// The `EtcItem` branch of `UseItem.runImpl` (Java:
-/// `ItemHandler.getInstance().getHandler(etcItem)`). Dispatches on
-/// `ItemTemplate.handler`, each arm answering Java's `onItemUse` bool; an item
-/// with no handler is Java's "Unmanaged Item handler" leg (nothing happens).
-/// A true answer starts the item's reuse and fires `OnItemUse` (the `useitem`
-/// daily mission).
+/// The carried item's id with its template's handler, reuse and group.
+fn item_facts(
+    world: &World,
+    object_id: i32,
+    item_object_id: i32,
+) -> Option<(i32, ItemHandler, i32, i32)> {
+    let item = world
+        .objects
+        .get_component::<Inventory>(&object_id)?
+        .by_object_id(item_object_id)?;
+    let t = world.data.item_data.get(item.item_id);
+    Some((
+        item.item_id,
+        t.map(|t| t.handler).unwrap_or_default(),
+        t.map_or(0, |t| t.reuse_delay),
+        t.map_or(0, |t| t.shared_reuse_group),
+    ))
+}
+
+/// The `EtcItem` branch of `UseItem.runImpl`: the handler, then on a true
+/// answer the item's reuse with its group gauge and `OnItemUse` (the
+/// `useitem` daily mission).
 pub(super) fn use_etc_item(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) {
-    let (handler, item_id, reuse_delay, shared_reuse_group) = {
-        let Some(inventory) = world.objects.get_component::<Inventory>(&object_id) else {
-            return;
-        };
-        let Some(item) = inventory.by_object_id(item_object_id) else {
-            return;
-        };
-        let t = world.data.item_data.get(item.item_id);
-        (
-            t.map(|t| t.handler).unwrap_or_default(),
-            item.item_id,
-            t.map_or(0, |t| t.reuse_delay),
-            t.map_or(0, |t| t.shared_reuse_group),
-        )
+    let Some((item_id, handler, reuse_delay, shared_reuse_group)) =
+        item_facts(world, object_id, item_object_id)
+    else {
+        return;
     };
-    let used = match handler {
+    // `handler.onItemUse(...)` returned true: the item's reuse starts (the
+    // skill's own reuse is the cast's business), then `OnItemUse` fires.
+    if run_handler(
+        world,
+        client_id,
+        object_id,
+        item_object_id,
+        item_id,
+        handler,
+    ) {
+        if reuse_delay > 0 {
+            super::item_reuse::add_stamp(world, object_id, item_object_id, item_id, reuse_delay);
+            super::item_reuse::send_shared_group_update(
+                world,
+                client_id,
+                item_id,
+                shared_reuse_group,
+                reuse_delay as i64,
+                reuse_delay,
+            );
+        }
+        crate::game_loop::character::daily_missions::on_item_use(world, object_id, item_id);
+    }
+}
+
+/// `AutoUseTaskManager`'s item legs (supply items, the potion, the pet
+/// potion): skipped while the item's **own** stamp runs (no group check, no
+/// message), the handler, then on a true answer the stamp with no gauge, and
+/// `OnItemUse` only where Java fires it (`notify`: not the pet potion).
+pub(crate) fn auto_use_item(world: &mut World, player_oid: i32, item_object_id: i32, notify: bool) {
+    let Some(client_id) = helpers::client_for_player(world, player_oid) else {
+        return;
+    };
+    let Some((item_id, handler, reuse_delay, _)) = item_facts(world, player_oid, item_object_id)
+    else {
+        return;
+    };
+    if reuse_delay > 0 && super::item_reuse::item_remaining(world, player_oid, item_object_id) > 0 {
+        return;
+    }
+    if run_handler(
+        world,
+        client_id,
+        player_oid,
+        item_object_id,
+        item_id,
+        handler,
+    ) {
+        if reuse_delay > 0 {
+            super::item_reuse::add_stamp(world, player_oid, item_object_id, item_id, reuse_delay);
+        }
+        if notify {
+            crate::game_loop::character::daily_missions::on_item_use(world, player_oid, item_id);
+        }
+    }
+}
+
+/// `AutoPotionTaskManager`'s `getHandler(...).onItemUse(player, potion,
+/// false)`: the handler alone — no reuse gate, no stamp, no event.
+pub(crate) fn use_item_handler(world: &mut World, player_oid: i32, item_object_id: i32) {
+    let Some(client_id) = helpers::client_for_player(world, player_oid) else {
+        return;
+    };
+    if let Some((item_id, handler, ..)) = item_facts(world, player_oid, item_object_id) {
+        run_handler(
+            world,
+            client_id,
+            player_oid,
+            item_object_id,
+            item_id,
+            handler,
+        );
+    }
+}
+
+/// `ItemHandler.getHandler(etcItem).onItemUse(...)`: each arm answers Java's
+/// bool; an item with no handler is Java's "Unmanaged Item handler" leg.
+fn run_handler(
+    world: &mut World,
+    client_id: u32,
+    object_id: i32,
+    item_object_id: i32,
+    item_id: i32,
+    handler: ItemHandler,
+) -> bool {
+    match handler {
         ItemHandler::ExtractableItems => extract_item(world, client_id, object_id, item_object_id),
         ItemHandler::ItemSkills => use_item_skills(world, client_id, object_id, item_object_id),
         ItemHandler::Elixir => use_elixir(world, client_id, object_id, item_object_id),
@@ -118,22 +209,6 @@ pub(super) fn use_etc_item(world: &mut World, client_id: u32, object_id: i32, it
         ),
         // No handler: Java's "Unmanaged Item handler" leg never calls one.
         ItemHandler::None => false,
-    };
-    // `handler.onItemUse(...)` returned true: the item's reuse starts (the
-    // skill's own reuse is the cast's business), then `OnItemUse` fires.
-    if used {
-        if reuse_delay > 0 {
-            super::item_reuse::add_stamp(world, object_id, item_object_id, item_id, reuse_delay);
-            super::item_reuse::send_shared_group_update(
-                world,
-                client_id,
-                item_id,
-                shared_reuse_group,
-                reuse_delay as i64,
-                reuse_delay,
-            );
-        }
-        crate::game_loop::character::daily_missions::on_item_use(world, object_id, item_id);
     }
 }
 
@@ -429,16 +504,6 @@ fn use_seed_item(world: &mut World, client_id: u32, object_id: i32, item_object_
     true
 }
 
-/// Drink/consume one carried item by object id, on the player's own behalf —
-/// the auto-potion loop's entry into the ordinary item-skill path, so the cast,
-/// the cooldown and the consumption are identical to using it by hand.
-pub(crate) fn use_item_by_object_id(world: &mut World, player_oid: i32, item_object_id: i32) {
-    let Some(client_id) = helpers::client_for_player(world, player_oid) else {
-        return;
-    };
-    use_item_skills(world, client_id, player_oid, item_object_id);
-}
-
 /// `ItemSkillsTemplate.onItemUse`; `true` when a skill was used
 /// (`successfulUse`).
 fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) -> bool {
@@ -652,7 +717,7 @@ fn destroy_used_item(world: &mut World, object_id: i32, item_object_id: i32) {
 /// per-client thread. Per-entry enchant rolls are skipped (later milestone;
 /// nothing currently loaded needs them).
 fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) -> bool {
-    let (capsules, count_min, count_max) = {
+    let (item_id, capsules, count_min, count_max) = {
         let Some(inventory) = world.objects.get_component::<Inventory>(&object_id) else {
             return false;
         };
@@ -663,6 +728,7 @@ fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_i
             return false;
         };
         (
+            item.item_id,
             template.capsuled_items.clone(),
             template.extractable_count_min.max(0),
             template.extractable_count_max,
@@ -688,7 +754,11 @@ fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_i
         return false;
     }
 
-    destroy_used_item(world, object_id, item_object_id);
+    // A `DailyResetManager.RESET_ITEMS` box is opened without being spent;
+    // its daily reuse is what limits it.
+    if !crate::game_loop::upkeep::daily_tasks::RESET_ITEMS.contains(&item_id) {
+        destroy_used_item(world, object_id, item_object_id);
+    }
 
     let mut granted: Vec<(i32, i64)> = Vec::new();
     for _ in 0..1000 {

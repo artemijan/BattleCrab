@@ -600,6 +600,60 @@ fn supply_items_are_used_and_missing_ones_forgotten() {
     );
 }
 
+/// A supply item with a reuse is stamped on use and skipped while the stamp
+/// runs, with no message; the use counts for `useitem`.
+#[test]
+fn a_supply_item_waits_out_its_own_reuse() {
+    use crate::data::daily_mission_data::{DailyMission, DailyMissionData, MissionHandler};
+    let (mut world, mut rx) = use_world();
+    let mut t = world.data.item_data.get(SHOT).unwrap().clone();
+    t.reuse_delay = 10_000;
+    world.data.item_data.insert_for_test(t);
+    world.data.daily_missions = DailyMissionData::from_missions(vec![DailyMission {
+        id: 1,
+        rewards: Vec::new(),
+        class_restriction: Vec::new(),
+        required_completions: 5,
+        daily_reset: true,
+        is_one_time: false,
+        main_class_only: false,
+        dual_class_only: false,
+        displayed_when_not_available: true,
+        level_param: -1,
+        handler: Some(MissionHandler::UseItem {
+            min_level: 0,
+            max_level: 99,
+            item_ids: vec![SHOT],
+        }),
+    }]);
+    give_to_player(&mut world, SHOT, 3, 0x4D00_0050, PLAYER);
+    use_items::add_auto_supply_item(&mut world, PLAYER, SHOT);
+    let count = |w: &World| {
+        w.objects
+            .get_component::<Inventory>(&PLAYER)
+            .map_or(0, |i| i.count_of(SHOT))
+    };
+
+    use_items::tick(&mut world);
+    assert_eq!(count(&world), 2);
+    drain(&mut rx);
+    use_items::tick(&mut world);
+    assert_eq!(count(&world), 2, "inside the reuse");
+    assert!(
+        drain(&mut rx).iter().all(|p| sysmsg_id(p).is_none()),
+        "silently"
+    );
+    world.tick += 100;
+    use_items::tick(&mut world);
+    assert_eq!(count(&world), 1);
+    let progress = world
+        .objects
+        .get_component::<crate::model::components::player::DailyMissions>(&PLAYER)
+        .and_then(|d| d.0.get(&1))
+        .map(|e| e.progress);
+    assert_eq!(progress, Some(2));
+}
+
 /// The potion is drunk under the window's percentage, and the slot clears
 /// when the potion runs out.
 #[test]
