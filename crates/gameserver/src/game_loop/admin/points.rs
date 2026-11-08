@@ -180,7 +180,7 @@ fn points_target(world: &World, gm_oid: i32) -> i32 {
 }
 
 /// The players `rewardOnline` walks: `World.getPlayers()` for no range, else
-/// `World.getVisibleObjectsInRange(gm, Player.class, range)` (the 3×3
+/// `World.getVisibleObjectsInRange(gm, Player.class, range)` (the 3×3×3
 /// regions, same instance, 3D distance, the GM left out). Java's
 /// `increaseForAll` then keeps only `isOnlineInt() == 1`, a player with a
 /// connection.

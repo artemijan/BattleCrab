@@ -399,7 +399,7 @@ fn spawn_instance_doors(
         let (x, y, z, hp) = (t.x, t.y, t.z, t.hp_max);
         let object_id = world.next_npc_object_id;
         world.next_npc_object_id += 1;
-        let region = region_of(x, y);
+        let region = region_of(x, y, z);
         world.objects.spawn(
             object_id,
             (
@@ -870,7 +870,7 @@ pub(crate) fn remove_npcs(world: &mut World, instance_id: i32) {
 /// Remove one instance door copy: DeleteObject to the instance, drop it from the
 /// region index, and despawn the entity.
 fn despawn_instance_door(world: &mut World, instance_id: i32, door_oid: i32) {
-    let region = region_cell_of(world, door_oid).unwrap_or((0, 0));
+    let region = region_cell_of(world, door_oid).unwrap_or((0, 0, 0));
     broadcast::broadcast_near_region_in(
         world,
         region,

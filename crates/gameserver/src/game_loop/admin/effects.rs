@@ -79,7 +79,7 @@ fn creatures_in_range(world: &World, center: &Position, radius: i32, exclude: i3
             }
         }
     }
-    let region = crate::world::region_of(center.x, center.y);
+    let region = crate::world::region_of(center.x, center.y, center.z);
     for oid in world.npcs_visible_from(region) {
         if world
             .objects

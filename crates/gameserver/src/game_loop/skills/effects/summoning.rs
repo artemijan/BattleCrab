@@ -618,7 +618,7 @@ fn blink_to(
         ),
     );
     position::set_position(world, mover, (dest.0, dest.1, dest.2));
-    world.set_player_region(mover, crate::world::region_of(dest.0, dest.1));
+    world.set_player_region(mover, crate::world::region_of(dest.0, dest.1, dest.2));
     broadcast::broadcast_including_self(
         world,
         mover,
@@ -738,7 +738,7 @@ pub(crate) fn call_pc(world: &mut World, caster_oid: i32, target_oid: i32, skill
     position::set_position(world, target_oid, (dest.x, dest.y, dest.z));
     // Same reason as the respawn teleport: the region index has to move with
     // the cell. No-op on the index for a non-player target.
-    world.set_player_region(target_oid, crate::world::region_of(dest.x, dest.y));
+    world.set_player_region(target_oid, crate::world::region_of(dest.x, dest.y, dest.z));
     // Java sends nothing else here — in particular no `MagicSkillCanceled` for
     // the caster. A cancel would end the summoning FX the client keeps drawing
     // for the skill's own (skillgrp) duration, past the 2 s cast; Java has that

@@ -1065,7 +1065,7 @@ fn npc_name_id(world: &World, npc_oid: i32) -> i32 {
 }
 
 /// `World.getVisibleObjectsInRange(gm, Npc.class, range)`: the NPCs of the
-/// GM's 3×3 region block, in the GM's instance, within `range` in 3D.
+/// GM's 3×3×3 region block, in the GM's instance, within `range` in 3D.
 fn npcs_in_range(world: &World, object_id: i32, range: i32) -> Vec<i32> {
     let (Some(region), Some(gm_pos)) = (
         position::region_cell_of(world, object_id),

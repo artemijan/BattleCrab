@@ -132,7 +132,7 @@ fn a_calm_mob_still_drifts_back_towards_its_spawn() {
 // The −25 window: `Attackable.setTarget(null)` via `EVT_FORGET_OBJECT`.
 // ---------------------------------------------------------------------------
 
-/// Java fires `EVT_FORGET_OBJECT` when the mob's target leaves its 3×3 block,
+/// Java fires `EVT_FORGET_OBJECT` when the mob's target leaves its 3×3×3 block,
 /// and `Attackable.setTarget(null)` turns that into: drop the entry, and — the
 /// list now being empty — stand down for ~25 s. Without it the mob keeps the
 /// grudge and re-engages the instant the player steps back into range.
@@ -143,7 +143,7 @@ fn a_mob_whose_only_target_leaves_the_block_stands_down_for_25s() {
     mob_hating_player(&mut world, 100.0);
     drain(&mut rx);
 
-    // Region 0 → region 3: out of the mob's 3×3 block.
+    // Region 0 → region 3: out of the mob's 3×3×3 block.
     world
         .objects
         .get_component_mut::<Position>(&PLAYER)

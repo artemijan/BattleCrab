@@ -300,7 +300,7 @@ impl QuestCtx<'_> {
     }
 
     /// `World.getVisibleObjectsInRange(object, Player.class, range)`: the
-    /// players in the 3×3 regions around `oid`, in its instance, within
+    /// players in the 3×3×3 regions around `oid`, in its instance, within
     /// `range` in 3D.
     pub fn visible_players(&self, oid: i32, range: i32) -> Vec<i32> {
         crate::game_loop::helpers::visible_players_in_range(self.world, oid, range)
@@ -317,7 +317,7 @@ impl QuestCtx<'_> {
     }
 
     /// The NPC half of `World.getVisibleObjects(object, …)` and, with a
-    /// range, `getVisibleObjectsInRange`: the NPCs in the 3×3 regions around
+    /// range, `getVisibleObjectsInRange`: the NPCs in the 3×3×3 regions around
     /// `oid`, in its instance, other than itself, within `range` in 3D when
     /// one is given. The caller applies the class filter.
     pub fn visible_npcs(&self, oid: i32, range: Option<i32>) -> Vec<i32> {

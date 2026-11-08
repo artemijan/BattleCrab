@@ -63,7 +63,7 @@ pub(crate) fn go_calm(world: &mut World, npc_oid: i32) {
 /// `AggroInfo.checkHate`, run across the aggro list before every most-hated
 /// pick (Java runs it per-entry inside `Attackable.getMostHated`): hate
 /// silently zeroes for an attacker who is dead, despawned, or no longer
-/// inside the NPC's 3×3 surrounding regions. The entry survives — only its
+/// inside the NPC's 3×3×3 surrounding regions. The entry survives — only its
 /// weight drops — and this is what actually makes a mob forget a target that
 /// left the neighbourhood; without it a hated player stays "most hated"
 /// forever and the mob chases across the world.
@@ -111,7 +111,7 @@ pub(super) fn check_hate(world: &mut World, npc_oid: i32) {
 /// (`Attackable.java` 1861-1881): drop the target's aggro entry outright, and
 /// if that emptied the list send the mob into the −25 calm window.
 ///
-/// Fired from the visibility layer — the object leaving the NPC's 3×3 block or
+/// Fired from the visibility layer — the object leaving the NPC's 3×3×3 block or
 /// the world — because that is where Java raises it (`World.switchRegion` /
 /// `removeVisibleObject`), and doing it there rather than lazily at think time
 /// matters twice over: it is an *edge*, so an object that was never nearby (a

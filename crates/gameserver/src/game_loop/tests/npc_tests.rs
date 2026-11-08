@@ -166,7 +166,7 @@ fn action_selects_switches_and_cancels_target() {
     );
 }
 
-/// Entering the world sends `NpcInfo` for NPCs in the 3×3 region block and
+/// Entering the world sends `NpcInfo` for NPCs in the 3×3×3 region block and
 /// nothing for NPCs beyond it (Java `addVisibleObject` over the region grid).
 #[test]
 fn enter_world_sends_npc_info_for_nearby_npcs_only() {
@@ -186,7 +186,29 @@ fn enter_world_sends_npc_info_for_nearby_npcs_only() {
     assert_eq!(described, NPC_OID);
 }
 
-/// Crossing a region boundary introduces NPCs entering the 3×3 block
+/// Essence's regions are 3D: 2000-unit Z layers, visible one layer up and
+/// down. From z 0 (layer 8, [0, 2000)) an NPC at -2000 (layer 7) is seen
+/// and one at -2001 (layer 6) is not, though both stand on the same spot.
+#[test]
+fn enter_world_sees_one_z_layer_up_and_down() {
+    let (mut world, ..) = test_world();
+    add_test_npc(&mut world, NPC_OID, 30001, "Folk", 5, 500, 0, -2000);
+    add_test_npc(&mut world, NPC_OID + 1, 30002, "Folk", 5, 500, 0, -2001);
+    add_test_npc(&mut world, NPC_OID + 2, 30003, "Folk", 5, 500, 0, 3999);
+    add_test_npc(&mut world, NPC_OID + 3, 30004, "Folk", 5, 500, 0, 4000);
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    visibility::on_enter_world(&world, 1, 3001);
+
+    let mut described: Vec<i32> = drain(&mut rx)
+        .iter()
+        .filter(|p| p[0] == server_packets::opcodes::NPC_INFO)
+        .map(|p| i32::from_le_bytes(p[1..5].try_into().unwrap()))
+        .collect();
+    described.sort_unstable();
+    assert_eq!(described, vec![NPC_OID, NPC_OID + 2]);
+}
+
+/// Crossing a region boundary introduces NPCs entering the 3×3×3 block
 /// (`NpcInfo`) and removes NPCs leaving it (`DeleteObject`), dropping a
 /// dangling NPC target like Java's forget event does.
 #[test]
@@ -1002,7 +1024,7 @@ fn chat_bypass_walks_merchant_dialog_pages() {
     );
 }
 
-/// Walking across a region boundary out of / back into an observer's 3×3
+/// Walking across a region boundary out of / back into an observer's 3×3×3
 /// block sends `DeleteObject` / `CharInfo` (Java `World.switchRegion`), and a
 /// newly visible mover is introduced mid-move (`describeStateToPlayer` →
 /// `MoveToLocation`).

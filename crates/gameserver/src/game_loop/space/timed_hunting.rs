@@ -498,7 +498,8 @@ pub(crate) fn relocate_on_select(world: &World, bundle: &mut crate::model::Playe
         bundle.position.x = x;
         bundle.position.y = y;
         bundle.position.z = z;
-        bundle.region = crate::model::components::space::RegionCell(crate::world::region_of(x, y));
+        bundle.region =
+            crate::model::components::space::RegionCell(crate::world::region_of(x, y, z));
     }
     bundle.variables.remove(LAST_HUNTING_ZONE_ID);
 }

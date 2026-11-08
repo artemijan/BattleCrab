@@ -219,7 +219,7 @@ fn create_clone(world: &mut World, owner: i32, pos: Position) {
     let Some(snapshot) = clone_info(world, owner, oid, &pos) else {
         return;
     };
-    let region = crate::world::region_of(pos.x, pos.y);
+    let region = crate::world::region_of(pos.x, pos.y, pos.z);
     world.objects.spawn(
         oid,
         (
@@ -275,7 +275,7 @@ pub(crate) fn handle_tick(world: &mut World, seq: u64) {
     let Some(skill) = world.data.skill_data.get(LEADER_POWER, 1).cloned() else {
         return;
     };
-    let region = crate::world::region_of(pos.x, pos.y);
+    let region = crate::world::region_of(pos.x, pos.y, pos.z);
     let near: Vec<i32> = world
         .players_visible_from(region)
         .filter(|&p| helpers::instance_of(world, p) == 0)

@@ -57,7 +57,7 @@ pub(crate) fn spawn_fence(
         height_ids.push(world.next_npc_object_id);
         world.next_npc_object_id += 1;
     }
-    let region = region_of(x, y);
+    let region = region_of(x, y, z);
     world.objects.spawn(
         object_id,
         (

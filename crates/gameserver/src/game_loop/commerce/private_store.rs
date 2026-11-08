@@ -984,7 +984,7 @@ pub(crate) fn can_open_private_store(world: &World, client_id: u32, owner: i32) 
             )
         };
         // Java sweeps `getVisibleObjectsInRange(this, Creature.class, 1000)`;
-        // the port's equivalent neighbourhood is the 3×3 region block, the same
+        // the port's equivalent neighbourhood is the 3×3×3 region block, the same
         // sweep the NPC AI uses for its own range queries.
         let Some(region) = region_cell_of(world, owner) else {
             return false;

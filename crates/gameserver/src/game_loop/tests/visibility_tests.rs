@@ -62,7 +62,7 @@ fn clan_leader_crown_relation_sent_on_entering_view() {
 
 /// `World.player_regions` is what scopes every broadcast now, so the scoping
 /// itself is asserted here rather than only implied by the packets other tests
-/// happen to observe: a broadcast reaches the 3×3 block around the sender and
+/// happen to observe: a broadcast reaches the 3×3×3 block around the sender and
 /// stops there.
 #[test]
 fn a_broadcast_reaches_the_surrounding_block_and_nothing_beyond_it() {
@@ -70,7 +70,7 @@ fn a_broadcast_reaches_the_surrounding_block_and_nothing_beyond_it() {
     let _sender_rx = ingame_player(&mut world, 1, 6401, 0, 0, 0);
     // Same cell.
     let mut same_rx = ingame_player(&mut world, 2, 6402, 100, 100, 0);
-    // Adjacent cell (region is 2048 units): still inside the 3×3 block.
+    // Adjacent cell (region is 2048 units): still inside the 3×3×3 block.
     let mut adjacent_rx = ingame_player(&mut world, 3, 6403, 3000, 0, 0);
     // Two cells out: outside the block.
     let mut far_rx = ingame_player(&mut world, 4, 6404, 9000, 0, 0);

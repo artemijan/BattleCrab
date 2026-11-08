@@ -161,7 +161,7 @@ pub(crate) fn spawn_ground_item(
 ) -> i32 {
     let object_id = world.next_npc_object_id;
     world.next_npc_object_id += 1;
-    let region = region_of(x, y);
+    let region = region_of(x, y, z);
     world
         .ground_item_regions
         .entry(region)
@@ -230,7 +230,7 @@ pub(crate) fn handle_ground_item_decay(world: &mut World, item_object_id: i32) {
 
 /// Remove a ground item from the world (despawn + drop from the region index +
 /// `DeleteObject` to nearby).
-pub(crate) fn despawn_ground_item(world: &mut World, item_oid: i32, region: (i32, i32)) {
+pub(crate) fn despawn_ground_item(world: &mut World, item_oid: i32, region: crate::world::Region) {
     world.objects.despawn(&item_oid);
     if let Some(ids) = world.ground_item_regions.get_mut(&region) {
         ids.retain(|&id| id != item_oid);
@@ -271,7 +271,7 @@ pub(crate) fn pickup_ground_item(
     let Some(pos) = maybe_position(world, item_oid) else {
         return;
     };
-    let region = region_cell_of(world, item_oid).unwrap_or_else(|| region_of(pos.x, pos.y));
+    let region = region_cell_of(world, item_oid).unwrap_or_else(|| region_of(pos.x, pos.y, pos.z));
     // A cursed weapon lying on the ground curses whoever grabs it — route into
     // the cursed-weapon pickup path (its own get-item broadcast + despawn +
     // activation) instead of the plain give.
@@ -635,7 +635,7 @@ pub(crate) fn restore_from_db(world: &mut World, rows: &[crate::db::GroundItemRo
         if world.data.item_data.get(row.item_id).is_none() {
             continue;
         }
-        let region = region_of(row.x, row.y);
+        let region = region_of(row.x, row.y, row.z);
         world
             .ground_item_regions
             .entry(region)

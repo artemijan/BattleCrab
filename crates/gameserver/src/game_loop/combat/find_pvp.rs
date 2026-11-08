@@ -4,7 +4,7 @@
 //!
 //! The spot is the flagged player — not a GM, in no instance, outside peace,
 //! active-siege and no-summon-friend zones — with the most flagged players
-//! outside peace zones in view (the 3×3 regions, any distance). A clicker in a
+//! outside peace zones in view (the 3×3×3 regions, any distance). A clicker in a
 //! clan is refused when their clan or alliance is already the biggest group
 //! there; the player is then teleported within ±150 of the spot, armed with
 //! spawn protection and, unless a GM, flagged for `PvPVsPvPTime`.
@@ -79,7 +79,7 @@ fn whisper(world: &World, client_id: u32, npc: i32, text: &str) {
 }
 
 /// The players `World.getVisibleObjects(player, Player.class)` returns: the
-/// 3×3 regions, same instance, at any distance.
+/// 3×3×3 regions, same instance, at any distance.
 fn visible_players(world: &World, oid: i32) -> Vec<i32> {
     let Some(region) = region_cell_of(world, oid) else {
         return Vec::new();

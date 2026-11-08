@@ -763,7 +763,7 @@ pub(crate) fn set_target(
     set_ref(world, object_id, new_target);
 }
 
-/// Server-initiated `Player.setTarget(null)` (target left the 3×3 visibility
+/// Server-initiated `Player.setTarget(null)` (target left the 3×3×3 visibility
 /// block, logged out, …): clear `TargetRef` and broadcast `TargetUnselected`
 /// **including the holder's own client** — Java's `broadcastPacket` defaults
 /// to includeSelf, and the self-directed copy is load-bearing: our client

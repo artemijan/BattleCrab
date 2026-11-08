@@ -5667,11 +5667,18 @@ re-runs the census line it closes):
        `REGIONS_X/Y/Z`). `//region` draws those boxes (own region orange);
        any command containing `clear` erases. The knownlists still run on
        the 2D cells — 2f moves them onto these functions.
-     - Next: 2f, 3D world regions.
-   - 2f. 3D world regions: `RegionCell` and `npc_regions` keyed by
-     `(x >> 11, y >> 11, calculateRegionZ(z))`, `regions_adjacent` over the
-     3×3×3 block with Java's grid-edge clipping, so the knownlists and
-     every region broadcast see only the neighbouring Z layers.
+     - Next: 2e.
+   - 2f. 3D world regions. Done (E13.2f, 2026-11-08): `world::Region` is
+     `(x >> 11, y >> 11, calculateRegionZ(z))`; `RegionCell`, the player,
+     NPC, door, fence, static and ground-item indices, `region_activation`
+     and every broadcast and knownlist query use it. `regions_adjacent` is
+     Java's `isSurroundingRegion` (±1 on all three axes, unclipped) and
+     `neighbor_regions` walks the 27 cells (the grid-activation sweep now
+     schedules 26 neighbours). A move re-derives the cell from the full
+     position, so crossing a 2000-unit layer switches region like an XY
+     cell does. From z 0 the view is [-2000, 4000). Not kept: Java's
+     `getSurroundingRegions` clipping at the grid's last rows, which no
+     live object reaches.
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

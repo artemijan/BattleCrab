@@ -28,7 +28,7 @@
 //!
 //! **Deviation worth knowing:** Java sweeps `World.forEachVisibleObjectInRange`,
 //! which walks the region grid and so is bounded by *visibility*, not just the
-//! numeric radius. This port sweeps the same 3×3 region block
+//! numeric radius. This port sweeps the same 3×3×3 region block
 //! (`npcs_visible_from` + the in-game player list) and then applies the radius,
 //! which is the same set for every `affect_range` the dist actually uses (the
 //! largest is 2000, comfortably inside a region block).

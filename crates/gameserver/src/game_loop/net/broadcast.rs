@@ -38,7 +38,7 @@ impl Shared {
     }
 }
 /// `World.forEachVisibleObject`: only players whose world region is in the
-/// broadcaster's 3×3 surrounding-region block **and same instance** receive it.
+/// broadcaster's 3×3×3 surrounding-region block **and same instance** receive it.
 pub(crate) fn broadcast_to_others(world: &World, from_object_id: i32, packet: &[u8]) {
     // The packet is copied into `Bytes` once and refcounted from there, instead
     // of `to_vec()`-ing it per recipient — a crowded region turned one
@@ -56,7 +56,7 @@ fn broadcast_to_others_shared(world: &World, from_object_id: i32, shared: &mut S
     };
     let from_region = from.0;
     let from_instance = instance_of(world, from_object_id);
-    // The 3×3 block *is* the recipient set, so walk the region index rather
+    // The 3×3×3 block *is* the recipient set, so walk the region index rather
     // than every connected client. Indexed players without a session (the
     // unattended shops) simply resolve to no client and are skipped, which is
     // what the old session scan did by never seeing them.
@@ -79,7 +79,7 @@ fn broadcast_to_others_shared(world: &World, from_object_id: i32, shared: &mut S
 /// (G27). `broadcast_near_region` is this with the overworld (instance 0).
 pub(crate) fn broadcast_near_region_in(
     world: &World,
-    region: (i32, i32),
+    region: crate::world::Region,
     instance: i32,
     packet: &[u8],
 ) {
@@ -91,7 +91,7 @@ pub(crate) fn broadcast_near_region_in(
 /// The clients [`broadcast_near_region_in`] sends to, in its order.
 pub(crate) fn for_each_near_region_in(
     world: &World,
-    region: (i32, i32),
+    region: crate::world::Region,
     instance: i32,
     mut f: impl FnMut(&ClientSession),
 ) {
@@ -108,7 +108,7 @@ pub(crate) fn for_each_near_region_in(
 /// [`broadcast_near_region_in`] fixed to the overworld (instance 0) — the shape
 /// for NPC packets that only ever originate in the open world (boats, fishing,
 /// cursed weapons, town social actions, …).
-pub(crate) fn broadcast_near_region(world: &World, region: (i32, i32), packet: &[u8]) {
+pub(crate) fn broadcast_near_region(world: &World, region: crate::world::Region, packet: &[u8]) {
     broadcast_near_region_in(world, region, 0, packet);
 }
 
@@ -127,7 +127,7 @@ pub(crate) fn broadcast_including_self(world: &World, object_id: i32, packet: &[
     broadcast_to_others_shared(world, object_id, &mut shared);
 }
 
-/// Broadcast to every player in the 3×3 region block around `object_id`
+/// Broadcast to every player in the 3×3×3 region block around `object_id`
 /// who shares its instance — the players who can see it. A no-op for an
 /// object with no region (left the world mid-task).
 pub(crate) fn broadcast_from(world: &World, object_id: i32, packet: &[u8]) {

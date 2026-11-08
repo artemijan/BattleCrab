@@ -418,7 +418,7 @@ pub(crate) fn on_siege_end(world: &mut World) -> bool {
             crate::game_loop::skills::effects::apply_skill_effects(world, member, member, &skill);
         }
     }
-    let ground: Vec<(i32, (i32, i32))> = world
+    let ground: Vec<(i32, crate::world::Region)> = world
         .ground_item_regions
         .iter()
         .flat_map(|(&region, oids)| oids.iter().map(move |&oid| (oid, region)))

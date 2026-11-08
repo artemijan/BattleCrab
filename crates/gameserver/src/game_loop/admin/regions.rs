@@ -4,7 +4,7 @@
 //! Java quirks kept:
 //! - `clear` is a `contains` on the whole command, arguments included.
 //! - The boxes are Java's 3D regions: 2048 × 2048 cells, 2000-unit Z
-//!   layers, the clipped 3×3×3 block (see [`crate::world::surrounding_regions`]),
+//!   layers, the clipped 3×3×3×3 block (see [`crate::world::surrounding_regions`]),
 //!   the GM's own region orange and the rest green; out of the region grid
 //!   nothing is sent.
 

@@ -154,7 +154,7 @@ pub(crate) fn template_groups_named(world: &World, name: &str) -> Vec<(usize, us
 /// goes, including corpses waiting to decay. Their pending respawns are left
 /// to [`respawn_is_in_phase`], which refuses to place an out-of-phase group.
 pub(crate) fn despawn_group(world: &mut World, spawn_idx: usize, group_idx: usize) {
-    let mut victims: Vec<(i32, (i32, i32))> = Vec::new();
+    let mut victims: Vec<(i32, crate::world::Region)> = Vec::new();
     world
         .objects
         .for_each_mut::<(&Npc, &crate::model::components::space::RegionCell)>(|(npc, region)| {

@@ -554,7 +554,7 @@ fn spawn_npc_entity(
     )?;
     world
         .npc_regions
-        .entry(region_of(x, y))
+        .entry(region_of(x, y, z))
         .or_default()
         .push(object_id);
     world.npcs_by_id.entry(npc_id).or_default().push(object_id);
@@ -654,7 +654,7 @@ fn build_npc_entity(
         (
             npc,
             crate::model::components::space::Position { x, y, z, heading },
-            RegionCell(region_of(x, y)),
+            RegionCell(region_of(x, y, z)),
             Vitals {
                 max_hp: max_hp as i32,
                 cur_hp: max_hp,
@@ -1208,7 +1208,7 @@ pub(crate) fn handle_npc_decay(world: &mut World, npc_oid: i32) {
 /// still holding it (each gets its own `TargetUnselected` so the selection ring
 /// clears — our client keeps a deleted target locked otherwise). Shared by
 /// corpse decay and the admin `//delete` path.
-pub(crate) fn despawn_npc(world: &mut World, npc_oid: i32, region: (i32, i32)) {
+pub(crate) fn despawn_npc(world: &mut World, npc_oid: i32, region: crate::world::Region) {
     // Read the instance before despawn drops the `InstanceId` component, or the
     // DeleteObject would fall back to the overworld and never reach the
     // instanced players who can see the NPC (G27).
@@ -1287,7 +1287,7 @@ pub(crate) fn handle_npc_respawn(
 ///
 /// Java's `teleToLocation` runs `decayMe()` **before** the move, and
 /// `World.removeVisibleObject` there clears the target of every creature in
-/// the old 3×3 block that was holding this object (`setTarget(null)` →
+/// the old 3×3×3 block that was holding this object (`setTarget(null)` →
 /// `TargetUnselected` for players) and sends them all a `DeleteObject` —
 /// unconditionally, not only when the region index changes. Both halves are
 /// load-bearing on this client: without the `TargetUnselected` the ground
@@ -1299,7 +1299,7 @@ pub(crate) fn relocate_npc(world: &mut World, npc_oid: i32, x: i32, y: i32, z: i
     let Some(old_region) = region_cell_of(world, npc_oid) else {
         return;
     };
-    let new_region = region_of(x, y);
+    let new_region = region_of(x, y, z);
     // `decayMe()`: release every holder's selection, then un-spawn the NPC for
     // the players around its old position. NPCs hold no `TargetRef` here (an
     // NPC's "target" is its aggro list), so only players need the packet.

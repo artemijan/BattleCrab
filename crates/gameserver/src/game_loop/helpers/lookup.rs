@@ -391,7 +391,7 @@ pub(crate) fn get_others_in_matching_room(
 }
 
 /// `World.getVisibleObjectsInRange(object, Player.class, range)`: the
-/// players in the 3×3 regions around `oid`, in its instance, within `range`
+/// players in the 3×3×3 regions around `oid`, in its instance, within `range`
 /// in 3D.
 pub(crate) fn visible_players_in_range(world: &World, oid: i32, range: i32) -> Vec<i32> {
     let Some(region) = crate::game_loop::space::position::region_cell_of(world, oid) else {

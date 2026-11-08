@@ -56,7 +56,7 @@ pub struct InstanceSpawn {
 /// coordinates. Separate from `Position` because it changes on a different
 /// cadence (cell crossings) and has different readers (visibility, not math).
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct RegionCell(pub (i32, i32));
+pub struct RegionCell(pub crate::world::Region);
 
 /// Java `Creature._seenCreatures` — the fire-once set behind
 /// `addCreatureSeeId`: creature object ids this watcher NPC has already

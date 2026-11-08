@@ -1228,7 +1228,7 @@ pub(crate) fn stop_movement(world: &mut World, object_id: i32) {
 ///
 /// Distinct from [`crate::world::region_of`], which derives a region from raw
 /// coordinates; this reads the cell the object is actually registered in.
-pub(crate) fn region_cell_of(world: &World, object_id: i32) -> Option<(i32, i32)> {
+pub(crate) fn region_cell_of(world: &World, object_id: i32) -> Option<crate::world::Region> {
     world
         .objects
         .get_component::<components::space::RegionCell>(&object_id)

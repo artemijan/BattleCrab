@@ -34,11 +34,11 @@ fn a_region_stays_active_after_the_last_player_leaves() {
     world.cfg.general.grid_neighbor_turn_off_secs = 90;
 
     let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
-    let home = region_of(0, 0);
+    let home = region_of(0, 0, 0);
     assert!(refresh_active_regions(&mut world).contains(&home));
 
     // The player walks well clear of the neighbourhood.
-    world.set_player_region(100, region_of(600_000, 600_000));
+    world.set_player_region(100, region_of(600_000, 600_000, 0));
     world.tick += 10 * 10;
     assert!(
         refresh_active_regions(&mut world).contains(&home),
@@ -57,7 +57,7 @@ fn a_region_stays_active_after_the_last_player_leaves() {
 }
 
 /// `GridNeighborTurnOnTime` delays the *neighbours* and never the player's own
-/// cell — Java activates that one inline and schedules the other eight.
+/// cell — Java activates that one inline and schedules the other 26.
 ///
 /// Both halves matter: a delay applied to the player's own cell would freeze
 /// every mob standing next to them for a second on each region crossing.
@@ -69,8 +69,8 @@ fn the_turn_on_delay_applies_to_neighbours_but_not_the_players_own_region() {
     world.cfg.general.grid_neighbor_turn_off_secs = 90;
 
     let _rx = ingame_player(&mut world, 1, 100, 0, 0, 0);
-    let home = region_of(0, 0);
-    let neighbour = (home.0 + 1, home.1);
+    let home = region_of(0, 0, 0);
+    let neighbour = (home.0 + 1, home.1, home.2);
 
     let active = refresh_active_regions(&mut world);
     assert!(
@@ -98,9 +98,9 @@ fn the_turn_on_delay_applies_to_neighbours_but_not_the_players_own_region() {
 #[test]
 fn grids_always_on_activates_every_npc_region() {
     let (mut world, ..) = test_world();
-    // Far outside any player's 3x3 neighbourhood — and there are no players.
+    // Far outside any player's 3x3x3x3 neighbourhood — and there are no players.
     add_test_npc(&mut world, 9001, 20001, "Monster", 10, 600_000, 600_000, 0);
-    let far = region_of(600_000, 600_000);
+    let far = region_of(600_000, 600_000, 0);
 
     world.cfg.general.grids_always_on = false;
     assert!(

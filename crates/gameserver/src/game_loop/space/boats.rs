@@ -413,11 +413,11 @@ pub(crate) fn spawn_boat(world: &mut World, route: boat::RouteId) -> i32 {
                 z: start.z,
                 heading: 0,
             },
-            RegionCell(region_of(start.x, start.y)),
+            RegionCell(region_of(start.x, start.y, start.z)),
         ),
     );
     let info = sp::vehicle_info(oid, start.x, start.y, start.z, 0);
-    broadcast::broadcast_near_region(world, region_of(start.x, start.y), &info);
+    broadcast::broadcast_near_region(world, region_of(start.x, start.y, start.z), &info);
     // Anchored at a harbor → dwell (boardable); otherwise set sail at once.
     if start.dock {
         begin_dwell(world, oid);
@@ -455,14 +455,14 @@ fn begin_dwell(world: &mut World, boat_oid: i32) {
 /// coordinates, so departure shouts also reach players waiting there (Java
 /// `broadcastPacket(fromDock, toDock, ...)`). A single-harbor tour returns
 /// its own dock.
-fn next_dock(world: &World, boat_oid: i32) -> Option<(i32, i32)> {
+fn next_dock(world: &World, boat_oid: i32) -> Option<(i32, i32, i32)> {
     let boat = world.objects.get_component::<boat::Boat>(&boat_oid)?;
     let waypoints = &world.boat_routes.get(boat.route).waypoints;
     let n = waypoints.len();
     (1..=n)
         .map(|i| waypoints[(boat.leg + i) % n])
         .find(|wp| wp.dock)
-        .map(|wp| (wp.x, wp.y))
+        .map(|wp| (wp.x, wp.y, wp.z))
 }
 
 /// One stage of a harbor's dwell schedule: broadcast its announcements (to this
@@ -481,8 +481,8 @@ pub(crate) fn run_dwell_stage(world: &mut World, boat_oid: i32, stage_idx: usize
         return;
     };
 
-    let here = region_of(dock.x, dock.y);
-    let there = next_dock(world, boat_oid).map(|(x, y)| region_of(x, y));
+    let here = region_of(dock.x, dock.y, dock.z);
+    let there = next_dock(world, boat_oid).map(|(x, y, z)| region_of(x, y, z));
     for &mid in &stage.messages {
         let say = sp::creature_say_system(ChatType::Boat, sched.char_id, mid as i32);
         broadcast::broadcast_near_region(world, here, &say);
@@ -591,10 +591,10 @@ fn broadcast_to_route_docks(world: &World, boat_oid: i32, packet: &[u8]) {
     let Some(boat) = world.objects.get_component::<boat::Boat>(&boat_oid) else {
         return;
     };
-    let mut regions: Vec<(i32, i32)> = Vec::new();
+    let mut regions: Vec<crate::world::Region> = Vec::new();
     let waypoints = &world.boat_routes.get(boat.route).waypoints;
     for wp in waypoints.iter().filter(|w| w.dock) {
-        let r = region_of(wp.x, wp.y);
+        let r = region_of(wp.x, wp.y, wp.z);
         if !regions.contains(&r) {
             regions.push(r);
         }
@@ -679,7 +679,7 @@ fn move_to_next(world: &mut World, boat_oid: i32) {
         target.y,
         target.z,
     );
-    broadcast::broadcast_near_region(world, region_of(cur.x, cur.y), &departure);
+    broadcast::broadcast_near_region(world, region_of(cur.x, cur.y, cur.z), &departure);
 
     // Travel time: distance / speed (units per second → ms).
     let dist = distance_2d_xy(target.x, target.y, cur.x, cur.y);
@@ -706,10 +706,10 @@ pub(crate) fn handle_arrive(world: &mut World, boat_oid: i32) {
         .unwrap_or(0);
     set_position(world, boat_oid, (target.x, target.y, target.z));
     if let Some(cell) = world.objects.get_component_mut::<RegionCell>(&boat_oid) {
-        cell.0 = region_of(target.x, target.y);
+        cell.0 = region_of(target.x, target.y, target.z);
     }
     let info = sp::vehicle_info(boat_oid, target.x, target.y, target.z, heading);
-    broadcast::broadcast_near_region(world, region_of(target.x, target.y), &info);
+    broadcast::broadcast_near_region(world, region_of(target.x, target.y, target.z), &info);
 
     // Passengers rode along — snap them to the boat's new position (+ their seat).
     move_passengers(world, boat_oid, target.x, target.y, target.z);

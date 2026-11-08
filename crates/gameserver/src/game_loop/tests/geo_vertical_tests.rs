@@ -4,7 +4,7 @@
 //! is a 3D sphere (`calculateDistance3D`) gated by geodata LOS,
 //! `thinkAttack` refuses to engage a target it cannot see and walks a
 //! geo-validated route instead, a chase runs through the same geodata clamp
-//! + path worker as any other walk, hate zeroes for targets outside the 3×3
+//! + path worker as any other walk, hate zeroes for targets outside the 3×3×3
 //!   surrounding regions (`AggroInfo.checkHate`), and a timed-out fighting
 //!   monster teleports back to its spawn.
 
@@ -311,7 +311,7 @@ fn a_tower_mob_neither_aggros_nor_glides_to_the_floor_above() {
     );
 }
 
-/// `AggroInfo.checkHate`: a hated target that left the NPC's 3×3
+/// `AggroInfo.checkHate`: a hated target that left the NPC's 3×3×3
 /// surrounding-region block weighs zero — the mob drops out of the attack
 /// loop instead of chasing across the world.
 #[test]
@@ -327,10 +327,12 @@ fn hate_zeroes_for_a_target_that_left_the_neighbourhood() {
     drain(&mut rx);
 
     // The victim vanishes far away (teleport): 40 000 is ~19 regions out.
+    let mut z = 0;
     if let Some(p) = world.objects.get_component_mut::<Position>(&PLAYER) {
         p.x = 40_000;
+        z = p.z;
     }
-    world.set_player_region(PLAYER, crate::world::region_of(40_000, 0));
+    world.set_player_region(PLAYER, crate::world::region_of(40_000, 0, z));
 
     advance_world(&mut world, 10);
     assert_eq!(

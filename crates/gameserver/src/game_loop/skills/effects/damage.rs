@@ -1240,12 +1240,12 @@ pub(crate) fn real_damage(
 /// `PhysicalDamageByTargets`' crowd count: every object of
 /// `World.getVisibleObjects()` strictly within 550 (3D) of `target`, the
 /// target itself included (its own distance is 0). Java walks the whole
-/// world; the 3×3 regions around the target hold everything that close.
+/// world; the 3×3×3 regions around the target hold everything that close.
 fn crowd_around(world: &World, target: i32) -> i32 {
     let Some(p) = crate::game_loop::space::position::maybe_position(world, target) else {
         return 0;
     };
-    let region = crate::world::region_of(p.x, p.y);
+    let region = crate::world::region_of(p.x, p.y, p.z);
     let mut objects: Vec<i32> = world.players_visible_from(region).collect();
     objects.extend(world.npcs_visible_from(region));
     objects.extend(world.ground_items_visible_from(region));
