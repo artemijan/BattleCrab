@@ -5418,7 +5418,21 @@ re-runs the census line it closes):
          allowed." and the panel.
        - `guard`'s `SmWith`, `Msg` and `Abort` rejections, used only by the
          old body, are gone.
-     - Next: 2d-30, the re-audits continued (`premium` first).
+     - 2d-30. Done (E13.2d-30, 2026-11-08): `AdminPremium` on Essence's
+       handler.
+       - The name is the command past its word and one character, so a bare
+         command is "Please enter a valid account name." (or, kept from
+         GitHub #5, the target's key) and every command ends on the menu,
+         which `//premium_menu` therefore sends twice. The replies are
+         `sendMessage`s, worded "Account " or "Player " by the new
+         `AccountWidePremium`, which also picks the store's key (account or
+         character name). The PC-cafe re-arm runs only under
+         `PcCafeRetailLike`, on the first player whose account `matches` the
+         typed name as a regular expression.
+       - Deviation: the status is read live from the store; Java caches it
+         on the `Player` at login with an expire task, and `addPremiumTime`
+         flags only the first online character of the account.
+     - Next: 2d-31, the re-audits continued (`castle` first).
    - 2e. Daily-mission handlers no mission uses (`boss`, `fishing`,
      `purge`, `quest`, `siege`, `useitem`). The three `ICondition` handlers
      are registered and never consulted in Java, so they have nothing to

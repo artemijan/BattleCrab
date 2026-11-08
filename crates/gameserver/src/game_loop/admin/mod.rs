@@ -86,7 +86,6 @@ use items::*;
 use moderation::*;
 use mounts::*;
 use points::*;
-use premium::*;
 use skills::*;
 use spawn::*;
 use transforms::*;
@@ -453,7 +452,7 @@ fn dispatch(world: &mut World, client_id: u32, object_id: i32, command: &str, fu
         | "admin_premium_add2"
         | "admin_premium_add3"
         | "admin_premium_info"
-        | "admin_premium_remove" => admin_premium(world, client_id, object_id, command, &args),
+        | "admin_premium_remove" => premium::admin_premium(world, client_id, object_id, full),
         // List NPCs visible from the GM.
         // `AdminScan`: the list and its Delete links.
         "admin_scan" | "admin_deletenpcbyobjectid" => admin_scan(world, client_id, object_id, full),

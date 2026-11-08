@@ -1,10 +1,13 @@
-//! Premium-account commands — `AdminPremium` (`//premium_menu` + the
-//! `//premium_add1|add2|add3|info|remove <account>` subcommands). Ports the
-//! `PremiumManager` account-premium store: an in-memory `World.premium` cache
-//! (`account_name` lowercase → enddate millis) mirroring `_premiumData`, with
-//! immediate write-through to `account_premium`. All operate on a typed account
-//! name (online or offline) and re-render `premium_menu.htm` afterwards, like
-//! the Java handler.
+//! `AdminPremium` (`//premium_menu`, `//premium_add1|2|3`, `//premium_info`,
+//! `//premium_remove`) and `PremiumManager`'s store: `World.premium`
+//! (lower-cased key → end date) mirroring `_premiumData`, written through to
+//! `account_premium`. The key is the account under `AccountWidePremium`,
+//! else the character name.
+//!
+//! Port shape: the status is read live from the store, where Java caches it
+//! on the `Player` at login and clears it with an expire task, so a grant
+//! reaches every online character of the account at once (Java's
+//! `addPremiumTime` flags only the first it finds).
 
 use crate::game_loop::helpers::send_to_client;
 use crate::world::World;
@@ -19,24 +22,28 @@ pub(crate) fn premium_system_enabled(world: &World) -> bool {
 }
 
 /// Java `Player.hasPremiumStatus()` — `PREMIUM_SYSTEM_ENABLED && _premiumStatus`.
-///
-/// Java caches the flag on the `Player` at login (`PremiumManager` loads the
-/// account's row then); this port keeps the whole `account_premium` table in
-/// `World.premium` and resolves through the character's account name, so a
-/// `//premium_add`/`//premium_remove` while the player is online takes effect
-/// immediately rather than at next login.
 pub(crate) fn has_premium_status(world: &World, object_id: i32) -> bool {
     world
         .objects
         .get_component::<crate::model::Player>(&object_id)
-        .is_some_and(|p| account_has_premium(world, &p.account))
+        .is_some_and(|p| account_has_premium(world, premium_key(world, &p.account, &p.name)))
 }
 
-/// [`has_premium_status`] by account, for a character not yet in the world
-/// (the enter-world burst runs before the spawn).
-pub(crate) fn account_has_premium(world: &World, account: &str) -> bool {
+/// `PremiumManager`'s key for a character: `ACCOUNT_WIDE_PREMIUM ?
+/// getAccountName() : getName()`.
+pub(crate) fn premium_key<'a>(world: &World, account: &'a str, name: &'a str) -> &'a str {
+    if world.cfg.premium.account_wide {
+        account
+    } else {
+        name
+    }
+}
+
+/// [`has_premium_status`] by key, for a character not yet in the world (the
+/// enter-world burst runs before the spawn).
+pub(crate) fn account_has_premium(world: &World, key: &str) -> bool {
     premium_system_enabled(world)
-        && get_premium_expiration(world, account) > commons::util::now_millis()
+        && get_premium_expiration(world, key) > commons::util::now_millis()
 }
 
 /// One day of premium in milliseconds — the unit `_bbspremium` grants (Java
@@ -47,82 +54,96 @@ pub(crate) const DAY_MILLIS: i64 = 86_400_000;
 /// DAYS)`), in milliseconds.
 const MONTH_MILLIS: i64 = 30 * DAY_MILLIS;
 
-/// The account a `//premium_*` subcommand acts on: the typed argument, or —
-/// when none is given — the account of the GM's current target.
+/// `AdminPremium.onCommand`. The name is the command past its word and one
+/// character (`substring(19)`, `substring(21)` for remove), so a bare
+/// command is "Please enter a valid account name." and a trailing space is
+/// the empty name. Every command ends on `premium_menu.htm`, so
+/// `//premium_menu` sends it twice.
 ///
-/// **This is a step past Java.** `AdminPremium` there takes an account name and
-/// nothing else; with no argument it answers "Please enter a valid account
-/// name" and stops. Selecting the character and clicking the menu button is the
-/// obvious gesture, though, and the menu's own buttons pass no argument, so the
-/// target is used as the fallback (GitHub #5). The error message is kept for
-/// the case where there is no argument *and* no player targeted.
-fn account_arg(world: &World, client_id: u32, object_id: i32, args: &[&str]) -> Option<String> {
-    if let Some(&typed) = args.first() {
-        return Some(typed.to_string());
+/// A step past Java, kept from GitHub #5: the bare command acts on the
+/// targeted player's key instead, since the menu's own buttons pass no name.
+pub(super) fn admin_premium(world: &mut World, client_id: u32, object_id: i32, full: &str) {
+    if full == "admin_premium_menu" {
+        super::menu::show_admin_html(world, client_id, "premium_menu.htm");
+    } else {
+        for (word, months) in [
+            ("admin_premium_add1", 1),
+            ("admin_premium_add2", 2),
+            ("admin_premium_add3", 3),
+            ("admin_premium_info", 0),
+            ("admin_premium_remove", -1),
+        ] {
+            if !full.starts_with(word) {
+                continue;
+            }
+            match name_arg(world, object_id, full, word.len() + 1) {
+                Some(name) => match months {
+                    0 => view_premium(world, client_id, &name),
+                    -1 => remove_premium(world, client_id, &name),
+                    m => add_premium(world, client_id, m, &name),
+                },
+                None => send_sys_message(world, client_id, "Please enter a valid account name."),
+            }
+            break;
+        }
+    }
+    super::menu::show_admin_html(world, client_id, "premium_menu.htm");
+}
+
+/// `command.substring(from)`, else (GitHub #5) the target's premium key.
+fn name_arg(world: &World, object_id: i32, full: &str, from: usize) -> Option<String> {
+    if let Some(name) = full.get(from..) {
+        return Some(name.to_string());
     }
     let target = crate::game_loop::combat::target::current(world, object_id)?;
     world
         .objects
         .get_component::<crate::model::Player>(&target)
-        .map(|p| p.account.clone())
-        .or_else(|| {
-            send_sys_message(world, client_id, "Please enter a valid account name.");
-            None
-        })
+        .map(|p| premium_key(world, &p.account, &p.name).to_string())
 }
 
-/// `AdminPremium.useAdminCommand` — route a `//premium_*` command and always
-/// re-render the menu afterwards (Java sends the `premium_menu.htm`
-/// `NpcHtmlMessage` at the end regardless of subcommand).
-pub(super) fn admin_premium(
-    world: &mut World,
-    client_id: u32,
-    object_id: i32,
-    command: &str,
-    args: &[&str],
-) {
-    match command {
-        "admin_premium_add1" => add_premium(world, client_id, object_id, 1, args),
-        "admin_premium_add2" => add_premium(world, client_id, object_id, 2, args),
-        "admin_premium_add3" => add_premium(world, client_id, object_id, 3, args),
-        "admin_premium_info" => view_premium(world, client_id, object_id, args),
-        "admin_premium_remove" => remove_premium(world, client_id, object_id, args),
-        // "admin_premium_menu" and anything else: just (re)show the menu.
-        _ => {}
+/// `"Account "` under `AccountWidePremium`, else `"Player "`.
+fn entity_type(world: &World) -> &'static str {
+    if world.cfg.premium.account_wide {
+        "Account "
+    } else {
+        "Player "
     }
-    super::menu::show_admin_html(world, client_id, "premium_menu.htm");
 }
 
-/// `AdminPremium.addPremiumStatus` — grant `months` × 30 days of premium.
-fn add_premium(world: &mut World, client_id: u32, object_id: i32, months: i64, args: &[&str]) {
-    let Some(account) = account_arg(world, client_id, object_id, args) else {
-        return;
-    };
-    let account = account.as_str();
+/// `AdminPremium.addPremiumStatus` — `months` × 30 days.
+///
+/// Kept from Java: the PC-cafe re-arm under `PcCafeRetailLike` goes to the
+/// first online player whose account name `matches` the typed name as a
+/// regular expression.
+fn add_premium(world: &mut World, client_id: u32, months: i64, name: &str) {
     if !premium_system_enabled(world) {
         send_message(world, client_id, "Premium system is disabled.");
         return;
     }
-    let enddate = add_premium_time(world, account, months * MONTH_MILLIS);
-    send_sys_message(
+    add_premium_time(world, name, months * MONTH_MILLIS);
+    let until = format_datetime(get_premium_expiration(world, name));
+    send_message(
         world,
         client_id,
         &format!(
-            "Account {account} will now have premium status until {}.",
-            format_datetime(enddate)
+            "{}{name} will now have premium status until {until}.",
+            entity_type(world)
         ),
     );
-    // Java re-arms the PA-point timer for that account's online character, if
-    // any. Note the `break`: the first match wins, so a dual-boxed account only
-    // gets one of its characters re-armed. `pc_cafe::run` re-checks
-    // `PC_CAFE_RETAIL_LIKE` itself.
+    if !world.cfg.premium.pc_cafe_retail_like {
+        return;
+    }
+    let Ok(re) = regex::Regex::new(&format!("^(?:{name})$")) else {
+        return;
+    };
     let online = world.clients.values().find_map(|cs| match cs {
         crate::session::ClientSession::InGame(s) => {
             let oid = s.player_object_id();
             world
                 .objects
                 .get_component::<crate::model::Player>(&oid)
-                .filter(|p| p.account == account)
+                .filter(|p| re.is_match(&p.account))
                 .map(|_| oid)
         }
         _ => None,
@@ -133,62 +154,41 @@ fn add_premium(world: &mut World, client_id: u32, object_id: i32, months: i64, a
 }
 
 /// `AdminPremium.viewPremiumInfo`.
-fn view_premium(world: &World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(account) = account_arg(world, client_id, object_id, args) else {
-        return;
-    };
-    let account = account.as_str();
+fn view_premium(world: &World, client_id: u32, name: &str) {
     if !premium_system_enabled(world) {
         send_message(world, client_id, "Premium system is disabled.");
         return;
     }
-    let expiration = get_premium_expiration(world, account);
-    if expiration > 0 {
-        send_sys_message(
-            world,
-            client_id,
-            &format!(
-                "Account {account} has premium status until {}.",
-                format_datetime(expiration)
-            ),
-        );
+    let expiration = get_premium_expiration(world, name);
+    let text = if expiration > 0 {
+        format!(
+            "{}{name} has premium status until {}.",
+            entity_type(world),
+            format_datetime(expiration)
+        )
     } else {
-        send_sys_message(
-            world,
-            client_id,
-            &format!("Account {account} has no premium status."),
-        );
-    }
+        format!("{}{name} has no premium status.", entity_type(world))
+    };
+    send_message(world, client_id, &text);
 }
 
 /// `AdminPremium.removePremium`.
-fn remove_premium(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let Some(account) = account_arg(world, client_id, object_id, args) else {
-        return;
-    };
-    let account = account.as_str();
+fn remove_premium(world: &mut World, client_id: u32, name: &str) {
     if !premium_system_enabled(world) {
         send_message(world, client_id, "Premium system is disabled.");
         return;
     }
-    if get_premium_expiration(world, account) > 0 {
-        let key = account.to_lowercase();
+    let text = if get_premium_expiration(world, name) > 0 {
+        let key = name.to_lowercase();
         world.premium.remove(&key);
         let _ = world
             .db
             .send(crate::db::DbCommand::DeletePremium { account_name: key });
-        send_sys_message(
-            world,
-            client_id,
-            &format!("Account {account} has no longer premium status."),
-        );
+        format!("{}{name} has no longer premium status.", entity_type(world))
     } else {
-        send_sys_message(
-            world,
-            client_id,
-            &format!("Account {account} has no premium status."),
-        );
-    }
+        format!("{}{name} has no premium status.", entity_type(world))
+    };
+    send_message(world, client_id, &text);
 }
 
 /// Java `PremiumManager.getPremiumExpiration` — the cached enddate, or 0.

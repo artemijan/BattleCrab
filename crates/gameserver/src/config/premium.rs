@@ -19,6 +19,9 @@ pub struct PremiumConfig {
     /// `Player.hasPremiumStatus()` is always false and every rate below is
     /// inert.
     pub enabled: bool,
+    /// `AccountWidePremium` (**True** here) — premium is keyed by account,
+    /// else by character name.
+    pub account_wide: bool,
     /// `PremiumRateXp` / `PremiumRateSp` — multipliers applied to a premium
     /// killer's exp/sp reward, *before* the vitality/skill bonus multiplier
     /// (`Attackable.onKill`). Both **2** on this dist.
@@ -96,6 +99,7 @@ impl Default for PremiumConfig {
     fn default() -> Self {
         Self {
             enabled: false,
+            account_wide: true,
             rate_xp: 2.0,
             rate_sp: 2.0,
             rate_drop_chance: 2.0,
@@ -140,6 +144,7 @@ impl PremiumConfig {
         let d = Self::default();
         Self {
             enabled: p.get_bool("EnablePremiumSystem", d.enabled),
+            account_wide: p.get_bool("AccountWidePremium", d.account_wide),
             rate_xp: p.get_float("PremiumRateXp", d.rate_xp as f32) as f64,
             rate_sp: p.get_float("PremiumRateSp", d.rate_sp as f32) as f64,
             rate_drop_chance: p.get_float("PremiumRateDropChance", d.rate_drop_chance as f32)

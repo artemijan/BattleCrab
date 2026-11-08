@@ -637,3 +637,43 @@ fn premium_commands_use_the_target_when_no_account_is_given() {
         "the targeted character's account ({account}) got the premium month"
     );
 }
+
+/// `AdminPremium` (Essence): the entity word follows `AccountWidePremium`,
+/// the replies are `sendMessage`s, a bare command with no target asks for a
+/// name, and `//premium_menu` sends the page twice.
+#[test]
+fn premium_follows_java() {
+    let (mut world, ..) = admin_world();
+    world.cfg.premium.enabled = true;
+    let mut gm_rx = ingame_player_access(&mut world, 1, 7405, 100);
+    drain(&mut gm_rx);
+    let texts = |pkts: &[Vec<u8>]| -> Vec<String> {
+        pkts.iter().filter_map(|p| system_message_text(p)).collect()
+    };
+    let htmls = |pkts: &[Vec<u8>]| {
+        pkts.iter()
+            .filter(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)
+            .count()
+    };
+
+    on_packet(&mut world, 1, build_admin("premium_menu"));
+    assert_eq!(htmls(&drain(&mut gm_rx)), 2);
+
+    on_packet(&mut world, 1, build_admin("premium_info someone"));
+    let pkts = drain(&mut gm_rx);
+    assert_eq!(texts(&pkts), ["Account someone has no premium status."]);
+    assert_eq!(htmls(&pkts), 1);
+
+    world.cfg.premium.account_wide = false;
+    on_packet(&mut world, 1, build_admin("premium_info someone"));
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        ["Player someone has no premium status."]
+    );
+
+    on_packet(&mut world, 1, build_admin("premium_info"));
+    assert_eq!(
+        texts(&drain(&mut gm_rx)),
+        ["Please enter a valid account name."]
+    );
+}
